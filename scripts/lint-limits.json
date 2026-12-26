@@ -5,7 +5,7 @@
   },
   {
     "key": "apps/desktop/src/passwords/index.ts max-lines-per-function The function `createPasswords`",
-    "ceiling": 277
+    "ceiling": 273
   },
   { "key": "apps/mobile/app/admin.tsx complexity function `AdminBody`", "ceiling": 21 },
   { "key": "apps/mobile/app/admin.tsx max-lines-per-function The function `AdminBody`", "ceiling": 264 },
