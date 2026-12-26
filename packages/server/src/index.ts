@@ -85,11 +85,11 @@ import { Captures, type CaptureMenus } from './capture/captures.js'
 import { SceneShots } from './scenes/scene-shot.js'
 import { SceneService } from './scenes/scenes.js'
 import {
+  type AgentSummary,
   type BrowserSnapshot,
   type ComputerSnapshot,
   memberOf,
   parseTicketKey,
-  type AgentSummary,
   type WhoAmI,
   type WorkflowsSnapshot,
   type HostSummary,
@@ -348,14 +348,14 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     log,
   })
   const botName = (s: { hostId: string; sessionId: string }) => memberOf(teams.snapshot().members, s)?.name
-  const sessionName = (s: AgentSummary) => botName(s) ?? s.title
   const alerter = new Alerter({
     settings: () => readSettings(store),
     push,
     ...(opts.onAlert ? { desktop: opts.onAlert } : {}),
     lang: opts.alertLang ?? (() => 'en'),
     now: Date.now,
-    sessionName,
+    sessionName: (s) => botName(s) ?? s.title,
+    store,
     botName,
     log,
   })
@@ -540,7 +540,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   computer.on('computer', ({ asks }: ComputerSnapshot) =>
     alerter.onComputer(asks, ({ hostId, sessionId }) => {
       const s = watcher.find(hostId, sessionId)
-      return s && sessionName(s)
+      return s && (botName(s) ?? s.title)
     }),
   )
   const video = new VideoService({

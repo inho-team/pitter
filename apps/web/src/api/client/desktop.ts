@@ -82,7 +82,7 @@ declare global {
       /** Remote desktop (Windows): a window attached to Pitter on the local Mac. */
       remote?: boolean
       /** OS notifications (remote desktop only). Not shown while the window is in front. */
-      notify?(title: string, body: string, tag: string): void
+      notify?(title: string, body: string, tag: string, sessionAlert?: boolean): void
     }
   }
 }

@@ -106,6 +106,9 @@
     "GET /api/v1/bot-tools/:id/versions/:n/files": {
       "command": "tool pull"
     },
+    "GET /api/v1/assistant/personal": {
+      "user": "Personal assistant memory and reminder preferences"
+    },
     "GET /api/v1/browser/history": {
       "todo": "P5"
     },
@@ -474,6 +477,9 @@
     },
     "POST /api/v1/bot-tools": {
       "user": "Approving and managing tools made by bots"
+    },
+    "POST /api/v1/assistant/personal": {
+      "user": "Personal assistant memory and reminder preferences"
     },
     "POST /api/v1/browser/docs": {
       "todo": "P5"
@@ -1021,6 +1027,12 @@
     },
     "WS terminal.detach": {
       "screen": "The screen subscribes to updates"
+    },
+    "WS attention.mute": {
+      "user": "Change notification preferences for a session or worktree"
+    },
+    "WS screen.viewing": {
+      "screen": "Report only the session visible on this device"
     },
     "WS terminal.input": {
       "todo": "P5",

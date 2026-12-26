@@ -91,8 +91,8 @@ if (location.protocol === 'file:') {
     remote: true,
     onCommand,
     globalVoice,
-    notify: (title: string, body: string, tag: string) =>
-      ipcRenderer.send(NOTIFY_CHANNEL, { title: String(title), body: String(body), tag: String(tag) }),
+    notify: (title: string, body: string, tag: string, sessionAlert = false) =>
+      ipcRenderer.send(NOTIFY_CHANNEL, { title: String(title), body: String(body), tag: String(tag), sessionAlert }),
   })
 } else {
   expose({

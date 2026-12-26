@@ -518,10 +518,10 @@ function startRemote(update?: ReturnType<typeof startUpdates>): void {
     void win?.loadURL(n.pairCode ? `${remoteUrl}/pair?code=${n.pairCode}` : `${remoteUrl}/`)
     return undefined
   })
-  ipcMain.on(NOTIFY_CHANNEL, (e, n: { title: string; body: string; tag: string }) => {
+  ipcMain.on(NOTIFY_CHANNEL, (e, n: { title: string; body: string; tag: string; sessionAlert?: boolean }) => {
     // Only the screen of Pitter on the local Mac may show notifications.
     if (!remoteUrl || !sameOrigin(e.senderFrame?.url, remoteUrl)) return
-    alerts({ title: String(n.title), body: String(n.body), tag: String(n.tag) })
+    alerts({ title: String(n.title), body: String(n.body), tag: String(n.tag), sessionAlert: n.sessionAlert === true })
   })
   Menu.setApplicationMenu(
     buildMenu(send, ko(), {

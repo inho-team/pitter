@@ -1,3 +1,4 @@
+import { MuteButton } from '../../../src/ui/mute-button'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
@@ -57,6 +58,7 @@ export default function Worktree() {
     <Screen
       back
       linked
+      action={<MuteButton scope="worktree" hostId={host} id={id} />}
       title={found.worktree.displayName || found.worktree.branch}
       subtitle={[space?.host.name, found.repo.name, found.worktree.branch].filter(Boolean).join(' · ')}
     >

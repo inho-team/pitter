@@ -172,7 +172,7 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
     if (!notify) return
     return store.onAlert((a) => {
       const text = alertText(lang, a)
-      notify(text.title, text.body, a.tag)
+      notify(text.title, text.body, a.tag, !!a.session)
     })
   }, [store, lang])
   useEffect(

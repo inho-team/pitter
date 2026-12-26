@@ -1,3 +1,5 @@
+import { MuteButton } from '../../../src/ui/mute-button'
+import { useViewing } from '../../../src/ui/use-viewing'
 import { isPendingAsk } from '@pitter/protocol'
 import { useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect } from 'react'
@@ -17,6 +19,7 @@ import { SIZES } from '../../../src/ui/tokens'
 
 export default function Session() {
   const { host, id } = useLocalSearchParams<{ host: string; id: string }>()
+  useViewing(host, id)
   const { lists } = useConnection()
   const session = { hostId: host, sessionId: id }
   const s = findSession(lists, session)
@@ -30,6 +33,7 @@ export default function Session() {
       ? {
           action: (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SIZES['space.1'] }}>
+              <MuteButton scope="session" hostId={host} id={id} />
               <StatusLabel status={sessionStatus(lists, s)} />
               {s.terminalId === undefined && (
                 <IconButton name="settings" label={t('options.open')} onPress={() => openOptions(session)} />

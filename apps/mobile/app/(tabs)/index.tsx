@@ -360,7 +360,7 @@ function Worktree({ row: w }: { row: ReturnType<typeof useHome>['worktrees'][num
       strong={w.needs > 0}
       on={isOpen(useOpened(), 'worktree/[host]/[id]', params)}
       onPress={() => go({ pathname: '/worktree/[host]/[id]', params })}
-      tail={w.needs > 0 && <CountBadge count={w.needs} />}
+      tail={w.needs > 0 ? <CountBadge count={w.needs} /> : w.sessions.some((s) => s.unread) && <Unread />}
       say={[w.name, w.host, w.needs > 0 && t('home.needN', { n: w.needs })].filter(Boolean).join(', ')}
     />
   )
@@ -391,12 +391,19 @@ function Person({ row, assistant }: { row: BotRow; assistant: boolean }) {
       strong={need}
       on={on}
       onPress={open}
-      tail={need && <CountBadge count={Math.max(1, asks.length)} />}
+      tail={need ? <CountBadge count={Math.max(1, asks.length)} /> : row.unread && <Unread />}
       say={[memberLabel(row), t(`status.${row.status}`), doing].filter(Boolean).join(', ')}
     />
   )
 }
 
+function Unread() {
+  return (
+    <Text color="work" accessibilityLabel={t('status.unread')}>
+      ●
+    </Text>
+  )
+}
 const Hint = ({ children }: { children: string }) => (
   <Text kind="support" color="muted" style={{ paddingVertical: SIZES['space.2'] }}>
     {children}

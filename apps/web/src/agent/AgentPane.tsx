@@ -1,3 +1,4 @@
+import { useViewing } from '../api/use-viewing.js'
 import { PreviewScope } from './LinkPreview.js'
 import { ChatFiles } from './ChatFiles.js'
 import { revealMessage } from './reply.js'
@@ -344,6 +345,7 @@ function Input(data: PaneModel) {
 export function AgentPane(props: PaneProps) {
   const data = useAgentPane({ ...props, mobile: props.mobile ?? false })
   const { store, t, offline, tabId, forking, setForking, canFork, mobile, hostId, sessionId } = data
+  useViewing(store, hostId, sessionId, props.active && !offline && !data.ended && !!data.currentSession?.view)
   return (
     <div
       data-agent-pane

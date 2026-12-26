@@ -1,3 +1,4 @@
+import { SessionMenu, muteItems } from '../Attention.js'
 import { Channels } from '../Channels.js'
 import { ASSISTANT_ID } from '@pitter/protocol'
 import { type WorktreeRef } from '../../api/store.js'
@@ -94,45 +95,52 @@ export function LeftStage({ model }: { model: AppModel }) {
               onRoomMenu={roomMenu}
               addHost={() => setAdding(true)}
             >
-              <SpacesTree
-                memory={treeMemory}
-                empty={<NoHosts onConnectLocal={() => void connectLocal()} onAdd={() => setAdding(true)} />}
-                hosts={hosts}
-                trees={trees}
-                agents={workAgents}
-                spaces={browserSpaces}
-                onSpace={opening(store.openSpace)}
-                onOpenAgent={opening((host: string, id: string) => {
-                  const a = agents[host]?.find((a) => a.sessionId === id)
-                  if (a) selectTarget({ hostId: host, worktreeId: a.worktreeId })
-                  store.attachAgent(host, id)
-                })}
-                selected={selected}
-                onSelectWorktree={chooseChannel}
-                onNewWorktree={setNewIn}
-                onWorktreeMenu={(at, x, y, keyboard) => {
-                  const wt = trees[at.hostId]?.flatMap((r) => r.worktrees).find((w) => w.id === at.worktreeId)
-                  if (!wt) return
-                  const items: MenuItem[] = [
-                    {
-                      label: t(wt.pinned ? 'settings.unpinWorkspace' : 'settings.pinWorkspace'),
-                      run: () => {
-                        void store.client.worktrees.pin(at.hostId, at.worktreeId, !wt.pinned).catch(store.notify)
+              <SessionMenu.Provider
+                value={(s, x, y, keyboard) =>
+                  setCtx({ items: muteItems(store, t, s.hostId, 'session', s.sessionId), x, y, keyboard })
+                }
+              >
+                <SpacesTree
+                  memory={treeMemory}
+                  empty={<NoHosts onConnectLocal={() => void connectLocal()} onAdd={() => setAdding(true)} />}
+                  hosts={hosts}
+                  trees={trees}
+                  agents={workAgents}
+                  spaces={browserSpaces}
+                  onSpace={opening(store.openSpace)}
+                  onOpenAgent={opening((host: string, id: string) => {
+                    const a = agents[host]?.find((a) => a.sessionId === id)
+                    if (a) selectTarget({ hostId: host, worktreeId: a.worktreeId })
+                    store.attachAgent(host, id)
+                  })}
+                  selected={selected}
+                  onSelectWorktree={chooseChannel}
+                  onNewWorktree={setNewIn}
+                  onWorktreeMenu={(at, x, y, keyboard) => {
+                    const wt = trees[at.hostId]?.flatMap((r) => r.worktrees).find((w) => w.id === at.worktreeId)
+                    if (!wt) return
+                    const items: MenuItem[] = [
+                      {
+                        label: t(wt.pinned ? 'settings.unpinWorkspace' : 'settings.pinWorkspace'),
+                        run: () => {
+                          void store.client.worktrees.pin(at.hostId, at.worktreeId, !wt.pinned).catch(store.notify)
+                        },
                       },
-                    },
-                  ]
-                  if (!wt.isMain) items.push({ label: t('wt.remove'), danger: true, run: () => setRemoving(at) })
-                  setCtx({ items, x, y, keyboard: !!keyboard })
-                }}
-                onOpenTerminal={opening((hostId: string, terminalId: string, title: string) => {
-                  selectTarget(worktreeOf(store.get(), hostId, terminalId))
-                  store.attachTerminal(hostId, terminalId, title)
-                })}
-                onNewTerminal={opening((ref: WorktreeRef) => {
-                  store.selectWorktree(ref)
-                  void store.openTerminal(ref, worktreeTitle(store, ref))
-                })}
-              />
+                    ]
+                    items.push(...muteItems(store, t, at.hostId, 'worktree', at.worktreeId))
+                    if (!wt.isMain) items.push({ label: t('wt.remove'), danger: true, run: () => setRemoving(at) })
+                    setCtx({ items, x, y, keyboard: !!keyboard })
+                  }}
+                  onOpenTerminal={opening((hostId: string, terminalId: string, title: string) => {
+                    selectTarget(worktreeOf(store.get(), hostId, terminalId))
+                    store.attachTerminal(hostId, terminalId, title)
+                  })}
+                  onNewTerminal={opening((ref: WorktreeRef) => {
+                    store.selectWorktree(ref)
+                    void store.openTerminal(ref, worktreeTitle(store, ref))
+                  })}
+                />
+              </SessionMenu.Provider>
             </Channels>
           ) : leftTab === 'connections' ? (
             <ConnectionsPanel

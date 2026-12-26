@@ -1,7 +1,7 @@
 import type { MailService } from '../mail/mail.js'
 import type { SceneService } from '../scenes/scenes.js'
 import type { IncomingMessage } from 'node:http'
-import type { EventEmitter } from 'node:events'
+import type { Alerter } from '../remote/alerts.js'
 import { type HeldFiles } from '../agents/agent-files.js'
 import type { AgentRelay } from '../agents/agent-relay.js'
 import type { AgentStatusWatcher } from '../agents/agent-status.js'
@@ -52,7 +52,7 @@ export type WsOptions = {
   /** Device pane. When present, /api/v1/device-ws is accepted too. */
   devices?: DeviceService
   /** The alerter ('alert' events). Passed to the screen as is. */
-  alerts?: EventEmitter
+  alerts?: Alerter
   /** Browser tabs and spaces. Devices are sent only the spaces. */
   browser?: BrowserService
   /** App control cards and permissions. */

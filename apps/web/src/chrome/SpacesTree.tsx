@@ -1,3 +1,4 @@
+import { Unread, useSessionMenu } from './Attention.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { PromptCacheTimer } from './PromptCacheTimer.js'
 import { ProjectMark } from '../chrome/ProjectMark.js'
@@ -11,7 +12,7 @@ import { ChevronDown, DefaultBranchIcon, PlusIcon, StarIcon, TerminalIcon, Workt
 import type { RepoAt } from '../worktree/NewWorktreeDialog.js'
 import type { WorktreeAt } from '../worktree/RemoveWorktreeDialog.js'
 import { useLongPress } from '../theme/long-press.js'
-import { SpaceButton, spaceOpener, STATUS_BADGE } from './AgentsPanel.js'
+import { AgentBadge, SpaceButton, spaceOpener } from './AgentsPanel.js'
 import { Guides, navRow, treeKeyDown, under, useClosedRows, type Guide } from './tree-parts.js'
 import { workspaceList, revealKeys, type SortOrder } from './workspace-list.js'
 import { SearchIcon, PickIcon } from '../theme/icons.js'
@@ -731,29 +732,6 @@ function StatusDot({ status }: { status: AgentStatus }) {
   )
 }
 
-/** 진행 중이거나 답이 필요한 에이전트만 배지를 단다. 쉬는 세션은 조용히 둔다. */
-function AgentBadge({ s }: { s: AgentSummary | undefined }) {
-  const { t } = useI18n()
-  if (s?.status !== 'attention' && s?.status !== 'working') return null
-  const badge = STATUS_BADGE[s.status]
-  return (
-    <span
-      style={{
-        flex: 'none',
-        padding: '1px 6px',
-        borderRadius: 4,
-        fontSize: 10.5,
-        fontWeight: 600,
-        lineHeight: '15px',
-        background: badge.bg,
-        color: badge.fg,
-      }}
-    >
-      {t(`agent.status.${s.status}`)}
-    </span>
-  )
-}
-
 const agentTip = (s: AgentSummary) => (s.lastMessage ? `${s.title}\n${s.lastMessage}` : s.title)
 
 function AgentRow(p: { s: AgentSummary; level: number; guide: Guide; onOpen(): void; onSpace?: () => void }) {
@@ -763,6 +741,7 @@ function AgentRow(p: { s: AgentSummary; level: number; guide: Guide; onOpen(): v
       <Guides {...p.guide} />
       <button
         {...navRow(p.level)}
+        {...useSessionMenu(s)}
         title={agentTip(s)}
         onClick={p.onOpen}
         style={{
@@ -791,6 +770,7 @@ function AgentRow(p: { s: AgentSummary; level: number; guide: Guide; onOpen(): v
           {s.title}
         </span>
         <PromptCacheTimer sessions={[s]} />
+        <Unread s={s} />
         <AgentBadge s={s} />
       </button>
       {p.onSpace && <SpaceButton onClick={p.onSpace} style={{ marginTop: 0 }} />}
@@ -812,6 +792,7 @@ function TerminalRow(p: {
       className="row"
       data-kind="terminal"
       {...navRow(p.level)}
+      {...useSessionMenu(p.agent)}
       data-terminal-id={term.id}
       data-ended={term.ended}
       title={term.ended ? t('term.endedTip') : p.agent && agentTip(p.agent)}
@@ -848,6 +829,7 @@ function TerminalRow(p: {
         {term.title}
       </span>
       {p.agent && !term.ended && <PromptCacheTimer sessions={[p.agent]} />}
+      <Unread s={p.agent} />
       <AgentBadge s={p.agent} />
     </button>
   )

@@ -106,8 +106,13 @@ export class PushService {
   }
 
   /** Sends to every subscription (or only the `only` device). A slow device does not hold up the others. */
-  async send(alert: Alert, opts: { only?: string; timeoutMs?: number } = {}): Promise<void> {
-    const targets = [...this.subs.values()].filter((s) => !opts.only || s.deviceId === opts.only)
+  async send(
+    alert: Alert,
+    opts: { only?: string; timeoutMs?: number; accept?: (device: string) => boolean } = {},
+  ): Promise<void> {
+    const targets = [...this.subs.values()].filter(
+      (s) => (!opts.only || s.deviceId === opts.only) && (!opts.accept || opts.accept(s.deviceId)),
+    )
     const timeoutMs = opts.timeoutMs ?? 10_000
     await Promise.all(targets.map((s) => (isApp(s) ? this.app(s, alert, timeoutMs) : this.one(s, alert, timeoutMs))))
   }

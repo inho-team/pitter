@@ -1,3 +1,4 @@
+import { Unread } from './Attention.js'
 import { botIcon, memberLabel } from '@pitter/protocol'
 import { PromptCacheTimer } from './PromptCacheTimer.js'
 import {
@@ -345,6 +346,7 @@ function MemberRow(p: {
                 ★
               </span>
             )}
+            <Unread s={session} />
             {session && <PromptCacheTimer sessions={[session]} />}
             <span
               style={{
@@ -408,5 +410,27 @@ export function SpaceButton({ onClick, style }: { onClick(): void; style?: CSSPr
     >
       <GlobeIcon size={14} />
     </button>
+  )
+}
+
+export function AgentBadge({ s }: { s: AgentSummary | undefined }) {
+  const { t } = useI18n()
+  if (s?.status !== 'attention' && s?.status !== 'working') return null
+  const badge = STATUS_BADGE[s.status]
+  return (
+    <span
+      style={{
+        flex: 'none',
+        padding: '1px 6px',
+        borderRadius: 4,
+        fontSize: 10.5,
+        fontWeight: 600,
+        lineHeight: '15px',
+        background: badge.bg,
+        color: badge.fg,
+      }}
+    >
+      {t(`agent.status.${s.status}`)}
+    </span>
   )
 }

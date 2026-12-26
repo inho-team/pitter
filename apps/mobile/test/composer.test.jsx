@@ -288,3 +288,19 @@ test('a new chat mounts immediately and closes the press gate on pending questio
   expect(live.say).not.toHaveBeenCalled()
   expect(input(field).value).toBe('in progress')
 })
+
+test('session detail sends mute changes for the visible session', async () => {
+  connection.lists = { ...EMPTY, sessions: { host: [{ ...session, title: 'Chat', agent: 'claude', status: 'idle' }] } }
+  await render(<Session />)
+  expect(live.post).toHaveBeenCalledWith({ v: 1, type: 'screen.viewing', ...session, on: true })
+  await click('mute.session')
+  await click('mute.hour')
+  expect(live.post).toHaveBeenCalledWith({
+    v: 1,
+    type: 'attention.mute',
+    hostId: 'host',
+    scope: 'session',
+    id: 'session',
+    duration: 'hour',
+  })
+})
