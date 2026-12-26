@@ -85,8 +85,7 @@ export type Live = {
   run: WorkflowRun
   /** A copy of the graph at the start. This run uses it to the end even if the graph is edited meanwhile. */
   wf: Workflow
-  visits: number
-  loops: Map<string, number>
+  visits: Map<string, number>
   active: Map<string, Active>
   pending: Set<string>
   followups?: Followups
@@ -95,11 +94,11 @@ export type Live = {
   /** The session opened for each member in this run. Later steps are sent to it. */
   chats: Map<string, SessionBinding>
   done: boolean
-  /** Nesting depth of complete. Only the outermost call checks whether the run is finished. */
-  nest: number
+  /** Suspended edge traversals, newest first to resume. */
+  traversals: Generator<string>[]
 }
 
-export const MAX_VISITS = 100
+export const MAX_VISITS_PER_NODE = 100
 /** Maximum length of a chain in which ticket events from one workflow wake another. */
 export const MAX_CHAIN = 2
 export const BRANCHING = new Set(['human.check', 'human.ask', 'flow.condition', 'flow.loop'])

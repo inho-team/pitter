@@ -1,6 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test } from 'vitest'
 import { run } from '../src/run.js'
 import type { Exec } from '../src/tools.js'
 import { rig, toolFiles, toolFolder, toolRow, toolSource } from './helpers.js'
@@ -150,22 +152,144 @@ test('run gives the reason when the program is missing or time runs out', async 
   expect(slow.err()).toContain('stopped because it did not finish within 3 seconds')
 })
 
-test('starts a real program and passes on arguments and the exit code', async () => {
+async function expectExited(path: string) {
+  const pid = Number(readFileSync(path, 'utf8'))
+  await expect
+    .poll(() => {
+      try {
+        process.kill(pid, 0)
+        return true
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
+        return false
+      }
+    })
+    .toBe(false)
+}
+
+function signalListeners() {
+  return (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((signal) => process.listeners(signal))
+}
+
+async function realTool(main: string) {
   const files = {
     'tool.json': JSON.stringify({ name: 'pr-summary', description: 'Test', run: ['node', 'main.mjs'] }),
-    'main.mjs':
-      "import { writeFileSync } from 'node:fs'\nwriteFileSync(process.argv[2], process.env.PITTER_TOOL_NAME + ':' + process.cwd())\nprocess.exit(4)\n",
+    'main.mjs': main,
   }
   const { createHash } = await import('node:crypto')
   const { toolCanonical } = await import('@pitter/protocol')
   const hash = createHash('sha256').update(toolCanonical(files)).digest('hex')
-  const r = rig({ me: 's1', reply: { name: 'pr-summary', n: 1, hash, run: ['node', 'main.mjs'], files } })
+  const reply = { name: 'pr-summary', n: 1, hash, run: ['node', 'main.mjs'], files }
+  const r = rig({ me: 's1', reply })
+  onTestFinished(() => rmSync(r.dir, { recursive: true, force: true }))
   const io = { ...r.io, cwd: r.dir, env: { ...r.io.env, PATH: process.env.PATH } }
   delete (io as { exec?: unknown }).exec
-  const out = join(r.dir, 'out.txt')
+  return { ...r, io, reply }
+}
+
+test('starts a real program and passes on arguments and the exit code', async () => {
+  const { dir, io } = await realTool(
+    "import { writeFileSync } from 'node:fs'\nwriteFileSync(process.argv[2], process.env.PITTER_TOOL_NAME + ':' + process.cwd())\nprocess.exit(4)\n",
+  )
+  const out = join(dir, 'out.txt')
   expect(await run(['tool', 'run', 'pr-summary', '--', out], io)).toBe(4)
   expect(readFileSync(out, 'utf8')).toMatch(/^pr-summary:.*krill cli-/)
 })
+
+test('a missing executable still reports a spawn error and removes signal listeners', async () => {
+  const r = await realTool('process.exit(0)')
+  r.io.env.PATH = r.dir
+  const listeners = signalListeners()
+  expect(await run(['tool', 'run', 'pr-summary'], r.io)).toBe(1)
+  expect(r.err()).toContain('this device does not have the program node')
+  expect(signalListeners()).toEqual(listeners)
+})
+
+test.skipIf(process.platform === 'win32')('a tool that exits on TERM finishes without waiting for KILL', async () => {
+  const r = await realTool(`
+    process.on('SIGTERM', () => process.exit(0))
+    setTimeout(() => process.exit(9), 6000)
+  `)
+  const listeners = signalListeners()
+  const start = Date.now()
+  expect(await run(['tool', 'run', 'pr-summary', '--timeout', '1'], r.io)).toBe(1)
+  expect(r.err()).toContain('stopped because it did not finish')
+  expect(Date.now() - start).toBeLessThan(2800)
+  expect(signalListeners()).toEqual(listeners)
+})
+
+test.skipIf(process.platform === 'win32').each([
+  ['SIGTERM', 143],
+  ['SIGHUP', 129],
+  ['SIGINT', 130],
+] as const)(
+  'the CLI forwards %s to the tool group and preserves the signal exit code',
+  async (signal, code) => {
+    const r = await realTool(`
+      import { spawn } from 'node:child_process'
+      import { writeFileSync } from 'node:fs'
+      const role = process.argv[2] || 'leader'
+      process.on('${signal}', () => {
+        writeFileSync(role + '.signal', String(process.pid))
+        process.exit(0)
+      })
+      setTimeout(() => process.exit(9), 4000)
+      if (role === 'leader') spawn(process.execPath, [process.argv[1], 'child'])
+      else writeFileSync('ready', '')
+    `)
+    // Run the actual entry point with a local reply and a private working directory.
+    const script = `
+      import { deepStrictEqual } from 'node:assert'
+      const signals = ['SIGINT', 'SIGTERM', 'SIGHUP']
+      const listeners = () => signals.map(s => process.listeners(s))
+      const before = listeners()
+      globalThis.fetch = async () => Response.json(${JSON.stringify(r.reply)})
+      process.chdir(process.env.PITTER_USER_DATA)
+      process.argv = [process.execPath, 'pitter', 'tool', 'run', 'pr-summary']
+      await import('./src/main.ts')
+      deepStrictEqual(listeners(), before)
+    `
+    const cli = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
+      cwd: new URL('../', import.meta.url),
+      env: r.io.env,
+      stdio: 'inherit',
+    })
+    const exit = once(cli, 'exit')
+    await expect.poll(() => existsSync(join(r.dir, 'ready')), { timeout: 5000 }).toBe(true)
+    expect(cli.kill(signal)).toBe(true)
+    expect(await exit).toEqual([code, null])
+    for (const role of ['leader', 'child']) {
+      await expectExited(join(r.dir, role + '.signal'))
+    }
+  },
+  10000,
+)
+
+test.skipIf(process.platform === 'win32').each(['ignore', 'exit'])(
+  'timeout stops a stubborn descendant when the tool handles TERM with %s',
+  async (mode) => {
+    const r = await realTool(`
+      import { spawn } from 'node:child_process'
+      import { writeFileSync } from 'node:fs'
+      const role = process.argv[2]
+      process.on('SIGTERM', () => {
+        writeFileSync(role + '.term', String(process.pid))
+        if (role === 'exit') process.exit(0)
+      })
+      // Bound both processes even if the executor fails to kill them.
+      setTimeout(() => process.exit(9), 6000)
+      if (role !== 'child') spawn(process.execPath, [process.argv[1], 'child'])
+    `)
+    const start = Date.now()
+    expect(await run(['tool', 'run', 'pr-summary', '--timeout', '1', '--', mode], r.io)).toBe(1)
+    expect(r.err()).toContain('stopped because it did not finish within 1 seconds')
+    expect(Date.now() - start).toBeLessThan(5500)
+    for (const role of [mode, 'child']) {
+      await expectExited(join(r.dir, role + '.term'))
+    }
+  },
+  9000,
+)
 
 test('pull writes the latest version and does not overwrite a folder that is not empty', async () => {
   const r = rig({ me: 's1' })

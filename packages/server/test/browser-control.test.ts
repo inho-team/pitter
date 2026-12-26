@@ -255,6 +255,57 @@ test('only pages of a space that was taken over can be moved from the screen', a
   expect(() => browser.back(page)).toThrow(code('page_closed'))
 })
 
+test('keeping a space during a pending login copy prevents a late handback', async () => {
+  const { agents, id, view, fake } = await rig()
+  await agents.take(id)
+  const saved = Promise.withResolvers<number>()
+  fake.host.copyLogin = () => saved.promise
+  const back = agents.giveBack(id, 'example.com')
+  await agents.keep(id)
+  saved.resolve(1)
+  await back
+  expect(view()).toMatchObject({ state: 'user', kept: true })
+  expect(fake.calls).not.toContain(`control ${id} agent`)
+})
+
+test('kept spaces release their slots, while a temporary takeover still counts toward the awake limit', async () => {
+  const { agents, browser, id } = await rig()
+  const create = () => agents.create({ name: 'Work', me: 's1' }).id
+  const open = (space: string) => browser.openPage(space, 'example.com')
+  await agents.keep(id)
+  for (let i = 0; i < 3; i++) {
+    const space = create()
+    open(space)
+    await agents.keep(space)
+  }
+  const taken = create()
+  open(taken)
+  await agents.take(taken)
+  for (let i = 0; i < 3; i++) open(create())
+  const next = create()
+  expect(() => open(next)).toThrow(/4 agent spaces.*awake/)
+  await agents.keep(taken)
+  expect(open(next).id).toBe(`${next}-p1`)
+})
+
+test('only kept pages can nap on takeover and reopen in their own session even at the agent limit', async () => {
+  const { agents, browser, id, fake, view } = await rig()
+  const page = `${id}-p1`
+  await agents.take(id)
+  fake.events.napped(page)
+  expect(view().pages[0]!.sleeping).toBeUndefined()
+  await agents.keep(id)
+  fake.events.napped(page)
+  expect(view().pages[0]!.sleeping).toBe(true)
+  for (let i = 0; i < 4; i++) browser.openPage(agents.create({ name: 'Work' }).id, 'example.com')
+  browser.reload(page)
+  expect(fake.calls).toContain(`open ${page} agent https://app.example.com/login`)
+  expect(view().pages[0]!.sleeping).toBeUndefined()
+  fake.events.napped(page)
+  await agents.finish(id)
+  expect(fake.calls).toContain(`close ${page}`)
+})
+
 test("finishing while keeping the pages makes them the user's, and the agent can no longer use them", async () => {
   const { agents, id, view } = await rig()
   await agents.keep(id)
