@@ -121,7 +121,7 @@ jobs:
       # 화면이 그대로인지 보는 시험의 기준값은 Pretendard로 그린 것이다.
       - run: brew install --cask font-pretendard
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
