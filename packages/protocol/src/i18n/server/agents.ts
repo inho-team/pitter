@@ -88,7 +88,6 @@ export const agents: Row[] = [
   ],
   ['This run has already ended. Run the script again.', '이 실행은 이미 끝났다. 스크립트를 다시 실행한다.'],
   ['This space is being controlled from another screen: {0}', '다른 화면에서 조작 중인 공간이다: {0}'],
-  ['The agent has already finished its work in this space.', '에이전트가 이미 일을 끝낸 공간이다.'],
   ['That is not the site of a page open now: {0}', '지금 열린 페이지의 사이트가 아니다: {0}'],
   ['This request has already ended or changed.', '이미 끝났거나 바뀐 요청이다.'],
   ['This page is not being controlled: {0}', '조작 중인 페이지가 아니다: {0}'],
@@ -136,8 +135,8 @@ export const agents: Row[] = [
   ['An address is required.', '주소가 필요하다.'],
   // browser/browser-page.ts
   [
-    'Up to {0} agent spaces can be used. Open one after another space ends.',
-    '에이전트 공간은 {0}개까지 쓸 수 있다. 다른 공간이 끝난 뒤 연다.',
+    'Up to {0} agent spaces can be awake at once. Finish one or wait for an idle space to sleep.',
+    '에이전트 공간은 동시에 {0}개까지 활성화할 수 있습니다. 한 곳에서 작업을 끝내거나 사용하지 않는 공간이 휴면 상태가 될 때까지 기다리세요.',
   ],
   // browser/browser-pick.ts
   ['Elements cannot be picked on this page: {0}', '고를 수 있는 페이지가 아니다: {0}'],

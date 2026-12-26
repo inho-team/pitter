@@ -76,13 +76,17 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
   /** There is typed text, a submitted form, a question waiting for an answer, or an address to continue to. */
   const unfinished = (p: Page) => p.dirty === true || p.post === true || p.ask !== undefined || p.next !== undefined
 
+  // Temporary takeovers still belong to the agent. Remote users can be watching an unplaced page.
+  const canRest = (p: Page) =>
+    p.owner === 'user' || (host().taken.has(p.spaceId) && state.events?.kept(p.spaceId) === true)
+
   /** Whether unloading the tab would lose something. false only when it certainly would not. */
   const inUse = async (p: Page): Promise<boolean> => {
     const wc = p.view.webContents
     const now = () =>
       host().pages.get(p.id) !== p ||
       wc.isDestroyed() ||
-      p.owner !== 'user' ||
+      !canRest(p) ||
       host().seen(p) ||
       unfinished(p) ||
       state.events?.linked(p.id) === true ||
@@ -111,8 +115,8 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
       if (p.dirty || p.placed) p.hidden = 0
       return
     }
-    await host().note(p, CLOSE_READ_MS)
-    if (host().pages.get(p.id) !== p || p.placed) return
+    if (p.owner === 'user') await host().note(p, CLOSE_READ_MS)
+    if (host().pages.get(p.id) !== p || host().seen(p) || !canRest(p)) return
     sleep(p)
   }
   /** Destroys the page and keeps only its back and forward history. */
@@ -127,8 +131,8 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
   const tick = async (minutes = 1): Promise<void> => {
     const hidden = new Map<string, number>()
     for (const p of host().pages.values()) {
-      p.hidden = host().seen(p) ? 0 : p.hidden + minutes
-      if (p.owner === 'user' && !host().seen(p)) hidden.set(p.id, p.hidden)
+      p.hidden = canRest(p) && !host().seen(p) ? p.hidden + minutes : 0
+      if (p.hidden) hidden.set(p.id, p.hidden)
     }
     const due = dueToRest(hidden, state.events?.restHours() ?? 0, critical())
     await Promise.all(due.map((id) => nap(host().pages.get(id)!)))
@@ -180,7 +184,8 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
     const p = host().add({ id: pageId, spaceId, owner, jar })
     // Do not load an empty new tab. A late about:blank would overwrite the address just typed and also stay in the back history.
     if (owner === 'user' && url === 'about:blank') return state.events?.state(pageId, { loading: false })
-    if (owner === 'user') return go(p, url)
+    // Restore a kept page directly. The agent's blank-page bootstrap clears navigation history.
+    if (owner === 'user' || host().naps.has(pageId)) return go(p, url)
     // A page that has never opened a document does not answer CDP commands (stage 2 test). Show a blank page first so it is not
     // tied up by an address whose server does not answer. Failure is reported through did-fail-load.
     p.ready = p.view.webContents.loadURL('about:blank').catch(() => {})

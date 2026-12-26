@@ -1,6 +1,6 @@
 import { type Ticket, type Workflow, type WorkflowNode, type WorkflowRun } from '@pitter/protocol'
 import { Followups } from '../workflow-followups.js'
-import { type EngineOptions, type Live, MAX_VISITS, BRANCHING } from './types.js'
+import { type EngineOptions, type Live, BRANCHING } from './types.js'
 
 export abstract class RunState {
   protected abstract options(n: WorkflowNode): string[]
@@ -47,12 +47,11 @@ export abstract class RunState {
       wf: structuredClone(wf),
       ...(brief ? { brief } : {}),
       ...(wf.followUps !== false && !wf.id.startsWith('calendar:') ? { followups: new Followups(wf) } : {}),
-      visits: 0,
-      loops: new Map(),
+      visits: new Map(),
       active: new Map(),
       pending: new Set(),
       done: false,
-      nest: 0,
+      traversals: [],
       chats: new Map(),
     }
     this.lives.set(run.id, l)
@@ -77,17 +76,23 @@ export abstract class RunState {
   /** A node finished: follow the edges that match the result. */
   protected complete(l: Live, id: string, outcome?: string): void {
     if (l.done) return
-    l.nest++
+    // Preserve depth-first branch order without growing the JS call stack on synchronous cycles.
+    const stack = l.traversals
+    stack.push(this.follow(l, id, outcome))
+    if (stack.length > 1) return
     try {
-      this.follow(l, id, outcome)
+      while (stack.length && !l.done) {
+        const next = stack.at(-1)!.next()
+        if (next.done) stack.pop()
+        else this.enter(l, next.value)
+      }
     } finally {
-      l.nest--
+      stack.length = 0
     }
-    // Even if one branch finishes first within the same call, check for the end only after all the other branches have been entered.
-    if (l.nest === 0) this.finishIfIdle(l)
+    this.finishIfIdle(l)
   }
 
-  protected follow(l: Live, id: string, outcome?: string): void {
+  private *follow(l: Live, id: string, outcome?: string): Generator<string> {
     l.active.delete(id)
     l.run.steps[id] = 'done'
     const node = this.node(l, id)
@@ -96,16 +101,10 @@ export abstract class RunState {
       BRANCHING.has(node.kind) && outcome !== undefined
         ? outs.filter((e) => (e.label ?? this.firstOutcome(node)).toLowerCase() === outcome.toLowerCase())
         : outs
-    for (const e of next) {
-      this.enter(l, e.to)
-      if (l.done) return
-    }
+    for (const e of next) yield e.to
+    // A child branch may already have resumed a pending join from this snapshot.
     for (const p of Array.from(l.pending)) {
-      if (l.done) return
-      if (l.pending.has(p) && !this.blocked(l, p)) {
-        l.pending.delete(p)
-        this.execute(l, this.node(l, p))
-      }
+      if (l.pending.has(p)) yield p
     }
   }
 
@@ -136,8 +135,6 @@ export abstract class RunState {
 
   protected enter(l: Live, id: string): void {
     if (l.done) return
-    if (++l.visits > MAX_VISITS)
-      return this.fail(l, id, `A node was visited more than ${MAX_VISITS} times (endless loop)`)
     if (this.blocked(l, id)) {
       l.pending.add(id)
       return

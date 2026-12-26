@@ -15,13 +15,13 @@ tiny-skia.workspace = true
 image.workspace = true
 vengine-image = { path = "../../vengine-image" }
 vengine-footage = { path = "../vengine-footage", optional = true }
-tiff = "0.9"
+tiff = "0.11"
 polylabel = "3.3"
 geo-types = "0.7"
 
 [dev-dependencies]
 tempfile.workspace = true
-tiff = "0.9"
+tiff = "0.11"
 hound.workspace = true
 
 [lints]

@@ -91,15 +91,23 @@ function retitleDoc(next: BrowserPage, doc: NonNullable<BrowserPage['doc']>, url
   if (!next.title || next.title.startsWith(`${DOC_SCHEME}:`)) next.title = path.split('/').at(-1)!
 }
 
+export function checkLimit(space: Space, all: Iterable<Space>, kept: (id: string) => boolean): void {
+  const max = MAX_PAGES[space.owner]
+  if (space.pages.size >= max)
+    throw new BrowserError('limit_reached', `Up to ${max} pages can be open in one space. Close ones you do not use.`)
+  checkAwake(space, all, kept)
+}
+
 /** Checks whether an idle space may be woken. An error beyond the limit. */
-export function checkAwake(space: Space, all: Iterable<Space>): void {
+export function checkAwake(space: Space, all: Iterable<Space>, kept: (id: string) => boolean): void {
   const awake = (s: Space) => [...s.pages.values()].some((p) => !p.sleeping)
-  if (space.owner === 'user' || awake(space)) return
-  const busy = [...all].filter((s) => s.owner === 'agent' && awake(s)).length
+  const counts = (s: Space) => s.owner === 'agent' && !kept(s.id)
+  if (!counts(space) || awake(space)) return
+  const busy = [...all].filter((s) => counts(s) && awake(s)).length
   if (busy >= MAX_AGENT_SPACES)
     throw new BrowserError(
       'limit_reached',
-      `Up to ${MAX_AGENT_SPACES} agent spaces can be used. Open one after another space ends.`,
+      `Up to ${MAX_AGENT_SPACES} agent spaces can be awake at once. Finish one or wait for an idle space to sleep.`,
     )
 }
 

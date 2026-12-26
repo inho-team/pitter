@@ -140,7 +140,9 @@ export interface BrowserHostEvents {
   docStarted(pageId: string): void
   /** The page of a new window exists and can be attached over CDP. Reported for both my pages and agent pages. */
   opened(pageId: string): void
-  /** My page that had not been viewed for long was unloaded from memory. When it is opened again, its back and forward history is restored too. */
+  /** The agent permanently handed this space over to the user. */
+  kept(spaceId: string): boolean
+  /** A page that had not been viewed for long was unloaded from memory. When it is opened again, its back and forward history is restored too. */
   napped(pageId: string): void
   /** Time until a tab that is not viewed is unloaded. 0 means never. */
   restHours(): number

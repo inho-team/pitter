@@ -27,7 +27,7 @@ vengine-flow = { path = "../scenes/vengine-flow" }
 vengine-panels = { path = "../scenes/vengine-panels" }
 vengine-footage = { path = "../scenes/vengine-footage", optional = true }
 sha2 = "0.10"
-lz4_flex = { version = "0.13", default-features = false, features = ["std", "safe-encode", "safe-decode"] }
+lz4_flex = { version = "0.14", default-features = false, features = ["std", "safe-encode", "safe-decode"] }
 serde.workspace = true
 serde_json.workspace = true
 tiny-skia.workspace = true

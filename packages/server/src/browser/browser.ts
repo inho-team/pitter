@@ -18,6 +18,7 @@ import { BrowserHistory } from './browser-history.js'
 import type { PagePatch, BrowserHostEvents } from './browser-host.js'
 import {
   checkAwake,
+  checkLimit,
   savedTabs,
   MAX_PAGES,
   moved,
@@ -48,6 +49,8 @@ export class BrowserService extends BrowserSettings {
   private readonly docs: BrowserDocs
   /** Turns an agent space into the shape shown on screen. Set by BrowserAgents. */
   views: () => BrowserSpaceView[] = () => []
+  /** Kept spaces retain their isolated session but follow the user's memory policy. */
+  kept: BrowserHostEvents['kept'] = () => false
   /** Answers an agent page's permission request. Set by BrowserAgents. */
   permission: BrowserHostEvents['permission'] = async () => undefined
   private login: BrowserLoginState | undefined
@@ -92,12 +95,15 @@ export class BrowserService extends BrowserSettings {
         this.changed(this.me)
       },
       opened: (id) => void this.emit(this.me.pages.has(id) ? 'mineOpened' : 'agentOpened', id),
+      kept: (id) => this.kept(id),
       napped: (id) => {
-        const page = this.me.pages.get(id)
-        if (!page) return
+        const space = this.spaceOf(id)
+        if (!space || (space !== this.me && !this.kept(space.id))) return
+        const page = space.pages.get(id)!
         const { devtools: _, audible: _a, ...rest } = page
-        this.me.pages.set(id, { ...rest, loading: false, sleeping: true })
-        this.changed(this.me)
+        space.pages.set(id, { ...rest, loading: false, sleeping: true })
+        if (space !== this.me) this.emit('agentClosed', id)
+        this.changed(space)
       },
       restHours: () => {
         const m = opts.memoryPolicy?.()
@@ -123,7 +129,7 @@ export class BrowserService extends BrowserSettings {
       console: (id, m) => void (this.me.pages.has(id) && this.emit('console', id, m)),
       openTab: ({ profile, url, background }) => {
         const inside = /^chrome-extension:\/\/[a-p]{32}\//.test(url)
-        this.checkLimit(this.me)
+        checkLimit(this.me, this.spaces.values(), this.kept)
         const page = this.add(this.me, {
           ...this.inProfile(profile),
           url: inside ? url : this.address(url),
@@ -224,7 +230,7 @@ export class BrowserService extends BrowserSettings {
   /** Previews a worktree file in a new tab. */
   openDoc(doc: BrowserDocOpen): BrowserPage {
     const host = this.host()
-    this.checkLimit(this.me)
+    checkLimit(this.me, this.spaces.values(), this.kept)
     const page = this.addDoc(doc, { loading: true })
     host.open(opening(this.me, page))
     return this.me.pages.get(page.id) ?? page
@@ -419,7 +425,7 @@ export class BrowserService extends BrowserSettings {
   /** Opens unloaded pages again, blank. */
   wakePage(spaceId: string, pageId: string): void {
     const space = this.agentSpace(spaceId)
-    checkAwake(space, this.spaces.values())
+    checkAwake(space, this.spaces.values(), this.kept)
     this.wake(space, space.pages.get(pageId)!)
   }
 
@@ -451,7 +457,7 @@ export class BrowserService extends BrowserSettings {
   async closeSpace(spaceId: string): Promise<void> {
     const space = this.agentSpace(spaceId)
     this.spaces.delete(spaceId)
-    for (const [id, page] of space.pages) if (!page.sleeping) this.host().close(id)
+    for (const id of space.pages.keys()) this.host().close(id)
     this.refresh()
     await this.host().dropSpace(spaceId)
   }
@@ -495,18 +501,11 @@ export class BrowserService extends BrowserSettings {
   private openIn(space: Space, address: string, from: Partial<BrowserPage> = {}): BrowserPage {
     const host = this.host()
     const url = this.address(address, !!from.via)
-    this.checkLimit(space)
+    checkLimit(space, this.spaces.values(), this.kept)
     const page = this.add(space, { ...from, url, loading: true })
     host.open(opening(space, page))
     if (space === this.me) this.emit('mineOpened', page.id)
     return space.pages.get(page.id) ?? page
-  }
-
-  private checkLimit(space: Space): void {
-    const max = MAX_PAGES[space.owner]
-    if (space.pages.size >= max)
-      throw new BrowserError('limit_reached', `Up to ${max} pages can be open in one space. Close ones you do not use.`)
-    checkAwake(space, this.spaces.values())
   }
 
   private add(space: Space, init: Pick<BrowserPage, 'url' | 'loading'> & Partial<BrowserPage>): BrowserPage {
@@ -524,7 +523,7 @@ export class BrowserService extends BrowserSettings {
     if (page.view) void this.host().act(page.id, { do: 'view', id: page.view })
     if (page.muted) void this.host().act(page.id, { do: 'mute', on: true })
     this.changed(space)
-    if (space === this.me) this.emit('mineWoken', page.id)
+    if (space.control === 'user') this.emit(space === this.me ? 'mineWoken' : 'agentOpened', page.id)
   }
 
   private remove(space: Space, pageId: string): void {
@@ -562,7 +561,7 @@ export class BrowserService extends BrowserSettings {
       // A blob is a document made by the opening page (receipts, PDFs). Its content belongs to that site, so open it as is.
       const { profile, via } = space.pages.get(openerId)!
       const url = /^blob:https?:/.test(raw) ? raw : this.address(raw || 'about:blank', !!via)
-      this.checkLimit(space)
+      checkLimit(space, this.spaces.values(), this.kept)
       const { id } = this.add(space, {
         url,
         loading: true,
