@@ -64,7 +64,7 @@
   padding: 4px;
   border: 1px solid var(--line3);
   border-radius: 8px;
-  z-index: 4;
+  z-index: var(--z-control);
 }
 .tool-strip [role='menu'] button {
   display: flex;
@@ -140,7 +140,7 @@
   border: 1px solid var(--line3);
   padding: 4px;
   border-radius: 8px;
-  z-index: 5;
+  z-index: var(--z-control);
   box-shadow: 0 8px 20px #0003;
 }
 .sort-workspaces [role='menu'] button {
@@ -237,7 +237,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  z-index: 90;
+  z-index: var(--z-popover);
   background: rgb(0 0 0/0.2);
   -webkit-app-region: no-drag;
 }

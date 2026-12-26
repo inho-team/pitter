@@ -1,7 +1,8 @@
 import { Select } from '../theme/pick.js'
 import { ShortcutFile } from './ShortcutFile.js'
 import { useState } from 'react'
-import { translator, useI18n } from '../i18n/index.js'
+import { useSearchTranslation } from './use-search-translation.js'
+import { useI18n } from '../i18n/index.js'
 import {
   actions,
   actionLabel,
@@ -54,11 +55,11 @@ function group(key: Action) {
 
 export function ShortcutEditor({ local }: { local: boolean }) {
   const { t, lang } = useI18n()
-  const other = translator(lang === 'ko' ? 'en' : 'ko')
   const bindings = useBindings()
   const [record, setRecord] = useState<{ key: Action; index: number }>()
   const [error, setError] = useState('')
   const [query, search] = useState('')
+  const other = useSearchTranslation(lang, query)
   const [filter, filterBy] = useState<(typeof filters)[number]>('keyAll')
   const base = defaults(navigator.platform.startsWith('Mac'))
   function cancel() {

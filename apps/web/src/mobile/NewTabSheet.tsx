@@ -1,3 +1,4 @@
+import { layers, type Layer } from '../theme/layers.js'
 import { CreateRows } from '../settings/MenuEditor.js'
 import type { AgentSummary } from '@pitter/protocol'
 import type { ReactNode } from 'react'
@@ -114,13 +115,13 @@ export function Sheet({
   title,
   onClose,
   children,
-  zIndex = 30,
+  zIndex = layers.overlay,
 }: {
   title: string
   onClose(): void
   children: ReactNode
-  /** For raising it above the full-screen board (z 35). */
-  zIndex?: number
+  /** For raising it above the full-screen board. */
+  zIndex?: Layer
 }) {
   return (
     <div

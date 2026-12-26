@@ -3,7 +3,7 @@ import { diffEncodingOptions } from '@pitter/protocol'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { canPreview, type FileContent, type GitDiff } from '@pitter/protocol'
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Markdown } from '../agent/Markdown.js'
+import { Markdown } from '../agent/LazyMarkdown.js'
 import { MarkdownSwitch } from './MarkdownSwitch.js'
 import { unsaved } from '../api/drafts.js'
 import { usePitter, type FileTab, type PitterStore } from '../api/store.js'
@@ -165,7 +165,7 @@ export function FileView({ store, tab, readOnly }: { store: PitterStore; tab: Fi
     overflow: 'auto',
     margin: 0,
     position: 'relative',
-    zIndex: 0,
+    isolation: 'isolate',
     padding: `${PAD}px 16px`,
     fontSize: 12.5,
     lineHeight: `${LINE}px`,
@@ -304,6 +304,7 @@ export function FileView({ store, tab, readOnly }: { store: PitterStore; tab: Fi
                 height: LINE,
                 background: 'var(--tagamber)',
                 opacity: 0.55,
+                // Keep the highlight behind text inside the isolated file view.
                 zIndex: -1,
               }}
             />

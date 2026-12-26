@@ -8,6 +8,12 @@ import { connectionIdOf, isSshHost } from './terminal-id.js'
 
 /** 닫은 탭을 기억하는 수. orca와 같다. */
 const MAX_CLOSED = 30
+
+function remember<T>(map: Map<string, T>, key: string, value: T) {
+  map.delete(key)
+  map.set(key, value)
+  if (map.size > 512) map.delete(map.keys().next().value!)
+}
 type PaneRef = Pick<Pane, 'hostId' | 'terminalId'>
 type Closed = { tab: Tab; index: number; url?: string }
 
@@ -156,7 +162,7 @@ export function createTabTools(d: Deps) {
       closed.push({ tab: saved, index, ...(url ? { url } : {}) })
       if (closed.length > MAX_CLOSED) closed.shift()
     },
-    rememberKilled: (pane: PaneRef) => killed.add(keyOf(pane)),
+    rememberKilled: (pane: PaneRef) => rememberKey(killed, keyOf(pane)),
     /** 마지막에 닫은 탭부터 되살린다. 되살릴 수 없는 것은 건너뛴다. 남은 것이 없으면 false. */
     reopenTab: async (): Promise<boolean> => {
       if (reopening) return true
@@ -208,7 +214,7 @@ export function createTabTools(d: Deps) {
     },
 
     /** 셸이 알린 현재 폴더. 칸을 나누거나 되살릴 때 그 폴더에서 연다. */
-    setCwd: (pane: PaneRef, cwd: string) => void cwds.set(keyOf(pane), cwd),
+    setCwd: (pane: PaneRef, cwd: string) => void remember(cwds, keyOf(pane), cwd),
     cwdOf: (pane: PaneRef) => cwds.get(keyOf(pane)),
 
     /** 다른 탭에서 벨이 울렸다. 그 탭을 볼 때까지 점을 보인다. */
@@ -219,7 +225,7 @@ export function createTabTools(d: Deps) {
       // 알릴지는 설정을 아는 서버가 정한다. 연달아 울려도 5초에 한 번만 보낸다.
       const now = Date.now()
       if (now - (rang.get(keyOf(pane)) ?? 0) >= 5000) {
-        rang.set(keyOf(pane), now)
+        remember(rang, keyOf(pane), now)
         d.client.send({ v: 1, type: 'terminal.bell', hostId: pane.hostId, terminalId: pane.terminalId })
       }
       if (s.bells[tab.id]) return
@@ -288,4 +294,10 @@ export function createTabTools(d: Deps) {
       if (ending && end) d.closeTerminal(ending.pane)
     },
   }
+}
+
+function rememberKey(keys: Set<string>, key: string) {
+  keys.delete(key)
+  if (keys.size >= 512) keys.delete(keys.keys().next().value!)
+  return keys.add(key)
 }

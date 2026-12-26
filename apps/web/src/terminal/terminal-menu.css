@@ -4,7 +4,8 @@
   --menu-border: rgb(255 255 255 / 9%);
   --menu-separator: rgb(255 255 255 / 10%);
   position: fixed;
-  z-index: 80;
+  /* Leave the popover layer free for link previews. */
+  z-index: calc(var(--z-popover) - 1);
   box-sizing: border-box;
   width: max-content;
   min-width: min(240px, 100vw - 12px);
@@ -83,7 +84,7 @@
 .terminal-menu .quote-menu {
   min-width: min(254px, 100vw - 12px);
   max-width: min(364px, 100vw - 12px);
-  z-index: 81;
+  z-index: var(--z-popover);
 }
 .terminal-menu .quote-menu span {
   margin: 0;

@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import {
@@ -129,7 +130,7 @@ export function BotTools(p: { memberId: string; client: BotToolsClient; members?
       <b>
         {t('tool.title')} <small>{tools.length}</small>
       </b>
-      {snap && !tools.length && <p className="ui-empty">{t('tool.empty')}</p>}
+      {snap && !tools.length && <EmptyState layout="boxed">{t('tool.empty')}</EmptyState>}
       {tools.map(row)}
       {!!others.length && (
         <>

@@ -1,3 +1,4 @@
+import { iconCache } from './icon-cache.js'
 import { withDeadline } from '../request-timeout.js'
 import { ApiFailure } from '../api-failure.js'
 import type { ApiError, DiffEncodingOptions, ServerMessage } from '@pitter/protocol'
@@ -33,6 +34,7 @@ export function createTransport(
   let retry = 0
 
   let timer: ReturnType<typeof setTimeout> | undefined
+  const icons = iconCache()
   let disposed = false
   let offline = false
   const cancelRetry = () => {
@@ -50,6 +52,7 @@ export function createTransport(
   const dispose = () => {
     if (disposed) return
     disposed = true
+    icons.dispose()
     cancelRetry()
     window.removeEventListener('offline', pause)
     window.removeEventListener('online', resume)
@@ -151,7 +154,6 @@ export function createTransport(
   const admin = <T>(path: string, init: RequestInit = {}, o: { quiet?: boolean } = {}) =>
     sendAdmin(gate, (headers) => call<T>(path, { ...init, headers }), o)
 
-  const icons = new Map<string, Promise<string | undefined>>()
   const encodingQuery = (encoding?: DiffEncodingOptions): Record<string, string> =>
     encoding
       ? {

@@ -10,10 +10,13 @@ export function cacheVersion(files: readonly string[]): string {
 }
 
 /** The service worker source written to dist/sw.js at build time. */
-export function swSource(version: string, precache: readonly string[]): string {
+export function swSource(version: string, precache: readonly string[], locales: Record<string, string[]> = {}): string {
   return `// Pitter service worker (generated at build time). Caches only the app shell and does not touch /api.
 const CACHE = ${JSON.stringify(`pitter-${version}`)}
-const PRECACHE = ${JSON.stringify(precache)}
+const SHELL = ${JSON.stringify(precache)}
+const LOCALES = ${JSON.stringify(locales)}
+const lang = new URLSearchParams(self.location.search).get('lang') === 'ko' ? 'ko' : 'en'
+const PRECACHE = [...new Set([...SHELL, ...(LOCALES[lang] || [])])]
 const route = ${route.toString()}
 
 self.addEventListener('install', (e) => {

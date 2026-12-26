@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { Gallery } from './image-gallery.js'
 import type { AgentImage, AgentVisual } from '@pitter/protocol'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -197,7 +198,7 @@ export function BigView({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 60,
+        zIndex: layers.modal,
         padding: mobile ? 0 : 24,
         background: 'rgba(0,0,0,.5)',
         color: 'var(--text)',

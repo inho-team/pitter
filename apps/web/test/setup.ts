@@ -1,3 +1,4 @@
+import { loadLanguage } from '../src/i18n/tables.js'
 import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
@@ -13,3 +14,6 @@ window.matchMedia ??= (media) =>
 // jsdom has no CSS.escape. The select uses it to find options.
 globalThis.CSS ??= {} as typeof CSS
 CSS.escape ??= (s: string) => s.replace(/[^\w-]/g, (c) => `\\${c.codePointAt(0)!.toString(16)} `)
+
+// Component tests render synchronously in either language, without running main.tsx.
+await Promise.all([loadLanguage('en'), loadLanguage('ko')])

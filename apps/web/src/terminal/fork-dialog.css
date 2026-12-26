@@ -118,7 +118,7 @@
   outline-offset: 2px;
 }
 .fork-dialog p[role='alert'] {
-  color: var(--red);
+  color: var(--redtext);
   margin-bottom: 12px;
 }
 
@@ -219,7 +219,6 @@
   min-width: 0;
   background: transparent;
   border: 0;
-  outline: 0;
   color: var(--text);
   font: inherit;
 }

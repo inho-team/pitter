@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { ProjectMark } from '../chrome/ProjectMark.js'
 import { useMemo } from 'react'
 import { usePitter, type PitterStore, type WorktreeRef } from '../api/store.js'
@@ -340,7 +341,7 @@ export function BottomTabs({ active: current, onTab }: { active: MobileTab; onTa
         left: 16,
         right: 16,
         bottom: 16,
-        zIndex: 10,
+        zIndex: layers.dropdown,
         padding: 6,
         display: 'flex',
         gap: 4,

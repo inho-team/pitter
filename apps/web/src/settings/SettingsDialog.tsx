@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { ReviewPlugin } from './plugin-suggestions.js'
 import { UsageHistory } from './UsageHistory.js'
 import { AutomationIntro } from './AutomationPanel.js'
@@ -252,7 +253,7 @@ export function SettingsDialog(props: Props & { store?: PitterStore; pluginRevie
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 45,
+        zIndex: layers.nested,
         background: 'rgba(0,0,0,.5)',
         padding: 32,
         display: 'flex',

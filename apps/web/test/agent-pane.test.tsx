@@ -53,7 +53,7 @@ async function setup(working = false, initialItems = items) {
 test('renders user bubble, assistant text, tool card, approval buttons', async () => {
   const { fake } = await setup()
   expect(screen.getByText('List the plans')).toBeTruthy()
-  expect(screen.getByText('Four plans landed.')).toBeTruthy()
+  expect(await screen.findByText('Four plans landed.')).toBeTruthy()
   expect(screen.getByText('git log v0.3.0..v0.3.1')).toBeTruthy()
   expect(screen.getByText('Done')).toBeTruthy()
   expect(screen.getByText('Run rm -rf build?')).toBeTruthy()
@@ -169,7 +169,7 @@ test('formats only answers as Markdown', async () => {
     fake.emit({ v: 1, type: 'agent.snapshot', hostId: 'h1', sessionId: 's1', items: styled, working: false })
   })
   expect(screen.getByText('**My text**')).toBeTruthy()
-  expect(screen.getByText('Answer').tagName).toBe('STRONG')
+  expect((await screen.findByText('Answer')).tagName).toBe('STRONG')
 })
 
 test('an image line still being written shows as text only after the answer ends', async () => {

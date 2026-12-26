@@ -3,7 +3,7 @@
   position: absolute;
   top: 0;
   right: 20px;
-  z-index: 2;
+  z-index: var(--z-control);
   width: 18px;
   height: 24px;
   padding: 0;

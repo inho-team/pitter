@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { Recovery } from '../errors/recovery.js'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 
@@ -58,7 +59,7 @@ export function SidePanel({ side, mode, open, width, label, onClose, children }:
       <div
         data-drawer-backdrop
         onClick={onClose}
-        style={{ position: 'absolute', inset: 0, zIndex: 25, background: 'rgba(0,0,0,.45)' }}
+        style={{ position: 'absolute', inset: 0, zIndex: layers.drawer, background: 'rgba(0,0,0,.45)' }}
       />
       <aside
         data-region={side}
@@ -73,7 +74,7 @@ export function SidePanel({ side, mode, open, width, label, onClose, children }:
           top: 0,
           bottom: 0,
           [side]: 0,
-          zIndex: 26,
+          zIndex: layers.overlay,
           width: DRAWER[side],
           boxShadow: '0 12px 32px rgba(0,0,0,.5)',
         }}

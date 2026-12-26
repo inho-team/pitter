@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { memberLabel } from '@pitter/protocol'
 import { TEAM_COLORS, TEAM_WORKFLOWS, type Member, type Team, type TeamInput } from '@pitter/protocol'
 import { useState } from 'react'
@@ -74,7 +75,7 @@ export function TeamDialog({ team, members, spaces, onSave, onCreateAndEdit, onN
     <DialogFrame
       title={team ? t('teamDlg.edit', { name: team.name }) : t('teamDlg.new')}
       maxWidth={600}
-      zIndex={42}
+      zIndex={layers.dialog}
       onClose={onClose}
       footer={
         <>

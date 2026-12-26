@@ -6,37 +6,12 @@ import { hostPreferenceKeys, type PreferenceKey } from '@pitter/protocol'
 import { visiblePreference, preferenceGroups, type PreferencePage } from './preference-groups.js'
 import { useCoarsePointer } from '../mobile/layout.js'
 import { useEffect, useRef, useState } from 'react'
-import { translator, useI18n } from '../i18n/index.js'
+import { useSearchTranslation } from './use-search-translation.js'
+import { useI18n } from '../i18n/index.js'
 import { SearchIcon } from '../theme/icons.js'
-import './settings.css'
 
 import { pages, groups, type SettingsSection } from './settings-pages.js'
 export type { SettingsSection } from './settings-pages.js'
-function useSettingsSearchShortcut() {
-  const input = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    const search = (e: KeyboardEvent) => {
-      if (
-        e.defaultPrevented ||
-        e.isComposing ||
-        e.shiftKey ||
-        e.altKey ||
-        e.code !== 'KeyF' ||
-        !(navigator.platform.startsWith('Mac') ? e.metaKey : e.ctrlKey)
-      )
-        return
-      if ((e.target as Element)?.closest?.('.binding-key[aria-pressed=true]')) return
-      if (document.querySelectorAll('[aria-modal=true]').length > 1) return
-      e.preventDefault()
-      input.current?.focus()
-      input.current?.select()
-    }
-    window.addEventListener('keydown', search)
-    return () => window.removeEventListener('keydown', search)
-  }, [])
-  return input
-}
-
 export function SettingsNav({
   section,
   onSection,
@@ -49,9 +24,9 @@ export function SettingsNav({
   const touch = useCoarsePointer()
   const { settings } = usePitterSettings()
   const { t, lang } = useI18n()
-  const other = translator(lang === 'ko' ? 'en' : 'ko')
-  const input = useSettingsSearchShortcut()
+  const input = useSearchInput()
   const [query, setQuery] = useState('')
+  const other = useSearchTranslation(lang, query)
   const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
   const q = fold(query)
   function available(id: SettingsSection, key: string) {
@@ -216,6 +191,15 @@ export function SettingsNav({
       }),
     }))
     .filter((g) => g.rows.length)
+  // Enter may arrive before a bilingual search has its first result.
+  const pending = useRef<string | undefined>(undefined)
+  const first = results[0]?.rows[0]
+  useEffect(() => {
+    if (pending.current === query && first && document.activeElement === input.current) {
+      pending.current = undefined
+      pick(first.id, first.target)
+    }
+  })
   function pick(id: SettingsSection, target?: string) {
     setQuery('')
     onSection(id, target)
@@ -231,7 +215,10 @@ export function SettingsNav({
           aria-label={t('settings.search')}
           placeholder={t('settings.search')}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            pending.current = undefined
+            setQuery(e.target.value)
+          }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || e.keyCode === 229) {
               e.stopPropagation()
@@ -241,10 +228,10 @@ export function SettingsNav({
               e.preventDefault()
               setQuery('')
             }
-            const first = results[0]?.rows[0]
-            if (e.key === 'Enter' && q && first) {
+            if (e.key === 'Enter' && q) {
               e.preventDefault()
-              pick(first.id, first.target)
+              if (first) pick(first.id, first.target)
+              else pending.current = query
             }
           }}
         />
@@ -276,4 +263,29 @@ export function SettingsNav({
       </div>
     </>
   )
+}
+
+function useSearchInput() {
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const search = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.shiftKey ||
+        e.altKey ||
+        e.code !== 'KeyF' ||
+        !(navigator.platform.startsWith('Mac') ? e.metaKey : e.ctrlKey)
+      )
+        return
+      if ((e.target as Element)?.closest?.('.binding-key[aria-pressed=true]')) return
+      if (document.querySelectorAll('[aria-modal=true]').length > 1) return
+      e.preventDefault()
+      input.current?.focus()
+      input.current?.select()
+    }
+    window.addEventListener('keydown', search)
+    return () => window.removeEventListener('keydown', search)
+  }, [])
+  return input
 }

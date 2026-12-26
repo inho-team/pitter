@@ -18,7 +18,7 @@
 }
 /* An open menu goes above the row of the next group. */
 .tab-area-strip:has([role='menu']) {
-  z-index: 11;
+  z-index: calc(var(--z-dropdown) - 1);
 }
 .tab-area-rest,
 .tab-area-panel,
@@ -44,7 +44,7 @@
 }
 .tab-area-divider {
   position: absolute;
-  z-index: 5;
+  z-index: var(--z-control);
   left: var(--x);
   top: var(--y);
   touch-action: none;
@@ -70,7 +70,8 @@
   background: var(--accent);
 }
 .tab-area-drop {
-  z-index: 13;
+  /* Drop feedback sits just above the pane preview. */
+  z-index: calc(var(--z-dropdown) + 1);
 }
 .tab-area-drop > div {
   position: absolute;

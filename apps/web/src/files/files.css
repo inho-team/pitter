@@ -196,10 +196,6 @@
   min-width: 62px;
   text-align: right;
 }
-.rf-empty {
-  padding: 16px 12px;
-  color: var(--muted);
-}
 .rf-transfers {
   flex: none;
   max-height: 38%;

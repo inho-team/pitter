@@ -52,17 +52,31 @@ export class Alerter extends EventEmitter {
     super()
   }
 
+  watchAgents(hosts: EventEmitter, watcher: EventEmitter) {
+    hosts.on('hosts', (list: { id: string }[]) => this.keepHosts(list.map((h) => h.id)))
+    watcher.on('agents', (hostId: string, sessions: AgentSummary[]) => this.onAgents(hostId, sessions))
+  }
+
+  keepHosts(ids: string[]) {
+    const present = new Set(ids)
+    for (const id of this.sessions.keys()) if (!present.has(id)) this.sessions.delete(id)
+  }
+
   onAgents(hostId: string, list: AgentSummary[]): void {
     const known = this.sessions.get(hostId)
     if (!known) {
       this.sessions.set(hostId, new Map(list.map((s) => [s.sessionId, s.status])))
       return
     }
-    // Sessions briefly missing from the list are not removed (if they return in the same state, no alert).
+    // Keep recent missing sessions to avoid repeating alerts after short disconnects.
+    const active = new Set(list.map((s) => s.sessionId))
+    const missing = [...known.keys()].filter((id) => !active.has(id))
+    for (const id of missing.slice(0, -512)) known.delete(id)
     for (const s of list) {
       // While disconnected, keep the last confirmed state.
       if (s.status === 'unknown') continue
       const prev = known.get(s.sessionId)
+      known.delete(s.sessionId)
       known.set(s.sessionId, s.status)
       const tag = `session-${hostId}-${s.sessionId}`
       // A session seen for the first time is the baseline (the list may arrive empty before the snapshot).

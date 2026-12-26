@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { canPreview, type BrowserAct, type DocProblem } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import type { PitterStore } from '../api/store.js'
@@ -69,7 +70,7 @@ export function DocDrop({ store, active }: { store: PitterStore; active: boolean
       style={{
         position: 'absolute',
         inset: 0,
-        zIndex: 5,
+        zIndex: layers.control,
         display: 'grid',
         placeItems: 'center',
         borderRadius: 8,

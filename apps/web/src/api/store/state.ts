@@ -10,7 +10,7 @@ import { NO_SSH } from '../connection-tools.js'
 import { createTabTools } from '../tab-tools.js'
 import { isSshHost } from '../terminal-id.js'
 import { tabMarks } from '../tab-marks.js'
-import { PaneMemory, noticeOf, newId, syncTitles } from './helpers.js'
+import { PaneMemory, appendNotice, noticeOf, newId, syncTitles } from './helpers.js'
 
 export function createState(
   client: PitterClient,
@@ -136,7 +136,7 @@ export function createState(
       e instanceof ApiFailure
         ? noticeOf(e.error)
         : { id: newId('n'), message: serverText(e instanceof Error ? e.message : String(e)) }
-    set({ notices: [...state.notices, { ...n, tone }] })
+    set({ notices: appendNotice(state.notices, { ...n, tone }) })
   }
 
   const treeRequests = new Map<string, number>()

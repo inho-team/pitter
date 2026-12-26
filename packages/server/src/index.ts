@@ -362,7 +362,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   alerter.onWorkflows(workflows.snapshot())
   workflows.on('workflows', (snap: WorkflowsSnapshot) => alerter.onWorkflows(snap))
   workflows.on('notice', (text: string) => alerter.onNotice(text))
-  watcher.on('agents', (hostId: string, sessions: AgentSummary[]) => alerter.onAgents(hostId, sessions))
+  alerter.watchAgents(hosts, watcher)
   if (opts.onLocalWork) {
     let last = 0
     const count = () => {

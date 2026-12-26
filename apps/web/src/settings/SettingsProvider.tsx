@@ -1,3 +1,5 @@
+// Shared by terminal actions and remote controls before Settings opens.
+import './settings.css'
 import {
   DEFAULT_SETTINGS,
   mergeSettings,

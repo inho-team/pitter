@@ -169,7 +169,7 @@
   color: var(--base);
 }
 .quick-dialog [role='alert'] {
-  color: var(--red);
+  color: var(--redtext);
 }
 .quick-enter input[role='switch'] {
   appearance: none;

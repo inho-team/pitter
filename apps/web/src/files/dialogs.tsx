@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { OnConflict, RemoveCount, TransferCreate, TransferDirection, TransferPlan } from '@pitter/protocol'
 import { useState, type ReactNode } from 'react'
 import { isDeclined } from '../admin/unlock.js'
@@ -40,7 +41,7 @@ function Ask(p: {
     <DialogFrame
       title={p.title}
       maxWidth={480}
-      zIndex={40}
+      zIndex={layers.dialog}
       onClose={p.onClose}
       footer={
         <>

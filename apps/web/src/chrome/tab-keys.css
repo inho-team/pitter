@@ -1,6 +1,6 @@
 .recent-tabs {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-modal);
   top: 12vh;
   left: 50%;
   width: min(360px, calc(100vw - 48px));
@@ -47,7 +47,6 @@
   padding: 0 4px;
   border: 1px solid var(--accent);
   border-radius: 4px;
-  outline: 0;
   background: var(--bg);
   color: var(--text);
   font: inherit;

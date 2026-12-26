@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { useState } from 'react'
 import { useReturnFocus } from '../connections/use-return-focus.js'
 import { useI18n } from '../i18n/index.js'
@@ -14,7 +15,7 @@ export function LinkDialog({ url, onClose }: { url: string; onClose(): void }) {
     <DialogFrame
       title={t(web ? 'mail.link.title' : 'mail.link.mailTitle')}
       maxWidth={520}
-      zIndex={45}
+      zIndex={layers.nested}
       onClose={onClose}
       footer={
         <>

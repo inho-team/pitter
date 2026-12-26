@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { CreateRows, MenuEditor } from '../settings/MenuEditor.js'
 import { useBindings, displayKeys, agentKey } from '../settings/bindings.js'
@@ -92,7 +93,7 @@ export function NewTabMenu({
         position: 'absolute',
         top: 38,
         left: 'var(--menu-left, 6px)',
-        zIndex: 20,
+        zIndex: layers.dropdown,
         width: 300,
         maxHeight: 'var(--menu-height, calc(100vh - 100px))',
         overflowY: 'auto',

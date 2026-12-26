@@ -1,6 +1,6 @@
 .kr .browser-suggest {
   position: absolute;
-  z-index: 30;
+  z-index: var(--z-overlay);
   top: calc(100% + 6px);
   left: 0;
   right: 0;
@@ -113,7 +113,6 @@
   flex: 1;
   min-width: 0;
   border: none;
-  outline: none;
   background: transparent;
   font-size: 12.5px;
   color: var(--text);
@@ -136,7 +135,7 @@
 .kr .browser-menu,
 .kr .browser-panel {
   position: absolute;
-  z-index: 30;
+  z-index: var(--z-overlay);
   top: calc(100% + 10px);
   right: 0;
   box-sizing: border-box;
@@ -224,7 +223,7 @@
 .kr .browser-history {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--z-modal);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -344,7 +343,7 @@
 }
 .kr .browser-link {
   position: absolute;
-  z-index: 1;
+  z-index: var(--z-raised);
   inset: 0 6px;
   display: flex;
   align-items: center;
@@ -571,7 +570,7 @@
 .kr .browser-note-over {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: var(--z-control);
   overflow: hidden;
   background: var(--bg);
 }
@@ -761,7 +760,7 @@
 .kr .browser-draw {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: var(--z-control);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -787,7 +786,6 @@
   background: transparent;
   font-weight: 600;
   line-height: 1;
-  outline: none;
   field-sizing: content;
 }
 .kr .browser-draw .tools {

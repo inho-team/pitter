@@ -1,10 +1,11 @@
 import { DagStarter, requestWorkflowEdit } from './RoomWorkflows.js'
-import { memberLabel } from '@pitter/protocol'
+import { EmptyState } from './EmptyState.js'
 import { RoomText, type RoomReader } from './RoomText.js'
 import { Configure } from './ChannelSetup.js'
 import { useCommandPicker } from '../agent/CommandPicker.js'
 import type { BotToolsClient } from './BotTools.js'
 import {
+  memberLabel,
   callTargets,
   channelTeams,
   defaultRecipient,
@@ -12,13 +13,8 @@ import {
   messagePlace,
   messageSession,
   mentions,
-  type Member,
-  type Workflow,
-  type Team,
-  type ChannelMessage,
-  type ChannelRef,
-  type ChannelRun,
 } from '@pitter/protocol'
+import type { Member, Workflow, Team, ChannelMessage, ChannelRef, ChannelRun } from '@pitter/protocol'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useI18n, serverText } from '../i18n/index.js'
 import { Avatar } from './AgentsPanel.js'
@@ -387,7 +383,7 @@ export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): vo
           <span style={{ flex: 1 }} />
           {p.end}
         </div>
-        <div className="room-empty">
+        <EmptyState layout="panel" className="room-welcome">
           {p.firstUse && !r.error ? (
             <div className="room-start">
               <h2>{t('room.start')}</h2>
@@ -406,7 +402,7 @@ export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): vo
               <button onClick={() => r.edit({})}>{t('room.new')}</button>
             </>
           )}
-        </div>
+        </EmptyState>
       </>
     )
   const title = dm ? memberLabel(dm) : '# ' + room?.name

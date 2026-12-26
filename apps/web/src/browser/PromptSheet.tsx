@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { BrowserPrompt, BrowserScreenInput } from '@pitter/protocol'
 import { useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
@@ -45,7 +46,7 @@ export function PromptSheet({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 60,
+        zIndex: layers.modal,
         background: 'rgba(0,0,0,.55)',
         display: 'flex',
         alignItems: 'flex-end',

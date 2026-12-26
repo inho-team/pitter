@@ -33,7 +33,7 @@
 }
 .exit-card {
   position: absolute;
-  z-index: 3;
+  z-index: var(--z-control);
   right: 16px;
   bottom: 16px;
   left: 16px;
@@ -75,7 +75,7 @@
 [data-terminal][data-drop]::after {
   content: '';
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-control);
   inset: 0;
   border: 2px solid var(--accent);
   border-radius: 6px;

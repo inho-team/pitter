@@ -44,3 +44,27 @@ test('only one cache remains', async ({ page }) => {
   const keys = await page.evaluate(() => caches.keys())
   expect(keys.filter((k) => /^(pitter|krill)-/.test(k))).toHaveLength(1)
 })
+
+test('Korean installation caches only shell scripts and works offline', async ({ page, context }) => {
+  await page.route('**/api/**', (r) => r.fulfill({ status: 401, body: '{}' }))
+  await page.addInitScript(() => localStorage.setItem('pitter.lang', 'ko'))
+  await page.goto('/')
+  await controlled(page)
+  const scripts = await page.evaluate(async () => {
+    const name = (await caches.keys()).find((key) => key.startsWith('pitter-'))!
+    const files = await (await caches.open(name)).keys()
+    return files.map((req) => new URL(req.url).pathname).filter((path) => path.endsWith('.js'))
+  })
+  expect(scripts.filter((path) => /\/(en|ko)-/.test(path))).toEqual([expect.stringMatching(/\/ko-/)])
+  const shell = await page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll('script[src],link[rel="modulepreload"]'),
+      (el) => el.getAttribute('src') ?? el.getAttribute('href'),
+    ),
+  )
+  expect(scripts.filter((path) => !path.includes('/ko-')).sort()).toEqual(shell.sort())
+  await page.unroute('**/api/**')
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByText('맥의 Pitter에 연결할 수 없어요')).toBeVisible()
+})

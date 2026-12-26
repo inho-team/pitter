@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import {
   channelAccess,
   channelAccessModes,
@@ -105,7 +106,7 @@ export function SkillsTab(p: { source: ProfileSource; memberId: string; profile:
             {error}
           </p>
         )}
-        {found && !found.length && <p className="ui-empty">{t(q ? 'bot.noMatch' : 'bot.noSkills')}</p>}
+        {found && !found.length && <EmptyState layout="boxed">{t(q ? 'bot.noMatch' : 'bot.noSkills')}</EmptyState>}
         {!!found?.length && (
           <div className="ui-list">
             {found.map((x) => {
@@ -212,7 +213,7 @@ export function SessionsTab(p: { source: ProfileSource; member: Member; onClose(
     <div className="ui-form">
       <Section title={t('room.sessions')} count={`${t('room.running')} ${running}`}>
         {own.length + channel.length === 0 ? (
-          <p className="ui-empty">{t('room.noSessions')}</p>
+          <EmptyState layout="boxed">{t('room.noSessions')}</EmptyState>
         ) : (
           <div className="ui-list">
             {own.map((s) => row(s, t(s === m.session ? 'room.main' : 'room.work'), place(s), s === m.session))}

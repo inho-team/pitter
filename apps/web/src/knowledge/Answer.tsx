@@ -1,5 +1,5 @@
 import type { KnowledgeAnswer, KnowledgeSentence, KnowledgeSpot } from '@pitter/protocol'
-import { Markdown } from '../agent/Markdown.js'
+import { Markdown } from '../agent/LazyMarkdown.js'
 import type { KnowledgeClient } from '../api/knowledge.js'
 import { useI18n, type Translate } from '../i18n/index.js'
 import { AlertIcon } from '../theme/icons.js'

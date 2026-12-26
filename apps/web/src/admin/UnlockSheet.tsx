@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { PasskeyOptions, UnlockStatus } from '@pitter/protocol'
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -234,7 +235,7 @@ function Frame({ title, onCancel, children }: { title: string; onCancel(): void;
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 70,
+        zIndex: layers.popover,
         background: 'rgba(0,0,0,.55)',
         fontFamily: UI_FONT,
         display: 'flex',

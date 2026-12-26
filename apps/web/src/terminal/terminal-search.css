@@ -1,10 +1,3 @@
-@font-face {
-  font-family: 'Geist Variable';
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-  src: url('./fonts/Geist-Variable.woff2') format('woff2');
-}
 [data-terminal-search] {
   --find-panel: var(--deep);
   --find-text: var(--text);
@@ -14,7 +7,8 @@
   position: absolute;
   top: 0;
   right: 0;
-  z-index: 5;
+  /* Find stays above the split handles. */
+  z-index: calc(var(--z-control) + 1);
   width: min(100%, 388px);
   box-sizing: border-box;
   padding: 8px;
@@ -63,7 +57,6 @@
   color: inherit;
   background: transparent;
   border: none;
-  outline: none;
   box-shadow: none;
 }
 .kr [data-terminal-search] input::placeholder {

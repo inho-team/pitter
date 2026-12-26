@@ -70,11 +70,6 @@
 .kr .video-state[data-status='done'] {
   color: var(--green);
 }
-.kr .video-empty {
-  padding: 12px;
-  font-size: 13px;
-  color: var(--muted);
-}
 .kr .video-bar {
   display: block;
   height: 4px;

@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { useState } from 'react'
 import type { Member, Team, WorkflowInput, WorkflowNode } from '@pitter/protocol'
 import { useI18n, type Translate } from '../i18n/index.js'
@@ -106,7 +107,7 @@ export function ProcessDialog(p: Props) {
     <DialogFrame
       title={t('wf.addProcess')}
       maxWidth={590}
-      zIndex={65}
+      zIndex={layers.modal}
       onClose={p.onClose}
       alert={error}
       footer={

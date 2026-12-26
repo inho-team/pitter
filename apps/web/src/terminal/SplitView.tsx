@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { usePaneDrag } from './use-pane-drag.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -173,7 +174,7 @@ export function SplitView({ tab, onResize, onTabDrop, onSelect, onSplit, onZoom,
               }}
               style={{
                 position: 'absolute',
-                zIndex: 4,
+                zIndex: layers.control,
                 background:
                   (light ? settings.terminalDividerColorLight : settings.terminalDividerColorDark) ??
                   'var(--terminal-divider)',
