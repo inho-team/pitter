@@ -1,3 +1,4 @@
+import { Recovery } from '../errors/recovery.js'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 
 type Props = {
@@ -49,7 +50,7 @@ export function SidePanel({ side, mode, open, width, label, onClose, children }:
   if (!drawer)
     return (
       <aside data-region={side} style={{ ...base, flex: `0 0 ${width}px` }}>
-        {children}
+        <Recovery area={side}>{children}</Recovery>
       </aside>
     )
   return (
@@ -77,7 +78,7 @@ export function SidePanel({ side, mode, open, width, label, onClose, children }:
           boxShadow: '0 12px 32px rgba(0,0,0,.5)',
         }}
       >
-        {children}
+        <Recovery area={side}>{children}</Recovery>
       </aside>
     </>
   )

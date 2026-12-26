@@ -26,6 +26,7 @@
     "@lezer/highlight": "^1.2.5",
     "@pitter/orca-client": "workspace:*",
     "@pitter/protocol": "workspace:*",
+    "@pitter/recovery": "workspace:*",
     "@pitter/scene": "workspace:*",
     "@replit/codemirror-vim": "^6.4.0",
     "@tanstack/react-virtual": "3.14.34",

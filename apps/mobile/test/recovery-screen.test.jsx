@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { expect, test, vi } from 'vitest'
+import { NativeRecovery } from '../src/ui/error-boundary'
+
+const back = vi.hoisted(() => vi.fn())
+vi.mock('expo-router', () => ({ router: { canGoBack: () => true, back } }))
+vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } } }))
+vi.mock('expo-file-system', () => ({
+  Paths: { document: '' },
+  File: class {
+    textSync() {
+      return '[]'
+    }
+    writeSync() {}
+  },
+}))
+vi.mock('../src/i18n', () => ({ t: (key) => key }))
+vi.mock('react-native', () => ({
+  View: ({ children }) => <div>{children}</div>,
+  ScrollView: ({ children }) => <div>{children}</div>,
+  Text: ({ children }) => <span>{children}</span>,
+  Button: ({ onPress, title }) => <button onClick={onPress}>{title}</button>,
+}))
+
+test('native navigation remains available while retrying the screen', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  const root = createRoot(container, { onCaughtError: () => {} })
+  let broken = true
+  function Screen() {
+    if (broken) throw Error('test')
+    return <span>working</span>
+  }
+  try {
+    await act(() =>
+      root.render(
+        <>
+          <input />
+          <NativeRecovery>
+            <Screen />
+          </NativeRecovery>
+        </>,
+      ),
+    )
+    const nav = container.querySelector('input')
+    const button = (label) => [...container.querySelectorAll('button')].find((b) => b.textContent === label)
+    button('common.back').click()
+    expect(back).toHaveBeenCalledOnce()
+    broken = false
+    await act(() => button('errors.retry').click())
+    expect(container.textContent).toBe('working')
+    expect(container.querySelector('input')).toBe(nav)
+  } finally {
+    await act(() => root.unmount())
+    vi.unstubAllGlobals()
+  }
+})

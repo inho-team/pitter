@@ -1,3 +1,4 @@
+import { Recovery, log, rootOptions } from './errors/recovery.js'
 import './bridge.js'
 import { alertText, type WhoAmI } from '@pitter/protocol'
 import { StrictMode, useEffect, useState } from 'react'
@@ -120,7 +121,11 @@ function Root() {
         />
       )}
       {state.kind === 'offline' && <OfflineScreen retry={retry} />}
-      {state.kind === 'ready' && <Ready store={state.store} who={state.who} lang={lang} onLang={pickLang} />}
+      {state.kind === 'ready' && (
+        <Recovery area="root">
+          <Ready store={state.store} who={state.who} lang={lang} onLang={pickLang} />
+        </Recovery>
+      )}
     </I18nProvider>
   )
 }
@@ -282,8 +287,14 @@ if (
 )
   addEventListener('load', registerServiceWorker)
 
-createRoot(document.getElementById('root')!).render(
+window.addEventListener('error', (event) => log.record('global', event.error))
+window.addEventListener('unhandledrejection', (event) => log.record('rejection', event.reason))
+createRoot(document.getElementById('root')!, rootOptions).render(
   <StrictMode>
-    <Root />
+    <I18nProvider lang={pickDefaultLanguage(navigator.language)}>
+      <Recovery area="root">
+        <Root />
+      </Recovery>
+    </I18nProvider>
   </StrictMode>,
 )

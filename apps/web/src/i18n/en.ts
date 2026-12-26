@@ -1,5 +1,14 @@
 // 영어 문구. 시안 원문이 영어판 원문이다(설계 5.3).
 export const en = {
+  'errors.root': 'Could not display this screen.',
+  'errors.panel': 'Could not display this panel.',
+  'errors.reload': 'Reload',
+  'errors.retry': 'Retry this panel',
+  'errors.view': 'View error log',
+  'errors.clear': 'Clear',
+  'errors.copy': 'Copy',
+  'errors.download': 'Download',
+  'errors.failed': 'Could not complete the action.',
   'field.search': 'Search',
   'field.noMatch': 'No results.',
   'field.open': 'Show options',
