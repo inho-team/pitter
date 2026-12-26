@@ -295,3 +295,36 @@ test('a suggestion also goes to a newly attached screen, and is cleared when wor
   expect(a.got.at(-1)).not.toHaveProperty('promptSuggestion')
   expect(a.got.at(-1)).not.toHaveProperty('startedAt')
 })
+
+test('approval requires the cached pending revision and delegates unknown history to orca', async () => {
+  const { fake, relay } = setup()
+  await relay.attach(viewer(), 'h', 's')
+  const sink = fake.agentStreams[0]!.sink
+  const item = {
+    id: 'a',
+    revision: 2,
+    kind: 'approval',
+    approval: { title: 'Review', state: 'pending', options: [{ id: 'ok', label: 'Allow', intent: 'allow' }] },
+  } as const
+  sink.onPage({
+    items: [{ ...item, approval: { ...item.approval, options: [...item.approval.options] } }, it('x', 1)],
+    fence: 5,
+    working: true,
+  })
+  const fence = (id: string, revision: number) => relay.approvalFence('h', 's', id, revision)
+  expect(fence('a', 2)).toBe(5)
+  expect(fence('missing', 1)).toBe(5)
+  expect(() => fence('a', 1)).toThrow()
+  expect(() => fence('x', 1)).toThrow()
+  sink.onBatch({
+    items: [
+      {
+        ...item,
+        revision: 3,
+        approval: { ...item.approval, options: [...item.approval.options], state: 'resolved', selected: 'ok' },
+      },
+    ],
+    removed: [],
+  })
+  expect(() => fence('a', 3)).toThrow()
+})
