@@ -86,7 +86,7 @@ export function MailPane({ store, active }: { store: PitterStore; active: boolea
           </div>
           <div className="mail-main">
             {picked ? (
-              <Message client={client} id={picked} accounts={accounts} onClose={close} />
+              <Message key={picked} client={client} id={picked} accounts={accounts} onClose={close} />
             ) : (
               <p className="mail-empty">{t('mail.pick')}</p>
             )}
