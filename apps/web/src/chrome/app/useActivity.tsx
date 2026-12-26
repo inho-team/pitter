@@ -1,0 +1,85 @@
+import { useMemo, useState } from 'react'
+import { exceptAssistant } from '@pitter/protocol'
+import type { TicketStatus } from '@pitter/protocol'
+import { usePitter } from '../../api/store.js'
+import { unsaved } from '../../api/drafts.js'
+import { useOpenSpace } from '../../pwa/open-space.js'
+import { type ShortcutsModel } from './useShortcuts.js'
+
+export function useActivity(model: ShortcutsModel) {
+  const { store, t, tabs, agents, closeDrawer } = model
+  const openTerminals = useMemo(
+    () => tabs.reduce((n, tab) => n + (tab.kind === 'terminal' ? tab.panes.length : 0), 0),
+    [tabs],
+  )
+  const drafts = usePitter(store, (s) => s.drafts)
+  const unsavedTabs = Object.keys(drafts).filter((id) => unsaved(drafts[id]))
+  const assistant = usePitter(store, (s) => s.assistant)
+  const workAgents = useMemo(
+    () =>
+      assistant
+        ? {
+            ...agents,
+            [assistant.hostId]: (agents[assistant.hostId] ?? []).filter((s) => s.sessionId !== assistant.sessionId),
+          }
+        : agents,
+    [agents, assistant],
+  )
+  const allSessions = useMemo(() => Object.values(agents).flat(), [agents])
+  const browserPages = usePitter(store, (s) => s.browserPages)
+  const browserSpaces = usePitter(store, (s) => s.browserSpaces)
+  const waiting = browserSpaces.filter((s) => s.state === 'waiting')
+  const needsYou = allSessions.filter((s) => s.status === 'attention' && !s.hidden).length + waiting.length
+  useOpenSpace(store, closeDrawer)
+  const teams = usePitter(store, (s) => s.teams)
+  const members = usePitter(store, (s) => s.members)
+  // 비서는 목록 맨 위에 따로 보인다. 고르는 곳에는 members를 그대로 쓴다.
+  const bots = useMemo(() => exceptAssistant(members), [members])
+  /** 팀원 설정 대화상자: 팀원 id, 새 팀원이면 'new'. */
+  const [bot, setBot] = useState<string>()
+  /** 팀 대화상자: 'new' 또는 팀 id. */
+  const [teamAt, setTeamAt] = useState<string>()
+  const tickets = usePitter(store, (s) => s.tickets)
+  const workflows = usePitter(store, (s) => s.workflows)
+  const runs = usePitter(store, (s) => s.runs)
+  const editor = usePitter(store, (s) => s.editor)
+  const flow = editor ? workflows.find((w) => w.id === editor.workflowId) : undefined
+  /** 티켓 대화상자: 티켓 id, 또는 새 티켓의 처음 상태. */
+  const [ticketAt, setTicketAt] = useState<{ id?: string; status?: TicketStatus }>()
+  const scenesReady = usePitter(store, (s) => s.scenesReady)
+  const startTicket = (id: string) => {
+    const r = store.startTicket(id)
+    if (r === 'no-assignee') store.notify(new Error(t('ticket.noAssignee')))
+    else if (r === 'busy') store.notify(new Error(t('ticket.busy')))
+    else if (r === 'no-worktree') store.notify(new Error(t('menu.noWorktree')))
+    else closeDrawer()
+  }
+
+  return {
+    ...model,
+    openTerminals,
+    unsavedTabs,
+    workAgents,
+    allSessions,
+    browserPages,
+    browserSpaces,
+    waiting,
+    needsYou,
+    teams,
+    members,
+    bots,
+    bot,
+    setBot,
+    teamAt,
+    setTeamAt,
+    tickets,
+    workflows,
+    runs,
+    flow,
+    ticketAt,
+    setTicketAt,
+    scenesReady,
+    startTicket,
+  }
+}
+export type ActivityModel = ReturnType<typeof useActivity>
