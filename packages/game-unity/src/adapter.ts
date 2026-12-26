@@ -1,3 +1,6 @@
+import * as bridge from './bridge-client.js'
+import * as z from 'zod'
+import { randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import * as G from '@pitter/protocol'
@@ -16,19 +19,16 @@ export type UnitySettings = {
   testMs?: number
   buildMs?: number
 }
-function offline(): never {
-  throw new Error('Start Pitter > Bridge > Start in Unity.')
-}
 const method = (name: string) => ['-quit', '-logFile', '-', '-executeMethod', 'Pitter.EditorBridge.BatchEntry.' + name]
 export class UnityAdapter {
   readonly id = 'unity'
   readonly capabilities = {
     supports2D: true,
     supports3D: true,
-    supportsPlayMode: false,
+    supportsPlayMode: true,
     supportsBatchBuild: true,
     buildTargets: G.BuildTarget.options,
-    supportsLiveBridge: false,
+    supportsLiveBridge: true,
   }
   private readonly logs = new Map<string, G.GameConsoleEntry[]>()
   constructor(protected readonly settings: UnitySettings) {}
@@ -37,7 +37,7 @@ export class UnityAdapter {
   }
   async status(path: string) {
     const p = await this.detectProject(path)
-    return locate(p.editorVersion, this.settings.editor)
+    return { ...locate(p.editorVersion, this.settings.editor), bridgeConnected: await bridge.connected(p.path) }
   }
   private async batch(path: string) {
     const p = await this.detectProject(path)
@@ -65,6 +65,7 @@ export class UnityAdapter {
   }
   async console(path: string, since = 0) {
     const p = await this.detectProject(path)
+    if (await bridge.connected(p.path)) return bridge.liveLog(p.path, since)
     return (this.logs.get(p.path) ?? []).filter((e) => e.at >= since)
   }
   async runTests(path: string, platform: G.GameTestPlatform, filter?: string) {
@@ -124,18 +125,39 @@ export class UnityAdapter {
   async readAsset(path: string, file: string) {
     const p = await this.detectProject(path)
     asset(p.path, file)
+    if (await bridge.connected(p.path))
+      return (await bridge.request(p.path, 'asset.read', { file }, z.object({ text: z.string().max(262144) }))).text
     return read(p.path, file, 262144)
   }
-  async readHierarchy(path: string, _scene?: string): Promise<G.GameSceneNode[]> {
-    await this.detectProject(path)
-    return offline()
+  async readHierarchy(path: string, scene?: string) {
+    const p = await this.detectProject(path)
+    if (scene !== undefined) asset(p.path, scene, true)
+    return (
+      await bridge.request(p.path, 'hierarchy.read', { scene }, z.object({ nodes: G.GameSceneNode.array().max(10000) }))
+    ).nodes
   }
-  async patchAsset(path: string, _file: string, _patch: G.GameAssetPatch): Promise<G.GameAssetDiff> {
-    await this.detectProject(path)
-    return offline()
+  async patchAsset(path: string, file: string, input: G.GameAssetPatch) {
+    const p = await this.detectProject(path)
+    asset(p.path, file)
+    const patch = G.GameAssetPatch.parse(input)
+    if (read(p.path, file, 262144) !== patch.before || Buffer.byteLength(patch.after) > 262144)
+      throw new Error('Asset changed or too large.')
+    const revision = randomUUID()
+    const { diff } = await bridge.request(
+      p.path,
+      'asset.patch',
+      { file, ...patch, revision },
+      z.object({ diff: G.GameAssetDiff }),
+    )
+    if (diff.path !== file || diff.changed !== (patch.before !== patch.after))
+      throw new Error('Unexpected patch response.')
+    if (diff.changed && /\.(cs|asmdef)$/.test(file)) await bridge.awaitCompile(p.path, revision)
+    return diff
   }
-  async captureScreenshot(path: string): Promise<G.GameScreenshot> {
-    await this.detectProject(path)
-    return offline()
+  async setPlayMode(path: string, mode: 'enter' | 'exit') {
+    return bridge.play((await this.detectProject(path)).path, mode)
+  }
+  async captureScreenshot(path: string, options: { camera?: string; width?: number; height?: number } = {}) {
+    return bridge.shot((await this.detectProject(path)).path, options)
   }
 }

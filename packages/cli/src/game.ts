@@ -8,13 +8,15 @@ export async function game(action: string | undefined, argv: string[], io: Io): 
   if (!project || project.split(/[\\/]/).includes('..') || extra.length)
     throw new UsageError('Expected a local game project.')
   const option =
-    action === 'test'
-      ? { platform: arg }
-      : action === 'build'
-        ? { target: arg }
-        : arg === undefined
-          ? {}
-          : { unexpected: arg }
+    action === 'play'
+      ? { mode: arg }
+      : action === 'test'
+        ? { platform: arg }
+        : action === 'build'
+          ? { target: arg }
+          : arg === undefined
+            ? {}
+            : { unexpected: arg }
   const parsed = GameCommand.safeParse({ action, path: resolve(io.cwd, project), ...option })
   if (!parsed.success) throw new UsageError('Invalid game command or target.')
   const reply = await call(io, 'POST', '/game', GameReply, parsed.data, 1860000)
