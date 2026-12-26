@@ -4,12 +4,14 @@ type Name = string | RegExp
 const starts = (label: Name) => (typeof label === 'string' ? new RegExp(` ${label}$|^${label}`) : label)
 
 /** The button of a select. Its name is the current value followed by the label. */
-export const picker = (label: Name) => screen.getByRole('button', { name: starts(label) })
+export const picker = (label: Name, scope = document.body) => within(scope).getByRole('button', { name: starts(label) })
 
 /** Opens a select and picks an option. */
-export function pick(label: Name, option: Name) {
-  fireEvent.click(picker(label))
-  fireEvent.click(screen.getByRole('option', { name: option }))
+export function pick(label: Name, option: Name, scope?: HTMLElement) {
+  fireEvent.click(picker(label, scope))
+  // React Aria also renders hidden native options for each select on the page.
+  const list = screen.getByRole('listbox')
+  fireEvent.click(within(list).getByRole('option', { name: option }))
 }
 
 /** Text shown in a date or time field. */

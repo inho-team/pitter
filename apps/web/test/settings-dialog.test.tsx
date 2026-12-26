@@ -1,3 +1,4 @@
+import { pick } from './fields.js'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { DEFAULT_SETTINGS, type HostSummary, type HostUsage } from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
@@ -70,7 +71,7 @@ test('general: theme, skin, and language go to settings', async () => {
   await flush()
   fireEvent.click(screen.getByText('Light', { selector: 'button' }))
   fireEvent.click(screen.getByRole('button', { name: 'Blue' }))
-  fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'ko' } })
+  pick('Language', '한국어')
   fireEvent.click(screen.getByText(/^(Ctrl\+|⌘ )Enter$/, { selector: 'button' }))
   await flush()
   expect(fake.settingsCalls).toEqual([{ theme: 'light' }, { skin: 'blue' }, { chatSendShortcut: 'mod-enter' }])
@@ -81,7 +82,7 @@ test('general: theme, skin, and language go to settings', async () => {
 test('general: restore select changes the phone-size setting on the local screen only', async () => {
   const { fake } = rig()
   await flush()
-  fireEvent.change(screen.getByLabelText('Restore phone-size sessions'), { target: { value: '0' } })
+  pick('Restore phone-size sessions', 'Immediately')
   await flush()
   expect(fake.remoteCalls).toContain('patch:{"keepPhoneSize":false,"restoreMinutes":0}')
 })
@@ -90,7 +91,7 @@ test('device has no restore row', async () => {
   rig({ device: true })
   await flush()
   expect(screen.queryByRole('button', { name: 'Mobile access' })).toBeNull()
-  expect(screen.queryByLabelText('Restore phone-size sessions')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Restore phone-size sessions/ })).toBeNull()
 })
 
 test('menu switches sections', async () => {
@@ -226,10 +227,12 @@ test('화면 보기: 로컬 창에서는 켜기 단추가 있고, 폰 창에서�
 test('터미널 설정을 각각 저장한다', async () => {
   const { fake } = rig({ section: 'terminal' })
   await flush()
-  fireEvent.change(screen.getByLabelText('Terminal font'), { target: { value: 'd2coding:14' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Bar' }))
-  fireEvent.click(screen.getByLabelText('Blink the active cursor'))
-  fireEvent.change(screen.getByLabelText('Scrollback'), { target: { value: '10000' } })
+  const row = (title: string) => screen.getByText(title).closest<HTMLElement>('.settings-row')!
+  const pickRow = (title: string, option: string) => pick(title, option, row(title))
+  pickRow('Terminal font', 'D2Coding · 14')
+  fireEvent.click(within(row('Cursor shape')).getByRole('button', { name: 'Bar' }))
+  fireEvent.click(within(row('Blink the active cursor')).getByRole('checkbox', { name: 'Blink the active cursor' }))
+  pickRow('Scrollback', '10,000 lines')
   await flush()
   expect(fake.settings).toMatchObject({
     terminalFont: 'd2coding',
@@ -243,10 +246,11 @@ test('터미널 설정을 각각 저장한다', async () => {
 test('검색은 두 언어를 지원하고 Esc로 먼저 검색을 지운다', async () => {
   const { calls } = rig()
   await flush()
-  const search = screen.getByRole('searchbox')
+  const search = screen.getByRole<HTMLInputElement>('searchbox')
   fireEvent.change(search, { target: { value: 'xyzxyz' } })
   expect(screen.getByRole('status').textContent).toBe('No matching settings')
   fireEvent.keyDown(search, { key: 'Escape' })
+  expect(search.value).toBe('')
   expect(calls.close).toBe(0)
   fireEvent.change(search, { target: { value: '커서' } })
   fireEvent.keyDown(search, { key: 'Enter' })
