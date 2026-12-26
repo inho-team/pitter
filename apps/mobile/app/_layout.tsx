@@ -192,7 +192,9 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
       <Stack.Protected guard={!paired}>
         <Stack.Screen name="connect" />
         <Stack.Screen name="pair" />
+        <Stack.Screen name="tour" />
       </Stack.Protected>
+      <Stack.Screen name="privacy" />
     </Stack>
   )
 }

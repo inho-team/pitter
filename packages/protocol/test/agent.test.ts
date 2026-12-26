@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { ClientMessage } from '../src/index.js'
+import { ClientMessage, textBudget, pasteName } from '../src/index.js'
 
 describe('agent messages', () => {
   test('parses agent client messages', () => {
@@ -38,4 +38,20 @@ describe('agent messages', () => {
     const text = 'a'.repeat(256 * 1024 + 1)
     expect(ClientMessage.safeParse({ v: 1, type: 'agent.send', hostId: 'h', sessionId: 's', text }).success).toBe(false)
   })
+})
+
+test('composer limits UTF-8 bytes while preserving compatibility with older senders', () => {
+  const accepts = (text: string) =>
+    ClientMessage.safeParse({ v: 1, type: 'agent.send', hostId: 'h', sessionId: 's', text }).success
+  const exact = '한'.repeat(87380) + '🙂'
+  expect(accepts(exact)).toBe(true)
+  expect(accepts(exact + 'a')).toBe(true)
+  expect(textBudget(exact).over).toBe(false)
+  expect(textBudget(exact + 'a').over).toBe(true)
+})
+
+test('warns from 90 percent and names the attachment using local time', () => {
+  expect(textBudget('x'.repeat(235929)).warning).toBe(false)
+  expect(textBudget('x'.repeat(235930))).toMatchObject({ warning: true, over: false })
+  expect(pasteName(new Date(2026, 0, 2, 3, 4, 5))).toBe('paste-20260102-030405.txt')
 })

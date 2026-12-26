@@ -177,14 +177,7 @@ export class Live {
     for (const f of this.followers) f.receive(m)
     switch (m.type) {
       case 'hosts.changed':
-        for (const h of m.hosts) {
-          if (h.state !== 'connected') this.connected.delete(h.id)
-          else if (!this.connected.has(h.id)) {
-            this.connected.add(h.id)
-            for (const e of this.entries.values()) if (e.ref.hostId === h.id && !e.attaching) this.attach(e)
-          }
-        }
-        return
+        return this.syncHosts()
       case 'asks.changed':
         this.asks = m.asks
         return this.changed()
@@ -199,7 +192,7 @@ export class Live {
       case 'error': {
         if (!m.reqId) return
         const e = [...this.entries.values()].find((x) => x.attaching === m.reqId)
-        if (e) return this.ended(e, m.message)
+        if (e) return this.ended(e, attachReason(m.code, m.message))
         return this.settle(m.reqId, (w) => w.fail(new LiveError(m.code, m.message, daemonFailureIn(m))))
       }
       case 'agent.snapshot':
@@ -237,8 +230,8 @@ export class Live {
   }
 
   /** Sends text and files already handed over. Finishes after the computer receives it. */
-  async say(ref: SessionRef, text: string, files: string[] = []): Promise<void> {
-    await this.request({ type: 'agent.send', ...only(ref), text, ...(files.length ? { files } : {}) })
+  async say(ref: SessionRef, text: string, files: string[] = [], reqId?: string): Promise<void> {
+    await this.request({ type: 'agent.send', ...only(ref), text, ...(files.length ? { files } : {}) }, ANSWER_MS, reqId)
   }
 
   stop(ref: SessionRef): boolean {
@@ -327,8 +320,8 @@ export class Live {
     await this.request({ type: 'terminal.close', hostId, terminalId })
   }
 
-  private request(m: Bare<ClientMessage>, ms = ANSWER_MS): Promise<ServerMessage> {
-    const reqId = this.nextId()
+  private request(m: Bare<ClientMessage>, ms = ANSWER_MS, reqId = this.nextId()): Promise<ServerMessage> {
+    if (this.waiting.has(reqId)) return Promise.reject(new LiveError('outcome_unknown'))
     return new Promise((done, fail) => {
       const timer = setTimeout(() => {
         this.waiting.delete(reqId)
@@ -347,6 +340,21 @@ export class Live {
     this.waiting.delete(reqId)
     clearTimeout(w.timer)
     end(w)
+  }
+
+  private syncHosts(): void {
+    const online = new Set(this.hosts.filter((h) => h.state === 'connected').map((h) => h.id))
+    for (const id of this.connected) {
+      if (online.has(id)) continue
+      this.connected.delete(id)
+      for (const e of this.entries.values()) if (e.ref.hostId === id) this.detached(e)
+    }
+    for (const id of online) {
+      if (this.connected.has(id)) continue
+      this.connected.add(id)
+      for (const e of this.entries.values()) if (e.ref.hostId === id && !e.attaching) this.attach(e)
+    }
+    this.changed()
   }
 
   private attach(e: Entry): void {
@@ -394,4 +402,8 @@ function outcome(p: Promise<unknown>): Promise<AnswerOutcome> {
       return 'failed'
     },
   )
+}
+
+function attachReason(code: string, message: string) {
+  return ['not_found', 'request_gone', 'host_not_found'].includes(code) ? 'end' : message
 }

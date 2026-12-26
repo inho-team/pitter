@@ -28,6 +28,7 @@ import type { KnowledgeService } from '../knowledge/knowledge.js'
 
 export type WsOptions = {
   onBell?: (hostId: string, terminalId: string) => void
+  receipts: import('../agents/send-receipts.js').SendReceipts
   pickWrites: Map<string, Promise<void>>
   rememberCodex(): boolean
   hosts: HostsService

@@ -106,6 +106,7 @@ export function createWsHandler(opts: WsOptions) {
   const session = (ws: WebSocket, who: WsIdentity) => {
     // A registered device always attaches as a phone regardless of screen width (so it does not move the desktop viewport).
     const device = who.kind === 'device'
+    const deviceId = device ? who.id : null
     // Terminals this screen attached as a phone. Even after phone size is released, their size changes are not sent to the desktop viewport.
     const phoneTerms = new Set<string>()
     // Attach generation per terminal. If a detach or disconnect arrives while an attach is waiting, the late attach is dropped.
@@ -370,7 +371,7 @@ export function createWsHandler(opts: WsOptions) {
             m.on && !closed ? opts.work.watch((cards) => send({ v: 1, type: 'work.changed', cards })) : undefined
           return
         default:
-          await handleAgent(opts, viewer, m)
+          await handleAgent(opts, viewer, m, deviceId)
       }
     }
 

@@ -2,7 +2,20 @@
 import React, { act } from 'react'
 import { beforeEach, afterEach, expect, test } from 'vitest'
 import { render, pending, content, button, click, findButton } from './native'
-import { photos, documents, upload, hold, headers, connection, chosen, file, held, image, session } from './chat-native'
+import {
+  manipulate,
+  photos,
+  documents,
+  upload,
+  hold,
+  headers,
+  connection,
+  chosen,
+  file,
+  held,
+  image,
+  session,
+} from './chat-native'
 import { showServerTextIn } from '../src/i18n/server-text'
 
 let pickPhotos, pickFiles, PickedList, UploadFailed, useAttachments, SentImage, files
@@ -176,10 +189,11 @@ test('a thumbnail and full screen preview share one authenticated read', async (
   await render(picture())
   expect(image).toHaveBeenCalledExactlyOnceWith(session, 'item', 2, expect.any(AbortSignal))
   const thumb = document.querySelector('img')
-  expect(thumb.src).toBe('data:image/jpeg;base64,YWJj')
+  expect(thumb.src).toMatch(/^file:.*\.jpg$/)
+  expect(manipulate).toHaveBeenCalledWith(expect.stringMatching(/\.image$/), { maxWidth: 192, maxHeight: 192 })
   expect(thumb.dataset.mode).toBe('cover')
   await click('talk.image cat.jpg')
-  expect(document.querySelector('section img').src).toBe(thumb.src)
+  expect(document.querySelector('section img').src).toBe(thumb.src.replace('.jpg', '.image'))
   expect(document.querySelector('section img').dataset.mode).toBe('contain')
   await click('common.close')
   expect(document.querySelectorAll('img')).toHaveLength(1)
@@ -204,7 +218,111 @@ test('replacing or leaving a pending image aborts its read and ignores a stale r
   expect(signal.aborted).toBe(true)
   await act(async () => second.resolve({ ok: true, mimeType: 'image/png', data: 'bmV3' }))
   await act(async () => first.resolve({ ok: false }))
-  expect(document.querySelector('img').src).toBe('data:image/png;base64,bmV3')
+  expect(document.querySelector('img').src).toMatch(/^file:.*\.jpg$/)
   await render(null)
   expect(image.mock.calls[1][3].aborted).toBe(true)
+})
+test('remounting reads a cached thumbnail, but changing registration cannot reuse it', async () => {
+  image.mockResolvedValue({ ok: true, mimeType: 'image/jpeg', data: 'YWJj' })
+  await render(picture())
+  await render(null)
+  await render(picture())
+  expect(image).toHaveBeenCalledTimes(1)
+  connection.session = { kind: 'paired', credentials: { token: 'other' } }
+  await render(picture())
+  expect(image).toHaveBeenCalledTimes(2)
+})
+test.each([
+  [3000, 5000],
+  [5000, 2000],
+  [0, 0],
+])(
+  'chat photos with large or unknown dimensions (%i x %i) use a bounded JPEG and display the resulting size',
+  async (width, height) => {
+    await render(<Attach />)
+    photos.mockResolvedValueOnce(chosen({ uri: 'file:///large.heic', width, height, fileSize: 99999 }))
+    await act(async () => files.addPhotos())
+    expect(files.picked[0].name).toBe('large.jpg')
+    expect(manipulate).toHaveBeenCalledWith('file:///large.heic', { maxWidth: 2048, maxHeight: 2048 })
+    expect(content()).toContain('123B')
+  },
+)
+test('duplicate reads share one request until the last row leaves', async () => {
+  const load = pending()
+  image.mockReturnValueOnce(load.promise)
+  await render(
+    <>
+      {picture()}
+      {picture()}
+    </>,
+  )
+  expect(image).toHaveBeenCalledOnce()
+  await render(
+    <>
+      {picture()}
+      {null}
+    </>,
+  )
+  expect(image.mock.calls[0][3].aborted).toBe(false)
+  await act(async () => load.resolve({ ok: true, mimeType: 'image/jpeg', data: 'YWJj' }))
+  expect(document.querySelectorAll('img')).toHaveLength(1)
+})
+test('only two photos load at once and cancelled waiting rows never fetch', async () => {
+  const load = pending()
+  image.mockReturnValue(load.promise)
+  await render(
+    <>
+      {picture(0)}
+      {picture(1)}
+      {picture(2)}
+    </>,
+  )
+  expect(image).toHaveBeenCalledTimes(2)
+  await render(null)
+  await act(async () => load.resolve({ ok: false }))
+  expect(image).toHaveBeenCalledTimes(2)
+})
+test('server uploads and small chat photos retain their files', async () => {
+  const uri = 'file:///large.png'
+  photos.mockResolvedValueOnce(chosen({ uri, width: 4096, height: 2200, fileSize: 99999 }))
+  expect(await pickPhotos({ many: true, original: true })).toEqual([{ uri, name: 'large.png', size: 99999 }])
+  photos.mockResolvedValueOnce(chosen({ uri, width: 2048, height: 900, fileSize: 1234 }))
+  expect(await pickPhotos({ many: false })).toEqual([{ uri, name: 'large.png', size: 1234 }])
+})
+test('a failed decode is retried on remount', async () => {
+  image.mockResolvedValue({ ok: true, mimeType: 'image/jpeg', data: 'YWJj' })
+  manipulate.mockImplementationOnce(() => {
+    throw new Error('decode failed')
+  })
+  await render(picture())
+  expect(content()).toContain('talk.imageGone')
+  await render(null)
+  await render(picture())
+  expect(image).toHaveBeenCalledTimes(2)
+  expect(document.querySelector('img')).not.toBeNull()
+})
+test('the idle cache evicts the least recently used pair and keeps visible files pinned', async () => {
+  const { readImage } = await import('../src/ui/chat-images')
+  const source = { image }
+  image.mockResolvedValue({ ok: true, mimeType: 'image/jpeg', data: 'YWJj' })
+  const load = async (index) => {
+    const read = readImage(source, session, 'msg', index)
+    const picture = await read.result
+    read.release()
+    return picture
+  }
+  const pinned = readImage(source, session, 'msg', 99)
+  const visible = await pinned.result
+  const first = await load(0)
+  const second = await load(1)
+  for (let i = 2; i < 64; i++) await load(i)
+  expect(await load(0)).toBe(first)
+  await load(64)
+  expect(second.original.exists).toBe(false)
+  expect(second.thumb.exists).toBe(false)
+  expect(visible.original.exists).toBe(true)
+  expect(first.thumb.exists).toBe(true)
+  first.thumb.delete()
+  expect(await load(0)).not.toBe(first)
+  pinned.release()
 })

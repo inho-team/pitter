@@ -140,7 +140,7 @@ export function Picker({ options, onPick, value, label }) {
 }
 export const Empty = () => null
 vi.mock('react-native', () => ({
-  FlatList: ({ data, renderItem, keyExtractor, ListHeaderComponent, ListEmptyComponent }) => (
+  FlatList: ({ data, renderItem, keyExtractor, ListHeaderComponent, ListEmptyComponent, ListFooterComponent }) => (
     <div>
       {ListHeaderComponent}
       {data.length === 0 && ListEmptyComponent}
@@ -149,6 +149,7 @@ vi.mock('react-native', () => ({
           {renderItem({ item, index })}
         </div>
       ))}
+      {ListFooterComponent}
     </div>
   ),
   ActivityIndicator: Empty,
@@ -194,40 +195,49 @@ vi.mock('expo-router', () => ({
 }))
 vi.mock('../src/ui/theme', () => ({ Text, mono: 'monospace', useColors: () => ({}), useLargeText: () => false }))
 vi.mock('../src/ui/field', () => ({ Mark: Empty, Check: Button, Choice: Button, Field, Picker, Swatches: Empty }))
-vi.mock('../src/ui/parts', () => ({
-  Button,
-  IconButton: Button,
-  StatusLabel: ({ text }) => <span>{text}</span>,
-  SectionTitle: Text,
-  Face: Empty,
-  clock: (at) => String(at),
-  Row: ({ label, children, ...rest }) => (
-    <Button accessibilityLabel={label} {...rest}>
-      {children}
-    </Button>
-  ),
-  openSession: vi.fn(),
-  headStatusBar: () => 'dark',
-  UpdateNotice: () => <span>pending update</span>,
-  useSessionOpen: () => false,
-  sessionHref: ({ hostId, sessionId }) => ({
-    pathname: '/session/[host]/[id]',
-    params: { host: hostId, id: sessionId },
-  }),
-  openOptions: vi.fn(),
-  Fact: ({ name, value }) => (
-    <div>
-      {name}
-      {value}
-    </div>
-  ),
-  Card: Box,
-  Screen: Panel,
-  Note: Panel,
-  Waiting: () => <span>waiting</span>,
-  openTerminal,
-  EDGE: 16,
-}))
+vi.mock('../src/ui/parts', async () => {
+  const { ScreenContent } = await import('../src/ui/screen-content')
+  return {
+    Button,
+    IconButton: Button,
+    StatusLabel: ({ text }) => <span>{text}</span>,
+    SectionTitle: Text,
+    Face: Empty,
+    clock: (at) => String(at),
+    Row: ({ label, children, ...rest }) => (
+      <Button accessibilityLabel={label} {...rest}>
+        {children}
+      </Button>
+    ),
+    openSession: vi.fn(),
+    headStatusBar: () => 'dark',
+    UpdateNotice: () => <span>pending update</span>,
+    useSessionOpen: () => false,
+    sessionHref: ({ hostId, sessionId }) => ({
+      pathname: '/session/[host]/[id]',
+      params: { host: hostId, id: sessionId },
+    }),
+    openOptions: vi.fn(),
+    Fact: ({ name, value }) => (
+      <div>
+        {name}
+        {value}
+      </div>
+    ),
+    Card: Box,
+    Screen: ({ list, listFooter, children, ...props }) => (
+      <Panel {...props}>
+        <ScreenContent rows={list} tail={listFooter}>
+          {children}
+        </ScreenContent>
+      </Panel>
+    ),
+    Note: Panel,
+    Waiting: () => <span>waiting</span>,
+    openTerminal,
+    EDGE: 16,
+  }
+})
 // Preserve interpolated values so the tests can distinguish e.g. remove actions for two different files.
 vi.mock('../src/i18n', () => ({
   lang: 'en',

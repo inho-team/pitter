@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import Constants from 'expo-constants'
-import { useFocusEffect } from 'expo-router'
+import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import {
   AccessibilityInfo,
@@ -62,6 +62,7 @@ function Problem({ children }: { children?: string | undefined }) {
 
 function Scanner({ onFound }: { onFound(target: PairTarget): void }) {
   const colors = useColors()
+  const focused = useIsFocused()
   const [permission, request, refresh] = useCameraPermissions()
   const [problem, setProblem] = useState<string>()
   // 카메라는 같은 코드를 잇달아 알려 준다. 처음 맞은 것만 쓴다.
@@ -98,11 +99,13 @@ function Scanner({ onFound }: { onFound(target: PairTarget): void }) {
           }}
         >
           {permission?.granted ? (
-            <CameraView
-              style={{ flex: 1 }}
-              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-              onBarcodeScanned={(e) => read(e.data)}
-            />
+            focused && (
+              <CameraView
+                style={{ flex: 1 }}
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={(e) => read(e.data)}
+              />
+            )
           ) : (
             <View style={{ padding: GAP, gap: GAP }}>
               {denied ? (
@@ -297,8 +300,10 @@ export default function Connect({ initialCode = '' }: { initialCode?: string }) 
         </Step>
       ) : (
         <Step key="scan">
+          <Button label={t('tour.open')} onPress={() => router.push('/tour')} />
           <Scanner onFound={setTarget} />
           <Button label={t('pair.type')} onPress={() => setTyping(true)} />
+          <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />
         </Step>
       )}
     </Screen>

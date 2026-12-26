@@ -261,7 +261,7 @@ test('the leading image attachments use SentImage and remaining files are plain 
   expect(image).toHaveBeenCalledExactlyOnceWith(session, 'msg', 0, expect.any(AbortSignal))
   expect(content()).toContain('details.txt')
   expect(content()).toContain('See this')
-  expect(document.querySelector('img').src).toBe('data:image/png;base64,YWJj')
+  expect(document.querySelector('img').src).toMatch(/^file:.*\.jpg$/)
 })
 test.each([
   ['loading', undefined, 'talk.connecting'],

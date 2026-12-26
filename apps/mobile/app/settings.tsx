@@ -6,6 +6,7 @@ import { t } from '../src/i18n'
 import { AppLockCard } from '../src/ui/app-lock'
 import { AwakeCard } from '../src/ui/awake'
 import { Button, Card, Fact, Screen } from '../src/ui/parts'
+import { PrivacyLink } from '../src/ui/privacy-link'
 import { PushCard } from '../src/ui/push'
 import { SkinCard } from '../src/ui/skin'
 import { SIZES } from '../src/ui/tokens'
@@ -36,6 +37,10 @@ export default function Settings() {
           <UpdateFact />
         </Card>
         <UpdateCheck />
+        <View style={{ gap: SIZES['space.2'] }}>
+          <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />
+          <PrivacyLink />
+        </View>
         <SkinCard />
         <AwakeCard />
         <PushCard />

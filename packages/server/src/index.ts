@@ -15,11 +15,11 @@ export { GoogleCalendar, type GoogleAuth } from './schedule/google-calendar.js'
 export { CalendarAuthError } from './schedule/calendar.js'
 import { remind } from './schedule/schedule.js'
 import { homedir } from 'node:os'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { SendReceipts } from './agents/send-receipts.js'
 import { httpTimeouts } from './shared/http-timeouts.js'
 import { getRequestListener } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
@@ -603,9 +603,9 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   remote.on('revoked', (id: string) => push.dropDevice(id))
   remote.on('revoked', (id: string) => void lentTabs.giveBackAll(id))
   lock.onReset = () => void lentTabs.giveBackAll()
-  const pickWrites = new Map<string, Promise<void>>()
   const wsDeps = {
-    pickWrites,
+    pickWrites: new Map<string, Promise<void>>(),
+    receipts: new SendReceipts(store),
     rememberCodex: () => readSettings(store).rememberCodexChatPicks,
     hosts,
     files,

@@ -169,3 +169,9 @@ test('a large approval opens the answer sheet pinned to its id', async () => {
   await click('ask.open')
   expect(router.push).toHaveBeenCalledExactlyOnceWith({ pathname: '/answer', params: { first: 'pc/upload/long' } })
 })
+test('home and activity expose separate virtual rows for their dynamic items', async () => {
+  await render(<Home />)
+  expect(document.querySelectorAll('[data-row]').length).toBeGreaterThan(4)
+  await render(<Activity />)
+  expect(document.querySelectorAll('[data-row]').length).toBeGreaterThan(1)
+})

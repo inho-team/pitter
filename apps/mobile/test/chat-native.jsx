@@ -19,6 +19,11 @@ export const file = (name, size) => ({ name, uri: 'file:///cache/' + name, size 
 export const chosen = (...assets) => ({ canceled: false, assets })
 export const held = (id) => ({ status: 200, body: JSON.stringify({ id }) })
 
+export const manipulate = vi.fn((uri, { maxWidth }) => ({
+  release() {},
+  renderAsync: async () => ({ release() {}, saveAsync: async () => ({ uri: 'file:///preview-' + maxWidth + '.jpg' }) }),
+}))
+vi.mock('expo-image-manipulator', () => ({ ImageManipulator: { manipulate }, SaveFormat: { JPEG: 'jpeg' } }))
 vi.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: photos,
   UIImagePickerPreferredAssetRepresentationMode: { Current: 'current', Compatible: 'compatible' },
@@ -26,10 +31,22 @@ vi.mock('expo-image-picker', () => ({
 vi.mock('expo-document-picker', () => ({ getDocumentAsync: documents }))
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'file:///documents' },
-  Directory: class {},
+  Directory: class {
+    exists = true
+    create() {}
+  },
   File: class {
-    constructor(uri) {
-      this.uri = uri
+    size = 123
+    exists = true
+    async write() {}
+    async move(to) {
+      this.uri = to.uri
+    }
+    delete() {
+      this.exists = false
+    }
+    constructor(uri, name) {
+      this.uri = name ? 'file:///cache/' + name : uri
     }
     upload(url, options) {
       return upload(this.uri, url, options)
@@ -37,7 +54,7 @@ vi.mock('expo-file-system', () => ({
   },
 }))
 vi.mock('../src/state/device-storage', () => ({ deviceStorage: { write: stored } }))
-vi.mock('../src/connection/api', async (original) => ({ ...(await original()), chat: () => chat }))
+vi.mock('../src/connection/api', async (original) => ({ ...(await original()), chat: () => ({ ...chat }) }))
 vi.mock('../src/connection/provider', () => ({
   useConnection: () => connection,
   useAsks: () => data.asks,
@@ -55,6 +72,10 @@ vi.mock('../src/ui/suggest', () => ({ useSuggest: () => ({ input: {} }) }))
 vi.mock('../src/ui/use-keyboard', () => ({ useKeyboardOpen: () => data.keyboard }))
 
 beforeEach(async () => {
+  const { Outbox } = await import('../src/state/outbox')
+  const { Live } = await import('../src/state/live')
+  connection.outbox = new Outbox(new Live())
+  connection.outbox.start({ read: () => [], write: vi.fn(), size: (p) => p.size ?? 1, save: vi.fn(), remove: vi.fn() })
   connection.session = { kind: 'paired', credentials: { token: 'unit' } }
   connection.phase = { kind: 'connected' }
   connection.lists = EMPTY
