@@ -1,0 +1,247 @@
+import type { QueueOutcome, AgentOptions } from '../store-types.js'
+import { type AgentAnswer, type AnswerOutcome, type PermissionMode, type QueueAction } from '@pitter/protocol'
+import { ApiFailure } from '../client.js'
+import { newId } from './helpers.js'
+import type { StoreContext } from './context.js'
+
+export function sendActions(ctx: StoreContext) {
+  return {
+    sendAgent: (tabId: string, text: string, files: File[] = [], queue = true): boolean | Promise<boolean> => {
+      const tab = ctx.agentTab(tabId)
+      if (
+        !tab ||
+        tab.pendingText !== undefined ||
+        ctx.state.disconnected ||
+        ctx.state.hosts.some((h) => h.id === tab.hostId && h.state !== 'connected')
+      )
+        return false
+      if (!tab.sessionId && !tab.assistant && !tab.worktreeId) {
+        ctx.notify(new Error('agent.create: 워크트리를 모른다'))
+        return false
+      }
+      const delivery = queue ? {} : { immediate: true as const }
+      const post = (held?: string[]): Promise<boolean> => {
+        const reqId = newId('req')
+        const extra = { reqId, text, ...(held ? { files: held } : {}) }
+        const done = ctx.request(reqId)
+        const picks = tab.permissionMode ? { permissionMode: tab.permissionMode } : {}
+        if (tab.sessionId)
+          ctx.client.send({
+            v: 1,
+            type: 'agent.send',
+            hostId: tab.hostId,
+            sessionId: tab.sessionId,
+            ...delivery,
+            ...extra,
+          })
+        else if (tab.assistant)
+          ctx.client.send({ v: 1, type: 'agent.assistant', hostId: tab.hostId, ...extra, ...picks })
+        else
+          ctx.client.send({
+            v: 1,
+            type: 'agent.create',
+            hostId: tab.hostId,
+            worktreeId: tab.worktreeId!,
+            agent: tab.agent,
+            ...extra,
+            ...(tab.model ? { model: tab.model } : {}),
+            ...(tab.effort ? { effort: tab.effort } : {}),
+            ...picks,
+            ...(tab.memberId ? { memberId: tab.memberId } : {}),
+          })
+        return done.then((m) => {
+          if (m.type === 'agent.created') ctx.patchTab(tabId, { sessionId: m.sessionId, pendingText: undefined })
+          return true
+        })
+      }
+      const failed = (e: unknown) => {
+        if (!tab.sessionId) ctx.patchTab(tabId, { pendingText: undefined })
+        ctx.notify(e)
+        return false
+      }
+      if (!files.length) {
+        if (tab.sessionId) {
+          ctx.client.send({ v: 1, type: 'agent.send', hostId: tab.hostId, sessionId: tab.sessionId, ...delivery, text })
+          return true
+        }
+        ctx.patchTab(tabId, { pendingText: text })
+        void post().catch(failed)
+        return true
+      }
+      if (!tab.sessionId) ctx.patchTab(tabId, { pendingText: text })
+      return Promise.all(files.map((f) => ctx.client.holdFile(f)))
+        .then((held) => post(held.map((h) => h.id)))
+        .catch(failed)
+    },
+    stopAgent: (tabId: string) => {
+      const tab = ctx.agentTab(tabId)
+      if (tab?.sessionId) ctx.client.send({ v: 1, type: 'agent.stop', hostId: tab.hostId, sessionId: tab.sessionId })
+    },
+    approve: async (tabId: string, itemId: string, revision: number, optionId: string): Promise<boolean> => {
+      const tab = ctx.agentTab(tabId)
+      if (!tab?.sessionId || ctx.state.disconnected) return false
+      const reqId = newId('req')
+      const done = ctx.request(reqId)
+      const timer = setTimeout(
+        () => ctx.pendingAgent.get(reqId)?.reject(new Error('승인 요청 처리 결과를 확인하지 못했습니다.')),
+        30000,
+      )
+      try {
+        ctx.client.send({
+          v: 1,
+          type: 'agent.approve',
+          reqId,
+          hostId: tab.hostId,
+          sessionId: tab.sessionId,
+          itemId,
+          revision,
+          optionId,
+        })
+        await done
+        return true
+      } catch (e) {
+        ctx.notify(e)
+        return false
+      } finally {
+        clearTimeout(timer)
+        ctx.pendingAgent.delete(reqId)
+      }
+    },
+    answer: async (tabId: string, itemId: string, revision: number, answers: AgentAnswer[]): Promise<AnswerOutcome> => {
+      const tab = ctx.agentTab(tabId)
+      if (!tab?.sessionId || ctx.state.disconnected) return 'failed'
+      const reqId = newId('req')
+      const done = ctx.request(reqId)
+      const { hostId, sessionId } = tab
+      ctx.client.send({ v: 1, type: 'agent.answer', reqId, hostId, sessionId, itemId, revision, answers })
+      try {
+        await done
+        return 'sent'
+      } catch (e) {
+        // 서버의 답이 아니면 답을 기다리다 연결이 끊긴 것이다.
+        const code = e instanceof ApiFailure ? e.error.code : 'outcome_unknown'
+        if (code === 'outcome_unknown') return 'unknown'
+        if (code === 'request_gone') return 'gone'
+        if (code === 'answer_unsupported') return 'unsupported'
+        ctx.notify(e)
+        return 'failed'
+      }
+    },
+    /** 대기 중인 메시지를 다룬다. 바뀐 목록은 구독으로 온다. */
+    changeQueue: async (tabId: string, action: QueueAction): Promise<QueueOutcome> => {
+      const tab = ctx.agentTab(tabId)
+      if (!tab?.sessionId || ctx.state.disconnected) return 'failed'
+      const reqId = newId('req')
+      const done = ctx.request(reqId)
+      ctx.client.send({ v: 1, type: 'agent.queue', reqId, hostId: tab.hostId, sessionId: tab.sessionId, action })
+      try {
+        await done
+        return 'done'
+      } catch (e) {
+        const code = e instanceof ApiFailure ? e.error.code : 'outcome_unknown'
+        if (code === 'outcome_unknown') return 'unknown'
+        if (code === 'request_gone') return 'gone'
+        if (code === 'conflict') return 'changed'
+        ctx.notify(e)
+        return 'failed'
+      }
+    },
+    /** 모델 목록. 세션이 있으면 세션 옵션, 없으면 워크트리의 모델 목록을 읽는다. */
+    ...optionActions(ctx),
+  }
+}
+
+function optionActions(ctx: StoreContext) {
+  return {
+    agentOptions: async (tabId: string): Promise<AgentOptions> => {
+      const tab = ctx.agentTab(tabId)
+      if (!tab) return { models: [], current: {}, permissionModes: [] }
+      const m = await ctx.readOptions(tab)
+      const current = tab.sessionId
+        ? m.current
+        : {
+            ...(tab.model ? { model: tab.model } : {}),
+            ...(tab.effort ? { effort: tab.effort } : {}),
+            ...(tab.permissionMode ? { permissionMode: tab.permissionMode } : {}),
+          }
+      return { models: m.models, current, permissionModes: m.permissionModes }
+    },
+    /** 권한을 바꾼다. 열린 채팅이면 기기가 받아들인 뒤에만 true다. 화면이 실제보다 좁은 권한을 보이면 안 된다. */
+    setPermission: async (tabId: string, mode: PermissionMode): Promise<boolean> => {
+      const tab = ctx.agentTab(tabId)
+      if (!tab) return false
+      if (!tab.sessionId) {
+        ctx.patchTab(tabId, { permissionMode: mode })
+        return true
+      }
+      if (ctx.state.disconnected) {
+        ctx.notify(new Error('서버에 다시 연결하고 있습니다.'))
+        return false
+      }
+      const reqId = newId('req')
+      const done = ctx.request(reqId)
+      ctx.client.send({
+        v: 1,
+        type: 'agent.setOption',
+        reqId,
+        hostId: tab.hostId,
+        sessionId: tab.sessionId,
+        key: 'permissionMode',
+        value: mode,
+      })
+      return done.then(
+        () => true,
+        (e: unknown) => {
+          ctx.notify(e)
+          return false
+        },
+      )
+    },
+    setAgentOption: async (tabId: string, key: 'model' | 'effort', value: string): Promise<boolean> => {
+      const tab = ctx.agentTab(tabId)
+      if (!tab || tab.pendingText !== undefined) return false
+      if (tab.sessionId) {
+        if (ctx.state.disconnected) {
+          ctx.notify(new Error('서버에 다시 연결하고 있습니다.'))
+          return false
+        }
+        const reqId = newId('req')
+        const done = ctx.request(reqId)
+        ctx.client.send({
+          v: 1,
+          type: 'agent.setOption',
+          reqId,
+          hostId: tab.hostId,
+          sessionId: tab.sessionId,
+          key,
+          value,
+        })
+        try {
+          await done
+        } catch (e) {
+          ctx.notify(e)
+          return false
+        }
+      }
+      if (key === 'model' && tab.model !== value) {
+        ctx.set({
+          tabs: ctx.state.tabs.map((t) => {
+            if (t.id !== tabId || t.kind !== 'agent') return t
+            const { effort: _, ...rest } = t
+            return { ...rest, model: value }
+          }),
+        })
+      } else ctx.patchTab(tabId, { [key]: value })
+      return true
+    },
+    /** orca 세션을 닫고 탭도 닫는다. */
+    closeAgentSession: (tabId: string) => {
+      const tab = ctx.agentTab(tabId)
+      if (!tab) return
+      ctx.actions().closeTab(tabId)
+      if (!tab.assistant && tab.sessionId)
+        ctx.client.send({ v: 1, type: 'agent.close', hostId: tab.hostId, sessionId: tab.sessionId })
+    },
+    /** 새 터미널의 생성과 첫 메시지 전달 결과를 따로 확인한다. */
+  }
+}
