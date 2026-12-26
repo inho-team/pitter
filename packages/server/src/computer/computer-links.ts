@@ -53,6 +53,24 @@ export class ComputerLinks extends EventEmitter {
     return { conn: s.connection, platform: s.platform }
   }
 
+  async inspect(hostId: string) {
+    const saved = this.find(hostId)
+    const unknown = { locked: null, accessibility: null, screenshots: null }
+    if (!saved) return { on: false, engine: 'off' as const, ...unknown }
+    try {
+      const { locked, missing } = await this.deps.computer.info(saved.connection)
+      return {
+        on: true,
+        engine: 'ready' as const,
+        locked,
+        accessibility: !missing.includes('accessibility'),
+        screenshots: !missing.includes('screenshots'),
+      }
+    } catch {
+      return { on: true, engine: 'unreachable' as const, ...unknown }
+    }
+  }
+
   async status(hostId: string): Promise<HostComputer> {
     const usual = this.hosts.connection(hostId)
     const s = this.find(hostId)
@@ -97,6 +115,7 @@ export class ComputerLinks extends EventEmitter {
       await this.drop(hostId)
       const saved: Saved = { hostId, local, platform: info.platform, connection }
       this.store.computerLinks.save(hostId, saved, Date.now())
+      this.emit('enabled')
       this.log(`app control on: ${hostId.slice(0, 8)}`)
       return { on: true, ...(info.missing.length ? { missing: info.missing } : {}) }
     } catch (e) {
@@ -155,7 +174,11 @@ export class ComputerLinks extends EventEmitter {
     }
   }
 
-  private isLocal(hostId: string): boolean {
+  localEnabled() {
+    return this.saved().some((s) => s.local && this.isLocal(s.hostId))
+  }
+
+  isLocal(hostId: string): boolean {
     return this.store.listHosts().some((h) => h.id === hostId && h.isLocal)
   }
 

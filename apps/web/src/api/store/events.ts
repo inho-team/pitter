@@ -98,6 +98,8 @@ export function connectEvents(ctx: StoreContext) {
         break
       case 'computer.changed':
         ctx.set({
+          computerGuard: m.guard,
+          computerPaused: m.paused === true,
           computerAsks: m.asks,
           computerUses: m.uses,
           agents: Object.fromEntries(Object.keys(ctx.state.agents).map((id) => [id, ctx.marked(id, m.asks)])),

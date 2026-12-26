@@ -47,9 +47,17 @@ for (const f of ['install.sh', 'install.ps1']) cpSync(`${cli}/install/${f}`, `ou
 // Trackpad swipe (macOS). Uses only Node-API, so it is not rebuilt when the Electron version changes.
 if (process.platform === 'darwin') {
   mkdirSync('out/native', { recursive: true })
-  const flags = '-bundle -undefined dynamic_lookup -fobjc-arc -Os -mmacosx-version-min=11.0 -framework AppKit'
+  const flags =
+    '-bundle -undefined dynamic_lookup -fobjc-arc -Os -mmacosx-version-min=11.0 -framework AppKit -framework Carbon'
   const defines = '-DNAPI_VERSION=8 -DNODE_GYP_MODULE_NAME=pitter_trackpad'
-  const files = ['-I', headers.include_dir, 'native/trackpad.m', '-o', 'out/native/trackpad.node']
+  const files = [
+    '-I',
+    headers.include_dir,
+    'native/trackpad.m',
+    'native/computer-stop.m',
+    '-o',
+    'out/native/trackpad.node',
+  ]
   execFileSync('clang', [...`${flags} ${defines}`.split(' '), ...files], { stdio: 'inherit' })
 }
 

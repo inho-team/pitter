@@ -1,3 +1,4 @@
+import { computerStop } from './computer-stop.js'
 import { startupError } from './startup-error.js'
 import { desktopOptions } from './desktop-options.js'
 import { bindTabSwitch } from './tab-switch.js'
@@ -412,6 +413,13 @@ async function startDesktop() {
     ...awakeFile(join(app.getPath('userData'), 'caffeinate.json')),
   })
   server = await startPitterServer({
+    ...(!hidden
+      ? {
+          computerGuard: computerStop(
+            join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node'),
+          ),
+        }
+      : {}),
     calendar,
     dataDir: app.getPath('userData'),
     // A hidden test instance must not touch the real bot folders.

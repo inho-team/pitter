@@ -1,0 +1,162 @@
+import { expect, test } from 'vitest'
+import { control } from './computer-fixture.js'
+
+test('default approval allows observations but no changes or foreground requests', async () => {
+  const { c, me, on, signal, world } = await control()
+  const n = on('Numbers')
+  await c.use({ ...n, reason: 'inspect', timeoutMs: 1 }, me, signal)
+  const card = c.snapshot().asks[0]!
+  c.answer(card.id, true)
+  await c.read({ ...n, shot: true }, me)
+  await c.windows(n, me)
+  expect((await c.wait({ ...n, until: { kind: 'text', value: 'Save' }, timeoutMs: 5 }, me, signal)).found).toBe(true)
+  for (const action of [
+    { kind: 'click', element: 1 },
+    { kind: 'type', text: 'x' },
+    { kind: 'set', element: 2, text: 'x' },
+  ] as const) {
+    await expect(c.act({ ...n, action, front: { reason: 'edit', timeoutMs: 1 } }, me, signal)).rejects.toThrow(
+      'computer:exec',
+    )
+  }
+  await expect(c.open(n, me)).rejects.toThrow('computer:exec')
+  expect(c.snapshot().asks).toEqual([])
+  expect(world.sent).toEqual([])
+  expect(card).toMatchObject({ access: 'computer:read' })
+})
+
+test('the global stop interrupts typing at the next grapheme and ends every grant', async () => {
+  const { c, allowed, world, me, on, signal } = await control()
+  await allowed()
+  await allowed('mail', 's2')
+  world.act = async () => world.stop()
+  await expect(c.act({ ...on('Numbers'), action: { kind: 'type', text: '👩‍💻AB' } }, me, signal)).rejects.toThrow(
+    'stopped',
+  )
+  expect(world.sent.map((s) => s.action)).toEqual([{ kind: 'type', text: '👩‍💻' }])
+  expect(c.snapshot()).toEqual({ guard: 'armed', paused: true, asks: [], uses: [] })
+  await expect(c.use({ ...on('mail', 's2'), reason: 'read', timeoutMs: 1 }, me, signal)).rejects.toThrow('stopped')
+  c.resume()
+  await expect(c.act({ ...on('Numbers'), action: { kind: 'click', element: 1 } }, me, signal)).rejects.toThrow(
+    'permission',
+  )
+})
+
+test('the dispatch guard rechecks secure input, recovers and rejects unarmed launches', async () => {
+  const { c, allowed, world, me, on, signal } = await control()
+  await allowed()
+  const n = on('Numbers')
+  const act = () => c.act({ ...n, action: { kind: 'key', key: 'A' } }, me, signal)
+  world.guard = 'unarmed'
+  await expect(c.open(n, me)).rejects.toThrow('not armed')
+  await expect(act()).rejects.toThrow('not armed')
+  world.guard = 'armed'
+  world.before = async () => {
+    world.guard = 'secure'
+  }
+  await expect(act()).rejects.toThrow('Secure')
+  expect(world.sent).toHaveLength(0)
+  world.guard = 'armed'
+  world.before = undefined
+  await act()
+  expect(world.sent).toHaveLength(1)
+})
+
+test('a late user confirmation cannot resume past a newer emergency stop', async () => {
+  let stopAgain = false
+  const { c, me, world } = await control({
+    confirm: async () => {
+      if (stopAgain) world.stop()
+      return true
+    },
+  })
+  expect(await c.request('stop', me)).toEqual({ paused: true })
+  stopAgain = true
+  await expect(c.request('resume', me)).rejects.toThrow('stopped')
+  expect(c.isPaused()).toBe(true)
+  stopAgain = false
+  expect(await c.request('resume', me)).toEqual({ paused: false })
+})
+
+test('an exec upgrade requires a separate answer and refusing it leaves the read grant intact', async () => {
+  const { c, me, on, signal, world } = await control()
+  const n = on('Numbers')
+  const q = { ...n, reason: 'inspect', timeoutMs: 1 }
+  await c.use(q, me, signal)
+  c.answer(c.snapshot().asks[0]!.id, true)
+  await c.use({ ...q, access: 'computer:exec' }, me, signal)
+  const upgrade = c.snapshot().asks[0]!
+  expect(upgrade).toMatchObject({ access: 'computer:exec' })
+  c.answer(upgrade.id, false)
+  await c.read({ ...n, shot: false }, me)
+  await expect(c.open(n, me)).rejects.toThrow('computer:exec')
+  expect(world.launched).toEqual([])
+})
+
+test('an armed local device never authorizes input on a remote target', async () => {
+  const { c, me, signal, on, world } = await control()
+  const n = { ...on('Numbers'), host: 'mini' }
+  await c.use({ ...n, access: 'computer:exec', reason: 'edit', timeoutMs: 1 }, me, signal)
+  c.answer(c.snapshot().asks[0]!.id, true)
+  await c.windows(n, me)
+  await expect(c.act({ ...n, action: { kind: 'key', key: 'A' } }, me, signal)).rejects.toThrow('not armed')
+  expect(world.sent).toEqual([])
+})
+
+test('only one foreground action runs and stop cancels pending cards and running actions', async () => {
+  const { c, me, on, signal, world, allowed, card } = await control()
+  await allowed()
+  await allowed('mail', 's2')
+  const front = (app: string, who: string) =>
+    c.act(
+      { ...on(app, who), action: { kind: 'key', key: 'A' }, front: { reason: 'focus', timeoutMs: 5000 } },
+      me,
+      signal,
+    )
+  const release = Promise.withResolvers<void>()
+  const started = Promise.withResolvers<void>()
+  world.act = async () => {
+    started.resolve()
+    await release.promise
+  }
+  const first = front('Numbers', 's1')
+  c.answer((await card()).id, true)
+  await started.promise
+  const second = front('mail', 's2')
+  c.answer((await card()).id, true)
+  await expect(second).rejects.toThrow('foreground')
+  const pending = front('mail', 's2')
+  const id = (await card()).id
+  world.stop()
+  release.resolve()
+  await Promise.all([expect(first).rejects.toThrow('stopped'), expect(pending).rejects.toThrow('stopped')])
+  c.resume()
+  expect(() => c.answer(id, true)).toThrow('ended')
+  expect(world.sent).toHaveLength(1)
+})
+
+test('noninteractive callers can reuse existing permissions but cannot prompt', async () => {
+  const { c, me, allowed, signal, on } = await control()
+  const caller = { ...me, external: true }
+  const q = { ...on('Numbers'), reason: 'read', timeoutMs: 1 }
+  await expect(c.use(q, caller, signal)).rejects.toThrow('Interactive')
+  await allowed()
+  expect((await c.use(q, caller, signal)).state).toBe('allowed')
+  await expect(
+    c.act(
+      { ...on('Numbers'), action: { kind: 'key', key: 'A' }, front: { reason: 'menu', timeoutMs: 1 } },
+      caller,
+      signal,
+    ),
+  ).rejects.toThrow('Interactive')
+  expect(c.snapshot().asks).toEqual([])
+})
+
+test('unexpected focus changes never report a partial string as confirmed', async () => {
+  const { c, me, allowed, on, signal, world } = await control()
+  await allowed()
+  world.act = async () => ({ front: true })
+  const result = await c.act({ ...on('Numbers'), action: { kind: 'type', text: 'ABC' } }, me, signal)
+  expect(result).toMatchObject({ state: 'sent', verified: false, why: expect.stringContaining('stopped early') })
+  expect(world.sent).toHaveLength(1)
+})

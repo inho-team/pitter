@@ -35,7 +35,11 @@ const A = '--app Numbers'
 
 test.each<[string, string, object]>([
   ['apps --host mini', 'apps', { me: 's1', host: 'mini' }],
-  [`use ${A} --reason "Tidy the table"`, 'use', { ...on, reason: 'Tidy the table', timeoutMs: 50_000 }],
+  [
+    `use ${A} --reason "Tidy the table"`,
+    'use',
+    { ...on, access: 'computer:read', reason: 'Tidy the table', timeoutMs: 50_000 },
+  ],
   [`open ${A}`, 'open', on],
   [`windows ${A}`, 'windows', on],
   [`read ${A}`, 'read', { ...on, shot: false }],
@@ -137,7 +141,7 @@ test('keeps waiting for approval up to 100 seconds, and exits with 3 without an 
   expect(r.err()).toContain('the same command')
 
   now = 0
-  const ok = await go(`use ${A} --reason Table`, {
+  const ok = await go(`use ${A} --exec --reason Table`, {
     now: () => now,
     replies: [waiting, () => ({ ...at, running: false, state: 'allowed' })],
   })
@@ -244,4 +248,39 @@ test('deletes only captures older than an hour on the next run', async () => {
   const [old, fresh, other] = [make('a.jpg', 61), make('b.jpg', 10), make('../mine.jpg', 999)]
   await go('apps')
   expect([old, fresh, other].map((f) => existsSync(f))).toEqual([false, true, true])
+})
+
+test('read is explicit on the wire, execution requires its own flag, and agents cannot resume or stop', async () => {
+  for (const mode of ['read', 'exec']) {
+    const r = await go('use ' + A + ' --' + mode + ' --reason Table')
+    expect(r.calls[0]?.body).toMatchObject({ access: 'computer:' + mode })
+  }
+  for (const command of ['resume', 'stop', 'use ' + A + ' --read --exec --reason Table']) {
+    const r = await go(command)
+    expect(r.code).not.toBe(0)
+    expect(r.calls).toEqual([])
+  }
+})
+
+test('status shows permissions, lock, guard and chat grants in text and JSON', async () => {
+  const status = {
+    hostId: 'h1',
+    host: 'mac',
+    on: true,
+    engine: 'ready',
+    guard: 'secure',
+    input: false,
+    paused: false,
+    locked: false,
+    screenshots: true,
+    accessibility: false,
+    grants: [{ app: 'Numbers', access: 'computer:read' }],
+  }
+  const r = await go('status', { replies: [() => status] })
+  expect(r.out()).toContain('secure')
+  expect(r.out()).toContain('Device input available: no')
+  expect(r.out()).toContain('Accessibility: no')
+  expect(r.out()).toContain('locked: no')
+  expect(r.out()).toContain('computer:read')
+  expect(JSON.parse((await go('status --json', { replies: [() => status] })).out())).toEqual(status)
 })

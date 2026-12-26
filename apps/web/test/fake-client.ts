@@ -397,6 +397,7 @@ export function fakeClient(
       revoke: async () => undefined,
     },
     computer: {
+      global: computer,
       answer: (id, allow) => computer(`answer ${id} ${allow}`),
       permit: (id) => computer(`permit ${id}`),
       stop: (s) => computer(`stop ${s.hostId}/${s.sessionId}`),
@@ -404,9 +405,7 @@ export function fakeClient(
       enable: async () => ({ on: true }),
       disable: async () => ({}),
     },
-    send: (m) => {
-      sent.push(m)
-    },
+    send: (m) => void sent.push(m),
     onMessage: (fn) => {
       listeners.add(fn)
       return () => listeners.delete(fn)

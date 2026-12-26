@@ -79,6 +79,7 @@ export interface HostsClient {
   }
   /** App control: answers cards and stops. The changed list arrives as computer.changed. The admin lock applies to per-device settings. */
   computer: {
+    global(action: 'pause' | 'resume'): Promise<void>
     answer(askId: string, allow: boolean): Promise<void>
     /** Turns a refusal into permission. */
     permit(useId: string): Promise<void>

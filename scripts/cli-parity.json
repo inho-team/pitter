@@ -568,6 +568,12 @@
     "POST /api/v1/computer/asks/:id/answer": {
       "user": "Allowing and stopping app control by agents"
     },
+    "POST /api/v1/computer/pause": {
+      "user": "Emergency stop across all chats"
+    },
+    "POST /api/v1/computer/resume": {
+      "user": "Resume after emergency stop"
+    },
     "POST /api/v1/computer/stop": {
       "user": "Allowing and stopping app control by agents"
     },

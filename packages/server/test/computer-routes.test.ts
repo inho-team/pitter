@@ -23,7 +23,7 @@ import { from } from './cli-fixture.js'
 const WAIT = { reason: 'tidy the table', timeoutMs: 20 }
 const PATHS = [
   ['/computer/apps', {}],
-  ['/computer/use', { app: 'Numbers', ...WAIT }],
+  ['/computer/use', { app: 'Numbers', ...WAIT, access: 'computer:exec' }],
   ['/computer/open', { app: 'Numbers' }],
   ['/computer/windows', { app: 'Numbers' }],
   ['/computer/read', { app: 'Numbers', shot: false }],
@@ -49,9 +49,16 @@ async function routes() {
 test('asks, reads and controls through the command routes', async () => {
   const t = await routes()
   const me = { me: 's1' }
-  expect((await t.call<CliComputerUsed>('local', '/computer/use', { ...me, app: 'Numbers', ...WAIT })).body.state).toBe(
-    'waiting',
-  )
+  expect(
+    (
+      await t.call<CliComputerUsed>('local', '/computer/use', {
+        ...me,
+        app: 'Numbers',
+        ...WAIT,
+        access: 'computer:exec',
+      })
+    ).body.state,
+  ).toBe('waiting')
   t.c.answer((await t.card()).id, true)
   for (const [path, body] of PATHS) expect((await t.call('local', path, { ...me, ...body })).status, path).toBe(200)
   const acted = await t.call<CliComputerActed>('local', '/computer/act', {
@@ -279,4 +286,39 @@ test('one alert per card, holding the chat to open when tapped', async () => {
   })
   expect(JSON.stringify(w.ofType('alert'))).not.toContain('"tidy the table"')
   w.ws.close()
+})
+
+test('the CLI can inspect status but cannot authorize its own pause or resume', async () => {
+  const t = await routes()
+  await t.allowed()
+  expect(await t.call('local', '/computer/status', { me: 's1' })).toMatchObject({
+    status: 200,
+    body: {
+      on: true,
+      engine: 'ready',
+      guard: 'armed',
+      input: true,
+      paused: false,
+      accessibility: true,
+      screenshots: true,
+      locked: false,
+      grants: [{ access: 'computer:exec' }],
+    },
+  })
+  expect((await t.call('kept', '/computer/status', { host: 'mac' })).status).toBe(403)
+  for (const action of ['stop', 'resume']) {
+    expect((await t.call('local', '/computer/request', { action })).status).toBe(403)
+    expect((await t.call('local', '/computer/' + action, {})).status).toBe(404)
+  }
+  expect(t.c.snapshot().uses).toHaveLength(1)
+})
+
+test('only authenticated screens can pause all chats or resume directly', async () => {
+  const t = await server()
+  for (const action of ['pause', 'resume']) {
+    const path = '/api/v1/computer/' + action
+    expect((await t.ui('POST', path, {}, t.cliToken)).status).toBe(401)
+    expect((await t.ui('POST', path, {})).status).toBe(200)
+    expect((await t.cli('/computer/status', {})).body).toMatchObject({ on: false, paused: action === 'pause' })
+  }
 })

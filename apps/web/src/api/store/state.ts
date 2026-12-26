@@ -34,6 +34,7 @@ export function createState(
     browserPrefs: BROWSER_PREFS,
     browserProfiles: [],
     browserSpaces: [],
+    computerPaused: false,
     computerAsks: [],
     computerUses: [],
     agents: {},

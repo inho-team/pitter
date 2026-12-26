@@ -1,3 +1,5 @@
+import { ComputerPause } from '../computer/ChatComputer.js'
+import type { PitterStore } from '../api/store.js'
 import type { HostSummary } from '@pitter/protocol'
 import { useState } from 'react'
 import { UnlockButton } from '../admin/AdminGate.js'
@@ -9,6 +11,7 @@ import { HostComputer } from './HostComputer.js'
 import { ScreenSwitch } from './ScreenSwitch.js'
 
 type Props = {
+  store?: PitterStore
   hosts: HostSummary[]
   /** The Mac window. On phones and tablets, the management buttons appear only after unlocking. */
   local: boolean
@@ -25,7 +28,7 @@ const card = {
 } as const
 
 /** The device list and its management. Connection state is shown regardless of the lock. Shared by the settings dialog and the phone screen. */
-export function DaemonsPanel({ hosts, local, client, onPairing, onConnectRemote }: Props) {
+export function DaemonsPanel({ store, hosts, local, client, onPairing, onConnectRemote }: Props) {
   const { t } = useI18n()
   const [open, setOpen] = useState(() => local || !!client.unlock.gate.token())
   const btn = {
@@ -37,6 +40,7 @@ export function DaemonsPanel({ hosts, local, client, onPairing, onConnectRemote 
   } as const
   return (
     <div style={card}>
+      {store && open && <ComputerPause store={store} />}
       {hosts.map((h) => {
         const ok = h.state === 'connected'
         const state = ok

@@ -1,3 +1,4 @@
+import type { ComputerControl } from './computer-control.js'
 import { CLOSE } from '@pitter/daemon/protocol'
 import { SCREEN_CLOSE, ScreenInput } from '@pitter/protocol'
 import type { RawData, WebSocket } from 'ws'
@@ -7,7 +8,7 @@ const PING_MS = 5000
 const MAX_MISSED = 2
 
 /**
- * Joins one /api/v1/screen-ws?host=<id> connection to one screen connection of the daemon. Frames, state, input and acks are not altered
+ * Joins one /api/v1/screen-ws?host=<id> connection to one screen connection of the daemon. Frames, state and acks are not altered
  * or selectively dropped. For a screen that falls behind, the daemon sees the acks and pauses. ws.ts checks authentication and Origin first.
  */
 export function screenSocket(
@@ -15,6 +16,7 @@ export function screenSocket(
   open: () => WebSocket | undefined,
   isRevoked: () => boolean,
   pingMs = PING_MS,
+  computer?: ComputerControl,
 ): void {
   // A close follows errors such as an oversized message.
   ws.on('error', () => undefined)
@@ -22,6 +24,10 @@ export function screenSocket(
   if (!daemon) return ws.close(SCREEN_CLOSE.unavailable)
   const usable = () => ws.readyState === ws.OPEN && !isRevoked()
 
+  const release = () => {
+    if (daemon.readyState === daemon.OPEN) daemon.send(JSON.stringify({ type: 'release' }))
+  }
+  computer?.on('pause', release)
   let missed = 0
   for (const heard of ['pong', 'message']) ws.on(heard, () => (missed = 0))
   // The daemon measures only as far as this server. A web client that vanished silently must be cut here so that held keys are released.
@@ -31,6 +37,7 @@ export function screenSocket(
     ws.ping()
   }, pingMs)
   ws.once('close', () => {
+    computer?.off('pause', release)
     clearInterval(pings)
     daemon.terminate()
   })
@@ -38,7 +45,8 @@ export function screenSocket(
     if (binary || !usable() || daemon.readyState !== daemon.OPEN) return
     const text = String(raw)
     // Drop input of the wrong shape. It may contain typed characters, so it is not logged.
-    if (isInput(text)) daemon.send(text)
+    const type = inputType(text)
+    if (type && (!computer?.isPaused() || type === 'release' || type === 'ack')) daemon.send(text)
   })
 
   /** The only text the daemon sends is state. */
@@ -70,10 +78,10 @@ function closeCode(why: number): number {
   return SCREEN_CLOSE.retry
 }
 
-function isInput(text: string): boolean {
+function inputType(text: string) {
   try {
-    return ScreenInput.safeParse(JSON.parse(text)).success
+    return ScreenInput.safeParse(JSON.parse(text)).data?.type
   } catch {
-    return false
+    return undefined
   }
 }

@@ -36,7 +36,7 @@ import { RemotePicker } from './browser/browser-pick-at.js'
 import { BrowserPicker } from './browser/browser-pick.js'
 import { BrowserSessions } from './browser/browser-sessions.js'
 import { mountBrowserRoutes } from './browser/browser-routes.js'
-import { ComputerControl } from './computer/computer-control.js'
+import { ComputerControl, type ComputerGuard } from './computer/computer-control.js'
 import { ComputerLinks } from './computer/computer-links.js'
 import { mountComputerRoutes, mountComputerSettingRoutes } from './computer/computer-routes.js'
 import { HeldFiles } from './agents/agent-files.js'
@@ -133,6 +133,7 @@ export type PitterServerOptions = {
   dataDir: string
   /** Where each bot keeps its folder. Without it, channel bots work directly in the linked worktree. */
   botsDir?: string
+  computerGuard?: ComputerGuard
   sessionToken: string
   /** Default 47800. If it is taken, the next free port. 0 means any free port. */
   port?: number
@@ -522,16 +523,13 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const lookup = new CliLookup(hosts, log)
   const computerLinks = new ComputerLinks(store, hosts, deps, log)
   const computer = new ComputerControl({
+    guard: opts.computerGuard,
     links: computerLinks,
     lookup,
     computer: deps.computer,
     root: async (hostId, me) => deps.agentRoot(hosts.connection(hostId), me),
     chats: {
-      // A terminal agent has no chat to show the card in.
-      has: (hostId, sessionId) => {
-        const s = watcher.find(hostId, sessionId)
-        return !!s && s.terminalId === undefined
-      },
+      has: (hostId, sessionId) => isChat(watcher.find(hostId, sessionId)),
       ready: (hostId) => watcher.ready(hostId),
     },
     tell: async ({ hostId, sessionId }, text) =>
@@ -852,3 +850,5 @@ async function listen(server: ReturnType<typeof createServer>, first: number): P
     }
   }
 }
+
+const isChat = (s: AgentSummary | undefined) => !!s && s.terminalId === undefined

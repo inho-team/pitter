@@ -95,7 +95,7 @@ export function createWsHandler(opts: WsOptions) {
           if (daemon) daemonScreens.set(ws, daemon)
           return daemon
         }
-        screenSocket(ws, open, () => revoked.has(ws))
+        screenSocket(ws, open, gone, undefined, opts.computer)
       } else session(ws, who)
     })
   }
