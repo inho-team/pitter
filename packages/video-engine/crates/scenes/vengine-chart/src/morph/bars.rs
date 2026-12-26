@@ -26,16 +26,15 @@ pub(super) fn bar(
     let ps = pairs(sa, sb);
     for (p, pos) in ps.iter().zip(st.slots(&ps)) {
         let cx = g.x0 + (pos + 0.5) / n * w;
-        let va = p.0.map_or(ylo, |(_, e)| e.value);
-        let vb = p.1.map_or(ylo, |(_, e)| e.value);
+        let va = p.previous().map_or(ylo, |(_, e)| e.value);
+        let vb = p.next().map_or(ylo, |(_, e)| e.value);
         let hgt = h(lerp64(va, vb, uv));
         let (ga, ta) = alphas(p, uv);
         let color = fill_of(p, uv);
         fill_rect(pm, cx - bar_w / 2.0, g.base - hgt, bar_w, hgt, color, ga);
-        let shown = match (p.0, p.1) {
-            (Some(_), Some(_)) => lerp64(va, vb, uv),
-            (Some((_, e)), None) | (None, Some((_, e))) => e.value,
-            _ => unreachable!(),
+        let shown = match *p {
+            Pair::Both(..) => lerp64(va, vb, uv),
+            Pair::Leaving((_, e)) | Pair::Entering((_, e)) => e.value,
         };
         let vt = layout(
             &r.te,
@@ -109,8 +108,10 @@ pub(super) fn line(
         .map(|p| {
             let (fa, fb) = fxs(&p, na, nb);
             let f = lerp(fa, fb, u);
-            let va = p.0.map_or_else(|| line_at(sa, fb), |(_, e)| e.value);
-            let vb = p.1.map_or_else(|| line_at(sb, fa), |(_, e)| e.value);
+            let va = p
+                .previous()
+                .map_or_else(|| line_at(sa, fb), |(_, e)| e.value);
+            let vb = p.next().map_or_else(|| line_at(sb, fa), |(_, e)| e.value);
             let v = lerp64(va, vb, u);
             P {
                 x: g.x0 + f * w,
@@ -124,7 +125,7 @@ pub(super) fn line(
     pts.sort_by(|a, b| a.f.total_cmp(&b.f));
     let on_line: Vec<&P> = pts
         .iter()
-        .filter(|p| p.pair.1.is_some() || u < 1.0)
+        .filter(|p| p.pair.next().is_some() || u < 1.0)
         .collect();
     for k in 1..on_line.len() {
         stroke_line(
@@ -147,31 +148,22 @@ pub(super) fn line(
                 }
             })
         };
-        let rr = lerp(rad(p.pair.0, na), rad(p.pair.1, nb), u);
-        let col = |e: Option<(usize, &Entry)>| {
-            e.map(|(_, e)| if e.hl { c.highlight } else { r.line_color })
-        };
-        let color = match (col(p.pair.0), col(p.pair.1)) {
-            (Some(a), Some(b)) => mix_c(a, b, u),
-            (Some(a), None) | (None, Some(a)) => a,
-            _ => unreachable!(),
-        };
+        let rr = lerp(rad(p.pair.previous(), na), rad(p.pair.next(), nb), u);
+        let color = p
+            .pair
+            .color(u, |(_, e)| if e.hl { c.highlight } else { r.line_color });
         fill_circle(pm, p.x, p.y, rr, color);
         let flag = |e: Option<(usize, &Entry)>| {
             e.map_or(0.0, |(_, e)| if e.label_flag { 1.0 } else { 0.0 })
         };
         let (_, ta) = alphas(&p.pair, u);
-        let la = if p.pair.0.is_some() && p.pair.1.is_some() {
-            lerp(flag(p.pair.0), flag(p.pair.1), u)
+        let la = if p.pair.previous().is_some() && p.pair.next().is_some() {
+            lerp(flag(p.pair.previous()), flag(p.pair.next()), u)
         } else {
-            ta * flag(p.pair.0.or(p.pair.1))
+            ta * flag(p.pair.previous().or(p.pair.next()))
         };
         if la > 0.0 {
-            let tc = match (p.pair.0, p.pair.1) {
-                (Some((_, a)), Some((_, b))) => mix_c(a.fill, b.fill, u),
-                (Some((_, e)), None) | (None, Some((_, e))) => e.fill,
-                _ => unreachable!(),
-            };
+            let tc = fill_of(&p.pair, u);
             let vt = layout(
                 &r.te,
                 &fmt(m, Kind::Line, p.v),

@@ -20,3 +20,5 @@ apps/mobile/src/device/page.generated.ts
 # Downloaded map data
 packages/scene/places/
 **/coverage/
+
+packages/video-engine/target/

@@ -6,6 +6,7 @@ import { desktopNetwork } from './network.js'
 import { googleAuth } from './google-auth.js'
 import { DOC_SCHEME } from '@pitter/protocol'
 import { defaultKnowledgeDir, GoogleCalendar, startPitterServer, type PitterServer } from '@pitter/server'
+import { prepareDesktopProcess } from './prepare-process.js'
 import {
   app,
   dialog,
@@ -23,7 +24,7 @@ import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createBrowserHost } from './browser-host.js'
 import { listenBrowser } from './browser-ipc.js'
 import { awakeFile, createCaffeinate } from './caffeinate.js'
@@ -57,7 +58,6 @@ import {
   sameOrigin,
   saveRemote,
 } from './remote.js'
-import { pathToFileURL } from 'node:url'
 import { copyOldData } from './old-data.js'
 import { knowledgeParts } from './knowledge-reader.js'
 import { isHidden } from './hidden.js'
@@ -77,12 +77,8 @@ import { tellTrackpad, watchTrackpad } from './swipe/trackpad.js'
 import { systemMedia } from './system-media.js'
 import { followBackground, loadState, MIN_SIZE, restoreState, saveState } from './window-state.js'
 
+const ownData = prepareDesktopProcess()
 const here = fileURLToPath(new URL('.', import.meta.url))
-// Also accepts environment variables under the old name. If they were missed, an app launched isolated would open the installed app's data.
-for (const [k, v] of Object.entries(process.env))
-  if (k.startsWith('KRILL_')) process.env[`PITTER_${k.slice('KRILL_'.length)}`] ??= v
-// Tests use a temporary user data folder (the installed app's data is not touched).
-const ownData = process.env.PITTER_USER_DATA
 const ko = () => (app.getLocale() || app.getPreferredSystemLanguages()[0] || '').startsWith('ko')
 const hidden = isHidden(process.env, app.isPackaged)
 // On macOS, safeStorage picks the keychain item by app name. A separate test build does not open the installed app's key.
