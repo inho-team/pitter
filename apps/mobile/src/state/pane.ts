@@ -6,8 +6,8 @@ import {
   type HostSummary,
   type ServerMessage,
 } from '@pitter/protocol'
-import { isSshHost } from '../../../web/src/api/terminal-id'
-import { createInputBatcher } from '../../../web/src/terminal/input'
+import { isSshHost } from '@pitter/app-core/terminal-id'
+import { createInputBatcher } from '@pitter/app-core/input'
 import type { Live } from './live'
 
 export type TerminalRef = { hostId: string; terminalId: string }
