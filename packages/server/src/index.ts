@@ -1,3 +1,5 @@
+import { createServerLogger, installProcessErrorLogging } from './shared/process-errors.js'
+export { installProcessErrorLogging }
 import { BotHomes } from './channels/bot-home.js'
 import { ChannelService } from './channels/channels.js'
 import { BotTools } from './channels/bot-tools.js'
@@ -223,6 +225,7 @@ export function phoneSettings(store: { getSetting<T>(k: string, f: T): T }) {
 }
 
 export async function startPitterServer(opts: PitterServerOptions): Promise<PitterServer> {
+  installProcessErrorLogging()
   const deps = opts.orca ?? realOrcaDeps()
   const logs = new LogService({
     logcat: (device, lines) => {
@@ -231,11 +234,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       return deps.emulator.logcat(hosts.connection(local.id), device, lines)
     },
   })
-  const write = opts.log ?? ((line: string) => console.log(`[pitter] ${line}`))
-  const log = (line: string) => {
-    logs.own(line)
-    write(line)
-  }
+  const log = createServerLogger(logs, opts.log)
   deps.setOrcaClientHome(join(opts.dataDir, 'orca-client'))
   const store = openStore(opts.dataDir)
   const daemons = new DaemonLinks(store, log, opts.daemonFile)

@@ -2,10 +2,15 @@ use super::Config;
 use sha2::{Digest, Sha256};
 use std::{
     env, fs,
-    io::{self, BufRead, BufReader, Write},
+    io::{self, BufRead, BufReader, Read, Write},
     path::PathBuf,
-    process::{Child, ChildStdout, Command, Stdio},
-    sync::Mutex,
+    process::{Child, Command, Stdio},
+    sync::{
+        Mutex,
+        mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
+    },
+    thread,
+    time::Duration,
 };
 use tempfile::{NamedTempFile, TempDir};
 use tiny_skia::Pixmap;
@@ -14,7 +19,8 @@ const SCRIPT: &str = include_str!("city.py");
 pub(super) struct Session {
     dir: TempDir,
     child: Child,
-    output: BufReader<ChildStdout>,
+    requests: SyncSender<(f32, f32)>,
+    responses: Receiver<io::Result<()>>,
     job: Vec<u8>,
 }
 
@@ -32,7 +38,7 @@ impl Session {
         let script = dir.path().join("city.py");
         fs::write(&script, SCRIPT)?;
         fs::write(dir.path().join("job.json"), &job)?;
-        let mut child = Command::new(blender())
+        let child = Command::new(blender())
             .args([
                 "-b",
                 "--factory-startup",
@@ -50,38 +56,61 @@ impl Session {
                     "check the path of the Blender 5.3 executable (BLENDER). {e}"
                 ))
             })?;
-        let output = BufReader::new(
-            child
-                .stdout
-                .take()
-                .ok_or_else(|| io::Error::other("failed to connect to Blender's output"))?,
-        );
-        Ok(Self {
-            dir,
-            child,
-            output,
-            job,
-        })
+        Self::connect(dir, child, job)
     }
 
-    fn render(&mut self, elapsed: f32, duration: f32) -> io::Result<Vec<u8>> {
-        let input = self
+    fn connect(dir: TempDir, child: Child, job: Vec<u8>) -> io::Result<Self> {
+        let (requests, incoming) = mpsc::sync_channel(1);
+        let (outgoing, responses) = mpsc::sync_channel(1);
+        let mut session = Self {
+            dir,
+            child,
+            requests,
+            responses,
+            job,
+        };
+        let mut input = session
             .child
             .stdin
-            .as_mut()
-            .ok_or_else(|| io::Error::other("failed to connect to Blender's input"))?;
-        writeln!(input, "[{elapsed},{duration}]")?;
-        let mut line = String::new();
-        loop {
-            line.clear();
-            if self.output.read_line(&mut line)? == 0 {
-                return Err(io::Error::other(format!(
-                    "Blender could not finish the frame ({})",
-                    self.child.wait()?
-                )));
+            .take()
+            .ok_or_else(|| io::Error::other("missing Blender stdin"))?;
+        let mut output = BufReader::new(
+            session
+                .child
+                .stdout
+                .take()
+                .ok_or_else(|| io::Error::other("missing Blender stdout"))?,
+        );
+        // The caller can enforce the deadline and stop the child even if I/O stalls.
+        thread::Builder::new()
+            .name("blender-frames".into())
+            .spawn(move || {
+                while let Ok((elapsed, duration)) = incoming.recv() {
+                    let result = writeln!(input, "[{elapsed},{duration}]")
+                        .and_then(|_| wait_for_frame(&mut output));
+                    let failed = result.is_err();
+                    if outgoing.send(result).is_err() || failed {
+                        break;
+                    }
+                }
+            })?;
+        Ok(session)
+    }
+
+    fn render(&mut self, elapsed: f32, duration: f32, timeout: Duration) -> io::Result<Vec<u8>> {
+        self.requests
+            .try_send((elapsed, duration))
+            .map_err(|_| io::Error::other("Blender worker unavailable"))?;
+        match self.responses.recv_timeout(timeout) {
+            Ok(result) => result?,
+            Err(RecvTimeoutError::Disconnected) => {
+                return Err(io::Error::other("Blender worker stopped"));
             }
-            if line.trim() == "PITTER_FRAME_READY" {
-                break;
+            Err(RecvTimeoutError::Timeout) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!("Blender frame timed out after {timeout:?}"),
+                ));
             }
         }
         let file = self.dir.path().join("render.png");
@@ -92,10 +121,65 @@ impl Session {
 }
 impl Drop for Session {
     fn drop(&mut self) {
-        self.child.stdin.take();
-        let _ = io::copy(&mut self.output, &mut io::sink());
-        let _ = self.child.wait();
+        // Do not wait for EOF on pipes still held by descendants.
+        if let Err(error) = self.child.kill() {
+            eprintln!("Cannot stop Blender: {error}");
+            return;
+        }
+        if let Err(error) = self.child.wait() {
+            eprintln!("Cannot reap Blender: {error}");
+        }
     }
+}
+
+fn wait_for_frame(output: &mut impl BufRead) -> io::Result<()> {
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        let count = output
+            .by_ref()
+            .take(1024 * 1024)
+            .read_until(b'\n', &mut line)?;
+        if count == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "Blender closed its output",
+            ));
+        }
+        if line.last() != Some(&b'\n') {
+            return Err(io::Error::other(
+                "Incomplete or oversized Blender output line",
+            ));
+        }
+        if line.trim_ascii() == b"PITTER_FRAME_READY" {
+            return Ok(());
+        }
+    }
+}
+
+fn render_frame(
+    worker: &mut Option<Session>,
+    elapsed: f32,
+    duration: f32,
+    timeout: Duration,
+) -> io::Result<Vec<u8>> {
+    let session = worker
+        .as_mut()
+        .ok_or_else(|| io::Error::other("no Blender session"))?;
+    let result = session.render(elapsed, duration, timeout);
+    if result.is_err() {
+        worker.take();
+    }
+    result
+}
+
+fn frame_timeout() -> Duration {
+    let seconds = env::var("VENGINE_BLENDER_TIMEOUT_SECS")
+        .ok()
+        .and_then(|s| s.parse::<u32>().ok())
+        .filter(|v| *v > 0)
+        .unwrap_or(120);
+    Duration::from_secs(seconds.into())
 }
 
 fn cache(job: &[u8], elapsed: f32, duration: f32) -> Option<PathBuf> {
@@ -153,18 +237,96 @@ pub(super) fn frame(
     if guard.as_ref().is_none_or(|s| s.job != job) {
         *guard = Some(Session::start(job)?);
     }
-    let session = guard
-        .as_mut()
-        .ok_or_else(|| io::Error::other("no Blender session"))?;
-    let bytes = session.render(elapsed, duration)?;
+    let bytes = render_frame(&mut guard, elapsed, duration, frame_timeout())?;
     decode(&bytes, pm)?;
-    if let Some(file) = path
-        && let Some(dir) = file.parent()
-        && fs::create_dir_all(dir).is_ok()
-        && let Ok(mut tmp) = NamedTempFile::new_in(dir)
-        && tmp.write_all(&bytes).is_ok()
-    {
-        let _ = tmp.persist(&file);
+    save_frame(path, &bytes)
+}
+
+fn save_frame(path: Option<PathBuf>, bytes: &[u8]) -> io::Result<()> {
+    if let Some(file) = path {
+        let dir = file
+            .parent()
+            .ok_or_else(|| io::Error::other("missing frame cache directory"))?;
+        fs::create_dir_all(dir)?;
+        let mut tmp = NamedTempFile::new_in(dir)?;
+        tmp.write_all(bytes)?;
+        tmp.persist(file).map_err(|e| e.error)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cache_write_reports_persist_failure_and_cleans_up() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join("frame.png");
+        fs::create_dir(&file)?;
+        assert!(save_frame(Some(file.clone()), b"frame").is_err());
+        assert_eq!(fs::read_dir(dir.path())?.count(), 1);
+        fs::remove_dir(&file)?;
+        save_frame(Some(file.clone()), b"frame")?;
+        assert_eq!(fs::read(file)?, b"frame");
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    fn fixture(script: &str) -> io::Result<Session> {
+        let dir = tempfile::tempdir()?;
+        let child = Command::new("sh")
+            .args(["-c", script])
+            .current_dir(dir.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        Session::connect(dir, child, Vec::new())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stalled_session_is_reaped_and_replaced() -> io::Result<()> {
+        let stalled = fixture("exec sleep 60")?;
+        let pid = stalled.child.id();
+        let mut worker = Some(stalled);
+        let start = std::time::Instant::now();
+        let result = render_frame(&mut worker, 0., 1., Duration::from_millis(50));
+        assert!(matches!(result,Err(e) if e.kind()==io::ErrorKind::TimedOut));
+        assert!(start.elapsed() < Duration::from_secs(5));
+        assert!(worker.is_none());
+        let status = Command::new("ps")
+            .args(["-p", &pid.to_string()])
+            .stdout(Stdio::null())
+            .status()?;
+        assert!(!status.success());
+        worker = Some(fixture(
+            r#"while read -r frame; do echo log; printf '%s' "$frame" > render.png; echo PITTER_FRAME_READY; done"#,
+        )?);
+        for elapsed in [1., 2.] {
+            let bytes = render_frame(&mut worker, elapsed, 4., Duration::from_secs(5))?;
+            assert_eq!(bytes, format!("[{elapsed},4]").as_bytes());
+        }
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn closed_stdout_does_not_wait_for_a_live_child() -> io::Result<()> {
+        let mut worker = Some(fixture("read -r frame; exec 1>&-; exec sleep 60")?);
+        let result = render_frame(&mut worker, 1., 2., Duration::from_secs(5));
+        assert!(matches!(result,Err(e) if e.kind()==io::ErrorKind::UnexpectedEof));
+        assert!(worker.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn frame_marker_is_an_entire_line() -> io::Result<()> {
+        let mut logs = &b"noise PITTER_FRAME_READY\nPITTER_FRAME_READY\r\nnext\n"[..];
+        wait_for_frame(&mut logs)?;
+        assert_eq!(logs, b"next\n");
+        assert!(wait_for_frame(&mut &b"PITTER_FRAME_READY"[..]).is_err());
+        assert!(wait_for_frame(&mut &vec![0; 1024 * 1024][..]).is_err());
+        Ok(())
+    }
 }

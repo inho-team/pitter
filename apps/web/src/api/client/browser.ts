@@ -9,7 +9,7 @@ import type {
   PickedElement,
 } from '@pitter/protocol'
 import type { PitterClient } from './types.js'
-import { type Transport } from './transport.js'
+import { socketMessage, type Transport } from './transport.js'
 
 export function browser(ctx: Transport): Pick<PitterClient, 'browser'> {
   return {
@@ -96,8 +96,9 @@ export function browser(ctx: Transport): Pick<PitterClient, 'browser'> {
         sock.binaryType = 'arraybuffer'
         sock.onopen = () => handlers.opened()
         sock.onmessage = (e) => {
-          if (typeof e.data === 'string') handlers.message(JSON.parse(e.data) as BrowserScreenMessage)
-          else if (e.data instanceof ArrayBuffer) handlers.frame(e.data)
+          if (e.data instanceof ArrayBuffer) return handlers.frame(e.data)
+          const message = socketMessage<BrowserScreenMessage>(e.data)
+          if (message) handlers.message(message)
         }
         sock.onclose = (e) => handlers.closed(e.code)
         return {
