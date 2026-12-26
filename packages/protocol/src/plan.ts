@@ -32,24 +32,37 @@ function ordered(steps: PlanStep[]) {
   return result
 }
 
+function references(content: string, scope: string[]) {
+  for (const match of content.matchAll(/(?:^|[\s`(,])([.\w@/-]+)/g)) {
+    const token = match[1]!
+    let end = token.length
+    while (end && token[end - 1] === '/') end--
+    const path = token.includes('/') ? token.slice(0, end) : /^[\w-]+\.[a-zA-Z]\w*/.exec(token)?.[0]
+    if (path && (path.includes('/') || !token.includes('/')) && !inPlanScope(scope, path)) {
+      throw new Error('Outside scope: ' + path)
+    }
+  }
+}
+
 function stepOf(lines: string[], line: number, scope: string[]): PlanStep {
-  const m = /^- \[([ xX])\] ([1-9]\d*)\.\s+(.+)$/.exec(lines[line]!)
+  const m = /^- \[([ xX])\] ([1-9]\d*)\.\s/.exec(lines[line]!)
   if (!m || !Number.isSafeInteger(Number(m[2]))) throw new Error('Invalid TODO at line ' + (line + 1))
   const depends: number[] = []
-  let content = m[3]!
-  for (let i = line + 1; i < lines.length && /^\s/.test(lines[i]!); i++) content += '\n' + lines[i]!.trim()
-  content = content.replace(/\((?:depends(?: on)?|의존)\s*:\s*([^)]*)\)/gi, (_, ids: string) => {
-    if (!/^\d+(?:\s*,\s*\d+)*\s*$/.test(ids)) throw new Error('Invalid dependency.')
-    depends.push(...ids.split(',').map(Number))
+  const parts = [lines[line]!.slice(m[0].length).trimStart()]
+  for (let i = line + 1; i < lines.length && /^\s/.test(lines[i]!); i++) parts.push(lines[i]!.trim())
+  const content = parts.join('\n').replace(/\((?:depends(?: on)?|의존)\s*:([^()]*)\)/gi, (_, ids: string) => {
+    for (const value of ids.split(',')) {
+      const id = value.trim()
+      if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id))) throw new Error('Invalid dependency.')
+      depends.push(Number(id))
+    }
     return ''
   })
-  const [title, ...rest] = content.split(/\s+[—–-]\s+|\n/)
+  const [title, ...rest] = content.split(/[^\S\n][—–-][^\S\n]|\n/)
   const criteria = rest.join('\n').trim()
   if (!title?.trim() || !criteria || /\((?:depends|의존)/i.test(content))
     throw new Error('Missing criteria or invalid dependency at line ' + (line + 1))
-  for (const ref of content.matchAll(/(?:^|[\s`(,])((?:[.\w@/-]+\/)+[.\w@-]+|[\w-]+\.[a-zA-Z]\w*)/g)) {
-    if (!inPlanScope(scope, ref[1]!)) throw new Error('Outside scope: ' + ref[1])
-  }
+  references(content, scope)
   return { id: Number(m[2]), title: title.trim(), criteria, depends, line, done: m[1] !== ' ' }
 }
 

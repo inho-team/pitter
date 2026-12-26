@@ -39,3 +39,13 @@ test('accepts Korean headers and dependencies', () => {
   )
   expect(p.steps.map((s) => s.id)).toEqual([1, 2])
 })
+
+test('parses long whitespace, dependency lists and deep paths without changing the scope', () => {
+  const gap = ' '.repeat(30000)
+  const file = 'src/' + 'd/'.repeat(5000) + 'work.ts'
+  const plan = parsePlan(source.replace('1. Fix — src/a.ts', '1.' + gap + 'Fix' + gap + '— ' + file))
+  expect(plan.steps[0]?.title).toBe('Fix')
+  expect(plan.steps[0]?.criteria).toContain(file)
+  expect(() => parsePlan(source.replace('depends: 1', 'depends:' + gap + '1, bad'))).toThrow('Invalid dependency')
+  expect(() => parsePlan(source.replace('src/a.ts', file + '/../other.ts'))).toThrow('Outside scope')
+})
