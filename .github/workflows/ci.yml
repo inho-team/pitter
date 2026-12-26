@@ -86,7 +86,7 @@ jobs:
           git -C docs/references/orca fetch -q --depth 1 origin "$commit"
           git -C docs/references/orca checkout -q FETCH_HEAD
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
         with:
@@ -158,7 +158,7 @@ jobs:
           git -C docs/references/orca fetch -q --depth 1 origin "$commit"
           git -C docs/references/orca checkout -q FETCH_HEAD
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
         with:
@@ -219,7 +219,7 @@ jobs:
           git -C docs/references/orca fetch -q --depth 1 origin "$commit"
           git -C docs/references/orca checkout -q FETCH_HEAD
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
         with:
