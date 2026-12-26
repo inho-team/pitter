@@ -19,6 +19,7 @@ const ALLOWED = {
   devices: [],
   connections: [],
   video: [],
+  game: [],
   knowledge: [],
   mail: [],
   scenes: ['browser'],
