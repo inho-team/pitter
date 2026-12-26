@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use vengine_core::*;
 
 fn ep(json: &str) -> Episode {

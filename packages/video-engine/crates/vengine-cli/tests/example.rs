@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 //! Checks, previews and renders the example episodes with placeholder audio. ffmpeg must be on PATH.
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};

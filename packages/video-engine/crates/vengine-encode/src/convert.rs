@@ -5,6 +5,9 @@ use std::ptr::{null, null_mut};
 const SWS_BICUBIC: c_int = 4;
 pub(super) const PADDING: usize = 64;
 
+#[allow(unsafe_code, reason = "Declare the FFmpeg conversion ABI")]
+// SAFETY: Keep these signatures in sync with libswscale and libavutil. Pixel formats
+// use the C int ABI and the opaque context must only be accessed through libswscale.
 unsafe extern "C" {
     fn sws_getContext(
         sw: c_int,
@@ -55,6 +58,13 @@ pub(super) fn yuv420(mut rgba: Vec<u8>, size: (u32, u32)) -> Result<Vec<u8>> {
         base.wrapping_add(pixels + pixels / 4),
         null_mut(),
     ];
+    #[allow(unsafe_code, reason = "Pass validated frame buffers to libswscale")]
+    // SAFETY: The checked 1920×1080 or 1080×1920 frame has 4 bytes per pixel.
+    // Even dimensions give disjoint Y, U and V planes of N, N/4 and N/4 bytes.
+    // Both buffers stay allocated with 64 bytes of SIMD padding. Each pointer
+    // and stride array has four entries, with unused slots null or zero.
+    // The format names are NUL-terminated and the non-null context is freed
+    // exactly once after the synchronous call, before either buffer can move.
     let rows = unsafe {
         let ctx = sws_getContext(
             w,

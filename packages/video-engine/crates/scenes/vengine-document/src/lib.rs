@@ -202,6 +202,10 @@ fn substr(s: &str, from: usize, to: usize) -> String {
 
 impl SceneRenderer for DocumentScene {
     /// Prepares the scene from the output format and timeline in ctx.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Page preparation resolves focus and highlights against one layout"
+    )]
     fn prepare(&mut self, ctx: &PrepareCtx) -> Result<()> {
         let who = self.who();
         if self.scene.body.get("pages").is_some() || self.scene.body.get("page_layout").is_some() {

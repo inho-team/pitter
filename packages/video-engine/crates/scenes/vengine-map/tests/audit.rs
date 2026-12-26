@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::path::Path;
 
 use vengine_core::{Episode, Timeline};
@@ -178,11 +180,22 @@ fn pins_anywhere_in_the_world() {
 }
 
 /// Satellite imagery: at the zoom where it covers, measures by the limit of the photo source instead of the shading limit, and reports tiles missing from the cache.
-/// The cache location (HOME) is changed to an empty temporary folder, so all checks that use HOME are gathered in this one test.
 #[test]
 fn imagery_zoom_limit_and_missing_tiles() {
-    let home = tempfile::tempdir().unwrap();
-    unsafe { std::env::set_var("HOME", home.path()) };
+    // SAFETY: Changing HOME in a running test process can race with other
+    // threads reading the environment. Set it only when spawning this test.
+    const CHILD: &str = "VENGINE_IMAGERY_AUDIT_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let home = tempfile::tempdir().unwrap();
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", std::thread::current().name().unwrap()])
+            .env(CHILD, "1")
+            .env("HOME", home.path())
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
     let live = audit(
         r#""credit":"브이월드","imagery":{"source":"vworld-base"},"camera":[{"at":"n02.start","lon":126.978,"lat":37.567,"zoom":40000}]"#,
         (W, H),
