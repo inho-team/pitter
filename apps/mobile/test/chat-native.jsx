@@ -1,0 +1,74 @@
+import { beforeEach, vi } from 'vitest'
+import { Modal, insets } from './native'
+import { EMPTY } from '../src/state/lists'
+
+export const photos = vi.fn()
+export const documents = vi.fn()
+export const upload = vi.fn()
+export const image = vi.fn()
+export const stored = vi.fn()
+export const headers = { authorization: 'Bearer unit' }
+export const hold = vi.fn((name) => ({ uri: 'https://unit.invalid/' + encodeURIComponent(name), headers }))
+const chat = { image, hold }
+export const session = { hostId: 'host', sessionId: 'session' }
+export const live = { say: vi.fn(), stop: vi.fn(), queue: vi.fn(), approve: vi.fn(), answer: vi.fn() }
+export const connection = { lists: EMPTY, live }
+export const go = vi.fn()
+export const data = { asks: [], rooms: {}, keyboard: false }
+export const file = (name, size) => ({ name, uri: 'file:///cache/' + name, size })
+export const chosen = (...assets) => ({ canceled: false, assets })
+export const held = (id) => ({ status: 200, body: JSON.stringify({ id }) })
+
+vi.mock('expo-image-picker', () => ({
+  launchImageLibraryAsync: photos,
+  UIImagePickerPreferredAssetRepresentationMode: { Current: 'current', Compatible: 'compatible' },
+}))
+vi.mock('expo-document-picker', () => ({ getDocumentAsync: documents }))
+vi.mock('expo-file-system', () => ({
+  Paths: { document: 'file:///documents' },
+  Directory: class {},
+  File: class {
+    constructor(uri) {
+      this.uri = uri
+    }
+    upload(url, options) {
+      return upload(this.uri, url, options)
+    }
+  },
+}))
+vi.mock('../src/state/device-storage', () => ({ deviceStorage: { write: stored } }))
+vi.mock('../src/connection/api', async (original) => ({ ...(await original()), chat: () => chat }))
+vi.mock('../src/connection/provider', () => ({
+  useConnection: () => connection,
+  useAsks: () => data.asks,
+  useRooms: () => data.rooms,
+  useTalk: () => data.talk,
+}))
+vi.mock('../src/ui/app-lock', () => ({ CoveredModal: Modal }))
+vi.mock('../src/ui/columns', () => ({
+  useWindowInsets: () => insets,
+  useGo: () => go,
+  useOpened: () => undefined,
+  useShowTab: () => vi.fn(),
+}))
+vi.mock('../src/ui/suggest', () => ({ useSuggest: () => ({ input: {} }) }))
+vi.mock('../src/ui/use-keyboard', () => ({ useKeyboardOpen: () => data.keyboard }))
+
+beforeEach(async () => {
+  connection.session = { kind: 'paired', credentials: { token: 'unit' } }
+  connection.phase = { kind: 'connected' }
+  connection.lists = EMPTY
+  data.asks = []
+  data.keyboard = false
+  for (const mock of [photos, documents, upload, image, ...Object.values(live)]) mock.mockReset()
+  const { drafts } = await import('../src/state/device-drafts')
+  drafts.clear()
+  const { gate } = await import('../src/state/press')
+  gate.changed()
+})
+
+// Resolve Date.now at the time of each tap, including after Vitest reinstalls its fake clock.
+vi.mock('../src/state/press', async (original) => {
+  const press = await original()
+  return { ...press, gate: new press.PressGate(() => Date.now()) }
+})

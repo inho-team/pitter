@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install cargo-audit
         env:
@@ -72,7 +72,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
 
@@ -86,9 +86,9 @@ jobs:
           git -C docs/references/orca fetch -q --depth 1 origin "$commit"
           git -C docs/references/orca checkout -q FETCH_HEAD
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -103,8 +103,9 @@ jobs:
         with:
           workspaces: engine
 
-      - run: node --test scripts/lint-limits.test.mjs
+      - run: node --test scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
       - run: pnpm check
+      - run: node scripts/coverage.mjs
 
       - name: 맥 화면 앱 시험
         run: swift test --package-path packages/screen-mac
@@ -114,14 +115,14 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - run: brew install ffmpeg
 
       # 화면이 그대로인지 보는 시험의 기준값은 Pretendard로 그린 것이다.
       - run: brew install --cask font-pretendard
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -149,7 +150,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: orca 클론 준비
         run: |
@@ -160,9 +161,9 @@ jobs:
           git -C docs/references/orca fetch -q --depth 1 origin "$commit"
           git -C docs/references/orca checkout -q FETCH_HEAD
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -197,7 +198,7 @@ jobs:
         working-directory: apps/desktop
         run: pnpm pack:win
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pitter-windows
           path: |
@@ -209,7 +210,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
       - name: orca 클론 준비
@@ -221,9 +222,9 @@ jobs:
           git -C docs/references/orca fetch -q --depth 1 origin "$commit"
           git -C docs/references/orca checkout -q FETCH_HEAD
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
@@ -232,7 +233,7 @@ jobs:
 
       - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium-headless-shell
       - run: pnpm smoke:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: smoke-failures

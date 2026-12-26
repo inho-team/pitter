@@ -32,5 +32,6 @@ push-keys/
 *.db-wal
 *.sqlite
 *.sqlite3
+**/coverage/
 
 /packages/video-engine/target/
