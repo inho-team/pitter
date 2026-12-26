@@ -224,23 +224,28 @@ test('화면 보기: 로컬 창에서는 켜기 단추가 있고, 폰 창에서�
   expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy()
 })
 
-test('터미널 설정을 각각 저장한다', async () => {
+const terminalRow = (title: string) => screen.getByText(title).closest<HTMLElement>('.settings-row')!
+
+test.each([
+  ['Terminal font', 'D2Coding · 14', { terminalFont: 'd2coding', terminalSize: 14 }],
+  ['Scrollback', '10,000 lines', { scrollback: 10000 }],
+] as const)('saves the terminal setting %s', async (title, option, expected) => {
   const { fake } = rig({ section: 'terminal' })
   await flush()
-  const row = (title: string) => screen.getByText(title).closest<HTMLElement>('.settings-row')!
-  const pickRow = (title: string, option: string) => pick(title, option, row(title))
-  pickRow('Terminal font', 'D2Coding · 14')
-  fireEvent.click(within(row('Cursor shape')).getByRole('button', { name: 'Bar' }))
-  fireEvent.click(within(row('Blink the active cursor')).getByRole('checkbox', { name: 'Blink the active cursor' }))
-  pickRow('Scrollback', '10,000 lines')
+  pick(title, option, terminalRow(title))
   await flush()
-  expect(fake.settings).toMatchObject({
-    terminalFont: 'd2coding',
-    terminalSize: 14,
-    cursorStyle: 'bar',
-    cursorBlink: false,
-    scrollback: 10000,
-  })
+  expect(fake.settings).toMatchObject(expected)
+})
+
+test('saves both cursor settings', async () => {
+  const { fake } = rig({ section: 'terminal' })
+  await flush()
+  fireEvent.click(within(terminalRow('Cursor shape')).getByRole('button', { name: 'Bar' }))
+  fireEvent.click(
+    within(terminalRow('Blink the active cursor')).getByRole('checkbox', { name: 'Blink the active cursor' }),
+  )
+  await flush()
+  expect(fake.settings).toMatchObject({ cursorStyle: 'bar', cursorBlink: false })
 })
 
 test('검색은 두 언어를 지원하고 Esc로 먼저 검색을 지운다', async () => {

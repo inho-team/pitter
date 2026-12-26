@@ -75,18 +75,11 @@
   { "key": "apps/web/src/agent/QuestionCard.tsx max-lines-per-function The function `QuestionCard`", "ceiling": 296 },
   { "key": "apps/web/src/agent/QueueList.tsx complexity function", "ceiling": 50 },
   { "key": "apps/web/src/agent/QueueList.tsx max-lines-per-function The function `QueueList`", "ceiling": 399 },
-  { "key": "apps/web/src/api/client.ts max-lines", "ceiling": 1295 },
-  { "key": "apps/web/src/api/client.ts max-lines-per-function The function `createHttpClient`", "ceiling": 688 },
   { "key": "apps/web/src/api/mock-git.ts max-lines-per-function The function `createMockGit`", "ceiling": 260 },
   {
     "key": "apps/web/src/api/mock-knowledge.ts max-lines-per-function The function `createMockKnowledge`",
     "ceiling": 298
   },
-  { "key": "apps/web/src/api/mock.ts complexity function `send`", "ceiling": 163 },
-  { "key": "apps/web/src/api/mock.ts max-lines", "ceiling": 2475 },
-  { "key": "apps/web/src/api/mock.ts max-lines-per-function The async function `changeTool`", "ceiling": 343 },
-  { "key": "apps/web/src/api/mock.ts max-lines-per-function The function `createMockClient`", "ceiling": 1994 },
-  { "key": "apps/web/src/api/mock.ts max-lines-per-function The function `send`", "ceiling": 400 },
   { "key": "apps/web/src/api/session-layout.ts complexity function `restore`", "ceiling": 36 },
   { "key": "apps/web/src/browser/AddressBar.tsx max-lines-per-function The function `AddressBar`", "ceiling": 244 },
   { "key": "apps/web/src/browser/BrowserPane.tsx complexity function `BrowserPane`", "ceiling": 84 },

@@ -1,0 +1,190 @@
+import { withDeadline } from '../request-timeout.js'
+import { ApiFailure } from '../api-failure.js'
+import type { ApiError, DiffEncodingOptions, ServerMessage } from '@pitter/protocol'
+import { createUnlockGate, sendAdmin, type UnlockGate } from '../../admin/unlock.js'
+import type { PitterClient } from './types.js'
+import { sessionToken } from './auth.js'
+
+export function createTransport(
+  base = location.origin,
+  token = sessionToken(),
+  opts: { onRevoked?: () => void; gate?: UnlockGate } = {},
+) {
+  const gate = opts.gate ?? createUnlockGate(sessionStorage)
+  const listeners = new Set<(m: ServerMessage) => void>()
+  const disconnects = new Set<() => void>()
+  const reconnects = new Set<() => void>()
+  const queue: string[] = []
+  // Keeps the initial list that arrives before the screen subscribes.
+  const initial: ServerMessage[] = []
+  let opened = false
+  let ws: WebSocket | undefined
+  let retry = 0
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let disposed = false
+  let offline = false
+  const cancelRetry = () => {
+    clearTimeout(timer)
+    timer = undefined
+  }
+  const pause = () => {
+    offline = true
+    cancelRetry()
+  }
+  const resume = () => {
+    offline = false
+    connect()
+  }
+  const dispose = () => {
+    if (disposed) return
+    disposed = true
+    cancelRetry()
+    window.removeEventListener('offline', pause)
+    window.removeEventListener('online', resume)
+    if (ws) {
+      ws.onopen = ws.onmessage = ws.onclose = null
+      ws.close()
+      ws = undefined
+    }
+    initial.length = queue.length = 0
+    listeners.clear()
+    disconnects.clear()
+    reconnects.clear()
+  }
+  const connect = () => {
+    cancelRetry()
+    if (disposed || offline || ws) return
+    const query = token ? `?token=${encodeURIComponent(token)}` : ''
+    ws = new WebSocket(`${base.replace(/^http/, 'ws')}/api/v1/ws${query}`)
+    ws.onopen = () => {
+      retry = 0
+      for (const m of queue.splice(0)) ws?.send(m)
+      if (opened) for (const l of reconnects) l()
+      opened = true
+    }
+    ws.onmessage = (e) => {
+      const message = JSON.parse(String(e.data)) as ServerMessage
+      if (!listeners.size) initial.push(message)
+      for (const l of listeners) l(message)
+    }
+    ws.onclose = (e) => {
+      ws = undefined
+      initial.length = 0
+      queue.length = 0
+      if (opened || retry === 0) for (const l of disconnects) l()
+      opened = true
+      // If the device was unregistered (4401), reloads to show the registration screen instead of reconnecting.
+      if (e.code === 4401) {
+        dispose()
+        return (opts.onRevoked ?? (() => location.reload()))()
+      }
+      // Reconnects when the server (same app) comes back up.
+      if (disposed || offline) return
+      const cap = Math.min(5000, 250 * 2 ** retry++)
+      timer = setTimeout(connect, cap * (0.5 + Math.random() / 2))
+    }
+  }
+  window.addEventListener('offline', pause)
+  window.addEventListener('online', resume)
+  connect()
+
+  /** One WS that receives state (JSON) and frames (binary) and sends input. */
+  const frameSocket = <Status, Input>(
+    path: string,
+    query: Record<string, string>,
+    handlers: { status(s: Status): void; frame(b: ArrayBuffer): void; closed(code: number): void },
+  ) => {
+    const params = new URLSearchParams({ ...query, ...(token ? { token } : {}) })
+    const sock = new WebSocket(`${base.replace(/^http/, 'ws')}/api/v1/${path}?${params}`)
+    sock.binaryType = 'arraybuffer'
+    sock.onmessage = (e) => {
+      if (typeof e.data === 'string') handlers.status(JSON.parse(e.data) as Status)
+      else if (e.data instanceof ArrayBuffer) handlers.frame(e.data)
+    }
+    sock.onclose = (e) => handlers.closed(e.code)
+    return {
+      // Input before opening is dropped (it is sent only while the screen is live).
+      send: (input: Input) => {
+        if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify(input))
+      },
+      close: () => {
+        sock.onclose = null
+        sock.close()
+      },
+    }
+  }
+
+  const call = <T>(path: string, init: RequestInit = {}): Promise<T> =>
+    withDeadline(path, init, async (signal) => {
+      const r = await fetch(`${base}${path}`, {
+        ...init,
+        signal,
+        credentials: 'same-origin',
+        headers: {
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+          'content-type': 'application/json',
+          ...init.headers,
+        },
+      })
+      // Returns undefined for 204 (no body).
+      if (r.status === 204) return undefined as T
+      const body = (await r.json()) as unknown
+      if (!r.ok) throw new ApiFailure(body as ApiError)
+      return body as T
+    })
+
+  /** An admin request. If locked on a phone, unlocks and sends again. The Mac window is never blocked. */
+  const admin = <T>(path: string, init: RequestInit = {}, o: { quiet?: boolean } = {}) =>
+    sendAdmin(gate, (headers) => call<T>(path, { ...init, headers }), o)
+
+  const icons = new Map<string, Promise<string | undefined>>()
+  const encodingQuery = (encoding?: DiffEncodingOptions): Record<string, string> =>
+    encoding
+      ? {
+          ...(encoding.fileEncoding ? { fileEncoding: encoding.fileEncoding } : {}),
+          guessFileEncoding: encoding.guessFileEncoding ? '1' : '0',
+        }
+      : {}
+  const q = (params: Record<string, string>) => new URLSearchParams(params).toString()
+  const page = (id: string, action = '') => `/api/v1/browser/pages/${encodeURIComponent(id)}${action}`
+  const space = (id: string, action = '') => `/api/v1/browser/spaces/${encodeURIComponent(id)}${action}`
+  const host = (id: string) => `/api/v1/hosts/${encodeURIComponent(id)}`
+
+  return {
+    base,
+    token,
+    call,
+    admin,
+    q,
+    gate,
+    frameSocket,
+    icons,
+    encodingQuery,
+    page,
+    space,
+    host,
+    dispose,
+    socket: {
+      send: (m) => {
+        const text = JSON.stringify(m)
+        if (ws?.readyState === WebSocket.OPEN) ws.send(text)
+        else if (!disposed && !opened) queue.push(text)
+      },
+      onMessage: (l) => {
+        listeners.add(l)
+        for (const message of initial.splice(0)) l(message)
+        return () => listeners.delete(l)
+      },
+      onDisconnect: (cb) => {
+        disconnects.add(cb)
+        return () => disconnects.delete(cb)
+      },
+      onReconnect: (cb) => {
+        reconnects.add(cb)
+        return () => reconnects.delete(cb)
+      },
+    } satisfies Pick<PitterClient, 'send' | 'onMessage' | 'onReconnect' | 'onDisconnect'>,
+  }
+}
+export type Transport = ReturnType<typeof createTransport>
