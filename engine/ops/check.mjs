@@ -18,6 +18,7 @@ function cargo(args, capture = false) {
 
 cargo(['fmt', '--all', '--check'])
 cargo(['clippy', '--workspace', '--all-targets', '--locked', '--', '-D', 'warnings'])
+cargo(['clippy', '--manifest-path', '../spikes/trading-probe/engine/Cargo.toml', '--locked', '--', '-D', 'warnings'])
 cargo(['test', '--workspace', '--locked'])
 
 // Layer rules (ARCHITECTURE.md). On a violation, show which crate used what and stop.

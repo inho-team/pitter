@@ -78,8 +78,8 @@ pub(super) fn diverge(
     let ps = pairs(sa, sb);
     for (p, pos) in ps.iter().zip(st.slots(&ps)) {
         let ry = y0 + row_h * pos;
-        let va = p.0.map_or(0.0, |(_, e)| e.value);
-        let vb = p.1.map_or(0.0, |(_, e)| e.value);
+        let va = p.previous().map_or(0.0, |(_, e)| e.value);
+        let vb = p.next().map_or(0.0, |(_, e)| e.value);
         let v = lerp64(va, vb, u);
         let (ga, ta) = alphas(p, u);
         let (up_c, down_c, zero_c) = m.sign_colors;
@@ -110,10 +110,10 @@ pub(super) fn diverge(
                 0.0,
             ));
         }
-        let shown = if p.0.is_some() && p.1.is_some() {
+        let shown = if p.previous().is_some() && p.next().is_some() {
             v
         } else {
-            p.0.or(p.1).map_or(0.0, |(_, e)| e.value)
+            p.previous().or(p.next()).map_or(0.0, |(_, e)| e.value)
         };
         if ta > 0.0 {
             let vt = layout(
@@ -203,24 +203,18 @@ pub(super) fn share(
     ps.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut x = g.x0;
     for (_, p) in &ps {
-        let fa = p.0.map_or(0.0, |(_, e)| e.value / ta_);
-        let fb = p.1.map_or(0.0, |(_, e)| e.value / tb_);
+        let fa = p.previous().map_or(0.0, |(_, e)| e.value / ta_);
+        let fb = p.next().map_or(0.0, |(_, e)| e.value / tb_);
         let frac = lerp64(fa, fb, u);
         let seg = width * frac as f32;
         let (ga, ta) = alphas(p, u);
-        let ca = p.0.map(|(i, e)| color_at(e, i));
-        let cb = p.1.map(|(i, e)| color_at(e, i));
         let cu = if st.nmid == st.na && st.na == st.nb && up >= 1.0 {
             u
         } else {
             up
         };
-        let color = match (ca, cb) {
-            (Some(a), Some(b)) => mix_c(a, b, cu),
-            (Some(a), None) | (None, Some(a)) => a,
-            _ => unreachable!(),
-        };
-        let empty = p.1.or(p.0).is_some_and(|(_, e)| e.empty);
+        let color = p.color(cu, |(i, e)| color_at(e, i));
+        let empty = p.next().or(p.previous()).is_some_and(|(_, e)| e.empty);
         if ga > 0.0 && seg > 0.0 {
             if empty {
                 stroke_rect(
@@ -235,9 +229,9 @@ pub(super) fn share(
             }
         }
         if ta > 0.0 {
-            let shown = if p.0.is_some() && p.1.is_some() {
+            let shown = if p.previous().is_some() && p.next().is_some() {
                 frac
-            } else if p.0.is_some() {
+            } else if p.previous().is_some() {
                 fa
             } else {
                 fb
@@ -269,7 +263,7 @@ pub(super) fn share(
         }
         let row =
             |e: Option<(usize, &Entry)>| e.map(|(i, _)| if i % 2 == 0 { 0.0 } else { 56.0 * g.s });
-        let (ra, rb) = (row(p.0), row(p.1));
+        let (ra, rb) = (row(p.previous()), row(p.next()));
         let ry = lerp(ra.or(rb).unwrap_or(0.0), rb.or(ra).unwrap_or(0.0), up);
         let (nl, na_) = name_of(p, u);
         if na_ > 0.0 {

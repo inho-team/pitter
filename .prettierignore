@@ -18,3 +18,5 @@ apps/mobile/src/screen/page.generated.ts
 apps/mobile/src/device/page.generated.ts
 # Downloaded map data
 packages/scene/places/
+
+packages/video-engine/target/

@@ -5,6 +5,17 @@ import { createUnlockGate, sendAdmin, type UnlockGate } from '../../admin/unlock
 import type { PitterClient } from './types.js'
 import { sessionToken } from './auth.js'
 
+// Isolate parse errors without logging sensitive payloads.
+export function socketMessage<T>(data: unknown): T | undefined {
+  if (typeof data !== 'string') return
+  try {
+    const message = JSON.parse(data)
+    if (typeof message?.type === 'string') return message as T
+  } catch {
+    // The next frame is independent.
+  }
+}
+
 export function createTransport(
   base = location.origin,
   token = sessionToken(),
@@ -64,7 +75,8 @@ export function createTransport(
       opened = true
     }
     ws.onmessage = (e) => {
-      const message = JSON.parse(String(e.data)) as ServerMessage
+      const message = socketMessage<ServerMessage>(e.data)
+      if (!message) return
       if (!listeners.size) initial.push(message)
       for (const l of listeners) l(message)
     }
@@ -99,8 +111,9 @@ export function createTransport(
     const sock = new WebSocket(`${base.replace(/^http/, 'ws')}/api/v1/${path}?${params}`)
     sock.binaryType = 'arraybuffer'
     sock.onmessage = (e) => {
-      if (typeof e.data === 'string') handlers.status(JSON.parse(e.data) as Status)
-      else if (e.data instanceof ArrayBuffer) handlers.frame(e.data)
+      if (e.data instanceof ArrayBuffer) return handlers.frame(e.data)
+      const message = socketMessage<Status>(e.data)
+      if (message) handlers.status(message)
     }
     sock.onclose = (e) => handlers.closed(e.code)
     return {
