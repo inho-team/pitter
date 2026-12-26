@@ -5,7 +5,7 @@
   },
   {
     "key": "apps/desktop/src/passwords/index.ts max-lines-per-function The function `createPasswords`",
-    "ceiling": 277
+    "ceiling": 273
   },
   { "key": "apps/mobile/app/admin.tsx complexity function `AdminBody`", "ceiling": 21 },
   { "key": "apps/mobile/app/admin.tsx max-lines-per-function The function `AdminBody`", "ceiling": 264 },
@@ -88,11 +88,6 @@
   { "key": "apps/web/src/api/mock.ts max-lines-per-function The function `createMockClient`", "ceiling": 1994 },
   { "key": "apps/web/src/api/mock.ts max-lines-per-function The function `send`", "ceiling": 400 },
   { "key": "apps/web/src/api/session-layout.ts complexity function `restore`", "ceiling": 36 },
-  { "key": "apps/web/src/api/store.ts complexity function", "ceiling": 34 },
-  { "key": "apps/web/src/api/store.ts complexity function", "ceiling": 74 },
-  { "key": "apps/web/src/api/store.ts complexity function", "ceiling": 30 },
-  { "key": "apps/web/src/api/store.ts max-lines", "ceiling": 2283 },
-  { "key": "apps/web/src/api/store.ts max-lines-per-function The function `createPitterStore`", "ceiling": 1953 },
   { "key": "apps/web/src/browser/AddressBar.tsx max-lines-per-function The function `AddressBar`", "ceiling": 244 },
   { "key": "apps/web/src/browser/BrowserPane.tsx complexity function `BrowserPane`", "ceiling": 84 },
   { "key": "apps/web/src/browser/BrowserPane.tsx max-lines-per-function The function `BrowserPane`", "ceiling": 349 },
