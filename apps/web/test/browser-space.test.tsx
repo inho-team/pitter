@@ -244,6 +244,14 @@ test('while a phone operates it the Mac only views, and Control here takes it ov
   expect(fake.screens[0]!.closed).toBe(true)
 })
 
+test('viewing a kept space wakes only the selected sleeping page', async () => {
+  const pages = [page(1, { sleeping: true }), page(2, { sleeping: true })]
+  const { fake, open } = await rig([space({ state: 'user', kept: true, running: false, pages })])
+  expect(fake.browserCalls).toEqual([])
+  await open()
+  expect(fake.browserCalls).toEqual(['reload sp_a-1-p2'])
+})
+
 test('a taken-over space can navigate by address and reload', async () => {
   stubArea()
   const { fake, open } = await rig([mine()])

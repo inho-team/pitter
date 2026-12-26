@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { constants } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import {
   checkToolFiles,
@@ -32,25 +33,69 @@ const STATE: Record<CliTool['state'], string> = {
 }
 const TIMEOUT_DEFAULT_S = 600
 const TIMEOUT_MAX_S = 86_400
+const KILL_GRACE_MS = 2000
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
 const SAVE_MS = 30_000
 
 export type { Exec } from './io.js'
+
+function signalGroup(pid: number, signal: NodeJS.Signals | 0): boolean {
+  try {
+    return process.kill(-pid, signal)
+  } catch (error) {
+    // On macOS a group with only exiting members can report EPERM before disappearing.
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ESRCH' || code === 'EPERM') return false
+    throw error
+  }
+}
+
 const realExec: Exec = (program, argv, o) =>
   new Promise((done) => {
-    // Does not go through a shell. Input and output are connected directly to the caller.
-    const child = spawn(program, argv, { cwd: o.cwd, env: o.env, stdio: 'inherit', shell: false })
-    let timedOut = false
-    const timer = setTimeout(() => {
-      timedOut = true
-      child.kill('SIGTERM')
-    }, o.timeoutMs)
-    child.on('error', (e: NodeJS.ErrnoException) => {
+    // Give the tool its own process group without changing its input or output.
+    const detached = process.platform !== 'win32'
+    const child = spawn(program, argv, { cwd: o.cwd, env: o.env, stdio: 'inherit', shell: false, detached })
+    const group = detached ? child.pid : undefined
+    let reason: NodeJS.Signals | 'timeout' | undefined
+    let grace: NodeJS.Timeout | undefined
+    let exited = false
+
+    function signal(sig: NodeJS.Signals) {
+      if (group && signalGroup(group, sig)) return
+      if (!exited) child.kill(sig)
+    }
+
+    function stop(cause: NodeJS.Signals | 'timeout') {
+      if (reason) return
+      reason = cause
       clearTimeout(timer)
-      done({ code: 1, timedOut, missing: e.code === 'ENOENT' })
-    })
-    child.on('exit', (code) => {
+      signal(cause === 'timeout' ? 'SIGTERM' : cause)
+      grace = setTimeout(() => {
+        grace = undefined
+        signal('SIGKILL')
+        if (exited) finish(1)
+      }, KILL_GRACE_MS)
+    }
+
+    // Detached tools no longer receive signals sent to the CLI's process group.
+    if (group) for (const sig of STOP_SIGNALS) process.on(sig, stop)
+    const timer = setTimeout(() => stop('timeout'), o.timeoutMs)
+
+    function finish(code: number, missing = false) {
       clearTimeout(timer)
-      done({ code: code ?? 1, timedOut, missing: false })
+      clearTimeout(grace)
+      if (group) for (const sig of STOP_SIGNALS) process.off(sig, stop)
+      // Preserve the shell status even when a tool handles the signal and exits successfully.
+      if (reason && reason !== 'timeout') code = 128 + constants.signals[reason]
+      done({ code, timedOut: reason === 'timeout', missing })
+    }
+
+    child.once('error', (e: NodeJS.ErrnoException) => finish(1, e.code === 'ENOENT'))
+    child.once('exit', (code) => {
+      exited = true
+      // The leader can exit on TERM while a descendant still needs KILL.
+      if (grace && group && signalGroup(group, 0)) return
+      finish(code ?? 1)
     })
   })
 

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useEffect, type CSSProperties } from 'react'
 import type { PitterStore, SpaceTab } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { AddressBar } from './AddressBar.js'
@@ -19,7 +19,7 @@ export function SpacePane({ store, tab, active }: { store: PitterStore; tab: Spa
   const { t } = useI18n()
   const s = useSpace(store, tab)
   const { api, space, pages, page, mine, elsewhere, busy, name, site } = s
-  const placed = mine && !s.remote
+  const placed = useLocalSpace(s, active)
   const show = active && placed && !page?.sleeping && !page?.error
   const { area, still } = usePlacedPage(page?.id, show)
   const pick = usePick(store, page?.id, show, space?.session)
@@ -236,4 +236,16 @@ function Driver({ color, children }: { color: string; children: string }) {
       <span>{children}</span>
     </span>
   )
+}
+
+/** Reopen just the selected page when a locally kept space comes back into view. */
+function useLocalSpace({ api, space, mine, remote, page, run }: ReturnType<typeof useSpace>, active: boolean) {
+  const placed = mine && !remote
+  const id = active && placed && space?.kept && page?.sleeping ? page.id : undefined
+  useEffect(() => {
+    if (id) run(api.reload(id))
+    // Request once per activation or selected sleeping page.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
+  return placed
 }
