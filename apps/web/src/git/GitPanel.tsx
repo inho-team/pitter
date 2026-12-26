@@ -1,3 +1,4 @@
+import { CheckpointButton } from './CheckpointButton.js'
 import { ChangeGroups } from './ChangeList.js'
 import type { GitAction, GitActionResult, GitChange } from '@pitter/protocol'
 import { useState, type CSSProperties, type ReactNode } from 'react'
@@ -227,11 +228,8 @@ function GitPanelBody({
         <button style={chip} disabled={busy} onClick={() => void run({ op: 'fetch' })}>
           {t('git.fetch')}
         </button>
-        {(['git.stash', 'git.popStash', 'git.merge', 'git.rebase'] as const).map((k) => (
-          <button key={k} style={chip} disabled title={t('git.notInOrca')}>
-            {t(k)}
-          </button>
-        ))}
+        <CheckpointButton client={client} at={worktree} phone={!!touch} refresh={git.refresh} />
+        <UnavailableActions t={t} />
       </div>
       {result && (
         <div style={{ fontSize: 11.5, color: result.warn ? 'var(--hash)' : 'var(--green)' }}>
@@ -512,4 +510,12 @@ function Chip({ label, tip, onClick }: { label: string; tip: string; onClick?: (
 
 function Hint({ text }: { text: string }): ReactNode {
   return <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: 'var(--muted)' }}>{text}</div>
+}
+
+function UnavailableActions({ t }: { t: Translate }) {
+  return (['git.stash', 'git.popStash', 'git.merge', 'git.rebase'] as const).map((k) => (
+    <button key={k} style={chip} disabled title={t('git.notInOrca')}>
+      {t(k)}
+    </button>
+  ))
 }

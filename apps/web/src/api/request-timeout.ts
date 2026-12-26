@@ -15,6 +15,7 @@ const slowHostActions = new Set([
   'speech/finish',
   'git/commit-draft',
   'git/resolve',
+  'git/checkpoints',
   'git/discard',
   'files/read',
   'files/search',

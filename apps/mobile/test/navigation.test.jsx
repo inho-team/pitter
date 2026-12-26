@@ -34,7 +34,7 @@ vi.mock('expo-updates', () => updates)
 vi.mock('../src/connection/provider', () => ({
   appVersion: '1.2.3',
   ConnectionProvider: Box,
-  useConnection: () => ({ session, leave }),
+  useConnection: () => ({ session, leave, lists: { hosts: [], trees: {} } }),
 }))
 vi.mock('../src/ui/app-lock', () => ({ AppLockGate: Box, AppLockCard: Empty }))
 vi.mock('../src/ui/push', () => ({ PushListener: () => <span>listener</span>, PushCard: Empty }))
@@ -253,4 +253,29 @@ test('privacy is available before and after pairing, but the tour is only availa
   expect(openURL).toHaveBeenCalledWith('https://pitter.iknow.run/privacy#en')
   await click('privacy.title')
   expect(router.push).toHaveBeenCalledWith('/privacy')
+})
+
+test('the phone reads drafts on demand without posting an edit', async () => {
+  const request = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify({ personal: { handoff: { language: 'ko', style: 'brief', body: 'next command' } } }),
+        { headers: { 'content-type': 'application/json' } },
+      ),
+  )
+  vi.stubGlobal('fetch', request)
+  try {
+    await render(<Settings />)
+    await click('draft.title')
+    expect(request).not.toHaveBeenCalled()
+    await click('draft.personal')
+    expect(content()).toContain('next command')
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).toHaveBeenCalledWith(
+      'https://host.invalid/api/v1/templates',
+      expect.objectContaining({ method: 'POST' }),
+    )
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

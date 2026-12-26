@@ -93,3 +93,5 @@ export { koreanReviewLabel, koreanText, koreanVideoText, KOREAN_TEXT, KOREAN_VID
 export * from './external-assistant.js'
 export * from './assistant-personal.js'
 export * from './plan.js'
+export * from './templates.js'
+export * from './checkpoint.js'

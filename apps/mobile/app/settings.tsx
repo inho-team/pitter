@@ -1,3 +1,4 @@
+import { TemplateCard } from '../src/ui/templates'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { Alert, View } from 'react-native'
@@ -43,6 +44,7 @@ export default function Settings() {
         </View>
         <SkinCard />
         <AwakeCard />
+        <TemplateCard />
         <PushCard />
         <AppLockCard />
         <Button label={t('bot.manage')} onPress={() => router.push('/bots')} />

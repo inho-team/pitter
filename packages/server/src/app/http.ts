@@ -1,3 +1,4 @@
+import { mountCheckpoints } from '../git/checkpoint-hosts.js'
 import { mountChannels, type ChannelService } from '../channels/channels.js'
 import { mountBotTools, type BotTools } from '../channels/bot-tools.js'
 import { mountCalendar, type CalendarService } from '../schedule/calendar.js'
@@ -134,6 +135,7 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
     }
   })
   mountGitRoutes(app, hosts)
+  mountCheckpoints(app, hosts)
   mountWorktreeFileRoutes(app, hosts)
   mountTerminalFileRoutes(app, hosts)
   mountVisualRoutes(app, hosts, opts.chatImage)

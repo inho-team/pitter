@@ -1,3 +1,4 @@
+import { createOptions, prepareTurn, type SessionPicks } from './agent-turn.js'
 import { randomUUID } from 'node:crypto'
 import type {
   PromptSuggestion,
@@ -8,7 +9,6 @@ import type {
   AgentModel,
   QueueAction,
   AgentSummary,
-  PermissionMode,
 } from '@pitter/protocol'
 import { fileReference, isInlineImage } from './agent-files.js'
 import { parseQueue, type QueueState } from './agent-queue.js'
@@ -108,36 +108,18 @@ export async function listAgents(conn: OrcaConnection): Promise<string[]> {
   })
 }
 
-type SessionPicks = {
-  model?: string | undefined
-  effort?: string | undefined
-  permissionMode?: PermissionMode | undefined
-}
-
-/** Options for a new session. If no model was chosen, keeps the device's default model and only adds the permission. */
-function createOptions(a: SessionPicks) {
-  const options: Record<string, string> = {}
-  if (a.model) options.model = a.model
-  if (a.effort) options.effort = a.effort
-  const replaces = Object.keys(options).length > 0
-  if (a.permissionMode) options.permissionMode = a.permissionMode
-  return {
-    ...(replaces ? { optionsMode: 'replace-model-selection' as const } : {}),
-    ...(Object.keys(options).length ? { options } : {}),
-  }
-}
-
 /** Creates a new session and sends the first message with it. */
 export async function createAgentSession(
   conn: OrcaConnection,
   args: { worktreeId: string; agent: string; text: string } & SessionPicks,
+  turn = prepareTurn(),
 ): Promise<{ sessionId: string; fence: number }> {
-  const sessionId = `krill-${randomUUID()}`
+  const { sessionId, messageId } = turn
   const params = orca.structuredAgentSessionCreateParams({
     sessionId,
     worktree: `id:${args.worktreeId}`,
     agent: args.agent,
-    firstMessage: { clientMessageId: randomUUID(), body: userBody(args.text) },
+    firstMessage: { clientMessageId: messageId, body: userBody(args.text) },
     ...createOptions(args),
     randomUuid: () => randomUUID(),
   })
@@ -176,10 +158,11 @@ export async function sendAgentMessage(
   images: string[] = [],
   /** With queue, the device holds the message while the agent is working and sends it later. The device needs `agent-session.queued-messages.v2`. */
   how: { queue?: boolean } = {},
+  turn = prepareTurn(sessionId),
 ): Promise<{ fence: number }> {
   const params = orca.structuredAgentSessionMessageSendMutation({
     sessionId,
-    clientOperationId: orca.createStructuredAgentSessionOperationId(() => randomUUID()),
+    clientOperationId: turn.messageId,
     expectedRuntimeFence: expectedFence(fence),
     body: userBody(text, images),
     ...(how.queue ? { delivery: 'queue-if-active' as const } : {}),

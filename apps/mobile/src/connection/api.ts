@@ -502,6 +502,13 @@ export function git(doFetch: Fetch, c: Credentials, at: FilePlace) {
       })
       return v as ResolveConflictResult
     },
+    checkpoints: async (request: Omit<import('@pitter/protocol').CheckpointRequest, 'worktree'>) =>
+      (await call(doFetch, c.origin, `${base}/checkpoints`, {
+        method: 'POST',
+        token: c.token,
+        body: { ...request, worktree: at.worktreeId },
+        timeoutMs: GIT_MS,
+      })) as import('@pitter/protocol').CheckpointResult,
     /** The change that can be discarded, and its current state. Return token when discarding, and a file changed in the meantime is not discarded. */
     discardable: async (signal?: AbortSignal) =>
       (await get<{ files: DiscardableChange[] }>(`${base}/discard?${query({})}`, 'files', signal)).files,

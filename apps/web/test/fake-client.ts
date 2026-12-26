@@ -499,6 +499,7 @@ export function fakeClient(
         reads.push(`ignored:${paths.join(',')}`)
         return paths.filter((p) => git.ignored?.includes(p))
       },
+      checkpoints: async () => ({ entries: [], files: [], commits: 0, token: '', error: 'unsupported' }),
       discardable: async () => ({
         files: git.status.changes.filter((c) => !c.conflict).map((c) => ({ ...c, token: `t-${c.path}` })),
       }),
@@ -720,13 +721,11 @@ export function fakeClient(
       changeLaunch: async () => {
         throw new Error('missing agent')
       },
+      templates: async () => ({}),
+      saveTemplate: async () => ({}),
       projects: async () => [],
-      visibility: async () => {
-        throw new Error()
-      },
-      changeVisibility: async () => {
-        throw new Error()
-      },
+      visibility: async () => Promise.reject(new Error()),
+      changeVisibility: async () => Promise.reject(new Error()),
       projectHooks: async () => ({
         revision: 'a'.repeat(64),
         fields: { setupRunPolicy: 'ask', commandSourcePolicy: 'auto', setup: '', archive: '' },

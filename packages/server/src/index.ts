@@ -63,7 +63,7 @@ import { mountDaemonRoutes } from './hosts/daemon-routes.js'
 import { CliRemote, mountCliDeviceRoutes } from './cli/cli-remote.js'
 import { createCliTerminals } from './app/terminal-wait-source.js'
 import type { Hono } from 'hono'
-import { HostsService } from './hosts/hosts-service.js'
+import { checkpointHosts } from './git/checkpoint-hosts.js'
 import { ExternalAccess, mountRemoteRoutes, type OnRoutes } from './app/external.js'
 import { createApi, mountHostAdminRoutes, sessionTokenApiAuth } from './app/http.js'
 import { localCli } from './app/cli-git.js'
@@ -225,7 +225,7 @@ export function phoneSettings(store: { getSetting<T>(k: string, f: T): T }) {
 
 export async function startPitterServer(opts: PitterServerOptions): Promise<PitterServer> {
   installProcessErrorLogging()
-  const deps = opts.orca ?? realOrcaDeps()
+  const deps = opts.orca ? { ...opts.orca } : realOrcaDeps()
   const logs = new LogService({
     logcat: (device, lines) => {
       const local = hosts.summaries().find((h) => h.isLocal)
@@ -237,7 +237,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   deps.setOrcaClientHome(join(opts.dataDir, 'orca-client'))
   const store = openStore(opts.dataDir)
   const daemons = new DaemonLinks(store, log, opts.daemonFile)
-  const hosts = new HostsService(store, deps, log, undefined, daemons)
+  const hosts = checkpointHosts(store, deps, log, daemons, opts.dataDir)
   const teams = new TeamsService(store)
   const tickets = new TicketsService(store, teams)
   const notes = new NotesService(store)

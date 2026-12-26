@@ -9,6 +9,7 @@ import { Transcript } from './Transcript.js'
 import { handleMemory } from './assistant-entry.js'
 import { memoryCommand, visibleRequest } from '@pitter/protocol'
 import { ChatComputer } from '../computer/ChatComputer.js'
+import { CheckpointButton } from '../git/CheckpointButton.js'
 import { AgentItems } from './AgentItems.js'
 import { assistantName } from './Assistant.js'
 import { Composer } from './Composer.js'
@@ -85,6 +86,18 @@ function Messages(data: PaneModel) {
         enabled={!!sessionId && reading && !offline && loaded && settings.nativeChatLinkPreviews}
       >
         <AgentItems
+          checkpoint={
+            sessionId && worktreeId && !offline
+              ? (turnId) => (
+                  <CheckpointButton
+                    client={store.client}
+                    at={{ hostId, worktreeId }}
+                    phone={mobile}
+                    turn={{ sessionId, turnId }}
+                  />
+                )
+              : undefined
+          }
           startedAt={active && !offline && !ended ? view.startedAt : undefined}
           pr={review?.host === hostId && review.tree === worktreeId ? (review.pr ?? undefined) : undefined}
           newAt={marker.id}

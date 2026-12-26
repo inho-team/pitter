@@ -460,6 +460,7 @@
     "PATCH /api/v1/remote/cloudflare": {
       "user": "Opening and closing external access"
     },
+    "PATCH /api/v1/templates": { "command": "template edit" },
     "PATCH /api/v1/settings": {
       "todo": "P5"
     },
@@ -622,6 +623,7 @@
     "POST /api/v1/files": {
       "screen": "Temporary storage for files dropped on the screen"
     },
+    "POST /api/v1/templates": { "command": "template show" },
     "POST /api/v1/hosts": {
       "user": "Connecting and disconnecting devices"
     },
@@ -677,6 +679,9 @@
     },
     "POST /api/v1/hosts/:id/git/action": {
       "todo": "P4"
+    },
+    "POST /api/v1/hosts/:id/git/checkpoints": {
+      "user": "Previewing and confirming a local worktree restore"
     },
     "POST /api/v1/hosts/:id/git/commit-draft": {
       "todo": "P4"

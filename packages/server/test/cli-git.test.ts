@@ -45,6 +45,10 @@ test('only the local CLI token can reach Git actions and normal CLI requests sti
     expect((await f.post(path, {}, 'remote')).status).toBe(401)
   expect((await f.app.request('/hosts', { headers: { authorization: 'Bearer local' } })).status).toBe(200)
   expect((await f.app.request('/hosts')).status).toBe(401)
+  for (const method of ['POST', 'PATCH'])
+    expect((await f.app.request('/templates', { method, headers: { authorization: 'Bearer remote' } })).status).toBe(
+      401,
+    )
   expect(f.calls).toEqual([])
 })
 test('the verified head is checked before a push or creation', async () => {

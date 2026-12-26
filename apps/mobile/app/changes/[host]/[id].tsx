@@ -9,6 +9,7 @@ import { t } from '../../../src/i18n'
 import { commitBlock, groupChanges, partlyStaged, pausedOf } from '../../../src/state/changes'
 import { dirOf, nameOf } from '../../../src/state/files'
 import { findWorktree } from '../../../src/state/views'
+import { Checkpoints } from '../../../src/ui/checkpoints'
 import { Conflicts } from '../../../src/ui/conflicts'
 import { Field } from '../../../src/ui/field'
 import {
@@ -59,6 +60,12 @@ export default function Changes() {
   )
 }
 
+function useGitBusy(git: Source) {
+  // While disconnected, send no action that changes things. Without a reply we cannot know whether it worked.
+  const linked = useConnection().phase.kind === 'connected'
+  return git.busy !== undefined || !linked
+}
+
 function Body({
   subtitle,
   host,
@@ -84,9 +91,7 @@ function Body({
   const groups = groupChanges(status)
   const paused = pausedOf(status)
   const block = commitBlock(status, message)
-  // While disconnected, send no action that changes things. Without a reply we cannot know whether it worked.
-  const linked = useConnection().phase.kind === 'connected'
-  const busy = git.busy !== undefined || !linked
+  const busy = useGitBusy(git)
   const branch = status.branch ?? t('changes.detached')
 
   const act = async (action: Parameters<Source['run']>[0], ok = '') => {
@@ -220,6 +225,7 @@ function Body({
         )
       }
     >
+      {source && <Checkpoints source={source} refresh={git.reload} />}
       {git.loading && <Waiting />}
       <Card style={{ padding: EDGE, gap: SIZES['space.3'], marginTop: SIZES['space.2'] }}>
         <View style={{ gap: SIZES['space.1'] }}>

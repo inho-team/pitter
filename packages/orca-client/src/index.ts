@@ -207,3 +207,4 @@ export {
   sendTerminalChat,
   stopTerminalChat,
 } from './terminal-chat.js'
+export { prepareTurn } from './agent-turn.js'
