@@ -106,7 +106,8 @@ export const USAGE = `Usage:
   pitter video show <job ID> [--json]
   pitter video wait <job ID> [--timeout seconds] [--json]
   pitter video cancel <job ID> [--json]
-  pitter game detect|status|compile|console <project>
+  pitter game detect|status|compile|console|shot|hierarchy <project>
+  pitter game play <project> enter|exit
   pitter game test <project> EditMode|PlayMode
   pitter game build <project> <target>
   pitter scene list [--json]

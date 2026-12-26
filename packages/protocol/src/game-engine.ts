@@ -112,7 +112,8 @@ export type GameAssetPatch = z.infer<typeof GameAssetPatch>
 export type GameAssetDiff = z.infer<typeof GameAssetDiff>
 
 export const GameCommand = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.enum(['detect', 'status', 'compile', 'console']), path }),
+  z.strictObject({ action: z.enum(['detect', 'status', 'compile', 'console', 'shot', 'hierarchy']), path }),
+  z.strictObject({ action: z.literal('play'), path, mode: z.enum(['enter', 'exit']) }),
   z.strictObject({ action: z.literal('test'), path, platform: GameTestPlatform }),
   z.strictObject({ action: z.literal('build'), path, target: BuildTarget }),
 ])

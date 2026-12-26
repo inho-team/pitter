@@ -27,6 +27,13 @@ async function dispatch(a: GameEngineAdapter, q: GameCommand) {
       return a.compile(q.path)
     case 'console':
       return a.console(q.path)
+    case 'shot':
+      return a.captureScreenshot(q.path)
+    case 'hierarchy':
+      return a.readHierarchy(q.path)
+    case 'play':
+      if (!a.setPlayMode) throw new Error('Play mode unavailable.')
+      return { playing: await a.setPlayMode(q.path, q.mode) }
     case 'test':
       return a.runTests(q.path, q.platform)
     case 'build':
