@@ -69,6 +69,9 @@ export const remote = {
   'lock.help':
     'Asks for biometrics or your device passcode when you open the app, come back after more than a minute, or open the admin screen.',
   'lock.locked': 'Locked',
+  'lock.damaged':
+    'Pitter locked the app because it could not read your settings. Unlock with biometrics or your device passcode.',
+  'lock.saveFailed': 'Could not save the app lock setting. Please try again.',
   'lock.lockedBody': 'Unlock with biometrics or your device passcode.',
   'lock.open': 'Unlock',
   'lock.prompt': 'Unlock Pitter',

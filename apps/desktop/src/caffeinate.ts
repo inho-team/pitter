@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { writeJsonAtomic } from './atomic-json.js'
 
 /** Sleep prevention. On by default. Electron's powerSaveBlocker is injected for testing. */
 export type AwakeMode = 'on' | 'agents' | 'off'
@@ -33,7 +34,7 @@ export const awakeFile = (file: string) => ({
       return undefined
     }
   },
-  save: (s: AwakeSetting) => writeFileSync(file, JSON.stringify(s)),
+  save: (s: AwakeSetting) => writeJsonAtomic(file, s),
 })
 
 export function createCaffeinate(opts: { blocker: Blocker; load(): unknown; save(s: AwakeSetting): void }): {
@@ -58,9 +59,9 @@ export function createCaffeinate(opts: { blocker: Blocker; load(): unknown; save
   return {
     get,
     set(s) {
+      opts.save(s)
       setting = s
       apply()
-      opts.save(s)
       return get()
     },
     working(count) {
