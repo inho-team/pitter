@@ -250,21 +250,27 @@ test('mobile settings: usage cards and connected hosts', async () => {
   expect(screen.getByText('1 connected')).toBeTruthy()
 })
 
-test('mobile settings: theme, shortcuts and alerts', async () => {
+test('mobile settings: theme', async () => {
   const { fake } = await showSettings()
   fireEvent.click(screen.getByRole('button', { name: 'Light' }))
+  await flush()
+  expect(fake.settingsCalls).toEqual([{ theme: 'light' }])
+})
+
+test('mobile settings: send shortcut and queued follow-ups', async () => {
+  const { fake } = await showSettings()
   fireEvent.change(screen.getByLabelText('Send shortcut'), { target: { value: 'shift-enter' } })
   fireEvent.click(screen.getByLabelText('Queue follow-ups while working'))
+  await flush()
+  expect(fake.settingsCalls).toEqual([{ chatSendShortcut: 'shift-enter' }, { chatQueueFollowUps: false }])
+})
+
+test('mobile settings: attention and usage alerts', async () => {
+  const { fake } = await showSettings()
   fireEvent.click(screen.getByLabelText('Needs-you alerts'))
   fireEvent.click(screen.getByLabelText('Alert at 80% of limit'))
   await flush()
-  expect(fake.settingsCalls).toEqual([
-    { theme: 'light' },
-    { chatSendShortcut: 'shift-enter' },
-    { chatQueueFollowUps: false },
-    { notify: { needsYou: false } },
-    { usage: { alert80: false } },
-  ])
+  expect(fake.settingsCalls).toEqual([{ notify: { needsYou: false } }, { usage: { alert80: false } }])
 })
 
 test('mobile settings: language and back', async () => {
