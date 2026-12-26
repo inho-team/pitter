@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
-import type { ComposerProps } from './Composer.js'
+import type { ComposerProps } from './composer-draft.js'
 import { chatEnter } from './send-shortcut.js'
 
 function useModifier(box: RefObject<HTMLTextAreaElement | null>, enabled: boolean, withAlt: boolean) {

@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { DEFAULT_PERSONALITY, MemberPatch, type Member } from './team.js'
+import { DEFAULT_PERSONALITY, MemberPatch, type AssistantBot, type Member } from './team.js'
 
 /** The assistant's base instructions. The user can see them but not edit them. Each app appends the assistant's settings and the user's text after this. */
 export const ASSISTANT_RULES = `당신은 Pitter의 개인 비서입니다. This main conversation is a dedicated session that coordinates work across projects. Do not do project work in the current directory. Reply in the language the user writes in.
@@ -13,7 +13,7 @@ If you are only asked to look something up, do not start new work. Session conte
  * The assistant's settings. The id is always assistant, and it is also listed in members so that tickets, teams, workflows and channels can pick it like any other Bot.
  * There is no session. With a bound session, assigned work would continue in that conversation, so it has to be absent to stay out of the main conversation.
  */
-export type AssistantBot = Omit<Member, 'session'>
+export type { AssistantBot } from './team.js'
 export const ASSISTANT_ID = 'assistant'
 /** The Bots without the assistant. Used in lists that show the assistant separately. */
 export const exceptAssistant = (members: Member[]): Member[] => members.filter((m) => m.id !== ASSISTANT_ID)

@@ -1,6 +1,6 @@
 import { ArrowUp, CornerDownRight, ListEnd, Loader2, Square } from 'lucide-react'
 import { useI18n } from '../i18n/index.js'
-import type { ComposerProps } from './Composer.js'
+import type { ComposerProps } from './composer-draft.js'
 import type { SendControls } from './use-send-shortcut.js'
 import { sendKeys } from './send-shortcut.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'

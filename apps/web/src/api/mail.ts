@@ -5,7 +5,7 @@ import type {
   MailBody,
   MailPage,
   MailSearchResult,
-} from '@pitter/protocol'
+} from '@pitter/protocol/mail'
 
 /** Mail. The change notice (mail.changed) has no content, so the screen reads again. */
 export type MailClient = {

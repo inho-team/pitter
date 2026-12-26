@@ -224,6 +224,15 @@ test('creates the bot folder and keeps its memory and edited settings', async ()
   expect(await homes.open(bot)).toEqual(place)
   const memory = join(dir, 'b1', 'MEMORY.md')
   writeFileSync(memory, 'The user likes short answers')
+  const file = join(dir, 'b1', '.claude', 'settings.local.json')
+  const custom = 'Bash(git -C /custom diff)'
+  const stale = join(dir, 'gone')
+  const permissions = {
+    allow: [custom, custom, 'Read(/docs/**)', `Bash(git -C ${stale} diff)`],
+    deny: ['Edit(/private/**)'],
+    additionalDirectories: [stale],
+  }
+  writeFileSync(file, JSON.stringify({ theme: 'dark', permissions }))
   // Open only worktrees on this computer.
   await homes.open(
     bot,
@@ -231,11 +240,37 @@ test('creates the bot folder and keeps its memory and edited settings', async ()
   )
   await homes.reach(bot, [{ hostId: 'mini', worktreeId: 'r::app' }])
   const local = JSON.parse(readFileSync(join(dir, 'b1', '.claude', 'settings.local.json'), 'utf8'))
+  expect(local.theme).toBe('dark')
+  expect(local.permissions.deny).toEqual(permissions.deny)
+  expect(local.permissions.allow.filter((rule: string) => rule === custom)).toEqual([custom])
+  expect(local.permissions.allow).toContain('Read(/docs/**)')
+  expect(local.permissions.allow).not.toContain(`Bash(git -C ${stale} diff)`)
   expect(local.permissions.additionalDirectories).toEqual([dir])
   expect(local.permissions.allow).toContain(`Bash(git -C ${dir} diff)`)
-  expect(local.permissions.allow.join()).not.toMatch(/[*]/)
+  expect(local.permissions.allow.filter((rule: string) => rule.startsWith('Bash(')).join()).not.toMatch(/[*]/)
   expect(readFileSync(memory, 'utf8')).toBe('The user likes short answers')
   await expect(homes.open({ id: '../x', name: 'x' })).rejects.toThrow()
   host.state = 'disconnected'
   expect(await homes.open(bot)).toBeUndefined()
+})
+
+test.each([
+  '{broken',
+  'null',
+  '{"permissions":[]}',
+  '{"permissions":{"allow":1}}',
+  '{"permissions":{"additionalDirectories":[42]}}',
+])('opens the bot without overwriting invalid settings %s', async (raw) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pitter-bots-'))
+  const hosts = {
+    connection: () => ({}),
+    summaries: () => [{ id: 'mac', isLocal: true, state: 'connected' }],
+    worktrees: async () => ({ worktrees: [{ id: 'app', path: dir }] }),
+  } as never
+  const homes = new BotHomes({ dir, hosts, deps: { botFolder: async () => 'home' } })
+  await homes.open(bot)
+  const file = join(dir, 'b1', '.claude', 'settings.local.json')
+  writeFileSync(file, raw)
+  expect(await homes.open(bot, [{ hostId: 'mac', worktreeId: 'app' }])).toEqual({ hostId: 'mac', worktreeId: 'home' })
+  expect(readFileSync(file, 'utf8')).toBe(raw)
 })

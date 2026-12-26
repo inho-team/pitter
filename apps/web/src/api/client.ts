@@ -1,6 +1,7 @@
+import type { DeviceHandlers, DeviceConnection, ScreenHandlers, ScreenConnection } from '@pitter/app-core/streams'
 import { REQUEST_MS, MAIL_MS, withDeadline } from './request-timeout.js'
 import type { BrowserDocOpen } from '@pitter/protocol'
-import { serverText } from '../i18n/index.js'
+import { ApiFailure } from './api-failure.js'
 import type {
   ExtensionAct,
   ExtensionNews,
@@ -205,23 +206,7 @@ import { createRemoteFilesClient, type RemoteFilesClient } from './remote-files.
 import { createMailClient, type MailClient } from './mail.js'
 import { createKnowledgeClient, type KnowledgeClient } from './knowledge.js'
 
-/** What the device WS gives the screen: state (JSON), frames (binary, ArrayBuffer), close (close code). */
-export type DeviceHandlers = {
-  /** State and text copied on the device. */
-  status(s: DeviceStatus | DeviceCopied): void
-  frame(b: ArrayBuffer): void
-  closed(code: number): void
-}
-/** An open device WS. Sends input and closes. */
-export type DeviceConnection = { send(input: DeviceInput): void; close(): void }
-
-/** What the computer screen WS gives. Same shape as the device WS. */
-export type ScreenHandlers = {
-  status(s: ScreenStatus): void
-  frame(b: ArrayBuffer): void
-  closed(code: number): void
-}
-export type ScreenConnection = { send(input: ScreenInput): void; close(): void }
+export type { DeviceHandlers, DeviceConnection, ScreenHandlers, ScreenConnection } from '@pitter/app-core/streams'
 
 /** What the space screen WS gives: open, prompts and notices (JSON), images (binary), close (close code). */
 export type BrowserScreenHandlers = {
@@ -620,16 +605,7 @@ export interface PitterClient {
   mail: MailClient
 }
 
-export class ApiFailure extends Error {
-  /** The message is in the language of the screen. */
-  readonly error: ApiError
-  constructor(error: ApiError) {
-    const message = serverText(error.message)
-    super(message)
-    this.error = { ...error, message }
-  }
-}
-
+export { ApiFailure } from './api-failure.js'
 /** Could not reach the Pitter server (network down, Pitter off behind Tailscale, and so on). Kept separate from registration problems. */
 export class ServerUnreachable extends Error {}
 

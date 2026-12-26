@@ -6,32 +6,17 @@ import {
   type CliBrowserCreate,
 } from '@pitter/protocol'
 import * as z from 'zod'
-import { args, bodyText, filled, flat, json, text, UsageError } from './args.js'
+import { args, key, bodyText, filled, flat, json, text, UsageError } from './args.js'
 import { runScript } from './browser-script.js'
 import { call, CliError, hold } from './client.js'
 import { print, query } from './lookup.js'
-import { key, type Io } from './run.js'
+import type { Io } from './io.js'
 
 const One = z.object({ space: CliBrowserSpace })
 const Many = z.object({ spaces: z.array(CliBrowserSpace) })
 
-const quote = (s: string) => JSON.stringify(flat(s))
-
-const STATE = {
-  agent: 'agent',
-  waiting: "waiting for the user's answer",
-  user: 'user in control',
-  interrupted: 'interrupted',
-}
-/** The space and its pages on one line. Added each time a script ends. */
-export function statusLine(s: CliBrowserSpace): string {
-  const pages = s.pages.map(
-    (p) =>
-      `${p.page}${p.title || p.url ? ` ${quote(p.title || p.url)}` : ''}${p.opener ? ` (opened from ${p.opener})` : ''}${p.sleeping ? ' (asleep)' : ''}`,
-  )
-  return `[${s.id} ${quote(s.name)} ${STATE[s.state]}${pages.length ? `: ${pages.join(', ')}` : ''}]\n`
-}
-
+import { statusLine, quote } from './browser-status.js'
+export { statusLine } from './browser-status.js'
 const WAIT_S = 90
 /** What to do after asking. Reported together with exit code 3. */
 const howToWait = (id: string) => `The user has to answer on the Pitter screen. Wait with pitter browser wait ${id}.\n`

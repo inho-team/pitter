@@ -13,7 +13,7 @@ import * as z from 'zod'
 import { args, filled, flat, json, noControl, text, UsageError } from './args.js'
 import { call } from './client.js'
 import { here } from './here.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 const Hosts = z.object({ hosts: z.array(CliHost) })
 const Worktrees = z.object({ hosts: z.array(CliHostReport), worktrees: z.array(CliWorktree) })

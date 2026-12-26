@@ -18,7 +18,7 @@ import {
   X as CloseIcon,
 } from 'lucide-react'
 import type { useDictation } from '../voice/use-dictation.js'
-import type { ComposerProps } from './Composer.js'
+import type { ComposerProps } from './composer-draft.js'
 
 type Props = {
   p: ComposerProps

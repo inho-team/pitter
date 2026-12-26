@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "smoke:e2e": "pnpm build && playwright test -c playwright.smoke.config.ts",
     "dev": "pnpm --filter @pitter/orca-client bundle && vite",
     "build": "pnpm --filter @pitter/orca-client bundle && vite build",
     "preview": "vite preview",
@@ -13,6 +14,7 @@
     "e2e:pwa": "playwright test -c playwright.pwa.config.ts"
   },
   "dependencies": {
+    "@pitter/app-core": "workspace:*",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/language": "^6.13.1",
     "@codemirror/language-data": "^6.5.2",

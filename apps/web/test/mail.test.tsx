@@ -114,6 +114,16 @@ test('images are shown for one message only', async () => {
   fireEvent.click(rows()[5]!)
   await waitFor(() => expect(open).toHaveBeenLastCalledWith('mail-5', false))
   await waitFor(() => expect(frame().srcdoc).toContain('img-src data:"'))
+  fireEvent.click(rows()[1]!)
+  await waitFor(() => expect(open).toHaveBeenLastCalledWith('mail-1', false))
+  await screen.findByText(/3 remote images are hidden/)
+  expect(frame().srcdoc).toContain('img-src data:"')
+  expect(open.mock.calls).toEqual([
+    ['mail-1', false],
+    ['mail-1', true],
+    ['mail-5', false],
+    ['mail-1', false],
+  ])
 })
 
 test('the note about unread marks is shown until it is confirmed', async () => {

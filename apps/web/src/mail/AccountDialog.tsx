@@ -1,4 +1,5 @@
-import { TAB_COLORS, type MailAccount, type MailProvider } from '@pitter/protocol'
+import { TAB_COLORS } from '@pitter/protocol/connection'
+import type { MailAccount, MailProvider } from '@pitter/protocol/mail'
 import { useState, type ReactNode } from 'react'
 import type { MailClient } from '../api/mail.js'
 import '../connections/connections.css'

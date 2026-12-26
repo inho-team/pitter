@@ -1,3 +1,5 @@
+import type { SessionInfo, SavedSession } from './session-types.js'
+export type { SessionInfo, SavedSession } from './session-types.js'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, renameSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
@@ -8,37 +10,11 @@ import { HostClient, HostRefused, type HostSession } from './host/client.js'
 import { startHost } from './host/process.js'
 import { StartupDa1 } from './host/startup-da1.js'
 import { Screen } from './screen.js'
-import { AgentStatus, type SavedStatus } from './program-status.js'
+import { AgentStatus } from './program-status.js'
 import { recover } from './recover.js'
 import { loadSessions, metaOf, planRestore, type Meta } from './restore.js'
 import { SessionLog, writeFile, type Checkpoint, type WriteFile } from './session-log.js'
 import { defaultShell, type Shell, shellEnv } from './shells.js'
-
-export type SessionInfo = {
-  id: string
-  pid: number
-  cwd: string
-  worktreeId?: string
-  shell: string
-  /** The window title set by the program. If none, the shell name. */
-  title: string
-  createdAt: string
-  cols: number
-  rows: number
-  alive: boolean
-  exitCode?: number
-  /** Some output is missing, or we cannot be sure none is. Once on, it never turns off. */
-  gap: boolean
-  /** The status reported by the agent running in this terminal. */
-  agent?: AgentState
-}
-/** session.json. It is the same session only if the host PID, ptyId and shell PID all match. */
-export type SavedSession = Omit<SessionInfo, 'title' | 'agent'> & {
-  hostPid: number
-  ptyId: number
-  /** Older daemons send out the values in this file as they are. Uses a name other than agent so stale status does not go out. */
-  status?: SavedStatus
-}
 
 export type SessionSink = {
   snapshot(s: Checkpoint): void

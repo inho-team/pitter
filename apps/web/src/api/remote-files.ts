@@ -14,7 +14,7 @@ import type {
   TransferPlan,
 } from '@pitter/protocol'
 import { isDeclined } from '../admin/unlock.js'
-import { ApiFailure } from './client.js'
+import { ApiFailure } from './api-failure.js'
 
 /** Files and transfers on saved servers. The change notice (transfers.changed) has no content, so the screen reads again. */
 export type RemoteFilesClient = {

@@ -1,6 +1,6 @@
 import type { ConnectionsSnapshot } from '@pitter/protocol'
 import { useMemo } from 'react'
-import { connectionIdOf, isSshHost } from '../../../web/src/api/terminal-id'
+import { connectionIdOf, isSshHost } from '@pitter/app-core/terminal-id'
 import { connections, type Connections } from '../connection/connections'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'

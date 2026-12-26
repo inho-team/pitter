@@ -1,5 +1,5 @@
 # main 푸시와 PR마다 pnpm check(타입 검사·lint·형식·시험·매매 엔진 검사)를 돌린다.
-# 데스크톱 시험이 Electron 창을 띄우므로 macOS에서 돈다. orca 실기 적합성 시험·e2e는 돌리지 않는다.
+# 데스크톱 시험이 Electron 창을 띄우므로 macOS에서 돈다. orca 실기 적합성 시험은 돌리지 않는다.
 name: CI
 
 on:
@@ -40,6 +40,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
       - name: orca 클론 준비
@@ -68,6 +70,7 @@ jobs:
         with:
           workspaces: engine
 
+      - run: node --test scripts/lint-limits.test.mjs
       - run: pnpm check
 
       - name: 맥 화면 앱 시험
@@ -165,3 +168,37 @@ jobs:
             apps/desktop/dist/*.zip
             apps/desktop/dist/*.exe
           retention-days: 14
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
+      - name: orca 클론 준비
+        run: |
+          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
+          test -n "$commit"
+          git init -q docs/references/orca
+          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
+          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
+          git -C docs/references/orca checkout -q FETCH_HEAD
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium-headless-shell
+      - run: pnpm smoke:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-failures
+          path: apps/web/test-results/
+          retention-days: 5

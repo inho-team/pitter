@@ -2,7 +2,7 @@ import { memberOf } from '@pitter/protocol'
 import { assistantLook } from './assistant-tab.js'
 import { restoreLayout, type Layout as SplitLayout } from '../terminal/pane-layout.js'
 import { connectionIdOf, isSshHost } from './terminal-id.js'
-import type { ChatIdentity, PitterState, Tab, WorktreeRef } from './store.js'
+import type { ChatIdentity, PitterState, Tab, WorktreeRef } from './store-types.js'
 
 const key = 'pitter.spaces.layout.v1'
 type Saved =

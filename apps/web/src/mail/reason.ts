@@ -1,4 +1,4 @@
-import { MailFailure, type MailAccount } from '@pitter/protocol'
+import { MailFailure, type MailAccount } from '@pitter/protocol/mail'
 import { ApiFailure } from '../api/client.js'
 import type { Translate } from '../i18n/index.js'
 

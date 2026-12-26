@@ -1,4 +1,4 @@
-import type { Pane, Tab, TerminalTab } from '../api/store.js'
+import type { Pane, Tab, TerminalTab } from '../api/store-types.js'
 import { paneKey, layoutOf, locate, replaceNode, restoreLayout, type Layout, type DropEdge } from './pane-layout.js'
 
 export type TabDrop = {

@@ -78,6 +78,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@pitter/app-core':
+        specifier: workspace:*
+        version: link:../../packages/app-core
       '@pitter/orca-client':
         specifier: workspace:*
         version: link:../../packages/orca-client
@@ -214,6 +217,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@pitter/app-core':
+        specifier: workspace:*
+        version: link:../../packages/app-core
       '@codemirror/commands':
         specifier: ^6.11.2
         version: 6.11.2
@@ -344,6 +350,12 @@ importers:
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)
+
+  packages/app-core:
+    dependencies:
+      '@pitter/protocol':
+        specifier: workspace:*
+        version: link:../protocol
 
   packages/browser:
     dependencies:

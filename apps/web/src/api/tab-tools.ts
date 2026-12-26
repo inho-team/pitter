@@ -3,16 +3,15 @@ import { isShown } from '../chrome/tab-groups.js'
 import { layoutOf, replaceNode } from '../terminal/pane-layout.js'
 import type { PitterClient } from './client.js'
 import { asksBefore } from '../chrome/close-prompts.js'
-import type { Pane, PitterState, Tab, TerminalTab, WorktreeRef } from './store.js'
+import type { Pane, PitterState, Tab, TerminalTab, WorktreeRef } from './store-types.js'
 import { connectionIdOf, isSshHost } from './terminal-id.js'
 
 /** 닫은 탭을 기억하는 수. orca와 같다. */
 const MAX_CLOSED = 30
 type PaneRef = Pick<Pane, 'hostId' | 'terminalId'>
 type Closed = { tab: Tab; index: number; url?: string }
-/** 도는 프로그램이 있어 끝낼지 묻는 터미널. */
-export type EndingTerminal = TerminalRunning & { pane: Pane }
 
+export type { EndingTerminal } from './store-types.js'
 const keyOf = (p: PaneRef) => `${p.hostId}\u0000${p.terminalId}`
 
 /** 닫아 둔 사이 새 판이 왔으면 제목이 바뀌었을 수 있다. 지운 장면은 되살리지 않는다. */

@@ -1,5 +1,5 @@
 import { isInlineImage, type AgentItem } from '@pitter/protocol'
-import type { ChatIdentity } from '../api/store.js'
+import type { ChatIdentity } from '../api/store-types.js'
 import { sameTerminal } from './terminal-history.js'
 
 // Browser file objects and temporary IDs are valid only in this pane.

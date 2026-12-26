@@ -19,7 +19,7 @@ import * as z from 'zod'
 import { args, integer, json, text, UsageError } from './args.js'
 import { call, CliError } from './client.js'
 import { fields, print, query, row } from './lookup.js'
-import type { Io } from './run.js'
+import type { Io, Exec } from './io.js'
 
 const One = z.object({ tool: CliTool })
 const Many = z.object({ tools: z.array(CliTool) })
@@ -34,13 +34,7 @@ const TIMEOUT_DEFAULT_S = 600
 const TIMEOUT_MAX_S = 86_400
 const SAVE_MS = 30_000
 
-/** Starts a tool program. Tests replace it with a fake. */
-export type Exec = (
-  program: string,
-  argv: string[],
-  o: { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number },
-) => Promise<{ code: number; timedOut: boolean; missing: boolean }>
-
+export type { Exec } from './io.js'
 const realExec: Exec = (program, argv, o) =>
   new Promise((done) => {
     // Does not go through a shell. Input and output are connected directly to the caller.

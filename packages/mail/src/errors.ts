@@ -1,4 +1,4 @@
-import type { MailFailure } from '@pitter/protocol'
+import type { MailFailure } from '@pitter/protocol/mail'
 
 /** A failed mail operation. The message names only the command and the kind, never an address or mail text. */
 export class MailError extends Error {
