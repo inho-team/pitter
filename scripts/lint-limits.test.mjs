@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { approvedRaise, compareLimits, measurements } from './lint-limit-rules.mjs'
+
+test('tracks diagnostic values in source order, including repeated anonymous functions', () => {
+  const diagnostic = (code, message, offset) => ({
+    code: 'eslint(' + code + ')',
+    filename: 'a\\b.ts',
+    message,
+    labels: [{ span: { offset } }],
+  })
+  const result = measurements([
+    diagnostic('complexity', 'function has a complexity of 34. Maximum allowed is 20.', 42),
+    diagnostic('max-lines', 'File has too many lines (501).', 0),
+    diagnostic('complexity', 'function has a complexity of 22. Maximum allowed is 20.', 6),
+    diagnostic('max-lines-per-function', 'The function `run` has too many lines (244). Maximum allowed is 200.', 4),
+  ])
+  assert.deepEqual(result, [
+    { key: 'a/b.ts complexity function', ceiling: 22 },
+    { key: 'a/b.ts complexity function', ceiling: 34 },
+    { key: 'a/b.ts max-lines', ceiling: 501 },
+    { key: 'a/b.ts max-lines-per-function The function `run`', ceiling: 244 },
+  ])
+  assert.throws(() => measurements([diagnostic('complexity', 'unknown format', 1)]))
+})
+
+test('blocks growth and new violations, and reports obsolete entries', () => {
+  const limit = (ceiling) => ({ key: 'a.ts complexity function', ceiling })
+  const known = [limit(34), limit(22)]
+  assert.deepEqual(compareLimits(known, [limit(32)]), { errors: [], left: [limit(22)] })
+  assert.deepEqual(compareLimits(known, [limit(34), limit(23)]).errors, [
+    'a.ts complexity function: ceiling 22 → 23 (+1)',
+  ])
+  assert.equal(compareLimits(known, [...known, limit(23)], () => true).errors.length, 1)
+  assert.throws(() => compareLimits([limit(null)], [limit(30)]))
+})
+
+test('only an explicit key and nonempty reason permit a raise', () => {
+  const key = 'a.ts max-lines'
+  assert.equal(approvedRaise(null, key), false)
+  assert.equal(approvedRaise('--raise a.ts max-lines:   ', key), false)
+  assert.equal(approvedRaise('--raise b.ts max-lines: explain', key), false)
+  assert.equal(approvedRaise('Summary\r\n--raise a.ts max-lines: temporary migration\r\n', key), true)
+})

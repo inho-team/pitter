@@ -40,6 +40,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
       - name: orca 클론 준비
@@ -68,6 +70,7 @@ jobs:
         with:
           workspaces: engine
 
+      - run: node --test scripts/lint-limits.test.mjs
       - run: pnpm check
 
       - name: 맥 화면 앱 시험
