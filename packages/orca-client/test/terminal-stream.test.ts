@@ -66,3 +66,11 @@ test('ends with the error code on an error response', () => {
   cb.onResponse({ id: 'r', ok: false, error: { code: 'terminal_not_found', message: 'gone' }, _meta: {} } as never)
   expect(calls).toEqual([['end', { error: 'terminal.subscribe: terminal_not_found: gone' }]])
 })
+
+test('preserves an explicit PTY exit status separately from the socket close code', () => {
+  const { sink, calls } = recordingSink()
+  const cb = createTerminalStreamCallbacks(sink)
+  cb.onResponse(ok({ type: 'end', exitCode: 3 }) as never)
+  cb.onClose?.(1000, '')
+  expect(calls).toEqual([['end', { reason: 'end', exitCode: 3 }]])
+})

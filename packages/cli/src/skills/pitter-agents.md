@@ -93,7 +93,7 @@ Only `Ended: the agent answered.` exits with 0. This means that the turn ended w
 - `Ended: the turn failed` or `Ended: the turn was canceled`, and `Refused`: there is no answer. Read the session, then tell the user.
 - `Unknown`: Pitter cannot tell whether the turn ended. Read the session to find out.
 
-In a terminal that a person watches, the commands that take long also report their state (working, waiting for a person, done or failed) to that terminal with OSC 7501. Piped output and `--json` never contain it, so you do not need to filter anything.
+In a terminal that a person watches, the commands that take long also report their state (working, waiting for a person, done or failed) to that terminal with OSC 7501. Use `pitter terminal wait <terminal ID> --state done` to wait for that report. Piped output and `--json` never contain it, so you do not need to filter anything.
 
 ## If you do not know whether it was sent
 

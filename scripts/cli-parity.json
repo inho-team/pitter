@@ -1027,6 +1027,9 @@
     "WS terminal.restore": {
       "screen": "Restores the size changed for a phone"
     },
+    "WS terminal.resume": {
+      "user": "Explicit user action on an ended agent session"
+    },
     "WS terminal.setPaneTitle": {
       "todo": "P5"
     },

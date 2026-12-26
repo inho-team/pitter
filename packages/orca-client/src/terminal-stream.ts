@@ -3,7 +3,7 @@ import { orca, type RemoteRuntimeTransportCallbacks } from './orca-runtime.js'
 import { ensureClientHome, type OrcaConnection } from './rpc.js'
 
 export type TerminalSnapshot = { serialized: string; cols: number; rows: number; cwd?: string }
-export type TerminalEnd = { code?: number; reason?: string; error?: string }
+export type TerminalEnd = { exitCode?: number; code?: number; reason?: string; error?: string }
 
 export type TerminalStreamSink = {
   onSnapshot(s: TerminalSnapshot): void
@@ -33,7 +33,7 @@ const Frame = z.discriminatedUnion('type', [
   z
     .object({ type: z.literal('fit-override-changed'), mode: z.string(), cols: z.number(), rows: z.number() })
     .passthrough(),
-  z.object({ type: z.literal('end') }).passthrough(),
+  z.object({ type: z.literal('end'), exitCode: z.int().optional() }).passthrough(),
 ])
 
 /** Turns orca subscription callbacks into sink calls. The end (end, close, error, unknown frame) is reported only once. */
@@ -73,7 +73,7 @@ export function createTerminalStreamCallbacks(sink: TerminalStreamSink): Callbac
           sink.onResize({ mode: frame.mode, cols: frame.cols, rows: frame.rows })
           break
         case 'end':
-          end({ reason: 'end' })
+          end({ reason: 'end', ...(frame.exitCode === undefined ? {} : { exitCode: frame.exitCode }) })
           break
       }
     },
@@ -86,7 +86,7 @@ export function createTerminalStreamCallbacks(sink: TerminalStreamSink): Callbac
   }
 }
 
-export type TerminalStreamOptions = { clientId: string; cols: number; rows: number }
+export type TerminalStreamOptions = { clientId: string; cols: number; rows: number; observe?: boolean }
 
 /** Subscribes to a terminal as a desktop client. viewport sets the PTY size. */
 export async function openTerminalStream(
@@ -99,7 +99,7 @@ export async function openTerminalStream(
   const params = {
     terminal: handle,
     client: { id: opts.clientId, type: 'desktop' },
-    viewport: { cols: opts.cols, rows: opts.rows },
+    ...(opts.observe ? {} : { viewport: { cols: opts.cols, rows: opts.rows } }),
   }
   const subscription = await orca.subscribeRemoteRuntimeTransport(
     conn,

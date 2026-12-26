@@ -60,7 +60,7 @@ import { ChatHalt } from './tasks/chat-halt.js'
 import { CliSessions } from './tasks/cli-sessions.js'
 import { CliTasks } from './tasks/cli-tasks.js'
 import { CliRemote, mountCliDeviceRoutes } from './cli/cli-remote.js'
-import { CliTerminals } from './cli/cli-terminals.js'
+import { createCliTerminals } from './app/terminal-wait-source.js'
 import type { Hono } from 'hono'
 import { HostsService } from './hosts/hosts-service.js'
 import { ExternalAccess, mountRemoteRoutes, type OnRoutes } from './app/external.js'
@@ -266,7 +266,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   connections.on('removed', (id) => void transfers.removed(id))
   const fileServices = { opener: ssh.opener, sessions: remoteFiles, transfers }
   const mail = opts.mail && new MailService({ ...opts.mail, store, box: opts.secrets, dataDir: opts.dataDir, log })
-  const terminals = new Terminals({ deps, hosts, daemons, ssh, clientId: PITTER_CLIENT_ID })
+  const terminals = new Terminals({ store, deps, hosts, daemons, ssh, clientId: PITTER_CLIENT_ID })
   const worktrees = new WorktreeService(hosts, deps, terminals, notes, branchRecorder(opts.dataDir))
   const relay = new TerminalRelay({
     deps,
@@ -726,7 +726,6 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     teams,
     open: (hostId, sessionId) => !!watcher.find(hostId, sessionId),
   })
-  const cliTerminals = new CliTerminals(hosts, lookup, deps, store, log)
   const taskWatch = new TaskWatch({ tasks: saved, hosts, watcher, deps, log })
   const tasks = new CliTasks(hosts, lookup, messages, deps, saved, taskWatch, (owner, to, agent) =>
     channels.worker(owner, to, agent),
@@ -759,6 +758,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     const root = await deps.agentRoot(hosts.connection(caller.hostId), me).catch(() => undefined)
     return root && root !== me ? find(root) : undefined
   }
+  const cliTerminals = createCliTerminals(hosts, lookup, deps, store, log, { relay, daemons, ssh, terminals })
   const cli = {
     tickets,
     teams,

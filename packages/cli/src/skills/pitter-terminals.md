@@ -26,7 +26,18 @@ pitter terminal read term_4f9d922d5c9afdc8 --screen
 
 `Created` means that the terminal opened. It does not mean that the command worked. Read the terminal to check. `read` prints the newest 50 lines, and `--limit` goes up to 2000. Use `--screen` for programs that redraw the whole screen. `The beginning is missing` means that older lines are missing, so do not treat the output as complete.
 
-No command waits for a terminal to finish. Read it again after a while, and do not read it in a tight loop.
+## Wait for output, a status or the terminal to end
+
+```bash
+pitter terminal wait term_4f9d922d5c9afdc8 --for "Ready" --timeout 30
+pitter terminal wait term_4f9d922d5c9afdc8 --screen --regex --for "Ready on port [0-9]+"
+pitter terminal wait krill:example --state done --json
+pitter terminal wait term_4f9d922d5c9afdc8 --ended --json
+```
+
+By default, `--for` checks new output only. Use `--screen` to include text already visible. The output window holds the latest 256 Ki characters. `--state` checks OSC 7501 reports (working, blocked, done, idle or error). Daemon terminals also provide their current state. Combine conditions to wait for all of them.
+
+`--ended` waits for the terminal process to exit. A command returning to a shell prompt leaves the terminal running. Check `exitCode` when the device supplies it. Orca may report only the end. A match exits with 0 even if the process failed. A timeout (120 seconds by default) or an early end without a match exits with 1 and prints the available output. JSON includes `matched`, `timedOut` and `waitedMs`.
 
 ## Type into it
 
@@ -37,6 +48,8 @@ pitter terminal send term_4f9d922d5c9afdc8 --text "pnpm test" --enter
 pitter terminal send term_4f9d922d5c9afdc8 --interrupt
 pitter terminal close term_4f9d922d5c9afdc8
 ```
+
+`send` waits up to 60 seconds for a person typing in Pitter to press Enter. JSON includes `waitedMs`. If you get `draft_busy`, nothing was sent. Try again later. Use `--no-wait` only if you know it is safe to add input to the unfinished line.
 
 `--interrupt` is Ctrl+C. To restart a dev server, interrupt it, read the terminal until the prompt is back, and then send the command again. Text that you send right after the interrupt can be lost. Text that you send while a program is running goes to that program. Closing a terminal also ends the programs in it.
 
@@ -65,6 +78,12 @@ These commands never type into or close a terminal that the user opened, or one 
 ```bash
 pitter terminal create --worktree "r1::/path/to/worktree" --title "dev server" --command "pnpm dev" --retry 7d0e1c2a-0000-4000-8000-000000000001
 ```
+
+## Resume information
+
+In a Pitter daemon terminal, a trusted wrapper can run `pitter terminal report claude <session ID>` or `pitter terminal report codex <session ID>` after learning the actual provider session ID. It must run in that terminal with stderr attached to the terminal. Never print or copy `PITTER_RESUME_KEY`. The daemon accepts signed OSC 7577 reports within 60 seconds, keeps the latest session in its original terminal folder and ignores unsigned output. Programs sharing the terminal environment can sign reports.
+
+For Orca, Pitter remembers the provider ID when a user opens an existing Claude or Codex chat in a terminal. The live Orca list includes `resumable` in JSON. A report or list entry never starts an agent. Only the user should select **Resume session** on the ended terminal. **Restart** opens a fresh shell. SSH terminals keep their reconnect action.
 
 ## Not available
 

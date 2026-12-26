@@ -70,8 +70,9 @@ jobs:
         with:
           workspaces: engine
 
-      - run: node --test scripts/lint-limits.test.mjs
+      - run: node --test scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
       - run: pnpm check
+      - run: node scripts/coverage.mjs
 
       - name: 맥 화면 앱 시험
         run: swift test --package-path packages/screen-mac

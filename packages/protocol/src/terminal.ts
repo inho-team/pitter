@@ -1,3 +1,4 @@
+export * from './terminal-resume.js'
 import type { AgentCommand, AgentItem } from './agent.js'
 import * as z from 'zod'
 import { FileIds } from './composer.js'
@@ -92,6 +93,13 @@ export type TerminalFile = { path: string }
 
 /** Screen → server (terminal) */
 export const terminalClientMessages = [
+  z.strictObject({
+    v: z.literal(1),
+    type: z.literal('terminal.resume'),
+    reqId: z.string(),
+    ...Ref,
+    action: z.enum(['check', 'start']),
+  }),
   z.object({
     v: z.literal(1),
     type: z.literal('terminal.quick'),
@@ -154,6 +162,13 @@ export const terminalClientMessages = [
 export type TerminalServerMessage =
   | {
       v: 1
+      type: 'terminal.resumeResult'
+      reqId: string
+      available: boolean
+      made?: { terminalId: string; worktreeId: string }
+    }
+  | {
+      v: 1
       type: 'terminal.liveChat'
       hostId: string
       terminalId: string
@@ -192,7 +207,7 @@ export type TerminalServerMessage =
       answered?: true
     }
   | { v: 1; type: 'terminal.data'; hostId: string; terminalId: string; data: string }
-  | { v: 1; type: 'terminal.ended'; hostId: string; terminalId: string; reason: string }
+  | { v: 1; type: 'terminal.ended'; exitCode?: number; hostId: string; terminalId: string; reason: string }
   | {
       v: 1
       type: 'terminal.fit'

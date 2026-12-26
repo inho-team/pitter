@@ -38,3 +38,19 @@ test('is open right after turning it on or off', () => {
   lock.enable(false)
   expect([lock.enabled(), lock.locked()]).toEqual([false, false])
 })
+
+test('opening twice only announces the first transition and an unsubscribed observer stays silent', () => {
+  let now = 0
+  const lock = new AppLock(true, () => now)
+  const states: boolean[] = []
+  const unsubscribe = lock.subscribe(() => states.push(lock.locked()))
+  lock.open()
+  lock.open()
+  expect(states).toEqual([false])
+  unsubscribe()
+  lock.left()
+  now += AWAY_MS
+  lock.back()
+  expect(lock.locked()).toBe(true)
+  expect(states).toEqual([false])
+})

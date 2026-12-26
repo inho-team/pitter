@@ -1,0 +1,246 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { test, expect, vi, beforeEach } from 'vitest'
+import { render, route, router, settings, content, button, click, findButton, pending } from './native'
+import { RequestFailed } from '../src/connection/api'
+
+const api = { enable: vi.fn(), disable: vi.fn(), status: vi.fn(), test: vi.fn() }
+const notifications = {
+  DEFAULT_ACTION_IDENTIFIER: 'open',
+  AndroidImportance: { HIGH: 4 },
+  setNotificationHandler: vi.fn(),
+  getPermissionsAsync: vi.fn(),
+  requestPermissionsAsync: vi.fn(),
+  setNotificationChannelAsync: vi.fn(),
+  getDevicePushTokenAsync: vi.fn(),
+  clearLastNotificationResponse: vi.fn(),
+  useLastNotificationResponse: vi.fn(),
+}
+let connection, enabled, handler, PushCard, PushListener
+const save = vi.fn((value) => {
+  enabled = value
+})
+vi.mock('expo-notifications', () => notifications)
+vi.mock('../src/connection/provider', () => ({ useConnection: () => connection }))
+vi.mock('../src/state/device-prefs', () => ({ pushOn: () => enabled, savePushOn: save }))
+vi.mock('../src/connection/api', async (original) => ({ ...(await original()), appPush: () => api }))
+
+const status = { ready: { android: true, ios: true }, subscribed: false }
+const subscribed = { ...status, subscribed: true }
+const notification = (data) => ({ request: { content: { data } } })
+const tap = (data, actionIdentifier = 'open') =>
+  notifications.useLastNotificationResponse.mockReturnValue({ actionIdentifier, notification: notification(data) })
+const registration = { platform: 'android', token: '123', lang: 'en' }
+
+beforeEach(async () => {
+  enabled = false
+  connection = { phase: { kind: 'connected' }, session: { kind: 'paired', credentials: { token: 't' } } }
+  notifications.useLastNotificationResponse.mockReturnValue(null)
+  notifications.getPermissionsAsync.mockResolvedValue({ granted: true })
+  notifications.requestPermissionsAsync.mockResolvedValue({ granted: true })
+  notifications.getDevicePushTokenAsync.mockResolvedValue({ data: 123 })
+  api.status.mockResolvedValue(status)
+  api.enable.mockResolvedValue(subscribed)
+  api.disable.mockResolvedValue(status)
+  api.test.mockResolvedValue(undefined)
+  ;({ PushCard, PushListener } = await import('../src/ui/push'))
+  handler ??= notifications.setNotificationHandler.mock.calls[0][0].handleNotification
+})
+test.each([
+  [{ space: 'sp_a' }, '/browser/sp_a'],
+  [{ hostId: 'h', sessionId: 's' }, '/session/h/s'],
+  [{ run: 'a/b?' }, '/run/a%2Fb%3F'],
+  [{ kind: 'test' }, '/settings'],
+  [undefined, '/activity'],
+])('a default tap clears the response before routing %j', async (data, path) => {
+  tap(data)
+  await render(<PushListener />)
+  await render(<PushListener />)
+  expect(notifications.clearLastNotificationResponse).toHaveBeenCalledOnce()
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith(path)
+  expect(notifications.clearLastNotificationResponse).toHaveBeenCalledBefore(router.navigate)
+})
+test('dismissal does not consume a response or navigate, but a later tap still opens', async () => {
+  tap({ space: 's' }, 'dismiss')
+  await render(<PushListener />)
+  expect(notifications.clearLastNotificationResponse).not.toHaveBeenCalled()
+  expect(router.navigate).not.toHaveBeenCalled()
+  tap({ space: 's' })
+  await render(<PushListener />)
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith('/browser/s')
+})
+test('foreground presentation follows the current path except for explicit tests', async () => {
+  route.path = '/browser/a'
+  await render(<PushListener />)
+  const presentation = (show) => ({
+    shouldShowBanner: show,
+    shouldShowList: show,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  })
+  expect(await handler(notification({ space: 'a' }))).toEqual(presentation(false))
+  expect(await handler(notification({ space: 'b' }))).toEqual(presentation(true))
+  route.path = '/settings'
+  await render(<PushListener />)
+  expect(await handler(notification({ space: 'a' }))).toEqual(presentation(true))
+  expect(await handler(notification({ kind: 'test' }))).toEqual(presentation(true))
+})
+test('Android renewal creates a channel before reading the token and repeats only after reconnect', async () => {
+  enabled = true
+  await render(<PushListener />)
+  await render(<PushListener />)
+  expect(notifications.setNotificationChannelAsync).toHaveBeenCalledExactlyOnceWith('default', {
+    name: 'Pitter',
+    importance: 4,
+  })
+  expect(notifications.setNotificationChannelAsync).toHaveBeenCalledBefore(notifications.getDevicePushTokenAsync)
+  expect(api.enable).toHaveBeenCalledExactlyOnceWith(registration)
+  connection.phase.kind = 'offline'
+  await render(<PushListener />)
+  expect(api.enable).toHaveBeenCalledOnce()
+  notifications.getDevicePushTokenAsync.mockResolvedValueOnce({ data: 'changed' })
+  connection.phase.kind = 'connected'
+  await render(<PushListener />)
+  expect(api.enable).toHaveBeenCalledTimes(2)
+  expect(api.enable).toHaveBeenLastCalledWith({ ...registration, token: 'changed' })
+  expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+})
+test.each(['disabled', 'unpaired', 'offline', 'denied'])('no renewal when %s', async (reason) => {
+  enabled = reason !== 'disabled'
+  if (reason === 'unpaired') connection.session = { kind: 'unpaired' }
+  if (reason === 'offline') connection.phase.kind = 'offline'
+  if (reason === 'denied') notifications.getPermissionsAsync.mockResolvedValueOnce({ granted: false })
+  await render(<PushListener />)
+  expect(notifications.getPermissionsAsync).toHaveBeenCalledTimes(reason === 'denied' ? 1 : 0)
+  expect(notifications.getDevicePushTokenAsync).not.toHaveBeenCalled()
+  expect(api.enable).not.toHaveBeenCalled()
+})
+test('temporary renewal failure warns but does not unregister or disable the preference', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const error = new RequestFailed('unreachable')
+  enabled = true
+  api.enable.mockRejectedValueOnce(error)
+  await render(<PushListener />)
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining('renew'), error)
+  expect(api.disable).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+  expect(enabled).toBe(true)
+})
+test('old server without push support hides the card, retrying on reconnect', async () => {
+  api.status.mockRejectedValueOnce(new RequestFailed('refused'))
+  await render(<PushCard />)
+  expect(content()).toBe('')
+  connection.phase.kind = 'offline'
+  await render(<PushCard />)
+  expect(api.status).toHaveBeenCalledOnce()
+  connection.phase.kind = 'connected'
+  await render(<PushCard />)
+  expect(api.status).toHaveBeenCalledTimes(2)
+  expect(content()).toContain('push.title')
+})
+test('missing Android key explains the missing test action even if iOS is ready', async () => {
+  enabled = true
+  api.status.mockResolvedValueOnce({ ...subscribed, ready: { android: false, ios: true } })
+  await render(<PushCard />)
+  expect(content()).toContain('push.noKeyAndroid')
+  expect(content()).not.toContain('push.noKeyIos')
+  expect(findButton('push.test')).toBeUndefined()
+})
+test('permission denial offers OS settings and allows a later successful attempt', async () => {
+  notifications.requestPermissionsAsync.mockResolvedValueOnce({ granted: false })
+  await render(<PushCard />)
+  await click('push.title')
+  expect(content()).toContain('push.denied')
+  expect(notifications.getDevicePushTokenAsync).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+  await click('push.settings')
+  expect(settings).toHaveBeenCalledOnce()
+  await click('push.title')
+  expect(content()).not.toContain('push.denied')
+  expect(findButton('push.settings')).toBeUndefined()
+  expect(save).toHaveBeenCalledWith(true)
+})
+test('unavailable native token never reaches the server', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  notifications.getDevicePushTokenAsync.mockRejectedValueOnce(new Error('unsupported'))
+  await render(<PushCard />)
+  await click('push.title')
+  expect(warn).toHaveBeenCalledOnce()
+  expect(content()).toContain('push.noToken')
+  expect(api.enable).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+})
+test('only successful server changes persist, and a busy toggle cannot submit twice', async () => {
+  const change = pending()
+  api.enable.mockReturnValueOnce(change.promise)
+  await render(<PushCard />)
+  await click('push.title')
+  expect(button('push.title').disabled).toBe(true)
+  await click('push.title')
+  expect(api.enable).toHaveBeenCalledExactlyOnceWith(registration)
+  expect(save).not.toHaveBeenCalled()
+  await act(async () => change.resolve(subscribed))
+  expect(save).toHaveBeenCalledExactlyOnceWith(true)
+  expect(button('push.title').getAttribute('aria-pressed')).toBe('true')
+  await click('push.test')
+  expect(api.test).toHaveBeenCalledOnce()
+  expect(content()).toContain('push.sent')
+  await click('push.title')
+  expect(api.disable).toHaveBeenCalledOnce()
+  expect(save.mock.calls).toEqual([[true], [false]])
+  expect(findButton('push.test')).toBeUndefined()
+  expect(content()).not.toContain('push.sent')
+})
+test.each(['enable', 'disable', 'test'])(
+  'a failed %s reports the correct error and leaves registration unchanged',
+  async (action) => {
+    enabled = action !== 'enable'
+    api.status.mockResolvedValueOnce(enabled ? subscribed : status)
+    api[action].mockRejectedValueOnce(new RequestFailed('refused'))
+    await render(<PushCard />)
+    await click(action === 'test' ? 'push.test' : 'push.title')
+    expect(content()).toContain(action === 'test' ? 'push.testFailed' : 'push.failed')
+    expect(save).not.toHaveBeenCalled()
+    expect(button('push.title').disabled).toBe(false)
+    expect(button('push.title').getAttribute('aria-pressed')).toBe(String(enabled))
+  },
+)
+test('a slow status response cannot undo a newer toggle', async () => {
+  const slow = pending()
+  await render(<PushCard />)
+  connection.phase.kind = 'offline'
+  await render(<PushCard />)
+  expect(button('push.title').disabled).toBe(true)
+  api.status.mockReturnValueOnce(slow.promise)
+  connection.phase.kind = 'connected'
+  await render(<PushCard />)
+  await click('push.title')
+  await act(async () => slow.resolve(status))
+  expect(button('push.title').getAttribute('aria-pressed')).toBe('true')
+  expect(button('push.test').disabled).toBe(false)
+})
+
+test('iOS shows its own key warning and registers the APNs token without Android channel setup', async () => {
+  const { Platform } = await import('react-native')
+  const os = Platform.OS
+  try {
+    Platform.OS = 'ios'
+    vi.resetModules()
+    const { PushCard: IOSCard } = await import('../src/ui/push')
+    api.status.mockResolvedValueOnce({ ...status, ready: { android: true, ios: false } })
+    await render(<IOSCard />)
+    expect(content()).toContain('push.noKeyIos')
+    expect(content()).not.toContain('push.noKeyAndroid')
+    await render(null)
+    await render(<IOSCard />)
+    expect(content()).not.toContain('push.noKeyIos')
+    await click('push.title')
+    expect(api.enable).toHaveBeenCalledExactlyOnceWith({ platform: 'ios', token: '123', lang: 'en' })
+    expect(notifications.setNotificationChannelAsync).not.toHaveBeenCalled()
+    expect(save).toHaveBeenCalledWith(true)
+  } finally {
+    Platform.OS = os
+    vi.resetModules()
+  }
+})

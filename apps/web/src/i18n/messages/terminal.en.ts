@@ -12,6 +12,7 @@ export const terminal = {
   'term.copyLink': 'Copy link',
   'term.exited': 'Terminal exited',
   'term.exitedDetail': 'It is no longer running. You can still read its last output.',
+  'term.resume': 'Resume session',
   'term.restart': 'Restart',
   'term.removedHidden': 'Removed {count} hidden characters from the terminal quote.',
   'term.newAgent': 'New agent',

@@ -4,7 +4,11 @@ import type { OrcaDeps } from '../orca/orca-deps.js'
 import { type RelaySnapshot } from '../hosts/daemon-connection.js'
 
 /** One screen watching a terminal (one WebSocket connection). */
-export type Viewer = { send(message: ServerMessage): void; bufferedAmount(): number }
+export type Viewer = {
+  replay?(snapshot: RelaySnapshot, backlog: readonly string[]): void
+  send(message: ServerMessage): void
+  bufferedAmount(): number
+}
 
 /** If more bytes than this are waiting on a screen's WS, that screen is disconnected (it attaches again). */
 export const SLOW_VIEWER_BYTES = 4 * 1024 * 1024
@@ -79,7 +83,8 @@ export class TerminalRelay {
       this.entries.set(k, entry)
     }
     entry.viewers.add(viewer)
-    if (entry.snapshot) {
+    if (entry.snapshot && viewer.replay) viewer.replay(entry.snapshot, entry.backlog)
+    else if (entry.snapshot) {
       viewer.send({ v: 1, type: 'terminal.snapshot', hostId, terminalId, ...pickSnapshot(entry.snapshot) })
       for (const data of entry.backlog) viewer.send({ v: 1, type: 'terminal.data', hostId, terminalId, data })
     }
@@ -213,7 +218,14 @@ export class TerminalRelay {
             if (!current()) return
             if (this.entries.get(k) === entry) this.entries.delete(k)
             for (const v of entry.viewers)
-              v.send({ v: 1, type: 'terminal.ended', hostId, terminalId, reason: endReason(why) })
+              v.send({
+                v: 1,
+                type: 'terminal.ended',
+                hostId,
+                terminalId,
+                reason: endReason(why),
+                ...(why.exitCode === undefined ? {} : { exitCode: why.exitCode }),
+              })
             entry.viewers.clear()
             this.opts.onStreamEnd?.(hostId, why)
           },

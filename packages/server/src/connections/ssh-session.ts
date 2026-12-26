@@ -10,7 +10,7 @@ const HIGH = 1024 * 1024
 const LOW = 256 * 1024
 
 type Size = { cols: number; rows: number }
-type End = { reason?: string; error?: string }
+type End = { exitCode?: number; reason?: string; error?: string }
 /** Same shape as what the terminal relay (TerminalRelay) takes. */
 export type SshSink = {
   onSnapshot(s: Size & { serialized: string; answered: boolean }): void
@@ -61,7 +61,9 @@ export class SshSession {
       // Announce the end after all remaining output is sent.
       this.term.write('', () => {
         const lost = exit.code === undefined && exit.signal === undefined && opts.lost()
-        this.finish(lost ? { error: 'ssh_lost' } : { reason: 'end' })
+        this.finish(
+          lost ? { error: 'ssh_lost' } : { reason: 'end', ...(exit.code === undefined ? {} : { exitCode: exit.code }) },
+        )
       })
     })
     this.watchIdle()

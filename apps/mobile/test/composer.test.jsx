@@ -1,0 +1,261 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { beforeEach, expect, test, vi } from 'vitest'
+import {
+  render,
+  route,
+  advance,
+  content,
+  pending,
+  button,
+  findButton,
+  click,
+  input,
+  type,
+  openTerminal,
+} from './native'
+import { session, connection, data, live, upload, documents, chosen, file, held, stored } from './chat-native'
+import { LiveError } from '../src/state/live'
+import { gate, SETTLE_MS } from '../src/state/press'
+import { EMPTY } from '../src/state/lists'
+
+vi.mock('../src/ui/space', () => ({ SpaceStrip: () => null }))
+vi.mock('../src/ui/talk', () => ({ TalkList: ({ talk }) => <span>{talk.items.map((i) => i.id).join(',')}</span> }))
+let Composer, Session
+const ready = { phase: 'live', items: [], working: false }
+const field = 'talk.placeholder'
+const send = 'talk.send'
+const compose = (talk = ready, ref = session) => render(<Composer key={ref.sessionId} session={ref} talk={talk} />)
+beforeEach(async () => {
+  ;({ Composer } = await import('../src/ui/composer'))
+  ;({ default: Session } = await import('../app/session/[host]/[id]'))
+  data.talk = ready
+  route.params = { host: session.hostId, id: session.sessionId }
+})
+async function attach(...names) {
+  documents.mockResolvedValueOnce(chosen(...names.map((n) => file(n))))
+  if (!findButton('attach.files')) await click('attach.open')
+  await click('attach.files')
+}
+async function prepare() {
+  await compose()
+  await type(field, '  send these  ')
+  await attach('one', 'two')
+  await advance(SETTLE_MS)
+}
+test('attachments finish in order before sending, and the draft is cleared only on acknowledgement', async () => {
+  const result = pending()
+  live.say.mockReturnValueOnce(result.promise)
+  upload.mockResolvedValueOnce(held('first')).mockResolvedValueOnce(held('second'))
+  await prepare()
+  await click(send)
+  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, 'send these', ['first', 'second'])
+  expect(upload.mock.invocationCallOrder[1]).toBeLessThan(live.say.mock.invocationCallOrder[0])
+  expect(input(field).disabled).toBe(true)
+  expect(button(send).disabled).toBe(true)
+  expect(button('attach.open').disabled).toBe(true)
+  expect(button('attach.removeNamed one').disabled).toBe(true)
+  expect(input(field).value).toBe('  send these  ')
+  await click(send)
+  expect(live.say).toHaveBeenCalledOnce()
+  await act(async () => result.resolve())
+  expect(input(field).value).toBe('')
+  expect(input(field).disabled).toBe(false)
+  expect(button(send).disabled).toBe(true)
+  expect(findButton('attach.removeNamed one')).toBeUndefined()
+  expect(findButton('attach.removeNamed two')).toBeUndefined()
+  await advance(400)
+  expect(stored).toHaveBeenLastCalledWith('drafts.json', '[]')
+})
+test('failure on the second upload keeps both choices and the exact input, and the retry uses new ids', async () => {
+  upload.mockResolvedValueOnce(held('old')).mockRejectedValueOnce(new Error('lost'))
+  await prepare()
+  await click(send)
+  expect(live.say).not.toHaveBeenCalled()
+  expect(content()).toContain('attach.failed two attach.unreachable')
+  expect(input(field).value).toBe('  send these  ')
+  expect(button('attach.removeNamed one').disabled).toBe(false)
+  expect(button('attach.removeNamed two').disabled).toBe(false)
+  upload.mockResolvedValueOnce(held('retry-1')).mockResolvedValueOnce(held('retry-2'))
+  await advance(SETTLE_MS)
+  await click(send)
+  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, 'send these', ['retry-1', 'retry-2'])
+  expect(upload).toHaveBeenCalledTimes(4)
+  expect(content()).not.toContain('attach.failed')
+  expect(input(field).value).toBe('')
+})
+test('unknown outcome requires an explicit retry, preserving text and attachments', async () => {
+  live.say.mockRejectedValueOnce(new LiveError('outcome_unknown'))
+  await prepare()
+  upload.mockResolvedValueOnce(held('a')).mockResolvedValueOnce(held('b'))
+  await click(send)
+  expect(content()).toContain('talk.unknown')
+  expect(input(field).value).toBe('  send these  ')
+  expect(button('attach.removeNamed one').disabled).toBe(false)
+  await advance(5000)
+  expect(live.say).toHaveBeenCalledOnce()
+  await click('attach.removeNamed one')
+  upload.mockResolvedValueOnce(held('new'))
+  await click(send)
+  expect(live.say).toHaveBeenLastCalledWith(session, 'send these', ['new'])
+  expect(content()).not.toContain('talk.unknown')
+})
+test.each([
+  ['offline', 'live', true],
+  ['connecting', 'loading', true],
+  ['connected', 'loading', false],
+  ['connected', 'ended', false],
+])('a %s connection and %s conversation cannot send', async (phase, talk, offline) => {
+  connection.phase.kind = phase
+  await compose({ ...ready, phase: talk })
+  await type(field, 'draft')
+  await advance(SETTLE_MS)
+  expect(content().includes('talk.offline')).toBe(offline)
+  expect(button(send).disabled).toBe(true)
+  await click(send)
+  expect(live.say).not.toHaveBeenCalled()
+  connection.phase.kind = 'connected'
+  await compose()
+  expect(input(field).value).toBe('draft')
+  expect(button(send).disabled).toBe(false)
+})
+test('an attachment alone can send and whitespace alone cannot', async () => {
+  await compose()
+  await type(field, '   ')
+  expect(button(send).disabled).toBe(true)
+  await attach('photo.png')
+  expect(button(send).disabled).toBe(false)
+  upload.mockResolvedValueOnce(held('photo'))
+  await advance(SETTLE_MS)
+  await click(send)
+  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, '', ['photo'])
+})
+test('when sending turns into Stop the transition and keyboard changes reject accidental taps', async () => {
+  await compose({ ...ready, working: true })
+  expect(findButton(send)).toBeUndefined()
+  await type(field, 'queued')
+  await advance(SETTLE_MS)
+  await click(send)
+  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, 'queued', [])
+  await click('talk.stop')
+  expect(live.stop).not.toHaveBeenCalled()
+  await advance(SETTLE_MS)
+  data.keyboard = true
+  await compose({ ...ready, working: true })
+  await advance(SETTLE_MS - 1)
+  await click('talk.stop')
+  expect(live.stop).not.toHaveBeenCalled()
+  await advance(1)
+  await click('talk.stop')
+  await click('talk.stop')
+  expect(live.stop).toHaveBeenCalledExactlyOnceWith(session)
+})
+test('leaving a session preserves only its text; a different session has its own draft', async () => {
+  await compose()
+  await type(field, 'first')
+  await attach('not persisted')
+  await compose(ready, { ...session, sessionId: 'second' })
+  expect(input(field).value).toBe('')
+  await type(field, 'other')
+  await compose()
+  expect(input(field).value).toBe('first')
+  expect(findButton('attach.removeNamed not persisted')).toBeUndefined()
+  await advance(400)
+  expect(stored).toHaveBeenLastCalledWith(
+    'drafts.json',
+    JSON.stringify([
+      ['talk/host/session', 'first'],
+      ['talk/host/second', 'other'],
+    ]),
+  )
+})
+const queue = {
+  ...ready,
+  queue: {
+    paused: true,
+    movable: true,
+    messages: [
+      { id: 'm1', version: 'v1', text: 'old', editable: true, state: 'returned' },
+      { id: 'm2', version: 'v2', text: 'next', held: true },
+    ],
+  },
+}
+test('editing a delivered queue item restores the edit below the current text', async () => {
+  live.queue.mockRejectedValueOnce(new LiveError('request_gone'))
+  await compose(queue)
+  await type(field, 'unsent')
+  await click('talk.edit')
+  expect(input('talk.editLabel').value).toBe('old')
+  await type('talk.editLabel', ' changed ')
+  await advance(SETTLE_MS)
+  await click('talk.save')
+  expect(live.queue).toHaveBeenCalledExactlyOnceWith(session, {
+    op: 'edit',
+    messageId: 'm1',
+    version: 'v1',
+    text: 'changed',
+  })
+  expect(input(field).value).toBe('unsent\n\nchanged')
+  expect(content()).toContain('talk.orphan')
+  expect(findButton('talk.save')).toBeUndefined()
+})
+test('a conflicting edit remains editable until the user cancels', async () => {
+  live.queue.mockRejectedValueOnce(new LiveError('conflict'))
+  await compose(queue)
+  await click('talk.edit')
+  await type('talk.editLabel', 'new')
+  await advance(SETTLE_MS)
+  await click('talk.save')
+  expect(content()).toContain('talk.editChanged')
+  expect(input('talk.editLabel').value).toBe('new')
+  await click('talk.cancel')
+  expect(content()).toContain('old')
+  expect(input(field).value).toBe('')
+})
+test.each([
+  ['talk.resume', { op: 'resume' }],
+  ['talk.up', { op: 'move', messageId: 'm2', anchorId: 'm1', side: 'before' }],
+  ['talk.down', { op: 'move', messageId: 'm1', anchorId: 'm2', side: 'after' }],
+  ['talk.sendNow', { op: 'send', messageId: 'm1' }],
+  ['talk.remove', { op: 'remove', messageId: 'm1' }],
+])('queue action %s is gated and targets the rendered message', async (label, action) => {
+  await compose(queue)
+  expect(content()).toContain('talk.returned')
+  expect(content()).toContain('talk.held')
+  await advance(SETTLE_MS)
+  await click(label)
+  await click(label)
+  expect(live.queue).toHaveBeenCalledExactlyOnceWith(session, action)
+  expect(live.say).not.toHaveBeenCalled()
+})
+test('a terminal session shows its last message and opens the terminal without mounting a composer', async () => {
+  connection.lists = {
+    ...EMPTY,
+    sessions: { host: [{ ...session, title: 'Shell', agent: 'shell', terminalId: 'tty', lastMessage: 'finished' }] },
+  }
+  await render(<Session />)
+  expect(content()).toContain('talk.terminal')
+  expect(content()).toContain('finished')
+  expect(document.querySelector('input,textarea')).toBeNull()
+  await click('term.show')
+  expect(openTerminal).toHaveBeenCalledExactlyOnceWith('host', 'tty')
+})
+test('a new chat mounts immediately and closes the press gate on pending question revisions', async () => {
+  const changed = vi.spyOn(gate, 'changed')
+  await render(<Session />)
+  await type(field, 'in progress')
+  changed.mockClear()
+  const ask = { id: 'ask1', kind: 'approval', revision: 1, approval: { state: 'pending' } }
+  data.talk = { ...ready, items: [ask] }
+  await render(<Session />)
+  expect(content()).toContain('ask1')
+  expect(changed).toHaveBeenCalledOnce()
+  await render(<Session />)
+  expect(changed).toHaveBeenCalledOnce()
+  data.talk = { ...ready, items: [{ ...ask, revision: 2 }] }
+  await render(<Session />)
+  expect(changed).toHaveBeenCalledTimes(2)
+  await click(send)
+  expect(live.say).not.toHaveBeenCalled()
+  expect(input(field).value).toBe('in progress')
+})

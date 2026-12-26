@@ -1,5 +1,10 @@
 import {
+  CLI_TERMINAL_DRAFT_MS,
+  resumeArgv,
   CLI_TERMINAL_READ_MAX,
+  CLI_TERMINAL_WAIT_MAX,
+  CliTerminalWait,
+  CliTerminalWaitResult,
   CliHostReport,
   CliTerminal,
   CliTerminalClosed,
@@ -8,6 +13,7 @@ import {
   type CliTerminalCreate,
   type CliTerminalSend,
 } from '@pitter/protocol'
+import { createHmac } from 'node:crypto'
 import * as z from 'zod'
 import { args, filled, flat, integer, json, noControl, requestId, required, text, UsageError } from './args.js'
 import { call, CliError, OutcomeUnknown } from './client.js'
@@ -17,7 +23,7 @@ import type { Io } from './io.js'
 const List = z.object({ hosts: z.array(CliHostReport), terminals: z.array(CliTerminal) })
 const Made = z.object({ made: CliTerminalMade })
 const Output = z.object({ output: CliTerminalRead })
-const Ok = z.object({ ok: z.literal(true) })
+const Ok = z.object({ ok: z.literal(true), waitedMs: z.int().nonnegative().optional() })
 const Closed = z.object({ closed: CliTerminalClosed })
 
 // Set longer than the time the server takes to find the target (7 seconds), check the agent (15 seconds) and wait for orca's answer (30 seconds).
@@ -119,8 +125,52 @@ async function read(argv: string[], io: Io): Promise<0> {
   return 0
 }
 
+async function wait(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(
+    argv,
+    { for: text, regex: flag, screen: flag, ended: flag, state: text, timeout: text, host: text, json },
+    1,
+  )
+  const input = CliTerminalWait.safeParse({
+    pattern: values.for,
+    regex: values.regex,
+    screen: values.screen,
+    ended: values.ended,
+    state: values.state,
+    timeout: integer('timeout', values.timeout, 120, CLI_TERMINAL_WAIT_MAX),
+    ...hostOf(values.host),
+  })
+  if (!input.success) throw new UsageError(input.error.issues[0]!.message)
+  const result = await call(
+    io,
+    'POST',
+    terminalPath(positionals[0]!, 'wait'),
+    CliTerminalWaitResult,
+    input.data,
+    input.data.timeout * 1000 + READ_MS,
+  )
+  print(
+    io,
+    values.json,
+    result,
+    () =>
+      (result.output ? result.output.split('\n').map(noControl).join('\n') + '\n' : '') +
+      (result.state ? 'State: ' + result.state + '\n' : '') +
+      (result.exitCode === undefined ? '' : 'Exit code: ' + result.exitCode + '\n') +
+      (result.matched ? 'Matched' : result.timedOut ? 'Timed out' : 'Terminal ended before a match') +
+      ' after ' +
+      result.waitedMs +
+      ' ms.\n',
+  )
+  return result.matched ? 0 : 1
+}
+
 async function send(argv: string[], io: Io): Promise<0> {
-  const { values, positionals } = args(argv, { text, enter: flag, interrupt: flag, host: text, json }, 1)
+  const { values, positionals } = args(
+    argv,
+    { text, enter: flag, interrupt: flag, 'no-wait': flag, host: text, json },
+    1,
+  )
   const typed = oneLine('text', values.text)
   const enter = values.enter ?? false
   const interrupt = values.interrupt ?? false
@@ -132,10 +182,11 @@ async function send(argv: string[], io: Io): Promise<0> {
     ...(typed === undefined ? {} : { text: typed }),
     enter,
     interrupt,
+    ...(values['no-wait'] ? { wait: false } : {}),
     ...hostOf(values.host),
   }
   try {
-    const r = await call(io, 'POST', terminalPath(id, 'input'), Ok, input, CHANGE_MS)
+    const r = await call(io, 'POST', terminalPath(id, 'input'), Ok, input, CHANGE_MS + CLI_TERMINAL_DRAFT_MS)
     print(io, values.json, r, () => 'Typed. Check the result with pitter terminal read.\n')
     return 0
   } catch (e) {
@@ -163,7 +214,18 @@ async function close(argv: string[], io: Io): Promise<0 | 1> {
   }
 }
 
-const COMMANDS = new Map(Object.entries({ list, create, read, send, close }))
+async function report(argv: string[], io: Io): Promise<0> {
+  const { positionals } = args(argv, {}, 2)
+  const command = resumeArgv(positionals[0]!, positionals[1]!)
+  const key = io.env.PITTER_RESUME_KEY
+  if (!command || !io.tty || !key || !/^[a-f0-9]{64}$/.test(key))
+    throw new UsageError('Expected a Claude or Codex session ID in a Pitter daemon terminal.')
+  const payload = JSON.stringify([io.now(), command])
+  const mac = createHmac('sha256', key).update(payload).digest('hex')
+  io.err(`\x1b]7577;${mac};${payload}\x07`)
+  return 0
+}
+const COMMANDS = new Map(Object.entries({ report, list, create, read, wait, send, close }))
 
 export async function terminal(command: string | undefined, argv: string[], io: Io): Promise<0 | 1> {
   const found = COMMANDS.get(command ?? '')

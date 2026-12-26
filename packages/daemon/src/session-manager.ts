@@ -1,5 +1,6 @@
 import type { SessionInfo, SavedSession } from './session-types.js'
 export type { SessionInfo, SavedSession } from './session-types.js'
+import { resumeLaunch, acceptResume, sessionInfo } from './resume.js'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, renameSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
@@ -156,12 +157,15 @@ export class SessionManager {
     worktreeId?: string
     cols: number
     rows: number
+    command?: SessionInfo['resume']
     shell?: Shell
   }): Promise<SessionInfo> {
     checkSize(opts.cols, opts.rows)
-    const shell = opts.shell ?? (await defaultShell())
+    const launch = resumeLaunch(opts.command)
+    const shell = launch.program ?? opts.shell ?? (await defaultShell())
     const saved: SavedSession = {
       id: randomUUID(),
+      ...launch.fields,
       pid: 0,
       cwd: opts.cwd,
       ...(opts.worktreeId ? { worktreeId: opts.worktreeId } : {}),
@@ -188,7 +192,7 @@ export class SessionManager {
         file: shell.file,
         args: shell.args,
         cwd: opts.cwd,
-        env: Object.entries(shellEnv()),
+        env: Object.entries({ ...shellEnv(), PITTER_RESUME_KEY: launch.fields.resumeKey }),
         cols: opts.cols,
         rows: opts.rows,
         meta: JSON.stringify(meta(saved)),
@@ -425,6 +429,7 @@ export class SessionManager {
       shown = Buffer.from(rest, 'latin1')
     }
     const text = entry.screen.write(shown).toString('utf8')
+    if (acceptResume(entry.saved, text)) this.update(entry)
     if (text) this.notify(entry, (sink) => sink.data(text))
     if (entry.log?.shouldRotate) this.rotate(entry, entry.log)
   }
@@ -544,7 +549,7 @@ function meta({ id, cwd, worktreeId, shell, createdAt }: SavedSession): Meta {
 }
 
 function info({ saved, title, agent }: Entry): SessionInfo {
-  const { hostPid: _hostPid, ptyId: _ptyId, status: _status, ...rest } = saved
+  const rest = sessionInfo(saved)
   return { ...rest, title: title || saved.shell, ...(saved.alive && agent ? { agent } : {}) }
 }
 
