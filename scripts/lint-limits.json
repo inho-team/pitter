@@ -277,7 +277,6 @@
   },
   { "key": "packages/server/src/channels/bot-tools.ts complexity method `act`", "ceiling": 32 },
   { "key": "packages/server/src/channels/channels.ts complexity async method `draft`", "ceiling": 22 },
-  { "key": "packages/server/src/channels/channels.ts complexity async method `processWork`", "ceiling": 23 },
   { "key": "packages/server/src/channels/channels.ts complexity private async method `work`", "ceiling": 41 },
   { "key": "packages/server/src/channels/channels.ts complexity private method `syncFlows`", "ceiling": 31 },
   { "key": "packages/server/src/channels/channels.ts max-lines", "ceiling": 801 },

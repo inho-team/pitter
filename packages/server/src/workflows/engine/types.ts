@@ -44,6 +44,7 @@ export type EngineOptions = {
   tickets: { find(id: string): Ticket | undefined; patch(id: string, p: TicketPatch, by?: string): unknown }
   teams: { snapshot(): TeamsSnapshot }
   agents: AgentPort
+  evidence?: (ref: { hostId: string; worktreeId: string }, answer: string) => Promise<string>
   work?: (
     m: Member,
     ref: { hostId: string; worktreeId: string },

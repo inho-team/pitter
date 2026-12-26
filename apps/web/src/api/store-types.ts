@@ -258,7 +258,7 @@ export type PitterState = {
   /** 서버와 주고받는 파일(transfers.changed). 파일 탭을 열기 전에는 읽지 않는다. */
   transfers: Transfer[]
   /** 열린 워크플로우 편집기. */
-  editor: { workflowId: string } | null
+  editor: { workflowId: string; runId?: string } | null
 }
 
 /** Marks the user put on tabs. Pinned tabs always gather at the front. */

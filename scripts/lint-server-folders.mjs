@@ -27,6 +27,7 @@ const ALLOWED = {
   teams: [],
   workflows: ['teams'],
   tasks: ['hosts', 'callers', 'agents'],
+  'external-assistants': ['tasks', 'teams'],
   channels: ['hosts', 'callers', 'tasks', 'workflows'],
   schedule: ['hosts'],
   remote: [],

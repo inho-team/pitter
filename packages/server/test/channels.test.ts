@@ -455,3 +455,39 @@ test('asks for approval for edit permissions Codex does not support, and keeps t
   expect(t.options[0]).toMatchObject({ agent: 'claude', permissionMode: 'accept-edits' })
   expect(t.options[1]).toMatchObject({ agent: 'codex', permissionMode: 'ask' })
 })
+
+test('a thread DAG needs approval, isolates sessions and publishes only verified results', async () => {
+  const t = await setup(() => 'Tests passed. Changed a.ts.')
+  const tasks = [
+    { id: 'a', title: 'A', prompt: 'Test A', dependsOn: [] },
+    { id: 'b', title: 'B', prompt: 'Test B', dependsOn: ['a'] },
+  ]
+  vi.mocked(chat)
+    .mockReset()
+    .mockResolvedValueOnce(JSON.stringify(tasks))
+    .mockResolvedValueOnce(JSON.stringify({ pass: false, taskId: 'b', reason: 'missing evidence' }))
+    .mockResolvedValueOnce(JSON.stringify({ pass: true, summary: 'Verified results' }))
+  const post = t.post('테스트를 워크플로로 나눠서 해')
+  await t.channels(post)
+  const read = async () => (await t.json<import('@pitter/protocol').WorkflowsSnapshot>('workflows')).runs.at(-1)!
+  await vi.waitFor(async () =>
+    expect(await read()).toMatchObject({ kind: 'dag', phase: 'draft', chatId: post.id, waves: [['a'], ['b']] }),
+  )
+  expect(t.opened).toHaveLength(0)
+  const path = 'runs/' + (await read()).id + '/dag'
+  expect((await t.request(path, { action: 'start', tasks: [{ ...tasks[0], dependsOn: ['a'] }] })).status).toBe(400)
+  await t.json(path, { action: 'start', tasks, space: t.ref })
+  await vi.waitFor(async () =>
+    expect(await read()).toMatchObject({
+      status: 'waiting',
+      tasks: [{ state: 'done' }, { state: 'failed', error: 'missing evidence' }],
+    }),
+  )
+  expect((await t.channels()).messages).toHaveLength(1)
+  await t.json(path, { action: 'retry', taskId: 'b' })
+  await vi.waitFor(async () => expect(await read()).toMatchObject({ status: 'done' }))
+  expect(new Set(t.opened).size).toBe(3)
+  const data = await t.channels()
+  expect(data.messages.map((x) => x.text)).toEqual([post.text, 'Verified results'])
+  expect(data.messages.at(-1)?.threadId).toBe(post.id)
+})

@@ -58,3 +58,9 @@ Each bundle goes in the order design approval, conformance test, implementation,
 | An orca method behaves differently from what was read | The first task of each bundle calls it with a test repository. If it differs, stop and fix the design |
 | Old commands installed on other devices cannot read new states | Use the current notice where the server tells the version difference (`pitter update`). Call once with an old command in each bundle |
 | With order, the server starts work by itself | The O2 design first decides limits, stopping and behavior after the app restarts |
+
+## Boundary with executable plans (#211)
+
+The local plan command uses the existing task start and wait APIs. Until O2 supplies task groups and dependency edges, each wave contains one top-level checkbox. Execution follows dependency order. O2 owns parallel scheduling and group retries. O3 owns general task gates. A plan approval covers only the reviewed file version. Neither a successful task nor a future O3 gate authorizes merging a PR.
+
+Plan execution keeps a request ID before dispatch, verifies committed changes against scope and acceptance criteria, and reruns the approved shell checks. The CLI uses the local CLI token for a narrow adapter over ReviewService and WorktreeService. Remote CLI tokens cannot use it. The server waits for host tree changes with a timed refresh for external CI changes. Merging uses a separate interactive confirmation tied to the current PR and commit. Sweep uses the authoritative Orca checkout catalog and merged preview. Missing or incomplete evidence prevents removal. See the bundled `pitter-team` guide for the format and recovery procedure.

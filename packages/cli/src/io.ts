@@ -17,6 +17,7 @@ export type Io = {
   runtime: string
   /** The folder the command was called from. */
   cwd: string
+  confirm?(phrase: string): Promise<boolean>
   stdin(): Promise<string>
   uuid(): string
   now(): number

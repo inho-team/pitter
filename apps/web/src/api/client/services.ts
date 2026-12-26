@@ -94,6 +94,15 @@ export function services(
       delete: (id) => ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     },
     workflows: {
+      dag: {
+        plan: (id, brief) =>
+          ctx.call(`/api/v1/workflows/${encodeURIComponent(id)}/dag`, {
+            method: 'POST',
+            body: JSON.stringify({ brief }),
+          }),
+        act: (id, action) =>
+          ctx.call(`/api/v1/runs/${encodeURIComponent(id)}/dag`, { method: 'POST', body: JSON.stringify(action) }),
+      },
       list: () => ctx.call('/api/v1/workflows'),
       remove: (id) => ctx.call('/api/v1/workflows/' + encodeURIComponent(id), { method: 'DELETE' }),
       ensure: (scope, ownerId, process) =>
