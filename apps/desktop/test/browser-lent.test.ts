@@ -240,49 +240,55 @@ test('wakes a sleeping tab, and a new window it opened comes along', async () =>
 
 test('clicks land right on a zoomed site too', async () => {
   const id = await openHere('/signin')
-  await local('POST', `/browser/pages/${id}/act`, { do: 'zoom', to: 'in' })
-  await local('POST', `/browser/pages/${id}/act`, { do: 'zoom', to: 'in' })
-  await take(id)
-  const s = await watch(id)
-  await expect.poll(() => s.frames).toBeGreaterThan(0)
-  const at = (await inPage<{ x: number; y: number; z: number }>(
-    '/signin',
-    '(() => { const r = pw.getBoundingClientRect(); return { x: r.x + 60, y: r.y + 20, z: devicePixelRatio } })()',
-  ))!
-  const zoom = await app.evaluate(({ webContents }) =>
-    webContents
-      .getAllWebContents()
-      .find((w) => w.getURL().includes('/signin'))!
-      .getZoomFactor(),
-  )
-  expect(zoom).toBeGreaterThan(1)
-  s.tap(at.x * zoom, at.y * zoom)
-  await expect.poll(() => inPage('/signin', 'document.activeElement.id')).toBe('pw')
-  await inPage('/signin', "pw.style.cssText += ';border:0;border-radius:0;outline:0;background:rgb(255,0,0)'; 0")
-  // The image of an element picked by position is also captured at the zoomed size, just that element.
-  const picked = await phone('POST', `/browser/pages/${id}/pick/at`, { x: (at.x * zoom) / W, y: (at.y * zoom) / H })
-  const { element } = (await picked.json()) as { element: PickedElement }
-  expect(element.selector).toContain('pw')
-  const seen = await app.evaluate(({ nativeImage }, png) => {
-    const image = nativeImage.createFromBuffer(Buffer.from(png, 'base64'))
-    const { width, height } = image.getSize()
-    const bits = image.toBitmap()
-    const red = (x: number, y: number) => {
-      const i = (Math.floor(y * height) * width + Math.floor(x * width)) * 4
-      return bits[i + 2]! > 200 && bits[i]! < 60 && bits[i + 1]! < 60
-    }
-    return { width, height, red: [red(0.05, 0.1), red(0.95, 0.1), red(0.05, 0.9), red(0.95, 0.9)] }
-  }, element.image ?? '')
-  // Zoomed in, the right end of the field goes off screen. Only the visible part is captured.
-  const real = (await inPage<{ w: number; h: number }>(
-    '/signin',
-    '(() => { const r = pw.getBoundingClientRect(); return { w: Math.min(document.documentElement.clientWidth, r.right) - r.x, h: r.height } })()',
-  ))!
-  expect(seen.red).toEqual([true, true, true, true])
-  // Images have whole pixels, so on a screen with a scale of 1 the edge can be off by one pixel.
-  const scale = seen.width / real.w
-  expect(Math.abs(seen.height - real.h * scale)).toBeLessThanOrEqual(1.5)
-  await local('POST', `/browser/pages/${id}/act`, { do: 'zoom', to: 'reset' })
+  try {
+    await local('POST', `/browser/pages/${id}/act`, { do: 'zoom', to: 'in' })
+    await local('POST', `/browser/pages/${id}/act`, { do: 'zoom', to: 'in' })
+    await take(id)
+    const s = await watch(id)
+    await expect.poll(() => s.frames).toBeGreaterThan(0)
+    const zoom = await app.evaluate(({ webContents }) =>
+      webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().includes('/signin'))!
+        .getZoomFactor(),
+    )
+    expect(zoom).toBeGreaterThan(1)
+    // 첫 프레임에는 확대 전 너비가 남아 있을 수 있다.
+    await expect.poll(() => inPage('/signin', 'innerWidth')).toBe(Math.round(W / zoom))
+    const at = (await inPage<{ x: number; y: number; z: number }>(
+      '/signin',
+      '(() => { const r = pw.getBoundingClientRect(); return { x: r.x + 60, y: r.y + 20, z: devicePixelRatio } })()',
+    ))!
+    s.tap(at.x * zoom, at.y * zoom)
+    await expect.poll(() => inPage('/signin', 'document.activeElement.id')).toBe('pw')
+    await inPage('/signin', "pw.style.cssText += ';border:0;border-radius:0;outline:0;background:rgb(255,0,0)'; 0")
+    // The image of an element picked by position is also captured at the zoomed size, just that element.
+    const picked = await phone('POST', `/browser/pages/${id}/pick/at`, { x: (at.x * zoom) / W, y: (at.y * zoom) / H })
+    const { element } = (await picked.json()) as { element: PickedElement }
+    expect(element.selector).toContain('pw')
+    const seen = await app.evaluate(({ nativeImage }, png) => {
+      const image = nativeImage.createFromBuffer(Buffer.from(png, 'base64'))
+      const { width, height } = image.getSize()
+      const bits = image.toBitmap()
+      const red = (x: number, y: number) => {
+        const i = (Math.floor(y * height) * width + Math.floor(x * width)) * 4
+        return bits[i + 2]! > 200 && bits[i]! < 60 && bits[i + 1]! < 60
+      }
+      return { width, height, red: [red(0.05, 0.1), red(0.95, 0.1), red(0.05, 0.9), red(0.95, 0.9)] }
+    }, element.image ?? '')
+    // Zoomed in, the right end of the field goes off screen. Only the visible part is captured.
+    const real = (await inPage<{ w: number; h: number }>(
+      '/signin',
+      '(() => { const r = pw.getBoundingClientRect(); return { w: Math.min(document.documentElement.clientWidth, r.right) - r.x, h: r.height } })()',
+    ))!
+    expect(seen.red).toEqual([true, true, true, true])
+    // Images have whole pixels, so on a screen with a scale of 1 the edge can be off by one pixel.
+    const scale = seen.width / real.w
+    expect(Math.abs(seen.height - real.h * scale)).toBeLessThanOrEqual(1.5)
+  } finally {
+    // 같은 출처의 다음 탭에 확대율이 남지 않도록 실패한 경우에도 복구한다.
+    await local('POST', `/browser/pages/${id}/act`, { do: 'zoom', to: 'reset' })
+  }
 }, 40_000)
 
 test('picks elements in a cross-origin iframe and in a scrolled page, and moves to outer elements', async () => {
