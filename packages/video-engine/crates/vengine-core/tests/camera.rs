@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::path::Path;
 
 use vengine_core::camera::{Camera, View, place, validate};

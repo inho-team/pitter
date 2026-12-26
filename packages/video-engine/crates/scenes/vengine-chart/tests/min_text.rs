@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use tiny_skia::Pixmap;
 use vengine_chart::ChartScene;
 use vengine_core::{DrawCtx, Episode, Error, PrepareCtx, SceneRenderer, TextBox, Theme, Timeline};

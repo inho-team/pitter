@@ -106,6 +106,10 @@ impl Canvas<'_> {
     }
 
     /// Finds where the eyeballs are visible in the region map regions and draws the irises, eyelids and eyebrows to match the underdrawing layer and tone field tones.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Eye details share lid geometry and ordered shading passes"
+    )]
     pub(super) fn ink_eyes(&mut self, layer: &Pixmap, regions: Option<&Pixmap>, tones: &ToneField) {
         let Some(map) = regions else { return };
         let w = layer.width() as usize;

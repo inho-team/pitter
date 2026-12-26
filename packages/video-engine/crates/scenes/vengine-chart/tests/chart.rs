@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use tiny_skia::Pixmap;
 use vengine_chart::{ChartScene, validate_body};
 use vengine_core::validate::validate_with;

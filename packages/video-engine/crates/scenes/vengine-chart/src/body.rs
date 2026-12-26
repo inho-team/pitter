@@ -322,6 +322,10 @@ pub(crate) fn highlight_error(b: &Body, data: &[Datum]) -> Option<String> {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "Chart variants share series and axis validation"
+)]
 pub(crate) fn check_body(b: &Body, data: &[Datum]) -> Vec<String> {
     let mut e = Vec::new();
     let ty = b.ty.as_str();

@@ -22,3 +22,8 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 [workspace.lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
+too_many_lines = "warn"
+undocumented_unsafe_blocks = "warn"
+
+[workspace.lints.rust]
+unsafe_code = "deny"

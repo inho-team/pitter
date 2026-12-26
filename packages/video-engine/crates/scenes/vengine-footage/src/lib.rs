@@ -9,8 +9,12 @@ use vengine_core::{DrawCtx, Error, PrepareCtx, Scene, SceneRenderer, Timeline, V
 
 type Result<T> = std::result::Result<T, Error>;
 
+#[allow(unsafe_code, reason = "Bind the native decoder through cxx")]
 #[cxx::bridge(namespace = "vengine")]
 pub mod ffi {
+    // SAFETY: Match decoder.h, including const and pinned mutable receivers.
+    // The decoder copies the path, never retains Rust borrows and checks the
+    // output slice length before writing. Only the fallible factory may throw.
     unsafe extern "C++" {
         include!("vengine-footage/cpp/decoder.h");
 
@@ -34,8 +38,13 @@ pub mod ffi {
 
 pub use ffi::{Decoder, new_decoder};
 
-// Only one thread uses a decoder at a time (guaranteed by the pool's Mutex). Moving it between threads is safe:
-// the libav context keeps no thread-local state.
+#[allow(
+    unsafe_code,
+    reason = "Transfer exclusive decoder ownership between workers"
+)]
+// SAFETY: The pool transfers a unique owner under its mutex, removing the slot
+// before unlocking. The libav contexts have no thread affinity. Thread-local
+// state or concurrent access to a decoder would invalidate this guarantee.
 unsafe impl Send for ffi::Decoder {}
 
 /// When the requested time is at most this far (seconds) after the decoder position, that decoder keeps going (same as kForwardDecodeLimit in C++).
