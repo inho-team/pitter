@@ -11,6 +11,11 @@ test('changing one desktop setting keeps earlier choices, and invalid entries ar
     const file = join(dir, 'desktop.json')
     const api = desktopOptions(file)
     expect(api.get()).toEqual(defaultDesktopOptions)
+    expect(api.get().updateTrack).toBe('stable')
+    api.save({ updateTrack: 'nightly' })
+    expect(desktopOptions(file).get().updateTrack).toBe('nightly')
+    expect(() => api.save({ updateTrack: 'beta' })).toThrow()
+    api.save({ updateTrack: 'stable' })
     api.save({ automaticUpdateMode: 'off', showMenuBarIcon: false })
     api.save({ updateDelayDays: 7 })
     expect(() => api.save({ updateDelayDays: -1 })).toThrow()
@@ -40,23 +45,27 @@ test('downloads automatically only after the set days since release, and a manua
   expect(releaseAction(defaultDesktopOptions, undefined, false, now)).toBe('notify')
 })
 
-test('automatic download still knows the last verified file after a restart', () => {
+test('automatic download still knows the last verified file after a restart', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pitter-receipt-'))
   try {
     const file = join(dir, 'verified')
-    const installer = join(dir, 'pitter.dmg')
-    expect(verifiedRelease(file).matches('first')).toBe(false)
-    verifiedRelease(file).remember('first', installer)
-    expect(verifiedRelease(file).matches('first')).toBe(true)
-    expect(verifiedRelease(file).matches('second')).toBe(false)
-    expect(verifiedRelease(file).saved('first')).toBeUndefined()
+    const installer = join(mkdtempSync(join(dir, 'pitter-1.0.0-')), 'pitter-mac-arm64.dmg')
+    const first = 'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    const second = 'sha256:' + '0'.repeat(64)
+    const history = () => verifiedRelease(file, dir)
+    expect(history().matches(first)).toBe(false)
     writeFileSync(installer, 'abc')
-    expect(verifiedRelease(file).saved('first')).toBe(installer)
-    expect(verifiedRelease(file).saved('second')).toBeUndefined()
+    await history().remember(first, installer, '0.9.0')
+    expect(history().matches(first)).toBe(true)
+    expect(history().matches(second)).toBe(false)
+    expect(history().saved(first)).toBe(installer)
+    expect(history().saved(second)).toBeUndefined()
+    rmSync(installer)
+    expect(history().saved(first)).toBeUndefined()
     // Files written up to 0.5.0 hold only the hash.
-    writeFileSync(file, 'first')
-    expect(verifiedRelease(file).matches('first')).toBe(true)
-    expect(verifiedRelease(file).saved('first')).toBeUndefined()
+    writeFileSync(file, first)
+    expect(history().matches(first)).toBe(true)
+    expect(history().saved(first)).toBeUndefined()
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

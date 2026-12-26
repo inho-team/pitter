@@ -1,0 +1,258 @@
+import { EventEmitter } from 'node:events'
+import { mkdtempSync, rmSync, writeFileSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, expect, test, vi } from 'vitest'
+import { defaultDesktopOptions } from '@pitter/protocol'
+import { createUpdates, startUpdates, type UpdateNews } from '../src/updates.js'
+import { releases } from '../src/release.js'
+
+const fake = vi.hoisted(() => ({
+  getPath: vi.fn(),
+  getVersion: vi.fn(() => '1.0.0'),
+  relaunch: vi.fn(),
+  quit: vi.fn(),
+  openPath: vi.fn(async () => ''),
+  showMessageBox: vi.fn(),
+  fromPartition: vi.fn(),
+  runningUnderARM64Translation: true,
+}))
+vi.mock('electron', () => ({
+  app: fake,
+  shell: fake,
+  dialog: fake,
+  session: fake,
+  Notification: { isSupported: () => false },
+}))
+
+let dir: string
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+  fake.showMessageBox.mockReset()
+  rmSync(dir, { recursive: true, force: true })
+})
+function setup(platform = 'darwin', payload = 'abc', result = 'completed') {
+  dir = mkdtempSync(join(tmpdir(), 'pitter-update-flow-'))
+  fake.getPath.mockReturnValue(dir)
+  const name = platform === 'win32' ? 'pitter-win-x64.exe' : 'pitter-mac-arm64.dmg'
+  const url = releases + '/download/v1.1.0/' + name
+  const feed = vi.fn(async () =>
+    Response.json([
+      {
+        tag_name: 'v1.1.0',
+        prerelease: false,
+        draft: false,
+        body: 'Release details',
+        assets: [
+          {
+            name,
+            state: 'uploaded',
+            browser_download_url: url,
+            digest: 'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+          },
+        ],
+      },
+    ]),
+  )
+  vi.stubGlobal('fetch', feed)
+  const ses = new EventEmitter()
+  let saved = ''
+  const downloadURL = vi.fn(() => {
+    const item = Object.assign(new EventEmitter(), {
+      getURLChain: () => [url],
+      getTotalBytes: () => 4,
+      getReceivedBytes: () => 2,
+      setSavePath: (path: string) => {
+        saved = path
+        writeFileSync(path, payload)
+      },
+    })
+    ses.emit('will-download', {}, item)
+    item.emit('updated')
+    item.emit('done', {}, result)
+  })
+  fake.fromPartition.mockReturnValue(Object.assign(ses, { downloadURL }))
+  const w = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false,
+    isVisible: () => true,
+    isMinimized: () => false,
+  }) as unknown as Electron.BrowserWindow
+  const news: (UpdateNews | undefined)[] = []
+  const tell = vi.fn()
+  const options = { ...defaultDesktopOptions }
+  const check = createUpdates({
+    platform,
+    arch: 'x64',
+    ko: false,
+    options: () => options,
+    window: () => w,
+    current: () => w,
+    tell,
+    changed: (n) => news.push(n),
+  })
+  return { feed, options, news, check, downloadURL, tell, spoil: () => writeFileSync(saved, 'changed') }
+}
+test('off skips network and a timer runs after 15 seconds and every 15 minutes', async () => {
+  const { options, feed, check } = setup()
+  options.automaticUpdateMode = 'off'
+  await check(false)
+  expect(feed).not.toHaveBeenCalled()
+  options.automaticUpdateMode = 'notify'
+  vi.useFakeTimers()
+  startUpdates(
+    false,
+    () => options,
+    () => {},
+    () => undefined,
+  )
+  await vi.advanceTimersByTimeAsync(14999)
+  expect(feed).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(feed).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(900000)
+  expect(feed).toHaveBeenCalledTimes(2)
+})
+test('auto only downloads, reports progress, reuses the receipt and rechecks after Install', async () => {
+  const { options, news, check, downloadURL, spoil } = setup()
+  options.automaticUpdateMode = 'auto'
+  await check(false)
+  await check(false)
+  expect(downloadURL).toHaveBeenCalledOnce()
+  expect(fake.showMessageBox).not.toHaveBeenCalled()
+  expect(news).toContainEqual(expect.objectContaining({ phase: 'downloading', progress: 50 }))
+  expect(news.at(-1)?.phase).toBe('verified')
+  fake.showMessageBox
+    .mockImplementationOnce(async () => {
+      spoil()
+      return { response: 0 }
+    })
+    .mockResolvedValueOnce({ response: 1 })
+  await check(true)
+  expect(fake.openPath).not.toHaveBeenCalled()
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(news.at(-1)?.ready).toBe(false)
+})
+test.each([
+  ['bad', 'completed'],
+  ['abc', 'interrupted'],
+])('discards failed downloads (%s, %s)', async (payload, result) => {
+  const { check, options, tell, news } = setup('darwin', payload, result)
+  options.automaticUpdateMode = 'auto'
+  await check(false)
+  expect(readdirSync(dir)).toEqual([])
+  expect(news.at(-1)?.phase).toBe('available')
+  expect(tell).not.toHaveBeenCalled()
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(fake.openPath).not.toHaveBeenCalled()
+})
+test('previews notes and Rosetta before download, opens only on Install and checks the next launch', async () => {
+  const { check, tell } = setup()
+  fake.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 0 })
+  await check(true)
+  const preview = fake.showMessageBox.mock.calls[0]![1]
+  expect(preview.detail).toContain('Rosetta')
+  expect(preview.detail).toContain('Release details')
+  expect(preview.buttons[0]).toBe('Download')
+  expect(fake.showMessageBox.mock.calls[1]![1].buttons[0]).toBe('Install')
+  expect(fake.openPath).toHaveBeenCalledOnce()
+  fake.getVersion.mockReturnValueOnce('1.1.0')
+  check.confirm()
+  check.confirm()
+  expect(tell).toHaveBeenCalledOnce()
+  expect(tell.mock.calls[0]![0]).toBe('Update installed')
+})
+test('Windows only schedules NSIS after explicit consent and does not download twice', async () => {
+  const { check, downloadURL } = setup('win32')
+  fake.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 1 })
+  await check(true)
+  expect(fake.relaunch).not.toHaveBeenCalled()
+  expect(fake.quit).not.toHaveBeenCalled()
+  fake.showMessageBox.mockResolvedValueOnce({ response: 0 })
+  await check(true)
+  expect(downloadURL).toHaveBeenCalledOnce()
+  expect(fake.relaunch).toHaveBeenCalledWith({
+    execPath: expect.stringContaining('pitter-win-x64.exe'),
+    args: ['/S', '--updated', '--force-run'],
+  })
+  expect(fake.quit).toHaveBeenCalledOnce()
+})
+
+test('background pagination uses one request per tick and includes all skipped notes', async () => {
+  const { feed, check, news } = setup()
+  const response = await feed()
+  feed.mockClear()
+  feed
+    .mockResolvedValueOnce(
+      Response.json(await response.json(), { headers: { link: '<https://example.org>; rel="next"' } }),
+    )
+    .mockResolvedValueOnce(Response.json([{ tag_name: 'v1.0.1', draft: false, prerelease: false, body: 'Older' }]))
+  await check(false)
+  expect(feed).toHaveBeenCalledOnce()
+  expect(news.at(-1)).toBeUndefined()
+  await check(false)
+  expect(feed).toHaveBeenCalledTimes(2)
+  expect(news.at(-1)?.notes.map((n) => n.body)).toEqual(['Release details', 'Older'])
+})
+test('a track change invalidates an outstanding automatic download offer', async () => {
+  const { check, options, tell, news } = setup()
+  options.automaticUpdateMode = 'auto'
+  await check(false)
+  options.updateTrack = 'nightly'
+  check.reset()
+  expect(news.at(-1)).toBeUndefined()
+  expect(tell).toHaveBeenCalledOnce()
+  await check(false)
+  expect(news.at(-1)).toBeUndefined()
+  expect(fake.openPath).not.toHaveBeenCalled()
+})
+
+test('rollback is offline, needs confirmation and rejects a changed installer', async () => {
+  const { check, feed, spoil } = setup()
+  fake.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 1 })
+  await check(true)
+  fake.getVersion.mockReturnValue('1.2.0')
+  try {
+    fake.showMessageBox.mockResolvedValueOnce({ response: 2 })
+    await check.rollback()
+    expect(fake.openPath).not.toHaveBeenCalled()
+    fake.showMessageBox.mockResolvedValueOnce({ response: 0 })
+    await check.rollback()
+    expect(fake.openPath).toHaveBeenCalledOnce()
+    spoil()
+    fake.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 1 })
+    await check.rollback()
+    expect(fake.openPath).toHaveBeenCalledOnce()
+    expect(feed).toHaveBeenCalledOnce()
+    expect(fake.relaunch).not.toHaveBeenCalled()
+    expect(fake.quit).not.toHaveBeenCalled()
+  } finally {
+    fake.getVersion.mockReturnValue('1.0.0')
+  }
+})
+
+test('a pending receipt cannot overwrite a symlink target', async () => {
+  const { check } = setup()
+  const { symlinkSync, readFileSync } = await import('node:fs')
+  const target = join(dir, 'other')
+  writeFileSync(target, 'private data')
+  symlinkSync(target, join(dir, 'pending-update.txt'))
+  fake.showMessageBox
+    .mockResolvedValueOnce({ response: 0 })
+    .mockResolvedValueOnce({ response: 0 })
+    .mockResolvedValueOnce({ response: 1 })
+  await check(true)
+  expect(readFileSync(target, 'utf8')).toBe('private data')
+  expect(fake.openPath).not.toHaveBeenCalled()
+})
+test('cannot install if the history cannot be committed', async () => {
+  const { check, news } = setup()
+  const { mkdirSync } = await import('node:fs')
+  mkdirSync(join(dir, 'verified-release.txt'))
+  fake.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 1 })
+  await check(true)
+  expect(news.at(-1)?.phase).toBe('available')
+  expect(readdirSync(dir)).toEqual(['verified-release.txt'])
+  expect(fake.openPath).not.toHaveBeenCalled()
+})

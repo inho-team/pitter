@@ -1,0 +1,16 @@
+name: Desktop nightly
+on:
+  schedule:
+    - cron: '23 17 * * *'
+permissions:
+  contents: write
+jobs:
+  nightly:
+    if: github.ref == 'refs/heads/main' && vars.PITTER_NIGHTLY_ENABLED == 'true'
+    uses: ./.github/workflows/release.yml
+    secrets:
+      MAC_CERTIFICATE_BASE64: ${{ secrets.MAC_CERTIFICATE_BASE64 }}
+      MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}

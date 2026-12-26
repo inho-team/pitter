@@ -9,20 +9,25 @@ import { fileURLToPath } from 'node:url'
 
 // When upgrading, change both the value in https://nodejs.org/dist/<version>/SHASUMS256.txt and the value of the extracted bin/node.
 const VERSION = 'v24.24.0'
-const ARCHIVE = 'a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14'
-const BINARY = '83f766c7d54f39f0f8f99bf6ae4364c1db505399c2fb270155d3d975d2789c37'
+const intel = process.arch === 'x64'
+const ARCHIVE = intel
+  ? '584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272'
+  : 'a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14'
+const BINARY = intel
+  ? '2e7ddcf69ddc3c213d7bf1e9d01cfa979e8b2d55473968f74c3f2f8d7de987b1'
+  : '83f766c7d54f39f0f8f99bf6ae4364c1db505399c2fb270155d3d975d2789c37'
 /** Apple team of the Node.js Foundation. */
 const TEAM = 'HX7739G8FX'
 
-if (process.platform !== 'darwin' || process.arch !== 'arm64')
-  throw new Error('This can only be built on an Apple Silicon Mac.')
+if (process.platform !== 'darwin' || (!intel && process.arch !== 'arm64'))
+  throw new Error('This can only be built on an Intel or Apple Silicon Mac.')
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const out = fileURLToPath(new URL('../out/node', import.meta.url))
 const node = join(out, 'node')
 const ready = () => existsSync(join(out, 'LICENSE')) && existsSync(node) && sha256(readFileSync(node)) === BINARY
 
 if (!ready()) {
-  const name = `node-${VERSION}-darwin-arm64`
+  const name = `node-${VERSION}-darwin-${process.arch}`
   const url = `https://nodejs.org/dist/${VERSION}/${name}.tar.gz`
   const res = await fetch(url, { signal: AbortSignal.timeout(300_000) })
   if (!res.ok) throw new Error(`Could not download Node (${res.status}): ${url}`)

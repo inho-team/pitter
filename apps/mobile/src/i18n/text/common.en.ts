@@ -1,4 +1,6 @@
 export const common = {
+  'errors.notFound': 'Page not found',
+  'common.home': 'Go home',
   'errors.root': 'Could not display this screen.',
   'errors.panel': 'Could not display this panel.',
   'errors.reload': 'Reload',

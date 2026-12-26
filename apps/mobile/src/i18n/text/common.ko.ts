@@ -1,4 +1,6 @@
 export const common = {
+  'errors.notFound': '페이지를 찾을 수 없어요.',
+  'common.home': '홈으로',
   'errors.root': '화면을 표시할 수 없어요.',
   'errors.panel': '이 패널을 표시할 수 없어요.',
   'errors.reload': '다시 불러오기',

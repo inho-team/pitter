@@ -16,9 +16,16 @@ export function DesktopPanel() {
   const [failed, fail] = useState(false)
   useEffect(() => {
     let live = true
+    let heard = false
+    let latest: DesktopState['update']
+    const off = api?.onUpdate?.((update) => {
+      heard = true
+      latest = update
+      set((prev) => (prev ? { ...prev, update } : prev))
+    })
     api?.get().then(
       (s) => {
-        if (live) set(s)
+        if (live) set(heard ? { ...s, update: latest } : s)
       },
       () => {
         if (live) fail(true)
@@ -26,6 +33,7 @@ export function DesktopPanel() {
     )
     return () => {
       live = false
+      off?.()
     }
   }, [api])
   async function change(value?: Partial<DesktopOptions>) {
@@ -93,11 +101,108 @@ export function DesktopPanel() {
       )}
     </>
   )
+  return (
+    <>
+      <h3 className="settings-caption">{t('settings.display')}</h3>
+      <div className="prefs-list">
+        {(['showTitlebarAppName', 'reduceVisualEffects'] as const).map((key) => (
+          <label data-setting={key} key={key}>
+            <span>{t(`settings.${key}`)}</span>
+            <input type="checkbox" checked={settings[key]} onChange={(e) => void patch({ [key]: e.target.checked })} />
+          </label>
+        ))}
+        {options && (
+          <label data-setting={tray}>
+            <span>
+              {t(`settings.${tray}`)}
+              <small>{t(tray === 'showMenuBarIcon' ? 'settings.dockHint' : 'settings.trayHint')}</small>
+            </span>
+            <input
+              aria-label={t(`settings.${tray}`)}
+              type="checkbox"
+              disabled={busy}
+              checked={options[tray]}
+              onChange={(e) => void change({ [tray]: e.target.checked })}
+            />
+          </label>
+        )}
+      </div>
+      {powerSettings()}
+      <UpdateSettings state={state} busy={busy} change={change} />
+      {(!api || (state && !state.canCheck)) && <p>{t(api ? 'settings.packagedOnly' : 'settings.desktopOnly')}</p>}
+      {(failed || awake.failed) && <p role="alert">{t('settings.desktopError')}</p>}
+    </>
+  )
+}
+
+function UpdateSettings({
+  state,
+  busy,
+  change,
+}: {
+  state: DesktopState | undefined
+  busy: boolean
+  change: (value?: Partial<DesktopOptions>) => Promise<void>
+}) {
+  const { t } = useI18n()
+  const { settings, patch } = usePitterSettings()
+  const options = state?.options
+  const news = state?.update
+  const preview = () => (
+    <>
+      {news?.phase === 'checking' && <p role="status">{t('settings.checkingRelease')}</p>}
+      {news?.phase === 'downloading' && (
+        <progress aria-label={t('settings.downloadingRelease')} max={100} value={news.progress} />
+      )}
+      {news?.notes?.map((note) => (
+        <section key={note.version} style={{ overflowWrap: 'anywhere' }}>
+          <h4>
+            v{note.version} {note.name}
+          </h4>
+          <small>{note.published}</small>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{note.body}</p>
+        </section>
+      ))}
+      {state?.canCheck && (
+        <div className="prefs-title">
+          <button
+            disabled={
+              busy || news?.phase === 'checking' || news?.phase === 'downloading' || news?.phase === 'installing'
+            }
+            onClick={() => void change()}
+          >
+            {t('settings.updateNow')}
+          </button>
+        </div>
+      )}
+    </>
+  )
   const updateSettings = () => (
     <>
       <div className="prefs-list">
         {options && (
           <>
+            {options.updateTrack && (
+              <label data-setting="updateTrack">
+                <span>
+                  {t('settings.updateTrack')}
+                  {options.updateTrack === 'nightly' && <small>{t('settings.nightlyHint')}</small>}
+                </span>
+                <Select
+                  compact
+                  aria-label={t('settings.updateTrack')}
+                  disabled={busy || news?.phase === 'downloading'}
+                  value={options.updateTrack}
+                  onChange={(updateTrack) => void change({ updateTrack })}
+                  options={
+                    [
+                      { value: 'stable', label: 'Stable' },
+                      { value: 'nightly', label: 'Nightly' },
+                    ] as const
+                  }
+                />
+              </label>
+            )}
             <label data-setting="automaticUpdateMode">
               <span>
                 {t('settings.automaticUpdateMode')}
@@ -152,42 +257,10 @@ export function DesktopPanel() {
   )
   return (
     <>
-      <h3 className="settings-caption">{t('settings.display')}</h3>
-      <div className="prefs-list">
-        {(['showTitlebarAppName', 'reduceVisualEffects'] as const).map((key) => (
-          <label data-setting={key} key={key}>
-            <span>{t(`settings.${key}`)}</span>
-            <input type="checkbox" checked={settings[key]} onChange={(e) => void patch({ [key]: e.target.checked })} />
-          </label>
-        ))}
-        {options && (
-          <label data-setting={tray}>
-            <span>
-              {t(`settings.${tray}`)}
-              <small>{t(tray === 'showMenuBarIcon' ? 'settings.dockHint' : 'settings.trayHint')}</small>
-            </span>
-            <input
-              aria-label={t(`settings.${tray}`)}
-              type="checkbox"
-              disabled={busy}
-              checked={options[tray]}
-              onChange={(e) => void change({ [tray]: e.target.checked })}
-            />
-          </label>
-        )}
-      </div>
-      {powerSettings()}
       <h3 className="settings-caption">{t('settings.updateSection')}</h3>
+      {state?.rosetta && <p role="status">{t('settings.rosetta')}</p>}
       {updateSettings()}
-      {state?.canCheck && (
-        <div className="prefs-title">
-          <button disabled={busy} onClick={() => void change()}>
-            {t('settings.updateNow')}
-          </button>
-        </div>
-      )}
-      {(!api || (state && !state.canCheck)) && <p>{t(api ? 'settings.packagedOnly' : 'settings.desktopOnly')}</p>}
-      {(failed || awake.failed) && <p role="alert">{t('settings.desktopError')}</p>}
+      {preview()}
     </>
   )
 }

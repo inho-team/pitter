@@ -4,6 +4,7 @@ export const DesktopOptions = z.strictObject({
   showMenuBarIcon: z.boolean(),
   minimizeToTrayOnClose: z.boolean(),
   automaticUpdateMode: z.enum(['off', 'notify', 'auto']),
+  updateTrack: z.enum(['stable', 'nightly']),
   updateDelayDays: z.literal(delayChoices),
 })
 export type DesktopOptions = z.infer<typeof DesktopOptions>
@@ -11,5 +12,15 @@ export const defaultDesktopOptions: DesktopOptions = {
   showMenuBarIcon: true,
   minimizeToTrayOnClose: true,
   automaticUpdateMode: 'notify',
+  updateTrack: 'stable',
   updateDelayDays: 0,
+}
+
+export type ReleaseNote = { version: string; name: string; body: string; published: string }
+export type DesktopUpdate = {
+  version: string
+  ready: boolean
+  notes: ReleaseNote[]
+  phase: 'checking' | 'available' | 'downloading' | 'verified' | 'installing'
+  progress?: number
 }

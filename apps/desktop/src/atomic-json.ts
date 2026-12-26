@@ -3,7 +3,10 @@ import { closeSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node
 
 /** Only publish a complete file. Each writer owns its own sibling, even across processes. */
 export function writeJsonAtomic(file: string, value: unknown, newline = false): void {
-  const text = JSON.stringify(value) + (newline ? '\n' : '')
+  writeTextAtomic(file, JSON.stringify(value) + (newline ? '\n' : ''))
+}
+
+export function writeTextAtomic(file: string, text: string): void {
   const tmp = `${file}.${randomUUID()}.tmp`
   const fd = openSync(tmp, 'wx', 0o600)
   try {

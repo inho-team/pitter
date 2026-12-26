@@ -16,6 +16,12 @@ export const settingsProjects = {
   'settings.computerAwakeMode': 'Keep computer awake',
   'settings.keepScreenOn': 'Keep the screen on too',
   'settings.updateSection': 'Updates',
+  'settings.updateTrack': 'Update track',
+  'settings.nightlyHint': 'Nightly builds arrive almost daily and may be less stable.',
+  'settings.rosetta':
+    'This Intel build may run more slowly under Rosetta. Install the next update to switch to Apple Silicon.',
+  'settings.checkingRelease': 'Checking for updates…',
+  'settings.downloadingRelease': 'Downloading update',
   'settings.automaticUpdateMode': 'Pitter updates',
   'settings.releaseHint': 'Even with automatic downloads, you choose when to open the verified installer.',
   'settings.release.off': 'Off',

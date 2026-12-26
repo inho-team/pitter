@@ -12,19 +12,7 @@ import './settings.css'
 
 import { pages, groups, type SettingsSection } from './settings-pages.js'
 export type { SettingsSection } from './settings-pages.js'
-export function SettingsNav({
-  section,
-  onSection,
-  local,
-}: {
-  section: SettingsSection
-  onSection(s: SettingsSection, target?: string): void
-  local: boolean
-}) {
-  const touch = useCoarsePointer()
-  const { settings } = usePitterSettings()
-  const { t, lang } = useI18n()
-  const other = translator(lang === 'ko' ? 'en' : 'ko')
+function useSettingsSearchShortcut() {
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const search = (e: KeyboardEvent) => {
@@ -46,6 +34,23 @@ export function SettingsNav({
     window.addEventListener('keydown', search)
     return () => window.removeEventListener('keydown', search)
   }, [])
+  return input
+}
+
+export function SettingsNav({
+  section,
+  onSection,
+  local,
+}: {
+  section: SettingsSection
+  onSection(s: SettingsSection, target?: string): void
+  local: boolean
+}) {
+  const touch = useCoarsePointer()
+  const { settings } = usePitterSettings()
+  const { t, lang } = useI18n()
+  const other = translator(lang === 'ko' ? 'en' : 'ko')
+  const input = useSettingsSearchShortcut()
   const [query, setQuery] = useState('')
   const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
   const q = fold(query)
@@ -53,9 +58,14 @@ export function SettingsNav({
     if (id === 'desktop') {
       if ((key === 'computerAwakeMode' || key === 'keepScreenOn') && !window.pitter?.caffeinate) return false
       if (
-        ['showMenuBarIcon', 'minimizeToTrayOnClose', 'automaticUpdateMode', 'updateDelayDays', 'updateNow'].includes(
-          key,
-        ) &&
+        [
+          'showMenuBarIcon',
+          'minimizeToTrayOnClose',
+          'updateTrack',
+          'automaticUpdateMode',
+          'updateDelayDays',
+          'updateNow',
+        ].includes(key) &&
         !window.pitter?.desktopOptions
       )
         return false

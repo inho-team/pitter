@@ -19,9 +19,15 @@ node ../../packages/video-engine/scripts/build.mjs
 codesign --force --timestamp --options runtime --entitlements build/entitlements.vengine.plist \
   --sign "$identity" ../../packages/video-engine/out/bin/vengine
 out=dist/signed
-app="$out/mac-arm64/Pitter.app"
-dmg="$out/pitter-mac-arm64.dmg"
-pnpm exec electron-builder --mac dir --arm64 --publish never \
+# Build each architecture on its own host so Node, trackpad and vengine match Electron.
+arch=$(node -p process.arch)
+case "$arch" in
+  arm64) app="$out/mac-arm64/Pitter.app" ;;
+  x64) app="$out/mac/Pitter.app" ;;
+  *) exit 1 ;;
+esac
+dmg="$out/pitter-mac-$arch.dmg"
+pnpm exec electron-builder --mac dir "--$arch" --publish never \
   -c.directories.output="$out" -c.mac.identity="$identity" \
   -c.mac.hardenedRuntime=true -c.mac.notarize=false -c.forceCodeSigning=true
 bash scripts/sign-outer.sh "$app" "$identity" --timestamp

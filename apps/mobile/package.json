@@ -12,7 +12,7 @@
     "build:terminal": "tsx scripts/build-terminal.mts",
     "build:screen": "tsx scripts/build-screen.mts",
     "build:apk": "scripts/build-apk.sh",
-    "release:update": "npx eas-cli update --channel production --environment production"
+    "release:update": "node scripts/update-config.cjs && npx eas-cli@28.5.0 update --channel production --environment production"
   },
   "dependencies": {
     "@pitter/app-core": "workspace:*",

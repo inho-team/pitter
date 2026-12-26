@@ -1,0 +1,31 @@
+# Desktop releases and recovery
+
+## Publish a stable release
+
+1. Edit `version.json` at the repository root. Set `version` to the next stable version, `versionCode` to an integer higher than both the last stable tag and any Android build already distributed, and `releaseDate` to the planned publication date. Store submission is tracked separately in #289.
+2. Run `node scripts/release-version.mjs sync` from the root. Review the desktop package version, the Expo version and Android version code, and the README download links and date. Run `node scripts/release-version.mjs check` to check them against the source file.
+3. Fetch the release tags and run `node scripts/release-version.mjs check vX.Y.Z` with the proposed tag. Both the version and the Android version code must increase. Run `pnpm check` and the platform tests, then commit the changes together for review.
+4. After approval, create and push the new tag at the reviewed commit. Never move a published tag or replace its installers. The release workflow checks the tag before building installers for Apple Silicon, Intel Mac and Windows x64. Configure the repository secrets `MAC_CERTIFICATE_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for macOS signing and notarization.
+5. Check the release notes and the four assets on GitHub Releases. Verify the SHA-256 of each installer against both `SHA256SUMS` and the GitHub asset digest. The expected filenames are `pitter-mac-arm64.dmg`, `pitter-mac-x64.dmg` and `pitter-win-x64.exe`.
+
+## Nightly and workflow access
+
+Scheduled Nightly releases are off by default. After signing, notarization and publication have been approved, set the repository Actions variable `PITTER_NIGHTLY_ENABLED` to `true`. Removing the variable disables subsequent scheduled runs.
+
+Nightly builds use the next patch version and the main commit timestamp as the prerelease suffix. Only the temporary desktop package changes. The release workflow grants write access to the publishing job. When updating an external Action, check the upstream release tag and update both the pinned 40-character commit SHA and the version comment.
+
+## Recover a previous version
+
+Save your work and back up the app data before reinstalling. An older version may not understand a newer database. Restoring the executable does not restore the database. If startup reports an unsupported database version, quit and use a compatible build. Keep the original data and any quarantined database intact.
+
+If the app opens, choose **Pitter → Open Previous Installer…**. Check the version and confirm. Pitter verifies the saved SHA-256 before opening the file. On macOS, quit Pitter and move the app from the disk image to Applications. On Windows, quit Pitter and follow the installer prompts. Check the version after reopening.
+
+If the app cannot open, follow these steps.
+
+1. Find the Pitter data directory at `~/Library/Application Support/Pitter` on macOS or `%APPDATA%\Pitter` on Windows. The pending target is in `pending-update.txt` until the first window loads and Pitter checks the running version. Find an earlier compatible version in the JSON history in `verified-release.txt`.
+2. Check the saved file with `shasum -a 256 "installer-path"` on macOS or `Get-FileHash -Algorithm SHA256 -LiteralPath 'installer-path'` in PowerShell. Compare the result with the value after `sha256:` in the entry's `digest`. Never run a file whose hash differs.
+3. If the installer is missing or the file or receipt is untrusted, get a known good installer and checksum from [official releases](https://github.com/inho-team/pitter/releases). Follow the platform instructions above.
+
+Turn off automatic downloads or return to Stable until a fix is available. Release managers should withdraw the affected release and publish a higher version. Pitter never downgrades automatically.
+
+After verifying a download, Pitter retains at most two records, prioritizing the new installer and the running version. It removes an older installer only if its managed path and digest still match, and removes the directory only when empty. A manual install or a legacy hash-only receipt may have no saved installer.

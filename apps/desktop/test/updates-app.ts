@@ -26,7 +26,12 @@ app.setPath('downloads', process.env.PITTER_USER_DATA!)
 app.on('window-all-closed', () => {})
 
 // Answers that there is a new version for this computer, in place of a signed release.
-const name = process.platform === 'win32' ? 'pitter-win-x64.exe' : 'pitter-mac-arm64.dmg'
+const name =
+  process.platform === 'win32'
+    ? 'pitter-win-x64.exe'
+    : process.arch === 'x64' && !app.runningUnderARM64Translation
+      ? 'pitter-mac-x64.dmg'
+      : 'pitter-mac-arm64.dmg'
 const asset = {
   name,
   state: 'uploaded',
@@ -34,8 +39,10 @@ const asset = {
   digest: 'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
   browser_download_url: `${releases}/download/v99.0.0/${name}`,
 }
-globalThis.fetch = async () => Response.json({ tag_name: 'v99.0.0', draft: false, prerelease: false, assets: [asset] })
+globalThis.fetch = async () =>
+  Response.json([{ tag_name: 'v99.0.0', draft: false, prerelease: false, assets: [asset] }])
 
+app.relaunch = () => void state.opened++
 shell.showItemInFolder = () => void state.opened++
 shell.openPath = async () => (state.opened++, '')
 
@@ -70,6 +77,7 @@ void app.whenReady().then(() => {
   // Acts as if 'abc' was downloaded without going to the network.
   release.downloadURL = (url) => {
     const item = {
+      on: () => {},
       getURLChain: () => [url],
       setSavePath: (path: string) => (state.received++, (saved = path), writeFileSync(path, 'abc')),
       once: (_: 'done', cb: (e: unknown, state: string) => void) => void setTimeout(cb, 50, {}, 'completed'),

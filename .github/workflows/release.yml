@@ -1,0 +1,151 @@
+name: Desktop release
+on:
+  push:
+    tags: ['v*']
+  workflow_call:
+    secrets:
+      MAC_CERTIFICATE_BASE64:
+        required: true
+      MAC_CERTIFICATE_PASSWORD:
+        required: true
+      APPLE_ID:
+        required: true
+      APPLE_APP_SPECIFIC_PASSWORD:
+        required: true
+      APPLE_TEAM_ID:
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: desktop-release-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.PITTER_NIGHTLY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            node scripts/release-version.mjs check
+            # One deterministic tag per main commit, ahead of the last shipped patch.
+            base=$(node -p "require('./apps/desktop/package.json').version.split('.').map((n,i)=>Number(n)+(i===2?1:0)).join('.')")
+            tag="v$base-nightly.$(git show -s --format=%ct HEAD)"
+          else
+            tag="$GITHUB_REF_NAME"
+            node scripts/release-version.mjs check "$tag"
+          fi
+          # Only a missing release permits a new build. Fail on API or authorization errors.
+          status=$(curl --silent --show-error --max-time 30 -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$tag")
+          case "$status" in
+            200) echo "Release already exists" ;;
+            404) echo "tag=$tag" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Release lookup failed (HTTP $status)" >&2; exit 1 ;;
+          esac
+  build:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    strategy:
+      matrix:
+        include:
+          - runner: macos-15
+            directory: apps/desktop/dist/signed
+            asset: pitter-mac-arm64.dmg
+          - runner: macos-15-intel
+            directory: apps/desktop/dist/signed
+            asset: pitter-mac-x64.dmg
+          - runner: windows-latest
+            directory: apps/desktop/dist
+            asset: pitter-win-x64.exe
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
+          test -n "$commit"
+          git init -q docs/references/orca
+          git -C docs/references/orca fetch -q --depth 1 https://github.com/stablyai/orca "$commit"
+          git -C docs/references/orca checkout -q FETCH_HEAD
+          pnpm install --frozen-lockfile
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            node -e "const f='./apps/desktop/package.json';require('fs').writeFileSync(f,JSON.stringify({...require(f),version:process.env.TAG.slice(1)}))"
+          fi
+      - if: runner.os == 'Windows'
+        run: pnpm --filter @pitter/desktop dist:win
+      - if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - if: runner.os == 'macOS'
+        env:
+          CERT: ${{ secrets.MAC_CERTIFICATE_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/pitter.keychain-db"
+          cert="$RUNNER_TEMP/signing.p12"
+          password=$(openssl rand -hex 32)
+          trap 'rm -f "$cert"; security delete-keychain "$key"' EXIT
+          security create-keychain -p "$password" "$key"
+          security set-keychain-settings -lut 21600 "$key"
+          security unlock-keychain -p "$password" "$key"
+          security list-keychains -d user -s "$key"
+          security default-keychain -d user -s "$key"
+          printf '%s' "$CERT" | base64 -D > "$cert"
+          security import "$cert" -k "$key" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$cert"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$key" >/dev/null
+          xcrun notarytool store-credentials pitter --apple-id "$APPLE_ID" --team-id "$TEAM" --password "$APPLE_PASSWORD"
+          unset CERT CERT_PASSWORD APPLE_ID APPLE_PASSWORD
+          pnpm --filter @pitter/desktop dist:mac "$TEAM" pitter
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.directory }}/${{ matrix.asset }}
+          if-no-files-found: error
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          args=(--verify-tag)
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            args=(--prerelease --target "$GITHUB_SHA")
+          fi
+          sha256sum pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe > SHA256SUMS
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${args[@]}" --generate-notes \
+            pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS
