@@ -1,0 +1,151 @@
+import type { Pane, PaneSink, PaneFit, PaneSession } from '../store-types.js'
+import { paneKey } from '../../terminal/pane-layout.js'
+import { type ServerMessage, type HostSummary } from '@pitter/protocol'
+import { isSshTerminal } from '../terminal-id.js'
+import { newId, REATTACH_DELAYS } from './helpers.js'
+import type { StoreContext } from './context.js'
+
+export function terminalActions(ctx: StoreContext) {
+  return {
+    connectPane: (
+      pane: Pick<Pane, 'hostId' | 'terminalId'>,
+      size: { cols: number; rows: number },
+      sink: PaneSink,
+      opts: { phone?: boolean } = {},
+    ): PaneSession => {
+      const key = paneKey(pane)
+      const ref = { hostId: pane.hostId, terminalId: pane.terminalId }
+      const remote = isSshTerminal(pane.terminalId)
+      // 끝난 셸에는 다시 붙을 수 없다. 마지막 화면을 남기고 사용자가 새로 연다.
+      let over = false
+      let cols = size.cols
+      let rows = size.rows
+      const terminalState = (hosts: HostSummary[]) => {
+        const h = hosts.find((h) => h.id === pane.hostId)
+        return h?.daemon?.state === 'connected' ? 'connected' : h?.state
+      }
+      let hostState = terminalState(ctx.state.hosts)
+      let disposed = false
+      // 기기는 붙어 있는데 구독만 닫혔을 때 다시 붙는 간격(ms). 스냅샷을 받으면 처음으로 돌아간다.
+      let retry = 0
+      let retryTimer: ReturnType<typeof setTimeout> | undefined
+      let attaching: string | undefined
+      const retryAttach = () => {
+        clearTimeout(retryTimer)
+        if (!disposed && !ctx.state.disconnected && (hostState === undefined || hostState === 'connected'))
+          retryTimer = setTimeout(attach, REATTACH_DELAYS[Math.min(retry++, REATTACH_DELAYS.length - 1)])
+      }
+      const attach = () => {
+        if (disposed || over || ctx.state.disconnected || (hostState && hostState !== 'connected')) return
+        attaching = newId('req')
+        clearTimeout(retryTimer)
+        retryTimer = undefined
+        ctx.client.send({
+          v: 1,
+          type: 'terminal.attach',
+          reqId: attaching,
+          ...ref,
+          cols,
+          rows,
+          ...(opts.phone ? { phone: true as const } : {}),
+        })
+      }
+      // 서버 WebSocket이 다시 열리면 새 서버 세션에는 붙은 터미널이 없다.
+      const offReconnect = ctx.client.onReconnect(() => {
+        if (!remote) sink.reset()
+        attach()
+      })
+      const output = (m: ServerMessage) => {
+        if (!('terminalId' in m) || m.hostId !== pane.hostId || m.terminalId !== pane.terminalId) return
+        if (m.type === 'terminal.data') return sink.write(m.data)
+        if (m.type === 'terminal.fit') {
+          // 폰 크기가 풀리면 orca는 폰이 붙기 전 크기로 돌아간다. 데스크톱 칸은 제 크기를 다시 알린다.
+          if (m.mode === 'desktop' && !opts.phone && !disposed)
+            ctx.client.send({ v: 1, type: 'terminal.resize', ...ref, cols, rows })
+        } else if (m.type === 'terminal.snapshot') {
+          attaching = undefined
+          clearTimeout(retryTimer)
+          retry = 0
+          if (m.cwd) ctx.actions().setCwd(ref, m.cwd)
+          sink.snapshot?.({
+            ...(m.cwd ? { cwd: m.cwd } : {}),
+            answered: m.answered === true,
+            cols: m.cols,
+            rows: m.rows,
+          })
+          if (m.gap && !ctx.state.gaps[key]) ctx.set({ gaps: { ...ctx.state.gaps, [key]: 'shown' } })
+          sink.reset()
+          sink.write(m.serialized)
+        }
+      }
+      const off = ctx.actions().onTerminalMessage((m) => {
+        if (m.type === 'error' && attaching && m.reqId === attaching) {
+          attaching = undefined
+          if (remote) {
+            over = true
+            return sink.ended('ssh_lost')
+          }
+          sink.ended('error')
+          retryAttach()
+          return
+        }
+        if (m.type === 'hosts.changed') {
+          const now = terminalState(m.hosts)
+          const back = now === 'connected' && hostState !== 'connected' && !attaching
+          if (now !== 'connected') attaching = undefined
+          hostState = now
+          if (back) {
+            sink.reset()
+            attach()
+          }
+          return
+        }
+        if (m.type !== 'terminal.ended') return output(m)
+        if (m.hostId !== pane.hostId || m.terminalId !== pane.terminalId) return
+        if (m.reason === 'slow-client') attach()
+        else {
+          over = remote
+          sink.ended(remote && m.reason !== 'end' ? 'ssh_lost' : m.reason)
+          // 'end'는 터미널이 끝난 것이다. 그 밖(소켓 닫힘·오류)은 기다렸다가 다시 붙는다.
+          clearTimeout(retryTimer)
+          attaching = undefined
+          if (m.reason !== 'end' && !remote) retryAttach()
+        }
+      })
+      const session: PaneSession = {
+        input: (data) => {
+          if (disposed || ctx.state.disconnected || (hostState && hostState !== 'connected')) return
+          ctx.client.send({ v: 1, type: 'terminal.input', ...ref, data })
+        },
+        resize: (c, r) => {
+          if (c === cols && r === rows) return
+          cols = c
+          rows = r
+          ctx.client.send({ v: 1, type: 'terminal.resize', ...ref, cols, rows })
+        },
+        dispose: () => {
+          if (disposed) return
+          disposed = true
+          clearTimeout(retryTimer)
+          off()
+          offReconnect()
+          if (ctx.sessions.get(key) === session) ctx.sessions.delete(key)
+          ctx.client.send({ v: 1, type: 'terminal.detach', ...ref })
+        },
+      }
+      ctx.sessions.get(key)?.dispose()
+      ctx.sessions.set(key, session)
+      attach()
+      return session
+    },
+    /** 폰 크기로 맞춘 터미널 상태(없으면 데스크톱 크기). */
+    fitOf: (hostId: string, terminalId: string): PaneFit | undefined => ctx.state.fits[paneKey({ hostId, terminalId })],
+    /** 폰 크기로 맞춘 터미널을 지금 데스크톱 크기로 되돌린다. */
+    restoreTerminal: (ref: Pick<Pane, 'hostId' | 'terminalId'>) =>
+      ctx.client.send({ v: 1, type: 'terminal.restore', hostId: ref.hostId, terminalId: ref.terminalId }),
+    /** 출력이 빠졌다는 알림을 이 탭에서 닫는다. */
+    dismissGap: (ref: Pick<Pane, 'hostId' | 'terminalId'>) =>
+      ctx.set({ gaps: { ...ctx.state.gaps, [paneKey(ref)]: 'dismissed' } }),
+    /** 여러 탭을 닫는다. 고정했거나 저장하지 않은 글이 있는 탭은 남긴다. */
+  }
+}
