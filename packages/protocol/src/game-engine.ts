@@ -110,3 +110,11 @@ export type GameEngineStatus = z.infer<typeof GameEngineStatus>
 export type GameSceneNode = z.infer<typeof GameSceneNode>
 export type GameAssetPatch = z.infer<typeof GameAssetPatch>
 export type GameAssetDiff = z.infer<typeof GameAssetDiff>
+
+export const GameCommand = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.enum(['detect', 'status', 'compile', 'console']), path }),
+  z.strictObject({ action: z.literal('test'), path, platform: GameTestPlatform }),
+  z.strictObject({ action: z.literal('build'), path, target: BuildTarget }),
+])
+export type GameCommand = z.infer<typeof GameCommand>
+export const GameReply = z.strictObject({ ok: z.boolean(), data: z.string().max(8388608) })
