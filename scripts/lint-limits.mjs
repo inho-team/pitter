@@ -1,11 +1,12 @@
-// Blocks only new violations of the file length and function complexity limits (.oxlintrc.limits.json).
-// Existing violations are listed in lint-limits.json; after fixing one, remove its line with --prune. --prune never
-// adds lines.
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { format, resolveConfig } from 'prettier'
+
+import { compareLimits, measurements, approvedRaise } from './lint-limit-rules.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const knownPath = join(root, 'scripts/lint-limits.json')
@@ -25,34 +26,44 @@ try {
 // If a bad config made it look at no files, do not count that as a pass.
 if (!report.number_of_files) throw new Error('oxlint checked no files')
 
-const found = report.diagnostics.map((d) => {
-  const file = d.filename.replaceAll('\\', '/')
-  if (d.code === 'eslint(max-lines)') return { key: `${file} max-lines`, message: d.message }
-  const name = /^(.*) has a complexity of \d+/.exec(d.message)?.[1]
-  if (d.code !== 'eslint(complexity)' || !name) throw new Error(`Unknown oxlint result: ${d.code} ${d.message}`)
-  return { key: `${file} complexity ${name}`, message: `line ${d.labels[0]?.span.line}: ${d.message}` }
+const { values } = parseArgs({
+  options: { prune: { type: 'boolean' }, ratchet: { type: 'boolean' }, raise: { type: 'string' } },
 })
+const actual = measurements(report.diagnostics)
+const { errors, left } = compareLimits(known, actual, (key) => values.raise === key)
+const update = values.prune || values.ratchet || values.raise
+if (left.length && !update)
+  errors.push(
+    'Remove obsolete exceptions with node scripts/lint-limits.mjs --ratchet:',
+    ...left.map((entry) => entry.key),
+  )
+if (values.raise && !actual.some((entry) => entry.key === values.raise))
+  errors.push('Unknown --raise key: ' + values.raise)
 
-// Unnamed functions can produce the same key several times in one file, so the counts must match too.
-const left = [...known]
-const added = found.filter(({ key }) => {
-  const i = left.indexOf(key)
-  if (i < 0) return true
-  left.splice(i, 1)
-  return false
-})
-
-if (added.length) {
-  console.error('New violations of the limits. Split the file or function.')
-  for (const a of added) console.error(`  ${JSON.stringify(a.key)}\n    ${a.message}`)
-  console.error('If you only renamed a file or function, edit its line in scripts/lint-limits.json.')
+// PR에서 상한 파일만 고쳐 검사를 우회하지 못하도록 기준 커밋과 비교한다.
+if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
+  const { pull_request: pr } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
+  const base = JSON.parse(
+    execFileSync('git', ['show', pr.base.sha + ':scripts/lint-limits.json'], { cwd: root, encoding: 'utf8' }),
+  )
+  const approved = (key) => approvedRaise(pr.body, key)
+  if (base.length && base.every((entry) => typeof entry === 'string')) {
+    // 처음 상한을 도입할 때 기존 목록과 함수 길이 외의 새 예외를 구분한다.
+    const oldKeys = known.filter((entry) => !entry.key.includes(' max-lines-per-function ')).map((entry) => entry.key)
+    for (const key of oldKeys) {
+      const index = base.indexOf(key)
+      if (index === -1) errors.push('New exception: ' + key)
+      else base.splice(index, 1)
+    }
+    if (JSON.stringify(known) !== JSON.stringify(actual))
+      errors.push('Initial ceilings must match the current diagnostics.')
+  } else errors.push(...compareLimits(base, known, approved).errors)
 }
-if (left.length && process.argv.includes('--prune')) {
-  for (const key of left) known.splice(known.indexOf(key), 1)
-  writeFileSync(knownPath, `${JSON.stringify(known, null, 2)}\n`)
-  console.log(`Removed ${left.length} exceptions.`)
-} else if (left.length) {
-  console.error('Some exceptions no longer exceed the limits. Remove them with node scripts/lint-limits.mjs --prune.')
-  for (const key of left) console.error(`  ${key}`)
+if (errors.length) {
+  console.error(errors.join('\n'))
+  process.exitCode = 1
+} else if (update) {
+  const contents = await format(JSON.stringify(actual), { ...(await resolveConfig(knownPath)), filepath: knownPath })
+  writeFileSync(knownPath, contents)
+  console.log(`Recorded ${actual.length} ceilings. Removed ${left.length} exceptions.`)
 }
-if (added.length || (left.length && !process.argv.includes('--prune'))) process.exit(1)
