@@ -1,7 +1,8 @@
 // Remembers window position, size, and maximized state (window-state.json). The calculation is kept in pure functions and tested.
 import type { BrowserWindow } from 'electron'
 import { DEFAULT_SKIN, SKIN_COLORS } from '@pitter/protocol'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { writeJsonAtomic } from './atomic-json.js'
 
 export type Rect = { x: number; y: number; width: number; height: number }
 /** background is the background color last shown. Keeps another skin's color from showing while the window opens. */
@@ -50,7 +51,7 @@ export function loadState(file: string): SavedState | undefined {
 }
 
 export function saveState(file: string, state: SavedState): void {
-  writeFileSync(file, `${JSON.stringify(state)}\n`)
+  writeJsonAtomic(file, state, true)
 }
 
 /** The screen reports the chosen skin's background as theme-color. The window uses the same color, and this returns the color to remember until next launch. */

@@ -1,12 +1,13 @@
 import { Directory, File, Paths } from 'expo-file-system'
 import { useState } from 'react'
+import { deviceStorage } from './device-storage'
 import { Drafts } from './drafts'
 
 const file = new File(Paths.document, 'drafts.json')
 
 export const drafts = new Drafts({
   read: () => (file.exists ? file.textSync() : undefined),
-  write: (text) => file.writeSync(text),
+  write: (text) => deviceStorage.write('drafts.json', text),
   remove: () => {
     if (file.exists) file.delete()
   },
@@ -55,7 +56,7 @@ export function editDraft(key: string) {
     write: (draft: EditDraft) => {
       try {
         if (!edits.exists) edits.create()
-        file.writeSync(JSON.stringify({ key, ...draft }))
+        deviceStorage.write(`edits/${nameOf(key)}`, JSON.stringify({ key, ...draft }))
       } catch {
         // Even if it cannot be kept, the text on screen is unchanged.
       }

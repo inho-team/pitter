@@ -1,5 +1,6 @@
 // Remote mode (Windows): connects to the external address of Pitter on the local Mac without its own server.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { writeJsonAtomic } from './atomic-json.js'
 
 /** Windows toasts appear only if this equals the AUMID of the Start menu shortcut (electron-builder appId). */
 export const WINDOWS_APP_ID = 'dev.pitter.desktop'
@@ -40,7 +41,7 @@ export function loadRemote(file: string): string | undefined {
 }
 
 export function saveRemote(file: string, url: string | undefined): void {
-  writeFileSync(file, JSON.stringify(url ? { url } : {}))
+  writeJsonAtomic(file, url ? { url } : {})
 }
 
 /** Whether the address has exactly the same origin (a prefix comparison would also pass mac.ts.net.evil.com). */
