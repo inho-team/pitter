@@ -273,11 +273,11 @@ function Confirm({ target, onCancel }: { target: PairTarget; onCancel(): void })
   )
 }
 
-export default function Connect() {
+export default function Connect({ initialCode = '' }: { initialCode?: string }) {
   const { session } = useConnection()
   const [seen, setSeen] = useState(false)
-  const [typing, setTyping] = useState(false)
-  const [draft, setDraft] = useState<Draft>({ host: '', code: '' })
+  const [typing, setTyping] = useState(Boolean(initialCode))
+  const [draft, setDraft] = useState<Draft>({ host: '', code: initialCode })
   const [target, setTarget] = useState<PairTarget>()
   if (session.kind === 'unpaired' && session.revoked && !seen)
     return (

@@ -76,7 +76,7 @@ win:
     - target: nsis
       arch: [x64]
   icon: build/icon.png
-  artifactName: pitter-${version}-win-${arch}.${ext}
+  artifactName: pitter-win-${arch}.${ext}
 nsis:
   oneClick: false
   perMachine: false

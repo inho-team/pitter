@@ -61,3 +61,19 @@ test('old sleep settings migrate on save and reopen', () => {
   awakeFile(path).save({ mode: 'agents', screen: true })
   expect(awakeFile(path).load()).toEqual({ mode: 'agents', screen: true })
 })
+
+test('failed track persistence keeps the old options and leaves another writer’s temp file alone', async () => {
+  const { desktopOptions } = await import('../src/desktop-options.js')
+  const path = join(dir, 'desktop-options.json')
+  const options = desktopOptions(path)
+  options.save({ updateTrack: 'nightly' })
+  writeFileSync(path + '.tmp', 'other writer')
+  vi.mocked(renameSync).mockImplementationOnce(() => {
+    throw Error('denied')
+  })
+  expect(() => options.save({ updateTrack: 'stable' })).toThrow('denied')
+  expect(options.get().updateTrack).toBe('nightly')
+  expect(desktopOptions(path).get().updateTrack).toBe('nightly')
+  expect(readFileSync(path + '.tmp', 'utf8')).toBe('other writer')
+  expect(readdirSync(dir).sort()).toEqual(['desktop-options.json', 'desktop-options.json.tmp'])
+})

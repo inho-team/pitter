@@ -5,6 +5,10 @@ export type PairProblem = 'not_pair_link' | 'needs_https' | 'bad_code'
 /** Eight uppercase letters and digits without the confusable characters (0·1·O·I). Same as the server's ClaimRequest. */
 const CODE = /^[A-HJ-NP-Z2-9]{8}$/
 
+export function isPairCode(value: unknown): value is string {
+  return typeof value === 'string' && CODE.test(value)
+}
+
 export type ParseOptions = {
   /** http is allowed only in development builds (emulator). */
   allowHttp?: boolean
@@ -35,7 +39,7 @@ export function readPairLink(text: string, opts: ParseOptions = {}): PairTarget 
   const at = origin(url, opts)
   if (problem(at)) return at
   const code = url.searchParams.get('code') ?? ''
-  return CODE.test(code) ? { origin: at, code } : 'bad_code'
+  return isPairCode(code) ? { origin: at, code } : 'bad_code'
 }
 
 /** An address and code typed by hand. The address may leave out https://. */

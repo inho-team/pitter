@@ -16,6 +16,12 @@ export const settingsProjects = {
   'settings.computerAwakeMode': '컴퓨터 절전 방지',
   'settings.keepScreenOn': '화면도 켜 두기',
   'settings.updateSection': '업데이트',
+  'settings.updateTrack': '업데이트 트랙',
+  'settings.nightlyHint': 'Nightly 빌드는 거의 매일 배포되며 불안정할 수 있습니다.',
+  'settings.rosetta':
+    'Intel 빌드를 Rosetta로 실행하고 있어 속도가 느릴 수 있습니다. 다음 업데이트를 설치하면 Apple Silicon 빌드로 전환됩니다.',
+  'settings.checkingRelease': '업데이트를 확인하고 있습니다.',
+  'settings.downloadingRelease': '업데이트를 내려받고 있습니다.',
   'settings.automaticUpdateMode': 'Pitter 업데이트',
   'settings.releaseHint': '자동 다운로드를 사용해도 설치 파일은 검증 후 직접 열어야 합니다.',
   'settings.release.off': '자동 확인 끄기',

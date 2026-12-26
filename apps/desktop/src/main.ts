@@ -37,9 +37,6 @@ import {
   BROWSER_HOVER,
   NETWORK_GET,
   NETWORK_SET,
-  DESKTOP_GET,
-  DESKTOP_PATCH,
-  UPDATE_NOW,
   BROWSER_FOCUS,
   COMMAND_CHANNEL,
   MAIL_LINK,
@@ -65,6 +62,7 @@ import { mailLink } from './mail-link.js'
 import { createKeychain } from './keychain.js'
 import { keyName } from './old-key.js'
 import { touchId } from './passwords/owner.js'
+import { listenDesktop, remoteTrack } from './desktop-ipc.js'
 import { startUpdates } from './updates.js'
 import { guardLeave } from './leave.js'
 import { APP_TITLE, buildMenu } from './menu.js'
@@ -492,24 +490,13 @@ async function startDesktop() {
     })
   }
   syncTray()
-  const state = () => ({ options: desktop.get(), canCheck: !!update, update: update?.news() })
-  ipcMain.handle(DESKTOP_GET, (e) => (fromPitter(e) ? state() : null))
-  ipcMain.handle(DESKTOP_PATCH, (e, patch: unknown) => {
-    if (!fromPitter(e)) return null
-    desktop.save(patch)
-    syncTray()
-    return state()
-  })
-  ipcMain.handle(UPDATE_NOW, (e) => {
-    if (!fromPitter(e) || !update) return false
-    update()
-    return true
-  })
+  listenDesktop(desktop, update, fromPitter, syncTray)
   showWindow()
+  if (update) win?.webContents.once('did-finish-load', update.confirm)
 }
 
 /** Starts remote mode: opens a window at the saved address (or PITTER_REMOTE_URL for tests). */
-function startRemote(update?: () => void): void {
+function startRemote(update?: ReturnType<typeof startUpdates>): void {
   const preset = process.env.PITTER_REMOTE_URL ? normalizeServerUrl(process.env.PITTER_REMOTE_URL) : undefined
   remoteUrl = preset && 'url' in preset ? preset.url : loadRemote(remoteFile())
   // The connection screen IPC accepts only requests from the connection screen in the app.
@@ -533,6 +520,7 @@ function startRemote(update?: () => void): void {
     buildMenu(send, ko(), {
       changeServer,
       update,
+      ...(update ? { track: remoteTrack(desktop, update) } : {}),
       ...(process.platform !== 'darwin'
         ? {
             trayOnClose: {
@@ -553,4 +541,5 @@ function startRemote(update?: () => void): void {
     changeServer,
   })
   showWindow()
+  if (update) win?.webContents.once('did-finish-load', update.confirm)
 }

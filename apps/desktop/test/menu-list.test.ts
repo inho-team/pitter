@@ -40,6 +40,7 @@ test('app menu', () => {
       [
         'About Pitter',
         'Check for Updates…',
+        'Open Previous Installer…',
         'Settings…',
         'Hide Pitter',
         'role:hideOthers',
@@ -52,10 +53,10 @@ test('app menu', () => {
     ['View', ['Reload', 'Reload Pitter Window', 'role:toggleDevTools', 'role:togglefullscreen']],
     'role:windowMenu',
   ])
-  expect(app[0]!.items![2]).toEqual({ label: 'Settings…', keys: 'CmdOrCtrl+,', enabled: true })
+  expect(app[0]!.items![3]).toEqual({ label: 'Settings…', keys: 'CmdOrCtrl+,', enabled: true })
   // An app that cannot check for updates has no such entry in the real menu either.
   expect(captureMenus(false)('app', 'en')[0]!.items!.map((i) => i.label)).not.toContain('Check for Updates…')
-  expect(captureMenus(true)('app', 'ko')[0]!.items![2]!.label).toBe('설정…')
+  expect(captureMenus(true)('app', 'ko')[0]!.items![3]!.label).toBe('설정…')
 })
 
 test('tray menu shows sample devices', () => {

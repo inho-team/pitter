@@ -7,10 +7,7 @@
 set -eu
 : "${PITTER_ANDROID_KEYSTORE:?}" "${PITTER_ANDROID_KEYSTORE_PASSWORD_FILE:?}" "${PITTER_ANDROID_KEY_ALIAS:?}" "${ANDROID_HOME:?}"
 cd "$(dirname "$0")/.."
-if ! grep -q '"url"' app.json; then
-  echo 'app.json has no update address (updates.url). An app built this way cannot receive over-the-air updates.' >&2
-  exit 1
-fi
+node scripts/update-config.cjs
 npx expo prebuild --platform android --no-install --clean
 cd android
 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -x lintVitalAnalyzeRelease --console=plain

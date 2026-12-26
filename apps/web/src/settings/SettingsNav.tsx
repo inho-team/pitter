@@ -33,9 +33,14 @@ export function SettingsNav({
     if (id === 'desktop') {
       if ((key === 'computerAwakeMode' || key === 'keepScreenOn') && !window.pitter?.caffeinate) return false
       if (
-        ['showMenuBarIcon', 'minimizeToTrayOnClose', 'automaticUpdateMode', 'updateDelayDays', 'updateNow'].includes(
-          key,
-        ) &&
+        [
+          'showMenuBarIcon',
+          'minimizeToTrayOnClose',
+          'updateTrack',
+          'automaticUpdateMode',
+          'updateDelayDays',
+          'updateNow',
+        ].includes(key) &&
         !window.pitter?.desktopOptions
       )
         return false

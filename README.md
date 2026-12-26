@@ -124,6 +124,7 @@ pitter task start --agent codex \
 - **macOS**: DMG를 열고 Pitter를 응용 프로그램 폴더로 옮깁니다.
 - **Windows**: 설치 파일을 실행한 뒤 서버로 쓰는 Mac에 연결합니다.
 - 파일별 SHA-256은 릴리스에 첨부된 [SHA256SUMS](https://github.com/inho-team/pitter/releases/download/v0.5.0/SHA256SUMS)에 있습니다.
+- If Pitter fails to start after an update, follow the [recovery instructions](docs/desktop-release.md#recover-a-previous-version).
 
 ### 설치하기 전에 준비할 것
 
