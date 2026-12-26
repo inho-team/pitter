@@ -1,0 +1,122 @@
+import { existsSync, readFileSync, writeFileSync, symlinkSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { UnityAdapter } from '../src/adapter.js'
+import { parseLog } from '../src/log-parser.js'
+import { example } from './example.js'
+import { report } from '../src/test-report.js'
+const build = { target: 'WebGL', outputPath: 'Builds/WebGL', development: false } as const
+const args = (path: string) => JSON.parse(readFileSync(join(path, 'argv.json'), 'utf8'))
+it.each(['2d', '3d'])('runs the same local batch operations for %s', async (kind) => {
+  const { a, path } = example(kind)
+  expect((await a.detectProject(path)).dimensions).toEqual([kind])
+  expect((await a.status(path)).availableTargets).toEqual(['WebGL'])
+  expect(await a.compile(path)).toMatchObject({ ok: true, warnings: 1 })
+  expect(args(path)).toEqual([
+    '-batchmode',
+    '-projectPath',
+    path,
+    '-nographics',
+    '-quit',
+    '-logFile',
+    '-',
+    '-executeMethod',
+    'Pitter.EditorBridge.BatchEntry.CompileCheck',
+  ])
+  writeFileSync(join(path, 'fail'), '')
+  expect(await a.compile(path)).toMatchObject({
+    ok: false,
+    errors: 1,
+    console: [{ file: 'Assets/Test.cs', line: 12 }, { message: '[redacted]' }],
+  })
+  for (const platform of ['EditMode', 'PlayMode'] as const) {
+    expect(await a.runTests(path, platform)).toMatchObject({
+      platform,
+      failed: 1,
+      passed: 1,
+      failures: [{ name: 'Game.Move', message: 'Expected <true>' }],
+    })
+    expect(args(path)).not.toContain('-quit')
+    expect(args(path)).not.toContain('-nographics')
+    expect(args(path)).toContain(platform)
+  }
+  expect(await a.build(path, build)).toMatchObject({ ok: false })
+  await expect(a.build(path, build)).rejects.toThrow(/EEXIST/)
+})
+it('limits output to a fresh installed target and rejects arbitrary scene arguments', async () => {
+  const { a, path } = example()
+  await expect(a.build(path, { ...build, target: 'Android', outputPath: 'Builds/Android' })).rejects.toThrow(
+    /Install Android/,
+  )
+  await expect(a.build(path, { ...build, outputPath: 'Assets' })).rejects.toThrow()
+  await expect(a.build(path, { ...build, scenes: ['Assets/../test.unity'] })).rejects.toThrow()
+  expect(existsSync(join(path, 'Builds'))).toBe(false)
+  expect(await a.build(path, build)).toMatchObject({ ok: true, bytes: 42 })
+  expect(args(path)).toContain('webgl')
+})
+it('blocks path escapes and linked or protected files before launch', async () => {
+  const { a, path, workspace } = example()
+  await expect(a.detectProject(workspace + '/../other')).rejects.toThrow()
+  await expect(a.detectProject('/')).rejects.toThrow()
+  await expect(a.readAsset(path, 'ProjectSettings/ProjectVersion.txt')).rejects.toThrow()
+  symlinkSync(workspace, join(path, 'Assets/linked'))
+  await expect(a.readAsset(path, 'Assets/linked/Example/ProjectSettings/ProjectVersion.txt')).rejects.toThrow()
+  symlinkSync(workspace, join(path, 'Builds'))
+  await expect(a.build(path, build)).rejects.toThrow()
+  expect(existsSync(join(path, 'argv.json'))).toBe(false)
+})
+it('refuses concurrent processes and releases the lock after timeout', async () => {
+  const { path, settings } = example()
+  writeFileSync(join(path, 'hang'), '')
+  const a = new UnityAdapter({ ...settings, compileMs: 250 })
+  const first = a.compile(path)
+  await expect(a.compile(path)).rejects.toThrow(/EEXIST/)
+  await expect(first).rejects.toThrow(/timed out/)
+  expect(existsSync(join(path, '.pitter-unity.lock'))).toBe(false)
+})
+it('reports mixed dimensions, missing versions and the five installed targets', async () => {
+  const { a, settings, path, workspace } = example()
+  writeFileSync(join(path, 'ProjectSettings/GraphicsSettings.asset'), 'm_CustomRenderPipeline: {fileID: 42}')
+  expect((await a.detectProject(path)).dimensions).toEqual(['2d', '3d'])
+  for (const name of ['AndroidPlayer', 'iOSSupport', 'MacStandaloneSupport', 'WindowsStandaloneSupport'])
+    mkdirSync(join(workspace, 'PlaybackEngines', name))
+  expect((await a.status(path)).availableTargets).toHaveLength(5)
+  expect(
+    await new UnityAdapter({ ...settings, editor: { ...settings.editor, version: 'invalid' } }).status(path),
+  ).toMatchObject({ found: false, availableTargets: [] })
+})
+it('bounds logs and rejects malformed reports', () => {
+  expect(parseLog('x\n'.repeat(600)).console).toHaveLength(500)
+  expect(parseLog('x'.repeat(5000)).console[0]?.message).toHaveLength(4000)
+  expect(() => report('<!DOCTYPE test-run><test-run/>', 'EditMode', 'out.xml', 0)).toThrow()
+})
+
+it('sends only documented CLI names and does not reuse an occupied output', async () => {
+  const { a, path, workspace } = example()
+  for (const [target, folder, flag] of [
+    ['StandaloneWindows64', 'WindowsStandaloneSupport', 'win64'],
+    ['StandaloneOSXUniversal', 'MacStandaloneSupport', 'osxuniversal'],
+    ['Android', 'AndroidPlayer', 'android'],
+    ['iOS', 'iOSSupport', 'ios'],
+  ] as const) {
+    mkdirSync(join(workspace, 'PlaybackEngines', folder))
+    const request = { target, outputPath: 'Builds/' + target, development: false }
+    expect(await a.build(path, request)).toMatchObject({ target, ok: true })
+    const argv = args(path)
+    expect(argv[argv.indexOf('-buildTarget') + 1]).toBe(flag)
+    const existing = join(path, request.outputPath, 'keep.txt')
+    writeFileSync(existing, 'keep')
+    await expect(a.build(path, request)).rejects.toThrow(/EEXIST/)
+    expect(readFileSync(existing, 'utf8')).toBe('keep')
+  }
+})
+
+it('rejects mismatched editor versions and invalid markers before creating an output', async () => {
+  const { a, path, settings } = example()
+  const other = new UnityAdapter({ ...settings, editor: { ...settings.editor, version: '2022.3.2f1' } })
+  await expect(other.build(path, build)).rejects.toThrow(/Install Unity/)
+  writeFileSync(join(path, 'ProjectSettings/ProjectVersion.txt'), 'm_EditorVersion: ../bad')
+  await expect(a.compile(path)).rejects.toThrow()
+  expect(existsSync(join(path, 'argv.json'))).toBe(false)
+  expect(existsSync(join(path, 'Builds'))).toBe(false)
+})

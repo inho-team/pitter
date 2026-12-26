@@ -20,6 +20,7 @@ import { plan } from './plan.js'
 import { sweep } from './sweep.js'
 import { task } from './tasks.js'
 import { terminal } from './terminals.js'
+import { game } from './game.js'
 import { scene } from './scene.js'
 import { video } from './video.js'
 import { tool } from './tools.js'
@@ -105,6 +106,9 @@ export const USAGE = `Usage:
   pitter video show <job ID> [--json]
   pitter video wait <job ID> [--timeout seconds] [--json]
   pitter video cancel <job ID> [--json]
+  pitter game detect|status|compile|console <project>
+  pitter game test <project> EditMode|PlayMode
+  pitter game build <project> <target>
   pitter scene list [--json]
   pitter scene save <folder> [--json]
   pitter scene shot <scene> [--view x,z,direction[,height[,angle]]] [--version version] [--out file.png] [--json]
@@ -139,6 +143,7 @@ const LOCAL = new Map(
     template: { name: 'Template', run: template },
     browser: { name: 'Browser', run: browser },
     video: { name: 'Video', run: video },
+    game: { name: 'Game', run: game },
     scene: { name: '3D scene', run: scene },
     design: { name: 'UI check', run: design },
     capture: { name: 'capture', run: capture },
