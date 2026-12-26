@@ -13,7 +13,8 @@ export function menuTemplate(
   send: (cmd: DesktopCommand) => void,
   ko: boolean,
   opts: {
-    update?: (() => void) | undefined
+    update?: ((() => void) & { rollback?: () => void }) | undefined
+    track?: { current: 'stable' | 'nightly'; set(track: 'stable' | 'nightly'): void }
     trayOnClose?: { checked: boolean; set(checked: boolean): void }
     changeServer?: () => void
     /** Whether this app has browser tabs (Mac). */
@@ -28,6 +29,28 @@ export function menuTemplate(
       submenu: [
         { role: 'about', label: L('Pitter에 관하여', 'About Pitter') },
         ...(opts.update ? [{ label: L('업데이트 확인…', 'Check for Updates…'), click: opts.update }] : []),
+        ...(opts.update?.rollback
+          ? [{ label: L('이전 버전 설치본 열기…', 'Open Previous Installer…'), click: opts.update.rollback }]
+          : []),
+        ...(opts.track
+          ? [
+              {
+                label: L('업데이트 트랙', 'Update track'),
+                submenu: (['stable', 'nightly'] as const).map((track) => ({
+                  type: 'radio' as const,
+                  checked: opts.track?.current === track,
+                  label:
+                    track === 'stable'
+                      ? 'Stable'
+                      : L(
+                          'Nightly (자주 업데이트되며 불안정할 수 있습니다.)',
+                          'Nightly (frequent, less stable builds)',
+                        ),
+                  click: () => opts.track?.set(track),
+                })),
+              },
+            ]
+          : []),
         { type: 'separator' },
         { label: L('설정…', 'Settings…'), accelerator: 'CmdOrCtrl+,', click: () => send('settings') },
         // Remote desktop: changes the address of the Pitter to connect to on the local Mac.

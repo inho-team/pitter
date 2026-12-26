@@ -99,6 +99,7 @@ test('changes sleep prevention and the update policy in desktop settings and che
     let options = {
       showMenuBarIcon: true,
       automaticUpdateMode: 'notify',
+      updateTrack: 'stable',
       updateDelayDays: 0,
       minimizeToTrayOnClose: true,
     }

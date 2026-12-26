@@ -83,7 +83,7 @@ export const captureMenus =
   (update: boolean) =>
   (which: CaptureMenu, lang: 'ko' | 'en'): MenuLine[] => {
     const ko = lang === 'ko'
-    const check = update ? nothing : undefined
+    const check = update ? Object.assign(() => {}, { rollback: nothing }) : undefined
     if (which === 'page') return pageCases(ko)
     if (which === 'app') return list(menuTemplate(nothing, ko, { browser: true, update: check }))
     return list(

@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -72,7 +72,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
 
@@ -86,20 +86,21 @@ jobs:
           git -C docs/references/orca fetch -q --depth 1 origin "$commit"
           git -C docs/references/orca checkout -q FETCH_HEAD
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
 
+      - run: node scripts/release-version.mjs check
       - run: pnpm install --frozen-lockfile
 
       # 폰 화면 시험이 폰 크기의 Chromium을 쓴다.
       - run: pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell
 
       # 매매 엔진(engine/)의 Rust 빌드를 캐시한다. 버전은 engine/rust-toolchain.toml이 정한다.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: engine
 
@@ -115,14 +116,14 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - run: brew install ffmpeg
 
       # 화면이 그대로인지 보는 시험의 기준값은 Pretendard로 그린 것이다.
       - run: brew install --cask font-pretendard
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -150,7 +151,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: orca 클론 준비
         run: |
@@ -161,9 +162,9 @@ jobs:
           git -C docs/references/orca fetch -q --depth 1 origin "$commit"
           git -C docs/references/orca checkout -q FETCH_HEAD
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -180,7 +181,7 @@ jobs:
         run: pnpm exec vitest run test/remote.test.ts test/remote-smoke.test.ts test/notify.test.ts
 
       # 매매 엔진(engine/)의 Rust 빌드를 캐시한다. 버전은 engine/rust-toolchain.toml이 정한다.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: engine
 
@@ -198,7 +199,7 @@ jobs:
         working-directory: apps/desktop
         run: pnpm pack:win
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pitter-windows
           path: |
@@ -210,7 +211,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
       - name: orca 클론 준비
@@ -222,9 +223,9 @@ jobs:
           git -C docs/references/orca fetch -q --depth 1 origin "$commit"
           git -C docs/references/orca checkout -q FETCH_HEAD
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -233,7 +234,7 @@ jobs:
 
       - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium-headless-shell
       - run: pnpm smoke:e2e
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: smoke-failures

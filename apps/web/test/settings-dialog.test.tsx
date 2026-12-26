@@ -276,3 +276,38 @@ test('the footer reports the daemon independently of the Orca connection', async
   await flush()
   expect(screen.getByText(/Pitter v0\.1\.0\s+daemon connected/)).toBeTruthy()
 })
+
+test('desktop switches tracks, warns about Rosetta and renders release notes as text', async () => {
+  const { defaultDesktopOptions } = await import('@pitter/protocol')
+  const state = {
+    options: defaultDesktopOptions,
+    canCheck: true,
+    rosetta: true,
+    update: {
+      version: '1.0.0',
+      ready: false,
+      notes: [{ version: '1.0.0', body: '<script>example</script>', name: 'Preview', published: '2026-12-25' }],
+    },
+  }
+  window.pitter = {
+    desktopOptions: {
+      get: async () => state,
+      patch: async (patch: Partial<typeof defaultDesktopOptions>) => ({
+        ...state,
+        options: { ...defaultDesktopOptions, ...patch },
+        update: undefined,
+      }),
+    },
+  } as unknown as typeof window.pitter
+  rig({ section: 'desktop' })
+  await flush()
+  screen.getByText(/Rosetta/)
+  screen.getByText('<script>example</script>')
+  pick('Update track', 'Nightly')
+  await flush()
+  screen.getByText(/Nightly builds arrive/)
+  expect(screen.queryByText('<script>example</script>')).toBeNull()
+  pick('Update track', 'Stable')
+  await flush()
+  expect(screen.queryByText(/Nightly builds arrive/)).toBeNull()
+})

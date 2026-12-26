@@ -6,7 +6,7 @@ import type {
   PasswordOffer,
   PasswordReply,
 } from '@pitter/protocol'
-import type { DesktopOptions } from '@pitter/protocol'
+import type { DesktopOptions, DesktopUpdate } from '@pitter/protocol'
 
 export type DesktopCommand =
   | 'new-terminal'
@@ -87,8 +87,13 @@ declare global {
 }
 
 /** A new Pitter version not installed yet. ready means the installer has been downloaded. */
-export type AppUpdate = { version: string; ready: boolean }
-export type DesktopState = { options: DesktopOptions; canCheck: boolean; update?: AppUpdate | undefined }
+export type AppUpdate = Pick<DesktopUpdate, 'version' | 'ready'> & Partial<DesktopUpdate>
+export type DesktopState = {
+  options: DesktopOptions
+  canCheck: boolean
+  rosetta?: boolean
+  update?: AppUpdate | undefined
+}
 export type AwakeSetting = { mode: 'on' | 'agents' | 'off'; screen: boolean }
 /** active: whether sleep is being prevented right now. */
 export type AwakeState = AwakeSetting & { active: boolean }

@@ -18,6 +18,8 @@ The next notification uses them. You do not need to restart the server.
 
 ## iPhone and iPad
 
+Before prebuilding, set `EAS_BUILD_PROFILE=development` for sandbox APNs. Preview, production and builds without a profile use production APNs.
+
 1. In [Keys on Apple Developer](https://developer.apple.com/account/resources/authkeys/list), create a new key and turn on **Apple Push Notifications service (APNs)**. Select both the Sandbox and Production environments.
 2. Download the `.p8` file. You can only download it once, so create a new key if you lose it.
 3. Put the file in `push-keys` and write the team ID in `apple-team.txt` in the same folder. The team ID is under Membership details in your developer account.

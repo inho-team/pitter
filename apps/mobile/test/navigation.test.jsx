@@ -68,7 +68,7 @@ beforeEach(async () => {
 })
 const routes = () => Array.from(document.querySelectorAll('[data-route]'), (el) => el.dataset.route)
 const columns = () => document.querySelector('[data-columns]').dataset.columns
-test('loading exposes only the accessible splash, then unpaired users can reach only connect', async () => {
+test('loading exposes only the accessible splash, then unpaired users can reach only pairing screens', async () => {
   session = { kind: 'loading' }
   route.width = 1200
   // Metro handles static require() of image assets. Supply only the icon in this test's Node module cache.
@@ -87,7 +87,7 @@ test('loading exposes only the accessible splash, then unpaired users can reach 
   }
   session = { kind: 'unpaired', revoked: false }
   await render(<Layout />)
-  expect(routes()).toEqual(['connect'])
+  expect(routes()).toEqual(['connect', 'pair'])
   expect(columns()).toBe('one')
   expect(content()).not.toContain('rail')
   expect(document.querySelector('img')).toBeNull()
@@ -104,6 +104,7 @@ test.each([
   expect(routes()).toContain('(tabs)')
   expect(routes()).toContain('session/[host]/[id]')
   expect(routes()).not.toContain('connect')
+  expect(routes()).not.toContain('pair')
   expect(document.querySelector('[data-route=answer]').dataset.presentation).toBe('modal')
   expect(content()).toContain('listener')
   expect(content().includes('rail')).toBe(mode !== 'one')
@@ -123,7 +124,7 @@ test('split lists retain local search on tab switches but are removed on revocat
   expect(document.querySelector('input').value).toBe('draft search')
   session = { kind: 'unpaired', revoked: true }
   await render(<Layout />)
-  expect(routes()).toEqual(['connect'])
+  expect(routes()).toEqual(['connect', 'pair'])
   expect(content()).not.toContain('listener')
   expect(document.querySelector('input')).toBeNull()
 })
@@ -227,4 +228,16 @@ test('a build without OTA support never checks or offers a manual check', async 
   await advance(600000)
   await transition('active')
   expect(updates.checkForUpdateAsync).not.toHaveBeenCalled()
+})
+
+test.each([
+  [paired, '/(tabs)'],
+  [{ kind: 'unpaired' }, '/connect'],
+])('unknown routes return to the available home screen', async (state, destination) => {
+  session = state
+  const { default: NotFound } = await import('../app/+not-found')
+  await render(<NotFound />)
+  expect(content()).toContain('errors.notFound')
+  await click('common.home')
+  expect(router.replace).toHaveBeenCalledWith(destination)
 })

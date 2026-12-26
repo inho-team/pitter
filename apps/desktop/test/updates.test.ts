@@ -143,7 +143,9 @@ test('an automatic download only notifies even if the window is visible', async 
 test('reports the found version to the screen, and asks to install a downloaded file without a new download', async () => {
   const { get } = await start()
   await get('/auto')
-  await expect.poll(async () => (await get()).news).toEqual({ version: '99.0.0', ready: false })
+  await expect
+    .poll(async () => (await get()).news)
+    .toMatchObject({ version: '99.0.0', ready: false, phase: 'available' })
   await get('/mode-auto')
   await get('/accept-hide')
   await get('/manual')

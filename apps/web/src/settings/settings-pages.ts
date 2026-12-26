@@ -167,6 +167,7 @@ export const pages = {
       'minimizeToTrayOnClose',
       'computerAwakeMode',
       'keepScreenOn',
+      'updateTrack',
       'automaticUpdateMode',
       'updateDelayDays',
       'checkAgentCliUpdates',

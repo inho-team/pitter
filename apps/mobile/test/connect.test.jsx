@@ -8,8 +8,11 @@ const pair = vi.fn()
 const refresh = vi.fn()
 const settings = vi.fn().mockResolvedValue(undefined)
 const timing = vi.fn(() => ({ start: vi.fn() }))
-let back, resume, root
-vi.mock('expo-router', () => ({ useFocusEffect: (callback) => useEffect(callback, [callback]) }))
+let back, resume, root, code
+vi.mock('expo-router', () => ({
+  useLocalSearchParams: () => ({ code }),
+  useFocusEffect: (callback) => useEffect(callback, [callback]),
+}))
 vi.mock('expo-constants', () => ({ default: { deviceName: 'Phone' } }))
 vi.mock('expo-camera', () => ({ useCameraPermissions: () => [{ granted: false, status: 'denied' }, vi.fn(), refresh] }))
 vi.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }))
@@ -140,4 +143,18 @@ test.each(['button', 'hardware'])('연결 실패 후 뒤로 가거나 QR 화면�
   await click('Scan a QR code')
   await click('Type it instead')
   expect(Array.from(document.querySelectorAll('input'), (input) => input.value)).toEqual(['mac.example', 'abcd-2345'])
+})
+
+test('pair links prefill only a valid code and never submit or reuse an address', async () => {
+  const { default: Pair } = await import('../app/pair')
+  for (code of ['ABCD2345', 'EFGH6789', 'invalid', ['ABCD2345']]) {
+    await act(async () => root.render(<Pair />))
+    if (typeof code !== 'string' || code === 'invalid') {
+      expect(document.body.textContent).toContain('Type it instead')
+    } else {
+      expect(Array.from(document.querySelectorAll('input'), (input) => input.value)).toEqual(['', code])
+      fill('Computer address', 'mac.example')
+    }
+    expect(pair).not.toHaveBeenCalled()
+  }
 })

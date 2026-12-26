@@ -1,5 +1,6 @@
 import { DesktopOptions, defaultDesktopOptions } from '@pitter/protocol'
-import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
+import { writeJsonAtomic } from './atomic-json.js'
+import { readFileSync } from 'node:fs'
 
 export function desktopOptions(file: string) {
   function load() {
@@ -21,8 +22,7 @@ export function desktopOptions(file: string) {
     save(input: unknown) {
       const patch = DesktopOptions.partial().parse(input)
       const next = DesktopOptions.parse({ ...current, ...patch })
-      writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 })
-      renameSync(file + '.tmp', file)
+      writeJsonAtomic(file, next)
       current = next
       return { ...current }
     },
@@ -39,27 +39,4 @@ export function releaseAction(options: DesktopOptions, published: unknown, manua
   return options.automaticUpdateMode
 }
 
-// After a restart, do not automatically download an installer that was already verified. A manual check can download it again.
-export function verifiedRelease(file: string) {
-  // The first line is the hash, the second the path of the downloaded file. Up to 0.5.0 only the hash was written.
-  const read = () => {
-    try {
-      const text = readFileSync(file, 'utf8')
-      const end = text.indexOf('\n')
-      return end < 0 ? { digest: text } : { digest: text.slice(0, end), path: text.slice(end + 1) }
-    } catch {
-      return undefined
-    }
-  }
-  return {
-    matches: (digest: string) => read()?.digest === digest,
-    /** The downloaded installer. None if it was deleted or belongs to another version. Its hash must be checked again before opening. */
-    saved(digest: string) {
-      const last = read()
-      return last?.digest === digest && last.path && existsSync(last.path) ? last.path : undefined
-    },
-    remember(digest: string, path: string) {
-      writeFileSync(file, digest + '\n' + path, { mode: 0o600 })
-    },
-  }
-}
+export { verifiedRelease } from './verified-release.js'

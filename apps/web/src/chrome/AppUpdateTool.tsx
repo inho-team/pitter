@@ -31,13 +31,22 @@ export function AppUpdateTool({ notify }: { notify(e: unknown): void }) {
       off()
     }
   }, [api])
-  if (!api || !news) return null
+  if (!api || !news?.version) return null
   const label = t(news.ready ? 'appUpdate.ready' : 'appUpdate.found', { version: news.version })
   return (
     <div className="status-tool">
-      <button aria-label={label} title={label} data-on onClick={() => void api.check().catch(notify)}>
+      <button
+        disabled={news.phase === 'downloading' || news.phase === 'installing'}
+        aria-label={label}
+        title={label}
+        data-on
+        onClick={() => void api.check().catch(notify)}
+      >
         <ArrowUpIcon size={16} />
-        <span>Pitter {news.version}</span>
+        <span>
+          Pitter {news.version}
+          {news.phase === 'downloading' && ` · ${news.progress ?? 0}%`}
+        </span>
       </button>
     </div>
   )
