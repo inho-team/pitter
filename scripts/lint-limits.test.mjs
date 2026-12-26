@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { approvedRaise, compareLimits, measurements } from './lint-limit-rules.mjs'
+import { approvedRaise, compareLimits, measurements, comparisonBase } from './lint-limit-rules.mjs'
 
 test('tracks diagnostic values in source order, including repeated anonymous functions', () => {
   const diagnostic = (code, message, offset) => ({
@@ -41,4 +41,11 @@ test('only an explicit key and nonempty reason permit a raise', () => {
   assert.equal(approvedRaise('--raise a.ts max-lines:   ', key), false)
   assert.equal(approvedRaise('--raise b.ts max-lines: explain', key), false)
   assert.equal(approvedRaise('Summary\r\n--raise a.ts max-lines: temporary migration\r\n', key), true)
+})
+
+test('checks the actual base parent even when the pull request event is stale', () => {
+  const pr = { number: 328, base: { sha: 'older' } }
+  assert.equal(comparisonBase(pr, 'refs/pull/328/merge'), 'HEAD^1')
+  assert.equal(comparisonBase(pr, 'refs/pull/328/head'), 'older')
+  assert.equal(comparisonBase(pr, undefined), 'older')
 })

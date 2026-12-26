@@ -219,7 +219,7 @@ test('changes screen does not commit over an unresolved conflict', async () => {
   expect(screen.getByText(/Resolve the conflicts in Pitter on your computer/)).toBeTruthy()
 })
 
-test('mobile settings: usage cards, theme, alerts, language and back', async () => {
+async function showSettings() {
   const hosts = [
     connectedHost({ id: 'h1', name: 'MacBook' }),
     connectedHost({ id: 'h2', name: 'Mac mini', isLocal: false }),
@@ -239,16 +239,24 @@ test('mobile settings: usage cards, theme, alerts, language and back', async () 
     </I18nProvider>,
   )
   await flush()
+  return { fake, onLang, onBack }
+}
+
+test('mobile settings: usage cards and connected hosts', async () => {
+  await showSettings()
   expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy()
   expect(screen.getByRole('region', { name: 'MacBook' }).textContent).toContain('Claude Code')
   expect(screen.getByText('62%')).toBeTruthy()
   expect(screen.getByText('1 connected')).toBeTruthy()
+})
+
+test('mobile settings: theme, shortcuts and alerts', async () => {
+  const { fake } = await showSettings()
   fireEvent.click(screen.getByRole('button', { name: 'Light' }))
   fireEvent.change(screen.getByLabelText('Send shortcut'), { target: { value: 'shift-enter' } })
   fireEvent.click(screen.getByLabelText('Queue follow-ups while working'))
   fireEvent.click(screen.getByLabelText('Needs-you alerts'))
   fireEvent.click(screen.getByLabelText('Alert at 80% of limit'))
-  fireEvent.click(screen.getByRole('button', { name: '한국어' }))
   await flush()
   expect(fake.settingsCalls).toEqual([
     { theme: 'light' },
@@ -257,6 +265,12 @@ test('mobile settings: usage cards, theme, alerts, language and back', async () 
     { notify: { needsYou: false } },
     { usage: { alert80: false } },
   ])
+})
+
+test('mobile settings: language and back', async () => {
+  const { onLang, onBack } = await showSettings()
+  fireEvent.click(screen.getByRole('button', { name: '한국어' }))
+  await flush()
   expect(onLang).toHaveBeenCalledWith('ko')
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(onBack).toHaveBeenCalled()
