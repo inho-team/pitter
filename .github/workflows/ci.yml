@@ -106,6 +106,10 @@ jobs:
 
       - run: node --test scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
       - run: pnpm check
+        # Keep overlapping suites from starving the child processes used by CLI and Electron tests.
+        env:
+          VITEST_MAX_WORKERS: '2'
+          npm_config_workspace_concurrency: '2'
       - run: node scripts/coverage.mjs
 
       - name: 맥 화면 앱 시험

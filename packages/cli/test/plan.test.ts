@@ -138,14 +138,17 @@ function fixture() {
   }
 }
 
-test('requires successful read-only review and user approval of unchanged content', async () => {
+test('blocks execution without review or when approval is refused', async () => {
   const f = fixture()
   expect(await f.cmd('run')).toBe(3)
   expect(await f.cmd('approve')).toBe(1)
   f.settings.allow = false
   expect(await f.cmd('review')).toBe(0)
   expect(await f.cmd('approve')).toBe(3)
-  f.settings.allow = true
+  expect(f.calls).toEqual([])
+})
+test('changing an approved plan invalidates its review and a failed review cannot authorize it', async () => {
+  const f = fixture()
   await f.approve()
   writeFileSync(f.file, source.replace('keep the API', 'new scope'))
   expect(await f.cmd('run')).toBe(3)
