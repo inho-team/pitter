@@ -24,9 +24,27 @@ import { CloseIcon } from '../theme/icons.js'
 import { Canvas, type Selection } from './Canvas.js'
 import { Palette } from './Palette.js'
 import { Properties } from './Properties.js'
-import { RunsBar } from './RunsBar.js'
+import type { DagControls } from './DagPanel.js'
+import { useRunPanel } from './useRunPanel.js'
 
 import { ProcessDialog } from './ProcessDialog.js'
+const seg = (on: boolean) =>
+  ({
+    height: 28,
+    padding: '0 12px',
+    borderRadius: 7,
+    fontSize: 12.5,
+    background: on ? 'var(--active)' : 'transparent',
+    color: on ? 'var(--text)' : 'var(--text4)',
+  }) as const
+const btn = {
+  height: 32,
+  padding: '0 12px',
+  borderRadius: 8,
+  fontSize: 12.5,
+  border: '1px solid var(--line2)',
+} as const
+
 type Props = {
   spaces?: { hostId: string; worktreeId: string; label: string }[]
   request?: string
@@ -35,6 +53,8 @@ type Props = {
   onSelectProcess?: (id: string) => void
   onCreateProcess?: (input: WorkflowInput) => Promise<void>
   onRemoveProcess?: () => Promise<void>
+  initialRun?: string | undefined
+  dag?: DagControls
   workflow: Workflow
   runs: WorkflowRun[]
   teams: Team[]
@@ -50,11 +70,6 @@ type Props = {
 }
 
 type Draft = Pick<Workflow, 'name' | 'nodes' | 'edges' | 'followUps' | 'chatRule'>
-
-/** 이 실행 기록 중 처음 고를 것: 결정을 기다리는 것, 없으면 가장 새것. */
-function firstRun(runs: WorkflowRun[]): string | undefined {
-  return (runs.find((r) => r.need) ?? [...runs].sort((a, b) => b.number - a.number)[0])?.id
-}
 
 /**
  * 워크플로우 편집기(시안 4.11·4.12절). 전체 화면 오버레이 z 46.
@@ -73,7 +88,6 @@ export function WorkflowEditor(p: Props) {
   const processes = p.processes?.filter((w) => w.scope === wf.scope && w.ownerId === wf.ownerId)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [selection, setSelection] = useState<Selection>(null)
-  const [runId, setRunId] = useState<string | undefined>()
   // 고친 채 떠나려 할 때 Discard를 누르면 할 일(닫기·소유자 바꾸기).
   const [leave, setLeave] = useState<(() => void) | null>(null)
   const [busy, setBusy] = useState(false)
@@ -85,8 +99,7 @@ export function WorkflowEditor(p: Props) {
     chatRule: wf.chatRule,
   }
   const dirty = draft !== null
-  const runs = p.runs.filter((r) => r.workflowId === wf.id)
-  const shownRun = runs.find((r) => r.id === runId) ?? runs.find((r) => r.id === firstRun(runs))
+  const { runs, shownRun, panel, bar, startButton } = useRunPanel(p, dirty, btn)
   const blocked = unrunnable(wf)
   const blockedNow = unrunnable(cur)
 
@@ -142,7 +155,7 @@ export function WorkflowEditor(p: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (creating) return
+      if (creating || panel) return
       const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, select')
       if (e.key === 'Escape') close()
       else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && selection) {
@@ -173,23 +186,6 @@ export function WorkflowEditor(p: Props) {
     const k = ['instructions', 'text', 'prompt', 'command', 'message'].find((x) => typeof node.config[x] === 'string')
     if (k) patchNode(node.id, { config: { ...node.config, [k]: `${String(node.config[k])}${v}` } })
   }
-  const seg = (on: boolean) =>
-    ({
-      height: 28,
-      padding: '0 12px',
-      borderRadius: 7,
-      fontSize: 12.5,
-      background: on ? 'var(--active)' : 'transparent',
-      color: on ? 'var(--text)' : 'var(--text4)',
-    }) as const
-  const btn = {
-    height: 32,
-    padding: '0 12px',
-    borderRadius: 8,
-    fontSize: 12.5,
-    border: '1px solid var(--line2)',
-  } as const
-
   return (
     <div
       role="dialog"
@@ -286,6 +282,7 @@ export function WorkflowEditor(p: Props) {
             {t('wf.discard')}
           </button>
         )}
+        {startButton}
         <button
           onClick={() => void p.onRun().catch(() => {})}
           disabled={dirty || blocked.length > 0}
@@ -503,80 +500,77 @@ export function WorkflowEditor(p: Props) {
         />
       )}
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-        <Palette onAdd={(k) => addNode(k)} {...(node ? { onVariable: insertVar } : {})} />
-        <Canvas
-          nodes={cur.nodes}
-          edges={cur.edges}
-          members={p.members}
-          steps={shownRun?.steps ?? {}}
-          selection={selection}
-          onSelect={setSelection}
-          onMove={(id, x, y) => patchNode(id, { x, y })}
-          onConnect={connect}
-          onDropKind={(k, x, y) => addNode(k as NodeKind, { x, y })}
-        />
-        {node && (
-          <Properties
-            spaces={p.spaces}
-            key={node.id}
-            node={node}
-            nodes={cur.nodes}
-            edges={cur.edges}
-            members={p.members}
-            teams={p.teams}
-            scope={wf.scope}
-            onPatch={(patch) => patchNode(node.id, patch)}
-            onConfig={(config) => patchNode(node.id, { config })}
-            onConnect={(to) => connect(node.id, to)}
-            onEdgeLabel={(id, label) => edit((d) => labelEdge(d, id, label))}
-            onRemoveEdge={removeEdge}
-            onDelete={() => removeNode(node.id)}
-          />
-        )}
-        {edge && (
-          <aside
-            aria-label={t('wf.properties')}
-            style={{
-              flex: '0 0 300px',
-              boxSizing: 'border-box',
-              borderLeft: '1px solid var(--line)',
-              background: 'var(--panel)',
-              padding: 16,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-              fontSize: 13,
-            }}
-          >
-            <span style={{ fontWeight: 600 }}>
-              {t('wf.edge', {
-                from: cur.nodes.find((n) => n.id === edge.from)?.title ?? edge.from,
-                to: cur.nodes.find((n) => n.id === edge.to)?.title ?? edge.to,
-              })}
-            </span>
-            {edge.label && (
-              <span style={{ color: 'var(--muted)' }}>
-                {branchLabel(
-                  t,
-                  cur.nodes.find((n) => n.id === edge.from),
-                  edge.label,
-                )}
-              </span>
+        {panel ?? (
+          <>
+            <Palette onAdd={(k) => addNode(k)} {...(node ? { onVariable: insertVar } : {})} />
+            <Canvas
+              nodes={cur.nodes}
+              edges={cur.edges}
+              members={p.members}
+              steps={shownRun?.steps ?? {}}
+              selection={selection}
+              onSelect={setSelection}
+              onMove={(id, x, y) => patchNode(id, { x, y })}
+              onConnect={connect}
+              onDropKind={(k, x, y) => addNode(k as NodeKind, { x, y })}
+            />
+            {node && (
+              <Properties
+                spaces={p.spaces}
+                key={node.id}
+                node={node}
+                nodes={cur.nodes}
+                edges={cur.edges}
+                members={p.members}
+                teams={p.teams}
+                scope={wf.scope}
+                onPatch={(patch) => patchNode(node.id, patch)}
+                onConfig={(config) => patchNode(node.id, { config })}
+                onConnect={(to) => connect(node.id, to)}
+                onEdgeLabel={(id, label) => edit((d) => labelEdge(d, id, label))}
+                onRemoveEdge={removeEdge}
+                onDelete={() => removeNode(node.id)}
+              />
             )}
-            <button onClick={() => removeEdge(edge.id)} style={{ ...btn, color: 'var(--redtext)' }}>
-              {t('wf.removeEdge')}
-            </button>
-          </aside>
+            {edge && (
+              <aside
+                aria-label={t('wf.properties')}
+                style={{
+                  flex: '0 0 300px',
+                  boxSizing: 'border-box',
+                  borderLeft: '1px solid var(--line)',
+                  background: 'var(--panel)',
+                  padding: 16,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  fontSize: 13,
+                }}
+              >
+                <span style={{ fontWeight: 600 }}>
+                  {t('wf.edge', {
+                    from: cur.nodes.find((n) => n.id === edge.from)?.title ?? edge.from,
+                    to: cur.nodes.find((n) => n.id === edge.to)?.title ?? edge.to,
+                  })}
+                </span>
+                {edge.label && (
+                  <span style={{ color: 'var(--muted)' }}>
+                    {branchLabel(
+                      t,
+                      cur.nodes.find((n) => n.id === edge.from),
+                      edge.label,
+                    )}
+                  </span>
+                )}
+                <button onClick={() => removeEdge(edge.id)} style={{ ...btn, color: 'var(--redtext)' }}>
+                  {t('wf.removeEdge')}
+                </button>
+              </aside>
+            )}
+          </>
         )}
       </div>
-      <RunsBar
-        nodes={wf.nodes}
-        runs={runs}
-        {...(shownRun ? { selected: shownRun.id } : {})}
-        onSelect={setRunId}
-        onDecide={(id, o) => void p.onDecide(id, o).catch(() => {})}
-        onCancel={(id) => void p.onCancelRun(id).catch(() => {})}
-      />
+      {bar}
     </div>
   )
 }

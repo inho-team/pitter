@@ -25,7 +25,9 @@ function age(t: Translate, ms: number): string {
 export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }: Props) {
   const { t } = useI18n()
   const now = useNow(30_000)
-  const list = [...runs].sort((a, b) => b.number - a.number).slice(0, 6)
+  const list = [...runs]
+    .sort((a, b) => b.number - a.number)
+    .filter((r, i) => i < 6 || r.id === selected || (r.kind === 'dag' && r.phase !== 'closed'))
   const cur = runs.find((r) => r.id === selected)
   const live = cur && (cur.status === 'running' || cur.status === 'waiting')
   return (
@@ -33,6 +35,8 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
       aria-label={t('wf.recentRuns')}
       style={{
         minHeight: 40,
+        maxHeight: '38vh',
+        overflow: 'auto',
         padding: '6px 16px',
         display: 'flex',
         alignItems: 'center',
@@ -66,7 +70,10 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
           <span style={{ fontFamily: 'var(--mono, monospace)', color: 'var(--text3)' }}>#{r.number}</span>
           <BadgePill badge={RUN_BADGE[r.status]} label={t(RUN_BADGE[r.status].key as MessageKey)} />
           <span>
-            {t('wf.runMeta', { trigger: triggerLabel(t, r.trigger), age: age(t, (r.endedAt ?? now) - r.startedAt) })}
+            {t('wf.runMeta', {
+              trigger: r.kind === 'dag' ? 'DAG · ' + t(`dag.${r.phase}`) : triggerLabel(t, r.trigger),
+              age: age(t, (r.endedAt ?? now) - r.startedAt),
+            })}
           </span>
         </button>
       ))}

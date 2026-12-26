@@ -1,4 +1,4 @@
-import { WorkflowInput, WorkflowScope, type ApiError } from '@pitter/protocol'
+import { DagAction, WorkflowInput, WorkflowScope, type ApiError } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import * as zod from 'zod'
 import { body, id, run } from '../teams/teams-routes.js'
@@ -7,6 +7,7 @@ import { WorkflowChanged, type WorkflowsService } from './workflows.js'
 
 /** The runner (Task 3). Manual runs, human decisions, cancel. */
 export type WorkflowRunner = {
+  dag?: Pick<import('./dag.js').DagScheduler, 'plan' | 'action'>
   start(workflowId: string): void
   decide(runId: string, option: string): void
   cancel(runId: string): void
@@ -47,6 +48,25 @@ export function mountWorkflowRoutes(app: Hono, workflows: WorkflowsService, runn
   app.post('/api/v1/workflows/:id/run', (c) =>
     run(c, () => {
       runner.start(id(c))
+      return workflows.snapshot()
+    }),
+  )
+  const brief = zod.object({ brief: zod.string().trim().min(1).max(12000) }).strict()
+  app.post('/api/v1/workflows/:id/dag', (c) =>
+    run(c, async () => {
+      if (!runner.dag) throw new TeamBadInput('DAG unavailable')
+      const input = brief.safeParse(await c.req.json().catch(() => null))
+      if (!input.success) throw new TeamBadInput('Enter a workflow request of up to 12,000 characters.')
+      runner.dag.plan(id(c), input.data.brief)
+      return workflows.snapshot()
+    }),
+  )
+  app.post('/api/v1/runs/:id/dag', (c) =>
+    run(c, async () => {
+      if (!runner.dag) throw new TeamBadInput('DAG unavailable')
+      const input = DagAction.safeParse(await c.req.json().catch(() => null))
+      if (!input.success) throw new TeamBadInput('Check the task list and dependencies before running.')
+      runner.dag.action(id(c), input.data)
       return workflows.snapshot()
     }),
   )

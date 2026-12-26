@@ -87,6 +87,10 @@ export interface ServicesClient {
   }
   /** Workflows and runs. Changes return the full snapshot. */
   workflows: {
+    dag?: {
+      plan(id: string, brief: string): Promise<WorkflowsSnapshot>
+      act(id: string, action: import('@pitter/protocol').DagAction): Promise<WorkflowsSnapshot>
+    }
     list(): Promise<WorkflowsSnapshot>
     ensure(scope: WorkflowScope, ownerId: string, process?: WorkflowInput): Promise<WorkflowsSnapshot>
     remove(id: string): Promise<WorkflowsSnapshot>

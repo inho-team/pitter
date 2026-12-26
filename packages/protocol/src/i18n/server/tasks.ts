@@ -1,6 +1,32 @@
 import type { Row } from '../lookup.js'
 
 export const tasks: Row[] = [
+  // workflows/dag.ts, workflow-routes.ts and dag-evidence.ts
+  ['Choose a workflow member.', '워크플로를 담당할 팀원을 선택하세요.'],
+  ['The workflow agent is unavailable.', '워크플로 에이전트를 사용할 수 없습니다.'],
+  ['Invalid DAG action.', '현재 실행에서는 이 작업을 할 수 없습니다.'],
+  ['Choose a worktree before starting the draft.', '초안을 실행하기 전에 워크트리를 선택하세요.'],
+  ['Invalid task worktree.', '태스크별 워크트리 설정을 확인하세요.'],
+  ['The run is not paused.', '실행이 일시 중지된 상태가 아닙니다.'],
+  ['Task cannot be changed.', '현재 상태에서는 태스크를 변경할 수 없습니다.'],
+  ['Task cannot be retried.', '실패하거나 중단된 태스크만 재시도할 수 있습니다.'],
+  ['Task is not working.', '작업 중인 태스크만 중단할 수 있습니다.'],
+  ['No task report.', '태스크 결과 보고가 없습니다.'],
+  ['DAG unavailable', 'DAG 워크플로를 사용할 수 없습니다.'],
+  ['Enter a task description.', '맡길 일을 입력하세요.'],
+  ['Enter a workflow request of up to 12,000 characters.', '워크플로 요청을 12,000자 이내로 입력하세요.'],
+  ['Check the task list and dependencies before running.', '실행 전에 태스크 목록과 의존 관계를 확인하세요.'],
+  [
+    'The agent returned an invalid workflow draft. Try planning again.',
+    '에이전트가 유효하지 않은 워크플로 초안을 반환했습니다. 초안을 다시 만들어 주세요.',
+  ],
+  [
+    'The agent returned an invalid verification result. Try verification again.',
+    '에이전트가 유효하지 않은 검증 결과를 반환했습니다. 다시 검증해 주세요.',
+  ],
+  ['Git evidence unavailable.', 'Git 변경 내용을 확인할 수 없습니다.'],
+  ['Some reported changes are unavailable.', '보고된 변경 내용 중 일부를 확인할 수 없습니다.'],
+  ['Binary or too large', '바이너리 파일이거나 파일이 너무 큽니다.'],
   // scenes/scene-routes.ts
   ['That is not a version number.', '판 번호가 아니다.'],
   // scenes/scene-shot.ts

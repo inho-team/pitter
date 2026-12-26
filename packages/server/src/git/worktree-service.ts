@@ -106,10 +106,18 @@ export class WorktreeService {
     return (await this.check(hostId, await this.removable(hostId, worktreeId))).check
   }
 
+  async sweepReady(hostId: string, id: string, head?: string) {
+    const wt = await this.removable(hostId, id)
+    const { safe, head: actual } = await this.check(hostId, wt)
+    return safe && (!head || actual === head)
+  }
+
   /** Deletes only when the reviewed state (token) equals the current one. */
-  async remove(hostId: string, a: RemoveWorktree): Promise<RemovedWorktree> {
+  async remove(hostId: string, a: RemoveWorktree, sweep?: { head?: string }): Promise<RemovedWorktree> {
     const wt = await this.removable(hostId, a.worktree)
-    const { check, head } = await this.check(hostId, wt)
+    const { check, head, safe } = await this.check(hostId, wt)
+    if (sweep && (!safe || (sweep.head && sweep.head !== head) || a.force || !a.merged))
+      throw new WorktreeChanged(check)
     if (check.token !== a.token) throw new WorktreeChanged(check)
     if (a.merged && (check.changes > 0 || !check.complete || check.branch === null))
       throw new WorktreeRefused(
@@ -185,7 +193,10 @@ export class WorktreeService {
     return wt
   }
 
-  private async check(hostId: string, wt: TreeWorktree): Promise<{ check: RemovalCheck; head: string | null }> {
+  private async check(
+    hostId: string,
+    wt: TreeWorktree,
+  ): Promise<{ check: RemovalCheck; head: string | null; safe: boolean }> {
     const conn = this.hosts.connection(hostId)
     const [status, local, open, servers] = await Promise.all([
       this.deps.git.status(conn, wt.id),
@@ -217,6 +228,15 @@ export class WorktreeService {
       ...(servers ? { servers: servers.length } : {}),
       token: sha256(JSON.stringify(seen)),
     }
-    return { check, head: status.head ?? null }
+    const safe =
+      !!status.head &&
+      !wt.pinned &&
+      !terminals.length &&
+      !open.truncated &&
+      !open.agents.some((s) => s.worktreeId === wt.id && s.status !== 'idle') &&
+      ['unknown', 'none'].includes(status.operation) &&
+      !!status.branch &&
+      !needsForce(check, true, true)
+    return { check, head: status.head ?? null, safe }
   }
 }

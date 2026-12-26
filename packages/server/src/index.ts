@@ -1,3 +1,6 @@
+import { createCliWork } from './app/cli-work.js'
+import { assistants } from './external-assistants/runtime.js'
+import { workflowAgentPort } from './app/workflow-agent-port.js'
 import { createServerLogger, installProcessErrorLogging } from './shared/process-errors.js'
 export { installProcessErrorLogging }
 import { BotHomes } from './channels/bot-home.js'
@@ -42,7 +45,7 @@ import { AgentRelay } from './agents/agent-relay.js'
 import { AgentStatusWatcher } from './agents/agent-status.js'
 import { terminalAgents } from './terminals/terminal-agents.js'
 import { DeviceService } from './devices/devices.js'
-import { createCliRoutes, removeCliConnection, writeCliConnection } from './cli/cli-access.js'
+import { removeCliConnection, writeCliConnection } from './cli/cli-access.js'
 import { CliDevices } from './cli/cli-devices.js'
 import { CliLookup } from './callers/cli-lookup.js'
 import { DaemonLinks } from './hosts/daemon-links.js'
@@ -57,28 +60,24 @@ import { Transfers } from './connections/transfers.js'
 import { MailService, type MailOptions } from './mail/mail.js'
 import { mountMailRoutes } from './mail/mail-routes.js'
 import { mountDaemonRoutes } from './hosts/daemon-routes.js'
-import { CliMessages } from './callers/cli-messages.js'
-import { ChatHalt } from './tasks/chat-halt.js'
-import { CliSessions } from './tasks/cli-sessions.js'
-import { CliTasks } from './tasks/cli-tasks.js'
 import { CliRemote, mountCliDeviceRoutes } from './cli/cli-remote.js'
 import { createCliTerminals } from './app/terminal-wait-source.js'
 import type { Hono } from 'hono'
 import { HostsService } from './hosts/hosts-service.js'
 import { ExternalAccess, mountRemoteRoutes, type OnRoutes } from './app/external.js'
 import { createApi, mountHostAdminRoutes, sessionTokenApiAuth } from './app/http.js'
-import { sameToken } from './shared/http.js'
+import { localCli } from './app/cli-git.js'
 import { realOrcaDeps, type OrcaDeps } from './orca/orca-deps.js'
 import { PhoneFit, type FitEvent } from './terminals/phone-fit.js'
 import { openStore } from './storage/store.js'
 import { TaskStore } from './tasks/task-store.js'
-import { TaskWatch } from './tasks/task-watch.js'
 import { TeamsService } from './teams/teams.js'
 import { VideoService, type EngineSpawn } from './video/video.js'
 import { NotesService } from './git/notes.js'
 import { mountReviewRoutes } from './git/review-routes.js'
 import { TicketsService } from './teams/tickets.js'
 import { WorkflowsService } from './workflows/workflows.js'
+import { dagEvidence } from './workflows/dag-evidence.js'
 import { UsageGate } from './workflows/usage-gate.js'
 import { WorkflowEngine, type TicketEvent } from './workflows/workflow-engine.js'
 import { DesignChecks } from './design/design-check.js'
@@ -88,7 +87,6 @@ import { SceneService } from './scenes/scenes.js'
 import {
   type BrowserSnapshot,
   type ComputerSnapshot,
-  composeFirstMessage,
   memberOf,
   parseTicketKey,
   type AgentSummary,
@@ -317,6 +315,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   }
   const usage = new UsageGate(() => readSettings(store).usage)
   const runner: WorkflowEngine = new WorkflowEngine({
+    evidence: dagEvidence(deps.git, (id) => hosts.connection(id)),
     work: (...args) => channels.processWork(...args),
     chat: (m, text, signal) => channels.processChat(m, text, signal),
     allowance: (hostId, engine) => usage.allowance(hostId, engine),
@@ -334,28 +333,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       },
       cancel: (id) => void video.cancel(id),
     },
-    agents: {
-      // Nothing is sent to the main conversation. Continue the session this run opened, or create a new one (with the instructions in the first message).
-      dispatch: async (member, ref, text, open) => {
-        if (open) {
-          await agents.send(open.hostId, open.sessionId, text)
-          return open
-        }
-        if (!ref) throw new Error(`${member.name} has no default team space to use`)
-        const { sessionId, fence } = await deps.createAgentSession(hosts.connection(ref.hostId), {
-          worktreeId: ref.worktreeId,
-          agent: member.engine,
-          text: composeFirstMessage(member, text),
-          ...(member.model ? { model: member.model } : {}),
-          ...(member.effort ? { effort: member.effort } : {}),
-        })
-        agents.setFence(ref.hostId, sessionId, fence)
-        const made = { hostId: ref.hostId, worktreeId: ref.worktreeId, sessionId }
-        teams.addWork(member.id, made)
-        return made
-      },
-      status: (hostId, sessionId) => watcher.find(hostId, sessionId)?.status,
-    },
+    agents: workflowAgentPort(deps, hosts, agents, teams, watcher),
     newId: () => randomUUID(),
     now: Date.now,
     fetch,
@@ -401,7 +379,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   // Usage: read only when something can receive the 80% alert (a phone subscription or macOS notifications), or when a workflow that hands out work by limit is on.
   const readUsage = (onlyNew = false) => {
     const alert = readSettings(store).usage.alert80 && (push.has() || !!opts.onAlert)
-    const gate = usage.wanted() && workflows.list().some((w) => w.on)
+    const gate = usage.wanted() && (runner.dag.running() || workflows.list().some((w) => w.on))
     if (!alert && !gate) return
     for (const h of hosts.summaries()) {
       if (h.state !== 'connected' || (onlyNew && (!gate || !usage.claim(h.id)))) continue
@@ -671,6 +649,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const tailscaleExec = opts.tailscale === undefined ? systemTailscaleExec() : opts.tailscale
   const review = { hosts, notes, agents, deps }
   const external = new ExternalAccess({
+    mountAssistants: (app) => assistantRuntime?.mount(app),
     connections: { store: connections, terminals: ssh, files: fileServices },
     botTools,
     channels,
@@ -721,43 +700,19 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   })
   // The pitter command uses a different token from the screen. Attach it before static file handling.
   const cliToken = randomBytes(32).toString('hex')
-  const messages = new CliMessages(hosts, lookup, deps, log, {
-    teams,
-    open: (hostId, sessionId) => !!watcher.find(hostId, sessionId),
-  })
-  const taskWatch = new TaskWatch({ tasks: saved, hosts, watcher, deps, log })
-  const tasks = new CliTasks(hosts, lookup, messages, deps, saved, taskWatch, (owner, to, agent) =>
-    channels.worker(owner, to, agent),
-  )
-  const halts = new ChatHalt({
-    hosts,
-    watcher,
-    deps,
-    note: (id, e) =>
-      log(`could not check the chat list: ${id.slice(0, 8)}: ${e instanceof Error ? e.constructor.name : typeof e}`),
-  })
-  const sessions = new CliSessions({
+  const { messages, sessions, tasks, taskWatch, botOf } = createCliWork({
     hosts,
     lookup,
-    messages,
     deps,
-    halts,
+    log,
+    teams,
+    watcher,
+    saved,
+    channels,
     store,
-    tasks: saved,
-    assistant: () => teams.assistant.session,
   })
-  // The bot of the session that called the tool command. Looked up in sessions opened by a channel and sessions tied to a member. A chat after /clear is looked up again by its first ID.
-  const botOf = async (caller: { hostId: string | undefined }, me: string) => {
-    const find = (sessionId: string) =>
-      channels.snapshot().sessions.find((s) => s.hostId === caller.hostId && s.sessionId === sessionId)?.memberId ??
-      memberOf(teams.snapshot().members, { hostId: caller.hostId, sessionId })?.id
-    if (!caller.hostId) return undefined
-    const direct = find(me)
-    if (direct) return direct
-    const root = await deps.agentRoot(hosts.connection(caller.hostId), me).catch(() => undefined)
-    return root && root !== me ? find(root) : undefined
-  }
   const cliTerminals = createCliTerminals(hosts, lookup, deps, store, log, { relay, daemons, ssh, terminals })
+  const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
   const cli = {
     tickets,
     teams,
@@ -774,10 +729,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
   }
-  app.route(
-    '/cli/v1',
-    createCliRoutes(cli, (token) => (sameToken(token, cliToken) ? lookup.local() : undefined)),
-  )
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
     devices: cliDevices,
@@ -849,6 +801,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     resealSecrets: (reseal) => connections.reseal(reseal),
     wake: () => mail?.wake(),
     close: async () => {
+      await assistantRuntime?.close()
       channels.close()
       mail?.close()
       await transfers.close()

@@ -81,12 +81,14 @@ export class ReviewService {
     return draftOf(since(history.commits, remote.head, remote.mergeBase))
   }
 
-  async create(hostId: string, a: CreateReview): Promise<CreatedReview> {
+  async create(hostId: string, a: CreateReview, expectedHead?: string): Promise<CreatedReview> {
     const at = await this.at(hostId, a.worktree)
     const [status, repo] = await Promise.all([
       this.deps.git.status(at.conn, a.worktree),
       this.deps.reviews.repo(at.conn, at.repoId),
     ])
+    if (expectedHead && (expectedHead !== status.head || status.incomplete || status.changes.length))
+      return { state: 'failed', reason: 'changed', message: 'Verified commit changed.' }
     if (status.branch !== a.branch || !repo || !sameRepo(repo, a.repo))
       return { state: 'failed', reason: 'changed', message: 'The branch or repository changed after it was reviewed.' }
     if (a.push) {

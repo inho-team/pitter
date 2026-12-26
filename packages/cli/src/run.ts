@@ -16,6 +16,8 @@ import { design } from './design.js'
 import { install, update } from './install.js'
 import { host, session, worktree } from './lookup.js'
 import { close, read, send, start, stop, wait } from './messages.js'
+import { plan } from './plan.js'
+import { sweep } from './sweep.js'
 import { task } from './tasks.js'
 import { terminal } from './terminals.js'
 import { scene } from './scene.js'
@@ -35,6 +37,11 @@ export const USAGE = `Usage:
   pitter host list [--json]
   pitter worktree list [--host device] [--repo repository] [--json]
   pitter worktree current [--json]
+  pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
+  pitter worktree-sweep [same options]
+  pitter plan list [--json]
+  pitter plan show|check|review|approve <slug> [--json]
+  pitter plan run <slug> [--new name | --worktree path] [--make-pr | --ship [--approve-merge SHA]] [--json]
   pitter session list [--host device] [--worktree ID] [--status ${CLI_SESSION_STATUSES.join('|')}] [--json]
   pitter session show <session ID> [--host device] [--json]
   pitter session start (--agent claude | --member memberID) --worktree ID --body-file file|- [--host device] [--retry requestID] [--json]
@@ -211,6 +218,22 @@ function skills(command: string | undefined, argv: string[], io: Io): void {
   io.out(guide)
 }
 
+const actions = new Map<string, (command: string | undefined, rest: string[], io: Io) => Promise<number>>(
+  Object.entries({
+    task,
+    terminal,
+    computer,
+    plan,
+    tool: (command, rest, io) => tool(command, rest, io, io.exec),
+    worktree: async (command, rest, io) => {
+      if (command === 'sweep') return sweep(rest, io)
+      await worktree(command, rest, io)
+      return 0
+    },
+    'worktree-sweep': (command, rest, io) => sweep(command ? [command, ...rest] : rest, io),
+  }),
+)
+
 /** The pitter command. 0 success, 1 failed to run (for design check, also when it found errors), 2 incorrect use, 3 waiting for the user's answer or the user is using the browser space. tool run gives the exit code of the tool. */
 export async function run(argv: string[], io: Io): Promise<number> {
   const [group, command, ...rest] = argv
@@ -220,10 +243,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (group === 'update') return await update(argv.slice(1), io)
     const message = group === 'session' ? MESSAGES.get(command ?? '') : undefined
     if (message) return await message(rest, io)
-    if (group === 'task') return await task(command, rest, io)
-    if (group === 'terminal') return await terminal(command, rest, io)
-    if (group === 'tool') return await tool(command, rest, io, io.exec)
-    if (group === 'computer') return await computer(command, rest, io)
+    const action = actions.get(group ?? '')
+    if (action) return await action(command, rest, io)
     const local = LOCAL.get(group ?? '')
     if (local) {
       if (connectionFile(io))
@@ -232,7 +253,6 @@ export async function run(argv: string[], io: Io): Promise<number> {
     }
     if (group === 'ticket') await ticket(command, rest, io)
     else if (group === 'host') await host(command, rest, io)
-    else if (group === 'worktree') await worktree(command, rest, io)
     else if (group === 'session') await session(command, rest, io)
     else if (group === 'skills') skills(command, rest, io)
     else throw new UsageError(group ? `Unknown command: ${group}` : 'A command is required.')

@@ -6,6 +6,9 @@ export type At = { hostId: string; host: string }
 export type CliCaller = {
   /** The calling device. undefined if this computer is not connected to Pitter. */
   hostId: string | undefined
+  /** Set only by the signed adapter boundary, never parsed from a CLI request. */
+  external?: boolean
+  questionVersion?: number
   /** This is the computer Pitter runs on. */
   local: boolean
   /** Can also start, stop and close agents and use terminals and app control on other devices. */

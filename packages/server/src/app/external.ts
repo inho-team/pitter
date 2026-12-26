@@ -100,6 +100,7 @@ type WsHandler = {
 export type OnRoutes = (at: 'local' | 'phone', routes: readonly { method: string; path: string }[]) => void
 
 export type ExternalOptions = {
+  mountAssistants?: (app: Hono) => void
   calendar?: CalendarService
   store: Store
   files: HeldFiles
@@ -343,6 +344,7 @@ export class ExternalAccess {
         })
       },
     })
+    this.opts.mountAssistants?.(app)
     app.get('/api/v1/whoami', (c) => c.json(this.who(this.device(c)!.name)))
     // A device can only revoke its own registration. Others are revoked in /devices after opening the admin lock.
     app.delete('/api/v1/pair', (c) => {

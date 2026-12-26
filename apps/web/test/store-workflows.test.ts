@@ -79,3 +79,38 @@ test('alert reaches onAlert subscribers', () => {
   f.emit({ v: 1, type: 'alert', alert: { kind: 'workDone', name: 'Seoha', tag: 's' } })
   expect(got).toEqual(['needsYou:Seoha'])
 })
+
+test('DAG actions keep the thread run selected while applying workflow snapshots', async () => {
+  const f = fakeClient()
+  const run: import('@pitter/protocol').DagRun = {
+    id: 'dag1',
+    workflowId: 'w1',
+    number: 1,
+    trigger: 'DAG',
+    ticketId: null,
+    status: 'waiting',
+    steps: {},
+    startedAt: 1,
+    kind: 'dag',
+    phase: 'draft',
+    tasks: [],
+    waves: [],
+    verify: true,
+    brief: 'Check',
+  }
+  f.client.workflows.dag = {
+    plan: async () => ({ workflows: [wf()], runs: [run] }),
+    act: async () => ({ workflows: [wf()], runs: [{ ...run, phase: 'tasks' as const, status: 'running' }] }),
+  }
+  const store = createPitterStore(f.client)
+  const id = await store.dag!.plan('w1', 'Check')
+  expect(id).toBe('dag1')
+  store.selectProcess('w1', id)
+  await store.dag!.act('dag1', {
+    action: 'start',
+    tasks: [{ id: 'a', title: 'Check', prompt: 'Check', dependsOn: [] }],
+    space: { hostId: 'h', worktreeId: 't' },
+  })
+  expect(store.get().editor).toEqual({ workflowId: 'w1', runId: 'dag1' })
+  expect(store.get().runs[0]?.status).toBe('running')
+})
