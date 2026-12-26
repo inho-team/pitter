@@ -1,10 +1,4 @@
 [
-  { "key": "apps/desktop/src/browser-host.ts max-lines", "ceiling": 1833 },
-  { "key": "apps/desktop/src/browser-host.ts max-lines-per-function The function", "ceiling": 256 },
-  {
-    "key": "apps/desktop/src/browser-host.ts max-lines-per-function The function `createBrowserHost`",
-    "ceiling": 1638
-  },
   {
     "key": "apps/desktop/src/extensions/index.ts max-lines-per-function The function `createExtensions`",
     "ceiling": 219
@@ -73,8 +67,6 @@
     "ceiling": 492
   },
   { "key": "apps/web/src/agent/AgentItems.tsx complexity function `Item`", "ceiling": 30 },
-  { "key": "apps/web/src/agent/AgentPane.tsx complexity function `AgentPane`", "ceiling": 129 },
-  { "key": "apps/web/src/agent/AgentPane.tsx max-lines-per-function The function `AgentPane`", "ceiling": 459 },
   { "key": "apps/web/src/agent/Composer.tsx complexity function `Composer`", "ceiling": 54 },
   { "key": "apps/web/src/agent/Composer.tsx max-lines-per-function The function `Composer`", "ceiling": 411 },
   { "key": "apps/web/src/agent/ImageViewer.tsx max-lines-per-function The function `ImageViewer`", "ceiling": 475 },
