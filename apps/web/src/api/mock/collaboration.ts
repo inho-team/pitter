@@ -1,0 +1,157 @@
+import { applyChannelAction, DEFAULT_ASSISTANT } from '@pitter/protocol'
+import { createMockBotTools } from '../mock-bot-tools.js'
+import { type PitterClient } from '../client.js'
+import { DEFAULT_PERSONALITY, type ChannelMessage } from '@pitter/protocol'
+import { type MockContext } from './context.js'
+
+export function collaborationApi(ctx: MockContext): Pick<PitterClient, 'botTools' | 'channels' | 'teams'> {
+  return {
+    botTools: createMockBotTools(ctx.teams.members[0]?.id),
+    channels: {
+      skills: async () => [
+        { name: 'agent-browser', description: 'Opens and reads web pages, fills in forms and takes screenshots.' },
+        { name: 'code-review', description: 'Finds bugs and missing tests in changed code.' },
+        { name: 'hangul', description: 'Fixes Korean spelling, spacing and translated phrasing.' },
+        { name: 'release-notes', description: 'Reads commits and PRs and writes release notes for users.' },
+        { name: 'video-pipeline', description: 'Guides a video from planning to final review.' },
+        { name: 'video-qa', description: 'Checks video quality.' },
+      ],
+      list: async (revision) => (revision === ctx.channels.revision ? null : structuredClone(ctx.channels)),
+      act: async (action) => {
+        const next = structuredClone(ctx.channels)
+        applyChannelAction(next, action, ctx.teams.members, ctx.teams.teams)
+        for (const r of next.runs.filter((r) => r.state === 'queued')) {
+          const msg = next.messages.find((x) => x.id === r.messageId)!
+          const m = ctx.teams.members.find((x) => x.id === r.memberId)!
+          if (r.ref) {
+            let binding = next.sessions.find((x) => x.threadId === msg.threadId && x.memberId === m.id)
+            if (!binding) {
+              binding = {
+                ...r.ref,
+                sessionId: crypto.randomUUID(),
+                threadId: msg.threadId,
+                roomId: msg.roomId,
+                memberId: m.id,
+                agent: m.engine,
+              }
+              next.sessions.push(binding)
+            }
+            r.sessionId = binding.sessionId
+          }
+          r.state = 'done'
+          next.messages.push({
+            id: crypto.randomUUID(),
+            author: m.id,
+            name: m.name,
+            threadId: msg.threadId,
+            roomId: msg.roomId,
+            text: '[Mock] ' + m.name + ' · ' + msg.text,
+            ...(r.sessionId ? { sessionId: r.sessionId } : {}),
+            // 화면 시험이 넣어 둔 답(e2e/channels-mock.spec.ts).
+            ...(window as { pitterMockAnswer?: Pick<ChannelMessage, 'text' | 'parts'> }).pitterMockAnswer,
+            at: Date.now(),
+            targets: [],
+            runId: r.id,
+          })
+        }
+        ctx.channels = next
+        return structuredClone(ctx.channels)
+      },
+    },
+    teams: {
+      list: async () => ctx.teams,
+      createTeam: async (input) => {
+        const id = `t${Date.now()}`
+        ctx.teams = {
+          ...ctx.teams,
+          teams: [
+            ...ctx.teams.teams,
+            {
+              id,
+              owns: '',
+              memberIds: [],
+              leadId: null,
+              defaultSpace: null,
+              pickUp: 'label',
+              workflow: 'review',
+              createdAt: Date.now(),
+              ...input,
+            },
+          ],
+        }
+        return ctx.teams
+      },
+      patchTeam: async (id, p) =>
+        (ctx.teams = { ...ctx.teams, teams: ctx.teams.teams.map((t) => (t.id === id ? { ...t, ...p } : t)) }),
+      deleteTeam: async (id) => (ctx.teams = { ...ctx.teams, teams: ctx.teams.teams.filter((t) => t.id !== id) }),
+      createMember: async (input) => {
+        const { teamIds, model, ...rest } = input
+        const id = `m${Date.now()}`
+        ctx.teams = {
+          teams: ctx.teams.teams.map((t) => (teamIds?.includes(t.id) ? { ...t, memberIds: [...t.memberIds, id] } : t)),
+          members: [
+            ...ctx.teams.members,
+            {
+              id,
+              color: '#D0694A',
+              role: '',
+              personality: DEFAULT_PERSONALITY,
+              instructions: '',
+              createdAt: Date.now(),
+              ...rest,
+              ...(model ? { model } : {}),
+            },
+          ],
+        }
+        return ctx.teams
+      },
+      patchMember: async (id, p) => {
+        const { teamIds, personality, model, ...rest } = p
+        ctx.teams = {
+          ...ctx.teams,
+          teams: teamIds
+            ? ctx.teams.teams.map((t) => ({
+                ...t,
+                memberIds: teamIds.includes(t.id)
+                  ? [...new Set([...t.memberIds, id])]
+                  : t.memberIds.filter((x) => x !== id),
+              }))
+            : ctx.teams.teams,
+          members: ctx.teams.members.map((m) =>
+            m.id === id
+              ? { ...m, ...rest, ...(model ? { model } : {}), personality: { ...m.personality, ...personality } }
+              : m,
+          ),
+        }
+        return ctx.teams
+      },
+      patchAssistant: async ({ personality, model, effort, ...rest }) => {
+        const now = ctx.teams.assistantBot ?? DEFAULT_ASSISTANT
+        const picked = { ...now, ...rest, personality: { ...now.personality, ...personality } }
+        if (model !== undefined) picked.model = model ?? undefined
+        if (effort !== undefined) picked.effort = effort ?? undefined
+        const others = ctx.teams.members.filter((m) => m.id !== picked.id)
+        return (ctx.teams = { ...ctx.teams, members: [...others, picked], assistantBot: picked })
+      },
+      renewAssistant: async () => {
+        const { assistant, assistantPast = [], ...rest } = ctx.teams
+        return (ctx.teams = assistant ? { ...rest, assistantPast: [assistant, ...assistantPast] } : ctx.teams)
+      },
+      deleteMember: async (id) => {
+        // 서버처럼 그 팀원의 티켓을 미배정으로 돌린다.
+        if (ctx.tickets.some((t) => t.assigneeId === id)) {
+          ctx.tickets = ctx.tickets.map((t) => (t.assigneeId === id ? { ...t, assigneeId: null } : t))
+          ctx.ticketSnap()
+        }
+        return (ctx.teams = {
+          teams: ctx.teams.teams.map((t) => ({
+            ...t,
+            memberIds: t.memberIds.filter((x) => x !== id),
+            leadId: t.leadId === id ? null : t.leadId,
+          })),
+          members: ctx.teams.members.filter((m) => m.id !== id),
+        })
+      },
+    },
+  }
+}

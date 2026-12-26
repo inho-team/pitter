@@ -1,0 +1,120 @@
+import type { SceneSource } from '@pitter/scene'
+import type { ChannelAction, ChannelSnapshot } from '@pitter/protocol'
+import type { BotToolsClient } from '../../chrome/BotTools.js'
+import type {
+  CalendarClient,
+  ScheduleChange,
+  ScheduleSnapshot,
+  SceneSnapshot,
+  VideoCheck,
+  VideoCheckRequest,
+  VideoJob,
+  VideoJobCreate,
+  VideoLink,
+  VideoSnapshot,
+} from '@pitter/protocol'
+import type {
+  TicketInput,
+  TicketPatch,
+  TicketsSnapshot,
+  NoteInput,
+  NotesSnapshot,
+  SendToAgent,
+  SentToAgent,
+  WorkflowInput,
+  WorkflowScope,
+  WorkflowsSnapshot,
+  HostUsage,
+  MemberInput,
+  MemberPatch,
+  PushStatus,
+  PushSubscribeInput,
+  TeamInput,
+  TeamPatch,
+  TeamsSnapshot,
+  AssistantPatch,
+} from '@pitter/protocol'
+import { type ConnectionsClient } from '../connections.js'
+import { type RemoteFilesClient } from '../remote-files.js'
+import { type MailClient } from '../mail.js'
+import { type KnowledgeClient } from '../knowledge.js'
+
+export interface ServicesClient {
+  /** This phone's web push subscription (device cookie only; absent in the Mac window). */
+  push: {
+    status(): Promise<PushStatus>
+    subscribe(input: PushSubscribeInput): Promise<PushStatus>
+    unsubscribe(): Promise<PushStatus>
+    test(): Promise<void>
+  }
+  /** The device's engine usage. With refresh, orca asks the provider again. */
+  usage(hostId: string, refresh: boolean): Promise<HostUsage>
+  /** Tools made by bots. The user reads and approves them. */
+  botTools: BotToolsClient
+  channels: {
+    draft?: (id: string, input: WorkflowInput, request: string) => Promise<WorkflowInput>
+    skills(): Promise<{ name: string; description: string }[]>
+    list(revision: number): Promise<ChannelSnapshot | null>
+    act(action: ChannelAction): Promise<ChannelSnapshot>
+  }
+  /** Teams and members. Changes return the full snapshot. */
+  teams: {
+    list(): Promise<TeamsSnapshot>
+    createTeam(input: TeamInput): Promise<TeamsSnapshot>
+    patchTeam(id: string, patch: TeamPatch): Promise<TeamsSnapshot>
+    deleteTeam(id: string): Promise<TeamsSnapshot>
+    createMember(input: MemberInput): Promise<TeamsSnapshot>
+    patchMember(id: string, patch: MemberPatch): Promise<TeamsSnapshot>
+    deleteMember(id: string): Promise<TeamsSnapshot>
+    patchAssistant(patch: AssistantPatch): Promise<TeamsSnapshot>
+    renewAssistant(): Promise<TeamsSnapshot>
+  }
+  calendar: CalendarClient
+  schedule: { list(): Promise<ScheduleSnapshot>; save(change: ScheduleChange): Promise<ScheduleSnapshot> }
+  /** Line notes in the diff view. Changes return the full snapshot, and other screens get notes.changed. */
+  notes: {
+    create(input: NoteInput): Promise<NotesSnapshot>
+    edit(id: string, text: string): Promise<NotesSnapshot>
+    delete(id: string): Promise<NotesSnapshot>
+  }
+  /** Answers after the device accepts it. The included notes count as sent from then on. */
+  sendToAgent(hostId: string, a: SendToAgent): Promise<SentToAgent>
+  tickets: {
+    list(): Promise<TicketsSnapshot>
+    create(input: TicketInput): Promise<TicketsSnapshot>
+    patch(id: string, patch: TicketPatch): Promise<TicketsSnapshot>
+    delete(id: string): Promise<TicketsSnapshot>
+  }
+  /** Workflows and runs. Changes return the full snapshot. */
+  workflows: {
+    list(): Promise<WorkflowsSnapshot>
+    ensure(scope: WorkflowScope, ownerId: string, process?: WorkflowInput): Promise<WorkflowsSnapshot>
+    remove(id: string): Promise<WorkflowsSnapshot>
+    save(id: string, input: WorkflowInput): Promise<WorkflowsSnapshot>
+    setOn(id: string, on: boolean): Promise<WorkflowsSnapshot>
+    run(id: string): Promise<WorkflowsSnapshot>
+    decide(runId: string, option: string): Promise<WorkflowsSnapshot>
+    cancel(runId: string): Promise<WorkflowsSnapshot>
+  }
+  /** The video engine. File paths are absolute paths on the computer running the server. */
+  /** 3D scenes. The list arrives over the WebSocket (scenes.changed). */
+  scenes: {
+    /** The scene kit's code. Fetched only once. */
+    kit(): Promise<string>
+    load(name: string, n: number): Promise<SceneSource>
+    remove(name: string): Promise<SceneSnapshot>
+  }
+  video: {
+    snapshot(): Promise<VideoSnapshot>
+    check(q: VideoCheckRequest): Promise<VideoCheck>
+    create(q: VideoJobCreate): Promise<VideoJob>
+    cancel(id: string): Promise<VideoJob>
+    /** An address for playing or downloading the output. Expires after a while. */
+    link(id: string, name: string): Promise<VideoLink>
+  }
+  knowledge: KnowledgeClient
+  connections: ConnectionsClient
+  /** Files and transfers on saved servers. */
+  remoteFiles: RemoteFilesClient
+  mail: MailClient
+}

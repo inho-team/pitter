@@ -13,8 +13,16 @@ export function transactions(db: DatabaseSync) {
         write()
         db.exec('COMMIT')
       } catch (error) {
-        restore?.()
-        if (db.isTransaction) db.exec('ROLLBACK')
+        try {
+          if (db.isTransaction) db.exec('ROLLBACK')
+        } catch (rollbackError) {
+          console.error('[pitter] SQLite rollback failed', rollbackError)
+        }
+        try {
+          restore?.()
+        } catch (restoreError) {
+          console.error('[pitter] In-memory restore failed', restoreError)
+        }
         throw error
       } finally {
         pending = undefined

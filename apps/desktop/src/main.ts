@@ -1,3 +1,4 @@
+import { startupError } from './startup-error.js'
 import { desktopOptions } from './desktop-options.js'
 import { bindTabSwitch } from './tab-switch.js'
 import { desktopNetwork } from './network.js'
@@ -381,7 +382,12 @@ app.on('quit', () => {
   if (asking) process.kill(process.pid, 'SIGKILL')
 })
 
-void app.whenReady().then(async () => {
+void app
+  .whenReady()
+  .then(startDesktop)
+  .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
+
+async function startDesktop() {
   const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win) : undefined
   if (remote) return startRemote(update)
   const calendar = new GoogleCalendar(
@@ -504,7 +510,7 @@ void app.whenReady().then(async () => {
     return true
   })
   showWindow()
-})
+}
 
 /** Starts remote mode: opens a window at the saved address (or PITTER_REMOTE_URL for tests). */
 function startRemote(update?: () => void): void {
