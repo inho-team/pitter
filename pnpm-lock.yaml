@@ -206,8 +206,8 @@ importers:
         specifier: ^0.11.0
         version: 0.11.0
       '@xterm/xterm':
-        specifier: ^6.0.0
-        version: 6.0.0
+        specifier: ^6.1.0-beta.340
+        version: 6.1.0-beta.340
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -2502,9 +2502,6 @@ packages:
 
   '@xterm/headless@6.0.0':
     resolution: {integrity: sha512-5Yj1QINYCyzrZtf8OFIHi47iQtI+0qYFPHmouEfG8dHNxbZ9Tb9YGSuLcsEwj9Z+OL75GJqPyJbyoFer80a2Hw==}
-
-  '@xterm/xterm@6.0.0':
-    resolution: {integrity: sha512-TQwDdQGtwwDt+2cgKDLn0IRaSxYu1tSUjgKarSDkUM0ZNiSRXFpjxEsvc/Zgc5kq5omJ+V0a8/kIM2WD3sMOYg==}
 
   '@xterm/xterm@6.1.0-beta.340':
     resolution: {integrity: sha512-lZcQAUI/CRT5MktEUmmEOo+MIDSEJjuHB2FxNNyJocr9jX114w2r5NL+xgTmCUmXE3YvzC79OnXOvBkLfVs8Gw==}
@@ -8027,8 +8024,6 @@ snapshots:
   '@xterm/addon-webgl@0.19.0': {}
 
   '@xterm/headless@6.0.0': {}
-
-  '@xterm/xterm@6.0.0': {}
 
   '@xterm/xterm@6.1.0-beta.340': {}
 
