@@ -1,15 +1,13 @@
 import {
   CLI_SESSION_STATUSES,
   CliTicket,
-  parseTicketKey,
-  TICKET_KEY_PREFIX,
   TICKET_STATUSES,
   type CliTicketCreate,
   type CliTicketUpdate,
   type TicketStatus,
 } from '@pitter/protocol'
 import * as z from 'zod'
-import { args, bodyText, flat, HelpAsked, json, text, UsageError } from './args.js'
+import { args, key, bodyText, flat, HelpAsked, json, text, UsageError } from './args.js'
 import { browser } from './browser.js'
 import { call, CliError, connectionFile, isWaiting } from './client.js'
 import { capture } from './capture.js'
@@ -22,29 +20,11 @@ import { task } from './tasks.js'
 import { terminal } from './terminals.js'
 import { scene } from './scene.js'
 import { video } from './video.js'
-import { tool, type Exec } from './tools.js'
+import { tool } from './tools.js'
 import { skillGuide, skillNames } from './skills.js'
 
-export type Io = {
-  out(s: string): void
-  err(s: string): void
-  /** Standard error is a terminal. */
-  tty?: boolean
-  env: NodeJS.ProcessEnv
-  home: string
-  platform: NodeJS.Platform
-  /** The program that runs the command (Electron started as Node). */
-  runtime: string
-  /** The folder the command was called from. */
-  cwd: string
-  stdin(): Promise<string>
-  uuid(): string
-  now(): number
-  fetch: typeof fetch
-  /** How to start tool programs. If absent, they start as child processes. */
-  exec?: Exec
-}
-
+import type { Io } from './io.js'
+export type { Io } from './io.js'
 const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 
 export const USAGE = `Usage:
@@ -170,12 +150,7 @@ function status(s: string | undefined): TicketStatus | undefined {
   return found
 }
 
-export function key(s: string): string {
-  const n = parseTicketKey(s)
-  if (n === undefined) throw new UsageError(`Not a ticket key: ${s}`)
-  return `${TICKET_KEY_PREFIX}-${n}`
-}
-
+export { key } from './args.js'
 async function ticket(command: string | undefined, argv: string[], io: Io): Promise<void> {
   const show = (asJson: boolean | undefined, t: CliTicket, human: (t: CliTicket) => string) =>
     io.out(asJson ? `${JSON.stringify({ ticket: t })}\n` : human(t))

@@ -4,7 +4,7 @@
   "rules": { "typescript/no-explicit-any": "error", "import/default": "off" },
   "overrides": [
     {
-      "files": ["packages/server/**"],
+      "files": ["packages/server/**", "packages/cli/**", "packages/protocol/**", "packages/daemon/**", "apps/web/**"],
       "rules": { "import/no-cycle": ["error", { "ignoreTypes": false }] }
     },
     {

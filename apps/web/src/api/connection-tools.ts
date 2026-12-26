@@ -1,37 +1,11 @@
-import type {
-  Connection,
-  ConnectionFailure,
-  ConnectionPrompt,
-  ConnectionResult,
-  ConnectionTerminal,
-  HostKeyQuestion,
-} from '@pitter/protocol'
+import type { Tab, SshAsk, SshState } from './store-types.js'
+import type { ConnectionResult, ConnectionTerminal } from '@pitter/protocol'
 import { isDeclined } from '../admin/unlock.js'
 import type { ConnectionsClient } from './connections.js'
 import type { RemoteFilesClient } from './remote-files.js'
-import type { Tab } from './store.js'
 import { connectionIdOf, isSshHost } from './terminal-id.js'
 
-/** The dialog shown to the user while connecting. */
-export type SshAsk =
-  | { kind: 'host_key'; question: HostKeyQuestion }
-  | { kind: 'prompt'; prompt: ConnectionPrompt }
-  | { kind: 'failed'; connectionId: string; failure: ConnectionFailure }
-
-export type SshState = {
-  /** false before the first read. */
-  loaded: boolean
-  connections: Connection[]
-  terminals: ConnectionTerminal[]
-  /** The connections being established. */
-  connecting: string[]
-  /** Why the last open failed. Cleared when opened again. */
-  failed: Record<string, ConnectionFailure>
-  ask?: SshAsk | undefined
-  /** The create/edit dialog. Without an id, it is a new connection. */
-  form?: { id?: string } | undefined
-}
-
+export type { SshAsk, SshState } from './store-types.js'
 export const NO_SSH: SshState = { loaded: false, connections: [], terminals: [], connecting: [], failed: {} }
 
 type Reply = string[] | null

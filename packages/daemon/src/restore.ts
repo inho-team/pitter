@@ -1,7 +1,7 @@
 import { readdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import type { HostHello, HostSession } from './host/client.js'
-import type { SavedSession } from './session-manager.js'
+import type { SavedSession } from './session-types.js'
 import { readIfExists } from './session-log.js'
 
 /** Information kept with the shell. Used to recover when the saved file is corrupt. */

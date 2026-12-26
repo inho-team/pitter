@@ -1,4 +1,6 @@
-import { DEFAULT_PERSONALITY, type AssistantBot, type Member, type Personality, type Team } from '@pitter/protocol'
+import type { MemberDraft } from './member-draft.js'
+export type { MemberDraft } from './member-draft.js'
+import { DEFAULT_PERSONALITY, type AssistantBot, type Member, type Team } from '@pitter/protocol'
 import { useId, useState, type ReactNode } from 'react'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
@@ -15,18 +17,6 @@ import {
 } from './BotProfile.js'
 import { DialogFrame } from './DialogFrame.js'
 import { EngineFields, InstructionsField, NameFields, PersonalityField, TeamField } from './MemberFields.js'
-
-export type MemberDraft = {
-  name: string
-  role: string
-  engine: Member['engine']
-  model: string | null
-  /** 비서만 고른다. */
-  effort?: string | null
-  personality: Personality
-  instructions: string
-  teamIds: string[]
-}
 
 type Props = {
   member?: Member | AssistantBot

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
-import type { useComposerDraft } from './Composer.js'
+import type { useComposerDraft } from './composer-draft.js'
 import { editPrompt, type Prompt } from './image-references.js'
 import {
   applyMarkdownTextEdit,

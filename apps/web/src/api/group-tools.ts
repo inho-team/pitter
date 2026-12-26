@@ -1,6 +1,6 @@
 import { groupIds, joinGroup, splitGroup, type TabGroups } from '../chrome/tab-groups.js'
 import type { DropEdge, Layout } from '../terminal/pane-layout.js'
-import type { PitterState } from './store.js'
+import type { PitterState } from './store-types.js'
 
 type Deps = {
   get(): PitterState

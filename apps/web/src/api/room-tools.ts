@@ -1,6 +1,6 @@
 import type { ChannelSnapshot } from '@pitter/protocol'
 import type { DropEdge } from '../terminal/pane-layout.js'
-import type { PitterState, RoomTab, Tab } from './store.js'
+import type { PitterState, RoomTab, Tab } from './store-types.js'
 
 type Deps = {
   get(): PitterState

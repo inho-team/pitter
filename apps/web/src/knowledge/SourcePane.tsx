@@ -1,3 +1,5 @@
+import type { OpenSource } from './open-source.js'
+export type { OpenSource } from './open-source.js'
 import type { KnowledgeSource, KnowledgeTopicView } from '@pitter/protocol'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, Markdown } from '../agent/Markdown.js'
@@ -12,9 +14,6 @@ import { markedBy, sectionsOf, type Range, type Section } from './source-text.js
 import { placeText, useAction } from './text.js'
 import type { FoundSource } from './use-knowledge.js'
 import { useSourceText } from './use-source-text.js'
-
-/** 보고 있는 원문. nonce는 같은 자리를 다시 눌러도 그리로 가게 한다. */
-export type OpenSource = { id: string; nonce: number; spot?: Range & { page?: number; row?: number }; quoted: boolean }
 
 type Props = {
   client: KnowledgeClient

@@ -1,6 +1,5 @@
 import * as z from 'zod'
 import type { AgentSummary } from './agent.js'
-import type { AssistantBot } from './assistant.js'
 
 /** Team colors (swatches in section 4.10 of the mockup). The screen maps them to CSS colors. */
 export const TEAM_COLORS = ['purple', 'blue', 'green', 'orange'] as const
@@ -121,6 +120,7 @@ export type Member = {
   createdAt: number
 }
 
+export type AssistantBot = Omit<Member, 'session'>
 export type AssistantBinding = SessionBinding
 export type TeamsSnapshot = {
   teams: Team[]

@@ -11,9 +11,9 @@ import {
   type CliBrowserRun,
 } from '@pitter/protocol'
 import { flat } from './args.js'
-import { statusLine } from './browser.js'
+import { statusLine } from './browser-status.js'
 import { call, CliError, isWaiting } from './client.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 const FILE = 'script.js'
 /** Adds the time to reopen a sleeping page to the time limit of the action. */

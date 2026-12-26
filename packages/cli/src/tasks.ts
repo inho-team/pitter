@@ -28,7 +28,7 @@ import {
   WAIT_MAX_S,
 } from './messages.js'
 import { reporting, type Report } from './program-status.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 const Started = z.object({ started: CliTaskStarted })
 const One = z.object({ task: CliTask })

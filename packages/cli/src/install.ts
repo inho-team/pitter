@@ -16,7 +16,7 @@ import { CliBundle, CliClaimed } from '@pitter/protocol'
 import { args, required, text, UsageError } from './args.js'
 import { CliError, remote, request } from './client.js'
 import { isMarked, launchers, MARK } from './launchers.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 // Places the command and skills on another device (design: krill-cli-remote). Does not use rmSync or cpSync, which crash on Hangul paths on Windows.
 

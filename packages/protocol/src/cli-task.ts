@@ -1,5 +1,6 @@
 import * as z from 'zod'
-import { CliSender, oneLine } from './cli.js'
+import { CliSender } from './cli.js'
+import { gitName, oneLine } from './cli-input.js'
 
 /** State of assigned work. done, not_done and question are marks written by the assignee, not results that Pitter checked. halted means the assigner stopped it, and retried means it was assigned again as a new task. */
 export const CLI_TASK_STATES = [
@@ -17,8 +18,7 @@ export const CLI_TASK_STATES = [
 ] as const
 export type CliTaskState = (typeof CLI_TASK_STATES)[number]
 
-/** A name that git does not read as an option. */
-export const gitName = oneLine(200).refine((s) => !s.startsWith('-') && s.trim() !== '', 'The name is invalid.')
+export { gitName } from './cli-input.js'
 const body = z.string().refine((s) => s.trim() !== '', 'The body is empty.')
 
 /** Assigns one piece of work. Without both worktreeId and fresh, it runs in the caller's current worktree. */

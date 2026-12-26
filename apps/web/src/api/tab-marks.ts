@@ -1,9 +1,7 @@
+import type { PitterState, Tab, TabMark } from './store-types.js'
 import { TAB_COLORS } from '@pitter/protocol'
-import type { PitterState, Tab } from './store.js'
 
-/** Marks the user put on tabs. Pinned tabs always gather at the front. */
-export type TabMark = { pinned?: true; color?: string }
-
+export type { TabMark } from './store-types.js'
 const KEY = 'pitter.tabs.marks.v1'
 /** How many marks to keep for tabs that have not returned. */
 const MAX_WAITING = 100

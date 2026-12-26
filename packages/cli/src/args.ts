@@ -1,8 +1,9 @@
+import { parseTicketKey, TICKET_KEY_PREFIX } from '@pitter/protocol'
 import { readFileSync } from 'node:fs'
 import { parseArgs, type ParseArgsConfig } from 'node:util'
 import * as z from 'zod'
 import { CliError } from './client.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 export { flat, noControl } from '@pitter/protocol'
 
@@ -72,4 +73,10 @@ export async function bodyText(path: string, io: Io, empty: string): Promise<str
   }
   if (!body.trim()) throw new CliError(empty)
   return body
+}
+
+export function key(s: string): string {
+  const n = parseTicketKey(s)
+  if (n === undefined) throw new UsageError(`Not a ticket key: ${s}`)
+  return `${TICKET_KEY_PREFIX}-${n}`
 }

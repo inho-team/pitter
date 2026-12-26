@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { CLI_VERSION_HEADER, CliConnection } from '@pitter/protocol'
 import * as z from 'zod'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 /** The command could not do its work (exit code 1). The message is shown as is. */
 export class CliError extends Error {

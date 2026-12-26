@@ -18,7 +18,7 @@ import type * as z from 'zod'
 import { args, filled, flat, integer, json, noControl, required, text, UsageError } from './args.js'
 import { call, CliError, OutcomeUnknown } from './client.js'
 import { print, row } from './lookup.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 /** Set longer than the time the server takes to find the app (20 seconds) and operate it (30 seconds). If it were shorter, the action could happen after the command gave up. */
 const MARGIN_MS = 60_000

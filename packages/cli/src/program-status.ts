@@ -1,5 +1,5 @@
 import { formatProgramStatus, type ProgramStatus } from '@pitter/protocol'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 type Status = Pick<ProgramStatus, 'state' | 'kind'>
 export type Report = (status: Status) => void

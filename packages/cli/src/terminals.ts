@@ -12,7 +12,7 @@ import * as z from 'zod'
 import { args, filled, flat, integer, json, noControl, requestId, required, text, UsageError } from './args.js'
 import { call, CliError, OutcomeUnknown } from './client.js'
 import { notes, print, query, row } from './lookup.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 const List = z.object({ hosts: z.array(CliHostReport), terminals: z.array(CliTerminal) })
 const Made = z.object({ made: CliTerminalMade })

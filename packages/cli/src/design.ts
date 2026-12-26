@@ -15,7 +15,7 @@ import {
 } from '@pitter/protocol'
 import { args, filled, flat, json, required, text, UsageError } from './args.js'
 import { call, CliError, isWaiting } from './client.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 import { sizeOf } from './size.js'
 
 const SIZES = '1440x900,390x844'

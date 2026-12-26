@@ -17,7 +17,7 @@ import { call } from './client.js'
 import { fields, print, query, row } from './lookup.js'
 import { READ_MS, WAIT_MARGIN_MS } from './messages.js'
 import { reporting } from './program-status.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 const One = z.object({ job: VideoJob })
 const Many = z.object({ jobs: z.array(VideoJob) })

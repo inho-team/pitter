@@ -1,12 +1,10 @@
+import type { McpMode, McpPage as Page } from './mcp-mode.js'
+export type { McpMode } from './mcp-mode.js'
 import { Select } from '../theme/pick.js'
 import { McpMaintenance } from './McpMaintenance.js'
-import { McpFileAgent, McpOperation, mcpReturnQuery, type ToolData } from '@pitter/protocol'
+import { McpFileAgent, McpOperation, mcpReturnQuery } from '@pitter/protocol'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useI18n } from '../i18n/index.js'
-type Page = Extract<ToolData, { page: 'mcp' }>
-export type McpMode =
-  | { op: 'add' | 'files' | 'sessions' | 'discover' }
-  | { op: 'check' | 'details' | 'login' | 'logout' | 'remove'; item: Page['items'][number] }
 type Secret = { key: string; value: string; keep: boolean; saved?: boolean }
 export function McpManager({
   localHost,

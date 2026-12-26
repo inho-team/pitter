@@ -16,7 +16,7 @@ import {
 import { ko } from 'zod/locales'
 import { args, filled, flat, json, text, UsageError } from './args.js'
 import { call, CliError } from './client.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 import { sizeOf } from './size.js'
 
 /** Includes waiting for earlier captures. Shorter than fetch's 5 minute limit. */
