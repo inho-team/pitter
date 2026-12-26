@@ -2,6 +2,7 @@ use super::*;
 
 impl Canvas<'_> {
     /// Draws the figure layer with the rotation turn, short hair or not, and the amount of smile.
+    #[expect(clippy::too_many_lines, reason = "Portrait layers depend on the same face geometry and paint order")]
     pub fn portrait(&mut self, turn: f32, short: bool, smile: f32) {
         let Palette {
             sky,

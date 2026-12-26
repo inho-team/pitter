@@ -204,6 +204,7 @@ impl OverlayLayer {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "Overlay variants share the same frame transform and paint order")]
 fn draw_item(
     r: &Ready,
     it: &Item,

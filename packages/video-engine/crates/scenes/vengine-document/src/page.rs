@@ -4,6 +4,7 @@ use super::*;
 
 impl DocumentScene {
     /// Draws the prepared document r onto pm for the current time in ctx and records the text areas in log.
+    #[expect(clippy::too_many_lines, reason = "Page layout and painting share measured paragraph positions")]
     pub(super) fn draw_page(r: &Ready, pm: &mut Pixmap, ctx: &DrawCtx, log: &mut Vec<TextBox>) {
         let d = r.desk;
         let t = ctx.t;

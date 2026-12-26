@@ -28,6 +28,7 @@ impl Canvas<'_> {
     }
 
     /// Adds the face map features to the underdrawing source, foreground matte, material regions and normals, and colors the facial features for each style.
+    #[expect(clippy::too_many_lines, reason = "Face illustration layers share landmarks and compositing order")]
     pub fn illustrate_face(
         &mut self,
         source: &Pixmap,

@@ -241,6 +241,7 @@ impl Canvas<'_> {
     }
 
     /// Draws the scenery layer for the sun position.
+    #[expect(clippy::too_many_lines, reason = "Landscape layers depend on the order of seeded brush strokes")]
     pub fn landscape(&mut self, sun: f32) {
         let Palette {
             sky,

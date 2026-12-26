@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::path::Path;
 
 use vengine_core::{Episode, TimeRef, Timeline, narration_track, read_mono48, write_srt};

@@ -194,6 +194,7 @@ fn convert() -> Mat4 {
 }
 impl Rig {
     /// Reads the animation of source with the options opts, within the mesh allowance limit. With node, uses only the meshes of that node and below.
+    #[expect(clippy::too_many_lines, reason = "Rig loading resolves mesh and animation indices against the same nodes")]
     pub fn load(
         source: &mut crate::glb::Source,
         opts: &Settings,

@@ -62,6 +62,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Ok(())
     };
+    paint_portrait(&mut draw)?;
+    let grade: Grade = serde_json::from_str(r#"{"grain":13,"vignette":0.13}"#)?;
+    grade.apply_screen(&mut canvas, 0);
+    canvas.save_png(
+        std::env::args()
+            .nth(1)
+            .ok_or("a PNG path to save to is required")?,
+    )?;
+    Ok(())
+}
+
+type DrawResult = Result<(), Box<dyn std::error::Error>>;
+
+fn paint_collar_ribs(
+    draw: &mut impl FnMut(&str, &str, PaintMode) -> DrawResult,
+    sea: &str,
+) -> DrawResult {
+    for rib_index in 0..14 {
+        let fraction = rib_index as f32 / 13.;
+        let x = 214. + 107. * fraction;
+        let y = 353. + 48. * fraction - 68. * fraction * fraction;
+        draw(
+            sea,
+            &format!(
+                "M {x} {y} L {} {}",
+                x - 16. + 38. * fraction,
+                y + 29. - 11. * fraction
+            ),
+            PaintMode::Stroke(1.8),
+        )?
+    }
+    Ok(())
+}
+
+fn paint_portrait(draw: &mut impl FnMut(&str, &str, PaintMode) -> DrawResult) -> DrawResult {
     macro_rules! paint_shape {
         ($color:expr,$commands:expr) => {
             draw($color, $commands, PaintMode::Fill)?
@@ -210,20 +245,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sea,
         "M 59 579 Q 62 429 181 387 L 199 408 Q 92 427 59 579 M 370 370 Q 453 396 466 460 Q 436 408 370 402 L 313 429 Z"
     );
-    for rib_index in 0..14 {
-        let fraction = rib_index as f32 / 13.;
-        let x = 214. + 107. * fraction;
-        let y = 353. + 48. * fraction - 68. * fraction * fraction;
-        draw(
-            sea,
-            &format!(
-                "M {x} {y} L {} {}",
-                x - 16. + 38. * fraction,
-                y + 29. - 11. * fraction
-            ),
-            PaintMode::Stroke(1.8),
-        )?
-    }
+    paint_collar_ribs(draw, sea)?;
 
     paint_shape!(
         cream,
@@ -275,12 +297,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PaintMode::Stroke(1.8),
         )?
     }
-    let grade: Grade = serde_json::from_str(r#"{"grain":13,"vignette":0.13}"#)?;
-    grade.apply_screen(&mut canvas, 0);
-    canvas.save_png(
-        std::env::args()
-            .nth(1)
-            .ok_or("a PNG path to save to is required")?,
-    )?;
     Ok(())
 }

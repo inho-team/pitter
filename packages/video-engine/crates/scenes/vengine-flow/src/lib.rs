@@ -205,6 +205,7 @@ fn round_badge(path: &std::path::Path, d: u32) -> std::result::Result<Pixmap, St
 
 impl SceneRenderer for FlowScene {
     /// Prepares the scene from the output format and timeline in ctx.
+    #[expect(clippy::too_many_lines, reason = "Flow layout resolves nodes and dependent edges together")]
     fn prepare(&mut self, ctx: &PrepareCtx) -> Result<()> {
         let who = self.who();
         let body = check(&self.scene.body)
@@ -424,6 +425,7 @@ impl SceneRenderer for FlowScene {
     }
 
     /// Draws the current frame of ctx onto pm and adds the text areas to review to log.
+    #[expect(clippy::too_many_lines, reason = "Flow layers share frame timing and text logging order")]
     fn draw_logged(&self, pm: &mut Pixmap, ctx: &DrawCtx, log: &mut Vec<TextBox>) {
         let Some(rd) = &self.ready else { return };
         let bg = rd.bg;

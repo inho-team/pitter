@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::path::Path;
 
 use vengine_core::audio::{Mixer, build_mix};

@@ -30,6 +30,7 @@ pub(super) struct ItemCtx<'a> {
 
 impl ItemCtx<'_> {
     /// Makes items from the data data in order.
+    #[expect(clippy::too_many_lines, reason = "Chart items share measured labels and ordered reveal times")]
     pub(super) fn items(&self, data: &[Datum]) -> Result<Vec<Item>> {
         let &Self {
             who,
