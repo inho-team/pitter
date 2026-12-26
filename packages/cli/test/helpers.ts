@@ -99,6 +99,7 @@ export const terminal: CliTerminal = {
   workspace: 'root',
   title: 'dev server',
   made: true,
+  resumable: false,
   agent: false,
 }
 export const output: CliTerminalRead = {
@@ -322,12 +323,18 @@ export function replyFor(url: string, hasBody = false): unknown {
   if (pathname.endsWith('/worktrees/current')) return { worktree }
   if (pathname.endsWith('/worktrees')) return { hosts: [report], worktrees: [worktree] }
   if (pathname.endsWith('/messages') || (pathname.endsWith('/sessions') && hasBody)) return { sent }
-  if (pathname.endsWith('/wait')) return { wait: { ...asked, status: 'done', outcome: 'success', shared: false } }
+  if (pathname.endsWith('/wait')) return waitReply(pathname)
   if (pathname.endsWith('/entries'))
     return { read: { hostId: 'h1', host: 'mac', sessionId: 's1', kind: 'chat', entries: [], limited: false } }
   if (pathname.includes('/sessions')) return { hosts: [report], sessions: [session], self: null }
   return pathname.endsWith('/tickets') && !hasBody ? { tickets: [ticket] } : { ticket }
 }
+function waitReply(pathname: string) {
+  if (/\/terminals\/[^/]+\/wait$/.test(pathname))
+    return { matched: true, output: 'Ready', waitedMs: 10, timedOut: false }
+  return { wait: { ...asked, status: 'done', outcome: 'success', shared: false } }
+}
+
 export type Call = { method: string; url: string; auth: string | null; body: unknown }
 
 /** Runs commands with a temporary data folder and a fake server. If reply is an error, fetch throws it. */

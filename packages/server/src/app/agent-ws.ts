@@ -17,6 +17,7 @@ import { withCalls } from './calls.js'
 import { sendWithFiles, startSession } from '../agents/agent-files.js'
 
 export type AgentWsOptions = {
+  terminals?: import('../terminals/terminals.js').Terminals
   pickWrites: Map<string, Promise<void>>
   rememberCodex(): boolean
   hosts: HostsService
@@ -115,6 +116,8 @@ async function resumeTerminal(
   const command = resumeCommand(summary.agent, provider.id, a.type === 'agent.forkTerminal')
   if (!command) throw new Error(`agent.terminal: ${summary.agent} cannot be continued in a terminal`)
   const { handle } = await opts.deps.createTerminal(conn, summary.worktreeId, summary.agent, command)
+  if (a.type === 'agent.terminal')
+    opts.terminals?.resume.remember(a.hostId, handle, summary.worktreeId, summary.agent, provider.id)
   send({ v: 1, type: 'agent.terminalOpened', reqId: a.reqId, hostId: a.hostId, terminalId: handle })
   return
 }

@@ -203,6 +203,8 @@ function queue(ctx: MockContext, m: ClientMessage) {
     ctx.emit({ v: 1, type: 'agent.done', reqId: m.reqId })
 }
 function commands(ctx: MockContext, m: ClientMessage) {
+  if (m.type === 'terminal.resume')
+    return ctx.emit({ v: 1, type: 'terminal.resumeResult', reqId: m.reqId, available: false })
   if (m.type === 'terminal.quick') {
     const commands = ctx.quickByHost.get(m.hostId) ?? []
     if (m.add) commands.push({ ...m.add, id: crypto.randomUUID() })

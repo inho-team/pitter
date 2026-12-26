@@ -1,4 +1,4 @@
-import { AgentState, WindowsShell, PosixProfile, WslDistro, ShellPath } from '@pitter/protocol'
+import { ResumeArgv, AgentState, WindowsShell, PosixProfile, WslDistro, ShellPath } from '@pitter/protocol'
 import * as z from 'zod'
 
 /** The local port the daemon opens. `tailscale serve` exposes the same port on the tailnet. */
@@ -26,6 +26,7 @@ export const Session = z.object({
   alive: z.boolean(),
   exitCode: z.number().optional(),
   gap: z.boolean(),
+  resume: ResumeArgv.optional().catch(undefined),
   /** Even if a later version sends an unknown state, the terminal keeps working. */
   agent: AgentState.optional().catch(undefined),
 })
@@ -49,6 +50,7 @@ export const ToDaemon = z.discriminatedUnion('type', [
     wslDistro: WslDistro.optional(),
     windowsShell: WindowsShell.optional(),
     type: z.literal('create'),
+    command: ResumeArgv.optional(),
     reqId,
     cwd: z.string().min(1).max(4096),
     worktreeId: z.string().max(4096).optional(),

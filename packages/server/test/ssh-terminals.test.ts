@@ -1,4 +1,5 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { TerminalRelay } from '../src/terminals/terminal-relay.js'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -68,8 +69,8 @@ function api(call: Call) {
   }
 }
 
-async function setup() {
-  const t = await start('ok', undefined, { secrets: box })
+async function setup(dataDir?: string) {
+  const t = await start('ok', undefined, { secrets: box, ...(dataDir ? { dataDir } : {}) })
   const mac = api(async (path, method = 'GET', body) => {
     const r = await t.local(`/api/v1${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
     return { status: r.status, body: await r.json() }
@@ -244,6 +245,48 @@ describe('screen', () => {
     phone.ws.close()
   })
 
+  test('a CLI token cannot unlock a production shell by ID', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'wait-lock-'))
+    const { t, mac, opened } = await setup(dataDir)
+    const s = await sshd()
+    const { id } = await mac.create(s, { production: true })
+    const ref = at(await opened(id))
+    const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8'))
+    const response = await t.local('/cli/v1/terminals/' + encodeURIComponent(ref.terminalId) + '/wait', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token },
+      body: JSON.stringify({ pattern: 'ready', screen: true, timeout: 1 }),
+    })
+    expect(response.status).toBe(403)
+  })
+
+  test('CLI observes SSH output and exit without replacing the attached screen', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'wait-ssh-'))
+    const { t, mac, opened } = await setup(dataDir)
+    const s = await sshd()
+    const { id } = await mac.create(s)
+    const ref = at(await opened(id))
+    const view = await screen(t.server.url)
+    view.send({ type: 'terminal.attach', reqId: 'a', ...ref, cols: 100, rows: 30 })
+    await until(() => expect(text(view)).toContain('ready'))
+    const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8'))
+    const attach = vi.spyOn(TerminalRelay.prototype, 'attach')
+    onTestFinished(() => {
+      attach.mockRestore()
+    })
+    const result = t.local('/cli/v1/terminals/' + encodeURIComponent(ref.terminalId) + '/wait', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token },
+      body: JSON.stringify({ host: ref.hostId, pattern: 'echo:Ready', ended: true, timeout: 4 }),
+    })
+    await until(() => expect(attach).toHaveBeenCalledOnce())
+    view.send({ type: 'terminal.input', ...ref, data: 'Ready\r' })
+    await until(() => expect(text(view)).toContain('echo:Ready'))
+    view.send({ type: 'terminal.input', ...ref, data: 'exit 3\r' })
+    expect(await (await result).json()).toMatchObject({ matched: true, exitCode: 3, output: 'echo:Ready\r' })
+    view.ws.close()
+  })
+
   test('reports end when the shell ends and ssh_lost when the connection drops, and removes it from the list', async () => {
     const { t, mac, opened } = await setup()
     const s = await sshd()
@@ -256,7 +299,7 @@ describe('screen', () => {
       return x
     }
     view.send({ type: 'terminal.input', ...(await attach()), data: 'exit 3\r' })
-    await until(() => expect(view.ofType('terminal.ended').at(-1)?.reason).toBe('end'))
+    await until(() => expect(view.ofType('terminal.ended').at(-1)).toMatchObject({ reason: 'end', exitCode: 3 }))
     const lost = await attach()
     s.drop()
     await until(() => expect(view.ofType('terminal.ended').at(-1)).toMatchObject({ ...lost, reason: 'ssh_lost' }))

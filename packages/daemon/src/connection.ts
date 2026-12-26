@@ -81,7 +81,7 @@ export class Connection {
     switch (m.type) {
       case 'create': {
         const { cwd, worktreeId, cols, rows } = m
-        const opts = { cwd, worktreeId, cols, rows }
+        const opts = { cwd, worktreeId, cols, rows, ...(m.command ? { command: m.command } : {}) }
         const shell = launchProfile(m, this.profiles, this.unix, this.shell)
         return await this.manager.create({ ...opts, ...(shell ? { shell } : {}) })
       }
@@ -121,7 +121,11 @@ export class Connection {
           else this.send({ type: 'data', id, data })
         },
         resize: (cols, rows) => send({ type: 'resized', id, cols, rows }),
-        exit: (code) => send({ type: 'exit', id, ...(code === undefined ? {} : { exitCode: code }) }),
+        exit: (code) => {
+          const sessions = this.manager.list()
+          if (sessions.some((s) => s.id === id && s.resume)) send({ type: 'sessions', sessions })
+          send({ type: 'exit', id, ...(code === undefined ? {} : { exitCode: code }) })
+        },
       })
     } catch {
       // Do not leave a blank screen. Opening it again attaches anew.

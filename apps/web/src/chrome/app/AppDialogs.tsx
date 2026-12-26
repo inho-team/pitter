@@ -7,7 +7,9 @@ import { TicketDialog } from '../../ticket/TicketDialog.js'
 import { type AppModel } from './model.js'
 import { lazyPanel } from '../../lazy-panel.js'
 
-const WorkflowEditor = lazyPanel(() => import('../../workflow/WorkflowEditor.js').then((m) => m.WorkflowEditor))
+const ConnectedWorkflowEditor = lazyPanel(() =>
+  import('../../workflow/ConnectedWorkflowEditor.js').then((m) => m.ConnectedWorkflowEditor),
+)
 
 export function AppDialogs({ model }: { model: AppModel }) {
   const {
@@ -123,25 +125,18 @@ function FlowDialog({ model }: { model: AppModel }) {
     <>
       {' '}
       {flow && (
-        <WorkflowEditor
+        <ConnectedWorkflowEditor
+          store={store}
+          agents={model.agents}
+          open={model.roomProps.openSession}
           key={flow.id}
           workflow={flow}
           spaces={spaces}
           request={editRequest?.id === flow.id ? editRequest.text : ''}
-          propose={store.client.channels.draft}
           processes={workflows}
-          onSelectProcess={store.selectProcess}
-          onCreateProcess={(input) => store.addProcess(flow.scope, flow.ownerId, input)}
-          onRemoveProcess={() => store.removeProcess(flow.id)}
           runs={runs}
           teams={teams}
           members={members}
-          onSave={(input) => store.saveWorkflow(flow.id, input)}
-          onOn={(on) => store.setWorkflowOn(flow.id, on)}
-          onRun={() => store.runWorkflow(flow.id)}
-          onDecide={store.decideRun}
-          onCancelRun={store.cancelRun}
-          onOwner={(scope, id) => void store.openWorkflow(scope, id).catch(() => {})}
           onClose={() => {
             setEditRequest(undefined)
             store.closeWorkflow()

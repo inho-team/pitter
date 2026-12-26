@@ -1,0 +1,64 @@
+import { CreateReview, ReviewChecksRequest } from '@pitter/protocol'
+import { Hono } from 'hono'
+import * as z from 'zod'
+import { sameToken, toApiError } from '../shared/http.js'
+import { createCliRoutes, type CliServices } from '../cli/cli-access.js'
+import { ReviewService } from '../git/reviews.js'
+import type { ReviewDeps } from '../git/review-routes.js'
+import type { WorktreeService } from '../git/worktree-service.js'
+import { sweep, Sweep } from './cli-sweep.js'
+
+const place = z.object({ host: z.string().min(1), worktree: z.string().min(1) })
+const create = z.strictObject({ host: z.string(), head: z.string().min(1), input: CreateReview })
+const checks = z.strictObject({ host: z.string(), input: ReviewChecksRequest, wait: z.boolean() })
+
+export function localCli(cli: CliServices, token: string, { hosts, deps }: ReviewDeps, worktrees: WorktreeService) {
+  const app = new Hono()
+  const reviews = new ReviewService(hosts, deps)
+  app.use('/git/*', async (c, next) => {
+    const header = c.req.header('authorization')
+    if (!header?.startsWith('Bearer ') || !sameToken(header.slice(7), token))
+      return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
+    await next()
+  })
+  app.onError((e, c) => {
+    if (e instanceof z.ZodError) return c.json({ code: 'bad_request', message: 'Invalid Git request.' }, 400)
+    const { status, body } = toApiError(e)
+    return c.json(body, status)
+  })
+  app.post('/git/sweep', async (c) => c.json(await sweep(hosts, worktrees, Sweep.parse(await c.req.json()))))
+  app.post('/git/status', async (c) => {
+    const a = place.parse(await c.req.json())
+    return c.json(await reviews.status(a.host, a.worktree, true))
+  })
+  app.post('/git/review', async (c) => {
+    const a = create.parse(await c.req.json())
+    return c.json(await reviews.create(a.host, a.input, a.head))
+  })
+  app.post('/git/checks', async (c) => {
+    const a = checks.parse(await c.req.json())
+    if (a.wait)
+      await new Promise<void>((resolve) => {
+        const signal = c.req.raw.signal
+        const done = () => {
+          clearTimeout(timer)
+          hosts.off('tree', changed)
+          signal.removeEventListener('abort', done)
+          resolve()
+        }
+        const changed = (id: string) => {
+          if (id === a.host) done()
+        }
+        const timer = setTimeout(done, 30000)
+        hosts.on('tree', changed)
+        signal.addEventListener('abort', done, { once: true })
+        if (signal.aborted) done()
+      })
+    return c.json({ checks: await reviews.checks(a.host, a.input, true) })
+  })
+  app.route(
+    '/',
+    createCliRoutes(cli, (t) => (sameToken(t, token) ? cli.lookup.local() : undefined)),
+  )
+  return app
+}

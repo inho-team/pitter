@@ -45,6 +45,11 @@ beforeEach(async () => {
     closeAgentSession: mark('end', undefined),
     createTerminalOnce: mark('terminal', { handle: 'made' }),
     readTerminal: mark('read', { lines: [], limited: false, screenUnavailable: false }),
+    openTerminalStream: async (_conn, _id, _opts, sink) => {
+      touched.push('wait')
+      sink.onEnd({ reason: 'end' })
+      return { close: () => undefined }
+    },
     sendToTerminal: mark('input', undefined),
     closeTerminalChecked: mark('close', true),
     terminalOccupant: async () => 'none',
@@ -162,6 +167,7 @@ const OWN = (n: string): [string, readonly [string, string, object?], string][] 
   ['close a chat', ['POST', `/sessions/s-${n}/close`, { from: { here }, stop: true }], 'end'],
   ['create a terminal', create(n), 'terminal'],
   ['read a terminal', ['GET', `/terminals/t-${n}/output?limit=5`], 'read'],
+  ['wait for a terminal', ['POST', `/terminals/t-${n}/wait`, { ended: true }], 'wait'],
   ['type into a terminal', ['POST', `/terminals/t-${n}/input`, keys], 'input'],
   ['close a terminal', ['POST', `/terminals/t-${n}/close`, {}], 'close'],
 ]

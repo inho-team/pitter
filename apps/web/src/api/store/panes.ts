@@ -104,6 +104,24 @@ export function panesActions(ctx: StoreContext) {
   }
 }
 
+async function resumeRequest(ctx: StoreContext, { hostId, terminalId }: Pane, action: 'check' | 'start') {
+  if (ctx.state.disconnected) throw new Error('연결이 끊어졌습니다.')
+  const reqId = newId('req')
+  const result = ctx.request(reqId)
+  const timer = setTimeout(
+    () => ctx.pendingAgent.get(reqId)?.reject(new Error('터미널 응답을 받지 못했습니다.')),
+    30000,
+  )
+  try {
+    ctx.client.send({ v: 1, type: 'terminal.resume', hostId, terminalId, action, reqId })
+    const m = await result
+    if (m.type !== 'terminal.resumeResult') throw new Error('터미널 응답을 받지 못했습니다.')
+    return m
+  } finally {
+    clearTimeout(timer)
+    ctx.pendingAgent.delete(reqId)
+  }
+}
 function paneCommands(ctx: StoreContext) {
   return {
     quickCommands: async (
@@ -213,10 +231,11 @@ function paneCommands(ctx: StoreContext) {
       ctx.sessions.get(paneKey(pane))?.dispose()
       ctx.set({ tabs: ctx.state.tabs.map((t) => (t === tab ? withoutPane(tab, pane) : t)) })
     },
+    canResumePane: async (pane: Pane) => (await resumeRequest(ctx, pane, 'check')).available,
     /** 끝난 터미널 자리에 같은 워크트리(SSH면 같은 서버)의 새 터미널을 연다. */
-    restartPane: async (pane: Pane) => {
+    restartPane: async (pane: Pane, resume = false) => {
       const { hostId } = pane
-      const made = await ctx.createLike(pane)
+      const made = resume ? (await resumeRequest(ctx, pane, 'start')).made : await ctx.createLike(pane)
       if (!made) {
         if (isSshHost(hostId)) return
         throw new Error('이 터미널의 워크트리를 찾지 못했습니다.')

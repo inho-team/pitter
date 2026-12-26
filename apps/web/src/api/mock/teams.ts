@@ -121,7 +121,9 @@ export function mockWorkflows(members: Member[]): WorkflowsSnapshot {
     updatedAt: now,
     ...workflowTemplate('member', 'routine', people(['m1', 'm6'])),
   }
-  const run = (over: Partial<WorkflowRun> & Pick<WorkflowRun, 'id' | 'workflowId' | 'number'>): WorkflowRun => ({
+  const run = (
+    over: Partial<Exclude<WorkflowRun, { kind: 'dag' }>> & Pick<WorkflowRun, 'id' | 'workflowId' | 'number'>,
+  ): WorkflowRun => ({
     trigger: 'PIT-40 · status',
     ticketId: 'k40',
     status: 'done',

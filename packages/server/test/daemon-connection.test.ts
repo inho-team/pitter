@@ -129,7 +129,10 @@ test('reports a finished or missing terminal as ended', async () => {
   conn.open('s1', dead)
   conn.open('missing', none)
   await until(() => expect(none.got).toEqual([{ end: { reason: 'end' } }]))
-  expect(dead.got).toEqual([{ snapshot: expect.objectContaining({ gap: true }) }, { end: { reason: 'end' } }])
+  expect(dead.got).toEqual([
+    { snapshot: expect.objectContaining({ gap: true }) },
+    { end: { reason: 'end', exitCode: 0 } },
+  ])
 })
 
 test('does not pass over an unknown message silently', async () => {

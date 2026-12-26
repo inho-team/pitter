@@ -103,3 +103,18 @@ test('reports an error when the request fails, and nothing when the usage is wro
   expect(await run([...taskWait, '--timeout', '9999'], wrong.io)).toBe(2)
   expect(wrong.err()).not.toContain('\x1b')
 })
+
+test('report signs only supported session IDs on a daemon tty without network requests', async () => {
+  const r = rig({ tty: true, now: () => 123 })
+  r.io.env.PITTER_RESUME_KEY = 'a'.repeat(64)
+  expect(await run(['terminal', 'report', 'codex', 'abc'], r.io)).toBe(0)
+  expect(r.err()).toMatch(/^.\]7577;[0-9a-f]{64};\[123,\["codex","resume","abc"\]\].$/)
+  expect(r.out()).toBe('')
+  expect(r.calls).toHaveLength(0)
+  for (const id of ['--last', 'a;b', 'ok\n', 'x'.repeat(201)]) {
+    const bad = rig({ tty: true })
+    bad.io.env.PITTER_RESUME_KEY = 'a'.repeat(64)
+    expect(await run(['terminal', 'report', 'claude', id], bad.io)).toBe(2)
+    expect(bad.err()).not.toContain(']7577;')
+  }
+})

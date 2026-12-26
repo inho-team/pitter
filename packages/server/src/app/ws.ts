@@ -263,15 +263,10 @@ export function createWsHandler(opts: WsOptions) {
           send({ v: 1, type: 'terminal.conversation', reqId, hostId, terminalId, conversation })
           return
         }
-        case 'terminal.quick': {
-          const { hostId, reqId, add, change } = m
-          if (add && change) throw new Error('Only one command can be changed at a time.')
-          const conn = opts.hosts.connection(hostId)
-          const commands = await opts.deps.quickCommands(conn, add, change)
-          if (opts.hosts.connection(hostId) !== conn) throw new Error('The connection changed.')
-          send({ v: 1, type: 'terminal.quickResult', hostId, reqId, commands })
-          return
-        }
+        case 'terminal.resume':
+          return send(await opts.terminals.resume.handle(m))
+        case 'terminal.quick':
+          return quick(opts, m, send)
         case 'terminal.buffer': {
           const { hostId, terminalId, reqId, action } = m
           if (isPitterTerminal(terminalId) || !opts.relay.attached(viewer, hostId, terminalId))
@@ -427,4 +422,17 @@ export function createWsHandler(opts: WsOptions) {
       wss.close()
     },
   }
+}
+
+async function quick(
+  opts: WsOptions,
+  m: Extract<ClientMessage, { type: 'terminal.quick' }>,
+  send: (m: ServerMessage) => void,
+) {
+  const { hostId, reqId, add, change } = m
+  if (add && change) throw new Error('Only one command can be changed at a time.')
+  const conn = opts.hosts.connection(hostId)
+  const commands = await opts.deps.quickCommands(conn, add, change)
+  if (opts.hosts.connection(hostId) !== conn) throw new Error('The connection changed.')
+  send({ v: 1, type: 'terminal.quickResult', hostId, reqId, commands })
 }

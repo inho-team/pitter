@@ -104,7 +104,7 @@ const wf: Workflow = {
   edges: [],
   updatedAt: 1,
 }
-const run = (over: Partial<WorkflowRun>): WorkflowRun => ({
+const run = (over: Partial<Exclude<WorkflowRun, { kind: 'dag' }>>): WorkflowRun => ({
   id: 'r1',
   workflowId: 'w1',
   number: 1,

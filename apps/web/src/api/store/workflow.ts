@@ -1,8 +1,24 @@
-import { type WorkflowInput, type WorkflowScope, type VideoJob, type VideoJobCreate } from '@pitter/protocol'
+import {
+  type DagAction,
+  type WorkflowInput,
+  type WorkflowScope,
+  type VideoJob,
+  type VideoJobCreate,
+} from '@pitter/protocol'
 import type { StoreContext } from './context.js'
 
 export function workflowActions(ctx: StoreContext) {
+  const { dag } = ctx.client.workflows
   return {
+    dag: dag
+      ? {
+          plan: async (id: string, brief: string) => {
+            const snap = await ctx.flowsCall(dag.plan(id, brief))
+            return snap.runs.findLast((r) => r.workflowId === id && r.kind === 'dag')?.id
+          },
+          act: (id: string, action: DagAction) => ctx.flowsCall(dag.act(id, action)),
+        }
+      : undefined,
     ensureWorkflow: async (scope: WorkflowScope, ownerId: string): Promise<string | undefined> => {
       const snap = await ctx.flowsCall(ctx.client.workflows.ensure(scope, ownerId))
       return snap.workflows.find((w) => !w.process && w.scope === scope && w.ownerId === ownerId)?.id
@@ -12,7 +28,8 @@ export function workflowActions(ctx: StoreContext) {
       const id = await ctx.actions().ensureWorkflow(scope, ownerId)
       if (id) ctx.set({ editor: { workflowId: id } })
     },
-    selectProcess: (workflowId: string) => ctx.set({ editor: { workflowId } }),
+    selectProcess: (workflowId: string, runId?: string) =>
+      ctx.set({ editor: { workflowId, ...(runId ? { runId } : {}) } }),
     addProcess: async (scope: WorkflowScope, ownerId: string, input: WorkflowInput) => {
       const snap = await ctx.flowsCall(ctx.client.workflows.ensure(scope, ownerId, input))
       const wf = snap.workflows.at(-1)

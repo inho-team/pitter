@@ -12,6 +12,7 @@ export const terminal = {
   'term.copyLink': '링크 복사',
   'term.exited': '터미널이 끝났어요',
   'term.exitedDetail': '더 이상 실행 중이 아니에요. 마지막 출력은 그대로 볼 수 있어요.',
+  'term.resume': '이어서 다시 시작',
   'term.restart': '다시 시작',
   'term.removedHidden': '터미널 인용문에서 숨은 문자 {count}개를 제거했습니다.',
   'term.newAgent': '새 에이전트',

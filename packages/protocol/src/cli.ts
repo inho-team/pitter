@@ -1,3 +1,4 @@
+import { PROGRAM_STATES } from './program-status.js'
 import { oneLine } from './cli-input.js'
 import * as z from 'zod'
 import { HostSummary } from './hosts.js'
@@ -266,6 +267,7 @@ export const CliTerminal = z.object({
   title: z.string().nullable(),
   /** Created with pitter terminal create. Only such terminals can be typed into and closed. */
   made: z.boolean(),
+  resumable: z.boolean().default(false),
   /** Whether an agent is running. null if it could not be checked. */
   agent: z.boolean().nullable(),
 })
@@ -292,12 +294,15 @@ export const CliTerminalMade = z.object({
 })
 export type CliTerminalMade = z.infer<typeof CliTerminalMade>
 
+export const CLI_TERMINAL_DRAFT_MS = 60_000
+
 /** Text with Enter, or a single Ctrl+C. */
 export const CliTerminalSend = z
   .object({
     text: oneLine(10_000).optional(),
     enter: z.boolean(),
     interrupt: z.boolean(),
+    wait: z.boolean().optional(),
     host: z.string().min(1).optional(),
   })
   .strict()
@@ -316,6 +321,41 @@ export const CliTerminalRead = z.object({
   screenUnavailable: z.boolean(),
 })
 export type CliTerminalRead = z.infer<typeof CliTerminalRead>
+
+export const CLI_TERMINAL_WAIT_MAX = 3600
+export const CliTerminalWait = z
+  .strictObject({
+    host: z.string().min(1).optional(),
+    pattern: z.string().min(1).max(4096).optional(),
+    regex: z.boolean().default(false),
+    screen: z.boolean().default(false),
+    ended: z.boolean().default(false),
+    state: z.enum(PROGRAM_STATES).optional(),
+    timeout: z.int().positive().max(CLI_TERMINAL_WAIT_MAX).default(120),
+  })
+  .refine((q) => q.pattern || q.ended || q.state, 'Specify --for, --ended or --state.')
+  .refine((q) => q.pattern || (!q.regex && !q.screen), '--regex and --screen require --for.')
+  .refine((q) => {
+    if (!q.regex || !q.pattern) return true
+    try {
+      new RegExp(q.pattern, 'u')
+      return true
+    } catch {
+      return false
+    }
+  }, 'Invalid regular expression.')
+export type CliTerminalWait = z.infer<typeof CliTerminalWait>
+
+export const CliTerminalWaitResult = z.object({
+  matched: z.boolean(),
+  pattern: z.string().optional(),
+  output: z.string(),
+  exitCode: z.int().optional(),
+  state: z.enum(PROGRAM_STATES).optional(),
+  waitedMs: z.int().nonnegative(),
+  timedOut: z.boolean(),
+})
+export type CliTerminalWaitResult = z.infer<typeof CliTerminalWaitResult>
 
 /** stopped: orca confirmed that the program inside ended too. */
 export const CliTerminalClosed = z.object({

@@ -1,0 +1,71 @@
+import { EventEmitter } from 'node:events'
+import { test, expect } from 'vitest'
+import { localCli } from '../src/app/cli-git.js'
+import type { CliServices } from '../src/cli/cli-access.js'
+import type { ReviewDeps } from '../src/git/review-routes.js'
+import type { WorktreeService } from '../src/git/worktree-service.js'
+import { fakeOrca } from './fake-orca.js'
+
+function fixture() {
+  const fake = fakeOrca()
+  const head = 'a'.repeat(40)
+  fake.deps.git.status = async () => ({
+    head,
+    branch: 'fix',
+    changes: [],
+    hasUpstream: false,
+    ahead: 0,
+    behind: 0,
+    operation: 'unknown',
+  })
+  const hosts = Object.assign(new EventEmitter(), { repoOf: async () => ({ id: 'r' }), connection: () => ({}) })
+  const cli = { lookup: { local: () => ({ local: true }), hosts: () => [] } } as unknown as CliServices
+  const app = localCli(cli, 'local', { hosts, deps: fake.deps } as unknown as ReviewDeps, {} as WorktreeService)
+  const post = (path: string, body: unknown, token = 'local') =>
+    app.request('/git/' + path, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  const input = {
+    worktree: 'w',
+    branch: 'fix',
+    repo: { owner: 'me', repo: 'app' },
+    base: 'main',
+    title: 'Fix',
+    body: 'test',
+    push: true,
+    draft: false,
+  }
+  return { app, post, head, input, hosts, calls: fake.agentCalls }
+}
+test('only the local CLI token can reach Git actions and normal CLI requests still work', async () => {
+  const f = fixture()
+  for (const path of ['review', 'checks', 'status', 'sweep'])
+    expect((await f.post(path, {}, 'remote')).status).toBe(401)
+  expect((await f.app.request('/hosts', { headers: { authorization: 'Bearer local' } })).status).toBe(200)
+  expect((await f.app.request('/hosts')).status).toBe(401)
+  expect(f.calls).toEqual([])
+})
+test('the verified head is checked before a push or creation', async () => {
+  const f = fixture()
+  const request = { host: 'h', input: f.input, head: f.head }
+  expect(await (await f.post('review', { ...request, head: 'other' })).json()).toMatchObject({
+    state: 'failed',
+    reason: 'changed',
+  })
+  expect(f.calls).toEqual([])
+  expect(await (await f.post('review', request)).json()).toMatchObject({ state: 'created' })
+  expect(f.calls.map((c) => c.method)).toEqual(['git.act', 'review.create'])
+})
+test('check waits wake on host changes and detach listeners', async () => {
+  const f = fixture()
+  const waiting = f.post('checks', { host: 'h', input: { worktree: 'w', number: 1, head: f.head }, wait: true })
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(f.hosts.listenerCount('tree')).toBe(1)
+  f.hosts.emit('tree', 'other')
+  expect(f.calls).toEqual([])
+  f.hosts.emit('tree', 'h')
+  expect(await (await waiting).json()).toEqual({ checks: [] })
+  expect(f.hosts.listenerCount('tree')).toBe(0)
+})
