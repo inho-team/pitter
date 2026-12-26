@@ -1,0 +1,144 @@
+import { roomAt } from '../rooms.js'
+import type { RoomReader } from '../RoomText.js'
+import { ChatFiles } from '../../agent/ChatFiles.js'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { type WorktreeRef } from '../../api/store.js'
+import { tabTarget } from '../panel-routing.js'
+import { type HeaderModel } from './useHeader.js'
+
+export function useRoomState(model: HeaderModel) {
+  const {
+    store,
+    t,
+    hosts,
+    activeTabId,
+    selected,
+    setLeftTab,
+    rooms,
+    setOverview,
+    setFilter,
+    setCtx,
+    closeDrawer,
+    showPanel,
+    selectTarget,
+    spaces,
+    allSessions,
+    teams,
+    members,
+    bot,
+    setBot,
+    setTeamAt,
+    workflows,
+    talking,
+    activeRoom,
+  } = model
+  // 같은 탭을 채널에서 다시 열어도 복귀 대상이 남지 않도록 이번 열기에만 묶는다.
+  const [fromWork, setFromWork] = useState<number>()
+  const openWorkChat = (at: { hostId: string; sessionId: string }) => {
+    const session = allSessions.find((s) => s.hostId === at.hostId && s.sessionId === at.sessionId)
+    selectTarget(session)
+    store.attachAgent(at.hostId, at.sessionId)
+    setFromWork(store.get().shows)
+  }
+  const openRoom = (id: string, fresh = false) => {
+    store.openRoom(id, fresh)
+    setFilter('')
+    closeDrawer()
+  }
+  // Bot settings are the same dialog whether opened from the list or from a face in a channel.
+  const editing = bot ?? rooms.dialog?.person
+  const setEditing = (id: string | undefined) => {
+    setBot(id)
+    rooms.edit(undefined)
+  }
+  const roomMenu = (id: string, x: number, y: number) => {
+    const place = (edge: 'right' | 'bottom') => () => {
+      setOverview(false)
+      store.placeRoom(id, store.get().groups.focused, edge)
+      closeDrawer()
+    }
+    setCtx({
+      x,
+      y,
+      items: [
+        { label: t('room.openTab'), run: () => openRoom(id, true) },
+        { label: t('room.openRight'), run: place('right') },
+        { label: t('room.openDown'), run: place('bottom') },
+      ],
+    })
+  }
+  // With channels available, open a tab for the first one instead of the first screen.
+  const firstRoom = talking ? rooms.data.rooms[0]?.id : undefined
+  useEffect(() => {
+    if (firstRoom) store.openRoom(firstRoom)
+  }, [firstRoom, store])
+  const [editRequest, setEditRequest] = useState<{ id: string; text: string }>()
+  const roomReader = useMemo<RoomReader>(
+    () => ({
+      files: (at, children) => (
+        <ChatFiles store={store} hostId={at.hostId} worktreeId={at.worktreeId}>
+          {children}
+        </ChatFiles>
+      ),
+      visual: (at, file, lang, signal) => store.client.visual(at.hostId, at.sessionId, file, lang, signal),
+    }),
+    [store],
+  )
+  const roomProps = {
+    reader: roomReader,
+    requestEdit: (id: string, text: string) => {
+      setEditRequest({ id, text })
+      store.selectProcess(id)
+    },
+    workflows,
+    openProcess: store.selectProcess,
+    openTeamFlow: (id: string) => void store.openWorkflow('team', id).catch(() => {}),
+    teams,
+    editTeam: setTeamAt,
+    skills: store.client.channels.skills,
+    tools: store.client.botTools,
+    rooms: roomAt(rooms, activeRoom?.roomId),
+    members,
+    spaces,
+    selected,
+    openRoom,
+    editMember: setEditing,
+    choose: ({ hostId, worktreeId }: WorktreeRef) => store.selectWorktree({ hostId, worktreeId }),
+    openSession: (s: WorktreeRef & { sessionId: string }) => {
+      selectTarget({ hostId: s.hostId, worktreeId: s.worktreeId })
+      store.attachAgent(s.hostId, s.sessionId)
+      setOverview(false)
+      closeDrawer()
+    },
+  }
+  useLayoutEffect(() => {
+    if (activeTabId) selectTarget(tabTarget(store.get(), activeTabId))
+  }, [activeTabId, store, selectTarget])
+  const openChannels = () => {
+    setLeftTab('spaces')
+    showPanel('left')
+  }
+  const remoteConnected = hosts.filter((h) => !h.isLocal && h.state === 'connected').length
+  const hasLocal = hosts.some((h) => h.isLocal)
+  const localName = t('host.thisMac')
+  const connectLocal = () => store.addLocalHost(localName).catch(store.notify)
+
+  return {
+    ...model,
+    fromWork,
+    openWorkChat,
+    openRoom,
+    editing,
+    setEditing,
+    roomMenu,
+    editRequest,
+    setEditRequest,
+    roomProps,
+    openChannels,
+    remoteConnected,
+    hasLocal,
+    localName,
+    connectLocal,
+  }
+}
+export type RoomStateModel = ReturnType<typeof useRoomState>

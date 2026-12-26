@@ -1,10 +1,4 @@
 [
-  { "key": "apps/desktop/src/browser-host.ts max-lines", "ceiling": 1833 },
-  { "key": "apps/desktop/src/browser-host.ts max-lines-per-function The function", "ceiling": 256 },
-  {
-    "key": "apps/desktop/src/browser-host.ts max-lines-per-function The function `createBrowserHost`",
-    "ceiling": 1638
-  },
   {
     "key": "apps/desktop/src/extensions/index.ts max-lines-per-function The function `createExtensions`",
     "ceiling": 219
@@ -72,13 +66,7 @@
     "key": "apps/web/e2e/terminal-views-cases.ts max-lines-per-function The function `registerTerminalViewsTests`",
     "ceiling": 492
   },
-  { "key": "apps/web/src/App.tsx complexity function", "ceiling": 115 },
-  { "key": "apps/web/src/App.tsx complexity function `App`", "ceiling": 177 },
-  { "key": "apps/web/src/App.tsx max-lines", "ceiling": 1800 },
-  { "key": "apps/web/src/App.tsx max-lines-per-function The function `App`", "ceiling": 1675 },
   { "key": "apps/web/src/agent/AgentItems.tsx complexity function `Item`", "ceiling": 30 },
-  { "key": "apps/web/src/agent/AgentPane.tsx complexity function `AgentPane`", "ceiling": 129 },
-  { "key": "apps/web/src/agent/AgentPane.tsx max-lines-per-function The function `AgentPane`", "ceiling": 459 },
   { "key": "apps/web/src/agent/Composer.tsx complexity function `Composer`", "ceiling": 54 },
   { "key": "apps/web/src/agent/Composer.tsx max-lines-per-function The function `Composer`", "ceiling": 411 },
   { "key": "apps/web/src/agent/ImageViewer.tsx max-lines-per-function The function `ImageViewer`", "ceiling": 475 },
@@ -263,9 +251,6 @@
   { "key": "apps/web/test/fake-client.ts max-lines", "ceiling": 1123 },
   { "key": "apps/web/test/fake-client.ts max-lines-per-function The function `fakeClient`", "ceiling": 962 },
   { "key": "apps/web/test/screen-pane.test.tsx max-lines", "ceiling": 694 },
-  { "key": "packages/browser/src/page.ts complexity private async method `perform1`", "ceiling": 31 },
-  { "key": "packages/browser/src/page.ts complexity private method `onEvent`", "ceiling": 24 },
-  { "key": "packages/browser/src/page.ts max-lines", "ceiling": 1048 },
   { "key": "packages/browser/src/tree.ts complexity function", "ceiling": 40 },
   { "key": "packages/cli/src/browser.ts complexity async function `browser`", "ceiling": 29 },
   { "key": "packages/cli/src/client.ts complexity async function `exchange`", "ceiling": 37 },
@@ -328,11 +313,6 @@
   },
   { "key": "packages/server/src/schedule/google-calendar.ts complexity function `parse`", "ceiling": 21 },
   { "key": "packages/server/src/tasks/task-watch.ts complexity private async method `rested`", "ceiling": 22 },
-  { "key": "packages/server/src/workflows/workflow-engine.ts complexity function", "ceiling": 29 },
-  { "key": "packages/server/src/workflows/workflow-engine.ts complexity private method `agent`", "ceiling": 52 },
-  { "key": "packages/server/src/workflows/workflow-engine.ts complexity private method `matches`", "ceiling": 24 },
-  { "key": "packages/server/src/workflows/workflow-engine.ts complexity private method `run`", "ceiling": 62 },
-  { "key": "packages/server/src/workflows/workflow-engine.ts max-lines", "ceiling": 903 },
   { "key": "packages/server/test/cli-tasks.test.ts max-lines", "ceiling": 805 },
   { "key": "packages/server/test/devices.test.ts max-lines", "ceiling": 999 },
   { "key": "packages/server/test/fake-orca.ts max-lines-per-function The function `fakeOrca`", "ceiling": 406 },

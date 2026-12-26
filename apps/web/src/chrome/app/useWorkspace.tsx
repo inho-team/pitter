@@ -1,0 +1,80 @@
+import { useRooms } from '../rooms.js'
+import { usePendingTools } from '../BotTools.js'
+import { useMemo, useState } from 'react'
+import { usePitter } from '../../api/store.js'
+import { type LeftPanel } from '../AppRail.js'
+import { usePanelState } from '../usePanelState.js'
+import { TreeMemory } from '../SpacesTree.js'
+import { useI18n, type Lang } from '../../i18n/index.js'
+import { type AppProps } from './shared.js'
+
+export function useWorkspace(model: AppProps & { lang: Lang }) {
+  const { store } = model
+  const { t } = useI18n()
+  const hosts = usePitter(store, (s) => s.hosts)
+  const trees = usePitter(store, (s) => s.trees)
+  const tabs = usePitter(store, (s) => s.tabs)
+  const activeTabId = usePitter(store, (s) => s.activeTabId)
+  const groups = usePitter(store, (s) => s.groups)
+  const selected = usePitter(store, (s) => s.selectedWorktree)
+  const notices = usePitter(store, (s) => s.notices)
+  const agents = usePitter(store, (s) => s.agents)
+  const agentsAvailable = usePitter(store, (s) => s.agentsAvailable)
+  const [treeMemory] = useState(() => new TreeMemory())
+  const servers = usePitter(store, (s) => s.ssh.connections)
+  const [leftTab, setLeftTab] = useState<LeftPanel>('spaces')
+  const { rightTab: requested, pick: setRightTab, collapsed, fold } = usePanelState(store.client, selected)
+  const toolWaiting = usePendingTools(store.client.botTools)
+  const rooms = useRooms(store)
+  const roomOwners = useMemo(
+    () => new Map(rooms.data.sessions.map((s) => [JSON.stringify([s.hostId, s.sessionId]), s.memberId])),
+    [rooms.data.sessions],
+  )
+  /** What to show instead of tabs: the first screen when there are no channels, or a worktree's threads. */
+  const [view, setView] = useState<'room' | 'threads'>(() => (store.restoring() ? 'threads' : 'room'))
+  /** 탭 대신 위의 화면을 보인다. 보던 탭이 있으면(폰 폭에 다녀온 때 등) 그 탭부터 보인다. */
+  const [overview, setOverview] = useState(() => !store.get().activeTabId)
+  const [filter, setFilter] = useState('')
+  const repo = selected && trees[selected.hostId]?.find((r) => r.worktrees.some((w) => w.id === selected.worktreeId))
+  const target = repo?.worktrees.find((w) => w.id === selected?.worktreeId)
+  const targetName = repo && target ? repo.name + ' / ' + target.displayName : ''
+  const supportsGit = !repo?.folderOnly && repo?.kind !== 'krill'
+  const rightTab = !supportsGit && (requested === 'git' || requested === 'checks') ? 'files' : requested
+  const disconnected = usePitter(store, (s) => s.disconnected)
+  const offline = selected && (disconnected || hosts.find((h) => h.id === selected.hostId)?.state !== 'connected')
+
+  return {
+    ...model,
+    t,
+    hosts,
+    trees,
+    tabs,
+    activeTabId,
+    groups,
+    selected,
+    notices,
+    agents,
+    agentsAvailable,
+    treeMemory,
+    servers,
+    leftTab,
+    setLeftTab,
+    setRightTab,
+    collapsed,
+    fold,
+    toolWaiting,
+    rooms,
+    roomOwners,
+    view,
+    setView,
+    overview,
+    setOverview,
+    filter,
+    setFilter,
+    targetName,
+    supportsGit,
+    rightTab,
+    offline,
+  }
+}
+export type WorkspaceModel = ReturnType<typeof useWorkspace>
