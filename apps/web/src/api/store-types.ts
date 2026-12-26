@@ -214,6 +214,8 @@ export type PitterState = {
   /** 저장한 내 로그인을 아직 쓸 수 없는 이유. */
   browserLogin?: BrowserLoginState | undefined
   /** 앱 조작 카드와 허용(computer.changed). */
+  computerGuard?: 'secure' | 'armed' | 'unarmed' | 'remote' | undefined
+  computerPaused: boolean
   computerAsks: ComputerAsk[]
   computerUses: ComputerUse[]
   /** 기기마다 orca 에이전트 세션 목록(agents.changed). 앱 조작 카드가 있는 채팅은 나를 기다리는 상태다. */

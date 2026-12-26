@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/server-text.js'
 import type { ChatIdentity, Pane, TerminalTab, WorktreeRef } from '../store-types.js'
 import {
   paneKey,
@@ -36,7 +37,7 @@ export function panesActions(ctx: StoreContext) {
     /** 워크트리에 새 터미널을 만들어 받은 id를 돌려준다. */
     createTerminal: (ref: WorktreeRef, cwd?: string) =>
       new Promise<string>((resolve, reject) => {
-        if (ctx.state.disconnected) return reject(new Error('서버에 다시 연결하고 있습니다.'))
+        if (ctx.state.disconnected) return reject(new Error(uiText('storeError.reconnecting')))
         const reqId = newId('req')
         ctx.pendingOpens.set(reqId, { resolve, reject })
         ctx.client.send({
@@ -105,17 +106,14 @@ export function panesActions(ctx: StoreContext) {
 }
 
 async function resumeRequest(ctx: StoreContext, { hostId, terminalId }: Pane, action: 'check' | 'start') {
-  if (ctx.state.disconnected) throw new Error('연결이 끊어졌습니다.')
+  if (ctx.state.disconnected) throw new Error(uiText('storeError.lost'))
   const reqId = newId('req')
   const result = ctx.request(reqId)
-  const timer = setTimeout(
-    () => ctx.pendingAgent.get(reqId)?.reject(new Error('터미널 응답을 받지 못했습니다.')),
-    30000,
-  )
+  const timer = setTimeout(() => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.response'))), 30000)
   try {
     ctx.client.send({ v: 1, type: 'terminal.resume', hostId, terminalId, action, reqId })
     const m = await result
-    if (m.type !== 'terminal.resumeResult') throw new Error('터미널 응답을 받지 못했습니다.')
+    if (m.type !== 'terminal.resumeResult') throw new Error(uiText('storeError.response'))
     return m
   } finally {
     clearTimeout(timer)
@@ -129,18 +127,15 @@ function paneCommands(ctx: StoreContext) {
       add?: import('@pitter/protocol').TerminalQuickCommand,
       change?: import('@pitter/protocol').TerminalQuickChange,
     ) => {
-      if (ctx.state.disconnected) throw new Error('연결이 끊어졌습니다.')
+      if (ctx.state.disconnected) throw new Error(uiText('storeError.lost'))
       const reqId = newId('req')
       const result = ctx.request(reqId)
-      const timer = setTimeout(
-        () => ctx.pendingAgent.get(reqId)?.reject(new Error('빠른 명령을 확인하지 못했습니다.')),
-        30000,
-      )
+      const timer = setTimeout(() => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.quick'))), 30000)
       try {
         ctx.client.send({ v: 1, type: 'terminal.quick', reqId, hostId, add, change })
         const message = await result
         if (message.type !== 'terminal.quickResult' || message.hostId !== hostId)
-          throw new Error('기기가 일치하지 않습니다.')
+          throw new Error(uiText('storeError.wrongDevice'))
         return message.commands
       } finally {
         clearTimeout(timer)
@@ -149,18 +144,18 @@ function paneCommands(ctx: StoreContext) {
     },
     changeBuffer: async ({ hostId, terminalId }: Pane, action: 'clear' | 'reset') => {
       if (!isOrcaTerminal(terminalId)) return
-      if (ctx.state.disconnected || !ctx.findTab(hostId, terminalId)) throw new Error('터미널이 연결되지 않았습니다.')
+      if (ctx.state.disconnected || !ctx.findTab(hostId, terminalId)) throw new Error(uiText('storeError.terminalLost'))
       const reqId = newId('req')
       const result = ctx.request(reqId)
       const timer = setTimeout(
-        () => ctx.pendingAgent.get(reqId)?.reject(new Error('터미널 응답을 받지 못했습니다.')),
+        () => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.response'))),
         30000,
       )
       try {
         ctx.client.send({ v: 1, type: 'terminal.buffer', reqId, hostId, terminalId, action })
         const m = await result
         if (m.type !== 'terminal.bufferDone' || m.hostId !== hostId || m.terminalId !== terminalId)
-          throw new Error('터미널이 일치하지 않습니다.')
+          throw new Error(uiText('storeError.wrongTerminal'))
       } finally {
         clearTimeout(timer)
         ctx.pendingAgent.delete(reqId)
@@ -168,18 +163,15 @@ function paneCommands(ctx: StoreContext) {
     },
     setPaneTitle: async ({ hostId, terminalId }: Pane, title: string) => {
       const tab = ctx.findTab(hostId, terminalId)
-      if (!tab || ctx.state.disconnected || !isOrcaTerminal(terminalId)) throw new Error('터미널을 확인할 수 없습니다.')
+      if (!tab || ctx.state.disconnected || !isOrcaTerminal(terminalId)) throw new Error(uiText('storeError.check'))
       const reqId = newId('req')
       const result = ctx.request(reqId)
-      const timer = setTimeout(
-        () => ctx.pendingAgent.get(reqId)?.reject(new Error('제목 변경을 확인하지 못했습니다.')),
-        30000,
-      )
+      const timer = setTimeout(() => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.title'))), 30000)
       try {
         ctx.client.send({ v: 1, type: 'terminal.setPaneTitle', reqId, hostId, terminalId, title })
         const m = await result
         if (m.type !== 'terminal.paneTitle' || m.hostId !== hostId || m.terminalId !== terminalId)
-          throw new Error('터미널이 일치하지 않습니다.')
+          throw new Error(uiText('storeError.wrongTerminal'))
         if (ctx.findTab(hostId, terminalId)?.id !== tab.id) return
         ctx.set({
           tabs: ctx.state.tabs.map((t) =>
@@ -238,7 +230,7 @@ function paneCommands(ctx: StoreContext) {
       const made = resume ? (await resumeRequest(ctx, pane, 'start')).made : await ctx.createLike(pane)
       if (!made) {
         if (isSshHost(hostId)) return
-        throw new Error('이 터미널의 워크트리를 찾지 못했습니다.')
+        throw new Error(uiText('storeError.terminalTree'))
       }
       const { terminalId, worktreeId } = made
       const old = paneKey(pane)

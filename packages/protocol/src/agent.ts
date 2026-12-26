@@ -140,6 +140,8 @@ export type PendingAsk = { hostId: string; sessionId: string; item: AgentItem }
 export type AgentStatus = 'working' | 'attention' | 'idle' | 'unknown'
 
 export type AgentSummary = {
+  unread?: true
+  seenAt?: number
   hostId: string
   sessionId: string
   worktreeId: string
@@ -229,6 +231,21 @@ export type QueueAction = z.infer<typeof QueueAction>
 
 /** Screen → server (agent) */
 export const agentClientMessages = [
+  z.object({
+    v: z.literal(1),
+    type: z.literal('screen.viewing'),
+    hostId: z.string().min(1).max(512),
+    sessionId: z.string().min(1).max(512),
+    on: z.boolean(),
+  }),
+  z.object({
+    v: z.literal(1),
+    type: z.literal('attention.mute'),
+    hostId: z.string().min(1).max(512),
+    scope: z.enum(['session', 'worktree']),
+    id: z.string().min(1).max(512),
+    duration: z.enum(['hour', 'always', 'off']),
+  }),
   z
     .object({
       v: z.literal(1),

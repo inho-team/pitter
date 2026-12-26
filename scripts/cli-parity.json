@@ -106,6 +106,9 @@
     "GET /api/v1/bot-tools/:id/versions/:n/files": {
       "command": "tool pull"
     },
+    "GET /api/v1/assistant/personal": {
+      "user": "Personal assistant memory and reminder preferences"
+    },
     "GET /api/v1/browser/history": {
       "todo": "P5"
     },
@@ -457,6 +460,7 @@
     "PATCH /api/v1/remote/cloudflare": {
       "user": "Opening and closing external access"
     },
+    "PATCH /api/v1/templates": { "command": "template edit" },
     "PATCH /api/v1/settings": {
       "todo": "P5"
     },
@@ -474,6 +478,9 @@
     },
     "POST /api/v1/bot-tools": {
       "user": "Approving and managing tools made by bots"
+    },
+    "POST /api/v1/assistant/personal": {
+      "user": "Personal assistant memory and reminder preferences"
     },
     "POST /api/v1/browser/docs": {
       "todo": "P5"
@@ -568,6 +575,12 @@
     "POST /api/v1/computer/asks/:id/answer": {
       "user": "Allowing and stopping app control by agents"
     },
+    "POST /api/v1/computer/pause": {
+      "user": "Emergency stop across all chats"
+    },
+    "POST /api/v1/computer/resume": {
+      "user": "Resume after emergency stop"
+    },
     "POST /api/v1/computer/stop": {
       "user": "Allowing and stopping app control by agents"
     },
@@ -610,6 +623,7 @@
     "POST /api/v1/files": {
       "screen": "Temporary storage for files dropped on the screen"
     },
+    "POST /api/v1/templates": { "command": "template show" },
     "POST /api/v1/hosts": {
       "user": "Connecting and disconnecting devices"
     },
@@ -665,6 +679,9 @@
     },
     "POST /api/v1/hosts/:id/git/action": {
       "todo": "P4"
+    },
+    "POST /api/v1/hosts/:id/git/checkpoints": {
+      "user": "Previewing and confirming a local worktree restore"
     },
     "POST /api/v1/hosts/:id/git/commit-draft": {
       "todo": "P4"
@@ -1015,6 +1032,12 @@
     },
     "WS terminal.detach": {
       "screen": "The screen subscribes to updates"
+    },
+    "WS attention.mute": {
+      "user": "Change notification preferences for a session or worktree"
+    },
+    "WS screen.viewing": {
+      "screen": "Report only the session visible on this device"
     },
     "WS terminal.input": {
       "todo": "P5",

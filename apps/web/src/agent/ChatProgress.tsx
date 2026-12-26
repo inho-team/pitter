@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { useI18n } from '../i18n/index.js'
 
 export function TurnClock({ start }: { start: number }) {
-  const { lang, t } = useI18n()
+  const { t } = useI18n()
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -14,11 +14,10 @@ export function TurnClock({ start }: { start: number }) {
   const seconds = Math.max(0, Math.floor((now - start) / 1000))
   const minutes = Math.floor(seconds / 60)
   const hours = Math.floor(minutes / 60)
-  const ko = lang === 'ko'
   const time = [
-    hours ? hours + (ko ? '시간' : 'h') : '',
-    minutes ? (minutes % 60) + (ko ? '분' : 'm') : '',
-    (seconds % 60) + (ko ? '초' : 's'),
+    hours ? hours + t('clock.hour') : '',
+    minutes ? (minutes % 60) + t('clock.minute') : '',
+    (seconds % 60) + t('clock.second'),
   ]
     .filter(Boolean)
     .join(' ')

@@ -1,3 +1,4 @@
+import type { DraftLayers } from '@pitter/protocol'
 import { mockHistory } from '../mock-history.js'
 import { isLaunchAction } from '@pitter/protocol'
 import { type PitterClient } from '../client.js'
@@ -7,8 +8,15 @@ import { type MockContext } from './context.js'
 import { toolChange } from './tools.js'
 
 export function settingsApi(ctx: MockContext): Pick<PitterClient, 'settings'> {
+  const layers: DraftLayers = {}
   return {
     settings: {
+      templates: async () => structuredClone(layers),
+      saveTemplate: async ({ scope, name, draft }) => {
+        if (draft) (layers[scope] ??= {})[name] = draft
+        else delete layers[scope]?.[name]
+        return structuredClone(layers)
+      },
       terminalShell: async (id) => ctx.shellInfo(id),
       setTerminalShell: async (id, shell) => {
         ctx.shells.set(id, shell)

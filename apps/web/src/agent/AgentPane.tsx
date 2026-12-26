@@ -1,3 +1,4 @@
+import { useViewing } from '../api/use-viewing.js'
 import { PreviewScope } from './LinkPreview.js'
 import { ChatFiles } from './ChatFiles.js'
 import { revealMessage } from './reply.js'
@@ -5,8 +6,10 @@ import { PendingPrompts } from './PendingPrompts.js'
 import { TurnActivity } from './ChatProgress.js'
 import { ToolOutputContext } from './ToolLines.js'
 import { Transcript } from './Transcript.js'
-import { visibleRequest } from '@pitter/protocol'
+import { handleMemory } from './assistant-entry.js'
+import { memoryCommand, visibleRequest } from '@pitter/protocol'
 import { ChatComputer } from '../computer/ChatComputer.js'
+import { CheckpointButton } from '../git/CheckpointButton.js'
 import { AgentItems } from './AgentItems.js'
 import { assistantName } from './Assistant.js'
 import { Composer } from './Composer.js'
@@ -83,6 +86,18 @@ function Messages(data: PaneModel) {
         enabled={!!sessionId && reading && !offline && loaded && settings.nativeChatLinkPreviews}
       >
         <AgentItems
+          checkpoint={
+            sessionId && worktreeId && !offline
+              ? (turnId) => (
+                  <CheckpointButton
+                    client={store.client}
+                    at={{ hostId, worktreeId }}
+                    phone={mobile}
+                    turn={{ sessionId, turnId }}
+                  />
+                )
+              : undefined
+          }
           startedAt={active && !offline && !ended ? view.startedAt : undefined}
           pr={review?.host === hostId && review.tree === worktreeId ? (review.pr ?? undefined) : undefined}
           newAt={marker.id}
@@ -325,6 +340,12 @@ function Input(data: PaneModel) {
           ? { onSendHead: () => queueControls.current?.sendHead() }
           : {})}
         onSend={(text, files, queue) => {
+          const command = tab.assistant && memoryCommand(text)
+          if (command && files.length) {
+            store.notify(data.t('assistant.noFiles'))
+            return false
+          }
+          if (command) return handleMemory(store, command, data.t)
           if (settings.nativeChatScrollToLatestOnSend) stick.follow()
           return store.sendAgent(tab.id, text, files, queue)
         }}
@@ -337,6 +358,7 @@ function Input(data: PaneModel) {
 export function AgentPane(props: PaneProps) {
   const data = useAgentPane({ ...props, mobile: props.mobile ?? false })
   const { store, t, offline, tabId, forking, setForking, canFork, mobile, hostId, sessionId } = data
+  useViewing(store, hostId, sessionId, props.active && !offline && !data.ended && !!data.currentSession?.view)
   return (
     <div
       data-agent-pane

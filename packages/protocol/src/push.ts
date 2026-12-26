@@ -56,6 +56,7 @@ export type AlertKind = 'needsYou' | 'workDone' | 'inbox' | 'pushPr' | 'bell' | 
 /** One notification. Notifications with the same tag collapse into one on the phone. */
 export type Alert = {
   kind: AlertKind
+  assistant?: 'digest' | 'upcoming'
   name?: string
   detail?: string
   tag: string
@@ -188,11 +189,27 @@ const APP_TEXT: Record<'en' | 'ko', AppText> = {
  * So they only carry the kind and the Bot name, never conversation titles, questions, commands or sites.
  */
 export function appAlertText(lang: 'en' | 'ko', a: Alert): Text {
+  if (a.kind === 'phone' && a.assistant)
+    return lang === 'ko'
+      ? { title: '비서 알림', body: 'Pitter에서 일정을 확인해 주세요.' }
+      : { title: 'Assistant reminder', body: 'Open Pitter to check your schedule.' }
   const { title, body } = APP_TEXT[lang][a.kind]
   return { title: title((a.bot ?? '').slice(0, 60)), body }
 }
 
 /** Title and body of a notification (in the device language). */
 export function alertText(lang: 'en' | 'ko', a: Alert): Text {
+  if (a.kind === 'phone' && a.assistant) {
+    const digest = a.assistant === 'digest'
+    return lang === 'ko'
+      ? {
+          title: '비서 알림',
+          body: digest ? `오늘 남은 일정은 ${a.detail}개입니다.` : `${a.detail}에 일정이 시작됩니다.`,
+        }
+      : {
+          title: 'Assistant reminder',
+          body: digest ? `Events remaining today: ${a.detail}` : `An event starts at ${a.detail}.`,
+        }
+  }
   return TEXT[lang][a.kind](a)
 }

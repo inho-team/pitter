@@ -87,6 +87,7 @@ export function hosts(
       },
     },
     computer: {
+      global: (action) => ctx.call('/api/v1/computer/' + action, { method: 'POST' }),
       answer: (id, allow) =>
         ctx.call(`/api/v1/computer/asks/${encodeURIComponent(id)}/answer`, {
           method: 'POST',

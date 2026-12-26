@@ -44,31 +44,7 @@ function legacyDiff(encoding?: DiffEncodingOptions) {
 }
 
 export function createMockGit(legacy = false, spacedPath = false): Pick<PitterClient, 'git' | 'files'> {
-  let commits: GitCommit[] = [
-    commit('a1b2c3d', 'docs(pitter): tidy release notes table', ['4d8675b'], 0, [
-      { name: 'release-0.3.1-result', kind: 'head' },
-    ]),
-    commit('4d8675b', 'docs(pitter): record 0.3.1 release and Mac mini install results', ['83fb63d'], 12 * min, [
-      { name: 'origin/release-0.3.1-result', kind: 'remote' },
-    ]),
-    commit('83fb63d', 'Merge PR #50 feat/pitter-desktop-workspace', ['e3fa6b8', 'f4ba8ff'], 60 * min, [
-      { name: 'main', kind: 'local' },
-      { name: 'origin/main', kind: 'remote' },
-    ]),
-    commit('e3fa6b8', 'Merge PR #49 chore/release-0.3.1', ['051488c', '7f8ec9a'], 120 * min, [
-      { name: 'v0.3.1', kind: 'tag' },
-    ]),
-    commit('f4ba8ff', 'test(desktop): use Windows absolute paths in space path test', ['051488c'], 125 * min, [
-      { name: 'feat/pitter-desktop-workspace', kind: 'local' },
-    ]),
-    commit('7f8ec9a', 'fix(release): use non-Spectre MSVC runtime', ['051488c'], 180 * min, [
-      { name: 'chore/release-0.3.1', kind: 'local' },
-    ]),
-    commit('051488c', 'fix(release): remove duplicate windows-app job', ['c1d5356'], 190 * min),
-    commit('c1d5356', 'fix(release): find MSVC runtime DLLs recursively', ['2c705e2'], 240 * min),
-    commit('2c705e2', 'fix(desktop): rename input selects the full name', ['4e06a30'], 300 * min),
-    commit('4e06a30', 'docs(pitter): record desktop 3a final review fixes', [], 26 * 60 * min),
-  ]
+  let commits = sampleCommits()
   let changes: GitChange[] = [
     { path: 'docs/release/0.3.1.md', status: 'M', area: 'staged', added: 42, removed: 0 },
     { path: 'docs/install/mac-mini.md', status: 'A', area: 'staged', added: 88 },
@@ -197,6 +173,7 @@ export function createMockGit(legacy = false, spacedPath = false): Pick<PitterCl
       compareDiff: async (_h, _w, { path }, encoding) =>
         legacy ? legacyDiff(encoding) : { kind: 'text', ...sampleDiff(path) },
       ignored: async (_h, _w, paths) => paths.filter((p) => /(^|\/)(target|\.env)$/.test(p)),
+      checkpoints: async () => ({ entries: [], files: [], commits: 0, token: '', error: 'unsupported' }),
       discardable: async () => ({ files: changes.map((c) => ({ ...c, token: 't' })) }),
       discard: async (_h, a) => {
         changes = changes.filter((c) => !a.files.some((f) => f.path === c.path && f.area === c.area))
@@ -304,4 +281,32 @@ export function createMockGit(legacy = false, spacedPath = false): Pick<PitterCl
       },
     },
   }
+}
+
+function sampleCommits(): GitCommit[] {
+  return [
+    commit('a1b2c3d', 'docs(pitter): tidy release notes table', ['4d8675b'], 0, [
+      { name: 'release-0.3.1-result', kind: 'head' },
+    ]),
+    commit('4d8675b', 'docs(pitter): record 0.3.1 release and Mac mini install results', ['83fb63d'], 12 * min, [
+      { name: 'origin/release-0.3.1-result', kind: 'remote' },
+    ]),
+    commit('83fb63d', 'Merge PR #50 feat/pitter-desktop-workspace', ['e3fa6b8', 'f4ba8ff'], 60 * min, [
+      { name: 'main', kind: 'local' },
+      { name: 'origin/main', kind: 'remote' },
+    ]),
+    commit('e3fa6b8', 'Merge PR #49 chore/release-0.3.1', ['051488c', '7f8ec9a'], 120 * min, [
+      { name: 'v0.3.1', kind: 'tag' },
+    ]),
+    commit('f4ba8ff', 'test(desktop): use Windows absolute paths in space path test', ['051488c'], 125 * min, [
+      { name: 'feat/pitter-desktop-workspace', kind: 'local' },
+    ]),
+    commit('7f8ec9a', 'fix(release): use non-Spectre MSVC runtime', ['051488c'], 180 * min, [
+      { name: 'chore/release-0.3.1', kind: 'local' },
+    ]),
+    commit('051488c', 'fix(release): remove duplicate windows-app job', ['c1d5356'], 190 * min),
+    commit('c1d5356', 'fix(release): find MSVC runtime DLLs recursively', ['2c705e2'], 240 * min),
+    commit('2c705e2', 'fix(desktop): rename input selects the full name', ['4e06a30'], 300 * min),
+    commit('4e06a30', 'docs(pitter): record desktop 3a final review fixes', [], 26 * 60 * min),
+  ]
 }

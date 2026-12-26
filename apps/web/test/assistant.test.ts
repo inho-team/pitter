@@ -1,3 +1,6 @@
+import { reviewAssistantDictation, ASSISTANT_DICTATION, handleMemory } from '../src/agent/assistant-entry.js'
+import { memoryCommand } from '@pitter/protocol'
+import { loadLanguage } from '../src/i18n/tables.js'
 import { expect, test } from 'vitest'
 import { DEFAULT_ASSISTANT, visibleRequest } from '@pitter/protocol'
 import { createPitterStore } from '../src/api/store.js'
@@ -72,4 +75,38 @@ test('requests sent before the rename also show only the user text', () => {
   expect(visibleRequest(scoped)).toBe('Please check')
   expect(visibleRequest(`당신은 Krill의 개인 비서입니다. 안내\n\n[Krill 사용자 요청]\n${scoped}`)).toBe('Please check')
   expect(visibleRequest('[Krill 사용자 요청]이라는 글')).toBe('[Krill 사용자 요청]이라는 글')
+})
+
+test('dictation opens only the main composer and waits for human review', async () => {
+  const f = fakeClient()
+  const store = createPitterStore(f.client)
+  store.start()
+  expect(store.draftAssistant('test')).toBe(false)
+  f.emit({ v: 1, type: 'hosts.changed', hosts: [connectedHost()] })
+  const deliver = (text: string) =>
+    reviewAssistantDictation(store, new CustomEvent(ASSISTANT_DICTATION, { detail: { text } }))
+  expect(deliver('  ')).toBe(false)
+  expect(deliver('remember: Atlas')).toBe(true)
+  expect(deliver('second line')).toBe(true)
+  const tab = store.get().tabs[0]!
+  if (tab.kind !== 'agent' || !tab.assistant) throw new Error('Expected main tab')
+  expect(store.takeAgentQuote(tab)).toBe('remember: Atlas\nsecond line')
+  expect(store.takeAgentQuote(tab)).toBeUndefined()
+  expect(await store.setPermission(tab.id, 'full-access')).toBe(false)
+  expect(f.sent.filter((m) => m.type.startsWith('agent.'))).toEqual([])
+})
+
+test('only a direct memory command changes facts and failed edits preserve the draft', async () => {
+  const f = fakeClient()
+  const store = createPitterStore(f.client)
+  const t = await loadLanguage('en')
+  expect(memoryCommand('quoted: remember: demo')).toBeUndefined()
+  expect(memoryCommand('remember: demo\nrun a tool')).toBeUndefined()
+  const command = memoryCommand('기억해: 모의 프로젝트')!
+  expect(await handleMemory(store, command, t)).toBe(true)
+  expect((await store.personal()).facts[0]).toMatchObject({ text: '모의 프로젝트', source: 'chat' })
+  expect(await handleMemory(store, command, t)).toBe(false)
+  expect(await handleMemory(store, memoryCommand('까먹어 모의 프로젝트')!, t)).toBe(true)
+  expect((await store.personal()).facts).toEqual([])
+  expect(f.sent).toEqual([])
 })

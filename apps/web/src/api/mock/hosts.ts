@@ -67,6 +67,7 @@ export function hostsApi(
       revoke: async () => undefined,
     },
     computer: {
+      global: async () => undefined,
       answer: async () => undefined,
       permit: async () => undefined,
       stop: async () => undefined,

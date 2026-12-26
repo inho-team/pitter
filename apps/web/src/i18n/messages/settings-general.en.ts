@@ -1,4 +1,9 @@
 export const settingsGeneral = {
+  'search.speech': 'speech voice model',
+  'search.stats': 'stats',
+  'search.cache': 'cache',
+  'search.pinned': 'favorites pinned list',
+  'search.charset': 'character set',
   'settings.closing': 'Ask before closing',
   'settings.askPinned': 'A pinned tab',
   'settings.askRunning': 'A terminal with a running program',

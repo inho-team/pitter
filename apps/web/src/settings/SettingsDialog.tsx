@@ -232,10 +232,10 @@ export function SettingsDialog(props: Props & { store?: PitterStore; pluginRevie
                 if (section === 'dictation')
                   return (
                     <Dictation
-                      client={props.client.settings}
                       key={id + props.lang}
                       id={id}
-                      speech={props.client.speech}
+                      local={hosts.some((h) => h.id === id && h.isLocal)}
+                      api={props.client}
                     />
                   )
                 return <HostOptions key={id} id={id} client={props.client.settings} />

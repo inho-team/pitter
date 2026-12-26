@@ -12,6 +12,7 @@ import { expectShape } from './expect-shape.js'
 import { callOrca, type OrcaConnection } from './rpc.js'
 
 export type OrcaRepo = {
+  remote?: true
   repoIcon?: ProjectIcon
   badgeColor?: string
   setupPolicy?: 'ask' | 'skip-by-default' | 'run-by-default'
@@ -25,6 +26,7 @@ export type OrcaRepo = {
 }
 export type OrcaProjectGroup = { id: string; name: string; parentId?: string }
 export type OrcaWorktree = {
+  remote?: true
   baseRef?: string
   id: string
   repoId: string
@@ -130,6 +132,17 @@ const TerminalListShape = z
 
 const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).at(-1) ?? ''
 
+function remoteOwner(row: Record<string, unknown>) {
+  const identity = row.identity
+  const owner =
+    typeof identity === 'object' && identity !== null && 'executionHostId' in identity
+      ? identity.executionHostId
+      : undefined
+  return row.connectionId != null || [owner, row.executionHostId, row.hostId].some((id) => id != null && id !== 'local')
+    ? { remote: true as const }
+    : {}
+}
+
 export function parseRepos(result: unknown): OrcaRepo[] {
   return expectShape('repo.list', result, RepoListShape).repos.map((r) => {
     const icon = projectIcon(r.repoIcon)
@@ -142,6 +155,7 @@ export function parseRepos(result: unknown): OrcaRepo[] {
       ...(icon ? { repoIcon: icon } : {}),
       ...(badge.success && badge.data ? { badgeColor: badge.data } : {}),
       ...(policy.success ? { setupPolicy: policy.data.setupRunPolicy } : {}),
+      ...remoteOwner(r),
       id: r.id,
       ...(typeof r.worktreeBaseRef === 'string' && isWorktreeName(r.worktreeBaseRef)
         ? { worktreeBaseRef: r.worktreeBaseRef.replace(/^refs\/(heads|remotes)\//, '') }
@@ -186,6 +200,7 @@ export function parseWorktrees(result: unknown): { worktrees: OrcaWorktree[]; tr
       .filter((w) => !w.isArchived)
       .map((w) => ({ w, links: linksOf(w.linkedItems ?? (w.linkedWorkItem ? [w.linkedWorkItem] : [])) }))
       .map(({ w, links }) => ({
+        ...remoteOwner(w),
         id: w.id,
         repoId: w.repoId,
         branch: w.branch.replace(/^refs\/heads\//, ''),

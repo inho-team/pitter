@@ -2,9 +2,19 @@ import { Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electr
 
 export type TrayHost = { name: string; state: string }
 
+export async function trayHosts(url: string | undefined, sessionToken: string): Promise<TrayHost[]> {
+  if (!url) return []
+  const res = await fetch(`${url}/api/v1/hosts`, {
+    signal: AbortSignal.timeout(5000),
+    headers: { authorization: `Bearer ${sessionToken}` },
+  })
+  return (await res.json()) as TrayHost[]
+}
+
 type TrayOptions = {
   iconPath: string
   ko: boolean
+  voice?: { enabled(): boolean; toggle(): boolean } | undefined
   open(): void
   quit(): void
   /** If absent, the device list is not shown (remote desktop). */
@@ -24,6 +34,18 @@ export function trayTemplate(opts: Omit<TrayOptions, 'iconPath'>, hosts: TrayHos
         : L('연결 끊김', 'Disconnected')
   return [
     { label: L('Pitter 열기', 'Open Pitter'), click: opts.open },
+    ...(opts.voice
+      ? [
+          {
+            type: 'checkbox' as const,
+            label: L('전역 받아쓰기', 'Global dictation'),
+            checked: opts.voice.enabled(),
+            click: () => {
+              if (!opts.voice?.toggle()) opts.open()
+            },
+          },
+        ]
+      : []),
     ...(opts.update ? [{ label: L('업데이트 확인…', 'Check for Updates…'), click: opts.update }] : []),
     ...(opts.changeServer
       ? [{ label: L('Pitter 서버 바꾸기…', 'Change Pitter Server…'), click: opts.changeServer }]
@@ -54,10 +76,10 @@ export function createTray(opts: TrayOptions): { destroy(): void } {
       ? list()
           .then(render)
           .catch(() => render([]))
-      : undefined
+      : render([])
   render([])
   void refresh()
-  const timer = list ? setInterval(() => void refresh(), 5000) : undefined
+  const timer = list || opts.voice ? setInterval(() => void refresh(), 5000) : undefined
   return {
     destroy() {
       clearInterval(timer)

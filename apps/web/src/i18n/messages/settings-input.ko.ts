@@ -1,4 +1,27 @@
 export const settingsInput = {
+  'settings.globalDestination': '받아쓴 글을 넣을 곳',
+  'settings.globalCursor': '현재 앱의 커서 위치',
+  'settings.globalAssistant': '비서 대화 초안',
+  'settings.globalDraftConsent':
+    '검토한 글을 비서 초안에 추가할까요? 다른 앱에 입력하거나 클립보드로 복사하지 않으며 메시지를 전송하지 않습니다.',
+  'settings.globalDraftHint': '글을 확인한 뒤 단축키를 다시 누르면 비서 초안에 추가합니다. 전송은 직접 하세요.',
+  'settings.globalVoice': '전역 받아쓰기',
+  'settings.globalRemote': '오디오를 연결된 Mac으로 보냅니다. 다시 연결하면 전역 받아쓰기가 꺼집니다.',
+  'settings.globalLocal':
+    '로컬 모델을 다운로드해 사용하면 오디오가 이 컴퓨터에만 남습니다. 아래에서 마이크와 무음 종료 시간을 선택하세요.',
+  'settings.globalEnable': '다른 앱에서 받아쓰기를 사용합니다. Esc를 누르면 취소합니다.',
+  'settings.globalAccess': '손쉬운 사용',
+  'settings.globalUnknown': '권한 미확인',
+  'settings.globalPermission': '시스템 설정에서 필요한 권한을 허용한 뒤 다시 켜세요.',
+  'settings.globalConflict': '단축키를 등록할 수 없습니다. 다른 조합을 선택하고 다시 켜세요.',
+  'settings.globalKey': '전역 단축키',
+  'settings.globalLanguage': '음성 인식 언어',
+  'settings.globalAuto': '자동 감지 · 선택한 모델 사용',
+  'settings.globalMissing':
+    '기기 받아쓰기를 켜고 사용할 모델을 준비하세요. 수동 언어는 해당 언어의 Zipformer 또는 Parakeet 모델이 필요합니다.',
+  'settings.globalReview': '단축키를 한 번 더 눌러 입력하기 전에 글을 검토합니다.',
+  'settings.globalAllow': '전역 받아쓰기에 클라우드 모델을 허용합니다.',
+  'settings.globalCloud': '오디오를 외부 서비스인 OpenAI로 보냅니다. 계속할까요?',
   'settings.deviceModels': '기기에서 받은 목록입니다. 작업 공간에 따라 사용 가능한 모델이 달라질 수 있습니다.',
   'settings.builtinModels': 'Orca 내장 목록입니다. 계정에 따라 사용 가능한 모델이 다릅니다.',
   'settings.noModels': '기기에서 목록을 가져오거나 아래에 모델 ID를 입력하세요.',

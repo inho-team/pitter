@@ -18,6 +18,7 @@ export function teamsActions(ctx: StoreContext) {
     createMember: (input: MemberInput) => ctx.teamsCall(ctx.client.teams.createMember(input)),
     patchMember: (id: string, p: MemberPatch) => ctx.teamsCall(ctx.client.teams.patchMember(id, p)),
     deleteMember: (id: string) => ctx.teamsCall(ctx.client.teams.deleteMember(id)),
+    personal: ctx.client.teams.personal,
     patchAssistant: (p: AssistantPatch) => ctx.teamsCall(ctx.client.teams.patchAssistant(p)),
     /** 비서와 새 대화로 시작한다. 앞 대화는 닫지 않는다. */
     renewAssistant: () => ctx.teamsCall(ctx.client.teams.renewAssistant()),

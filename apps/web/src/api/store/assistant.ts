@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/server-text.js'
 import type { AgentTab, WorktreeRef } from '../store-types.js'
 import { type PitterSettings } from '@pitter/protocol'
 import { mainSession, memberSession } from '@pitter/protocol'
@@ -24,6 +25,16 @@ export function assistantActions(ctx: StoreContext) {
       })
       return true
     },
+    draftAssistant: (text: string) => {
+      const draft = text.trim()
+      if (!draft || ctx.state.disconnected || !ctx.actions().openAssistant()) return false
+      const tab = ctx.agentTab(ctx.state.activeTabId ?? '')
+      if (!tab?.assistant || tab.pendingText !== undefined) return false
+      const prior = ctx.agentQuotes.get(tab.id)?.quote
+      ctx.agentQuotes.set(tab.id, { tab, quote: prior ? prior + '\n' + draft : draft })
+      ctx.patchTab(tab.id, {})
+      return true
+    },
     launchAgent: async (
       ref: WorktreeRef,
       agent: string,
@@ -45,7 +56,7 @@ export function assistantActions(ctx: StoreContext) {
         agent,
       })
       const m = await opened
-      if (m.type !== 'agent.terminalOpened') throw new Error('에이전트 실행 결과를 확인하지 못했습니다.')
+      if (m.type !== 'agent.terminalOpened') throw new Error(uiText('storeError.start'))
       ctx.actions().attachTerminal(m.hostId, m.terminalId, agent)
       if (m.warning) ctx.notify(new Error(m.warning))
       void ctx.refreshTree(m.hostId)

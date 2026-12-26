@@ -66,6 +66,8 @@ export function services(
         ctx.call(`/api/v1/members/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(p) }),
       deleteMember: (id) => ctx.call(`/api/v1/members/${encodeURIComponent(id)}`, { method: 'DELETE' }),
       patchAssistant: (p) => ctx.call('/api/v1/assistant', { method: 'PATCH', body: JSON.stringify(p) }),
+      personal: (change) =>
+        ctx.admin('/api/v1/assistant/personal', change ? { method: 'POST', body: JSON.stringify(change) } : {}),
       renewAssistant: () => ctx.call('/api/v1/assistant/new', { method: 'POST', body: '{}' }),
     },
     calendar: {

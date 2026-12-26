@@ -80,7 +80,7 @@ describe('permission', () => {
 
   test('calling again after giving up keeps waiting on the same card', async () => {
     const { c, me, on, card, signal, use } = await control()
-    const q = { ...on('Numbers'), reason: 'table', timeoutMs: 10 }
+    const q = { ...on('Numbers'), access: 'computer:exec' as const, reason: 'table', timeoutMs: 10 }
     expect(await c.use(q, me, signal)).toMatchObject({ state: 'waiting' })
     const first = await card()
     const again = use()
@@ -139,7 +139,7 @@ describe('ending', () => {
     await vi.waitFor(() => expect(c.snapshot().asks).toHaveLength(1))
     c.stop({ hostId: mac, sessionId: 's1' })
     expect((await gone).message).toContain('stopped')
-    expect(c.snapshot()).toEqual({ asks: [], uses: [] })
+    expect(c.snapshot()).toEqual({ guard: 'armed', asks: [], uses: [] })
     expect((await failure(c.act({ ...on('Numbers'), action: click }, me, signal))).message).toContain('stopped')
     expect(world.sent).toEqual([])
     await allowed()
@@ -212,7 +212,7 @@ describe('ending', () => {
     expect(c.snapshot()).toMatchObject({ uses: [{}], asks: [{}] })
     await vi.advanceTimersByTimeAsync(2 * MIN)
     c.sweep()
-    expect(c.snapshot()).toEqual({ uses: [], asks: [] })
+    expect(c.snapshot()).toEqual({ guard: 'armed', uses: [], asks: [] })
     expect((await failure(c.read({ ...on('Numbers'), shot: false }, me))).status).toBe(403)
   })
 
@@ -320,7 +320,7 @@ describe('bringing a window to the front', () => {
     expect(world.sent[0]!.target).toMatchObject({ front: true, window: 1 })
   })
 
-  test('when the number expired the permission stays, and after reading again it goes to the same element without a card', async () => {
+  test('a failed foreground action needs fresh permission even after reading the same element', async () => {
     const { c, world, me, on, front, answer } = await ready()
     world.act = async () => {
       throw rpc('element_not_found')
@@ -331,7 +331,9 @@ describe('bringing a window to the front', () => {
     world.act = undefined
     world.tree = '0 window Table\n\t1 text area secret text\n\t7 button Save'
     await c.read({ ...on('Numbers'), shot: false }, me)
-    await front(act({ action: { kind: 'click', element: 7 } }))
+    const retry = front(act({ action: { kind: 'click', element: 7 } }))
+    await answer(true)
+    await retry
     expect(world.sent.map((s) => s.action)).toEqual([click, { kind: 'click', element: 7 }])
     // It does not work for another element or another action.
     expect(await front(act({ front: { reason: 'x', timeoutMs: 5 } }))).toMatchObject({ state: 'waiting' })

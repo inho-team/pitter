@@ -6,6 +6,7 @@ import {
   CLI_WAIT_SLICE_MS,
   CliComputerActed,
   CliComputerApps,
+  CliComputerStatus,
   CliComputerOpened,
   CliComputerUsed,
   CliComputerView,
@@ -14,7 +15,7 @@ import {
   ComputerAction,
   type CliComputerWindow,
 } from '@pitter/protocol'
-import type * as z from 'zod'
+import * as z from 'zod'
 import { args, filled, flat, integer, json, noControl, required, text, UsageError } from './args.js'
 import { call, CliError, OutcomeUnknown } from './client.js'
 import { print, row } from './lookup.js'
@@ -250,6 +251,11 @@ export async function computer(command: string | undefined, argv: string[], io: 
   }
   clean(io)
   switch (command) {
+    case 'stop':
+    case 'resume':
+      return controlCommand(command, argv, io, me)
+    case 'status':
+      return statusCommand(argv, io, me)
     case 'apps': {
       const { values } = args(argv, { host: text, json }, 0)
       const host = filled('host', values.host)
@@ -265,26 +271,8 @@ export async function computer(command: string | undefined, argv: string[], io: 
       )
       return 0
     }
-    case 'use': {
-      const { values } = args(argv, { ...target, reason: text }, 0)
-      const body = { ...on(values, me), reason: required('reason', values.reason) }
-      mine()
-      const r = await slices(
-        io,
-        ANSWER_MS,
-        (timeoutMs) => post(io, 'use', CliComputerUsed, { ...body, timeoutMs }, timeoutMs),
-        (x) => x.state === 'allowed',
-      )
-      const app = `${flat(r.app.name)} (${flat(r.app.id)}) · ${flat(r.host)}`
-      if (r.state === 'waiting') {
-        if (values.json) print(io, true, r, () => '')
-        io.err(WAITING)
-        return 3
-      }
-      const next = r.running ? '' : 'It is not running now. Open it with pitter computer open.\n'
-      print(io, values.json, r, () => `Allowed: ${app}\n${next}`)
-      return 0
-    }
+    case 'use':
+      return useCommand(argv, io, mine())
     case 'open': {
       const { values } = args(argv, target, 0)
       const body = on(values, me)
@@ -356,4 +344,67 @@ export async function computer(command: string | undefined, argv: string[], io: 
         throw new UsageError(`Unknown app control command: ${command ?? '(none)'}`)
       return await act(command, argv, io, mine())
   }
+}
+
+async function useCommand(argv: string[], io: Io, me: string): Promise<0 | 3> {
+  const { values } = args(argv, { ...target, reason: text, read: flag, exec: flag }, 0)
+  if (values.read && values.exec) throw new UsageError('Choose --read or --exec.')
+  const body = {
+    ...on(values, me),
+    access: values.exec ? 'computer:exec' : 'computer:read',
+    reason: required('reason', values.reason),
+  }
+  const r = await slices(
+    io,
+    ANSWER_MS,
+    (timeoutMs) => post(io, 'use', CliComputerUsed, { ...body, timeoutMs }, timeoutMs),
+    (x) => x.state === 'allowed',
+  )
+  const app = `${flat(r.app.name)} (${flat(r.app.id)}) · ${flat(r.host)}`
+  if (r.state === 'waiting') {
+    if (values.json) print(io, true, r, () => '')
+    io.err(WAITING)
+    return 3
+  }
+  const next = r.running
+    ? ''
+    : !values.exec
+      ? 'Ask the user to open this app.\n'
+      : 'It is not running now. Open it with pitter computer open.\n'
+  print(io, values.json, r, () => `Allowed (${body.access}): ${app}\n${next}`)
+  return 0
+}
+
+async function statusCommand(argv: string[], io: Io, me: string): Promise<0 | 3> {
+  const { values } = args(argv, { host: text, json }, 0)
+  const host = filled('host', values.host)
+  const r = await post(io, 'status', CliComputerStatus, defined({ me: me || undefined, host }))
+  const yes = (x: boolean | null) => (x === null ? 'unknown' : x ? 'yes' : 'no')
+  print(
+    io,
+    values.json,
+    r,
+    () =>
+      [
+        flat(r.host) + ' · ' + (r.on ? 'on' : 'off') + ' · ' + r.engine,
+        'Emergency stop (Control+Option+Command+Escape): ' + r.guard + ' · paused: ' + yes(r.paused),
+        'Device input available: ' + yes(r.input),
+        'Accessibility: ' +
+          yes(r.accessibility) +
+          ' · Screen Recording: ' +
+          yes(r.screenshots) +
+          ' · locked: ' +
+          yes(r.locked),
+        ...r.grants.map((g) => flat(g.app) + ' ' + g.access),
+      ].join('\n') + '\n',
+  )
+  return 0
+}
+
+async function controlCommand(command: 'stop' | 'resume', argv: string[], io: Io, me: string): Promise<0> {
+  const { values } = args(argv, { json }, 0)
+  if (me) throw new CliError('Only the user can stop or resume app control.')
+  const r = await post(io, 'request', z.object({ paused: z.boolean() }), { action: command })
+  print(io, values.json, r, () => (r.paused ? 'App control stopped.\n' : 'New requests allowed.\n'))
+  return 0
 }

@@ -1,3 +1,4 @@
+import { draftRoute } from '../hosts/templates.js'
 import { CreateReview, ReviewChecksRequest } from '@pitter/protocol'
 import { Hono } from 'hono'
 import * as z from 'zod'
@@ -15,12 +16,14 @@ const checks = z.strictObject({ host: z.string(), input: ReviewChecksRequest, wa
 export function localCli(cli: CliServices, token: string, { hosts, deps }: ReviewDeps, worktrees: WorktreeService) {
   const app = new Hono()
   const reviews = new ReviewService(hosts, deps)
-  app.use('/git/*', async (c, next) => {
-    const header = c.req.header('authorization')
-    if (!header?.startsWith('Bearer ') || !sameToken(header.slice(7), token))
-      return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
-    await next()
-  })
+  for (const path of ['/git/*', '/templates'])
+    app.use(path, async (c, next) => {
+      const header = c.req.header('authorization')
+      if (!header?.startsWith('Bearer ') || !sameToken(header.slice(7), token))
+        return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
+      await next()
+    })
+  app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts))
   app.onError((e, c) => {
     if (e instanceof z.ZodError) return c.json({ code: 'bad_request', message: 'Invalid Git request.' }, 400)
     const { status, body } = toApiError(e)

@@ -1,4 +1,5 @@
 import {
+  appAlertText,
   alertText,
   DEFAULT_SETTINGS,
   type AgentSummary,
@@ -303,4 +304,127 @@ test('drops removed hosts and keeps only recent missing sessions without losing 
   expect(sent).toHaveLength(1)
   a.keepHosts([])
   expect(a['sessions'].size).toBe(0)
+})
+
+test('assistant alerts use the mock push and desktop paths without leaking event details to the lock screen', () => {
+  const { a, sent, desktop } = setup()
+  a.onNotice('09:30', 'upcoming')
+  expect(sent).toHaveLength(1)
+  expect(desktop[0]?.body).toContain('09:30')
+  expect(alertText('ko', sent[0]!).body).toContain('일정')
+  expect(appAlertText('en', sent[0]!).body).not.toContain('09:30')
+})
+
+test('muted sessions and worktrees keep unread events without notifying any channel', () => {
+  const { a, sent, desktop } = setup()
+  const notices: Alert[] = []
+  a.on('alert', (x) => notices.push(x))
+  const work = [ses('s1', 'working'), ses('s2', 'working')]
+  const done = [ses('s1', 'attention'), ses('s2', 'idle')]
+  a.onAgents('h1', work)
+  a.attention.mute('h1', 'worktree', 'w', 'hour')
+  a.onAgents('h1', done)
+  expect(done.map((s) => a.summary(s).unread)).toEqual([true, true])
+  expect([sent, desktop, notices]).toEqual([[], [], []])
+  a.attention.mute('h1', 'worktree', 'w', 'off')
+  a.attention.mute('h1', 'session', 's1', 'always')
+  a.onAgents('h1', work)
+  a.onAgents('h1', done)
+  expect(sent.map((x) => x.kind)).toEqual(['workDone'])
+  expect(desktop).toHaveLength(1)
+  expect(notices).toHaveLength(1)
+})
+
+test('viewing one session suppresses only that desktop alert and expires without heartbeats', () => {
+  const { a, desktop, advance } = setup()
+  const socket = {}
+  const work = ses('s1', 'working')
+  const done = ses('s1', 'idle')
+  a.onAgents('h1', [work, ses('s2', 'working')])
+  a.attention.view(socket, undefined, work, true)
+  a.onAgents('h1', [done, ses('s2', 'idle')])
+  expect(a.summary(done).unread).toBeUndefined()
+  expect(a.summary(done).seenAt).toBeDefined()
+  expect(desktop.map((x) => x.tag)).toEqual(['session-h1-s2'])
+  expect(a.summary(ses('s2', 'idle')).unread).toBe(true)
+  advance(45001)
+  a.onAgents('h1', [ses('s1', 'attention')])
+  expect(desktop.map((x) => x.tag)).toEqual(['session-h1-s2', 'session-h1-s1'])
+  expect(a.summary(done).unread).toBe(true)
+})
+
+test('only current viewers are excluded and unread state precedes alert delivery', () => {
+  const { a } = setup()
+  const work = ses('s1', 'working')
+  const done = ses('s1', 'idle')
+  const phone = {},
+    tab = {}
+  a.attention.view(phone, 'phone', work, true)
+  a.attention.view(tab, 'phone', work, true)
+  a.attention.view(phone, 'phone', work, false)
+  expect([...a.attention.viewers(work)]).toEqual(['phone'])
+  a.attention.close(tab)
+  expect(a.attention.viewers(work).size).toBe(0)
+  a.onAgents('h1', [work])
+  let unread = false
+  a.on('alert', () => {
+    unread = !!a.summary(done).unread
+  })
+  a.onAgents('h1', [done])
+  expect(unread).toBe(true)
+  a.seen('h1', 's1')
+  expect(a.summary(done).unread).toBeUndefined()
+  a.onAgents('h1', [work])
+  a.onAgents('h1', [done])
+  expect(a.summary(done).unread).toBe(true)
+  a.keepHosts([])
+  expect(a.summary(done)).toEqual(done)
+})
+
+test('leaving a session restores the next push without repeating it on other devices', () => {
+  const sent: string[][] = []
+  let now = 0
+  const a = new Alerter({
+    settings: () => DEFAULT_SETTINGS,
+    push: {
+      send: async (_alert, options) => {
+        sent.push(['phone', 'tablet'].filter((id) => options?.accept(id) ?? true))
+      },
+    },
+    lang: () => 'en',
+    now: () => now,
+    sessionName: (s) => s.title,
+  })
+  const phone = {}
+  const s = ses('s1', 'working')
+  const finish = () => {
+    a.onAgents('h1', [s])
+    a.onAgents('h1', [ses('s1', 'idle')])
+  }
+  a.attention.view(phone, 'phone', s, true)
+  finish()
+  now += 10000
+  a.attention.view(phone, 'phone', s, false)
+  finish()
+  expect(sent).toEqual([['tablet'], ['phone']])
+  now += 50000
+  finish()
+  expect(sent.at(-1)).toEqual(['tablet'])
+  now += 10000
+  finish()
+  expect(sent.at(-1)).toEqual(['phone'])
+})
+
+test('a view updates seenAt without broadcasting every heartbeat', () => {
+  const { a, advance } = setup()
+  const work = ses('s1', 'working')
+  a.onAgents('h1', [work])
+  let changes = 0
+  a.on('attention', () => changes++)
+  a.seen('h1', 's1')
+  const first = a.summary(work).seenAt
+  advance(15000)
+  a.seen('h1', 's1')
+  expect(a.summary(work).seenAt).toBe(first! + 15000)
+  expect(changes).toBe(1)
 })

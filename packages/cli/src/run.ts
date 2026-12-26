@@ -23,6 +23,7 @@ import { terminal } from './terminals.js'
 import { scene } from './scene.js'
 import { video } from './video.js'
 import { tool } from './tools.js'
+import { template, skillDrafts } from './templates.js'
 import { skillGuide, skillNames } from './skills.js'
 
 import type { Io } from './io.js'
@@ -75,8 +76,10 @@ export const USAGE = `Usage:
   pitter browser handoff <space> --reason "reason" [--json]
   pitter browser wait <space> [--timeout seconds] [--json]
   pitter browser finish <space> [--keep] [--json]
+  pitter computer status [--host device] [--json]
+  pitter computer stop|resume (local user confirmation required)
   pitter computer apps [--host device] [--json]
-  pitter computer use --app app --reason "reason" [--host device] [--json]
+  pitter computer use [--read|--exec] --app app --reason "reason" [--host device] [--json]
   pitter computer open --app app [--host device] [--json]
   pitter computer windows --app app [--host device] [--json]
   pitter computer read --app app [--window ID] [--find text] [--element number] [--shot] [--host device] [--json]
@@ -118,6 +121,10 @@ export const USAGE = `Usage:
   pitter tool save <folder> [--json]
   pitter tool pull <name> [--to folder] [--force] [--json]
   pitter tool run <name> [--timeout seconds] [-- arguments…]
+  pitter template list [--scope personal|workspace|project] [--json]
+  pitter template show <name> [--scope scope] [--json]
+  pitter template edit <name> [--scope scope] [--body-file file] [--lang ko|en] [--style brief|detailed] [--json]
+  pitter template reset <name> [--scope scope] [--json]
   pitter skills list
   pitter skills get <name>
   pitter update (only for a command installed on another device)
@@ -129,6 +136,7 @@ const MESSAGES = new Map(Object.entries({ start, send, wait, read, stop, close }
 /** Commands that only work on the computer that has the app. */
 const LOCAL = new Map(
   Object.entries({
+    template: { name: 'Template', run: template },
     browser: { name: 'Browser', run: browser },
     video: { name: 'Video', run: video },
     scene: { name: '3D scene', run: scene },
@@ -205,7 +213,7 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
   }
 }
 
-function skills(command: string | undefined, argv: string[], io: Io): void {
+async function skills(command: string | undefined, argv: string[], io: Io) {
   if (command === 'list') {
     args(argv, {}, 0)
     io.out(skillNames().join('\n') + '\n')
@@ -216,6 +224,7 @@ function skills(command: string | undefined, argv: string[], io: Io): void {
   const guide = skillGuide(name)
   if (guide === undefined) throw new UsageError(`Unknown skill: ${name}`)
   io.out(guide)
+  if (/^(pitter|krill)-(team|work)$/.test(name)) io.out('\n' + (await skillDrafts(io)))
 }
 
 const actions = new Map<string, (command: string | undefined, rest: string[], io: Io) => Promise<number>>(
@@ -254,7 +263,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (group === 'ticket') await ticket(command, rest, io)
     else if (group === 'host') await host(command, rest, io)
     else if (group === 'session') await session(command, rest, io)
-    else if (group === 'skills') skills(command, rest, io)
+    else if (group === 'skills') await skills(command, rest, io)
     else throw new UsageError(group ? `Unknown command: ${group}` : 'A command is required.')
     return 0
   } catch (e) {

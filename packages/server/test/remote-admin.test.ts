@@ -9,6 +9,7 @@ import { mountLocked } from '../src/remote/admin-lock-routes.js'
 import { createApi, mountHostAdminRoutes } from '../src/app/http.js'
 import { accessJwt, accessKey } from './access-fixture.js'
 import { pair, start } from './external-fixture.js'
+import { fakeOrca } from './fake-orca.js'
 import { fakeDaemon } from './fake-daemon.js'
 import { TOKEN } from './helpers.js'
 
@@ -44,17 +45,21 @@ async function setup(more: Parameters<typeof start>[2] = {}) {
 }
 
 test('the lock has to be opened only for deleting a worktree that has something to lose', async () => {
-  const { t, call, unlock } = await setup()
-  const remove = vi.spyOn(t.fake.deps, 'removeWorktree')
-  t.fake.deps.listWorktrees = async () => ({
+  const { deps } = fakeOrca()
+  const remove = vi.spyOn(deps, 'removeWorktree')
+  deps.listWorktrees = async () => ({
     truncated: false,
     worktrees: [{ id: 'wt-2', repoId: 'repo-1', branch: 'fix', path: '/p/fix', isMain: false }],
   })
+  const { t, call, unlock } = await setup({ orca: deps })
   const host = (await (
     await t.local('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'mac', pairingCode: 'x' }) })
   ).json()) as HostSummary
   const base = `/hosts/${host.id}/worktrees`
-  const { token } = (await (await call(`${base}/removal?worktree=wt-2`)).json()) as { token: string }
+  const preview = await call(`${base}/removal?worktree=wt-2`)
+  const check = (await preview.json()) as { token: string }
+  expect(check).toMatchObject({ token: expect.any(String) })
+  const { token } = check
   const ask = (force: boolean) => ({
     method: 'POST',
     body: JSON.stringify({ worktree: 'wt-2', token, deleteBranch: false, force }),
@@ -311,7 +316,7 @@ test('the routes for adding and deleting devices are in the admin API group too'
     'DELETE /api/v1/hosts/:id',
   ])
   // The common API outside the group has no route that changes the device list.
-  const common = createApi({} as never, { auth: () => true, store: {} as never } as never)
+  const common = createApi({} as never, { auth: () => true, teams: { assistant: {} }, store: {} as never } as never)
   const writes = common.routes.filter((r) => /^\/api\/v1\/hosts(\/(local|:id))?$/.test(r.path) && r.method !== 'GET')
   expect(writes).toEqual([])
 })

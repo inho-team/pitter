@@ -69,6 +69,8 @@ export function settings(ctx: Transport): Pick<PitterClient, 'settings'> {
       projectAction: (id, query) => ctx.call(`${ctx.host(id)}/project-preferences/action?${ctx.q(query)}`),
       changeAction: (id, edit) =>
         ctx.call(`${ctx.host(id)}/project-preferences/action`, { method: 'PATCH', body: JSON.stringify(edit) }),
+      templates: (target) => ctx.call('/api/v1/templates', { method: 'POST', body: JSON.stringify(target) }),
+      saveTemplate: (edit) => ctx.call('/api/v1/templates', { method: 'PATCH', body: JSON.stringify(edit) }),
       projects: (id) => ctx.call(`${ctx.host(id)}/project-preferences`),
       changeProject: (id, change) =>
         ctx.call(`${ctx.host(id)}/project-preferences`, { method: 'PATCH', body: JSON.stringify(change) }),

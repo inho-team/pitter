@@ -11,7 +11,14 @@ export const headers = { authorization: 'Bearer unit' }
 export const hold = vi.fn((name) => ({ uri: 'https://unit.invalid/' + encodeURIComponent(name), headers }))
 const chat = { image, hold }
 export const session = { hostId: 'host', sessionId: 'session' }
-export const live = { say: vi.fn(), stop: vi.fn(), queue: vi.fn(), approve: vi.fn(), answer: vi.fn() }
+export const live = {
+  post: vi.fn(() => true),
+  say: vi.fn(),
+  stop: vi.fn(),
+  queue: vi.fn(),
+  approve: vi.fn(),
+  answer: vi.fn(),
+}
 export const connection = { lists: EMPTY, live }
 export const go = vi.fn()
 export const data = { asks: [], rooms: {}, keyboard: false }

@@ -1,3 +1,4 @@
+import { GlobalVoice } from './GlobalVoice.js'
 import { Select } from '../theme/pick.js'
 import { MicrophoneTest } from './MicrophoneTest.js'
 import { VoiceVocabulary } from './VoiceVocabulary.js'
@@ -10,12 +11,12 @@ import type { PitterClient } from '../api/client.js'
 
 export function Dictation({
   id,
-  speech,
-  client,
+  local,
+  api: { speech, settings: client },
 }: {
-  client: PitterClient['settings']
+  local?: boolean
+  api: Pick<PitterClient, 'settings' | 'speech'>
   id: string
-  speech: PitterClient['speech']
 }) {
   const { lang, t } = useI18n()
   const [setup, update] = useState<SpeechSetup>()
@@ -86,6 +87,7 @@ export function Dictation({
   const locked = modelBusy || setup.models.some((m) => m.state === 'downloading')
   return (
     <section className="prefs-list quick-editor voice-options">
+      {local && window.pitter?.globalVoice && <GlobalVoice api={window.pitter.globalVoice} host={id} setup={setup} />}
       <fieldset disabled={pending}>
         <fieldset disabled={locked}>
           <label className="quick-check" data-setting="voiceEnabled">

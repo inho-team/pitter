@@ -1,3 +1,4 @@
+import { toolLabels } from './tool-labels.js'
 import { Select } from '../theme/pick.js'
 import {
   mcpCatalog,
@@ -13,39 +14,6 @@ import { useI18n } from '../i18n/index.js'
 type Page = Extract<ToolData, { page: 'mcp' }>
 type Item = Page['items'][number]
 type Filter = 'all' | 'mine' | McpCategory
-const lines: Record<string, string> = {
-  github: '이슈와 풀 리퀘스트를 확인하고 코드를 검색합니다.',
-  vercel: '배포 상태와 로그를 확인합니다.',
-  sentry: '오류와 관련 이벤트를 살펴봅니다.',
-  datadog: '로그, 지표와 모니터를 검색합니다.',
-  posthog: '제품 분석 데이터와 기능 플래그를 조회합니다.',
-  cloudflare: 'Workers와 DNS 등 계정 리소스를 관리합니다.',
-  supabase: '데이터베이스를 조회하고 프로젝트를 관리합니다.',
-  neon: 'SQL을 실행하고 Postgres 브랜치를 관리합니다.',
-  netlify: '사이트를 배포하고 빌드를 확인합니다.',
-  gitlab: '이슈와 병합 요청을 조회하고 수정합니다.',
-  context7: '라이브러리의 최신 문서와 예제를 찾습니다.',
-  linear: '이슈와 프로젝트를 조회하고 수정합니다.',
-  atlassian: 'Jira 이슈와 Confluence 페이지를 확인합니다.',
-  notion: '페이지를 검색하고 편집합니다.',
-  stripe: '결제, 고객과 구독 정보를 조회합니다.',
-  clickup: '작업, 목록과 문서를 관리합니다.',
-  airtable: '베이스, 테이블과 레코드를 조회하고 수정합니다.',
-  todoist: '작업을 추가하고 정렬하거나 완료합니다.',
-  zapier: 'Zapier에 연결한 앱에서 작업을 실행합니다.',
-  granola: '회의 메모와 녹취록을 검색합니다.',
-  intercom: '대화, 연락처와 도움말을 검색합니다.',
-}
-const places: Record<string, string> = {
-  'US East': '미국 동부',
-  'US West': '미국 서부',
-  'US Central': '미국 중부',
-  Europe: '유럽',
-  Japan: '일본',
-  Australia: '호주',
-  'United Kingdom': '영국',
-  'United States': '미국',
-}
 const groups = mcpCategories.filter((c) => mcpCatalog.some((e) => e.category === c))
 const ordered = groups.flatMap((c) => mcpCatalog.filter((e) => e.category === c))
 export function McpCatalogPanel({
@@ -59,7 +27,7 @@ export function McpCatalogPanel({
   id: string
   close: (page?: Page, focus?: Item, custom?: boolean) => void
 }) {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   const [filter, select] = useState<Filter>('all')
   const [query, search] = useState('')
   const [entry, choose] = useState<CatalogEntry>()
@@ -85,7 +53,7 @@ export function McpCatalogPanel({
       live = false
     }
   }, [client, id, entry])
-  const line = (e: CatalogEntry) => (lang === 'ko' ? (lines[e.id] ?? e.line) : e.line)
+  const { line, place } = toolLabels(t)
   const url = entry ? mcpCatalogUrl(entry, site) : null
   const conflict = page.items.some((i) => i.name === name.trim())
   async function add() {
@@ -132,7 +100,7 @@ export function McpCatalogPanel({
               onChange={(v) => region(v)}
               options={v.choices.map((c) => ({
                 value: c.value,
-                label: `${c.name} · ${lang === 'ko' ? (places[c.place] ?? c.place) : c.place}`,
+                label: `${c.name} · ${place(c.place)}`,
               }))}
             />
           </label>

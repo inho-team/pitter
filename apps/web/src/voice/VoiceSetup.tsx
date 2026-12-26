@@ -93,6 +93,7 @@ export function VoiceModels({
   const pick = (m: SpeechModel) =>
     act(async () => {
       if (m.state === 'ready') {
+        if (m.where === 'cloud' && !window.confirm(t('settings.globalCloud'))) return setup
         const selected = await speech.use(hostId, m.id, lang)
         return onRemove ? selected : undefined
       }

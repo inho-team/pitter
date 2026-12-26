@@ -36,7 +36,7 @@ import { RemotePicker } from './browser/browser-pick-at.js'
 import { BrowserPicker } from './browser/browser-pick.js'
 import { BrowserSessions } from './browser/browser-sessions.js'
 import { mountBrowserRoutes } from './browser/browser-routes.js'
-import { ComputerControl } from './computer/computer-control.js'
+import { ComputerControl, type ComputerGuard } from './computer/computer-control.js'
 import { ComputerLinks } from './computer/computer-links.js'
 import { mountComputerRoutes, mountComputerSettingRoutes } from './computer/computer-routes.js'
 import { HeldFiles } from './agents/agent-files.js'
@@ -63,7 +63,7 @@ import { mountDaemonRoutes } from './hosts/daemon-routes.js'
 import { CliRemote, mountCliDeviceRoutes } from './cli/cli-remote.js'
 import { createCliTerminals } from './app/terminal-wait-source.js'
 import type { Hono } from 'hono'
-import { HostsService } from './hosts/hosts-service.js'
+import { checkpointHosts } from './git/checkpoint-hosts.js'
 import { ExternalAccess, mountRemoteRoutes, type OnRoutes } from './app/external.js'
 import { createApi, mountHostAdminRoutes, sessionTokenApiAuth } from './app/http.js'
 import { localCli } from './app/cli-git.js'
@@ -85,11 +85,11 @@ import { Captures, type CaptureMenus } from './capture/captures.js'
 import { SceneShots } from './scenes/scene-shot.js'
 import { SceneService } from './scenes/scenes.js'
 import {
+  type AgentSummary,
   type BrowserSnapshot,
   type ComputerSnapshot,
   memberOf,
   parseTicketKey,
-  type AgentSummary,
   type WhoAmI,
   type WorkflowsSnapshot,
   type HostSummary,
@@ -133,6 +133,7 @@ export type PitterServerOptions = {
   dataDir: string
   /** Where each bot keeps its folder. Without it, channel bots work directly in the linked worktree. */
   botsDir?: string
+  computerGuard?: ComputerGuard
   sessionToken: string
   /** Default 47800. If it is taken, the next free port. 0 means any free port. */
   port?: number
@@ -224,7 +225,7 @@ export function phoneSettings(store: { getSetting<T>(k: string, f: T): T }) {
 
 export async function startPitterServer(opts: PitterServerOptions): Promise<PitterServer> {
   installProcessErrorLogging()
-  const deps = opts.orca ?? realOrcaDeps()
+  const deps = opts.orca ? { ...opts.orca } : realOrcaDeps()
   const logs = new LogService({
     logcat: (device, lines) => {
       const local = hosts.summaries().find((h) => h.isLocal)
@@ -236,7 +237,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   deps.setOrcaClientHome(join(opts.dataDir, 'orca-client'))
   const store = openStore(opts.dataDir)
   const daemons = new DaemonLinks(store, log, opts.daemonFile)
-  const hosts = new HostsService(store, deps, log, undefined, daemons)
+  const hosts = checkpointHosts(store, deps, log, daemons, opts.dataDir)
   const teams = new TeamsService(store)
   const tickets = new TicketsService(store, teams)
   const notes = new NotesService(store)
@@ -347,14 +348,14 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     log,
   })
   const botName = (s: { hostId: string; sessionId: string }) => memberOf(teams.snapshot().members, s)?.name
-  const sessionName = (s: AgentSummary) => botName(s) ?? s.title
   const alerter = new Alerter({
     settings: () => readSettings(store),
     push,
     ...(opts.onAlert ? { desktop: opts.onAlert } : {}),
     lang: opts.alertLang ?? (() => 'en'),
     now: Date.now,
-    sessionName,
+    sessionName: (s) => botName(s) ?? s.title,
+    store,
     botName,
     log,
   })
@@ -412,7 +413,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     remind(
       store,
       new Date(),
-      (text) => alerter.onNotice(text),
+      (text, kind) => alerter.onNotice(text, kind),
       (item) =>
         item.memberId
           ? runner.startCalendarAgent({ ...item, id: item.id!, memberId: item.memberId })
@@ -522,16 +523,13 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const lookup = new CliLookup(hosts, log)
   const computerLinks = new ComputerLinks(store, hosts, deps, log)
   const computer = new ComputerControl({
+    guard: opts.computerGuard,
     links: computerLinks,
     lookup,
     computer: deps.computer,
     root: async (hostId, me) => deps.agentRoot(hosts.connection(hostId), me),
     chats: {
-      // A terminal agent has no chat to show the card in.
-      has: (hostId, sessionId) => {
-        const s = watcher.find(hostId, sessionId)
-        return !!s && s.terminalId === undefined
-      },
+      has: (hostId, sessionId) => isChat(watcher.find(hostId, sessionId)),
       ready: (hostId) => watcher.ready(hostId),
     },
     tell: async ({ hostId, sessionId }, text) =>
@@ -542,7 +540,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   computer.on('computer', ({ asks }: ComputerSnapshot) =>
     alerter.onComputer(asks, ({ hostId, sessionId }) => {
       const s = watcher.find(hostId, sessionId)
-      return s && sessionName(s)
+      return s && (botName(s) ?? s.title)
     }),
   )
   const video = new VideoService({
@@ -852,3 +850,5 @@ async function listen(server: ReturnType<typeof createServer>, first: number): P
     }
   }
 }
+
+const isChat = (s: AgentSummary | undefined) => !!s && s.terminalId === undefined

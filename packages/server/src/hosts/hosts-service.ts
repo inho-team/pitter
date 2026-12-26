@@ -1,3 +1,5 @@
+import { draftKeys, draftSettings } from './templates.js'
+import type { DraftEdit, DraftTarget } from '@pitter/protocol'
 import { groupOf } from '@pitter/protocol'
 import { ShellChoice, WindowsShell, type TerminalShellInfo } from '@pitter/protocol'
 import { inRepo, terminalLaunchSupport } from '@pitter/orca-client'
@@ -87,6 +89,10 @@ export class HostsService extends EventEmitter {
   /** The default base branch set by this worktree's repository. null if unknown. */
   async repoOf(id: string, worktreeId: string): Promise<TreeRepo | undefined> {
     return (await this.tree(id)).find((r) => r.kind !== 'krill' && r.worktrees.some((w) => w.id === worktreeId))
+  }
+
+  async templates(target: DraftTarget, edit?: DraftEdit) {
+    return draftSettings(this.store, await draftKeys(this, target), edit)
   }
 
   async defaultBase(id: string, worktreeId: string, upstream?: string): Promise<string | null> {

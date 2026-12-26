@@ -1,3 +1,4 @@
+import { Personal } from './personal.js'
 import { randomUUID } from 'node:crypto'
 import {
   ASSISTANT_RULES,
@@ -17,6 +18,7 @@ const PAST_LIMIT = 20
 
 /** The single assistant shared by the local window and registered devices. Independent of the lifetime of teams and work tabs. */
 export class Assistant {
+  readonly personal: Personal
   private busy = false
   private readonly name: string
   private binding: AssistantBinding | undefined
@@ -26,6 +28,7 @@ export class Assistant {
     private store: Storage,
     private changed: () => void,
   ) {
+    this.personal = new Personal(store)
     this.binding = store.assistant.list()[0] as AssistantBinding | undefined
     this.name = (store.assistantHome.list()[0] as string | undefined) ?? 'krill-assistant-' + randomUUID()
     // Fields added after saving are filled with defaults. For model and effort, empty is also a chosen value, so keep them as saved.
@@ -76,14 +79,14 @@ export class Assistant {
     this.changed()
   }
   /** Values to start a new conversation with. The screen shows only what follows [Pitter 사용자 요청]. */
-  first(text: string) {
+  first(text: string, query = text) {
     const { name, engine, model, effort } = this.profile
     const named = name === DEFAULT_ASSISTANT.name ? '' : `\nThe name the user gave you is ${JSON.stringify(name)}.`
     return {
       agent: engine,
       ...(model ? { model } : {}),
       ...(effort ? { effort } : {}),
-      text: `${ASSISTANT_RULES}${named}\n\n${composeFirstMessage(this.profile, `[Pitter 사용자 요청]\n${text}`)}`,
+      text: `${ASSISTANT_RULES}${named}\n\n${composeFirstMessage(this.profile, `${this.personal.context(query)}[Pitter 사용자 요청]\n${text}`)}`,
     }
   }
   matches(hostId: string, sessionId: string) {

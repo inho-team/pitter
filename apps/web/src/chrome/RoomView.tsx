@@ -320,26 +320,26 @@ export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): vo
                     <button
                       className="room-link"
                       onClick={() => {
-                        r.write('/재검수 ' + r.draft.replace(/^\/재검수\s*/, ''))
+                        r.write('/recheck ' + r.draft.replace(/^\/(?:recheck|재검수)\s*/, ''))
                         input.current?.focus()
                       }}
                     >
-                      재검수 요청
+                      {t('wf.recheck')}
                     </button>
                   )}
                 {x.choices && (
                   <div className="room-choices">
-                    {x.recheck && <span>{selectedTree?.label ?? '기존 워크트리를 다시 연결하세요.'}</span>}
+                    {x.recheck && <span>{selectedTree?.label ?? t('wf.reconnectTree')}</span>}
                     {!x.recheck &&
                       x.choices.some((w) => w.work) &&
                       (spaces.length ? (
                         <label>
-                          모든 작업 단계에서 사용할 워크트리{' '}
+                          {t('wf.allStepsTree')}{' '}
                           <select
                             value={targets[x.id] ?? ''}
                             onChange={(e) => setTargets({ ...targets, [x.id]: e.target.value })}
                           >
-                            <option value="">워크트리를 선택하세요</option>
+                            <option value="">{t('wf.chooseTree')}</option>
                             {spaces.map((s) => (
                               <option key={workspaceKey(s)} value={workspaceKey(s)}>
                                 {s.label}
@@ -348,7 +348,7 @@ export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): vo
                           </select>
                         </label>
                       ) : (
-                        <span>파일 작업을 하려면 스페이스를 연결하세요.</span>
+                        <span>{t('wf.linkWork')}</span>
                       ))}
                     {x.choices.map((w) => (
                       <button
@@ -360,7 +360,9 @@ export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): vo
                         {w.approval ? ' · ' + t('room.approval') : ''}
                       </button>
                     ))}
-                    <button onClick={() => void chooseFlow(x.id, null)}>{x.recheck ? '취소' : t('room.direct')}</button>
+                    <button onClick={() => void chooseFlow(x.id, null)}>
+                      {x.recheck ? t('wf.cancelChoice') : t('room.direct')}
+                    </button>
                   </div>
                 )}
                 {s && (

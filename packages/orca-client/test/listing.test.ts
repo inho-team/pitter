@@ -202,3 +202,25 @@ test('joins terminal tabs and split panes with the paneKey of agent.list', () =>
   expect(list[0]?.paneKey).toBe('tab:leaf')
   expect(list[1]?.paneKey).toBeUndefined()
 })
+
+test('distinguishes remote repositories and host-qualified worktrees even with local-looking paths', () => {
+  const repo = { id: 'r', path: '/repo' }
+  expect(
+    parseRepos({
+      repos: [
+        { ...repo, connectionId: 'ssh' },
+        { ...repo, executionHostId: 'runtime:other' },
+      ],
+    }).map((r) => r.remote),
+  ).toEqual([true, true])
+  const tree = { id: 'wt', repoId: 'r', path: '/repo', branch: 'main', isMainWorktree: true }
+  expect(
+    parseWorktrees({
+      worktrees: [
+        { ...tree, hostId: 'ssh:other' },
+        { ...tree, identity: { executionHostId: 'runtime:other' } },
+        { ...tree, hostId: 'local' },
+      ],
+    }).worktrees.map((w) => !!w.remote),
+  ).toEqual([true, true, false])
+})

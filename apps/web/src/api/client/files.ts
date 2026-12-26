@@ -68,6 +68,7 @@ export function files(
           )
         return found
       },
+      checkpoints: (h, a) => ctx.call(`${ctx.host(h)}/git/checkpoints`, { method: 'POST', body: JSON.stringify(a) }),
       discardable: (h, worktree) => ctx.call(`${ctx.host(h)}/git/discard?${ctx.q({ worktree })}`),
       discard: (h, a) => ctx.call(`${ctx.host(h)}/git/discard`, { method: 'POST', body: JSON.stringify(a) }),
       resolve: (h, a) => ctx.call(`${ctx.host(h)}/git/resolve`, { method: 'POST', body: JSON.stringify(a) }),

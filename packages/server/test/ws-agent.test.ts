@@ -1,7 +1,8 @@
+import type { OrcaDeps } from '../src/orca/orca-deps.js'
 import { resumeCommand } from '../src/app/ws.js'
 import { SendOutcomeUnknown } from '@pitter/orca-client'
 import { withoutCalls, type ServerMessage, type TeamsSnapshot } from '@pitter/protocol'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import WebSocket from 'ws'
 import { startTestServer, TOKEN } from './helpers.js'
 
@@ -11,8 +12,8 @@ afterEach(async () => {
   close = undefined
 })
 
-async function open() {
-  const t = await startTestServer()
+async function open(over: Parameters<typeof startTestServer>[0] = {}) {
+  const t = await startTestServer(over)
   close = t.server.close
   const res = await fetch(`${t.server.url}/api/v1/hosts`, {
     method: 'POST',
@@ -117,15 +118,13 @@ test("agent.answer answers with the relay's fence and the device's abilities, an
 })
 
 test('when it is unknown whether the answer arrived, tells outcome_unknown and does not send it again', async () => {
-  const t = await open()
-  let calls = 0
-  t.fake.deps.respondQuestion = async () => {
-    calls++
+  const respondQuestion = vi.fn(async () => {
     throw new SendOutcomeUnknown('agentSession.respondToQuestion', new Error('closed'))
-  }
+  })
+  const t = await open({ respondQuestion })
   t.send({ type: 'agent.answer', reqId: 'r5', hostId: t.hostId, sessionId: 's1', ...answer })
   expect(await t.until((m) => m.type === 'error')).toMatchObject({ reqId: 'r5', code: 'outcome_unknown' })
-  expect(calls).toBe(1)
+  expect(respondQuestion).toHaveBeenCalledTimes(1)
   t.ws.close()
 })
 
@@ -310,7 +309,9 @@ test('runs an installed agent only on a device that lets the terminal location b
 })
 
 test('in Codex, a value chosen by hand is saved only after it is allowed, and the results of writing to the chat and to the settings are told apart', async () => {
-  const t = await open()
+  const rememberCodexPicks = vi.fn<OrcaDeps['rememberCodexPicks']>(async () => {})
+  const agentOptions = vi.fn<OrcaDeps['agentOptions']>(async () => ({ models: [], current: { model: 'opus' } }))
+  const t = await open({ rememberCodexPicks, agentOptions })
   try {
     const create = {
       type: 'agent.create',
@@ -321,7 +322,7 @@ test('in Codex, a value chosen by hand is saved only after it is allowed, and th
       effort: 'high',
       text: 'first',
     }
-    const writes = () => t.fake.agentCalls.filter((c) => c.method === 'rememberCodexPicks').map((c) => c.args)
+    const writes = () => rememberCodexPicks.mock.calls.map((args) => args.slice(1))
     t.send({ ...create, reqId: 'off' })
     await t.until((m) => m.type === 'agent.created' && m.reqId === 'off')
     expect(writes()).toEqual([])
@@ -355,13 +356,11 @@ test('in Codex, a value chosen by hand is saved only after it is allowed, and th
       ['sess-new', 'm', 'high'],
       ['s1', 'next', undefined],
     ])
-    t.fake.deps.agentOptions = async () => ({ models: [], current: { model: 'next', effort: 'low' } })
+    agentOptions.mockResolvedValue({ models: [], current: { model: 'next', effort: 'low' } })
     t.send({ ...set, reqId: 'level', key: 'effort', value: 'low' })
     await t.until((m) => m.type === 'agent.done' && m.reqId === 'level')
     await expect.poll(() => writes().at(-1)).toEqual(['s1', 'next', 'low'])
-    t.fake.deps.rememberCodexPicks = async () => {
-      throw new Error('unsupported')
-    }
+    rememberCodexPicks.mockRejectedValueOnce(new Error('unsupported'))
     t.send({ ...set, reqId: 'unsaved', key: 'model', value: 'another' })
     await t.until((m) => m.type === 'agent.done' && m.reqId === 'unsaved')
     await t.until((m) => m.type === 'error' && m.code === 'settings_write_failed')
@@ -481,7 +480,8 @@ test('tickets and steps the assistant takes are done in separately opened sessio
 })
 
 test('with the main conversation open, a session newly opened with a bot is recorded as handed-out work', async () => {
-  const t = await open()
+  const createAgentSession = vi.fn(async () => ({ sessionId: 'sess-new', fence: 1 }))
+  const t = await open({ createAgentSession })
   const { members } = (await (
     await fetch(t.server.url + '/api/v1/members', {
       method: 'POST',
@@ -495,7 +495,7 @@ test('with the main conversation open, a session newly opened with a bot is reco
   await t.until((m) => m.type === 'teams.changed' && m.members[0]?.session?.sessionId === 'sess-new')
   await t.until(() => t.fake.statusSubs.length > 0)
   t.fake.statusSubs[0]!.sink.onSnapshot([{ ...main, agent: 'claude', status: 'idle', title: 'x', updatedAt: 1 }])
-  t.fake.deps.createAgentSession = async () => ({ sessionId: 'sess-2', fence: 1 })
+  createAgentSession.mockResolvedValueOnce({ sessionId: 'sess-2', fence: 1 })
   t.send({ ...ask, reqId: 'two', worktreeId: 'wt-2' })
   const m = await t.until((x) => x.type === 'teams.changed' && !!x.members[0]?.works)
   expect(m).toMatchObject({

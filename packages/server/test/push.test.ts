@@ -101,3 +101,14 @@ test('review 2: a long body is cut and sent', async () => {
   expect(t.calls).toHaveLength(1)
   expect(t.logs).toEqual([])
 })
+
+test('only the device viewing this session skips delivery until it leaves', async () => {
+  const t = setup()
+  t.push.subscribe('phone', sub('one'))
+  t.push.subscribe('tablet', sub('two'))
+  const alert = { kind: 'workDone', tag: 's', session: { hostId: 'h', sessionId: 's' } } as const
+  await t.push.send(alert, { accept: (id) => id !== 'phone' })
+  expect(t.calls.map((c) => c.url)).toEqual(['https://push.test/two'])
+  await t.push.send(alert)
+  expect(t.calls.map((c) => c.url)).toEqual(['https://push.test/two', 'https://push.test/one', 'https://push.test/two'])
+})

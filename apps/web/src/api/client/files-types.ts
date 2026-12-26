@@ -13,6 +13,8 @@ import type {
   RemoveWorktree,
   FileContent,
   FileEntry,
+  CheckpointRequest,
+  CheckpointResult,
   DiscardableChange,
   DiscardRequest,
   DiscardResult,
@@ -80,6 +82,7 @@ export interface FilesClient {
     ): Promise<GitDiff>
     /** Which of the given paths git ignores. */
     ignored(hostId: string, worktreeId: string, paths: string[]): Promise<string[]>
+    checkpoints(hostId: string, request: CheckpointRequest): Promise<CheckpointResult>
     /** Changes that can be discarded, with their current state. The chosen ones are passed to discard as is. */
     discardable(hostId: string, worktreeId: string): Promise<{ files: DiscardableChange[] }>
     discard(hostId: string, a: DiscardRequest): Promise<DiscardResult>
@@ -148,7 +151,7 @@ export interface FilesClient {
     /** Turns on dictation in the device's orca and uses this model. */
     use(hostId: string, modelId: string, lang: 'ko' | 'en'): Promise<SpeechSetup>
     download(hostId: string, modelId: string): Promise<void>
-    start(hostId: string, a: { id: string; worktreeId?: string }): Promise<void>
+    start(hostId: string, a: { id: string; modelId?: string; worktreeId?: string }): Promise<void>
     chunk(hostId: string, a: { id: string; seq: number; audio: string }): Promise<DictationHeard>
     finish(hostId: string, id: string): Promise<{ text: string }>
     cancel(hostId: string, id: string): Promise<void>

@@ -1,7 +1,6 @@
 import {
   alertAllowed,
   alertText,
-  type AgentStatus,
   type AgentSummary,
   type Alert,
   type BrowserSpaceView,
@@ -10,13 +9,16 @@ import {
   type PitterSettings,
   type WorkflowsSnapshot,
 } from '@pitter/protocol'
+import { Attention, Cooldown, type Accept, type SessionState } from './attention.js'
+import type { Store } from '../storage/store.js'
 import { EventEmitter } from 'node:events'
 
-export type DesktopAlert = { title: string; body: string; tag: string }
+export type DesktopAlert = { title: string; body: string; tag: string; sessionAlert?: boolean }
 
 export type AlerterOptions = {
   settings(): PitterSettings
-  push: { send(a: Alert): Promise<void> }
+  store?: Pick<Store, 'getSetting' | 'setSetting'>
+  push: { send(a: Alert, opts?: { accept: Accept }): Promise<void> }
   /** macOS notifications (Electron main). Without it, phones only. */
   desktop?: (a: DesktopAlert) => void
   lang(): 'en' | 'ko'
@@ -38,10 +40,11 @@ const ENGINE = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', g
  * The first value of each stream is the baseline, so starting up does not pour out alerts for old states.
  */
 export class Alerter extends EventEmitter {
-  private readonly sessions = new Map<string, Map<string, AgentStatus>>()
+  readonly attention: Attention
+  private readonly sessions = new Map<string, Map<string, SessionState>>()
   private runs: Map<string, { need?: string; steps: Record<string, string> }> | undefined
   private readonly over80 = new Set<string>()
-  private readonly sent = new Map<string, number>()
+  private readonly sent = new Map<string, Cooldown>()
   private notices = 0
   /** Requests already announced per space. */
   private asks = new Map<string, string>()
@@ -50,6 +53,27 @@ export class Alerter extends EventEmitter {
 
   constructor(private readonly o: AlerterOptions) {
     super()
+    this.attention = new Attention(o.now, o.store)
+  }
+
+  summary(s: AgentSummary): AgentSummary {
+    const state = this.sessions.get(s.hostId)?.get(s.sessionId)
+    if (!state) return s
+    return {
+      ...s,
+      ...(state.unread ? { unread: true as const } : {}),
+      ...(state.seenAt !== undefined ? { seenAt: state.seenAt } : {}),
+    }
+  }
+
+  seen(hostId: string, sessionId: string) {
+    const state = this.sessions.get(hostId)?.get(sessionId)
+    if (!state) return
+    const changed = state.unread || state.seenAt === undefined
+    delete state.unread
+    state.seenAt = this.o.now()
+    // Heartbeats update the timestamp without rebroadcasting the entire host list.
+    if (changed) this.emit('attention', hostId)
   }
 
   watchAgents(hosts: EventEmitter, watcher: EventEmitter) {
@@ -59,33 +83,36 @@ export class Alerter extends EventEmitter {
 
   keepHosts(ids: string[]) {
     const present = new Set(ids)
+    this.attention.keepHosts(present)
     for (const id of this.sessions.keys()) if (!present.has(id)) this.sessions.delete(id)
   }
 
   onAgents(hostId: string, list: AgentSummary[]): void {
-    const known = this.sessions.get(hostId)
-    if (!known) {
-      this.sessions.set(hostId, new Map(list.map((s) => [s.sessionId, s.status])))
-      return
-    }
+    const baseline = !this.sessions.has(hostId)
+    const known = this.sessions.get(hostId) ?? new Map<string, SessionState>()
+    this.sessions.set(hostId, known)
     // Keep recent missing sessions to avoid repeating alerts after short disconnects.
     const active = new Set(list.map((s) => s.sessionId))
     const missing = [...known.keys()].filter((id) => !active.has(id))
     for (const id of missing.slice(0, -512)) known.delete(id)
     for (const s of list) {
       // While disconnected, keep the last confirmed state.
-      if (s.status === 'unknown') continue
-      const prev = known.get(s.sessionId)
+      const old = known.get(s.sessionId)
+      if (s.status === 'unknown' && !baseline) continue
+      const prev = old?.status
+      const state: SessionState = { ...old, status: s.status, worktreeId: s.worktreeId }
       known.delete(s.sessionId)
-      known.set(s.sessionId, s.status)
+      known.set(s.sessionId, state)
       const tag = `session-${hostId}-${s.sessionId}`
       // A session seen for the first time is the baseline (the list may arrive empty before the snapshot).
       if (prev === undefined) continue
-      if (s.status === 'attention' && prev !== 'attention')
-        this.fire({ kind: 'needsYou', name: this.o.sessionName(s), ...this.who(hostId, s.sessionId), tag })
-      // Terminal agents also become idle when starting up or when stopped.
-      else if (prev === 'working' && s.status === 'idle' && (s.terminalId === undefined || s.done))
-        this.fire({ kind: 'workDone', name: this.o.sessionName(s), ...this.who(hostId, s.sessionId), tag })
+      const kind = transition(prev, s)
+      if (!kind) continue
+      if (this.attention.viewers(s).size) {
+        state.seenAt = this.o.now()
+        delete state.unread
+      } else state.unread = true
+      this.fire({ kind, name: this.o.sessionName(s), ...this.who(hostId, s.sessionId), tag })
     }
   }
 
@@ -156,7 +183,7 @@ export class Alerter extends EventEmitter {
 
   /** The bell of a terminal nobody is watching. Rings once even if several screens report the same bell. */
   async onBell(id: string, find: () => Promise<{ worktree?: string; title?: string }>): Promise<void> {
-    if (!this.o.settings().notify.bell || this.repeated('bell', `bell-${id}`)) return
+    if (!this.o.settings().notify.bell || this.sent.get(`bell:bell-${id}`)?.active(this.o.now())) return
     const { worktree, title } = await find().catch((): { worktree?: string; title?: string } => ({}))
     this.fire({
       kind: 'bell',
@@ -166,13 +193,8 @@ export class Alerter extends EventEmitter {
     })
   }
 
-  private repeated(kind: Alert['kind'], tag: string): boolean {
-    const last = this.sent.get(`${kind}:${tag}`)
-    return last !== undefined && this.o.now() - last < (kind === 'bell' ? BELL_MS : REPEAT_MS)
-  }
-
-  onNotice(text: string): void {
-    this.fire({ kind: 'phone', detail: text, tag: `notice-${++this.notices}` })
+  onNotice(text: string, assistant?: 'digest' | 'upcoming'): void {
+    this.fire({ kind: 'phone', ...(assistant ? { assistant } : {}), detail: text, tag: `notice-${++this.notices}` })
   }
 
   /** Once when (device, engine, window) reaches 80% or more. After it drops, it can alert again. */
@@ -204,12 +226,29 @@ export class Alerter extends EventEmitter {
   private fire(a: Alert): void {
     const now = this.o.now()
     if (!alertAllowed(this.o.settings(), a.kind, new Date(now))) return
-    if (this.repeated(a.kind, a.tag)) return
-    this.sent.set(`${a.kind}:${a.tag}`, now)
+    const ref = a.session
+    if (ref && this.attention.muted(ref, this.sessions.get(ref.hostId)?.get(ref.sessionId)?.worktreeId)) return
+    const key = `${a.kind}:${a.tag}`
+    const cooldown = this.sent.get(key) ?? new Cooldown()
+    const accept = cooldown.recipients(
+      ref ? this.attention.viewers(ref) : new Set(),
+      now,
+      a.kind === 'bell' ? BELL_MS : REPEAT_MS,
+    )
+    if (!accept) return
+    this.sent.set(key, cooldown)
     if (this.sent.size > 1000) this.sent.delete(this.sent.keys().next().value!)
-    this.o.push.send(a).catch((e: unknown) => this.o.log?.(`could not send push: ${String(e)}`))
-    this.o.desktop?.({ ...alertText(this.o.lang(), a), tag: a.tag })
+    this.o.push.send(a, { accept }).catch((e: unknown) => this.o.log?.(`could not send push: ${String(e)}`))
+    if (accept(undefined))
+      this.o.desktop?.({ ...alertText(this.o.lang(), a), tag: a.tag, ...(ref ? { sessionAlert: true } : {}) })
     // Screens (remote desktops) get it too and show it in their own language.
-    this.emit('alert', a)
+    this.emit('alert', a, accept)
   }
+}
+
+function transition(prev: AgentSummary['status'], s: AgentSummary) {
+  if (s.status === 'attention' && prev !== 'attention') return 'needsYou'
+  // Terminal agents can also be idle at startup or after a stop.
+  if (prev === 'working' && s.status === 'idle' && (s.terminalId === undefined || s.done)) return 'workDone'
+  return undefined
 }

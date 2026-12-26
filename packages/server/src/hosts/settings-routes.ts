@@ -1,3 +1,4 @@
+import { draftRoute } from './templates.js'
 import { mountProjectSettingsRoutes } from './project-settings-routes.js'
 import { HistoryQuery, SpeechChange } from '@pitter/protocol'
 import {
@@ -43,6 +44,7 @@ export function mountSettingsRoutes(
   suggestions?: (enabled: boolean) => void,
   phoneClient = false,
 ): void {
+  app.on(['POST', 'PATCH'], '/api/v1/templates', draftRoute(hosts, phoneClient))
   app.get('/api/v1/settings', (c) => c.json(readSettings(store)))
   app.patch('/api/v1/settings', async (c) => {
     const body = SettingsPatch.safeParse(await c.req.json().catch(() => null))

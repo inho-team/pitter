@@ -387,7 +387,7 @@ export class ChannelService {
       return true
     }
     const options = this.options(m.id)
-    if (/^\/재검수(?:\s|$)/.test(msg.text.trim())) {
+    if (/^\/(?:recheck|재검수)(?:\s|$)/.test(msg.text.trim())) {
       const original = this.data.runs.find(
         (x) => x.messageId === msg.threadId && x.flow && x.memberId === m.id && x.ref,
       )

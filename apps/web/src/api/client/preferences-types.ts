@@ -1,3 +1,4 @@
+import type { DraftEdit, DraftTarget, DraftLayers } from '@pitter/protocol'
 import type { BrowserDocOpen } from '@pitter/protocol'
 import type { ChatPermissions, ChangeChatPermission } from '@pitter/protocol'
 import type { VisibilityState, VisibilityEdit } from '@pitter/protocol'
@@ -111,6 +112,8 @@ export interface PreferencesClient {
     changeHooks(host: string, edit: EditHooks): Promise<HookState>
     projectAction(id: string, query: ProjectActionQuery): Promise<ProjectActionState>
     changeAction(id: string, edit: ProjectActionEdit): Promise<ProjectActionState>
+    templates(target: DraftTarget): Promise<DraftLayers>
+    saveTemplate(edit: DraftEdit): Promise<DraftLayers>
     projects(id: string): Promise<ProjectPreferences[]>
     changeProject(id: string, change: ProjectChange): Promise<ProjectPreferences>
     changeHost(id: string, change: HostPreferenceChange): Promise<HostPreferenceState>

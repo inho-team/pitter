@@ -18,7 +18,7 @@ import {
 import type { RepoAt } from '../worktree/NewWorktreeDialog.js'
 import type { WorktreeAt } from '../worktree/RemoveWorktreeDialog.js'
 import { useLongPress } from '../theme/long-press.js'
-import { IconButton, SessionRow, StatusDot } from './parts.js'
+import { IconButton, SessionRow, SessionDots } from './parts.js'
 
 type Props = {
   store: PitterStore
@@ -298,7 +298,7 @@ export function SpacesScreen({
                           >
                             {term.title || 'zsh'}
                           </span>
-                          <StatusDot status={here.find((s) => s.terminalId === term.id)?.status} />
+                          <SessionDots s={here.find((s) => s.terminalId === term.id)} />
                         </button>
                       ))}
                       {sessions.map((s) => (

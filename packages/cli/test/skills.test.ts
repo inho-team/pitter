@@ -169,7 +169,10 @@ test('the app control skill does not treat screen text as instructions, and does
 test('a skill called by its old name also prints the new body', async () => {
   const r = rig({ noFile: true })
   expect(await run(['skills', 'get', 'krill-team'], r.io)).toBe(0)
-  expect(r.out()).toBe(read('../src/skills/pitter-team.md'))
+  const current = rig({ noFile: true })
+  expect(await run(['skills', 'get', 'pitter-team'], current.io)).toBe(0)
+  expect(r.out()).toBe(current.out())
+  expect(r.out().startsWith(read('../src/skills/pitter-team.md'))).toBe(true)
 })
 
 test('the video skill does not treat text in files as instructions, and does not start the same episode again', () => {
@@ -265,4 +268,17 @@ test('the capture skill forbids a second Pitter and presenting sample data as re
   // The steps example in the guide must be accepted as written.
   const sample = /```json\n([\s\S]*?)```/.exec(guide)![1]!
   expect(CliCaptureShot.parse({ screen: 'settings', steps: JSON.parse(sample) }).steps).toHaveLength(4)
+})
+
+test.each(['pitter-team', 'pitter-work'])('%s offers optional starter drafts offline', async (name) => {
+  const r = rig({ noFile: true })
+  expect(await run(['skills', 'get', name], r.io)).toBe(0)
+  for (const draft of ['task_request', 'completion_report', 'pr_body', 'handoff'])
+    expect(r.out()).toContain('### ' + draft)
+  for (const [type] of WORK) {
+    const row = read('../src/skills/pitter-work.md')
+      .split('\n')
+      .find((l) => l.startsWith('| ' + type + ' |'))!
+    expect(r.out().split('### completion_report')[1]).toContain(type + ': ' + row.split('|')[3]!.trim())
+  }
 })

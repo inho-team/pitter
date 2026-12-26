@@ -1,11 +1,10 @@
+import { screenAttention } from './attention-ws.js'
 import type { WsOptions, WsIdentity } from './ws-options.js'
 import { terminalImages } from '../terminals/terminal-images.js'
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import {
-  type Alert,
   ClientMessage,
-  type AgentSummary,
   type BrowserSnapshot,
   type ComputerSnapshot,
   type HostSummary,
@@ -95,7 +94,7 @@ export function createWsHandler(opts: WsOptions) {
           if (daemon) daemonScreens.set(ws, daemon)
           return daemon
         }
-        screenSocket(ws, open, () => revoked.has(ws))
+        screenSocket(ws, open, gone, undefined, opts.computer)
       } else session(ws, who)
     })
   }
@@ -106,7 +105,6 @@ export function createWsHandler(opts: WsOptions) {
   const session = (ws: WebSocket, who: WsIdentity) => {
     // A registered device always attaches as a phone regardless of screen width (so it does not move the desktop viewport).
     const device = who.kind === 'device'
-    const deviceId = device ? who.id : null
     // Terminals this screen attached as a phone. Even after phone size is released, their size changes are not sent to the desktop viewport.
     const phoneTerms = new Set<string>()
     // Attach generation per terminal. If a detach or disconnect arrives while an attach is waiting, the late attach is dropped.
@@ -132,16 +130,8 @@ export function createWsHandler(opts: WsOptions) {
     opts.phoneFit.on('fit', onFit)
     const onHosts = (hosts: HostSummary[]) => send({ v: 1, type: 'hosts.changed', hosts })
     const onTree = (hostId: string) => send({ v: 1, type: 'tree.changed', hostId })
-    const onAgents = (hostId: string, sessions: AgentSummary[], available: string[]) =>
-      send({
-        v: 1,
-        type: 'agents.changed',
-        hostId,
-        sessions: sessions.map((s) =>
-          opts.teams.assistant.matches(hostId, s.sessionId) ? { ...s, title: opts.teams.assistant.bot.name } : s,
-        ),
-        available,
-      })
+    const attention = screenAttention(opts, who, send)
+    const { onAgents } = attention
     const onTeams = (snap: TeamsSnapshot) => send({ v: 1, type: 'teams.changed', ...snap })
     opts.teams.on('teams', onTeams)
     const onTickets = (snap: TicketsSnapshot) => send({ v: 1, type: 'tickets.changed', ...snap })
@@ -152,8 +142,7 @@ export function createWsHandler(opts: WsOptions) {
     opts.workflows.on('workflows', onWorkflows)
     const onNotice = (text: string) => send({ v: 1, type: 'workflow.notice', text })
     opts.workflows.on('notice', onNotice)
-    const onAlert = (alert: Alert) => send({ v: 1, type: 'alert', alert })
-    opts.alerts?.on('alert', onAlert)
+
     const { browser, computer, video, knowledge } = opts
     const onPages = (snap: BrowserSnapshot) =>
       send({
@@ -371,7 +360,7 @@ export function createWsHandler(opts: WsOptions) {
             m.on && !closed ? opts.work.watch((cards) => send({ v: 1, type: 'work.changed', cards })) : undefined
           return
         default:
-          await handleAgent(opts, viewer, m, deviceId)
+          await attention.handle(m, () => handleAgent(opts, viewer, m, who.kind === 'device' ? who.id : null))
       }
     }
 
@@ -384,7 +373,7 @@ export function createWsHandler(opts: WsOptions) {
       opts.notes.off('notes', onNotes)
       opts.workflows.off('workflows', onWorkflows)
       opts.workflows.off('notice', onNotice)
-      opts.alerts?.off('alert', onAlert)
+      attention.close()
       browser?.off('pages', onPages)
       video?.off('video', onVideo)
       scenes?.off('scenes', onScenes)

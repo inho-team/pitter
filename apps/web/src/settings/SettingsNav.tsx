@@ -1,3 +1,4 @@
+import type { Translate } from '../i18n/tables.js'
 import { usePitterSettings } from './SettingsProvider.js'
 import { mcpCatalog } from '@pitter/orca-client/mcp-catalog'
 import { encodingKeywords } from './diff-encoding.js'
@@ -27,7 +28,6 @@ export function SettingsNav({
   const input = useSearchInput()
   const [query, setQuery] = useState('')
   const other = useSearchTranslation(lang, query)
-  const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
   const q = fold(query)
   function available(id: SettingsSection, key: string) {
     if (id === 'desktop') {
@@ -62,27 +62,7 @@ export function SettingsNav({
       const label = t(`settings.${key}`)
       if (fold(label).includes(q) || fold(other(`settings.${key}`)).includes(q)) return label
     }
-    return aliasMatch(id, title)
-  }
-  function aliasMatch(id: SettingsSection, title: string) {
-    if (
-      id === 'dictation' &&
-      fold(t('voice.setup') + other('voice.setup') + 'speech voice model 음성 모델').includes(q)
-    )
-      return t('voice.setup')
-    if (id === 'daemons') {
-      for (const key of ['screenSwitch.name', 'daemonLink.start', 'cliDevice.install'] as const) {
-        if (fold(t(key)).includes(q) || fold(other(key)).includes(q)) return t(key)
-      }
-    }
-    if (id === 'mcp' && mcpCatalog.some((entry) => fold(entry.name).includes(q))) return t('settings.mcpCatalog')
-    if (id === 'terminal' && ['d2coding', 'jetbrainsmono'].some((s) => s.includes(q))) return t('settings.terminalFont')
-    if (
-      id === 'history' &&
-      ['claude', 'codex', 'opencode', 'muse', 'stats', 'analytics', '통계', '캐시'].some((s) => s.includes(q))
-    )
-      return title
-    if (id === 'ai' && ['claude', 'codex', 'gemini', 'antigravity'].some((s) => s.includes(q))) return title
+    return aliasMatch(id, title, q, t, other)
   }
   type Entry = { id: SettingsSection; match: string; target?: string }
   function addPreferences(id: SettingsSection, entries: Entry[]) {
@@ -102,9 +82,9 @@ export function SettingsNav({
               other(`settings.${key}`) +
               key +
               (key === 'pinnedWorktreePlacement'
-                ? 'showPinnedWorktreesInGroups 즐겨찾기 고정 목록'
+                ? 'showPinnedWorktreesInGroups' + t('search.pinned') + other('search.pinned')
                 : key === 'diffFileEncoding'
-                  ? encodingKeywords
+                  ? encodingKeywords + t('search.charset') + other('search.charset')
                   : ''),
           )
           if (words.includes(q)) entries.push({ id, match: label, target: key })
@@ -288,4 +268,37 @@ function useSearchInput() {
     return () => window.removeEventListener('keydown', search)
   }, [])
   return input
+}
+
+const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
+function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate, other: Translate) {
+  if (
+    id === 'dictation' &&
+    fold(t('voice.setup') + other('voice.setup') + t('search.speech') + other('search.speech')).includes(q)
+  )
+    return t('voice.setup')
+  if (id === 'daemons') {
+    for (const key of ['screenSwitch.name', 'daemonLink.start', 'cliDevice.install'] as const) {
+      if (fold(t(key)).includes(q) || fold(other(key)).includes(q)) return t(key)
+    }
+  }
+  if (id === 'mcp' && mcpCatalog.some((entry) => fold(entry.name).includes(q))) return t('settings.mcpCatalog')
+  if (id === 'terminal' && ['d2coding', 'jetbrainsmono'].some((s) => s.includes(q))) return t('settings.terminalFont')
+  if (
+    id === 'history' &&
+    [
+      'claude',
+      'codex',
+      'opencode',
+      'muse',
+      'stats',
+      'analytics',
+      t('search.stats'),
+      other('search.stats'),
+      t('search.cache'),
+      other('search.cache'),
+    ].some((s) => s.includes(q))
+  )
+    return title
+  if (id === 'ai' && ['claude', 'codex', 'gemini', 'antigravity'].some((s) => s.includes(q))) return title
 }

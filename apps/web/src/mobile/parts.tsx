@@ -1,3 +1,4 @@
+import { Unread } from '../chrome/Attention.js'
 import type { AgentStatus, AgentSummary } from '@pitter/protocol'
 import type { CSSProperties, ReactNode } from 'react'
 import { EngineMark } from '../agent/EngineMark.js'
@@ -67,7 +68,16 @@ export function SessionRow({ s, onClick, indent = 0 }: { s: AgentSummary; onClic
       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {s.title}
       </span>
-      <StatusDot status={s.status} />
+      <SessionDots s={s} />
     </button>
+  )
+}
+
+export function SessionDots({ s }: { s: AgentSummary | undefined }) {
+  return (
+    <>
+      <Unread s={s} />
+      <StatusDot status={s?.status} />
+    </>
   )
 }
