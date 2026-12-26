@@ -1,4 +1,4 @@
-import type { MailAccount, MailRow } from '@pitter/protocol'
+import type { MailAccount, MailRow } from '@pitter/protocol/mail'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { shortTime } from './reason.js'

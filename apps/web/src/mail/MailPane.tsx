@@ -1,4 +1,4 @@
-import type { MailAccount } from '@pitter/protocol'
+import type { MailAccount } from '@pitter/protocol/mail'
 import { useEffect, useRef, useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'

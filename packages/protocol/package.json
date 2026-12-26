@@ -3,7 +3,25 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./agent": "./src/domains/agent.ts",
+    "./browser": "./src/domains/browser.ts",
+    "./cli": "./src/domains/cli.ts",
+    "./connection": "./src/domains/connection.ts",
+    "./device": "./src/domains/device.ts",
+    "./git": "./src/domains/git.ts",
+    "./i18n": "./src/i18n/index.ts",
+    "./knowledge": "./src/domains/knowledge.ts",
+    "./mail": "./src/mail.ts",
+    "./media": "./src/domains/media.ts",
+    "./project": "./src/domains/project.ts",
+    "./schedule": "./src/domains/schedule.ts",
+    "./settings": "./src/domains/settings.ts",
+    "./shared": "./src/domains/shared.ts",
+    "./team": "./src/domains/team.ts",
+    "./terminal": "./src/domains/terminal.ts",
+    "./ticket": "./src/ticket.ts",
+    "./workflow": "./src/domains/workflow.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream'
-import { MailAccountCreate, MailAccountUpdate, type MailApiError } from '@pitter/protocol'
+import { MailAccountCreate, MailAccountUpdate, type MailApiError } from '@pitter/protocol/mail'
 import type { Context, Hono } from 'hono'
 import type * as z from 'zod'
 import { failureOf, MailRefused } from './errors.js'
