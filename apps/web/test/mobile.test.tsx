@@ -3,6 +3,8 @@ import { expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { PairScreen } from '../src/mobile/PairScreen.js'
+import { SettingsScreen } from '../src/mobile/SettingsScreen.js'
+import { SettingsProvider } from '../src/settings/SettingsProvider.js'
 import { SessionScreen } from '../src/mobile/SessionScreen.js'
 import { ShortcutKeys, useKeyLatch } from '../src/mobile/ShortcutKeys.js'
 import { SpacesScreen } from '../src/mobile/SpacesScreen.js'
@@ -218,8 +220,6 @@ test('changes screen does not commit over an unresolved conflict', async () => {
 })
 
 test('mobile settings: usage cards, theme, alerts, language and back', async () => {
-  const { SettingsScreen } = await import('../src/mobile/SettingsScreen.js')
-  const { SettingsProvider } = await import('../src/settings/SettingsProvider.js')
   const hosts = [
     connectedHost({ id: 'h1', name: 'MacBook' }),
     connectedHost({ id: 'h2', name: 'Mac mini', isLocal: false }),
@@ -263,8 +263,6 @@ test('mobile settings: usage cards, theme, alerts, language and back', async () 
 })
 
 test('mobile settings: screen viewing shows only the state, without a button', async () => {
-  const { SettingsScreen } = await import('../src/mobile/SettingsScreen.js')
-  const { SettingsProvider } = await import('../src/settings/SettingsProvider.js')
   const hosts = [
     connectedHost({ id: 'h1', name: 'MacBook' }),
     connectedHost({
@@ -294,8 +292,6 @@ test('mobile settings: screen viewing shows only the state, without a button', a
 })
 
 test('mobile settings: phone notifications turn on, send a test and turn off', async () => {
-  const { SettingsScreen } = await import('../src/mobile/SettingsScreen.js')
-  const { SettingsProvider } = await import('../src/settings/SettingsProvider.js')
   const hosts = [connectedHost({ id: 'h1', name: 'MacBook' })]
   const fake = fakeClient({ hosts })
   let sub: { endpoint: string } | null = null
@@ -344,8 +340,6 @@ test('mobile settings: phone notifications turn on, send a test and turn off', a
 })
 
 test('mobile settings: iPhone browser tab asks to add krill to the Home Screen', async () => {
-  const { SettingsScreen } = await import('../src/mobile/SettingsScreen.js')
-  const { SettingsProvider } = await import('../src/settings/SettingsProvider.js')
   const hosts = [connectedHost({ id: 'h1', name: 'MacBook' })]
   const fake = fakeClient({ hosts })
   const env = {
@@ -392,8 +386,6 @@ test('pair screen on the Windows desktop says computer', async () => {
 })
 
 test('mobile settings: the daemon screen status row shows even without orca, and says disconnected when the daemon drops', async () => {
-  const { SettingsScreen } = await import('../src/mobile/SettingsScreen.js')
-  const { SettingsProvider } = await import('../src/settings/SettingsProvider.js')
   const hosts = [
     connectedHost({ id: 'h1', name: 'MacBook' }),
     connectedHost({
