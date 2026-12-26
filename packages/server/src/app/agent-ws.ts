@@ -375,11 +375,16 @@ async function controlAgent(
       return
     }
     case 'agent.approve':
-      await opts.deps.respondApproval(conn, a.sessionId, opts.agents.state(a.hostId, a.sessionId).fence, {
-        itemId: a.itemId,
-        revision: a.revision,
-        optionId: a.optionId,
-      })
+      await opts.deps.respondApproval(
+        conn,
+        a.sessionId,
+        opts.agents.approvalFence(a.hostId, a.sessionId, a.itemId, a.revision),
+        {
+          itemId: a.itemId,
+          revision: a.revision,
+          optionId: a.optionId,
+        },
+      )
       if (a.reqId) send({ v: 1, type: 'agent.done', reqId: a.reqId })
       return
     case 'agent.answer':
