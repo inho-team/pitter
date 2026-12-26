@@ -9,6 +9,12 @@ The server opens a single `pitter.db` in the user data folder. Hosts, devices an
 - A DB newer than the version the app supports is not opened. If an error occurs during migration, the schema, data and version are restored together. To go back to an older app after a successful migration, use a backup from before the migration. Older apps cannot read the separated tables.
 - Tests for a new step include starting from the previous version, running again, and retrying after a failure. Do not point the test path at a real user DB.
 
+## Startup and recovery
+
+Before upgrading a nonempty database, Pitter uses SQLite `VACUUM INTO` to save a standalone snapshot, including committed WAL entries. It keeps the three newest `pitter.db.backup-v<version>-<timestamp>` files. Treat these files as private data. They can contain records deleted after the snapshot. An unsupported version stops startup without creating a backup.
+
+If SQLite reports corruption during the startup check, Pitter moves the database and remaining journal files to `pitter.db.broken-<timestamp>` and matching suffixes. Quit to recover data. With Pitter closed, keep the quarantined files together and copy a compatible backup to `pitter.db` in the same directory. Keep its permissions at 0600. Restarting with an empty database leaves the quarantined files in place and skips importing the old `krill.db`.
+
 ## Saving several changes together
 
 Run writes on the same connection synchronously inside `store.transaction`. Do not nest transactions or wait for network responses. When several services are involved, as in deleting a member, the calling service opens the transaction and synchronous listeners use the same connection. Notifications to the screen and in-memory updates happen after the commit. When changed state must be read inside the transaction, pass a function that restores the arrays on failure as the second argument.

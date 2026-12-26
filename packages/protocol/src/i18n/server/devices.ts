@@ -1,0 +1,323 @@
+import type { Row } from '../lookup.js'
+
+export const devices: Row[] = [
+  // design/design-check.ts
+  ['UI check', 'UI 검사'],
+  [
+    'The page address changed while measuring. Check one size at a time, or leave out focus with --rule.',
+    '재는 사이에 페이지의 주소가 바뀌었다. 크기를 하나씩 검사하거나 --rule로 focus를 뺀다.',
+  ],
+  // devices/device-errors.ts
+  ['Start the emulator in orca on that device', '그 기기의 orca에서 에뮬레이터를 켜 주세요'],
+  ["This device's screen format is not supported", '이 기기 화면 형식은 지원하지 않습니다'],
+  ['Could not receive the device screen stream', '기기 화면 스트림을 받지 못했습니다'],
+  ['Could not open the device screen', '기기 화면을 열지 못했습니다'],
+  [
+    'A real phone cannot be turned off here. Turn it off on the phone',
+    '실제 휴대폰은 여기서 끌 수 없습니다. 휴대폰에서 꺼 주세요',
+  ],
+  ['Timed out waiting for the emulator to start', '에뮬레이터가 켜지기를 기다리다 시간이 지났습니다'],
+  ['Could not send the input', '입력을 보내지 못했습니다'],
+  ['Unknown input', '알 수 없는 입력입니다'],
+  ['There is no device screen session', '기기 화면 세션이 없다'],
+  ['Could not find the running emulator', '켜진 에뮬레이터를 찾지 못했습니다'],
+  [
+    'The device id format is not valid (ios:<id> or android:<id>)',
+    '기기 id 형식이 맞지 않다(ios:<id> 또는 android:<id>)',
+  ],
+  // devices/device-ios.ts
+  ['serve-sim refused the input connection: HTTP {0}', 'serve-sim 입력 연결 거절 HTTP {0}'],
+  // devices/device-routes.ts
+  ['phone must be true or false.', 'phone은 참·거짓이다.'],
+  // devices/log-routes.ts
+  ['A log source is required.', '로그 출처가 필요하다.'],
+  ['Logs of my browser tabs cannot be read on a phone.', '폰에서는 내 브라우저 탭의 로그를 읽지 않는다.'],
+  // devices/logs.ts
+  ['simctl ended ({0*})', 'simctl이 끝났다({0})'],
+  ['signal', '신호'],
+  ['iOS simulator logs can be read only on a Mac.', 'iOS 시뮬레이터 로그는 맥에서만 읽을 수 있다.'],
+  ['The simulator id is not valid.', '시뮬레이터 id가 맞지 않다.'],
+  // git/discard.ts
+  ['The file changed after it was reviewed.', '확인한 뒤 파일이 바뀌었다.'],
+  // git/file-routes.ts
+  ['That file does not exist.', '그 파일이 없다.'],
+  ['The file request is not in the right format.', '파일 요청 형식이 맞지 않다.'],
+  ['worktree is required.', 'worktree가 필요하다.'],
+  ['worktree and path are required.', 'worktree와 path가 필요하다.'],
+  [
+    'worktree, a path inside the worktree, and an offset of 0 or more are required.',
+    'worktree, 워크트리 안의 path, 0 이상의 offset이 필요하다.',
+  ],
+  ['worktree and a path inside the worktree are required.', 'worktree와 워크트리 안의 path가 필요하다.'],
+  ['Range accepts only a single bytes range.', 'Range는 bytes 구간 하나만 받는다.'],
+  [
+    'worktree is required, and the name to find can be up to 256 characters.',
+    'worktree가 필요하고 찾을 이름은 256자까지다.',
+  ],
+  ['The search request is not in the right format.', '찾기 요청 형식이 맞지 않다.'],
+  // git/git-routes.ts
+  ['The encoding setting of the file to compare is not valid.', '비교할 파일의 인코딩 설정이 잘못되었습니다.'],
+  ['The git action is not in the right format.', 'git 동작 형식이 맞지 않다.'],
+  ['Check the workspace and the draft request.', '작업 공간과 초안 생성 요청을 확인하세요.'],
+  ['Check the file path or commit ID.', '파일 경로나 커밋 ID를 확인하세요.'],
+  ['path is required.', 'path가 필요하다.'],
+  ['Check the upstream branch name.', '업스트림 브랜치 이름을 확인하세요.'],
+  ['path and the compared commits are required.', 'path와 비교한 커밋이 필요하다.'],
+  ['The paths to check are not in the right format.', '확인할 경로 형식이 맞지 않다.'],
+  ['The conflict resolution is not in the right format.', '충돌 해결 형식이 맞지 않다.'],
+  ['The files to discard are not in the right format.', '버릴 파일 형식이 맞지 않다.'],
+  // git/notes.ts
+  [
+    'There are too many notes. Delete notes you have sent, then add more.',
+    '메모가 너무 많다. 보낸 메모를 지운 뒤 다시 단다.',
+  ],
+  ['This note was already deleted.', '이미 지운 메모다.'],
+  // git/review-routes.ts
+  ['{0} is required.', '{0}가 필요하다.'],
+  ['Unknown device.', '모르는 기기다.'],
+  // git/reviews.ts
+  ['The branch or repository changed after it was reviewed.', '확인한 뒤 브랜치나 저장소가 바뀌었다.'],
+  ['This worktree is not in the list.', '이 워크트리는 목록에 없다.'],
+  // git/worktree-routes.ts
+  ['repo is required.', 'repo가 필요하다.'],
+  ['A name and a base branch are required.', '이름과 기준 브랜치가 필요하다.'],
+  ['Open the admin lock.', '관리 잠금을 해제하세요.'],
+  ['The worktree and whether to pin it are required.', '워크트리와 고정 여부가 필요하다.'],
+  ['The delete request is not in the right format.', '지우기 요청 형식이 맞지 않다.'],
+  // git/worktree-service.ts
+  ['The worktree changed after it was reviewed.', '확인한 뒤 워크트리가 바뀌었다.'],
+  [
+    'The setup commands changed or could not be checked. Review them again.',
+    '준비 명령이 바뀌었거나 확인할 수 없습니다. 다시 검토하세요.',
+  ],
+  [
+    'Not cleaned up, because there are uncommitted changes or the state could not be checked.',
+    '커밋하지 않은 변경이 있거나 상태를 확인하지 못해 정리하지 않는다.',
+  ],
+  ['Something would be lost, so confirmation is required.', '사라지는 것이 있어 확인이 필요하다.'],
+  ["The repository's main worktree cannot be deleted.", '저장소의 본 워크트리는 지울 수 없다.'],
+  // hosts/daemon-connection.ts
+  ['Could not connect to the Pitter daemon', 'Pitter 데몬에 연결할 수 없다'],
+  ['The Pitter daemon did not report the terminal it created', 'Pitter 데몬이 만든 터미널을 알려 주지 않았다'],
+  ['The Pitter daemon is not answering', 'Pitter 데몬이 답하지 않는다'],
+  ['The Pitter daemon sent an unknown message: {0}', 'Pitter 데몬이 모르는 메시지를 보냈다: {0}'],
+  ['unknown error', '알 수 없는 오류'],
+  // hosts/daemon-links.ts
+  ['That is not a Pitter daemon registration code', 'Pitter 데몬 등록 코드가 아니다'],
+  ['Daemons at addresses outside the tailnet are not connected', '테일넷 주소가 아닌 데몬에는 연결하지 않는다'],
+  ['The code is wrong or has expired', '코드가 맞지 않거나 만료됐다'],
+  ['There is nothing to update', '업데이트할 것이 없다'],
+  ['No Pitter daemon is connected on this device', '이 기기에 연결한 Pitter 데몬이 없다'],
+  ['The Pitter daemon did not accept the screen setting: {0}', 'Pitter 데몬이 화면 설정을 받지 않았다: {0}'],
+  ['The Pitter daemon did not accept the new version: {0}', 'Pitter 데몬이 새 버전을 받지 않았다: {0}'],
+  ['The connection was removed during the update', '업데이트하는 동안 연결을 해제했다'],
+  ['The new version did not start, so it went back to the previous one', '새 버전이 켜지지 않아 앞 버전으로 돌아갔다'],
+  ['Could not confirm that the new version started', '새 버전이 켜졌는지 확인하지 못했다'],
+  ['The daemon inside this app is older', '이 앱에 든 데몬이 더 오래됐다'],
+  // hosts/daemon-routes.ts
+  ['The on/off value is required.', '켜짐 값이 필요하다.'],
+  // hosts/machine-routes.ts
+  ['pid and port are required.', 'pid와 port가 필요하다.'],
+  ['agent is required.', 'agent가 필요하다.'],
+  // hosts/project-settings-routes.ts
+  ['Could not read the display rules.', '표시 규칙을 읽을 수 없습니다.'],
+  ['Check the path and display rules, then load them again.', '경로와 표시 규칙을 확인하고 다시 불러오세요.'],
+  ['Check the project integration request.', '프로젝트 연동 요청을 확인하세요.'],
+  ['Could not read the project integration details.', '프로젝트 연동 정보를 읽을 수 없습니다.'],
+  [
+    'Could not check the connection details. Load them again on the device.',
+    '연결 정보를 확인할 수 없습니다. 기기에서 다시 불러오세요.',
+  ],
+  [
+    'Could not confirm the sync result. Check the remote branch.',
+    '동기화 결과를 확인할 수 없습니다. 원격 브랜치를 확인하세요.',
+  ],
+  ['Choose a project and a base branch.', '프로젝트와 기준 브랜치를 선택하세요.'],
+  ['Could not check the setup commands.', '준비 명령을 확인하지 못했습니다.'],
+  ['Choose a project.', '프로젝트를 선택하세요.'],
+  ['Could not read the project hooks.', '프로젝트 훅을 읽을 수 없습니다.'],
+  ['Check the hook settings and the save confirmation.', '훅 설정과 저장 확인을 점검하세요.'],
+  ['Could not confirm that it was saved. Load it again.', '저장 결과를 확인할 수 없습니다. 다시 불러오세요.'],
+  ['Check the Git action.', 'Git 작업을 확인하세요.'],
+  ['Check the project and the action.', '프로젝트와 작업을 확인하세요.'],
+  ['Check the project and the agent.', '프로젝트와 에이전트를 확인하세요.'],
+  ['Check the action settings and the save confirmation.', '작업 설정과 저장 확인을 점검하세요.'],
+  ['Change project settings one at a time.', '프로젝트 설정을 한 번에 하나씩 변경하세요.'],
+  // hosts/settings-routes.ts
+  ['The settings are not in the right format.', '설정 형식이 맞지 않다.'],
+  ['This setting can be changed only in Pitter on the Mac.', '이 설정은 맥의 Pitter에서만 바꿀 수 있다.'],
+  ['Check the usage query.', '사용량 조회 조건을 확인해 주세요.'],
+  ['Could not read usage from the device.', '기기에서 사용량을 읽지 못했습니다.'],
+  ['The dictation settings are not valid.', '잘못된 받아쓰기 설정입니다.'],
+  ['Could not process the dictation settings.', '받아쓰기 설정을 처리할 수 없습니다.'],
+  ['This shell is not available on this device.', '이 기기에서 사용할 수 없는 셸입니다.'],
+  ['This screen is not supported.', '지원하지 않는 화면입니다.'],
+  ['Could not get the list from the device.', '기기에서 목록을 가져올 수 없습니다.'],
+  ['Check the item and the change.', '항목과 변경 내용을 확인하세요.'],
+  ['Check the permissions and the latest state in Orca.', 'Orca에서 권한과 최신 상태를 확인하세요.'],
+  ['Check the name and content of the quick command.', '빠른 명령의 이름과 내용을 확인하세요.'],
+  ['Check the cleanup rules.', '정리 규칙을 확인하세요.'],
+  ['Could not read the new chat permissions from the device.', '기기에서 새 채팅 권한을 읽지 못했습니다.'],
+  ['Check the new chat permissions.', '새 채팅 권한을 확인하세요.'],
+  ['Load the new chat permissions again.', '새 채팅 권한을 다시 불러오세요.'],
+  ['Check the agent.', '에이전트를 확인하세요.'],
+  ['Could not load the launch settings from the device.', '기기에서 실행 설정을 불러오지 못했습니다.'],
+  ['Check the launch settings.', '실행 설정을 확인하세요.'],
+  [
+    'Could not confirm the launch settings on the device. Load them again.',
+    '기기에서 실행 설정을 확인하지 못했습니다. 다시 불러오세요.',
+  ],
+  ['Check the agent settings.', '에이전트 설정을 확인하세요.'],
+  ['Change device settings one at a time.', '기기 설정을 한 번에 하나씩 변경하세요.'],
+  // index.ts
+  ['Not connected to orca on this computer.', '이 컴퓨터의 orca에 연결되지 않았다.'],
+  ['{0} has no default team space to use', '{0}에게 쓸 팀 기본 스페이스가 없다'],
+  ['That chat is closed or does not exist.', '닫혔거나 없는 채팅이다.'],
+  [
+    'orca on this device cannot receive chat images. Send it without the image.',
+    '이 기기의 orca는 채팅 그림을 받지 못한다. 그림을 빼고 보낸다.',
+  ],
+  ['could not write the pitter command connection details: {0*}', 'pitter 명령 접속 정보를 쓰지 못했다: {0}'],
+  // knowledge/ask.ts
+  ['Not found in the sources.', '자료에서 찾지 못했다.'],
+  ['No such question.', '없는 질문이다.'],
+  ['There is no conversation to follow up on.', '이어서 물을 대화가 없다.'],
+  [
+    'The previous question is still being answered. Ask the follow-up after it finishes.',
+    '앞의 질문에 답하는 중이다. 끝난 뒤에 이어서 묻는다.',
+  ],
+  [
+    'Up to {0} questions can be asked at the same time. Wait for the earlier answers.',
+    '한꺼번에 {0}개까지 물을 수 있다. 앞의 답을 기다린다.',
+  ],
+  // knowledge/files.ts
+  ['It is not a regular file.', '보통 파일이 아니다.'],
+  // knowledge/folder.ts
+  ['Untitled', '제목 없음'],
+  ['No such source.', '없는 자료다.'],
+  ['The file is too large. Files up to 50 MB can be added.', '파일이 너무 크다. 50MB까지 넣을 수 있다.'],
+  ['This source has not been read yet.', '아직 읽지 못한 자료다.'],
+  ['There is no received file.', '받은 파일이 없다.'],
+  ['sources of the topic is not a folder.', '주제의 sources가 폴더가 아니다.'],
+  ['No such topic.', '없는 주제다.'],
+  ['A folder with the same name already exists: {0}', '같은 이름의 폴더가 이미 있다: {0}'],
+  ['The folder name and the source ID differ.', '폴더 이름과 자료 ID가 다르다.'],
+  // knowledge/index-client.ts
+  ['Search stopped. Try indexing again.', '검색이 멈췄다. 다시 색인해 본다.'],
+  ['This app does not include the part that searches sources.', '자료를 찾는 부분이 이 앱에 들어 있지 않다.'],
+  // knowledge/index-db.ts
+  ['different format', '다른 형식'],
+  ['corrupted index', '깨진 색인'],
+  // knowledge/intake.ts
+  ['This app does not include the part that reads sources.', '자료를 읽는 부분이 이 앱에 들어 있지 않다.'],
+  // knowledge/knowledge-routes.ts
+  ['The file is not in the folder. Index again.', '파일이 폴더에 없다. 다시 색인한다.'],
+  ['Could not process the knowledge request.', '지식 요청을 처리하지 못했다.'],
+  ['The position is not a number.', '자리가 숫자가 아니다.'],
+  ['The address expired or the file does not exist.', '주소가 만료됐거나 파일이 없다.'],
+  // knowledge/knowledge.ts
+  ['That is not the full path of an existing folder.', '있는 폴더의 전체 경로가 아니다.'],
+  ['Could not read this folder.', '이 폴더를 읽지 못했다.'],
+  ['The address expired.', '주소가 만료됐다.'],
+  [
+    'This app does not include the part that reads and searches sources.',
+    '자료를 읽고 찾는 부분이 이 앱에 들어 있지 않다.',
+  ],
+  ['Only PDF, CSV, TXT and Markdown files can be added.', 'PDF, CSV, TXT, 마크다운 파일만 넣을 수 있다.'],
+  ['The uploaded file expired. Upload it again.', '올린 파일이 만료됐다. 다시 올린다.'],
+  ['Could not open the knowledge folder. Check its location.', '지식 폴더를 열지 못했다. 위치를 확인한다.'],
+  // knowledge/reader-process.ts
+  ['Could not start the process that reads sources: {0}', '자료를 읽는 프로세스를 띄우지 못했다: {0}'],
+  // knowledge/reader/html.ts
+  ['Image', '그림'],
+  // knowledge/web-fetch.ts
+  [
+    'Addresses pointing to this computer or the internal network are not fetched.',
+    '이 컴퓨터나 내부망을 가리키는 주소는 받지 않는다.',
+  ],
+  ['The web server answered {0}.', '웹 서버가 {0}로 답했다.'],
+  ['It is not text or a PDF.', '글이나 PDF가 아니다.'],
+  ['The address keeps redirecting elsewhere.', '주소가 계속 다른 곳으로 넘어간다.'],
+  ['Fetching the web page timed out.', '웹 글을 받는 시간이 지났다.'],
+  ['Could not fetch the web page.', '웹 글을 받지 못했다.'],
+  ['The address is not valid.', '주소가 올바르지 않다.'],
+  ['The web page is too large.', '웹 글이 너무 크다.'],
+  // orca/local-pairing.ts
+  ['orca {0} failed to run: {1*}', 'orca {0} 실행 실패: {1}'],
+  ['Could not read the output of orca pair.', 'orca pair 출력을 읽을 수 없다.'],
+  ['The output of orca pair has no deviceId.', 'orca pair 출력에 deviceId가 없다.'],
+  // remote/admin-lock-routes.ts
+  ['The PIN must be 6 to 12 digits.', 'PIN은 숫자 6~12자리다.'],
+  ['Passkeys cannot be used at this address.', '이 주소에서는 패스키를 쓸 수 없다.'],
+  ['This origin is not allowed.', '허용하지 않은 출처다.'],
+  ['The passkey value is not valid.', '패스키 값이 맞지 않다.'],
+  [
+    'This will disconnect the connection you are using. You can turn it on again only on the Mac.',
+    '지금 쓰는 접속이 끊긴다. 맥북에서만 다시 켤 수 있다.',
+  ],
+  // remote/admin-lock.ts
+  ['The PIN is locked. Unlock it in Pitter on the Mac.', 'PIN이 잠겼다. 맥북 Pitter에서 푼다.'],
+  ['The PIN is wrong.', 'PIN이 맞지 않다.'],
+  ["This device's registration was revoked.", '등록이 해제된 기기다.'],
+  ['This passkey is not registered on this device.', '이 기기에 등록하지 않은 패스키다.'],
+  ['The time to verify has passed. Try again.', '확인할 시간이 지났다. 다시 시도한다.'],
+  ['Set the remote admin PIN in Pitter on the Mac first.', '맥북 Pitter에서 원격 관리 PIN을 먼저 정한다.'],
+  // remote/cloudflare.ts
+  [
+    'The host name, team name, AUD tag and tunnel token are all required to turn it on.',
+    '호스트 이름, 팀 이름, AUD 태그, 터널 토큰을 모두 넣어야 켤 수 있다.',
+  ],
+  ['Cloudflare setting is not valid: {0}', 'Cloudflare 설정 값이 맞지 않다: {0}'],
+  ['The Cloudflare settings are not valid.', 'Cloudflare 설정 값이 맞지 않다.'],
+  // remote/cloudflared.ts
+  ['cloudflared ended ({0*})', 'cloudflared가 끝났다({0})'],
+  // remote/native-push.ts
+  ['apple-team.txt has no 10-character team ID', 'apple-team.txt에 10자리 팀 ID가 없다'],
+  ['firebase.json is not a service account key', 'firebase.json이 서비스 계정 키가 아니다'],
+  ['could not read the {0} key', '{0}의 키를 읽지 못했다'],
+  ['there is no APNs key', 'APNs 키가 없다'],
+  ['there is no Firebase key', 'Firebase 키가 없다'],
+  ['Google authentication HTTP {0}', 'Google 인증 HTTP {0}'],
+  ['unexpected Google authentication response', 'Google 인증 답이 예상과 다르다'],
+  ['APNs timed out', 'APNs 시간 초과'],
+  ['APNs did not answer', 'APNs가 답하지 않았다'],
+  // remote/passkey.ts
+  ['Could not verify the passkey ({0*}).', '패스키를 확인하지 못했다({0}).'],
+  ['registration data', '등록 정보'],
+  ['public key type', '공개키 종류'],
+  ['different passkey', '다른 패스키'],
+  ['signature', '서명'],
+  ['type', '종류'],
+  ['challenge', '질문값'],
+  ['origin', '출처'],
+  ['opened inside another site', '다른 사이트 안에서 열림'],
+  ['length', '길이'],
+  ['address', '주소'],
+  ['user present', '사용자 있음'],
+  ['user verified', '사용자 확인'],
+  ['Could not verify the passkey (public key).', '패스키를 확인하지 못했다(공개키).'],
+  // remote/push.ts
+  ['timed out', '시간 초과'],
+  ['The push subscription is not in the right format.', '푸시 구독 형식이 맞지 않다.'],
+  ['The app notification registration is not in the right format.', '앱 알림 등록 형식이 맞지 않다.'],
+  ['Notifications are not turned on for this device.', '이 기기는 알림을 켜지 않았다.'],
+  [
+    "The phone's notification address no longer works. Turn notifications on again.",
+    '폰의 알림 주소가 더는 통하지 않는다. 알림을 다시 켠다.',
+  ],
+  // remote/remote.ts
+  [
+    'The code is wrong or has expired. Show a new code on the desktop.',
+    '코드가 맞지 않거나 만료됐다. 데스크톱에서 새 코드를 띄우세요.',
+  ],
+  // remote/tailscale.ts
+  [
+    'Could not find the tailscale CLI. Install the Tailscale app and sign in.',
+    'tailscale CLI를 찾지 못했다. Tailscale 앱을 설치하고 로그인하세요.',
+  ],
+  ['tailscale status has no DNSName (check that you are signed in)', 'tailscale status에 DNSName이 없다(로그인 확인)'],
+  // remote/web-push.ts
+  ['the p256dh key is not in the right format', 'p256dh 키 형식이 맞지 않다'],
+  ['the auth secret is too short', 'auth 비밀 값이 짧다'],
+  ['the push body is too long', '푸시 본문이 너무 길다'],
+]

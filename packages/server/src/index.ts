@@ -110,7 +110,7 @@ import { RemoteAccess } from './remote/remote.js'
 import { AdminLock } from './remote/admin-lock.js'
 import { mountAdminLockRoutes } from './remote/admin-lock-routes.js'
 import { CLI_HTTPS_PORT, createTailscale, systemTailscaleExec, type TailscaleExec } from './remote/tailscale.js'
-export type { TailscaleExec }
+export type { TailscaleExec, OrcaDeps }
 import { AskWatcher } from './agents/asks.js'
 import { WorkFloor } from './agents/work-floor.js'
 import { createWsHandler, sessionTokenAuth } from './app/ws.js'
@@ -121,7 +121,7 @@ import { readSettings } from './hosts/settings-routes.js'
 import { CloudflareAccess, mountCloudflareRoutes } from './remote/cloudflare.js'
 import { createCloudflared, systemCloudflaredBin, type Cloudflared } from './remote/cloudflared.js'
 
-export type { OrcaDeps } from './orca/orca-deps.js'
+export { QuarantinedDatabase } from './storage/recovery.js'
 /** Used to check the scrcpy jar that the desktop app ships with. */
 export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from '@pitter/orca-client'
 export type { BrowserAgents } from './browser/browser-agent.js'
