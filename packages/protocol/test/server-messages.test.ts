@@ -29,6 +29,7 @@ const examples = {
   },
   'terminal.opened': { ...terminal, type: 'terminal.opened', reqId },
   'terminal.bufferDone': { ...terminal, type: 'terminal.bufferDone', reqId },
+  'terminal.resumeResult': { v: 1, type: 'terminal.resumeResult', reqId: 'r', available: false },
   'terminal.quickResult': {
     v: 1,
     type: 'terminal.quickResult',

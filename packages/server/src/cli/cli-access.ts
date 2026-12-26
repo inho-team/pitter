@@ -16,6 +16,7 @@ import {
   CliTaskStart,
   CliTerminalCreate,
   CliTerminalSend,
+  CliTerminalWait,
   CliTicketCreate,
   CliTicketUpdate,
   parseTicketKey,
@@ -35,6 +36,7 @@ import type { ComputerControl } from '../computer/computer-control.js'
 import { mountComputerCliRoutes } from '../computer/computer-routes.js'
 import type { CliCaller } from '../callers/cli-caller.js'
 import { type CliLookup } from '../callers/cli-lookup.js'
+import { DraftBusy } from '../shared/terminal-draft.js'
 import { LookupError } from '../shared/errors.js'
 import { absolute } from '../callers/cli-paths.js'
 import type { CliMessages } from '../callers/cli-messages.js'
@@ -53,6 +55,14 @@ import { mountCaptureCliRoutes } from '../capture/capture-routes.js'
 import { mountSceneCliRoutes, type SceneCli } from '../scenes/scene-routes.js'
 
 export const CLI_FILE = 'cli.json'
+
+const fail = (c: Context, status: 400 | 401 | 403 | 404, code: ApiError['code'], message: string) =>
+  c.json({ code, message } satisfies ApiError, status)
+// The command shows the reason as is, so write it in English.
+const error = en().localeError
+const body = async <T>(c: Context, schema: z.ZodType<T>) =>
+  schema.safeParse(await c.req.json().catch(() => null), { error })
+const why = (e: z.ZodError) => e.issues.map((i) => [i.path.join('.'), i.message].filter(Boolean).join(' ')).join('; ')
 
 /** Writes the connection details the command reads (0600). Swaps in a temporary file so a half-written file is never visible. */
 export function writeCliConnection(dataDir: string, c: CliConnection): void {
@@ -116,8 +126,6 @@ export function createCliRoutes(
   auth: (token: string | undefined) => CliCaller | undefined,
 ): Hono {
   const cli = new Hono<{ Variables: { caller: CliCaller } }>()
-  const fail = (c: Context, status: 400 | 401 | 403 | 404, code: ApiError['code'], message: string) =>
-    c.json({ code, message } satisfies ApiError, status)
   const view = (t: Ticket): CliTicket => ({
     key: ticketKey(t),
     title: t.title,
@@ -129,12 +137,6 @@ export function createCliRoutes(
     updatedAt: t.updatedAt,
   })
   const all = () => tickets.snapshot().tickets.sort((a, b) => a.number - b.number)
-  // The command shows the reason as is, so write it in English.
-  const error = en().localeError
-  const body = async <T>(c: Context, schema: z.ZodType<T>) =>
-    schema.safeParse(await c.req.json().catch(() => null), { error })
-  const why = (e: z.ZodError) => e.issues.map((i) => [i.path.join('.'), i.message].filter(Boolean).join(' ')).join('; ')
-
   cli.use('*', async (c, next) => {
     const h = c.req.header('authorization')
     const caller = auth(h?.startsWith('Bearer ') ? h.slice(7) : undefined)
@@ -323,11 +325,15 @@ export function createCliRoutes(
       output: await terminals.read(c.req.param('id'), { limit, screen, host: c.req.query('host') }, c.get('caller')),
     })
   })
+  cli.post('/terminals/:id/wait', async (c) => {
+    const input = await body(c, CliTerminalWait)
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    return c.json(await terminals.wait(c.req.param('id'), input.data, c.get('caller'), c.req.raw.signal))
+  })
   cli.post('/terminals/:id/input', async (c) => {
     const input = await body(c, CliTerminalSend)
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    await terminals.send(c.req.param('id'), input.data, c.get('caller'))
-    return c.json({ ok: true })
+    return c.json(await terminals.send(c.req.param('id'), input.data, c.get('caller'), c.req.raw.signal))
   })
   cli.post('/terminals/:id/close', async (c) => {
     const input = await body(c, z.object({ host: z.string().min(1).optional() }).strict())
@@ -343,6 +349,7 @@ export function createCliRoutes(
   mountCaptureCliRoutes(cli as unknown as Hono, capture)
   cli.all('*', (c) => fail(c, 404, 'not_found', 'Unknown command route.'))
   cli.onError((e, c) => {
+    if (e instanceof DraftBusy) return c.json({ code: 'draft_busy', message: e.message }, 409)
     if (e instanceof LookupError) {
       const code = {
         400: 'bad_request',

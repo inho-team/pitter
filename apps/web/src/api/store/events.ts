@@ -144,6 +144,7 @@ export function connectEvents(ctx: StoreContext) {
       case 'agent.skillsResult':
       case 'agent.commandsResult':
       case 'agent.olderPage':
+      case 'terminal.resumeResult':
       case 'terminal.quickResult':
       case 'terminal.bufferDone':
       case 'terminal.paneTitle':

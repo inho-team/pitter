@@ -1,3 +1,5 @@
+import type { Store } from '../storage/store.js'
+import { TerminalResume } from './terminal-resume.js'
 import { OrcaRpcError, type TerminalStreamHandle, type TerminalStreamSink } from '@pitter/orca-client'
 import type { DaemonLinks } from '../hosts/daemon-links.js'
 import type { DaemonConnection, DaemonStreamSink } from '../hosts/daemon-connection.js'
@@ -5,6 +7,7 @@ import type { HostsService } from '../hosts/hosts-service.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { DaemonRequestFailed } from '../shared/errors.js'
 import { bareTerminalId, isPitterTerminal, isSshHost, TERMINAL_PREFIX } from '../shared/terminal-id.js'
+import { Drafts } from '../shared/terminal-draft.js'
 import { PHONE_CLIENT_ID } from './phone-fit.js'
 
 type Size = { cols: number; rows: number }
@@ -25,6 +28,7 @@ export type SshOwners = {
 }
 
 export type TerminalsOptions = {
+  store?: Store
   deps: OrcaDeps
   hosts: HostsService
   daemons: DaemonLinks
@@ -43,9 +47,12 @@ const sizeOf = ({ cols, rows }: Size): Size => ({ cols, rows })
  * The daemon and SSH know only one size, so the desktop and phone sizes are remembered here.
  */
 export class Terminals {
+  readonly drafts = new Drafts()
   private readonly wanted = new Map<string, Wanted>()
 
+  readonly resume: TerminalResume
   constructor(private readonly opts: TerminalsOptions) {
+    this.resume = new TerminalResume(opts)
     opts.daemons.on('state', (hostId) => this.refresh(hostId, true))
     opts.daemons.on('sessions', (hostId) => this.refresh(hostId, false))
     opts.ssh?.on('sessions', (hostId) => this.refresh(hostId, false))
@@ -107,7 +114,7 @@ export class Terminals {
 
   async input(hostId: string, terminalId: string, data: string): Promise<void> {
     if (isPitterTerminal(terminalId)) return this.owner(hostId).input(bareTerminalId(terminalId), data)
-    await this.orcaInput(hostId, terminalId, data)
+    await this.drafts.human(hostId, terminalId, data, () => this.orcaInput(hostId, terminalId, data))
   }
 
   /** The size of the desktop screen. */
@@ -151,6 +158,7 @@ export class Terminals {
     const { deps, hosts } = this.opts
     if (isPitterTerminal(terminalId)) await this.owner(hostId).closeSession(bareTerminalId(terminalId))
     else await deps.closeTerminal(hosts.connection(hostId), terminalId)
+    this.drafts.clear(hostId, terminalId)
   }
 
   private find(hostId: string): Owner | undefined {

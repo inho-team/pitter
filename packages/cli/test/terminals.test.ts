@@ -160,3 +160,48 @@ test('incorrect use is 2 and does not call the server', async () => {
     expect(r.calls).toEqual([])
   }
 })
+
+test('wait: one request for all conditions, preserving exit code and partial output', async () => {
+  const reply = {
+    matched: true,
+    pattern: 'Ready',
+    output: 'Ready',
+    state: 'done',
+    exitCode: 3,
+    waitedMs: 42,
+    timedOut: false,
+  }
+  const r = rig({ reply })
+  expect(
+    await run(
+      ['terminal', 'wait', 'ssh:x', '--for', 'Ready', '--ended', '--state', 'done', '--host', 'mac', '--json'],
+      r.io,
+    ),
+  ).toBe(0)
+  expect(JSON.parse(r.out())).toEqual(reply)
+  expect(r.calls.map((c) => path(c.url))).toEqual(['/terminals/ssh%3Ax/wait'])
+  expect(r.calls[0]!.body).toMatchObject({ host: 'mac', timeout: 120, pattern: 'Ready', ended: true, state: 'done' })
+  const late = rig({ reply: { matched: false, output: 'starting', waitedMs: 1000, timedOut: true } })
+  expect(await run(['terminal', 'wait', 'x', '--for', 'Ready', '--timeout', '1'], late.io)).toBe(1)
+  expect(late.out()).toContain('starting')
+})
+
+test.each([
+  [],
+  ['--regex'],
+  ['--screen', '--ended'],
+  ['--state', 'wrong'],
+  ['--for', '[', '--regex'],
+  ['--ended', '--timeout', '0'],
+])('wait rejects invalid options before sending %#', async (...opts) => {
+  const r = rig()
+  expect(await run(['terminal', 'wait', 't', ...opts], r.io)).toBe(2)
+  expect(r.calls).toHaveLength(0)
+})
+
+test('send reports draft wait time and forwards an explicit bypass', async () => {
+  const r = rig({ reply: { ok: true, waitedMs: 0 } })
+  expect(await run(['terminal', 'send', 't', '--enter', '--no-wait', '--json'], r.io)).toBe(0)
+  expect(r.calls[0]?.body).toEqual({ enter: true, interrupt: false, wait: false })
+  expect(JSON.parse(r.out())).toEqual({ ok: true, waitedMs: 0 })
+})

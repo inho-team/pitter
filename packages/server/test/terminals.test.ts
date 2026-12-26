@@ -27,7 +27,7 @@ async function setup(
   const trees: string[] = []
   hosts.on('tree', (id: string) => trees.push(id))
   const { id } = await hosts.addFromCode('win', 'code')
-  const terminals = new Terminals({ deps: fake.deps, hosts, daemons, clientId: 'krill-desktop' })
+  const terminals = new Terminals({ store, deps: fake.deps, hosts, daemons, clientId: 'krill-desktop' })
   if (linked) {
     await daemons.link(id, daemon.codeText())
     await until(() => expect(daemons.get(id)!.state).toBe('connected'))
@@ -324,4 +324,55 @@ test('does not save a profile that an older daemon does not support', async () =
   const { hosts, id } = await setup({}, true, { windowsShells: ['wsl.exe'] })
   expect(hosts.setTerminalShell(id, { shell: 'wsl.exe', wslDistro: 'Ubuntu' })).toBeUndefined()
   expect(hosts.setTerminalShell(id, { shell: null, posix: { file: '/bin/zsh' } })).toBeUndefined()
+})
+
+test('a lost daemon terminal resumes only on start, keeping its worktree, size and validated argv', async () => {
+  const { daemon, daemons, terminals, id, fake } = await setup()
+  const ref = { v: 1, type: 'terminal.resume', hostId: id, terminalId: 'krill:old', reqId: 'r' } as const
+  const previous = session('old', {
+    worktreeId: WT.id,
+    cwd: WT.path,
+    cols: 101,
+    rows: 32,
+    gap: true,
+  })
+  previous.resume = ['codex', 'resume', 'abc']
+  const conn = daemons.get(id)!
+  conn.sessions = [previous]
+  await expect(terminals.resume.handle({ ...ref, action: 'start' })).rejects.toThrow('cannot be resumed')
+  previous.alive = false
+  expect(await terminals.resume.handle({ ...ref, action: 'check' })).toMatchObject({ available: true })
+  expect(daemon.got).toEqual([])
+  expect(await terminals.resume.handle({ ...ref, action: 'start' })).toMatchObject({
+    made: { terminalId: 'krill:s1', worktreeId: WT.id },
+  })
+  expect(daemon.got).toEqual([
+    expect.objectContaining({
+      type: 'create',
+      worktreeId: WT.id,
+      cwd: WT.path,
+      cols: 101,
+      rows: 32,
+      command: ['codex', 'resume', 'abc'],
+    }),
+  ])
+  expect(orcaCreated(fake)).toBe(0)
+})
+
+test('Orca uses only validated provider IDs stored for this host and persists across service recreation', async () => {
+  const { terminals, store, hosts, daemons, id, fake } = await setup({}, false)
+  const ref = { v: 1, type: 'terminal.resume', hostId: id, terminalId: 'old', reqId: 'r' } as const
+  for (const bad of ['a;ls', '--last', 'x\ny', 'a b']) terminals.resume.remember(id, 'old', WT.id, 'claude', bad)
+  terminals.resume.remember('other', 'old', WT.id, 'codex', 'abc')
+  await expect(terminals.resume.handle({ ...ref, action: 'start' })).rejects.toThrow('cannot be resumed')
+  terminals.resume.remember(id, 'old', WT.id, 'claude', 'prov-1')
+  const next = new Terminals({ store, hosts, daemons, deps: fake.deps, clientId: 'next' })
+  expect(await next.resume.handle({ ...ref, action: 'check' })).toMatchObject({ available: true })
+  expect(orcaCreated(fake)).toBe(0)
+  expect(await next.resume.handle({ ...ref, action: 'start' })).toMatchObject({
+    made: { terminalId: 'term-new', worktreeId: WT.id },
+  })
+  expect(fake.agentCalls.filter((c) => c.method === 'createTerminal').map((c) => c.args)).toEqual([
+    [WT.id, 'claude', 'claude --resume prov-1'],
+  ])
 })

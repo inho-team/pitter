@@ -1,3 +1,4 @@
+import { savedResumes } from '../storage/terminal-resume.js'
 import { createHash } from 'node:crypto'
 import { OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse } from '@pitter/orca-client'
 import type {
@@ -7,9 +8,13 @@ import type {
   CliTerminalCreate,
   CliTerminalMade,
   CliTerminalRead,
+  CliTerminalWait,
   CliTerminalSend,
 } from '@pitter/protocol'
 import * as z from 'zod'
+import { Drafts } from '../shared/terminal-draft.js'
+import { isPitterTerminal } from '../shared/terminal-id.js'
+import { waitForTerminal, observeOrca, type Subscribe } from './cli-terminal-wait.js'
 import { allow, type CliCaller } from '../callers/cli-caller.js'
 import { only, type CliLookup } from '../callers/cli-lookup.js'
 import { LookupError } from '../shared/errors.js'
@@ -56,12 +61,15 @@ export class CliTerminals {
     private readonly log: (line: string) => void,
     private readonly agentTimeoutMs = 3000,
     private readonly guardTimeoutMs = 15_000,
+    private readonly observeOwned?: (id: string, host: string | undefined, caller: CliCaller) => Subscribe,
+    private readonly drafts = new Drafts(),
   ) {}
 
   async list(q: {
     host?: string | undefined
     worktree?: string | undefined
   }): Promise<{ hosts: CliHostReport[]; terminals: CliTerminal[] }> {
+    const resumes = savedResumes(this.store)
     const made = new Set(this.made().map((m) => `${m.hostId}\0${m.handle}`))
     const { hosts, rows } = await this.lookup.readAll(this.lookup.pick(q.host), async (h) => {
       const conn = this.hosts.connection(h.id)
@@ -82,6 +90,9 @@ export class CliTerminals {
             repo: trees.repos.find((r) => r.id === w?.repoId)?.name ?? null,
             workspace: w ? (w.displayName ?? w.branch) : null,
             title: t.title || null,
+            resumable: resumes.some(
+              (r) => r.hostId === h.id && r.terminalId === t.handle && r.worktreeId === t.worktreeId,
+            ),
             made: made.has(`${h.id}\0${t.handle}`),
             agent: await this.hasAgent(h.id, t.handle),
           }
@@ -144,9 +155,40 @@ export class CliTerminals {
     }
   }
 
-  async send(id: string, q: CliTerminalSend, caller: CliCaller): Promise<void> {
+  async wait(id: string, q: CliTerminalWait, caller: CliCaller, signal: AbortSignal) {
+    if (isPitterTerminal(id)) {
+      if (!this.observeOwned) throw new LookupError(404, `No live terminal: ${id}`)
+      return waitForTerminal(q, signal, this.observeOwned(id, q.host, caller))
+    }
+    const { hostId } = await this.target(id, q.host, caller)
+    return waitForTerminal(
+      q,
+      signal,
+      observeOrca((clientId, sink) =>
+        this.deps.openTerminalStream(
+          this.hosts.connection(hostId),
+          id,
+          { clientId, cols: 80, rows: 24, observe: true },
+          sink,
+        ),
+      ),
+    )
+  }
+
+  async send(id: string, q: CliTerminalSend, caller: CliCaller, signal = new AbortController().signal) {
     const at = await this.target(id, q.host, caller)
-    await this.guard(at, id, 'Nothing was typed.')
+    this.checkMade(at, id, 'Nothing was typed.')
+    return this.drafts.send(
+      at.hostId,
+      id,
+      q.wait !== false,
+      signal,
+      () => this.guard(at, id, 'Nothing was typed.'),
+      () => this.typeKeys(at, id, q),
+    )
+  }
+
+  private async typeKeys(at: At, id: string, q: CliTerminalSend) {
     const keys = q.interrupt
       ? ({ interrupt: true } as const)
       : { ...(q.text === undefined ? {} : { text: q.text }), enter: q.enter }
@@ -174,17 +216,23 @@ export class CliTerminals {
     await this.guard(at, id, 'It was not closed.')
     try {
       const stopped = await this.deps.closeTerminalChecked(this.hosts.connection(at.hostId), id)
+      if (stopped) this.drafts.clear(at.hostId, id)
       return { hostId: at.hostId, host: at.host, id, stopped }
     } catch (e) {
       throw this.failed(at, settled('terminal.close', e), 'Could not close it')
     }
   }
 
-  /** Passes only when the terminal was created here and is confirmed to have no agent. */
-  private async guard(at: At, id: string, refused: string): Promise<void> {
+  private checkMade(at: At, id: string, refused: string) {
     const no = (why: string) => new LookupError(400, `${why} ${refused}`)
     if (!this.made().some((m) => m.hostId === at.hostId && m.handle === id))
       throw no('This terminal was not created with pitter terminal create.')
+  }
+
+  /** Passes only when the terminal was created here and is confirmed to have no agent. */
+  private async guard(at: At, id: string, refused: string): Promise<void> {
+    this.checkMade(at, id, refused)
+    const no = (why: string) => new LookupError(400, `${why} ${refused}`)
     let occupant
     try {
       occupant = await within(this.deps.terminalOccupant(this.hosts.connection(at.hostId), id), this.guardTimeoutMs)

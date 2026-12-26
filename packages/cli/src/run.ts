@@ -61,10 +61,12 @@ export const USAGE = `Usage:
   pitter task close <task ID> [--json]
   pitter task retry <task ID> [--agent agent] [--model model [--effort effort]] [--body-file file|-]
                    [--retry requestID] [--json]   (--retry continues the same request when its result is unknown)
+  pitter terminal report <claude|codex> <session ID>
   pitter terminal list [--host device] [--worktree ID] [--json]
   pitter terminal create --worktree ID [--title title] [--command command] [--host device] [--retry requestID] [--json]
   pitter terminal read <terminal ID> [--limit lines] [--screen] [--host device] [--json]
-  pitter terminal send <terminal ID> (--text text [--enter] | --enter | --interrupt) [--host device] [--json]
+  pitter terminal send <terminal ID> (--text text [--enter] | --enter | --interrupt) [--no-wait] [--host device] [--json]
+  pitter terminal wait <terminal ID> [--for pattern] [--regex] [--screen] [--ended] [--state working|blocked|done|idle|error] [--timeout seconds] [--host device] [--json]
   pitter terminal close <terminal ID> [--host device] [--json]
   pitter browser create --name "name" [--ticket PIT-12] [--login example.com] [--json]
   pitter browser list [--ticket PIT-12] [--json]

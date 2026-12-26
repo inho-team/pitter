@@ -52,6 +52,7 @@ describe('terminal.ts', () => {
     { ...watch, type: 'terminal.unwatchChat' },
     { ...request, type: 'terminal.chat', action: { kind: 'probe' } },
     { v: 1, type: 'terminal.open', reqId: 'r', hostId: 'h', worktreeId: 'w' },
+    { ...request, type: 'terminal.resume', action: 'check' },
     { ...request, type: 'terminal.attach', cols: 2, rows: 500 },
     { ...request, type: 'terminal.setPaneTitle', title: 'Test' },
     { ...request, type: 'terminal.buffer', action: 'clear' },
@@ -70,6 +71,9 @@ describe('terminal.ts', () => {
     expect(ClientMessage.safeParse({ ...message, v: 2 }).success).toBe(false)
   })
   it.each([
+    { ...request, type: 'terminal.resume', action: 'start', command: ['codex', 'resume', 'abc'] },
+    { ...request, type: 'terminal.resume', action: 'start', cwd: '/elsewhere' },
+    { ...request, type: 'terminal.resume', action: 'auto' },
     { ...ref, type: 'terminal.resize', cols: 1, rows: 1 },
     { ...ref, type: 'terminal.resize', cols: 10, rows: 501 },
     { ...request, type: 'terminal.setPaneTitle', title: 'a\nb' },

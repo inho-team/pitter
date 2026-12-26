@@ -153,7 +153,7 @@ test('list: only live ones, marking the ones it created and the agents', async (
     },
   )
   await t.terminals.create(q, t.me)
-  const at = { hostId: t.ids[0], host: 'mac' }
+  const at = { hostId: t.ids[0], host: 'mac', resumable: false }
   const here = { ...at, worktreeId: 'r1::/p/krill', repo: 'krill', workspace: 'Main' }
   const r = await t.terminals.list({})
   expect(r.terminals).toEqual([
@@ -280,6 +280,11 @@ test('routes: response shapes, input checks, tokens and the external port', asyn
     orca: {
       ...fakeDeps([{ name: 'mac', terminals: [term('t/1')] }]),
       createTerminalOnce: async () => ({ handle: 't/1' }),
+      openTerminalStream: async (_conn, _id, options, sink) => {
+        expect(options.observe).toBe(true)
+        sink.onData('Ready')
+        return { close: () => undefined }
+      },
       terminalOccupant: async () => 'none',
     },
     log: () => undefined,
@@ -302,6 +307,7 @@ test('routes: response shapes, input checks, tokens and the external port', asyn
     ['POST', at, q, 'made'],
     ['GET', at, undefined, 'terminals'],
     ['GET', `${one}/output?limit=5&screen=1`, undefined, 'output'],
+    ['POST', `${one}/wait`, { pattern: 'Ready', timeout: 1 }, 'matched'],
     ['POST', `${one}/input`, enter('ls'), 'ok'],
     ['POST', `${one}/close`, {}, 'closed'],
   ]
@@ -310,11 +316,17 @@ test('routes: response shapes, input checks, tokens and the external port', asyn
     const r = await ask(method, path, body)
     expect(r, path).toMatchObject({ status: 200 })
     expect(r.body).toHaveProperty(field)
+    if (field === 'ok') expect(r.body.waitedMs).toBe(0)
     expect((await ask(method, path, body, null)).status).toBe(401)
     const out = await ask(method, path, body, token, `http://127.0.0.1:${port}`)
     expect(out.body ?? {}).not.toHaveProperty(field)
   }
+  expect(await ask('POST', at + '/missing/wait', { ended: true })).toEqual(
+    await ask('GET', at + '/missing/output?limit=1'),
+  )
   const bad: [string, string, unknown][] = [
+    ['POST', `${one}/wait`, {}],
+    ['POST', `${one}/wait`, { pattern: '[', regex: true }],
     ['GET', `${one}/output?limit=0`, undefined],
     ['GET', `${one}/output?limit=2001`, undefined],
     ['POST', `${one}/input`, enter('a\nb')],

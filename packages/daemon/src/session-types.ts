@@ -1,4 +1,4 @@
-import type { AgentState } from '@pitter/protocol'
+import type { ResumeArgv, AgentState } from '@pitter/protocol'
 import type { SavedStatus } from './program-status.js'
 
 export type SessionInfo = {
@@ -16,11 +16,14 @@ export type SessionInfo = {
   exitCode?: number
   /** Some output is missing, or we cannot be sure none is. Once on, it never turns off. */
   gap: boolean
+  resume?: ResumeArgv
   /** The status reported by the agent running in this terminal. */
   agent?: AgentState
 }
 /** session.json. It is the same session only if the host PID, ptyId and shell PID all match. */
 export type SavedSession = Omit<SessionInfo, 'title' | 'agent'> & {
+  resumeKey?: string
+  resumeAt?: number
   hostPid: number
   ptyId: number
   /** Older daemons send out the values in this file as they are. Uses a name other than agent so stale status does not go out. */

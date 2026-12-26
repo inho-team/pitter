@@ -5,6 +5,10 @@ import type { TerminalEnd, TerminalSnapshot } from '@pitter/orca-client'
 import WebSocket from 'ws'
 import { DaemonRequestFailed } from '../shared/errors.js'
 
+function terminalEnd(m: Extract<FromDaemon, { type: 'exit' | 'gone' }>): TerminalEnd {
+  return m.type === 'exit' && m.exitCode !== undefined ? { reason: 'end', exitCode: m.exitCode } : { reason: 'end' }
+}
+
 export type RelaySnapshot = TerminalSnapshot & { gap?: boolean; answered?: boolean }
 
 export type DaemonStreamSink = {
@@ -91,6 +95,7 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
   }
 
   async create(opts: {
+    command?: Session['resume']
     posix?: PosixProfile
     wslDistro?: string
     windowsShell?: WindowsShell
@@ -276,7 +281,7 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
         const sink = this.streams.get(m.id)
         this.streams.delete(m.id)
         this.waiting.delete(m.id)
-        sink?.onEnd({ reason: 'end' })
+        sink?.onEnd(terminalEnd(m))
       }
     }
   }

@@ -61,7 +61,7 @@ import { MailService, type MailOptions } from './mail/mail.js'
 import { mountMailRoutes } from './mail/mail-routes.js'
 import { mountDaemonRoutes } from './hosts/daemon-routes.js'
 import { CliRemote, mountCliDeviceRoutes } from './cli/cli-remote.js'
-import { CliTerminals } from './cli/cli-terminals.js'
+import { createCliTerminals } from './app/terminal-wait-source.js'
 import type { Hono } from 'hono'
 import { HostsService } from './hosts/hosts-service.js'
 import { ExternalAccess, mountRemoteRoutes, type OnRoutes } from './app/external.js'
@@ -263,7 +263,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   connections.on('removed', (id) => void transfers.removed(id))
   const fileServices = { opener: ssh.opener, sessions: remoteFiles, transfers }
   const mail = opts.mail && new MailService({ ...opts.mail, store, box: opts.secrets, dataDir: opts.dataDir, log })
-  const terminals = new Terminals({ deps, hosts, daemons, ssh, clientId: PITTER_CLIENT_ID })
+  const terminals = new Terminals({ store, deps, hosts, daemons, ssh, clientId: PITTER_CLIENT_ID })
   const worktrees = new WorktreeService(hosts, deps, terminals, notes, branchRecorder(opts.dataDir))
   const relay = new TerminalRelay({
     deps,
@@ -711,7 +711,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     channels,
     store,
   })
-  const cliTerminals = new CliTerminals(hosts, lookup, deps, store, log)
+  const cliTerminals = createCliTerminals(hosts, lookup, deps, store, log, { relay, daemons, ssh, terminals })
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
   const cli = {
     tickets,
