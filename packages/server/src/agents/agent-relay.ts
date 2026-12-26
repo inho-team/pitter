@@ -9,7 +9,7 @@ import {
   type QueueState,
   type TerminalEnd,
 } from '@pitter/orca-client'
-import { isPendingAsk, type AgentItem, type QueueAction } from '@pitter/protocol'
+import { isPendingAsk, type AgentItem, type ClientMessage, type QueueAction } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
 
@@ -35,6 +35,10 @@ type Entry = {
   gen: number
 }
 
+function pendingQuestion(item: AgentItem, revision: number) {
+  return isPendingAsk(item) && item.revision === revision && item.kind === 'question'
+}
+
 function nextSuggestion(e: Entry, b: AgentBatch) {
   const suggestion = e.suggesting
     ? e.working || e.queue?.cards.length || b.items.some((i) => i.kind === 'user')
@@ -45,9 +49,16 @@ function nextSuggestion(e: Entry, b: AgentBatch) {
   return suggestion
 }
 export type AgentRelayOptions = {
+  assistant?(hostId: string, sessionId: string): boolean
   deps: Pick<
     OrcaDeps,
-    'openAgentStream' | 'holdAgentSession' | 'sendAgentMessage' | 'clearAgentSession' | 'changeQueue'
+    | 'openAgentStream'
+    | 'holdAgentSession'
+    | 'sendAgentMessage'
+    | 'clearAgentSession'
+    | 'changeQueue'
+    | 'respondApproval'
+    | 'respondQuestion'
   >
   connection: (hostId: string) => OrcaConnection
   capabilities: (hostId: string) => readonly string[]
@@ -159,6 +170,59 @@ export class AgentRelay {
     if (item && (item.kind !== 'approval' || !isPendingAsk(item) || item.revision !== revision))
       throw new QuestionGone()
     return this.state(hostId, sessionId).fence
+  }
+
+  // Hold the displayed revision through acceptance until a stream update replaces it.
+  private readonly replying = new WeakSet<AgentItem>()
+  private reserve(item: AgentItem | undefined) {
+    if (!item) return
+    if (this.replying.has(item)) throw new QuestionGone()
+    this.replying.add(item)
+  }
+
+  private checkApproval(
+    a: Extract<ClientMessage, { type: 'agent.approve' }>,
+    item: AgentItem | undefined,
+    requirePending: boolean,
+  ) {
+    if (this.opts.assistant?.(a.hostId, a.sessionId)) throw new QuestionGone()
+    if (requirePending && !item?.approval?.options.some((o) => o.id === a.optionId)) throw new QuestionGone()
+  }
+
+  /** HTTP notification replies must match the prompt currently displayed by a connected screen. */
+  async respond(a: Extract<ClientMessage, { type: 'agent.approve' | 'agent.answer' }>, requirePending = false) {
+    const { hostId, sessionId, itemId, revision } = a
+    const entry = this.entries.get(key(hostId, sessionId))
+    const item = entry?.items.get(itemId)
+    const approval = a.type === 'agent.approve'
+    if (requirePending && !item) throw new QuestionGone()
+    if (!approval && item && !pendingQuestion(item, revision)) throw new QuestionGone()
+    if (approval) this.checkApproval(a, item, requirePending)
+    const conn = this.opts.connection(hostId)
+    const fence = approval
+      ? this.approvalFence(hostId, sessionId, itemId, revision)
+      : this.state(hostId, sessionId).fence
+    this.reserve(item)
+    try {
+      if (approval)
+        await this.opts.deps.respondApproval(conn, sessionId, fence, { itemId, revision, optionId: a.optionId })
+      else
+        await this.opts.deps.respondQuestion(
+          conn,
+          sessionId,
+          fence,
+          { itemId, revision, answers: a.answers },
+          { structured: this.opts.capabilities(hostId).includes('agent-session.question-answers.v1') },
+        )
+    } catch (e) {
+      if (item) this.replying.delete(item)
+      if (e instanceof QuestionGone && item && entry?.items.get(itemId) === item) {
+        entry.items.delete(itemId)
+        for (const viewer of entry.viewers)
+          viewer.send({ v: 1, type: 'agent.items', hostId, sessionId, items: [], removed: [itemId] })
+      }
+      throw e
+    }
   }
 
   /** Paths of images attached to messages in the chats open now. No other path may be read. */

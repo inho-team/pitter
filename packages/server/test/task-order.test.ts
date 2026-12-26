@@ -1,0 +1,205 @@
+import { EngineRouter } from '../src/hosts/engine-router.js'
+import { randomUUID } from 'node:crypto'
+import { expect, test } from 'vitest'
+import { CliMessages } from '../src/callers/cli-messages.js'
+import { CliTasks } from '../src/tasks/cli-tasks.js'
+import { TaskStore, taskView } from '../src/tasks/task-store.js'
+import { agent, at, rig } from './cli-fixture.js'
+
+async function setup() {
+  const sent: string[] = []
+  const t = await rig([{ name: 'local', local: true, agents: [agent()] }], 50, {
+    sendToAgent: async (_, a) => {
+      sent.push(a.id)
+      return { sessionId: a.id, delivery: 'submitted' }
+    },
+  })
+  const build = () => {
+    const saved = new TaskStore(t.store)
+    const tasks = new CliTasks(t.hosts, t.lookup, new CliMessages(t.hosts, t.lookup, t.deps, () => {}), t.deps, saved, {
+      check() {},
+      view: (x) => taskView(x, 'local', 'ok'),
+      halt: async () => {
+        throw Error()
+      },
+      wait: async () => {
+        throw Error()
+      },
+    })
+    const start = async (
+      title: string,
+      after?: string,
+      me = 's1',
+      nested = false,
+      gate?: { question: string; options: string[] },
+    ) =>
+      (
+        await tasks.start(
+          {
+            title,
+            body: title,
+            agent: 'codex',
+            requestId: randomUUID(),
+            group: 'release',
+            after,
+            nested,
+            gate,
+            from: { me, here: at('/p/krill') },
+          },
+          t.lookup.local(),
+        )
+      ).task
+    return { tasks, saved, start }
+  }
+  return { ...build(), build, sent, lookup: t.lookup, hosts: t.hosts, host: t.ids[0]! }
+}
+test('queues review and repair until successful predecessors, even across restart', async () => {
+  const t = await setup()
+  const a = await t.start('implement'),
+    b = await t.start('review', a.id),
+    c = await t.start('repair', b.id)
+  expect(t.sent).toEqual([a.sessionId])
+  const { saved, tasks } = t.build()
+  saved.update(a.id, { state: 'done' })
+  await Promise.all([tasks.schedule(), tasks.schedule()])
+  expect(t.sent).toEqual([a.sessionId, b.sessionId])
+  saved.update(b.id, { state: 'done' })
+  await tasks.schedule()
+  expect(t.sent).toEqual([a.sessionId, b.sessionId, c.sessionId])
+})
+test('failure blocks downstream work without creating chats', async () => {
+  const t = await setup()
+  const a = await t.start('implement'),
+    b = await t.start('review', a.id),
+    c = await t.start('repair', b.id)
+  t.saved.update(a.id, { state: 'not_done' })
+  await t.tasks.schedule()
+  expect([b, c].map((x) => t.saved.get(x.id)?.state)).toEqual(['blocked', 'blocked'])
+  expect(t.sent).toHaveLength(1)
+})
+test('explicit delegation stops after one nested level', async () => {
+  const t = await setup()
+  const a = await t.start('implement')
+  const b = await t.start('review', undefined, a.sessionId, true)
+  await expect(t.start('repair', undefined, b.sessionId, true)).rejects.toThrow()
+})
+
+test('a decision is versioned and never grants a permission', async () => {
+  const t = await setup()
+  const a = await t.start('select', undefined, 's1', false, { question: 'Which file?', options: ['a', 'b'] })
+  await t.tasks.schedule()
+  expect(t.sent).toHaveLength(0)
+  await expect(t.tasks.decide(a.id, 'approve', 's1', t.lookup.local())).rejects.toThrow()
+  await t.tasks.decide(a.id, 'a', 's1', t.lookup.local())
+  await t.tasks.schedule()
+  expect(t.sent).toHaveLength(1)
+  await expect(t.tasks.decide(a.id, 'b', 's1', t.lookup.local())).rejects.toThrow()
+})
+
+test('waiting jobs count toward the limit and cancellation never starts their successors', async () => {
+  const t = await setup()
+  const first = await t.start('first')
+  const b = await t.start('b', first.id)
+  const c = await t.start('c', b.id)
+  await t.start('d', c.id)
+  await expect(t.start('e', c.id)).rejects.toThrow('four')
+  await t.tasks.stop(b.id, {}, t.lookup.local())
+  t.saved.update(first.id, { state: 'done' })
+  await t.tasks.schedule()
+  expect(t.sent).toHaveLength(1)
+  expect(t.tasks.show(c.id).state).toBe('blocked')
+})
+
+test('a dependency must already exist and belong to the same group', async () => {
+  const t = await setup()
+  await expect(t.start('missing', 'tk_missing')).rejects.toThrow('earlier')
+  const first = await t.start('first')
+  t.saved.update(first.id, { group: 'elsewhere' })
+  await expect(t.start('second', first.id)).rejects.toThrow('earlier')
+  expect(t.sent).toHaveLength(1)
+})
+
+test('only the active worker can record a note and it survives a restart without a new turn', async () => {
+  const t = await setup()
+  const a = await t.start('implement')
+  await expect(t.tasks.note(a.id, 'spoof', 'another', t.lookup.local())).rejects.toThrow()
+  await t.tasks.note(a.id, 'checked', a.sessionId, t.lookup.local())
+  expect(t.build().tasks.show(a.id).history).toMatchObject([{ text: 'checked' }])
+  expect(t.sent).toHaveLength(1)
+})
+
+async function routed() {
+  const t = await setup()
+  const settings = {
+    alert80: true,
+    handoff: true,
+    stopAt50: false,
+    routing: {
+      session: 90,
+      weekly: 85,
+      order: ['claude', 'codex'] as ('claude' | 'codex')[],
+      consent: true,
+      notify: true,
+    },
+  }
+  const notices: string[] = []
+  const router = (t.hosts.router = new EngineRouter(
+    { summaries: () => [], capabilities: () => ['agent-session.permission-modes.v1'] },
+    { available: () => ['claude', 'codex'], find: () => undefined },
+    () => settings,
+    () => {},
+    (line) => notices.push(line),
+  ))
+  const usage = (usedPercent: number) =>
+    router.set(t.host, [
+      { engine: 'claude', status: 'ok', windows: [{ kind: 'session', usedPercent: 100 }] },
+      { engine: 'codex', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'session', usedPercent }] },
+    ])
+  usage(10)
+  const input = {
+    requestId: randomUUID(),
+    agent: 'claude',
+    title: 'switch',
+    body: 'review',
+    from: { me: 's1', here: at('/p/krill') },
+    gate: { question: 'target', options: ['a', 'b'] },
+  }
+  return { ...t, settings, usage, input, notices }
+}
+test('a gate does not authorize a provider change and queued switches recheck consent after restart', async () => {
+  const t = await routed()
+  const caller = t.lookup.local()
+  await expect(t.tasks.start({ ...t.input, pinned: true }, caller)).rejects.toThrow('another engine')
+  const { task } = await t.tasks.start(t.input, caller)
+  expect(t.saved.get(task.id)).toMatchObject({ agent: 'codex', permissionMode: 'ask' })
+  await expect(t.tasks.start({ ...t.input, pinned: true }, caller)).rejects.toThrow('differs')
+  await t.tasks.decide(task.id, 'a', 's1', caller)
+  t.settings.routing.consent = false
+  await t.build().tasks.schedule()
+  expect(t.sent).toEqual([])
+  expect(t.notices).toEqual([])
+})
+test('queued switches announce once and retries cannot change providers implicitly', async () => {
+  const t = await routed()
+  const caller = t.lookup.local()
+  const { task } = await t.tasks.start(t.input, caller)
+  await t.tasks.decide(task.id, 'a', 's1', caller)
+  await Promise.all([t.tasks.schedule(), t.tasks.schedule()])
+  expect(t.notices).toHaveLength(1)
+  t.saved.update(task.id, { state: 'done' })
+  t.usage(100)
+  await expect(t.tasks.retry(task.id, { requestId: randomUUID(), from: t.input.from }, caller)).rejects.toThrow(
+    'another engine',
+  )
+  expect(t.sent).toHaveLength(1)
+})
+test('competing retries create only one replacement', async () => {
+  const t = await setup()
+  const a = await t.start('original')
+  t.saved.update(a.id, { state: 'done' })
+  const retry = () =>
+    t.tasks.retry(a.id, { requestId: randomUUID(), from: { me: 's1', here: at('/p/krill') } }, t.lookup.local())
+  const results = await Promise.allSettled([retry(), retry()])
+  expect(results.filter((x) => x.status === 'fulfilled')).toHaveLength(1)
+  expect(t.sent).toHaveLength(2)
+})

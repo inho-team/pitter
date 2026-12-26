@@ -27,6 +27,7 @@ import type { VideoService } from '../video/video.js'
 import type { KnowledgeService } from '../knowledge/knowledge.js'
 
 export type WsOptions = {
+  approvals?: import('../shared/approvals.js').Approvals
   onBell?: (hostId: string, terminalId: string) => void
   receipts: import('../agents/send-receipts.js').SendReceipts
   pickWrites: Map<string, Promise<void>>

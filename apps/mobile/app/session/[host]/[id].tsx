@@ -1,14 +1,14 @@
 import { MuteButton } from '../../../src/ui/mute-button'
 import { useViewing } from '../../../src/ui/use-viewing'
 import { isPendingAsk } from '@pitter/protocol'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect } from 'react'
 import { View } from 'react-native'
 import { useConnection, useTalk } from '../../../src/connection/provider'
 import { t } from '../../../src/i18n'
 import { gate } from '../../../src/state/press'
 import { spacesOf } from '../../../src/state/spaces'
-import { findSession, sessionStatus, whoIs, type SessionRef } from '../../../src/state/views'
+import { findWorktree, findSession, sessionStatus, whoIs, type SessionRef } from '../../../src/state/views'
 import { assistantName } from '../../../src/ui/names'
 import { Composer } from '../../../src/ui/composer'
 import { Button, IconButton, Note, openOptions, openTerminal, Screen, StatusLabel } from '../../../src/ui/parts'
@@ -59,7 +59,10 @@ export default function Session() {
 /** Also subscribes to a new chat that is not in the list yet. The computer tells us whether the chat is closed. */
 function Chat({ session, head }: { session: SessionRef; head: Omit<Parameters<typeof Screen>[0], 'children'> }) {
   const talk = useTalk(session)
-  const spaces = spacesOf(useConnection().lists, session)
+  const { lists } = useConnection()
+  const spaces = spacesOf(lists, session)
+  const worktree = findSession(lists, session)?.worktreeId
+  const place = worktree ? findWorktree(lists, session.hostId, worktree) : undefined
   const asks = talk.items
     .filter(isPendingAsk)
     .map((i) => `${i.id}/${i.revision}`)
@@ -73,6 +76,37 @@ function Chat({ session, head }: { session: SessionRef; head: Omit<Parameters<ty
       footer={
         <>
           {spaces.length > 0 && <SpaceStrip spaces={spaces} />}
+          {worktree &&
+            talk.phase === 'live' &&
+            talk.items.some((i) => i.text && (i.kind === 'assistant' || i.kind === 'user')) && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
+                <Button
+                  label={t('talk.handoff')}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/new',
+                      params: { host: session.hostId, source: session.sessionId, worktree },
+                    })
+                  }
+                />
+                {place && (
+                  <Button
+                    label={t('talk.fork')}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/new-worktree',
+                        params: {
+                          host: session.hostId,
+                          repo: place.repo.id,
+                          source: session.sessionId,
+                          branch: place.worktree.branch,
+                        },
+                      })
+                    }
+                  />
+                )}
+              </View>
+            )}
           <Composer session={session} talk={talk} />
         </>
       }

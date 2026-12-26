@@ -162,3 +162,15 @@ test('the external port has no command routes', async () => {
   expect(r.status).toBe(404)
   expect((await t.cli('GET', '/cli/v1/tickets')).body.tickets).toEqual([])
 })
+
+test('importing an issue twice returns the linked ticket even when a newer one exists', async () => {
+  const t = await rig()
+  const path = '/cli/v1/tickets'
+  const data = { issue: 'https://github.com/demo/project/issues/13', title: 'Fix' }
+  await t.cli('POST', path, data)
+  await t.cli('PATCH', path + '/PIT-1', { link: 'PR #18' })
+  await t.cli('POST', path, { title: 'Later' })
+  const again = await t.cli('POST', path, data)
+  expect(again.body.ticket).toMatchObject({ ...data, key: 'PIT-1', link: 'PR #18' })
+  expect((await t.cli('GET', path)).body.tickets).toHaveLength(2)
+})

@@ -12,7 +12,33 @@ const Notify = z.object({
   bell: z.boolean(),
   dnd: z.boolean(),
 })
-const Usage = z.object({ alert80: z.boolean(), handoff: z.boolean(), stopAt50: z.boolean() })
+export const usageEngines = ['claude', 'codex', 'antigravity', 'gemini'] as const
+const threshold = z.number().int().min(1).max(100)
+const Routing = z.strictObject({
+  session: threshold,
+  weekly: threshold,
+  order: z
+    .array(z.enum(usageEngines))
+    .min(2)
+    .max(4)
+    .refine((v) => new Set(v).size === v.length),
+  consent: z.boolean(),
+  notify: z.boolean(),
+  model: z
+    .strictObject({
+      engine: z.enum(usageEngines),
+      from: z.string().trim().min(1).max(120),
+      to: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/),
+    })
+    .optional(),
+})
+export type UsageRouting = z.infer<typeof Routing>
+const Usage = z.object({
+  routing: Routing.optional(),
+  alert80: z.boolean(),
+  handoff: z.boolean(),
+  stopAt50: z.boolean(),
+})
 
 export const defaultWordSeparator = ' ()[]{}\',"\x60'
 const emulatorTarget = z
@@ -153,8 +179,20 @@ export function mergeSettings(base: PitterSettings, input: unknown): PitterSetti
   return {
     ...next,
     notify: group(src.notify, base.notify),
-    usage: group(src.usage, base.usage),
+    usage: mergeUsage(base.usage, src.usage),
   }
+}
+
+function mergeUsage(base: PitterSettings['usage'], value: unknown) {
+  const next = { ...base }
+  if (value && typeof value === 'object')
+    for (const [k, schema] of Object.entries(Usage.shape)) {
+      const field = Object.getOwnPropertyDescriptor(value, k)
+      if (!field) continue
+      const parsed = schema.safeParse(field.value)
+      if (parsed.success) Object.assign(next, { [k]: parsed.data })
+    }
+  return next
 }
 
 /** Reads the saved settings. Old formats are merged with the defaults, and an accent color chosen separately from the skin is dropped. */
@@ -168,6 +206,7 @@ export type UsageWindow = {
   kind: 'session' | 'weekly' | 'monthly'
   usedPercent: number
   resetsAt?: number
+  forecastAt?: number
   resetText?: string
 }
 
@@ -181,4 +220,27 @@ export type EngineUsage = {
   updatedAt?: number
 }
 
-export type HostUsage = { hostId: string; engines: EngineUsage[] }
+export type UsageCost = { usd: number | null; partial: boolean; inferred: boolean }
+export type UsageSpend = {
+  provider: string
+  today: UsageCost
+  week: UsageCost
+  month: UsageCost
+  recent: { label: string; at: string; tokens: number; cost: UsageCost }[]
+}
+export type HostUsage = { hostId: string; engines: EngineUsage[]; spend?: UsageSpend[] }
+
+export function totalUsageCost(costs: UsageCost[]): UsageCost {
+  const known = costs.flatMap((c) => (c.usd === null ? [] : [c.usd]))
+  return {
+    usd: known.length ? known.reduce((a, b) => a + b, 0) : null,
+    partial: known.length !== costs.length || costs.some((c) => c.partial),
+    inferred: costs.some((c) => c.inferred),
+  }
+}
+
+export function dashboardEngines(engines: EngineUsage[]): EngineUsage[] {
+  return usageEngines.map(
+    (engine) => engines.find((e) => e.engine === engine) ?? { engine, status: 'unavailable', windows: [] },
+  )
+}

@@ -12,3 +12,9 @@ test('opens the activity tab for an unknown notification', () => {
   for (const data of [undefined, null, 'x', {}, { hostId: 'h' }, { run: 3 }])
     expect(placeOfPush(data)).toBe('/activity')
 })
+
+test('approval notifications only route to an opaque request and ignore injected destinations', () => {
+  const id = '0d03c1ed-6e85-41c3-8d80-679a00243e11'
+  expect(placeOfPush({ kind: 'approval', approvalId: id, space: 'private' })).toBe('/approval/' + id)
+  expect(placeOfPush({ kind: 'approval', approvalId: '../admin', space: 'private' })).toBe('/activity')
+})

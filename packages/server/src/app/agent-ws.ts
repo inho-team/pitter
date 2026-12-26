@@ -1,3 +1,4 @@
+import { explain } from '../hosts/engine-router.js'
 import type { HeldFiles } from '../agents/agent-files.js'
 import type { AgentRelay } from '../agents/agent-relay.js'
 import type { AgentStatusWatcher } from '../agents/agent-status.js'
@@ -14,7 +15,7 @@ import {
   readToolOutput,
 } from '@pitter/orca-client'
 import { withCalls } from './calls.js'
-import { sendWithFiles, startSession } from '../agents/agent-files.js'
+import { sendWithFiles, routedStart } from '../agents/agent-files.js'
 
 export type AgentWsOptions = {
   terminals?: import('../terminals/terminals.js').Terminals
@@ -90,14 +91,16 @@ async function startTerminal(
     throw new Error('This device cannot set where an agent runs. Choose a chat, or update Orca.')
   if (!(await opts.deps.listAgents(conn)).includes(a.agent))
     throw new Error('This agent is not available on this device.')
-  const { handle, warning } = await opts.deps.startTerminalAgent(conn, a.worktreeId, a.agent)
+  const pick = opts.hosts.router?.pick(a.hostId, a.agent, undefined, false, true)
+  const { handle, warning } = await opts.deps.startTerminalAgent(conn, a.worktreeId, pick?.agent ?? a.agent)
+  opts.hosts.router?.announce(a.hostId, pick)
   send({
     v: 1,
     type: 'agent.terminalOpened',
     reqId: a.reqId,
     hostId: a.hostId,
     terminalId: handle,
-    ...(warning ? { warning } : {}),
+    ...(pick || warning ? { warning: [pick?.notice, warning].filter(Boolean).join(' · ') } : {}),
   })
   return
 }
@@ -112,6 +115,7 @@ async function resumeTerminal(
 
   const summary = opts.watcher.find(a.hostId, a.sessionId)
   if (!summary?.worktreeId) throw new Error(`agent.terminal: the worktree of the session is unknown: ${a.sessionId}`)
+  opts.hosts.router?.check(a.hostId, a.sessionId, summary.agent)
   const provider = await opts.deps.agentProviderSession(conn, a.sessionId)
   if (!provider) throw new Error('agent.terminal: orca did not give the provider session id of this session')
   const command = resumeCommand(summary.agent, provider.id, a.type === 'agent.forkTerminal')
@@ -142,6 +146,43 @@ function requireAssistantApproval(mode: string | undefined) {
   if (mode && mode !== 'ask') throw new Error('The assistant requires approval mode.')
 }
 
+async function createChat(
+  opts: AgentWsOptions,
+  viewer: Viewer,
+  target: AgentTarget,
+  a: Extract<AgentMessage, { type: 'agent.create' }>,
+) {
+  const { send } = viewer
+  // When starting as a member, put its instructions and personality before the first message. If its main conversation is open, record this one as a task.
+  const member = a.memberId ? opts.teams.member(a.memberId) : undefined
+  const first = {
+    worktreeId: a.worktreeId,
+    agent: a.agent,
+    text: member ? composeFirstMessage(member, calling(opts, a.text, a)) : calling(opts, a.text, a),
+    ...(a.model ? { model: a.model } : {}),
+    ...(a.effort ? { effort: a.effort } : {}),
+    ...(a.permissionMode ? { permissionMode: a.permissionMode } : {}),
+  }
+  const { sessionId, fence, pick } = await routedStart(opts, target, first, () => opts.files.take(a.files), a.pinned)
+  send({
+    v: 1,
+    type: 'agent.created',
+    reqId: a.reqId,
+    hostId: a.hostId,
+    sessionId,
+    ...(pick ? { switched: pick } : {}),
+  })
+  opts.agents.setFence(a.hostId, sessionId, fence)
+  if (!pick && !member && a.agent === 'codex') rememberChoice(opts, viewer, target, sessionId, a.model, a.effort)
+  if (member) {
+    const made = { hostId: a.hostId, worktreeId: a.worktreeId, sessionId }
+    const main = opts.teams.member(member.id).session
+    if (main && opts.watcher.find(main.hostId, main.sessionId)) opts.teams.addWork(member.id, made)
+    else opts.teams.bindSession(member.id, made)
+  }
+  return
+}
+
 async function startAgent(
   opts: AgentWsOptions,
   viewer: Viewer,
@@ -166,49 +207,51 @@ async function startAgent(
       if (!opts.hosts.summaries().some((h) => h.id === a.hostId && h.isLocal && h.state === 'connected'))
         throw new Error('The assistant can only be started on the connected local device.')
       requireAssistantApproval(a.permissionMode)
+      let switched: import('../shared/usage-gate.js').Switch | undefined
       const main = await opts.teams.assistant.start(async (name) => {
         const worktreeId = await opts.deps.assistantWorktree(conn, name)
         const first = {
           worktreeId,
           ...opts.teams.assistant.first(calling(opts, a.text), a.text),
-          ...(agentPermissionModes(opts.teams.assistant.bot.engine, capabilities).includes('ask')
-            ? { permissionMode: 'ask' as const }
-            : {}),
+          permissionMode: 'ask' as const,
         }
-        const { sessionId, fence } = await startSession(opts.deps, target, first, opts.files.take(a.files))
+        const { sessionId, fence, pick } = await routedStart(
+          opts,
+          target,
+          first,
+          () => opts.files.take(a.files),
+          a.pinned,
+        )
+        switched = pick
         opts.agents.setFence(a.hostId, sessionId, fence)
         return { hostId: a.hostId, worktreeId, sessionId }
       })
-      send({ v: 1, type: 'agent.created', reqId: a.reqId, hostId: a.hostId, sessionId: main.sessionId })
+      send({
+        v: 1,
+        type: 'agent.created',
+        reqId: a.reqId,
+        hostId: a.hostId,
+        sessionId: main.sessionId,
+        ...(switched ? { switched } : {}),
+      })
       return
     }
-    case 'agent.create': {
-      // When starting as a member, put its instructions and personality before the first message. If its main conversation is open, record this one as a task.
-      const member = a.memberId ? opts.teams.member(a.memberId) : undefined
-      const first = {
-        worktreeId: a.worktreeId,
-        agent: a.agent,
-        text: member ? composeFirstMessage(member, calling(opts, a.text, a)) : calling(opts, a.text, a),
-        ...(a.model ? { model: a.model } : {}),
-        ...(a.effort ? { effort: a.effort } : {}),
-        ...(a.permissionMode ? { permissionMode: a.permissionMode } : {}),
-      }
-      const { sessionId, fence } = await startSession(opts.deps, target, first, opts.files.take(a.files))
-      send({ v: 1, type: 'agent.created', reqId: a.reqId, hostId: a.hostId, sessionId })
-      opts.agents.setFence(a.hostId, sessionId, fence)
-      if (!member && a.agent === 'codex') rememberChoice(opts, viewer, target, sessionId, a.model, a.effort)
-      if (member) {
-        const made = { hostId: a.hostId, worktreeId: a.worktreeId, sessionId }
-        const main = opts.teams.member(member.id).session
-        if (main && opts.watcher.find(main.hostId, main.sessionId)) opts.teams.addWork(member.id, made)
-        else opts.teams.bindSession(member.id, made)
-      }
-      return
-    }
+    case 'agent.create':
+      return createChat(opts, viewer, target, a)
     case 'agent.launchTerminal': {
       if (!opts.watcher.available(a.hostId).includes(a.agent))
         throw new Error('This agent is not available on this device.')
-      const result = await opts.deps.launchTerminalAgent(conn, capabilities, a)
+      const pick = opts.hosts.router?.pick(a.hostId, a.agent, a.model, a.agent === 'claude', true)
+      if (pick?.agent === 'antigravity') throw new Error('Select a supported terminal agent.')
+      const result = await opts.deps.launchTerminalAgent(
+        conn,
+        capabilities,
+        pick ? { worktreeId: a.worktreeId, agent: pick.agent, model: pick.model, text: explain(a.text, pick) } : a,
+      )
+      if (pick) {
+        opts.hosts.router?.announce(a.hostId, pick)
+        result.warning = [pick.notice, result.warning].filter(Boolean).join(' · ')
+      }
       send({ v: 1, type: 'agent.terminalLaunched', reqId: a.reqId, hostId: a.hostId, ...result })
       return
     }
@@ -297,7 +340,7 @@ async function configureAgent(
       return
     }
     case 'agent.setOption':
-      if (a.key === 'permissionMode' && opts.teams.assistant.matches(a.hostId, a.sessionId))
+      if (a.key === 'permissionMode' && opts.teams.assistant.owns(a.hostId, a.sessionId))
         requireAssistantApproval(a.value)
       await opts.deps.setAgentOption(conn, a.sessionId, opts.agents.state(a.hostId, a.sessionId).fence, a.key, a.value)
       if (a.key !== 'permissionMode' && opts.watcher.find(a.hostId, a.sessionId)?.agent === 'codex')
@@ -376,8 +419,9 @@ async function controlAgent(
       opts.agents.detach(viewer, a.hostId, a.sessionId)
       return
     case 'agent.send':
-      await opts.receipts.run(deviceId, a, () =>
-        sendWithFiles(
+      await opts.receipts.run(deviceId, a, () => {
+        opts.hosts.router?.check(a.hostId, a.sessionId)
+        return sendWithFiles(
           opts.deps,
           opts.agents,
           target,
@@ -385,8 +429,8 @@ async function controlAgent(
           userMessage(opts, a),
           opts.files.take(a.files),
           !a.immediate,
-        ),
-      )
+        )
+      })
       if (a.reqId) send({ v: 1, type: 'agent.done', reqId: a.reqId })
       return
     case 'agent.stop': {
@@ -398,27 +442,9 @@ async function controlAgent(
       return
     }
     case 'agent.approve':
-      await opts.deps.respondApproval(
-        conn,
-        a.sessionId,
-        opts.agents.approvalFence(a.hostId, a.sessionId, a.itemId, a.revision),
-        {
-          itemId: a.itemId,
-          revision: a.revision,
-          optionId: a.optionId,
-        },
-      )
-      if (a.reqId) send({ v: 1, type: 'agent.done', reqId: a.reqId })
-      return
     case 'agent.answer':
-      await opts.deps.respondQuestion(
-        conn,
-        a.sessionId,
-        opts.agents.state(a.hostId, a.sessionId).fence,
-        { itemId: a.itemId, revision: a.revision, answers: a.answers },
-        { structured: capabilities.includes('agent-session.question-answers.v1') },
-      )
-      send({ v: 1, type: 'agent.done', reqId: a.reqId })
+      await opts.agents.respond(a)
+      if (a.reqId) send({ v: 1, type: 'agent.done', reqId: a.reqId })
       return
     case 'agent.queue':
       await opts.agents.changeQueue(

@@ -178,6 +178,12 @@ export const tasks: Row[] = [
   ['Unknown members: {0}', '모르는 팀원: {0}'],
   ['The team lead must be one of the members.', '팀장은 팀원 중에서 고른다.'],
   ['Team', '팀'],
+  ['Task changed. Refresh and try again.', '작업이 변경되었습니다. 새로 고친 뒤 다시 시도해 주세요.'],
+  ['This choice is unavailable.', '이 선택지는 사용할 수 없습니다.'],
+  ['Invalid cache request.', '캐시 요청이 올바르지 않습니다.'],
+  ['Cache unavailable or changed.', '캐시를 읽을 수 없거나 내용이 변경되었습니다.'],
+  ['The dependency has not completed.', '선행 작업이 완료되지 않았습니다.'],
+  ['Use the terminal screen to close this agent.', '터미널 화면에서 이 에이전트를 닫아 주세요.'],
   // teams/tickets.ts
   ['Unknown member: {0}', '모르는 팀원: {0}'],
   ['Ticket', '티켓'],

@@ -14,7 +14,13 @@ export interface StoreActions {
   patchTicket: (id: string, p: TicketPatch) => Promise<void>
   ensureWorkflow: (scope: WorkflowScope, ownerId: string) => Promise<string | undefined>
   attachAgent: (hostId: string, sessionId: string, quote?: string) => void
-  sendAgent: (tabId: string, text: string, files?: File[], queue?: boolean) => boolean | Promise<boolean>
+  sendAgent: (
+    tabId: string,
+    text: string,
+    files?: File[],
+    queue?: boolean,
+    pinned?: boolean,
+  ) => boolean | Promise<boolean>
   leaveTab: (tabId: string, next?: 'close' | 'read') => void
   hasRoom: (roomId: string) => boolean
   syncRooms: (next?: Room[] | undefined) => void

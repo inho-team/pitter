@@ -1,4 +1,6 @@
+import { ChatHandoff } from './ChatHandoff.js'
 import { useViewing } from '../api/use-viewing.js'
+import { useState } from 'react'
 import { PreviewScope } from './LinkPreview.js'
 import { ChatFiles } from './ChatFiles.js'
 import { revealMessage } from './reply.js'
@@ -207,7 +209,7 @@ function Controls(data: PaneModel) {
         )}
         <PendingPrompts
           scope={[hostId, sessionId]}
-          items={pending}
+          items={tab.assistant ? pending.filter((i) => i.kind !== 'approval') : pending}
           mobile={mobile}
           disabled={!active || offline || !!ended}
           onApprove={onApprove}
@@ -280,6 +282,7 @@ function composerDetails(data: PaneModel) {
   }
 }
 function Input(data: PaneModel) {
+  const [pinned, setPinned] = useState(false)
   const {
     store,
     tab,
@@ -305,6 +308,13 @@ function Input(data: PaneModel) {
 
   return (
     <>
+      {!tab.sessionId && settings.usage.routing && settings.usage.handoff && (
+        <label style={{ fontSize: 12, padding: 6 }}>
+          <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
+          {data.t('usage.pin')} · {tab.agent}
+        </label>
+      )}
+      {tab.usageNotice && <div role="status">{tab.usageNotice}</div>}
       <Composer
         {...composerDetails(data)}
         ref={composer}
@@ -347,7 +357,7 @@ function Input(data: PaneModel) {
           }
           if (command) return handleMemory(store, command, data.t)
           if (settings.nativeChatScrollToLatestOnSend) stick.follow()
-          return store.sendAgent(tab.id, text, files, queue)
+          return store.sendAgent(tab.id, text, files, queue, pinned)
         }}
         onStop={() => store.stopAgent(tab.id)}
       />
@@ -365,6 +375,20 @@ export function AgentPane(props: PaneProps) {
       className="chat"
       style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
     >
+      {sessionId &&
+        data.worktreeId &&
+        !data.ended &&
+        data.view.items.some((i) => i.text && (i.kind === 'user' || i.kind === 'assistant')) && (
+          <ChatHandoff
+            key={sessionId}
+            store={store}
+            hostId={hostId}
+            worktreeId={data.worktreeId}
+            items={data.view.items}
+            agent={props.tab.agent}
+            offline={offline}
+          />
+        )}
       {canFork && (
         <button
           type="button"

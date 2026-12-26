@@ -244,6 +244,8 @@ test('Git, PR and shell actions go to the member of the last agent step', async 
   r.engine.start(r.workflows.list()[0]!.id)
   await flush()
   await r.finish('s-m2')
+  expect(r.sent).toHaveLength(1)
+  await r.approve()
   expect(r.sent[1]).toMatchObject({ member: 'm2' })
   expect(r.sent[1]!.text).toContain('pnpm check')
 })

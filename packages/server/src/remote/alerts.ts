@@ -16,6 +16,7 @@ import { EventEmitter } from 'node:events'
 export type DesktopAlert = { title: string; body: string; tag: string; sessionAlert?: boolean }
 
 export type AlerterOptions = {
+  assistant?(s: AgentSummary): boolean
   settings(): PitterSettings
   store?: Pick<Store, 'getSetting' | 'setSetting'>
   push: { send(a: Alert, opts?: { accept: Accept }): Promise<void> }
@@ -112,6 +113,7 @@ export class Alerter extends EventEmitter {
         state.seenAt = this.o.now()
         delete state.unread
       } else state.unread = true
+      if (kind === 'needsYou' && this.o.assistant?.(s)) continue
       this.fire({ kind, name: this.o.sessionName(s), ...this.who(hostId, s.sessionId), tag })
     }
   }
@@ -136,8 +138,10 @@ export class Alerter extends EventEmitter {
       for (const [nodeId, st] of Object.entries(r.steps)) {
         if (st !== 'done' || was?.steps[nodeId] === 'done') continue
         const node = wf?.nodes.find((n) => n.id === nodeId)
-        if (node && (node.kind === 'action.git' || node.kind === 'action.pr'))
+        if (node && ['action.git', 'action.pr'].includes(node.kind) && this.o.settings().notify.pushPr)
           this.fire({ kind: 'pushPr', name: wf!.name, detail: node.title, run: r.id, tag: `run-${r.id}-${nodeId}` })
+        else if (node && ['action.git', 'action.pr', 'action.http', 'action.shell'].includes(node.kind))
+          this.fire({ kind: 'workDone', run: r.id, tag: `run-${r.id}-${nodeId}` })
       }
     }
     this.runs = next
@@ -193,6 +197,17 @@ export class Alerter extends EventEmitter {
     })
   }
 
+  onQuestion(s: AgentSummary) {
+    this.fire({
+      kind: 'needsYou',
+      name: this.o.sessionName(s),
+      ...this.who(s.hostId, s.sessionId),
+      tag: 'session-' + s.hostId + '-' + s.sessionId,
+    })
+  }
+  onApproval(approvalId: string, quick: boolean, session?: Alert['session']) {
+    this.fire({ kind: 'approval', approvalId, quick, tag: 'approval-' + approvalId }, session)
+  }
   onNotice(text: string, assistant?: 'digest' | 'upcoming'): void {
     this.fire({ kind: 'phone', ...(assistant ? { assistant } : {}), detail: text, tag: `notice-${++this.notices}` })
   }
@@ -223,10 +238,9 @@ export class Alerter extends EventEmitter {
     return { ...(bot ? { bot } : {}), session }
   }
 
-  private fire(a: Alert): void {
+  private fire(a: Alert, ref = a.session): void {
     const now = this.o.now()
     if (!alertAllowed(this.o.settings(), a.kind, new Date(now))) return
-    const ref = a.session
     if (ref && this.attention.muted(ref, this.sessions.get(ref.hostId)?.get(ref.sessionId)?.worktreeId)) return
     const key = `${a.kind}:${a.tag}`
     const cooldown = this.sent.get(key) ?? new Cooldown()

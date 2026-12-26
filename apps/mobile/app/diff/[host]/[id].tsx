@@ -9,7 +9,8 @@ import { t } from '../../../src/i18n'
 import { diffView } from '../../../src/state/changes'
 import { codeFont, codeWrap } from '../../../src/state/device-prefs'
 import { dirOf, nameOf } from '../../../src/state/files'
-import { DiffLines, shownDiff } from '../../../src/ui/diff-lines'
+import { AnnotatedDiff } from '../../../src/ui/line-note'
+import { shownDiff } from '../../../src/ui/diff-lines'
 import { Button, EDGE, openFile, Screen, Waiting } from '../../../src/ui/parts'
 import { Text, useColors } from '../../../src/ui/theme'
 import { SIZES } from '../../../src/ui/tokens'
@@ -164,7 +165,17 @@ export default function Diff() {
           {t('diff.same')}
         </Text>
       )}
-      {rows.length > 0 && <DiffLines rows={rows} fontSize={fontSize} wrap={wrap} />}
+      {rows.length > 0 && (
+        <AnnotatedDiff
+          key={JSON.stringify([host, id, path, staged, turn])}
+          host={host}
+          id={id}
+          path={path}
+          rows={rows}
+          fontSize={fontSize}
+          wrap={wrap}
+        />
+      )}
     </Screen>
   )
 }

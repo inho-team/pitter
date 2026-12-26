@@ -42,7 +42,10 @@ export function mountComputerCliRoutes(cli: Hono, computer: ComputerControl): vo
   on('windows', CliComputerTarget, (q, by) => computer.windows(q, by))
   on('read', CliComputerLook, (q, by) => computer.read(q, by))
   on('wait', CliComputerWait, (q, by, signal) => computer.wait(q, by, signal))
-  on('act', CliComputerAct, (q, by, signal) => computer.act(q, by, signal))
+  on('act', CliComputerAct, async (q, by, signal) => {
+    if (by.external) throw new LookupError(403, 'Approval required.')
+    return computer.act(q, by, signal)
+  })
 }
 
 const reply = async (c: Context, fn: () => object | void | Promise<object | void>) => {

@@ -104,6 +104,7 @@ function jwt(header: object, claims: object, key: KeyObject): string {
 
 /** Where the app opens when a notification is pressed. FCM takes only strings, so all are strings. The id has meaning only on this computer. */
 export function alertData(a: Alert): Record<string, string> {
+  if (a.kind === 'approval') return { kind: a.kind, approvalId: a.approvalId ?? '' }
   const session = a.session ?? a.chat
   return {
     kind: a.kind,
@@ -113,7 +114,7 @@ export function alertData(a: Alert): Record<string, string> {
   }
 }
 
-const isUrgent = (a: Alert) => a.kind === 'needsYou' || a.kind === 'inbox' || a.kind === 'test'
+const isUrgent = (a: Alert) => a.kind === 'approval' || a.kind === 'needsYou' || a.kind === 'inbox' || a.kind === 'test'
 /** Notifications about the same thing collapse into one. tag contains the session id, and APNs takes only up to 64 bytes, so it is shortened. */
 const collapse = (a: Alert) => createHash('sha256').update(a.tag).digest('base64url')
 
@@ -158,7 +159,12 @@ export class NativePush {
       'apns-collapse-id': collapse(a),
     }
     const body = JSON.stringify({
-      aps: { alert: appAlertText(s.lang, a), sound: 'default', 'thread-id': a.kind },
+      aps: {
+        ...(a.kind === 'approval' ? { category: a.quick ? 'approvalOnce' : 'approval' } : {}),
+        alert: appAlertText(s.lang, a),
+        sound: 'default',
+        'thread-id': a.kind,
+      },
       // expo-notifications passes what is under body to the app.
       body: alertData(a),
     })

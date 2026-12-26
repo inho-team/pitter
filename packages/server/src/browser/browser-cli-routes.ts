@@ -10,13 +10,19 @@ import {
 } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import type { BrowserAgents } from './browser-agent.js'
+import { BrowserError } from './browser-url.js'
 import { read, reply } from './browser-cli-reply.js'
 
 /** Interval for sending blank lines so that idle connections are not cut midway. */
 const BEAT_MS = 15_000
 
 /** Routes that `pitter browser` calls. Attached to an app that has already checked the command token. */
-export function mountBrowserCliRoutes(cli: Hono, agents: BrowserAgents): void {
+export function mountBrowserCliRoutes(
+  cli: Hono,
+  agents: BrowserAgents,
+  approvals?: Pick<import('../shared/approvals.js').Approvals, 'wait'>,
+): void {
+  const runs = new Map<string, string>()
   cli.get('/browser/spaces', (c) =>
     reply(c, () => ({ spaces: agents.list({ ticket: c.req.query('ticket'), me: c.req.query('me') }) })),
   )
@@ -52,9 +58,11 @@ export function mountBrowserCliRoutes(cli: Hono, agents: BrowserAgents): void {
       return reply(c, () => Promise.reject(e))
     }
     const { id, end } = run
+    runs.set(id, run.spaceId)
     const first: CliBrowserRun = { runId: id, space: agents.space(run.spaceId) }
     let beat: NodeJS.Timeout | undefined
     const stop = () => {
+      runs.delete(id)
       clearInterval(beat)
       end()
     }
@@ -69,5 +77,43 @@ export function mountBrowserCliRoutes(cli: Hono, agents: BrowserAgents): void {
     c.req.raw.signal.addEventListener('abort', stop)
     return c.body(body, 200, { 'content-type': 'application/x-ndjson' })
   })
-  cli.post('/browser/runs/:runId/actions', (c) => read(c, CliBrowserAct, (v) => agents.act(c.req.param('runId'), v)))
+  cli.post('/browser/runs/:runId/actions', (c) =>
+    read(c, CliBrowserAct, async (v) => {
+      const run = c.req.param('runId')
+      const space = runs.get(run)
+      if (!space) throw new BrowserError('run_ended', 'This run has ended.')
+      if ('action' in v && requiresReview(v.action.do)) {
+        const inspect = () => agents.space(space).pages.find((p) => p.page === v.page)
+        const target = inspect()?.url
+        if (
+          !target ||
+          (await approvals?.wait({
+            operation: 'browser.submit',
+            summary: v.action.do,
+            target,
+            impact: JSON.stringify(v.action),
+            signal: c.req.raw.signal,
+            inspect,
+          })) !== 'approved' ||
+          c.req.raw.signal.aborted
+        )
+          throw new BrowserError('denied', 'Approval required.')
+      }
+      return agents.act(run, v)
+    }),
+  )
+}
+
+function requiresReview(action: string) {
+  return ![
+    'snapshot',
+    'screenshot',
+    'waitForURL',
+    'waitForText',
+    'waitForSelector',
+    'scroll',
+    'goto',
+    'back',
+    'hover',
+  ].includes(action)
 }

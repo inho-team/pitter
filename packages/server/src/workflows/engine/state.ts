@@ -193,7 +193,7 @@ export abstract class RunState {
     l.done = true
     delete l.run.followUp
     for (const [id, a] of l.active) {
-      if (a.kind === 'agent') a.abort?.abort()
+      if (a.kind === 'agent' || a.kind === 'async') a.abort?.abort()
       if (a.kind === 'wait') clearTimeout(a.timer)
       if (a.kind === 'video') {
         clearTimeout(a.timer)
@@ -213,7 +213,9 @@ export abstract class RunState {
 
   protected save(l: Live): void {
     if (!l.done) {
-      const waiting = [...l.active.values()].some((a) => a.kind === 'human' || (a.kind === 'agent' && a.waiting))
+      const waiting = [...l.active.values()].some(
+        (a) => a.kind === 'human' || (a.kind === 'async' && !!a.abort) || (a.kind === 'agent' && a.waiting),
+      )
       l.run.status = waiting ? 'waiting' : 'running'
     }
     this.o.workflows.putRun({ ...l.run, steps: { ...l.run.steps } })

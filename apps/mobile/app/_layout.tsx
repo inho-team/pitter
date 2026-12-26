@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ConnectionProvider, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { columnsOf, TABS, type Tab } from '../src/state/layout'
-import { AppLockGate } from '../src/ui/app-lock'
+import { AppLockGate, appLock } from '../src/ui/app-lock'
 import { ColumnsProvider, SidePane, usePlace, WindowInsetsProvider, WorkPane } from '../src/ui/columns'
 import { PushListener } from '../src/ui/push'
 import { headStatusBar } from '../src/ui/parts'
@@ -72,7 +72,7 @@ function Pages() {
   const wide = columns !== 'one'
   return (
     <WindowInsetsProvider value={insets}>
-      {paired && <PushListener />}
+      {paired && <PushListener locked={appLock.locked} />}
       <ColumnsProvider value={columns}>
         {/* 넓으면 위쪽 안전 영역이 레일과 이어진 띠다. */}
         <View style={wide ? { flex: 1, paddingTop: insets.top, backgroundColor: colors.headBar } : { flex: 1 }}>

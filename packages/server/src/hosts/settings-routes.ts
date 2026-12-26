@@ -53,7 +53,13 @@ export function mountSettingsRoutes(
         { code: 'bad_request', message: 'The settings are not in the right format.' } satisfies ApiError,
         400,
       )
-    if (phoneClient && LOCAL_PREFERENCES.some((k) => k in body.data))
+    if (
+      phoneClient &&
+      (body.data.usage?.routing ||
+        body.data.usage?.handoff !== undefined ||
+        body.data.usage?.stopAt50 !== undefined ||
+        LOCAL_PREFERENCES.some((k) => k in body.data))
+    )
       return c.json(
         { code: 'bad_request', message: 'This setting can be changed only in Pitter on the Mac.' } satisfies ApiError,
         400,
@@ -80,7 +86,10 @@ export function mountSettingsRoutes(
     try {
       const u = hosts.usageFor(hostId)
       const engines = await u.usage.get(u.conn, { refresh: c.req.query('refresh') === '1' })
-      return c.json({ hostId, engines })
+      c.header('Cache-Control', 'no-store')
+      const readings = hosts.router?.set(hostId, engines) ?? engines
+      const spend = c.req.query('overview') === '1' ? await hosts.spend?.(hostId) : undefined
+      return c.json({ hostId, engines: readings, spend })
     } catch (e) {
       const { status, body } = toApiError(e)
       return c.json(body, status)

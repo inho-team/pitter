@@ -1,3 +1,4 @@
+import { terminalTurn } from './task-terminal.js'
 import { randomUUID } from 'node:crypto'
 import { OrcaRpcError, SendRefused } from '@pitter/orca-client'
 import type { CliTask, CliTaskState } from '@pitter/protocol'
@@ -70,6 +71,7 @@ export class TaskWatch implements TaskWatchPort {
     this.chats = new ChatHalt({ ...opts, note: (id, e) => this.note(id, e) })
   }
 
+  schedule?: () => Promise<void>
   start(): void {
     this.opts.watcher.on('agents', this.kick)
     this.timer = setInterval(this.kick, EVERY_MS)
@@ -97,7 +99,7 @@ export class TaskWatch implements TaskWatchPort {
   async wait(id: string, timeoutMs: number, signal?: AbortSignal): Promise<{ task: CliTask; timedOut: boolean }> {
     const waiting = () => {
       const { state } = this.get(id)
-      return state === 'working' || state === 'starting'
+      return state === 'waiting' || state === 'working' || state === 'starting'
     }
     if (waiting()) {
       let wake = () => {}
@@ -153,7 +155,11 @@ export class TaskWatch implements TaskWatchPort {
   private async confirm(was: SavedTask, sent: boolean, timeoutMs: number): Promise<Halt> {
     const { id } = was
     const { requestId, sendId } = was.round
-    const turn = await this.chats.untilRest(was, timeoutMs, was.round.sent ? (sendId ?? requestId) : undefined)
+    const turn = await this.chats.untilRest(
+      was,
+      timeoutMs,
+      was.round.sent && !was.terminal ? (sendId ?? requestId) : undefined,
+    )
     if (!turn) return { outcome: 'unconfirmed', queued: false }
     const t = this.get(id)
     // If there was a follow-up or the result was decided while waiting, do not overwrite it.
@@ -171,17 +177,20 @@ export class TaskWatch implements TaskWatchPort {
     await Promise.all(
       this.opts.tasks
         .all()
-        .filter((t) => t.state !== 'starting' && t.state !== 'dropped' && !this.halting.has(t.id))
+        .filter((t) => t.state !== 'waiting' && t.state !== 'dropped' && !this.halting.has(t.id))
         .filter((t) => !isOver(t.state) || t.news?.how === 'held')
         .map(async (t) => {
           try {
-            if (!isOver(t.state)) await this.judge(t.id, lists)
+            if (t.state !== 'starting' && !isOver(t.state)) await this.judge(t.id, lists)
             await this.deliver(t.id, lists)
           } catch (e) {
             this.note(t.id, e)
           }
         }),
     )
+    if (!this.stopped) await this.schedule?.()
+    for (const [id, set] of this.waiters)
+      if (this.opts.tasks.get(id)?.state === 'blocked') for (const wake of set) wake()
   }
 
   /** Looks without overlapping. If called while running, runs once more after it finishes. */
@@ -228,6 +237,12 @@ export class TaskWatch implements TaskWatchPort {
     }
     if (look === 'missing') return await this.gone(t, s)
     s.missed = undefined
+    if (look.status === 'attention' && s.now !== 'attention' && t.state === 'working' && t.news?.how !== 'held') {
+      const text = '[pitter] Task ' + id + ' needs a person. Notify the user. Only the user can grant permission.'
+      this.opts.tasks.update(id, {
+        news: { requestId: randomUUID(), state: 'working', answer: text, text, cut: false, how: 'held' },
+      })
+    }
     s.now = look.status === 'attention' ? 'attention' : 'ok'
     if (look.status !== 'idle') {
       s.idle = undefined
@@ -238,15 +253,22 @@ export class TaskWatch implements TaskWatchPort {
     await this.rested(this.get(id), s, look.updatedAt)
   }
 
+  private async receipt(t: SavedTask) {
+    const conn = this.opts.hosts.connection(t.hostId)
+    const { requestId, sendId } = t.round
+    return t.terminal
+      ? { status: 'done' as const, outcome: 'success' as const }
+      : await this.opts.deps.waitForAgent(conn, { requestId: sendId ?? requestId, timeoutMs: TURN_MS })
+  }
+
   /** A resting chat. Decided by the last answer of this turn. */
   private async rested(t: SavedTask, s: Seen, stamp: number): Promise<void> {
     if (s.idle?.stamp !== stamp) s.idle = { at: this.now(), stamp, read: false, settled: false }
     const idle = s.idle
     const quiet = this.now() - idle.at >= QUIET_MS
     if (idle.settled || (idle.read && !quiet)) return
-    const conn = this.opts.hosts.connection(t.hostId)
-    const { requestId, sendId, sent } = t.round
-    const turn = await this.opts.deps.waitForAgent(conn, { requestId: sendId ?? requestId, timeoutMs: TURN_MS })
+    const turn = await this.receipt(t)
+    const { sent } = t.round
     // The turn for the sent text has not come yet. The answer visible now belongs to the earlier turn.
     if (turn.status === 'timed_out') return
     // While sending, orca has no record yet. If the record disappeared after sending, decide by the current answer.
@@ -292,7 +314,12 @@ export class TaskWatch implements TaskWatchPort {
 
   private async tail(t: SavedTask) {
     const conn = this.opts.hosts.connection(t.hostId)
-    const { entries } = await this.opts.deps.readAgent(conn, { id: t.sessionId, limit: READ_LIMIT })
+    const { entries } = await this.opts.deps.readAgent(conn, {
+      id: t.sessionId,
+      limit: READ_LIMIT,
+      ...(t.terminal ? { terminalOnly: true } : {}),
+    })
+    if (t.terminal && !terminalTurn(entries, t.round.text)) throw new Error('Terminal turn not yet confirmed.')
     const end = tailOf(entries)
     return { ...end, verdict: end.answer === null ? undefined : verdictOf(end.answer) }
   }

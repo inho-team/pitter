@@ -148,7 +148,7 @@ export function SettingsDialog(props: Props & { store?: PitterStore; pluginRevie
         {section === 'automations' && props.local && <AutomationIntro />}
         {section === 'fonts' && <FontPanel />}
         {section === 'shortcuts' && <Shortcuts key={destination?.name} local={props.local} />}
-        {section === 'ai' && <ConnectedAI hosts={hosts} />}
+        {section === 'ai' && <ConnectedAI hosts={hosts} local={props.local} />}
         {props.local &&
           [
             ...ToolPage.options,

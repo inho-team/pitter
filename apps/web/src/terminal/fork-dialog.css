@@ -274,3 +274,15 @@
 .kr .handoff-search input {
   width: 0;
 }
+.kr .handoff-dialog textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  resize: vertical;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--fill);
+  color: inherit;
+  font: inherit;
+}

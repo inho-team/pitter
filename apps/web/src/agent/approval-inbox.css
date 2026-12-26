@@ -1,0 +1,35 @@
+.approval-inbox {
+  position: fixed;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 90;
+  width: min(420px, calc(100vw - 32px));
+  max-height: 70dvh;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--deep-line);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--deep-raised);
+  box-shadow: 0 8px 24px #0002;
+  overflow-wrap: anywhere;
+}
+.approval-inbox pre {
+  white-space: pre-wrap;
+  user-select: text;
+}
+.approval-inbox div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.approval-inbox button {
+  padding: 8px;
+  background: var(--active);
+  border-radius: 6px;
+}
+.approval-inbox time {
+  color: var(--text2);
+  font-size: 12px;
+}

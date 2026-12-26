@@ -73,3 +73,28 @@ test('does not delete items that changed in the meantime, and deselects and repo
   await screen.findByRole('alert')
   expect([box(/a/).checked, box(/a/).disabled]).toEqual([false, true])
 })
+
+test('orphan resources are opt-in and send only the selected identity', async () => {
+  const fake = fakeClient({ hosts: [connectedHost()], trees: {} })
+  const branch = { kind: 'branch' as const, repoId: 'repo', branch: 'topic', head: 'a'.repeat(40) }
+  const server = { kind: 'server' as const, id: 'p', port: 3010, pid: 22, worktree: 'wt', process: 'node' }
+  const selected: unknown[] = []
+  fake.client.worktrees.merged = async () => []
+  fake.client.worktrees.resources = async () => [branch, server]
+  fake.client.worktrees.tidy = async (_, item) => {
+    selected.push(item)
+    return { removed: true }
+  }
+  render(
+    <I18nProvider lang="en">
+      <TidyTool store={createPitterStore(fake.client)} hosts={[connectedHost()]} />
+    </I18nProvider>,
+  )
+  await screen.findByRole('status')
+  click('Review')
+  expect(box(/topic/).checked).toBe(false)
+  expect(box(/node/).checked).toBe(false)
+  fireEvent.click(box(/topic/))
+  click('Remove selected resources (1)')
+  await waitFor(() => expect(selected).toEqual([branch]))
+})

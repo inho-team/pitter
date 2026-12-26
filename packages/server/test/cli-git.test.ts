@@ -6,7 +6,7 @@ import type { ReviewDeps } from '../src/git/review-routes.js'
 import type { WorktreeService } from '../src/git/worktree-service.js'
 import { fakeOrca } from './fake-orca.js'
 
-function fixture() {
+function fixture(approved = true) {
   const fake = fakeOrca()
   const head = 'a'.repeat(40)
   fake.deps.git.status = async () => ({
@@ -19,7 +19,10 @@ function fixture() {
     operation: 'unknown',
   })
   const hosts = Object.assign(new EventEmitter(), { repoOf: async () => ({ id: 'r' }), connection: () => ({}) })
-  const cli = { lookup: { local: () => ({ local: true }), hosts: () => [] } } as unknown as CliServices
+  const cli = {
+    approvals: { wait: async () => (approved ? 'approved' : 'denied') },
+    lookup: { local: () => ({ local: true }), hosts: () => [] },
+  } as unknown as CliServices
   const app = localCli(cli, 'local', { hosts, deps: fake.deps } as unknown as ReviewDeps, {} as WorktreeService)
   const post = (path: string, body: unknown, token = 'local') =>
     app.request('/git/' + path, {
@@ -49,6 +52,11 @@ test('only the local CLI token can reach Git actions and normal CLI requests sti
     expect((await f.app.request('/templates', { method, headers: { authorization: 'Bearer remote' } })).status).toBe(
       401,
     )
+  expect(f.calls).toEqual([])
+})
+test('a CLI token alone cannot publish a PR', async () => {
+  const f = fixture(false)
+  expect((await f.post('review', { host: 'h', input: f.input, head: f.head })).status).toBe(403)
   expect(f.calls).toEqual([])
 })
 test('the verified head is checked before a push or creation', async () => {

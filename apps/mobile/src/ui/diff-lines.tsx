@@ -38,7 +38,18 @@ export function foldLines(lines: Extract<ShownLine, { kind: 'line' }>[], context
 }
 
 /** The line diff list. Without wrap, long lines scroll sideways. */
-export function DiffLines({ rows, fontSize, wrap }: { rows: ShownLine[]; fontSize: number; wrap: boolean }) {
+type OnLine = (line: Extract<ShownLine, { kind: 'line' }>) => void
+export function DiffLines({
+  rows,
+  fontSize,
+  wrap,
+  onLine,
+}: {
+  onLine?: OnLine
+  rows: ShownLine[]
+  fontSize: number
+  wrap: boolean
+}) {
   const digits = String(rows.reduce((m, r) => (r.kind === 'line' ? Math.max(m, r.n ?? 0) : m), 1)).length
   const units = rows.reduce((m, r) => (r.kind === 'line' ? Math.max(m, r.text.length) : m), 0)
   const height = lineHeightOf(fontSize)
@@ -47,7 +58,7 @@ export function DiffLines({ rows, fontSize, wrap }: { rows: ShownLine[]; fontSiz
     <FlatList
       data={rows}
       keyExtractor={(_r, i) => String(i)}
-      renderItem={({ item }) => <Line row={item} {...{ fontSize, height, gutter, wrap }} />}
+      renderItem={({ item }) => <Line row={item} {...{ fontSize, height, gutter, wrap, onLine }} />}
       initialNumToRender={60}
       maxToRenderPerBatch={60}
       windowSize={11}
@@ -69,7 +80,9 @@ const Line = memo(function Line({
   height,
   gutter,
   wrap,
+  onLine,
 }: {
+  onLine?: OnLine | undefined
   row: ShownLine
   fontSize: number
   height: number
@@ -89,13 +102,18 @@ const Line = memo(function Line({
   const fill = { add: colors.diffAdd, del: colors.diffDel, other: colors.control }
   return (
     <View
-      accessible
+      accessible={!onLine}
       accessibilityLabel={[row.label, row.n !== undefined && t('file.line', { n: row.n }), row.text]
         .filter(Boolean)
         .join(', ')}
       style={{ flexDirection: 'row', minHeight: height, backgroundColor: row.tone ? fill[row.tone] : 'transparent' }}
     >
-      <NativeText allowFontScaling={false} style={[type, { width: gutter, textAlign: 'right', color: colors.muted }]}>
+      <NativeText
+        onPress={onLine ? () => onLine(row) : undefined}
+        accessibilityRole={onLine ? 'button' : undefined}
+        allowFontScaling={false}
+        style={[type, { width: gutter, textAlign: 'right', color: colors.muted }]}
+      >
         {`${row.n ?? ''} ${row.mark}`}
       </NativeText>
       <NativeText

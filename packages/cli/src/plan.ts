@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { parsePlan, type CliWorktree, type PlanStep } from '@pitter/protocol'
-import { args, filled, json, noControl, text, UsageError } from './args.js'
+import { key, args, filled, json, noControl, text, UsageError } from './args.js'
 import { CliError, connectionFile } from './client.js'
 import type { Io } from './io.js'
 import { print } from './lookup.js'
@@ -9,7 +9,7 @@ import { deliver } from './plan-delivery.js'
 import { git, locked, openPlan, review, type Run, type Wave } from './plan-store.js'
 import { assign, clean, findTree, location, verify } from './plan-task.js'
 
-const options = { json, worktree: text, new: text, 'make-pr': json, ship: json, 'approve-merge': text }
+const options = { ticket: text, json, worktree: text, new: text, 'make-pr': json, ship: json, 'approve-merge': text }
 type Options = ReturnType<typeof args<typeof options>>['values']
 const slugPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$/
 
@@ -47,6 +47,7 @@ function configure(run: Run, v: Options, slug: string) {
   if (state.mode && state.mode !== mode) throw new CliError('Resume with the original delivery mode.')
   if (state.mode && ((v.worktree && v.worktree !== state.target) || (v.new && v.new !== state.name)))
     throw new CliError('Resume with the original worktree.')
+  setTicket(state, v)
   state.mode = mode
   state.target ??= filled('worktree', v.worktree)
   state.name ??= filled('new', v.new) ?? slug
@@ -158,5 +159,13 @@ export async function plan(command: string | undefined, argv: string[], io: Io) 
   } catch (e) {
     if (e instanceof UsageError || e instanceof CliError) throw e
     throw new CliError(e instanceof Error ? e.message : 'Plan failed.')
+  }
+}
+
+function setTicket(state: Run['state'], v: Options) {
+  if (v.ticket !== undefined) {
+    const id = key(v.ticket)
+    if (state.mode && state.ticket !== id) throw new CliError('Resume with the original ticket.')
+    state.ticket = id
   }
 }

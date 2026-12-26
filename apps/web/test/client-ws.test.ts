@@ -269,3 +269,24 @@ test('drops malformed socket messages and still delivers events and binary frame
   expect(browser.frame).toHaveBeenCalledWith(bytes)
   client.dispose()
 })
+
+test('probes on wake, keeps a responsive socket and closes only an unresponsive socket without replay', () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('WebSocket', FakeSocket)
+  const client = createHttpClient('https://unit.invalid', '')
+  const socket = FakeSocket.all[0]!
+  socket.readyState = FakeSocket.OPEN
+  socket.onopen?.()
+  window.dispatchEvent(new Event('pageshow'))
+  expect(socket.sent).toEqual([JSON.stringify({ v: 1, type: 'connection.probe' })])
+  socket.onmessage?.({ data: JSON.stringify({ v: 1, type: 'connection.alive' }) })
+  vi.advanceTimersByTime(15000)
+  expect(socket.close).not.toHaveBeenCalled()
+  window.dispatchEvent(new Event('pageshow'))
+  vi.advanceTimersByTime(15000)
+  expect(socket.close).toHaveBeenCalledOnce()
+  socket.onclose?.({ code: 1006 })
+  vi.advanceTimersByTime(1000)
+  expect(FakeSocket.all[1]!.sent).toEqual([])
+  client.dispose()
+})

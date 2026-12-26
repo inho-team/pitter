@@ -45,6 +45,8 @@ async function confirm(prompt: TextKey): Promise<boolean> {
 const hasScreenLock = async () =>
   (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE
 
+export const unlockReply = async () => (await hasScreenLock()) && (await confirm('lock.promptReply'))
+
 const useLocked = () => useSyncExternalStore(appLock.subscribe, appLock.locked)
 
 /** Whether the app is in front. Tells the app lock about going to the background and coming back. */
@@ -165,21 +167,37 @@ export function AppLockCard() {
 }
 
 /** On a phone with app lock on, verifies the person on every entry before showing what is inside. */
-export function LockedDoor({ title, children }: { title: string; children: ReactNode }) {
-  const [passed, setPassed] = useState(() => !appLock.enabled())
+export function LockedDoor({
+  title,
+  children,
+  approval = false,
+}: {
+  title: string
+  children: ReactNode
+  approval?: boolean
+}) {
+  const needed = approval || appLock.enabled()
+  const verify = useCallback(async () => {
+    if (approval && !(await hasScreenLock())) return false
+    return confirm(approval ? 'approval.review' : 'lock.promptAdmin')
+  }, [approval])
+  const [passed, setPassed] = useState(!needed)
   const [busy, setBusy] = useState(false)
   const open = useCallback(async () => {
     setBusy(true)
     try {
-      if (await confirm('lock.promptAdmin')) setPassed(true)
+      if (await verify()) setPassed(true)
     } finally {
       setBusy(false)
     }
-  }, [])
+  }, [verify])
   // Ask once on entry. If cancelled, the button asks again.
   useEffect(() => {
-    if (appLock.enabled()) void confirm('lock.promptAdmin').then((ok) => ok && setPassed(true))
-  }, [])
+    if (needed)
+      void verify()
+        .then((ok) => ok && setPassed(true))
+        .catch(() => {})
+  }, [needed, verify])
   if (passed) return <>{children}</>
   return (
     <Screen back title={title}>
@@ -187,7 +205,7 @@ export function LockedDoor({ title, children }: { title: string; children: React
         title={t('lock.locked')}
         action={<Button kind="primary" label={t('lock.open')} busy={busy} onPress={() => void open()} />}
       >
-        {t('lock.adminBody')}
+        {t(approval ? 'lock.lockedBody' : 'lock.adminBody')}
       </Note>
     </Screen>
   )

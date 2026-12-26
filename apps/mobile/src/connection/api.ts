@@ -576,3 +576,10 @@ export async function channelSkills(doFetch: Fetch, c: Credentials): Promise<{ n
   if (!Array.isArray(got)) throw new RequestFailed('refused')
   return got as { name: string; description: string }[]
 }
+
+export async function usageOverview(doFetch: Fetch, c: Credentials, hostId: string) {
+  const path = '/api/v1/hosts/' + encodeURIComponent(hostId) + '/usage?overview=1'
+  const data = (await call(doFetch, c.origin, path, { token: c.token })) as import('@pitter/protocol').HostUsage
+  if (data?.hostId !== hostId || !Array.isArray(data.engines)) throw new RequestFailed('refused')
+  return data
+}

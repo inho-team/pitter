@@ -1,4 +1,4 @@
-import type { EngineUsage, UsageWindow } from '@pitter/protocol'
+import { usageEngines, type EngineUsage, type UsageWindow } from '@pitter/protocol'
 import { EngineMark } from '../agent/EngineMark.js'
 import { useI18n, serverText } from '../i18n/index.js'
 import { barColor, clampPercent } from './appearance.js'
@@ -88,13 +88,34 @@ export function usageSlots(windows: UsageWindow[]): [UsageWindow | undefined, Us
 /** The engine card in settings. Space is reserved even without a plan or limits, so the cards match in height and bars. */
 export function UsageCard({ e }: { e: EngineUsage }) {
   const { t } = useI18n()
-  const slots = usageSlots(e.windows)
+  const now = useNow(30000)
+  const stale = !e.updatedAt || now - e.updatedAt > 900000
+  const slots = e.windows.length > 2 ? e.windows : usageSlots(e.windows)
   return (
     <div className="usage-card">
       <EngineHead e={e} size={36} steady />
+      <small>
+        {e.updatedAt ? new Date(e.updatedAt).toLocaleString() : '—'} {stale && t('usage.stale')}{' '}
+        {e.status === 'error' && t('usage.readError')}
+      </small>
       <div className="usage-slots">
         {slots.some(Boolean) ? (
-          slots.map((w, i) => (w ? <UsageBar key={w.kind} w={w} /> : <div key={i} className="usage-slot" />))
+          slots.map((w, i) =>
+            w ? (
+              <div key={w.kind}>
+                <UsageBar w={w} />
+                <small>
+                  {w.resetsAt && new Date(w.resetsAt).toLocaleString()}
+                  <br />
+                  {!stale && w.forecastAt && w.forecastAt > now
+                    ? t('usage.forecast') + ' ' + new Date(w.forecastAt).toLocaleString()
+                    : t('usage.samples')}
+                </small>
+              </div>
+            ) : (
+              <div key={i} className="usage-slot" />
+            ),
+          )
         ) : (
           <>
             <div className="usage-slot">{t('usage.none')}</div>
@@ -103,5 +124,23 @@ export function UsageCard({ e }: { e: EngineUsage }) {
         )}
       </div>
     </div>
+  )
+}
+
+export function DeviceCards({ engines }: { engines: EngineUsage[] }) {
+  const { t } = useI18n()
+  return (
+    <>
+      {usageEngines.map((engine) => {
+        const row = engines.find((e) => e.engine === engine)
+        return row ? (
+          <UsageCard key={engine} e={row} />
+        ) : (
+          <div className="usage-card" key={engine}>
+            {t(`engine.${engine}`)} · {t('usage.none')}
+          </div>
+        )
+      })}
+    </>
   )
 }

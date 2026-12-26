@@ -11,6 +11,7 @@ import { useMachine } from '../chrome/useMachine.js'
 import { forgetWorkspace } from '../git/kept.js'
 import { useI18n, serverText } from '../i18n/index.js'
 import { BroomIcon } from '../theme/icons.js'
+import { TidyResources, extraKey, type Extra } from './TidyResources.js'
 import { Button, Frame } from './Frame.js'
 
 /** To find candidates the device reads git for every worktree. Not asked often. */
@@ -36,18 +37,20 @@ export function TidyTool({ store, hosts }: { store: PitterStore; hosts: HostSumm
   const connected = hosts.filter((h) => h.state === 'connected')
   const ids = connected.map((h) => h.id)
   const { readings, read } = useMachine(ids, (id) => store.client.worktrees.merged(id), EVERY_MS)
+  const resources = useMachine(ids, async (id) => store.client.worktrees.resources?.(id) ?? [], EVERY_MS)
+  const extra = ids.flatMap((host) => (resources.readings[host]?.value ?? []).map((item) => ({ host, item })))
   const [open, setOpen] = useState<Item[]>()
   const [later, setLater] = useState(readLater)
   const items: Item[] = connected.flatMap((h) =>
     (readings[h.id]?.value ?? []).map((w) => ({ ...w, hostId: h.id, host: h.name })),
   )
   const errors = connected.flatMap((h) => {
-    const error = readings[h.id]?.error
+    const error = readings[h.id]?.error ?? resources.readings[h.id]?.error
     return error ? [`${h.name}: ${error}`] : []
   })
-  const fresh = items.some((w) => !later.includes(keyOf(w)))
+  const keys = [...items.map(keyOf), ...extra.map(extraKey)]
+  const fresh = keys.some((k) => !later.includes(k))
   const postpone = () => {
-    const keys = items.map(keyOf)
     setLater(keys)
     localStorage.setItem(LATER, JSON.stringify(keys))
   }
@@ -55,16 +58,20 @@ export function TidyTool({ store, hosts }: { store: PitterStore; hosts: HostSumm
     postpone()
     setOpen(items)
   }
-  const again = () => Promise.all(ids.map(read))
+  const refresh = () => void Promise.all(ids.map(resources.read))
+  const again = () => {
+    refresh()
+    return Promise.all(ids.map(read))
+  }
   return (
     <div className="status-tool">
       <button aria-label={t('tidy.title')} title={t('tidy.title')} aria-haspopup="dialog" onClick={review}>
         <BroomIcon size={16} />
-        {items.length > 0 && <span>{items.length}</span>}
+        {keys.length > 0 && <span>{keys.length}</span>}
       </button>
       {fresh && !open && (
         <div role="status" className="tidy-card">
-          <p>{t('tidy.ask', { n: items.length })}</p>
+          <p>{extra.length ? t('tidy.extraAsk', { n: keys.length }) : t('tidy.ask', { n: items.length })}</p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
             <button className="status-act" onClick={postpone}>
               {t('tidy.later')}
@@ -80,6 +87,9 @@ export function TidyTool({ store, hosts }: { store: PitterStore; hosts: HostSumm
           key={open.map(keyOf).join()}
           store={store}
           items={open}
+          extra={extra}
+          hosts={connected}
+          refresh={refresh}
           errors={errors}
           onAgain={() => {
             setOpen(undefined)
@@ -95,7 +105,16 @@ export function TidyTool({ store, hosts }: { store: PitterStore; hosts: HostSumm
   )
 }
 
-function TidyDialog(p: { store: PitterStore; items: Item[]; errors: string[]; onAgain(): void; onClose(): void }) {
+function TidyDialog(p: {
+  extra: Extra[]
+  hosts: HostSummary[]
+  refresh: () => void
+  store: PitterStore
+  items: Item[]
+  errors: string[]
+  onAgain(): void
+  onClose(): void
+}) {
   const { t } = useI18n()
   const { store, items } = p
   const [rows, setRows] = useState<Record<string, Row>>({})
@@ -205,6 +224,7 @@ function TidyDialog(p: { store: PitterStore; items: Item[]; errors: string[]; on
       }
     >
       <span style={line}>{t(items.length ? 'tidy.hint' : 'tidy.none')}</span>
+      <TidyResources api={store.client.worktrees} items={p.extra} hosts={p.hosts} refresh={p.refresh} />
       {p.errors.map((e) => (
         <span key={e} role="alert" style={{ ...line, color: 'var(--redtext)' }}>
           {e}

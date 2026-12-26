@@ -4,7 +4,8 @@ import { candidates, classify, needsApproval } from './chat-routing.js'
 import type { WorkflowEngine } from '../workflows/workflow-engine.js'
 import type { WorkflowsService } from '../workflows/workflows.js'
 import type { WorkflowRun, Workflow, Team } from '@pitter/protocol'
-import { chat } from './channel-chat.js'
+import { botChat, botPick, openBot, withNotice } from './usage.js'
+import { explain } from '../hosts/engine-router.js'
 import { calledSkills, skills, guidance } from './bot-skills.js'
 import { randomUUID } from 'node:crypto'
 import {
@@ -43,7 +44,7 @@ type Options = {
   workflows: WorkflowsService
   store: SettingsStore
   members: () => Member[]
-  hosts: Pick<HostsService, 'connection'>
+  hosts: Pick<HostsService, 'connection' | 'router'>
   deps: Pick<OrcaDeps, 'createEmptyAgentSession' | 'sendToAgent' | 'waitForAgent' | 'readAgent' | 'stopAgent'>
   allowed: (hostId: string, engine: Member['engine']) => boolean
   /** Tool guide for the bot of a worktree session. */
@@ -114,7 +115,7 @@ export class ChannelService {
         members: members.map((x) => [x.id, x.name]),
       }),
     ].join('\n')
-    const out = await chat(m, '', prompt, this.abort.signal)
+    const out = await botChat(this.o.hosts.router, m, '', prompt, this.abort.signal, false)
     const cmd = z
       .object({
         op: z.enum(['add', 'edit', 'remove']),
@@ -175,6 +176,7 @@ export class ChannelService {
     const { hostId, worktreeId } = ref
     const { deps } = this.o
     if (!this.o.allowed(hostId, m.engine)) throw new ChannelError('Check the usage settings.')
+    const pick = botPick(this.o.hosts.router, hostId, m)
     const conn = this.o.hosts.connection(hostId)
     const profile = this.data.profiles.find((p) => p.memberId === m.id)
     const sessionId = 'pitter-' + randomUUID(),
@@ -183,12 +185,14 @@ export class ChannelService {
     signal.throwIfAborted()
     await deps.createEmptyAgentSession(conn, {
       sessionId,
-      agent: m.engine,
+      agent: pick?.agent ?? m.engine,
       worktreeId,
-      model: m.model,
-      permissionMode: channelAccess(m.engine, profile?.access) ?? 'ask',
-      effort: profile?.effort || m.effort,
+      model: pick ? pick.model : m.model,
+      permissionMode: pick ? 'ask' : (channelAccess(m.engine, profile?.access) ?? 'ask'),
+      effort: pick ? undefined : profile?.effort || m.effort,
     })
+    this.o.hosts.router?.announce(hostId, pick)
+    text = explain(text, pick)
     const stop = stopOnAbort(deps, conn, sessionId, signal)
     try {
       update(sessionId, false)
@@ -229,7 +233,14 @@ export class ChannelService {
         text,
       ].join('\n'),
     )
-    return chat(m, profile?.effort || m.effort || '', prompt, AbortSignal.any([signal, this.abort.signal]))
+    return botChat(
+      this.o.hosts.router,
+      m,
+      profile?.effort || m.effort || '',
+      prompt,
+      AbortSignal.any([signal, this.abort.signal]),
+      false,
+    )
   }
   snapshot() {
     return this.data
@@ -417,7 +428,7 @@ export class ChannelService {
     this.save()
     let matches: Workflow[]
     try {
-      matches = await classify(m, effort, msg.text, options, this.abort.signal)
+      matches = await classify(m, effort, msg.text, options, this.abort.signal, this.o.hosts.router)
     } catch {
       if (this.stopped) return true
       matches = options
@@ -569,7 +580,13 @@ export class ChannelService {
         if (this.stopped) return
         const place = home ?? ref
         if (!place) {
-          const text = await chat(m, profile?.effort || m.effort || '', makePrompt(false), this.abort.signal)
+          const text = await botChat(
+            this.o.hosts.router,
+            m,
+            profile?.effort || m.effort || '',
+            makePrompt(false),
+            this.abort.signal,
+          )
           if (this.stopped) return
           this.publish(run, msg, m, text.slice(0, 24000), text.length > 24000)
           run.state = 'done'
@@ -583,7 +600,7 @@ export class ChannelService {
         await deps.sendToAgent(this.o.hosts.connection(session.hostId), {
           id: session.sessionId,
           requestId: run.id,
-          text: makePrompt(!!home),
+          text: withNotice(session, makePrompt(!!home)),
         })
       }
       const at = session ?? (ref && run.sessionId ? { hostId: ref.hostId, sessionId: run.sessionId } : undefined)
@@ -591,7 +608,7 @@ export class ChannelService {
       if (!run.phase) {
         const said = await this.turn(run, at, run.id, marker)
         if (!said) return
-        this.publish(run, msg, m, said.answer, said.shortened)
+        this.publish(run, msg, m, withNotice(session, said.answer, true), said.shortened)
       }
       if (session?.home) await this.follow(run, msg, m, session.sessionId)
       if (this.stopped) return
@@ -622,7 +639,7 @@ export class ChannelService {
     home: boolean,
   ): Promise<ChannelSession | undefined> {
     const s = this.data
-    const { hostId, worktreeId } = place
+    const { hostId } = place
     const known = s.sessions.find(
       (b) =>
         !b.workflowRun &&
@@ -633,30 +650,12 @@ export class ChannelService {
     )
     if (!this.o.allowed(hostId, known?.agent ?? m.engine))
       throw new ChannelError('It did not run because of the usage settings.')
-    if (known) return known
-    const profile = s.profiles.find((p) => p.memberId === m.id)
-    const effort = profile?.effort || m.effort
-    const session: ChannelSession = {
-      hostId,
-      worktreeId,
-      ...(home ? { home } : {}),
-      sessionId: 'pitter-' + randomUUID(),
-      agent: m.engine,
-      memberId: m.id,
-      threadId: msg.threadId,
-      roomId: msg.roomId,
-      ...(m.model ? { model: m.model } : {}),
-      ...(effort ? { effort } : {}),
+    if (known) {
+      this.o.hosts.router?.check(hostId, known.sessionId, known.agent)
+      return known
     }
-    await this.o.deps.createEmptyAgentSession(this.o.hosts.connection(hostId), {
-      sessionId: session.sessionId,
-      agent: m.engine,
-      worktreeId,
-      model: m.model,
-      // Use the bot's permission only when a worktree is linked. Chats without one always ask.
-      permissionMode: home && !run.ref ? 'ask' : channelAccess(m.engine, profile?.access),
-      effort,
-    })
+    const profile = s.profiles.find((p) => p.memberId === m.id)
+    const session = await openBot(this.o.hosts, this.o.deps, m, place, home, msg, run, profile)
     if (this.stopped) return undefined
     s.sessions.push(session)
     return session

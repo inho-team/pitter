@@ -31,8 +31,8 @@ const PATHS = [
   ['/computer/act', { app: 'Numbers', action: { kind: 'click', element: 1 } }],
 ] as const
 
-async function routes() {
-  const t = await control()
+async function routes(approved = true) {
+  const t = await control({ approveAction: approved })
   const callers: Record<string, CliCaller> = { local: t.me, kept: from(t.mini), free: from(t.mini, true) }
   const app = createCliRoutes({ lookup: t.lookup, computer: t.c } as never, (k) => callers[k ?? ''])
   const call = async <T = { message: string }>(by: string, path: string, body: object) => {
@@ -46,6 +46,18 @@ async function routes() {
   return { ...t, call }
 }
 
+test('an app grant cannot replace approval of an individual action', async () => {
+  const t = await routes(false)
+  const target = { me: 's1', app: 'Numbers' }
+  await t.call('local', '/computer/use', { ...target, ...WAIT, access: 'computer:exec' })
+  t.c.answer((await t.card()).id, true)
+  await t.call('local', '/computer/read', { ...target, shot: false })
+  expect(
+    (await t.call('local', '/computer/act', { app: 'Numbers', me: 's1', action: { kind: 'click', element: 1 } }))
+      .status,
+  ).toBe(403)
+  expect(t.world.sent).toEqual([])
+})
 test('asks, reads and controls through the command routes', async () => {
   const t = await routes()
   const me = { me: 's1' }

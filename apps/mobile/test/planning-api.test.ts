@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { schedule, tickets, workflows } from '../src/connection/planning'
-import { RequestFailed } from '../src/connection/api'
+import { usageOverview, RequestFailed } from '../src/connection/api'
 
 const credentials = { origin: 'https://host.test', token: 'test-only', deviceName: 'Phone' }
 const response = (data: unknown, status = 200) =>
@@ -55,4 +55,13 @@ test('calendar queries encode the month and reject non-list results', async () =
   await expect(schedule(fetch, credentials).events('2026-12&extra')).resolves.toEqual([])
   expect(fetch.mock.calls[0]?.[0]).toBe('https://host.test/api/v1/calendar/events?month=2026-12%26extra')
   await expect(schedule(response({}), credentials).events('2026-12')).rejects.toBeInstanceOf(RequestFailed)
+})
+
+test('usage is read-only, encodes the device and rejects a different host', async () => {
+  const fetch = response({ hostId: 'a/b', engines: [] })
+  await usageOverview(fetch, credentials, 'a/b')
+  expect(fetch.mock.calls[0]?.[0]).toBe('https://host.test/api/v1/hosts/a%2Fb/usage?overview=1')
+  expect(fetch.mock.calls[0]?.[1]?.method ?? 'GET').toBe('GET')
+  expect(fetch.mock.calls[0]?.[1]).not.toHaveProperty('body')
+  await expect(usageOverview(fetch, credentials, 'other')).rejects.toBeInstanceOf(RequestFailed)
 })

@@ -90,6 +90,7 @@ export type ChannelMessage = {
   parts?: AgentPart[]
 }
 export type ChannelSession = ChannelRef & {
+  usageNotice?: string
   /** A chat the bot opened in its own folder. Workers handle project files. */
   home?: boolean
   /** Request IDs of worker reports already read. */

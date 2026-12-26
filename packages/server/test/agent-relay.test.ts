@@ -1,6 +1,6 @@
 import type { AgentItem, ServerMessage } from '@pitter/protocol'
 import { expect, test } from 'vitest'
-import { withImages } from '@pitter/orca-client'
+import { QuestionGone, withImages } from '@pitter/orca-client'
 import { AgentRelay } from '../src/agents/agent-relay.js'
 import type { Viewer } from '../src/terminals/terminal-relay.js'
 import { fakeOrca } from './fake-orca.js'
@@ -327,4 +327,68 @@ test('approval requires the cached pending revision and delegates unknown histor
     removed: [],
   })
   expect(() => fence('a', 3)).toThrow()
+})
+
+test('rejects stale questions locally and removes only the refused revision on every screen', async () => {
+  const { fake, relay } = setup()
+  const phone = viewer()
+  const desktop = viewer()
+  await relay.attach(phone, 'h', 's')
+  await relay.attach(desktop, 'h', 's')
+  const sink = fake.agentStreams[0]!.sink
+  const item: AgentItem = { kind: 'question', id: 'q', revision: 2, ask: { state: 'pending', questions: [] } }
+  sink.onPage({ items: [item], fence: 7, working: true })
+  const respond = (revision: number) =>
+    relay.respond({
+      v: 1,
+      type: 'agent.answer',
+      hostId: 'h',
+      sessionId: 's',
+      itemId: 'q',
+      revision,
+      reqId: 'r',
+      answers: [{ questionId: 'a', optionIds: ['x'] }],
+    })
+  await expect(respond(1)).rejects.toThrow(QuestionGone)
+  expect(fake.agentCalls).toHaveLength(0)
+  fake.deps.respondQuestion = async () => {
+    throw new QuestionGone()
+  }
+  await expect(respond(2)).rejects.toThrow(QuestionGone)
+  for (const v of [phone, desktop]) expect(v.got.at(-1)).toMatchObject({ type: 'agent.items', removed: ['q'] })
+  sink.onBatch({ items: [{ ...item, revision: 3 }], removed: [] })
+  fake.deps.respondQuestion = async () => {
+    sink.onBatch({ items: [{ ...item, revision: 4 }], removed: [] })
+    throw new QuestionGone()
+  }
+  await expect(respond(3)).rejects.toThrow(QuestionGone)
+  expect(phone.got.at(-1)).toMatchObject({ items: [{ revision: 4 }] })
+})
+
+test('an HTTP approval needs a matching live option and races with at most one desktop write', async () => {
+  const { fake, relay } = setup()
+  const a = {
+    v: 1,
+    type: 'agent.approve',
+    hostId: 'h',
+    sessionId: 's',
+    itemId: 'i',
+    revision: 1,
+    optionId: 'ok',
+  } as const
+  await expect(relay.respond(a, true)).rejects.toThrow(QuestionGone)
+  await relay.attach(viewer(), 'h', 's')
+  const item: AgentItem = {
+    id: 'i',
+    revision: 1,
+    kind: 'approval',
+    approval: { state: 'pending', title: 'Run?', options: [{ id: 'ok', intent: 'allow', label: 'Allow' }] },
+  }
+  fake.agentStreams[0]!.sink.onPage({ items: [item], fence: 4, working: true })
+  await expect(relay.respond({ ...a, optionId: 'other' }, true)).rejects.toThrow(QuestionGone)
+  const first = relay.respond(a, true)
+  await expect(relay.respond(a)).rejects.toThrow(QuestionGone)
+  await first
+  await expect(relay.respond(a, true)).rejects.toThrow(QuestionGone)
+  expect(fake.agentCalls.filter((c) => c.method === 'approve')).toHaveLength(1)
 })

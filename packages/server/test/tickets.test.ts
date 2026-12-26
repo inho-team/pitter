@@ -88,3 +88,17 @@ test('changing only the status puts the ticket at the bottom of its new column',
   const done = moved.filter((x) => x.status === 'done').sort((a, b) => a.order - b.order)
   expect(done.map((x) => x.title)).toEqual(['A', 'B', 'C'])
 })
+
+test('preserves issue identity across duplicate imports and PR updates', async () => {
+  const t = await rig()
+  const issue = 'https://github.com/example/project/issues/12'
+  const post = (url: string) => t.req('POST', '/api/v1/tickets', { title: 'Issue', issue: url })
+  expect((await post(issue + '?other')).status).toBe(400)
+  const imported = await post(issue)
+  expect(imported.status).toBe(200)
+  const first = imported.body.tickets[0]!
+  const path = '/api/v1/tickets/' + first.id
+  await t.req('PATCH', path, { link: 'PR #8', status: 'review' })
+  expect((await post(issue)).body.tickets).toMatchObject([{ issue, link: 'PR #8', status: 'review' }])
+  expect((await t.req('PATCH', path, { issue: issue + '1' })).status).toBe(400)
+})

@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications'
 import { router, useFocusEffect, usePathname, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Linking, Platform, View } from 'react-native'
+import { notificationDecision } from '../connection/approvals'
 import { appPush, RequestFailed } from '../connection/api'
 import { useConnection } from '../connection/provider'
 import { lang, t, type TextKey } from '../i18n'
@@ -33,6 +34,18 @@ async function pushToken() {
       name: 'Pitter',
       importance: Notifications.AndroidImportance.HIGH,
     })
+  if (platform === 'ios') {
+    const options = { isAuthenticationRequired: true, opensAppToForeground: true }
+    const deny = { identifier: 'deny', buttonTitle: t('approval.deny'), options: { ...options, isDestructive: true } }
+    await Notifications.setNotificationCategoryAsync('approval', [
+      { identifier: 'review', buttonTitle: t('approval.review'), options },
+      deny,
+    ])
+    await Notifications.setNotificationCategoryAsync('approvalOnce', [
+      { identifier: 'approve', buttonTitle: t('approval.approve'), options },
+      deny,
+    ])
+  }
   const { data } = await Notifications.getDevicePushTokenAsync()
   return { platform, token: String(data), lang } as const
 }
@@ -44,8 +57,9 @@ function usePushApi() {
 }
 
 /** Renews the registration on every connection and opens the screen of a tapped notification. Rendered only on a connected phone. */
-export function PushListener() {
-  const { phase } = useConnection()
+export function PushListener({ locked }: { locked?: () => boolean } = {}) {
+  const { phase, session } = useConnection()
+  const handled = useRef<string>('')
   const api = usePushApi()
   const path = usePathname()
   const tapped = Notifications.useLastNotificationResponse()
@@ -62,10 +76,30 @@ export function PushListener() {
     })().catch((e: unknown) => console.warn('Could not renew the notification registration', e))
   }, [api, connected])
   useEffect(() => {
-    if (tapped?.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return
+    if (!tapped) return
+    const path = placeOfPush(tapped.notification.request.content.data)
+    const action = tapped.actionIdentifier
+    if (
+      action !== Notifications.DEFAULT_ACTION_IDENTIFIER &&
+      !(path.startsWith('/approval/') && (action === 'review' || action === 'deny' || action === 'approve'))
+    )
+      return
+    const key = tapped.notification.request.identifier + '-' + action
+    if (handled.current === key) return
+    handled.current = key
     Notifications.clearLastNotificationResponse()
-    router.navigate(placeOfPush(tapped.notification.request.content.data) as Href)
-  }, [tapped])
+    if (
+      platform === 'ios' &&
+      !locked?.() &&
+      connected &&
+      session.kind === 'paired' &&
+      (action === 'approve' || action === 'deny')
+    ) {
+      void notificationDecision(fetch, session.credentials, path.slice('/approval/'.length), action).catch(() => {})
+    }
+    const data = tapped.notification.request.content.data
+    router.navigate((data?.kind === 'needsYou' ? path.replace(/^\/session\//, '/reply/') : path) as Href)
+  }, [tapped, connected, session, locked])
   return null
 }
 

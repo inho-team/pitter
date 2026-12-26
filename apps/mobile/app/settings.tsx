@@ -5,6 +5,7 @@ import { Alert, View } from 'react-native'
 import { appVersion, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { AppLockCard } from '../src/ui/app-lock'
+import { UsageCards } from '../src/ui/usage'
 import { AwakeCard } from '../src/ui/awake'
 import { Button, Card, Fact, Screen } from '../src/ui/parts'
 import { PrivacyLink } from '../src/ui/privacy-link'
@@ -37,6 +38,7 @@ export default function Settings() {
           <Fact name={t('settings.version')} value={appVersion} />
           <UpdateFact />
         </Card>
+        <UsageCards />
         <UpdateCheck />
         <View style={{ gap: SIZES['space.2'] }}>
           <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />

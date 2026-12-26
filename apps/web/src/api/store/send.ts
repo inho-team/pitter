@@ -7,7 +7,13 @@ import type { StoreContext } from './context.js'
 
 export function sendActions(ctx: StoreContext) {
   return {
-    sendAgent: (tabId: string, text: string, files: File[] = [], queue = true): boolean | Promise<boolean> => {
+    sendAgent: (
+      tabId: string,
+      text: string,
+      files: File[] = [],
+      queue = true,
+      pinned = false,
+    ): boolean | Promise<boolean> => {
       const tab = ctx.agentTab(tabId)
       if (
         !tab ||
@@ -25,7 +31,10 @@ export function sendActions(ctx: StoreContext) {
         const reqId = newId('req')
         const extra = { reqId, text, ...(held ? { files: held } : {}) }
         const done = ctx.request(reqId)
-        const picks = tab.permissionMode ? { permissionMode: tab.permissionMode } : {}
+        const picks = {
+          ...(tab.permissionMode ? { permissionMode: tab.permissionMode } : {}),
+          ...(pinned ? { pinned: true } : {}),
+        }
         if (tab.sessionId)
           ctx.client.send({
             v: 1,
@@ -51,7 +60,20 @@ export function sendActions(ctx: StoreContext) {
             ...(tab.memberId ? { memberId: tab.memberId } : {}),
           })
         return done.then((m) => {
-          if (m.type === 'agent.created') ctx.patchTab(tabId, { sessionId: m.sessionId, pendingText: undefined })
+          if (m.type === 'agent.created')
+            ctx.patchTab(tabId, {
+              sessionId: m.sessionId,
+              pendingText: undefined,
+              ...(m.switched
+                ? {
+                    agent: m.switched.agent,
+                    model: m.switched.model,
+                    effort: undefined,
+                    permissionMode: 'ask' as const,
+                    usageNotice: m.switched.notice,
+                  }
+                : {}),
+            })
           return true
         })
       }

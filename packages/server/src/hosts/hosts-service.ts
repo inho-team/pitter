@@ -20,6 +20,8 @@ type Live = { stored: StoredHost; conn: HostConnectionLike; treeSig?: string; hi
  * Tree changes are found by rereading the list every treePollMs and comparing (Task 3 Ruling: polling instead of layout.subscribe).
  */
 export class HostsService extends EventEmitter {
+  spend?: (host: string) => Promise<import('@pitter/protocol').UsageSpend[]>
+  router?: import('./engine-router.js').EngineRouter
   private readonly live = new Map<string, Live>()
   /** Daemon terminal list last announced per device (compared without titles, which change often). */
   private readonly daemonSigs = new Map<string, string>()

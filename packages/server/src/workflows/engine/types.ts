@@ -28,7 +28,7 @@ export type AgentPort = {
   status(hostId: string, sessionId: string): AgentStatus | undefined
 }
 
-export type Allowance = 'ok' | 'full' | 'paused'
+export type Allowance = 'ok' | 'full' | 'paused' | 'blocked'
 
 /** Video rendering. Connects to the server's VideoService. */
 export type VideoPort = {
@@ -40,6 +40,7 @@ export type VideoPort = {
 }
 
 export type EngineOptions = {
+  approvals?: Pick<import('../../shared/approvals.js').Approvals, 'wait'>
   workflows: WorkflowsService
   tickets: { find(id: string): Ticket | undefined; patch(id: string, p: TicketPatch, by?: string): unknown }
   teams: { snapshot(): TeamsSnapshot }
@@ -79,7 +80,7 @@ export type Active =
     }
   | { kind: 'wait'; timer: ReturnType<typeof setTimeout> }
   | { kind: 'human' }
-  | { kind: 'async' }
+  | { kind: 'async'; abort?: AbortController }
   | { kind: 'video'; jobId: string; timer: ReturnType<typeof setTimeout>; stop: AbortController }
 
 export type Live = {

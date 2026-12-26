@@ -28,6 +28,9 @@ import { RunCard } from '../../src/ui/workflow'
 
 const SHOWS = ['all', 'ask', 'approval', 'other'] as const
 type Show = (typeof SHOWS)[number]
+function visibleApprovals(show: Show, requests: import('@pitter/protocol').ApprovalRequest[] = []) {
+  return show === 'all' || show === 'approval' ? requests.filter((a) => !a.session && a.state === 'pending') : []
+}
 
 /** 답을 기다리는 질문과 승인을 모은다. 그 자리에서 답하거나 차례로 답한다. */
 export default function Activity() {
@@ -86,15 +89,29 @@ export default function Activity() {
         })),
       ]
   // 앞 답이 사라지면 아래 줄의 단추가 그 자리로 올라온다. 그 직후의 누름은 받지 않는다.
-  const layout = [items.length, ...asks.map((a) => `${askKey(a)}/${a.item.revision}`)].join(' ')
+  const approvals = visibleApprovals(show, lists.approvals)
+  const layout = [
+    ...approvals.map((a) => a.id),
+    items.length,
+    ...asks.map((a) => `${askKey(a)}/${a.item.revision}`),
+  ].join(' ')
   useLayoutEffect(() => gate.changed(), [layout])
-  const none = items.length + channels.length + spaces.length + runs.length === 0
+  const none = ![approvals, items, channels, spaces, runs].some((rows) => rows.length)
   const names = Object.fromEntries(SHOWS.map((id) => [id, t(`filter.${id}`)])) as Record<Show, string>
   return (
     <Screen
       list={
         lists.teams
           ? [
+              ...approvals.map((a) => ({
+                key: 'approval/' + a.id,
+                render: () => (
+                  <Button
+                    label={t('approval.review') + ' · ' + a.summary}
+                    onPress={() => router.push({ pathname: '/approval/[id]', params: { id: a.id } })}
+                  />
+                ),
+              })),
               ...items.map(({ row, ask }) => ({
                 key: ask ? 'ask/' + askKey(ask) : 'bot/' + row.key,
                 render: () => {

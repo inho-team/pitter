@@ -107,11 +107,17 @@ describe('agent writes', () => {
     expect(calls).toHaveLength(1)
   })
 
-  test('a question that is already finished gives QuestionGone', async () => {
-    reply = { ok: false, refusal: { code: 'agent_session_item_revision_stale', message: 'moved on' } }
-    const a = { itemId: 'i', revision: 4, answers: [{ questionId: 'q1', optionIds: ['a'] }] }
-    await expect(respondQuestion({}, 'sess-0001', 2, a, { structured: true })).rejects.toBeInstanceOf(QuestionGone)
-  })
+  test.each(['agent_session_item_revision_stale', 'agent_session_already_resolved'])(
+    'rejects finished questions and approvals (%s)',
+    async (code) => {
+      reply = { ok: false, refusal: { code, message: 'moved on' } }
+      const q = { itemId: 'i', revision: 4, answers: [{ questionId: 'q1', optionIds: ['a'] }] }
+      const a = { itemId: 'i', revision: 4, optionId: 'deny' }
+      await expect(respondQuestion({}, 'sess-0001', 2, q, { structured: true })).rejects.toBeInstanceOf(QuestionGone)
+      await expect(respondApproval({}, 'sess-0001', 2, a)).rejects.toBeInstanceOf(QuestionGone)
+      expect(calls).toHaveLength(2)
+    },
+  )
 
   test('adds delivery only when queueing, and includes it in the fingerprint', async () => {
     await sendAgentMessage({}, 'sess-0001', 1, 'hi')

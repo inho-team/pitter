@@ -114,3 +114,26 @@ export type TidyCandidate = {
 }
 /** Not deleted because the state changed after it was checked (409). */
 export type RemovalChanged = ApiError & { check: RemovalCheck }
+
+export const TidyResource = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('branch'),
+    repoId: z.string(),
+    branch: gitName,
+    head: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/),
+  }),
+  z.strictObject({
+    kind: z.literal('server'),
+    worktree: z.string(),
+    pid: z.int().positive(),
+    port: z.int().positive().max(65535),
+    process: z.string(),
+    id: z.string(),
+  }),
+])
+export type TidyResource = z.infer<typeof TidyResource>
+export const CacheItem = z.enum(['npm', 'gradle', 'playwright', 'xcode', 'pods', 'pnpm', 'codex', 'claude'])
+export const CacheRequest = z.strictObject({ item: CacheItem, remove: z.boolean(), token: z.string().optional() })
+export type CacheRequest = z.infer<typeof CacheRequest>
+export const CacheSize = z.strictObject({ bytes: z.number().nonnegative(), token: z.string(), removable: z.boolean() })
+export type CacheSize = z.infer<typeof CacheSize>

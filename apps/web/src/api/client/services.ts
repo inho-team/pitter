@@ -41,7 +41,8 @@ export function services(
         await ctx.call('/api/v1/push/test', { method: 'POST' })
       },
     },
-    usage: (h, refresh) => ctx.call(`${ctx.host(h)}/usage${refresh ? '?refresh=1' : ''}`),
+    usage: (h, refresh, overview) =>
+      ctx.call(`${ctx.host(h)}/usage${refresh ? '?refresh=1' : overview ? '?overview=1' : ''}`),
     botTools: {
       list: (revision) => ctx.call('/api/v1/bot-tools?revision=' + revision),
       files: (id, n) => ctx.call(`/api/v1/bot-tools/${encodeURIComponent(id)}/versions/${n}/files`),
@@ -89,6 +90,10 @@ export function services(
     },
     sendToAgent: (h, a) => ctx.call(`${ctx.host(h)}/agent-message`, { method: 'POST', body: JSON.stringify(a) }),
     tickets: {
+      board: async (action) => {
+        if (action) await ctx.admin('/api/v1/task-board', { method: 'POST', body: JSON.stringify(action) })
+        return ctx.admin('/api/v1/task-board')
+      },
       list: () => ctx.call('/api/v1/tickets'),
       create: (input) => ctx.call('/api/v1/tickets', { method: 'POST', body: JSON.stringify(input) }),
       patch: (id, p) =>
