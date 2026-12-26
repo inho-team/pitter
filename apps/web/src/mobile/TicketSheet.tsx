@@ -1,3 +1,4 @@
+import { TicketLinks } from '../ticket/TicketLinks.js'
 import { layers } from '../theme/layers.js'
 import {
   TICKET_STATUSES,
@@ -159,6 +160,7 @@ export function TicketSheet(p: {
             </select>,
           )}
         </div>
+        <TicketLinks ticket={p.ticket} />
         {p.ticket && <TicketSpaces ticket={p.ticket} spaces={p.spaces ?? []} onOpen={openSpace} />}
         {p.ticket && assignee && (
           <button

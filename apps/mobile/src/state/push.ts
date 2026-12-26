@@ -5,6 +5,10 @@ export function placeOfPush(data: unknown): string {
     const v = d[key]
     return typeof v === 'string' && v !== '' ? encodeURIComponent(v) : undefined
   }
+  if (d.kind === 'approval')
+    return typeof d.approvalId === 'string' && /^[0-9a-f-]{36}$/.test(d.approvalId)
+      ? '/approval/' + d.approvalId
+      : '/activity'
   const [host, session, space, run] = [id('hostId'), id('sessionId'), id('space'), id('run')]
   if (space) return `/browser/${space}`
   if (run) return `/run/${run}`

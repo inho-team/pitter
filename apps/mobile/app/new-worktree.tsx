@@ -15,16 +15,27 @@ import { SIZES } from '../src/ui/tokens'
 type Step = 'editing' | 'sending' | 'unknown'
 const SEARCH_MS = 250
 
+const initialBase = (branch?: string) => branch ?? ''
+function openCreated(host: string, id: string, source?: string) {
+  if (source) return router.replace({ pathname: '/new', params: { host, source, worktree: id } })
+  return router.replace({ pathname: '/worktree/[host]/[id]', params: { host, id } })
+}
+
 /** Creates a new branch and worktree in a repository. */
 export default function NewWorktree() {
-  const { host, repo } = useLocalSearchParams<{ host: string; repo: string }>()
+  const { host, repo, source, branch } = useLocalSearchParams<{
+    host: string
+    repo: string
+    source?: string
+    branch?: string
+  }>()
   const { lists, session, phase, reload } = useConnection()
   const c = session.kind === 'paired' ? session.credentials : undefined
   const api = useMemo(() => (c ? worktrees(fetch, c, host) : undefined), [c, host])
   const repoName = lists.trees[host]?.repos.find((r) => r.id === repo)?.name
   const hostName = lists.hosts?.find((h) => h.id === host)?.name
   const [name, setName] = useState('')
-  const [base, setBase] = useState('')
+  const [base, setBase] = useState(initialBase(branch))
   /** The search text while looking for a base. */
   const [query, setQuery] = useState<string>()
   const [refs, setRefs] = useState<BaseRefs>()
@@ -76,8 +87,7 @@ export default function NewWorktree() {
       })
       // Open it only after it is in the list, so the screen can find it.
       await reload(host)
-      if (!done.setupSkipped && !done.baseChanged)
-        return router.replace({ pathname: '/worktree/[host]/[id]', params: { host, id: done.worktreeId } })
+      if (!done.setupSkipped && !done.baseChanged) return openCreated(host, done.worktreeId, source)
       setMade(done)
     } catch (e) {
       if (!(e instanceof RequestFailed)) throw e
@@ -116,11 +126,7 @@ export default function NewWorktree() {
               {t('wt.baseChanged', { base })}
             </Text>
           )}
-          <Button
-            kind="primary"
-            label={t('wt.open')}
-            onPress={() => router.replace({ pathname: '/worktree/[host]/[id]', params: { host, id: made.worktreeId } })}
-          />
+          <Button kind="primary" label={t('wt.open')} onPress={() => openCreated(host, made.worktreeId, source)} />
         </View>
       </Screen>
     )

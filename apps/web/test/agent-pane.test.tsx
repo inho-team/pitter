@@ -1,6 +1,6 @@
 import type { AgentItem } from '@pitter/protocol'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { expect, test, onTestFinished } from 'vitest'
 import { createPitterStore, usePitter, type AgentTab } from '../src/api/store.js'
 import { AgentItems } from '../src/agent/AgentItems.js'
 import { groupTools } from '../src/agent/ToolLines.js'
@@ -257,4 +257,38 @@ test('while working, the first Esc only cancels the quote and the next one stops
   expect(fake.sent.some((m) => m.type === 'agent.stop')).toBe(false)
   fireEvent.keyDown(field, { key: 'Escape' })
   expect(fake.sent.at(-1)?.type).toBe('agent.stop')
+})
+
+test('chat handoff previews only messages, supports undo and keeps the original tab', async () => {
+  const proto = HTMLDialogElement.prototype
+  const saved = Object.getOwnPropertyDescriptors(proto)
+  proto.showModal = function () {
+    this.open = true
+  }
+  proto.close = function () {
+    this.open = false
+  }
+  onTestFinished(() => {
+    Reflect.deleteProperty(proto, 'showModal')
+    Reflect.deleteProperty(proto, 'close')
+    Object.defineProperties(proto, saved)
+  })
+  const { fake, store } = await setup()
+  act(() =>
+    fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary()], available: ['claude', 'codex'] }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Hand off to agent' }))
+  const draft = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Preview context' })
+  expect(draft.value).toContain('Four plans landed.')
+  expect(draft.value).not.toContain('rm -rf')
+  expect(draft.value).not.toContain('git log')
+  fireEvent.change(draft, { target: { value: 'revised' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Restore original' }))
+  expect(draft.value).toContain('List the plans')
+  expect(fake.sent.some((m) => m.type === 'agent.create')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Start session' }))
+  expect(fake.sent.filter((m) => m.type === 'agent.create')).toMatchObject([
+    { worktreeId: 'wt-main', text: draft.value },
+  ])
+  expect(store.get().tabs[0]).toMatchObject({ sessionId: 's1' })
 })

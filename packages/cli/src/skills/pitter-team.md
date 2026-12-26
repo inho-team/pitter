@@ -21,7 +21,7 @@ You own the work that the user gave you: the goal, the split, the check of every
 - A code change that is not small gets its own worktree and branch with `--new`. It starts from what is committed, and you take the result in only after you checked it.
 - A review, a check or an investigation runs in the worktree that it is about, without `--new`. Say in the task file that it is read only.
 - Do not check out another branch in your own worktree to do or to look at a task. One branch has one worktree.
-- An agent that does a task cannot hand out tasks. If its task must be split, it tells you, and you split it.
+- A worker needs explicit user authorization and `--nested` to delegate one level. Its children cannot delegate.
 - A question from an agent comes to you first. Take a question to the user only when you cannot answer it from what the user already told you.
 
 ## The steps
@@ -60,7 +60,21 @@ The agent may change files and commit inside its worktree. Pitter tells it not t
 
 The first line of the output says how you get the result. `Handed out: the result will be reported to this chat when it ends` means that you can end your turn. `Handed out: this chat cannot be notified` means that Pitter cannot write to your session, for example because you run in a terminal. Then use `wait`.
 
-You can have four open tasks. While you are doing a task that another agent gave you, you cannot hand out tasks yourself.
+Each chat can have four open tasks, including waiting tasks.
+
+### Queue a sequence
+
+Use one group and the same worktree for implementation, review and repair. Submit all three before ending your turn. Use a different task file for each command and set each ID from the preceding result.
+
+```bash
+pitter task start --group fix --agent codex --title Implement --body-file /path/to/body.md
+pitter task start --group fix --after "$implement_id" --agent codex --title Review --body-file /path/to/body.md
+pitter task start --group fix --after "$review_id" --agent codex --title Repair --body-file /path/to/body.md
+```
+
+Waiting tasks survive a restart. Only a `done` result releases the next task. A question pauses the chain. A failure or a stop blocks its successors. Check the result before resubmitting blocked work. Use `pitter task group fix` for the sequence. To address active chats in this group, add `--body-file message.md`. Use `--interrupt` only when authorized to stop their current turns. Check partial delivery before retrying.
+
+Add `--gate "Which format?" --option JSON --option CSV` to hold a task for a choice. Use `pitter task gate "$id" --answer JSON` for a known decision. This never grants permission. Only the user can answer permission requests in the agent chat. Workers can record progress with `pitter task note "$id" --text "Checks passed"`. Read recent messages with `pitter task inbox "$id"`.
 
 ## The news
 
@@ -191,9 +205,9 @@ pitter task start --agent codex --title "Fix the login error" --body-file /path/
 - The new worktree and the chat stay after the task ends, because they can hold work that is not merged. Tell the user where they are. Delete them only when the user asks.
 - Never delete the worktree in which you run.
 
-## Not available
+## Terminal agents
 
-You cannot hand a task to an agent in a terminal or make a worktree without a task through Pitter. If the user asks for one of these, use the installed Orca skill for it. For a single question to an open agent, load the `pitter-agents` guide with `pitter skills get pitter-agents`.
+Add `--terminal <handle> --worktree <id>` to start work in a verified idle agent in a terminal created by Pitter. The agent must match `--agent`. Unsupported terminals, including daemon shells without guarded input, are refused. Inspect uncertain submissions directly. Never resend them automatically. For a single question to an open agent, load the `pitter-agents` guide with `pitter skills get pitter-agents`.
 
 ## Errors
 

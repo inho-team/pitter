@@ -428,3 +428,46 @@ test('a view updates seenAt without broadcasting every heartbeat', () => {
   expect(a.summary(work).seenAt).toBe(first! + 15000)
   expect(changes).toBe(1)
 })
+
+test('a completed HTTP action announces its result without the destination or body', () => {
+  const t = setup()
+  const workflows = [
+    {
+      ...wf,
+      nodes: [
+        { ...wf.nodes[1]!, kind: 'action.http' as const, title: 'private', config: { url: 'https://private.invalid' } },
+      ],
+    },
+  ]
+  t.a.onWorkflows({ workflows, runs: [run({ steps: { n2: 'waiting' } })] })
+  t.a.onWorkflows({ workflows, runs: [run({ steps: { n2: 'done' } })] })
+  expect(t.sent).toEqual([{ kind: 'workDone', run: 'r1', tag: 'run-r1-n2' }])
+})
+
+test('assistant approvals honor session views and mute without exposing the session in push data', () => {
+  const sent: Alert[] = []
+  const session = ses('s1', 'working')
+  const a = new Alerter({
+    settings: () => DEFAULT_SETTINGS,
+    push: {
+      send: async (alert, options) => {
+        expect(options?.accept('phone')).toBe(false)
+        expect(options?.accept('tablet')).toBe(true)
+        sent.push(alert)
+      },
+    },
+    assistant: () => true,
+    sessionName: (s) => s.title,
+    now: () => 1,
+    lang: () => 'en',
+  })
+  a.onAgents('h1', [session])
+  a.attention.view({}, 'phone', session, true)
+  a.onAgents('h1', [ses('s1', 'attention')])
+  expect(a.summary(session).seenAt).toBe(1)
+  a.onApproval('a', false, session)
+  a.onApproval('a', false, session)
+  a.attention.mute('h1', 'session', 's1', 'always')
+  a.onApproval('b', false, session)
+  expect(sent).toEqual([{ kind: 'approval', approvalId: 'a', quick: false, tag: 'approval-a' }])
+})

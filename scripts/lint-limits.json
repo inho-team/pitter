@@ -131,10 +131,6 @@
   { "key": "apps/web/src/mobile/ChangesScreen.tsx max-lines-per-function The function `ChangesBody`", "ceiling": 226 },
   { "key": "apps/web/src/mobile/MobileApp.tsx complexity function `MobileApp`", "ceiling": 38 },
   { "key": "apps/web/src/mobile/MobileApp.tsx max-lines-per-function The function `MobileApp`", "ceiling": 206 },
-  {
-    "key": "apps/web/src/mobile/SettingsScreen.tsx max-lines-per-function The function `SettingsScreen`",
-    "ceiling": 214
-  },
   { "key": "apps/web/src/mobile/SpacesScreen.tsx max-lines-per-function The function `SpacesScreen`", "ceiling": 271 },
   { "key": "apps/web/src/mobile/TeamsScreen.tsx max-lines-per-function The function `TeamsScreen`", "ceiling": 231 },
   {

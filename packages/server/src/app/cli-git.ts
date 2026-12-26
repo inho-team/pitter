@@ -29,13 +29,38 @@ export function localCli(cli: CliServices, token: string, { hosts, deps }: Revie
     const { status, body } = toApiError(e)
     return c.json(body, status)
   })
-  app.post('/git/sweep', async (c) => c.json(await sweep(hosts, worktrees, Sweep.parse(await c.req.json()))))
+  app.post('/git/sweep', async (c) =>
+    c.json(
+      await sweep(hosts, worktrees, Sweep.parse(await c.req.json()), undefined, async (workspace, impact) => {
+        return (
+          (await cli.approvals?.wait({
+            operation: 'worktree.delete',
+            summary: 'Delete worktree and branch',
+            target: workspace.worktreeId,
+            workspace,
+            impact,
+            signal: c.req.raw.signal,
+          })) === 'approved'
+        )
+      }),
+    ),
+  )
   app.post('/git/status', async (c) => {
     const a = place.parse(await c.req.json())
     return c.json(await reviews.status(a.host, a.worktree, true))
   })
   app.post('/git/review', async (c) => {
     const a = create.parse(await c.req.json())
+    const state = await cli.approvals?.wait({
+      operation: 'action.pr',
+      summary: 'Create pull request',
+      target: a.input.repo.owner + '/' + a.input.repo.repo + ' · ' + a.input.base,
+      impact: JSON.stringify(a.input),
+      workspace: { hostId: a.host, worktreeId: a.input.worktree },
+      signal: c.req.raw.signal,
+    })
+    if (state !== 'approved' || c.req.raw.signal.aborted)
+      return c.json({ code: 'forbidden', message: 'Approval required.' }, 403)
     return c.json(await reviews.create(a.host, a.input, a.head))
   })
   app.post('/git/checks', async (c) => {

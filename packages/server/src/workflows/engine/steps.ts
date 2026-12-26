@@ -125,14 +125,32 @@ export abstract class WorkflowSteps extends AgentSteps {
       case 'action.http': {
         const url = String(c.url ?? '')
         if (!/^https?:\/\//.test(url)) throw new StepError(`The address is not http(s): ${url}`)
-        l.run.steps[n.id] = 'running'
-        l.active.set(n.id, { kind: 'async' })
-        void this.o
-          .fetch(url, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ workflow: l.wf.name, run: l.run.id, ticket: ticket ? ticketKey(ticket) : null }),
-            signal: AbortSignal.timeout(10_000),
+        if (!this.o.approvals) throw new StepError('Approval unavailable')
+        const abort = new AbortController()
+        l.run.steps[n.id] = 'waiting'
+        l.active.set(n.id, { kind: 'async', abort })
+        const body = JSON.stringify({ workflow: l.wf.name, run: l.run.id, ticket: ticket ? ticketKey(ticket) : null })
+        void this.o.approvals
+          .wait({
+            operation: n.kind,
+            signal: abort.signal,
+            summary: 'HTTP POST',
+            target: url,
+            impact: body,
+            run: l.run.id,
+          })
+          .then((state) => {
+            if (l.done || abort.signal.aborted || state !== 'approved') throw new StepError('Approval: ' + state)
+            l.run.steps[n.id] = 'running'
+            l.active.set(n.id, { kind: 'async' })
+            this.save(l)
+            return this.o.fetch(url, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body,
+              redirect: 'error',
+              signal: AbortSignal.timeout(10_000),
+            })
           })
           .then((r) => {
             if (!r.ok) throw new StepError(`HTTP ${r.status}`)

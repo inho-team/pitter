@@ -92,6 +92,9 @@ export class Assistant {
   matches(hostId: string, sessionId: string) {
     return this.binding?.hostId === hostId && this.binding.sessionId === sessionId
   }
+  owns(hostId: string, sessionId: string) {
+    return this.matches(hostId, sessionId) || this.before.some((b) => b.hostId === hostId && b.sessionId === sessionId)
+  }
   async start(create: (name: string) => Promise<AssistantBinding>) {
     if (this.busy || this.binding)
       throw new Error('The assistant main session is already open or being prepared. Check the assistant tab.')

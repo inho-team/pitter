@@ -16,6 +16,7 @@ import { design } from './design.js'
 import { install, update } from './install.js'
 import { host, session, worktree } from './lookup.js'
 import { close, read, send, start, stop, wait } from './messages.js'
+import { readIssue } from './issue.js'
 import { plan } from './plan.js'
 import { sweep } from './sweep.js'
 import { task } from './tasks.js'
@@ -34,6 +35,7 @@ const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 export const USAGE = `Usage:
   pitter ticket list [--status ${TICKET_STATUSES.join('|')}] [--json]
   pitter ticket show PIT-12 [--json]
+  pitter ticket import https://github.com/owner/repo/issues/12 [--json]
   pitter ticket create --title "title" [--body-file file|-] [--json]
   pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--json]
   pitter host list [--json]
@@ -43,7 +45,7 @@ export const USAGE = `Usage:
   pitter worktree-sweep [same options]
   pitter plan list [--json]
   pitter plan show|check|review|approve <slug> [--json]
-  pitter plan run <slug> [--new name | --worktree path] [--make-pr | --ship [--approve-merge SHA]] [--json]
+  pitter plan run <slug> [--ticket PIT-12] [--new name | --worktree path] [--make-pr | --ship [--approve-merge SHA]] [--json]
   pitter session list [--host device] [--worktree ID] [--status ${CLI_SESSION_STATUSES.join('|')}] [--json]
   pitter session show <session ID> [--host device] [--json]
   pitter session start (--agent claude | --member memberID) --worktree ID --body-file file|- [--host device] [--retry requestID] [--json]
@@ -52,8 +54,13 @@ export const USAGE = `Usage:
   pitter session read <session ID> [--limit count] [--host device] [--json]
   pitter session stop <session ID> [--host device] [--json]
   pitter session close <session ID> [--stop] [--host device] [--json]
-  pitter task start --agent agent --title title --body-file file|- [--worktree ID | --new name [--from worktreeID] [--base branch]]
+  pitter task start --agent agent [--pinned] --title title --body-file file|- [--worktree ID | --new name [--from worktreeID] [--base branch]]
                    [--model model [--effort effort]] [--host device] [--retry requestID] [--json]
+                   [--terminal handle] [--group name] [--after taskID] [--nested] [--ticket PIT-12] [--gate question --option a --option b]
+  pitter task group name [--body-file file|- [--interrupt]] [--json]
+  pitter task gate taskID [--answer choice] [--json]
+  pitter task note taskID --text "progress" [--json]
+  pitter task inbox taskID [--json]
   pitter task list [--all] [--json]
   pitter task show <task ID> [--json]
   pitter task wait <task ID> [--timeout seconds] [--json]
@@ -162,6 +169,7 @@ const detail = (t: CliTicket) =>
     `Status: ${t.status}`,
     `Assignee: ${t.assignee ?? 'unassigned'}`,
     ...(t.tag ? [`Tag: ${flat(t.tag)}`] : []),
+    ...(t.issue ? ['Issue: ' + t.issue] : []),
     ...(t.link ? [`Link: ${flat(t.link)}`] : []),
     ...(t.body ? ['', t.body] : []),
   ].join('\n') + '\n'
@@ -190,6 +198,14 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
       const { values, positionals } = args(argv, { json }, 1)
       const r = await call(io, 'GET', `/tickets/${key(positionals[0]!)}`, One)
       return show(values.json, r.ticket, detail)
+    }
+    case 'import': {
+      const { positionals, values } = args(argv, { json }, 1)
+      return show(
+        values.json,
+        (await call(io, 'POST', '/tickets', One, await readIssue(io, positionals[0]!))).ticket,
+        line,
+      )
     }
     case 'create': {
       const { values } = args(argv, { title: text, 'body-file': text, json }, 0)

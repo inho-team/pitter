@@ -195,3 +195,12 @@ test('phone resize after desktop restore does not move desktop viewport', async 
   desk.ws.close()
   phone.ws.close()
 })
+
+test('a wake probe answers on the same connection without touching the agent', async () => {
+  const t = await open()
+  const phone = await t.screen()
+  phone.send({ type: 'connection.probe' })
+  expect(await phone.until((m) => m.type === 'connection.alive')).toEqual({ v: 1, type: 'connection.alive' })
+  expect(t.fake.agentCalls).toEqual([])
+  phone.ws.close()
+})

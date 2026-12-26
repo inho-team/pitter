@@ -62,7 +62,13 @@ export function unsafe(check: RemovalCheck, branch: string) {
   return undefined
 }
 
-export async function sweep(hosts: HostsService, service: WorktreeService, q: Input, scan = detected) {
+export async function sweep(
+  hosts: HostsService,
+  service: WorktreeService,
+  q: Input,
+  scan = detected,
+  approve: (workspace: { hostId: string; worktreeId: string }, impact: string) => Promise<boolean> = async () => false,
+) {
   const conn = hosts.connection(q.host)
   const local = hosts.summaries().some((h) => h.id === q.host && h.isLocal)
   const cwd = await realpath(q.cwd)
@@ -98,13 +104,22 @@ export async function sweep(hosts: HostsService, service: WorktreeService, q: In
           continue
         }
         const check = await service.checkRemoval(q.host, w.id)
-        const risk = expected && expected !== item.head ? 'different commit' : unsafe(check, item.branch)
+        const risk = sweepRisk(expected, item, check)
         if (risk || !(await service.sweepReady(q.host, w.id, item.head))) {
           rows.push(held(risk ?? 'active session or unknown state'))
           continue
         }
         if (!q.apply) {
           rows.push({ ...row, action: 'SWEEP', reason: 'clean and merged' })
+          continue
+        }
+        if (
+          !(await approve(
+            { hostId: q.host, worktreeId: w.id },
+            JSON.stringify({ path: w.path, branch: item.branch, head: item.head }),
+          ))
+        ) {
+          rows.push(held('approval required'))
           continue
         }
         const current = (await scan(conn, repo.id)).find(
@@ -142,4 +157,8 @@ async function protectedPath(local: boolean, w: { path: string; isMain: boolean;
   })
   if (!path) return { action: 'PRUNE', reason: 'missing path' }
   if (contains(path, cwd)) return { action: 'KEEP', reason: 'current worktree' }
+}
+
+function sweepRisk(expected: string | undefined, item: Item, check: RemovalCheck) {
+  return expected && expected !== item.head ? 'different commit' : unsafe(check, item.branch)
 }

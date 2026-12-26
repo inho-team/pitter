@@ -13,6 +13,15 @@ import type {
 
 /** Handed-out work as stored. */
 export type SavedTask = {
+  /** Original selection for rechecking a switch after a queue delay or restart. */
+  switchedFrom?: { agent: string; model?: string }
+  terminal?: { handle: string; sessionId: string; incarnation: string }
+  gate?: { question: string; options: string[]; answer?: string }
+  group?: string
+  after?: string
+  parent?: string
+  ticket?: string
+  history?: { at: number; text: string }[]
   external?: boolean
   id: string
   title: string

@@ -64,6 +64,7 @@ export async function assign(run: Run, step: PlanStep, w: Wave, current: CliWork
       '/tasks',
       z.object({ started: CliTaskStarted }),
       {
+        ...(state.ticket ? { ticket: state.ticket, group: state.ticket } : {}),
         requestId: w.request,
         title: step.title.slice(0, 200),
         body,

@@ -1,3 +1,4 @@
+import { TaskBoard } from '../ticket/TaskBoard.js'
 import { Schedule } from '../schedule/Schedule.js'
 import { sortTickets, ticketKey, type Ticket, type TicketStatus } from '@pitter/protocol'
 import { useState } from 'react'
@@ -74,6 +75,7 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
           {chip('mine', t('mobile.filterMine'))}
           {chip('unassigned', t('mobile.filterUnassigned'))}
         </div>
+        <TaskBoard store={store} tickets={tickets} onOpen={(id) => setSheet({ id })} />
         {shown.length === 0 && (
           <p style={{ padding: '14px 8px', fontSize: 13, color: 'var(--muted)' }}>{t('ticket.empty')}</p>
         )}

@@ -2,7 +2,8 @@ import { mkdirSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { Duplex } from 'node:stream'
-import { SCREEN_CLOSE, ScreenInput } from '@pitter/protocol'
+import { cache } from './cache.js'
+import { CacheRequest, SCREEN_CLOSE, ScreenInput } from '@pitter/protocol'
 import * as z from 'zod'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { Clients } from './clients.js'
@@ -309,7 +310,7 @@ async function answer(
       const permission = screen.setting.permission()
       return void reply(200, { enabled: body.data.enabled, ...(permission ? { permission } : {}) })
     }
-    reply(404)
+    await cacheRoute(req, clients, reply)
   } catch (e) {
     if (e instanceof TooLarge) return void reply(413)
     if (e instanceof SyntaxError) return void reply(400)
@@ -336,4 +337,17 @@ async function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
   }
   if (size > max) throw new TooLarge()
   return Buffer.concat(chunks)
+}
+
+async function cacheRoute(req: IncomingMessage, clients: Clients, reply: (status: number, body?: object) => void) {
+  if (req.method === 'POST' && req.url === '/v1/cache') {
+    if (!verify(clients, req)) return void reply(401)
+    const q = CacheRequest.safeParse(JSON.parse(String(await readBody(req, MAX_BODY_BYTES))))
+    if (!q.success) return void reply(400)
+    return void (await cache(q.data).then(
+      (data) => reply(200, data),
+      () => reply(409),
+    ))
+  }
+  reply(404)
 }

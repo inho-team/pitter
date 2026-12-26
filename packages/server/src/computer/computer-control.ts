@@ -1,3 +1,4 @@
+import { reviewAction, type Grant, type ReviewAction } from './computer-approval.js'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import {
@@ -27,9 +28,7 @@ import {
   type CliComputerWait,
   type CliComputerWaited,
   type CliComputerWindows,
-  type ComputerAccess,
   type CliComputerStatus,
-  type ComputerActionKind,
   type ComputerAppRef,
   type ComputerAsk,
   type ComputerSnapshot,
@@ -65,27 +64,6 @@ const POLL_MS = 500
 const ROOTS_MAX = 500
 
 export type Chat = { hostId: string; sessionId: string }
-type Grant = {
-  access: ComputerAccess
-  id: string
-  key: string
-  chat: Chat
-  at: At
-  app: ComputerAppRef
-  /** Value used to launch an app that is not running. */
-  launch?: string
-  used: number
-  busy: number
-  live: boolean
-  /** Elements last read per window (number → kind and name). Used to show on the card what will be pressed. */
-  seen: Map<number | null, Map<number, string>>
-  last?: number | null
-  /** Kinds of actions that brought the app to the front by themselves. */
-  mustFront: Set<ComputerActionKind>
-  /** Actions allowed to bring the window to the front, and when that ends. */
-  fronts: Map<string, number>
-  noFronts: Set<string>
-}
 type Outcome = 'allowed' | 'denied' | 'gone'
 type Pending = {
   ask: ComputerAsk
@@ -117,6 +95,7 @@ export type ComputerGuard = {
   watch(stop: () => void): () => void
 }
 export type ComputerControlOptions = {
+  approvals: ReviewAction
   guard?: ComputerGuard | undefined
   links: ComputerLinks
   lookup: Pick<CliLookup, 'pick'>
@@ -397,6 +376,7 @@ export class ComputerControl extends EventEmitter {
       // A fresh read while the card was open may have renumbered the elements.
       if (describe(g, q.action, window).print !== print) throw new LookupError(400, READ_AGAIN)
     } else if (g.mustFront.has(kind)) throw refuse(SELF_FRONT)
+    await reviewAction(this.o.approvals, g, q, window, signal)
     const t = { ...target(w, window), ...(q.front ? { front: true } : {}) }
     const ready = () => {
       signal.throwIfAborted()

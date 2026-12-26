@@ -295,3 +295,21 @@ test('keep awake trusts only the state from the server, and treats a server that
     code: 'bad_request',
   })
 })
+
+test('notification text replies never retry a lost response and verify the active prompt after unlocking', async () => {
+  const { notificationReply } = await import('../src/connection/reply')
+  const ref = { hostId: 'h', sessionId: 's' }
+  const item = { id: 'i', revision: 2, kind: 'question' as const }
+  const post = vi.fn(async () => {
+    throw new Error('lost')
+  })
+  const unlock = vi.fn(async () => true)
+  const reply = notificationReply(post, cred, unlock, () => true)
+  expect(await reply.answer(ref, item, [{ questionId: 'q', optionIds: [], other: 'ok' }])).toBe('unknown')
+  expect(unlock).not.toHaveBeenCalled()
+  expect(post).toHaveBeenCalledOnce()
+  const expired = notificationReply(post, cred, unlock, () => false)
+  expect(await expired.approve(ref, item, 'yes')).toBe('gone')
+  expect(unlock).toHaveBeenCalledOnce()
+  expect(post).toHaveBeenCalledOnce()
+})

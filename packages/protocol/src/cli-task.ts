@@ -4,6 +4,8 @@ import { gitName, oneLine } from './cli-input.js'
 
 /** State of assigned work. done, not_done and question are marks written by the assignee, not results that Pitter checked. halted means the assigner stopped it, and retried means it was assigned again as a new task. */
 export const CLI_TASK_STATES = [
+  'waiting',
+  'blocked',
   'starting',
   'working',
   'done',
@@ -22,8 +24,25 @@ export { gitName } from './cli-input.js'
 const body = z.string().refine((s) => s.trim() !== '', 'The body is empty.')
 
 /** Assigns one piece of work. Without both worktreeId and fresh, it runs in the caller's current worktree. */
+const Gate = z.strictObject({ question: oneLine(300), options: z.array(oneLine(200)).min(2).max(8) })
+const sequence = {
+  group: oneLine(100).optional(),
+  after: z
+    .string()
+    .regex(/^tk_[\w-]+$/)
+    .optional(),
+  ticket: z
+    .string()
+    .regex(/^PIT-[1-9]\d*$/)
+    .optional(),
+}
 export const CliTaskStart = z
   .object({
+    pinned: z.boolean().optional(),
+    ...sequence,
+    gate: Gate.optional(),
+    terminal: oneLine(512).optional(),
+    nested: z.boolean().optional(),
     requestId: z.uuid(),
     title: oneLine(200).refine((s) => s.trim() !== '', 'The title is empty.'),
     body,
@@ -41,6 +60,10 @@ export const CliTaskStart = z
     from: CliSender,
   })
   .strict()
+  .refine(
+    (t) => !t.terminal || (!!t.worktreeId && !t.fresh && !t.model && !t.effort),
+    'Use --terminal with --worktree and without --new, --model or --effort.',
+  )
   .refine((t) => !t.worktreeId || !t.fresh, 'Either choose a worktree or create a new one, not both.')
   .refine((t) => !t.effort || t.model, 'Effort must be given together with a model.')
 export type CliTaskStart = z.infer<typeof CliTaskStart>
@@ -62,6 +85,11 @@ export const CliTaskRetry = z
 export type CliTaskRetry = z.infer<typeof CliTaskRetry>
 
 export const CliTask = z.object({
+  ...sequence,
+  gate: Gate.extend({ answer: z.string().optional() }).optional(),
+  terminal: z.string().optional(),
+  parent: z.string().optional(),
+  history: z.array(z.object({ at: z.number(), text: z.string() })).optional(),
   id: z.string(),
   title: z.string(),
   agent: z.string(),

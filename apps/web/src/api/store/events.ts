@@ -23,6 +23,9 @@ export function connectEvents(ctx: StoreContext) {
   }
   function updates(m: ServerMessage) {
     switch (m.type) {
+      case 'approvals.changed':
+        ctx.set({ approvals: m.requests })
+        break
       case 'notes.changed':
         ctx.set({ notes: m.notes })
         break

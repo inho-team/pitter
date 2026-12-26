@@ -12,7 +12,7 @@ export const TREE = '0 window Table\n\t1 button Save\n\t2 text area secret text'
 
 /** Two Macs and fake apps that can be controlled. Chats s1 and s2 are on mac, s3 is on mini. */
 export async function control(
-  over: { platform?: string; confirm?: (action: 'stop' | 'resume') => Promise<boolean> } = {},
+  over: { approveAction?: boolean; platform?: string; confirm?: (action: 'stop' | 'resume') => Promise<boolean> } = {},
 ) {
   const world = {
     guard: 'armed' as 'armed' | 'unarmed' | 'secure',
@@ -85,6 +85,7 @@ export async function control(
   await links.enable(mini, 'orca://pair?1')
   const make = () => {
     const c = new ComputerControl({
+      approvals: { wait: async () => (over.approveAction === false ? 'denied' : 'approved') },
       links,
       guard: {
         ...(over.confirm ? { confirm: over.confirm } : {}),

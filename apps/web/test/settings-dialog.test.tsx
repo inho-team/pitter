@@ -40,7 +40,12 @@ const macUsage: HostUsage = {
 function rig(opts: { section?: SettingsSection; device?: boolean; hosts?: HostSummary[] } = {}) {
   const hosts = opts.hosts ?? baseHosts
   const fake = fakeClient({ hosts })
-  fake.usage.mac = macUsage
+  fake.usage.mac = {
+    ...macUsage,
+    engines: macUsage.engines.map((e) =>
+      e.engine === 'claude' ? { ...e, windows: [...e.windows, { kind: 'monthly', usedPercent: 4 }] } : e,
+    ),
+  }
   fake.usage.mini = new Error('accounts.list: 모름')
   const calls = { section: [] as string[], close: 0, pairing: 0, connect: 0, lang: [] as string[] }
   const ui = render(
@@ -108,6 +113,8 @@ test('connected AI: cards per host, failing host shows its error only', async ()
   expect(within(mac).getByText('Claude Code')).toBeTruthy()
   expect(within(mac).getByText('5-hour limit')).toBeTruthy()
   expect(within(mac).getByText('62%')).toBeTruthy()
+  expect(within(mac).getByText('Monthly limit')).toBeTruthy()
+  expect(within(mac).getAllByText(/No reliable projection/).length).toBeGreaterThan(0)
   expect(within(mac).getByText('100%').style.color).toBe('rgb(242, 104, 94)')
   expect(within(mac).getAllByText('Not connected')).toHaveLength(1)
   const mini = screen.getByRole('region', { name: 'Mac mini' })
@@ -310,4 +317,27 @@ test('desktop switches tracks, warns about Rosetta and renders release notes as 
   pick('Update track', 'Stable')
   await flush()
   expect(screen.queryByText(/Nightly builds arrive/)).toBeNull()
+})
+
+test('the dashboard requires renewed consent after reordering providers', async () => {
+  const { fake } = rig({ section: 'ai' })
+  await flush()
+  const consent = screen.getByLabelText(/I allow Pitter/)
+  expect((consent as HTMLInputElement).checked).toBe(false)
+  fireEvent.click(consent)
+  fireEvent.change(screen.getByLabelText('Engine order 1'), { target: { value: 'codex' } })
+  expect((consent as HTMLInputElement).checked).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Save thresholds and permissions' }))
+  await flush()
+  expect(fake.settingsCalls).toContainEqual({
+    usage: {
+      routing: {
+        session: 90,
+        weekly: 85,
+        order: ['codex', 'claude', 'antigravity', 'gemini'],
+        consent: false,
+        notify: true,
+      },
+    },
+  })
 })

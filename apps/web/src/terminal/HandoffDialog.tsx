@@ -23,21 +23,13 @@ function useDestination(store: PitterStore, hostId: string, target: TerminalConv
   return { pick, setPick, agents, agent, canLaunch, selected }
 }
 
-export function HandoffDialog({ store, pane, target, done }: Props) {
+function useInitial(
+  { store, pane: { hostId, terminalId }, target }: Props,
+  dialog: React.RefObject<HTMLDialogElement | null>,
+) {
   const { t } = useI18n()
-  const dialog = useRef<HTMLDialogElement>(null)
-  const { hostId, terminalId } = pane
-  const [{ worktreeId }] = useState(() => quickContext(store, pane))
-  const { pick, setPick, agents, agent, canLaunch, selected } = useDestination(store, hostId, target)
-  const [terminal, setTerminal] = useState(false)
-  const [launching, setLaunching] = useState(false)
-  const [recovery, setRecovery] = useState<{ prompt: string; handle?: string }>()
   const [initial, setInitial] = useState<TerminalConversation>()
-  const [full, setFull] = useState(false)
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
-  const [slow, setSlow] = useState(false)
-  const binding = { sessionId: target.sessionId, incarnation: target.incarnation }
   useLayoutEffect(() => {
     let live = true
     const el = dialog.current!
@@ -61,7 +53,26 @@ export function HandoffDialog({ store, pane, target, done }: Props) {
       live = false
       el.close()
     }
-  }, [store, hostId, terminalId, target, t])
+  }, [store, hostId, terminalId, target, t, dialog])
+  return { initial, error, setError }
+}
+
+export function HandoffDialog(props: Props) {
+  const { store, pane, target, done } = props
+  const { t } = useI18n()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const { hostId } = pane
+  const [{ worktreeId }] = useState(() => quickContext(store, pane))
+  const { pick, setPick, agents, agent, canLaunch, selected } = useDestination(store, hostId, target)
+  const [terminal, setTerminal] = useState(false)
+  const [launching, setLaunching] = useState(false)
+  const [recovery, setRecovery] = useState<{ prompt: string; handle?: string }>()
+  const { initial, error, setError } = useInitial(props, dialog)
+  const [full, setFull] = useState(false)
+  const [preview, setPreview] = useState<string>()
+  const [pending, setPending] = useState(false)
+  const [slow, setSlow] = useState(false)
+  const binding = { sessionId: target.sessionId, incarnation: target.incarnation }
   const launch = async (agent: string, worktreeId: string, prompt: string) => {
     const destination = agents.find((a) => a === agent)
     if (!destination || !canLaunch(destination)) throw new Error('changed')
@@ -91,7 +102,17 @@ export function HandoffDialog({ store, pane, target, done }: Props) {
       setLaunching(false)
     }
   }
-  const start = async () => {
+  function isAvailable(agent: string, worktreeId: string) {
+    const state = store.get()
+    return (
+      !!dialog.current &&
+      !state.disconnected &&
+      state.agentsAvailable[hostId]?.includes(agent) &&
+      quickContext(store, pane).worktreeId === worktreeId &&
+      state.hosts.some((h) => h.id === hostId && h.state === 'connected')
+    )
+  }
+  const start = async (previewOnly = false) => {
     if (!initial || !agent || !worktreeId || pending) return
     setPending(true)
     setError('')
@@ -103,15 +124,12 @@ export function HandoffDialog({ store, pane, target, done }: Props) {
         (cursor) => store.terminalChat(pane, { kind: 'read', binding, cursor, requireNative: full }),
         () => !!dialog.current,
       )
-      const state = store.get()
-      if (
-        !dialog.current ||
-        state.disconnected ||
-        !state.agentsAvailable[hostId]?.includes(agent) ||
-        quickContext(store, pane).worktreeId !== worktreeId ||
-        !state.hosts.some((h) => h.id === hostId && h.state === 'connected')
-      )
-        throw new Error('changed')
+      if (!isAvailable(agent, worktreeId)) throw new Error('changed')
+      if (previewOnly || (preview !== undefined && preview !== prompt)) {
+        setPreview(prompt)
+        if (!previewOnly) setError(t('handoff.recheck'))
+        return
+      }
       if (terminal) {
         await launch(agent, worktreeId, prompt)
         return
@@ -128,6 +146,16 @@ export function HandoffDialog({ store, pane, target, done }: Props) {
       setSlow(false)
       setPending(false)
     }
+  }
+  function ready() {
+    return (
+      !!worktreeId &&
+      !!initial &&
+      !pending &&
+      !!agent &&
+      (!terminal || canLaunch(agent)) &&
+      agents.some((a) => a === agent)
+    )
   }
   return (
     <dialog
@@ -196,6 +224,7 @@ export function HandoffDialog({ store, pane, target, done }: Props) {
               disabled={pending || !initial}
               value={full ? 'full' : 'latest'}
               onChange={(e) => {
+                setPreview(undefined)
                 setFull(e.target.value === 'full')
                 setError('')
               }}
@@ -206,24 +235,22 @@ export function HandoffDialog({ store, pane, target, done }: Props) {
               </option>
             </select>
           </label>
+          {preview !== undefined && (
+            <label>
+              {t('handoff.preview')}
+              <textarea readOnly rows={8} value={preview} />
+            </label>
+          )}
           {full && <p>{t('handoff.cost')}</p>}
           {(!agents.length || error) && <p role="alert">{error || t('handoff.none')}</p>}
           <footer>
+            <button type="button" disabled={pending || !initial} onClick={() => void start(true)}>
+              {t('handoff.preview')}
+            </button>
             <button type="button" disabled={launching} onClick={done}>
               {t('add.cancel')}
             </button>
-            <button
-              type="button"
-              disabled={
-                !worktreeId ||
-                !initial ||
-                pending ||
-                !agent ||
-                (terminal && !canLaunch(agent)) ||
-                !agents.some((a) => a === agent)
-              }
-              onClick={() => void start()}
-            >
+            <button type="button" disabled={!ready()} onClick={() => void start()}>
               {t(slow ? 'handoff.pending' : 'handoff.start')}
             </button>
           </footer>

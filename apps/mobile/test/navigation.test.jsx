@@ -34,9 +34,14 @@ vi.mock('expo-updates', () => updates)
 vi.mock('../src/connection/provider', () => ({
   appVersion: '1.2.3',
   ConnectionProvider: Box,
-  useConnection: () => ({ session, leave, lists: { hosts: [], trees: {} } }),
+  useConnection: () => ({
+    session,
+    leave,
+    phase: { kind: session.kind === 'paired' ? 'connected' : 'idle' },
+    lists: { hosts: [], trees: {} },
+  }),
 }))
-vi.mock('../src/ui/app-lock', () => ({ AppLockGate: Box, AppLockCard: Empty }))
+vi.mock('../src/ui/app-lock', () => ({ appLock: { locked: false }, AppLockGate: Box, AppLockCard: Empty }))
 vi.mock('../src/ui/push', () => ({ PushListener: () => <span>listener</span>, PushCard: Empty }))
 vi.mock('../src/ui/error-boundary', () => ({ NativeRecovery: Box }))
 vi.mock('../src/ui/awake', () => ({ AwakeCard: Empty }))

@@ -108,6 +108,10 @@ export interface FilesClient {
     refs(hostId: string, repoId: string, query: string): Promise<BaseRefs>
     create(hostId: string, w: CreateWorktree): Promise<CreatedWorktree>
     /** Worktrees that are merged and can be cleaned up. */
+    resources?(host: string): Promise<import('@pitter/protocol').TidyResource[]>
+    tidy?(host: string, item: import('@pitter/protocol').TidyResource): Promise<{ removed: boolean }>
+    sizes?(host: string): Promise<{ name: string; bytes: number }[]>
+    cache?(host: string, input: import('@pitter/protocol').CacheRequest): Promise<import('@pitter/protocol').CacheSize>
     merged(hostId: string): Promise<TidyCandidate[]>
     /** Checks what would be lost by removing it. */
     checkRemoval(hostId: string, worktreeId: string): Promise<RemovalCheck>

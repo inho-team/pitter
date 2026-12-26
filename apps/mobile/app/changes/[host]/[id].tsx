@@ -1,4 +1,5 @@
 import { cardEdges } from '../../../src/ui/screen-content'
+import { Review } from '../../../src/ui/review'
 import type { GitChange, GitStatus } from '@pitter/protocol'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
@@ -225,6 +226,11 @@ function Body({
         )
       }
     >
+      <Review
+        key={JSON.stringify([host, id, status.branch, status.head, status.ahead, status.behind, status.changes.length])}
+        host={host}
+        id={id}
+      />
       {source && <Checkpoints source={source} refresh={git.reload} />}
       {git.loading && <Waiting />}
       <Card style={{ padding: EDGE, gap: SIZES['space.3'], marginTop: SIZES['space.2'] }}>

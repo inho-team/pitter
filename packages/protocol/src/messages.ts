@@ -16,11 +16,17 @@ import type { Alert } from './push.js'
 import { terminalClientMessages, type TerminalServerMessage } from './terminal.js'
 
 /** Screen → server */
-export const ClientMessage = z.discriminatedUnion('type', [...terminalClientMessages, ...agentClientMessages])
+export const ClientMessage = z.discriminatedUnion('type', [
+  ...terminalClientMessages,
+  ...agentClientMessages,
+  z.object({ v: z.literal(1), type: z.literal('connection.probe') }),
+])
 export type ClientMessage = z.infer<typeof ClientMessage>
 
 /** Server → screen */
 export type ServerMessage =
+  | { v: 1; type: 'connection.alive' }
+  | { v: 1; type: 'approvals.changed'; requests: import('./approval-request.js').ApprovalRequest[] }
   | { v: 1; type: 'alert'; alert: Alert }
   | TerminalServerMessage
   | AgentServerMessage

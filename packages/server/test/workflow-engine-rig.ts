@@ -1,3 +1,4 @@
+import { Approvals } from '../src/shared/approvals.js'
 import { tempStore } from './temp-store.js'
 import type {
   AgentStatus,
@@ -96,7 +97,20 @@ function rig(
     status: (h, s) => statuses.get(s),
   }
   const notices: string[] = []
+  const requests: string[] = []
+  const approvals = new Approvals(
+    (id) => requests.push(id),
+    async () => ({ head: 'initial' }),
+  )
+  const post = vi.fn(async () => new Response('{}', { status: 200 }))
+  const approve = async () => {
+    const id = requests.at(-1)!
+    const { token, digest } = approvals.preview(id, 'phone')!
+    await approvals.decide(id, 'phone', { token: token!, digest, decision: 'approve' })
+    await flush()
+  }
   const engine = new WorkflowEngine({
+    approvals,
     workflows,
     tickets: {
       find: (id) => tickets.get(id),
@@ -113,7 +127,7 @@ function rig(
     ...(opts.video ? { video: opts.video } : {}),
     newId: () => `r${++ids}`,
     now: () => Date.now(),
-    fetch: vi.fn(async () => new Response('{}', { status: 200 })) as unknown as typeof fetch,
+    fetch: post as typeof fetch,
     log: () => {},
   })
   workflows.on('notice', (t: string) => notices.push(t))
@@ -152,7 +166,24 @@ function rig(
     await flush()
   }
   const runs = () => workflows.snapshot().runs
-  return { engine, workflows, add, ticket, fire, finish, runs, sent, patches, notices, statuses, tickets }
+  return {
+    requests,
+    approvals,
+    approve,
+    post,
+    engine,
+    workflows,
+    add,
+    ticket,
+    fire,
+    finish,
+    runs,
+    sent,
+    patches,
+    notices,
+    statuses,
+    tickets,
+  }
 }
 
 export { e, flush, member, n, rig, team }

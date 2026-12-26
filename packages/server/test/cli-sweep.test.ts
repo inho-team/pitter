@@ -61,7 +61,8 @@ function fixture() {
   )
   const q = { host: 'h', cwd, repos: [], days: 0, apply: false }
   const scan = async () => [item]
-  const run = async (read = scan) => (await sweep(hosts, service, q, read)).rows[0]
+  const run = async (read = scan, approved = true) =>
+    (await sweep(hosts, service, q, read, async () => approved)).rows[0]
   const removed = () => fake.agentCalls.filter((c) => c.method === 'removeWorktree')
   return { q, item, status, state, run, removed, log, wt }
 }
@@ -72,6 +73,8 @@ test('preview is read only and apply records the commit and uses no force', asyn
   expect(f.removed()).toEqual([])
   expect(existsSync(f.log)).toBe(false)
   f.q.apply = true
+  expect(await f.run(undefined, false)).toMatchObject({ action: 'KEEP', reason: 'approval required' })
+  expect(f.removed()).toEqual([])
   expect(await f.run()).toMatchObject({ action: 'SWEEP', reason: 'removed' })
   expect(f.removed()).toMatchObject([{ args: [{ worktreeId: 'w', deleteBranch: true, force: false }] }])
   expect(JSON.parse(readFileSync(f.log, 'utf8'))).toMatchObject({ head: f.status.head, branch: 'fix', hostId: 'h' })

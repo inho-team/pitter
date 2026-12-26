@@ -278,17 +278,18 @@ export async function respondApproval(
   fence: number,
   a: { itemId: string; revision: number; optionId: string },
 ): Promise<void> {
-  await mutate(
-    conn,
-    'agentSession.respondToApproval',
-    sessionId,
-    fence,
-    { itemId: a.itemId, expectedRevision: a.revision, optionId: a.optionId },
-    'agentSession.respondTo:approval',
-  )
+  const method = 'agentSession.respondToApproval'
+  const fields = { itemId: a.itemId, expectedRevision: a.revision, optionId: a.optionId }
+  await mutate(conn, method, sessionId, fence, fields, 'agentSession.respondTo:approval').catch(replyFailure(method))
 }
 
 const QUESTION_GONE = ['agent_session_item_revision_stale', 'agent_session_already_resolved']
+const replyFailure =
+  (method: string) =>
+  (e: unknown): never => {
+    if (e instanceof OrcaRpcError) throw QUESTION_GONE.includes(e.code) ? new QuestionGone() : e
+    throw e instanceof UnexpectedOrcaResponse ? e : transportError(method, e)
+  }
 
 /**
  * Answers a question. structured tells whether the device has `agent-session.question-answers.v1`.
@@ -308,10 +309,7 @@ export async function respondQuestion(
   const method = 'agentSession.respondToQuestion'
   const answer = how.structured ? { answers: a.answers } : { optionId: first!.optionIds[0] }
   const fields = { itemId: a.itemId, expectedRevision: a.revision, ...answer }
-  await mutate(conn, method, sessionId, fence, fields, 'agentSession.respondTo:question').catch((e: unknown) => {
-    if (e instanceof OrcaRpcError) throw QUESTION_GONE.includes(e.code) ? new QuestionGone() : e
-    throw e instanceof UnexpectedOrcaResponse ? e : transportError(method, e)
-  })
+  await mutate(conn, method, sessionId, fence, fields, 'agentSession.respondTo:question').catch(replyFailure(method))
 }
 
 /** Sends a queued message now, removes, edits or moves it, or resumes a stopped queue. For edit, text includes the attachment references. */

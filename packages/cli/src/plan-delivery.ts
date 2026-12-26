@@ -3,6 +3,7 @@ import * as z from 'zod'
 import { call, CliError } from './client.js'
 import { execute, git, type Run, type Wave } from './plan-store.js'
 import { clean } from './plan-task.js'
+import { linkTicket, reference } from './issue.js'
 import { sweepHost } from './sweep.js'
 
 const Status = z.object({
@@ -93,7 +94,13 @@ async function create(run: Run, w: Wave, step: PlanStep, host: string) {
       repo: status.repo,
       base,
       title: step.title.slice(0, 250),
-      body: [plan.title, plan.goal, step.criteria, 'Checks: ' + plan.checks.join(', ')].join('\n\n'),
+      body: [
+        plan.title,
+        plan.goal,
+        ...(await reference(run, status.repo)),
+        step.criteria,
+        'Checks: ' + plan.checks.join(', '),
+      ].join('\n\n'),
       push: true,
       draft: false,
     }
@@ -206,6 +213,7 @@ export async function deliver(run: Run, w: Wave, step: PlanStep, current: CliWor
     if ((await clean(io, w.path!)) !== w.head || (await git(io, w.path!, 'branch', '--show-current')) !== w.branch)
       throw new CliError('Verified branch changed.')
     if (!w.url) await create(run, w, step, host)
+    await linkTicket(run, w.url!, 'review')
     if (state.mode === 'pr') return true
     if (w.repair) {
       const status = await call(io, 'POST', '/git/status', Status, { host, worktree: w.tree }, 90000)
@@ -238,6 +246,8 @@ export async function deliver(run: Run, w: Wave, step: PlanStep, current: CliWor
     w.merged = true
     run.save()
   }
+  if (!run.plan.steps.some((s) => !s.done && s.id !== step.id && !state.waves.some((x) => x.id === s.id && x.done)))
+    await linkTicket(run, w.url!, 'done')
   if (state.target) {
     w.cleanup = 'KEEP reused worktree'
     run.save()

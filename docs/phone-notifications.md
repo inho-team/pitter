@@ -39,3 +39,17 @@ On the phone, turn on **More → Settings → Notifications** and choose **Send 
 ## What Apple and Google can see
 
 The title and body of a notification pass through both companies' servers and appear on the lock screen. So Pitter sends only the kind of notification, the bot name and the internal ID of the screen the app should open. It does not send conversation titles, questions, commands, file names or site addresses.
+
+## Answer a chat notification
+
+Tap a notification that asks for your attention. The paired app opens that conversation’s current question or approval and reads its details from the computer. Check the request before choosing an option. The phone requires face, fingerprint or passcode verification for approval decisions, even when the app lock is off. A phone without a screen lock cannot submit these decisions from the notification screen.
+
+The app posts the displayed item ID and revision to the paired computer. A changed or completed request is refused. If the connection drops before confirmation, check the conversation before trying again. The app never resends the reply automatically. For terminal sessions, open the conversation and use its terminal.
+
+## Approvals
+
+An approval notification contains a generic localized message, a category and an opaque request ID. The server keeps the command, recipient, diff, file names, question, digest and decision token off the notification. Open Pitter on an unlocked phone to see the target and impact. The desktop also shows pending requests when push is disabled.
+
+On iOS, the notification actions require authentication. A workflow Git push or a checked worktree cleanup supports **Approve once**. For external actions and unstructured assistant tools, **Review request** opens the preview before the decision. Android opens the same preview in the foreground. Decisions are never saved in the offline outbox. If the device loses its connection, reopen the request to check its status.
+
+A request expires after ten minutes. If the target changes, review a new request. Approval authorizes one attempt. The conversation or workflow shows the actual result. See the [approval policy](superpowers/specs/2026-12-27-human-approvals.md).

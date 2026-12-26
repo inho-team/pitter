@@ -32,6 +32,22 @@ import { isPitterTerminal, isSshTerminal } from '../shared/terminal-id.js'
 import { screenSocket } from '../computer/screen-ws.js'
 export type { WsOptions, WsIdentity } from './ws-options.js'
 
+function heartbeatFor(ws: WebSocket) {
+  // Also clean up connections whose close event never arrives because the network was cut.
+  let alive = true
+  ws.on('pong', () => {
+    alive = true
+  })
+  const heartbeat = setInterval(() => {
+    if (ws.readyState !== ws.OPEN) return
+    if (!alive) return ws.terminate()
+    alive = false
+    ws.ping()
+  }, 20000)
+  heartbeat.unref()
+  ws.once('close', () => clearInterval(heartbeat))
+}
+
 /** Local window: the session token in the query. */
 export const sessionTokenAuth =
   (token: string) =>
@@ -143,6 +159,7 @@ export function createWsHandler(opts: WsOptions) {
     const onNotice = (text: string) => send({ v: 1, type: 'workflow.notice', text })
     opts.workflows.on('notice', onNotice)
 
+    const stopAlerts = opts.approvals?.watch((requests) => send({ v: 1, type: 'approvals.changed', requests }))
     const { browser, computer, video, knowledge } = opts
     const onPages = (snap: BrowserSnapshot) =>
       send({
@@ -192,19 +209,7 @@ export function createWsHandler(opts: WsOptions) {
       send({ v: 1, type: 'error', ...(reqId ? { reqId } : {}), ...body })
     }
 
-    // Also clean up connections whose close event never arrives because the network was cut.
-    let alive = true
-    ws.on('pong', () => {
-      alive = true
-    })
-    const heartbeat = setInterval(() => {
-      if (ws.readyState !== ws.OPEN) return
-      if (!alive) return ws.terminate()
-      alive = false
-      ws.ping()
-    }, 20000)
-    heartbeat.unref()
-    ws.once('close', () => clearInterval(heartbeat))
+    heartbeatFor(ws)
     ws.on('message', (raw) => {
       if (revoked.has(ws) || ws.readyState !== ws.OPEN) return
       let parsed: ClientMessage
@@ -216,6 +221,7 @@ export function createWsHandler(opts: WsOptions) {
         send({ v: 1, type: 'error', code: 'bad_request', message: `Unknown message: ${(e as Error).message}` })
         return
       }
+      if (parsed.type === 'connection.probe') return send({ v: 1, type: 'connection.alive' })
       void handle(parsed).catch((e) => fail(e, 'reqId' in parsed ? parsed.reqId : undefined))
     })
 
@@ -374,6 +380,7 @@ export function createWsHandler(opts: WsOptions) {
       opts.workflows.off('workflows', onWorkflows)
       opts.workflows.off('notice', onNotice)
       attention.close()
+      stopAlerts?.()
       browser?.off('pages', onPages)
       video?.off('video', onVideo)
       scenes?.off('scenes', onScenes)

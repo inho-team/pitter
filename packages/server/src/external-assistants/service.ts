@@ -9,6 +9,8 @@ import type { AssistantStore, Row } from './store.js'
 
 const from = { here: { cwd: '<external>', real: '<external>' } }
 const statuses: Record<CliTask['state'], TaskStatus> = {
+  waiting: 'queued',
+  blocked: 'failed',
   starting: 'queued',
   working: 'running',
   question: 'needs_input',

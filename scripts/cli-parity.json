@@ -1,5 +1,5 @@
 {
-  "todo": 211,
+  "todo": 210,
   "calls": {
     "DELETE /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
@@ -94,6 +94,7 @@
       "todo": "P3",
       "grade": "confirm"
     },
+    "GET /api/v1/approvals/:id": { "user": "Only a human screen may review and decide a single-use approval." },
     "GET /api/v1/admin-lock": {
       "user": "Setting and releasing the admin lock"
     },
@@ -275,7 +276,7 @@
       "command": "worktree list"
     },
     "GET /api/v1/hosts/:id/usage": {
-      "todo": "P5"
+      "screen": "Read-only device charts, status, projected exhaustion and session cost estimates. CLI task dispatch follows the same policy and supports --pinned."
     },
     "GET /api/v1/hosts/:id/visual": {
       "screen": "Data for drawing images and text on the screen"
@@ -288,6 +289,9 @@
     },
     "GET /api/v1/hosts/:id/worktrees/removal": {
       "todo": "P2"
+    },
+    "GET /api/v1/hosts/:id/worktrees/resources": {
+      "screen": "Preview orphan branches and idle listeners for manual cleanup."
     },
     "GET /api/v1/knowledge": {
       "todo": "P5"
@@ -354,6 +358,9 @@
     },
     "GET /api/v1/teams": {
       "todo": "P3"
+    },
+    "GET /api/v1/task-board": {
+      "command": "task list"
     },
     "GET /api/v1/tickets": {
       "command": "ticket list"
@@ -469,6 +476,9 @@
     },
     "PATCH /api/v1/tickets/:id": {
       "todo": "P2"
+    },
+    "POST /api/v1/approvals/:id/decision": {
+      "user": "Only a human screen may review and decide a single-use approval."
     },
     "POST /api/v1/admin-lock/devices/:id/reset": {
       "user": "Setting and releasing the admin lock"
@@ -647,6 +657,9 @@
     "POST /api/v1/hosts/:id/computer": {
       "user": "Turning app control by agents on and off"
     },
+    "POST /api/v1/hosts/:id/daemon/cache": {
+      "user": "Review and confirm removal of a fixed cache target."
+    },
     "POST /api/v1/hosts/:id/daemon/update": {
       "todo": "P5",
       "grade": "ask"
@@ -763,6 +776,9 @@
     "POST /api/v1/hosts/:id/visual-page": {
       "screen": "Data for drawing images and text on the screen"
     },
+    "POST /api/v1/hosts/:id/workspace-sizes": {
+      "screen": "Inspect workspace disk usage."
+    },
     "POST /api/v1/hosts/:id/worktrees": {
       "todo": "P2"
     },
@@ -772,6 +788,9 @@
     "POST /api/v1/hosts/:id/worktrees/remove": {
       "todo": "P2",
       "grade": "confirm"
+    },
+    "POST /api/v1/hosts/:id/worktrees/resources": {
+      "user": "Confirm branch removal or stopping an idle listener."
     },
     "POST /api/v1/hosts/local": {
       "user": "Connecting and disconnecting devices"
@@ -815,6 +834,9 @@
     "POST /api/v1/push/app": {
       "user": "A phone turns its own notifications on and off"
     },
+    "POST /api/v1/push/app/reply": {
+      "user": "Answering a question or approval from a phone notification"
+    },
     "POST /api/v1/push/app/test": {
       "user": "A phone turns its own notifications on and off"
     },
@@ -841,6 +863,9 @@
     },
     "POST /api/v1/teams": {
       "todo": "P3"
+    },
+    "POST /api/v1/task-board": {
+      "command": "task gate"
     },
     "POST /api/v1/tickets": {
       "command": "ticket create"
@@ -1012,6 +1037,9 @@
     },
     "WS asks.watch": {
       "screen": "The screen subscribes to updates"
+    },
+    "WS connection.probe": {
+      "screen": "The screen checks its socket after waking"
     },
     "WS terminal.attach": {
       "screen": "The screen subscribes to updates"

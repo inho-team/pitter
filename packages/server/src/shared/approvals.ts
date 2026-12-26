@@ -1,0 +1,126 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { approvalRisk, ApprovalDecision, type ApprovalPreview, type ApprovalRequest } from '@pitter/protocol'
+import type { Context, Hono } from 'hono'
+
+type Plan = Pick<ApprovalRequest, 'summary' | 'target' | 'impact' | 'session' | 'run'> & {
+  inspect?: () => unknown
+  operation: string
+  workspace?: { hostId: string; worktreeId: string }
+  signal: AbortSignal
+}
+type Entry = {
+  request: ApprovalRequest
+  tokens: Map<string, string>
+  snapshot: () => Promise<string>
+  finish: (state: ApprovalRequest['state']) => void
+}
+const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+
+/** In-memory grants die with the operation. Nothing is replayed on reconnect or restart. */
+export class Approvals {
+  private history = new Map<string, ApprovalRequest>()
+  private entries = new Map<string, Entry>()
+  private listeners = new Set<(requests: ApprovalRequest[]) => void>()
+  constructor(
+    private notify: (id: string, quick: boolean, session?: ApprovalRequest['session']) => void,
+    private workspace: (ref: NonNullable<Plan['workspace']>) => Promise<unknown>,
+  ) {}
+  watch(listener: (requests: ApprovalRequest[]) => void) {
+    this.listeners.add(listener)
+    listener(this.pending())
+    return () => this.listeners.delete(listener)
+  }
+  private pending() {
+    return Array.from(this.entries.values(), (e) => e.request)
+  }
+  private publish(last?: ApprovalRequest) {
+    const requests = this.pending()
+    if (last) requests.push(last)
+    for (const l of this.listeners) l(requests)
+  }
+  async wait(plan: Plan): Promise<ApprovalRequest['state']> {
+    const { operation, workspace, signal, inspect, ...details } = plan
+    const risk = approvalRisk(operation)
+    if (!details.target.trim() || !details.impact.trim() || signal.aborted) return 'stale'
+    const snapshot = async () =>
+      hash([operation, details, inspect?.(), workspace, workspace ? await this.workspace(workspace) : null])
+    const digest = await snapshot().catch(() => null)
+    if (!digest || signal.aborted) return 'stale'
+    const id = randomUUID()
+    const quick = operation === 'worktree.delete' || operation === 'action.git'
+    const request: ApprovalRequest = {
+      ...details,
+      quick,
+      id,
+      digest,
+      risk,
+      state: 'pending',
+      expiresAt: Date.now() + 600000,
+    }
+    return new Promise((resolve) => {
+      const abort = () => finish('stale')
+      const finish = (state: ApprovalRequest['state']) => {
+        if (request.state !== 'pending') return
+        request.state = state
+        clearTimeout(timer)
+        signal.removeEventListener('abort', abort)
+        this.entries.delete(id)
+        this.history.set(id, request)
+        if (this.history.size > 100) this.history.delete(this.history.keys().next().value!)
+        resolve(state)
+        this.publish(request)
+      }
+      const timer = setTimeout(() => finish('expired'), 600000)
+      timer.unref()
+      signal.addEventListener('abort', abort, { once: true })
+      this.entries.set(id, { request, tokens: new Map(), snapshot, finish })
+      this.publish()
+      this.notify(id, quick, request.session)
+    })
+  }
+  preview(id: string, device: string): ApprovalPreview | undefined {
+    const e = this.entries.get(id)
+    if (!e) return this.history.get(id)
+    if (Date.now() >= e.request.expiresAt) e.finish('expired')
+    if (e.request.state !== 'pending') return { ...e.request }
+    const token = e.tokens.get(device) ?? randomUUID()
+    e.tokens.set(device, token)
+    return { ...e.request, token }
+  }
+  async decide(id: string, device: string, d: ApprovalDecision, authorized = () => true) {
+    const e = this.entries.get(id)
+    if (
+      !e ||
+      !device ||
+      e.request.state !== 'pending' ||
+      e.tokens.get(device) !== d.token ||
+      d.digest !== e.request.digest
+    )
+      return false
+    const current = d.decision === 'approve' ? await e.snapshot().catch(() => null) : d.digest
+    // No await between checking the live entry and consuming every device's grant.
+    if (this.entries.get(id) !== e || !authorized()) return false
+    if (Date.now() >= e.request.expiresAt) e.finish('expired')
+    else if (current !== d.digest) e.finish('stale')
+    else {
+      e.finish(d.decision === 'approve' ? 'approved' : 'denied')
+      return true
+    }
+    return false
+  }
+}
+export function mountApprovals(app: Hono, approvals: Approvals, identity: (c: Context) => string) {
+  app.get('/api/v1/approvals/:id', (c) => {
+    c.header('Cache-Control', 'no-store')
+    const device = identity(c)
+    const result = device && approvals.preview(c.req.param('id'), device)
+    return result ? c.json(result) : c.json({ code: 'not_found', message: 'Approval not found' }, 404)
+  })
+  app.post('/api/v1/approvals/:id/decision', async (c) => {
+    const body = ApprovalDecision.safeParse(await c.req.json().catch(() => null))
+    const device = identity(c)
+    if (!body.success || !(await approvals.decide(c.req.param('id'), device, body.data, () => identity(c) === device)))
+      return c.json({ code: 'conflict', message: 'Approval unavailable' }, 409)
+    return c.json({ ok: true })
+  })
+}

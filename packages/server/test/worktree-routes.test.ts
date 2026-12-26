@@ -104,6 +104,7 @@ const edited = (path: string) => ({ path, status: 'M' as const, area: 'unstaged'
 async function removal(over: Parameters<typeof startTestServer>[0] = {}, dataDir?: string) {
   const git = { status: clean, text: 'one' }
   const orca = {
+    mergedWorktrees: async () => [{ worktreeId: 'wt-2', branch: 'fix', repo: 'repo-1', name: 'fix' }],
     listWorktrees: async () => ({
       truncated: false,
       worktrees: [
@@ -352,4 +353,11 @@ test('ends only the servers of that folder, once per process, and tells which po
   expect(c.servers).toBe(3)
   expect(await (await r.remove(c.token, merged)).json()).toMatchObject({ state: 'removed', portsLeft: [3] })
   expect(r.called('machine.stopPort')).toEqual([[{ pid: 10, port: 1 }], [{ pid: 11, port: 3 }]])
+})
+
+test('a stale merged card cannot bypass a fresh Orca preview', async () => {
+  const r = await removal({ mergedWorktrees: async () => [] })
+  expect((await r.remove((await r.check()).token, merged)).status).toBe(409)
+  expect(r.called('removeWorktree')).toEqual([])
+  expect(r.called('machine.stopPort')).toEqual([])
 })

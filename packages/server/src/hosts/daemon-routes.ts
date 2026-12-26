@@ -1,4 +1,5 @@
-import type { ApiError } from '@pitter/protocol'
+import { workspaceSizes } from '@pitter/orca-client'
+import { CacheRequest, type ApiError } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import * as z from 'zod'
 import { LinkRefused, ScreenFailed, UpdateFailed, type DaemonLinks } from './daemon-links.js'
@@ -7,6 +8,23 @@ import { toApiError } from '../shared/http.js'
 
 /** Attaches and detaches the Pitter daemon on a device. An admin feature like adding a device, so phones must open the lock. */
 export function mountDaemonRoutes(app: Hono, hosts: HostsService, links: DaemonLinks): void {
+  app.post('/api/v1/hosts/:id/daemon/cache', async (c) => {
+    const q = CacheRequest.safeParse(await c.req.json().catch(() => null))
+    if (!q.success) return c.json({ code: 'bad_request', message: 'Invalid cache request.' }, 400)
+    try {
+      return c.json(await links.cache(c.req.param('id'), q.data))
+    } catch {
+      return c.json({ code: 'conflict', message: 'Cache unavailable or changed.' }, 409)
+    }
+  })
+  app.post('/api/v1/hosts/:id/workspace-sizes', async (c) => {
+    try {
+      return c.json(await workspaceSizes(hosts.connection(c.req.param('id'))))
+    } catch (e) {
+      const { status, body } = toApiError(e)
+      return c.json(body, status)
+    }
+  })
   app.put('/api/v1/hosts/:id/daemon', async (c) => {
     const id = c.req.param('id')
     const { code } = ((await c.req.json().catch(() => null)) ?? {}) as { code?: unknown }

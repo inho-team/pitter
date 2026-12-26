@@ -103,6 +103,18 @@ export class CliTerminals {
     return { hosts, terminals: rows }
   }
 
+  async checkTask(q: import('@pitter/protocol').CliTaskStart, caller: CliCaller) {
+    const at = await this.target(q.terminal!, q.host, caller)
+    this.checkMade(at, q.terminal!, 'Nothing was typed.')
+    const list = await this.deps.listTerminalsPage(this.hosts.connection(at.hostId))
+    if (
+      list.truncated ||
+      !list.terminals.some((x) => x.handle === q.terminal && x.worktreeId === q.worktreeId && x.live)
+    )
+      throw new LookupError(400, 'Terminal worktree changed.')
+    q.host = at.hostId
+  }
+
   async create(q: CliTerminalCreate, caller: CliCaller): Promise<CliTerminalMade> {
     const known = this.made().find((m) => m.requestId === q.requestId)
     if (known) {

@@ -143,6 +143,7 @@ describe('ending', () => {
     expect((await failure(c.act({ ...on('Numbers'), action: click }, me, signal))).message).toContain('stopped')
     expect(world.sent).toEqual([])
     await allowed()
+    await c.read({ ...on('Numbers'), shot: false }, me)
     await c.act({ ...on('Numbers'), action: click }, me, signal)
     expect(world.sent).toHaveLength(1)
   })
@@ -160,10 +161,12 @@ describe('ending', () => {
     const { c, world, me, on, allowed, signal, mac } = await control()
     const type: ComputerAction = { kind: 'type', element: 2, text: 'text' }
     await allowed()
+    await c.read({ ...on('Numbers'), shot: false }, me)
     world.before = async () => c.stop({ hostId: mac, sessionId: 's1' })
     expect((await failure(c.act({ ...on('Numbers'), action: type }, me, signal))).message).toContain('stopped')
     expect(world.sent).toEqual([])
     await allowed()
+    await c.read({ ...on('Numbers'), shot: false }, me)
     const cut = new AbortController()
     world.before = async () => cut.abort()
     await c.act({ ...on('Numbers'), action: type }, me, cut.signal).catch(() => undefined)
@@ -491,6 +494,7 @@ describe('results and records', () => {
   ])('turns %s from orca into something to do', async (code, said) => {
     const { c, world, me, on, allowed, signal } = await control()
     await allowed()
+    await c.read({ ...on('Numbers'), shot: false }, me)
     world.act = async () => {
       throw rpc(code, 'Ask the user before retrying with --restore-window.')
     }

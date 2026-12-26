@@ -1,3 +1,4 @@
+import { TicketLinks } from '../ticket/TicketLinks.js'
 import { layers } from '../theme/layers.js'
 import {
   TICKET_STATUSES,
@@ -146,6 +147,7 @@ export function TicketDialog({
       }
     >
       <div className="ui-form">
+        <TicketLinks ticket={ticket} />
         <TextInput
           autoFocus
           label={t('ticket.title')}

@@ -33,6 +33,8 @@ export class TicketsService extends EventEmitter {
   }
 
   create(input: TicketInput): TicketsSnapshot {
+    if (input.issue && this.tickets.some((t) => t.issue?.toLowerCase() === input.issue?.toLowerCase()))
+      return this.snapshot()
     return this.insert(input, true)
   }
 
@@ -50,6 +52,7 @@ export class TicketsService extends EventEmitter {
     const ticket: Ticket = {
       id: this.newId(),
       number: this.next,
+      ...(input.issue ? { issue: input.issue } : {}),
       title: input.title,
       body: input.body ?? '',
       tag: input.tag ?? '',

@@ -1,0 +1,135 @@
+import { dashboardEngines, totalUsageCost, type HostUsage, type UsageCost } from '@pitter/protocol'
+import { useFocusEffect } from 'expo-router'
+import { useCallback, useState } from 'react'
+import { View } from 'react-native'
+import { usageOverview } from '../connection/api'
+import { useConnection } from '../connection/provider'
+import { t } from '../i18n'
+import { Card, Fact, SectionTitle } from './parts'
+import { Text } from './theme'
+import { SIZES } from './tokens'
+
+function money(c: UsageCost) {
+  return c.usd === null
+    ? '—'
+    : '$' +
+        c.usd.toFixed(2) +
+        (c.inferred ? ' ' + t('usage.estimated') : '') +
+        (c.partial ? ' ' + t('usage.incomplete') : '')
+}
+function DeviceUsage({ usage, now }: { usage: HostUsage; now: number }) {
+  return (
+    <>
+      {dashboardEngines(usage.engines).map((e) => {
+        const stale = !e.updatedAt || now - e.updatedAt > 900000
+        return (
+          <Card key={e.engine}>
+            <Fact first name={e.engine} value={[e.plan, t(`usage.${e.status}`)].filter(Boolean).join(' · ')} />
+            <Text>
+              {e.updatedAt ? new Date(e.updatedAt).toLocaleString() : '—'} {stale && t('usage.stale')}
+            </Text>
+            {e.windows.map((w) => (
+              <View key={w.kind} style={{ paddingVertical: 6 }}>
+                <Text>
+                  {t(`usage.${w.kind}`)} · {Math.round(w.usedPercent)}%
+                </Text>
+                <View style={{ height: 5, backgroundColor: '#8884' }}>
+                  <View
+                    style={{
+                      height: 5,
+                      width: `${Math.max(0, Math.min(100, w.usedPercent))}%`,
+                      backgroundColor: w.usedPercent >= 85 ? '#c87819' : '#258560',
+                    }}
+                  />
+                </View>
+                <Text>
+                  {t('usage.reset')} · {w.resetsAt ? new Date(w.resetsAt).toLocaleString() : (w.resetText ?? '—')}
+                </Text>
+                <Text>
+                  {!stale && w.forecastAt && w.forecastAt > now
+                    ? t('usage.forecast') + ' · ' + new Date(w.forecastAt).toLocaleString()
+                    : t('usage.samples')}
+                </Text>
+              </View>
+            ))}
+          </Card>
+        )
+      })}
+      {usage.spend?.map((s) => (
+        <Card key={s.provider}>
+          <Text>{s.provider}</Text>
+          {(['today', 'week', 'month'] as const).map((k) => (
+            <Fact key={k} name={t(`usage.${k}`)} value={money(s[k])} />
+          ))}
+          {s.recent.map((r, i) => (
+            <Text key={i}>
+              {r.label} · {r.tokens.toLocaleString()} {t('usage.countTokens')} · {money(r.cost)}
+            </Text>
+          ))}
+        </Card>
+      ))}
+    </>
+  )
+}
+
+export function UsageCards() {
+  const { session, lists, phase } = useConnection()
+  const credentials = session.kind === 'paired' ? session.credentials : undefined
+  const hosts = lists.hosts?.filter((h) => h.state === 'connected') ?? []
+  const list = lists.hosts
+  const [data, set] = useState<Record<string, HostUsage | null>>({})
+  const [now, tick] = useState(Date.now)
+  const connected = phase.kind === 'connected'
+  useFocusEffect(
+    useCallback(() => {
+      if (!credentials || !connected || !list?.length) return
+      let active = true
+      set({})
+      const load = () => {
+        for (const { id } of list.filter((h) => h.state === 'connected'))
+          void usageOverview(fetch, credentials, id)
+            .catch(() => null)
+            .then((u) => {
+              if (active) set((old) => ({ ...old, [id]: u }))
+            })
+      }
+      load()
+      const timer = setInterval(load, 300000)
+      const clock = setInterval(() => tick(Date.now()), 30000)
+      return () => {
+        active = false
+        clearInterval(timer)
+        clearInterval(clock)
+      }
+    }, [credentials, connected, list]),
+  )
+  if (!connected || !hosts.length) return null
+  return (
+    <View style={{ gap: SIZES['space.3'] }}>
+      <SectionTitle>{t('usage.dashboard')}</SectionTitle>
+      {(['today', 'week', 'month'] as const).map((k) => (
+        <Fact
+          key={k}
+          name={t(`usage.${k}`)}
+          value={money(
+            totalUsageCost(
+              hosts.flatMap(
+                (h) => data[h.id]?.spend?.map((s) => s[k]) ?? [{ usd: null, partial: true, inferred: false }],
+              ),
+            ),
+          )}
+        />
+      ))}
+      <Text>{t('usage.costHint')}</Text>
+      {hosts.map((h) => {
+        const u = data[h.id]
+        return (
+          <View key={h.id} style={{ gap: SIZES['space.3'] }}>
+            <Text>{h.name}</Text>
+            {u ? <DeviceUsage usage={u} now={now} /> : <Text>{u === null ? t('usage.readError') : '…'}</Text>}
+          </View>
+        )
+      })}
+    </View>
+  )
+}

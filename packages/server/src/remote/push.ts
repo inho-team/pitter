@@ -32,6 +32,8 @@ const SUBJECT = 'https://krill.invalid'
 /** The push body read by the phone's service worker. Trimmed to fit one encrypted record (long decision and alert text). */
 export function pushPayload(a: Alert, lang: 'en' | 'ko'): string {
   const t = alertText(lang, a)
+  if (a.kind === 'approval')
+    return JSON.stringify({ ...t, kind: a.kind, approvalId: a.approvalId, tag: 'approval-' + a.approvalId })
   return JSON.stringify({
     title: clip(t.title, 120),
     body: clip(t.body, 400),
@@ -137,7 +139,8 @@ export class PushService {
     const host = new URL(s.endpoint).host
     try {
       const body = encryptPayload(Buffer.from(pushPayload(alert, s.lang)), s.keys)
-      const urgent = alert.kind === 'needsYou' || alert.kind === 'inbox' || alert.kind === 'test'
+      const urgent =
+        alert.kind === 'approval' || alert.kind === 'needsYou' || alert.kind === 'inbox' || alert.kind === 'test'
       let timer: ReturnType<typeof setTimeout> | undefined
       // Also set a time limit so a fetch that ignores the signal does not block. Clear the timer when done.
       const res = await Promise.race([

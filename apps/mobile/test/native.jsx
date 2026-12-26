@@ -155,6 +155,7 @@ vi.mock('react-native', () => ({
   ActivityIndicator: Empty,
   useColorScheme: () => 'light',
   View: Box,
+  Keyboard: { dismiss: vi.fn() },
   KeyboardAvoidingView: Box,
   Text,
   ScrollView: Box,

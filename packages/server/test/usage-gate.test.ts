@@ -35,3 +35,113 @@ test('passes or stops according to the setting, and does not block on unknown or
   now += 16 * 60_000
   expect(g.allowance('h', 'claude')).toBe('ok')
 })
+
+test('provider timestamps cannot be refreshed by rereading cached data', () => {
+  const g = new UsageGate(
+    () => ({ alert80: true, handoff: true, stopAt50: false }),
+    () => 2_000_000,
+  )
+  g.set(
+    'h',
+    claude(100).map((e) => ({ ...e, updatedAt: 1 })),
+  )
+  expect(g.allowance('h', 'claude')).toBe('ok')
+})
+
+test('only consented, available and fresh engines can receive one handoff', () => {
+  let now = 1_000_000
+  const s = {
+    alert80: true,
+    handoff: true,
+    stopAt50: false,
+    routing: {
+      session: 90,
+      weekly: 85,
+      order: ['claude', 'codex', 'gemini'] as EngineUsage['engine'][],
+      consent: true,
+      notify: true,
+    },
+  }
+  const g = new UsageGate(
+    () => s,
+    () => now,
+  )
+  const set = (pct: number) =>
+    g.set('h', [
+      ...claude(85),
+      { engine: 'codex', status: 'ok', updatedAt: now, windows: [{ kind: 'session', usedPercent: pct }] },
+      { engine: 'gemini', status: 'ok', updatedAt: now, windows: [{ kind: 'session', usedPercent: 10 }] },
+    ])
+  set(40)
+  expect(g.route('h', 'claude', ['codex'])).toMatchObject({ agent: 'codex' })
+  expect(() => g.route('h', 'claude', [])).toThrow()
+  expect(() => g.route('h', 'claude', ['codex'], true)).toThrow()
+  set(90)
+  expect(() => g.route('h', 'claude', ['codex', 'gemini'])).toThrow()
+  s.routing.consent = false
+  set(40)
+  expect(() => g.route('h', 'claude', ['codex'])).toThrow()
+  now += 16 * 60000
+  expect(g.route('h', 'claude', ['codex'])).toBeUndefined()
+})
+
+test('forecast needs three distinct samples covering at least half an hour in a single reset window', () => {
+  let now = 1_000_000
+  const g = new UsageGate(
+    () => ({ alert80: true, handoff: true, stopAt50: false }),
+    () => now,
+  )
+  const read = (used: number, reset = 100000000, at = now) =>
+    g.set('a', [
+      {
+        engine: 'claude',
+        status: 'ok',
+        updatedAt: at,
+        windows: [{ kind: 'session', usedPercent: used, resetsAt: reset }],
+      },
+    ])[0]!.windows[0]!.forecastAt
+  expect(read(10)).toBeUndefined()
+  now += 15 * 60000
+  expect(read(20)).toBeUndefined()
+  expect(read(20)).toBeUndefined()
+  now += 15 * 60000
+  expect(read(30)).toBe(now + 105 * 60000)
+  expect(read(30, 100000000, now - 16 * 60000)).toBeUndefined()
+  now += 60000
+  expect(read(40, 90000000)).toBeUndefined()
+  now += 60000
+  expect(read(5, 90000000)).toBeUndefined()
+})
+
+test('rejects a logged-out, stale or weekly-paused destination and can downshift without provider consent', () => {
+  const now = 2_000_000
+  const routing = {
+    session: 90,
+    weekly: 85,
+    order: ['claude', 'codex'] as EngineUsage['engine'][],
+    consent: true,
+    notify: true,
+    model: { engine: 'claude' as const, from: 'large', to: 'small' },
+  }
+  const g = new UsageGate(
+    () => ({ alert80: true, handoff: true, stopAt50: true, routing }),
+    () => now,
+  )
+  for (const patch of [
+    { status: 'unavailable' as const },
+    { status: 'error' as const },
+    { updatedAt: 1 },
+    { windows: [] },
+    { windows: [{ kind: 'weekly' as const, usedPercent: 51 }] },
+  ]) {
+    g.set('a', [
+      ...claude(5, 91),
+      { engine: 'codex', status: 'ok', updatedAt: now, windows: [{ kind: 'weekly', usedPercent: 10 }], ...patch },
+    ])
+    expect(() => g.route('a', 'claude', ['codex'])).toThrow(/Choose/)
+  }
+  routing.consent = false
+  expect(g.route('a', 'claude', ['claude'], false, 'large')).toMatchObject({ agent: 'claude', model: 'small' })
+  g.set('a', claude(5, 100))
+  expect(() => g.route('a', 'claude', ['claude'], false, 'large')).toThrow()
+})

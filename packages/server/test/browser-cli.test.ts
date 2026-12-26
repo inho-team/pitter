@@ -136,3 +136,33 @@ test('answers that it is unavailable where pages cannot be shown', async () => {
   const r = await req('POST', B, { name: 'a' })
   expect([r.status, ((await r.json()) as { code: string }).code]).toEqual([503, 'browser_unavailable'])
 })
+
+test('a browser submission waits for a human screen and a CLI token cannot decide', async () => {
+  const { req, create, server, fake } = await rig()
+  const id = await create()
+  server.browser.openPage(id, 'example.com')
+  const runId = await open(await req('POST', B + '/' + id + '/runs', {}))
+  const { screen } = await import('./helpers.js')
+  const client = await screen(server.url)
+  try {
+    const before = [...fake.calls]
+    const pending = req('POST', '/cli/v1/browser/runs/' + runId + '/actions', {
+      page: 'p1',
+      action: { do: 'click', target: 'Submit' },
+    })
+    const last = () => client.ofType('approvals.changed').at(-1)?.requests[0]
+    await expect.poll(last).toMatchObject({ state: 'pending', risk: 'external' })
+    expect(fake.calls).toEqual(before)
+    const path = '/api/v1/approvals/' + last()!.id
+    expect((await req('GET', path)).status).toBe(401)
+    const { token, digest } = (await (await req('GET', path, undefined, TOKEN)).json()) as {
+      token: string
+      digest: string
+    }
+    expect((await req('POST', path + '/decision', { token, digest, decision: 'deny' }, TOKEN)).ok).toBe(true)
+    expect((await pending).status).toBe(409)
+    expect(fake.calls).toEqual(before)
+  } finally {
+    client.ws.close()
+  }
+})

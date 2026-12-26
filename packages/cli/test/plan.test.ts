@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { run } from '../src/run.js'
-import { doneTask, rig, started, worktree } from './helpers.js'
+import { ticket, doneTask, rig, started, worktree } from './helpers.js'
 
 const source = `# Fix
 - Goal: fix the result
@@ -74,6 +74,8 @@ function fixture() {
     const task = () => ({ ...doneTask, id, worktreeId: 'wt' })
     const answer = () => {
       switch (endpoint) {
+        case '/tickets/PIT-12':
+          return { ticket: { ...ticket, issue: 'https://github.com/demo/app/issues/12' } }
         case '/worktrees/current':
           return { worktree: { ...worktree, path: root } }
         case '/worktrees':
@@ -262,3 +264,18 @@ test('untrusted inline review feedback goes back to the same worktree before app
   expect(tasks[1]?.body.body).toContain('handle blanks')
   expect(f.actions()).not.toContain('pr merge')
 }, 15000)
+
+test('links the issue to the plan task and PR and marks done only after merge', async () => {
+  const f = fixture()
+  await f.approve()
+  expect(await f.cmd('run', '--ship', '--ticket', 'PIT-12'), f.err()).toBe(3)
+  expect(f.calls.find((x) => x.path === '/tasks')?.body).toMatchObject({ ticket: 'PIT-12', group: 'PIT-12' })
+  expect(f.calls.find((x) => x.path === '/git/review')?.body).toMatchObject({
+    input: { body: expect.stringContaining('https://github.com/demo/app/issues/12') },
+  })
+  const changes = () => f.calls.filter((x) => x.path === '/tickets/PIT-12' && x.body.status).map((x) => x.body)
+  expect(changes()).toEqual([{ link: url, status: 'review' }])
+  expect(await f.cmd('run', '--ship', '--approve-merge', f.head()), f.err()).toBe(0)
+  expect(changes().at(-1)).toEqual({ link: url, status: 'done' })
+  expect(f.calls.at(-1)?.path).toBe('/git/sweep')
+}, 20000)

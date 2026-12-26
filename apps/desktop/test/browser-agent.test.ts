@@ -335,6 +335,9 @@ test('two krill commands save forms at the same time in their own spaces', async
     const made = await krill(['browser', 'create', '--name', who])
     expect(made).toMatchObject({ code: 0, err: '' })
     const id = /sp_\S+/.exec(made.out)![0]
+    onTestFinished(async () => {
+      await krill(['browser', 'finish', id])
+    })
     const ran = await krill(
       ['browser', 'run', id],
       `const { basename } = await import('node:path')
@@ -357,7 +360,24 @@ console.log(basename(await page.screenshot({ path: '${who}.png' })), await page.
     expect(again.out.split('\n')[0]).toBe(who)
     expect(await krill(['browser', 'finish', id])).toMatchObject({ code: 0, out: `Finished: ${id}\n` })
   }
-  await Promise.all([job('one'), job('two')])
+  const review = async () => {
+    const win = await app.firstWindow()
+    const inbox = win.locator('.approval-inbox')
+    const counts = { fill: 0, click: 0, evaluate: 0 }
+    for (let i = 0; i < 8; i++) {
+      const impact = await inbox.locator('pre').innerText({ timeout: 5000 })
+      const action = JSON.parse(impact).do
+      expect(['fill', 'click', 'evaluate']).toContain(action)
+      expect(await inbox.locator('p').first().innerText()).toBe(site.url + '/form')
+      counts[action as keyof typeof counts]++
+      await Promise.all([
+        win.waitForResponse((r) => r.url().endsWith('/decision') && r.ok(), { timeout: 5000 }),
+        inbox.getByRole('button', { name: /^(Approve once|한 번 승인)$/ }).click({ timeout: 5000 }),
+      ])
+    }
+    expect(counts).toEqual({ fill: 2, click: 2, evaluate: 4 })
+  }
+  await Promise.all([review(), job('one'), job('two')])
 })
 
 test('frees the space right away when a running pitter command dies', async () => {

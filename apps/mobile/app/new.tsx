@@ -1,4 +1,4 @@
-import { callTargets, exceptAssistant } from '@pitter/protocol'
+import { chatHandoff, callTargets, exceptAssistant } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Keyboard, Pressable, View } from 'react-native'
@@ -36,13 +36,33 @@ const AGENTS: Record<string, string> = {
   gemini: 'Gemini',
 }
 const agentName = (id: string) => AGENTS[id] ?? id
-const NEW_DRAFT = 'new'
+function useNewDraft(busy: boolean) {
+  const { host, source } = useLocalSearchParams<{ host?: string; source?: string }>()
+  const { live } = useConnection()
+  const standard = useDraft('new')
+  // Keep the preview in memory and leave an unrelated new-task draft untouched.
+  const [original] = useState(() =>
+    host && source ? chatHandoff(live.talk({ hostId: host, sessionId: source }).items) : '',
+  )
+  const [text, setText] = useState(original)
+  return source
+    ? ([
+        text,
+        setText,
+        <Button
+          key="restore"
+          label={t('talk.restore')}
+          disabled={busy || text === original}
+          onPress={() => setText(original)}
+        />,
+      ] as const)
+    : ([...standard, null] as const)
+}
 
 /** Hands off a new task. What, to whom, and where are chosen on one screen. */
 export default function New() {
   const given = useLocalSearchParams<{ member?: string; host?: string; worktree?: string }>()
   const { lists, live, phase } = useConnection()
-  const [text, setText] = useDraft(NEW_DRAFT)
   const [who, setWho] = useState<Who | undefined>(given.member ? { kind: 'member', id: given.member } : undefined)
   const [where, setWhere] = useState<SpaceRef | undefined>(() =>
     given.host && given.worktree
@@ -53,6 +73,7 @@ export default function New() {
   )
   const [fresh, setFresh] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [text, setText, restore] = useNewDraft(busy)
   const [problem, setProblem] = useState<string>()
 
   const offline = phase.kind !== 'connected'
@@ -74,9 +95,7 @@ export default function New() {
   const options = loaded?.key === key ? loaded.options : undefined
   const picks: StartPicks = picked?.key === key ? picked : {}
   const pick = (more: StartPicks) => setPicked({ ...picks, ...more, key })
-  const hostId = target?.hostId
-  const worktreeId = target?.worktreeId
-  const agent = target?.agent
+  const { hostId, worktreeId, agent } = target ?? {}
   useEffect(() => {
     if (!hostId || !worktreeId || !agent || offline) return
     let current = true
@@ -176,6 +195,7 @@ export default function New() {
           editable={!busy}
           {...files.input(suggest.input)}
         />
+        {restore}
         {suggest.list}
         <View style={{ gap: SIZES['space.2'] }}>
           {files.list}

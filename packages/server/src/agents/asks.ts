@@ -21,6 +21,7 @@ export class AskWatcher {
     private readonly opts: {
       watcher: Pick<AgentStatusWatcher, 'on' | 'off' | 'hosts' | 'list'>
       relay: Pick<AgentRelay, 'attach' | 'detach'>
+      include?: (s: AgentSummary) => boolean
       log: (line: string) => void
     },
   ) {}
@@ -48,12 +49,14 @@ export class AskWatcher {
     )
   }
 
+  readonly refresh = () => this.sync()
   private readonly sync = () => {
     const need = new Map<string, AgentSummary>()
     for (const h of this.opts.watcher.hosts())
       for (const s of this.opts.watcher.list(h))
         // A terminal agent's question exists only on the terminal screen.
-        if (s.status === 'attention' && s.terminalId === undefined) need.set(`${h}\u0000${s.sessionId}`, s)
+        if (s.status === 'attention' && s.terminalId === undefined && this.opts.include?.(s) !== false)
+          need.set(`${h}\u0000${s.sessionId}`, s)
     for (const k of this.sessions.keys()) if (!need.has(k)) this.drop(k)
     for (const [k, s] of need) if (!this.sessions.has(k)) this.follow(k, s)
     this.publish()
@@ -64,7 +67,7 @@ export class AskWatcher {
     const mine = () => this.sessions.get(k)?.viewer === viewer
     const put = (list: AgentItem[]) => {
       for (const i of list) {
-        if (isPendingAsk(i)) items.set(i.id, i)
+        if (!i.historical && isPendingAsk(i)) items.set(i.id, i)
         else items.delete(i.id)
       }
     }

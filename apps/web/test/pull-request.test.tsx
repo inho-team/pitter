@@ -259,3 +259,19 @@ test('rerunning collapses old failure output that was expanded', async () => {
   await flush()
   expect(document.querySelector('[data-check] pre')).toBeNull()
 })
+
+test('old check failures are not actionable and an open handoff expires when checks pass', async () => {
+  const { fake } = await open(
+    withPr([check('current', 'failure'), check('obsolete', 'failure', { stale: true })], DETAILS),
+  )
+  fireEvent.click(button(/Checks failed: 1 of 1/))
+  expect(screen.queryByRole('button', { name: /obsolete/ })).toBeNull()
+  fireEvent.click(button(/current/))
+  await flush()
+  fireEvent.click(button('Hand to agent'))
+  fake.pr.checks = [check('current', 'success')]
+  fireEvent.click(button('Refresh PR'))
+  await flush()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fake.review.sent).toEqual([])
+})
