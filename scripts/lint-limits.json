@@ -1,17 +1,11 @@
 [
-  { "key": "apps/desktop/src/browser-host.ts max-lines", "ceiling": 1833 },
-  { "key": "apps/desktop/src/browser-host.ts max-lines-per-function The function", "ceiling": 256 },
-  {
-    "key": "apps/desktop/src/browser-host.ts max-lines-per-function The function `createBrowserHost`",
-    "ceiling": 1638
-  },
   {
     "key": "apps/desktop/src/extensions/index.ts max-lines-per-function The function `createExtensions`",
     "ceiling": 219
   },
   {
     "key": "apps/desktop/src/passwords/index.ts max-lines-per-function The function `createPasswords`",
-    "ceiling": 277
+    "ceiling": 273
   },
   { "key": "apps/mobile/app/admin.tsx complexity function `AdminBody`", "ceiling": 21 },
   { "key": "apps/mobile/app/admin.tsx max-lines-per-function The function `AdminBody`", "ceiling": 264 },
@@ -72,13 +66,7 @@
     "key": "apps/web/e2e/terminal-views-cases.ts max-lines-per-function The function `registerTerminalViewsTests`",
     "ceiling": 492
   },
-  { "key": "apps/web/src/App.tsx complexity function", "ceiling": 115 },
-  { "key": "apps/web/src/App.tsx complexity function `App`", "ceiling": 177 },
-  { "key": "apps/web/src/App.tsx max-lines", "ceiling": 1800 },
-  { "key": "apps/web/src/App.tsx max-lines-per-function The function `App`", "ceiling": 1675 },
   { "key": "apps/web/src/agent/AgentItems.tsx complexity function `Item`", "ceiling": 30 },
-  { "key": "apps/web/src/agent/AgentPane.tsx complexity function `AgentPane`", "ceiling": 129 },
-  { "key": "apps/web/src/agent/AgentPane.tsx max-lines-per-function The function `AgentPane`", "ceiling": 459 },
   { "key": "apps/web/src/agent/Composer.tsx complexity function `Composer`", "ceiling": 54 },
   { "key": "apps/web/src/agent/Composer.tsx max-lines-per-function The function `Composer`", "ceiling": 411 },
   { "key": "apps/web/src/agent/ImageViewer.tsx max-lines-per-function The function `ImageViewer`", "ceiling": 475 },
@@ -93,11 +81,6 @@
     "ceiling": 298
   },
   { "key": "apps/web/src/api/session-layout.ts complexity function `restore`", "ceiling": 36 },
-  { "key": "apps/web/src/api/store.ts complexity function", "ceiling": 34 },
-  { "key": "apps/web/src/api/store.ts complexity function", "ceiling": 74 },
-  { "key": "apps/web/src/api/store.ts complexity function", "ceiling": 30 },
-  { "key": "apps/web/src/api/store.ts max-lines", "ceiling": 2283 },
-  { "key": "apps/web/src/api/store.ts max-lines-per-function The function `createPitterStore`", "ceiling": 1953 },
   { "key": "apps/web/src/browser/AddressBar.tsx max-lines-per-function The function `AddressBar`", "ceiling": 244 },
   { "key": "apps/web/src/browser/BrowserPane.tsx complexity function `BrowserPane`", "ceiling": 84 },
   { "key": "apps/web/src/browser/BrowserPane.tsx max-lines-per-function The function `BrowserPane`", "ceiling": 349 },

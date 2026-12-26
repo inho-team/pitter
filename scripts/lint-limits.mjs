@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { format, resolveConfig } from 'prettier'
 
-import { compareLimits, measurements, approvedRaise } from './lint-limit-rules.mjs'
+import { compareLimits, measurements, approvedRaise, comparisonBase } from './lint-limit-rules.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const knownPath = join(root, 'scripts/lint-limits.json')
@@ -44,7 +44,10 @@ if (values.raise && !actual.some((entry) => entry.key === values.raise))
 if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
   const { pull_request: pr } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
   const base = JSON.parse(
-    execFileSync('git', ['show', pr.base.sha + ':scripts/lint-limits.json'], { cwd: root, encoding: 'utf8' }),
+    execFileSync('git', ['show', comparisonBase(pr, process.env.GITHUB_REF) + ':scripts/lint-limits.json'], {
+      cwd: root,
+      encoding: 'utf8',
+    }),
   )
   const approved = (key) => approvedRaise(pr.body, key)
   if (base.length && base.every((entry) => typeof entry === 'string')) {

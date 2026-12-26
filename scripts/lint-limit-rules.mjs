@@ -46,3 +46,8 @@ export function approvedRaise(body, key) {
   const prefix = '--raise ' + key + ': '
   return (body ?? '').split(/\r?\n/).some((line) => line.startsWith(prefix) && line.slice(prefix.length).trim())
 }
+
+// The event base SHA can lag behind the tested merge when other PRs land.
+export function comparisonBase(pr, ref) {
+  return ref === `refs/pull/${pr.number}/merge` ? 'HEAD^1' : pr.base.sha
+}

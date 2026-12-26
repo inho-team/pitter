@@ -62,3 +62,23 @@ test('changing keep screen on swaps the kind of blocker', () => {
   expect(log).toEqual(['start prevent-app-suspension', 'stop 1', 'start prevent-display-sleep'])
   expect(c.get()).toEqual({ mode: 'on', screen: true, active: true })
 })
+
+test('a failed save leaves sleep prevention unchanged', () => {
+  const c = createCaffeinate({
+    blocker: {
+      start: () => {
+        throw Error('unexpected start')
+      },
+      stop: () => {
+        throw Error('unexpected stop')
+      },
+      isStarted: () => false,
+    },
+    load: () => ({ on: false }),
+    save: () => {
+      throw Error('disk full')
+    },
+  })
+  expect(() => c.set({ mode: 'on', screen: true })).toThrow('disk full')
+  expect(c.get()).toEqual({ mode: 'off', screen: false, active: false })
+})

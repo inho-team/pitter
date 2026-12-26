@@ -11,6 +11,7 @@ engine/target/
 *.md
 apps/mobile/ios/
 apps/mobile/android/
+apps/mobile/modules/*/android/build/
 apps/mobile/.expo/
 .omd/runs/
 apps/mobile/src/terminal/page.generated.ts
