@@ -15,6 +15,18 @@ pub(crate) struct Cli {
 
 #[derive(Subcommand)]
 pub(crate) enum Cmd {
+    /// Derive a vertical episode for an inclusive sentence range
+    Shorts {
+        episode: PathBuf,
+        #[arg(long)]
+        from: String,
+        #[arg(long)]
+        to: String,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        audio: Option<PathBuf>,
+    },
     /// Render episode.json
     Render {
         /// Encoder for the review copy: libx264, videotoolbox, nvenc or auto

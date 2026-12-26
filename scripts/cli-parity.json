@@ -852,6 +852,9 @@
     "POST /api/v1/video/check": {
       "command": "video check"
     },
+    "POST /api/v1/video/shorts": {
+      "command": "video shorts"
+    },
     "POST /api/v1/video/draft": {
       "command": "video draft"
     },

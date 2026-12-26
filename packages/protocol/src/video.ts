@@ -117,6 +117,23 @@ export const VideoFrame = z.object({
 })
 export type VideoFrame = z.infer<typeof VideoFrame>
 
+const SentenceId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(256)
+  .refine((id) => !id.startsWith('-') && !id.includes('\0'))
+export const VideoShortsRequest = z
+  .object({ episode: FilePath, from: SentenceId, to: SentenceId, out: FilePath, audio: FilePath.optional() })
+  .strict()
+export type VideoShortsRequest = z.infer<typeof VideoShortsRequest>
+export const VideoShorts = z.object({
+  out: FilePath,
+  lines: z.number().int().positive(),
+  scenes: z.number().int().positive(),
+})
+export type VideoShorts = z.infer<typeof VideoShorts>
+
 export const VideoDraftRequest = z.object({ episode: FilePath }).strict()
 export type VideoDraftRequest = z.infer<typeof VideoDraftRequest>
 export const VideoDraft = z.object({ audio: z.string(), lines: z.number(), totalSecs: z.number() })

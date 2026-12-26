@@ -20,6 +20,9 @@ pitter video schema overlay
 ```bash
 pitter video check /path/to/episode.json
 pitter video check /path/to/episode.json --deep
+# Make a 9:16 episode from an inclusive range. Use a new JSON path and check it before rendering.
+pitter video shorts /path/to/episode.json --from n02 --to n03 --out /path/to/short/episode.json
+pitter video check /path/to/short/episode.json --deep
 ```
 
 `Check passed` means that a render can start. Lines that start with `x` are errors, and lines that start with `!` are warnings that you should read. Scene numbers start at 1, in the order of `scenes`.
@@ -116,7 +119,7 @@ A line that starts with `!` after `done` names sentences that did not match the 
 
 ## Not available
 
-Automatic review of a finished video, shorts, thumbnails and channel themes are not part of this engine. `model3d` scenes draw only GLB files: CAD solids, `.3dm` files, physics and Cycles are unavailable in that scene type. Map scenes need map data on that Mac; if `check` says that it is missing, tell the user.
+Automatic review of a finished video, thumbnails and channel themes are not part of this engine. `model3d` scenes draw only GLB files: CAD solids, `.3dm` files, physics and Cycles are unavailable in that scene type. Map scenes need map data on that Mac; if `check` says that it is missing, tell the user.
 
 ## Errors
 

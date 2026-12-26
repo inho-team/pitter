@@ -11,6 +11,8 @@ import {
   VIDEO_WAIT_MAX_SEC,
   type VideoCheck,
   type VideoCheckRequest,
+  VideoShorts,
+  type VideoShortsRequest,
   type VideoDraft,
   type VideoFrame,
   type VideoFrameRequest,
@@ -22,6 +24,7 @@ import {
   type VideoSnapshot,
   type VideoStatus,
 } from '@pitter/protocol'
+import { failure, issues, parseJson } from './video-response.js'
 import { missingSentenceAudio } from './video-audio.js'
 import { defaultOutput, outputPaths } from './video-output.js'
 import { readSculta, SCULTA } from './sculta.js'
@@ -289,6 +292,19 @@ export class VideoService extends EventEmitter {
     }
   }
 
+  /** Derives a vertical episode from the inclusive sentence range in q. */
+  async shorts(q: VideoShortsRequest): Promise<VideoShorts> {
+    this.ready()
+    const out = this.path(q.out, 'output')
+    const args = ['shorts', this.file(q.episode, 'episode.json'), '--from', q.from, '--to', q.to, '--out', out]
+    if (q.audio) args.push('--audio', this.path(q.audio, 'audio folder'))
+    const r = await this.quick(args)
+    const report = VideoShorts.safeParse(parseJson(r.out))
+    if (r.code !== 0 || !report.success)
+      throw new VideoError('bad_request', r.err || 'Could not create the vertical episode.', r.code)
+    return report.data
+  }
+
   /** Makes draft audio for checking before narration, in draft/audio next to the episode. */
   async draft(episodePath: string): Promise<VideoDraft> {
     this.ready()
@@ -534,38 +550,4 @@ export class VideoService extends EventEmitter {
       )
     })
   }
-}
-
-function parseJson(text: string): Record<string, unknown> | undefined {
-  try {
-    const v: unknown = JSON.parse(text.trim().split('\n').at(-1) ?? '')
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined
-  } catch {
-    return undefined
-  }
-}
-
-function issues(v: unknown): VideoCheck['errors'] {
-  if (!Array.isArray(v)) return []
-  return v.flatMap((i: unknown) => {
-    if (!i || typeof i !== 'object') return []
-    const o = i as Record<string, unknown>
-    if (typeof o.message !== 'string') return []
-    return [
-      {
-        code: typeof o.code === 'string' ? o.code : 'error',
-        ...(typeof o.scene === 'number' ? { scene: o.scene } : {}),
-        ...(typeof o.line === 'string' ? { line: o.line } : {}),
-        message: o.message,
-      },
-    ]
-  })
-}
-
-/** Text of a `--json` failure object, or standard error if there is none. */
-function failure(v: Record<string, unknown> | undefined, err: string): string {
-  const said = issues(v?.errors)
-    .map((i) => i.message)
-    .join('\n')
-  return said || err || 'The engine refused the request.'
 }

@@ -6,6 +6,9 @@ The Rust code in this folder was taken from `engine/` in `inho-team/videos`, a p
 - Crates taken: `vengine-core`, `-error`, `-audio`, `-encode`, `-text`, `-image`, `-overlay`, `-policy`, `-narration`, `-render`, `-cli`, the 10 scene crates (`crates/scenes/*`), and the GLB rendering part of `vengine-3d`
 - Not taken: the CAD, physics and Blender parts of 3D (including `-cycles`), review (`-qa`), shorts (`-shorts`), measurement (`-measure`), the screen catalog (`-catalog`), channel themes with their images and sounds, channel settings, samples, and the production pipeline
 
+The later `shorts` command adapts range selection, cut trimming and path handling from
+`vengine-shorts` at that same revision. Channel catalog checks stay in the optional private installation.
+
 ## Changes made after taking it
 
 | Area             | Change                                                                                 |

@@ -3,6 +3,7 @@ import {
   isVideoJobOver,
   VIDEO_WAIT_MAX_SEC,
   VideoCheck,
+  VideoShorts,
   VideoDraft,
   VideoFrame,
   VideoJob,
@@ -169,6 +170,21 @@ async function frame(argv: string[], io: Io): Promise<0> {
   return 0
 }
 
+/** Resolve the sentence selection in argv against the calling directory in io. */
+async function shorts(argv: string[], io: Io): Promise<0> {
+  const { values, positionals } = args(argv, { from: text, to: text, out: text, audio: text, json }, 1)
+  const body = {
+    episode: at(io, positionals[0]!),
+    from: required('from', values.from),
+    to: required('to', values.to),
+    out: at(io, required('out', values.out)),
+    ...optional(io, 'audio', values.audio),
+  }
+  const r = await call(io, 'POST', '/video/shorts', VideoShorts, body, QUICK_MS)
+  print(io, values.json, r, () => `Created: ${r.out} (${r.lines} sentences, ${r.scenes} scenes)\n`)
+  return 0
+}
+
 async function draft(argv: string[], io: Io): Promise<0> {
   const { values, positionals } = args(argv, { json }, 1)
   const r = await call(io, 'POST', '/video/draft', VideoDraft, { episode: at(io, positionals[0]!) }, QUICK_MS)
@@ -312,7 +328,7 @@ async function cancel(argv: string[], io: Io): Promise<0> {
 }
 
 const COMMANDS = new Map(
-  Object.entries({ status, schema, check, frame, draft, model, render, split, jobs, show, wait, cancel }),
+  Object.entries({ status, schema, check, frame, shorts, draft, model, render, split, jobs, show, wait, cancel }),
 )
 
 /** Video engine commands. Makes videos from files on the computer that has the Pitter app. */
