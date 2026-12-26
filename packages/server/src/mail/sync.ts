@@ -1,5 +1,5 @@
 import type { MailReader } from '@pitter/mail'
-import type { MailAccountState, MailFailure } from '@pitter/protocol'
+import type { MailAccountState, MailFailure } from '@pitter/protocol/mail'
 import { failureOf, MailFailed } from './errors.js'
 import type { MailDb } from './mail-db.js'
 

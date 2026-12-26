@@ -69,3 +69,9 @@ This repository is public. Treat every pushed commit as permanently published.
 
 - To stop a local server or process, check the listening port, PID, and command, then send SIGTERM to that PID only. Do not use `pkill -f`, `killall`, or `lsof -ti:<port> | xargs kill`.
 - Build the app you install on a Mac with `pnpm --filter @pitter/desktop dist`. It must be signed with a Developer ID so that reinstalling does not bring back the keychain prompt. Do not re-sign it ad hoc.
+
+## Lint limits
+
+`pnpm lint` checks file length, function length, and complexity against the ceilings in `scripts/lint-limits.json`. Run `node scripts/lint-limits.mjs --ratchet` (or `--prune`) after reducing violations. Both commands lower ceilings and drop obsolete entries. New violations fail.
+
+If an existing exception must grow, run `node scripts/lint-limits.mjs --raise '<exact key>'` and include a separate line in the PR description starting with `--raise <exact key>: ` followed by the reason. CI checks the committed ceilings against the base commit. Use `node --test scripts/lint-limits.test.mjs` to check the matching rules.

@@ -10,6 +10,7 @@ const devPort = own ? E2E_PORT + 2 : 5174
 const devUrl = `http://127.0.0.1:${devPort}`
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: '**/smoke/**',
   workers: 1,
   use: { baseURL: devUrl, viewport: { width: 1440, height: 900 } },
   projects: [

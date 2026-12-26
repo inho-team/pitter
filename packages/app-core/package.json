@@ -1,0 +1,24 @@
+{
+  "name": "@pitter/app-core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./terminal-id": "./src/api/terminal-id.ts",
+    "./input": "./src/terminal/input.ts",
+    "./jamo-input": "./src/terminal/jamo-input.ts",
+    "./mute-replies": "./src/terminal/mute-replies.ts",
+    "./diff": "./src/git/diff.ts",
+    "./device-input": "./src/device/device-input.ts",
+    "./device-stream": "./src/device/device-stream.ts",
+    "./device-types": "./src/device/device-types.ts",
+    "./h264-player": "./src/device/h264-player.ts",
+    "./screen-stream": "./src/screen/screen-stream.ts",
+    "./streams": "./src/api/streams.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@pitter/protocol": "workspace:*"
+  }
+}

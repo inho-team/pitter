@@ -2,13 +2,14 @@ import {
   imagePath,
   publicQueue,
   QueuedGone,
+  QuestionGone,
   type AgentBatch,
   type AgentPage,
   type OrcaConnection,
   type QueueState,
   type TerminalEnd,
 } from '@pitter/orca-client'
-import type { AgentItem, QueueAction } from '@pitter/protocol'
+import { isPendingAsk, type AgentItem, type QueueAction } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
 
@@ -150,6 +151,14 @@ export class AgentRelay {
       working: e?.working ?? false,
       ...(e?.turnId ? { turnId: e.turnId } : {}),
     }
+  }
+
+  /** 다른 화면에서 이미 처리한 승인은 전달하지 않는다. 아직 받지 못한 항목은 기기가 revision으로 판정한다. */
+  approvalFence(hostId: string, sessionId: string, itemId: string, revision: number): number {
+    const item = this.entries.get(key(hostId, sessionId))?.items.get(itemId)
+    if (item && (item.kind !== 'approval' || !isPendingAsk(item) || item.revision !== revision))
+      throw new QuestionGone()
+    return this.state(hostId, sessionId).fence
   }
 
   /** Paths of images attached to messages in the chats open now. No other path may be read. */

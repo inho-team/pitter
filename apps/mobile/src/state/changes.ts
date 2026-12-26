@@ -1,5 +1,5 @@
 import { PausedOperation, type GitChange, type GitChangeStatus, type GitDiff, type GitStatus } from '@pitter/protocol'
-import { diffLines, foldDiff, type DiffLine } from '../../../web/src/git/diff'
+import { diffLines, foldDiff, type DiffLine } from '@pitter/app-core/diff'
 
 export type ChangeGroups = {
   /** Unresolved conflicts. They block a commit. */

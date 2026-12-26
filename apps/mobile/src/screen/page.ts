@@ -2,9 +2,9 @@
 // The computer screen that runs in the in-app WebView. scripts/build-screen.mts bundles it into one file in page.generated.ts.
 // The app holds the connection and only passes frames. Here H.264 is decoded and drawn, and gestures become input.
 import type { ScreenInput } from '@pitter/protocol'
-import type { ScreenHandlers } from '../../../web/src/api/client'
-import { browserDeps, canDecodeH264 } from '../../../web/src/device/device-stream'
-import { createScreenStream, type ScreenStream } from '../../../web/src/screen/screen-stream'
+import type { ScreenHandlers } from '@pitter/app-core/streams'
+import { browserDeps, canDecodeH264 } from '@pitter/app-core/device-stream'
+import { createScreenStream, type ScreenStream } from '@pitter/app-core/screen-stream'
 import type { FromPage, ToPage } from './bridge'
 import { Gestures, type Act, type Touch as Finger } from './gestures'
 

@@ -1,3 +1,4 @@
+import { Recovery } from '../errors/recovery.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { shownPane, tabStatus, usePitter, worktreeOf, type PitterStore, type PaneTab } from '../api/store.js'
 import { tabMenuItems, type MenuItem } from '../chrome/tab-menu.js'
@@ -202,7 +203,9 @@ export function SessionScreen({ store, onBack, onNewTab, renderTab }: Props) {
       )}
       {tabs.map((tab) => (
         <div key={tab.id} style={{ flex: 1, minHeight: 0, display: tab.id === active?.id ? 'flex' : 'none' }}>
-          {renderTab(tab, tab.id === active?.id)}
+          <Recovery area={tab.kind} key={tab.id}>
+            {() => renderTab(tab, tab.id === active?.id)}
+          </Recovery>
         </div>
       ))}
     </div>

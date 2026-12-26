@@ -83,7 +83,10 @@ for (const [from, to] of moves) {
 const limits = 'scripts/lint-limits.json'
 if (existsSync(limits)) {
   const known = JSON.parse(readFileSync(limits, 'utf8'))
-  const next = known.map((key) => key.replace(/^\S+/, (path) => moves.get(path) ?? path)).sort()
+  const next = known
+    .map(({ key, ceiling }) => ({ key: key.replace(/^\S+/, (path) => moves.get(path) ?? path), ceiling }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+  changed.push(limits)
   writeFileSync(limits, `${JSON.stringify(next, null, 2)}\n`)
 }
 if (changed.length)
