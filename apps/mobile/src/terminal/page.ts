@@ -42,7 +42,7 @@ function start() {
     lineHeight: 1.05,
     scrollback: 5000,
     // Scrolling is done by dragging a finger, so the bar only shows the position.
-    overviewRuler: { width: 4 },
+    scrollbar: { width: 4 },
   })
   let answered = false
   let latch: Latch = NO_LATCH
