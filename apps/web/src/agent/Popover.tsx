@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 
 /** A small button inside the box. */
@@ -41,7 +42,7 @@ export function Popover(p: {
         position: 'absolute',
         ...(p.down ? { top: 'calc(100% + 10px)' } : { bottom: 42 }),
         [p.align]: 0,
-        zIndex: 20,
+        zIndex: layers.dropdown,
         width: p.width,
         maxWidth: 'calc(100vw - 48px)',
         maxHeight: 360,

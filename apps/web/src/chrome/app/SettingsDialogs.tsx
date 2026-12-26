@@ -1,9 +1,11 @@
 import { RecentTabs } from '../RecentTabs.js'
 import { type WorktreeRef } from '../../api/store.js'
 import { AddHostDialog } from '../AddHostDialog.js'
-import { SettingsDialog } from '../../settings/SettingsDialog.js'
 import { NewWorktreeDialog } from '../../worktree/NewWorktreeDialog.js'
 import { type AppModel } from './model.js'
+import { lazyPanel } from '../../lazy-panel.js'
+
+const SettingsDialog = lazyPanel(() => import('../../settings/SettingsDialog.js').then((m) => m.SettingsDialog))
 
 export function SettingsDialogs({ model }: { model: AppModel }) {
   const {

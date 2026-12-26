@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { sendKeys } from '../agent/send-shortcut.js'
 import type { HostSummary, PitterSettings } from '@pitter/protocol'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -7,7 +8,7 @@ import type { PreferencePage } from '../settings/preference-groups.js'
 import './mobile-settings.css'
 import { MenuEditor } from '../settings/MenuEditor.js'
 import { FontPanel } from '../settings/FontPanel.js'
-import { Segment } from '../settings/SettingsDialog.js'
+import { Segment } from '../settings/SettingsControls.js'
 import { ScreenSwitch } from '../settings/ScreenSwitch.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { EngineHead, UsageBar } from '../settings/UsageBars.js'
@@ -52,7 +53,7 @@ export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onErro
       style={{
         position: 'absolute',
         inset: 0,
-        zIndex: 37,
+        zIndex: layers.overlay,
         background: 'var(--bg)',
         display: 'flex',
         flexDirection: 'column',

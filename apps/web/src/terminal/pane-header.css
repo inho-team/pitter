@@ -137,7 +137,6 @@
   font: inherit;
   letter-spacing: inherit;
   line-height: 22px;
-  outline: none;
   border-radius: 0;
   border: 1px solid var(--line3);
 }
@@ -213,7 +212,7 @@
   transform: translateX(-50%);
   width: 32px;
   height: 24px;
-  z-index: 2;
+  z-index: var(--z-control);
   display: grid;
   place-items: center;
   opacity: 0;
@@ -256,7 +255,8 @@
 }
 .pane-drop {
   position: absolute;
-  z-index: 9999;
+  /* The drag label must stay above the drop target. */
+  z-index: calc(var(--z-drag) - 1);
   pointer-events: none;
   inset: 0;
   box-sizing: border-box;
@@ -325,7 +325,7 @@
 /* Appears late so it does not show when brushed over briefly. */
 .pane-image-card {
   position: absolute;
-  z-index: 20;
+  z-index: var(--z-dropdown);
   top: 22px;
   right: 0;
   display: grid;
@@ -398,7 +398,7 @@
 .kr [data-tab-panel][data-pane-preview] {
   display: flex !important;
   position: fixed;
-  z-index: 12;
+  z-index: var(--z-dropdown);
   left: var(--preview-left);
   top: var(--preview-top);
   width: var(--preview-width);
@@ -409,7 +409,7 @@
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 10000;
+  z-index: var(--z-drag);
   pointer-events: none;
   display: flex;
   align-items: center;

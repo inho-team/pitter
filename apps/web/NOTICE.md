@@ -173,4 +173,4 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Terminal search box font
 
-`src/renderer/src/assets/fonts/Geist-Variable.woff2` from Orca `791edad3a27` is used unmodified. The copyright notice and the full text of the SIL Open Font License 1.1 are in [Geist-OFL.txt](src/terminal/fonts/Geist-OFL.txt).
+`src/renderer/src/assets/fonts/Geist-Variable.woff2` from Orca `791edad3a27` is used unmodified. The copyright notice and the full text of the SIL Open Font License 1.1 are in [Geist-OFL.txt](src/theme/fonts/Geist-OFL.txt).

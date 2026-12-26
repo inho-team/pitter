@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import type { MailAccount, MailAttachment } from '@pitter/protocol/mail'
 import { useEffect, useRef, useState } from 'react'
 import type { MailClient } from '../api/mail.js'
@@ -47,7 +48,11 @@ export function Message({ client, id, accounts, onClose }: Props) {
           <button onClick={m.retry}>{t('mail.retry')}</button>
         </div>
       )}
-      {!body && !m.failed && <p className="mail-empty">{t('mail.opening')}</p>}
+      {!body && !m.failed && (
+        <EmptyState layout="center" loading>
+          {t('mail.opening')}
+        </EmptyState>
+      )}
       {body && (
         <>
           <header className="mail-head">

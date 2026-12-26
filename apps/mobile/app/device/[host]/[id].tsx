@@ -2,14 +2,14 @@ import type { DeviceInput } from '@pitter/protocol'
 import { useLocalSearchParams } from 'expo-router'
 import { useRef } from 'react'
 import { ScrollView, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { RemoteCover, RemoteFooter } from '../../../src/ui/remote-controls'
 import { useConnection } from '../../../src/connection/provider'
 import { t, type TextKey } from '../../../src/i18n'
 import type { DeviceView as State } from '../../../src/state/device'
 import { DeviceView, useDevice } from '../../../src/ui/device-view'
 import { KeyButton } from '../../../src/ui/key-row'
 import { Button, Screen } from '../../../src/ui/parts'
-import { Text, useColors } from '../../../src/ui/theme'
+import { Text } from '../../../src/ui/theme'
 import { SIZES } from '../../../src/ui/tokens'
 import { TypeSink, type TypeSinkHandle } from '../../../src/ui/type-sink'
 import { useKeyboardOpen } from '../../../src/ui/use-keyboard'
@@ -31,8 +31,6 @@ export default function Device() {
 /** Watches a simulator or emulator on another computer and controls it with fingers and the keyboard. */
 function Page({ host, id, name }: { host: string; id: string; name: string }) {
   const { lists } = useConnection()
-  const colors = useColors()
-  const insets = useSafeAreaInsets()
   const keyboard = useKeyboardOpen()
   const device = useDevice(host, id)
   const input = useRef<TypeSinkHandle>(null)
@@ -49,16 +47,7 @@ function Page({ host, id, name }: { host: string; id: string; name: string }) {
       title={name || t('device.open')}
       subtitle={lists.hosts?.find((h) => h.id === host)?.name}
       footer={
-        <View
-          style={{
-            backgroundColor: colors.raised,
-            borderTopWidth: 1,
-            borderTopColor: colors.lineSubtle,
-            paddingLeft: insets.left,
-            paddingRight: insets.right,
-            paddingBottom: keyboard ? 0 : insets.bottom,
-          }}
-        >
+        <RemoteFooter keyboard={keyboard}>
           {!!notice && (
             <Text
               kind="support"
@@ -101,33 +90,20 @@ function Page({ host, id, name }: { host: string; id: string; name: string }) {
             </KeyButton>
           </ScrollView>
           <TypeSink ref={input} live={live} onInput={device.send} />
-        </View>
+        </RemoteFooter>
       }
     >
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <DeviceView page={device.page} />
         {!live && (
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              left: 0,
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: SIZES['space.3'],
-              padding: SIZES['space.6'],
-              backgroundColor: 'rgba(0,0,0,0.62)',
-            }}
-          >
+          <RemoteCover>
             <Text accessibilityLiveRegion="polite" style={{ color: '#F2F2F0', textAlign: 'center' }}>
               {cover(device.view)}
             </Text>
             {(state === 'error' || state === 'disconnected') && (
               <Button label={t('device.reopen')} onPress={device.reopen} />
             )}
-          </View>
+          </RemoteCover>
         )}
       </View>
     </Screen>

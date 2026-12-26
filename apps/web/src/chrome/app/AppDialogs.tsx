@@ -4,8 +4,10 @@ import { AssistantDialog } from '../../team/AssistantDialog.js'
 import { MemberDialog } from '../../team/MemberDialog.js'
 import { TeamDialog } from '../../team/TeamDialog.js'
 import { TicketDialog } from '../../ticket/TicketDialog.js'
-import { WorkflowEditor } from '../../workflow/WorkflowEditor.js'
 import { type AppModel } from './model.js'
+import { lazyPanel } from '../../lazy-panel.js'
+
+const WorkflowEditor = lazyPanel(() => import('../../workflow/WorkflowEditor.js').then((m) => m.WorkflowEditor))
 
 export function AppDialogs({ model }: { model: AppModel }) {
   const {

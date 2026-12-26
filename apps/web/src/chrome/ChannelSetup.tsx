@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { channelRoster, type ChannelRef, type Member, type Room, type Team } from '@pitter/protocol'
 import { useState } from 'react'
 import { useI18n } from '../i18n/index.js'
@@ -74,7 +75,7 @@ export function Configure(p: Props & { room: Room | undefined }) {
     <DialogFrame
       title={t(room ? 'room.configure' : 'room.new')}
       maxWidth={590}
-      zIndex={60}
+      zIndex={layers.modal}
       onClose={close}
       alert={overLimit ? t('room.rosterLimit') : error}
       footer={

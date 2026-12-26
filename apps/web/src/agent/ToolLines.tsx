@@ -3,7 +3,7 @@ import type { AgentItem } from '@pitter/protocol'
 import { createContext, useContext, memo, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown, FileIcon, GlobeIcon, PencilIcon, SearchIcon, TerminalIcon, ThoughtIcon } from '../theme/icons.js'
-import { Markdown } from './Markdown.js'
+import { Markdown } from './LazyMarkdown.js'
 
 // Shows tools and thinking as single lines without boxes. The layout and grouping come from orca chat (NOTICE.md).
 

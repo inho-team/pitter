@@ -4,8 +4,7 @@ import { usePitter, type DeviceTab, type PitterStore } from '../api/store.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { deviceFrameKind, fitDeviceFrame, type DeviceFrame } from './device-frame.js'
 import { deviceLabel, deviceSource } from '../logs/LogPane.js'
-import { useI18n, type Translate, serverText } from '../i18n/index.js'
-import { en, type MessageKey } from '../i18n/en.js'
+import { useI18n, serverText } from '../i18n/index.js'
 import {
   BackIcon,
   CopyIcon,
@@ -41,6 +40,8 @@ import {
 } from './device-stream.js'
 import { KeySink, type KeySinkHandle } from './KeySink.js'
 import { createWheelGesture, type WheelGesture } from './wheel-gesture.js'
+
+type DeviceTranslate = ReturnType<typeof useI18n>['t']
 
 /** The server does not know the session (4404) or the device was unregistered (4401): reconnecting will not help. */
 const FINAL_CLOSE = new Set([4404, 4401])
@@ -657,30 +658,27 @@ function ToolButton(p: {
   )
 }
 
-function stateLabel(state: DeviceStatus['state'], t: Translate): string {
+function stateLabel(state: DeviceStatus['state'], t: DeviceTranslate): string {
   return t(`device.badge.${state}`)
 }
 
 /** Text per code (suited to the English screen too). Unknown codes use the server's text, or a generic one without it. */
-function errorText(s: DeviceStatus, t: Translate): string {
+function errorText(s: DeviceStatus, t: DeviceTranslate): string {
   const key = `device.error.${s.code}`
-  if (s.code && hasKey(key)) return t(key)
+  if (s.code && t.hasKey(key)) return t(key)
   return serverText(s.message) ?? t('device.status.error')
 }
 
-function noticeText(code: string, t: Translate): string {
+function noticeText(code: string, t: DeviceTranslate): string {
   const key = `device.notice.${code}`
-  return hasKey(key) ? t(key) : code
+  return t.hasKey(key) ? t(key) : code
 }
-
-/** Whether the translation table has the key built from the server's code (ko has the same keys as en). */
-const hasKey = (key: string): key is MessageKey => key in en
 
 function overlayOf(p: {
   status: DeviceStatus
   unsupported: boolean
   openError: string | undefined
-  t: Translate
+  t: DeviceTranslate
 }): { text: string; reopen: boolean } | undefined {
   const { status, t } = p
   if (p.unsupported) return { text: t('device.unsupported'), reopen: false }

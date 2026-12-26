@@ -3,7 +3,7 @@ import { paneKey } from '../../terminal/pane-layout.js'
 import { type ApiError, BROWSER_PREFS, type ServerMessage } from '@pitter/protocol'
 import { syncAssistantTabs } from '../assistant-tab.js'
 import { ApiFailure } from '../client.js'
-import { noticeOf, syncAgentTitles } from './helpers.js'
+import { appendNotice, noticeOf, syncAgentTitles } from './helpers.js'
 import type { StoreContext } from './context.js'
 
 export function connectEvents(ctx: StoreContext) {
@@ -170,7 +170,7 @@ export function connectEvents(ctx: StoreContext) {
         return
       }
     }
-    ctx.set({ notices: [...ctx.state.notices, noticeOf(m)] })
+    ctx.set({ notices: appendNotice(ctx.state.notices, noticeOf(m)) })
   }
   const onMessage = (m: ServerMessage) => {
     switch (m.type) {

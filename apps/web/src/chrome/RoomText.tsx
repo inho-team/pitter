@@ -1,6 +1,6 @@
 import type { AgentVisual, ChannelMessage, ChannelRef, ChannelSession } from '@pitter/protocol'
 import { useMemo, type ReactNode, type RefObject } from 'react'
-import { Markdown } from '../agent/Markdown.js'
+import { Markdown } from '../agent/LazyMarkdown.js'
 import { Visual, type VisualSource } from '../agent/Visual.js'
 import { reviewReply } from '../i18n/index.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'

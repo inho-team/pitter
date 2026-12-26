@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import { ApiFailure } from '../api/client.js'
@@ -49,7 +50,7 @@ export function AddHostDialog({ hasLocal, onClose, onAdd, onConnectLocal }: Prop
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 40,
+        zIndex: layers.dialog,
         background: 'rgba(0,0,0,.5)',
         padding: 24,
         paddingTop: 'max(24px, env(safe-area-inset-top))',

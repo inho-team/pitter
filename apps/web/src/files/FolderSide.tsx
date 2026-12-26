@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import type { RemoteEntry } from '@pitter/protocol'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -227,9 +228,9 @@ export function FolderSide(p: Props) {
           }}
         </Rows>
         {!entries.length && (
-          <div className="rf-empty">
+          <EmptyState loading={loading}>
             {loading ? t('rf.loading') : listing && t(listing.entries.length ? 'rf.onlyHidden' : 'rf.empty')}
-          </div>
+          </EmptyState>
         )}
       </div>
     </section>

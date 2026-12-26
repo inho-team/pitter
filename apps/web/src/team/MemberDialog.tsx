@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { MemberDraft } from './member-draft.js'
 export type { MemberDraft } from './member-draft.js'
 import { DEFAULT_PERSONALITY, type AssistantBot, type Member, type Team } from '@pitter/protocol'
@@ -70,7 +71,7 @@ export function MemberDialog(props: Props) {
       maxWidth={tabbed ? 640 : 540}
       {...(tabbed ? { height: 720 } : {})}
       // Also opens on top of the new-team and channel dialogs.
-      zIndex={61}
+      zIndex={layers.modal}
       onClose={onClose}
       alert={error}
       {...(member ? { head: <Head {...parts} member={member} source={source} /> } : {})}

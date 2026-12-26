@@ -14,7 +14,6 @@ import { useGit } from '../git/useGit.js'
 import { ChangesScreen } from './ChangesScreen.js'
 import { PanelScreen } from './PanelScreen.js'
 import { SessionScreen } from './SessionScreen.js'
-import { SettingsScreen } from './SettingsScreen.js'
 import { SpacesScreen } from './SpacesScreen.js'
 import { TeamsScreen } from './TeamsScreen.js'
 import { TicketsScreen } from './TicketsScreen.js'
@@ -25,6 +24,9 @@ import { NewWorktreeDialog, type RepoAt } from '../worktree/NewWorktreeDialog.js
 import { RemoveWorktreeDialog, type WorktreeAt } from '../worktree/RemoveWorktreeDialog.js'
 import { UI_FONT } from '../theme/fonts.js'
 import { useSessionTabs } from './session-tabs.js'
+import { lazyPanel } from '../lazy-panel.js'
+
+const SettingsScreen = lazyPanel(() => import('./SettingsScreen.js').then((m) => m.SettingsScreen))
 
 export type MobileAppProps = {
   store: PitterStore

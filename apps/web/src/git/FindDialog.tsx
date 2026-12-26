@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { FoundText, TextMatch } from '@pitter/protocol'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
@@ -146,7 +147,7 @@ export function FindDialog(p: {
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 40,
+        zIndex: layers.dialog,
         background: 'rgba(0,0,0,.5)',
         padding: 'min(10vh, 80px) 24px 24px',
         display: 'flex',

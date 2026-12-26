@@ -628,16 +628,6 @@
   content: ' *';
   color: var(--redtext);
 }
-.ui-empty {
-  margin: 0;
-  padding: 20px;
-  border: 1px dashed var(--line3);
-  border-radius: 10px;
-  text-align: center;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--muted);
-}
 .ui-tokens {
   display: flex;
   flex-wrap: wrap;

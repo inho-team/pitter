@@ -57,7 +57,7 @@ test('menu close-tab closes the active tab', async () => {
 test('menu settings opens settings on General, pairing QR opens phone access', { timeout: 20_000 }, async () => {
   await setup()
   act(() => fire!('settings'))
-  expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy()
+  expect(await screen.findByRole('dialog', { name: 'Settings' }, { timeout: 10000 })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'General' }).getAttribute('aria-current')).toBe('page')
   await act(() => new Promise((r) => setTimeout(r, 0)))
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))

@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { DeviceListResponse, EmulatorDeviceSummary } from '@pitter/protocol'
 import { useState, type ReactNode } from 'react'
 import { useDeviceOpening } from './opening.js'
@@ -34,7 +35,7 @@ export function DevicePicker({
     <DialogFrame
       title={t('device.pick.title')}
       maxWidth={440}
-      zIndex={40}
+      zIndex={layers.dialog}
       onClose={onClose}
       footer={
         <button onClick={onClose} style={ghostBtn}>

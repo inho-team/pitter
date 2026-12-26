@@ -1,6 +1,28 @@
 /* 색 토큰. 테마별 본문 색과 스킨별 탐색 색·강조색은 skins.css에 있고, 여기에는 모든 스킨에서 같은 상태·분류 색만 둔다.
    다크가 기본, html.light(설정 테마)면 라이트. */
 @import './skins.css';
+@font-face {
+  font-family: 'Geist Variable';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('./fonts/Geist-Variable.woff2') format('woff2');
+}
+
+/* Shared stacking order, low to high. */
+:root {
+  --z-raised: 10;
+  --z-control: 20;
+  --z-dropdown: 30;
+  --z-drawer: 40;
+  --z-overlay: 50;
+  --z-dialog: 60;
+  --z-nested: 70;
+  --z-modal: 80;
+  --z-popover: 90;
+  --z-drag: 100;
+}
+
 :root,
 .kr,
 .terminal-colors [data-terminal-mode='dark'],
@@ -281,7 +303,7 @@ a,
 /* 패널 폭 손잡이. 폭을 차지하지 않고 경계선 위에 걸친다. */
 .panel-grip {
   position: relative;
-  z-index: 3;
+  z-index: var(--z-control);
   flex: none;
   width: 9px;
   margin: 0 -4px 0 -5px;
@@ -311,7 +333,7 @@ a,
 .split-grip {
   position: absolute;
   inset: 0 -3px;
-  z-index: 2;
+  z-index: var(--z-control);
   touch-action: none;
 }
 @media (pointer: coarse) {
@@ -422,7 +444,7 @@ a,
   top: 0;
   background: var(--surface);
   color: var(--muted);
-  z-index: 1;
+  z-index: var(--z-raised);
   border-bottom: 1px solid var(--line);
 }
 .diff-heading > span {
@@ -502,7 +524,7 @@ a,
   position: absolute;
   right: 0;
   top: calc(100% + 5px);
-  z-index: 10;
+  z-index: var(--z-dropdown);
   background: var(--menu);
   padding: 6px;
   border: 1px solid var(--line2);
@@ -570,7 +592,7 @@ a,
 .rail-auto {
   position: relative;
   flex: 0 0 var(--rail-space);
-  z-index: 30;
+  z-index: var(--z-overlay);
   background: var(--panel);
 }
 .kr .rail-edge {

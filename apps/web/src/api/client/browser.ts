@@ -44,22 +44,15 @@ export function browser(ctx: Transport): Pick<PitterClient, 'browser'> {
       setSearch: (engine) => ctx.call('/api/v1/browser/search', { method: 'PUT', body: JSON.stringify({ engine }) }),
       setPrefs: (p) => ctx.call('/api/v1/browser/prefs', { method: 'PUT', body: JSON.stringify(p) }),
       top: async () => (await ctx.call<{ visits: BrowserVisit[] }>('/api/v1/browser/top')).visits,
-      icon: (url) => {
-        let icon = ctx.icons.get(url)
-        if (!icon) {
-          icon = fetch(`${ctx.base}/api/v1/browser/icon?${ctx.q({ url })}`, {
+      icon: (url) =>
+        ctx.icons.get(url, async () => {
+          const response = await fetch(`${ctx.base}/api/v1/browser/icon?${ctx.q({ url })}`, {
             signal: AbortSignal.timeout(REQUEST_MS),
             credentials: 'same-origin',
             headers: ctx.token ? { authorization: `Bearer ${ctx.token}` } : {},
           })
-            .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : undefined))
-            .catch(() => undefined)
-          ctx.icons.set(url, icon)
-          // Those not received yet are asked for again next time.
-          void icon.then((x) => x ?? ctx.icons.delete(url))
-        }
-        return icon
-      },
+          return response.ok ? response.blob() : undefined
+        }),
       permissions: async () =>
         (await ctx.call<{ sites: BrowserSitePermissions[] }>('/api/v1/browser/permissions')).sites,
       setPermission: (p) => ctx.call('/api/v1/browser/permissions', { method: 'PUT', body: JSON.stringify(p) }),

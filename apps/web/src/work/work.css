@@ -10,14 +10,6 @@
   line-height: 1.5;
   word-break: keep-all;
 }
-.kr .work-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  text-align: center;
-}
 .kr .work-pane p {
   margin: 0;
 }

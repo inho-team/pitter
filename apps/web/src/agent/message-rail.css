@@ -9,7 +9,7 @@
 .message-rail {
   letter-spacing: 0.16px;
   font-family:
-    Geist,
+    'Geist Variable',
     -apple-system,
     system-ui,
     'Segoe UI',
@@ -17,7 +17,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 3;
+  z-index: var(--z-control);
 }
 .rail-track {
   position: absolute;
@@ -26,12 +26,12 @@
   top: 50%;
   translate: 0 -50%;
   width: 24px;
-  z-index: 3;
+  z-index: var(--z-control);
   overscroll-behavior: contain;
 }
 .message-rail [role='group'] {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 .kr .message-rail [data-tick] {
   display: flex;
@@ -175,7 +175,6 @@
   border: 0;
   font-family: inherit;
   background: transparent;
-  outline: none;
   color: var(--text);
   font-size: 12px;
   line-height: 16px;
@@ -307,11 +306,9 @@
   line-height: 1.375;
   font-weight: 500;
 }
-.rail-empty {
+.empty-state.rail-placeholder {
   line-height: 16px;
   height: 100px;
-  display: grid;
-  place-items: center;
   font-size: 12px;
   color: var(--chat-muted);
 }

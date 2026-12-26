@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { ConnectionPrompt, HostKey, HostKeyQuestion } from '@pitter/protocol'
 import { useState } from 'react'
 import type { SshAsk } from '../api/connection-tools.js'
@@ -54,7 +55,7 @@ function HostKeyDialog({ store, question }: { store: PitterStore; question: Host
     <DialogFrame
       title={t(changed ? 'ssh.key.changed' : 'ssh.key.first')}
       maxWidth={520}
-      zIndex={45}
+      zIndex={layers.nested}
       onClose={no}
       footer={
         <>
@@ -90,7 +91,7 @@ function PromptDialog({ store, prompt }: { store: PitterStore; prompt: Connectio
     <DialogFrame
       title={t('ssh.prompt.title', { name: c?.name ?? '' })}
       maxWidth={440}
-      zIndex={45}
+      zIndex={layers.nested}
       onClose={() => store.answerSsh(null)}
       footer={
         <>
@@ -148,7 +149,7 @@ function FailedDialog({ store, ask }: { store: PitterStore; ask: Extract<SshAsk,
     <DialogFrame
       title={t('ssh.failed.title', { name: c?.name ?? '' })}
       maxWidth={440}
-      zIndex={45}
+      zIndex={layers.nested}
       onClose={no}
       footer={
         <>

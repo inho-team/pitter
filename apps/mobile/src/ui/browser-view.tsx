@@ -1,7 +1,7 @@
 import type { BrowserPrompt, DeviceInput } from '@pitter/protocol'
-import { useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { AppState, ScrollView, View } from 'react-native'
+import { useActiveSession } from './use-active-session'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { ScrollView, View } from 'react-native'
 import { WebView } from 'react-native-webview'
 import { useConnection } from '../connection/provider'
 import type { FromPage, ToPage } from '../device/bridge'
@@ -59,19 +59,7 @@ export function useBrowser(
     () => session.mark(control, x === undefined || y === undefined ? undefined : { x, y }),
     [session, control, x, y],
   )
-  const paid = c !== undefined
-  useFocusEffect(
-    useCallback(() => {
-      if (!paid) return
-      const turn = (state: string | null | undefined) => (state === 'active' ? session.start() : session.stop())
-      turn(AppState.currentState)
-      const sub = AppState.addEventListener('change', turn)
-      return () => {
-        sub.remove()
-        session.stop()
-      }
-    }, [session, paid]),
-  )
+  useActiveSession(session, c !== undefined)
   const view = useSyncExternalStore(session.subscribe, () => session.view)
   return {
     view,

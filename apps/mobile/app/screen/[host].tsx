@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router'
 import { useRef, useState, type ComponentRef } from 'react'
 import { ScrollView, TextInput, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { RemoteCover, RemoteFooter } from '../../src/ui/remote-controls'
 import { useConnection } from '../../src/connection/provider'
 import { t } from '../../src/i18n'
 import { chord, codeOf, typed, withMods, type Mod } from '../../src/screen/typing'
@@ -9,7 +9,7 @@ import type { ScreenState } from '../../src/state/screen'
 import { KeyButton } from '../../src/ui/key-row'
 import { Button, Screen } from '../../src/ui/parts'
 import { ScreenView, useScreen } from '../../src/ui/screen-view'
-import { Text, useColors } from '../../src/ui/theme'
+import { Text } from '../../src/ui/theme'
 import { SIZES } from '../../src/ui/tokens'
 import { useBlurOnHide, useKeyboardOpen } from '../../src/ui/use-keyboard'
 
@@ -52,8 +52,6 @@ export default function ComputerScreen() {
 /** Watches another computer's screen and controls it with fingers and the keyboard. */
 function Page({ host }: { host: string }) {
   const { lists } = useConnection()
-  const colors = useColors()
-  const insets = useSafeAreaInsets()
   const keyboard = useKeyboardOpen()
   const screen = useScreen(host)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
@@ -92,16 +90,7 @@ function Page({ host }: { host: string }) {
       title={name || t('screen.name')}
       subtitle={t('screen.name')}
       footer={
-        <View
-          style={{
-            backgroundColor: colors.raised,
-            borderTopWidth: 1,
-            borderTopColor: colors.lineSubtle,
-            paddingLeft: insets.left,
-            paddingRight: insets.right,
-            paddingBottom: keyboard ? 0 : insets.bottom,
-          }}
-        >
+        <RemoteFooter keyboard={keyboard}>
           {viewOnly && (
             <Text
               kind="support"
@@ -168,26 +157,13 @@ function Page({ host }: { host: string }) {
             importantForAccessibility="no-hide-descendants"
             style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
           />
-        </View>
+        </RemoteFooter>
       }
     >
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <ScreenView page={screen.page} />
         {state !== 'live' && (
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              left: 0,
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: SIZES['space.3'],
-              padding: SIZES['space.6'],
-              backgroundColor: 'rgba(0,0,0,0.62)',
-            }}
-          >
+          <RemoteCover>
             <Text accessibilityLiveRegion="polite" style={{ color: '#F2F2F0', textAlign: 'center' }}>
               {t(`screen.${state}`)}
             </Text>
@@ -197,7 +173,7 @@ function Page({ host }: { host: string }) {
               </Text>
             )}
             {REOPENABLE.has(state) && <Button label={t('screen.reopen')} onPress={screen.reopen} />}
-          </View>
+          </RemoteCover>
         )}
       </View>
     </Screen>

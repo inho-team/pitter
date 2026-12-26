@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import type { Connection, ConnectionTerminal } from '@pitter/protocol'
 import { useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
@@ -74,11 +75,17 @@ export function ConnectionsPanel({ store, onOpened, onMenu }: Props) {
       </div>
       <div className="cn-list">
         {ssh.loaded && !ssh.connections.length && (
-          <div className="cn-empty">
-            <strong>{t('ssh.empty')}</strong>
-            <span>{t('ssh.emptyHint')}</span>
-            <button onClick={() => store.editConnection({})}>{t('ssh.new')}</button>
-          </div>
+          <EmptyState
+            layout="stack"
+            title={t('ssh.empty')}
+            actions={
+              <button className="cn-create" onClick={() => store.editConnection({})}>
+                {t('ssh.new')}
+              </button>
+            }
+          >
+            {t('ssh.emptyHint')}
+          </EmptyState>
         )}
         {names.map((name) => (
           <div key={name} role="group" aria-label={name || t('ssh.noGroup')}>

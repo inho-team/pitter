@@ -13,7 +13,9 @@ import { GearIcon, PencilIcon, PlugIcon, WorkflowIcon } from '../theme/icons.js'
 import { IconButton } from './parts.js'
 import { BottomTabs, type MobileTab } from './SpacesScreen.js'
 import { MemberSheet, NewTeamSheet } from './TeamSheets.js'
-import { WorkflowScreen } from './WorkflowScreen.js'
+import { lazyPanel } from '../lazy-panel.js'
+
+const WorkflowScreen = lazyPanel(() => import('./WorkflowScreen.js').then((m) => m.WorkflowScreen))
 
 type Props = {
   store: PitterStore

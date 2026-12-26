@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type RefObject } from 'react'
 import { useNow } from '../settings/useNow.js'
@@ -226,7 +227,9 @@ export function RailPreview({
         aria-label={filtering ? t('agent.rail') : undefined}
       >
         {!active ? (
-          <div className="rail-empty">{t('agent.noPrompts')}</div>
+          <EmptyState layout="panel" className="rail-placeholder">
+            {t('agent.noPrompts')}
+          </EmptyState>
         ) : (
           <>
             <div className="rail-above" data-fade={start > 0}>

@@ -1,4 +1,4 @@
-import { Markdown } from './Markdown.js'
+import { Markdown } from './LazyMarkdown.js'
 import { useDeferredValue } from 'react'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { useI18n } from '../i18n/index.js'

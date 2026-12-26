@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import {
   NODE_KINDS,
   newNode,
@@ -91,7 +92,7 @@ export function WorkflowScreen(p: Props) {
       style={{
         position: 'absolute',
         inset: 0,
-        zIndex: 38,
+        zIndex: layers.overlay,
         background: 'var(--bg)',
         display: 'flex',
         flexDirection: 'column',
@@ -268,7 +269,7 @@ export function WorkflowScreen(p: Props) {
         </p>
       </div>
       {adding && (
-        <Sheet title={t('wf.pickKind')} onClose={() => setAdding(false)} zIndex={40}>
+        <Sheet title={t('wf.pickKind')} onClose={() => setAdding(false)} zIndex={layers.dialog}>
           <div style={{ display: 'flex', flexDirection: 'column', padding: '0 8px 16px' }}>
             {NODE_KINDS.filter((k) => k.runnable && k.group !== 'trigger').map((k) => (
               <button

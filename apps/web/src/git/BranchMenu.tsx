@@ -1,8 +1,9 @@
+import { layers } from '../theme/layers.js'
 import type { GitBranch } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import { useI18n } from '../i18n/index.js'
 
-/** Branch menu (section 4.4 ①): top 32 below the button, full width, z 25. `Check out branch` as the header, `+ New branch` at the end. */
+/** Branch menu (section 4.4 ①): top 32 below the button, full width. `Check out branch` as the header, `+ New branch` at the end. */
 export function BranchMenu(p: {
   branches: GitBranch[]
   ahead: number
@@ -34,7 +35,7 @@ export function BranchMenu(p: {
         top: 'calc(100% + 4px)',
         left: 0,
         right: 0,
-        zIndex: 25,
+        zIndex: layers.drawer,
         padding: 6,
         borderRadius: 10,
         background: 'var(--menu)',

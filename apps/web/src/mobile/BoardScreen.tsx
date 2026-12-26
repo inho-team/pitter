@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import {
   TICKET_STATUSES,
   sortTickets,
@@ -29,7 +30,7 @@ export function BoardScreen(p: {
       style={{
         position: 'absolute',
         inset: 0,
-        zIndex: 35,
+        zIndex: layers.overlay,
         background: 'var(--bg)',
         display: 'flex',
         flexDirection: 'column',

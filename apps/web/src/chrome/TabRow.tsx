@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { Pin } from 'lucide-react'
 import { useEffect, useState, useRef, useLayoutEffect, type ReactNode } from 'react'
 import type { AgentStatus, BrowserPage, Connection, Member } from '@pitter/protocol'
@@ -459,7 +460,7 @@ export function TabRow(props: Props) {
                 position: 'absolute',
                 top: 38,
                 right: 0,
-                zIndex: 20,
+                zIndex: layers.dropdown,
                 width: 260,
                 maxHeight: 'var(--menu-height, calc(100dvh - 90px))',
                 overflowY: 'auto',

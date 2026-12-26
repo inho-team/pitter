@@ -290,3 +290,17 @@ test('the terminal bell alerts only when turned on, and once per 5 seconds even 
   await t.a.onBell('h1-t', async () => Promise.reject(new Error('disconnected')))
   expect(t.sent[1]).toEqual({ kind: 'bell', tag: 'bell-h1-t' })
 })
+
+test('drops removed hosts and keeps only recent missing sessions without losing live baselines', () => {
+  const { a, sent } = setup()
+  a.onAgents(
+    'h1',
+    Array.from({ length: 520 }, (_, i) => ses(String(i), 'working')),
+  )
+  a.onAgents('h1', [ses('0', 'working')])
+  expect(a['sessions'].get('h1')?.size).toBe(513)
+  a.onAgents('h1', [ses('0', 'attention'), ses('1', 'attention')])
+  expect(sent).toHaveLength(1)
+  a.keepHosts([])
+  expect(a['sessions'].size).toBe(0)
+})

@@ -112,20 +112,7 @@
   font-size: 12px;
   color: var(--text3);
 }
-.cn-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 20px 12px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-.cn-empty strong {
-  color: var(--text);
-  font-weight: 600;
-}
-.kr .cn-empty button {
+.kr .cn-create {
   height: 34px;
   margin-top: 6px;
   border: 1px solid var(--line2);

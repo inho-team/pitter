@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { Recovery } from '../errors/recovery.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { shownPane, tabStatus, usePitter, worktreeOf, type PitterStore, type PaneTab } from '../api/store.js'
@@ -83,7 +84,7 @@ export function SessionScreen({ store, onBack, onNewTab, renderTab }: Props) {
                 position: 'absolute',
                 right: 8,
                 top: 56,
-                zIndex: 20,
+                zIndex: layers.dropdown,
                 padding: 6,
                 borderRadius: 10,
                 background: 'var(--menu)',

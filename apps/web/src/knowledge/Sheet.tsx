@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { DialogFrame, ghostBtn, primaryBtn } from '../team/DialogFrame.js'
 import { useI18n } from '../i18n/index.js'
@@ -13,7 +14,7 @@ export function Sheet(p: { title: string; onClose(): void; footer: ReactNode; ch
   }, [])
   return (
     <div ref={root} style={{ display: 'contents' }}>
-      <DialogFrame title={p.title} maxWidth={520} zIndex={42} onClose={p.onClose} footer={p.footer}>
+      <DialogFrame title={p.title} maxWidth={520} zIndex={layers.dialog} onClose={p.onClose} footer={p.footer}>
         <div className="kn-sheet">{p.children}</div>
       </DialogFrame>
     </div>
