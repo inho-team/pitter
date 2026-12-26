@@ -1,4 +1,4 @@
-import type { MailFailure } from '@pitter/protocol'
+import type { MailFailure } from '@pitter/protocol/mail'
 
 /** The request itself is wrong. */
 export class MailRefused extends Error {

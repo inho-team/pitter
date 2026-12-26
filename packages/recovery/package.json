@@ -1,0 +1,14 @@
+{
+  "name": "@pitter/recovery",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0"
+  }
+}

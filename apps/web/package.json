@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "smoke:e2e": "pnpm build && playwright test -c playwright.smoke.config.ts",
     "dev": "pnpm --filter @pitter/orca-client bundle && vite",
     "build": "pnpm --filter @pitter/orca-client bundle && vite build",
     "preview": "vite preview",
@@ -27,6 +28,7 @@
     "@lezer/highlight": "^1.2.5",
     "@pitter/orca-client": "workspace:*",
     "@pitter/protocol": "workspace:*",
+    "@pitter/recovery": "workspace:*",
     "@pitter/scene": "workspace:*",
     "@replit/codemirror-vim": "^6.4.0",
     "@tanstack/react-virtual": "3.14.34",

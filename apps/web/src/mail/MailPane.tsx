@@ -1,4 +1,4 @@
-import type { MailAccount } from '@pitter/protocol'
+import type { MailAccount } from '@pitter/protocol/mail'
 import { useEffect, useRef, useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -86,7 +86,7 @@ export function MailPane({ store, active }: { store: PitterStore; active: boolea
           </div>
           <div className="mail-main">
             {picked ? (
-              <Message client={client} id={picked} accounts={accounts} onClose={close} />
+              <Message key={picked} client={client} id={picked} accounts={accounts} onClose={close} />
             ) : (
               <p className="mail-empty">{t('mail.pick')}</p>
             )}

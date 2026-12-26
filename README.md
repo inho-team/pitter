@@ -215,7 +215,7 @@ Pitter에는 회사 서버가 없습니다. 모든 것이 사용자의 기기에
 
 ## 라이선스
 
-이 저장소에는 별도의 라이선스 파일(`LICENSE`)이 없습니다. 매매 엔진([engine/Cargo.toml](engine/Cargo.toml))은 `UNLICENSED`로 표시되어 있습니다. 외부에서 가져온 코드와 자산은 각 폴더의 `NOTICE.md`에 출처와 라이선스를 밝힙니다.
+별도 조건이 적용되는 경우를 제외하고 Pitter 자체 코드, 문서, 자산에 대한 모든 권리를 유보합니다. 소스 공개로 추가 사용 권한을 부여하지 않습니다. 자세한 내용은 [권리 유보 안내](RIGHTS.md)를 참고하세요. [매매 엔진](engine/Cargo.toml)은 `UNLICENSED` 표기를 유지하며, 제3자 코드와 자산에는 기존 라이선스와 고지가 적용됩니다.
 
 - [packages/orca-client/NOTICE.md](packages/orca-client/NOTICE.md) — Orca(MIT) 클라이언트 코드
 - [packages/daemon/NOTICE.md](packages/daemon/NOTICE.md) — Orca 터미널 호스트, ConPTY, t3code 참고
@@ -223,6 +223,7 @@ Pitter에는 회사 서버가 없습니다. 모든 것이 사용자의 기기에
 - [packages/cli/NOTICE.md](packages/cli/NOTICE.md) — pstack, oh-my-teams(MIT) 참고
 - [packages/design/NOTICE.md](packages/design/NOTICE.md) — oh-my-design(MIT) 참고
 - [apps/web/NOTICE.md](apps/web/NOTICE.md) — 엔진 로고(lobe-icons, MIT)
+- [spikes/b0-orca/NOTICE.md](spikes/b0-orca/NOTICE.md)와 [spikes/d0-daemon/NOTICE.md](spikes/d0-daemon/NOTICE.md)에서는 실험에 사용한 Orca 코드의 출처와 조건을 확인할 수 있습니다.
 
 ---
 
@@ -232,4 +233,7 @@ Pitter is a personal, local-first Agent Development Environment (ADE) that bring
 
 - Website: [pitter.iknow.run](https://pitter.iknow.run)
 - Downloads: [latest release](https://github.com/inho-team/pitter/releases/latest) (macOS Apple Silicon, Windows x64; iOS and Android coming soon)
-- Third-party notices: see `NOTICE.md` in each package — there is no top-level `LICENSE` file yet
+
+### License
+
+All rights reserved for original Pitter code, documentation, and assets unless separate terms apply. Publication grants no additional license. See the [rights notice](RIGHTS.md). The [trading engine](engine/Cargo.toml) remains marked `UNLICENSED`. Third-party materials retain their existing licenses and notices, listed in the [notice index](#라이선스).

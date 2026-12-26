@@ -1,4 +1,4 @@
-import type { MailAttachment } from '@pitter/protocol'
+import type { MailAttachment } from '@pitter/protocol/mail'
 import type { MessageStructureObject } from 'imapflow'
 
 export type TextPart = { part: string; html: boolean }

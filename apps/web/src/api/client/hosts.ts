@@ -1,0 +1,122 @@
+import { ApiFailure } from '../api-failure.js'
+import type { CliDevice, RemovalChanged, RemovedWorktree, Unlocked } from '@pitter/protocol'
+import type { PitterClient } from './types.js'
+import { type Transport } from './transport.js'
+
+export function hosts(
+  ctx: Transport,
+): Pick<
+  PitterClient,
+  | 'listHosts'
+  | 'tree'
+  | 'addHost'
+  | 'addLocalHost'
+  | 'removeHost'
+  | 'daemon'
+  | 'adminLock'
+  | 'unlock'
+  | 'cliDevices'
+  | 'computer'
+  | 'worktrees'
+> {
+  return {
+    listHosts: () => ctx.call('/api/v1/hosts'),
+    tree: (id) => ctx.call(`/api/v1/hosts/${encodeURIComponent(id)}/tree`),
+    addHost: (name, pairingCode) =>
+      ctx.admin('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name, pairingCode }) }),
+    addLocalHost: (name) => ctx.admin('/api/v1/hosts/local', { method: 'POST', body: JSON.stringify({ name }) }),
+    removeHost: async (id) => {
+      await ctx.admin(`/api/v1/hosts/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    },
+    daemon: {
+      link: async (id, code) => {
+        await ctx.admin(`/api/v1/hosts/${encodeURIComponent(id)}/daemon`, {
+          method: 'PUT',
+          body: JSON.stringify({ code }),
+        })
+      },
+      unlink: async (id) => {
+        await ctx.admin(`/api/v1/hosts/${encodeURIComponent(id)}/daemon`, { method: 'DELETE' })
+      },
+      update: async (id) => {
+        await ctx.admin(`/api/v1/hosts/${encodeURIComponent(id)}/daemon/update`, { method: 'POST' })
+      },
+      setScreen: async (id, enabled) => {
+        await ctx.admin(`/api/v1/hosts/${encodeURIComponent(id)}/daemon/screen`, {
+          method: 'PUT',
+          body: JSON.stringify({ enabled }),
+        })
+      },
+    },
+    adminLock: {
+      status: () => ctx.call('/api/v1/admin-lock'),
+      setPin: (pin) => ctx.call('/api/v1/admin-lock/pin', { method: 'PUT', body: JSON.stringify({ pin }) }),
+      clearPin: () => ctx.call('/api/v1/admin-lock/pin', { method: 'DELETE' }),
+      reset: (id) => ctx.call(`/api/v1/admin-lock/devices/${encodeURIComponent(id)}/reset`, { method: 'POST' }),
+    },
+    unlock: {
+      gate: ctx.gate,
+      status: () => ctx.call('/api/v1/unlock'),
+      pin: async (pin) => {
+        ctx.gate.save(
+          (await ctx.call<Unlocked>('/api/v1/unlock/pin', { method: 'POST', body: JSON.stringify({ pin }) })).token,
+        )
+      },
+      passkeyOptions: (kind) =>
+        kind === 'get'
+          ? ctx.call('/api/v1/unlock/passkey/options', { method: 'POST' })
+          : ctx.admin('/api/v1/unlock/passkey/register/options', { method: 'POST' }, { quiet: true }),
+      passkey: async (a) => {
+        ctx.gate.save(
+          (await ctx.call<Unlocked>('/api/v1/unlock/passkey', { method: 'POST', body: JSON.stringify(a) })).token,
+        )
+      },
+      registerPasskey: async (c) => {
+        // The unlock dialog is open, so it does not ask again.
+        await ctx.admin('/api/v1/unlock/passkey/register', { method: 'POST', body: JSON.stringify(c) }, { quiet: true })
+      },
+    },
+    cliDevices: {
+      list: async (o) => (await ctx.admin<{ devices: CliDevice[] }>('/api/v1/cli-devices', {}, o)).devices,
+      install: (id) => ctx.admin(`${ctx.host(id)}/cli`, { method: 'POST' }),
+      setEverywhere: async (id, everywhere) => {
+        await ctx.admin(`${ctx.host(id)}/cli`, { method: 'PATCH', body: JSON.stringify({ everywhere }) })
+      },
+      revoke: async (id) => {
+        await ctx.admin(`${ctx.host(id)}/cli`, { method: 'DELETE' })
+      },
+    },
+    computer: {
+      answer: (id, allow) =>
+        ctx.call(`/api/v1/computer/asks/${encodeURIComponent(id)}/answer`, {
+          method: 'POST',
+          body: JSON.stringify({ allow }),
+        }),
+      permit: (id) => ctx.call(`/api/v1/computer/uses/${encodeURIComponent(id)}/permit`, { method: 'POST' }),
+      stop: ({ hostId, sessionId }) =>
+        ctx.call('/api/v1/computer/stop', { method: 'POST', body: JSON.stringify({ hostId, sessionId }) }),
+      status: (id) => ctx.admin(`${ctx.host(id)}/computer`),
+      enable: (id, code) =>
+        ctx.admin(`${ctx.host(id)}/computer`, {
+          method: 'POST',
+          body: JSON.stringify(code === undefined ? {} : { code }),
+        }),
+      disable: (id) => ctx.admin(`${ctx.host(id)}/computer`, { method: 'DELETE' }),
+    },
+    worktrees: {
+      pin: (id, worktree, pinned) =>
+        ctx.admin(`${ctx.host(id)}/worktrees/pin`, { method: 'POST', body: JSON.stringify({ worktree, pinned }) }),
+      refs: (id, repo, query) => ctx.call(`${ctx.host(id)}/worktrees/refs?${ctx.q({ repo, query })}`),
+      create: (id, w) => ctx.call(`${ctx.host(id)}/worktrees`, { method: 'POST', body: JSON.stringify(w) }),
+      merged: (id) => ctx.call(`${ctx.host(id)}/worktrees/merged`),
+      checkRemoval: (id, worktree) => ctx.call(`${ctx.host(id)}/worktrees/removal?${ctx.q({ worktree })}`),
+      remove: (id, w) =>
+        ctx
+          .admin<RemovedWorktree>(`${ctx.host(id)}/worktrees/remove`, { method: 'POST', body: JSON.stringify(w) })
+          .catch((e: unknown) => {
+            if (!(e instanceof ApiFailure && 'check' in e.error)) throw e
+            return { state: 'changed' as const, check: (e.error as RemovalChanged).check }
+          }),
+    },
+  }
+}

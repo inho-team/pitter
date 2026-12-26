@@ -1,3 +1,4 @@
+import { Recovery } from '../errors/recovery.js'
 import { preferred } from '../device/opening.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import type { WhoAmI } from '@pitter/protocol'
@@ -125,62 +126,55 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
       }}
     >
       {/* 하단 탭·시트·설정(absolute)은 이 안쪽 칸을 기준으로 놓여 안전 영역 밖으로 나가지 않는다. */}
-      <div
-        style={{
-          position: 'relative',
-          flex: 1,
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-        }}
-      >
-        {inSession ? (
-          <SessionScreen store={store} onBack={goHome} onNewTab={openSheet} renderTab={renderTab} />
-        ) : screen === 'changes' ? (
-          <ChangesScreen
-            store={store}
-            readOnly={who?.kind === 'device'}
-            onBack={goHome}
-            onOpened={() => setScreen('session')}
-            onAll={() => setScreen('git')}
-          />
-        ) : screen === 'files' || screen === 'git' ? (
-          <PanelScreen
-            store={store}
-            kind={screen}
-            readOnly={who?.kind === 'device'}
-            onBack={screen === 'git' ? () => setScreen('changes') : goHome}
-            onOpened={() => setScreen('session')}
-          />
-        ) : screen === 'tickets' || (screen === 'session' && home === 'tickets') ? (
-          <TicketsScreen
-            store={store}
-            onOpen={() => setScreen('session')}
-            onSettings={() => setSettings('main')}
-            onTab={goTab}
-          />
-        ) : screen === 'teams' || (screen === 'session' && home === 'teams') ? (
-          <TeamsScreen
-            store={store}
-            onOpen={() => setScreen('session')}
-            onSettings={() => setSettings('main')}
-            onTab={goTab}
-          />
-        ) : (
-          <SpacesScreen
-            store={store}
-            onOpen={() => setScreen('session')}
-            onNewTab={setSheetFor}
-            onNewWorktree={setNewIn}
-            onRemoveWorktree={setRemoving}
-            onSettings={() => setSettings('main')}
-            gitChanges={git.status?.changes.length ?? 0}
-            onGit={() => setScreen('changes')}
-            onFiles={() => setScreen('files')}
-            onTab={goTab}
-          />
-        )}
+      <div style={screenLayout}>
+        <Recovery area="screen" key={screen}>
+          {inSession ? (
+            <SessionScreen store={store} onBack={goHome} onNewTab={openSheet} renderTab={renderTab} />
+          ) : screen === 'changes' ? (
+            <ChangesScreen
+              store={store}
+              readOnly={who?.kind === 'device'}
+              onBack={goHome}
+              onOpened={() => setScreen('session')}
+              onAll={() => setScreen('git')}
+            />
+          ) : screen === 'files' || screen === 'git' ? (
+            <PanelScreen
+              store={store}
+              kind={screen}
+              readOnly={who?.kind === 'device'}
+              onBack={screen === 'git' ? () => setScreen('changes') : goHome}
+              onOpened={() => setScreen('session')}
+            />
+          ) : screen === 'tickets' || (screen === 'session' && home === 'tickets') ? (
+            <TicketsScreen
+              store={store}
+              onOpen={() => setScreen('session')}
+              onSettings={() => setSettings('main')}
+              onTab={goTab}
+            />
+          ) : screen === 'teams' || (screen === 'session' && home === 'teams') ? (
+            <TeamsScreen
+              store={store}
+              onOpen={() => setScreen('session')}
+              onSettings={() => setSettings('main')}
+              onTab={goTab}
+            />
+          ) : (
+            <SpacesScreen
+              store={store}
+              onOpen={() => setScreen('session')}
+              onNewTab={setSheetFor}
+              onNewWorktree={setNewIn}
+              onRemoveWorktree={setRemoving}
+              onSettings={() => setSettings('main')}
+              gitChanges={git.status?.changes.length ?? 0}
+              onGit={() => setScreen('changes')}
+              onFiles={() => setScreen('files')}
+              onTab={goTab}
+            />
+          )}
+        </Recovery>
         {sheetFor && (
           <NewTabSheet
             available={available[sheetFor.hostId] ?? []}
@@ -256,3 +250,12 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
     </div>
   )
 }
+
+const screenLayout = {
+  position: 'relative',
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'hidden',
+} as const

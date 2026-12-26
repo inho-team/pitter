@@ -1,4 +1,13 @@
 const ko = {
+  'errors.root': '화면을 표시할 수 없어요.',
+  'errors.panel': '이 패널을 표시할 수 없어요.',
+  'errors.reload': '다시 불러오기',
+  'errors.retry': '이 패널 다시 시도',
+  'errors.view': '오류 기록 보기',
+  'errors.clear': '지우기',
+  'errors.copy': '복사',
+  'errors.download': '다운로드',
+  'errors.failed': '작업을 완료하지 못했어요.',
   'tab.spaces': '스페이스',
   'tab.computers': '컴퓨터',
   'tab.tickets': '티켓',
@@ -1658,6 +1667,15 @@ const ko = {
 export type TextKey = keyof typeof ko
 
 const en: Record<TextKey, string> = {
+  'errors.root': 'Could not display this screen.',
+  'errors.panel': 'Could not display this panel.',
+  'errors.reload': 'Reload',
+  'errors.retry': 'Retry this panel',
+  'errors.view': 'View error log',
+  'errors.clear': 'Clear',
+  'errors.copy': 'Copy',
+  'errors.download': 'Download',
+  'errors.failed': 'Could not complete the action.',
   'tab.spaces': 'Spaces',
   'tab.computers': 'Computers',
   'tab.tickets': 'Tickets',
