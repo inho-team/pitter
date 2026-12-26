@@ -1,4 +1,5 @@
 import { emptyChannels, applyChannelAction } from '@pitter/protocol'
+import { mockPersonal } from '../src/api/mock-personal.js'
 import { mockSchedule, mockCalendar } from '../src/api/mock-schedule.js'
 import { createMockBotTools } from '../src/api/mock-bot-tools.js'
 import { createMockConnections } from '../src/api/mock-connections.js'
@@ -217,7 +218,10 @@ export function fakeClient(
   const teamCalls: string[] = []
   const teams: TeamsSnapshot = { teams: [], members: [] }
   let nextId = 0
-  const snap = (): TeamsSnapshot => ({ teams: [...teams.teams], members: [...teams.members] })
+  const snap = (call?: string): TeamsSnapshot => {
+    if (call) teamCalls.push(call)
+    return { teams: [...teams.teams], members: [...teams.members] }
+  }
   const ticketCalls: string[] = []
   const workflowCalls: string[] = []
   const workflows: WorkflowsSnapshot = { workflows: [], runs: [] }
@@ -766,6 +770,7 @@ export function fakeClient(
     },
     teams: {
       list: async () => snap(),
+      personal: mockPersonal(),
       createTeam: async (input) => {
         teamCalls.push(`createTeam:${JSON.stringify(input)}`)
         teams.teams.push({
@@ -818,14 +823,8 @@ export function fakeClient(
         )
         return snap()
       },
-      patchAssistant: async (p) => {
-        teamCalls.push(`patchAssistant:${JSON.stringify(p)}`)
-        return snap()
-      },
-      renewAssistant: async () => {
-        teamCalls.push('renewAssistant')
-        return snap()
-      },
+      patchAssistant: async (p) => snap(`patchAssistant:${JSON.stringify(p)}`),
+      renewAssistant: async () => snap('renewAssistant'),
       deleteMember: async (id) => {
         teamCalls.push(`deleteMember:${id}`)
         teams.members = teams.members.filter((m) => m.id !== id)

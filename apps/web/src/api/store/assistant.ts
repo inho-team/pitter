@@ -25,6 +25,16 @@ export function assistantActions(ctx: StoreContext) {
       })
       return true
     },
+    draftAssistant: (text: string) => {
+      const draft = text.trim()
+      if (!draft || ctx.state.disconnected || !ctx.actions().openAssistant()) return false
+      const tab = ctx.agentTab(ctx.state.activeTabId ?? '')
+      if (!tab?.assistant || tab.pendingText !== undefined) return false
+      const prior = ctx.agentQuotes.get(tab.id)?.quote
+      ctx.agentQuotes.set(tab.id, { tab, quote: prior ? prior + '\n' + draft : draft })
+      ctx.patchTab(tab.id, {})
+      return true
+    },
     launchAgent: async (
       ref: WorktreeRef,
       agent: string,

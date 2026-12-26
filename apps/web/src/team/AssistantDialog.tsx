@@ -5,6 +5,7 @@ import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import type { ProfileSource } from './BotProfile.js'
 import { fieldLabel } from './DialogFrame.js'
+import { AssistantPersonal } from './AssistantPersonal.js'
 import { MemberDialog } from './MemberDialog.js'
 
 /** 비서 설정. Bot 설정과 같은 창에 새 대화, 바탕 지시문, 앞 대화를 더한다. */
@@ -49,6 +50,7 @@ export function AssistantDialog(p: {
         ),
         fields: (
           <>
+            <AssistantPersonal store={store} />
             <details style={{ fontSize: 12.5, color: 'var(--text4)' }}>
               <summary style={{ ...fieldLabel, cursor: 'pointer' }}>{t('assistant.rules')}</summary>
               <p style={{ margin: '8px 0 0', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'keep-all' }}>

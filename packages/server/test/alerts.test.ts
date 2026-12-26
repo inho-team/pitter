@@ -1,4 +1,5 @@
 import {
+  appAlertText,
   alertText,
   DEFAULT_SETTINGS,
   type AgentSummary,
@@ -303,4 +304,13 @@ test('drops removed hosts and keeps only recent missing sessions without losing 
   expect(sent).toHaveLength(1)
   a.keepHosts([])
   expect(a['sessions'].size).toBe(0)
+})
+
+test('assistant alerts use the mock push and desktop paths without leaking event details to the lock screen', () => {
+  const { a, sent, desktop } = setup()
+  a.onNotice('09:30', 'upcoming')
+  expect(sent).toHaveLength(1)
+  expect(desktop[0]?.body).toContain('09:30')
+  expect(alertText('ko', sent[0]!).body).toContain('일정')
+  expect(appAlertText('en', sent[0]!).body).not.toContain('09:30')
 })

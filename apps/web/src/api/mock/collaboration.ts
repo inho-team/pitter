@@ -1,3 +1,4 @@
+import { mockPersonal } from '../mock-personal.js'
 import { applyChannelAction, DEFAULT_ASSISTANT } from '@pitter/protocol'
 import { createMockBotTools } from '../mock-bot-tools.js'
 import { type PitterClient } from '../client.js'
@@ -133,6 +134,7 @@ export function collaborationApi(ctx: MockContext): Pick<PitterClient, 'botTools
         const others = ctx.teams.members.filter((m) => m.id !== picked.id)
         return (ctx.teams = { ...ctx.teams, members: [...others, picked], assistantBot: picked })
       },
+      personal: mockPersonal(),
       renewAssistant: async () => {
         const { assistant, assistantPast = [], ...rest } = ctx.teams
         return (ctx.teams = assistant ? { ...rest, assistantPast: [assistant, ...assistantPast] } : ctx.teams)

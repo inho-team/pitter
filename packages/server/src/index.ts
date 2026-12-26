@@ -413,7 +413,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     remind(
       store,
       new Date(),
-      (text) => alerter.onNotice(text),
+      (text, kind) => alerter.onNotice(text, kind),
       (item) =>
         item.memberId
           ? runner.startCalendarAgent({ ...item, id: item.id!, memberId: item.memberId })

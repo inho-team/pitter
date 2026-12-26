@@ -2,6 +2,8 @@ import type { SceneSource } from '@pitter/scene'
 import type { ChannelAction, ChannelSnapshot } from '@pitter/protocol'
 import type { BotToolsClient } from '../../chrome/BotTools.js'
 import type {
+  PersonalState,
+  PersonalChange,
   CalendarClient,
   ScheduleChange,
   ScheduleSnapshot,
@@ -67,6 +69,7 @@ export interface ServicesClient {
     patchMember(id: string, patch: MemberPatch): Promise<TeamsSnapshot>
     deleteMember(id: string): Promise<TeamsSnapshot>
     patchAssistant(patch: AssistantPatch): Promise<TeamsSnapshot>
+    personal(change?: PersonalChange): Promise<PersonalState>
     renewAssistant(): Promise<TeamsSnapshot>
   }
   calendar: CalendarClient

@@ -138,6 +138,10 @@ function calling(
   })
 }
 
+function requireAssistantApproval(mode: string | undefined) {
+  if (mode && mode !== 'ask') throw new Error('The assistant requires approval mode.')
+}
+
 async function startAgent(
   opts: AgentWsOptions,
   viewer: Viewer,
@@ -161,12 +165,15 @@ async function startAgent(
     case 'agent.assistant': {
       if (!opts.hosts.summaries().some((h) => h.id === a.hostId && h.isLocal && h.state === 'connected'))
         throw new Error('The assistant can only be started on the connected local device.')
+      requireAssistantApproval(a.permissionMode)
       const main = await opts.teams.assistant.start(async (name) => {
         const worktreeId = await opts.deps.assistantWorktree(conn, name)
         const first = {
           worktreeId,
-          ...opts.teams.assistant.first(calling(opts, a.text)),
-          ...(a.permissionMode ? { permissionMode: a.permissionMode } : {}),
+          ...opts.teams.assistant.first(calling(opts, a.text), a.text),
+          ...(agentPermissionModes(opts.teams.assistant.bot.engine, capabilities).includes('ask')
+            ? { permissionMode: 'ask' as const }
+            : {}),
         }
         const { sessionId, fence } = await startSession(opts.deps, target, first, opts.files.take(a.files))
         opts.agents.setFence(a.hostId, sessionId, fence)
@@ -290,6 +297,8 @@ async function configureAgent(
       return
     }
     case 'agent.setOption':
+      if (a.key === 'permissionMode' && opts.teams.assistant.matches(a.hostId, a.sessionId))
+        requireAssistantApproval(a.value)
       await opts.deps.setAgentOption(conn, a.sessionId, opts.agents.state(a.hostId, a.sessionId).fence, a.key, a.value)
       if (a.key !== 'permissionMode' && opts.watcher.find(a.hostId, a.sessionId)?.agent === 'codex')
         rememberChoice(
@@ -330,6 +339,13 @@ export async function handleAgent(opts: AgentWsOptions, viewer: Viewer, m: Clien
   }
 }
 
+function userMessage(opts: AgentWsOptions, a: { hostId: string; sessionId: string; text: string }) {
+  const text = calling(opts, a.text, opts.watcher.find(a.hostId, a.sessionId), a)
+  if (!opts.teams.assistant.matches(a.hostId, a.sessionId) || a.text.trimStart().startsWith('/')) return text
+  const context = opts.teams.assistant.personal.context(a.text)
+  return context ? context + '[Pitter 사용자 요청]\n' + text : text
+}
+
 async function controlAgent(
   opts: AgentWsOptions,
   viewer: Viewer,
@@ -366,7 +382,7 @@ async function controlAgent(
           opts.agents,
           target,
           a.sessionId,
-          calling(opts, a.text, opts.watcher.find(a.hostId, a.sessionId), a),
+          userMessage(opts, a),
           opts.files.take(a.files),
           !a.immediate,
         ),
@@ -409,7 +425,7 @@ async function controlAgent(
         a.hostId,
         a.sessionId,
         a.action.op === 'edit'
-          ? { ...a.action, text: calling(opts, a.action.text, opts.watcher.find(a.hostId, a.sessionId), a) }
+          ? { ...a.action, text: userMessage(opts, { hostId: a.hostId, sessionId: a.sessionId, text: a.action.text }) }
           : a.action,
       )
       send({ v: 1, type: 'agent.done', reqId: a.reqId })

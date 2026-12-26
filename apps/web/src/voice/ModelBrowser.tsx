@@ -33,8 +33,7 @@ export function ModelBrowser({
   remove: (model: SpeechModel) => void
 }) {
   const { t, lang } = useI18n()
-  const selected = setup.models.find((m) => m.id === setup.modelId)
-  const [source, choose] = useState(selected?.where ?? 'device')
+  const [source, choose] = useState<SpeechModel['where']>('device')
   const [language, compare] = useState<string>(lang)
   const names = new Intl.DisplayNames([lang], { type: 'language' })
   const languages = comparisonLanguages

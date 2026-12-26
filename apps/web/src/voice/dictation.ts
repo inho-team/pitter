@@ -30,6 +30,7 @@ export type Dictation = {
 export async function dictate(o: {
   speech: PitterClient['speech']
   hostId: string
+  modelId?: string
   worktreeId?: string | undefined
   signal?: AbortSignal
   silence?: number | null
@@ -102,7 +103,11 @@ export async function dictate(o: {
   o.signal?.addEventListener('abort', abort, { once: true })
   try {
     o.signal?.throwIfAborted()
-    await speech.start(hostId, { id, ...(o.worktreeId ? { worktreeId: o.worktreeId } : {}) })
+    await speech.start(hostId, {
+      id,
+      ...(o.modelId ? { modelId: o.modelId } : {}),
+      ...(o.worktreeId ? { worktreeId: o.worktreeId } : {}),
+    })
     if (over) {
       void speech.cancel(hostId, id).catch(() => undefined)
       o.signal?.throwIfAborted()

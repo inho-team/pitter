@@ -171,8 +171,8 @@ export class Alerter extends EventEmitter {
     return last !== undefined && this.o.now() - last < (kind === 'bell' ? BELL_MS : REPEAT_MS)
   }
 
-  onNotice(text: string): void {
-    this.fire({ kind: 'phone', detail: text, tag: `notice-${++this.notices}` })
+  onNotice(text: string, assistant?: 'digest' | 'upcoming'): void {
+    this.fire({ kind: 'phone', ...(assistant ? { assistant } : {}), detail: text, tag: `notice-${++this.notices}` })
   }
 
   /** Once when (device, engine, window) reaches 80% or more. After it drops, it can alert again. */

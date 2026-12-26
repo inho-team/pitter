@@ -65,7 +65,9 @@ export type SpeechSetup = {
 
 const DictationId = z.string().uuid()
 export const SpeechModelPick = z.object({ modelId: z.string().min(1).max(200) }).strict()
-export const DictationStart = z.object({ id: DictationId, worktreeId: z.string().optional() }).strict()
+export const DictationStart = z
+  .object({ id: DictationId, modelId: SpeechModelPick.shape.modelId.optional(), worktreeId: z.string().optional() })
+  .strict()
 export const DictationHandle = z.object({ id: DictationId }).strict()
 /** 16kHz mono PCM16LE. Up to 5 seconds (160,000 bytes) at once. */
 export const DICTATION_RATE = 16_000

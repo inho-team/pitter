@@ -148,7 +148,7 @@ export interface FilesClient {
     /** Turns on dictation in the device's orca and uses this model. */
     use(hostId: string, modelId: string, lang: 'ko' | 'en'): Promise<SpeechSetup>
     download(hostId: string, modelId: string): Promise<void>
-    start(hostId: string, a: { id: string; worktreeId?: string }): Promise<void>
+    start(hostId: string, a: { id: string; modelId?: string; worktreeId?: string }): Promise<void>
     chunk(hostId: string, a: { id: string; seq: number; audio: string }): Promise<DictationHeard>
     finish(hostId: string, id: string): Promise<{ text: string }>
     cancel(hostId: string, id: string): Promise<void>

@@ -79,10 +79,12 @@ static napi_value start(napi_env env, napi_callback_info info) {
   return result;
 }
 
+extern void addVoice(napi_env env, napi_value exports);
 void exportComputerStop(napi_env env, napi_value exports);
 
 static napi_value initialize(napi_env env, napi_value exports) {
   exportComputerStop(env, exports);
+  addVoice(env, exports);
   napi_value function;
   napi_create_function(env, "start", NAPI_AUTO_LENGTH, start, NULL, &function);
   napi_set_named_property(env, exports, "start", function);

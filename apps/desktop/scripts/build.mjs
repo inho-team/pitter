@@ -24,6 +24,7 @@ const banner = {
 }
 await build({ ...common, entryPoints: ['src/entry.ts'], outfile: 'out/main.mjs', format: 'esm', banner })
 await build({ ...common, entryPoints: ['src/preload.ts'], outfile: 'out/preload.cjs', format: 'cjs' })
+await build({ ...common, entryPoints: ['src/voice-preload.ts'], outfile: 'out/voice-preload.cjs', format: 'cjs' })
 await build({ ...common, entryPoints: ['src/browser-preload.ts'], outfile: 'out/browser-preload.cjs', format: 'cjs' })
 await build({ ...common, entryPoints: ['src/passkey-preload.ts'], outfile: 'out/passkey-preload.cjs', format: 'cjs' })
 // Chrome extensions (original orca code). Read only when extensions are on.
@@ -48,13 +49,14 @@ for (const f of ['install.sh', 'install.ps1']) cpSync(`${cli}/install/${f}`, `ou
 if (process.platform === 'darwin') {
   mkdirSync('out/native', { recursive: true })
   const flags =
-    '-bundle -undefined dynamic_lookup -fobjc-arc -Os -mmacosx-version-min=11.0 -framework AppKit -framework Carbon'
+    '-bundle -undefined dynamic_lookup -fobjc-arc -Os -mmacosx-version-min=11.0 -framework AppKit -framework Carbon -framework ApplicationServices'
   const defines = '-DNAPI_VERSION=8 -DNODE_GYP_MODULE_NAME=pitter_trackpad'
   const files = [
     '-I',
     headers.include_dir,
     'native/trackpad.m',
     'native/computer-stop.m',
+    'native/voice.m',
     '-o',
     'out/native/trackpad.node',
   ]

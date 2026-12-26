@@ -5,7 +5,8 @@ import { PendingPrompts } from './PendingPrompts.js'
 import { TurnActivity } from './ChatProgress.js'
 import { ToolOutputContext } from './ToolLines.js'
 import { Transcript } from './Transcript.js'
-import { visibleRequest } from '@pitter/protocol'
+import { handleMemory } from './assistant-entry.js'
+import { memoryCommand, visibleRequest } from '@pitter/protocol'
 import { ChatComputer } from '../computer/ChatComputer.js'
 import { AgentItems } from './AgentItems.js'
 import { assistantName } from './Assistant.js'
@@ -325,6 +326,12 @@ function Input(data: PaneModel) {
           ? { onSendHead: () => queueControls.current?.sendHead() }
           : {})}
         onSend={(text, files, queue) => {
+          const command = tab.assistant && memoryCommand(text)
+          if (command && files.length) {
+            store.notify(data.t('assistant.noFiles'))
+            return false
+          }
+          if (command) return handleMemory(store, command, data.t)
           if (settings.nativeChatScrollToLatestOnSend) stick.follow()
           return store.sendAgent(tab.id, text, files, queue)
         }}

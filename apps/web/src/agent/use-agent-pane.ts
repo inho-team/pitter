@@ -212,7 +212,7 @@ function useControls(data: ReturnType<typeof useSession>) {
       try {
         const o = await store.agentOptions(tabId)
         if (!live) return
-        setModes(o.permissionModes)
+        setModes(tab.assistant ? o.permissionModes.filter((m) => m === 'ask') : o.permissionModes)
         if (menuOpen && !sessionId && worktreeId && !o.models.length && attempt < 2) {
           timer = setTimeout(() => void load(attempt + 1), attempt === 0 ? 750 : 2000)
           return
@@ -231,7 +231,7 @@ function useControls(data: ReturnType<typeof useSession>) {
       live = false
       clearTimeout(timer)
     }
-  }, [store, tabId, sessionId, worktreeId, menuOpen, offline, setCurrent, setModes, setModels])
+  }, [store, tab.assistant, tabId, sessionId, worktreeId, menuOpen, offline, setCurrent, setModes, setModels])
 
   const readTool = useCallback(
     async (itemId: string, revision: number) =>

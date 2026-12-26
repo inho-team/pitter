@@ -170,7 +170,7 @@ function optionActions(ctx: StoreContext) {
     /** 권한을 바꾼다. 열린 채팅이면 기기가 받아들인 뒤에만 true다. 화면이 실제보다 좁은 권한을 보이면 안 된다. */
     setPermission: async (tabId: string, mode: PermissionMode): Promise<boolean> => {
       const tab = ctx.agentTab(tabId)
-      if (!tab) return false
+      if (!tab || (tab.assistant && mode !== 'ask')) return false
       if (!tab.sessionId) {
         ctx.patchTab(tabId, { permissionMode: mode })
         return true
