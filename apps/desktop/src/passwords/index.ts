@@ -5,13 +5,13 @@ import {
   type PasswordFail,
   type PasswordMerge,
   type PasswordOffer,
-  type PasswordPrefs,
   type PasswordReply,
   type PasswordRow,
 } from '@pitter/protocol'
 import { clipboard, type BrowserWindow, type WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeJsonAtomic } from '../atomic-json.js'
+import { loadPasswordPrefs } from './prefs.js'
 import type { Cipher } from '../login-store.js'
 import { parseCsv } from './csv.js'
 import { createList, type ListGroup } from './list.js'
@@ -63,13 +63,7 @@ export function createPasswords(o: {
   const list = createList()
   const say = (ko: string, en: string) => (o.ko() ? ko : en)
 
-  let prefs: PasswordPrefs = { offer: true, confirmFill: false }
-  try {
-    const saved = JSON.parse(readFileSync(o.prefsFile, 'utf8')) as Partial<PasswordPrefs>
-    prefs = { offer: saved.offer !== false, confirmFill: saved.confirmFill === true }
-  } catch {
-    // Never changed yet.
-  }
+  let prefs = loadPasswordPrefs(o.prefsFile, o.ko)
 
   // ── Asking to save ──
   const offers = new Map<string, Offered>()
@@ -258,11 +252,12 @@ export function createPasswords(o: {
     }, CLIPBOARD_MS).unref()
   }
   const setPrefs = async (a: Extract<PasswordAct, { do: 'prefs' }>) => {
-    const next = { offer: a.offer ?? prefs.offer, confirmFill: a.confirmFill ?? prefs.confirmFill }
     // Only the owner can turn off asking before filling.
-    if (prefs.confirmFill && !next.confirmFill) await confirm('비밀번호 설정을 바꾸려고 해요', 'change this setting')
+    if (prefs.confirmFill && a.confirmFill === false)
+      await confirm('비밀번호 설정을 바꾸려고 해요', 'change this setting')
+    const next = { offer: a.offer ?? prefs.offer, confirmFill: a.confirmFill ?? prefs.confirmFill }
+    writeJsonAtomic(o.prefsFile, next)
     prefs = next
-    writeFileSync(o.prefsFile, JSON.stringify(prefs), { mode: 0o600 })
   }
   const originOf = (site: string): string => {
     const origin = webOrigin(site.includes('://') ? site : `https://${site}`)

@@ -2,11 +2,11 @@ import { hosts } from './hosts.js'
 import { devices } from './devices.js'
 import { settings } from './settings.js'
 import { repositories } from './repositories.js'
-import { migrate } from './migrations.js'
+import { migrate, migrationVersion } from './migrations.js'
 import { transactions } from './transactions.js'
-import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, openSync, renameSync } from 'node:fs'
+import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, openSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { backupDatabase, checkedDatabase, checkQuarantine } from './recovery.js'
 import type { Store } from './types.js'
 
 export type { Store, StoredHost } from './types.js'
@@ -14,7 +14,11 @@ export type { Store, StoredHost } from './types.js'
 /** Copies the DB from when the name was krill to the new name. If there is an unfinished journal it must move too, so SQLite can roll it back. */
 function adopt(old: string, file: string): void {
   if (existsSync(file) || !existsSync(old)) return
-  for (const tail of ['-journal', '-wal']) if (existsSync(old + tail)) copyFileSync(old + tail, file + tail)
+  // SQLite rebuilds the shared-memory index from the WAL. Remove stale tails from interrupted copies.
+  for (const tail of ['-journal', '-wal', '-shm']) {
+    rmSync(file + tail, { force: true })
+    if (tail !== '-shm' && existsSync(old + tail)) copyFileSync(old + tail, file + tail)
+  }
   // The main file is renamed into place last. If it stops midway, the next run copies everything again from the start.
   copyFileSync(old, `${file}.next`)
   renameSync(`${file}.next`, file)
@@ -25,16 +29,19 @@ export function openStore(dataDir: string): Store {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 })
   chmodSync(dataDir, 0o700)
   const file = join(dataDir, 'pitter.db')
+  if (!existsSync(file)) checkQuarantine(dataDir)
   adopt(join(dataDir, 'krill.db'), file)
-  if (!existsSync(file)) closeSync(openSync(file, 'w', 0o600))
+  if (!existsSync(file)) closeSync(openSync(file, 'wx', 0o600))
   chmodSync(file, 0o600)
-  const db = new DatabaseSync(file)
+  const db = checkedDatabase(file)
   const tx = transactions(db)
   try {
-    // Overwrites deleted rows. Otherwise a removed password or address stays readable in free pages.
-    db.exec('PRAGMA secure_delete = ON')
+    const version = migrationVersion(db)
+    if (version !== undefined && (version !== 0 || db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get())) {
+      backupDatabase(db, file, version)
+    }
     tx.transaction(() => {
-      migrate(db)
+      migrate(db, version)
     })
     const tables = repositories(db)
     return {

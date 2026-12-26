@@ -15,7 +15,11 @@ const source = z.strictObject({
 export const VisibilityFields = z.strictObject({
   sources: z.array(source).max(32),
   builtIn: z.partialRecord(z.enum(['claude', 'gsd']), mode),
-  custom: z.record(sourceId, mode).refine((v) => Object.keys(v).length <= 32),
+  // Check the raw rule before Zod strips the __proto__ key.
+  custom: z
+    .unknown()
+    .refine((v) => !v || typeof v !== 'object' || !Object.hasOwn(v, '__proto__'))
+    .pipe(z.record(sourceId, mode).refine((v) => Object.keys(v).length <= 32)),
 })
 export type VisibilityFields = z.infer<typeof VisibilityFields>
 export const VisibilityQuery = z.strictObject({ id: z.string().min(1).max(512).optional() })

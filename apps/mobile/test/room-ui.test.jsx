@@ -1,0 +1,138 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { beforeEach, test, expect, vi } from 'vitest'
+import { emptyChannels } from '@pitter/protocol'
+import { advance, button, click, content, input, pending, render, router, type } from './native'
+import { connection, data } from './chat-native'
+import { members, teams } from './fixture'
+import { SETTLE_MS } from '../src/state/press'
+import { RequestFailed } from '../src/connection/api'
+
+vi.mock('../src/ui/icons', () => ({ Icon: () => null }))
+vi.mock('../src/ui/place-picker', () => ({ PlacePicker: () => null }))
+vi.mock('../src/ui/visual', () => ({ Visual: () => null }))
+vi.mock('../src/ui/workflow', () => ({ runHref: vi.fn() }))
+const post = vi.fn()
+const room = { id: 'r', name: 'Release', leadId: 'seoha', participants: [{ memberId: 'seoha' }, { memberId: 'taeo' }] }
+const root = {
+  roomId: 'r',
+  threadId: 'first',
+  id: 'first',
+  author: null,
+  targets: ['taeo'],
+  text: '@태오 check',
+  at: 1,
+}
+let RoomList, RoomComposer
+beforeEach(async () => {
+  ;({ RoomList } = await import('../src/ui/room'))
+  ;({ RoomComposer } = await import('../src/ui/room-composer'))
+  connection.lists = { ...connection.lists, teams: { teams, members } }
+  connection.rooms = { act: post }
+  post.mockResolvedValue(undefined)
+  data.rooms = { phase: 'ready', data: { ...emptyChannels(), rooms: [room], messages: [root] } }
+  await advance(SETTLE_MS)
+})
+const compose = (thread, roomId = 'r') =>
+  render(<RoomComposer key={roomId + '/' + thread} roomId={roomId} thread={thread} name="Release" />)
+const field = 'room.placeholder Release'
+test('replies identify the original recipient unless a direct, team or universal call takes precedence', async () => {
+  await compose('first')
+  expect(content()).toContain('room.takes 태오')
+  for (const text of ['@all check', '@서하 check', '@Release check']) {
+    await type('room.reply', text)
+    expect(content()).not.toContain('room.takes')
+  }
+  await type('room.reply', 'no call')
+  expect(content()).toContain('room.takes 태오')
+  data.rooms.data.messages = [{ ...root, targets: ['taeo', 'seoha'] }]
+  await compose('first')
+  expect(content()).toContain('room.takesLead 서하')
+})
+test('sending a thread draft does not clear its channel or another channel', async () => {
+  await compose()
+  await type(field, 'channel')
+  await compose('first')
+  expect(input('room.reply').value).toBe('')
+  await type('room.reply', ' reply ')
+  await compose(undefined, 'other')
+  expect(input(field).value).toBe('')
+  await type(field, 'different')
+  await compose('first')
+  expect(input('room.reply').value).toBe(' reply ')
+  await click('talk.send')
+  expect(post).toHaveBeenCalledExactlyOnceWith({
+    kind: 'post',
+    roomId: 'r',
+    threadId: 'first',
+    text: 'reply',
+    id: expect.any(String),
+  })
+  expect(input('room.reply').value).toBe('')
+  await compose()
+  expect(input(field).value).toBe('channel')
+  await compose(undefined, 'other')
+  expect(input(field).value).toBe('different')
+  await compose('first')
+  expect(input('room.reply').value).toBe('')
+})
+test('a successful send retains text appended during the request', async () => {
+  const result = pending()
+  post.mockReturnValueOnce(result.promise)
+  await compose()
+  await type(field, 'first')
+  await click('talk.send')
+  expect(input(field).disabled).toBe(false)
+  expect(button('talk.send').disabled).toBe(true)
+  await type(field, 'first next')
+  await act(async () => result.resolve())
+  expect(input(field).value).toBe('next')
+  await advance(SETTLE_MS)
+  await click('talk.send')
+  expect(post.mock.calls[1][0].text).toBe('next')
+  expect(post.mock.calls[1][0].id).not.toBe(post.mock.calls[0][0].id)
+})
+test('retry reuses the id for unknown outcomes, editing after refusal generates a new id', async () => {
+  post
+    .mockRejectedValueOnce(new RequestFailed('unreachable'))
+    .mockRejectedValueOnce(new RequestFailed('refused', 'Too long'))
+  await compose()
+  await type(field, 'draft')
+  await click('talk.send')
+  expect(content()).toContain('room.sendUnknown')
+  expect(input(field).value).toBe('draft')
+  await advance(SETTLE_MS)
+  await click('talk.send')
+  expect(post.mock.calls[1][0]).toEqual(post.mock.calls[0][0])
+  expect(content()).toContain('room.sendFailed Too long')
+  await type(field, 'short')
+  expect(content()).not.toContain('room.sendFailed')
+  await advance(SETTLE_MS)
+  await click('talk.send')
+  expect(post.mock.calls[2][0].id).not.toBe(post.mock.calls[0][0].id)
+})
+test('offline room keeps typing available but disables server actions until reconnect', async () => {
+  connection.phase.kind = 'offline'
+  await compose()
+  await type(field, 'wait')
+  expect(content()).toContain('room.offline')
+  for (const label of ['talk.send', 'room.call', 'room.skill']) expect(button(label).disabled).toBe(true)
+  await click('talk.send')
+  expect(post).not.toHaveBeenCalled()
+  connection.phase.kind = 'connected'
+  await compose()
+  await click('talk.send')
+  expect(post).toHaveBeenCalledWith(expect.objectContaining({ text: 'wait' }))
+})
+test('room list distinguishes empty threads and opens replies for the exact message', async () => {
+  await render(<RoomList roomId="r" lines={[]} empty="no posts" />)
+  expect(content()).toBe('no posts')
+  await render(<RoomList roomId="r" thread="first" lines={[]} empty="no posts" />)
+  expect(content()).toBe('room.threadEmpty')
+  const line = { message: root, mine: true, runs: [], replies: 2 }
+  await render(<RoomList roomId="r" lines={[line]} empty="no posts" />)
+  expect(content()).toContain('room.me')
+  expect(document.querySelector('[data-weight="600"]').textContent).toBe('@태오')
+  await click('room.replies 2')
+  expect(router.push).toHaveBeenCalledExactlyOnceWith({ pathname: '/room/[id]', params: { id: 'r', thread: 'first' } })
+})

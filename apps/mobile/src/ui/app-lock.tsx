@@ -12,13 +12,14 @@ import {
 import { AppState, Modal, StyleSheet, View, type ModalProps } from 'react-native'
 import { t, type TextKey } from '../i18n'
 import { AppLock } from '../state/app-lock'
-import { appLockOn, saveAppLock } from '../state/device-prefs'
+import { lockSettings, saveAppLock } from '../state/device-prefs'
 import { Check } from './field'
 import { Button, Card, Note, Screen } from './parts'
 import { Text, useColors } from './theme'
 import { SIZES } from './tokens'
 
-export const appLock = new AppLock(appLockOn())
+const initial = lockSettings()
+export const appLock = new AppLock(initial.enabled)
 
 /** Hides the Android app switcher preview (modules/recents-cover). Absent on iOS, where the cover below is enough. */
 const recents = requireOptionalNativeModule<{ setCovered(on: boolean): Promise<void> }>('RecentsCover')
@@ -65,19 +66,24 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   const colors = useColors()
   const locked = useLocked()
   const front = useFront()
+  const [warn, setWarn] = useState(initial.damaged)
   const [busy, setBusy] = useState(false)
   const open = useCallback(async () => {
     setBusy(true)
     try {
-      if (await confirm('lock.prompt')) appLock.open()
+      if (await confirm('lock.prompt')) {
+        setWarn(false)
+        appLock.open()
+      }
     } finally {
       setBusy(false)
     }
   }, [])
   // Ask once when it locks. If cancelled, the button asks again.
   useEffect(() => {
-    if (locked && AppState.currentState === 'active') void confirm('lock.prompt').then((ok) => ok && appLock.open())
-  }, [locked])
+    if (!warn && locked && AppState.currentState === 'active')
+      void confirm('lock.prompt').then((ok) => ok && appLock.open())
+  }, [locked, warn])
   // While the lock is on, also cover whenever the app is not in front, so the app switcher does not capture the content.
   const cover = locked || (appLock.enabled() && !front)
   return (
@@ -108,7 +114,7 @@ export function AppLockGate({ children }: { children: ReactNode }) {
           {locked && (
             <>
               <Text color="muted" center>
-                {t('lock.lockedBody')}
+                {t(warn ? 'lock.damaged' : 'lock.lockedBody')}
               </Text>
               <Button kind="primary" label={t('lock.open')} busy={busy} onPress={() => void open()} />
             </>
@@ -135,6 +141,8 @@ export function AppLockCard() {
       appLock.enable(!on)
       void recents?.setCovered(!on)
       setOn(!on)
+    } catch {
+      setProblem(t('lock.saveFailed'))
     } finally {
       setBusy(false)
     }
