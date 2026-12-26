@@ -227,10 +227,12 @@ test('화면 보기: 로컬 창에서는 켜기 단추가 있고, 폰 창에서�
 test('터미널 설정을 각각 저장한다', async () => {
   const { fake } = rig({ section: 'terminal' })
   await flush()
-  pick('Terminal font', 'D2Coding · 14')
-  fireEvent.click(screen.getByRole('button', { name: 'Bar' }))
-  fireEvent.click(screen.getByLabelText('Blink the active cursor'))
-  pick('Scrollback', '10,000 lines')
+  const row = (title: string) => screen.getByText(title).closest<HTMLElement>('.settings-row')!
+  const pickRow = (title: string, option: string) => pick(title, option, row(title))
+  pickRow('Terminal font', 'D2Coding · 14')
+  fireEvent.click(within(row('Cursor shape')).getByRole('button', { name: 'Bar' }))
+  fireEvent.click(within(row('Blink the active cursor')).getByRole('checkbox', { name: 'Blink the active cursor' }))
+  pickRow('Scrollback', '10,000 lines')
   await flush()
   expect(fake.settings).toMatchObject({
     terminalFont: 'd2coding',
@@ -244,10 +246,11 @@ test('터미널 설정을 각각 저장한다', async () => {
 test('검색은 두 언어를 지원하고 Esc로 먼저 검색을 지운다', async () => {
   const { calls } = rig()
   await flush()
-  const search = screen.getByRole('searchbox')
+  const search = screen.getByRole<HTMLInputElement>('searchbox')
   fireEvent.change(search, { target: { value: 'xyzxyz' } })
   expect(screen.getByRole('status').textContent).toBe('No matching settings')
   fireEvent.keyDown(search, { key: 'Escape' })
+  expect(search.value).toBe('')
   expect(calls.close).toBe(0)
   fireEvent.change(search, { target: { value: '커서' } })
   fireEvent.keyDown(search, { key: 'Enter' })
