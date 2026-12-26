@@ -2,9 +2,9 @@
 // The terminal that runs in the in-app WebView. scripts/build-terminal.mts bundles it into one file in page.generated.ts.
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
-import { createInputBatcher } from '../../../web/src/terminal/input'
-import { composeJamo } from '../../../web/src/terminal/jamo-input'
-import { muteReplies } from '../../../web/src/terminal/mute-replies'
+import { createInputBatcher } from '@pitter/app-core/input'
+import { composeJamo } from '@pitter/app-core/jamo-input'
+import { muteReplies } from '@pitter/app-core/mute-replies'
 import type { FromPage, Look, ToPage } from './bridge'
 import { applyLatch, encodeKey, NO_LATCH, usedLatch, type Latch } from './keys'
 import { terminalTheme } from './theme'

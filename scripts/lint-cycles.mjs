@@ -1,6 +1,6 @@
 // .js로 쓴 경로도 실제 .tsx와 연결한다. 타입과 동적 import도 검사한다.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import ts from 'typescript'
 
 const entries = new Map()
@@ -22,6 +22,20 @@ for (const base of ['apps', 'packages']) {
   }
 }
 
+function checkBoundary(file, id, path) {
+  const app = file.split(sep)[1]
+  const target = path?.split(sep)
+  const other = id.match(/^@pitter\/(mobile|web)(?:\/|$)/)?.[1] ?? (target?.[0] === 'apps' ? target[1] : undefined)
+  if (
+    other &&
+    (file.startsWith(join('packages', 'app-core') + sep) ||
+      (['mobile', 'web'].includes(app) && ['mobile', 'web'].includes(other) && other !== app))
+  ) {
+    console.error(`${file}: forbidden application import ${id}`)
+    process.exitCode = 1
+  }
+}
+
 function dependencies(file) {
   const found = new Set()
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest)
@@ -33,6 +47,7 @@ function dependencies(file) {
     if (spec && ts.isStringLiteralLike(spec)) {
       const id = spec.text
       const path = id.startsWith('.') ? join(dirname(file), id) : entries.get(id)
+      checkBoundary(file, id, path)
       if (!path) return
       const stem = path.replace(/\.js$/, '')
       const resolved = [path, stem + '.ts', stem + '.tsx', join(stem, 'index.ts'), join(stem, 'index.tsx')].find((p) =>

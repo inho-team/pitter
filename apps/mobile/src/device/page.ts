@@ -1,14 +1,9 @@
 /// <reference lib="dom" />
 // The simulator/emulator screen and agent browser screen that run in the in-app WebView. scripts/build-screen.mts bundles them into one file.
 // The app holds the connection and only passes frames. Here images are decoded and drawn, and fingers become touch input.
-import type { DeviceHandlers } from '../../../web/src/api/client'
-import { pointInput, turnedSize, type TouchPhase, type Turn } from '../../../web/src/device/device-input'
-import {
-  browserDeps,
-  canDecodeH264,
-  createDeviceStream,
-  type DeviceStream,
-} from '../../../web/src/device/device-stream'
+import type { DeviceHandlers } from '@pitter/app-core/streams'
+import { pointInput, turnedSize, type TouchPhase, type Turn } from '@pitter/app-core/device-input'
+import { browserDeps, canDecodeH264, createDeviceStream, type DeviceStream } from '@pitter/app-core/device-stream'
 import type { FromPage, ToPage } from './bridge'
 
 declare global {

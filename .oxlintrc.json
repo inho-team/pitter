@@ -1,15 +1,30 @@
 {
   "plugins": ["typescript", "react", "unicorn", "oxc", "import"],
-  "categories": { "correctness": "error" },
-  "rules": { "typescript/no-explicit-any": "error", "import/default": "off" },
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "import/default": "off"
+  },
   "overrides": [
     {
       "files": ["packages/server/**", "packages/cli/**", "packages/protocol/**", "packages/daemon/**", "apps/web/**"],
-      "rules": { "import/no-cycle": ["error", { "ignoreTypes": false }] }
+      "rules": {
+        "import/no-cycle": [
+          "error",
+          {
+            "ignoreTypes": false
+          }
+        ]
+      }
     },
     {
       "files": ["apps/web/**", "apps/mobile/**"],
-      "rules": { "react/rules-of-hooks": "error", "react/exhaustive-deps": "error" }
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error"
+      }
     },
     {
       "files": ["apps/mobile/**"],
@@ -24,7 +39,30 @@
                 "importNames": ["Modal"],
                 "message": "The app lock cover does not hide it. Use CoveredModal from src/ui/app-lock."
               }
-            ]
+            ],
+            "patterns": ["@pitter/web", "@pitter/web/**", "**/web/src/**", "**/web/app/**"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/mobile/src/ui/app-lock.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": ["@pitter/web", "@pitter/web/**", "**/web/src/**", "**/web/app/**"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": ["@pitter/mobile", "@pitter/mobile/**", "**/mobile/src/**", "**/mobile/app/**"]
           }
         ]
       }

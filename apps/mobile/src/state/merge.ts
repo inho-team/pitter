@@ -1,4 +1,4 @@
-import { diffLines, type DiffLine } from '../../../web/src/git/diff'
+import { diffLines, type DiffLine } from '@pitter/app-core/diff'
 
 /** One place where lines [from, to) of the base are replaced with lines. */
 type Hunk = { from: number; to: number; lines: string[] }
