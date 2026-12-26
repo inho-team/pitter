@@ -405,7 +405,10 @@ fn draw_scaled(
 }
 
 /// Book swap. `part` is the part number of the incoming book (from part 2). `u` goes 0→1.
-#[expect(clippy::too_many_lines, reason = "Book transition layers share page geometry and animation phases")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "Book transition layers share page geometry and animation phases"
+)]
 pub fn book_swap(
     out: &mut Pixmap,
     a: &Pixmap,

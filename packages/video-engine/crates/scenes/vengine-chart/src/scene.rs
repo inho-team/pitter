@@ -49,7 +49,10 @@ impl SceneRenderer for ChartScene {
     }
 
     /// Prepares the scene from the output format and timeline in ctx.
-    #[expect(clippy::too_many_lines, reason = "Chart variants share measured plot bounds and label placement")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Chart variants share measured plot bounds and label placement"
+    )]
     fn prepare(&mut self, ctx: &PrepareCtx) -> Result<()> {
         let who = format!("chart scene [{}]", self.scene.lines.join(", "));
         let body = &self.scene.body;

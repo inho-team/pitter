@@ -174,7 +174,10 @@ pub(super) fn find_phrase(
 }
 
 /// Checks the body. Error messages start with the field name (such as `highlight[0].text`).
-#[expect(clippy::too_many_lines, reason = "Document focus and highlights depend on the same validated paragraphs")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "Document focus and highlights depend on the same validated paragraphs"
+)]
 pub(super) fn check(body: &Value) -> std::result::Result<Checked, Vec<String>> {
     let mut errs = Vec::new();
     let b: Body = match serde_json::from_value(body.clone()) {

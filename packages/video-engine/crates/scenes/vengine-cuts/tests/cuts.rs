@@ -1,5 +1,4 @@
 #![cfg(test)]
-
 #![cfg(feature = "footage")]
 
 use std::path::Path;

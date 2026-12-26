@@ -402,7 +402,10 @@ pub(crate) fn check_line(
 }
 
 /// Checks a map body (the registry's `validate_body` hook): the format and value ranges of route shapes and travel, markers, callouts and links
-#[expect(clippy::too_many_lines, reason = "Map layers share coordinate and timeline validation")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "Map layers share coordinate and timeline validation"
+)]
 pub fn validate_body(kind: &str, body: &serde_json::Value) -> Vec<vengine_core::ValidationError> {
     if kind != "map" {
         return Vec::new();

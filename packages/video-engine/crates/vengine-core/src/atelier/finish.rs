@@ -23,7 +23,10 @@ pub(super) struct Underpaint<'a> {
 
 impl Canvas<'_> {
     /// Lays down under.count brush marks that suit the style, following the brightness change edge and brightness luma of the underdrawing.
-    #[expect(clippy::too_many_lines, reason = "Brush styles share a seeded stroke sequence and surface state")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Brush styles share a seeded stroke sequence and surface state"
+    )]
     pub(super) fn strokes(
         &mut self,
         under: &Underpaint,

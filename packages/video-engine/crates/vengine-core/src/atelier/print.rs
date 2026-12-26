@@ -391,7 +391,10 @@ impl Canvas<'_> {
     }
 
     /// Measures the head and neck width in the material map and draws the chin shadow and hair grain by the paper color share neutral.
-    #[expect(clippy::too_many_lines, reason = "Silhouette paths share the same coordinate system and fill order")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Silhouette paths share the same coordinate system and fill order"
+    )]
     pub(super) fn silhouette(&mut self, map: &Pixmap, neutral: f32) {
         let w = self.target.width() as usize;
         let h = self.target.height() as usize;

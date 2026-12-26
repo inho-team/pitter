@@ -37,7 +37,10 @@ pub(crate) fn route_points(points: &[[f64; 2]]) -> Vec<(f64, f64)> {
 
 impl SceneRenderer for MapScene {
     /// Prepares the scene from the output format and timeline in ctx.
-    #[expect(clippy::too_many_lines, reason = "Map assets and marks use a single resolved projection")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Map assets and marks use a single resolved projection"
+    )]
     fn prepare(&mut self, ctx: &PrepareCtx) -> Result<()> {
         let b = &self.body;
         let tl: &Timeline = ctx.timeline;
@@ -609,7 +612,10 @@ impl SceneRenderer for MapScene {
     }
 
     /// Draws the current frame of ctx onto pm and adds the text areas to review to log.
-    #[expect(clippy::too_many_lines, reason = "Map layers must preserve paint order and label logging")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Map layers must preserve paint order and label logging"
+    )]
     fn draw_logged(&self, pm: &mut Pixmap, ctx: &DrawCtx, log: &mut Vec<TextBox>) {
         let Some(p) = &self.prepared else { return };
         let t = ctx.t;

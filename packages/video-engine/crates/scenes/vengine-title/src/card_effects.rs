@@ -85,7 +85,10 @@ impl Effect {
     }
 
     /// Draws the frame of ctx onto pm with the text engine te. top and bottom are the vertical range, scale the scale, and log the text record.
-    #[expect(clippy::too_many_lines, reason = "Card effects share timing and scaled drawing primitives")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Card effects share timing and scaled drawing primitives"
+    )]
     pub fn draw(
         &self,
         te: &TextEngine,

@@ -38,7 +38,10 @@ pub mod ffi {
 
 pub use ffi::{Decoder, new_decoder};
 
-#[allow(unsafe_code, reason = "Transfer exclusive decoder ownership between workers")]
+#[allow(
+    unsafe_code,
+    reason = "Transfer exclusive decoder ownership between workers"
+)]
 // SAFETY: The pool transfers a unique owner under its mutex, removing the slot
 // before unlocking. The libav contexts have no thread affinity. Thread-local
 // state or concurrent access to a decoder would invalidate this guarantee.

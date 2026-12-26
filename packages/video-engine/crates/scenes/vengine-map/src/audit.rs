@@ -43,7 +43,10 @@ struct Mark {
 
 /// Audits one map scene. `size` is the output size (px), `span` the time the scene is on screen (seconds).
 /// An empty list when it is not a map or the body cannot be read (the validation step blocks that separately).
-#[expect(clippy::too_many_lines, reason = "Map findings depend on a common camera path and sampled times")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "Map findings depend on a common camera path and sampled times"
+)]
 pub fn audit_scene(
     scene: &Scene,
     tl: &Timeline,

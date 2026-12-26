@@ -454,7 +454,10 @@ impl Prep<'_> {
         }
     }
 
-    #[expect(clippy::too_many_lines, reason = "Overlay variants share asset resolution and timing validation")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Overlay variants share asset resolution and timing validation"
+    )]
     pub(crate) fn build(
         &self,
         spec: &Spec,
