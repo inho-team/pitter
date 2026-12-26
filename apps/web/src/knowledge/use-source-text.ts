@@ -2,7 +2,7 @@ import type { KnowledgeSource } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import type { KnowledgeClient } from '../api/knowledge.js'
 import { firstWindow, trimPiece, WINDOW, type Piece } from './source-text.js'
-import type { OpenSource } from './SourcePane.js'
+import type { OpenSource } from './open-source.js'
 import { useAction } from './text.js'
 
 type Loaded = { pieces: Piece[]; end: number; total: number; nonce: number }

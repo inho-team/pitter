@@ -1,9 +1,8 @@
-import type { TerminalTab } from '../api/store.js'
+import type { TerminalTab, Layout } from '../api/store-types.js'
 
 export const paneKey = (p: { hostId: string; terminalId: string }) => `${p.hostId}\u0000${p.terminalId}`
 
-export type Direction = 'right' | 'down'
-export type Layout = string | { direction: Direction; ratio: number; first: Layout; second: Layout }
+export type { Direction, Layout } from '../api/store-types.js'
 type Branch = Exclude<Layout, string>
 export type Box = { x: number; y: number; w: number; h: number }
 export type Divider = { node: Branch; box: Box; key: string; minFirst: number; minSecond: number }

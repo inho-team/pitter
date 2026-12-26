@@ -1,23 +1,10 @@
+import type { DeviceStreamDeps, DeviceImage } from './device-types.js'
+export type { DeviceStreamDeps, DeviceImage } from './device-types.js'
 import { decodeDeviceFrame, type DeviceInput, type DeviceStatus } from '@pitter/protocol'
 import type { DeviceConnection, DeviceHandlers } from '../api/client.js'
 import { createH264Player } from './h264-player.js'
 
 export { h264CodecString } from './h264-player.js'
-
-/**
- * The screen side of one device WS connection: splits off the state, and decodes JPEG (iOS) and H.264 (Android) frames into images to draw.
- * Takes browser features (createImageBitmap, VideoDecoder) through deps so it can be tested without React.
- */
-export type DeviceStreamDeps = {
-  createImageBitmap?: (blob: Blob) => Promise<ImageBitmap>
-  VideoDecoder?: typeof VideoDecoder
-  EncodedVideoChunk?: typeof EncodedVideoChunk
-  /**
-   * If present, switches a hardware decoder that yields no images from its frames to software. Becomes true after switching,
-   * so it carries over a reconnect. Without it, uses only the decoder the browser picks.
-   */
-  softDecode?: boolean
-}
 
 /** The browser's own features as they are. */
 export function browserDeps(): DeviceStreamDeps {
@@ -31,9 +18,6 @@ export function browserDeps(): DeviceStreamDeps {
 
 /** Whether Android screens (H.264) can be decoded. */
 export const canDecodeH264 = (deps: DeviceStreamDeps) => !!deps.VideoDecoder && !!deps.EncodedVideoChunk
-
-/** An image that can be drawn (ImageBitmap, VideoFrame). The stream closes it after drawing. */
-export type DeviceImage = CanvasImageSource & { close(): void }
 
 export type DeviceStreamSink = {
   /** The session state changed (input error notices arrive separately through notice). */

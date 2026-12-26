@@ -1,6 +1,6 @@
 import { REQUEST_MS, MAIL_MS, withDeadline } from './request-timeout.js'
 import type { BrowserDocOpen } from '@pitter/protocol'
-import { serverText } from '../i18n/index.js'
+import { ApiFailure } from './api-failure.js'
 import type {
   ExtensionAct,
   ExtensionNews,
@@ -620,16 +620,7 @@ export interface PitterClient {
   mail: MailClient
 }
 
-export class ApiFailure extends Error {
-  /** The message is in the language of the screen. */
-  readonly error: ApiError
-  constructor(error: ApiError) {
-    const message = serverText(error.message)
-    super(message)
-    this.error = { ...error, message }
-  }
-}
-
+export { ApiFailure } from './api-failure.js'
 /** Could not reach the Pitter server (network down, Pitter off behind Tailscale, and so on). Kept separate from registration problems. */
 export class ServerUnreachable extends Error {}
 

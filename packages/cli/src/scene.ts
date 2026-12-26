@@ -18,7 +18,7 @@ import * as z from 'zod'
 import { args, flat, json, text, UsageError } from './args.js'
 import { call, CliError } from './client.js'
 import { fields, print, query, row } from './lookup.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 const Many = z.object({ scenes: z.array(Scene) })
 const SAVE_MS = 60_000

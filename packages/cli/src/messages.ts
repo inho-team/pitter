@@ -27,7 +27,7 @@ import { call, CliError, OutcomeUnknown } from './client.js'
 import { print, query } from './lookup.js'
 import { here } from './here.js'
 import { reporting, type Report } from './program-status.js'
-import type { Io } from './run.js'
+import type { Io } from './io.js'
 
 const Sent = z.object({ sent: CliSent })
 const Wait = z.object({ wait: CliWait })

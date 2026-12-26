@@ -7,7 +7,7 @@ import { TextArea, TextInput } from '../theme/field.js'
 import { FieldGroup } from '../theme/form.js'
 import { Select } from '../theme/pick.js'
 import { autoWrite } from './autowrite.js'
-import type { MemberDraft } from './MemberDialog.js'
+import type { MemberDraft } from './member-draft.js'
 import { Chip, Seg } from './MemberParts.js'
 
 type Edit = { d: MemberDraft; setD(d: MemberDraft): void }

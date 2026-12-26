@@ -1,4 +1,4 @@
-import type { DeviceImage, DeviceStreamDeps } from './device-stream.js'
+import type { DeviceImage, DeviceStreamDeps } from './device-types.js'
 
 const NAL_SPS = 7
 

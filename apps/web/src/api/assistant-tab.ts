@@ -1,5 +1,5 @@
 import type { AgentSummary, AssistantBinding, AssistantBot } from '@pitter/protocol'
-import type { AgentTab, Tab } from './store.js'
+import type { AgentTab, Tab } from './store-types.js'
 
 type Now = {
   assistant?: AssistantBinding | undefined

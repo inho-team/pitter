@@ -1,3 +1,4 @@
+import { oneLine } from './cli-input.js'
 import * as z from 'zod'
 import { HostSummary } from './hosts.js'
 import { OLD_TICKET_KEY_PREFIX, TICKET_KEY_PREFIX, TICKET_STATUSES, TicketInput } from './ticket.js'
@@ -254,14 +255,7 @@ export type CliRead = z.infer<typeof CliRead>
 
 export const CLI_TERMINAL_READ_MAX = 2000
 
-/** One line of text. Control characters are rejected because they become other keys in a terminal. */
-export const oneLine = (max: number) =>
-  z
-    .string()
-    .min(1)
-    .max(max)
-    .regex(/^\P{Cc}*$/u, 'Contains a line break or a control character.')
-
+export { oneLine } from './cli-input.js'
 export const CliTerminal = z.object({
   hostId: z.string(),
   host: z.string(),

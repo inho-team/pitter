@@ -1,32 +1,25 @@
+import { useComposerDraft, type ComposerProps } from './composer-draft.js'
+export { useComposerDraft, type ComposerHandle, type ComposerProps } from './composer-draft.js'
 import { DraftPreview, ComposerDetails } from './DraftPreview.js'
 import { chatFontOf } from '../settings/appearance.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { useMarkdownKeys } from './use-markdown-keys.js'
 import { useSendShortcut } from './use-send-shortcut.js'
 import { ImageMarks } from './ImageMarks.js'
-import { editPrompt, imageNumbers, insertImages, removeFile, promptText, type Prompt } from './image-references.js'
+import { imageNumbers, insertImages, removeFile, promptText } from './image-references.js'
 import type { Gallery } from './image-gallery.js'
 import { ReplyPreview } from './ReplyPreview.js'
-import { replyTarget, replyText, type ReplyTarget } from './reply.js'
-import { TERMINAL_ATTACHMENT_BYTES, type AgentItem } from '@pitter/protocol'
+import { replyTarget, replyText } from './reply.js'
+import { TERMINAL_ATTACHMENT_BYTES } from '@pitter/protocol'
 import { ImageViewer } from './ImageViewer.js'
 import { lastNumber, nextImageName } from './image-notes.js'
-import { useCommandPicker, type CommandSource } from './CommandPicker.js'
+import { useCommandPicker } from './CommandPicker.js'
 import { onEdge, recallPrompt } from './prompt-recall.js'
-import { spaceDictation, type PromptSuggestion } from '@pitter/protocol'
-import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-  type ClipboardEvent,
-} from 'react'
+import { spaceDictation } from '@pitter/protocol'
+import { useEffect, useImperativeHandle, useRef, useState, type ClipboardEvent } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { ComposerActions } from './ComposerActions.js'
-import { useDictation, type VoiceSource } from '../voice/use-dictation.js'
+import { useDictation } from '../voice/use-dictation.js'
 import { addFiles, Attachments, filesOf } from './Attachments.js'
 
 function pickerHint(p: ComposerProps) {
@@ -38,63 +31,6 @@ function pickerHint(p: ComposerProps) {
 export function appendQuote(draft: string, quote: string) {
   const current = draft.trimEnd()
   return current ? current + '\n\n' + quote : quote
-}
-
-/** Receives messages to announce from outside the input, and text that was being written elsewhere. */
-export type ComposerHandle = {
-  focus(): void
-  quote(text: string): boolean
-  reply(item: AgentItem): void
-  view(gallery: Gallery): void
-  take(note: string, text?: string): void
-}
-
-export type ComposerProps = CommandSource & {
-  details?: string | undefined
-  terminalDraft?: ReturnType<typeof useComposerDraft>
-  onReveal?(id: string): void
-  ref?: Ref<ComposerHandle>
-  recallItems?: readonly AgentItem[] | undefined
-  suggestion?: PromptSuggestion | undefined
-  onDraftInput?(): void
-  /** The engine name shown on screen (Claude Code and so on). */
-  agentName: string
-  working: boolean
-  escapeStops?: boolean
-  /** The session is being created, so nothing can be sent. */
-  busy?: boolean
-  contextPercent?: number
-  terminalPermissions?: boolean
-  fixedModel?: boolean
-  modelLabel?: string
-  effortLabel?: string
-  effortShort?: string
-  /** The menu above the model button (null when closed). */
-  modelMenu: ReactNode
-  onModelClick(): void
-  /** The current permission. Absent while unknown or when it is the device default. */
-  permission?: string
-  /** The menu above the permission button (null when closed). */
-  permissionMenu: ReactNode
-  onPermissionClick(): void
-  voice: VoiceSource
-  /** Widens the touch area on narrow screens. */
-  compact?: boolean
-  /** true or undefined when sent. On false, the text and files stay as they are. */
-  onSend(text: string, files: File[], queue: boolean): void | boolean | Promise<boolean>
-  onStop(): void
-  onSendHead?(): void
-}
-
-/** Keeps the text and attachments while the pane is alive, even after returning to the terminal. */
-export function useComposerDraft() {
-  const [reply, setReply] = useState<ReplyTarget>()
-  const [prompt, setPrompt] = useState<Prompt & { recalled?: string | undefined }>({ text: '', marks: [] })
-  const setText = useCallback((value: string | ((old: string) => string), caret?: number) => {
-    setPrompt((old) => editPrompt(old, typeof value === 'string' ? value : value(old.text), caret))
-  }, [])
-  const [files, setFiles] = useState<File[]>([])
-  return { reply, setReply, text: prompt.text, setText, prompt, setPrompt, files, setFiles }
 }
 
 /** The composer (01-design-mockup section 4.2). The send shortcut does not apply while committing Hangul composition. */

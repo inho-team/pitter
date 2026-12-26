@@ -1,31 +1,10 @@
+import type { FileTab, PitterState, RemoteFileTab, Tab, WorktreeRef, Conflict, Draft } from './store-types.js'
 import { lineBreakOf, withFinalNewline } from '../git/text-format.js'
-import type { FileContent, FileFailure, PitterSettings, RemoteText } from '@pitter/protocol'
+import type { FileContent, PitterSettings, RemoteText } from '@pitter/protocol'
 import { ApiFailure, type PitterClient } from './client.js'
 import { fileFailureOf, type createRemoteFileTools } from './remote-files.js'
-import type { FileTab, PitterState, RemoteFileTab, Tab, WorktreeRef } from './store.js'
 
-/** 고치는 중인 파일(탭 id마다). 창 폭을 바꿔 편집기가 새로 만들어져도 남도록 화면 저장소에 둔다. */
-export type Draft = {
-  text: string
-  /** 읽었거나 마지막으로 저장한 글. text와 다르면 저장하지 않은 글이 있다. */
-  saved: string
-  version: string
-  /** 편집기 밖에서 글을 바꾸면 늘어난다. 편집기를 새로 만든다. */
-  rev: number
-  lineBreak: '\n' | '\r\n'
-  saving?: true
-  beforeFormat?: string | undefined
-  /** 저장하지 않았다: 그 사이 파일이 바뀌었거나 없어졌다. disk는 지금 디스크의 글이다. */
-  conflict?: Conflict
-  /** failure는 저장한 서버의 파일에서 온 까닭이다. */
-  error?: { unknown: boolean; message: string; failure?: FileFailure }
-}
-/** in-place: 서버가 바꿔치기를 못 해 그대로 덮어써야 한다. 받아들이면 그 version 위에 쓴다. */
-type Conflict =
-  | { reason: 'changed'; disk: FileContent }
-  | { reason: 'missing' }
-  | { reason: 'not-utf8' }
-  | { reason: 'in-place'; version: string }
+export type { Draft } from './store-types.js'
 export const unsaved = (d: Draft | undefined): boolean => !!d && d.text !== d.saved
 
 /** 서버의 글을 파일 탭과 같은 모양으로 다룬다. */

@@ -1,18 +1,7 @@
 import { movePane, replaceNode, restoreLayout, locate, type DropEdge, type Layout } from '../terminal/pane-layout.js'
 
-/**
- * Tab groups that split the center area. Each group has one tab row and shows one tab.
- * Tab order follows the full list; this holds only which group each tab is in.
- */
-export type TabGroups = {
-  /** Positions of the groups. Leaves are group ids. */
-  layout: Layout
-  /** Tab id → group id. */
-  of: Record<string, string>
-  /** Group id → the id of the tab that group shows. */
-  shown: Record<string, string>
-  focused: string
-}
+import type { TabGroups } from '../api/store-types.js'
+export type { TabGroups } from '../api/store-types.js'
 /** The place of tabs that have not returned yet after an app restart. */
 export type SavedGroups = {
   layout: Layout

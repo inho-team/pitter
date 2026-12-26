@@ -1,6 +1,6 @@
 import { ProjectIcon } from './project-icon.js'
 import { FilePath } from './files.js'
-import { gitName } from './cli-task.js'
+import { gitName } from './cli-input.js'
 import type { ProjectCleanup } from './cleanup-rules.js'
 import * as z from 'zod'
 

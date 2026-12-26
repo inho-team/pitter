@@ -1,6 +1,6 @@
 import { CUT_HEADER, UNLOCK_HEADER, UNLOCK_MS } from '@pitter/protocol'
 import { useSyncExternalStore } from 'react'
-import { ApiFailure } from '../api/client.js'
+import { ApiFailure } from '../api/api-failure.js'
 
 const KEY = 'pitter.unlock'
 

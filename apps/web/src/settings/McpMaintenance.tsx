@@ -1,6 +1,6 @@
 import type { ToolData, McpOperation } from '@pitter/protocol'
 import { useState, type ReactNode } from 'react'
-import type { McpMode } from './McpManager.js'
+import type { McpMode } from './mcp-mode.js'
 import { useI18n } from '../i18n/index.js'
 type Page = Extract<ToolData, { page: 'mcp' }>
 export function McpMaintenance({

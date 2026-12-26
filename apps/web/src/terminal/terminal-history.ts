@@ -1,4 +1,4 @@
-import type { ChatIdentity } from '../api/store.js'
+import type { ChatIdentity } from '../api/store-types.js'
 import type { Translate } from '../i18n/index.js'
 import type { AgentItem, TerminalConversation } from '@pitter/protocol'
 

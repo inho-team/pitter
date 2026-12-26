@@ -1,6 +1,6 @@
 import { groupIds, layoutIds, type SavedGroups, type TabGroups } from '../chrome/tab-groups.js'
 import { restoreLayout, type Layout } from '../terminal/pane-layout.js'
-import type { PitterState } from './store.js'
+import type { PitterState } from './store-types.js'
 import { keysOf } from './tab-marks.js'
 
 const KEY = 'pitter.tabs.groups.v1'
