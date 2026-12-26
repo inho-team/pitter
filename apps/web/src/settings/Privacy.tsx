@@ -1,3 +1,4 @@
+import { ErrorLog } from '../errors/recovery.js'
 import { useState } from 'react'
 import type { HostSummary } from '@pitter/protocol'
 import { useI18n } from '../i18n/index.js'
@@ -29,6 +30,7 @@ export function Privacy({ hosts, version }: { hosts: HostSummary[]; version: str
   const [preview, setPreview] = useState('')
   return (
     <>
+      <ErrorLog />
       <section className="prefs-group">
         <h3 className="settings-caption">{t('settings.telemetry')}</h3>
         <p>{t('settings.telemetryScope')}</p>

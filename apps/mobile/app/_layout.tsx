@@ -1,3 +1,4 @@
+import { NativeRecovery } from '../src/ui/error-boundary'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Image, useColorScheme, useWindowDimensions, View } from 'react-native'
@@ -38,11 +39,13 @@ export default function Layout() {
   }, [light, colors])
   return (
     <ThemeProvider value={theme}>
-      <ConnectionProvider>
-        <AppLockGate>
-          <Pages />
-        </AppLockGate>
-      </ConnectionProvider>
+      <NativeRecovery root>
+        <ConnectionProvider>
+          <AppLockGate>
+            <Pages />
+          </AppLockGate>
+        </ConnectionProvider>
+      </NativeRecovery>
     </ThemeProvider>
   )
 }
@@ -102,7 +105,9 @@ function ListPane() {
           const List = LISTS[x]
           return (
             <View key={x} style={{ flex: 1, display: x === tab ? 'flex' : 'none' }}>
-              <List />
+              <NativeRecovery>
+                <List />
+              </NativeRecovery>
             </View>
           )
         })}
@@ -123,7 +128,7 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
       }}
       screenLayout={({ route, options, children }) => (
         <WorkPane id={route.key} modal={options.presentation === 'modal'}>
-          {children}
+          <NativeRecovery key={route.key}>{children}</NativeRecovery>
         </WorkPane>
       )}
     >

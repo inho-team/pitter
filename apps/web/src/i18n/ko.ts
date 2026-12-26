@@ -2,6 +2,15 @@ import type { MessageKey } from './en.js'
 
 // 한국어 문구(해요체, 버튼은 명사형).
 export const ko: Record<MessageKey, string> = {
+  'errors.root': '화면을 표시할 수 없어요.',
+  'errors.panel': '이 패널을 표시할 수 없어요.',
+  'errors.reload': '다시 불러오기',
+  'errors.retry': '이 패널 다시 시도',
+  'errors.view': '오류 기록 보기',
+  'errors.clear': '지우기',
+  'errors.copy': '복사',
+  'errors.download': '다운로드',
+  'errors.failed': '작업을 완료하지 못했어요.',
   'field.search': '검색',
   'field.noMatch': '검색 결과가 없어요.',
   'field.open': '목록 열기',

@@ -1,3 +1,4 @@
+import { Recovery } from '../errors/recovery.js'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { browserTabId, usePitter, type PitterStore, type Tab } from '../api/store.js'
 import { dragDivider } from '../terminal/divider-drag.js'
@@ -104,7 +105,7 @@ export function TabArea(p: {
             onFocusCapture={focus}
           >
             {float?.id === tab.id && float.header}
-            {p.renderPanel(tab, visible, visible && tab.id === activeTabId)}
+            <Recovery area={tab.kind}>{() => p.renderPanel(tab, visible, visible && tab.id === activeTabId)}</Recovery>
           </div>
         )
       })}
