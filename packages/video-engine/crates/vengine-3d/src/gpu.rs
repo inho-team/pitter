@@ -2,6 +2,8 @@ use crate::{
     config::{Camera, Config, Style, rgb},
     mesh::Vertex,
 };
+// WebGPU uses Y-up clip space with a zero-to-one depth range.
+use glam::camera::rh::{proj::directx, view::look_at_mat4};
 use glam::{Mat4, Vec3};
 use std::sync::{Arc, Mutex, OnceLock};
 use tiny_skia::Pixmap;
@@ -363,8 +365,8 @@ impl Renderer {
                 let eye = self.center + 4. * r * Vec3::new(ce * ca, ce * sa, se);
                 let fovy = 2. * (0.32 / (aspect.min(1.) * lerp(c.zoom))).atan();
                 (
-                    Mat4::perspective_rh(fovy, aspect, 2. * r, 6. * r)
-                        * Mat4::look_at_rh(eye, self.center, Vec3::Z),
+                    directx::perspective(fovy, aspect, 2. * r, 6. * r)
+                        * look_at_mat4(eye, self.center, Vec3::Z),
                     eye,
                     false,
                 )
@@ -388,15 +390,15 @@ impl Renderer {
                 let proj = match (ortho_height, fov_y) {
                     (Some(height), _) => {
                         let h = height * 0.5;
-                        Mat4::orthographic_rh(-aspect * h, aspect * h, -h, h, near, far)
+                        directx::orthographic(-aspect * h, aspect * h, -h, h, near, far)
                     }
-                    (None, Some(fov)) => Mat4::perspective_rh(fov.to_radians(), aspect, near, far),
+                    (None, Some(fov)) => directx::perspective(fov.to_radians(), aspect, near, far),
                     (None, None) => {
                         return Err("the fixed camera has neither fov_y nor ortho_height".into());
                     }
                 };
                 (
-                    proj * Mat4::look_at_rh(eye, target, up),
+                    proj * look_at_mat4(eye, target, up),
                     if ortho_height.is_some() { dir } else { eye },
                     ortho_height.is_some(),
                 )
@@ -419,8 +421,8 @@ impl Renderer {
         } else {
             Vec3::Z
         };
-        let sun = Mat4::orthographic_rh(-r, r, -r, r, r, 5. * r)
-            * Mat4::look_at_rh(self.center + self.light * 3. * r, self.center, up);
+        let sun = directx::orthographic(-r, r, -r, r, r, 5. * r)
+            * look_at_mat4(self.center + self.light * 3. * r, self.center, up);
         let mut data = [0.; FLOATS];
         data[..16].copy_from_slice(&camera.to_cols_array());
         data[16..32].copy_from_slice(&sun.to_cols_array());
