@@ -145,6 +145,7 @@ export class BrowserAgents {
   ) {
     this.attach = opts.attach ?? ((cdp, o) => PageDriver.attach(cdp, o))
     this.now = opts.now ?? Date.now
+    opts.browser.kept = (id) => this.spaces.get(id)?.kept === true
     opts.browser.views = () => this.views()
     opts.browser.permission = (pageId, site, what) => this.permission(pageId, site, what)
     opts.browser.on('agentClosed', (pageId: string) => this.drop(pageId))
@@ -317,8 +318,7 @@ export class BrowserAgents {
 
   /** The user gives it back. With saveSite, that site's sign-in is saved to my browser. */
   async giveBack(id: string, saveSite?: string): Promise<void> {
-    const s = this.get(id)
-    if (s.kept) throw new BrowserError('space_closed', 'The agent has already finished its work in this space.')
+    const s = this.agents(id)
     if (s.state !== 'user') return
     const who = s.operator
     if (saveSite !== undefined) {
@@ -327,7 +327,7 @@ export class BrowserAgents {
       await this.opts.browser.copyLogin(id, 'me', saveSite)
     }
     // If another screen took over while saving, that side is in control.
-    if (this.spaces.get(id) !== s || s.operator !== who) return
+    if (this.spaces.get(id) !== s || s.operator !== who || s.kept) return
     // Detach from the window first and restore the protection, then let the agent act.
     s.operator = 'agent'
     this.opts.browser.setControl(id, 'agent')

@@ -1,9 +1,14 @@
 import { CHECK_OPTIONS, TICKET_STATUSES, fillVars, ticketKey, type Ticket, type WorkflowNode } from '@pitter/protocol'
-import { type Live, StepError } from './types.js'
+import { type Live, MAX_VISITS_PER_NODE, StepError } from './types.js'
 import { AgentSteps } from './agents.js'
 
 export abstract class WorkflowSteps extends AgentSteps {
   protected execute(l: Live, n: WorkflowNode): void {
+    // Count actual executions, including resumed joins. A full loop needs one last visit to take "done".
+    const limit = MAX_VISITS_PER_NODE + (n.kind === 'flow.loop' ? 1 : 0)
+    const visits = (l.visits.get(n.id) ?? 0) + 1
+    if (visits > limit) return this.fail(l, n.id, `A node was visited more than ${limit} times (endless loop)`)
+    l.visits.set(n.id, visits)
     try {
       this.run(l, n)
     } catch (e) {
@@ -72,9 +77,8 @@ export abstract class WorkflowSteps extends AgentSteps {
         return this.complete(l, n.id, ok ? 'yes' : 'no')
       }
       case 'flow.loop': {
-        const max = Math.min(100, Math.max(1, Math.floor(Number(c.max ?? 3)) || 3))
-        const count = (l.loops.get(n.id) ?? 0) + 1
-        l.loops.set(n.id, count)
+        const max = Math.min(MAX_VISITS_PER_NODE, Math.max(1, Math.floor(Number(c.max ?? 3)) || 3))
+        const count = l.visits.get(n.id)!
         return this.complete(l, n.id, count <= max ? 'again' : 'done')
       }
       case 'flow.wait': {

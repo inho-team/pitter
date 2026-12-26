@@ -81,6 +81,8 @@ For a new scene kind, define a `KindDef` in its crate and add one line to `kinds
 
 The `cinematic` scene in the [example episode](examples/cinematic/episode.json) uses Cycles in Blender 5.3. The city generator is part of the engine. Blender is looked up in this order: the `BLENDER` environment variable, the default app path `/Applications/Blender.app/Contents/MacOS/Blender`, then `blender` on PATH. Other scenes do not need Blender.
 
+The engine waits up to 120 seconds for each frame, including Blender startup on the first frame. Set `VENGINE_BLENDER_TIMEOUT_SECS` to a positive integer to allow more time for slow renders. A timeout stops Blender and discards the session. The next request starts a new session. A failed frame cache write returns an error to the caller.
+
 ```sh
 cd packages/video-engine
 out/bin/vengine schema cinematic
