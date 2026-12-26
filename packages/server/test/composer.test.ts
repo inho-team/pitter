@@ -167,3 +167,28 @@ test('sending one message at once also applies to its attachments, and the next 
   ])
   t.ui.ws.close()
 })
+
+test('concurrent sends and a reconnect reuse a mobile receipt before consuming held files', async () => {
+  const t = await open()
+  const again = await screen(t.server.url)
+  try {
+    const msg = {
+      type: 'agent.send' as const,
+      reqId: '00000000-0000-4000-8000-000000000001',
+      hostId: t.hostId,
+      sessionId: 's1',
+      text: 'once',
+      files: [await t.hold('file.txt', 'once')],
+    }
+    t.ui.send(msg)
+    t.ui.send(msg)
+    await expect.poll(() => t.ui.ofType('agent.done').length).toBe(2)
+    again.send(msg)
+    await expect.poll(() => again.ofType('agent.done').length).toBe(1)
+    expect(t.did('send')).toHaveLength(1)
+    expect(t.did('attach')).toHaveLength(1)
+  } finally {
+    t.ui.ws.close()
+    again.ws.close()
+  }
+})

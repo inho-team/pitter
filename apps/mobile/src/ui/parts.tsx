@@ -5,7 +5,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   View,
   type PressableProps,
   type ViewProps,
@@ -23,6 +22,7 @@ import { applyUpdate } from '../updates'
 import { useColumns, useFirst, useOpened, useWindowInsets } from './columns'
 import { Icon, Logo, StatusBadge, StatusShape, type IconName } from './icons'
 import { Text, useColors, useLargeText } from './theme'
+import { ScreenContent, type ScreenRow } from './screen-content'
 import { SIZES, type Palette } from './tokens'
 
 export const EDGE = SIZES['space.4']
@@ -49,6 +49,8 @@ export function Screen({
   below,
   floating,
   children,
+  list,
+  listFooter,
   footer,
 }: {
   title: string
@@ -76,6 +78,8 @@ export function Screen({
   /** 내용 위에 떠 있는 단추. */
   floating?: ReactNode
   children: ReactNode
+  list?: ScreenRow[] | undefined
+  listFooter?: ReactNode
   footer?: ReactNode
 }) {
   const colors = useColors()
@@ -196,21 +200,16 @@ export function Screen({
             },
           ]}
         >
-          <ScrollView
-            contentContainerStyle={[
-              pad,
-              COLUMN,
-              { paddingTop: brand ? SIZES['space.4'] : 0, paddingBottom: SIZES['space.8'] },
-            ]}
-            keyboardShouldPersistTaps="handled"
-            automaticallyAdjustKeyboardInsets
-            // 글 칸 아래의 단추를 보려고 내리면 자판이 내려간다.
-            keyboardDismissMode="on-drag"
+          <ScreenContent
+            rows={list}
+            tail={listFooter}
+            dim={linked && offline}
+            style={[pad, COLUMN, { paddingTop: brand ? SIZES['space.4'] : 0, paddingBottom: SIZES['space.8'] }]}
+            update={linked && !back && <UpdateNotice />}
+            banner={linked && <ConnectionBanner />}
           >
-            {linked && !back && <UpdateNotice />}
-            {linked && <ConnectionBanner />}
-            <View style={linked && offline && { opacity: 0.7 }}>{children}</View>
-          </ScrollView>
+            {children}
+          </ScreenContent>
         </KeyboardAvoidingView>
       )}
       {!fill && footer}

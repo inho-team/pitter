@@ -18,6 +18,7 @@ import { sendWithFiles, startSession } from '../agents/agent-files.js'
 
 export type AgentWsOptions = {
   terminals?: import('../terminals/terminals.js').Terminals
+  receipts: import('../agents/send-receipts.js').SendReceipts
   pickWrites: Map<string, Promise<void>>
   rememberCodex(): boolean
   hosts: HostsService
@@ -304,7 +305,7 @@ async function configureAgent(
   }
 }
 
-export async function handleAgent(opts: AgentWsOptions, viewer: Viewer, m: ClientMessage) {
+export async function handleAgent(opts: AgentWsOptions, viewer: Viewer, m: ClientMessage, deviceId: string | null) {
   if (!m.type.startsWith('agent.')) return
   const a = m as AgentMessage
   const target = agentTarget(opts, a.hostId)
@@ -325,7 +326,7 @@ export async function handleAgent(opts: AgentWsOptions, viewer: Viewer, m: Clien
     case 'agent.setOption':
       return configureAgent(opts, viewer, target, a)
     default:
-      return controlAgent(opts, viewer, target, a)
+      return controlAgent(opts, viewer, target, a, deviceId)
   }
 }
 
@@ -347,6 +348,7 @@ async function controlAgent(
         | 'agent.close'
     }
   >,
+  deviceId: string | null,
 ) {
   const { send } = viewer
   const { conn, capabilities } = target
@@ -358,14 +360,16 @@ async function controlAgent(
       opts.agents.detach(viewer, a.hostId, a.sessionId)
       return
     case 'agent.send':
-      await sendWithFiles(
-        opts.deps,
-        opts.agents,
-        target,
-        a.sessionId,
-        calling(opts, a.text, opts.watcher.find(a.hostId, a.sessionId), a),
-        opts.files.take(a.files),
-        !a.immediate,
+      await opts.receipts.run(deviceId, a, () =>
+        sendWithFiles(
+          opts.deps,
+          opts.agents,
+          target,
+          a.sessionId,
+          calling(opts, a.text, opts.watcher.find(a.hostId, a.sessionId), a),
+          opts.files.take(a.files),
+          !a.immediate,
+        ),
       )
       if (a.reqId) send({ v: 1, type: 'agent.done', reqId: a.reqId })
       return

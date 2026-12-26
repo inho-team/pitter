@@ -1,3 +1,4 @@
+import type { ScreenRow } from '../../src/ui/screen-content'
 import { memberLabel, memberOf } from '@pitter/protocol'
 import { router } from 'expo-router'
 import { useState } from 'react'
@@ -17,7 +18,8 @@ import { useBotDoor } from '../../src/ui/dm'
 import { FilterButton, FilterNote } from '../../src/ui/filter'
 import { FloatButton, FloatSpace, HeadSearch, HomeMark, MeButton } from '../../src/ui/head'
 import { Icon, type IconName } from '../../src/ui/icons'
-import { CountBadge, Divider, Group, ListRow } from '../../src/ui/list-row'
+import { OutboxLinks } from '../../src/ui/outbox'
+import { CountBadge, Divider, GroupTitle, ListRow } from '../../src/ui/list-row'
 import { assistantName } from '../../src/ui/names'
 import { Button, EDGE, Face, Screen, Waiting } from '../../src/ui/parts'
 import { Text, useColors, useLargeText } from '../../src/ui/theme'
@@ -61,6 +63,52 @@ function useHome(show: Show) {
   return { channels, people, worktrees }
 }
 
+function useHomeRows(all: boolean, { channels, people, worktrees }: ReturnType<typeof useHome>) {
+  const { phase } = useRooms()
+  const go = useGo()
+  const [closed, setClosed] = useState({ channels: false, dms: false, worktrees: false })
+  const rows: ScreenRow[] = []
+  function group(id: keyof typeof closed) {
+    rows.push({
+      key: id,
+      render: () => (
+        <GroupTitle
+          title={t(`home.${id}`)}
+          open={!closed[id]}
+          toggle={() => setClosed((old) => ({ ...old, [id]: !old[id] }))}
+        />
+      ),
+    })
+    return !closed[id]
+  }
+  if ((all || channels.length) && group('channels')) {
+    for (const row of channels) rows.push({ key: 'channel/' + row.id, render: () => <Channel row={row} /> })
+    if (!channels.length && phase !== 'loading')
+      rows.push({
+        key: 'emptyChannels',
+        render: () => <Hint>{t(phase === 'unsupported' ? 'home.unsupported' : 'home.noChannels')}</Hint>,
+      })
+    if (all && phase === 'ready')
+      rows.push({
+        key: 'create',
+        render: () => <ListRow icon="plus" label={t('room.create')} onPress={() => go('/new-room')} />,
+      })
+  }
+  if (all) rows.push({ key: 'divider', render: () => <Divider /> })
+  if ((all || people.length) && group('dms')) {
+    for (const p of people)
+      rows.push({ key: 'person/' + (p.row.memberId ?? p.row.key), render: () => <Person {...p} /> })
+    if (!people.length) rows.push({ key: 'emptyDMs', render: () => <Hint>{t('bots.emptyHelp')}</Hint> })
+  }
+  if (worktrees.length) {
+    if (all) rows.push({ key: 'dividerWork', render: () => <Divider /> })
+    if (group('worktrees'))
+      for (const row of worktrees)
+        rows.push({ key: `tree/${row.hostId}/${row.id}`, render: () => <Worktree row={row} /> })
+  }
+  return rows
+}
+
 /** Home. Channels, Bots, and worktrees in one list (DESIGN.md channel-row). */
 export default function Home() {
   const { lists } = useConnection()
@@ -69,8 +117,18 @@ export default function Home() {
   const { channels, people, worktrees } = useHome(show)
   const names: Record<Show, string> = { all: t('filter.all'), need: t('status.need'), work: t('status.work') }
 
+  const rows = useHomeRows(all, { channels, people, worktrees })
   return (
     <Screen
+      list={lists.teams ? rows : []}
+      listFooter={
+        lists.teams && (
+          <>
+            {!all && !channels.length && !people.length && !worktrees.length && <Hint>{t('home.none')}</Hint>}
+            <FloatSpace />
+          </>
+        )
+      }
       brand
       mark={<HomeMark />}
       title="Pitter"
@@ -85,6 +143,7 @@ export default function Home() {
         lists.teams && <FloatButton icon="compose" label={t('bots.compose')} onPress={() => router.push('/new')} />
       }
     >
+      <OutboxLinks />
       {!lists.teams ? (
         <Waiting />
       ) : (
@@ -93,28 +152,6 @@ export default function Home() {
           <Divider />
           <AskStrip />
           {!all && <FilterNote name={names[show]} onClear={() => setShow('all')} />}
-          {(all || channels.length > 0) && <Channels rows={channels} all={all} />}
-          {all && <Divider />}
-          {(all || people.length > 0) && (
-            <Group title={t('home.dms')}>
-              {people.map((p) => (
-                <Person key={p.row.memberId ?? p.row.key} {...p} />
-              ))}
-              {!people.length && <Hint>{t('bots.emptyHelp')}</Hint>}
-            </Group>
-          )}
-          {worktrees.length > 0 && (
-            <>
-              {all && <Divider />}
-              <Group title={t('home.worktrees')}>
-                {worktrees.map((w) => (
-                  <Worktree key={`${w.hostId}/${w.id}`} row={w} />
-                ))}
-              </Group>
-            </>
-          )}
-          {!all && !channels.length && !people.length && !worktrees.length && <Hint>{t('home.none')}</Hint>}
-          <FloatSpace />
         </>
       )}
     </Screen>
@@ -285,23 +322,6 @@ function AskStrip() {
       </View>
       <Divider />
     </>
-  )
-}
-
-/** Channels, plus the row that creates one while nothing is filtered out. */
-function Channels({ rows, all }: { rows: RoomRow[]; all: boolean }) {
-  const { phase } = useRooms()
-  const go = useGo()
-  return (
-    <Group title={t('home.channels')}>
-      {rows.map((r) => (
-        <Channel key={r.id} row={r} />
-      ))}
-      {!rows.length && phase !== 'loading' && (
-        <Hint>{t(phase === 'unsupported' ? 'home.unsupported' : 'home.noChannels')}</Hint>
-      )}
-      {all && phase === 'ready' && <ListRow icon="plus" label={t('room.create')} onPress={() => go('/new-room')} />}
-    </Group>
   )
 }
 

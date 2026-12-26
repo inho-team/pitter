@@ -20,7 +20,8 @@ import { gate } from '../src/state/press'
 import { modelNow } from '../src/state/talk'
 import { homeOf, type SessionRef, type SpaceRef } from '../src/state/views'
 import { assistantName } from '../src/ui/names'
-import { PickedList, UploadFailed, useAttachments } from '../src/ui/attach'
+import { useMessageFiles } from '../src/ui/text-paste'
+import { UploadFailed } from '../src/ui/attach'
 import { talkDraft, whyFailed } from '../src/ui/composer'
 import { Choice, Field } from '../src/ui/field'
 import { Button, Card, openSession, Screen } from '../src/ui/parts'
@@ -58,12 +59,12 @@ export default function New() {
   const members = exceptAssistant(lists.teams?.members ?? [])
   const member = who?.kind === 'member' ? members.find((m) => m.id === who.id) : undefined
   const open = openChat(lists, member)
-  const plan = planOf(lists, { text, who, where, fresh })
   const all = places(lists)
   const place = all.find((p) => p.hostId === where?.hostId && p.worktreeId === where.worktreeId)
-  const files = useAttachments()
+  const files = useMessageFiles(text, setText, busy)
   // Who starts it and where is settled even before any text is written.
   const shape = planOf(lists, { text: '-', who, where, fresh })
+  const plan = files.picked.some((file) => file.paste) ? shape : planOf(lists, { text, who, where, fresh })
   const target = shape.kind === 'create' ? shape : undefined
   const key = target ? `${target.hostId}/${target.worktreeId}/${target.agent}` : ''
   // The lists and choices belong to that computer, worktree and agent. Drop them when it changes.
@@ -106,23 +107,13 @@ export default function New() {
   const efforts = model?.efforts ?? []
   const effort = settings.effort ?? model?.defaultEffort
 
-  const why =
-    files.picked.length && plan.kind === 'continue'
-      ? t('new.filesContinue')
-      : plan.kind === 'missing'
-        ? t(({ text: 'new.needText', who: 'new.needWho', where: 'new.needWhere' } as const)[plan.what])
-        : plan.kind === 'noAgent'
-          ? t('new.noAgent', { agent: agentName(plan.agent) })
-          : offline
-            ? t('talk.offline')
-            : undefined
-
+  const why = cannotStart(plan, !!files.picked.length, offline)
   const go = (session: SessionRef) => {
     router.back()
     openSession(session)
   }
   const start = () => {
-    if (busy || offline || !gate.tap()) return
+    if (busy || why || files.blocked || !gate.tap()) return
     if (plan.kind === 'continue') {
       // If there is unsent text, keep it and append. The user presses send after reading the chat.
       const key = talkDraft(plan.session)
@@ -183,12 +174,11 @@ export default function New() {
           autoFocus={!text}
           value={text}
           editable={!busy}
-          onChangeText={setText}
-          {...suggest.input}
+          {...files.input(suggest.input)}
         />
         {suggest.list}
         <View style={{ gap: SIZES['space.2'] }}>
-          <PickedList files={files} disabled={busy} />
+          {files.list}
           <View style={{ flexDirection: 'row', gap: SIZES['space.2'] }}>
             <Button
               label={t('attach.photos')}
@@ -406,7 +396,7 @@ export default function New() {
           kind="primary"
           label={busy ? t('new.starting') : t(plan.kind === 'continue' ? 'new.continue' : 'new.start')}
           busy={busy}
-          disabled={!!why}
+          disabled={!!why || files.blocked}
           onPress={start}
         />
         {why && (
@@ -467,4 +457,16 @@ function Picker({
       </Card>
     </View>
   )
+}
+
+function cannotStart(plan: ReturnType<typeof planOf>, hasFiles: boolean, offline: boolean) {
+  return hasFiles && plan.kind === 'continue'
+    ? t('new.filesContinue')
+    : plan.kind === 'missing'
+      ? t(({ text: 'new.needText', who: 'new.needWho', where: 'new.needWhere' } as const)[plan.what])
+      : plan.kind === 'noAgent'
+        ? t('new.noAgent', { agent: agentName(plan.agent) })
+        : offline
+          ? t('talk.offline')
+          : undefined
 }

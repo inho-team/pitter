@@ -1,22 +1,31 @@
 import * as DocumentPicker from 'expo-document-picker'
 import { File } from 'expo-file-system'
 import * as ImagePicker from 'expo-image-picker'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { chat, type Chat } from '../connection/api'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
-import { addPicked, heldId, type Picked } from '../state/attach'
-import { nameOf } from '../state/files'
+import type { TextPaste } from '@pitter/protocol'
+import { addPicked, heldId, textFile, uploadPicked, type Choice, type Picked } from '../state/attach'
+import { formatSize, nameOf } from '../state/files'
+import { smallerPhoto } from './photo'
 import { Button } from './parts'
 import { Text } from './theme'
 import { SIZES } from './tokens'
+
+const clients = new WeakMap<object, Chat>()
 
 /** The file route of a chat. Absent if the registration was removed. */
 export function useChat(): Chat | undefined {
   const { session } = useConnection()
   const c = session.kind === 'paired' ? session.credentials : undefined
-  return useMemo(() => (c ? chat(fetch, c) : undefined), [c])
+  return useMemo(() => {
+    if (!c) return undefined
+    const client = clients.get(c) ?? chat(fetch, c)
+    clients.set(c, client)
+    return client
+  }, [c])
 }
 
 /** The system shows the photo picker, so photo library permission is not requested. undefined if cancelled. */
@@ -30,11 +39,17 @@ export async function pickPhotos({ many, original = false }: { many: boolean; or
     preferredAssetRepresentationMode: original ? modes.Current : modes.Compatible,
   })
   if (r.canceled) return undefined
-  return r.assets.map((a) => ({
-    uri: a.uri,
-    name: a.fileName ?? nameOf(a.uri),
-    ...(a.fileSize ? { size: a.fileSize } : {}),
-  }))
+  const choices: { uri: string; name: string; size?: number }[] = []
+  for (const a of r.assets) {
+    const name = a.fileName ?? nameOf(a.uri)
+    if (!original && (a.width === 0 || a.height === 0 || Math.max(a.width, a.height) > 2048)) {
+      const uri = await smallerPhoto(a.uri, 2048)
+      choices.push({ uri, name: name.replace(/\.[^.]+$/, '') + '.jpg', size: new File(uri).size })
+    } else {
+      choices.push({ uri: a.uri, name, ...(a.fileSize ? { size: a.fileSize } : {}) })
+    }
+  }
+  return choices
 }
 
 export async function pickFiles(many: boolean) {
@@ -51,6 +66,7 @@ export type Attachments = {
   /** A limit was reached while choosing, or the picker could not open. */
   problem: string
   busy: boolean
+  addText(paste: TextPaste): boolean
   addPhotos(): void
   addFiles(): void
   remove(key: string): void
@@ -73,15 +89,16 @@ export function useAttachments(one = false): Attachments {
     list.current = next
     setPicked(next)
   }
-  const add = (more: Omit<Picked, 'key'>[]) => {
+  const add = (more: Choice[]) => {
     const next = addPicked(
       one ? [] : list.current,
       more.map((m) => ({ ...m, key: `a${++serial.current}` })),
     )
-    put(next.picked)
+    if (next.picked.length) put(next.picked)
     setProblem(next.refused ? t(`attach.refused.${next.refused}`) : '')
+    return !next.refused
   }
-  const pick = async (open: () => Promise<Omit<Picked, 'key'>[] | undefined>) => {
+  const pick = async (open: () => Promise<Choice[] | undefined>) => {
     if (busy) return
     setBusy(true)
     try {
@@ -97,6 +114,7 @@ export function useAttachments(one = false): Attachments {
     picked,
     problem,
     busy,
+    addText: (paste) => add([textFile(paste)]),
     addPhotos: () => void pick(() => pickPhotos({ many: !one })),
     addFiles: () => void pick(() => pickFiles(!one)),
     remove: (key) => {
@@ -112,7 +130,9 @@ export function useAttachments(one = false): Attachments {
       const ids: string[] = []
       for (const p of picked) {
         const { uri, headers } = source.hold(p.name)
-        const r = await new File(p.uri).upload(uri, { headers }).catch(() => undefined)
+        const r = await uploadPicked(p, { uri, headers }, (path) => new File(path).upload(uri, { headers })).catch(
+          () => undefined,
+        )
         const held = r ? heldId(r.status, r.body) : { why: t('attach.unreachable') }
         if ('why' in held) throw new UploadFailed(t('attach.failed', { name: p.name, detail: held.why }).trim())
         ids.push(held.id)
@@ -123,21 +143,37 @@ export function useAttachments(one = false): Attachments {
 }
 
 /** The names of the chosen files and their remove buttons. */
-export function PickedList({ files, disabled }: { files: Attachments; disabled: boolean }) {
+export function PickedList({
+  files,
+  disabled,
+  details,
+}: {
+  files: Attachments
+  disabled: boolean
+  details?(file: Picked): ReactNode
+}) {
   if (!files.picked.length && !files.problem) return null
   return (
     <View style={{ gap: SIZES['space.2'] }}>
       {files.picked.map((p) => (
-        <View key={p.key} style={{ flexDirection: 'row', alignItems: 'center', gap: SIZES['space.2'] }}>
-          <Text kind="support" color="strong" numberOfLines={1} style={{ flex: 1 }}>
-            {p.name}
-          </Text>
-          <Button
-            label={t('attach.remove')}
-            accessibilityLabel={t('attach.removeNamed', { name: p.name })}
-            disabled={disabled}
-            onPress={() => files.remove(p.key)}
-          />
+        <View key={p.key}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SIZES['space.2'] }}>
+            <Text kind="support" color="strong" numberOfLines={1} style={{ flex: 1 }}>
+              {p.name}
+            </Text>
+            {!p.paste && p.size !== undefined && (
+              <Text kind="caption" color="muted">
+                {formatSize(p.size)}
+              </Text>
+            )}
+            <Button
+              label={t('attach.remove')}
+              accessibilityLabel={t('attach.removeNamed', { name: p.name })}
+              disabled={disabled}
+              onPress={() => files.remove(p.key)}
+            />
+          </View>
+          {details?.(p)}
         </View>
       ))}
       {!!files.problem && (

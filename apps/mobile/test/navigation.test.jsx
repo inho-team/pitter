@@ -11,6 +11,7 @@ import {
   content,
   Empty,
   findButton,
+  openURL,
   pending,
   render,
   route,
@@ -68,7 +69,7 @@ beforeEach(async () => {
 })
 const routes = () => Array.from(document.querySelectorAll('[data-route]'), (el) => el.dataset.route)
 const columns = () => document.querySelector('[data-columns]').dataset.columns
-test('loading exposes only the accessible splash, then unpaired users can reach only pairing screens', async () => {
+test('loading exposes only the accessible splash, then unpaired users can reach pairing, the tour and privacy', async () => {
   session = { kind: 'loading' }
   route.width = 1200
   // Metro handles static require() of image assets. Supply only the icon in this test's Node module cache.
@@ -87,7 +88,7 @@ test('loading exposes only the accessible splash, then unpaired users can reach 
   }
   session = { kind: 'unpaired', revoked: false }
   await render(<Layout />)
-  expect(routes()).toEqual(['connect', 'pair'])
+  expect(routes()).toEqual(['connect', 'pair', 'tour', 'privacy'])
   expect(columns()).toBe('one')
   expect(content()).not.toContain('rail')
   expect(document.querySelector('img')).toBeNull()
@@ -124,7 +125,7 @@ test('split lists retain local search on tab switches but are removed on revocat
   expect(document.querySelector('input').value).toBe('draft search')
   session = { kind: 'unpaired', revoked: true }
   await render(<Layout />)
-  expect(routes()).toEqual(['connect', 'pair'])
+  expect(routes()).toEqual(['connect', 'pair', 'tour', 'privacy'])
   expect(content()).not.toContain('listener')
   expect(document.querySelector('input')).toBeNull()
 })
@@ -240,4 +241,16 @@ test.each([
   expect(content()).toContain('errors.notFound')
   await click('common.home')
   expect(router.replace).toHaveBeenCalledWith(destination)
+})
+
+test('privacy is available before and after pairing, but the tour is only available before pairing', async () => {
+  await render(<Layout />)
+  expect(routes()).toContain('privacy')
+  expect(routes()).not.toContain('tour')
+  await render(<Settings />)
+  openURL.mockResolvedValueOnce(undefined)
+  await click('privacy.online')
+  expect(openURL).toHaveBeenCalledWith('https://pitter.iknow.run/privacy#en')
+  await click('privacy.title')
+  expect(router.push).toHaveBeenCalledWith('/privacy')
 })

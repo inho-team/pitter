@@ -6,10 +6,11 @@ import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { useMarkdownKeys } from './use-markdown-keys.js'
 import { useSendShortcut } from './use-send-shortcut.js'
 import { ImageMarks } from './ImageMarks.js'
-import { imageNumbers, insertImages, removeFile, promptText } from './image-references.js'
+import { imageNumbers, insertImages, promptText } from './image-references.js'
 import type { Gallery } from './image-gallery.js'
 import { ReplyPreview } from './ReplyPreview.js'
-import { replyTarget, replyText } from './reply.js'
+import { useTextPaste } from './use-text-paste.js'
+import { replyTarget } from './reply.js'
 import { TERMINAL_ATTACHMENT_BYTES } from '@pitter/protocol'
 import { ImageViewer } from './ImageViewer.js'
 import { lastNumber, nextImageName } from './image-notes.js'
@@ -37,7 +38,8 @@ export function appendQuote(draft: string, quote: string) {
 export function Composer(p: ComposerProps) {
   const { t } = useI18n()
   const local = useComposerDraft()
-  const { reply, setReply, text, setText, prompt, setPrompt, files, setFiles } = p.terminalDraft ?? local
+  const draft = p.terminalDraft ?? local
+  const { reply, setReply, text, setText, prompt, setPrompt, files, setFiles } = draft
   const { settings } = usePitterSettings()
   const numbers = imageNumbers(files)
   const label = (n: number) => t('attach.number', { n })
@@ -158,12 +160,12 @@ export function Composer(p: ComposerProps) {
     if (reply) setReply(undefined)
     else p.onStop()
   }
-  const ready = hasDraft && !p.busy && !sending
+  const input = useTextPaste(p, draft, sending, setNote, attach)
+  const ready = hasDraft && !p.busy && !sending && !input.over
   const send = (queue: boolean) => {
     if (!ready) return
     setNote(undefined)
-    const target = !files.length && /^\/\S/.test(text.trim()) ? undefined : reply
-    const body = replyText(promptText(prompt, numbers).trim(), target, p.agentName)
+    const { body, target } = input
     if (p.terminalDraft && body.length > 64000) {
       setNote(t('agent.quoteLimit'))
       return
@@ -309,13 +311,9 @@ export function Composer(p: ComposerProps) {
           files={files}
           numbers={p.terminalDraft ? undefined : numbers}
           busy={sending}
-          onRemove={(i) => {
-            const kept = files.filter((_, n) => n !== i)
-            setFiles(kept)
-            setPrompt(removeFile(prompt, i, imageNumbers(kept), label))
-            setNote(undefined)
-          }}
+          onRemove={input.remove}
         />
+        {input.notice}
         <DraftPreview text={text} />
         {suggestion && (
           <div className="prompt-suggestion" data-prompt-suggestion>
@@ -364,13 +362,7 @@ export function Composer(p: ComposerProps) {
             }
             onCopy={copySelection}
             onCut={copySelection}
-            onPaste={(e) => {
-              const pasted = filesOf(e.clipboardData)
-              // Copying a table or text sometimes brings an image along. When there is text, the text is pasted.
-              if (!pasted.length || e.clipboardData.getData('text/plain')) return
-              e.preventDefault()
-              attach(pasted)
-            }}
+            onPaste={input.paste}
             onChange={(e) => {
               markdown.change(e, !!p.compact)
               commands.update(e.currentTarget)
@@ -397,7 +389,7 @@ export function Composer(p: ComposerProps) {
               fieldSizing: text || p.compact ? 'content' : 'fixed',
               overflowY: text || p.compact ? 'auto' : 'hidden',
               minHeight: p.compact ? 42 : 48,
-              maxHeight: p.compact ? '40vh' : undefined,
+              maxHeight: '40vh',
               flex: 'none',
               display: 'block',
               padding: p.compact ? 0 : '4px 8px',

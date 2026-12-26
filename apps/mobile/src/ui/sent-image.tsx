@@ -5,6 +5,7 @@ import type { SessionRef } from '../state/views'
 import { CoveredModal } from './app-lock'
 import { useWindowInsets } from './columns'
 import { useChat } from './attach'
+import { readImage } from './chat-images'
 import { Button } from './parts'
 import { Text, useColors } from './theme'
 import { SIZES } from './tokens'
@@ -17,18 +18,25 @@ export function SentImage(p: { session: SessionRef; itemId: string; index: numbe
   const insets = useWindowInsets()
   const source = useChat()
   const { hostId, sessionId } = p.session
-  // undefined means not yet; null means it cannot be viewed.
-  const [uri, setUri] = useState<string | null>()
-  const [big, setBig] = useState(false)
+  const key = JSON.stringify([hostId, sessionId, p.itemId, p.index])
+  const [state, setState] = useState<{ source: typeof source; key: string; thumb: string | null; original?: string }>()
+  const [open, setOpen] = useState<string>()
+  const current = state?.source === source && state?.key === key ? state : undefined
+  const uri = current?.thumb
+  const big = open !== undefined && open === current?.original
   useEffect(() => {
     if (!source) return
-    const stop = new AbortController()
-    source.image({ hostId, sessionId }, p.itemId, p.index, stop.signal).then(
-      (r) => !stop.signal.aborted && setUri(r.ok ? `data:${r.mimeType};base64,${r.data}` : null),
-      () => !stop.signal.aborted && setUri(null),
+    let active = true
+    const read = readImage(source, { hostId, sessionId }, p.itemId, p.index)
+    read.result.then(
+      (r) => active && setState({ source, key, thumb: r.thumb.uri, original: r.original.uri }),
+      () => active && setState({ source, key, thumb: null }),
     )
-    return () => stop.abort()
-  }, [source, hostId, sessionId, p.itemId, p.index])
+    return () => {
+      active = false
+      read.release()
+    }
+  }, [source, hostId, sessionId, p.itemId, p.index, key])
 
   if (uri === null)
     return (
@@ -43,11 +51,11 @@ export function SentImage(p: { session: SessionRef; itemId: string; index: numbe
       <Pressable
         accessibilityRole="imagebutton"
         accessibilityLabel={t('talk.image', { name: p.name })}
-        onPress={() => setBig(true)}
+        onPress={() => setOpen(current?.original)}
       >
         <Image source={{ uri }} style={box} resizeMode="cover" />
       </Pressable>
-      <CoveredModal visible={big} animationType="fade" onRequestClose={() => setBig(false)}>
+      <CoveredModal visible={big} animationType="fade" onRequestClose={() => setOpen(undefined)}>
         <View
           style={{
             flex: 1,
@@ -58,13 +66,15 @@ export function SentImage(p: { session: SessionRef; itemId: string; index: numbe
             gap: SIZES['space.3'],
           }}
         >
-          <Image
-            source={{ uri }}
-            style={{ flex: 1 }}
-            resizeMode="contain"
-            accessibilityLabel={t('talk.image', { name: p.name })}
-          />
-          <Button label={t('common.close')} onPress={() => setBig(false)} />
+          {big && current?.original && (
+            <Image
+              source={{ uri: current.original }}
+              style={{ flex: 1 }}
+              resizeMode="contain"
+              accessibilityLabel={t('talk.image', { name: p.name })}
+            />
+          )}
+          <Button label={t('common.close')} onPress={() => setOpen(undefined)} />
         </View>
       </CoveredModal>
     </>

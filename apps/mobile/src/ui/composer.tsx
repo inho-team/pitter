@@ -1,15 +1,18 @@
 import { callTargets, type AgentQueue, type QueueAction } from '@pitter/protocol'
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ScrollView, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
-import { useDraft } from '../state/device-drafts'
+import { drafts, useDraft } from '../state/device-drafts'
 import { LiveError, type Talk } from '../state/live'
+import { newId } from '../state/rooms'
 import { gate } from '../state/press'
 import { moveAction } from '../state/talk'
 import { findSession, type SessionRef } from '../state/views'
-import { PickedList, UploadFailed, useAttachments } from './attach'
+import { OutboxList, saveError, useLetters } from './outbox'
+import { useMessageFiles } from './text-paste'
+import { UploadFailed } from './attach'
 import { Button } from './parts'
 import { useSuggest } from './suggest'
 import { Text, useColors } from './theme'
@@ -30,12 +33,14 @@ export function Composer({ session, talk }: { session: SessionRef; talk: Talk })
   const colors = useColors()
   const insets = useSafeAreaInsets()
   const keyboard = useKeyboardOpen()
-  const { live, lists, phase } = useConnection()
+  const { live, lists, phase, outbox } = useConnection()
+  const letters = useLetters(session)
   const [text, setText] = useDraft(talkDraft(session))
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string>()
   const ready = phase.kind === 'connected' && talk.phase === 'live'
-  const files = useAttachments()
+  const files = useMessageFiles(text, setText, sending)
+  const retry = useRef<{ text: string; files: typeof files.picked; id: string } | undefined>(undefined)
   const [adding, setAdding] = useState(false)
   const suggest = useSuggest({
     text,
@@ -52,17 +57,39 @@ export function Composer({ session, talk }: { session: SessionRef; talk: Talk })
 
   const send = async () => {
     const said = text.trim()
-    if (empty || !ready || sending || !gate.tap()) return
+    if (empty || files.blocked || sending || !gate.tap()) return
     setSending(true)
     setProblem(undefined)
     setAdding(false)
+    const generation = outbox.generation
+    const last = retry.current
+    const id = last?.text === said && last.files === files.picked ? last.id : newId()
+    const enqueue = () => {
+      try {
+        outbox.add(session, said, files.picked, id)
+        retry.current = undefined
+        setText('')
+        drafts.save()
+        files.clear()
+      } catch (e) {
+        setProblem(saveError(e))
+      }
+    }
     try {
+      if (!ready || letters.length) return enqueue()
       // Files are handed over anew on every send. The computer drops them after one use.
       const ids = await files.upload()
-      await live.say(session, said, ids)
+      if (generation !== outbox.generation) return
+      retry.current = { text: said, files: files.picked, id }
+      await live.say(session, said, ids, id)
+      if (generation !== outbox.generation) return
+      retry.current = undefined
       setText('')
       files.clear()
     } catch (e) {
+      if (generation !== outbox.generation) return
+      if ((e instanceof LiveError && e.code === 'offline') || (e instanceof UploadFailed && live.online === false))
+        return enqueue()
       // If the outcome is unknown, keep the text and files, and let the person decide whether to send again.
       if (e instanceof UploadFailed) setProblem(e.message)
       else setProblem(whyFailed(e, t('talk.unknown'), (detail) => t('talk.failed', { detail })))
@@ -106,6 +133,7 @@ export function Composer({ session, talk }: { session: SessionRef; talk: Talk })
       }}
     >
       <View style={{ width: '100%', maxWidth: 760, alignSelf: 'center', gap: SIZES['space.2'] }}>
+        <OutboxList letters={letters} ready={ready} />
         {talk.queue && <Queue queue={talk.queue} disabled={!ready} onChange={change} onOrphan={orphan} />}
         {problem && (
           <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
@@ -117,7 +145,7 @@ export function Composer({ session, talk }: { session: SessionRef; talk: Talk })
             {t('talk.offline')}
           </Text>
         )}
-        <PickedList files={files} disabled={sending} />
+        {files.list}
         {adding && (
           <View style={{ flexDirection: 'row', gap: SIZES['space.2'] }}>
             <Button label={t('attach.photos')} disabled={files.busy || sending} onPress={files.addPhotos} />
@@ -140,8 +168,7 @@ export function Composer({ session, talk }: { session: SessionRef; talk: Talk })
             multiline
             value={text}
             editable={!sending}
-            onChangeText={setText}
-            {...suggest.input}
+            {...files.input(suggest.input)}
             style={{
               flex: 1,
               minHeight: SIZES['size.touch'],
@@ -164,7 +191,7 @@ export function Composer({ session, talk }: { session: SessionRef; talk: Talk })
               kind="primary"
               label={t('talk.send')}
               busy={sending}
-              disabled={!ready || empty}
+              disabled={empty || files.blocked}
               onPress={() => void send()}
             />
           )}
