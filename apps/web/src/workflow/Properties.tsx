@@ -201,9 +201,9 @@ export function Properties(p: Props) {
               {t('wf.chatOnly')}
             </label>
             {c.chatOnly !== true && (
-              <Field name="실행 워크트리">
+              <Field name={t('wf.runTree')}>
                 <select
-                  aria-label="실행 워크트리"
+                  aria-label={t('wf.runTree')}
                   style={box}
                   value={pinned ? selected : -2}
                   onChange={(e) => {
@@ -215,10 +215,10 @@ export function Properties(p: Props) {
                     })
                   }}
                 >
-                  <option value={-2}>팀 기본 스페이스</option>
+                  <option value={-2}>{t('wf.defaultSpace')}</option>
                   {pinned && selected < 0 && (
                     <option disabled value={-1}>
-                      연결 끊김 · {pinned.worktreeId}
+                      {t('wf.missingTree', { id: pinned.worktreeId })}
                     </option>
                   )}
                   {p.spaces?.map((s, i) => (
@@ -227,16 +227,16 @@ export function Properties(p: Props) {
                     </option>
                   ))}
                 </select>
-                <small>채팅에서 실행할 때는 승인 화면에서 선택한 워크트리를 모든 작업 단계에 사용합니다.</small>
+                <small>{t('wf.allStepsInfo')}</small>
               </Field>
             )}
             {c.chatOnly !== true && (eligible.length > 0 || reviewIds.length > 0) && (
-              <Field name="검수 실패 시 수정 담당 단계">
+              <Field name={t('wf.fixSteps')}>
                 {[
                   ...eligible,
                   ...reviewIds
                     .filter((id) => !eligible.some((o) => o.id === id))
-                    .map((id) => ({ id, title: '연결이 끊긴 단계 · ' + id })),
+                    .map((id) => ({ id, title: t('wf.missingStep', { id }) })),
                 ].map((src) => (
                   <label key={src.id} style={{ display: 'flex', gap: 6, fontSize: 12, alignItems: 'center' }}>
                     <input
@@ -250,13 +250,7 @@ export function Properties(p: Props) {
                     {src.title}
                   </label>
                 ))}
-                <small>
-                  {reviewIds.length
-                    ? '검수자가 선택한 담당 단계부터 다시 실행합니다. 최대 ' +
-                      REWORK_LIMIT +
-                      '회 수정하며, 통과해야 다음 단계로 넘어갑니다.'
-                    : '수정 담당 단계를 선택하면 이 단계에서 검수합니다.'}
-                </small>
+                <small>{reviewIds.length ? t('wf.repeatInfo', { limit: REWORK_LIMIT }) : t('wf.selectReview')}</small>
               </Field>
             )}
             {longText('instructions', t('wf.instructions'))}

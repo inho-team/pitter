@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/server-text.js'
 import type { AgentTab, AgentSession, NoticeTone, Notice, PaneSession, PitterState } from '../store-types.js'
 import { paneKey } from '../../terminal/pane-layout.js'
 import { type Alert, type AgentSummary, BROWSER_PREFS, type ServerMessage, DEFAULT_ASSISTANT } from '@pitter/protocol'
@@ -120,13 +121,11 @@ export function createState(
     new Promise<ServerMessage>((resolve, reject) => pendingAgent.set(reqId, { resolve, reject }))
   // 서버 WebSocket이 다시 열리면 이전 연결로 보낸 요청의 답은 오지 않는다.
   const failRequests = () => {
-    for (const p of pendingOpens.values())
-      p.reject(new Error('터미널 생성 결과를 확인하지 못했습니다. 목록을 확인하세요.'))
+    for (const p of pendingOpens.values()) p.reject(new Error(uiText('storeError.checkList')))
     pendingOpens.clear()
     const waiting = [...pendingAgent.values()]
     pendingAgent.clear()
-    for (const p of waiting)
-      p.reject(new Error('Pitter 서버 연결이 끊겨 요청의 답을 받지 못했다. 세션 목록을 확인하세요.'))
+    for (const p of waiting) p.reject(new Error(uiText('storeError.noResponse')))
   }
   function unknownSessions(list: AgentSummary[]) {
     return list.map((s) => ({ ...s, status: 'unknown' as const }))

@@ -1,4 +1,7 @@
 export const agent = {
+  'clock.hour': '시간',
+  'clock.minute': '분',
+  'clock.second': '초',
   'assistant.name': 'Pitter 비서',
   'assistant.default': '기본',
   'assistant.main': '메인 세션',

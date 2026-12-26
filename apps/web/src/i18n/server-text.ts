@@ -1,3 +1,4 @@
+import { translator, type Translate } from './tables.js'
 import { koreanReviewLabel, koreanText, koreanVideoText } from '@pitter/protocol'
 
 let shown: 'ko' | 'en' = 'en'
@@ -13,3 +14,5 @@ export function serverText<T extends string | undefined>(text: T): T {
 export const reviewReply = (text: string) => (shown === 'ko' ? koreanReviewLabel(text) : text)
 /** What the video engine said about an episode or a render, in the language of the screen. */
 export const videoText = (text: string) => (shown === 'ko' ? koreanVideoText(text) : text)
+
+export const uiText: Translate = (key, vars) => translator(shown)(key, vars)

@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/server-text.js'
 import type { AgentSink, AgentSession } from '../store-types.js'
 import { paneKey } from '../../terminal/pane-layout.js'
 import {
@@ -29,7 +30,7 @@ export function streamActions(ctx: StoreContext) {
         removed.clear()
         push()
         const timer = setTimeout(
-          () => ctx.pendingAgent.get(reqId)?.reject(new Error('이전 대화를 불러오지 못했습니다.')),
+          () => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.history'))),
           32000,
         )
         try {
@@ -38,7 +39,7 @@ export function streamActions(ctx: StoreContext) {
           const page = await result
           if (disposed || loading !== reqId) return
           if (page.type !== 'agent.olderPage' || page.hostId !== hostId || page.sessionId !== sessionId)
-            throw new Error('다른 대화의 기록입니다.')
+            throw new Error(uiText('storeError.wrongHistory'))
           // 읽는 사이에 도착한 실시간 수정과 삭제가 이전 페이지보다 우선한다.
           const merged = new Map<string, AgentItem>()
           for (const item of page.items) if (!removed.has(item.id)) merged.set(item.id, items.get(item.id) ?? item)
@@ -58,7 +59,7 @@ export function streamActions(ctx: StoreContext) {
         }
       }
       const cancelHistory = () => {
-        if (loading) ctx.pendingAgent.get(loading)?.reject(new Error('대화가 바뀌었습니다.'))
+        if (loading) ctx.pendingAgent.get(loading)?.reject(new Error(uiText('storeError.chatChanged')))
         loading = undefined
         older = undefined
         failed = false

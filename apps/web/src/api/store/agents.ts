@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/server-text.js'
 import type { AgentTab } from '../store-types.js'
 import { memberOf } from '@pitter/protocol'
 import { newId } from './helpers.js'
@@ -30,12 +31,9 @@ export function agentsActions(ctx: StoreContext) {
       ctx.openTab(tab)
     },
     workspaceSkills: async (hostId: string, worktreeId: string, agent: 'codex' | 'claude') => {
-      if (ctx.state.disconnected) throw new Error('서버에 다시 연결하고 있습니다.')
+      if (ctx.state.disconnected) throw new Error(uiText('storeError.reconnecting'))
       const reqId = newId('req')
-      const timer = setTimeout(
-        () => ctx.pendingAgent.get(reqId)?.reject(new Error('스킬 목록을 불러오지 못했습니다.')),
-        12000,
-      )
+      const timer = setTimeout(() => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.skills'))), 12000)
       try {
         const result = ctx.request(reqId)
         ctx.client.send({ v: 1, type: 'agent.skills', hostId, worktreeId, agent, reqId })
@@ -46,7 +44,7 @@ export function agentsActions(ctx: StoreContext) {
           page.worktreeId !== worktreeId ||
           page.agent !== agent
         )
-          throw new Error('다른 워크트리나 에이전트의 스킬 목록입니다.')
+          throw new Error(uiText('storeError.wrongSkills'))
         return page.catalog
       } finally {
         clearTimeout(timer)
@@ -54,10 +52,10 @@ export function agentsActions(ctx: StoreContext) {
       }
     },
     agentCommands: async (hostId: string, sessionId: string) => {
-      if (ctx.state.disconnected) throw new Error('서버에 다시 연결하고 있습니다.')
+      if (ctx.state.disconnected) throw new Error(uiText('storeError.reconnecting'))
       const reqId = newId('req')
       const timer = setTimeout(
-        () => ctx.pendingAgent.get(reqId)?.reject(new Error('명령 목록을 불러오지 못했습니다.')),
+        () => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.commands'))),
         12000,
       )
       try {
@@ -65,7 +63,7 @@ export function agentsActions(ctx: StoreContext) {
         ctx.client.send({ v: 1, type: 'agent.commands', hostId, sessionId, reqId })
         const page = await result
         if (page.type !== 'agent.commandsResult' || page.hostId !== hostId || page.sessionId !== sessionId)
-          throw new Error('다른 세션의 명령 목록입니다.')
+          throw new Error(uiText('storeError.wrongCommands'))
         return page.catalog
       } finally {
         clearTimeout(timer)
@@ -75,7 +73,7 @@ export function agentsActions(ctx: StoreContext) {
     toolOutput: async (hostId: string, sessionId: string, itemId: string, revision: number) => {
       const reqId = newId('req')
       const timer = setTimeout(
-        () => ctx.pendingAgent.get(reqId)?.reject(new Error('도구 출력을 불러오지 못했습니다.')),
+        () => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.toolOutput'))),
         32000,
       )
       try {
@@ -89,7 +87,7 @@ export function agentsActions(ctx: StoreContext) {
           page.itemId !== itemId ||
           page.revision !== revision
         )
-          throw new Error('도구 실행 기록이 바뀌었습니다.')
+          throw new Error(uiText('storeError.toolChanged'))
         return page.output
       } finally {
         clearTimeout(timer)

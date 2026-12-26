@@ -354,7 +354,7 @@ test('hands over a chat request once and collects the results in the same thread
   expect(answers.map((m) => messageSession(flowed, m)?.sessionId)).toEqual(opened.map((s) => s.sessionId))
 })
 
-test('asking for a re-review of finished work starts from the review in the original worktree', async () => {
+test.each(['/recheck', '/재검수'])('%s starts from the review in the original worktree', async (command) => {
   const replies = [
     'Implemented',
     '[통과]\nChecked',
@@ -387,7 +387,7 @@ test('asking for a re-review of finished work starts from the review in the orig
   ).workflows.at(-1)!
   await t.json('workflows/' + w.id + '/on', { on: true })
   const root = t.post('Implement a feature')
-  for (const request of [root, t.post('/재검수', root.id)]) {
+  for (const request of [root, t.post(command, root.id)]) {
     await t.channels(request)
     await vi.waitFor(async () => expect((await t.channels()).runs.at(-1)?.choices?.[0]?.id).toBe(w.id))
     const action = { kind: 'choose', runId: (await t.channels()).runs.at(-1)!.id, workflowId: w.id, workspace: t.ref }

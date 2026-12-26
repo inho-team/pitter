@@ -1,4 +1,7 @@
 export const agent = {
+  'clock.hour': 'h',
+  'clock.minute': 'm',
+  'clock.second': 's',
   'assistant.name': 'Pitter assistant',
   'assistant.default': 'Default',
   'assistant.main': 'Main session',

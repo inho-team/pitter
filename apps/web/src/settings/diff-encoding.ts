@@ -18,4 +18,4 @@ export function encodingName(id: string) {
     .replace(/^EUC/, 'EUC-')
     .replace(/^KOI8/, 'KOI8-')
 }
-export const encodingKeywords = ['charset', '문자 집합', ...diffEncodings, ...diffEncodings.map(encodingName)].join(' ')
+export const encodingKeywords = ['charset', ...diffEncodings, ...diffEncodings.map(encodingName)].join(' ')

@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/server-text.js'
 import type { QueueOutcome, AgentOptions } from '../store-types.js'
 import { type AgentAnswer, type AnswerOutcome, type PermissionMode, type QueueAction } from '@pitter/protocol'
 import { ApiFailure } from '../client.js'
@@ -16,7 +17,7 @@ export function sendActions(ctx: StoreContext) {
       )
         return false
       if (!tab.sessionId && !tab.assistant && !tab.worktreeId) {
-        ctx.notify(new Error('agent.create: 워크트리를 모른다'))
+        ctx.notify(new Error(uiText('storeError.unknownTree')))
         return false
       }
       const delivery = queue ? {} : { immediate: true as const }
@@ -83,7 +84,7 @@ export function sendActions(ctx: StoreContext) {
       const reqId = newId('req')
       const done = ctx.request(reqId)
       const timer = setTimeout(
-        () => ctx.pendingAgent.get(reqId)?.reject(new Error('승인 요청 처리 결과를 확인하지 못했습니다.')),
+        () => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.approval'))),
         30000,
       )
       try {
@@ -175,7 +176,7 @@ function optionActions(ctx: StoreContext) {
         return true
       }
       if (ctx.state.disconnected) {
-        ctx.notify(new Error('서버에 다시 연결하고 있습니다.'))
+        ctx.notify(new Error(uiText('storeError.reconnecting')))
         return false
       }
       const reqId = newId('req')
@@ -202,7 +203,7 @@ function optionActions(ctx: StoreContext) {
       if (!tab || tab.pendingText !== undefined) return false
       if (tab.sessionId) {
         if (ctx.state.disconnected) {
-          ctx.notify(new Error('서버에 다시 연결하고 있습니다.'))
+          ctx.notify(new Error(uiText('storeError.reconnecting')))
           return false
         }
         const reqId = newId('req')
