@@ -620,6 +620,8 @@ const ko = {
   'lock.help':
     '앱을 열거나 1분 넘게 자리를 비운 뒤 돌아오면 생체 인증이나 기기 암호를 요청해요. 관리 화면을 열 때도 확인해요.',
   'lock.locked': '잠겨 있어요',
+  'lock.damaged': '설정을 읽을 수 없어 앱을 잠갔어요. 기기 암호나 생체 인증으로 잠금을 해제하세요.',
+  'lock.saveFailed': '앱 잠금 설정을 저장하지 못했어요. 다시 시도하세요.',
   'lock.lockedBody': '생체 인증이나 기기 암호로 잠금을 해제하세요.',
   'lock.open': '잠금 풀기',
   'lock.prompt': 'Pitter 잠금 풀기',
@@ -2296,6 +2298,9 @@ const en: Record<TextKey, string> = {
   'lock.help':
     'Asks for biometrics or your device passcode when you open the app, come back after more than a minute, or open the admin screen.',
   'lock.locked': 'Locked',
+  'lock.damaged':
+    'Pitter locked the app because it could not read your settings. Unlock with biometrics or your device passcode.',
+  'lock.saveFailed': 'Could not save the app lock setting. Please try again.',
   'lock.lockedBody': 'Unlock with biometrics or your device passcode.',
   'lock.open': 'Unlock',
   'lock.prompt': 'Unlock Pitter',

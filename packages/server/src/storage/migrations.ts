@@ -122,10 +122,16 @@ function version9(db: DatabaseSync) {
 }
 
 const migrations = [version1, version2, version3, version4, version5, version6, version7, version8, version9]
-export function migrate(db: DatabaseSync) {
+export function migrationVersion(db: DatabaseSync) {
   const version = Number(db.prepare('PRAGMA user_version').get()!.user_version)
   if (version > migrations.length || version < 0) throw new Error(`Unsupported Pitter DB version. (${version})`)
-  for (let i = version; i < migrations.length; i++) {
+  return version < migrations.length ? version : undefined
+}
+
+export function migrate(db: DatabaseSync, expected: number | undefined) {
+  const version = migrationVersion(db)
+  if (version !== expected) throw new Error('Pitter DB version changed during backup. Please restart.')
+  for (let i = version ?? migrations.length; i < migrations.length; i++) {
     migrations[i]!(db)
     db.exec(`PRAGMA user_version = ${i + 1}`)
   }
