@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ChannelRef, Member } from '@pitter/protocol'
+import { z } from 'zod'
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { LOOKS } from './bot-turn.js'
@@ -42,6 +43,29 @@ const once = (path: string, text: string) =>
 
 /** How many worktrees a bot may see. */
 const DIRS_MAX = 50
+
+const localSettings = z.looseObject({
+  permissions: z
+    .looseObject({
+      allow: z.array(z.string()).optional(),
+      additionalDirectories: z.array(z.string()).optional(),
+    })
+    .optional(),
+})
+
+function readSettings(file: string): z.infer<typeof localSettings> | undefined {
+  if (!existsSync(file)) return {}
+  const raw = readFileSync(file, 'utf8')
+  try {
+    return localSettings.parse(JSON.parse(raw))
+  } catch {
+    // 손상된 파일에도 사용자가 설정한 거부 규칙이 있을 수 있으므로 원본을 보존한다.
+    console.warn('[pitter] Invalid bot settings.local.json. Skipping worktree permission updates.')
+    return undefined
+  }
+}
+
+const reviewRules = (dirs: string[]) => dirs.flatMap((p) => LOOKS.map((look) => `Bash(git -C ${p} ${look})`))
 
 /** One folder per bot, only on the computer that runs Pitter. */
 export class BotHomes {
@@ -87,13 +111,14 @@ export class BotHomes {
     const paths = worktrees.filter((w) => ids.has(w.id)).map((w) => w.path)
     // Several threads can call this at once, so do not await between the read and the write.
     const file = join(this.o.dir, m.id, '.claude', 'settings.local.json')
-    const now = existsSync(file)
-      ? (JSON.parse(readFileSync(file, 'utf8')) as { permissions?: { additionalDirectories?: string[] } })
-      : {}
+    const now = readSettings(file)
+    if (!now) return
     const before = now.permissions?.additionalDirectories ?? []
     if (paths.every((p) => before.includes(p))) return
     const additionalDirectories = [...new Set([...before, ...paths])].filter((p) => existsSync(p)).slice(-DIRS_MAX)
-    const allow = additionalDirectories.flatMap((p) => LOOKS.map((look) => `Bash(git -C ${p} ${look})`))
+    const managed = new Set(reviewRules(before))
+    const user = (now.permissions?.allow ?? []).filter((rule) => !managed.has(rule))
+    const allow = [...new Set([...user, ...reviewRules(additionalDirectories)])]
     const next = { ...now, permissions: { ...now.permissions, additionalDirectories, allow } }
     writeFileSync(file, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 })
   }
