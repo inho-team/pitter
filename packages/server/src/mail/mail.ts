@@ -13,7 +13,7 @@ import type {
   MailProvider,
   MailRow,
   MailSearchResult,
-} from '@pitter/protocol'
+} from '@pitter/protocol/mail'
 import type { SecretBox } from '../shared/secret-box.js'
 import type { SavedMailAccount } from '../storage/records.js'
 import type { Store } from '../storage/store.js'

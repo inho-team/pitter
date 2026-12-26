@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { MailAccountCreate } from '@pitter/protocol'
+import type { MailAccountCreate } from '@pitter/protocol/mail'
 import type { SecretBox } from '../shared/secret-box.js'
 import type { SavedMailAccount } from '../storage/records.js'
 import type { Store } from '../storage/store.js'

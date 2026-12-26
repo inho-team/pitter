@@ -1,4 +1,4 @@
-import type { MailAccount, MailBody, MailRow, MailSearchResult } from '@pitter/protocol'
+import type { MailAccount, MailBody, MailRow, MailSearchResult } from '@pitter/protocol/mail'
 import { useEffect, useRef, useState } from 'react'
 import { ApiFailure } from '../api/client.js'
 import type { MailClient } from '../api/mail.js'

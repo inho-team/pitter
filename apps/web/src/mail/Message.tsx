@@ -1,4 +1,4 @@
-import type { MailAccount, MailAttachment } from '@pitter/protocol'
+import type { MailAccount, MailAttachment } from '@pitter/protocol/mail'
 import { useEffect, useRef, useState } from 'react'
 import type { MailClient } from '../api/mail.js'
 import { useI18n } from '../i18n/index.js'

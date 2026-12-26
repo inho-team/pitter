@@ -1,5 +1,5 @@
 import type { Readable } from 'node:stream'
-import type { MailAttachment, MailPerson, MailProvider } from '@pitter/protocol'
+import type { MailAttachment, MailPerson, MailProvider } from '@pitter/protocol/mail'
 import { ImapFlow, type FetchMessageObject, type MessageAddressObject } from 'imapflow'
 import { MailError, toMailError } from './errors.js'
 import { layoutOf } from './structure.js'
