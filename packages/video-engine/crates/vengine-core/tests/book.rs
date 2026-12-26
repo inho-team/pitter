@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use tiny_skia::{Color, Pixmap};
 use vengine_core::book::{BOOK_DUR, BookAssets, PAGE_DUR, book_swap, page_turn};
 use vengine_core::transition::{TransitionKind, parse, resolve};

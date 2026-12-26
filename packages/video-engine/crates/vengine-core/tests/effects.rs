@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use tiny_skia::{Color, Pixmap};
 use vengine_core::draw::{Strokes, rounded_rect};
 use vengine_core::effects::{EXIT_FADE, presence};

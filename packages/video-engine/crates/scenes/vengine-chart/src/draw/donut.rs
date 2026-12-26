@@ -92,6 +92,10 @@ pub(crate) struct DonutLabel<'a> {
     pub(crate) y: f32,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "Slice geometry and label placement depend on the same angle sequence"
+)]
 pub(crate) fn draw_donut(
     pm: &mut Pixmap,
     r: &Ready,

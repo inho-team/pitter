@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::path::PathBuf;
 use tiny_skia::Pixmap;
 use vengine_text::{Align, Run, TextEngine, Weight};

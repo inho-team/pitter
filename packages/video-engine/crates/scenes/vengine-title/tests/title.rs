@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use serde_json::json;
 use vengine_core::Episode;
 use vengine_title::{Card, Title, validate_card_body};

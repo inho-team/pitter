@@ -178,6 +178,10 @@ impl Canvas<'_> {
     }
 
     /// Finds the ends and center of the lip area in the face map features and draws lips that match the style and the paper color share neutral.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Lip shading follows the contour and highlight paint order"
+    )]
     pub(super) fn ink_lips(&mut self, features: Option<&Pixmap>, neutral: f32) {
         let Some(map) = features else { return };
         let w = map.width() as usize;
