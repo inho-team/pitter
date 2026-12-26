@@ -13,6 +13,7 @@ import type {
 
 /** Handed-out work as stored. */
 export type SavedTask = {
+  external?: boolean
   id: string
   title: string
   agent: string

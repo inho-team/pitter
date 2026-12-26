@@ -125,7 +125,7 @@ export function reviewSources(w: Pick<Workflow, 'nodes' | 'edges'>, id: string) 
   return result
 }
 
-export type WorkflowRun = {
+type RunRecord = {
   reworks?: { review: string; target: string; issue: string }[]
   followUp?: { from: string; to: string; number: number }
   followUpStop?: 'duplicate' | 'limit' | 'unavailable'
@@ -350,3 +350,86 @@ export function calendarTrigger(w: Workflow, ticketId: string, time: string) {
     (ticketId ? w.nodes.find((n) => n.kind === 'trigger.ticket') : undefined)
   )
 }
+
+export const MAX_DAG_TASKS = 24
+export const MAX_DAG_PARALLEL = 4
+export const MAX_DAG_EDGES = 64
+export const MAX_DAG_DEPTH = 8
+
+const taskId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/)
+const taskSpec = z
+  .object({
+    id: taskId,
+    title: z.string().trim().min(1).max(160),
+    prompt: z.string().trim().min(1).max(6000),
+    dependsOn: z.array(taskId).max(MAX_DAG_TASKS),
+  })
+  .strict()
+export type DagTaskInput = z.infer<typeof taskSpec>
+
+/** An empty result indicates an invalid graph. Never dispatch a partial topological order. */
+export function dagWaves(tasks: DagTaskInput[]): string[][] {
+  const pending = new Set(tasks.map((t) => t.id))
+  if (
+    pending.size !== tasks.length ||
+    tasks.length > MAX_DAG_TASKS ||
+    tasks.reduce((n, t) => n + t.dependsOn.length, 0) > MAX_DAG_EDGES ||
+    tasks.some((t) => new Set(t.dependsOn).size !== t.dependsOn.length || t.dependsOn.some((id) => !pending.has(id)))
+  )
+    return []
+  const waves: string[][] = []
+  while (pending.size) {
+    const next = tasks.filter((t) => pending.has(t.id) && t.dependsOn.every((id) => !pending.has(id))).map((t) => t.id)
+    if (!next.length || waves.length >= MAX_DAG_DEPTH) return []
+    waves.push(next)
+    for (const id of next) pending.delete(id)
+  }
+  return waves
+}
+export const DagPlan = z
+  .array(taskSpec)
+  .min(1)
+  .max(MAX_DAG_TASKS)
+  .refine((tasks) => dagWaves(tasks).length > 0, 'Invalid dependencies or graph limits exceeded')
+const dagSpace = z.object({ hostId: z.string().min(1).max(256), worktreeId: z.string().min(1).max(4096) }).strict()
+export const DagAction = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('start'),
+      tasks: DagPlan,
+      space: dagSpace.optional(),
+      overrides: z
+        .array(z.object({ taskId, space: dagSpace }).strict())
+        .max(MAX_DAG_TASKS)
+        .optional(),
+    })
+    .strict(),
+  z.object({ action: z.enum(['retry', 'stop', 'skip']), taskId }).strict(),
+  z.object({ action: z.literal('resume') }).strict(),
+])
+export type DagAction = z.infer<typeof DagAction>
+export type WorkflowTaskState = 'waiting' | 'working' | 'done' | 'failed' | 'stopped' | 'skipped'
+export type WorkflowTask = DagTaskInput & {
+  state: WorkflowTaskState
+  sessionId?: string
+  memberId?: string
+  hostId?: string
+  worktreeId?: string
+  startedAt?: number
+  endedAt?: number
+  retryReason?: string
+  diff?: string
+  summary?: string
+  error?: string
+}
+export type DagRun = RunRecord & {
+  kind: 'dag'
+  brief: string
+  phase: 'planning' | 'draft' | 'tasks' | 'verifying' | 'paused' | 'closed'
+  tasks: WorkflowTask[]
+  waves: string[][]
+  chatId?: string
+  space?: { hostId: string; worktreeId: string }
+  verify: true
+}
+export type WorkflowRun = (RunRecord & { kind?: 'graph' }) | DagRun

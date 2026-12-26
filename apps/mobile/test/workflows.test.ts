@@ -25,7 +25,12 @@ const flow = (id: string, over: Partial<Workflow> = {}): Workflow => ({
   name: id,
   ...over,
 })
-const run = (id: string, workflowId: string, number: number, over: Partial<WorkflowRun> = {}): WorkflowRun => ({
+const run = (
+  id: string,
+  workflowId: string,
+  number: number,
+  over: Partial<Exclude<WorkflowRun, { kind: 'dag' }>> = {},
+): WorkflowRun => ({
   id,
   workflowId,
   number,

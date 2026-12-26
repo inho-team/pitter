@@ -1,3 +1,4 @@
+import { DagStarter, requestWorkflowEdit } from './RoomWorkflows.js'
 import { memberLabel } from '@pitter/protocol'
 import { RoomText, type RoomReader } from './RoomText.js'
 import { Configure } from './ChannelSetup.js'
@@ -30,7 +31,7 @@ type Space = ChannelRef & { label: string }
 type Props = {
   workflows: Workflow[]
   requestEdit?: (id: string, text: string) => void
-  openProcess: (id: string) => void
+  openProcess: (id: string, runId?: string) => void
   openTeamFlow: (id: string) => void
   teams: Team[]
   editTeam: (id: string) => void
@@ -205,15 +206,7 @@ export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): vo
     setBusy(true)
     setError('')
     try {
-      if (r.draft.trim().startsWith('/워크플로우')) {
-        const command = r.draft.trim().slice('/워크플로우'.length).trim()
-        const matches = p.workflows
-          .filter((w) => command.startsWith(w.name + ' '))
-          .sort((a, b) => b.name.length - a.name.length)
-        const w = matches[0]
-        if (!w || matches[1]?.name === w.name || !p.requestEdit)
-          throw new Error('채팅에 /워크플로우 절차명 수정할 내용을 입력하세요. 이름이 겹치면 편집기에서 수정하세요.')
-        p.requestEdit(w.id, command.slice(w.name.length).trim())
+      if (requestWorkflowEdit(r.draft, p.workflows, p.requestEdit)) {
         r.write('')
         return
       }
@@ -298,7 +291,7 @@ export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): vo
                   <button
                     className="room-link"
                     disabled={!p.workflows.some((w) => w.id === x.flow?.id)}
-                    onClick={() => p.openProcess(x.flow!.id)}
+                    onClick={() => p.openProcess(x.flow!.id, x.flow!.runId)}
                   >
                     {x.flow.name} #{x.flow.number} · {t(`room.${x.state}`)} {serverText(x.flow.step)}
                   </button>
@@ -613,6 +606,7 @@ export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): vo
             {t('room.recordOnly', { names: missing.map((id) => members.find((m) => m.id === id)?.name).join(', ') })}
           </small>
         )}
+        <DagStarter room={r} input={input} />
         {menu.menu}
         <textarea
           ref={input}

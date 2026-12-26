@@ -1,3 +1,4 @@
+import { DagScheduler } from '../dag.js'
 import { ended } from './state.js'
 import {
   calendarTrigger,
@@ -17,6 +18,8 @@ import { WorkflowSteps } from './steps.js'
  * A node with two or more incoming edges is delayed while an earlier node of this run is still running (a join).
  */
 export class WorkflowEngine extends WorkflowSteps {
+  readonly dag = new DagScheduler(this.o)
+
   /** Manual run (Test run). Works even when the workflow is off. */
   start(workflowId: string): string {
     const wf = this.o.workflows.workflow(workflowId)
@@ -92,13 +95,15 @@ export class WorkflowEngine extends WorkflowSteps {
     const l = this.lives.get(runId)
     if (l) return this.close(l, 'canceled')
     const r = this.o.workflows.run(runId)
+    if (r.kind === 'dag') return this.dag.cancel(r)
     if (r.status === 'running' || r.status === 'waiting') this.o.workflows.putRun(ended(r, 'canceled', this.o.now()))
   }
 
   /** When the server starts again: runs in progress cannot continue, so close them. */
   recover(): void {
     for (const r of this.o.workflows.snapshot().runs)
-      if (r.status === 'running' || r.status === 'waiting')
+      if (r.kind === 'dag') this.dag.recover(r)
+      else if (r.status === 'running' || r.status === 'waiting')
         this.o.workflows.putRun({ ...ended(r, 'failed', this.o.now()), error: 'Stopped because the server restarted' })
   }
 
@@ -149,6 +154,7 @@ export class WorkflowEngine extends WorkflowSteps {
 
   /** Periodic check: agent time limits and Schedule triggers. */
   tick(now: number): void {
+    this.dag.tick(now)
     for (const l of Array.from(this.lives.values()))
       for (const [id, a] of l.active)
         if (a.kind === 'agent' && now > a.deadline) {

@@ -33,6 +33,15 @@ export class TicketsService extends EventEmitter {
   }
 
   create(input: TicketInput): TicketsSnapshot {
+    return this.insert(input, true)
+  }
+
+  /** The signed relay dispatches its own task. Do not start another workflow on its behalf. */
+  trackExternal(title: string, source: string): Ticket {
+    return this.insert({ title, body: 'External assistant: ' + source }, false).tickets.at(-1)!
+  }
+
+  private insert(input: TicketInput, trigger: boolean): TicketsSnapshot {
     this.checkAssignee(input.assigneeId)
     const at = this.now()
     const status = input.status ?? 'todo'
@@ -58,7 +67,7 @@ export class TicketsService extends EventEmitter {
     this.next += 1
     this.tickets.push(ticket)
     const snap = this.changed()
-    this.emit('ticketEvent', { kind: 'created', ticket })
+    if (trigger) this.emit('ticketEvent', { kind: 'created', ticket })
     if (ticket.assigneeId) this.emit('ticketEvent', { kind: 'assigned', ticket })
     return snap
   }

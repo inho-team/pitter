@@ -31,7 +31,7 @@ import type { Hono } from 'hono'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { SettingsStore } from '../hosts/settings-routes.js'
-import { tailOf } from '../tasks/task-text.js'
+import { waitForWorkflowReport, stopOnAbort } from './workflow-session.js'
 import { LookupError } from '../shared/errors.js'
 import type { SavedTask } from '../storage/records.js'
 import type { BotHomes } from './bot-home.js'
@@ -189,13 +189,10 @@ export class ChannelService {
       permissionMode: channelAccess(m.engine, profile?.access) ?? 'ask',
       effort: profile?.effort || m.effort,
     })
-    signal.throwIfAborted()
-    update(sessionId, false)
-    const stop = () => {
-      void deps.stopAgent(conn, sessionId, 0, { conversationStop: true }).catch(() => {})
-    }
-    signal.addEventListener('abort', stop, { once: true })
+    const stop = stopOnAbort(deps, conn, sessionId, signal)
     try {
+      update(sessionId, false)
+      signal.throwIfAborted()
       const delivery = await deps.sendToAgent(conn, {
         id: sessionId,
         requestId,
@@ -212,29 +209,7 @@ export class ChannelService {
         ),
       })
       if (delivery.sessionId !== sessionId) throw new ChannelError("The run's session changed.")
-      let waiting = false
-      for (;;) {
-        signal.throwIfAborted()
-        const result = await deps.waitForAgent(conn, { requestId, timeoutMs: 10000 })
-        signal.throwIfAborted()
-        if (result.status === 'timed_out') {
-          if (result.sessionId && result.sessionId !== sessionId) throw new ChannelError('Check the session.')
-          if (waiting !== !!result.blockedOn) {
-            waiting = !!result.blockedOn
-            update(sessionId, waiting)
-          }
-          continue
-        }
-        if (result.status !== 'done' || result.shared || result.outcome !== 'success')
-          throw new ChannelError('The work did not finish. Check the session.')
-        const { entries } = await deps.readAgent(conn, { id: sessionId, limit: 80 })
-        const ask = entries.findLast((e) => e.kind === 'message' && e.role === 'user')
-        const { answer } = tailOf(entries)
-        if (ask?.kind !== 'message' || !ask.text.includes(marker) || !answer?.trim())
-          throw new ChannelError('The result of this step could not be confirmed.')
-        if (answer.trimStart().startsWith('[중단]')) throw new ChannelError(answer.slice(0, 1200))
-        return answer
-      }
+      return await waitForWorkflowReport(deps, conn, sessionId, requestId, marker, signal, update)
     } finally {
       signal.removeEventListener('abort', stop)
     }
@@ -392,6 +367,25 @@ export class ChannelService {
     }
   }
   private async route(r: ChannelRun, msg: ChannelMessage, m: Member, effort: string) {
+    if (/^\/dag(?:\s|$)|워크플로(?:우)?로\s*나눠서\s*(?:해|진행|처리)/i.test(msg.text.trim())) {
+      const w = this.o.workflows
+        .ensure('member', m.id)
+        .workflows.find((w) => !w.process && w.scope === 'member' && w.ownerId === m.id)!
+      const context = this.data.messages
+        .filter((x) => x.threadId === msg.threadId && x.at <= msg.at && x.id !== msg.id)
+        .slice(-4)
+        .map((x) => x.text.slice(-1500))
+      const brief = [
+        ...(context.length ? ['Thread reference only: ' + JSON.stringify(context)] : []),
+        msg.text.replace(/^\/dag\s*/i, ''),
+      ].join('\n')
+      if (!brief.trim()) throw new ChannelError('Enter a task description.')
+      const id = this.o.runner.dag.plan(w.id, brief, msg.threadId, r.ref ?? undefined)
+      r.flow = { id: w.id, name: 'DAG', runId: id, number: this.o.workflows.run(id).number, posted: 0, step: '' }
+      this.syncFlows()
+      this.save()
+      return true
+    }
     const options = this.options(m.id)
     if (/^\/재검수(?:\s|$)/.test(msg.text.trim())) {
       const original = this.data.runs.find(

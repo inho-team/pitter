@@ -1,15 +1,7 @@
+import { checkExternalAnswer, taskPolicy, type BotPolicy } from './task-policy.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { OrcaRpcError, SendOutcomeUnknown, SendRefused } from '@pitter/orca-client'
-import type {
-  ChannelAccess,
-  ChannelRef,
-  CliTask,
-  CliTaskRetry,
-  CliTaskSend,
-  CliTaskStart,
-  CliTaskStarted,
-  CliTaskStopped,
-} from '@pitter/protocol'
+import type { CliTask, CliTaskRetry, CliTaskSend, CliTaskStart, CliTaskStarted, CliTaskStopped } from '@pitter/protocol'
 import { closeChat, HALT_MS, stopChat } from './chat-halt.js'
 import { allow, type CliCaller } from '../callers/cli-caller.js'
 import { type CliLookup } from '../callers/cli-lookup.js'
@@ -21,7 +13,7 @@ import type { HostsService } from '../hosts/hosts-service.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { isOver, isRunning, type TaskStore } from './task-store.js'
 import { type SavedTask } from '../storage/records.js'
-import { firstText, nextText } from './task-text.js'
+import { externalText, firstText, nextText } from './task-text.js'
 
 /** Result of a stop. halted: the stop was sent and confirmed. idle: there was no turn to stop. settled: a result was decided before that. */
 export type Halt = Pick<CliTaskStopped, 'outcome' | 'queued'>
@@ -69,7 +61,7 @@ export class CliTasks {
     private readonly tasks: TaskStore,
     private readonly watch: TaskWatchPort,
     /** Checks a task a bot starts and decides the worker's permission. */
-    private readonly bots?: (owner: SavedTask['owner'], to: ChannelRef, agent: string) => ChannelAccess | undefined,
+    private readonly bots?: BotPolicy,
   ) {
     this.way = { hosts, deps, messages }
   }
@@ -189,6 +181,7 @@ export class CliTasks {
     const old = await this.mine(oldId, q.from.me, caller)
     const to = this.at(old)
     allow(caller, to)
+    if (old.external) throw new LookupError(403, 'Submit a new external task to retry.')
     if (old.state === 'retried')
       throw new LookupError(400, `This work was already handed out again. New task: ${old.retriedBy ?? '(unknown)'}`)
     if (isRunning(old.state) || old.worktreeId === null)
@@ -248,6 +241,7 @@ export class CliTasks {
       if (was.state === 'starting') throw new LookupError(400, 'This work has not started yet. Call task start again.')
       const text = again ? was.round.text : await this.nextRound(was, q, caller)
       const t = this.get(id)
+      checkExternalAnswer(caller, t, () => this.watch.view(t))
       if (!again) {
         if (isOver(t.state))
           this.limit(
@@ -305,7 +299,9 @@ export class CliTasks {
             throw e
           })
     const [from] = await Promise.all([this.messages.sender(q.from, caller), open])
-    return nextText({ sender: senderLine(from), id: t.id, title: t.title, body: q.body })
+    return t.external
+      ? externalText(q.body)
+      : nextText({ sender: senderLine(from), id: t.id, title: t.title, body: q.body })
   }
 
   private get(id: string): SavedTask {
@@ -344,17 +340,17 @@ export class CliTasks {
     if (q.effort) await this.offers(place, place.id, q.agent, q.model!, q.effort)
     const fresh = q.fresh && (await this.branchOff(place.hostId, place.id, q.fresh))
     const owner = { hostId: caller.hostId, sessionId: from.sessionId ?? null, chat: from.chat === true }
-    const permissionMode = this.bots?.(owner, { hostId: place.hostId, worktreeId: place.id }, q.agent)
+    const policy = taskPolicy(caller, q, place, owner, this.bots)
     // Nothing waits from here to the save, so simultaneous requests cannot exceed the limit together.
     this.admit(owner, from.sessionId ?? q.from.me)
     const at = Date.now()
     const t: SavedTask = {
       id,
       title: q.title,
+      ...policy,
       agent: q.agent,
       ...(q.model ? { model: q.model } : {}),
       ...(q.effort ? { effort: q.effort } : {}),
-      ...(permissionMode ? { permissionMode } : {}),
       body: q.body,
       state: 'starting',
       owner,
@@ -364,7 +360,9 @@ export class CliTasks {
       ...(fresh ? { fresh } : {}),
       round: {
         requestId: q.requestId,
-        text: firstText({ sender: senderLine(from), id, title: q.title, body: q.body }),
+        text: caller.external
+          ? externalText(q.body)
+          : firstText({ sender: senderLine(from), id, title: q.title, body: q.body }),
         sent: false,
       },
       input,

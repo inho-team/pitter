@@ -4,7 +4,7 @@ import { AssistantDialog } from '../../team/AssistantDialog.js'
 import { MemberDialog } from '../../team/MemberDialog.js'
 import { TeamDialog } from '../../team/TeamDialog.js'
 import { TicketDialog } from '../../ticket/TicketDialog.js'
-import { WorkflowEditor } from '../../workflow/WorkflowEditor.js'
+import { ConnectedWorkflowEditor } from '../../workflow/ConnectedWorkflowEditor.js'
 import { type AppModel } from './model.js'
 
 export function AppDialogs({ model }: { model: AppModel }) {
@@ -121,25 +121,18 @@ function FlowDialog({ model }: { model: AppModel }) {
     <>
       {' '}
       {flow && (
-        <WorkflowEditor
+        <ConnectedWorkflowEditor
+          store={store}
+          agents={model.agents}
+          open={model.roomProps.openSession}
           key={flow.id}
           workflow={flow}
           spaces={spaces}
           request={editRequest?.id === flow.id ? editRequest.text : ''}
-          propose={store.client.channels.draft}
           processes={workflows}
-          onSelectProcess={store.selectProcess}
-          onCreateProcess={(input) => store.addProcess(flow.scope, flow.ownerId, input)}
-          onRemoveProcess={() => store.removeProcess(flow.id)}
           runs={runs}
           teams={teams}
           members={members}
-          onSave={(input) => store.saveWorkflow(flow.id, input)}
-          onOn={(on) => store.setWorkflowOn(flow.id, on)}
-          onRun={() => store.runWorkflow(flow.id)}
-          onDecide={store.decideRun}
-          onCancelRun={store.cancelRun}
-          onOwner={(scope, id) => void store.openWorkflow(scope, id).catch(() => {})}
           onClose={() => {
             setEditRequest(undefined)
             store.closeWorkflow()

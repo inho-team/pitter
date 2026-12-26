@@ -45,7 +45,7 @@ const release: Workflow = {
   updatedAt: 1,
   ...workflowTemplate('team', 'release', members),
 }
-const run = (over: Partial<WorkflowRun> = {}): WorkflowRun => ({
+const run = (over: Partial<Exclude<WorkflowRun, { kind: 'dag' }>> = {}): WorkflowRun => ({
   id: 'r10',
   workflowId: 'w1',
   number: 10,
