@@ -238,3 +238,34 @@ test('a deadline stops a stalled request even with a live caller signal and does
   expect(fetch).toHaveBeenCalledOnce()
   client.dispose()
 })
+
+test('drops malformed socket messages and still delivers events and binary frames', () => {
+  vi.stubGlobal('WebSocket', FakeSocket)
+  const client = createHttpClient('https://example.test', '')
+  const first = vi.fn()
+  const second = vi.fn()
+  const screen = { status: vi.fn(), frame: vi.fn(), closed: vi.fn() }
+  const browser = { opened: vi.fn(), message: vi.fn(), frame: vi.fn(), closed: vi.fn() }
+  client.screen.connect('host', screen)
+  client.browser.watch('page', browser)
+  const [main, display, page] = FakeSocket.all
+  for (const socket of FakeSocket.all) {
+    for (const data of ['{', 'null', '{}']) socket.onmessage?.({ data })
+  }
+  client.onMessage(first)
+  client.onMessage(second)
+  const event = { v: 1, type: 'agents.changed', hostId: 'h', sessions: [], available: [] }
+  main!.onmessage?.({ data: JSON.stringify(event) })
+  expect(first.mock.calls).toEqual([[event]])
+  expect(second.mock.calls).toEqual([[event]])
+  const bytes = new ArrayBuffer(4)
+  display!.onmessage?.({ data: '{"type":"status","state":"live"}' })
+  display!.onmessage?.({ data: bytes })
+  page!.onmessage?.({ data: '{"type":"notice","code":"file"}' })
+  page!.onmessage?.({ data: bytes })
+  expect(screen.status.mock.calls).toEqual([[{ type: 'status', state: 'live' }]])
+  expect(browser.message.mock.calls).toEqual([[{ type: 'notice', code: 'file' }]])
+  expect(screen.frame).toHaveBeenCalledWith(bytes)
+  expect(browser.frame).toHaveBeenCalledWith(bytes)
+  client.dispose()
+})

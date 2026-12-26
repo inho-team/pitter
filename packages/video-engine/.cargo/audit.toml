@@ -1,0 +1,23 @@
+# https://github.com/inho-team/pitter/issues/319
+# Expires: 2027-03-31
+# CI checks this UTC date. Review upstream releases before renewal.
+[advisories]
+ignore = [
+    # polylabel 3.3.1 pins geo ^0.33.1. Its rstar 0.12.2 uses only
+    # heapless::binary_heap, outside the affected APIs. Keep label anchors
+    # stable until polylabel supports a path to heapless >=0.9.4.
+    # geo 0.34 and rstar 0.14 also require Rust 1.90 (currently 1.88).
+    "RUSTSEC-2026-0574",
+    "RUSTSEC-2026-0575",
+    "RUSTSEC-2026-0576",
+    "RUSTSEC-2026-0577",
+    "RUSTSEC-2026-0578",
+    "RUSTSEC-2026-0579",
+    "RUSTSEC-2026-0580",
+    "RUSTSEC-2026-0581",
+    "RUSTSEC-2026-0582",
+    # Unmaintained paste 1.0.15. Await replacement in wgpu-hal -> metal.
+    "RUSTSEC-2024-0436",
+    # Unmaintained ttf-parser 0.25.1. Await replacement in cosmic-text -> fontdb.
+    "RUSTSEC-2026-0192",
+]

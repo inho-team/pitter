@@ -31,6 +31,12 @@ fn run(cmd: &mut Command, what: &str) -> Result<(), Error> {
 }
 
 /// Downloads `url` to `dest`. Downloads to `<dest>.part` and then renames it.
+fn curl_command(max_time: &str) -> Command {
+    let mut cmd = Command::new("curl");
+    cmd.args(["-q", "--connect-timeout", "10", "--max-time", max_time]);
+    cmd
+}
+
 fn curl(url: &str, dest: &Path) -> Result<(), Error> {
     let part = dest.with_extension(format!(
         "{}.part",
@@ -39,8 +45,8 @@ fn curl(url: &str, dest: &Path) -> Result<(), Error> {
             .unwrap_or_default()
     ));
     let r = run(
-        Command::new("curl")
-            .args(["-fL", "--retry", "2", "-o"])
+        curl_command("120")
+            .args(["-fL", "--retry", "2", "--retry-max-time", "180", "-o"])
             .arg(&part)
             .arg(url),
         "curl",
@@ -163,13 +169,11 @@ fn curl_batch(
     let cfg_path =
         std::env::temp_dir().join(format!("vengine-tiles-{}-{tag}.curl", std::process::id()));
     std::fs::write(&cfg_path, cfg)?;
-    let _ = Command::new("curl")
+    let _ = curl_command("30")
         .args([
             "-fsS",
             "--retry",
             "2",
-            "--max-time",
-            "30",
             "-A",
             TILE_USER_AGENT,
             "--parallel",
@@ -250,12 +254,9 @@ pub(crate) fn memory_key(src: &Source) -> Result<String, Error> {
 
 /// Requests the tile id of src with key. The address is sent through standard input and the image is read only from standard output.
 pub(crate) fn memory_tile(src: &Source, id: TileId, key: &str) -> Result<Option<Vec<u8>>, Error> {
-    let mut child = Command::new("curl")
+    let mut child = curl_command("30")
         .args([
-            "-q",
             "-fs",
-            "--max-time",
-            "30",
             "--max-filesize",
             "2097152",
             "-A",
@@ -385,5 +386,14 @@ mod tests {
     fn keyless_source_needs_no_key() {
         let src = crate::imagery::source("s2cloudless-2016").unwrap();
         assert_eq!(source_key(src).unwrap(), None);
+    }
+}
+
+#[test]
+fn downloads_have_both_deadlines() {
+    for total in ["30", "120"] {
+        let cmd = curl_command(total);
+        let args: Vec<_> = cmd.get_args().map(|s| s.to_string_lossy()).collect();
+        assert_eq!(args, ["-q", "--connect-timeout", "10", "--max-time", total]);
     }
 }

@@ -302,8 +302,37 @@ fn pick_head<'s>(
     }
 }
 
-/// Pair of previous and next steps: (previous number and item, next number and item). In the previous order, then the new items.
-type Pair<'a> = (Option<(usize, &'a Entry)>, Option<(usize, &'a Entry)>);
+type Item<'a> = (usize, &'a Entry);
+
+#[derive(Clone, Copy)]
+enum Pair<'a> {
+    Both(Item<'a>, Item<'a>),
+    Leaving(Item<'a>),
+    Entering(Item<'a>),
+}
+
+impl<'a> Pair<'a> {
+    fn previous(self) -> Option<Item<'a>> {
+        match self {
+            Self::Both(a, _) | Self::Leaving(a) => Some(a),
+            Self::Entering(_) => None,
+        }
+    }
+
+    fn next(self) -> Option<Item<'a>> {
+        match self {
+            Self::Both(_, b) | Self::Entering(b) => Some(b),
+            Self::Leaving(_) => None,
+        }
+    }
+
+    fn color(self, u: f32, get: impl Fn(Item<'a>) -> [u8; 4]) -> [u8; 4] {
+        match self {
+            Self::Both(a, b) => mix_c(get(a), get(b), u),
+            Self::Leaving(e) | Self::Entering(e) => get(e),
+        }
+    }
+}
 
 fn pairs<'a>(a: &'a State, b: &'a State) -> Vec<Pair<'a>> {
     let mut out: Vec<Pair> = a
@@ -311,18 +340,20 @@ fn pairs<'a>(a: &'a State, b: &'a State) -> Vec<Pair<'a>> {
         .iter()
         .enumerate()
         .map(|(i, e)| {
-            (
-                Some((i, e)),
-                b.entries
-                    .iter()
-                    .enumerate()
-                    .find(|(_, x)| x.label == e.label),
-            )
+            match b
+                .entries
+                .iter()
+                .enumerate()
+                .find(|(_, x)| x.label == e.label)
+            {
+                Some(next) => Pair::Both((i, e), next),
+                None => Pair::Leaving((i, e)),
+            }
         })
         .collect();
     for (j, e) in b.entries.iter().enumerate() {
         if !a.entries.iter().any(|x| x.label == e.label) {
-            out.push((None, Some((j, e))));
+            out.push(Pair::Entering((j, e)));
         }
     }
     out
@@ -339,37 +370,23 @@ fn lerp64(a: f64, b: f64, u: f32) -> f64 {
 
 /// Graphics alpha: 1 when both exist, 1−u when leaving, u when new. Text alpha: first half when leaving, second half when new.
 fn alphas(p: &Pair, u: f32) -> (f32, f32) {
-    match (p.0.is_some(), p.1.is_some()) {
-        (true, true) => (1.0, 1.0),
-        (true, false) => (1.0 - u, (1.0 - 2.0 * u).max(0.0)),
-        _ => (u, (2.0 * u - 1.0).max(0.0)),
+    match p {
+        Pair::Both(..) => (1.0, 1.0),
+        Pair::Leaving(_) => (1.0 - u, (1.0 - 2.0 * u).max(0.0)),
+        Pair::Entering(_) => (u, (2.0 * u - 1.0).max(0.0)),
     }
 }
 
 /// Names: the previous step's text in the first half and the next step's in the second (no visible difference for the same text). The opacity mixes whether each is shown.
 fn name_of<'a>(p: &Pair<'a>, u: f32) -> (&'a Layout, f32) {
-    let show =
-        |e: Option<(usize, &Entry)>| e.map_or(0.0, |(_, e)| if e.show_name { 1.0 } else { 0.0 });
-    let (_, ta) = alphas(p, u);
-    let both = p.0.is_some() && p.1.is_some();
-    let vis = if both {
-        lerp(show(p.0), show(p.1), u)
-    } else {
-        ta * show(p.0.or(p.1))
-    };
-    let l = match (p.0, p.1) {
-        (Some((_, a)), Some((_, b))) => {
-            if u < 0.5 {
-                &a.name
-            } else {
-                &b.name
-            }
-        }
-        (Some((_, a)), None) => &a.name,
-        (_, Some((_, b))) => &b.name,
-        _ => unreachable!(),
-    };
-    (l, vis)
+    let show = |e: &Entry| if e.show_name { 1.0 } else { 0.0 };
+    match *p {
+        Pair::Both((_, a), (_, b)) => (
+            if u < 0.5 { &a.name } else { &b.name },
+            lerp(show(a), show(b), u),
+        ),
+        Pair::Leaving((_, e)) | Pair::Entering((_, e)) => (&e.name, alphas(p, u).1 * show(e)),
+    }
 }
 
 fn mix_c(a: [u8; 4], b: [u8; 4], u: f32) -> [u8; 4] {
@@ -383,12 +400,7 @@ fn mix_c(a: [u8; 4], b: [u8; 4], u: f32) -> [u8; 4] {
 }
 
 fn fill_of(p: &Pair, u: f32) -> [u8; 4] {
-    match (p.0, p.1) {
-        (Some((_, a)), Some((_, b))) => mix_c(a.fill, b.fill, u),
-        (Some((_, a)), None) => a.fill,
-        (_, Some((_, b))) => b.fill,
-        _ => unreachable!(),
-    }
+    p.color(u, |(_, e)| e.fill)
 }
 
 fn max_of(s: &State) -> f64 {
@@ -403,8 +415,8 @@ fn fx(i: usize, n: usize) -> f32 {
 
 /// (previous x ratio, next x ratio). When it is missing on one side, the same place as the other.
 fn fxs(p: &Pair, na: usize, nb: usize) -> (f32, f32) {
-    let a = p.0.map(|(i, _)| fx(i, na));
-    let b = p.1.map(|(i, _)| fx(i, nb));
+    let a = p.previous().map(|(i, _)| fx(i, na));
+    let b = p.next().map(|(i, _)| fx(i, nb));
     (a.or(b).unwrap_or(0.5), b.or(a).unwrap_or(0.5))
 }
 
@@ -493,14 +505,14 @@ impl Stage {
         let mut k = 0;
         ps.iter()
             .map(|p| {
-                let pa = match p.0 {
+                let pa = match p.previous() {
                     Some((i, _)) => i as f32,
                     None => {
                         k += 1;
                         (self.na + k - 1) as f32
                     }
                 };
-                let pb = p.1.map_or(pa, |(i, _)| i as f32);
+                let pb = p.next().map_or(pa, |(i, _)| i as f32);
                 lerp(pa, pb, self.up)
             })
             .collect()
