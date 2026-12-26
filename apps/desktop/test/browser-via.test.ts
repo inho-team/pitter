@@ -1,8 +1,8 @@
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { createServer } from 'node:http'
+import type { AddressInfo, Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,8 +13,9 @@ const main = fileURLToPath(new URL('../out/main.mjs', import.meta.url))
 let app: ElectronApplication
 let win: Page
 let dir: string
-let here: Server
-let there: Server
+let here: ReturnType<typeof serve>
+let there: ReturnType<typeof serve>
+const tabs: string[] = []
 let port: number
 const hits: string[] = []
 
@@ -37,6 +38,12 @@ const serve = (name: string) => {
     res.setHeader('set-cookie', `where=${name}`)
     res.end(`<title>${name}</title>`)
   })
+  // HTTP closeAllConnections skips sockets taken over by an upgrade.
+  const sockets = new Set<Socket>()
+  s.on('connection', (socket) => {
+    sockets.add(socket)
+    socket.once('close', () => sockets.delete(socket))
+  })
   s.on('upgrade', (req, socket) => {
     hits.push(`${name} ws`)
     const accept = createHash('sha1')
@@ -46,16 +53,27 @@ const serve = (name: string) => {
       `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
     )
     socket.write(Buffer.concat([Buffer.from([0x81, name.length]), Buffer.from(name)]))
+    // Send a normal WebSocket close (1000) and end TCP on the peer's reply.
+    socket.once('data', () => socket.end())
+    socket.write(Buffer.from([0x88, 2, 0x03, 0xe8]))
   })
-  return s
+  return {
+    server: s,
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        if (!s.listening) return resolve()
+        s.close((err) => (err ? reject(err) : resolve()))
+        for (const socket of sockets) socket.destroy()
+      }),
+  }
 }
 
 beforeAll(async () => {
   here = serve('here')
   there = serve('there')
-  await new Promise<void>((r) => here.listen(0, '127.0.0.1', r))
-  await new Promise<void>((r) => there.listen(0, '127.0.0.1', r))
-  port = (here.address() as AddressInfo).port
+  await new Promise<void>((r) => here.server.listen(0, '127.0.0.1', r))
+  await new Promise<void>((r) => there.server.listen(0, '127.0.0.1', r))
+  port = (here.server.address() as AddressInfo).port
   dir = mkdtempSync(join(tmpdir(), 'krill-browser-via-'))
   app = await electron.launch({
     args: [main, '--lang=en'],
@@ -82,16 +100,43 @@ beforeAll(async () => {
         return (globalThis.pitterBrowser as unknown as { opts: { routes: Routes } }).opts.routes
       }
     },
-    { port, there: (there.address() as AddressInfo).port },
+    { port, there: (there.server.address() as AddressInfo).port },
   )
 })
+
 afterAll(async () => {
-  await app?.close()
-  for (const s of [here, there]) {
-    s?.closeAllConnections()
-    s?.close()
+  const errors: unknown[] = []
+  const times: string[] = []
+  const start = performance.now()
+  let stage = ''
+  let since = start
+  const elapsed = () => `${stage}: ${Math.round(performance.now() - since)}ms`
+  const slow = setTimeout(() => console.warn('[browser-via]', ...times, elapsed()), 5000)
+  async function cleanup(name: string, fn: () => unknown) {
+    stage = name
+    since = performance.now()
+    try {
+      await fn()
+    } catch (err) {
+      errors.push(err)
+    }
+    times.push(elapsed())
   }
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+
+  await cleanup('here', () => here?.close())
+  await cleanup('there', () => there?.close())
+  if (tabs.length) {
+    await cleanup('tabs', () =>
+      app.evaluate((_e, ids) => {
+        for (const id of ids) globalThis.pitterBrowser.closePage(id)
+      }, tabs),
+    )
+  }
+  await cleanup('app', () => app?.close())
+  if (dir) await cleanup('profile', () => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }))
+  clearTimeout(slow)
+  if (performance.now() - start >= 5000) console.warn('[browser-via]', ...times)
+  if (errors.length) throw new AggregateError(errors, 'Browser via cleanup failed')
 }, 20_000)
 
 const page = (id: string) =>
@@ -101,6 +146,7 @@ async function open(url: string, host?: string): Promise<string> {
     (_e, a) => globalThis.pitterBrowser.openMine(a.url, a.host ? { host: a.host } : {}).id,
     { url, host },
   )
+  tabs.push(id)
   await win.locator(`[data-tab="browser-${id}"] [role=tab]`).click()
   await expect.poll(async () => (await page(id))?.loading, { timeout: 10_000 }).toBe(false)
   return id
