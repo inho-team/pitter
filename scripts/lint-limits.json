@@ -72,10 +72,6 @@
     "key": "apps/web/e2e/terminal-views-cases.ts max-lines-per-function The function `registerTerminalViewsTests`",
     "ceiling": 492
   },
-  { "key": "apps/web/src/App.tsx complexity function", "ceiling": 115 },
-  { "key": "apps/web/src/App.tsx complexity function `App`", "ceiling": 177 },
-  { "key": "apps/web/src/App.tsx max-lines", "ceiling": 1800 },
-  { "key": "apps/web/src/App.tsx max-lines-per-function The function `App`", "ceiling": 1675 },
   { "key": "apps/web/src/agent/AgentItems.tsx complexity function `Item`", "ceiling": 30 },
   { "key": "apps/web/src/agent/AgentPane.tsx complexity function `AgentPane`", "ceiling": 129 },
   { "key": "apps/web/src/agent/AgentPane.tsx max-lines-per-function The function `AgentPane`", "ceiling": 459 },
