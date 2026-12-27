@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App } from '../src/App.js'
@@ -319,8 +319,11 @@ test('the worktree tree starts folded and daily actions remain accessible', asyn
   const toggle = screen.getByRole('button', { name: 'Shared worktrees' })
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
   expect(document.querySelector('.workspace-tree')).toBeNull()
+  const sidebar = within(toggle.closest('aside')!)
   for (const name of ['Tickets', 'Work floor', 'Activity', 'Add device'])
-    expect(screen.getByRole('button', { name })).toBeTruthy()
+    expect(sidebar.getByRole('button', { name })).toBeTruthy()
+  const rail = within(screen.getByRole('navigation', { name: 'App rail' }))
+  expect(rail.getByRole('button', { name: 'Work floor' })).toBeTruthy()
   fireEvent.click(toggle)
   expect(document.querySelector('.workspace-tree')).toBeTruthy()
   fireEvent.click(toggle)

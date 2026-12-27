@@ -30,6 +30,10 @@ test('fresh navigation exposes everyday views and remembers an expanded tree', a
 test('the short landscape drawer scrolls from chat actions to terminal rows', async ({ page }) => {
   await page.setViewportSize({ width: 874, height: 300 })
   await page.goto('/?mock=1&lang=en')
+  const rail = page.getByRole('navigation', { name: 'App rail' })
+  await rail.getByRole('button', { name: 'Work floor' }).click()
+  await expect(page.getByRole('region', { name: 'Work floor' })).toBeVisible()
+  await expect(page.locator('aside[data-region=left]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Open left panel' }).click()
   const left = page.locator('aside[data-region=left]')
   await left.getByRole('button', { name: 'Shared worktrees' }).click()

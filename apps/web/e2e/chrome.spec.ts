@@ -35,7 +35,7 @@ test('크롬 영역이 시안 크기와 같다', async ({ page }) => {
   expect(fonts).toEqual({ inter: true, mono: true, kr: true })
 })
 
-test('레일에는 여섯 개만 두고, 작업 화면은 탭으로 연다', async ({ page }) => {
+test('the rail opens the work floor and reuses the same tab from the view menu', async ({ page }) => {
   await page.goto('/?mock=1&lang=ko')
   const rail = page.getByRole('navigation', { name: '앱 레일' })
   expect((await rail.boundingBox())!).toMatchObject({ x: 0, y: 44, width: 48 })
@@ -43,7 +43,9 @@ test('레일에는 여섯 개만 두고, 작업 화면은 탭으로 연다', asy
   await rail.getByRole('button', { name: '봇' }).click()
   await expect(page.getByRole('heading', { name: /^봇/ })).toBeVisible()
   await expect(rail.getByRole('button', { name: '확인 필요 1' })).toBeVisible()
-  await expect(rail.getByRole('button')).toHaveCount(6)
+  await expect(rail.getByRole('button')).toHaveCount(7)
+  await rail.getByRole('button', { name: '작업 현장' }).click()
+  await expect(page.getByRole('region', { name: '작업 현장' })).toBeVisible()
   await expect(rail.locator('[aria-pressed=true]')).toHaveCount(1)
   for (const [where, button] of [
     [page.locator('footer'), '폰 접속'],
