@@ -1,4 +1,4 @@
-import { OrcaRpcError, type OrcaConnection } from '@pitter/orca-client'
+import { OrcaRpcError, type OrcaConnection } from '../orca/client.js'
 import type {
   CreatedReview,
   CreateReview,

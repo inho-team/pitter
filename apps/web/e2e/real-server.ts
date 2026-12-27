@@ -4,13 +4,9 @@
 // - Creates one test worktree at start, and on SIGTERM deletes the test worktree and closes.
 import { rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import * as orca from '../../../packages/orca-client/src/index.js'
-import { loadDevHost, prepareDevHome } from '../../../packages/orca-client/conformance/dev-hosts.js'
-import {
-  destroyScratchWorktrees,
-  prepareScratchWorktree,
-  SCRATCH_REPO,
-} from '../../../packages/orca-client/conformance/scratch.js'
+import * as orca from './orca/index.js'
+import { loadDevHost, prepareDevHome } from './orca/dev-hosts.js'
+import { destroyScratchWorktrees, prepareScratchWorktree, SCRATCH_REPO } from './orca/scratch.js'
 import { startPitterServer } from '../../../packages/server/src/index.js'
 import { realOrcaDeps } from '../../../packages/server/src/orca/orca-deps.js'
 import { systemTailscaleExec } from '../../../packages/server/src/remote/tailscale.js'

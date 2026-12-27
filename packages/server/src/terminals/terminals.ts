@@ -1,6 +1,6 @@
 import type { Store } from '../storage/store.js'
 import { TerminalResume } from './terminal-resume.js'
-import { OrcaRpcError, type TerminalStreamHandle, type TerminalStreamSink } from '@pitter/orca-client'
+import { OrcaRpcError, type TerminalStreamHandle, type TerminalStreamSink } from '../orca/client.js'
 import type { DaemonLinks } from '../hosts/daemon-links.js'
 import type { DaemonConnection, DaemonStreamSink } from '../hosts/daemon-connection.js'
 import type { HostsService } from '../hosts/hosts-service.js'
@@ -105,12 +105,13 @@ export class Terminals {
   /** On a device with a daemon that handles terminals, the daemon creates them. If the daemon is off, it does not fall back to orca. */
   async open(hostId: string, worktreeId: string, title?: string, wanted?: string): Promise<string> {
     const { deps, hosts, daemons } = this.opts
-    const conn = hosts.connection(hostId)
     const daemon = daemons.get(hostId)
     // A screen-only daemon does not handle terminals. Even when it is disconnected, orca creates them.
     if (daemon?.terminals) {
-      const { worktrees } = await hosts.worktrees(hostId)
-      const cwd = worktrees.find((w) => w.id === worktreeId)?.path
+      // Only accept a folder advertised by this daemon, never a path derived from the request.
+      const cwd = deps.disabled
+        ? daemon.sessions.find((s) => TERMINAL_PREFIX + s.cwd === worktreeId)?.cwd
+        : (await hosts.worktrees(hostId)).worktrees.find((w) => w.id === worktreeId)?.path
       if (cwd === undefined) throw new Error('The worktree could not be found')
       // The Windows daemon cannot open a shell in a folder inside WSL.
       if (daemon.platform !== 'win32' || /^[A-Za-z]:[\\/]/.test(cwd)) {
@@ -126,10 +127,11 @@ export class Terminals {
             ...(shell ? { windowsShell: shell } : {}),
           })
         // The wanted folder may have been deleted meanwhile, or belong to another computer the shell was connected to.
-        const session = await (wanted ? create(wanted).catch(() => create(cwd)) : create(cwd))
+        const session = await (wanted && !deps.disabled ? create(wanted).catch(() => create(cwd)) : create(cwd))
         return TERMINAL_PREFIX + session.id
       }
     }
+    const conn = hosts.connection(hostId)
     if (!daemon?.terminals) {
       const { shell } = hosts.terminalShell(hostId)
       if (shell) return (await deps.createTerminal(conn, worktreeId, title, undefined, shell)).handle

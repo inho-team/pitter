@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OrcaRpcError, SendOutcomeUnknown, type AgentLoad } from '@pitter/orca-client'
+import { OrcaRpcError, SendOutcomeUnknown, type AgentLoad } from '../src/orca/client.js'
 import type { AssistantBinding, RemoteStatus } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { ChatHalt } from '../src/tasks/chat-halt.js'

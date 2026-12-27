@@ -1,4 +1,4 @@
-import { QuestionGone } from '@pitter/orca-client'
+import { QuestionGone } from '@pitter/core-runtime/errors'
 import { HandoffSourceReadOnly } from './handoff-history.js'
 import { ClientMessage } from '@pitter/protocol'
 import type { Hono } from 'hono'

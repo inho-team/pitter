@@ -1,6 +1,6 @@
 import type { OrcaDeps } from '../src/orca/orca-deps.js'
 import { resumeCommand } from '../src/app/ws.js'
-import { SendOutcomeUnknown } from '@pitter/orca-client'
+import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
 import { withoutCalls, type TeamsSnapshot } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
 

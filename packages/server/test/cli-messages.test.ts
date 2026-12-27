@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse, type WaitResult } from '@pitter/orca-client'
+import { OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse, type WaitResult } from '../src/orca/client.js'
 import type { CliSend, CliStart, RemoteStatus } from '@pitter/protocol'
 import { DEFAULT_PERSONALITY, type Member } from '@pitter/protocol'
 import { expect, test } from 'vitest'

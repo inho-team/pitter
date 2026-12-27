@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { SendOutcomeUnknown } from '@pitter/orca-client'
+import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
 import type { Store } from '../storage/store.js'
 
 type Receipt = 'pending' | 'done' | 'refused'

@@ -1,7 +1,7 @@
 import { AgentRelay } from '../src/agents/agent-relay.js'
 import { fakeOrca } from './fake-orca.js'
 import { Hono } from 'hono'
-import { QuestionGone } from '@pitter/orca-client'
+import { QuestionGone } from '@pitter/core-runtime/errors'
 import { expect, test, vi } from 'vitest'
 import { mountReplyRoute } from '../src/agents/reply-route.js'
 

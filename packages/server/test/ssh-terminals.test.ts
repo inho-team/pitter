@@ -70,8 +70,8 @@ function api(call: Call) {
   }
 }
 
-async function setup(dataDir?: string) {
-  const t = await start('ok', undefined, { secrets: box, ...(dataDir ? { dataDir } : {}) })
+async function setup(dataDir?: string, orcaEnabled = true) {
+  const t = await start('ok', undefined, { secrets: box, orcaEnabled, ...(dataDir ? { dataDir } : {}) })
   const mac = api(async (path, method = 'GET', body) => {
     const r = await t.local(`/api/v1${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
     return { status: r.status, body: await r.json() }
@@ -98,8 +98,8 @@ const text = (s: Screen) =>
     .join('')
 
 describe('opening', () => {
-  test('a server seen for the first time attaches after its key is confirmed, and the screen exchanges text', async () => {
-    const { t, mac } = await setup()
+  test.each([true, false])('confirms the SSH host key and exchanges text with orcaEnabled=%s', async (enabled) => {
+    const { t, mac } = await setup(undefined, enabled)
     const s = await sshd()
     const c = await mac.create(s)
     const { question } = as(await mac.open(c.id), 'host_key')
