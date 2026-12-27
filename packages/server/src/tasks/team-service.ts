@@ -1,3 +1,4 @@
+import { teamHooks } from './team-git.js'
 import { TeamTurns } from './team-turns.js'
 import type { TeamAction } from '@pitter/protocol'
 import type { CliCaller } from '../callers/cli-caller.js'
@@ -17,7 +18,7 @@ export function teamService(
   tasks: CliTasks,
   lookup: CliLookup,
   hosts: HostsService,
-  deps: Pick<OrcaDeps, 'agentLoad' | 'stopAgent'>,
+  deps: Pick<OrcaDeps, 'agentLoad' | 'stopAgent' | 'defaultBaseRef'>,
   relay: ConstructorParameters<typeof TeamTurns>[0],
 ) {
   const turns = new TeamTurns(relay)
@@ -43,12 +44,34 @@ export function teamService(
     Date.now,
     (id) => turns.detach(id),
   )
+  async function prepareGit(host: string, lead: string, members: { worktree: string; base: string | undefined }[]) {
+    const { worktrees } = await hosts.worktrees(host)
+    const ids = new Set([lead, ...members.map((m) => m.worktree)])
+    const bases = new Set(['main', 'master'])
+    for (const member of members) if (member.base) bases.add(member.base)
+    const dirs = new Set<string>()
+    const repos = new Set<string>()
+    for (const id of ids) {
+      const tree = worktrees.find((w) => w.id === id)
+      if (!tree) throw new LookupError(403, 'Cannot find the team worktree.')
+      dirs.add(await teamHooks(tree.path))
+      if (repos.has(tree.repoId)) continue
+      repos.add(tree.repoId)
+      const base = await deps.defaultBaseRef(hosts.connection(host), tree.repoId)
+      if (!base) throw new LookupError(403, 'Cannot determine the repository base branch.')
+      bases.add(base)
+    }
+    return { dirs: [...dirs], bases: [...bases] }
+  }
+
   const enabled = process.env.PITTER_AGENT_TEAM === '1'
   const request = async (caller: CliCaller, me: string | undefined, a: TeamAction) => {
     const host = caller.hostId
     if (!caller.local || caller.external || !host) throw new LookupError(403, 'Local team runs only.')
     if (!me && a.op === 'stop') return runs.stop(host, undefined, a.id)
-    const self = me && (await lookup.sessions({ host, me }, caller)).self
+    if (!me) throw new LookupError(403, 'An active local chat is required.')
+    const chats = await lookup.sessions({ host, me }, caller)
+    const self = chats.self
     if (!self) throw new LookupError(403, 'An active local chat is required.')
     if (a.op === 'current') return { id: runs.current(host, self) ?? null }
     if (a.op === 'stop') return runs.stop(host, self, a.id)
@@ -56,25 +79,37 @@ export function teamService(
     if (a.op === 'start') {
       if (saved.all().some((t) => t.hostId === host && t.sessionId === self))
         throw new LookupError(403, 'Workers cannot start team runs.')
-      const members = a.members.map((id) => {
-        const t = saved.get(id)
-        if (
-          !t ||
-          t.owner.hostId !== host ||
-          t.owner.sessionId !== self ||
-          t.hostId !== host ||
-          !t.worktreeId ||
-          t.external ||
-          t.parent ||
-          t.terminal ||
-          t.state !== 'working' ||
-          !t.round.sent
+      const participants = () =>
+        a.members.map((id) => {
+          const t = saved.get(id)
+          if (
+            !t ||
+            t.owner.hostId !== host ||
+            t.owner.sessionId !== self ||
+            t.hostId !== host ||
+            !t.worktreeId ||
+            t.external ||
+            t.parent ||
+            t.terminal ||
+            t.state !== 'working' ||
+            !t.round.sent
+          )
+            throw new LookupError(403, 'Choose active local chat tasks owned by this lead.')
+          hosts.router?.check(host, t.sessionId, t.agent)
+          return { id, session: t.sessionId, worktree: t.worktreeId, isolated: !!t.fresh, base: t.fresh?.baseBranch }
+        })
+      const members = participants()
+      const lead = chats.sessions.find((s) => s.id === self && s.hostId === host)
+      if (!lead) throw new LookupError(403, 'Cannot find the lead worktree.')
+      const git = await prepareGit(host, lead.worktreeId, members)
+      if (
+        participants().some(
+          (p, i) =>
+            p.session !== members[i]?.session || p.worktree !== members[i]?.worktree || p.base !== members[i]?.base,
         )
-          throw new LookupError(403, 'Choose active local chat tasks owned by this lead.')
-        hosts.router?.check(host, t.sessionId, t.agent)
-        return { id, session: t.sessionId, worktree: t.worktreeId, isolated: !!t.fresh }
-      })
-      const run = runs.start(host, self, members, a.limits)
+      )
+        throw new LookupError(403, 'Team participants changed.')
+      const run = runs.start(host, self, members, a.limits, { ...git, caller: me })
       turns.watch(
         run.id,
         host,
