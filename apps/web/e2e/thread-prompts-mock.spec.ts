@@ -1,0 +1,20 @@
+import { expect, test } from '@playwright/test'
+
+test('review a waiting worker in its original desktop thread without opening a session tab', async ({ page }) => {
+  await page.goto('/?mock=1&lang=en&threadPrompt=1&chat=approval')
+  const log = page.locator('.room-log:visible')
+  const prompt = log.getByText('Allow Bash?', { exact: true })
+  await expect(log.getByText('Check the report', { exact: true })).toBeVisible()
+  await expect(prompt).toHaveCount(0)
+  const tabs = page.locator('[data-tab]')
+  const count = await tabs.count()
+  await log.locator('.room-thread').click()
+  await expect(prompt).toBeVisible()
+  const deny = log.getByRole('button', { name: 'Deny', exact: true })
+  await deny.scrollIntoViewIfNeeded()
+  await expect(deny).toBeInViewport()
+  await deny.click()
+  await expect(prompt).toHaveCount(0)
+  await expect(tabs).toHaveCount(count)
+  await expect(log.getByText('Check the report', { exact: true })).toBeVisible()
+})
