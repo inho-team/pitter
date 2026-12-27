@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/server-text.js'
 import type { Pane, WorktreeRef } from '../store-types.js'
 import { type TerminalConversation, type TerminalBinding, type AgentItem, type ServerMessage } from '@pitter/protocol'
 import { newId } from './helpers.js'
@@ -12,11 +13,11 @@ export function conversationActions(ctx: StoreContext) {
       model?: string,
       effort?: string,
     ) => {
-      if (ctx.state.disconnected) throw new Error('서버 연결이 끊겼습니다.')
+      if (ctx.state.disconnected) throw new Error(uiText('storeError.serverLost'))
       const reqId = newId('req')
       const result = ctx.request(reqId)
       const timer = setTimeout(
-        () => ctx.pendingAgent.get(reqId)?.reject(new Error('터미널 생성 결과를 확인하지 못했습니다.')),
+        () => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.create'))),
         125000,
       )
       try {
@@ -32,7 +33,7 @@ export function conversationActions(ctx: StoreContext) {
         })
         const m = await result
         if (m.type !== 'agent.terminalLaunched' || m.hostId !== ref.hostId)
-          throw new Error('터미널이 일치하지 않습니다.')
+          throw new Error(uiText('storeError.wrongTerminal'))
         if (m.warning) ctx.notify(m.warning)
         return m
       } finally {
@@ -107,18 +108,18 @@ export function conversationActions(ctx: StoreContext) {
       { hostId, terminalId }: Pick<Pane, 'hostId' | 'terminalId'>,
       action: import('@pitter/protocol').TerminalChatAction,
     ) => {
-      if (ctx.state.disconnected) throw new Error('서버 연결이 끊겼습니다.')
+      if (ctx.state.disconnected) throw new Error(uiText('storeError.serverLost'))
       const reqId = newId('req')
       const result = ctx.request(reqId)
       const timer = setTimeout(
-        () => ctx.pendingAgent.get(reqId)?.reject(new Error('요청 결과를 확인하지 못했습니다. 터미널을 확인하세요.')),
+        () => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.result'))),
         action.kind === 'send' && action.files?.length ? 300000 : 60000,
       )
       try {
         ctx.client.send({ v: 1, type: 'terminal.chat', reqId, hostId, terminalId, action })
         const m = await result
         if (m.type !== 'terminal.conversation' || m.hostId !== hostId || m.terminalId !== terminalId)
-          throw new Error('터미널이 일치하지 않습니다.')
+          throw new Error(uiText('storeError.wrongTerminal'))
         return m.conversation
       } finally {
         clearTimeout(timer)

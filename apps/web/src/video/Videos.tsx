@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import { isVideoJobOver, type VideoCheck, type VideoJob, type VideoStatus } from '@pitter/protocol'
 import { useEffect, useId, useRef, useState } from 'react'
 import { type PitterStore, usePitter } from '../api/store.js'
@@ -67,7 +68,7 @@ export function Videos({ store, active = true, pick }: Props) {
             <PlusIcon size={14} stroke={2.2} />
             {t('video.new')}
           </button>
-          {list.length === 0 && <p className="video-empty">{t('video.empty')}</p>}
+          {list.length === 0 && <EmptyState layout="list">{t('video.empty')}</EmptyState>}
           {list.map((j) => (
             <button
               key={j.id}

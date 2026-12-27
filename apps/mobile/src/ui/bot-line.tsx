@@ -21,12 +21,13 @@ export function BotLine({ row, now }: { row: BotRow; now: number }) {
   const session = row.session
   const go = useGo()
   const on = useSessionOpen(session)
-  const label = [memberLabel(row), row.lead && t('bots.lead'), t(`status.${row.status}`), when, text]
+  const label = [memberLabel(row), unreadLabel(row), row.lead && t('bots.lead'), t(`status.${row.status}`), when, text]
     .concat(row.terminal && need ? t('bots.answerInTerminal') : '', where)
     .filter(Boolean)
     .join(', ')
   const state = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SIZES['space.2'] }}>
+      <Unread row={row} />
       <StatusLabel status={row.status} />
       {when && (
         <Text kind="caption" color="muted">
@@ -88,4 +89,12 @@ export function BotLine({ row, now }: { row: BotRow; now: number }) {
       </View>
     </Pressable>
   )
+}
+
+function unreadLabel(row: BotRow) {
+  return row.unread && t('status.unread')
+}
+function Unread({ row }: { row: BotRow }) {
+  const colors = useColors()
+  return row.unread ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.work }} /> : null
 }

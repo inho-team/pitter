@@ -1,12 +1,10 @@
-import { useLinkPreview } from './LinkPreview.js'
-import { useWebLink } from '../browser/link-context.js'
-import { ChatFile, ChatFileScope, ChatWebLink } from './ChatFiles.js'
+import { Link } from './Link.js'
+import { ChatFile, ChatFileScope } from './ChatFiles.js'
 import { createContext, useContext, memo, type ReactNode } from 'react'
 import ReactMarkdown, { type Components, type Options } from 'react-markdown'
 import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock.js'
-import './markdown.css'
 import { remarkBreaks } from './remark-breaks.js'
 import { remarkUrlTail } from './remark-url-tail.js'
 
@@ -20,45 +18,6 @@ const plugins: Options['remarkPlugins'] = [
 
 /** Only http and https addresses can be clicked. The rest become empty values and show as text. */
 const webUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : '')
-
-export function Link({ href, children }: { href?: string | undefined; children?: ReactNode }) {
-  const preview = useLinkPreview(href)
-  const follow = useWebLink()
-  if (!follow && href)
-    return (
-      <>
-        <ChatWebLink href={href}>{children}</ChatWebLink>
-        {preview.card}
-      </>
-    )
-  return href ? (
-    <>
-      <a
-        {...preview.props}
-        href={href}
-        onClick={(e) => {
-          if (follow) {
-            e.preventDefault()
-            follow(e.nativeEvent, href, 'markdown')
-          }
-        }}
-        onAuxClick={(e) => {
-          if (e.button === 1 && follow) {
-            e.preventDefault()
-            follow(e.nativeEvent, href, 'markdown')
-          }
-        }}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {children}
-      </a>
-      {preview.card}
-    </>
-  ) : (
-    <>{children}</>
-  )
-}
 
 /** Whether a paragraph holds only bold text. Agents often write subheadings this way. */
 const boldOnly = (node: { children: { type: string; value?: string; tagName?: string }[] } | undefined) => {

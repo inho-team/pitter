@@ -1,0 +1,336 @@
+.launch-details .project-field {
+  gap: 8px;
+}
+.launch-details code {
+  flex: 1;
+  overflow-wrap: anywhere;
+  padding: 12px 16px;
+}
+.launch-details h3 {
+  font-size: inherit;
+  margin: 16px 0 8px;
+}
+.launch-details p {
+  color: var(--muted);
+}
+.launch-details .project-field button:disabled {
+  opacity: 0.5;
+}
+.launch-model label > .ui-field {
+  max-width: min(230px, 100%);
+}
+.launch-model label span {
+  min-width: 0;
+}
+.launch-model button {
+  flex-shrink: 0;
+}
+.model-notice {
+  font-size: var(--app-size, 13px);
+  padding: 0 16px;
+  color: var(--muted);
+}
+.shell-names {
+  border-top: 1px solid var(--line);
+}
+.shell-names small,
+.shell-names ul {
+  margin: 10px 16px;
+  padding: 0;
+}
+.shell-names ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+}
+.shell-names li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg);
+  border-radius: 6px;
+  padding-left: 8px;
+  font-size: var(--app-size, 13px);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.shell-names li button {
+  padding: 6px 10px;
+}
+.task-filters .cleanup-actions {
+  margin: 12px 0;
+}
+.kr .task-filters button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.task-filters input[type='search'] {
+  height: 34px;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 150px;
+  border-radius: 7px;
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--text);
+  padding: 0 10px;
+}
+.task-filters .task-list {
+  max-height: min(40vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.task-list p {
+  padding: 0 16px;
+}
+.task-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-right: 12px;
+}
+.task-item + .task-item {
+  border-top: 1px solid var(--line);
+}
+.task-item label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-item label > span {
+  flex: 1 1 0;
+}
+.task-item > .ui-field {
+  max-width: min(100%, 270px);
+  margin: 6px 0 6px 12px;
+}
+.task-filters [role='alert'] {
+  color: var(--redtext);
+}
+
+.terminal-colors {
+  margin-top: 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+.terminal-colors summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.terminal-colors fieldset {
+  margin-top: 14px;
+}
+.terminal-colors a {
+  color: var(--blue);
+}
+.color-sample {
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  padding: 14px;
+}
+.color-sample div {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  height: 14px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+.color-grid button:nth-child(8) {
+  grid-column: 1;
+}
+.kr .color-grid button {
+  height: 32px;
+  border: 1px solid var(--line3);
+  border-radius: 6px;
+}
+.kr .color-grid button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.color-edit {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.color-edit span {
+  flex: 1 1 110px;
+}
+.color-edit input[type='text'] {
+  width: 105px;
+}
+.color-edit input[type='color'] {
+  width: 42px;
+  height: 36px;
+  padding: 3px;
+  cursor: pointer;
+}
+
+.terminal-words .project-field,
+.history-count {
+  gap: 10px;
+  border-bottom: 0;
+  flex-wrap: wrap;
+}
+.terminal-words .project-field {
+  padding: 8px 16px;
+}
+.terminal-words .project-field label {
+  padding: 4px 0;
+  flex: 1 1 240px;
+}
+.history-count {
+  padding: 12px 16px;
+  font-size: var(--app-size, 13px);
+}
+.history-count label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.history-count input {
+  width: 115px;
+}
+.kr .project-field button:disabled {
+  color: var(--muted2);
+  cursor: default;
+}
+.hook-editor {
+  margin: 22px 0;
+}
+.hook-editor fieldset {
+  border: 1px solid var(--line2);
+  padding: 16px;
+  border-radius: 10px;
+}
+.hook-editor textarea {
+  min-height: 74px;
+}
+.wt-hooks {
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  padding: 12px;
+}
+.wt-hooks label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.kr .wt-hooks button {
+  color: var(--accent);
+  text-align: left;
+  padding: 4px 0;
+}
+.wt-hooks pre {
+  max-height: 135px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  background: var(--bg);
+  padding: 8px;
+  border-radius: 6px;
+}
+.visibility-editor .rules-buttons,
+.visibility-editor .rule-path {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.visibility-editor label {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.visibility-editor .rule-path label:first-child {
+  flex: 1 1 210px;
+}
+.visibility-editor button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--line2);
+  font-weight: 600;
+}
+.visibility-editor button {
+  padding: 6px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+}
+.visibility-editor button:not(:disabled):hover {
+  background: var(--line2);
+}
+.project-appearance .mark-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.project-appearance button {
+  display: inline-flex;
+  align-items: center;
+}
+.project-appearance button[aria-pressed='true'] {
+  outline: 2px solid var(--text);
+}
+.project-appearance button:hover:not(:disabled) {
+  background: var(--line2);
+}
+.project-appearance button span:not([data-project-mark]) {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+}
+.project-appearance .mark-grid {
+  max-width: 392px;
+}
+.kr .project-appearance button,
+.kr .project-appearance .mark-file {
+  border: 1px solid var(--line2);
+  padding: 6px 10px;
+  border-radius: 7px;
+  width: fit-content;
+  cursor: pointer;
+}
+.kr .project-appearance button[aria-pressed] {
+  padding: 3px;
+}
+.project-appearance .mark-file {
+  position: relative;
+}
+.project-appearance .mark-file:focus-within {
+  outline: 2px solid var(--text);
+}
+.project-appearance .mark-file input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.shell-profile textarea {
+  width: min(100%, 280px);
+  resize: vertical;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  padding: 8px;
+}
+.shell-profile .cleanup-actions {
+  padding: 8px 16px 12px;
+  justify-content: flex-end;
+}

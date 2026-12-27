@@ -42,6 +42,7 @@ import { ClaimRefused, type RemoteAccess } from '../remote/remote.js'
 import type { Store } from '../storage/store.js'
 import type { Tailscale } from '../remote/tailscale.js'
 import type { WsIdentity } from './ws.js'
+import { mountApprovals, type Approvals } from '../shared/approvals.js'
 import { mountPushRoutes, type PushService } from '../remote/push.js'
 import type { HeldFiles } from '../agents/agent-files.js'
 import type { AdminLock } from '../remote/admin-lock.js'
@@ -54,6 +55,7 @@ import {
   type Via,
 } from '../remote/admin-lock-routes.js'
 import type { CloudflareAccess, Listener, ListenerGate } from '../remote/cloudflare.js'
+import { mountReplyRoute } from '../agents/reply-route.js'
 import { mountReviewRoutes, type ReviewDeps } from '../git/review-routes.js'
 import { mountMachineRoutes } from '../hosts/machine-routes.js'
 import { mountWorktreeRoutes } from '../git/worktree-routes.js'
@@ -124,6 +126,7 @@ export type ExternalOptions = {
   runner: WorkflowRunner
   /** Device pane. Phones can open and control device tabs too. */
   devices?: DeviceService
+  approvals?: Approvals
   push?: PushService
   /** Agent spaces. Phones can take them over and give them back. */
   browser?: {
@@ -359,7 +362,9 @@ export class ExternalAccess {
       originOf(() => origins(bound)),
     )
     this.mountAdmin(app, gate ? 'cloudflare' : 'tailscale', deviceOf, guard)
+    if (this.opts.approvals) mountApprovals(app, this.opts.approvals, (c) => this.device(c)?.id ?? '')
     if (this.opts.push) mountPushRoutes(app, this.opts.push, (c) => this.device(c)!.id)
+    mountReplyRoute(app, this.opts.review.agents)
     mountReviewRoutes(app, this.opts.review)
     mountWorktreeRoutes(app, this.opts.worktrees, (c) =>
       this.opts.lock.isUnlocked(deviceOf(c), c.req.header(UNLOCK_HEADER)),

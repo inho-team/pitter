@@ -81,6 +81,13 @@ test.each(['failed', 'unknown', 'unsupported', 'gone'])(
     await card(approval)
     await click('Deny')
     expect(content()).toContain('ask.' + result)
+    if (result === 'gone') {
+      expect(button('Allow').disabled).toBe(true)
+      await advance(SETTLE_MS)
+      await click('Allow')
+      expect(live.approve).toHaveBeenCalledOnce()
+      return
+    }
     expect(button('Allow').disabled).toBe(false)
     await click('Allow')
     expect(live.approve).toHaveBeenCalledOnce()
@@ -261,7 +268,7 @@ test('the leading image attachments use SentImage and remaining files are plain 
   expect(image).toHaveBeenCalledExactlyOnceWith(session, 'msg', 0, expect.any(AbortSignal))
   expect(content()).toContain('details.txt')
   expect(content()).toContain('See this')
-  expect(document.querySelector('img').src).toBe('data:image/png;base64,YWJj')
+  expect(document.querySelector('img').src).toMatch(/^file:.*\.jpg$/)
 })
 test.each([
   ['loading', undefined, 'talk.connecting'],
@@ -283,4 +290,47 @@ test('Markdown exposes HTTP and mail links but blocks file links and keeps Korea
   await click('Web')
   await click('Local')
   expect(openURL.mock.calls).toEqual([['mailto:a@example.com'], ['https://unit.invalid'], ['http://local.invalid']])
+})
+
+test('notification approval shows the current details, requires unlock and never falls back to a second write', async () => {
+  const { notificationReply } = await import('../src/connection/reply')
+  const unlock = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true)
+  const post = vi.fn(async () => new Response(JSON.stringify({ code: 'request_gone' }), { status: 409 }))
+  const reply = notificationReply(post, { origin: 'https://unit.invalid', token: 'paired' }, unlock, () => true)
+  await render(<AskCard session={session} item={approval} reply={reply} />)
+  expect(content()).toContain('edit README')
+  await click('Allow')
+  expect(post).not.toHaveBeenCalled()
+  await advance(SETTLE_MS)
+  await click('Allow')
+  expect(post).toHaveBeenCalledOnce()
+  expect(JSON.parse(post.mock.calls[0][1].body)).toMatchObject({
+    ...session,
+    type: 'agent.approve',
+    itemId: 'permit',
+    revision: 1,
+    optionId: 'yes',
+  })
+  expect(content()).toContain('ask.gone')
+  expect(button('Allow').disabled).toBe(true)
+  expect(live.approve).not.toHaveBeenCalled()
+})
+
+test('handoff opens an editable preview scoped to the source and preserves the ordinary draft', async () => {
+  const { drafts } = await import('../src/state/device-drafts')
+  const { default: New } = await import('../app/new')
+  drafts.set('new', 'unrelated')
+  route.params = { host: session.hostId, source: session.sessionId, worktree: 'w' }
+  live.talk = vi.fn(() => ({ items: [{ kind: 'user', text: 'continue this' }, approval] }))
+  try {
+    await render(<New />)
+    expect(input('new.text').value).toContain('continue this')
+    expect(input('new.text').value).not.toContain('edit README')
+    await type('new.text', 'edited')
+    await click('talk.restore')
+    expect(input('new.text').value).toContain('continue this')
+    expect(drafts.get('new')).toBe('unrelated')
+  } finally {
+    delete live.talk
+  }
 })

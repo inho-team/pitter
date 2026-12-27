@@ -13,6 +13,7 @@ import {
   type AnswerDraft,
   type AnswerOutcome,
 } from '@pitter/protocol'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { useConnection } from '../connection/provider'
@@ -31,6 +32,7 @@ type Props = {
   session: SessionRef
   item: AgentItem
   /** Inside an activity row. Buttons sit side by side. */
+  reply?: Pick<import('../state/live').Live, 'approve' | 'answer'>
   inline?: boolean
 }
 
@@ -48,7 +50,7 @@ function useAnswer(item: AgentItem) {
   const offline = useConnection().phase.kind !== 'connected'
   const [outcome, setOutcome] = useState<Outcome>()
   const pending = isPendingAsk(item)
-  const busy = outcome === 'sending' || outcome === 'sent'
+  const busy = outcome === 'sending' || outcome === 'sent' || outcome === 'gone'
   /** 두 번째 누름과 화면이 바뀐 직후의 누름은 버린다. */
   const send = (ask: () => Promise<AnswerOutcome>) => {
     if (busy || offline || !gate.tap()) return
@@ -84,13 +86,31 @@ function Approval({
   session,
   item,
   approval,
+  reply,
   inline = false,
 }: Props & { approval: NonNullable<AgentItem['approval']> }) {
-  const { live } = useConnection()
+  const { live, lists } = useConnection()
+  const request = lists.approvals?.find(
+    ({ session: s }) =>
+      s &&
+      s.hostId === session.hostId &&
+      s.sessionId === session.sessionId &&
+      s.itemId === item.id &&
+      s.revision === item.revision,
+  )
   const large = useLargeText()
   const a = useAnswer(item)
   const [chosen, setChosen] = useState<string>()
   const first = approval.options.find((o) => isAllow(o.intent))?.id
+  if (request)
+    return request.state === 'pending' ? (
+      <Button
+        label={t('approval.review')}
+        onPress={() => router.push({ pathname: '/approval/[id]', params: { id: request.id } })}
+      />
+    ) : (
+      <Text>{t(`approval.${request.state}`)}</Text>
+    )
   const row = inline && !large
   return (
     <View style={{ gap: SIZES['space.3'] }}>
@@ -107,12 +127,12 @@ function Approval({
               <Button
                 label={o.label}
                 kind={o.id === first ? 'primary' : 'secondary'}
-                busy={a.busy && chosen === o.id}
+                busy={a.outcome === 'sending' && chosen === o.id}
                 disabled={a.offline || a.busy}
                 onPress={() =>
                   a.send(() => {
                     setChosen(o.id)
-                    return live.approve(session, item, o.id)
+                    return (reply ?? live).approve(session, item, o.id)
                   })
                 }
               />
@@ -141,7 +161,7 @@ function readDrafts(questions: AgentQuestion[], saved: string): Record<string, A
   return Object.fromEntries(questions.map((q) => [q.id, old[q.id] ?? emptyDraft(q)]))
 }
 
-function Questions({ session, item, ask, inline = false }: Props & { ask: NonNullable<AgentItem['ask']> }) {
+function Questions({ session, item, ask, reply, inline = false }: Props & { ask: NonNullable<AgentItem['ask']> }) {
   const { live } = useConnection()
   const a = useAnswer(item)
   const [saved, save] = useDraft(`ask/${session.hostId}/${session.sessionId}/${item.id}/${item.revision}`)
@@ -156,7 +176,7 @@ function Questions({ session, item, ask, inline = false }: Props & { ask: NonNul
     if (answers.some((x) => new TextEncoder().encode(x.other ?? '').length > ANSWER_MAX_BYTES))
       return a.setOutcome('tooLong')
     a.send(() =>
-      live.answer(session, item, answers).then((got) => {
+      (reply ?? live).answer(session, item, answers).then((got) => {
         if (got === 'sent') save('')
         return got
       }),
@@ -201,7 +221,7 @@ function Questions({ session, item, ask, inline = false }: Props & { ask: NonNul
                     option={o}
                     multi={q.multi}
                     chip={inline && instant}
-                    on={instant ? a.busy && chosen === o.id : drafts[q.id]!.picked.includes(o.id)}
+                    on={instant ? a.outcome === 'sending' && chosen === o.id : drafts[q.id]!.picked.includes(o.id)}
                     disabled={locked}
                     onPress={() => pick(q, o.id)}
                   />
@@ -236,8 +256,8 @@ function Questions({ session, item, ask, inline = false }: Props & { ask: NonNul
         <Button
           kind={inline ? 'secondary' : 'primary'}
           label={t('ask.send')}
-          busy={a.busy}
-          disabled={a.offline || !answersReady(ask.questions, drafts)}
+          busy={a.outcome === 'sending'}
+          disabled={locked || !answersReady(ask.questions, drafts)}
           onPress={() => submit(drafts)}
         />
       )}

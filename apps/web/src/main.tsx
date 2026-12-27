@@ -1,3 +1,4 @@
+import { ApprovalInbox } from './agent/ApprovalInbox.js'
 import { Recovery, log, rootOptions } from './errors/recovery.js'
 import './bridge.js'
 import { alertText, type WhoAmI } from '@pitter/protocol'
@@ -5,7 +6,6 @@ import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.js'
 import { UnlockSheet } from './admin/UnlockSheet.js'
-import { AgentPane } from './agent/AgentPane.js'
 import {
   claimDevice,
   createHttpClient,
@@ -16,26 +16,17 @@ import {
 } from './api/client.js'
 import { useBoot, type Boot } from './api/use-boot.js'
 import { LinkProvider } from './browser/LinkProvider.js'
-import { BrowserPane, reloadActive } from './browser/BrowserPane.js'
-import { MobileSpacePane } from './browser/MobileSpacePane.js'
-import { SpacePane } from './browser/SpacePane.js'
+import { reloadActive } from './browser/reload.js'
 import { mockScreenDeps } from './api/mock-screen.js'
 import { createMockClient } from './api/mock.js'
 import { mockChat } from './api/mock-chat.js'
 import { createPitterStore, shownPane, usePitter, type PitterStore, type PaneTab } from './api/store.js'
-import { I18nProvider, pickDefaultLanguage, useI18n, type Lang } from './i18n/index.js'
-import { DevicePane } from './device/DevicePane.js'
-import { FileView } from './git/FileView.js'
+import { I18nProvider, loadLanguage, pickDefaultLanguage, useI18n, type Lang } from './i18n/index.js'
 import { EndTerminalGuard } from './terminal/EndTerminalGuard.js'
 import { UnsavedGuard } from './git/UnsavedGuard.js'
 import { MobileApp } from './mobile/MobileApp.js'
 import { ConnectionsRoot } from './connections/ConnectionAsks.js'
 import { MobileView } from './mobile/MobileView.js'
-import { LogPane } from './logs/LogPane.js'
-import { FilesPane } from './files/FilesPane.js'
-import { RemoteFileView } from './files/RemoteFileView.js'
-import { ScenePane } from './scene/ScenePane.js'
-import { ScreenPane } from './screen/ScreenPane.js'
 import { SettingsProvider } from './settings/SettingsProvider.js'
 import { OfflineScreen } from './mobile/OfflineScreen.js'
 import { PairScreen } from './mobile/PairScreen.js'
@@ -43,9 +34,22 @@ import { registerServiceWorker, shouldRegister } from './pwa/register.js'
 import { isIOS, isStandalone } from './pwa/standalone.js'
 import { shouldPhoneFit, shouldShowKeys, useCoarsePointer, useMobileLayout } from './mobile/layout.js'
 import { SplitView } from './terminal/SplitView.js'
-import { TerminalPane } from './terminal/TerminalPane.js'
 import './theme/tokens.css'
 import './theme/controls.css'
+import { lazyPanel } from './lazy-panel.js'
+
+const TerminalPane = lazyPanel(() => import('./terminal/TerminalPane.js').then((m) => m.TerminalPane))
+const BrowserPane = lazyPanel(() => import('./browser/BrowserPane.js').then((m) => m.BrowserPane))
+const MobileSpacePane = lazyPanel(() => import('./browser/MobileSpacePane.js').then((m) => m.MobileSpacePane))
+const SpacePane = lazyPanel(() => import('./browser/SpacePane.js').then((m) => m.SpacePane))
+const AgentPane = lazyPanel(() => import('./agent/AgentPane.js').then((m) => m.AgentPane))
+const DevicePane = lazyPanel(() => import('./device/DevicePane.js').then((m) => m.DevicePane))
+const ScreenPane = lazyPanel(() => import('./screen/ScreenPane.js').then((m) => m.ScreenPane))
+const ScenePane = lazyPanel(() => import('./scene/ScenePane.js').then((m) => m.ScenePane))
+const LogPane = lazyPanel(() => import('./logs/LogPane.js').then((m) => m.LogPane))
+const FilesPane = lazyPanel(() => import('./files/FilesPane.js').then((m) => m.FilesPane))
+const FileView = lazyPanel(() => import('./git/FileView.js').then((m) => m.FileView))
+const RemoteFileView = lazyPanel(() => import('./files/RemoteFileView.js').then((m) => m.RemoteFileView))
 
 const params = new URLSearchParams(location.search)
 const mock = params.get('mock') === '1'
@@ -89,19 +93,24 @@ async function boot(paired?: WhoAmI): Promise<Boot> {
   }
 }
 
+const requested = params.get('lang') ?? localStorage.getItem('pitter.lang')
+const initialLanguage = requested === 'en' || requested === 'ko' ? requested : pickDefaultLanguage(navigator.language)
+
 function Root() {
-  const [lang, setLang] = useState<Lang>(
-    () =>
-      (params.get('lang') as Lang | null) ??
-      (localStorage.getItem('pitter.lang') as Lang | null) ??
-      pickDefaultLanguage(navigator.language),
-  )
+  const [lang, setLang] = useState<Lang>(initialLanguage)
   const { state, retry, paired } = useBoot(boot)
   // html lang은 글꼴 선택과 줄바꿈에 쓰이므로 화면 언어와 맞춘다.
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
-  const pickLang = (l: Lang) => {
+  const pickLang = async (l: Lang) => {
+    try {
+      await loadLanguage(l)
+    } catch (error) {
+      log.record('global', error)
+      if (state.kind === 'ready') state.store.notify(error)
+      return
+    }
     localStorage.setItem('pitter.lang', l)
     setLang(l)
   }
@@ -137,6 +146,7 @@ function Ready(props: { store: PitterStore; who: WhoAmI; lang: Lang; onLang(l: L
     <SettingsProvider client={props.store.client} hosts={hosts} notify={props.store.notify}>
       <LinkProvider store={props.store}>
         <Shell {...props} />
+        <ApprovalInbox store={props.store} />
         {/* 창을 좁혀 모바일 화면으로 바뀌어도 닫히지 않게 화면 밖에 둔다. */}
         <ConnectionsRoot store={props.store} />
       </LinkProvider>
@@ -164,7 +174,7 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
     if (!notify) return
     return store.onAlert((a) => {
       const text = alertText(lang, a)
-      notify(text.title, text.body, a.tag)
+      notify(text.title, text.body, a.tag, !!a.session)
     })
   }, [store, lang])
   useEffect(
@@ -285,16 +295,27 @@ if (
     supported: 'serviceWorker' in navigator,
   })
 )
-  addEventListener('load', registerServiceWorker)
+  addEventListener('load', () => registerServiceWorker(initialLanguage))
 
 window.addEventListener('error', (event) => log.record('global', event.error))
 window.addEventListener('unhandledrejection', (event) => log.record('rejection', event.reason))
-createRoot(document.getElementById('root')!, rootOptions).render(
-  <StrictMode>
-    <I18nProvider lang={pickDefaultLanguage(navigator.language)}>
-      <Recovery area="root">
-        <Root />
-      </Recovery>
-    </I18nProvider>
-  </StrictMode>,
+const root = createRoot(document.getElementById('root')!, rootOptions)
+void loadLanguage(initialLanguage).then(
+  () =>
+    root.render(
+      <StrictMode>
+        <I18nProvider lang={initialLanguage}>
+          <Recovery area="root">
+            <Root />
+          </Recovery>
+        </I18nProvider>
+      </StrictMode>,
+    ),
+  (error) => {
+    log.record('global', error)
+    // The language file itself failed, so even the recovery boundary cannot translate yet.
+    root.render(
+      <button onClick={() => location.reload()}>{initialLanguage === 'ko' ? '다시 불러오기' : 'Reload'}</button>,
+    )
+  },
 )

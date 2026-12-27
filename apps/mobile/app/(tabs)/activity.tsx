@@ -28,6 +28,9 @@ import { RunCard } from '../../src/ui/workflow'
 
 const SHOWS = ['all', 'ask', 'approval', 'other'] as const
 type Show = (typeof SHOWS)[number]
+function visibleApprovals(show: Show, requests: import('@pitter/protocol').ApprovalRequest[] = []) {
+  return show === 'all' || show === 'approval' ? requests.filter((a) => !a.session && a.state === 'pending') : []
+}
 
 /** 답을 기다리는 질문과 승인을 모은다. 그 자리에서 답하거나 차례로 답한다. */
 export default function Activity() {
@@ -86,12 +89,112 @@ export default function Activity() {
         })),
       ]
   // 앞 답이 사라지면 아래 줄의 단추가 그 자리로 올라온다. 그 직후의 누름은 받지 않는다.
-  const layout = [items.length, ...asks.map((a) => `${askKey(a)}/${a.item.revision}`)].join(' ')
+  const approvals = visibleApprovals(show, lists.approvals)
+  const layout = [
+    ...approvals.map((a) => a.id),
+    items.length,
+    ...asks.map((a) => `${askKey(a)}/${a.item.revision}`),
+  ].join(' ')
   useLayoutEffect(() => gate.changed(), [layout])
-  const none = !items.length && !channels.length && !spaces.length && !runs.length
+  const none = ![approvals, items, channels, spaces, runs].some((rows) => rows.length)
   const names = Object.fromEntries(SHOWS.map((id) => [id, t(`filter.${id}`)])) as Record<Show, string>
   return (
     <Screen
+      list={
+        lists.teams
+          ? [
+              ...approvals.map((a) => ({
+                key: 'approval/' + a.id,
+                render: () => (
+                  <Button
+                    label={t('approval.review') + ' · ' + a.summary}
+                    onPress={() => router.push({ pathname: '/approval/[id]', params: { id: a.id } })}
+                  />
+                ),
+              })),
+              ...items.map(({ row, ask }) => ({
+                key: ask ? 'ask/' + askKey(ask) : 'bot/' + row.key,
+                render: () => {
+                  const { session } = row
+                  const approval = ask?.item.approval
+                  return (
+                    <Item
+                      icon={approval ? 'shield' : 'question'}
+                      kind={t(ask ? (approval ? 'activity.approval' : 'activity.ask') : 'activity.waiting')}
+                      where={[row.host, row.branch].filter(Boolean).join(', ')}
+                      when={row.at === undefined ? '' : stamp(row.at, now)}
+                      name={row.name}
+                      face={
+                        <Face
+                          iconId={row.iconId}
+                          name={row.name}
+                          color={row.color}
+                          assistant={!!assistant && row.key === assistant.key}
+                          size={38}
+                        />
+                      }
+                      onPress={() => session && go(sessionHref(session))}
+                    >
+                      {ask ? (
+                        <InlineAsk ask={ask} />
+                      ) : (
+                        <Text>{[row.text, row.terminal && t('bots.answerInTerminal')].filter(Boolean).join('\n')}</Text>
+                      )}
+                    </Item>
+                  )
+                },
+              })),
+              ...channels.map((r) => ({
+                key: 'room/' + r.id,
+                render: () => (
+                  <Item
+                    icon={r.icon}
+                    kind={t(r.choose ? 'activity.choose' : 'activity.waiting')}
+                    where=""
+                    when=""
+                    name={r.name}
+                    face={
+                      <Face
+                        iconId={lists.teams?.members.find((m) => dmRoom(m.id) === r.id)?.iconId}
+                        name={r.name.replace('#', '')}
+                        color={lists.teams?.members.find((m) => dmRoom(m.id) === r.id)?.color}
+                        size={38}
+                      />
+                    }
+                    onPress={() => go({ pathname: '/room/[id]', params: { id: r.id } })}
+                  >
+                    <View style={{ gap: SIZES['space.3'] }}>
+                      {!!r.text && <Text numberOfLines={3}>{r.text}</Text>}
+                      <Button
+                        label={t(r.choose ? 'room.pickFlow' : 'home.see')}
+                        onPress={() => go({ pathname: '/room/[id]', params: { id: r.id } })}
+                      />
+                    </View>
+                  </Item>
+                ),
+              })),
+            ]
+          : []
+      }
+      listFooter={
+        lists.teams && (
+          <>
+            {spaces.length > 0 && (
+              <>
+                <SectionTitle>{t('activity.browser')}</SectionTitle>
+                <SpaceCard spaces={spaces} />
+              </>
+            )}
+            {runs.length > 0 && (
+              <>
+                <SectionTitle>{t('activity.workflows')}</SectionTitle>
+                <RunCard runs={runs} now={now} name={(r) => flowName(r.workflowId)} />
+              </>
+            )}
+            <FloatSpace />
+          </>
+        )
+      }
       brand
       title={t('tab.activity')}
       linked={!!lists.teams}
@@ -118,76 +221,6 @@ export default function Activity() {
         <>
           {show !== 'all' && <FilterNote name={names[show]} onClear={() => setShow('all')} />}
           {none && <Empty filtered={show !== 'all'} />}
-          {items.map(({ row, ask }) => {
-            const { session } = row
-            const approval = ask?.item.approval
-            return (
-              <Item
-                key={ask ? askKey(ask) : row.key}
-                icon={approval ? 'shield' : 'question'}
-                kind={t(ask ? (approval ? 'activity.approval' : 'activity.ask') : 'activity.waiting')}
-                where={[row.host, row.branch].filter(Boolean).join(', ')}
-                when={row.at === undefined ? '' : stamp(row.at, now)}
-                name={row.name}
-                face={
-                  <Face
-                    iconId={row.iconId}
-                    name={row.name}
-                    color={row.color}
-                    assistant={!!assistant && row.key === assistant.key}
-                    size={38}
-                  />
-                }
-                onPress={() => session && go(sessionHref(session))}
-              >
-                {ask ? (
-                  <InlineAsk ask={ask} />
-                ) : (
-                  <Text>{[row.text, row.terminal && t('bots.answerInTerminal')].filter(Boolean).join('\n')}</Text>
-                )}
-              </Item>
-            )
-          })}
-          {channels.map((r) => (
-            <Item
-              key={r.id}
-              icon={r.icon}
-              kind={t(r.choose ? 'activity.choose' : 'activity.waiting')}
-              where=""
-              when=""
-              name={r.name}
-              face={
-                <Face
-                  iconId={lists.teams?.members.find((m) => dmRoom(m.id) === r.id)?.iconId}
-                  name={r.name.replace('#', '')}
-                  color={lists.teams?.members.find((m) => dmRoom(m.id) === r.id)?.color}
-                  size={38}
-                />
-              }
-              onPress={() => go({ pathname: '/room/[id]', params: { id: r.id } })}
-            >
-              <View style={{ gap: SIZES['space.3'] }}>
-                {!!r.text && <Text numberOfLines={3}>{r.text}</Text>}
-                <Button
-                  label={t(r.choose ? 'room.pickFlow' : 'home.see')}
-                  onPress={() => go({ pathname: '/room/[id]', params: { id: r.id } })}
-                />
-              </View>
-            </Item>
-          ))}
-          {spaces.length > 0 && (
-            <>
-              <SectionTitle>{t('activity.browser')}</SectionTitle>
-              <SpaceCard spaces={spaces} />
-            </>
-          )}
-          {runs.length > 0 && (
-            <>
-              <SectionTitle>{t('activity.workflows')}</SectionTitle>
-              <RunCard runs={runs} now={now} name={(r) => flowName(r.workflowId)} />
-            </>
-          )}
-          <FloatSpace />
         </>
       )}
     </Screen>

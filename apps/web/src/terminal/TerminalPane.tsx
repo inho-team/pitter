@@ -1,3 +1,4 @@
+import { usePaneViewing } from '../api/use-viewing.js'
 import { isOrcaTerminal } from '../api/terminal-id.js'
 import { useWebLink } from '../browser/link-context.js'
 import { PaneStatus, surfaceStyle } from './PaneActions.js'
@@ -19,7 +20,7 @@ import '@xterm/xterm/css/xterm.css'
 import './terminal-xterm.css'
 import { TerminalSearch, type SearchState, type SearchHandle } from './TerminalSearch.js'
 import { useEffect, useRef, useState, type MouseEventHandler } from 'react'
-import { usePitter, type PitterStore, type TerminalTab, type Pane } from '../api/store.js'
+import { type PitterStore, type TerminalTab, type Pane } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { ShortcutKeys, useKeyLatch } from '../mobile/ShortcutKeys.js'
 import { installTerminalKeys } from './terminal-keys.js'
@@ -53,12 +54,7 @@ export function TerminalPane({ store, pane, tab, active = true, focus, mobile, p
   const ref = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const { t } = useI18n()
-  const offline = usePitter(
-    store,
-    (s) =>
-      s.disconnected ||
-      s.hosts.some((h) => h.id === pane.hostId && h.state !== 'connected' && h.daemon?.state !== 'connected'),
-  )
+  const offline = usePaneViewing(store, pane, tab, active)
   const chat = useTerminalChat(store, pane, active, offline)
   /** The web address under the mouse. Used by the right-click menu. */
   const follow = useWebLink()

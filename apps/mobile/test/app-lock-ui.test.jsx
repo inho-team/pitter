@@ -197,3 +197,31 @@ test('the admin screen is immediately available if app lock is off', async () =>
   expect(content()).toBe('controls')
   expect(auth).not.toHaveBeenCalled()
 })
+
+test('an approval from a notification always requires a configured screen lock and fresh verification', async () => {
+  const { unlockReply } = await import('../src/ui/app-lock')
+  enrolled.mockResolvedValueOnce(0)
+  expect(await unlockReply()).toBe(false)
+  expect(auth).not.toHaveBeenCalled()
+  auth.mockResolvedValueOnce({ success: false })
+  expect(await unlockReply()).toBe(false)
+  expect(await unlockReply()).toBe(true)
+  expect(auth).toHaveBeenCalledTimes(2)
+})
+
+test('approval details require a device lock and authentication even with the optional app lock off', async () => {
+  appLock.enable(false)
+  enrolled.mockResolvedValueOnce(0)
+  await render(
+    <LockedDoor title="Review" approval>
+      private command
+    </LockedDoor>,
+  )
+  expect(content()).not.toContain('private command')
+  expect(auth).not.toHaveBeenCalled()
+  auth.mockResolvedValueOnce({ success: false })
+  await click('lock.open')
+  expect(content()).not.toContain('private command')
+  await click('lock.open')
+  expect(content()).toContain('private command')
+})

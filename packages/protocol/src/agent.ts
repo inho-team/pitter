@@ -140,6 +140,8 @@ export type PendingAsk = { hostId: string; sessionId: string; item: AgentItem }
 export type AgentStatus = 'working' | 'attention' | 'idle' | 'unknown'
 
 export type AgentSummary = {
+  unread?: true
+  seenAt?: number
   hostId: string
   sessionId: string
   worktreeId: string
@@ -229,10 +231,26 @@ export type QueueAction = z.infer<typeof QueueAction>
 
 /** Screen → server (agent) */
 export const agentClientMessages = [
+  z.object({
+    v: z.literal(1),
+    type: z.literal('screen.viewing'),
+    hostId: z.string().min(1).max(512),
+    sessionId: z.string().min(1).max(512),
+    on: z.boolean(),
+  }),
+  z.object({
+    v: z.literal(1),
+    type: z.literal('attention.mute'),
+    hostId: z.string().min(1).max(512),
+    scope: z.enum(['session', 'worktree']),
+    id: z.string().min(1).max(512),
+    duration: z.enum(['hour', 'always', 'off']),
+  }),
   z
     .object({
       v: z.literal(1),
       type: z.literal('agent.assistant'),
+      pinned: z.boolean().optional(),
       reqId: z.string(),
       hostId: z.string(),
       text: Text,
@@ -245,6 +263,7 @@ export const agentClientMessages = [
     .object({
       v: z.literal(1),
       type: z.literal('agent.create'),
+      pinned: z.boolean().optional(),
       reqId: z.string(),
       hostId: z.string(),
       worktreeId: z.string(),
@@ -402,7 +421,14 @@ export type AgentServerMessage =
   /** Does not include questions from terminal agents. */
   | { v: 1; type: 'asks.changed'; asks: PendingAsk[] }
   | { v: 1; type: 'work.changed'; cards: WorkCard[] }
-  | { v: 1; type: 'agent.created'; reqId: string; hostId: string; sessionId: string }
+  | {
+      v: 1
+      type: 'agent.created'
+      switched?: { agent: string; model?: string; notice: string }
+      reqId: string
+      hostId: string
+      sessionId: string
+    }
   | {
       v: 1
       type: 'agent.toolResult'

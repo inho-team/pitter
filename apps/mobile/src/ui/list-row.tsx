@@ -40,31 +40,37 @@ export function CountBadge({ count }: { count: number }) {
 
 /** Collapsible group. */
 export function Group({ title, children }: { title: string; children: ReactNode }) {
-  const colors = useColors()
   const [open, setOpen] = useState(true)
   return (
     <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={title}
-        onPress={() => setOpen(!open)}
-        style={({ pressed }) => ({
-          minHeight: SIZES['size.touch'],
-          marginHorizontal: -EDGE,
-          paddingHorizontal: EDGE,
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: pressed ? colors.control : undefined,
-        })}
-      >
-        <Text kind="group" color="strong" style={{ flex: 1 }}>
-          {title}
-        </Text>
-        <Icon name={open ? 'down' : 'next'} size={20} color={colors.muted} />
-      </Pressable>
+      <GroupTitle title={title} open={open} toggle={() => setOpen(!open)} />
       {open && children}
     </View>
+  )
+}
+
+export function GroupTitle({ title, open, toggle }: { title: string; open: boolean; toggle(): void }) {
+  const colors = useColors()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={title}
+      onPress={toggle}
+      style={({ pressed }) => ({
+        minHeight: SIZES['size.touch'],
+        marginHorizontal: -EDGE,
+        paddingHorizontal: EDGE,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: pressed ? colors.control : undefined,
+      })}
+    >
+      <Text kind="group" color="strong" style={{ flex: 1 }}>
+        {title}
+      </Text>
+      <Icon name={open ? 'down' : 'next'} size={20} color={colors.muted} />
+    </Pressable>
   )
 }
 

@@ -117,3 +117,12 @@ test('the dictation dictionary passes the worktree scope and is not exposed in t
   result = {}
   expect(await orcaSpeech.manage(conn, { op: 'vocabulary' }, 'en')).toEqual({})
 })
+
+test('requires the pinned engine before the first audio chunk', async () => {
+  result = { dictationId: 'd', modelId: 'local' }
+  await orcaSpeech.start(conn, { id: 'd', modelId: 'local' })
+  expect(calls[0]).toEqual({ method: 'speech.dictation.start', params: result })
+  result = { dictationId: 'd', modelId: 'cloud' }
+  await expect(orcaSpeech.start(conn, { id: 'd', modelId: 'local' })).rejects.toThrow()
+  expect(calls.at(-1)?.method).toBe('speech.dictation.cancel')
+})

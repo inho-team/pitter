@@ -113,6 +113,12 @@ export function ForkDialog({ store, pane, source, done }: Props) {
         </button>
       </header>
       <p>{t(agent ? 'fork.desc' : 'fork.shell')}</p>
+      <details>
+        <summary>{t('handoff.preview')}</summary>
+        <pre style={{ maxHeight: '30dvh', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', overflow: 'auto' }}>
+          {prompt}
+        </pre>
+      </details>
       <section>
         <GitFork size={16} aria-hidden />
         <div>

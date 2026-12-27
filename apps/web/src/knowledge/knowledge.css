@@ -118,8 +118,7 @@
   font-size: 13px;
   font-weight: 600;
 }
-.kn-note,
-.kn-empty {
+.kn-note {
   color: var(--muted);
   font-size: 12px;
 }
@@ -135,9 +134,6 @@
   border: 1px solid var(--amberline);
   border-radius: 8px;
   background: var(--amberrow);
-}
-.kn-empty {
-  padding: 8px 12px;
 }
 
 /* 칸 */
@@ -629,7 +625,7 @@ div.kn-mark {
 .kn-drop {
   position: absolute;
   inset: 8px;
-  z-index: 1;
+  z-index: var(--z-raised);
   display: grid;
   place-items: center;
   border: 2px dashed var(--accent);

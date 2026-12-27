@@ -20,3 +20,10 @@ test('does not show when the window is in front, shows otherwise, and opens the 
   expect(shown).toEqual([{ title: 'Seoha needs you', body: 'Open Pitter to answer.' }])
   expect(opened).toBe(1)
 })
+
+test('a focused window can receive an alert for a different session', () => {
+  const shown: string[] = []
+  const alert = desktopAlerts({ focused: () => true, show: (n) => shown.push(n.title), open: () => {} })
+  alert({ title: 'Other session', body: 'Done', tag: 's', sessionAlert: true })
+  expect(shown).toEqual(['Other session'])
+})

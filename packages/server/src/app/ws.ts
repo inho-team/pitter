@@ -1,11 +1,10 @@
+import { screenAttention } from './attention-ws.js'
 import type { WsOptions, WsIdentity } from './ws-options.js'
 import { terminalImages } from '../terminals/terminal-images.js'
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import {
-  type Alert,
   ClientMessage,
-  type AgentSummary,
   type BrowserSnapshot,
   type ComputerSnapshot,
   type HostSummary,
@@ -32,6 +31,22 @@ import type { Viewer } from '../terminals/terminal-relay.js'
 import { isPitterTerminal, isSshTerminal } from '../shared/terminal-id.js'
 import { screenSocket } from '../computer/screen-ws.js'
 export type { WsOptions, WsIdentity } from './ws-options.js'
+
+function heartbeatFor(ws: WebSocket) {
+  // Also clean up connections whose close event never arrives because the network was cut.
+  let alive = true
+  ws.on('pong', () => {
+    alive = true
+  })
+  const heartbeat = setInterval(() => {
+    if (ws.readyState !== ws.OPEN) return
+    if (!alive) return ws.terminate()
+    alive = false
+    ws.ping()
+  }, 20000)
+  heartbeat.unref()
+  ws.once('close', () => clearInterval(heartbeat))
+}
 
 /** Local window: the session token in the query. */
 export const sessionTokenAuth =
@@ -95,7 +110,7 @@ export function createWsHandler(opts: WsOptions) {
           if (daemon) daemonScreens.set(ws, daemon)
           return daemon
         }
-        screenSocket(ws, open, () => revoked.has(ws))
+        screenSocket(ws, open, gone, undefined, opts.computer)
       } else session(ws, who)
     })
   }
@@ -131,16 +146,8 @@ export function createWsHandler(opts: WsOptions) {
     opts.phoneFit.on('fit', onFit)
     const onHosts = (hosts: HostSummary[]) => send({ v: 1, type: 'hosts.changed', hosts })
     const onTree = (hostId: string) => send({ v: 1, type: 'tree.changed', hostId })
-    const onAgents = (hostId: string, sessions: AgentSummary[], available: string[]) =>
-      send({
-        v: 1,
-        type: 'agents.changed',
-        hostId,
-        sessions: sessions.map((s) =>
-          opts.teams.assistant.matches(hostId, s.sessionId) ? { ...s, title: opts.teams.assistant.bot.name } : s,
-        ),
-        available,
-      })
+    const attention = screenAttention(opts, who, send)
+    const { onAgents } = attention
     const onTeams = (snap: TeamsSnapshot) => send({ v: 1, type: 'teams.changed', ...snap })
     opts.teams.on('teams', onTeams)
     const onTickets = (snap: TicketsSnapshot) => send({ v: 1, type: 'tickets.changed', ...snap })
@@ -151,8 +158,8 @@ export function createWsHandler(opts: WsOptions) {
     opts.workflows.on('workflows', onWorkflows)
     const onNotice = (text: string) => send({ v: 1, type: 'workflow.notice', text })
     opts.workflows.on('notice', onNotice)
-    const onAlert = (alert: Alert) => send({ v: 1, type: 'alert', alert })
-    opts.alerts?.on('alert', onAlert)
+
+    const stopAlerts = opts.approvals?.watch((requests) => send({ v: 1, type: 'approvals.changed', requests }))
     const { browser, computer, video, knowledge } = opts
     const onPages = (snap: BrowserSnapshot) =>
       send({
@@ -202,19 +209,7 @@ export function createWsHandler(opts: WsOptions) {
       send({ v: 1, type: 'error', ...(reqId ? { reqId } : {}), ...body })
     }
 
-    // Also clean up connections whose close event never arrives because the network was cut.
-    let alive = true
-    ws.on('pong', () => {
-      alive = true
-    })
-    const heartbeat = setInterval(() => {
-      if (ws.readyState !== ws.OPEN) return
-      if (!alive) return ws.terminate()
-      alive = false
-      ws.ping()
-    }, 20000)
-    heartbeat.unref()
-    ws.once('close', () => clearInterval(heartbeat))
+    heartbeatFor(ws)
     ws.on('message', (raw) => {
       if (revoked.has(ws) || ws.readyState !== ws.OPEN) return
       let parsed: ClientMessage
@@ -226,6 +221,7 @@ export function createWsHandler(opts: WsOptions) {
         send({ v: 1, type: 'error', code: 'bad_request', message: `Unknown message: ${(e as Error).message}` })
         return
       }
+      if (parsed.type === 'connection.probe') return send({ v: 1, type: 'connection.alive' })
       void handle(parsed).catch((e) => fail(e, 'reqId' in parsed ? parsed.reqId : undefined))
     })
 
@@ -370,7 +366,7 @@ export function createWsHandler(opts: WsOptions) {
             m.on && !closed ? opts.work.watch((cards) => send({ v: 1, type: 'work.changed', cards })) : undefined
           return
         default:
-          await handleAgent(opts, viewer, m)
+          await attention.handle(m, () => handleAgent(opts, viewer, m, who.kind === 'device' ? who.id : null))
       }
     }
 
@@ -383,7 +379,8 @@ export function createWsHandler(opts: WsOptions) {
       opts.notes.off('notes', onNotes)
       opts.workflows.off('workflows', onWorkflows)
       opts.workflows.off('notice', onNotice)
-      opts.alerts?.off('alert', onAlert)
+      attention.close()
+      stopAlerts?.()
       browser?.off('pages', onPages)
       video?.off('video', onVideo)
       scenes?.off('scenes', onScenes)

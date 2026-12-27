@@ -1,3 +1,4 @@
+import type { Layer } from '../theme/layers.js'
 import type { ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { CloseIcon } from '../theme/icons.js'
@@ -8,7 +9,7 @@ import '../theme/form.css'
 export function DialogFrame(p: {
   title: string
   maxWidth: number
-  zIndex: number
+  zIndex: Layer
   onClose(): void
   /** Without it there is no footer row. */
   footer?: ReactNode

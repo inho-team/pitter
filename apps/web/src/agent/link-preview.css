@@ -1,6 +1,6 @@
 .kr.chat-preview {
   position: fixed;
-  z-index: 90;
+  z-index: var(--z-popover);
   background: var(--surface);
   color: var(--text);
   width: min(336px, calc(100vw - 16px));

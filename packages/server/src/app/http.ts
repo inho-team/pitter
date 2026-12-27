@@ -1,3 +1,4 @@
+import { mountCheckpoints } from '../git/checkpoint-hosts.js'
 import { mountChannels, type ChannelService } from '../channels/channels.js'
 import { mountBotTools, type BotTools } from '../channels/bot-tools.js'
 import { mountCalendar, type CalendarService } from '../schedule/calendar.js'
@@ -10,6 +11,7 @@ import { mountWorktreeFileRoutes } from '../git/file-routes.js'
 import { mountGitRoutes } from '../git/git-routes.js'
 import { mountHostPreferenceRoutes, mountSettingsRoutes, type SettingsStore } from '../hosts/settings-routes.js'
 import type { TeamsService } from '../teams/teams.js'
+import { mountPersonal } from '../teams/personal-routes.js'
 import { mountTeamsRoutes } from '../teams/teams-routes.js'
 import { mountWorkflowRoutes } from '../workflows/workflow-routes.js'
 import type { TicketsService } from '../teams/tickets.js'
@@ -133,6 +135,7 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
     }
   })
   mountGitRoutes(app, hosts)
+  mountCheckpoints(app, hosts)
   mountWorktreeFileRoutes(app, hosts)
   mountTerminalFileRoutes(app, hosts)
   mountVisualRoutes(app, hosts, opts.chatImage)
@@ -160,6 +163,7 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
   if (opts.channels) mountChannels(app, opts.channels)
   if (opts.botTools) mountBotTools(app, opts.botTools, opts.unlocked)
   mountTeamsRoutes(app, opts.teams, opts.tickets)
+  mountPersonal(app, opts.teams.assistant.personal, opts.unlocked)
   mountWorkflowRoutes(app, opts.workflows, opts.runner)
   if (opts.video) mountVideoRoutes(app, opts.video)
   if (opts.scenes) mountSceneRoutes(app, opts.scenes)

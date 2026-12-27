@@ -1,3 +1,4 @@
+import { DraftButton } from './DraftButton.js'
 import type { CreatedReview, GitBranch, GitHubRepo } from '@pitter/protocol'
 import { useEffect, useId, useState } from 'react'
 import { ApiFailure } from '../api/client.js'
@@ -179,6 +180,14 @@ export function CreatePr(p: {
           }}
         />
       </label>
+      <DraftButton
+        key={JSON.stringify([hostId, worktreeId])}
+        client={client.settings}
+        host={hostId}
+        worktree={worktreeId}
+        disabled={state !== 'edit'}
+        insert={(s) => setBody([text.body, s].filter(Boolean).join('\n\n'))}
+      />
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: p.phone ? 44 : 28, fontSize: 13.5 }}>
         <input
           type="checkbox"

@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import type { MailAccount } from '@pitter/protocol/mail'
 import { useEffect, useRef, useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
@@ -79,16 +80,14 @@ export function MailPane({ store, active }: { store: PitterStore; active: boolea
                 onEnd={mail.more}
               />
             ) : (
-              <p className="mail-empty" role="status">
-                {t(emptyText(mail))}
-              </p>
+              <MailStatus message={emptyText(mail)} />
             )}
           </div>
           <div className="mail-main">
             {picked ? (
               <Message key={picked} client={client} id={picked} accounts={accounts} onClose={close} />
             ) : (
-              <p className="mail-empty">{t('mail.pick')}</p>
+              <EmptyState layout="center">{t('mail.pick')}</EmptyState>
             )}
           </div>
         </div>
@@ -104,6 +103,15 @@ export function MailPane({ store, active }: { store: PitterStore; active: boolea
       )}
       {link && <LinkDialog url={link} onClose={() => setLink(undefined)} />}
     </section>
+  )
+}
+
+function MailStatus({ message }: { message: ReturnType<typeof emptyText> }) {
+  const { t } = useI18n()
+  return (
+    <EmptyState layout="center" status loading={message === 'mail.reading' || message === 'mail.searching'}>
+      {t(message)}
+    </EmptyState>
   )
 }
 
@@ -229,10 +237,8 @@ function Problems({ mail, onEdit }: { mail: Mail; onEdit(id: string): void }) {
 
 function Blank({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
   return (
-    <div className="mail-blank">
-      <strong>{title}</strong>
+    <EmptyState layout="panel" className="mail-blank" title={title} actions={children}>
       <p>{text}</p>
-      {children}
-    </div>
+    </EmptyState>
   )
 }

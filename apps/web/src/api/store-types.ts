@@ -63,6 +63,7 @@ export type TerminalTab = {
 }
 /** 에이전트 탭. 새 세션은 첫 보내기 전까지 sessionId가 없고, 고른 모델·effort를 들고 있다. */
 export type AgentTab = {
+  usageNotice?: string
   id: string
   kind: 'agent'
   assistant?: boolean
@@ -200,6 +201,7 @@ export type PitterState = {
   /** 가운데 화면을 나눈 탭 그룹. */
   groups: TabGroups
   selectedWorktree?: WorktreeRef | undefined
+  approvals?: import('@pitter/protocol').ApprovalRequest[]
   notices: Notice[]
   /** 내 브라우저 페이지(browser.changed). 데스크톱 앱이 아니면 비어 있다. */
   browserPages: Record<string, BrowserPage>
@@ -214,6 +216,8 @@ export type PitterState = {
   /** 저장한 내 로그인을 아직 쓸 수 없는 이유. */
   browserLogin?: BrowserLoginState | undefined
   /** 앱 조작 카드와 허용(computer.changed). */
+  computerGuard?: 'secure' | 'armed' | 'unarmed' | 'remote' | undefined
+  computerPaused: boolean
   computerAsks: ComputerAsk[]
   computerUses: ComputerUse[]
   /** 기기마다 orca 에이전트 세션 목록(agents.changed). 앱 조작 카드가 있는 채팅은 나를 기다리는 상태다. */

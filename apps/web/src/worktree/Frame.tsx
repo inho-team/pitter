@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { CSSProperties, ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { Sheet } from '../mobile/NewTabSheet.js'
@@ -7,12 +8,12 @@ import { DialogFrame, ghostBtn, input, primaryBtn } from '../team/DialogFrame.js
 export function Frame(p: { title: string; phone: boolean; onClose(): void; children: ReactNode; footer: ReactNode }) {
   if (!p.phone)
     return (
-      <DialogFrame title={p.title} maxWidth={460} zIndex={40} onClose={p.onClose} footer={p.footer}>
+      <DialogFrame title={p.title} maxWidth={460} zIndex={layers.dialog} onClose={p.onClose} footer={p.footer}>
         <div style={{ ...body, padding: 20 }}>{p.children}</div>
       </DialogFrame>
     )
   return (
-    <Sheet title={p.title} onClose={p.onClose} zIndex={40}>
+    <Sheet title={p.title} onClose={p.onClose} zIndex={layers.dialog}>
       <div style={{ ...body, padding: '4px 8px 0' }}>
         {p.children}
         <div style={{ display: 'flex', gap: 8 }}>{p.footer}</div>

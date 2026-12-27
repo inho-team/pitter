@@ -11,7 +11,9 @@ import { GlobeIcon } from '../theme/icons.js'
 import { spacesOf } from './TicketSpaces.js'
 import { LIST_ORDER, TagPill, assigneeDot, assigneeOf } from './tags.js'
 
+import { TaskBoard } from './TaskBoard.js'
 type Props = {
+  store?: import('../api/store.js').PitterStore
   tickets: Ticket[]
   members: Member[]
   agents: Record<string, AgentSummary[]>
@@ -21,16 +23,19 @@ type Props = {
 }
 
 /** The Tickets tab in the right panel (mockup section 4.0.5): groups by status → ticket rows (two-line title, key, tags, assignee). */
-export function TicketsPanel({ tickets, members, agents, spaces = [], onOpen }: Props) {
+export function TicketsPanel({ store, tickets, members, agents, spaces = [], onOpen }: Props) {
   const { t } = useI18n()
+  const board = store && <TaskBoard store={store} tickets={tickets} onOpen={onOpen} />
   if (tickets.length === 0)
     return (
       <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>
+        {board}
         <span className="lbl">{t('ticket.empty')}</span>
       </div>
     )
   return (
     <div style={{ padding: '8px 12px 24px' }}>
+      {board}
       {LIST_ORDER.map((status) => {
         const list = sortTickets(tickets.filter((x) => x.status === status))
         if (list.length === 0) return null

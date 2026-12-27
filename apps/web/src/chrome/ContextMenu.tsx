@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { TabColors } from './TabColors.js'
 import { TabSplit } from './TabSplit.js'
@@ -74,7 +75,7 @@ export function ContextMenu(p: {
         position: 'fixed',
         left,
         top,
-        zIndex: 30,
+        zIndex: layers.overlay,
         minWidth: 180,
         // Keeps it from being measured at a reduced width when opened at the window's edge.
         width: 'max-content',

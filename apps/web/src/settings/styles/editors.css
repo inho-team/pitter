@@ -1,0 +1,264 @@
+.quick-editor {
+  font-size: var(--app-size, 13px);
+  line-height: 1.6;
+  min-width: 0;
+}
+.quick-editor fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 14px;
+}
+.quick-editor label {
+  display: grid;
+  gap: 4px;
+}
+.quick-editor label.quick-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quick-editor input:not([type='checkbox']),
+.quick-editor textarea {
+  color: var(--text);
+  background: var(--bg);
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+.quick-editor textarea {
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}
+.quick-editor [type='search'] {
+  flex: 1 1 180px;
+}
+.quick-editor .cleanup-actions {
+  margin: 0 0 14px;
+}
+.quick-editor small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.quick-editor [role='alert'] {
+  color: var(--redtext);
+  overflow-wrap: anywhere;
+}
+.quick-row {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  gap: 12px;
+}
+.quick-row + .quick-row {
+  border-top: 1px solid var(--line);
+}
+.quick-row > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kr .quick-row button {
+  color: var(--blue);
+  font-size: var(--app-size, 13px);
+  padding: 6px;
+}
+.kr .quick-trigger {
+  position: absolute;
+  z-index: var(--z-control);
+  top: 6px;
+  right: 14px;
+  padding: 5px 7px;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: flex;
+  opacity: 0;
+  pointer-events: none;
+}
+/* 칸 머리에는 채팅 전환과 분할 단추가 있으므로 그 아래에 둔다. 찾기 창도 같은 자리를 쓴다. */
+.terminal-surface:has(> div > .pane-header) .quick-trigger {
+  top: 28px;
+}
+.terminal-surface:has(> [data-terminal-search]) .quick-trigger {
+  display: none;
+}
+.terminal-surface:hover .quick-trigger,
+.kr .quick-trigger:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.quick-picker {
+  margin: auto;
+  width: min(480px, 92vw);
+  padding: 20px;
+  max-height: 75vh;
+  overflow: auto;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 15px 55px #0004;
+}
+.quick-picker::backdrop {
+  background: #0007;
+}
+.quick-picker p {
+  margin: 6px 0 14px;
+  color: var(--muted);
+}
+.quick-picker pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 34vh;
+  overflow: auto;
+  background: var(--bg);
+  padding: 12px;
+}
+.quick-picker input {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.kr .quick-picker .quick-choice {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  gap: 14px;
+  width: 100%;
+  padding: 8px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.kr .quick-picker .quick-choice:hover {
+  background: var(--surface);
+}
+.quick-picker .cleanup-actions {
+  margin: 14px 0 0;
+}
+.tool-row {
+  flex-wrap: wrap;
+}
+.tool-row > .tool-agents,
+.tool-row > .cleanup-actions {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.tool-agents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+}
+.tool-agents label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.font-panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.font-panel .prefs-group {
+  min-width: 0;
+}
+.font-panel .prefs-title small {
+  color: var(--muted);
+}
+.font-panel .prefs-title button {
+  flex: none;
+}
+.font-sample {
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+  color: var(--text2);
+}
+.mobile-fonts {
+  flex: none;
+}
+.mobile-fonts[open] summary {
+  margin-bottom: 12px;
+}
+.mobile-fonts .prefs-title {
+  flex-wrap: wrap;
+}
+.mobile-fonts .prefs-list label {
+  padding: 8px 10px;
+}
+
+.mcp-projects {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.mcp-projects summary {
+  cursor: pointer;
+  color: var(--text2);
+  padding: 6px;
+}
+.mcp-catalog {
+  max-height: 235px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.prefs-list .palette-preview {
+  font: 12px/1.6 monospace;
+  width: fit-content;
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+.prefs-list input[type='text'] {
+  width: min(245px, 100%);
+}
+.report-preview {
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  overflow: auto;
+}
+.prefs-title a {
+  color: var(--blue);
+  font-size: 13px;
+}
+.notice-samples {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.notice-samples button {
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  padding: 7px 12px;
+  font-size: 13px;
+  background: var(--surface);
+  color: var(--text);
+}
+.notice-samples button:hover {
+  background: var(--active);
+}
+.cleanup-history {
+  font-size: var(--app-size, 13px);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.cleanup-history details {
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+}
+.cleanup-history summary {
+  cursor: pointer;
+  color: var(--text);
+}
+.cleanup-history details p {
+  color: var(--muted);
+  margin: 5px 0;
+}

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { appId, buildOf, decodeCode, type DaemonCode } from '@pitter/daemon/protocol'
-import type { HostSummary } from '@pitter/protocol'
+import { CacheSize, type CacheRequest, type HostSummary } from '@pitter/protocol'
 import WebSocket from 'ws'
 import * as z from 'zod'
 import { DaemonConnection } from './daemon-connection.js'
@@ -151,6 +151,23 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
       this.updating.delete(hostId)
       this.emit('state', hostId)
     }
+  }
+
+  async cache(hostId: string, q: CacheRequest) {
+    const link = this.live.get(hostId)?.link
+    if (!link) throw new ScreenFailed(MESSAGES.unreachable)
+    const res = await call(
+      `http://${link.address}:${link.port}/v1/cache`,
+      {
+        method: 'POST',
+        redirect: 'error',
+        headers: { authorization: 'Bearer ' + link.token, 'content-type': 'application/json' },
+        body: JSON.stringify(q),
+      },
+      120000,
+    )
+    if (!res?.ok) throw new ScreenFailed(MESSAGES.unreachable)
+    return CacheSize.parse(await res.json())
   }
 
   /**

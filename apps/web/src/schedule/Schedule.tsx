@@ -1,14 +1,7 @@
+import { layers } from '../theme/layers.js'
 import { displayWorkflow } from '../workflow/template-labels.js'
-import {
-  calendarTrigger,
-  occurs,
-  quickEvent,
-  ticketKey,
-  type ScheduleItem,
-  type CalendarEvent,
-  type ScheduleSnapshot,
-  type ScheduleChange,
-} from '@pitter/protocol'
+import { calendarTrigger, occurs, quickEvent, ticketKey } from '@pitter/protocol'
+import type { ScheduleItem, CalendarEvent, ScheduleSnapshot, ScheduleChange } from '@pitter/protocol'
 import { useEffect, useState, useRef } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { ApiFailure } from '../api/client.js'
@@ -502,7 +495,7 @@ export function Schedule({ store, close, active = true, openTicket, onAutomation
     <DialogFrame
       title={draft.id ? t('cal.title') : t('cal.new')}
       maxWidth={560}
-      zIndex={60}
+      zIndex={layers.modal}
       onClose={cancel}
       alert={error}
       footer={
@@ -704,7 +697,7 @@ export function Schedule({ store, close, active = true, openTicket, onAutomation
           title={t('cal.title')}
           maxWidth={880}
           height={640}
-          zIndex={60}
+          zIndex={layers.modal}
           onClose={cancel}
           alert={error}
           head={head}

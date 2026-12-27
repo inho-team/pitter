@@ -68,6 +68,14 @@ const expose = (api: Record<string, unknown>) => {
   contextBridge.exposeInMainWorld('krill', api)
 }
 
+const globalVoice =
+  arg('pitter-voice') === '1'
+    ? {
+        settings: (action: unknown) => ipcRenderer.invoke('voice-settings', action),
+        onCommand: (cb: (command: unknown) => void) => listen('voice-command', cb),
+        reply: (value: unknown) => ipcRenderer.send('voice-reply', value),
+      }
+    : undefined
 if (location.protocol === 'file:') {
   // Connection screen of the remote desktop (a file in the app): saves the address of Pitter on the local Mac.
   contextBridge.exposeInMainWorld('pitterConnect', {
@@ -82,8 +90,9 @@ if (location.protocol === 'file:') {
     platform: process.platform,
     remote: true,
     onCommand,
-    notify: (title: string, body: string, tag: string) =>
-      ipcRenderer.send(NOTIFY_CHANNEL, { title: String(title), body: String(body), tag: String(tag) }),
+    globalVoice,
+    notify: (title: string, body: string, tag: string, sessionAlert = false) =>
+      ipcRenderer.send(NOTIFY_CHANNEL, { title: String(title), body: String(body), tag: String(tag), sessionAlert }),
   })
 } else {
   expose({
@@ -92,6 +101,7 @@ if (location.protocol === 'file:') {
     appVersion: arg('pitter-version'),
     platform: process.platform,
     onCommand,
+    globalVoice,
     /** Path on this computer of a dropped or copied file. Empty string if it did not come from a file. */
     filePath: (file: File) => webUtils.getPathForFile(file),
     browser: {

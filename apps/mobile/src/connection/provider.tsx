@@ -12,6 +12,8 @@ import {
   type ReactNode,
 } from 'react'
 import { AppState } from 'react-native'
+import { Outbox } from '../state/outbox'
+import { clearOutbox, deviceOutbox } from '../state/device-outbox'
 import { drafts } from '../state/device-drafts'
 import { applyMessage, applyTree, BadMessage, EMPTY, type Lists } from '../state/lists'
 import { Live, type Talk } from '../state/live'
@@ -45,6 +47,7 @@ export type Connection = {
   /** Reads the repository list again. Finishes when the read is done, even if it failed. */
   reload(hostId: string): Promise<void>
   /** Chat subscriptions and requests. The same one is used even when the connection changes. */
+  outbox: Outbox
   live: Live
   /** Channels. New data arrives only while connected. */
   rooms: Rooms
@@ -102,12 +105,15 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   const linkRef = useRef<ServerLink>(undefined)
   const reloadRef = useRef<(hostId: string) => Promise<void>>(undefined)
   const [live] = useState(() => new Live())
+  const [outbox] = useState(() => new Outbox(live))
   const [rooms] = useState(() => new Rooms())
   const credentials = session.kind === 'paired' ? session.credentials : undefined
 
   const forget = useCallback(
     async (revoked: boolean) => {
       linkRef.current?.stop()
+      outbox.stop()
+      clearOutbox()
       live.clear()
       rooms.clear()
       drafts.clear()
@@ -118,7 +124,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       setSession({ kind: 'unpaired', revoked })
       await deviceVault.clear()
     },
-    [live, rooms],
+    [live, rooms, outbox],
   )
 
   useEffect(() => {
@@ -131,6 +137,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!credentials) return
+    outbox.start(deviceOutbox(credentials))
     // For repository lists, use only the reply to the last request for each computer.
     const asked = new Map<string, number>()
     const connected = new Set<string>()
@@ -204,6 +211,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     })
     return () => {
       current = false
+      outbox.stop()
       sub.remove()
       l.stop()
       live.closed()
@@ -211,7 +219,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       linkRef.current = undefined
       reloadRef.current = undefined
     }
-  }, [credentials, forget, live, rooms])
+  }, [credentials, forget, live, rooms, outbox])
 
   const value = useMemo<Connection>(
     () => ({
@@ -222,12 +230,14 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       ...(problem === undefined ? {} : { problem }),
       pair: async (target, name) => {
         const c = await claim(fetch, target, name)
+        clearOutbox()
         await deviceVault.save(c)
         setSession({ kind: 'paired', credentials: c })
       },
       leave: async () => {
         if (!credentials) return true
         // Disconnect first, so the server closing the connection on removal is not taken as someone else removing it.
+        outbox.stop()
         linkRef.current?.stop()
         const told = await unpair(fetch, credentials).then(
           () => true,
@@ -240,8 +250,9 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       reload: (hostId) => reloadRef.current?.(hostId) ?? Promise.resolve(),
       live,
       rooms,
+      outbox,
     }),
-    [session, phase, lists, seenAt, problem, credentials, forget, live, rooms],
+    [session, phase, lists, seenAt, problem, credentials, forget, live, rooms, outbox],
   )
   return <Context.Provider value={value}>{children}</Context.Provider>
 }

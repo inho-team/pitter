@@ -154,3 +154,17 @@ test('a chat with a card shows as waiting for me, and returns once answered', as
   t.push({ uses: [used()] })
   expect(t.store.get().agents.h1).toBe(before)
 })
+
+test('a read card cannot promise launch or input, and a global stop exposes user resume', async () => {
+  const t = await rig()
+  t.push({ asks: [useAsk({ access: 'computer:read', launch: 'private.exe', browser: true })] })
+  const text = screen.getByRole('group').textContent
+  expect(text).toContain('화면을 캡처')
+  expect(text).not.toContain('private.exe')
+  t.push({ uses: [used({ access: 'computer:read' })] })
+  expect(screen.getByText(/읽기 전용/)).toBeTruthy()
+  await click('모든 채팅에서 멈춥니다')
+  t.push({ paused: true })
+  await click('요청을 다시 받습니다')
+  expect(t.fake.computerCalls).toEqual(['pause', 'resume'])
+})

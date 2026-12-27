@@ -502,6 +502,13 @@ export function git(doFetch: Fetch, c: Credentials, at: FilePlace) {
       })
       return v as ResolveConflictResult
     },
+    checkpoints: async (request: Omit<import('@pitter/protocol').CheckpointRequest, 'worktree'>) =>
+      (await call(doFetch, c.origin, `${base}/checkpoints`, {
+        method: 'POST',
+        token: c.token,
+        body: { ...request, worktree: at.worktreeId },
+        timeoutMs: GIT_MS,
+      })) as import('@pitter/protocol').CheckpointResult,
     /** The change that can be discarded, and its current state. Return token when discarding, and a file changed in the meantime is not discarded. */
     discardable: async (signal?: AbortSignal) =>
       (await get<{ files: DiscardableChange[] }>(`${base}/discard?${query({})}`, 'files', signal)).files,
@@ -568,4 +575,11 @@ export async function channelSkills(doFetch: Fetch, c: Credentials): Promise<{ n
   const got = await call(doFetch, c.origin, '/api/v1/channels/skills', { token: c.token })
   if (!Array.isArray(got)) throw new RequestFailed('refused')
   return got as { name: string; description: string }[]
+}
+
+export async function usageOverview(doFetch: Fetch, c: Credentials, hostId: string) {
+  const path = '/api/v1/hosts/' + encodeURIComponent(hostId) + '/usage?overview=1'
+  const data = (await call(doFetch, c.origin, path, { token: c.token })) as import('@pitter/protocol').HostUsage
+  if (data?.hostId !== hostId || !Array.isArray(data.engines)) throw new RequestFailed('refused')
+  return data
 }

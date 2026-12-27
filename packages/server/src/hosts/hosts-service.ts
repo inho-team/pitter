@@ -1,3 +1,5 @@
+import { draftKeys, draftSettings } from './templates.js'
+import type { DraftEdit, DraftTarget } from '@pitter/protocol'
 import { groupOf } from '@pitter/protocol'
 import { ShellChoice, WindowsShell, type TerminalShellInfo } from '@pitter/protocol'
 import { inRepo, terminalLaunchSupport } from '@pitter/orca-client'
@@ -18,6 +20,8 @@ type Live = { stored: StoredHost; conn: HostConnectionLike; treeSig?: string; hi
  * Tree changes are found by rereading the list every treePollMs and comparing (Task 3 Ruling: polling instead of layout.subscribe).
  */
 export class HostsService extends EventEmitter {
+  spend?: (host: string) => Promise<import('@pitter/protocol').UsageSpend[]>
+  router?: import('./engine-router.js').EngineRouter
   private readonly live = new Map<string, Live>()
   /** Daemon terminal list last announced per device (compared without titles, which change often). */
   private readonly daemonSigs = new Map<string, string>()
@@ -87,6 +91,10 @@ export class HostsService extends EventEmitter {
   /** The default base branch set by this worktree's repository. null if unknown. */
   async repoOf(id: string, worktreeId: string): Promise<TreeRepo | undefined> {
     return (await this.tree(id)).find((r) => r.kind !== 'krill' && r.worktrees.some((w) => w.id === worktreeId))
+  }
+
+  async templates(target: DraftTarget, edit?: DraftEdit) {
+    return draftSettings(this.store, await draftKeys(this, target), edit)
   }
 
   async defaultBase(id: string, worktreeId: string, upstream?: string): Promise<string | null> {

@@ -2,6 +2,7 @@ import { Select } from '../theme/pick.js'
 import { ProjectAppearance } from './ProjectAppearance.js'
 import { VisibilityEditor } from './VisibilityEditor.js'
 import { ProjectIntegrations } from './ProjectIntegrations.js'
+import { TemplateEditor } from './TemplateEditor.js'
 import { ProjectHooks } from './ProjectHooks.js'
 import { ProjectDictionary } from './ProjectDictionary.js'
 import { ProjectWorktrees } from './ProjectWorktrees.js'
@@ -223,6 +224,7 @@ export function Projects({
           busy={busy}
         />
       )}
+      {project && <TemplateEditor key={JSON.stringify([id, project.id])} host={id} project={project} client={client} />}
       {project && (
         <ProjectHooks
           key={JSON.stringify(['hooks', id, project.id])}
@@ -243,12 +245,7 @@ export function Projects({
         />
       )}
       {project?.values.dictationTerms && (
-        <ProjectDictionary
-          key={'terms-' + project.id}
-          terms={project.values.dictationTerms}
-          busy={busy}
-          change={change}
-        />
+        <ProjectDictionary key={'terms-' + project.id} terms={project.values.dictationTerms} {...{ busy, change }} />
       )}
       {project?.git && (
         <ProjectActions

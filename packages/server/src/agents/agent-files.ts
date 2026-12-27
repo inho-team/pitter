@@ -1,3 +1,4 @@
+import { explain, type EngineRouter } from '../hosts/engine-router.js'
 import { safeName } from '../shared/safe-name.js'
 import { randomUUID } from 'node:crypto'
 import {
@@ -134,4 +135,27 @@ export async function startSession(
     await deps.closeAgentSession(t.conn, sessionId).catch(() => undefined)
     throw e
   }
+}
+
+export async function routedStart(
+  opts: { deps: Deps; hosts: { router?: EngineRouter } },
+  target: Target,
+  first: Parameters<typeof startSession>[2],
+  files: () => Parameters<typeof startSession>[3],
+  pinned = false,
+) {
+  const router = opts.hosts.router
+  const pick = router?.pick(target.hostId, first.agent, first.model, pinned)
+  const args = pick
+    ? {
+        agent: pick.agent,
+        worktreeId: first.worktreeId,
+        text: explain(first.text, pick),
+        permissionMode: 'ask' as const,
+        ...(pick.model ? { model: pick.model } : {}),
+      }
+    : first
+  const result = await startSession(opts.deps, target, args, files())
+  router?.announce(target.hostId, pick)
+  return { ...result, pick }
 }

@@ -1,11 +1,11 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { reviewAction, type Grant, type ReviewAction } from './computer-approval.js'
+import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import {
   computerNotSent,
   findElements,
   OrcaRpcError,
   SendOutcomeUnknown,
-  showTree,
   treeElements,
   UnexpectedOrcaResponse,
   type ComputerTarget,
@@ -28,18 +28,30 @@ import {
   type CliComputerWait,
   type CliComputerWaited,
   type CliComputerWindows,
-  type ComputerAction,
-  type ComputerActionKind,
+  type CliComputerStatus,
   type ComputerAppRef,
   type ComputerAsk,
   type ComputerSnapshot,
 } from '@pitter/protocol'
-import { allow, type CliCaller } from '../callers/cli-caller.js'
+import { allow, type At, type CliCaller } from '../callers/cli-caller.js'
 import { type CliLookup } from '../callers/cli-lookup.js'
-import { LookupError } from '../shared/errors.js'
-import { type At } from '../callers/cli-caller.js'
-import { reason } from '../shared/errors.js'
-import { appToLaunch, blockedApp, isBrowser } from './computer-apps.js'
+import { LookupError, reason } from '../shared/errors.js'
+import {
+  view,
+  pid,
+  target,
+  NotYet,
+  sendAction,
+  find,
+  describe,
+  refOf,
+  launchOf,
+  plain,
+  sleep,
+  same,
+  READ_AGAIN,
+} from './computer-target.js'
+import { blockedApp, isBrowser } from './computer-apps.js'
 import { isRevoked, RECONNECT, type ComputerLinks } from './computer-links.js'
 
 /** How long an unused permission or an unanswered request stays. */
@@ -49,32 +61,9 @@ const FRONT_MS = 5 * 60_000
 /** How long to wait for the next command after an answer. If none comes, tell the chat. */
 const RESUME_MS = 5000
 const POLL_MS = 500
-/** Screen text returned at a time. */
-const TREE_MAX = 20_000
-const WINDOWS_MAX = 8
 const ROOTS_MAX = 500
 
 export type Chat = { hostId: string; sessionId: string }
-type Grant = {
-  id: string
-  key: string
-  chat: Chat
-  at: At
-  app: ComputerAppRef
-  /** Value used to launch an app that is not running. */
-  launch?: string
-  used: number
-  busy: number
-  live: boolean
-  /** Elements last read per window (number → kind and name). Used to show on the card what will be pressed. */
-  seen: Map<number | null, Map<number, string>>
-  last?: number | null
-  /** Kinds of actions that brought the app to the front by themselves. */
-  mustFront: Set<ComputerActionKind>
-  /** Actions allowed to bring the window to the front, and when that ends. */
-  fronts: Map<string, number>
-  noFronts: Set<string>
-}
 type Outcome = 'allowed' | 'denied' | 'gone'
 type Pending = {
   ask: ComputerAsk
@@ -86,26 +75,28 @@ type Pending = {
   outcome?: Outcome
   waiters: Set<() => void>
 }
-type Denied = { id: string; key: string; chat: Chat; at: At; app: ComputerAppRef; launch?: string }
+type Denied = Pick<Grant, 'access' | 'id' | 'key' | 'chat' | 'at' | 'app' | 'launch'>
 /** The pids if the app is running, or the value to launch it with if not. */
 type Found = { app: ComputerAppRef; pids: number[]; launch?: string }
 type Work = { chat: Chat; at: At; conn: OrcaConnection; platform: string; found: Found; key: string }
 
-/** The app or window does not exist yet. Waiting commands look again. */
-class NotYet extends LookupError {}
-
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 const chatKey = (c: Chat) => `${c.hostId}\0${c.sessionId}`
 const refuse = (message: string) => new LookupError(403, message)
 const STOPPED = 'The user stopped this. Do not continue another way; ask the user whether you may go on.'
 const DENIED = 'The user refused. Do not use another way; ask the user.'
-const READ_AGAIN = 'The element number is old or was never read. Read again with pitter computer read.'
 const NEEDS_FRONT =
   'This action cannot be done in the background. First see whether set or action can do it; if not, add --front --reason <reason> to the same command.'
 const SELF_FRONT =
   'This app comes to the front by itself on an action like this. If it is really needed, add --front --reason <reason> to the same command.'
 
+export type ComputerGuard = {
+  confirm?(action: 'stop' | 'resume'): Promise<boolean>
+  state(): 'armed' | 'unarmed' | 'secure'
+  watch(stop: () => void): () => void
+}
 export type ComputerControlOptions = {
+  approvals: ReviewAction
+  guard?: ComputerGuard | undefined
   links: ComputerLinks
   lookup: Pick<CliLookup, 'pick'>
   computer: OrcaComputer
@@ -133,12 +124,91 @@ export class ComputerControl extends EventEmitter {
   private readonly telling = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly timer: ReturnType<typeof setInterval>
   private shown = ''
+  private generation = 0
+  private paused = false
+  private foreground = false
+  private unwatch: (() => void) | undefined
 
   constructor(private readonly o: ComputerControlOptions) {
     super()
-    o.links.on('off', (hostId: string) => this.end((x) => x.at.hostId === hostId))
+    this.syncGuard()
+    o.links.on('enabled', this.enabled)
+    o.links.on('off', this.disabled)
     this.timer = setInterval(() => this.sweep(), 60_000)
     this.timer.unref()
+  }
+
+  private syncGuard() {
+    if (this.o.links.localEnabled()) {
+      this.unwatch ??= this.o.guard?.watch(() => this.pause())
+      this.o.guard?.state()
+    } else {
+      this.unwatch?.()
+      this.unwatch = undefined
+    }
+  }
+  private readonly enabled = () => {
+    this.syncGuard()
+    this.changed()
+  }
+  private readonly disabled = (hostId: string) => {
+    this.syncGuard()
+    this.end((x) => x.at.hostId === hostId)
+  }
+
+  async request(action: 'stop' | 'resume', caller: CliCaller) {
+    const generation = this.generation
+    if (!caller.local || caller.external || !(await this.o.guard?.confirm?.(action)))
+      throw refuse('Only the user can confirm this in Pitter.')
+    if (action === 'stop') this.pause()
+    else if (this.generation === generation) this.resume()
+    else throw refuse(STOPPED)
+    return { paused: this.paused }
+  }
+
+  isPaused() {
+    return this.paused
+  }
+  pause(): void {
+    this.generation++
+    this.paused = true
+    this.emit('pause')
+    for (const t of this.telling.values()) clearTimeout(t)
+    this.telling.clear()
+    this.end(() => true, false)
+  }
+
+  resume(): void {
+    this.paused = false
+    this.changed()
+  }
+
+  private guard(hostId: string) {
+    return this.o.links.isLocal(hostId) ? (this.o.guard?.state() ?? 'unarmed') : 'remote'
+  }
+
+  private checkInput(hostId: string) {
+    if (this.paused) throw refuse(STOPPED)
+    const guard = this.guard(hostId)
+    if (guard === 'secure') throw refuse('Secure keyboard input is active. Input is disabled.')
+    if (guard !== 'armed') throw refuse('Emergency stop is not armed on this device. Input is disabled.')
+  }
+
+  async status(
+    q: { me?: string | undefined; host?: string | undefined },
+    caller: CliCaller,
+  ): Promise<CliComputerStatus> {
+    const h = this.o.lookup.pick(q.host ?? caller.hostId)[0]!
+    const at = { hostId: h.id, host: h.name }
+    allow(caller, at)
+    const chat = q.me ? await this.chat(q.me, caller) : undefined
+    const info = await this.o.links.inspect(h.id)
+    const grants = [...this.grants.values()]
+      .filter((g) => chat && chatKey(g.chat) === chatKey(chat) && g.at.hostId === h.id)
+      .map((g) => ({ app: g.app.id, access: g.access }))
+    const guard = info.on ? this.guard(h.id) : 'unarmed'
+    const input = guard === 'armed' && !this.paused && info.accessibility === true && info.locked === false
+    return { ...at, ...info, paused: this.paused, guard, input, grants }
   }
 
   // Commands
@@ -159,23 +229,27 @@ export class ComputerControl extends EventEmitter {
 
   async use(q: CliComputerUse, caller: CliCaller, signal: AbortSignal): Promise<CliComputerUsed> {
     const { chat, at, found, key } = await this.work(q, caller)
+    const access = q.access ?? 'computer:read'
     const done = (state: 'allowed' | 'waiting') => ({ ...at, app: found.app, running: found.pids.length > 0, state })
     const grant = this.grants.get(key)
-    if (grant) {
+    if (grant && (grant.access === 'computer:exec' || access === 'computer:read')) {
       grant.used = this.now()
       return done('allowed')
     }
+    if (caller.external) throw refuse('Interactive approval required.')
     if (this.denied.has(key)) throw refuse(DENIED)
     // An agent that asks again without knowing it was stopped is told first.
     if (this.stopped.get(key) === false) throw this.missing(key)
     this.stopped.delete(key)
     this.free(key, at, found.app)
     let p = [...this.asks.values()].find((x) => x.key === key && x.ask.kind === 'use')
+    if (p && p.ask.kind === 'use' && p.ask.access !== access) throw refuse('Another permission request is pending.')
     if (!p) {
       const running = found.pids.length > 0
       p = this.ask(key, {
         id: randomUUID(),
         kind: 'use',
+        access,
         session: chat,
         ...at,
         app: found.app,
@@ -196,6 +270,7 @@ export class ComputerControl extends EventEmitter {
   async open(q: CliComputerTarget, caller: CliCaller): Promise<CliComputerOpened> {
     const w = await this.work(q, caller)
     const g = this.granted(w.key)
+    this.execute(g)
     if (w.found.pids.length) return { ...w.at, app: g.app, opened: false, front: false }
     // Launch only what the card showed. The path received now is not used.
     const { launch } = launchOf(g, w.platform)
@@ -211,16 +286,16 @@ export class ComputerControl extends EventEmitter {
   async windows(q: CliComputerTarget, caller: CliCaller): Promise<CliComputerWindows> {
     const w = await this.work(q, caller)
     const g = this.granted(w.key)
-    const r = await this.run(w, g, 'windows', () => this.o.computer.windows(w.conn, this.pid(w)))
+    const r = await this.run(w, g, 'windows', () => this.o.computer.windows(w.conn, pid(w)))
     return { ...w.at, app: g.app, windows: r.windows }
   }
 
   async read(q: CliComputerLook, caller: CliCaller): Promise<CliComputerView> {
     const w = await this.work(q, caller)
     const g = this.granted(w.key)
-    const t = this.target(w, q.window)
+    const t = target(w, q.window)
     const s = await this.run(w, g, 'read', () => this.o.computer.read(w.conn, t, { element: q.element, shot: q.shot }))
-    return this.view(w, g, s, q.find)
+    return view(w, g, s, q.find)
   }
 
   /** Reads again until the condition holds. Waits even if the app or window does not exist yet. */
@@ -231,7 +306,7 @@ export class ComputerControl extends EventEmitter {
       try {
         const w = await this.work(q, caller)
         const g = this.granted(w.key)
-        const t = kind === 'title' ? undefined : this.target(w, q.window)
+        const t = kind === 'title' ? undefined : target(w, q.window)
         if (first && kind === 'enabled' && !(await this.o.computer.tellsDisabled(w.conn)))
           throw new LookupError(
             502,
@@ -245,9 +320,9 @@ export class ComputerControl extends EventEmitter {
           }
           // Every read changes orca's element numbers. Read separately so they do not change to numbers the agent has not seen.
           const s = (await look({ ...t, session: `${t.session}-wait` }, !first)) && (await look(t, true))
-          if (s) return { found: true, view: this.view(w, g, s, value) }
+          if (s) return { found: true, view: view(w, g, s, value) }
         } else {
-          const r = await this.run(w, g, 'windows', () => this.o.computer.windows(w.conn, this.pid(w)), !first)
+          const r = await this.run(w, g, 'windows', () => this.o.computer.windows(w.conn, pid(w)), !first)
           const windows = r.windows.filter((x) => x.title.toLowerCase().includes(value.toLowerCase()))
           if (windows.length) return { found: true, windows }
         }
@@ -263,16 +338,17 @@ export class ComputerControl extends EventEmitter {
   async act(q: CliComputerAct, caller: CliCaller, signal: AbortSignal): Promise<CliComputerActed> {
     const w = await this.work(q, caller)
     const g = this.granted(w.key)
+    this.execute(g)
     const { kind } = q.action
     let window = q.window
-    let until: number | undefined
-    let print = ''
+
     if (q.front) {
-      const made = this.describe(g, q.action, q.window)
-      print = made.print
+      const made = describe(g, q.action, q.window)
+      const print = made.print
       window = made.window
       if (g.noFronts.has(print)) throw refuse(DENIED)
       if (!this.frontOk(g, print)) {
+        if (caller.external) throw refuse('Interactive approval required.')
         const p =
           [...this.asks.values()].find((x) => x.front?.grant === g && x.front.print === print) ??
           this.ask(
@@ -294,40 +370,50 @@ export class ComputerControl extends EventEmitter {
         if (outcome === 'waiting') return { state: 'waiting', ...w.at, app: g.app }
         if (outcome === 'denied') throw refuse(DENIED)
         if (!g.live || !this.frontOk(g, print)) throw this.missing(w.key)
-        // If it was read again while waiting, the same number may be a different element.
-        if (this.describe(g, q.action, window).print !== print) throw new LookupError(400, READ_AGAIN)
       }
-      // Clear before sending, so the same permission is not used twice.
-      until = g.fronts.get(print)
+      // Consume even when the adapter fails.
       g.fronts.delete(print)
+      // A fresh read while the card was open may have renumbered the elements.
+      if (describe(g, q.action, window).print !== print) throw new LookupError(400, READ_AGAIN)
     } else if (g.mustFront.has(kind)) throw refuse(SELF_FRONT)
-    const t = { ...this.target(w, window), ...(q.front ? { front: true } : {}) }
+    await reviewAction(this.o.approvals, g, q, window, signal)
+    const t = { ...target(w, window), ...(q.front ? { front: true } : {}) }
     const ready = () => {
       signal.throwIfAborted()
       if (!g.live) throw this.missing(w.key)
+      this.execute(g)
     }
+    if (q.front && this.foreground) throw refuse('Another foreground action is in progress.')
+    if (q.front) this.foreground = true
     try {
-      const r = await this.run(w, g, kind, () => this.o.computer.act(w.conn, t, q.action, ready))
+      const r = await this.run(w, g, kind, () =>
+        sendAction(q, g.app.id, ready, (action) => this.o.computer.act(w.conn, t, action, ready)),
+      )
       if (r.front && !q.front) g.mustFront.add(kind)
       return {
         state: 'sent',
         verified: r.verified,
         ...(r.why ? { why: r.why } : {}),
         front: r.front,
-        view: this.view(w, g, r.state),
+        view: view(w, g, r.state),
       }
-    } catch (e) {
-      const cause = e instanceof LookupError ? e.cause : undefined
-      if (until !== undefined && g.live && cause !== undefined && computerNotSent(cause)) g.fronts.set(print, until)
-      throw e
+    } finally {
+      if (q.front) this.foreground = false
     }
+  }
+
+  private execute(g: Grant) {
+    if (g.access !== 'computer:exec') throw refuse('Read-only permission. Request computer:exec with use --exec.')
+    this.checkInput(g.at.hostId)
   }
 
   // Screen
 
   snapshot(): ComputerSnapshot {
-    const row = ({ id, chat, at, app }: Grant | Denied) => ({ id, session: chat, ...at, app })
+    const row = ({ id, chat, at, app, access }: Grant | Denied) => ({ id, access, session: chat, ...at, app })
     return {
+      ...(this.paused ? { paused: true } : {}),
+      ...(this.o.links.localEnabled() ? { guard: this.o.guard?.state() ?? 'unarmed' } : {}),
       asks: [...this.asks.values()].map((p) => p.ask),
       uses: [
         ...[...this.grants.values()].map((g) => ({ ...row(g), state: 'allowed' as const })),
@@ -341,20 +427,25 @@ export class ComputerControl extends EventEmitter {
     if (!p) throw new LookupError(404, 'This request has already ended.')
     const { ask, key, front } = p
     const { hostId, host, app, session } = ask
+    const access = ask.kind === 'use' ? (ask.access ?? 'computer:read') : 'computer:exec'
     if (front) {
       if (ok) front.grant.fronts.set(front.print, this.now() + FRONT_MS)
       else front.grant.noFronts.add(front.print)
     } else if (ok)
-      this.grant({ key, chat: session, at: { hostId, host }, app, ...(p.launch ? { launch: p.launch } : {}) })
+      this.grant({ access, key, chat: session, at: { hostId, host }, app, ...(p.launch ? { launch: p.launch } : {}) })
     else {
       const launch = p.launch ? { launch: p.launch } : {}
-      this.denied.set(key, { id: randomUUID(), key, chat: session, at: { hostId, host }, app, ...launch })
+      this.denied.set(key, { access, id: randomUUID(), key, chat: session, at: { hostId, host }, app, ...launch })
     }
     const heard = p.waiters.size > 0
     this.settle(p, ok ? 'allowed' : 'denied')
     this.changed()
     if (heard) return
-    const what = front ? 'bringing the window to the front for' : 'control of'
+    const what = front
+      ? 'bringing the window to the front for'
+      : access === 'computer:read'
+        ? 'read-only access to'
+        : 'control of'
     const next = !ok
       ? 'Do not continue another way.'
       : front
@@ -374,6 +465,7 @@ export class ComputerControl extends EventEmitter {
 
   /** Turns a refusal into a permission. */
   permit(id: string): void {
+    if (this.paused) throw refuse(STOPPED)
     const d = [...this.denied.values()].find((x) => x.id === id)
     if (!d) throw new LookupError(404, 'This refusal has already ended.')
     this.free(d.key, d.at, d.app)
@@ -383,7 +475,7 @@ export class ComputerControl extends EventEmitter {
     this.tellLater(
       d.chat,
       d.key,
-      `changed control of ${flat(d.app.name)} on ${flat(d.at.host)} to allowed. Continue what you were doing.`,
+      `changed ${d.access} for ${flat(d.app.name)} on ${flat(d.at.host)} to allowed. Continue what you were doing.`,
     )
   }
 
@@ -403,6 +495,9 @@ export class ComputerControl extends EventEmitter {
   }
 
   close(): void {
+    this.o.links.off('enabled', this.enabled)
+    this.o.links.off('off', this.disabled)
+    this.unwatch?.()
     clearInterval(this.timer)
     for (const t of this.telling.values()) clearTimeout(t)
     this.telling.clear()
@@ -431,10 +526,13 @@ export class ComputerControl extends EventEmitter {
   }
 
   private grant(d: Omit<Denied, 'id'>): void {
+    const old = this.grants.get(d.key)
+    if (old) this.drop(old)
     this.stopped.delete(d.key)
     this.grants.set(d.key, {
       id: randomUUID(),
       key: d.key,
+      access: d.access,
       chat: d.chat,
       at: d.at,
       app: d.app,
@@ -505,8 +603,10 @@ export class ComputerControl extends EventEmitter {
   }
 
   private async work(q: { me: string; host?: string | undefined; app: string }, caller: CliCaller): Promise<Work> {
+    if (this.paused) throw refuse(STOPPED)
+    const generation = this.generation
     const { chat, at, conn, platform } = await this.place(q, caller)
-    const found = this.find(await this.list(at, conn), q.app, platform, (a) =>
+    const found = find(await this.list(at, conn), q.app, platform, (a) =>
       [...this.grants.values()].find(
         (g) =>
           chatKey(g.chat) === chatKey(chat) &&
@@ -514,6 +614,7 @@ export class ComputerControl extends EventEmitter {
           [g.app.id, g.app.name, g.launch].some((x) => x !== undefined && same(x, a)),
       ),
     )
+    if (generation !== this.generation || this.paused) throw refuse(STOPPED)
     const why = blockedApp(found.app.id, platform)
     if (why) throw refuse(`${found.app.name} cannot be controlled. ${why}.`)
     const key = `${chatKey(chat)}\0${at.hostId}\0${found.app.id.toLowerCase()}`
@@ -549,52 +650,6 @@ export class ComputerControl extends EventEmitter {
     }
   }
 
-  /** Settles on one app by name or ID. If several match, does not choose. */
-  private find(apps: OrcaApp[], given: string, platform: string, granted: (app: string) => Grant | undefined): Found {
-    const known = apps.flatMap((a) => (a.id ? [{ ...refOf(a, platform), pid: a.pid }] : []))
-    const pid = /^pid:(\d+)$/.exec(given)?.[1]
-    const closed = appToLaunch(given, platform)
-    const by = (f: (a: (typeof known)[number]) => boolean) => known.filter(f)
-    const hits = pid
-      ? by((a) => a.pid === Number(pid))
-      : ([by((a) => same(a.id, closed?.id ?? given)), by((a) => same(a.name, given))].find((x) => x.length) ?? [])
-    const ids = [...new Map(hits.map((a) => [a.id.toLowerCase(), a])).values()]
-    if (ids.length > 1)
-      throw new LookupError(
-        400,
-        `Several apps have the same name. Choose one by ID: ${ids.map((a) => a.id).join(', ')}`,
-      )
-    const hit = ids[0]
-    if (hit) {
-      const launch = platform === 'win32' && closed ? { launch: given } : {}
-      return { app: { id: hit.id, name: hit.name }, pids: [...new Set(hits.map((a) => a.pid))], ...launch }
-    }
-    const g = granted(given)
-    if (g) return { app: g.app, pids: [], ...launchOf(g, platform) }
-    if (closed) return { app: closed, pids: [], launch: given }
-    throw new LookupError(
-      404,
-      `Not among the running apps: ${given}. For an app that is not running, ask with ${platform === 'win32' ? 'the full path of its executable' : 'its bundle ID'}.`,
-    )
-  }
-
-  private pid(w: Work): string {
-    const { pids, app } = w.found
-    if (!pids.length) throw new NotYet(404, `${app.name} is not running. Start it with pitter computer open.`)
-    if (pids.length > 1)
-      throw new LookupError(
-        400,
-        `Several copies of the same app are running. Values for --app: ${pids.map((p) => `pid:${p}`).join(', ')}`,
-      )
-    return `pid:${pids[0]}`
-  }
-
-  /** orca keeps element numbers separately for each session. */
-  private target(w: Work, window: number | undefined): ComputerTarget {
-    const session = createHash('sha256').update(chatKey(w.chat)).digest('hex').slice(0, 16)
-    return { app: this.pid(w), session: `krill-${session}`, ...(window === undefined ? {} : { window }) }
-  }
-
   // Checking permission
 
   private granted(key: string): Grant {
@@ -604,6 +659,7 @@ export class ComputerControl extends EventEmitter {
   }
 
   private missing(key: string): LookupError {
+    if (this.paused) throw refuse(STOPPED)
     if (this.denied.has(key)) return refuse(DENIED)
     if (this.stopped.has(key)) {
       this.stopped.set(key, true)
@@ -670,68 +726,6 @@ export class ComputerControl extends EventEmitter {
 
   private frontOk(g: Grant, print: string): boolean {
     return (g.fronts.get(print) ?? 0) > this.now()
-  }
-
-  /** The target shown on the card, and a value to tell whether it is the same action. Element numbers change, so group by kind and name. */
-  private describe(g: Grant, a: ComputerAction, window: number | undefined) {
-    const at = window ?? g.last
-    const label = (n: number) => {
-      const found = at === undefined ? undefined : g.seen.get(at)?.get(n)
-      if (found === undefined) throw new LookupError(400, READ_AGAIN)
-      return found
-    }
-    const point = (p: { x: number; y: number }) => `(${p.x}, ${p.y})`
-    const spot = (x: { element?: number | undefined; at?: { x: number; y: number } | undefined }) =>
-      x.at ? point(x.at) : x.element === undefined ? undefined : label(x.element)
-    const parts = ((): (string | number | undefined)[] => {
-      switch (a.kind) {
-        case 'click':
-          return [spot(a), a.with, a.button, a.count && `×${a.count}`]
-        case 'action':
-          return [label(a.element), a.name]
-        case 'set':
-        case 'type':
-          return [spot(a)]
-        case 'paste':
-          return []
-        case 'key':
-          return [a.key]
-        case 'scroll':
-          return [spot(a), a.to, a.pages]
-        case 'drag':
-          return a.fromAt && a.toAt
-            ? [`${point(a.fromAt)} → ${point(a.toAt)}`]
-            : [`${label(a.from!)} → ${label(a.to!)}`]
-      }
-    })()
-    const numbered = ('element' in a && a.element !== undefined) || ('from' in a && a.from !== undefined)
-    const print = createHash('sha256')
-      .update(JSON.stringify([a.kind, parts, 'text' in a ? a.text : null]))
-      .digest('hex')
-    const on = flat(parts.filter((x) => x !== undefined).join(' · ')).slice(0, 200)
-    // Press the number in the window where it was found.
-    return { print, on, window: numbered && typeof at === 'number' ? at : window }
-  }
-
-  private view(w: Work, g: Grant, s: OrcaComputerState, find?: string): CliComputerView {
-    const els = treeElements(s.treeText)
-    g.seen.delete(s.window.id)
-    g.seen.set(s.window.id, new Map(els.map((e) => [e.index, e.label])))
-    if (g.seen.size > WINDOWS_MAX) g.seen.delete(g.seen.keys().next().value!)
-    g.last = s.window.id
-    const { text, shown, cut } = showTree(els, { find, max: TREE_MAX })
-    return {
-      ...w.at,
-      app: g.app,
-      window: s.window,
-      tree: text,
-      total: els.length,
-      shown,
-      cut,
-      partial: s.partial,
-      shot: s.shot,
-      ...(s.shotFailed ? { shotFailed: s.shotFailed } : {}),
-    }
   }
 
   // Errors and records
@@ -805,34 +799,3 @@ export class ComputerControl extends EventEmitter {
 
 /** Calls that change nothing. */
 const READS = new Set(['read', 'windows', 'app list'])
-
-/** On Windows the name field holds the window title. Use only the process name. */
-const refOf = (a: OrcaApp, platform: string): ComputerAppRef => ({
-  id: a.id!,
-  name: platform === 'win32' ? a.id! : a.name,
-})
-
-const launchOf = (g: Grant, platform: string) => {
-  const launch = g.launch ?? (platform === 'win32' ? undefined : g.app.id)
-  return launch ? { launch } : {}
-}
-
-/** orca's guidance has sentences telling the reader to use orca commands. Drop them, since that would bypass the permission. */
-const plain = (message: string) =>
-  message
-    .split(/(?<=[.;])\s+/)
-    .filter((s) => !/restore-window|orca computer/i.test(s))
-    .join(' ') || 'It failed.'
-
-const sleep = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    const stop = () => {
-      clearTimeout(timer)
-      reject(signal.reason as Error)
-    }
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', stop)
-      resolve()
-    }, ms)
-    signal.addEventListener('abort', stop, { once: true })
-  })

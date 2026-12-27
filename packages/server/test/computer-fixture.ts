@@ -11,8 +11,12 @@ export const app = (id: string, pid: number, name = id.split('.').at(-1)!): Orca
 export const TREE = '0 window Table\n\t1 button Save\n\t2 text area secret text'
 
 /** Two Macs and fake apps that can be controlled. Chats s1 and s2 are on mac, s3 is on mini. */
-export async function control(over: { platform?: string } = {}) {
+export async function control(
+  over: { approveAction?: boolean; platform?: string; confirm?: (action: 'stop' | 'resume') => Promise<boolean> } = {},
+) {
   const world = {
+    guard: 'armed' as 'armed' | 'unarmed' | 'secure',
+    stop: () => {},
     apps: [app('com.apple.Numbers', 10), app('com.apple.mail', 11), app('com.apple.Terminal', 12)],
     /** The app that appears in the response. Without it, it is looked up by pid. */
     answers: undefined as OrcaApp | undefined,
@@ -81,7 +85,16 @@ export async function control(over: { platform?: string } = {}) {
   await links.enable(mini, 'orca://pair?1')
   const make = () => {
     const c = new ComputerControl({
+      approvals: { wait: async () => (over.approveAction === false ? 'denied' : 'approved') },
       links,
+      guard: {
+        ...(over.confirm ? { confirm: over.confirm } : {}),
+        state: () => world.guard,
+        watch(stop) {
+          world.stop = stop
+          return () => {}
+        },
+      },
       lookup: t.lookup,
       computer: t.deps.computer,
       root: async (_h, me) => {
@@ -104,7 +117,7 @@ export async function control(over: { platform?: string } = {}) {
   const c = make()
   const on = (appName: string, who = 's1') => ({ me: who, app: appName })
   const use = (appName = 'Numbers', who = 's1', by: CliCaller = me) =>
-    c.use({ ...on(appName, who), reason: 'tidy the table', timeoutMs: 30_000 }, by, signal)
+    c.use({ ...on(appName, who), access: 'computer:exec', reason: 'tidy the table', timeoutMs: 30_000 }, by, signal)
   /** Until a card to answer appears on the screen. */
   const card = () =>
     vi.waitFor(() => {

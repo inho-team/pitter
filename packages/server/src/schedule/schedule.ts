@@ -1,3 +1,5 @@
+import { dayOf } from '../storage/assistant-rules.js'
+import { assistantAlerts } from './assistant-alerts.js'
 import { randomUUID } from 'node:crypto'
 import { ScheduleChange, changeSchedule, occurs, type ScheduleItem, type ScheduleSnapshot } from '@pitter/protocol'
 import type { Hono } from 'hono'
@@ -55,17 +57,15 @@ export function mountSchedule(
 export function remind(
   store: SettingsStore,
   now: Date,
-  notify: (text: string) => void,
+  notify: (text: string, kind?: 'digest' | 'upcoming') => void,
   run?: (item: ScheduleItem) => void,
 ) {
-  const date = [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0'),
-  ].join('-')
+  const date = dayOf(now)
   const time = now.toTimeString().slice(0, 5)
   const sent = store.getSetting<string[]>('pitter.schedule.sent', [])
-  const due = read(store).items.filter(
+  const { items } = read(store)
+  assistantAlerts(store, date, time, items, notify)
+  const due = items.filter(
     (x) =>
       (x.alert || x.workflowId || x.memberId) &&
       x.time === time &&

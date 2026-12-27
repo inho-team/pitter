@@ -1,3 +1,5 @@
+import { TicketLinks } from '../ticket/TicketLinks.js'
+import { layers } from '../theme/layers.js'
 import {
   TICKET_STATUSES,
   ticketKey,
@@ -81,7 +83,7 @@ export function TicketSheet(p: {
     <Sheet
       title={p.ticket ? ticketKey(p.ticket) : p.gone ? t('ticket.goneTitle') : t('ticket.new')}
       onClose={p.onClose}
-      zIndex={40}
+      zIndex={layers.dialog}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '0 8px' }}>
         {p.gone && <p style={{ margin: 0, fontSize: 14, color: 'var(--redtext)' }}>{t('ticket.gone')}</p>}
@@ -158,6 +160,7 @@ export function TicketSheet(p: {
             </select>,
           )}
         </div>
+        <TicketLinks ticket={p.ticket} />
         {p.ticket && <TicketSpaces ticket={p.ticket} spaces={p.spaces ?? []} onOpen={openSpace} />}
         {p.ticket && assignee && (
           <button

@@ -11,6 +11,7 @@ const notifications = {
   setNotificationHandler: vi.fn(),
   getPermissionsAsync: vi.fn(),
   requestPermissionsAsync: vi.fn(),
+  setNotificationCategoryAsync: vi.fn(),
   setNotificationChannelAsync: vi.fn(),
   getDevicePushTokenAsync: vi.fn(),
   clearLastNotificationResponse: vi.fn(),
@@ -236,11 +237,61 @@ test('iOS shows its own key warning and registers the APNs token without Android
     await render(<IOSCard />)
     expect(content()).not.toContain('push.noKeyIos')
     await click('push.title')
+    for (const [category, actions] of notifications.setNotificationCategoryAsync.mock.calls) {
+      expect(actions.map((a) => a.identifier)).toEqual([category === 'approvalOnce' ? 'approve' : 'review', 'deny'])
+      for (const a of actions)
+        expect(a.options).toMatchObject({ isAuthenticationRequired: true, opensAppToForeground: true })
+    }
+    expect(notifications.setNotificationCategoryAsync).toHaveBeenCalledTimes(2)
     expect(api.enable).toHaveBeenCalledExactlyOnceWith({ platform: 'ios', token: '123', lang: 'en' })
     expect(notifications.setNotificationChannelAsync).not.toHaveBeenCalled()
     expect(save).toHaveBeenCalledWith(true)
   } finally {
     Platform.OS = os
+    vi.resetModules()
+  }
+})
+
+test('a question opens the targeted reply screen without embedding a command', async () => {
+  tap({ kind: 'needsYou', hostId: 'h', sessionId: 's/x', detail: 'hidden' })
+  await render(<PushListener />)
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith('/reply/h/s%2Fx')
+})
+
+test('an iOS approval action cannot replay on unlock or reconnect, and question taps stay separate', async () => {
+  const { Platform } = await import('react-native')
+  const os = Platform.OS
+  const decision = vi.fn().mockResolvedValue(undefined)
+  const id = '0d03c1ed-6e85-41c3-8d80-679a00243e11'
+  try {
+    Platform.OS = 'ios'
+    vi.resetModules()
+    vi.doMock('../src/connection/approvals', () => ({ notificationDecision: decision }))
+    const { PushListener: Listener } = await import('../src/ui/push')
+    const approve = (identifier) =>
+      notifications.useLastNotificationResponse.mockReturnValue({
+        actionIdentifier: 'approve',
+        notification: { request: { identifier, content: { data: { kind: 'approval', approvalId: id } } } },
+      })
+    approve('locked')
+    await render(<Listener locked={() => true} />)
+    await render(<Listener locked={() => false} />)
+    expect(router.navigate).toHaveBeenCalledWith('/approval/' + id)
+    connection.phase.kind = 'offline'
+    approve('offline')
+    await render(<Listener />)
+    connection.phase.kind = 'connected'
+    await render(<Listener />)
+    tap({ kind: 'needsYou', hostId: 'h', sessionId: 's' }, 'approve')
+    await render(<Listener />)
+    expect(decision).not.toHaveBeenCalled()
+    approve('fresh')
+    await render(<Listener />)
+    await render(<Listener locked={() => false} />)
+    expect(decision).toHaveBeenCalledExactlyOnceWith(fetch, connection.session.credentials, id, 'approve')
+  } finally {
+    Platform.OS = os
+    vi.doUnmock('../src/connection/approvals')
     vi.resetModules()
   }
 })

@@ -19,6 +19,7 @@ const terminal = { v: 1, hostId, terminalId } as const
 const session = { v: 1, hostId, sessionId } as const
 const catalog = { commands: [{ kind: 'skill' as const, name: 'review' }], pending: false }
 const examples = {
+  'connection.alive': { v: 1, type: 'connection.alive' },
   alert: { v: 1, type: 'alert', alert: { kind: 'phone', tag: 'msg', detail: 'Ready' } },
   'terminal.liveChat': { ...terminal, type: 'terminal.liveChat', watchId: 'watch', conversation: null, replace: true },
   'terminal.conversation': {
@@ -61,6 +62,7 @@ const examples = {
   'agent.skillsResult': { v: 1, type: 'agent.skillsResult', reqId, hostId, worktreeId: 'w', agent: 'codex', catalog },
   'agent.commandsResult': { ...session, type: 'agent.commandsResult', reqId, catalog },
   'agents.changed': { v: 1, type: 'agents.changed', hostId, sessions: [], available: ['codex'] },
+  'approvals.changed': { v: 1, type: 'approvals.changed', requests: [] },
   'asks.changed': { v: 1, type: 'asks.changed', asks: [] },
   'work.changed': { v: 1, type: 'work.changed', cards: [] },
   'agent.created': { ...session, type: 'agent.created', reqId },

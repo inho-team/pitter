@@ -1,12 +1,14 @@
+import { Schedule } from '../schedule/Schedule.js'
 import type { TicketStatus } from '@pitter/protocol'
 import { usePitter, type PitterStore, type ViewTab } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
-import { KnowledgePane } from '../knowledge/KnowledgePane.js'
-import { MailPane } from '../mail/MailPane.js'
-import { Schedule } from '../schedule/Schedule.js'
 import { KanbanPane } from '../ticket/KanbanPane.js'
-import { Videos } from '../video/Videos.js'
-import { WorkPane } from '../work/WorkPane.js'
+import { lazyPanel } from '../lazy-panel.js'
+
+const KnowledgePane = lazyPanel(() => import('../knowledge/KnowledgePane.js').then((m) => m.KnowledgePane))
+const MailPane = lazyPanel(() => import('../mail/MailPane.js').then((m) => m.MailPane))
+const Videos = lazyPanel(() => import('../video/Videos.js').then((m) => m.Videos))
+const WorkPane = lazyPanel(() => import('../work/WorkPane.js').then((m) => m.WorkPane))
 
 type Props = {
   store: PitterStore

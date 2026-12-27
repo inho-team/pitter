@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { ReviewPlugin } from './plugin-suggestions.js'
 import { UsageHistory } from './UsageHistory.js'
 import { AutomationIntro } from './AutomationPanel.js'
@@ -147,7 +148,7 @@ export function SettingsDialog(props: Props & { store?: PitterStore; pluginRevie
         {section === 'automations' && props.local && <AutomationIntro />}
         {section === 'fonts' && <FontPanel />}
         {section === 'shortcuts' && <Shortcuts key={destination?.name} local={props.local} />}
-        {section === 'ai' && <ConnectedAI hosts={hosts} />}
+        {section === 'ai' && <ConnectedAI hosts={hosts} local={props.local} />}
         {props.local &&
           [
             ...ToolPage.options,
@@ -231,10 +232,10 @@ export function SettingsDialog(props: Props & { store?: PitterStore; pluginRevie
                 if (section === 'dictation')
                   return (
                     <Dictation
-                      client={props.client.settings}
                       key={id + props.lang}
                       id={id}
-                      speech={props.client.speech}
+                      local={hosts.some((h) => h.id === id && h.isLocal)}
+                      api={props.client}
                     />
                   )
                 return <HostOptions key={id} id={id} client={props.client.settings} />
@@ -252,7 +253,7 @@ export function SettingsDialog(props: Props & { store?: PitterStore; pluginRevie
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 45,
+        zIndex: layers.nested,
         background: 'rgba(0,0,0,.5)',
         padding: 32,
         display: 'flex',

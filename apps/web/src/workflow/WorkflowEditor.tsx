@@ -1,19 +1,14 @@
-import {
-  FOLLOWUP_LIMIT,
-  RUNNABLE,
-  connectSteps,
-  labelEdge,
-  newNode,
-  removeStep,
-  unrunnable,
-  type Member,
-  type NodeKind,
-  type Team,
-  type Workflow,
-  type WorkflowInput,
-  type WorkflowNode,
-  type WorkflowRun,
-  type WorkflowScope,
+import { layers } from '../theme/layers.js'
+import { FOLLOWUP_LIMIT, RUNNABLE, connectSteps, labelEdge, newNode, removeStep, unrunnable } from '@pitter/protocol'
+import type {
+  Member,
+  NodeKind,
+  Team,
+  Workflow,
+  WorkflowInput,
+  WorkflowNode,
+  WorkflowRun,
+  WorkflowScope,
 } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import type { MessageKey } from '../i18n/en.js'
@@ -72,7 +67,7 @@ type Props = {
 type Draft = Pick<Workflow, 'name' | 'nodes' | 'edges' | 'followUps' | 'chatRule'>
 
 /**
- * 워크플로우 편집기(시안 4.11·4.12절). 전체 화면 오버레이 z 46.
+ * Full-screen workflow editor (mockup sections 4.11 and 4.12).
  * 고치기 전에는 서버 값을 그대로 보이고, 고치면 사본(draft)을 든다. 저장하면 사본을 버린다.
  */
 export function WorkflowEditor(p: Props) {
@@ -194,7 +189,7 @@ export function WorkflowEditor(p: Props) {
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 46,
+        zIndex: layers.nested,
         padding:
           'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)',
         background: 'var(--bg)',
@@ -438,35 +433,35 @@ export function WorkflowEditor(p: Props) {
             e.preventDefault()
             if (!query.trim() || busy || !p.propose) return
             setBusy(true)
-            setNotice('변경안을 만들고 있습니다.')
+            setNotice(t('wf.drafting'))
             try {
               const version = revision.current
               const next = await p.propose(wf.id, cur, query)
-              if (version !== revision.current) throw new Error('캔버스가 변경됐습니다. 다시 요청하세요.')
+              if (version !== revision.current) throw new Error(t('wf.changedCanvas'))
               const changed = next.nodes.find(
                 (n) => !cur.nodes.some((old) => old.id === n.id && JSON.stringify(old) === JSON.stringify(n)),
               )
               edit(() => next)
               setSelection(changed ? { node: changed.id } : null)
               setQuery('')
-              setNotice('변경안을 검토하고 저장하세요.')
+              setNotice(t('wf.reviewSave'))
             } catch (err) {
-              setNotice(err instanceof Error ? err.message : '요청을 확인하세요.')
+              setNotice(err instanceof Error ? err.message : t('wf.checkRequest'))
             } finally {
               setBusy(false)
             }
           }}
         >
           <input
-            aria-label="채팅으로 편집"
+            aria-label={t('wf.editChat')}
             maxLength={2000}
             style={{ ...btn, flex: 1, minWidth: 80, background: 'var(--bg)', color: 'var(--text)' }}
-            placeholder="채팅으로 편집하세요. 예를 들어 테스트 다음에 코드리뷰어의 검토 단계를 추가해 주세요."
+            placeholder={t('wf.editExample')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <button style={btn} disabled={busy || !query.trim()}>
-            변경안 만들기
+            {t('wf.proposeChanges')}
           </button>
           <button
             style={btn}
@@ -479,7 +474,7 @@ export function WorkflowEditor(p: Props) {
               setNotice('')
             }}
           >
-            실행 취소
+            {t('wf.undoChange')}
           </button>
           {notice && <small role="status">{notice}</small>}
         </form>

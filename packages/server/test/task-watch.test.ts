@@ -316,14 +316,14 @@ test('when the user answers directly in the chat that took the work and it goes 
   expect(t.sent.map((s) => s.text.split('\n')[2])).toEqual(['Result: 질문', 'Result: 끝냄'])
 })
 
-test('while it waits for a person, tells nothing and only changes how it looks now', async () => {
+test('notifies the owner once about attention and leaves the permission to the user', async () => {
   const t = setup()
   t.set({ status: 'attention' })
   await t.sweep()
   t.w.now += 60_000
   await t.sweep()
   expect(t.view()).toMatchObject({ state: 'working', now: 'attention' })
-  expect(t.sent).toEqual([])
+  expect(t.sent.map((x) => x.to + x.text)).toEqual([expect.stringMatching(/^boss.*Only the user/)])
 })
 
 test('keeps the news while the chat that handed out the work is closed, and sends it when it opens again', async () => {

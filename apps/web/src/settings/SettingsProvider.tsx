@@ -1,3 +1,5 @@
+// Shared by terminal actions and remote controls before Settings opens.
+import './settings.css'
 import {
   DEFAULT_SETTINGS,
   mergeSettings,
@@ -38,6 +40,7 @@ type Value = {
   patch(p: SettingsPatch): Promise<void>
   /** 연결된 기기별 사용량. 못 읽은 기기는 Error. */
   usage: Record<string, HostUsage | Error>
+  readSpend?: (id: string) => Promise<HostUsage>
   refreshUsage(): void
   usageUpdatedAt?: number
   refreshing: boolean
@@ -213,6 +216,7 @@ export function SettingsProvider({
     }
   }, [usage, loaded, settings.usage.alert80, names, t])
 
+  const readSpend = useCallback((id: string) => client.usage(id, false, true), [client])
   const value = useMemo<Value>(
     () => ({
       settings,
@@ -228,6 +232,7 @@ export function SettingsProvider({
       loaded,
       patch,
       usage,
+      readSpend,
       refreshUsage: () => {
         setRefreshing(true)
         load(true)
@@ -235,7 +240,7 @@ export function SettingsProvider({
       ...(usageUpdatedAt ? { usageUpdatedAt } : {}),
       refreshing,
     }),
-    [settings, fonts, t, prefersLight, loaded, patch, usage, load, usageUpdatedAt, refreshing],
+    [readSpend, settings, fonts, t, prefersLight, loaded, patch, usage, load, usageUpdatedAt, refreshing],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

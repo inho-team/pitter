@@ -1,3 +1,4 @@
+import { Spinner } from '../chrome/EmptyState.js'
 import type { KnowledgeSnapshot, KnowledgeTopicView } from '@pitter/protocol'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import type { PitterClient } from '../api/client.js'
@@ -55,6 +56,7 @@ function Banners(p: { snapshot: KnowledgeSnapshot | undefined; error: unknown; o
       {!!snapshot?.broken && <p className="kn-banner kn-warn">{t('knowledge.broken', { n: snapshot.broken })}</p>}
       {!snapshot && error === undefined && (
         <p className="kn-banner" role="status">
+          <Spinner />
           {t('knowledge.loading')}
         </p>
       )}

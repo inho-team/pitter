@@ -9,6 +9,9 @@ import { ServerLink } from '../src/connection/link'
 
 const vault = { load: vi.fn(), save: vi.fn(), clear: vi.fn() }
 const drafts = { clear: vi.fn(), save: vi.fn() }
+const clearOutbox = vi.fn()
+const deviceOutbox = vi.fn(() => ({ read: () => [], write: vi.fn() }))
+vi.mock('../src/state/device-outbox', () => ({ clearOutbox, deviceOutbox }))
 const uploads = { clear: vi.fn() }
 vi.mock('../src/connection/device-vault', () => ({ deviceVault: vault }))
 vi.mock('../src/state/device-drafts', () => ({ drafts }))
@@ -205,7 +208,8 @@ test('revocation drops lists, diagnosis, conversations, drafts and pending uploa
   expect(current.lists).toBe(EMPTY)
   expect(current.problem).toBeUndefined()
   expect(current.seenAt).toBeUndefined()
-  for (const fn of [clearLive, clearRooms, drafts.clear, uploads.clear, vault.clear]) expect(fn).toHaveBeenCalledOnce()
+  for (const fn of [clearLive, clearRooms, drafts.clear, uploads.clear, clearOutbox, vault.clear])
+    expect(fn).toHaveBeenCalledOnce()
   await advance(30000)
   expect(request).toHaveBeenCalledOnce()
 })
@@ -232,6 +236,7 @@ test.each([true, false])('leave closes before deleting, even when the server is 
   expect(current.session).toEqual({ kind: 'unpaired', revoked: false })
   expect(vault.clear).toHaveBeenCalledOnce()
   expect(uploads.clear).toHaveBeenCalledOnce()
+  expect(clearOutbox).toHaveBeenCalledOnce()
   await transition('active')
   expect(sockets).toHaveLength(1)
 })
@@ -372,4 +377,23 @@ test('a mounted conversation attaches only once per id and reattaches on a new s
   expect(sent(latest())[0].type).toBe('agent.attach')
   await mount()
   expect(sent(latest()).map((m) => m.type)).toEqual(['agent.attach', 'agent.detach'])
+})
+
+test('the provider drains a waiting chat after reconnect even without a mounted chat screen', async () => {
+  await connect()
+  expect(deviceOutbox).toHaveBeenCalledWith(credentials)
+  await disconnected(1006)
+  const ref = { hostId: 'h', sessionId: 's' }
+  current.outbox.add(ref, 'offline', [])
+  const reqId = current.outbox.list[0].clientId
+  await advance(250)
+  await act(async () => latest().onopen())
+  await message(hosts())
+  await message({ type: 'agent.snapshot', ...ref, working: false, items: [] })
+  const messages = latest().send.mock.calls.map(([s]) => JSON.parse(s))
+  expect(messages.filter((m) => m.type === 'agent.send')).toEqual([
+    { v: 1, type: 'agent.send', reqId, ...ref, text: 'offline' },
+  ])
+  await message({ type: 'agent.done', reqId })
+  expect(current.outbox.list).toEqual([])
 })

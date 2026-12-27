@@ -350,3 +350,53 @@ test('names of the new states', async () => {
   expect(r.out()).toContain('stopped')
   expect(r.out()).toContain('handed out again')
 })
+
+test('a pinned task forwards the engine lock to the server', async () => {
+  const r = rig({ stdin: 'Keep this provider', reply: { started } })
+  expect(await run([...start, '--pinned'], r.io)).toBe(0)
+  expect(r.calls[0]!.body).toMatchObject({ agent: 'codex', pinned: true })
+})
+
+test('start queues a grouped dependency with a decision and ticket', async () => {
+  const r = rig({ stdin: 'check', reply: { started: { ...started, task: { ...work, state: 'waiting' } } } })
+  expect(
+    await run(
+      [
+        ...start,
+        '--group',
+        'release',
+        '--after',
+        ID,
+        '--ticket',
+        'PIT-12',
+        '--gate',
+        'Target',
+        '--option',
+        'a',
+        '--option',
+        'b',
+      ],
+      r.io,
+    ),
+  ).toBe(0)
+  expect(r.calls[0]?.body).toMatchObject({
+    group: 'release',
+    after: ID,
+    ticket: 'PIT-12',
+    gate: { question: 'Target', options: ['a', 'b'] },
+  })
+  expect(r.out()).toContain('waiting')
+})
+test('group messaging skips permission requests, other groups and waiting tasks', async () => {
+  const one = { ...work, group: 'release' }
+  const r = rig({
+    stdin: 'check',
+    replies: [
+      () => ({ tasks: [one, { ...one, now: 'attention' }, { ...one, group: 'other' }, { ...one, state: 'waiting' }] }),
+      () => ({ task: one }),
+    ],
+  })
+  expect(await run(['task', 'group', 'release', ...body], r.io)).toBe(0)
+  expect(r.calls).toHaveLength(2)
+  expect(r.calls[1]?.url).toContain('/messages')
+})

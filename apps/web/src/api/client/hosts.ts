@@ -87,6 +87,7 @@ export function hosts(
       },
     },
     computer: {
+      global: (action) => ctx.call('/api/v1/computer/' + action, { method: 'POST' }),
       answer: (id, allow) =>
         ctx.call(`/api/v1/computer/asks/${encodeURIComponent(id)}/answer`, {
           method: 'POST',
@@ -108,6 +109,11 @@ export function hosts(
         ctx.admin(`${ctx.host(id)}/worktrees/pin`, { method: 'POST', body: JSON.stringify({ worktree, pinned }) }),
       refs: (id, repo, query) => ctx.call(`${ctx.host(id)}/worktrees/refs?${ctx.q({ repo, query })}`),
       create: (id, w) => ctx.call(`${ctx.host(id)}/worktrees`, { method: 'POST', body: JSON.stringify(w) }),
+      resources: (id) => ctx.call(`${ctx.host(id)}/worktrees/resources`),
+      tidy: (id, item) =>
+        ctx.admin(`${ctx.host(id)}/worktrees/resources`, { method: 'POST', body: JSON.stringify(item) }),
+      sizes: (id) => ctx.admin(`${ctx.host(id)}/workspace-sizes`, { method: 'POST' }),
+      cache: (id, q) => ctx.admin(`${ctx.host(id)}/daemon/cache`, { method: 'POST', body: JSON.stringify(q) }),
       merged: (id) => ctx.call(`${ctx.host(id)}/worktrees/merged`),
       checkRemoval: (id, worktree) => ctx.call(`${ctx.host(id)}/worktrees/removal?${ctx.q({ worktree })}`),
       remove: (id, w) =>

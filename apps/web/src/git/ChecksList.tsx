@@ -26,7 +26,8 @@ function summary(t: Translate, all: ReviewCheck[]): { text: string; state: Check
 }
 
 type Opened = { key: string; details: ReviewCheckDetails | null | undefined; error?: string }
-const keyOf = (c: ReviewCheck) => `${c.checkRunId ?? ''}\u0000${c.name}\u0000${c.url ?? ''}`
+const keyOf = (c: ReviewCheck) =>
+  JSON.stringify([c.checkRunId, c.workflowRunId, c.startedAt, c.completedAt, c.name, c.url])
 
 /** The PR's checks. For failed ones, view the output and hand them to an agent, or rerun them. */
 export function ChecksList(p: {
@@ -43,10 +44,10 @@ export function ChecksList(p: {
   const { hostId, worktreeId } = p.worktree
   const [shown, setShown] = useState(false)
   const [open, setOpen] = useState<Opened>()
-  const [handing, setHanding] = useState<string>()
+  const [handing, setHanding] = useState<{ key: string; text: string }>()
   const [busy, setBusy] = useState(false)
   const sum = summary(t, p.checks)
-  const failed = current(p.checks).some((c) => stateOf(c) === 'fail')
+  const failures = current(p.checks).filter((c) => stateOf(c) === 'fail')
   const height = p.touch ? 44 : 30
   const button = {
     height,
@@ -114,7 +115,7 @@ export function ChecksList(p: {
             {shown ? '⌃' : '⌄'}
           </span>
         </button>
-        {failed && (
+        {failures.length > 0 && (
           <button disabled={busy} onClick={() => void rerun()} style={button}>
             {t(busy ? 'ci.rerunning' : 'ci.rerun')}
           </button>
@@ -125,7 +126,7 @@ export function ChecksList(p: {
           const state = stateOf(c)
           const key = keyOf(c)
           // Does not show old failure output for a check that has started running again.
-          const mine = state === 'fail' && open?.key === key ? open : undefined
+          const mine = failures.includes(c) && open?.key === key ? open : undefined
           const url = webUrl(c.url)
           const output = mine?.details ? outputOf(mine.details) : ''
           const line = (
@@ -141,7 +142,7 @@ export function ChecksList(p: {
           const row = { minHeight: height, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5 } as const
           return (
             <div key={key} data-check style={{ borderTop: '1px solid var(--line)', paddingRight: 6, minWidth: 0 }}>
-              {state === 'fail' ? (
+              {failures.includes(c) ? (
                 <button
                   aria-expanded={!!mine}
                   title={t('ci.details', { name: c.name })}
@@ -185,7 +186,7 @@ export function ChecksList(p: {
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     <button
                       disabled={mine.details === undefined}
-                      onClick={() => setHanding(checkMessage(t, p.pr, c, mine.details ?? null))}
+                      onClick={() => setHanding({ key, text: checkMessage(t, p.pr, c, mine.details ?? null) })}
                       style={{
                         ...button,
                         border: 0,
@@ -212,12 +213,12 @@ export function ChecksList(p: {
             </div>
           )
         })}
-      {handing !== undefined && (
+      {handing && failures.some((c) => keyOf(c) === handing.key) && (
         <SendToAgent
           store={p.store}
           worktree={p.worktree}
           title={t('ci.handTitle')}
-          initial={handing}
+          initial={handing.text}
           onClose={() => setHanding(undefined)}
           onOpened={p.onOpened}
         />

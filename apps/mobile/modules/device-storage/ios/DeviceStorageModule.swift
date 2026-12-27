@@ -1,9 +1,27 @@
+import CryptoKit
 import ExpoModulesCore
 import Foundation
 
 public final class DeviceStorageModule: Module {
   public func definition() -> ModuleDefinition {
     Name("DeviceStorage")
+
+    Function("seal") { (scope: String, label: String, bytes: Data) throws -> Data in
+      let key = SymmetricKey(data: SHA256.hash(data: Data(scope.utf8)))
+      let box = try AES.GCM.seal(bytes, using: key, authenticating: Data(label.utf8))
+      guard let data = box.combined else { throw CocoaError(.fileWriteUnknown) }
+      return data
+    }
+
+    Function("unseal") { (scope: String, label: String, bytes: Data) throws -> Data in
+      let key = SymmetricKey(data: SHA256.hash(data: Data(scope.utf8)))
+      return try AES.GCM.open(AES.GCM.SealedBox(combined: bytes), using: key, authenticating: Data(label.utf8))
+    }
+
+    Function("writeOutbox") { (bytes: Data) in
+      let url = try self.documents().appendingPathComponent("outbox/index")
+      try bytes.write(to: url, options: [.atomic, .completeFileProtection])
+    }
 
     Function("readPrefs") { () throws -> String? in
       let url = try self.documents().appendingPathComponent("prefs.json")

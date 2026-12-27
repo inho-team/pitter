@@ -8,6 +8,8 @@ describe('agent.ts client messages', () => {
   const start = { ...request, worktreeId: 'w', agent: 'codex' } as const
   const item = { ...req, itemId: 'i', revision: 1 }
   const messages = [
+    { ...session, type: 'screen.viewing', on: true },
+    { v: 1, type: 'attention.mute', hostId: 'h', scope: 'session', id: 's', duration: 'hour' },
     { ...request, type: 'agent.assistant', text: 'hi' },
     { ...start, type: 'agent.create', text: 'hi' },
     { ...item, type: 'agent.toolOutput' },
@@ -39,6 +41,8 @@ describe('agent.ts client messages', () => {
     expect(ClientMessage.safeParse({ ...message, v: 0 }).success).toBe(false)
   })
   it.each([
+    { ...session, type: 'screen.viewing', on: 'true' },
+    { v: 1, type: 'attention.mute', hostId: 'h', scope: 'worktree', id: 'w', duration: 'unknown' },
     { ...session, type: 'agent.send', text: '', files: [] },
     { ...item, type: 'agent.answer', answers: [] },
     { ...req, type: 'agent.older', cursor: { epoch: 'e', sequence: 0 } },

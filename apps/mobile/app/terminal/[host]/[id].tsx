@@ -1,3 +1,4 @@
+import { useViewing } from '../../../src/ui/use-viewing'
 import * as Clipboard from 'expo-clipboard'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useRef, useState, type ComponentRef } from 'react'
@@ -23,6 +24,7 @@ import { useKeyboardOpen } from '../../../src/ui/use-keyboard'
 
 export default function Terminal() {
   const { host, id } = useLocalSearchParams<{ host: string; id: string }>()
+  useViewing(host, id)
   return <Page key={`${host}/${id}`} host={host} id={id} />
 }
 

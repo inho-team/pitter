@@ -2,11 +2,11 @@ import type { CliTask, CliTaskState } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 import { type SavedTask } from '../storage/records.js'
 
-const OVER = new Set<CliTaskState>(['done', 'not_done', 'dropped', 'halted', 'retried'])
+const OVER = new Set<CliTaskState>(['blocked', 'done', 'not_done', 'dropped', 'halted', 'retried'])
 /** States that are no longer watched and do not count toward the number handed out at once. */
 export const isOver = (s: CliTaskState) => OVER.has(s)
 /** States in which the agent that took the work may be working now. */
-export const isRunning = (s: CliTaskState) => s === 'starting' || s === 'working'
+export const isRunning = (s: CliTaskState) => s === 'waiting' || s === 'starting' || s === 'working'
 
 const OVER_MAX = 200
 
@@ -20,7 +20,15 @@ export class TaskStore {
   ) {
     for (const t of store.tasks.list()) this.tasks.set(t.id, t)
     const over = this.all().filter((t) => isOver(t.state))
-    const expired = over.sort((a, b) => b.updatedAt - a.updatedAt).slice(OVER_MAX)
+    const needed = new Set(
+      this.all()
+        .filter((t) => t.state === 'waiting')
+        .map((t) => t.after),
+    )
+    const expired = over
+      .filter((t) => !needed.has(t.id))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(OVER_MAX)
     if (expired.length)
       this.store.transaction(() => {
         for (const t of expired) this.remove(t.id)
@@ -45,6 +53,8 @@ export class TaskStore {
     const t = this.tasks.get(id)
     if (!t) throw new Error(`No such task: ${id}`)
     const next = { ...t, ...patch, updatedAt: this.now() }
+    if (patch.news && patch.news.requestId !== t.news?.requestId && patch.news.text !== t.news?.text)
+      next.history = [...(t.history ?? []), { at: next.updatedAt, text: patch.news.text }].slice(-20)
     this.save(next)
     return next
   }
@@ -56,6 +66,13 @@ export class TaskStore {
 }
 
 export const taskView = (t: SavedTask, host: string, now: CliTask['now']): CliTask => ({
+  ...(t.terminal ? { terminal: t.terminal.handle } : {}),
+  ...(t.gate ? { gate: t.gate } : {}),
+  ...(t.after ? { after: t.after } : {}),
+  ...(t.group ? { group: t.group } : {}),
+  ...(t.ticket ? { ticket: t.ticket } : {}),
+  ...(t.parent ? { parent: t.parent } : {}),
+  ...(t.history ? { history: t.history } : {}),
   id: t.id,
   title: t.title,
   agent: t.agent,

@@ -1,3 +1,4 @@
+import { computerStop } from './computer-stop.js'
 import { startupError } from './startup-error.js'
 import { desktopOptions } from './desktop-options.js'
 import { bindTabSwitch } from './tab-switch.js'
@@ -70,7 +71,8 @@ import { captureMenus } from './menu-list.js'
 import { scrcpyJarPath } from './scrcpy-jar.js'
 import { videoEnginePath } from './video-engine.js'
 import { desktopAlerts } from './notify.js'
-import { createTray, type TrayHost } from './tray.js'
+import { installVoice } from './global-voice.js'
+import { createTray, trayHosts } from './tray.js'
 import { tellTrackpad, watchTrackpad } from './swipe/trackpad.js'
 import { systemMedia } from './system-media.js'
 import { followBackground, loadState, MIN_SIZE, restoreState, saveState } from './window-state.js'
@@ -147,7 +149,9 @@ const desktop = desktopOptions(join(app.getPath('userData'), 'desktop-options.js
 const remote = isRemoteMode(process.platform, process.env)
 const network = remote ? undefined : desktopNetwork(join(app.getPath('userData'), 'network.json'), app.commandLine)
 const remoteFile = () => join(app.getPath('userData'), 'remote.json')
+let voice: ReturnType<typeof installVoice> | undefined
 let remoteUrl: string | undefined
+const origin = () => (remote ? (remoteUrl ?? '') : (URL.parse(server?.url ?? '')?.origin ?? ''))
 /** Keeps tests from reading the real browsers on this Mac. */
 const browsersHome = hidden ? join(app.getPath('userData'), 'home') : homedir()
 const connectPage = (q?: Record<string, string>) => {
@@ -265,16 +269,18 @@ function showWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      additionalArguments: remote
-        ? ['--pitter-remote=1', `--pitter-version=${app.getVersion()}`]
-        : [`--pitter-version=${app.getVersion()}`],
+      additionalArguments: [
+        ...(remote ? ['--pitter-remote=1'] : []),
+        ...(voice ? ['--pitter-voice=1'] : []),
+        `--pitter-version=${app.getVersion()}`,
+      ],
     },
   })
   bindTabSwitch(w.webContents, () => w.webContents)
   const background = followBackground(w, restored.background)
   win = w
+  voice?.bind(w)
   browser?.windowMade(w)
-  const origin = () => (remote ? (remoteUrl ? new URL(remoteUrl).origin : '') : new URL(server!.url).origin)
   // Never navigate away from the Pitter screen. Outside links open in the default browser.
   w.webContents.on('will-navigate', (e, url) => {
     if (new URL(url).origin !== origin()) e.preventDefault()
@@ -322,8 +328,8 @@ function showWindow(): void {
       setImmediate(() => app.quit())
       return
     }
-    // Remote mode only hides the window (the screen must stay alive to receive notifications). Quit from the tray or menu.
-    if (remote && !quitting) {
+    // Keep the renderer alive for remote notifications and global voice input.
+    if ((remote || voice?.enabled()) && !quitting) {
       e.preventDefault()
       w.hide()
       return
@@ -340,15 +346,6 @@ function showWindow(): void {
   })
   if (!hidden) void app.dock?.show()
   void w.loadURL(remote ? (remoteUrl ? `${remoteUrl}/` : connectPage()) : `${server!.url}/`)
-}
-
-async function trayHosts(): Promise<TrayHost[]> {
-  if (!server) return []
-  const res = await fetch(`${server.url}/api/v1/hosts`, {
-    signal: AbortSignal.timeout(5000),
-    headers: { authorization: `Bearer ${sessionToken}` },
-  })
-  return (await res.json()) as TrayHost[]
 }
 
 app.on('second-instance', () => showWindow())
@@ -383,6 +380,8 @@ void app
 
 async function startDesktop() {
   const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win) : undefined
+  if (!hidden && ['darwin', 'win32'].includes(process.platform))
+    voice = installVoice(here, ko(), remote, () => win, origin)
   if (remote) return startRemote(update)
   const calendar = new GoogleCalendar(
     googleAuth({
@@ -412,6 +411,13 @@ async function startDesktop() {
     ...awakeFile(join(app.getPath('userData'), 'caffeinate.json')),
   })
   server = await startPitterServer({
+    ...(!hidden
+      ? {
+          computerGuard: computerStop(
+            join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node'),
+          ),
+        }
+      : {}),
     calendar,
     dataDir: app.getPath('userData'),
     // A hidden test instance must not touch the real bot folders.
@@ -481,12 +487,13 @@ async function startDesktop() {
       return
     }
     tray ??= createTray({
+      voice,
       update,
       iconPath: asset('trayTemplate.png'),
       ko: ko(),
       open: showWindow,
       quit: () => app.quit(),
-      hosts: trayHosts,
+      hosts: () => trayHosts(server?.url, sessionToken),
     })
   }
   syncTray()
@@ -511,10 +518,10 @@ function startRemote(update?: ReturnType<typeof startUpdates>): void {
     void win?.loadURL(n.pairCode ? `${remoteUrl}/pair?code=${n.pairCode}` : `${remoteUrl}/`)
     return undefined
   })
-  ipcMain.on(NOTIFY_CHANNEL, (e, n: { title: string; body: string; tag: string }) => {
+  ipcMain.on(NOTIFY_CHANNEL, (e, n: { title: string; body: string; tag: string; sessionAlert?: boolean }) => {
     // Only the screen of Pitter on the local Mac may show notifications.
     if (!remoteUrl || !sameOrigin(e.senderFrame?.url, remoteUrl)) return
-    alerts({ title: String(n.title), body: String(n.body), tag: String(n.tag) })
+    alerts({ title: String(n.title), body: String(n.body), tag: String(n.tag), sessionAlert: n.sessionAlert === true })
   })
   Menu.setApplicationMenu(
     buildMenu(send, ko(), {
@@ -532,6 +539,7 @@ function startRemote(update?: ReturnType<typeof startUpdates>): void {
     }),
   )
   createTray({
+    voice,
     update,
     // The Windows taskbar does not recolor macOS template images (black), so use the colored mark.
     iconPath: asset(process.platform === 'win32' ? 'tray.png' : 'trayTemplate.png'),

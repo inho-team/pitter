@@ -156,10 +156,27 @@ export const orcaSpeech = {
   download: async (conn: OrcaConnection, modelId: string): Promise<void> => {
     await call(conn, 'speech.models.download', { modelId }, z.object({ started: z.literal(true) }))
   },
-  start: async (conn: OrcaConnection, a: { id: string; worktreeId?: string | undefined }): Promise<void> => {
-    const params = { dictationId: a.id, ...(a.worktreeId ? { worktreeId: a.worktreeId } : {}) }
+  start: async (
+    conn: OrcaConnection,
+    a: { id: string; modelId?: string | undefined; worktreeId?: string | undefined },
+  ): Promise<void> => {
+    const params = {
+      dictationId: a.id,
+      ...(a.modelId ? { modelId: a.modelId } : {}),
+      ...(a.worktreeId ? { worktreeId: a.worktreeId } : {}),
+    }
     // A large model takes a long time to load the first time.
-    await call(conn, 'speech.dictation.start', params, Handle, { timeoutMs: 60_000 })
+    const started = await call(
+      conn,
+      'speech.dictation.start',
+      params,
+      Handle.extend({ modelId: z.string().optional() }),
+      { timeoutMs: 60_000 },
+    )
+    if (a.modelId && a.modelId !== started.modelId) {
+      await call(conn, 'speech.dictation.cancel', { dictationId: a.id }, Handle).catch(() => undefined)
+      throw new Error('The dictation model changed.')
+    }
   },
   chunk: async (conn: OrcaConnection, a: { id: string; seq: number; audio: string }): Promise<DictationHeard> => {
     const r = await call(

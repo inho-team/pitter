@@ -8,7 +8,8 @@ import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 import { SkinPicker } from './SkinPicker.js'
-import { UsageCard } from './UsageBars.js'
+import { UsageOverview, UsagePolicy } from './UsageOverview.js'
+import { DeviceCards } from './UsageBars.js'
 import { usePitterSettings } from './SettingsProvider.js'
 import { card, Row, Segment, type Props } from './SettingsControls.js'
 export function General({ local, lang, onLang, client }: Props) {
@@ -202,12 +203,13 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
   )
 }
 
-export function ConnectedAI({ hosts }: { hosts: HostSummary[] }) {
+export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boolean }) {
   const { t } = useI18n()
   const { usage, settings, patch } = usePitterSettings()
   const live = hosts.filter((h) => h.state === 'connected')
   return (
     <>
+      <UsageOverview hosts={live} />
       {live.map((h) => {
         const u = usage[h.id]
         return (
@@ -221,40 +223,42 @@ export function ConnectedAI({ hosts }: { hosts: HostSummary[] }) {
             {u instanceof Error && (
               <div style={{ ...card, padding: 16, fontSize: 12.5, color: 'var(--redtext)' }}>{u.message}</div>
             )}
-            {u && !(u instanceof Error) && u.engines.length === 0 && (
-              <div style={{ ...card, padding: 16, fontSize: 12.5, color: 'var(--muted)' }}>{t('usage.none')}</div>
-            )}
-            {u && !(u instanceof Error) && u.engines.map((e) => <UsageCard key={e.engine} e={e} />)}
+            {u && !(u instanceof Error) && <DeviceCards engines={u.engines} />}
           </section>
         )
       })}
-      <div
-        style={{
-          padding: '14px 16px',
-          borderRadius: 12,
-          border: '1px solid var(--line)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 10,
-        }}
-      >
-        <Check
-          label={t('settings.alert80')}
-          checked={settings.usage.alert80}
-          onChange={(v) => void patch({ usage: { alert80: v } })}
-        />
-        <Check
-          label={t('settings.handoff')}
-          checked={settings.usage.handoff}
-          onChange={(v) => void patch({ usage: { handoff: v } })}
-        />
-        <Check
-          label={t('settings.stopAt50')}
-          checked={settings.usage.stopAt50}
-          onChange={(v) => void patch({ usage: { stopAt50: v } })}
-        />
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('settings.usageNote')}</span>
-      </div>
+      {local && (
+        <>
+          <UsagePolicy />
+          <div
+            style={{
+              padding: '14px 16px',
+              borderRadius: 12,
+              border: '1px solid var(--line)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <Check
+              label={t('settings.alert80')}
+              checked={settings.usage.alert80}
+              onChange={(v) => void patch({ usage: { alert80: v } })}
+            />
+            <Check
+              label={t('settings.handoff')}
+              checked={settings.usage.handoff}
+              onChange={(v) => void patch({ usage: { handoff: v } })}
+            />
+            <Check
+              label={t('settings.stopAt50')}
+              checked={settings.usage.stopAt50}
+              onChange={(v) => void patch({ usage: { stopAt50: v } })}
+            />
+            <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('settings.usageNote')}</span>
+          </div>
+        </>
+      )}
       <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('usage.loginHint')}</span>
     </>
   )

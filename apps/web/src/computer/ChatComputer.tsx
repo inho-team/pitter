@@ -16,6 +16,7 @@ export function ChatComputer({
   mobile: boolean
 }) {
   const { t } = useI18n()
+  const paused = usePitter(store, (s) => s.computerPaused)
   const allAsks = usePitter(store, (s) => s.computerAsks)
   const allUses = usePitter(store, (s) => s.computerUses)
   /** The answer sent. The card disappears when the server sends a new list. */
@@ -24,6 +25,7 @@ export function ChatComputer({
     x.session.hostId === hostId && x.session.sessionId === sessionId
   const asks = allAsks.filter(mine)
   const uses = allUses.filter(mine)
+  if (paused) return <ComputerPause store={store} />
   if (!asks.length && !uses.length) return null
 
   const run = (id: string, work: Promise<void>) => {
@@ -35,7 +37,12 @@ export function ChatComputer({
   }
   const { computer } = store.client
   const allowed = new Map<string, string[]>()
-  for (const u of uses) if (u.state === 'allowed') allowed.set(u.host, [...(allowed.get(u.host) ?? []), u.app.name])
+  for (const u of uses)
+    if (u.state === 'allowed')
+      allowed.set(u.host, [
+        ...(allowed.get(u.host) ?? []),
+        u.access === 'computer:read' ? t('computer.readOnly', { app: u.app.name }) : u.app.name,
+      ])
   const button = {
     flex: 'none',
     height: mobile ? 44 : 28,
@@ -78,12 +85,16 @@ export function ChatComputer({
           </button>
         </div>
       )}
+      {allowed.size > 0 && <ComputerPause store={store} />}
       {uses
         .filter((u) => u.state === 'denied')
         .map((u) => (
           <div key={u.id} style={line}>
             <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-              {t('computer.denied', { app: u.app.name, host: u.host })}
+              {t(u.access === 'computer:read' ? 'computer.deniedRead' : 'computer.denied', {
+                app: u.app.name,
+                host: u.host,
+              })}
             </span>
             <button
               style={button}
@@ -120,17 +131,20 @@ function Card({
 }) {
   const { t } = useI18n()
   const at = { app: ask.app.name, host: ask.host }
-  const title = t(ask.kind === 'use' ? 'computer.ask.use' : 'computer.ask.front', at)
+  const read = ask.kind === 'use' && ask.access === 'computer:read'
+  const title = t(read ? 'computer.ask.read' : ask.kind === 'use' ? 'computer.ask.use' : 'computer.ask.front', at)
   const facts =
     ask.kind === 'use'
       ? [
-          ...(ask.running
-            ? ask.launch
-              ? [t('computer.ask.launch', { launch: ask.launch })]
-              : []
-            : [t('computer.ask.closed', { launch: ask.launch ?? ask.app.id })]),
-          ...(ask.browser ? [t('computer.ask.browser')] : []),
-          t('computer.ask.useMeaning'),
+          ...(read
+            ? []
+            : ask.running
+              ? ask.launch
+                ? [t('computer.ask.launch', { launch: ask.launch })]
+                : []
+              : [t('computer.ask.closed', { launch: ask.launch ?? ask.app.id })]),
+          ...(ask.browser ? [t(read ? 'computer.ask.readBrowser' : 'computer.ask.browser')] : []),
+          t(read ? 'computer.ask.readMeaning' : 'computer.ask.useMeaning'),
         ]
       : [
           [
@@ -188,6 +202,33 @@ function Card({
           {t(ask.kind === 'use' ? 'computer.ask.allow' : 'computer.ask.allowOnce')}
         </button>
       </div>
+    </div>
+  )
+}
+
+export function ComputerPause({ store }: { store: PitterStore }) {
+  const { t } = useI18n()
+  const guard = usePitter(store, (s) => s.computerGuard)
+  const paused = usePitter(store, (s) => s.computerPaused)
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: 8, fontSize: 13 }}>
+      <span>
+        {t(
+          paused
+            ? 'computer.paused'
+            : guard === 'armed'
+              ? 'computer.shortcut'
+              : guard === 'secure'
+                ? 'computer.secure'
+                : 'computer.unarmed',
+        )}
+      </span>
+      <button
+        style={{ color: 'var(--redtext)', minHeight: 32, padding: '0 8px' }}
+        onClick={() => store.client.computer.global(paused ? 'resume' : 'pause').catch(store.notify)}
+      >
+        {t(paused ? 'computer.resume' : 'computer.pause')}
+      </button>
     </div>
   )
 }

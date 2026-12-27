@@ -34,13 +34,18 @@ export function mountComputerCliRoutes(cli: Hono, computer: ComputerControl): vo
         return bad(c, q.error.issues.map((i) => [i.path.join('.'), i.message].filter(Boolean).join(' ')).join('; '))
       return c.json(await fn(q.data, c.get('caller' as never) as CliCaller, c.req.raw.signal))
     })
+  on('request', z.object({ action: z.enum(['stop', 'resume']) }).strict(), (q, by) => computer.request(q.action, by))
+  on('status', CliComputerTarget.omit({ app: true }).partial(), (q, by) => computer.status(q, by))
   on('apps', CliComputerTarget.omit({ app: true }), (q, by) => computer.apps(q, by))
   on('use', CliComputerUse, (q, by, signal) => computer.use(q, by, signal))
   on('open', CliComputerTarget, (q, by) => computer.open(q, by))
   on('windows', CliComputerTarget, (q, by) => computer.windows(q, by))
   on('read', CliComputerLook, (q, by) => computer.read(q, by))
   on('wait', CliComputerWait, (q, by, signal) => computer.wait(q, by, signal))
-  on('act', CliComputerAct, (q, by, signal) => computer.act(q, by, signal))
+  on('act', CliComputerAct, async (q, by, signal) => {
+    if (by.external) throw new LookupError(403, 'Approval required.')
+    return computer.act(q, by, signal)
+  })
 }
 
 const reply = async (c: Context, fn: () => object | void | Promise<object | void>) => {
@@ -65,6 +70,8 @@ export function mountComputerRoutes(app: Hono, computer: ComputerControl): void 
     return reply(c, () => computer.answer(c.req.param('id'), q.data.allow))
   })
   app.post('/api/v1/computer/uses/:id/permit', (c) => reply(c, () => computer.permit(c.req.param('id'))))
+  app.post('/api/v1/computer/pause', (c) => reply(c, () => computer.pause()))
+  app.post('/api/v1/computer/resume', (c) => reply(c, () => computer.resume()))
   app.post('/api/v1/computer/stop', async (c) => {
     const q = ComputerStop.safeParse(await c.req.json().catch(() => null))
     if (!q.success) return bad(c, 'The chat to stop is required.')

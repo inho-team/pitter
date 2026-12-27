@@ -1,3 +1,4 @@
+import { createOptions, prepareTurn, type SessionPicks } from './agent-turn.js'
 import { randomUUID } from 'node:crypto'
 import type {
   PromptSuggestion,
@@ -8,7 +9,6 @@ import type {
   AgentModel,
   QueueAction,
   AgentSummary,
-  PermissionMode,
 } from '@pitter/protocol'
 import { fileReference, isInlineImage } from './agent-files.js'
 import { parseQueue, type QueueState } from './agent-queue.js'
@@ -108,36 +108,18 @@ export async function listAgents(conn: OrcaConnection): Promise<string[]> {
   })
 }
 
-type SessionPicks = {
-  model?: string | undefined
-  effort?: string | undefined
-  permissionMode?: PermissionMode | undefined
-}
-
-/** Options for a new session. If no model was chosen, keeps the device's default model and only adds the permission. */
-function createOptions(a: SessionPicks) {
-  const options: Record<string, string> = {}
-  if (a.model) options.model = a.model
-  if (a.effort) options.effort = a.effort
-  const replaces = Object.keys(options).length > 0
-  if (a.permissionMode) options.permissionMode = a.permissionMode
-  return {
-    ...(replaces ? { optionsMode: 'replace-model-selection' as const } : {}),
-    ...(Object.keys(options).length ? { options } : {}),
-  }
-}
-
 /** Creates a new session and sends the first message with it. */
 export async function createAgentSession(
   conn: OrcaConnection,
   args: { worktreeId: string; agent: string; text: string } & SessionPicks,
+  turn = prepareTurn(),
 ): Promise<{ sessionId: string; fence: number }> {
-  const sessionId = `krill-${randomUUID()}`
+  const { sessionId, messageId } = turn
   const params = orca.structuredAgentSessionCreateParams({
     sessionId,
     worktree: `id:${args.worktreeId}`,
     agent: args.agent,
-    firstMessage: { clientMessageId: randomUUID(), body: userBody(args.text) },
+    firstMessage: { clientMessageId: messageId, body: userBody(args.text) },
     ...createOptions(args),
     randomUuid: () => randomUUID(),
   })
@@ -176,10 +158,11 @@ export async function sendAgentMessage(
   images: string[] = [],
   /** With queue, the device holds the message while the agent is working and sends it later. The device needs `agent-session.queued-messages.v2`. */
   how: { queue?: boolean } = {},
+  turn = prepareTurn(sessionId),
 ): Promise<{ fence: number }> {
   const params = orca.structuredAgentSessionMessageSendMutation({
     sessionId,
-    clientOperationId: orca.createStructuredAgentSessionOperationId(() => randomUUID()),
+    clientOperationId: turn.messageId,
     expectedRuntimeFence: expectedFence(fence),
     body: userBody(text, images),
     ...(how.queue ? { delivery: 'queue-if-active' as const } : {}),
@@ -295,17 +278,18 @@ export async function respondApproval(
   fence: number,
   a: { itemId: string; revision: number; optionId: string },
 ): Promise<void> {
-  await mutate(
-    conn,
-    'agentSession.respondToApproval',
-    sessionId,
-    fence,
-    { itemId: a.itemId, expectedRevision: a.revision, optionId: a.optionId },
-    'agentSession.respondTo:approval',
-  )
+  const method = 'agentSession.respondToApproval'
+  const fields = { itemId: a.itemId, expectedRevision: a.revision, optionId: a.optionId }
+  await mutate(conn, method, sessionId, fence, fields, 'agentSession.respondTo:approval').catch(replyFailure(method))
 }
 
 const QUESTION_GONE = ['agent_session_item_revision_stale', 'agent_session_already_resolved']
+const replyFailure =
+  (method: string) =>
+  (e: unknown): never => {
+    if (e instanceof OrcaRpcError) throw QUESTION_GONE.includes(e.code) ? new QuestionGone() : e
+    throw e instanceof UnexpectedOrcaResponse ? e : transportError(method, e)
+  }
 
 /**
  * Answers a question. structured tells whether the device has `agent-session.question-answers.v1`.
@@ -325,10 +309,7 @@ export async function respondQuestion(
   const method = 'agentSession.respondToQuestion'
   const answer = how.structured ? { answers: a.answers } : { optionId: first!.optionIds[0] }
   const fields = { itemId: a.itemId, expectedRevision: a.revision, ...answer }
-  await mutate(conn, method, sessionId, fence, fields, 'agentSession.respondTo:question').catch((e: unknown) => {
-    if (e instanceof OrcaRpcError) throw QUESTION_GONE.includes(e.code) ? new QuestionGone() : e
-    throw e instanceof UnexpectedOrcaResponse ? e : transportError(method, e)
-  })
+  await mutate(conn, method, sessionId, fence, fields, 'agentSession.respondTo:question').catch(replyFailure(method))
 }
 
 /** Sends a queued message now, removes, edits or moves it, or resumes a stopped queue. For edit, text includes the attachment references. */

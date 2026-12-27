@@ -49,3 +49,16 @@ export async function mergedWorktrees(conn: OrcaConnection): Promise<TidyCandida
       ...(r.sizeBytes === undefined ? {} : { bytes: r.sizeBytes }),
     }))
 }
+
+export async function workspaceSizes(conn: OrcaConnection) {
+  const shape = z.object({
+    ok: z.literal(true),
+    analysis: z.object({
+      worktrees: z.array(
+        z.object({ displayName: z.string(), sizeBytes: z.number().nonnegative(), status: z.string() }),
+      ),
+    }),
+  })
+  const { analysis } = await callOrca(conn, 'workspaceSpace.analyze', {}, shape, { timeoutMs: 120000 })
+  return analysis.worktrees.filter((w) => w.status === 'ok').map((w) => ({ name: w.displayName, bytes: w.sizeBytes }))
+}

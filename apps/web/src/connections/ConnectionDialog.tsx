@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import {
   canSaveConnection,
   connectionCreateOf,
@@ -60,7 +61,7 @@ export function ConnectionDialog({ store, id }: { store: PitterStore; id?: strin
     <DialogFrame
       title={t(before ? 'ssh.edit' : 'ssh.new')}
       maxWidth={520}
-      zIndex={40}
+      zIndex={layers.dialog}
       onClose={close}
       {...(error ? { alert: error } : {})}
       footer={

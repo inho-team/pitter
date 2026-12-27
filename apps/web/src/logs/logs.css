@@ -114,10 +114,3 @@
 .kr .log-line[data-level='error'] .log-text {
   color: var(--redtext);
 }
-.kr .log-empty {
-  margin: 0;
-  padding: 24px 12px;
-  text-align: center;
-  color: var(--muted);
-  font-family: inherit;
-}

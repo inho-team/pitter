@@ -65,7 +65,9 @@ export type SpeechSetup = {
 
 const DictationId = z.string().uuid()
 export const SpeechModelPick = z.object({ modelId: z.string().min(1).max(200) }).strict()
-export const DictationStart = z.object({ id: DictationId, worktreeId: z.string().optional() }).strict()
+export const DictationStart = z
+  .object({ id: DictationId, modelId: SpeechModelPick.shape.modelId.optional(), worktreeId: z.string().optional() })
+  .strict()
 export const DictationHandle = z.object({ id: DictationId }).strict()
 /** 16kHz mono PCM16LE. Up to 5 seconds (160,000 bytes) at once. */
 export const DICTATION_RATE = 16_000
@@ -78,3 +80,40 @@ export const DictationChunk = z
   .strict()
 /** text: the text heard so far (only when it changed). full: no more can be accepted, so it has to end. */
 export type DictationHeard = { text?: string; full?: true }
+
+export const AGENT_TEXT_MAX_BYTES = 256 * 1024
+export const PASTE_AS_FILE_BYTES = 32 * 1024
+export const utf8Bytes = (text: string) => new TextEncoder().encode(text).length
+
+export function textBudget(text: string) {
+  const bytes = utf8Bytes(text)
+  return {
+    bytes,
+    warning: bytes >= AGENT_TEXT_MAX_BYTES * 0.9,
+    over: bytes > AGENT_TEXT_MAX_BYTES,
+    used: Math.ceil(bytes / 1024),
+    limit: AGENT_TEXT_MAX_BYTES / 1024,
+  }
+}
+
+export function pasteName(now = new Date()) {
+  const two = (v: number) => String(v).padStart(2, '0')
+  const date = now.getFullYear() + two(now.getMonth() + 1) + two(now.getDate())
+  return 'paste-' + date + '-' + two(now.getHours()) + two(now.getMinutes()) + two(now.getSeconds()) + '.txt'
+}
+
+export type TextPaste = { text: string; at: number }
+
+/** Insert without replacing the selection or edits made since attaching. */
+export function restorePaste(draft: string, paste: TextPaste) {
+  let at = Math.min(draft.length, paste.at)
+  if (/[\uDC00-\uDFFF]/.test(draft.charAt(at))) at++
+  return draft.slice(0, at) + paste.text + draft.slice(at)
+}
+
+/** Keep previews bounded even when the attachment approaches the file size limit. */
+export function pastePreview(text: string) {
+  const end = 64 * 1024
+  if (text.length <= end) return text
+  return text.slice(0, /[\uDC00-\uDFFF]/.test(text.charAt(end)) ? end - 1 : end) + '…'
+}

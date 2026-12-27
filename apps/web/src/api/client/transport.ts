@@ -1,3 +1,4 @@
+import { iconCache } from './icon-cache.js'
 import { withDeadline } from '../request-timeout.js'
 import { ApiFailure } from '../api-failure.js'
 import type { ApiError, DiffEncodingOptions, ServerMessage } from '@pitter/protocol'
@@ -33,23 +34,44 @@ export function createTransport(
   let retry = 0
 
   let timer: ReturnType<typeof setTimeout> | undefined
+  const icons = iconCache()
   let disposed = false
   let offline = false
   const cancelRetry = () => {
     clearTimeout(timer)
     timer = undefined
   }
+  let probeTimer: ReturnType<typeof setTimeout> | undefined
+  const clearProbe = () => {
+    clearTimeout(probeTimer)
+    probeTimer = undefined
+  }
+  const probe = () => {
+    clearProbe()
+    const target = ws
+    if (document.hidden || offline || !target || target.readyState !== WebSocket.OPEN) return
+    target.send(JSON.stringify({ v: 1, type: 'connection.probe' }))
+    probeTimer = setTimeout(() => {
+      if (ws === target && !document.hidden && target.readyState === WebSocket.OPEN) target.close()
+    }, 10000)
+  }
   const pause = () => {
+    clearProbe()
     offline = true
     cancelRetry()
   }
   const resume = () => {
     offline = false
     connect()
+    probe()
   }
   const dispose = () => {
     if (disposed) return
     disposed = true
+    icons.dispose()
+    clearProbe()
+    window.removeEventListener('pageshow', probe)
+    document.removeEventListener('visibilitychange', probe)
     cancelRetry()
     window.removeEventListener('offline', pause)
     window.removeEventListener('online', resume)
@@ -77,10 +99,13 @@ export function createTransport(
     ws.onmessage = (e) => {
       const message = socketMessage<ServerMessage>(e.data)
       if (!message) return
+      clearProbe()
+      if (message.type === 'connection.alive') return
       if (!listeners.size) initial.push(message)
       for (const l of listeners) l(message)
     }
     ws.onclose = (e) => {
+      clearProbe()
       ws = undefined
       initial.length = 0
       queue.length = 0
@@ -97,6 +122,8 @@ export function createTransport(
       timer = setTimeout(connect, cap * (0.5 + Math.random() / 2))
     }
   }
+  window.addEventListener('pageshow', probe)
+  document.addEventListener('visibilitychange', probe)
   window.addEventListener('offline', pause)
   window.addEventListener('online', resume)
   connect()
@@ -151,7 +178,6 @@ export function createTransport(
   const admin = <T>(path: string, init: RequestInit = {}, o: { quiet?: boolean } = {}) =>
     sendAdmin(gate, (headers) => call<T>(path, { ...init, headers }), o)
 
-  const icons = new Map<string, Promise<string | undefined>>()
   const encodingQuery = (encoding?: DiffEncodingOptions): Record<string, string> =>
     encoding
       ? {

@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import { LOG_LEVELS, type EmulatorDeviceSummary, type LogLevel, type LogLine, type LogSource } from '@pitter/protocol'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { usePitter, type LogTab, type PitterStore } from '../api/store.js'
@@ -199,7 +200,7 @@ function LogLines({
           <Row key={l.seq} line={l} />
         ))}
         {loaded && !error && shown.length === 0 && (
-          <p className="log-empty">{t(lines.length ? 'logs.noMatch' : `logs.empty.${source.kind}`)}</p>
+          <EmptyState layout="center">{t(lines.length ? 'logs.noMatch' : `logs.empty.${source.kind}`)}</EmptyState>
         )}
       </div>
       <div className="log-foot">

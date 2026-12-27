@@ -1,3 +1,5 @@
+import { TicketLinks } from '../ticket/TicketLinks.js'
+import { layers } from '../theme/layers.js'
 import {
   TICKET_STATUSES,
   ticketKey,
@@ -94,7 +96,7 @@ export function TicketDialog({
     <DialogFrame
       title={ticket ? ticketKey(ticket) : gone ? t('ticket.goneTitle') : t('ticket.new')}
       maxWidth={560}
-      zIndex={44}
+      zIndex={layers.dialog}
       onClose={onClose}
       {...(gone ? { alert: t('ticket.gone') } : {})}
       footer={
@@ -145,6 +147,7 @@ export function TicketDialog({
       }
     >
       <div className="ui-form">
+        <TicketLinks ticket={ticket} />
         <TextInput
           autoFocus
           label={t('ticket.title')}

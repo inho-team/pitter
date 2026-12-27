@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import {
   memberOf,
   notesMessage,
@@ -108,7 +109,7 @@ export function NotesDialog({
       <DialogFrame
         title={t('pick.title')}
         maxWidth={560}
-        zIndex={44}
+        zIndex={layers.dialog}
         onClose={finish}
         footer={
           <>
@@ -138,7 +139,7 @@ export function NotesDialog({
     <DialogFrame
       title={t('pick.title')}
       maxWidth={560}
-      zIndex={44}
+      zIndex={layers.dialog}
       onClose={onClose}
       footer={
         <>

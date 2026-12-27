@@ -61,6 +61,7 @@ export abstract class AgentSteps extends RunState {
   /** If the engine reached its limit, switch to a member of the same team that uses another engine. If there is none, hand it out as is. */
   private withinLimit(l: Live, m: Member): Member {
     const state = this.allowance(l, m)
+    if (state === 'blocked') throw new StepError('Select another engine or wait for the limit to reset.')
     if (state === 'paused' && l.lastMember === undefined)
       throw new StepError(`${m.name} has half of the weekly limit left, so no new work was handed out`)
     if (state !== 'full') return m
@@ -238,8 +239,29 @@ export abstract class AgentSteps extends RunState {
   ): void {
     const open = this.chatOf(l, m)
     const here = !fixed || (open?.hostId === ref?.hostId && open?.worktreeId === ref?.worktreeId)
-    void this.o.agents
-      .dispatch(m, ref, prompt, here ? open : undefined)
+    const dispatch = () => this.o.agents.dispatch(m, ref, prompt, here ? open : undefined)
+    const perform = async () => {
+      if (!n.kind.startsWith('action.')) return dispatch()
+      const workspace = here && open ? open : ref
+      if (!workspace || !this.o.approvals) throw new StepError('Approval unavailable')
+      a.abort = new AbortController()
+      a.waiting = true
+      l.run.steps[n.id] = 'waiting'
+      const state = await this.o.approvals.wait({
+        operation: n.kind,
+        workspace,
+        signal: a.abort.signal,
+        run: l.run.id,
+        target: [m.name, workspace.hostId, workspace.worktreeId].join(' · '),
+        summary: n.kind,
+        impact: prompt,
+      })
+      if (l.done || l.active.get(n.id) !== a || state !== 'approved') throw new StepError('Approval: ' + state)
+      a.waiting = false
+      l.run.steps[n.id] = 'running'
+      return dispatch()
+    }
+    void perform()
       .then((s) => {
         a.hostId = s.hostId
         a.sessionId = s.sessionId

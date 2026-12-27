@@ -59,6 +59,10 @@ const Wave = z.object({
 })
 export type Wave = z.infer<typeof Wave>
 const State = z.object({
+  ticket: z
+    .string()
+    .regex(/^PIT-[1-9]\d*$/)
+    .optional(),
   hash: z.string(),
   reviewed: z.boolean(),
   approved: z.boolean(),

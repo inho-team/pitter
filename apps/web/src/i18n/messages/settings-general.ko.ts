@@ -1,4 +1,9 @@
 export const settingsGeneral = {
+  'search.speech': '음성 모델',
+  'search.stats': '통계',
+  'search.cache': '캐시',
+  'search.pinned': '즐겨찾기 고정 목록',
+  'search.charset': '문자 집합',
   'settings.closing': '닫기 전에 묻기',
   'settings.askPinned': '고정한 탭을 닫을 때',
   'settings.askRunning': '프로그램이 실행 중인 터미널을 끝낼 때',

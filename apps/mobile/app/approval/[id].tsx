@@ -1,0 +1,93 @@
+import type { ApprovalPreview } from '@pitter/protocol'
+import { useLocalSearchParams } from 'expo-router'
+import { useEffect, useState } from 'react'
+import { AppState } from 'react-native'
+import { useConnection } from '../../src/connection/provider'
+import { approvalApi } from '../../src/connection/approvals'
+import { t } from '../../src/i18n'
+import { Button, Screen, Note, Waiting } from '../../src/ui/parts'
+import { Text } from '../../src/ui/theme'
+import { LockedDoor } from '../../src/ui/app-lock'
+import { gate } from '../../src/state/press'
+
+export default function Approval() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  return (
+    <LockedDoor key={id} approval title={t('approval.review')}>
+      <Decision id={id} />
+    </LockedDoor>
+  )
+}
+function Decision({ id }: { id: string }) {
+  const { session, phase, lists } = useConnection()
+  const credentials = session.kind === 'paired' && phase.kind === 'connected' ? session.credentials : undefined
+  const [request, setRequest] = useState<ApprovalPreview>()
+  const [failed, setFailed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [turn, reload] = useState(0)
+  const live = lists.approvals?.find((r) => r.id === id)?.state
+  useEffect(() => {
+    let active = true
+    if (credentials)
+      void approvalApi(fetch, credentials, id)
+        .preview()
+        .then(
+          (r) => {
+            if (active && r.id === id) {
+              setRequest(r)
+              setFailed(false)
+            }
+          },
+          () => {
+            if (active) setFailed(true)
+          },
+        )
+    return () => {
+      active = false
+    }
+  }, [credentials, id, live, turn])
+  const choose = async (decision: 'approve' | 'deny') => {
+    if (
+      !credentials ||
+      !request?.token ||
+      request.id !== id ||
+      busy ||
+      !gate.tap() ||
+      AppState.currentState !== 'active'
+    )
+      return
+    setBusy(true)
+    setFailed(false)
+    try {
+      await approvalApi(fetch, credentials, id).decide({ decision, token: request.token, digest: request.digest })
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+      reload((n) => n + 1)
+    }
+  }
+  return (
+    <Screen back linked title={t('approval.review')}>
+      {(!credentials || failed) && <Note>{t('approval.error')}</Note>}
+      {credentials && request?.id === id ? (
+        <>
+          <Text kind="row-title">{request.summary}</Text>
+          <Text selectable>{request.target}</Text>
+          <Text selectable>{request.impact}</Text>
+          <Text kind="support">{new Date(request.expiresAt).toLocaleString()}</Text>
+          {request.state === 'pending' ? (
+            <>
+              <Button label={t('approval.approve')} disabled={busy} onPress={() => void choose('approve')} />
+              <Button label={t('approval.deny')} disabled={busy} onPress={() => void choose('deny')} />
+            </>
+          ) : (
+            <Text accessibilityLiveRegion="polite">{t(`approval.${request.state}`)}</Text>
+          )}
+        </>
+      ) : (
+        credentials && !failed && <Waiting />
+      )}
+    </Screen>
+  )
+}

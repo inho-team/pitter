@@ -12,7 +12,7 @@ import type { AnswerOutcome } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { ArrowUp, Copy, Reply } from 'lucide-react'
 import { TranscriptContext, VirtualRows, type Row } from './VirtualRows.js'
-import { Markdown } from './Markdown.js'
+import { Markdown } from './LazyMarkdown.js'
 import { QuestionCard } from './QuestionCard.js'
 import { badTurn, groupTools, Reasoning, ToolLine, ToolRun } from './ToolLines.js'
 import { FileChip, SentImage } from './SentImage.js'
@@ -22,6 +22,7 @@ export type { VisualSource }
 
 type DisplayItem = AgentItem & { localImages?: File[] }
 type Props = {
+  checkpoint?: ((turnId: string) => ReactNode) | undefined
   pr?: PullRequest | undefined
   marker?: string | undefined
   newAt?: string | undefined
@@ -45,6 +46,7 @@ const Visuals = createContext<VisualSource | undefined>(undefined)
 
 /** The list of conversation items (01-design-mockup section 4.2). Unknown items are shown as one line too. */
 export function AgentItems({
+  checkpoint,
   pr,
   marker,
   newAt,
@@ -92,11 +94,13 @@ export function AgentItems({
     const marked = mark && (Array.isArray(row) ? row.some((i) => i.id === mark) : row.id === mark)
     const timed = startedAt && prompt === row
     const summary = summaries.get(Array.isArray(row) ? row.at(-1)!.id : row.id)
-    if (!summary && !marked && !timed) return content
+    const restore = turnButton(row, checkpoint)
+    if (!summary && !marked && !timed && !restore) return content
     return (
       <div key={Array.isArray(row) ? row[0]!.id : row.id}>
         {marked && <NewMessages />}
         {content}
+        {restore}
         {summary && <TurnActivity summary={summary} pr={pr} />}
         {timed && <TurnClock key={startedAt} start={startedAt} />}
       </div>
@@ -388,4 +392,8 @@ function Muted({ children, mono }: { children: ReactNode; mono?: boolean }) {
       {children}
     </div>
   )
+}
+
+function turnButton(row: Row, checkpoint: Props['checkpoint']) {
+  return !Array.isArray(row) && row.kind === 'user' && checkpoint?.(row.id)
 }

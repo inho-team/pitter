@@ -1,4 +1,28 @@
 export const settingsInput = {
+  'settings.globalDestination': 'Dictation destination',
+  'settings.globalCursor': 'Cursor in the current app',
+  'settings.globalAssistant': 'Assistant draft',
+  'settings.globalDraftConsent':
+    'Add reviewed text to the assistant draft? Nothing will be typed in another app, copied to the clipboard or sent.',
+  'settings.globalDraftHint':
+    'Review the text and press the shortcut again to append it to the assistant draft. You choose when to send it.',
+  'settings.globalVoice': 'Global dictation',
+  'settings.globalRemote': 'Audio goes to the connected Mac. Reconnecting turns global dictation off.',
+  'settings.globalLocal':
+    'With a downloaded local model, audio stays on this computer. Choose the microphone and silence timeout below.',
+  'settings.globalEnable': 'Dictate in other apps. Press Esc to cancel.',
+  'settings.globalAccess': 'Accessibility',
+  'settings.globalUnknown': 'Permission unknown',
+  'settings.globalPermission': 'Grant the required permissions in system settings, then turn dictation on again.',
+  'settings.globalConflict': 'Could not register the shortcut. Choose another combination and turn it on again.',
+  'settings.globalKey': 'Global shortcut',
+  'settings.globalLanguage': 'Recognition language',
+  'settings.globalAuto': 'Automatic · use selected model',
+  'settings.globalMissing':
+    'Enable device dictation and prepare a model. Manual languages require the matching single-language Zipformer or Parakeet model.',
+  'settings.globalReview': 'Review before inserting. Press the shortcut again to insert.',
+  'settings.globalAllow': 'Allow cloud models for global dictation',
+  'settings.globalCloud': 'Audio will be sent to OpenAI, an external service. Continue?',
   'settings.deviceModels': 'The device supplied this list. Availability can vary by workspace.',
   'settings.builtinModels': 'Orca’s built-in list is shown. Account access may vary.',
   'settings.noModels': 'Fetch the device list or enter a model ID below.',

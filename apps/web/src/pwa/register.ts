@@ -12,8 +12,8 @@ export function shouldRegister(env: {
   return !env.token && !env.mock && !env.dev && !env.remote && env.supported
 }
 
-export function registerServiceWorker(): void {
-  navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((e: unknown) => {
+export function registerServiceWorker(lang: 'en' | 'ko'): void {
+  navigator.serviceWorker.register(`/sw.js?lang=${lang}`, { scope: '/' }).catch((e: unknown) => {
     console.warn('Service worker registration failed', e)
   })
 }

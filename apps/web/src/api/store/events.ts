@@ -3,7 +3,7 @@ import { paneKey } from '../../terminal/pane-layout.js'
 import { type ApiError, BROWSER_PREFS, type ServerMessage } from '@pitter/protocol'
 import { syncAssistantTabs } from '../assistant-tab.js'
 import { ApiFailure } from '../client.js'
-import { noticeOf, syncAgentTitles } from './helpers.js'
+import { appendNotice, noticeOf, syncAgentTitles } from './helpers.js'
 import type { StoreContext } from './context.js'
 
 export function connectEvents(ctx: StoreContext) {
@@ -23,6 +23,9 @@ export function connectEvents(ctx: StoreContext) {
   }
   function updates(m: ServerMessage) {
     switch (m.type) {
+      case 'approvals.changed':
+        ctx.set({ approvals: m.requests })
+        break
       case 'notes.changed':
         ctx.set({ notes: m.notes })
         break
@@ -98,6 +101,8 @@ export function connectEvents(ctx: StoreContext) {
         break
       case 'computer.changed':
         ctx.set({
+          computerGuard: m.guard,
+          computerPaused: m.paused === true,
           computerAsks: m.asks,
           computerUses: m.uses,
           agents: Object.fromEntries(Object.keys(ctx.state.agents).map((id) => [id, ctx.marked(id, m.asks)])),
@@ -171,7 +176,7 @@ export function connectEvents(ctx: StoreContext) {
         return
       }
     }
-    ctx.set({ notices: [...ctx.state.notices, noticeOf(m)] })
+    ctx.set({ notices: appendNotice(ctx.state.notices, noticeOf(m)) })
   }
   const onMessage = (m: ServerMessage) => {
     switch (m.type) {

@@ -16,13 +16,16 @@ import { design } from './design.js'
 import { install, update } from './install.js'
 import { host, session, worktree } from './lookup.js'
 import { close, read, send, start, stop, wait } from './messages.js'
+import { readIssue } from './issue.js'
 import { plan } from './plan.js'
 import { sweep } from './sweep.js'
 import { task } from './tasks.js'
 import { terminal } from './terminals.js'
+import { game } from './game.js'
 import { scene } from './scene.js'
 import { video } from './video.js'
 import { tool } from './tools.js'
+import { template, skillDrafts } from './templates.js'
 import { skillGuide, skillNames } from './skills.js'
 
 import type { Io } from './io.js'
@@ -32,6 +35,7 @@ const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 export const USAGE = `Usage:
   pitter ticket list [--status ${TICKET_STATUSES.join('|')}] [--json]
   pitter ticket show PIT-12 [--json]
+  pitter ticket import https://github.com/owner/repo/issues/12 [--json]
   pitter ticket create --title "title" [--body-file file|-] [--json]
   pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--json]
   pitter host list [--json]
@@ -41,7 +45,7 @@ export const USAGE = `Usage:
   pitter worktree-sweep [same options]
   pitter plan list [--json]
   pitter plan show|check|review|approve <slug> [--json]
-  pitter plan run <slug> [--new name | --worktree path] [--make-pr | --ship [--approve-merge SHA]] [--json]
+  pitter plan run <slug> [--ticket PIT-12] [--new name | --worktree path] [--make-pr | --ship [--approve-merge SHA]] [--json]
   pitter session list [--host device] [--worktree ID] [--status ${CLI_SESSION_STATUSES.join('|')}] [--json]
   pitter session show <session ID> [--host device] [--json]
   pitter session start (--agent claude | --member memberID) --worktree ID --body-file file|- [--host device] [--retry requestID] [--json]
@@ -50,8 +54,13 @@ export const USAGE = `Usage:
   pitter session read <session ID> [--limit count] [--host device] [--json]
   pitter session stop <session ID> [--host device] [--json]
   pitter session close <session ID> [--stop] [--host device] [--json]
-  pitter task start --agent agent --title title --body-file file|- [--worktree ID | --new name [--from worktreeID] [--base branch]]
+  pitter task start --agent agent [--pinned] --title title --body-file file|- [--worktree ID | --new name [--from worktreeID] [--base branch]]
                    [--model model [--effort effort]] [--host device] [--retry requestID] [--json]
+                   [--terminal handle] [--group name] [--after taskID] [--nested] [--ticket PIT-12] [--gate question --option a --option b]
+  pitter task group name [--body-file file|- [--interrupt]] [--json]
+  pitter task gate taskID [--answer choice] [--json]
+  pitter task note taskID --text "progress" [--json]
+  pitter task inbox taskID [--json]
   pitter task list [--all] [--json]
   pitter task show <task ID> [--json]
   pitter task wait <task ID> [--timeout seconds] [--json]
@@ -75,8 +84,10 @@ export const USAGE = `Usage:
   pitter browser handoff <space> --reason "reason" [--json]
   pitter browser wait <space> [--timeout seconds] [--json]
   pitter browser finish <space> [--keep] [--json]
+  pitter computer status [--host device] [--json]
+  pitter computer stop|resume (local user confirmation required)
   pitter computer apps [--host device] [--json]
-  pitter computer use --app app --reason "reason" [--host device] [--json]
+  pitter computer use [--read|--exec] --app app --reason "reason" [--host device] [--json]
   pitter computer open --app app [--host device] [--json]
   pitter computer windows --app app [--host device] [--json]
   pitter computer read --app app [--window ID] [--find text] [--element number] [--shot] [--host device] [--json]
@@ -102,6 +113,10 @@ export const USAGE = `Usage:
   pitter video show <job ID> [--json]
   pitter video wait <job ID> [--timeout seconds] [--json]
   pitter video cancel <job ID> [--json]
+  pitter game detect|status|compile|console|shot|hierarchy <project>
+  pitter game play <project> enter|exit
+  pitter game test <project> EditMode|PlayMode
+  pitter game build <project> <target>
   pitter scene list [--json]
   pitter scene save <folder> [--json]
   pitter scene shot <scene> [--view x,z,direction[,height[,angle]]] [--version version] [--out file.png] [--json]
@@ -118,6 +133,10 @@ export const USAGE = `Usage:
   pitter tool save <folder> [--json]
   pitter tool pull <name> [--to folder] [--force] [--json]
   pitter tool run <name> [--timeout seconds] [-- arguments…]
+  pitter template list [--scope personal|workspace|project] [--json]
+  pitter template show <name> [--scope scope] [--json]
+  pitter template edit <name> [--scope scope] [--body-file file] [--lang ko|en] [--style brief|detailed] [--json]
+  pitter template reset <name> [--scope scope] [--json]
   pitter skills list
   pitter skills get <name>
   pitter update (only for a command installed on another device)
@@ -129,8 +148,10 @@ const MESSAGES = new Map(Object.entries({ start, send, wait, read, stop, close }
 /** Commands that only work on the computer that has the app. */
 const LOCAL = new Map(
   Object.entries({
+    template: { name: 'Template', run: template },
     browser: { name: 'Browser', run: browser },
     video: { name: 'Video', run: video },
+    game: { name: 'Game', run: game },
     scene: { name: '3D scene', run: scene },
     design: { name: 'UI check', run: design },
     capture: { name: 'capture', run: capture },
@@ -148,6 +169,7 @@ const detail = (t: CliTicket) =>
     `Status: ${t.status}`,
     `Assignee: ${t.assignee ?? 'unassigned'}`,
     ...(t.tag ? [`Tag: ${flat(t.tag)}`] : []),
+    ...(t.issue ? ['Issue: ' + t.issue] : []),
     ...(t.link ? [`Link: ${flat(t.link)}`] : []),
     ...(t.body ? ['', t.body] : []),
   ].join('\n') + '\n'
@@ -177,6 +199,14 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
       const r = await call(io, 'GET', `/tickets/${key(positionals[0]!)}`, One)
       return show(values.json, r.ticket, detail)
     }
+    case 'import': {
+      const { positionals, values } = args(argv, { json }, 1)
+      return show(
+        values.json,
+        (await call(io, 'POST', '/tickets', One, await readIssue(io, positionals[0]!))).ticket,
+        line,
+      )
+    }
     case 'create': {
       const { values } = args(argv, { title: text, 'body-file': text, json }, 0)
       if (!values.title?.trim()) throw new UsageError('--title is required.')
@@ -205,7 +235,7 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
   }
 }
 
-function skills(command: string | undefined, argv: string[], io: Io): void {
+async function skills(command: string | undefined, argv: string[], io: Io) {
   if (command === 'list') {
     args(argv, {}, 0)
     io.out(skillNames().join('\n') + '\n')
@@ -216,6 +246,7 @@ function skills(command: string | undefined, argv: string[], io: Io): void {
   const guide = skillGuide(name)
   if (guide === undefined) throw new UsageError(`Unknown skill: ${name}`)
   io.out(guide)
+  if (/^(pitter|krill)-(team|work)$/.test(name)) io.out('\n' + (await skillDrafts(io)))
 }
 
 const actions = new Map<string, (command: string | undefined, rest: string[], io: Io) => Promise<number>>(
@@ -254,7 +285,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (group === 'ticket') await ticket(command, rest, io)
     else if (group === 'host') await host(command, rest, io)
     else if (group === 'session') await session(command, rest, io)
-    else if (group === 'skills') skills(command, rest, io)
+    else if (group === 'skills') await skills(command, rest, io)
     else throw new UsageError(group ? `Unknown command: ${group}` : 'A command is required.')
     return 0
   } catch (e) {

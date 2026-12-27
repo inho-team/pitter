@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import type { VideoJob, WorkFile } from '@pitter/protocol'
 import { useMemo, useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
@@ -53,9 +54,14 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
           ))}
       </header>
       {!views ? (
-        <Empty text={t(disconnected ? 'work.offline' : 'work.loading')} />
+        <EmptyState className="work-pane" layout="panel" loading={!disconnected}>
+          {t(disconnected ? 'work.offline' : 'work.loading')}
+        </EmptyState>
       ) : !views.length ? (
-        <Empty text={t('work.empty')} hint={t('work.emptyHint')} />
+        <EmptyState className="work-pane" layout="panel">
+          {t('work.empty')}
+          <p className="work-note">{t('work.emptyHint')}</p>
+        </EmptyState>
       ) : (
         <div className="work-pane">
           {disconnected && <p className="work-note">{t('work.offline')}</p>}
@@ -70,13 +76,6 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
     </section>
   )
 }
-
-const Empty = ({ text, hint }: { text: string; hint?: string }) => (
-  <div className="work-pane work-empty">
-    <p>{text}</p>
-    {hint && <p className="work-note">{hint}</p>}
-  </div>
-)
 
 function openLabel(t: Translate, v: WorkView): string {
   if (v.body.kind === 'ask' || v.body.kind === 'browser-ask') return t('work.open.ask')

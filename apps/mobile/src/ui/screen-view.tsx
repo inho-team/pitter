@@ -1,7 +1,7 @@
 import type { ScreenInput } from '@pitter/protocol'
-import { useFocusEffect } from 'expo-router'
+import { useActiveSession } from './use-active-session'
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { AppState, Platform } from 'react-native'
+import { Platform } from 'react-native'
 import { WebView as NativeWebView, type WebViewMessageEvent } from 'react-native-webview'
 import type { Credentials } from '../connection/api'
 import { useConnection } from '../connection/provider'
@@ -82,20 +82,8 @@ export function useScreen(hostId: string): ScreenControl {
       canWatch: () => watch,
     })
   }, [session, c, hostId, toPage, watch])
-  const paid = c !== undefined
   // Disconnect when another screen covers it or the app goes to the background, so no pressed key is left on that computer.
-  useFocusEffect(
-    useCallback(() => {
-      if (!paid) return
-      const turn = (state: string | null | undefined) => (state === 'active' ? session.start() : session.stop())
-      turn(AppState.currentState)
-      const sub = AppState.addEventListener('change', turn)
-      return () => {
-        sub.remove()
-        session.stop()
-      }
-    }, [session, paid]),
-  )
+  useActiveSession(session, c !== undefined)
   const view = useSyncExternalStore(session.subscribe, () => session.view)
   return {
     view,

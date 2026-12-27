@@ -225,3 +225,17 @@ test('with no model chosen, treats the default model as the current one and does
     })
   })
 }
+
+test('handoff bounds recent chat context and quotes instructions while excluding tools and private reasoning', async () => {
+  const { chatHandoff } = await import('@pitter/protocol')
+  const prompt = chatHandoff([
+    { id: 'u', revision: 1, kind: 'user', text: 'old' + 'z'.repeat(40000) },
+    { id: 'r', revision: 1, kind: 'reasoning', text: 'private' },
+    { id: 't', revision: 1, kind: 'tool', text: 'secret' },
+    { id: 'a', revision: 1, kind: 'assistant', text: '```latest' },
+  ])
+  expect(prompt).toContain('````text')
+  expect(prompt).toContain('latest')
+  expect(prompt).not.toMatch(/private|secret|old/)
+  expect(prompt.length).toBeLessThan(37000)
+})

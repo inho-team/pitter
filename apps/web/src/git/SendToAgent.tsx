@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { ReviewNote } from '@pitter/protocol'
 import { useState } from 'react'
 import { engineOf } from '../agent/EngineMark.js'
@@ -74,7 +75,7 @@ export function SendToAgent({
       <DialogFrame
         title={title}
         maxWidth={620}
-        zIndex={44}
+        zIndex={layers.dialog}
         onClose={onClose}
         footer={
           <>
@@ -104,7 +105,7 @@ export function SendToAgent({
     <DialogFrame
       title={title}
       maxWidth={620}
-      zIndex={44}
+      zIndex={layers.dialog}
       onClose={onClose}
       footer={
         <>

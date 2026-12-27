@@ -185,7 +185,7 @@ test('a workflow that is on: moving a ticket to In progress creates a member ses
   for (let i = 0; i < 100 && !t.fake.agentCalls.some((c) => c.method === 'create'); i++)
     await new Promise((r) => setTimeout(r, 10))
   expect(t.fake.agentCalls.find((c) => c.method === 'create')?.args).toEqual([
-    { worktreeId: 'wt-1', agent: 'claude', text: composeFirstMessage(m, 'PIT-1 · Fix login') },
+    { worktreeId: 'wt-1', agent: 'claude', permissionMode: 'ask', text: composeFirstMessage(m, 'PIT-1 · Fix login') },
   ])
   for (let i = 0; i < 100 && t.fake.statusSubs.length === 0; i++) await new Promise((r) => setTimeout(r, 10))
   const sink = t.fake.statusSubs[0]!.sink

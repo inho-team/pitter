@@ -1,6 +1,7 @@
 import type { AgentItem, ClientMessage } from '@pitter/protocol'
-import { expect, test } from 'vitest'
+import { afterEach, describe, expect, test } from 'vitest'
 import { createPitterStore, type AgentTab, type AgentView } from '../src/api/store.js'
+import { showServerTextIn } from '../src/i18n/server-text.js'
 import { connectedHost, fakeClient, sampleTree, summary } from './fake-client.js'
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
@@ -305,23 +306,28 @@ test('an item deleted or edited while older messages load does not come back', a
   expect(views.at(-1)!.items.map((i) => i.text)).toEqual(['reset'])
 })
 
-test('the command list accepts only the response for the requested session', async () => {
-  const { fake, store } = await setup()
-  const result = store.agentCommands('h1', 's1')
-  const message = fake.sent.at(-1)!
-  if (message.type !== 'agent.commands') throw new Error('No command request.')
-  fake.emit({ ...message, type: 'agent.commandsResult', sessionId: 's2', catalog: { commands: [], pending: false } })
-  await expect(result).rejects.toThrow('다른 세션')
-})
-
-test.each([{ worktreeId: 'w2' }, { hostId: 'h2' }, { agent: 'claude' as const }])(
-  'drops skill list responses for another target %o',
-  async (change) => {
+describe.each(['en', 'ko'] as const)('catalog responses in %s', (language) => {
+  afterEach(() => showServerTextIn('en'))
+  test('the command list accepts only the response for the requested session', async () => {
+    showServerTextIn(language)
     const { fake, store } = await setup()
-    const result = store.workspaceSkills('h1', 'w1', 'codex')
+    const result = store.agentCommands('h1', 's1')
     const message = fake.sent.at(-1)!
-    if (message.type !== 'agent.skills') throw new Error('No skill request.')
-    fake.emit({ ...message, ...change, type: 'agent.skillsResult', catalog: { commands: [], pending: false } })
-    await expect(result).rejects.toThrow('다른 워크트리')
-  },
-)
+    if (message.type !== 'agent.commands') throw new Error('No command request.')
+    fake.emit({ ...message, type: 'agent.commandsResult', sessionId: 's2', catalog: { commands: [], pending: false } })
+    await expect(result).rejects.toThrow(language === 'ko' ? '다른 세션' : 'different session')
+  })
+
+  test.each([{ worktreeId: 'w2' }, { hostId: 'h2' }, { agent: 'claude' as const }])(
+    'drops skill list responses for another target %o',
+    async (change) => {
+      showServerTextIn(language)
+      const { fake, store } = await setup()
+      const result = store.workspaceSkills('h1', 'w1', 'codex')
+      const message = fake.sent.at(-1)!
+      if (message.type !== 'agent.skills') throw new Error('No skill request.')
+      fake.emit({ ...message, ...change, type: 'agent.skillsResult', catalog: { commands: [], pending: false } })
+      await expect(result).rejects.toThrow(language === 'ko' ? '다른 워크트리' : 'different worktree')
+    },
+  )
+})

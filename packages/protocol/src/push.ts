@@ -51,11 +51,15 @@ export type AppPushInput = z.infer<typeof AppPushInput>
 /** Notification status of this phone app. ready is whether this computer has the key for sending to that phone. */
 export type AppPushStatus = { subscribed: boolean; ready: { ios: boolean; android: boolean } }
 
-export type AlertKind = 'needsYou' | 'workDone' | 'inbox' | 'pushPr' | 'bell' | 'alert80' | 'phone' | 'test'
+export type AlertKind =
+  'approval' | 'needsYou' | 'workDone' | 'inbox' | 'pushPr' | 'bell' | 'alert80' | 'phone' | 'test'
 
 /** One notification. Notifications with the same tag collapse into one on the phone. */
 export type Alert = {
   kind: AlertKind
+  approvalId?: string
+  quick?: boolean
+  assistant?: 'digest' | 'upcoming'
   name?: string
   detail?: string
   tag: string
@@ -84,6 +88,8 @@ export function alertAllowed(s: PitterSettings, kind: AlertKind, date: Date): bo
   if (kind === 'test') return true
   if (s.notify.dnd && quietHour(date)) return false
   switch (kind) {
+    case 'approval':
+      return s.notify.needsYou
     case 'needsYou':
     case 'workDone':
     case 'inbox':
@@ -115,6 +121,7 @@ const ASK: Record<'en' | 'ko', Partial<Record<NonNullable<Alert['ask']>, (detail
 const asked = (lang: 'en' | 'ko', { ask, detail }: Alert) => ask && ASK[lang][ask]?.(detail ?? '')
 const TEXT: Record<'en' | 'ko', Record<AlertKind, (a: Alert) => Text>> = {
   en: {
+    approval: () => ({ title: 'Approval requested', body: 'Unlock to review.' }),
     needsYou: (a) => ({
       title: `${a.name ?? 'An agent'} needs you`,
       body: asked('en', a) || a.detail || 'Open Pitter to answer.',
@@ -131,6 +138,7 @@ const TEXT: Record<'en' | 'ko', Record<AlertKind, (a: Alert) => Text>> = {
     test: () => ({ title: 'Pitter', body: 'Notifications are working.' }),
   },
   ko: {
+    approval: () => ({ title: '승인 요청이 한 건 있습니다.', body: '잠금을 해제하고 검토해 주세요.' }),
     needsYou: (a) => ({
       title: a.name ? `${a.name} 님이 기다려요` : '에이전트가 기다려요',
       body: asked('ko', a) || a.detail || 'Pitter를 열어 답해 주세요.',
@@ -157,6 +165,7 @@ const TEXT: Record<'en' | 'ko', Record<AlertKind, (a: Alert) => Text>> = {
 type AppText = Record<AlertKind, { title: (who: string) => string; body: string }>
 const APP_TEXT: Record<'en' | 'ko', AppText> = {
   en: {
+    approval: { title: () => 'Approval requested', body: 'Unlock to review.' },
     needsYou: { title: (w) => `${w || 'An agent'} needs you`, body: 'Open Pitter to answer.' },
     workDone: { title: (w) => `${w || 'An agent'} finished`, body: 'Open Pitter to see the result.' },
     inbox: { title: () => 'Approval needed', body: 'A workflow is waiting for you.' },
@@ -167,6 +176,7 @@ const APP_TEXT: Record<'en' | 'ko', AppText> = {
     test: { title: () => 'Pitter', body: 'Notifications are working.' },
   },
   ko: {
+    approval: { title: () => '승인 요청이 한 건 있습니다.', body: '잠금을 해제하고 검토해 주세요.' },
     needsYou: {
       title: (w) => (w ? `${w} 님이 기다려요` : '에이전트가 기다려요'),
       body: 'Pitter를 열어 답해 주세요.',
@@ -188,11 +198,27 @@ const APP_TEXT: Record<'en' | 'ko', AppText> = {
  * So they only carry the kind and the Bot name, never conversation titles, questions, commands or sites.
  */
 export function appAlertText(lang: 'en' | 'ko', a: Alert): Text {
+  if (a.kind === 'phone' && a.assistant)
+    return lang === 'ko'
+      ? { title: '비서 알림', body: 'Pitter에서 일정을 확인해 주세요.' }
+      : { title: 'Assistant reminder', body: 'Open Pitter to check your schedule.' }
   const { title, body } = APP_TEXT[lang][a.kind]
   return { title: title((a.bot ?? '').slice(0, 60)), body }
 }
 
 /** Title and body of a notification (in the device language). */
 export function alertText(lang: 'en' | 'ko', a: Alert): Text {
+  if (a.kind === 'phone' && a.assistant) {
+    const digest = a.assistant === 'digest'
+    return lang === 'ko'
+      ? {
+          title: '비서 알림',
+          body: digest ? `오늘 남은 일정은 ${a.detail}개입니다.` : `${a.detail}에 일정이 시작됩니다.`,
+        }
+      : {
+          title: 'Assistant reminder',
+          body: digest ? `Events remaining today: ${a.detail}` : `An event starts at ${a.detail}.`,
+        }
+  }
   return TEXT[lang][a.kind](a)
 }

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
@@ -91,4 +91,23 @@ test.each([
   ['preview', 'production'],
 ])('%s uses %s APNs', (profile, mode) => {
   expect(introspect(profile)._internal.modResults.ios.entitlements['aps-environment']).toBe(mode)
+})
+
+test('production blocks legacy storage, overlays and microphone permissions', () => {
+  const permissions = android.manifest.manifest['uses-permission'].map((entry: { $: object }) => entry.$)
+  for (const name of ['READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE', 'SYSTEM_ALERT_WINDOW', 'RECORD_AUDIO']) {
+    expect(permissions).toContainEqual({ 'android:name': 'android.permission.' + name, 'tools:node': 'remove' })
+  }
+})
+
+test.each([
+  [config.icon, 1024, 2],
+  ['../../docs/mobile-store/play-icon.png', 512, 6],
+] as const)('store icon %s has the required PNG dimensions and color type', (file, size, color) => {
+  const png = readFileSync(join(root, file))
+  expect(png.toString('ascii', 1, 4)).toBe('PNG')
+  expect(png.readUInt32BE(16)).toBe(size)
+  expect(png.readUInt32BE(20)).toBe(size)
+  expect(png[24]).toBe(8)
+  expect(png[25]).toBe(color)
 })

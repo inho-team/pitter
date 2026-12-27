@@ -249,3 +249,17 @@ export const canWatchScreen = (h: HostSummary | undefined): boolean =>
 /** 새 탭 메뉴에 낼, 화면을 볼 수 있는 기기. */
 export const screenHosts = (hosts: HostSummary[]): { hostId: string; name: string }[] =>
   hosts.filter(canWatchScreen).map((h) => ({ hostId: h.id, name: h.name }))
+
+export function appendNotice(current: Notice[], next: Notice) {
+  const last = current.at(-1)
+  if (
+    last &&
+    last.message === next.message &&
+    last.tone === next.tone &&
+    last.orcaMethod === next.orcaMethod &&
+    !last.daemonFailure &&
+    !next.daemonFailure
+  )
+    return [...current.slice(0, -1), next]
+  return [...current.slice(-49), next]
+}

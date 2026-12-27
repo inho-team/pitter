@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import type { KnowledgeHit, KnowledgeSource, KnowledgeTopicView } from '@pitter/protocol'
 import { useState } from 'react'
 import type { KnowledgeClient } from '../api/knowledge.js'
@@ -99,7 +100,7 @@ export function SourceList(p: {
           </ul>
         </div>
       )}
-      {p.sources?.length === 0 && <p className="kn-empty">{t('knowledge.noSources')}</p>}
+      {p.sources?.length === 0 && <EmptyState layout="compact">{t('knowledge.noSources')}</EmptyState>}
       {p.sources?.map((s) => (
         <button
           key={s.id}
@@ -195,7 +196,7 @@ export function Search(p: {
             />
             <span>{t('knowledge.searchAll')}</span>
           </label>
-          {p.result.hits.length === 0 && <p className="kn-empty">{t('knowledge.noHits')}</p>}
+          {p.result.hits.length === 0 && <EmptyState layout="compact">{t('knowledge.noHits')}</EmptyState>}
           {p.result.hits.map((h) => (
             <Hit
               key={`${h.sourceId}:${h.start}`}

@@ -1,3 +1,4 @@
+import { mountTaskBoard } from './tasks/task-board.js'
 import { createCliWork } from './app/cli-work.js'
 import { assistants } from './external-assistants/runtime.js'
 import { workflowAgentPort } from './app/workflow-agent-port.js'
@@ -15,11 +16,11 @@ export { GoogleCalendar, type GoogleAuth } from './schedule/google-calendar.js'
 export { CalendarAuthError } from './schedule/calendar.js'
 import { remind } from './schedule/schedule.js'
 import { homedir } from 'node:os'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { SendReceipts } from './agents/send-receipts.js'
 import { httpTimeouts } from './shared/http-timeouts.js'
 import { getRequestListener } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
@@ -36,7 +37,7 @@ import { RemotePicker } from './browser/browser-pick-at.js'
 import { BrowserPicker } from './browser/browser-pick.js'
 import { BrowserSessions } from './browser/browser-sessions.js'
 import { mountBrowserRoutes } from './browser/browser-routes.js'
-import { ComputerControl } from './computer/computer-control.js'
+import { ComputerControl, type ComputerGuard } from './computer/computer-control.js'
 import { ComputerLinks } from './computer/computer-links.js'
 import { mountComputerRoutes, mountComputerSettingRoutes } from './computer/computer-routes.js'
 import { HeldFiles } from './agents/agent-files.js'
@@ -63,7 +64,7 @@ import { mountDaemonRoutes } from './hosts/daemon-routes.js'
 import { CliRemote, mountCliDeviceRoutes } from './cli/cli-remote.js'
 import { createCliTerminals } from './app/terminal-wait-source.js'
 import type { Hono } from 'hono'
-import { HostsService } from './hosts/hosts-service.js'
+import { checkpointHosts } from './git/checkpoint-hosts.js'
 import { ExternalAccess, mountRemoteRoutes, type OnRoutes } from './app/external.js'
 import { createApi, mountHostAdminRoutes, sessionTokenApiAuth } from './app/http.js'
 import { localCli } from './app/cli-git.js'
@@ -78,18 +79,20 @@ import { mountReviewRoutes } from './git/review-routes.js'
 import { TicketsService } from './teams/tickets.js'
 import { WorkflowsService } from './workflows/workflows.js'
 import { dagEvidence } from './workflows/dag-evidence.js'
-import { UsageGate } from './workflows/usage-gate.js'
+import { usageSpend } from './app/usage-spend.js'
+import { usageReader } from './agents/usage-poll.js'
+import { EngineRouter } from './hosts/engine-router.js'
 import { WorkflowEngine, type TicketEvent } from './workflows/workflow-engine.js'
 import { DesignChecks } from './design/design-check.js'
 import { Captures, type CaptureMenus } from './capture/captures.js'
 import { SceneShots } from './scenes/scene-shot.js'
 import { SceneService } from './scenes/scenes.js'
 import {
+  type AgentSummary,
   type BrowserSnapshot,
   type ComputerSnapshot,
   memberOf,
   parseTicketKey,
-  type AgentSummary,
   type WhoAmI,
   type WorkflowsSnapshot,
   type HostSummary,
@@ -109,6 +112,8 @@ import { AdminLock } from './remote/admin-lock.js'
 import { mountAdminLockRoutes } from './remote/admin-lock-routes.js'
 import { CLI_HTTPS_PORT, createTailscale, systemTailscaleExec, type TailscaleExec } from './remote/tailscale.js'
 export type { TailscaleExec, OrcaDeps }
+import { approvalService, watchAssistant } from './app/assistant-approvals.js'
+import { mountApprovals } from './shared/approvals.js'
 import { AskWatcher } from './agents/asks.js'
 import { WorkFloor } from './agents/work-floor.js'
 import { createWsHandler, sessionTokenAuth } from './app/ws.js'
@@ -133,6 +138,7 @@ export type PitterServerOptions = {
   dataDir: string
   /** Where each bot keeps its folder. Without it, channel bots work directly in the linked worktree. */
   botsDir?: string
+  computerGuard?: ComputerGuard
   sessionToken: string
   /** Default 47800. If it is taken, the next free port. 0 means any free port. */
   port?: number
@@ -224,7 +230,7 @@ export function phoneSettings(store: { getSetting<T>(k: string, f: T): T }) {
 
 export async function startPitterServer(opts: PitterServerOptions): Promise<PitterServer> {
   installProcessErrorLogging()
-  const deps = opts.orca ?? realOrcaDeps()
+  const deps = opts.orca ? { ...opts.orca } : realOrcaDeps()
   const logs = new LogService({
     logcat: (device, lines) => {
       const local = hosts.summaries().find((h) => h.isLocal)
@@ -236,7 +242,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   deps.setOrcaClientHome(join(opts.dataDir, 'orca-client'))
   const store = openStore(opts.dataDir)
   const daemons = new DaemonLinks(store, log, opts.daemonFile)
-  const hosts = new HostsService(store, deps, log, undefined, daemons)
+  const hosts = checkpointHosts(store, deps, log, daemons, opts.dataDir)
   const teams = new TeamsService(store)
   const tickets = new TicketsService(store, teams)
   const notes = new NotesService(store)
@@ -264,7 +270,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const fileServices = { opener: ssh.opener, sessions: remoteFiles, transfers }
   const mail = opts.mail && new MailService({ ...opts.mail, store, box: opts.secrets, dataDir: opts.dataDir, log })
   const terminals = new Terminals({ store, deps, hosts, daemons, ssh, clientId: PITTER_CLIENT_ID })
-  const worktrees = new WorktreeService(hosts, deps, terminals, notes, branchRecorder(opts.dataDir))
+  const worktrees = new WorktreeService(hosts, deps, terminals, notes, branchRecorder(opts.dataDir), store)
   const relay = new TerminalRelay({
     deps,
     connection: (id) => hosts.connection(id),
@@ -292,6 +298,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   hosts.on('hosts', (list) => watcher.sync(list))
   hosts.on('hidden', (id: string) => watcher.rehide(id))
   const agents = new AgentRelay({
+    assistant: (hostId, sessionId) => teams.assistant.owns(hostId, sessionId),
     deps,
     connection: (id) => hosts.connection(id),
     capabilities: (id) => hosts.capabilities(id),
@@ -313,12 +320,22 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     const worktreeId = watcher.find(hostId, sessionId)?.worktreeId
     return path && worktreeId ? deps.readChatImage(hosts.connection(hostId), worktreeId, path) : { ok: false }
   }
-  const usage = new UsageGate(() => readSettings(store).usage)
+  const usage = new EngineRouter(
+    hosts,
+    watcher,
+    () => readSettings(store).usage,
+    log,
+    (line, notify) => workflows.emit('notice', line, notify),
+  )
+  hosts.router = usage
+  hosts.spend = usageSpend(hosts, watcher, deps, saved, teams, workflows)
+  const approvals = approvalService({ deps, hosts }, (id, quick, session) => alerter.onApproval(id, quick, session))
   const runner: WorkflowEngine = new WorkflowEngine({
+    approvals,
     evidence: dagEvidence(deps.git, (id) => hosts.connection(id)),
     work: (...args) => channels.processWork(...args),
     chat: (m, text, signal) => channels.processChat(m, text, signal),
-    allowance: (hostId, engine) => usage.allowance(hostId, engine),
+    allowance: (hostId, engine) => usage.preflight(hostId, engine),
     workflows,
     tickets,
     teams,
@@ -347,22 +364,27 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     log,
   })
   const botName = (s: { hostId: string; sessionId: string }) => memberOf(teams.snapshot().members, s)?.name
-  const sessionName = (s: AgentSummary) => botName(s) ?? s.title
+  const sessionName = (s: AgentSummary) =>
+    teams.assistant.owns(s.hostId, s.sessionId) ? teams.assistant.bot.name : (botName(s) ?? s.title)
   const alerter = new Alerter({
+    assistant: (s) => teams.assistant.owns(s.hostId, s.sessionId),
     settings: () => readSettings(store),
     push,
     ...(opts.onAlert ? { desktop: opts.onAlert } : {}),
     lang: opts.alertLang ?? (() => 'en'),
     now: Date.now,
     sessionName,
+    store,
     botName,
     log,
   })
   // Baseline: runs already waiting when the server starts are not announced.
   alerter.onWorkflows(workflows.snapshot())
   workflows.on('workflows', (snap: WorkflowsSnapshot) => alerter.onWorkflows(snap))
-  workflows.on('notice', (text: string) => alerter.onNotice(text))
-  watcher.on('agents', (hostId: string, sessions: AgentSummary[]) => alerter.onAgents(hostId, sessions))
+  workflows.on('notice', (text: string, notify = true) => {
+    if (notify) alerter.onNotice(text)
+  })
+  alerter.watchAgents(hosts, watcher)
   if (opts.onLocalWork) {
     let last = 0
     const count = () => {
@@ -376,29 +398,13 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     watcher.on('agents', count)
     hosts.on('hosts', count)
   }
-  // Usage: read only when something can receive the 80% alert (a phone subscription or macOS notifications), or when a workflow that hands out work by limit is on.
-  const readUsage = (onlyNew = false) => {
-    const alert = readSettings(store).usage.alert80 && (push.has() || !!opts.onAlert)
-    const gate = usage.wanted() && (runner.dag.running() || workflows.list().some((w) => w.on))
-    if (!alert && !gate) return
-    for (const h of hosts.summaries()) {
-      if (h.state !== 'connected' || (onlyNew && (!gate || !usage.claim(h.id)))) continue
-      try {
-        const u = hosts.usageFor(h.id)
-        void u.usage
-          .get(u.conn, {})
-          .then((engines) => {
-            usage.set(h.id, engines)
-            if (alert) alerter.onUsage(h.id, h.name, engines)
-          })
-          .catch((e: unknown) =>
-            log(`could not read usage: ${h.id.slice(0, 8)}: ${e instanceof Error ? e.message : String(e)}`),
-          )
-      } catch {
-        // A device that dropped in the meantime waits for the next round
-      }
-    }
-  }
+  const readUsage = usageReader(
+    hosts,
+    () => readSettings(store).usage.alert80 && (push.has() || !!opts.onAlert),
+    () => runner.dag.running() || workflows.list().some((w) => w.on),
+    (id, name, engines) => alerter.onUsage(id, name, engines),
+    log,
+  )
   const usagePoll = setInterval(() => readUsage(), opts.usagePollMs ?? 5 * 60_000)
   usagePoll.unref()
   // When a device attaches or a workflow is turned on, read once without waiting for the next round.
@@ -412,7 +418,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     remind(
       store,
       new Date(),
-      (text) => alerter.onNotice(text),
+      (text, kind) => alerter.onNotice(text, kind),
       (item) =>
         item.memberId
           ? runner.startCalendarAgent({ ...item, id: item.id!, memberId: item.memberId })
@@ -522,16 +528,14 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const lookup = new CliLookup(hosts, log)
   const computerLinks = new ComputerLinks(store, hosts, deps, log)
   const computer = new ComputerControl({
+    approvals,
+    guard: opts.computerGuard,
     links: computerLinks,
     lookup,
     computer: deps.computer,
     root: async (hostId, me) => deps.agentRoot(hosts.connection(hostId), me),
     chats: {
-      // A terminal agent has no chat to show the card in.
-      has: (hostId, sessionId) => {
-        const s = watcher.find(hostId, sessionId)
-        return !!s && s.terminalId === undefined
-      },
+      has: (hostId, sessionId) => isChat(watcher.find(hostId, sessionId)),
       ready: (hostId) => watcher.ready(hostId),
     },
     tell: async ({ hostId, sessionId }, text) =>
@@ -542,7 +546,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   computer.on('computer', ({ asks }: ComputerSnapshot) =>
     alerter.onComputer(asks, ({ hostId, sessionId }) => {
       const s = watcher.find(hostId, sessionId)
-      return s && sessionName(s)
+      return s && (botName(s) ?? s.title)
     }),
   )
   const video = new VideoService({
@@ -578,7 +582,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     hosts,
     deps,
     members: () => teams.snapshot().members,
-    allowed: (host, engine) => usage.allowance(host, engine) === 'ok',
+    allowed: (host, engine) => usage.preflight(host, engine) === 'ok',
   })
   const app = createApi(hosts, {
     channels,
@@ -603,9 +607,10 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   remote.on('revoked', (id: string) => push.dropDevice(id))
   remote.on('revoked', (id: string) => void lentTabs.giveBackAll(id))
   lock.onReset = () => void lentTabs.giveBackAll()
-  const pickWrites = new Map<string, Promise<void>>()
   const wsDeps = {
-    pickWrites,
+    approvals,
+    pickWrites: new Map<string, Promise<void>>(),
+    receipts: new SendReceipts(store),
     rememberCodex: () => readSettings(store).rememberCodexChatPicks,
     hosts,
     files,
@@ -648,7 +653,10 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   }
   const tailscaleExec = opts.tailscale === undefined ? systemTailscaleExec() : opts.tailscale
   const review = { hosts, notes, agents, deps }
+  const stopApprovals = watchAssistant(wsDeps, approvals, (s) => alerter.onQuestion(s))
+  mountApprovals(app, approvals, () => 'local')
   const external = new ExternalAccess({
+    approvals,
     mountAssistants: (app) => assistantRuntime?.mount(app),
     connections: { store: connections, terminals: ssh, files: fileServices },
     botTools,
@@ -700,20 +708,12 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   })
   // The pitter command uses a different token from the screen. Attach it before static file handling.
   const cliToken = randomBytes(32).toString('hex')
-  const { messages, sessions, tasks, taskWatch, botOf } = createCliWork({
-    hosts,
-    lookup,
-    deps,
-    log,
-    teams,
-    watcher,
-    saved,
-    channels,
-    store,
-  })
+  const workOptions = { hosts, lookup, deps, log, teams, watcher, saved, channels, store }
+  const { messages, sessions, tasks, taskWatch, botOf } = createCliWork(workOptions)
   const cliTerminals = createCliTerminals(hosts, lookup, deps, store, log, { relay, daemons, ssh, terminals })
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
   const cli = {
+    approvals,
     tickets,
     teams,
     lookup,
@@ -753,6 +753,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   })
   // The Mac window and phones use the same admin API. On phones it sits behind the extra lock.
   const mountAdmin = (a: Hono) => {
+    mountTaskBoard(a, tasks, saved)
     mountHostAdminRoutes(a, hosts, log)
     mountComputerSettingRoutes(a, computerLinks)
     mountRemoteRoutes(a, external, remote)
@@ -802,6 +803,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     wake: () => mail?.wake(),
     close: async () => {
       await assistantRuntime?.close()
+      stopApprovals()
       channels.close()
       mail?.close()
       await transfers.close()
@@ -852,3 +854,5 @@ async function listen(server: ReturnType<typeof createServer>, first: number): P
     }
   }
 }
+
+const isChat = (s: AgentSummary | undefined) => !!s && s.terminalId === undefined

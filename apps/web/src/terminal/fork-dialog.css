@@ -118,7 +118,7 @@
   outline-offset: 2px;
 }
 .fork-dialog p[role='alert'] {
-  color: var(--red);
+  color: var(--redtext);
   margin-bottom: 12px;
 }
 
@@ -219,7 +219,6 @@
   min-width: 0;
   background: transparent;
   border: 0;
-  outline: 0;
   color: var(--text);
   font: inherit;
 }
@@ -274,4 +273,16 @@
 }
 .kr .handoff-search input {
   width: 0;
+}
+.kr .handoff-dialog textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  resize: vertical;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--fill);
+  color: inherit;
+  font: inherit;
 }

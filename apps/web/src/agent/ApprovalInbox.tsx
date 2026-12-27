@@ -1,0 +1,68 @@
+import type { ApprovalPreview, ApprovalRequest } from '@pitter/protocol'
+import { useState } from 'react'
+import { sessionToken } from '../api/client.js'
+import { usePitter, type PitterStore } from '../api/store.js'
+import { useI18n } from '../i18n/index.js'
+import './approval-inbox.css'
+
+export async function decideRequest(request: ApprovalRequest, decision: 'approve' | 'deny') {
+  const token = sessionToken()
+  const headers = { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }
+  const path = '/api/v1/approvals/' + encodeURIComponent(request.id)
+  const response = await fetch(path, { headers, cache: 'no-store', redirect: 'error' })
+  if (!response.ok) return false
+  const preview: ApprovalPreview = await response.json()
+  if (!preview.token || preview.id !== request.id || preview.digest !== request.digest) return false
+  const body = JSON.stringify({ token: preview.token, digest: preview.digest, decision })
+  return (await fetch(path + '/decision', { method: 'POST', headers, body, redirect: 'error' })).ok
+}
+
+export function ApprovalInbox({ store }: { store: PitterStore }) {
+  const requests = usePitter(store, (s) => s.approvals)
+  const offline = usePitter(store, (s) => s.disconnected)
+  const [dismissed, setDismissed] = useState('')
+  const request = requests?.find((r) => r.state === 'pending') ?? requests?.find((r) => r.id !== dismissed)
+  if (!request) return null
+  return <Review key={request.id} request={request} offline={offline} dismiss={() => setDismissed(request.id)} />
+}
+
+function Review({ request, offline, dismiss }: { request: ApprovalRequest; offline: boolean; dismiss: () => void }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const choose = async (decision: 'approve' | 'deny') => {
+    if (offline || busy) return
+    setBusy(true)
+    const ok = await decideRequest(request, decision).catch(() => false)
+    setFailed(!ok)
+    setBusy(false)
+  }
+  return (
+    <aside className="approval-inbox" aria-label={t('approval.review')}>
+      {request.state === 'pending' ? (
+        <>
+          <strong>
+            {t('approval.review')} · {request.summary}
+          </strong>
+          <p dir="auto">{request.target}</p>
+          <pre dir="auto">{request.impact}</pre>
+          <time>{new Date(request.expiresAt).toLocaleString()}</time>
+          {failed && <p role="alert">{t('approval.error')}</p>}
+          <div>
+            <button disabled={busy || offline} onClick={() => void choose('deny')}>
+              {t('approval.deny')}
+            </button>
+            <button disabled={busy || offline} onClick={() => void choose('approve')}>
+              {t('approval.approve')}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div role="status">
+          {t(`approval.${request.state}`)}
+          <button onClick={dismiss}>{t('approval.dismiss')}</button>
+        </div>
+      )}
+    </aside>
+  )
+}

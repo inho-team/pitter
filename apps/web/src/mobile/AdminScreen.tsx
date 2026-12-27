@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import type { HostSummary } from '@pitter/protocol'
 import { useState } from 'react'
 import { AdminGate } from '../admin/AdminGate.js'
@@ -32,7 +33,7 @@ export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
       style={{
         position: 'absolute',
         inset: 0,
-        zIndex: 37,
+        zIndex: layers.overlay,
         background: 'var(--bg)',
         display: 'flex',
         flexDirection: 'column',
@@ -46,7 +47,13 @@ export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 16px 24px' }}>
         {kind === 'hosts' ? (
-          <DaemonsPanel hosts={hosts} local={local} client={client} onConnectRemote={() => setAdding(true)} />
+          <DaemonsPanel
+            store={store}
+            hosts={hosts}
+            local={local}
+            client={client}
+            onConnectRemote={() => setAdding(true)}
+          />
         ) : (
           <AdminGate unlock={client.unlock} local={local}>
             <RemotePanel client={client} local={local} />

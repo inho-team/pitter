@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/server-text.js'
 import type { Pane, AgentTab, DiffSource, FileTab, Tab, WorktreeRef } from '../store-types.js'
 import { createRemoteFileTools } from '../remote-files.js'
 import { createConnectionTools } from '../connection-tools.js'
@@ -66,7 +67,7 @@ export function createTools(ctx: StoreState & StoreData & { actions: () => Store
   }
   const readOptions = async (tab: Pick<AgentTab, 'hostId' | 'agent' | 'sessionId' | 'worktreeId'>) => {
     const reqId = newId('req')
-    if (ctx.state.disconnected) throw new Error('서버에 다시 연결하고 있습니다.')
+    if (ctx.state.disconnected) throw new Error(uiText('storeError.reconnecting'))
     const answer = ctx.request(reqId)
     ctx.client.send({
       v: 1,
@@ -78,7 +79,7 @@ export function createTools(ctx: StoreState & StoreData & { actions: () => Store
         : { agent: tab.agent, ...(tab.worktreeId ? { worktreeId: tab.worktreeId } : {}) }),
     })
     const m = await answer
-    if (m.type !== 'agent.optionsResult') throw new Error('모델 목록을 확인할 수 없습니다.')
+    if (m.type !== 'agent.optionsResult') throw new Error(uiText('storeError.models'))
     return m
   }
   const ssh = createConnectionTools({

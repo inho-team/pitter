@@ -1,3 +1,4 @@
+import { toolLabels } from './tool-labels.js'
 import { Select } from '../theme/pick.js'
 import type { ReviewPlugin } from './plugin-suggestions.js'
 import { McpActions } from './McpActions.js'
@@ -11,27 +12,6 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 
-const statusKo: Record<string, string> = {
-  'signed-in': '로그인됨',
-  'signed-out': '로그아웃됨',
-  'reconnect-required': '재연결 필요',
-  unconfigured: '미설정',
-  'os-keychain': '시스템 키체인',
-  'host-key': '기기 키',
-  refused: '저장 거부',
-  isolated: '격리 프로필',
-  default: '기본 프로필',
-  imported: '가져온 프로필',
-  running: '실행 중',
-  idle: '대기 중',
-  restarting: '다시 시작 중',
-  disabled: '사용 안 함',
-  pending: '승인 대기 중',
-  errored: '오류',
-  invalid: '유효하지 않음',
-  command: '명령',
-  http: 'HTTP',
-}
 export function DeviceTools({
   pluginReview,
   client,
@@ -46,7 +26,7 @@ export function DeviceTools({
   page: ToolPage
 }) {
   const { t, lang } = useI18n()
-  const local = (v: string) => (lang === 'ko' && Object.hasOwn(statusKo, v) ? (statusKo[v] ?? v) : v)
+  const { local } = toolLabels(t)
   const [data, set] = useState<ToolData>()
   const [busy, wait] = useState(false)
   const [error, fail] = useState(false)

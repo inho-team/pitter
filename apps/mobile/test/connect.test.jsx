@@ -5,16 +5,22 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const reduced = vi.fn().mockResolvedValue(true)
 const pair = vi.fn()
+const push = vi.fn()
 const refresh = vi.fn()
 const settings = vi.fn().mockResolvedValue(undefined)
 const timing = vi.fn(() => ({ start: vi.fn() }))
-let back, resume, root, code
+let back, resume, root, code, focused, granted
 vi.mock('expo-router', () => ({
+  router: { push },
+  useIsFocused: () => focused,
   useLocalSearchParams: () => ({ code }),
   useFocusEffect: (callback) => useEffect(callback, [callback]),
 }))
 vi.mock('expo-constants', () => ({ default: { deviceName: 'Phone' } }))
-vi.mock('expo-camera', () => ({ useCameraPermissions: () => [{ granted: false, status: 'denied' }, vi.fn(), refresh] }))
+vi.mock('expo-camera', () => ({
+  CameraView: () => <div>Live camera</div>,
+  useCameraPermissions: () => [{ granted, status: granted ? 'granted' : 'denied' }, vi.fn(), refresh],
+}))
 vi.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }))
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ left: 0, right: 0, bottom: 0 }) }))
 vi.mock('react-native', () => ({
@@ -75,6 +81,8 @@ vi.mock('../src/ui/parts', () => ({
 }))
 
 beforeEach(async () => {
+  focused = true
+  granted = false
   vi.stubGlobal('__DEV__', false)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('React', React)
@@ -156,5 +164,23 @@ test('pair links prefill only a valid code and never submit or reuse an address'
       fill('Computer address', 'mac.example')
     }
     expect(pair).not.toHaveBeenCalled()
+  }
+})
+
+test.each([
+  ['Try a demo without a computer', '/tour'],
+  ['Privacy policy', '/privacy'],
+])('opens %s without pairing', async (label, path) => {
+  await click(label)
+  expect(push).toHaveBeenCalledWith(path)
+  expect(pair).not.toHaveBeenCalled()
+})
+
+test('the camera only runs while pairing has focus', async () => {
+  const { default: Connect } = await import('../app/connect')
+  granted = true
+  for (focused of [true, false, true]) {
+    await act(async () => root.render(<Connect />))
+    expect(document.body.textContent.includes('Live camera')).toBe(focused)
   }
 })

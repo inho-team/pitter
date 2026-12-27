@@ -43,6 +43,8 @@ const STOP_MS = 40_000
 const flag = { type: 'boolean' } as const
 
 const STATE: Record<CliTaskState, string> = {
+  waiting: 'waiting',
+  blocked: 'blocked',
   starting: 'starting',
   working: 'working',
   done: 'done',
@@ -66,9 +68,11 @@ const stateOf = (t: CliTask) =>
 
 /** Work that was interrupted while starting. The app does not continue it, so the caller is told to run again with the same request. */
 const resume = (t: CliTask) =>
-  t.state === 'starting'
-    ? `! ${t.id}: still starting, or interrupted while starting. Run the same task start command again with --retry ${t.id.slice(3)}.\n`
-    : ''
+  t.state === 'starting' && t.terminal
+    ? 'Check delivery in the terminal. Do not resend automatically.\n'
+    : t.state === 'starting'
+      ? `! ${t.id}: still starting, or interrupted while starting. Run the same task start command again with --retry ${t.id.slice(3)}.\n`
+      : ''
 
 function taskPath(id: string, rest = ''): string {
   if (!/^tk_[\w-]+$/.test(id)) throw new UsageError(`Not a task ID: ${id}`)
@@ -83,12 +87,21 @@ const place = (t: CliTask): [string, string][] => [
   ['Worktree', `${t.worktreeId ?? '-'}${t.made ? ' (newly created)' : ''}`],
 ]
 
+function sequenceFields(t: CliTask): [string, string][] {
+  const out: [string, string][] = []
+  if (t.group) out.push(['Group', t.group])
+  if (t.after) out.push(['After', t.after])
+  if (t.ticket) out.push(['Ticket', t.ticket])
+  if (t.gate) out.push([t.gate.question, t.gate.answer ?? t.gate.options.join(' / ')])
+  return out
+}
 function detail(t: CliTask): string {
   const head = fields([
     ['Title', t.title],
     ['Task', t.id],
     ['State', stateOf(t)],
     ...place(t),
+    ...sequenceFields(t),
     ['Agent', t.agent],
     ...(t.effort ? ([['Effort', t.effort]] as [string, string][]) : []),
     ['Session', `${t.sessionId}${t.chatClosed ? ' (chat closed)' : ''}`],
@@ -109,11 +122,24 @@ function detail(t: CliTask): string {
   )
 }
 
+function gateInput(gate?: string, option?: string[]) {
+  if (!!gate !== !!option || (option?.length ?? 2) < 2)
+    throw new UsageError('Use --gate with at least two --option values.')
+  return gate ? { gate: { question: gate, options: option } } : {}
+}
 async function start(argv: string[], io: Io): Promise<0> {
   const { values } = args(
     argv,
     {
+      terminal: text,
+      gate: text,
+      option: { type: 'string', multiple: true } as const,
+      after: text,
+      group: text,
+      nested: flag,
+      ticket: text,
       agent: text,
+      pinned: flag,
       title: text,
       worktree: text,
       new: text,
@@ -141,8 +167,15 @@ async function start(argv: string[], io: Io): Promise<0> {
   if (values.host !== undefined && (worktreeId ?? from) === undefined)
     throw new UsageError("Use --host only when --worktree or --from gives that device's worktree.")
   const input = {
+    ...gateInput(values.gate, values.option),
     ...(await message(values, io)),
+    terminal: values.terminal,
+    after: values.after,
+    group: values.group,
+    nested: values.nested,
+    ticket: values.ticket,
     agent,
+    ...(values.pinned ? { pinned: true } : {}),
     title,
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
@@ -164,6 +197,7 @@ async function start(argv: string[], io: Io): Promise<0> {
 }
 
 function startedText({ task: t, tell, left, setupSkipped, baseChanged }: CliTaskStarted): string {
+  if (t.state === 'waiting' || t.state === 'blocked') return detail(t)
   return (
     (tell === 'chat'
       ? 'Handed out: the result will be reported to this chat when it ends. You do not have to wait.\n'
@@ -344,7 +378,76 @@ async function retry(argv: string[], io: Io): Promise<0> {
   return 0
 }
 
-const COMMANDS = new Map(Object.entries({ start, list, show, wait, send, drop, stop, close, retry }))
+async function gate(argv: string[], io: Io): Promise<0> {
+  const { values, positionals } = args(argv, { answer: text, json }, 1)
+  const path = taskPath(positionals[0]!)
+  const r = values.answer
+    ? await call(io, 'POST', path + '/gate', One, { ...me(io), answer: values.answer })
+    : await call(io, 'GET', path, One)
+  print(io, values.json, r, () => detail(r.task))
+  return 0
+}
+async function note(argv: string[], io: Io): Promise<0> {
+  const { values, positionals } = args(argv, { text, json }, 1)
+  const r = await call(io, 'POST', taskPath(positionals[0]!, '/notes'), One, {
+    ...me(io),
+    text: required('text', values.text),
+  })
+  print(io, values.json, r, () => 'Note saved.\n')
+  return 0
+}
+async function inbox(argv: string[], io: Io): Promise<0> {
+  const { values, positionals } = args(argv, { json }, 1)
+  const r = await call(io, 'GET', taskPath(positionals[0]!), One)
+  print(
+    io,
+    values.json,
+    r,
+    () =>
+      r.task.history?.map((n) => new Date(n.at).toISOString() + ' ' + noControl(n.text) + '\n').join('') ||
+      'No news.\n',
+  )
+  return 0
+}
+async function group(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(argv, { json, 'body-file': text, interrupt: flag }, 1)
+  const sending = values['body-file'] !== undefined
+  if (values.interrupt && !sending) throw new UsageError('Use --interrupt with --body-file.')
+  const { tasks } = await call(io, 'GET', '/tasks' + query({ ...me(io), all: sending ? undefined : '1' }), Many)
+  const rows = tasks.filter((t) => t.group === positionals[0]).reverse()
+  if (!sending) {
+    print(io, values.json, { tasks: rows }, () => rows.map(detail).join('\n') || 'No tasks.\n')
+    return 0
+  }
+  const msg = await message(values, io)
+  const results: { id: string; requestId: string; sent: boolean }[] = []
+  for (const t of rows) {
+    if (t.terminal || !['question', 'working'].includes(t.state) || t.now !== 'ok') continue
+    const requestId = io.uuid()
+    try {
+      if (values.interrupt && t.state === 'working') {
+        const r = await call(io, 'POST', taskPath(t.id, '/stop'), Stopped, me(io), STOP_MS)
+        if (r.outcome !== 'halted' || r.queued) throw new Error('Interrupt unconfirmed.')
+      }
+      await call(io, 'POST', taskPath(t.id, '/messages'), One, { ...msg, requestId }, SEND_MS)
+      results.push({ id: t.id, requestId, sent: true })
+    } catch {
+      results.push({ id: t.id, requestId, sent: false })
+    }
+  }
+  print(
+    io,
+    values.json,
+    { results },
+    () =>
+      results.map((r) => r.id + ' ' + (r.sent ? 'sent' : 'check before retry ' + r.requestId) + '\n').join('') ||
+      'No available recipients.\n',
+  )
+  return results.length && results.every((x) => x.sent) ? 0 : 1
+}
+const COMMANDS = new Map(
+  Object.entries({ note, gate, group, inbox, start, list, show, wait, send, drop, stop, close, retry }),
+)
 
 /** Commands that hand work to another agent. */
 export async function task(command: string | undefined, argv: string[], io: Io): Promise<0 | 1> {

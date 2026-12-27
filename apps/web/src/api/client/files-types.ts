@@ -13,6 +13,8 @@ import type {
   RemoveWorktree,
   FileContent,
   FileEntry,
+  CheckpointRequest,
+  CheckpointResult,
   DiscardableChange,
   DiscardRequest,
   DiscardResult,
@@ -80,6 +82,7 @@ export interface FilesClient {
     ): Promise<GitDiff>
     /** Which of the given paths git ignores. */
     ignored(hostId: string, worktreeId: string, paths: string[]): Promise<string[]>
+    checkpoints(hostId: string, request: CheckpointRequest): Promise<CheckpointResult>
     /** Changes that can be discarded, with their current state. The chosen ones are passed to discard as is. */
     discardable(hostId: string, worktreeId: string): Promise<{ files: DiscardableChange[] }>
     discard(hostId: string, a: DiscardRequest): Promise<DiscardResult>
@@ -105,6 +108,10 @@ export interface FilesClient {
     refs(hostId: string, repoId: string, query: string): Promise<BaseRefs>
     create(hostId: string, w: CreateWorktree): Promise<CreatedWorktree>
     /** Worktrees that are merged and can be cleaned up. */
+    resources?(host: string): Promise<import('@pitter/protocol').TidyResource[]>
+    tidy?(host: string, item: import('@pitter/protocol').TidyResource): Promise<{ removed: boolean }>
+    sizes?(host: string): Promise<{ name: string; bytes: number }[]>
+    cache?(host: string, input: import('@pitter/protocol').CacheRequest): Promise<import('@pitter/protocol').CacheSize>
     merged(hostId: string): Promise<TidyCandidate[]>
     /** Checks what would be lost by removing it. */
     checkRemoval(hostId: string, worktreeId: string): Promise<RemovalCheck>
@@ -148,7 +155,7 @@ export interface FilesClient {
     /** Turns on dictation in the device's orca and uses this model. */
     use(hostId: string, modelId: string, lang: 'ko' | 'en'): Promise<SpeechSetup>
     download(hostId: string, modelId: string): Promise<void>
-    start(hostId: string, a: { id: string; worktreeId?: string }): Promise<void>
+    start(hostId: string, a: { id: string; modelId?: string; worktreeId?: string }): Promise<void>
     chunk(hostId: string, a: { id: string; seq: number; audio: string }): Promise<DictationHeard>
     finish(hostId: string, id: string): Promise<{ text: string }>
     cancel(hostId: string, id: string): Promise<void>

@@ -1,9 +1,13 @@
+import { useEffect } from 'react'
+import { listenGlobalVoice } from '../../voice/global-voice.js'
 import { RecentTabs } from '../RecentTabs.js'
 import { type WorktreeRef } from '../../api/store.js'
 import { AddHostDialog } from '../AddHostDialog.js'
-import { SettingsDialog } from '../../settings/SettingsDialog.js'
 import { NewWorktreeDialog } from '../../worktree/NewWorktreeDialog.js'
 import { type AppModel } from './model.js'
+import { lazyPanel } from '../../lazy-panel.js'
+
+const SettingsDialog = lazyPanel(() => import('../../settings/SettingsDialog.js').then((m) => m.SettingsDialog))
 
 export function SettingsDialogs({ model }: { model: AppModel }) {
   const {
@@ -33,6 +37,12 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
     hasLocal,
     localName,
   } = model
+  const hostId = hosts.find((h) => h.isLocal)?.id ?? ''
+  const voice = window.pitter?.globalVoice
+  useEffect(
+    () => voice && listenGlobalVoice(voice, store.client.speech, hostId, lang, store),
+    [voice, store, hostId, lang],
+  )
   return (
     <>
       <RecentTabs

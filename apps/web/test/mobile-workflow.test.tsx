@@ -134,7 +134,7 @@ test('Teams 화면의 Workflow 버튼이 팀 워크플로우를 연다', async (
   fireEvent.click(screen.getByRole('button', { name: 'Workflow' }))
   await flush()
   expect(fake.workflowCalls).toEqual(['ensure:team:t1'])
-  expect(screen.getByRole('dialog', { name: 'Release pipeline' })).toBeTruthy()
+  expect(await screen.findByRole('dialog', { name: 'Release pipeline' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(screen.queryByRole('dialog', { name: 'Release pipeline' })).toBeNull()
 })

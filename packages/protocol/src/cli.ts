@@ -37,7 +37,7 @@ export const CLI_VERSION_HEADER = 'x-pitter-cli'
 export const OLD_CLI_VERSION_HEADER = 'x-krill-cli'
 
 /** Values accepted when creating from the CLI. Length limits match the screen (TicketInput). */
-export const CliTicketCreate = TicketInput.pick({ title: true, body: true }).strict()
+export const CliTicketCreate = TicketInput.pick({ title: true, body: true, issue: true }).strict()
 export type CliTicketCreate = z.infer<typeof CliTicketCreate>
 
 /** The CLI can only change the status and the link. */
@@ -48,6 +48,7 @@ export type CliTicketUpdate = z.infer<typeof CliTicketUpdate>
 
 /** A ticket as shown in the CLI. The assignee is given as the member's name. */
 export const CliTicket = z.object({
+  issue: TicketInput.shape.issue,
   key: z.string(),
   title: z.string(),
   body: z.string(),

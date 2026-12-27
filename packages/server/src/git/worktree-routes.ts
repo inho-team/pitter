@@ -1,4 +1,11 @@
-import { PinWorktree, CreateWorktree, RemoveWorktree, type ApiError, type RemovalChanged } from '@pitter/protocol'
+import {
+  TidyResource,
+  PinWorktree,
+  CreateWorktree,
+  RemoveWorktree,
+  type ApiError,
+  type RemovalChanged,
+} from '@pitter/protocol'
 import { OrcaRpcError } from '@pitter/orca-client'
 import type { Context, Hono } from 'hono'
 import { toApiError } from '../shared/http.js'
@@ -25,6 +32,23 @@ export function mountWorktreeRoutes(
     return c.json(body, status)
   }
 
+  app.get(`${BASE}/resources`, async (c) => {
+    try {
+      return c.json(await worktrees.resources.list(c.req.param('id')))
+    } catch (e) {
+      return failed(c, e)
+    }
+  })
+  app.post(`${BASE}/resources`, async (c) => {
+    if (!unlocked(c)) return refuse(c, 403, 'locked', 'Open the admin lock.')
+    const q = TidyResource.safeParse(await c.req.json().catch(() => null))
+    if (!q.success) return refuse(c, 400, 'bad_request', 'The delete request is not in the right format.')
+    try {
+      return c.json({ removed: await worktrees.resources.remove(c.req.param('id'), q.data) })
+    } catch (e) {
+      return failed(c, e)
+    }
+  })
   app.get(`${BASE}/refs`, async (c) => {
     const repo = c.req.query('repo')
     if (!repo) return refuse(c, 400, 'bad_request', 'repo is required.')

@@ -3,7 +3,7 @@ import { fireEvent, render } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 
 const drawn: string[] = []
-vi.mock('../src/agent/Markdown.js', () => ({
+vi.mock('../src/agent/LazyMarkdown.js', () => ({
   Markdown: ({ text }: { text: string }) => {
     drawn.push(text)
     return <p>{text}</p>

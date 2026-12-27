@@ -10,6 +10,7 @@ import {
   type TidyCandidate,
   type TreeWorktree,
 } from '@pitter/protocol'
+import { TidyResources } from './tidy-resources.js'
 import { settled } from '../shared/errors.js'
 import { hashContents, sha256 } from './git-contents.js'
 import { isDaemonTerminal } from '../hosts/daemon-links.js'
@@ -42,8 +43,11 @@ export class WorktreeService {
     private readonly terminals: Pick<Terminals, 'close'>,
     private readonly notes: Pick<NotesService, 'dropWorktree'>,
     private readonly recordBranch: (b: RemovedBranch) => Promise<void> = async () => undefined,
-  ) {}
-
+    store?: Pick<import('../storage/store.js').Store, 'getSetting' | 'setSetting'>,
+  ) {
+    this.resources = new TidyResources(hosts, deps, recordBranch, Date.now, undefined, store)
+  }
+  readonly resources: TidyResources
   async refs(hostId: string, repoId: string, query: string): Promise<BaseRefs> {
     const conn = this.hosts.connection(hostId)
     const [defaultRef, refs, repos] = await Promise.all([
@@ -99,7 +103,17 @@ export class WorktreeService {
       this.hosts.tree(hostId),
     ])
     const known = new Set(tree.flatMap((r) => r.worktrees.filter((w) => !w.isMain).map((w) => w.id)))
-    return found.filter((w) => known.has(w.worktreeId))
+    const candidates = found.filter((w) => known.has(w.worktreeId))
+    if (this.hosts.summaries().some((h) => h.id === hostId && h.isLocal)) {
+      for (const w of candidates) {
+        const repo = tree.find((r) => r.worktrees.some((x) => x.id === w.worktreeId && !x.pinned))
+        if (!repo) continue
+        const status = await this.deps.git.status(this.hosts.connection(hostId), w.worktreeId).catch(() => null)
+        if (status?.head && status.branch === w.branch && !status.changes.length && !status.incomplete)
+          this.resources.remember({ hostId, repoId: repo.id, branch: w.branch, head: status.head })
+      }
+    }
+    return candidates
   }
 
   async checkRemoval(hostId: string, worktreeId: string): Promise<RemovalCheck> {
@@ -119,11 +133,7 @@ export class WorktreeService {
     if (sweep && (!safe || (sweep.head && sweep.head !== head) || a.force || !a.merged))
       throw new WorktreeChanged(check)
     if (check.token !== a.token) throw new WorktreeChanged(check)
-    if (a.merged && (check.changes > 0 || !check.complete || check.branch === null))
-      throw new WorktreeRefused(
-        'bad_request',
-        'Not cleaned up, because there are uncommitted changes or the state could not be checked.',
-      )
+    if (a.merged) await this.confirmMerged(hostId, wt, check, head)
     if (needsForce(check, a.deleteBranch, a.merged) && !a.force)
       throw new WorktreeRefused('bad_request', 'Something would be lost, so confirmation is required.')
     // The commit cannot be known after deletion, so write it down first. If it cannot be written, do not delete.
@@ -152,6 +162,18 @@ export class WorktreeService {
     } finally {
       this.hosts.emit('tree', hostId)
     }
+  }
+
+  private async confirmMerged(hostId: string, wt: TreeWorktree, check: RemovalCheck, head: string | null) {
+    if (check.changes > 0 || !check.complete || check.branch === null)
+      throw new WorktreeRefused(
+        'bad_request',
+        'Not cleaned up, because there are uncommitted changes or the state could not be checked.',
+      )
+    if (!head || !check.branch || wt.pinned) throw new WorktreeChanged(check)
+    const merged = await this.deps.mergedWorktrees(this.hosts.connection(hostId))
+    if (!merged.some((w) => w.worktreeId === wt.id && w.branch === check.branch)) throw new WorktreeChanged(check)
+    this.resources.remember({ hostId, repoId: await this.repoOf(hostId, wt.id), branch: check.branch, head })
   }
 
   /** Servers running from that folder. null if the ports could not be read. */

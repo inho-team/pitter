@@ -1,3 +1,4 @@
+import { TurnCheckpoint } from './checkpoints'
 import { isPendingAsk, visibleRequest, type AgentItem } from '@pitter/protocol'
 import { memo, useMemo, useState } from 'react'
 import { FlatList, Pressable, View } from 'react-native'
@@ -116,6 +117,7 @@ function Item({ item, session }: { item: AgentItem; session: SessionRef }) {
               {visibleRequest(item.text)}
             </Text>
           )}
+          <TurnCheckpoint session={session} turnId={item.id} />
         </View>
       )
     case 'assistant':

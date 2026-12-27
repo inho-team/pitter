@@ -1,4 +1,5 @@
 import { emptyChannels, applyChannelAction } from '@pitter/protocol'
+import { mockPersonal } from '../src/api/mock-personal.js'
 import { mockSchedule, mockCalendar } from '../src/api/mock-schedule.js'
 import { createMockBotTools } from '../src/api/mock-bot-tools.js'
 import { createMockConnections } from '../src/api/mock-connections.js'
@@ -217,7 +218,10 @@ export function fakeClient(
   const teamCalls: string[] = []
   const teams: TeamsSnapshot = { teams: [], members: [] }
   let nextId = 0
-  const snap = (): TeamsSnapshot => ({ teams: [...teams.teams], members: [...teams.members] })
+  const snap = (call?: string): TeamsSnapshot => {
+    if (call) teamCalls.push(call)
+    return { teams: [...teams.teams], members: [...teams.members] }
+  }
   const ticketCalls: string[] = []
   const workflowCalls: string[] = []
   const workflows: WorkflowsSnapshot = { workflows: [], runs: [] }
@@ -397,6 +401,7 @@ export function fakeClient(
       revoke: async () => undefined,
     },
     computer: {
+      global: computer,
       answer: (id, allow) => computer(`answer ${id} ${allow}`),
       permit: (id) => computer(`permit ${id}`),
       stop: (s) => computer(`stop ${s.hostId}/${s.sessionId}`),
@@ -404,9 +409,7 @@ export function fakeClient(
       enable: async () => ({ on: true }),
       disable: async () => ({}),
     },
-    send: (m) => {
-      sent.push(m)
-    },
+    send: (m) => void sent.push(m),
     onMessage: (fn) => {
       listeners.add(fn)
       return () => listeners.delete(fn)
@@ -496,6 +499,7 @@ export function fakeClient(
         reads.push(`ignored:${paths.join(',')}`)
         return paths.filter((p) => git.ignored?.includes(p))
       },
+      checkpoints: async () => ({ entries: [], files: [], commits: 0, token: '', error: 'unsupported' }),
       discardable: async () => ({
         files: git.status.changes.filter((c) => !c.conflict).map((c) => ({ ...c, token: `t-${c.path}` })),
       }),
@@ -717,13 +721,11 @@ export function fakeClient(
       changeLaunch: async () => {
         throw new Error('missing agent')
       },
+      templates: async () => ({}),
+      saveTemplate: async () => ({}),
       projects: async () => [],
-      visibility: async () => {
-        throw new Error()
-      },
-      changeVisibility: async () => {
-        throw new Error()
-      },
+      visibility: async () => Promise.reject(new Error()),
+      changeVisibility: async () => Promise.reject(new Error()),
       projectHooks: async () => ({
         revision: 'a'.repeat(64),
         fields: { setupRunPolicy: 'ask', commandSourcePolicy: 'auto', setup: '', archive: '' },
@@ -767,6 +769,7 @@ export function fakeClient(
     },
     teams: {
       list: async () => snap(),
+      personal: mockPersonal(),
       createTeam: async (input) => {
         teamCalls.push(`createTeam:${JSON.stringify(input)}`)
         teams.teams.push({
@@ -819,14 +822,8 @@ export function fakeClient(
         )
         return snap()
       },
-      patchAssistant: async (p) => {
-        teamCalls.push(`patchAssistant:${JSON.stringify(p)}`)
-        return snap()
-      },
-      renewAssistant: async () => {
-        teamCalls.push('renewAssistant')
-        return snap()
-      },
+      patchAssistant: async (p) => snap(`patchAssistant:${JSON.stringify(p)}`),
+      renewAssistant: async () => snap('renewAssistant'),
       deleteMember: async (id) => {
         teamCalls.push(`deleteMember:${id}`)
         teams.members = teams.members.filter((m) => m.id !== id)

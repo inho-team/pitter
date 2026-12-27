@@ -9,14 +9,5 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    rollupOptions: {
-      output: {
-        // The editor and language chunks load only for editing. They are left out of the list the app shell fetches ahead (assets/).
-        chunkFileNames: (c) =>
-          c.moduleIds.some((id) => /CodeEditor|@codemirror|@lezer/.test(id))
-            ? 'editor/[name]-[hash].js'
-            : 'assets/[name]-[hash].js',
-      },
-    },
   },
 })

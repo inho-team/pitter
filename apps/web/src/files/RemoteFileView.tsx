@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { contentOf, unsaved } from '../api/drafts.js'
 import { usePitter, type PitterStore, type RemoteFileTab } from '../api/store.js'
@@ -70,7 +71,9 @@ export function RemoteFileView({ store, tab }: { store: PitterStore; tab: Remote
             </button>
           </div>
         ) : (
-          <div className="rf-empty">{t('rf.loading')}</div>
+          <EmptyState layout="list" loading>
+            {t('rf.loading')}
+          </EmptyState>
         ))}
       {draft && (
         <>
@@ -80,7 +83,13 @@ export function RemoteFileView({ store, tab }: { store: PitterStore; tab: Remote
             onDisk={(disk) => store.editFile(tab.id, disk)}
             onMine={() => void store.saveDraft(tab.id, true)}
           />
-          <Suspense fallback={<div className="rf-empty">{t('file.opening')}</div>}>
+          <Suspense
+            fallback={
+              <EmptyState layout="list" loading>
+                {t('file.opening')}
+              </EmptyState>
+            }
+          >
             <CodeEditor
               key={draft.rev}
               rich={false}

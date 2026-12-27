@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { TAB_COLORS } from '@pitter/protocol/connection'
 import type { MailAccount, MailProvider } from '@pitter/protocol/mail'
 import { useState, type ReactNode } from 'react'
@@ -80,7 +81,7 @@ export function AccountDialog({ client, accounts, before, onClose, onDone }: Pro
     <DialogFrame
       title={t(before ? 'mail.edit' : 'mail.add')}
       maxWidth={520}
-      zIndex={40}
+      zIndex={layers.dialog}
       onClose={onClose}
       {...(error ? { alert: error } : {})}
       footer={
@@ -214,7 +215,7 @@ function RemoveDialog(p: {
     <DialogFrame
       title={t('mail.remove.title', { name: p.before.label })}
       maxWidth={460}
-      zIndex={41}
+      zIndex={layers.dialog}
       onClose={p.onBack}
       {...(p.error ? { alert: p.error } : {})}
       footer={

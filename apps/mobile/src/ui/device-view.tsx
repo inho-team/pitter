@@ -1,7 +1,6 @@
 import type { DeviceInput } from '@pitter/protocol'
-import { useFocusEffect } from 'expo-router'
+import { useActiveSession } from './use-active-session'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { AppState } from 'react-native'
 import { WebView as NativeWebView, type WebViewMessageEvent } from 'react-native-webview'
 import { devices } from '../connection/api'
 import { useConnection } from '../connection/provider'
@@ -58,19 +57,7 @@ export function useDevice(hostId: string, deviceId: string): DeviceControl {
       needsH264: deviceId.startsWith('android:'),
     })
   }, [session, c, api, deviceId, toPage])
-  const paid = c !== undefined
-  useFocusEffect(
-    useCallback(() => {
-      if (!paid) return
-      const turn = (state: string | null | undefined) => (state === 'active' ? session.start() : session.stop())
-      turn(AppState.currentState)
-      const sub = AppState.addEventListener('change', turn)
-      return () => {
-        sub.remove()
-        session.stop()
-      }
-    }, [session, paid]),
-  )
+  useActiveSession(session, c !== undefined)
   const view = useSyncExternalStore(session.subscribe, () => session.view)
   return {
     view,

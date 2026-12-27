@@ -1,7 +1,8 @@
 .command-picker.command-picker {
   display: block;
   position: absolute;
-  z-index: 50;
+  /* Above dialogs, below blocking prompts. */
+  z-index: calc(var(--z-modal) - 1);
   bottom: calc(100% + 4px);
   left: -1px;
   right: -1px;

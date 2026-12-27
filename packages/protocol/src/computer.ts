@@ -76,7 +76,25 @@ const target = {
 const timeoutMs = z.int().min(1).max(CLI_WAIT_SLICE_MS)
 const window = z.int().optional()
 
-export const CliComputerUse = z.object({ ...target, reason: Reason, timeoutMs }).strict()
+const at = { hostId: z.string(), host: z.string() }
+export const ComputerAccess = z.enum(['computer:read', 'computer:exec'])
+export type ComputerAccess = z.infer<typeof ComputerAccess>
+export const CliComputerStatus = z.object({
+  ...at,
+  on: z.boolean(),
+  engine: z.enum(['off', 'ready', 'unreachable']),
+  paused: z.boolean(),
+  input: z.boolean(),
+  guard: z.enum(['armed', 'unarmed', 'secure', 'remote']),
+  locked: z.boolean().nullable(),
+  accessibility: z.boolean().nullable(),
+  screenshots: z.boolean().nullable(),
+  grants: z.array(z.object({ app: z.string(), access: ComputerAccess })),
+})
+export type CliComputerStatus = z.infer<typeof CliComputerStatus>
+export const CliComputerUse = z
+  .object({ ...target, reason: Reason, timeoutMs, access: ComputerAccess.optional() })
+  .strict()
 export type CliComputerUse = z.infer<typeof CliComputerUse>
 export const CliComputerTarget = z.object(target).strict()
 export type CliComputerTarget = z.infer<typeof CliComputerTarget>
@@ -115,7 +133,6 @@ export type CliComputerAct = z.infer<typeof CliComputerAct>
 export const ComputerAppRef = z.object({ id: z.string(), name: z.string() })
 export type ComputerAppRef = z.infer<typeof ComputerAppRef>
 
-const at = { hostId: z.string(), host: z.string() }
 export const CliComputerApp = z.object({
   id: z.string(),
   name: z.string(),
@@ -209,6 +226,7 @@ export type ComputerAsk = { id: string; reason: string } & Chat &
   (
     | {
         kind: 'use'
+        access?: ComputerAccess
         running: boolean
         /** Value for launching it when it is not running (bundle ID or executable path). Present for a running app too, if a path was given. */
         launch?: string
@@ -226,9 +244,14 @@ export type ComputerAsk = { id: string; reason: string } & Chat &
   )
 
 /** Apps that the chat is using or was refused. */
-export type ComputerUse = { id: string; state: 'allowed' | 'denied' } & Chat & Where
+export type ComputerUse = { access?: ComputerAccess; id: string; state: 'allowed' | 'denied' } & Chat & Where
 
-export type ComputerSnapshot = { asks: ComputerAsk[]; uses: ComputerUse[] }
+export type ComputerSnapshot = {
+  guard?: CliComputerStatus['guard']
+  paused?: boolean
+  asks: ComputerAsk[]
+  uses: ComputerUse[]
+}
 export type ComputerServerMessage = { v: 1; type: 'computer.changed' } & ComputerSnapshot
 
 export const ComputerAnswer = z.object({ allow: z.boolean() }).strict()

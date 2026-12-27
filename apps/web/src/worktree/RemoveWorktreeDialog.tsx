@@ -1,3 +1,4 @@
+import { CheckpointButton } from '../git/CheckpointButton.js'
 import { forgetWorkspace } from '../git/kept.js'
 import { needsForce, type RemovalCheck } from '@pitter/protocol'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -144,6 +145,7 @@ export function RemoveWorktreeDialog(p: { store: PitterStore; at: WorktreeAt; ph
         </>
       }
     >
+      <CheckpointButton client={store.client} at={p.at} phone={phone} refresh={() => void load()} />
       <span className="mono" style={{ fontSize: 13, overflowWrap: 'anywhere' }}>
         {name}
       </span>

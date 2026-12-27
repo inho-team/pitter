@@ -2,6 +2,8 @@ import type { SceneSource } from '@pitter/scene'
 import type { ChannelAction, ChannelSnapshot } from '@pitter/protocol'
 import type { BotToolsClient } from '../../chrome/BotTools.js'
 import type {
+  PersonalState,
+  PersonalChange,
   CalendarClient,
   ScheduleChange,
   ScheduleSnapshot,
@@ -48,7 +50,7 @@ export interface ServicesClient {
     test(): Promise<void>
   }
   /** The device's engine usage. With refresh, orca asks the provider again. */
-  usage(hostId: string, refresh: boolean): Promise<HostUsage>
+  usage(hostId: string, refresh: boolean, overview?: boolean): Promise<HostUsage>
   /** Tools made by bots. The user reads and approves them. */
   botTools: BotToolsClient
   channels: {
@@ -67,6 +69,7 @@ export interface ServicesClient {
     patchMember(id: string, patch: MemberPatch): Promise<TeamsSnapshot>
     deleteMember(id: string): Promise<TeamsSnapshot>
     patchAssistant(patch: AssistantPatch): Promise<TeamsSnapshot>
+    personal(change?: PersonalChange): Promise<PersonalState>
     renewAssistant(): Promise<TeamsSnapshot>
   }
   calendar: CalendarClient
@@ -80,6 +83,12 @@ export interface ServicesClient {
   /** Answers after the device accepts it. The included notes count as sent from then on. */
   sendToAgent(hostId: string, a: SendToAgent): Promise<SentToAgent>
   tickets: {
+    board?(action?: {
+      id: string
+      action: 'stop' | 'close' | 'decide'
+      version: number
+      answer?: string
+    }): Promise<import('@pitter/protocol').CliTask[]>
     list(): Promise<TicketsSnapshot>
     create(input: TicketInput): Promise<TicketsSnapshot>
     patch(id: string, patch: TicketPatch): Promise<TicketsSnapshot>

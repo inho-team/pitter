@@ -25,6 +25,7 @@ export type Status = MemberStatus
 export type SessionRef = { hostId: string; sessionId: string }
 
 export type BotRow = {
+  unread?: true
   key: string
   /** Bot이면 그 id. 세션이 없어도 일을 맡길 수 있다. */
   memberId?: string
@@ -135,6 +136,7 @@ export function sessionRow(l: Lists, s: AgentSummary): BotRow {
     name: s.title || s.agent,
     lead: false,
     status: sessionStatus(l, s),
+    ...(s.unread ? { unread: true as const } : {}),
     ...(s.lastMessage ? { text: plainText(s.lastMessage) } : {}),
     at: s.updatedAt,
     ...place(l, s),

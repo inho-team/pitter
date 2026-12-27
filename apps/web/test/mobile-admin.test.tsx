@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { AdminScreen } from '../src/mobile/AdminScreen.js'
@@ -10,7 +10,7 @@ import { connectedHost, fakeClient } from './fake-client.js'
 afterEach(() => sessionStorage.clear())
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
 const press = async (name: string | RegExp) => {
-  fireEvent.click(screen.getByRole('button', { name }))
+  fireEvent.click(await screen.findByRole('button', { name }))
   await flush()
 }
 const hosts = [connectedHost({ id: 'mini', name: 'Mac mini', isLocal: false })]
@@ -27,6 +27,7 @@ test('opens device management and phone access from settings, and back returns t
   )
   await flush()
   await press('설정')
+  await act(async () => vi.dynamicImportSettled())
   for (const name of ['기기 관리', '폰 접속']) {
     await press(name)
     expect(screen.getByRole('heading', { name })).toBeTruthy()

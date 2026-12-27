@@ -185,6 +185,7 @@ export function ReviewBar({
       )}
       {pr && (pr.state === 'open' || pr.state === 'draft') && (
         <ChecksList
+          key={JSON.stringify([pr.url, pr.head])}
           store={store}
           worktree={worktree}
           pr={pr}

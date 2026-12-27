@@ -49,7 +49,7 @@ test('attachments finish in order before sending, and the draft is cleared only 
   upload.mockResolvedValueOnce(held('first')).mockResolvedValueOnce(held('second'))
   await prepare()
   await click(send)
-  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, 'send these', ['first', 'second'])
+  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, 'send these', ['first', 'second'], expect.any(String))
   expect(upload.mock.invocationCallOrder[1]).toBeLessThan(live.say.mock.invocationCallOrder[0])
   expect(input(field).disabled).toBe(true)
   expect(button(send).disabled).toBe(true)
@@ -79,7 +79,7 @@ test('failure on the second upload keeps both choices and the exact input, and t
   upload.mockResolvedValueOnce(held('retry-1')).mockResolvedValueOnce(held('retry-2'))
   await advance(SETTLE_MS)
   await click(send)
-  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, 'send these', ['retry-1', 'retry-2'])
+  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, 'send these', ['retry-1', 'retry-2'], expect.any(String))
   expect(upload).toHaveBeenCalledTimes(4)
   expect(content()).not.toContain('attach.failed')
   expect(input(field).value).toBe('')
@@ -97,7 +97,7 @@ test('unknown outcome requires an explicit retry, preserving text and attachment
   await click('attach.removeNamed one')
   upload.mockResolvedValueOnce(held('new'))
   await click(send)
-  expect(live.say).toHaveBeenLastCalledWith(session, 'send these', ['new'])
+  expect(live.say).toHaveBeenLastCalledWith(session, 'send these', ['new'], expect.any(String))
   expect(content()).not.toContain('talk.unknown')
 })
 test.each([
@@ -105,19 +105,48 @@ test.each([
   ['connecting', 'loading', true],
   ['connected', 'loading', false],
   ['connected', 'ended', false],
-])('a %s connection and %s conversation cannot send', async (phase, talk, offline) => {
+])('a %s connection and %s conversation saves a message locally', async (phase, talk, offline) => {
   connection.phase.kind = phase
   await compose({ ...ready, phase: talk })
   await type(field, 'draft')
   await advance(SETTLE_MS)
   expect(content().includes('talk.offline')).toBe(offline)
-  expect(button(send).disabled).toBe(true)
+  expect(button(send).disabled).toBe(false)
   await click(send)
   expect(live.say).not.toHaveBeenCalled()
-  connection.phase.kind = 'connected'
+  expect(input(field).value).toBe('')
+  expect(content()).toContain('outbox.offline 1')
+  expect(content()).toContain('draft')
+  await click('talk.edit')
+  await type('talk.editLabel', 'edited')
+  await click('talk.save')
+  expect(connection.outbox.list[0].text).toBe('edited')
+  await click('talk.remove')
+  expect(connection.outbox.list).toEqual([])
+})
+test('offline messages keep attachments and pasted text while the next message is composed', async () => {
+  connection.phase.kind = 'offline'
+  await prepare()
+  await type(field, '  send these  ' + 'x'.repeat(100000))
+  await click(send)
+  expect(connection.outbox.list[0].files).toHaveLength(3)
+  expect(content()).toContain('one')
+  await type(field, 'next')
+  await advance(SETTLE_MS)
+  await click(send)
+  expect(content()).toContain('outbox.offline 2')
+  expect(upload).not.toHaveBeenCalled()
+})
+test('an unchanged online retry reuses its request id after a lost acknowledgement', async () => {
+  live.say.mockRejectedValueOnce(new LiveError('outcome_unknown'))
   await compose()
-  expect(input(field).value).toBe('draft')
-  expect(button(send).disabled).toBe(false)
+  await type(field, 'once')
+  await advance(SETTLE_MS)
+  await click(send)
+  await advance(SETTLE_MS)
+  await click(send)
+  expect(live.say.mock.calls[0][3]).toMatch(/^[a-f0-9-]{36}$/)
+  expect(live.say.mock.calls[1][3]).toBe(live.say.mock.calls[0][3])
 })
 test('an attachment alone can send and whitespace alone cannot', async () => {
   await compose()
@@ -128,7 +157,7 @@ test('an attachment alone can send and whitespace alone cannot', async () => {
   upload.mockResolvedValueOnce(held('photo'))
   await advance(SETTLE_MS)
   await click(send)
-  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, '', ['photo'])
+  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, '', ['photo'], expect.any(String))
 })
 test('when sending turns into Stop the transition and keyboard changes reject accidental taps', async () => {
   await compose({ ...ready, working: true })
@@ -136,7 +165,7 @@ test('when sending turns into Stop the transition and keyboard changes reject ac
   await type(field, 'queued')
   await advance(SETTLE_MS)
   await click(send)
-  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, 'queued', [])
+  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, 'queued', [], expect.any(String))
   await click('talk.stop')
   expect(live.stop).not.toHaveBeenCalled()
   await advance(SETTLE_MS)
@@ -258,4 +287,20 @@ test('a new chat mounts immediately and closes the press gate on pending questio
   await click(send)
   expect(live.say).not.toHaveBeenCalled()
   expect(input(field).value).toBe('in progress')
+})
+
+test('session detail sends mute changes for the visible session', async () => {
+  connection.lists = { ...EMPTY, sessions: { host: [{ ...session, title: 'Chat', agent: 'claude', status: 'idle' }] } }
+  await render(<Session />)
+  expect(live.post).toHaveBeenCalledWith({ v: 1, type: 'screen.viewing', ...session, on: true })
+  await click('mute.session')
+  await click('mute.hour')
+  expect(live.post).toHaveBeenCalledWith({
+    v: 1,
+    type: 'attention.mute',
+    hostId: 'host',
+    scope: 'session',
+    id: 'session',
+    duration: 'hour',
+  })
 })

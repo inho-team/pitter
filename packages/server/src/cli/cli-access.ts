@@ -84,6 +84,7 @@ export function removeCliConnection(dataDir: string, token: string): void {
 
 /** Services the command routes use. */
 export type CliServices = {
+  approvals?: Pick<import('../shared/approvals.js').Approvals, 'wait'>
   tickets: TicketsService
   teams: TeamsService
   lookup: CliLookup
@@ -117,6 +118,7 @@ export function createCliRoutes(
     terminals,
     browser,
     computer,
+    approvals,
     tools,
     video,
     scenes,
@@ -126,17 +128,6 @@ export function createCliRoutes(
   auth: (token: string | undefined) => CliCaller | undefined,
 ): Hono {
   const cli = new Hono<{ Variables: { caller: CliCaller } }>()
-  const view = (t: Ticket): CliTicket => ({
-    key: ticketKey(t),
-    title: t.title,
-    body: t.body,
-    tag: t.tag,
-    status: t.status,
-    assignee: teams.snapshot().members.find((m) => m.id === t.assigneeId)?.name ?? null,
-    link: t.link,
-    updatedAt: t.updatedAt,
-  })
-  const all = () => tickets.snapshot().tickets.sort((a, b) => a.number - b.number)
   cli.use('*', async (c, next) => {
     const h = c.req.header('authorization')
     const caller = auth(h?.startsWith('Bearer ') ? h.slice(7) : undefined)
@@ -172,34 +163,7 @@ export function createCliRoutes(
         return fail(c, 403, 'forbidden', '3D scene commands work only on the computer that has the Pitter app.')
       await next()
     })
-  cli.get('/tickets', (c) => {
-    const status = c.req.query('status')
-    if (status !== undefined && !TICKET_STATUSES.some((s) => s === status))
-      return fail(c, 400, 'bad_request', `Unknown status: ${status}`)
-    return c.json({
-      tickets: all()
-        .filter((t) => !status || t.status === status)
-        .map(view),
-    })
-  })
-  cli.post('/tickets', async (c) => {
-    const input = await body(c, CliTicketCreate)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    // The new ticket is at the very end of the returned list.
-    return c.json({ ticket: view(tickets.create(input.data).tickets.at(-1)!) })
-  })
-  cli.on(['GET', 'PATCH'], '/tickets/:key', async (c) => {
-    const n = parseTicketKey(c.req.param('key'))
-    if (n === undefined) return fail(c, 400, 'bad_request', 'That is not a ticket key.')
-    const find = () => all().find((t) => t.number === n)
-    const found = find()
-    if (!found) return fail(c, 404, 'not_found', `No such ticket: ${ticketKey({ number: n })}.`)
-    if (c.req.method === 'GET') return c.json({ ticket: view(found) })
-    const patch = await body(c, CliTicketUpdate)
-    if (!patch.success) return fail(c, 400, 'bad_request', why(patch.error))
-    tickets.patch(found.id, patch.data)
-    return c.json({ ticket: view(find()!) })
-  })
+  mountTickets(cli, tickets, teams)
   cli.get('/hosts', (c) => c.json({ hosts: lookup.hosts(c.get('caller')) }))
   cli.get('/worktrees/current', async (c) => {
     const here = CliHere.safeParse(c.req.query())
@@ -270,9 +234,22 @@ export function createCliRoutes(
     return c.json({ read: await messages.read(c.req.param('id'), { limit, host: c.req.query('host') }) })
   })
   const me = z.string().min(1).optional()
+  cli.post('/tasks/:id/notes', async (c) => {
+    const input = await body(c, z.strictObject({ me, text: z.string().trim().min(1).max(2000) }))
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    return c.json({ task: await tasks.note(c.req.param('id'), input.data.text, input.data.me, c.get('caller')) })
+  })
+  cli.post('/tasks/:id/gate', async (c) => {
+    const input = await body(c, z.strictObject({ me, answer: z.string().min(1).max(200) }))
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    return c.json({ task: await tasks.decide(c.req.param('id'), input.data.answer, input.data.me, c.get('caller')) })
+  })
   cli.post('/tasks', async (c) => {
     const input = await body(c, CliTaskStart)
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    if (input.data.terminal) await terminals.checkTask(input.data, c.get('caller'))
+    if (input.data.ticket && !tickets.snapshot().tickets.some((t) => ticketKey(t) === input.data.ticket))
+      return fail(c, 404, 'not_found', 'The ticket to link does not exist.')
     return c.json({ started: await tasks.start(input.data, c.get('caller')) })
   })
   cli.get('/tasks', async (c) =>
@@ -341,7 +318,7 @@ export function createCliRoutes(
     return c.json({ closed: await terminals.close(c.req.param('id'), input.data.host, c.get('caller')) })
   })
   if (tools) mountToolCliRoutes(cli, tools.service, tools.botOf)
-  mountBrowserCliRoutes(cli as unknown as Hono, browser)
+  mountBrowserCliRoutes(cli as unknown as Hono, browser, approvals)
   mountComputerCliRoutes(cli as unknown as Hono, computer)
   mountVideoCliRoutes(cli as unknown as Hono, video)
   mountSceneCliRoutes(cli as unknown as Hono, scenes)
@@ -364,4 +341,48 @@ export function createCliRoutes(
     return c.json(b, status)
   })
   return cli as unknown as Hono
+}
+
+function mountTickets(cli: Hono<{ Variables: { caller: CliCaller } }>, tickets: TicketsService, teams: TeamsService) {
+  const view = (t: Ticket): CliTicket => ({
+    issue: t.issue,
+    key: ticketKey(t),
+    title: t.title,
+    body: t.body,
+    tag: t.tag,
+    status: t.status,
+    assignee: teams.snapshot().members.find((m) => m.id === t.assigneeId)?.name ?? null,
+    link: t.link,
+    updatedAt: t.updatedAt,
+  })
+  const all = () => tickets.snapshot().tickets.sort((a, b) => a.number - b.number)
+  cli.get('/tickets', (c) => {
+    const status = c.req.query('status')
+    if (status !== undefined && !TICKET_STATUSES.some((s) => s === status))
+      return fail(c, 400, 'bad_request', `Unknown status: ${status}`)
+    return c.json({
+      tickets: all()
+        .filter((t) => !status || t.status === status)
+        .map(view),
+    })
+  })
+  cli.post('/tickets', async (c) => {
+    const input = await body(c, CliTicketCreate)
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    const rows = tickets.create(input.data).tickets
+    const issue = input.data.issue?.toLowerCase()
+    return c.json({ ticket: view(issue ? rows.find((t) => t.issue?.toLowerCase() === issue)! : rows.at(-1)!) })
+  })
+  cli.on(['GET', 'PATCH'], '/tickets/:key', async (c) => {
+    const n = parseTicketKey(c.req.param('key'))
+    if (n === undefined) return fail(c, 400, 'bad_request', 'That is not a ticket key.')
+    const find = () => all().find((t) => t.number === n)
+    const found = find()
+    if (!found) return fail(c, 404, 'not_found', `No such ticket: ${ticketKey({ number: n })}.`)
+    if (c.req.method === 'GET') return c.json({ ticket: view(found) })
+    const patch = await body(c, CliTicketUpdate)
+    if (!patch.success) return fail(c, 400, 'bad_request', why(patch.error))
+    tickets.patch(found.id, patch.data)
+    return c.json({ ticket: view(find()!) })
+  })
 }

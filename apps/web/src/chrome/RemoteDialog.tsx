@@ -1,3 +1,4 @@
+import { layers } from '../theme/layers.js'
 import { useLayoutEffect, useRef } from 'react'
 import { trapTab, useReturnFocus } from '../knowledge/use-focus.js'
 import { useEscape } from '../theme/useEscape.js'
@@ -30,7 +31,7 @@ export function RemoteDialog({ onClose, ...panel }: Props) {
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 40,
+        zIndex: layers.dialog,
         background: 'rgba(0,0,0,.5)',
         padding: 24,
         display: 'flex',

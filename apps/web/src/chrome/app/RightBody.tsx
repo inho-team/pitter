@@ -109,6 +109,7 @@ export function RightBody({ model }: { model: AppModel }) {
           />
         ) : (
           <TicketsPanel
+            store={store}
             tickets={tickets}
             members={members}
             agents={agents}

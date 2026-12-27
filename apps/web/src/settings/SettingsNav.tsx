@@ -1,3 +1,4 @@
+import type { Translate } from '../i18n/tables.js'
 import { usePitterSettings } from './SettingsProvider.js'
 import { mcpCatalog } from '@pitter/orca-client/mcp-catalog'
 import { encodingKeywords } from './diff-encoding.js'
@@ -6,37 +7,12 @@ import { hostPreferenceKeys, type PreferenceKey } from '@pitter/protocol'
 import { visiblePreference, preferenceGroups, type PreferencePage } from './preference-groups.js'
 import { useCoarsePointer } from '../mobile/layout.js'
 import { useEffect, useRef, useState } from 'react'
-import { translator, useI18n } from '../i18n/index.js'
+import { useSearchTranslation } from './use-search-translation.js'
+import { useI18n } from '../i18n/index.js'
 import { SearchIcon } from '../theme/icons.js'
-import './settings.css'
 
 import { pages, groups, type SettingsSection } from './settings-pages.js'
 export type { SettingsSection } from './settings-pages.js'
-function useSettingsSearchShortcut() {
-  const input = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    const search = (e: KeyboardEvent) => {
-      if (
-        e.defaultPrevented ||
-        e.isComposing ||
-        e.shiftKey ||
-        e.altKey ||
-        e.code !== 'KeyF' ||
-        !(navigator.platform.startsWith('Mac') ? e.metaKey : e.ctrlKey)
-      )
-        return
-      if ((e.target as Element)?.closest?.('.binding-key[aria-pressed=true]')) return
-      if (document.querySelectorAll('[aria-modal=true]').length > 1) return
-      e.preventDefault()
-      input.current?.focus()
-      input.current?.select()
-    }
-    window.addEventListener('keydown', search)
-    return () => window.removeEventListener('keydown', search)
-  }, [])
-  return input
-}
-
 export function SettingsNav({
   section,
   onSection,
@@ -49,10 +25,9 @@ export function SettingsNav({
   const touch = useCoarsePointer()
   const { settings } = usePitterSettings()
   const { t, lang } = useI18n()
-  const other = translator(lang === 'ko' ? 'en' : 'ko')
-  const input = useSettingsSearchShortcut()
+  const input = useSearchInput()
   const [query, setQuery] = useState('')
-  const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
+  const other = useSearchTranslation(lang, query)
   const q = fold(query)
   function available(id: SettingsSection, key: string) {
     if (id === 'desktop') {
@@ -87,27 +62,7 @@ export function SettingsNav({
       const label = t(`settings.${key}`)
       if (fold(label).includes(q) || fold(other(`settings.${key}`)).includes(q)) return label
     }
-    return aliasMatch(id, title)
-  }
-  function aliasMatch(id: SettingsSection, title: string) {
-    if (
-      id === 'dictation' &&
-      fold(t('voice.setup') + other('voice.setup') + 'speech voice model 음성 모델').includes(q)
-    )
-      return t('voice.setup')
-    if (id === 'daemons') {
-      for (const key of ['screenSwitch.name', 'daemonLink.start', 'cliDevice.install'] as const) {
-        if (fold(t(key)).includes(q) || fold(other(key)).includes(q)) return t(key)
-      }
-    }
-    if (id === 'mcp' && mcpCatalog.some((entry) => fold(entry.name).includes(q))) return t('settings.mcpCatalog')
-    if (id === 'terminal' && ['d2coding', 'jetbrainsmono'].some((s) => s.includes(q))) return t('settings.terminalFont')
-    if (
-      id === 'history' &&
-      ['claude', 'codex', 'opencode', 'muse', 'stats', 'analytics', '통계', '캐시'].some((s) => s.includes(q))
-    )
-      return title
-    if (id === 'ai' && ['claude', 'codex', 'gemini', 'antigravity'].some((s) => s.includes(q))) return title
+    return aliasMatch(id, title, q, t, other)
   }
   type Entry = { id: SettingsSection; match: string; target?: string }
   function addPreferences(id: SettingsSection, entries: Entry[]) {
@@ -127,9 +82,9 @@ export function SettingsNav({
               other(`settings.${key}`) +
               key +
               (key === 'pinnedWorktreePlacement'
-                ? 'showPinnedWorktreesInGroups 즐겨찾기 고정 목록'
+                ? 'showPinnedWorktreesInGroups' + t('search.pinned') + other('search.pinned')
                 : key === 'diffFileEncoding'
-                  ? encodingKeywords
+                  ? encodingKeywords + t('search.charset') + other('search.charset')
                   : ''),
           )
           if (words.includes(q)) entries.push({ id, match: label, target: key })
@@ -216,6 +171,15 @@ export function SettingsNav({
       }),
     }))
     .filter((g) => g.rows.length)
+  // Enter may arrive before a bilingual search has its first result.
+  const pending = useRef<string | undefined>(undefined)
+  const first = results[0]?.rows[0]
+  useEffect(() => {
+    if (pending.current === query && first && document.activeElement === input.current) {
+      pending.current = undefined
+      pick(first.id, first.target)
+    }
+  })
   function pick(id: SettingsSection, target?: string) {
     setQuery('')
     onSection(id, target)
@@ -231,7 +195,10 @@ export function SettingsNav({
           aria-label={t('settings.search')}
           placeholder={t('settings.search')}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            pending.current = undefined
+            setQuery(e.target.value)
+          }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || e.keyCode === 229) {
               e.stopPropagation()
@@ -241,10 +208,10 @@ export function SettingsNav({
               e.preventDefault()
               setQuery('')
             }
-            const first = results[0]?.rows[0]
-            if (e.key === 'Enter' && q && first) {
+            if (e.key === 'Enter' && q) {
               e.preventDefault()
-              pick(first.id, first.target)
+              if (first) pick(first.id, first.target)
+              else pending.current = query
             }
           }}
         />
@@ -276,4 +243,62 @@ export function SettingsNav({
       </div>
     </>
   )
+}
+
+function useSearchInput() {
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const search = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.shiftKey ||
+        e.altKey ||
+        e.code !== 'KeyF' ||
+        !(navigator.platform.startsWith('Mac') ? e.metaKey : e.ctrlKey)
+      )
+        return
+      if ((e.target as Element)?.closest?.('.binding-key[aria-pressed=true]')) return
+      if (document.querySelectorAll('[aria-modal=true]').length > 1) return
+      e.preventDefault()
+      input.current?.focus()
+      input.current?.select()
+    }
+    window.addEventListener('keydown', search)
+    return () => window.removeEventListener('keydown', search)
+  }, [])
+  return input
+}
+
+const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
+function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate, other: Translate) {
+  if (
+    id === 'dictation' &&
+    fold(t('voice.setup') + other('voice.setup') + t('search.speech') + other('search.speech')).includes(q)
+  )
+    return t('voice.setup')
+  if (id === 'daemons') {
+    for (const key of ['screenSwitch.name', 'daemonLink.start', 'cliDevice.install'] as const) {
+      if (fold(t(key)).includes(q) || fold(other(key)).includes(q)) return t(key)
+    }
+  }
+  if (id === 'mcp' && mcpCatalog.some((entry) => fold(entry.name).includes(q))) return t('settings.mcpCatalog')
+  if (id === 'terminal' && ['d2coding', 'jetbrainsmono'].some((s) => s.includes(q))) return t('settings.terminalFont')
+  if (
+    id === 'history' &&
+    [
+      'claude',
+      'codex',
+      'opencode',
+      'muse',
+      'stats',
+      'analytics',
+      t('search.stats'),
+      other('search.stats'),
+      t('search.cache'),
+      other('search.cache'),
+    ].some((s) => s.includes(q))
+  )
+    return title
+  if (id === 'ai' && ['claude', 'codex', 'gemini', 'antigravity'].some((s) => s.includes(q))) return title
 }

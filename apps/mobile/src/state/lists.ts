@@ -14,6 +14,7 @@ export type HostTree = { repos: TreeRepo[]; error?: true }
 
 /** The current state as reported by the server. Lists not received yet are absent. */
 export type Lists = {
+  approvals?: import('@pitter/protocol').ApprovalRequest[]
   hosts?: HostSummary[]
   teams?: TeamsSnapshot
   tickets?: Ticket[]
@@ -44,6 +45,9 @@ export function applyMessage(l: Lists, m: ServerMessage): Lists {
     if (!ok) throw new BadMessage(m.type)
   }
   switch (m.type) {
+    case 'approvals.changed':
+      need(Array.isArray(m.requests))
+      return { ...l, approvals: m.requests }
     case 'hosts.changed': {
       need(Array.isArray(m.hosts))
       // Sessions of a disconnected computer are removed because their current state is unknown. Its repository list stays while the computer is still there.

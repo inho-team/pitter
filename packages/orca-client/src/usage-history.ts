@@ -33,7 +33,7 @@ const text = z.string().transform(
       ?.slice(0, 200) ?? '—',
 )
 
-function snapshot(provider: HistoryProvider) {
+function snapshot(provider: HistoryProvider, onSession?: (id: string) => void) {
   const claude = provider === 'claude'
   const base = z.object({ inputTokens: count, outputTokens: count })
   const tokens = claude
@@ -97,26 +97,34 @@ function snapshot(provider: HistoryProvider) {
     recentSessions: z.array(
       active
         .extend({
+          sessionId: z.string().optional(),
           projectLabel: text,
           branch: text.nullish(),
           model: text.nullable(),
           lastActiveAt: z.string(),
           durationMinutes: count,
         })
-        .transform((r) => ({
-          ...normalize(r),
-          project: r.projectLabel,
-          branch: r.branch ?? null,
-          model: r.model,
-          at: r.lastActiveAt,
-          minutes: r.durationMinutes,
-          actions: actions(r),
-        })),
+        .transform((r) => {
+          onSession?.(r.sessionId ?? '')
+          return {
+            ...normalize(r),
+            project: r.projectLabel,
+            branch: r.branch ?? null,
+            model: r.model,
+            at: r.lastActiveAt,
+            minutes: r.durationMinutes,
+            actions: actions(r),
+          }
+        }),
     ),
   })
 }
 
-export async function usageHistory(conn: OrcaConnection, q: HistoryQuery): Promise<HistoryResult> {
+export async function usageHistory(
+  conn: OrcaConnection,
+  q: HistoryQuery,
+  onSession?: (id: string) => void,
+): Promise<HistoryResult> {
   if (q.op === 'stats') {
     const result = stats.safeParse(await callOrca(conn, 'stats.summary', undefined, z.unknown()))
     return { stats: result.success ? result.data : null }
@@ -145,7 +153,7 @@ export async function usageHistory(conn: OrcaConnection, q: HistoryQuery): Promi
     modelBreakdown: models,
     projectBreakdown: projects,
     recentSessions: recent,
-  } = snapshot(q.provider).parse(raw)
+  } = snapshot(q.provider, onSession).parse(raw)
   if (summary.range !== q.range || summary.scope !== q.scope)
     throw new Error('The response does not match the requested usage range.')
   return { report: { ...report, snapshot: { summary, daily, models, projects, recent: recent.slice(0, 10) } } }

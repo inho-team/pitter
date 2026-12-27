@@ -1,3 +1,4 @@
+import { EmptyState } from '../chrome/EmptyState.js'
 import type { FileEntry, GitChange } from '@pitter/protocol'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { PitterClient } from '../api/client.js'
@@ -162,7 +163,7 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
         {t('panel.readError')}
       </div>
     )
-  if (!loaded) return <div style={{ padding: 24, fontSize: 12, color: 'var(--muted)' }}>{t('git.loading')}</div>
+  if (!loaded) return <EmptyState loading>{t('git.loading')}</EmptyState>
 
   const toggle = (path: string) => {
     const next = new Set(open)
