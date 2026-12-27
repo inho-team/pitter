@@ -368,6 +368,8 @@ export interface HostRuntime {
   readonly viewAs: (p: Page, id: Act<'view'>['id']) => void
   readonly areaIn: (w: BrowserWindow | undefined, bounds: unknown) => Rect | null | undefined
   readonly putPage: (p: Page, w: BrowserWindow, at: Rect) => void
+  readonly canSleepAgent: (id: string) => Promise<boolean>
+  readonly memoryCritical: () => boolean
   readonly sleep: (p: Page) => void
   readonly tick: (minutes?: number) => Promise<void>
   readonly go: (p: Page, url: string) => void

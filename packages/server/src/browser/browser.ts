@@ -410,15 +410,13 @@ export class BrowserService extends BrowserSettings {
     if (!page.sleeping) this.host().close(pageId)
   }
 
-  /** Unloads the pages of an idle space and keeps only addresses and titles. */
-  sleepSpace(spaceId: string): void {
+  sleepPage(spaceId: string, id: string): void {
     const space = this.agentSpace(spaceId)
-    for (const [id, page] of space.pages) {
-      if (page.sleeping) continue
-      const { error: _, view: _v, prompt: _p, passkey: _k, audible: _a, ...rest } = page
-      space.pages.set(id, { ...rest, loading: false, canGoBack: false, canGoForward: false, sleeping: true })
-      this.host().close(id)
-    }
+    const page = space.pages.get(id)
+    if (!page || page.sleeping || space.control !== 'agent') return
+    const { error: _, view: _v, prompt: _p, passkey: _k, audible: _a, ...rest } = page
+    space.pages.set(id, { ...rest, loading: false, canGoBack: false, canGoForward: false, sleeping: true })
+    this.host().close(id)
     this.changed(space)
   }
 

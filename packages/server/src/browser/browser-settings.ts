@@ -319,6 +319,10 @@ export abstract class BrowserSettings extends EventEmitter {
     return this.host().shot(pageId, rect)
   }
 
+  get agentHost(): Pick<BrowserHost, 'canSleepAgent' | 'memoryCritical' | 'throttleAgent'> | undefined {
+    return this.opts.host
+  }
+
   protected host(): BrowserHost {
     if (!this.opts.host)
       throw new BrowserError('browser_unavailable', 'The browser is not available in this environment.')

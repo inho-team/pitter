@@ -115,7 +115,7 @@ test('unloads tabs not viewed for long, restores their history, and keeps tabs w
   await app.evaluate(({ webContents }) => {
     for (const w of webContents.getAllWebContents()) w.isBeingCaptured = () => false
   })
-  await tick(239)
+  await tick(59)
   expect((await page(id))?.sleeping).toBeUndefined()
   await tick(1)
   expect(await page(id)).toMatchObject({ sleeping: true, title: 'Tools' })
