@@ -261,6 +261,12 @@ export class ChannelService {
     const lease = this.stopped ? undefined : await this.acquire(run, !!home)
     return { session, home, lease }
   }
+  private finishLease(run: ChannelRun, lease: WorktreeLease | undefined, settled: boolean) {
+    // A missing receipt does not prove that the agent stopped editing.
+    if (lease && !settled && run.state === 'unknown' && run.ref && run.sessionId && this.o.detached)
+      this.o.detached(lease, { ...run.ref, sessionId: run.sessionId })
+    else lease?.release()
+  }
   private async work(run: ChannelRun, resume: boolean) {
     const s = this.data
     const msg = s.messages.find((m) => m.id === run.messageId)!
@@ -269,6 +275,7 @@ export class ChannelService {
     const { deps } = this.o
     let lease: WorktreeLease | undefined
     let sent = resume
+    let settled = false
     try {
       const { m, room, profile, effort } = this.participant(run, msg)
       if (canRoute(run, msg, resume) && (await this.flows.route(run, msg, m, effort))) return
@@ -301,7 +308,9 @@ export class ChannelService {
       }
       const at = this.resumedSession(run, ref, session)
       if (!run.phase) {
-        const said = await this.turn(run, at, run.id, marker)
+        const said = await this.turn(run, at, run.id, marker, false, () => {
+          settled = true
+        })
         if (!said) return
         this.publish(run, msg, m, withNotice(session, said.answer, true), said.shortened)
       }
@@ -312,7 +321,7 @@ export class ChannelService {
     } catch (error) {
       this.workFailed(run, sent, error)
     } finally {
-      lease?.release()
+      this.finishLease(run, lease, settled)
       if (!this.stopped) {
         this.save()
         queueMicrotask(() => this.pump())
@@ -357,6 +366,7 @@ export class ChannelService {
     requestId: string,
     marker: string,
     news = false,
+    settled?: () => void,
   ) {
     const { deps } = this.o
     const conn = this.o.hosts.connection(at.hostId)
@@ -368,6 +378,7 @@ export class ChannelService {
         this.show(run, result.blockedOn ? 'waiting' : 'running')
         continue
       }
+      if (result.status === 'done' || result.status === 'refused') settled?.()
       // A report can be merged into one turn with other queued messages.
       if (result.status !== 'done' || (result.shared && !news)) throw new Error()
       if (result.outcome !== 'success') throw new ChannelError('The run was canceled or failed. Check the run history.')

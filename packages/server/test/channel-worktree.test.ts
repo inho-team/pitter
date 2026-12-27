@@ -87,20 +87,29 @@ test.each(['missing', 'stale'] as const)(
   },
 )
 
-test('canceling a chat workflow keeps the ticket queued until the agent stops', async () => {
-  const gate = Promise.withResolvers<void>()
-  onTestFinished(() => gate.resolve())
-  const f = await fixture('linked', gate.promise)
-  const agent = { ...f.ref, sessionId: f.opened[0]!, agent: 'claude', title: 'Editing', updatedAt: 1 }
-  const sink = f.fake.statusSubs.at(-1)!.sink
-  sink.onSnapshot([{ ...agent, status: 'working' }])
-  await f.api('runs/' + f.run + '/cancel', {})
-  gate.resolve()
-  const ticket = (await f.api<TicketsSnapshot>('tickets', { title: 'Next', workspace: f.ref, assigneeId: f.member.id }))
-    .tickets[0]!
-  await f.api('tickets/' + ticket.id + '/start', {})
-  const current = async () => (await f.api<TicketsSnapshot>('tickets')).tickets[0]!
-  expect((await current()).dispatch).toBe('waiting')
-  sink.onStatus({ ...agent, status: 'idle', updatedAt: 2 })
-  await vi.waitFor(async () => expect((await current()).session).toMatchObject(f.ref))
-})
+test.each(['cancel', 'receipt failure'])(
+  'chat workflow %s keeps the ticket queued until the agent stops',
+  async (mode) => {
+    const gate = Promise.withResolvers<void>()
+    onTestFinished(() => gate.resolve())
+    const f = await fixture('linked', gate.promise)
+    const agent = { ...f.ref, sessionId: f.opened[0]!, agent: 'claude', title: 'Editing', updatedAt: 1 }
+    const sink = f.fake.statusSubs.at(-1)!.sink
+    sink.onSnapshot([{ ...agent, status: 'working' }])
+    if (mode === 'cancel') {
+      await f.api('runs/' + f.run + '/cancel', {})
+      gate.resolve()
+    } else {
+      gate.reject(new Error('Lost receipt'))
+      await vi.waitFor(async () => expect((await f.channels()).runs[0]?.state).toBe('failed'))
+    }
+    const ticket = (
+      await f.api<TicketsSnapshot>('tickets', { title: 'Next', workspace: f.ref, assigneeId: f.member.id })
+    ).tickets[0]!
+    await f.api('tickets/' + ticket.id + '/start', {})
+    const current = async () => (await f.api<TicketsSnapshot>('tickets')).tickets[0]!
+    expect((await current()).dispatch).toBe('waiting')
+    sink.onStatus({ ...agent, status: 'idle', updatedAt: 2 })
+    await vi.waitFor(async () => expect((await current()).session).toMatchObject(f.ref))
+  },
+)

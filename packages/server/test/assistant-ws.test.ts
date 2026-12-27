@@ -40,6 +40,8 @@ test('the assistant rejects permission escalation and recalls only relevant fact
 test('DM commands reach the next main turn and approved summaries reach related DMs only', async () => {
   const prompts: string[] = []
   const t = await startTestServer({
+    // Both messages use the same worktree. An unconfirmed turn keeps its lease.
+    waitForAgent: async () => ({ status: 'done', outcome: 'success', shared: false }),
     sendToAgent: async (_c, a) => {
       prompts.push(a.text)
       return { sessionId: a.id, delivery: 'submitted' }
@@ -79,6 +81,7 @@ test('DM commands reach the next main turn and approved summaries reach related 
     await post('assistant/new', { summary: { hostId, sessionId, text: 'Orchid next step' } })
     await dm('Orchid?')
     await dm('Unrelated?')
+    expect(prompts).toHaveLength(2)
     expect(prompts[0]).toContain('Orchid next step')
     expect(prompts[1]).not.toContain('Orchid next step')
   } finally {
