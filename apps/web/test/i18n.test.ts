@@ -13,3 +13,10 @@ test('Korean when the OS language is ko-KR, otherwise English', () => {
   expect(pickDefaultLanguage('en-US')).toBe('en')
   expect(pickDefaultLanguage('ja-JP')).toBe('en')
 })
+
+test('Korean product terms stay consistent across mobile, workflow and sidebar labels', () => {
+  expect(ko['mobile.teams']).toBe('봇')
+  expect(ko['wf.agent']).toBe('봇')
+  expect(ko['git.noWorktree']).toContain('스페이스')
+  expect(Object.values(ko).filter((text) => /\b(?:Bots?|Spaces)\b/.test(text))).toEqual([])
+})

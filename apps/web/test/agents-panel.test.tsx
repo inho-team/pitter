@@ -169,13 +169,14 @@ test('teams list members with status from their sessions, other sessions stay ou
           h1: [
             summary({ sessionId: 's1', status: 'attention', lastMessage: 'Allow pnpm test?' }),
             summary({ sessionId: 's2', status: 'working', title: 'Loose session' }),
+            summary({ sessionId: 's3', status: 'unknown' }),
           ],
         }}
         teams={[team()]}
         members={[
           mem('m1', '서하', { session: { hostId: 'h1', worktreeId: 'w', sessionId: 's1' } }),
           mem('m2', '태오', { engine: 'codex', session: { hostId: 'h1', worktreeId: 'w', sessionId: 'gone' } }),
-          mem('m3', '하린'),
+          mem('m3', '하린', { session: { hostId: 'h1', worktreeId: 'w', sessionId: 's3' } }),
         ]}
         onMember={(id) => opened.push(id)}
         onEditMember={(id) => edited.push(id)}
@@ -192,10 +193,16 @@ test('teams list members with status from their sessions, other sessions stay ou
   expect(flows).toEqual([`team:${team().id}`, 'member:m1'])
   expect(within(release).getByText('3')).toBeTruthy()
   const seoha = within(release).getByRole('button', { name: /^서하/ })
+  expect(within(seoha).getByText('서하')).toBeTruthy()
+  expect(seoha.textContent).toContain('서하 - Release manager')
   expect(seoha.textContent).toContain('Needs you')
-  expect(within(seoha).getByText('Allow pnpm test?').style.color).toBe('var(--redtext)')
+  expect(within(seoha).getByText('Allow pnpm test?').style.color).toBe('var(--bot-warning, var(--redtext))')
   expect(within(seoha).getByText('서').getAttribute('style')).toContain('rgb(208, 105, 74)')
   expect(within(release).getByRole('button', { name: /^태오/ }).textContent).toContain('Idle')
+  const unknown = within(release).getByText('Checking status')
+  const idle = within(release).getByText('Idle')
+  expect(unknown.style.color).toBe(idle.style.color)
+  expect(unknown.style.background).toBe(idle.style.background)
   expect(within(release).getByText('★')).toBeTruthy()
   // Bot 목록에는 모델을 보이지 않는다.
   expect(release.querySelector('[data-engine]')).toBeNull()

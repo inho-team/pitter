@@ -34,12 +34,12 @@ function Cover() {
   )
 }
 
-async function rig(width = 820) {
+async function rig(width = 820, lang: 'ko' | 'en' = 'en') {
   setWidth(width)
   const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
   const store = createPitterStore(fake.client)
   render(
-    <I18nProvider lang="en">
+    <I18nProvider lang={lang}>
       <App store={store} version="0" renderTab={() => null} />
       <Cover />
     </I18nProvider>,
@@ -189,4 +189,17 @@ test('a confirmation (alertdialog) detaches the page even without overlapping', 
     </>,
   )
   await vi.waitFor(() => expect(screen.getByTestId('cover').textContent).toBe('true'))
+})
+
+test.each([
+  ['ko', '오른쪽 패널 열기', ['파일', 'Git', 'PR 검사'], '스페이스에서 워크트리를 고르면 변경 사항이 보여요.'],
+  ['en', 'Open right panel', ['Files', 'Git', 'Checks'], 'Pick a worktree in Spaces to see its changes.'],
+] as const)('shows the worktree hint only in the panel body in %s', async (lang, open, tabs, hint) => {
+  await rig(820, lang)
+  fireEvent.click(screen.getByRole('button', { name: open }))
+  for (const name of tabs) {
+    fireEvent.click(screen.getByRole('tab', { name }))
+    expect(await screen.findByText(hint)).toBeTruthy()
+    expect(screen.getByText(name, { selector: 'strong' })).toBeTruthy()
+  }
 })

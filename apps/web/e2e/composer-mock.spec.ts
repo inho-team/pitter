@@ -7,7 +7,7 @@ test.use({
 })
 test('drops a file, changes permissions and inserts words heard by the microphone', async ({ page }) => {
   await page.goto('/?mock=1&lang=ko')
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: '봇', exact: true }).click()
   await page.locator('[data-member="m1"] button').first().click()
   const composer = page.locator('[data-composer]')
   const drop = await page.evaluateHandle(() => {
@@ -39,7 +39,7 @@ test('drops a file, changes permissions and inserts words heard by the microphon
 test('follow-up suggestions are inserted only after being chosen and are not sent', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/?mock=1&lang=ko&chat=suggestions')
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: '봇', exact: true }).click()
   await page.locator('[data-member="m1"] button').first().click()
   const box = page.locator('[data-composer] textarea')
   const suggestion = page.locator('[data-prompt-suggestion]')

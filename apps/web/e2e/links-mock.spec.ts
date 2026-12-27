@@ -20,7 +20,7 @@ test('opens a link on the right and leaves only the browser', async ({ page }) =
     }),
   )
   await page.goto('/?mock=1&lang=ko&chat=markdown')
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: '봇', exact: true }).click()
   await page.locator('[data-member="m1"] button').first().click()
   const link = page.locator('.md a[href="https://example.com/report"]').first()
   await link.click()
@@ -33,7 +33,7 @@ test('opens a link on the right and leaves only the browser', async ({ page }) =
 })
 test('on the web, closes the chat link menu and opens directly with the modifier key', async ({ page }) => {
   await page.goto('/?mock=1&lang=ko&chat=markdown')
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: '봇', exact: true }).click()
   await page.locator('[data-member="m1"] button').first().click()
   const link = page.locator('.md a[href="https://example.com/report"]').first()
   await link.press('Enter')
@@ -95,7 +95,7 @@ test('the chat link preview makes no request on a brief hover or when turned off
     }),
   )
   await page.goto('/?mock=1&lang=ko&chat=markdown')
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: '봇', exact: true }).click()
   await page.locator('[data-member="m1"] button').first().click()
   const link = page.locator('.md a[href="https://example.com/report"]').first()
   const card = page.getByRole('tooltip')

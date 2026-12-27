@@ -67,6 +67,9 @@
 /* 왼쪽 옆줄은 스킨의 옆줄 색을 쓴다. */
 .ch-mode [data-region='left'] {
   --panel: var(--ch-side);
+  --bot-tag-bg: var(--brand-selected);
+  --bot-tag-ink: var(--brand-on);
+  --bot-warning: var(--brand-ink);
   --accent: var(--ch-ink);
   --text: var(--ch-ink);
   --text2: var(--ch-ink);

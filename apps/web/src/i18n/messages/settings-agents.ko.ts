@@ -205,7 +205,7 @@ export const settingsAgents = {
   'settings.hostOffline': '끊김',
   'settings.connectRemote': '+ 원격 컴퓨터 연결',
   'settings.pairingQr': '페어링 QR 보기',
-  'settings.notify.needsYou': 'Bot이 나를 찾으면 폰에 알림',
+  'settings.notify.needsYou': '봇이 나를 찾으면 폰에 알림',
   'settings.notify.workDone': '일이 끝나면 알림',
   'settings.notify.inbox': '받은함 승인(위키 묶음 · 봇 메모리 · 오케스트레이션 결정)',
   'settings.notify.pushPr': '푸시 · PR 알림',

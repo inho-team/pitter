@@ -59,7 +59,7 @@ export function registerAgentLayoutTests() {
 
   test('wide tables and code scroll inside, and the chat does not shift sideways', async ({ page }) => {
     await page.goto('/?mock=1&lang=ko&chat=markdown')
-    await page.getByRole('button', { name: 'Bots', exact: true }).click()
+    await page.getByRole('button', { name: '봇', exact: true }).click()
     await page.locator('[data-member="m1"] button').first().click()
     await expect(page.locator('.md strong')).toHaveText('서울(본사)')
     const size = (sel: string) =>
@@ -93,7 +93,7 @@ export function registerAgentLayoutTests() {
     page,
   }) => {
     await page.goto('/?mock=1&lang=ko&chat=work')
-    await page.getByRole('button', { name: 'Bots', exact: true }).click()
+    await page.getByRole('button', { name: '봇', exact: true }).click()
     await page.locator('[data-member="m1"] button').first().click()
     const run = page.locator('[data-item="tool-run"]')
     await expect(run).toHaveCount(1)

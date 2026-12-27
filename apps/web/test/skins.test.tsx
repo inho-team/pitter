@@ -27,6 +27,9 @@ test('skins.css는 스킨 표에서 만든 그대로다', () => {
 })
 
 test('스킨 6개의 두 테마에서 글자는 4.5:1, 상태 점은 3:1을 넘는다', () => {
+  const channels = readFileSync(join(web, 'src/chrome/channels.css'), 'utf8')
+  const sidebar = channels.split(".ch-mode [data-region='left'] {")[1]!.split('}')[0]!
+  const alias = (name: string, fallback: string) => sidebar.split(name + ': var(')[1]?.split(')')[0] ?? fallback
   const short: string[] = []
   const check = (where: string, colors: Record<string, string>, inks: string[], grounds: string[], least: number) => {
     for (const ink of inks)
@@ -52,9 +55,22 @@ test('스킨 6개의 두 테마에서 글자는 4.5:1, 상태 점은 3:1을 넘�
       at(['--skin-accent-on'], ['--skin-accent-fill'])
       at(['--brand-on'], ['--brand-bar', '--brand-selected'])
       at(['--brand-ink', '--brand-muted'], ['--brand-side'])
+      at([alias('--bot-tag-ink', '--brand-muted')], [alias('--bot-tag-bg', '--taggray')])
+      at([alias('--bot-warning', '--redtext')], ['--brand-side'])
+      at(['--redtext'], ['--redbg'])
       if (theme === 'dark') at(['--need', '--hash'], [...grounds, '--active'], 3)
     }
   expect(short).toEqual([])
+})
+
+test('레일의 확인 필요 배지 글자 대비가 4.5:1 이상이다', () => {
+  const badge = tokens.split('.rail-badge {')[1]!.split('}')[0]!
+  const color = (property: string) =>
+    badge
+      .split(property + ': ')[1]!
+      .split(';')[0]!
+      .replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3')
+  expect(contrastOf(color('color'), color('background'))).toBeGreaterThanOrEqual(4.5)
 })
 
 test('마지막으로 본 스킨과 테마로 켜고 깨진 값이면 기본값으로 켠다', () => {

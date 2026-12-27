@@ -41,13 +41,15 @@ export const STATUS_BADGE: Record<AgentStatus, { bg: string; fg: string }> = {
   unknown: { bg: 'var(--taggray)', fg: 'var(--muted)' },
 }
 
+const neutralBadge = { bg: 'var(--bot-tag-bg, var(--taggray))', fg: 'var(--bot-tag-ink, var(--text4))' }
+
 /** 팀원 상태 배지 색(4.0.3절). */
 export const MEMBER_BADGE: Record<MemberStatus, { bg: string; fg: string }> = {
-  unknown: { bg: 'var(--taggray)', fg: 'var(--muted)' },
+  unknown: neutralBadge,
   need: { bg: 'var(--redbg)', fg: 'var(--redtext)' },
   work: { bg: 'var(--tagamber)', fg: 'var(--hash)' },
   done: { bg: 'var(--tagblue)', fg: 'var(--blue)' },
-  idle: { bg: 'var(--taggray)', fg: 'var(--text4)' },
+  idle: neutralBadge,
 }
 
 /** 팀원 한 줄: 세션 마지막 말 → 세션 제목 → 역할. 세션이 없으면 시작 전. */
@@ -185,7 +187,7 @@ export function AgentsPanel({
               </button>
             </div>
             {!isFolded && (
-              <div style={{ marginLeft: 22, paddingLeft: 4, borderLeft: '1px solid var(--line2)' }}>
+              <div style={memberList}>
                 {list.map((m) => (
                   <MemberRow
                     key={m.id}
@@ -212,7 +214,7 @@ export function AgentsPanel({
             count={noTeam.length}
           />
           {!(folded['\u0000noTeam'] ?? false) && (
-            <div style={{ marginLeft: 22, paddingLeft: 4, borderLeft: '1px solid var(--line2)' }}>
+            <div style={memberList}>
               {noTeam.map((m) => (
                 <MemberRow
                   key={m.id}
@@ -296,6 +298,12 @@ function FoldButton(p: { folded: boolean; onClick(): void; label: string; count:
   )
 }
 
+const memberList: CSSProperties = {
+  marginLeft: 'clamp(0px, 100% - 220px, 22px)',
+  paddingLeft: 4,
+  borderLeft: '1px solid var(--line2)',
+}
+
 function MemberRow(p: {
   m: Member
   lead: boolean
@@ -307,6 +315,7 @@ function MemberRow(p: {
 }) {
   const { t } = useI18n()
   const { m } = p
+  const label = memberLabel(m)
   const session = memberSession(m, p.agents)
   const status = memberStatus(m, p.agents)
   const badge = MEMBER_BADGE[status]
@@ -326,10 +335,11 @@ function MemberRow(p: {
       >
         <Avatar m={m} size={30} font={13} />
         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
-          {/* 260 폭에서 배지·표식이 옆 버튼을 덮지 않게 이름이 먼저 줄어든다. */}
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, overflow: 'hidden' }}>
+          <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '3px 6px' }}>
             <span
+              title={label}
               style={{
+                flex: '1 1 4em',
                 fontSize: 'var(--app-size, 13px)',
                 fontWeight: 600,
                 color: 'var(--text)',
@@ -339,7 +349,8 @@ function MemberRow(p: {
                 textOverflow: 'ellipsis',
               }}
             >
-              {memberLabel(m)}
+              <span>{m.name}</span>
+              {label.slice(m.name.length)}
             </span>
             {p.lead && (
               <span title={t('team.lead')} style={{ flex: 'none', fontSize: 11, color: 'var(--accent)' }}>
@@ -352,6 +363,7 @@ function MemberRow(p: {
               style={{
                 marginLeft: 'auto',
                 flex: 'none',
+                maxWidth: '100%',
                 padding: '1px 6px',
                 borderRadius: 4,
                 fontSize: 10.5,
@@ -367,7 +379,7 @@ function MemberRow(p: {
           <span
             style={{
               fontSize: 'calc(var(--app-size, 13px) - 1px)',
-              color: status === 'need' ? 'var(--redtext)' : 'var(--text4)',
+              color: status === 'need' ? 'var(--bot-warning, var(--redtext))' : 'var(--text4)',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',

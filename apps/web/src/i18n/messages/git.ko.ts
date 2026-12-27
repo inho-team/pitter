@@ -1,5 +1,5 @@
 export const git = {
-  'git.noWorktree': 'Spaces에서 워크트리를 고르면 변경 사항이 보여요.',
+  'git.noWorktree': '스페이스에서 워크트리를 고르면 변경 사항이 보여요.',
   'git.loading': 'git 상태를 읽는 중…',
   'git.checkoutBranch': '브랜치 체크아웃',
   'git.newBranch': '+ 새 브랜치',
