@@ -205,7 +205,13 @@ test('cancel route stops every isolated channel session using conversationStop',
       scope: 'member',
       ownerId: members[0]!.id,
     })
-    const { runs } = await call<{ runs: DagRun[] }>('workflows/' + workflows[0]!.id + '/dag', { brief: 'Test' })
+    const { tickets } = await call<{ tickets: { id: string }[] }>('tickets', { title: 'DAG' })
+    const { runs } = await call<{ runs: DagRun[] }>('workflows/' + workflows[0]!.id + '/dag', {
+      brief: 'Test',
+      ticket: 'PIT-1',
+    })
+    expect(runs[0]?.ticketId).toBe(tickets[0]?.id)
+    expect((await call<{ tickets: { status: string }[] }>('tickets')).tickets[0]?.status).toBe('progress')
     const path = 'runs/' + runs[0]!.id
     await vi.waitFor(async () => expect((await call<{ runs: DagRun[] }>('workflows')).runs[0]?.phase).toBe('draft'))
     await call(path + '/dag', {
@@ -217,6 +223,8 @@ test('cancel route stops every isolated channel session using conversationStop',
     await vi.waitFor(() => expect(opened).toHaveLength(4))
     const result = await call<{ runs: DagRun[] }>(path + '/cancel', {})
     expect(result.runs[0]?.status).toBe('canceled')
+    const after = await call<{ tickets: { status: string; comments: { body: string }[] }[] }>('tickets')
+    expect(after.tickets[0]).toMatchObject({ status: 'progress', comments: [{ body: 'Work was canceled.' }] })
     expect(stopped.sort()).toEqual(opened.sort())
   } finally {
     hold.resolve()

@@ -122,6 +122,17 @@ export class TaskStore {
   }
 }
 
+/** Publish transitions only after the underlying task and its workspace reservation are updated. */
+export class TicketTaskStore extends TaskStore {
+  onTicketState?: (task: SavedTask) => void
+
+  override save(task: SavedTask) {
+    const previous = this.get(task.id)?.state
+    super.save(task)
+    if (task.ticket && previous !== task.state) this.onTicketState?.(task)
+  }
+}
+
 export const taskView = (t: SavedTask, host: string, now: CliTask['now']): CliTask => ({
   ...(t.delegationMax ? { delegationMax: t.delegationMax, depth: t.depth } : {}),
   ...(t.terminal ? { terminal: t.terminal.handle } : {}),

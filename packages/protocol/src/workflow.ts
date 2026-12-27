@@ -236,6 +236,7 @@ export function workflowTemplate(
       name: 'Personal routine',
       nodes: [
         node('a1', 'trigger.ticket', 24, 60, 'When assigned a ticket', `When assigned to ${name(0)}`, {
+          autoTransition: true,
           event: 'assigned',
           memberId: me,
         }),
@@ -257,8 +258,10 @@ export function workflowTemplate(
           who: reviewer,
           instructions: 'Review the latest changes for {{ticket.key}} and leave fixes as comments.',
         }),
-        node('a8', 'action.status', 604, 360, 'Ticket Done', 'Move the ticket to Done', { status: 'done' }),
-        node('a9', 'action.notify', 604, 510, 'Report', 'Summary to phone', { text: '{{ticket.key}} is done' }),
+        node('a8', 'action.status', 604, 360, 'Ticket review', 'Move the ticket to Review', { status: 'review' }),
+        node('a9', 'action.notify', 604, 510, 'Report', 'Summary to phone', {
+          text: '{{ticket.key}} is ready for review',
+        }),
       ],
       edges: [
         edge('a1', 'a2'),
@@ -282,6 +285,7 @@ export function workflowTemplate(
       name: 'Ticket review',
       nodes: [
         node('n1', 'trigger.ticket', 24, 60, 'Ticket status changed', 'Moved to In progress', {
+          autoTransition: true,
           event: 'status',
           status: 'progress',
         }),
@@ -301,6 +305,7 @@ export function workflowTemplate(
     name: 'Release pipeline',
     nodes: [
       node('n1', 'trigger.ticket', 24, 60, 'Ticket status changed', 'Label release · moved to In progress', {
+        autoTransition: true,
         event: 'status',
         status: 'progress',
         tag: 'release',

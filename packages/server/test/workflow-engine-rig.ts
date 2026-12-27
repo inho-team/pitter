@@ -73,6 +73,7 @@ function rig(
     members?: Member[]
     work?: ConstructorParameters<typeof WorkflowEngine>[0]['work']
     allowance?: ConstructorParameters<typeof WorkflowEngine>[0]['allowance']
+    comment?: (id: string, body: string, author: string) => unknown
     video?: VideoPort
   } = {},
 ) {
@@ -117,6 +118,7 @@ function rig(
     approvals,
     workflows,
     tickets: {
+      ...(opts.comment ? { comment: opts.comment } : {}),
       find: (id) => tickets.get(id),
       patch: (id, p, by) => {
         patches.push([id, p, by])

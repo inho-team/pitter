@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import {
   TicketComments,
+  parseTicketKey,
   matchesTicket,
   type TicketFilter,
   type Ticket,
@@ -108,12 +109,16 @@ export class TicketsService extends EventEmitter {
     this.changed()
   }
 
+  findKey(key: string) {
+    const number = parseTicketKey(key)
+    return this.tickets.find((t) => t.number === number)
+  }
   find(id: string): Ticket | undefined {
     return this.tickets.find((x) => x.id === id)
   }
 
   /** by: id of the workflow run that made this change (so it does not trigger itself). */
-  patch(id: string, p: TicketPatch, by?: string): TicketsSnapshot {
+  patch(id: string, p: TicketPatch, by?: string, automatic = false): TicketsSnapshot {
     const t = this.ticket(id)
     this.checkAssignee(p.assigneeId)
     // When only the column changes with no order, put it at the bottom of the new column (do not carry over the order from the old one).
@@ -125,7 +130,7 @@ export class TicketsService extends EventEmitter {
     this.replace(next)
     this.changed()
     const tag = by ? { by } : {}
-    if (next.status !== t.status) this.emit('ticketEvent', { kind: 'status', ticket: next, ...tag })
+    if (!automatic && next.status !== t.status) this.emit('ticketEvent', { kind: 'status', ticket: next, ...tag })
     if (next.assigneeId && next.assigneeId !== t.assigneeId)
       this.emit('ticketEvent', { kind: 'assigned', ticket: next, ...tag })
     return this.snapshot()

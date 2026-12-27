@@ -1,3 +1,4 @@
+import { ticketProgress } from '../ticket-progress.js'
 import { type Ticket, type Workflow, type WorkflowNode, type WorkflowRun } from '@pitter/protocol'
 import { Followups } from '../workflow-followups.js'
 import { type EngineOptions, type Live, BRANCHING } from './types.js'
@@ -55,9 +56,11 @@ export abstract class RunState {
       traversals: [],
       chats: new Map(),
     }
+    l.autoTransition = !!ticketId && trig.config.autoTransition !== false
     this.lives.set(run.id, l)
     this.chains.set(run.id, chain)
     if (this.chains.size > 500) this.chains.delete(this.chains.keys().next().value!)
+    if (l.autoTransition) ticketProgress(this.o, ticketId, run.id, 'start')
     if (entry) {
       l.run.steps[trig.id] = 'done'
       this.enter(l, entry)
@@ -220,6 +223,7 @@ export abstract class RunState {
     this.lives.delete(l.run.id)
     l.run = ended(l.run, status, this.o.now())
     this.save(l)
+    if (l.autoTransition) ticketProgress(this.o, l.run.ticketId, l.run.id, status)
     this.pump()
   }
 
