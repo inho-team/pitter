@@ -107,7 +107,14 @@ export class WorkflowEngine extends WorkflowSteps {
         this.o.workflows.putRun({ ...ended(r, 'failed', this.o.now()), error: 'Stopped because the server restarted' })
   }
 
-  onTicket(ev: TicketEvent): void {
+  matchesProgress(ticket: Ticket) {
+    const ev: TicketEvent = { kind: 'status', ticket: { ...ticket, status: 'progress' } }
+    return this.o.workflows
+      .list()
+      .some((w) => w.on && w.nodes.some((n) => n.kind === 'trigger.ticket' && this.matches(w, n, ev)))
+  }
+  onTicket(ev: TicketEvent): string | undefined {
+    let started: string | undefined
     const by = ev.by ? this.workflowOfRun(ev.by) : undefined
     // Count the chain length so workflows do not trigger each other forever through ticket states.
     const chain = ev.by ? (this.chains.get(ev.by) ?? 0) + 1 : 0
@@ -118,8 +125,9 @@ export class WorkflowEngine extends WorkflowSteps {
     for (const wf of this.o.workflows.list()) {
       if (!wf.on || wf.id === by) continue
       const trig = wf.nodes.find((n) => n.kind === 'trigger.ticket' && this.matches(wf, n, ev))
-      if (trig) this.begin(wf, trig, ev.ticket.id, `${ticketKey(ev.ticket)} · ${ev.kind}`, chain)
+      if (trig) started = this.begin(wf, trig, ev.ticket.id, `${ticketKey(ev.ticket)} · ${ev.kind}`, chain)
     }
+    return started
   }
 
   /** When an agent's state changed (watcher 'agents'). */
@@ -213,6 +221,7 @@ export class WorkflowEngine extends WorkflowSteps {
     const c = n.config
     if (wf.scope === 'member' && !c.memberId && t.assigneeId !== wf.ownerId) return false
     if (wf.scope === 'team') {
+      if (t.teamId && t.teamId !== wf.ownerId) return false
       const team = this.o.teams.snapshot().teams.find((x) => x.id === wf.ownerId)
       if (team?.pickUp === 'assigned' && !(t.assigneeId && team.memberIds.includes(t.assigneeId))) return false
       // If the trigger names its own label, look only at that label.

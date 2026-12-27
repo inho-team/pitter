@@ -20,6 +20,7 @@ export const TicketFilter = z.object({
 export type TicketFilter = z.infer<typeof TicketFilter>
 
 const Fields = {
+  workspace: z.strictObject({ hostId: contextId, worktreeId: contextId }).nullable(),
   roomId: contextId,
   teamId: contextId,
   title: z.string().trim().min(1).max(200),
@@ -55,6 +56,10 @@ export const TicketComment = TicketCommentInput.extend({
 export type TicketComment = z.infer<typeof TicketComment>
 export const TicketComments = z.array(TicketComment).max(100)
 export type Ticket = {
+  workspace?: z.infer<typeof Fields.workspace> | undefined
+  session?: import('./team.js').SessionBinding
+  dispatch?: 'starting' | 'missingSpace' | 'missingMember' | 'blocked' | 'failed'
+  runId?: string
   comments?: TicketComment[]
   roomId?: string | undefined
   teamId?: string | undefined

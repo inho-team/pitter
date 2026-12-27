@@ -99,22 +99,28 @@ export function assistantActions(ctx: StoreContext) {
      * 팀원을 연다: 답을 기다리는 세션이나 메인 대화가 열려 있으면 그 탭, 아니면 고른 워크트리(없으면 팀 기본 스페이스)에 팀원 탭을 연다.
      * 세션은 첫 보내기 때 서버가 지시문을 붙여 만든다.
      */
-    openMember: (memberId: string): 'opened' | 'no-worktree' => {
+    openMember: (memberId: string, workspace?: { hostId: string; worktreeId: string }): 'opened' | 'no-worktree' => {
       const m = ctx.state.members.find((x) => x.id === memberId)
       if (!m) return 'opened'
       const chat = memberSession(m, ctx.state.agents)
       const live = chat?.status === 'attention' ? chat : mainSession(m, ctx.state.agents)
-      if (live) {
+      if (live && (!workspace || (live.hostId === workspace.hostId && live.worktreeId === workspace.worktreeId))) {
         ctx.actions().attachAgent(live.hostId, live.sessionId)
         return 'opened'
       }
-      const draft = ctx.state.tabs.find((t) => t.kind === 'agent' && t.memberId === m.id && !t.sessionId)
+      const draft = ctx.state.tabs.find(
+        (t) =>
+          t.kind === 'agent' &&
+          t.memberId === m.id &&
+          !t.sessionId &&
+          (!workspace || (t.hostId === workspace.hostId && t.worktreeId === workspace.worktreeId)),
+      )
       if (draft) {
         ctx.set({ activeTabId: draft.id })
         return 'opened'
       }
       const space = ctx.state.teams.find((t) => t.memberIds.includes(m.id) && t.defaultSpace)?.defaultSpace ?? undefined
-      const ref = ctx.state.selectedWorktree ?? space
+      const ref = workspace ?? ctx.state.selectedWorktree ?? space
       // 화면이 알맞은 언어로 알린다.
       if (!ref) return 'no-worktree'
       ctx.openTab({

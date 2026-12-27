@@ -172,6 +172,7 @@ function initialDraft(team: Props['team']): TeamDraft {
     memberIds: team?.memberIds ?? [],
     leadId: team?.leadId ?? null,
     defaultSpace: team?.defaultSpace ?? null,
+    autoStartTickets: team?.autoStartTickets ?? false,
     pickUp: team?.pickUp ?? 'label',
     workflow: team?.workflow ?? 'review',
   }
@@ -298,6 +299,14 @@ function TeamOptions({
           ]}
         />
       </div>
+      <label>
+        <input
+          type="checkbox"
+          checked={d.autoStartTickets}
+          onChange={(e) => setD({ ...d, autoStartTickets: e.target.checked })}
+        />{' '}
+        {t('teamDlg.startTickets')}
+      </label>
       <FieldGroup label={t('teamDlg.workflow')}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
           {TEAM_WORKFLOWS.map((w) => {
