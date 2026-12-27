@@ -21,6 +21,7 @@ import { EMPTY } from '../src/state/lists'
 let web, control, connection
 const injectJavaScript = vi.fn()
 const reload = vi.fn()
+const requestFocus = vi.fn()
 const request = vi.fn()
 const clipboard = vi.fn()
 const sockets = []
@@ -37,7 +38,7 @@ function WebView({ ref, ...props }) {
   React.useLayoutEffect(() => {
     web = props
   }, [props])
-  useImperativeHandle(ref, () => ({ injectJavaScript, reload }), [])
+  useImperativeHandle(ref, () => ({ injectJavaScript, reload, requestFocus }), [])
   return <div data-webview />
 }
 vi.mock('react-native-webview', () => ({ WebView }))
@@ -218,6 +219,12 @@ test('device open uses the returned session, requires the bridged status and det
 })
 const size = { cols: 80, rows: 24 }
 const host = { type: 'hosts.changed', hosts: [{ id: 'h', state: 'connected' }] }
+test('Android gives the native WebView focus when the terminal is ready', async () => {
+  await render(<Terminal />)
+  await receive({ type: 'ready', ...size })
+  expect(requestFocus).toHaveBeenCalled()
+})
+
 test('terminal bridge waits for a snapshot after reconnect, without replaying offline input', async () => {
   const live = connection.live
   const send = vi.fn(() => true)
