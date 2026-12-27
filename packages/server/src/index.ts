@@ -752,7 +752,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
   }
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees))
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, log))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
     devices: cliDevices,
