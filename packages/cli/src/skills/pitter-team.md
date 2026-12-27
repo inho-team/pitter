@@ -313,6 +313,8 @@ The plan runner still uses only the approved plan for automatic PRs.
 
 Only use this mode when the user enabled `PITTER_AGENT_TEAM=1` for the local server and authorized parallel work. Use independent tasks or a workflow for work without overlapping contracts. Never merge, push to a base branch, start nested teams or delete worktrees as a participant. Leave cleanup to sweep or tidy after review.
 
+Starting a team temporarily installs local Git hooks for the participating repositories. Existing custom hooks or an unknown default branch prevent startup. While the run is active, the hooks use the Orca session ID to refuse direct merges and pushes to the default branch, main, master and task bases. They remain through unconfirmed shutdown. They cannot enforce remote policy or protect against a shell that disables hooks or removes its session ID. Keep server-side branch protection enabled.
+
 1. Start up to four local chat tasks with `pitter task start`. Use `--new` for each writer. Tell workers to wait for `pitter agent-team current` to return a run ID, then poll at three-second intervals. Stop polling if no run appears within a minute.
 2. As lead, attach those active tasks with `pitter agent-team start --member TASK1 --member TASK2`. Share work with `pitter agent-team task create RUN --title title --body-file file`. The default deadline is 60 minutes. Lower it with `--minutes`.
 3. Members check `pitter agent-team task list RUN`, then `pitter agent-team task claim RUN NUMBER`. Work only after a successful claim. Finish with `pitter agent-team task update RUN NUMBER done|failed|released`. Each claim consumes one work turn, at most 100 per member. Set a smaller budget with `--turns`.
