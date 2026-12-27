@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { VideoJob } from '@pitter/protocol'
 import { expect, test } from 'vitest'
@@ -235,4 +235,32 @@ test('synthesize queues a voice job with an absolute episode path', async () => 
     voice: 'Yuna',
     rate: 145,
   })
+})
+
+test('storyboard imports only text, strips the speaker from speech and never replaces a project', async () => {
+  const t = rig()
+  const source = join(t.dir, 'story.json')
+  const folder = join(t.dir, 'boards')
+  const shots = [
+    {
+      narration: '민지: 같이 갈까?',
+      camera: '와이드 샷',
+      visual: '두 사람이 길을 걷는다.',
+      file: '../escape.mp4',
+      kind: 'footage',
+    },
+  ]
+  writeFileSync(source, JSON.stringify({ shots }))
+  const command = ['video', 'storyboard', source, '--out', folder]
+  expect(await run(command, t.io)).toBe(0)
+  const ep = JSON.parse(readFileSync(join(folder, 'episode.json'), 'utf8'))
+  expect(ep.lines).toEqual([{ id: 'n01', narration: '같이 갈까?' }])
+  expect(ep.scenes[0]).toEqual({
+    kind: 'card',
+    lines: ['n01'],
+    heading: '와이드 샷',
+    quote: { text: '두 사람이 길을 걷는다.', by: '민지' },
+  })
+  expect(await run(command, t.io)).not.toBe(0)
+  expect(t.calls).toHaveLength(0)
 })

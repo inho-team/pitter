@@ -1,3 +1,4 @@
+import { storyboard } from './video-storyboard.js'
 import { resolve } from 'node:path'
 import {
   isVideoJobOver,
@@ -373,6 +374,7 @@ const COMMANDS = new Map(
     draft,
     model,
     production,
+    storyboard,
     synthesize,
     render,
     split,
