@@ -80,3 +80,23 @@ pitter video render cut1/episode.json --wait
 To retake just one shot, copy the inputs and receipts to a fresh directory. Move the old shot request, MP4 and result receipt for that line aside. Recreate only that request and clip. Use a new seed for a second performance with the same audio. Assemble to a new directory. The assembler verifies the speech request, WAV, portrait, clip request and MP4 hashes, and checks the silent video frame count. It does not verify subjective quality. The optional `--trim-n03 1.9` cuts audio and picture together at 1.9 seconds for the original test take with an extra trailing sound. Do not apply it to a different take without listening.
 
 Run `python3 verify.py cut1/out.mp4 --dialogue` for the three-shot cut. For the original six-line animation, omit `--dialogue`. When checking an alternate audio directory from a patch, pass `--audio path/to/patch-folder` so the verifier uses the same take as the renderer.
+
+### Direct and align a specific performance
+
+Use `python3 drama.py . --shot n04 --steady` in a new take folder to try restrained motion with preroll and 20 sampling steps. This keeps the reference image, speech, duration and seed fixed. For a matching pair, use `--calm` on both n03 and n05. Those two requests share a fixed direction and seed while using their own dialogue recordings. Review the new clip before selecting it. A steadier prompt can still produce unexpected gestures. The [performance checks](../../scripts/dialogue-qa/README.md) compare the source shots and the rendered cut.
+
+To adjust the picture only, create a sync.json keyed by the selected line. Copy video and audio from the performance report of that exact clip. This example moves a visible mouth closure at 0.41 seconds to 0.30 seconds on the voice timeline. Select anchors by inspecting the actual take.
+
+```json
+{
+  "n04": {
+    "video": "<SHA-256 of n04.mp4>",
+    "audio": "<SHA-256 of n04.wav>",
+    "points": [[0.30, 0.41], [0.60, 0.72], [1.12, 1.14], [1.30, 1.30]]
+  }
+}
+```
+
+Run `python3 drama.py . --edit aligned --sync sync.json`, then check and render aligned/episode.json. Every point is [scene time, video time from the trim start] in seconds. The footage renderer linearly interpolates playback time between anchors while keeping both endpoints fixed. It selects existing frames. The scene clock, sound and captions stay unchanged. Use at most 64 increasing interior points, up to 125 ms offset and speed between 2/3 and 1.5. Embedded clip audio cannot be used with this adjustment. An excessive correction calls for a new performance.
+
+The assembler pins the clip and single-line WAV hashes in the generated scene. Changing a recording, including a same-length replacement, requires a matching new shot and a fresh timing review. Do not reuse timing anchors on trimmed audio.

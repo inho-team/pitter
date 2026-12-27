@@ -26,6 +26,36 @@ class DramaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "WAV changed"):
             drama.request(self.root, "n03")
 
+    def test_steady_uses_same_actor_and_voice(self):
+        before = drama.request(self.root, "n03")
+        after = drama.request(self.root, "n03", steady=True)
+        self.assertEqual(after["steps"], 20)
+        self.assertEqual(after["decode"], "preroll")
+        self.assertIn("hands rest below", after["motion"])
+        for field in ("portrait", "speech", "seed", "frames", "flacSha256"):
+            self.assertEqual(before[field], after[field])
+        self.assertNotEqual(drama.key(before), drama.key(after))
+
+    def test_sync_belongs_to_the_specific_audio_and_video(self):
+        video = self.root / "n03.mp4"
+        video.write_bytes(b"one")
+        points = [[.4, .35], [.9, .9]]
+        spec = dict(video=drama.sha(video), audio=drama.sha(self.wav), points=points)
+        self.assertEqual(drama.sync_points(self.root,"n03",spec),points)
+        for path in [self.wav,video]:
+            data = path.read_bytes()
+            path.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "sync"):
+                drama.sync_points(self.root,"n03",spec)
+            path.write_bytes(data)
+
+    def test_calm_profile_only_applies_to_sister(self):
+        a = drama.request(self.root, "n03", calm=True)
+        self.assertEqual(a["motion"], drama.CALM)
+        self.assertEqual(a["seed"], 381276)
+        with self.assertRaises(ValueError):
+            drama.request(self.root, "n03", steady=True, calm=True)
+
     def test_unrelated_speech_job(self):
         self.speech.write_text(self.speech.read_text().replace("06ec82", "000000"))
         with self.assertRaisesRegex(ValueError, "wrong speech"):
