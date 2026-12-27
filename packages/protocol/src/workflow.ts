@@ -103,7 +103,7 @@ export type RunStep = 'running' | 'waiting' | 'done' | 'failed' | 'skipped'
 export type RunStatus = 'running' | 'waiting' | 'done' | 'failed' | 'canceled'
 export const REWORK_LIMIT = 3
 /** A section that can repeat is limited to consecutive run steps without branches or external work. */
-export function reviewSources(w: Pick<Workflow, 'nodes' | 'edges'>, id: string) {
+export function reviewSources(w: Pick<Workflow, 'nodes' | 'edges'>, id: string, mode: 'rework' | 'review' = 'rework') {
   const result: WorkflowNode[] = []
   const seen = new Set([id])
   while (true) {
@@ -114,7 +114,7 @@ export function reviewSources(w: Pick<Workflow, 'nodes' | 'edges'>, id: string) 
       !prev ||
       seen.has(prev.id) ||
       !prev.kind.startsWith('agent.') ||
-      prev.config.chatOnly !== false ||
+      (mode === 'rework' ? prev.config.chatOnly !== false : prev.config.chatOnly === true) ||
       w.edges.filter((e) => e.from === prev.id).length !== 1
     )
       break

@@ -1,5 +1,8 @@
+import { TodayCard } from './TodayCard.js'
+import { DelegationPanel } from './DelegationPanel.js'
 import { ChatHandoff } from './ChatHandoff.js'
 import { useViewing } from '../api/use-viewing.js'
+import { useStop } from './use-stop.js'
 import { useState } from 'react'
 import { PreviewScope } from './LinkPreview.js'
 import { ChatFiles } from './ChatFiles.js'
@@ -88,6 +91,7 @@ function Messages(data: PaneModel) {
         enabled={!!sessionId && reading && !offline && loaded && settings.nativeChatLinkPreviews}
       >
         <AgentItems
+          retryLimit={(itemId) => store.retryLimit(data.tabId, itemId)}
           checkpoint={
             sessionId && worktreeId && !offline
               ? (turnId) => (
@@ -103,6 +107,7 @@ function Messages(data: PaneModel) {
           startedAt={active && !offline && !ended ? view.startedAt : undefined}
           pr={review?.host === hostId && review.tree === worktreeId ? (review.pr ?? undefined) : undefined}
           newAt={marker.id}
+          gaps={view.gaps}
           paged={!!view.history || !!items[0]?.historical}
           items={transcript}
           mobile={mobile}
@@ -139,8 +144,10 @@ function History(data: PaneModel) {
 
   return (
     <>
+      {tab.assistant && active && <TodayCard store={store} />}
       <ChatFiles store={store} hostId={hostId} worktreeId={active && !offline ? worktreeId : undefined}>
         <Transcript
+          jumpStart={!offline && !ended && view.history?.state !== 'loading' ? view.history?.jump : undefined}
           navigationRef={navigation}
           reply={reply}
           items={transcript}
@@ -215,7 +222,11 @@ function Controls(data: PaneModel) {
           onApprove={onApprove}
           onAnswer={onAnswer}
         />
-        <Input {...data} />
+        {sessionId && data.view.items.some((i) => i.handoff?.from.sessionId === sessionId) ? (
+          <div>{data.t('control.readonly')}</div>
+        ) : (
+          <Input {...data} />
+        )}
       </div>
     </>
   )
@@ -274,7 +285,7 @@ function composerDetails(data: PaneModel) {
     details: tree ? [tree.displayName, tree.branch].filter(Boolean).join('  ·  ') : undefined,
     fixedModel: !!tab.assistant && !sessionId,
     agentName: tab.assistant ? assistantName(tab.title, t) : tab.memberId ? tab.title : engineOf(tab.agent).name,
-    working: !offline && !ended && view.working,
+    working: !offline && !ended && !!(view.working || view.sending || view.stopping),
     escapeStops: active && pending.length === 0,
     busy: offline || !!ended || tab.pendingText !== undefined,
     ...(view.contextPercent !== undefined ? { contextPercent: view.contextPercent } : {}),
@@ -282,7 +293,33 @@ function composerDetails(data: PaneModel) {
   }
 }
 function Input(data: PaneModel) {
+  if (data.tab.comparison)
+    return (
+      <div style={{ padding: 12, overflowWrap: 'anywhere' }}>
+        {data.tab.pendingText === undefined && (
+          <>
+            <div>{data.t('compareModels.failed', { model: data.tab.title })}</div>
+            <div style={{ maxHeight: '20vh', overflowY: 'auto', whiteSpace: 'pre-wrap' }}>{data.tab.comparison}</div>
+            <button
+              className="ui-btn"
+              type="button"
+              disabled={data.offline}
+              onClick={() => {
+                if (data.store.retryComparison(data.tab.id) === false)
+                  data.store.notify(data.t('compareModels.unavailable'))
+              }}
+            >
+              {data.t('compareModels.retry')}
+            </button>
+          </>
+        )}
+      </div>
+    )
+  return <ChatInput {...data} />
+}
+function ChatInput(data: PaneModel) {
   const [pinned, setPinned] = useState(false)
+  const control = useStop(data)
   const {
     store,
     tab,
@@ -314,9 +351,14 @@ function Input(data: PaneModel) {
           {data.t('usage.pin')} · {tab.agent}
         </label>
       )}
+      {control.status}
       {tab.usageNotice && <div role="status">{tab.usageNotice}</div>}
       <Composer
+        key={tab.id}
+        memory={store.draftMemory(tab.id)}
+        compareStore={tab.assistant || tab.memberId ? undefined : store}
         {...composerDetails(data)}
+        starterStore={!tab.sessionId && tab.pendingText === undefined ? store : undefined}
         ref={composer}
         onReveal={(id) => {
           if (navigation.current) navigation.current.jump(id)
@@ -359,7 +401,8 @@ function Input(data: PaneModel) {
           if (settings.nativeChatScrollToLatestOnSend) stick.follow()
           return store.sendAgent(tab.id, text, files, queue, pinned)
         }}
-        onStop={() => store.stopAgent(tab.id)}
+        stopping={control.waiting}
+        onStop={() => control.stop()}
       />
     </>
   )
@@ -375,18 +418,57 @@ export function AgentPane(props: PaneProps) {
       className="chat"
       style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
     >
+      <DelegationPanel data={data} />
+      {data.view.items.map(
+        (i) =>
+          i.handoff && (
+            <details key={i.id}>
+              <summary>
+                {t('control.record', {
+                  from: i.handoff.from.agent,
+                  to: i.handoff.to.agent,
+                  turns: i.handoff.turns,
+                  tools: i.handoff.tools,
+                })}
+              </summary>
+              {t('control.omitted', i.handoff.omitted)} · {t(`control.${i.handoff.strategy}`)}{' '}
+              {i.handoff.edited && t('control.edited')}
+              <button
+                type="button"
+                onClick={() =>
+                  store.attachAgent(
+                    hostId,
+                    i.handoff!.from.sessionId === sessionId ? i.handoff!.to.sessionId : i.handoff!.from.sessionId,
+                  )
+                }
+              >
+                {t('control.link')}
+              </button>
+            </details>
+          ),
+      )}
       {sessionId &&
+        !props.tab.assistant &&
+        !data.view.items.some((i) => i.handoff?.from.sessionId === sessionId) &&
         data.worktreeId &&
         !data.ended &&
         data.view.items.some((i) => i.text && (i.kind === 'user' || i.kind === 'assistant')) && (
           <ChatHandoff
-            key={sessionId}
+            key={JSON.stringify([hostId, sessionId])}
+            sessionId={sessionId}
             store={store}
             hostId={hostId}
             worktreeId={data.worktreeId}
             items={data.view.items}
             agent={props.tab.agent}
-            offline={offline}
+            offline={
+              offline ||
+              data.view.working ||
+              !!data.view.sending ||
+              !!data.view.queue?.messages.length ||
+              !!data.view.forced
+            }
+            history={data.view.history}
           />
         )}
       {canFork && (

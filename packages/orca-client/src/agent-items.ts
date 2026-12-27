@@ -1,3 +1,4 @@
+import { usageContinuation, usageFailure } from './usage-failure.js'
 import {
   withoutCalls,
   type AgentAnswer,
@@ -284,11 +285,27 @@ export function mapAgentItem(raw: unknown): AgentItem {
     case 'diff':
       return { ...base, kind: 'diff', label: str(body.path) ?? '', text: payloadText(body.patch) ?? '' }
     case 'status':
-      return { ...base, kind: 'status', text: str(body.text) ?? '' }
     case 'turn':
-      return { ...base, kind: 'turn', label: str(body.state) ?? '' }
+      return { ...base, ...turnDetails(body, raw.agentId, turnId) }
     default:
       return { ...base, kind: 'unknown', label: String(body.kind) }
+  }
+}
+
+function turnDetails(
+  body: Record<string, unknown>,
+  agent: unknown,
+  turnId?: string,
+): Omit<AgentItem, 'id' | 'revision'> {
+  if (body.kind === 'status') {
+    const limit = agent === undefined && turnId && (body.failure || body.tone === 'error') ? usageFailure(body) : {}
+    return limit.reason ? { kind: 'status', ...limit } : { kind: 'status', text: str(body.text) ?? '' }
+  }
+  const failed = body.outcome === 'failure' || body.state === 'failed'
+  return {
+    kind: 'turn',
+    label: failed ? 'failed' : (str(body.state) ?? ''),
+    ...(agent !== undefined ? { childTurn: true as const } : failed ? usageFailure(body) : {}),
   }
 }
 
@@ -305,6 +322,7 @@ export function mapAgentSummary(hostId: string, raw: unknown): AgentSummary {
   return {
     hostId,
     sessionId: raw.sessionId,
+    ...usageContinuation(raw.usageLimitContinue),
     worktreeId: str(raw.workspaceId) ?? '',
     agent: raw.agent,
     status: (typeof raw.status === 'string' && STATUSES.includes(raw.status) ? raw.status : 'unknown') as AgentStatus,

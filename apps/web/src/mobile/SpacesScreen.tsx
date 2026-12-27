@@ -1,3 +1,5 @@
+import type { HostSummary } from '@pitter/protocol'
+import { QuietHost } from '../chrome/QuietHost.js'
 import { layers } from '../theme/layers.js'
 import { ProjectMark } from '../chrome/ProjectMark.js'
 import { useMemo } from 'react'
@@ -139,11 +141,7 @@ export function SpacesScreen({
           <section key={host.id} data-kind="host" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div className="lbl" style={{ display: 'flex', gap: 8 }}>
               {host.name}
-              {host.state !== 'connected' && (
-                <span style={{ color: host.state === 'connecting' ? 'var(--hash)' : 'var(--redtext)' }}>
-                  {t(host.state === 'connecting' ? 'host.connecting' : 'host.disconnected')}
-                </span>
-              )}
+              {host.state !== 'connected' && <HostStatus host={host} />}
             </div>
             {(trees[host.id] ?? []).map((repo) => (
               <div key={repo.id} data-kind="repo" style={card}>
@@ -409,5 +407,15 @@ function SpaceHeader({
         <GearIcon size={19} />
       </IconButton>
     </div>
+  )
+}
+
+function HostStatus({ host }: { host: HostSummary }) {
+  const { t } = useI18n()
+  if (host.alwaysOn === false) return <QuietHost host={host} />
+  return (
+    <span style={{ color: host.state === 'connecting' ? 'var(--hash)' : 'var(--redtext)' }}>
+      {t(host.state === 'connecting' ? 'host.connecting' : 'host.disconnected')}
+    </span>
   )
 }

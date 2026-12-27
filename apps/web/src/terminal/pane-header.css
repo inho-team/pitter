@@ -103,7 +103,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--pane-warning);
+  background: var(--pane-warning-dot);
 }
 .pane-header:has(> small) .pane-labels {
   margin-right: 0;

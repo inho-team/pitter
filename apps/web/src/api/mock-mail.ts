@@ -78,6 +78,21 @@ export function createMockMail(emit: (m: ServerMessage) => void, now = Date.now(
   const of = (id?: string) =>
     rows.filter((r) => (id ? r.accountId === id : true) && accounts.some((a) => a.id === r.accountId))
   return {
+    briefing: async () =>
+      accounts.map(({ id, label, color, aiSubjects }) => {
+        const unread = of(id).filter((r) => r.unread)
+        return { id, label, color, aiSubjects: !!aiSubjects, unread: unread.length, recent: unread.slice(0, 3) }
+      }),
+    summarize: async (id) => {
+      if (!accounts.some((a) => a.id === id && a.aiSubjects)) return refuse('conflict', 'Summary disabled')
+      return {
+        text: of(id)
+          .filter((r) => r.unread)
+          .slice(0, 3)
+          .map((r) => r.subject)
+          .join(' · '),
+      }
+    },
     page: async ({ account: id, before }) => {
       const from = Number(before ?? 0)
       const all = of(id)
@@ -116,10 +131,15 @@ export function createMockMail(emit: (m: ServerMessage) => void, now = Date.now(
       changed()
       return made
     },
-    update: async (id, { password, label, color }) => {
+    update: async (id, { password, label, color, aiSubjects }) => {
       if (password !== undefined) signIn(password)
       const before = accounts.find((a) => a.id === id) ?? refuse('not_found', 'There is no such mail account.')
-      const after = { ...before, ...(label ? { label } : {}), ...(color ? { color } : {}) }
+      const after = {
+        ...before,
+        ...(aiSubjects === undefined ? {} : { aiSubjects }),
+        ...(label ? { label } : {}),
+        ...(color ? { color } : {}),
+      }
       accounts = accounts.map((a) => (a.id === id ? after : a))
       changed()
       return after

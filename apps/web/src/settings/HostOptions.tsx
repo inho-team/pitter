@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import { terminalPaletteNames, ShellVariableName } from '@pitter/protocol'
 import type {
@@ -78,7 +79,7 @@ export function HostOptions({ client, id }: { id: string; client: Client }) {
         if (live) setState(v)
       },
       (e) => {
-        if (live) setError(String(e))
+        if (live) setError(errorMessage(e))
       },
     )
     return () => {
@@ -90,7 +91,7 @@ export function HostOptions({ client, id }: { id: string; client: Client }) {
     try {
       setState(await client.changeHost(id, patch))
     } catch (e) {
-      setError(String(e))
+      setError(errorMessage(e))
     } finally {
       setSaving(false)
     }

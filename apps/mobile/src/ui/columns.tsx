@@ -13,6 +13,7 @@ export const ColumnsProvider = Layout.Provider
 
 /** The current layout. Before connecting there is no rail, so it is one screen at any width. */
 export const useColumns = (): Columns => useContext(Layout)
+export const useEdge = () => (useColumns() === 'one' ? 16 : 20)
 
 export const usePlace = (): Place => placeOf(useRootNavigationState() as Nav | undefined)
 

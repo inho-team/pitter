@@ -61,14 +61,19 @@ export function checkpointHosts(
   }
   deps.sendAgentMessage = async (...args) => {
     const [conn, sessionId, fence, text, images, how] = args
-    if (!local(conn)) return sendAgentMessage(...args)
+    const host = local(conn)
+    if (!host) return sendAgentMessage(...args)
     const turn = prepareTurn(sessionId)
     await capture(conn, turn)
-    return sendAgentMessage(conn, sessionId, fence, text, images, how, turn)
+    return checkpoints.send(host.id, sessionId, text, (message) =>
+      sendAgentMessage(conn, sessionId, fence, message, images, how, turn),
+    )
   }
   deps.sendToAgent = async (conn, args) => {
+    const host = local(conn)
+    if (!host) return sendToAgent(conn, args)
     await capture(conn, { sessionId: args.id, turnId: args.requestId })
-    return sendToAgent(conn, args)
+    return checkpoints.send(host.id, args.id, args.text, (text) => sendToAgent(conn, { ...args, text }))
   }
   return hosts
 }
@@ -85,8 +90,11 @@ export function mountCheckpoints(app: Hono, hosts: HostsService) {
       const journal = journals.get(hosts)
       if (!place || !journal) return c.json(empty('unsupported'))
       return c.json(
-        await journal.run(place, body.data, async () => {
+        await journal.run(place, body.data, async (sessions) => {
           const { agents, truncated } = await hosts.openAgents(hostId)
+          for (const a of agents)
+            if (a.sessionId && a.worktreeId === worktree)
+              sessions.set(a.sessionId, Math.max(a.updatedAt, sessions.get(a.sessionId) ?? 0))
           return truncated || agents.some((a) => a.worktreeId === worktree && a.status !== 'idle')
         }),
       )

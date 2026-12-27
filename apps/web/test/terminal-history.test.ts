@@ -48,7 +48,7 @@ test('keeps new replies when a conversation without times is replaced as a whole
   const commands = [{ id: '1', text: '/clear', sentAt: 1, after: 'old' }]
   const project = (...ids: string[]) =>
     commandRows(page(0, ...ids).items!, commands, translator('ko')).items.map((i) => i.text)
-  expect(project('old')).toEqual(['/clear 명령을 실행했습니다.'])
-  expect(project('new')).toEqual(['/clear 명령을 실행했습니다.', 'new'])
+  expect(project('old')).toEqual(['/clear 명령을 실행했어요.'])
+  expect(project('new')).toEqual(['/clear 명령을 실행했어요.', 'new'])
   expect(project('old', 'new')).toEqual(project('new'))
 })

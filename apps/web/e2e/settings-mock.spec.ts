@@ -97,17 +97,17 @@ test('screen viewing: turn off at once, turn on after a warning, phone shows sta
   await page.getByLabel(/remote devices connected/).click()
   const dialog = page.getByRole('dialog', { name: 'Settings' })
   await expect(dialog.getByText('Screen viewing · on')).toBeVisible()
-  await expect(dialog.getByText(/allow krill Screen: Accessibility/)).toBeVisible()
+  await expect(dialog.getByText(/allow Pitter Screen: Accessibility/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Turn off' }).click()
   await expect(dialog.getByText('Screen viewing · off')).toBeVisible()
-  await expect(dialog.getByText(/allow krill Screen/)).toHaveCount(0)
+  await expect(dialog.getByText(/allow Pitter Screen/)).toHaveCount(0)
   await page.screenshot({ path: 'test-results/screen-switch-off.png' })
   await dialog.getByRole('button', { name: 'Turn on' }).click()
   await expect(dialog.getByText(/sitting in front of it/)).toBeVisible()
   await page.screenshot({ path: 'test-results/screen-switch-confirm.png' })
   await dialog.getByRole('button', { name: 'Turn on screen' }).click()
   await expect(dialog.getByText('Screen viewing · on')).toBeVisible()
-  await expect(dialog.getByText(/allow krill Screen: Accessibility/)).toBeVisible()
+  await expect(dialog.getByText(/allow Pitter Screen: Accessibility/)).toBeVisible()
   await page.screenshot({ path: 'test-results/screen-switch-on.png' })
 })
 
@@ -426,7 +426,7 @@ test('한국어 설정 화면은 좁은 데스크톱에서도 본문이 가로�
     launch: '에이전트 실행',
     projects: '프로젝트',
     taskFilters: '작업 필터',
-    cleanup: '워크스페이스 정리',
+    cleanup: '작업 공간 정리',
     dictation: '음성 받아쓰기',
     host: 'Orca 기기 설정',
     quick: '빠른 명령',

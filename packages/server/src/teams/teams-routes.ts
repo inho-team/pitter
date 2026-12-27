@@ -1,4 +1,6 @@
+import { SummaryError } from './personal.js'
 import {
+  ApprovedSummary,
   AssistantPatch,
   ProfileAdapter,
   PromptProfileId,
@@ -21,7 +23,8 @@ export const run = async (c: Context, fn: () => unknown) => {
   try {
     return c.json((await fn()) as object)
   } catch (e) {
-    if (e instanceof TeamBadInput) return c.json({ code: 'bad_request', message: e.message } satisfies ApiError, 400)
+    if (e instanceof TeamBadInput || e instanceof SummaryError)
+      return c.json({ code: 'bad_request', message: e.message } satisfies ApiError, 400)
     if (e instanceof TeamNotFound) return c.json({ code: 'not_found', message: e.message } satisfies ApiError, 404)
     const { status, body } = toApiError(e)
     return c.json(body, status)
@@ -63,7 +66,16 @@ export function mountTeamsRoutes(
   app.patch('/api/v1/members/:id', (c) => run(c, async () => teams.patchMember(id(c), await body(c, MemberPatch))))
   app.delete('/api/v1/members/:id', (c) => run(c, () => teams.deleteMember(id(c))))
   app.patch('/api/v1/assistant', (c) => run(c, async () => teams.patchAssistant(await body(c, AssistantPatch))))
-  app.post('/api/v1/assistant/new', (c) => run(c, () => teams.renewAssistant()))
+  app.post('/api/v1/assistant/new', async (c) => {
+    const raw = await c.req.text()
+    const input = z
+      .strictObject({ summary: ApprovedSummary.optional() })
+      .safeParse(raw ? await c.req.json().catch(() => null) : {})
+    if (!input.success) return c.json({ code: 'bad_request', message: 'Check the conversation summary.' }, 400)
+    if (input.data.summary && unlocked && !unlocked(c))
+      return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
+    return run(c, () => teams.renewAssistant(input.data.summary))
+  })
   app.get('/api/v1/tickets', (c) => run(c, () => tickets.snapshot()))
   app.post('/api/v1/tickets', (c) => run(c, async () => tickets.create(await body(c, TicketInput))))
   app.patch('/api/v1/tickets/:id', (c) => run(c, async () => tickets.patch(id(c), await body(c, TicketPatch))))

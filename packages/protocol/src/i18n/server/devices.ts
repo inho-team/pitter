@@ -1,6 +1,10 @@
 import type { Row } from '../lookup.js'
 
 export const devices: Row[] = [
+  // teams/maintenance.ts
+  ['Memory notice expired.', '메모리 정리 알림이 만료되었습니다.'],
+  ['Invalid bot folder.', '봇 폴더를 확인해 주세요.'],
+  ['Invalid memory file.', '메모리 파일을 확인해 주세요.'],
   // design/design-check.ts
   ['UI check', 'UI 검사'],
   [

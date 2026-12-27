@@ -207,3 +207,19 @@ test('group by status puts children in their own groups and keeps unassigned mai
   expect(within(screen.getByRole('group', { name: 'No status' })).getByText('main')).toBeTruthy()
   expect(screen.getAllByText(child.displayName)).toHaveLength(1)
 })
+
+test('an intermittent computer shows its last connection without a retry countdown', () => {
+  renderTree({
+    hosts: [
+      connectedHost({
+        state: 'disconnected',
+        alwaysOn: false,
+        lastConnectedAt: Date.now() - 10800000,
+        retryAt: Date.now() + 120000,
+      }),
+    ],
+    trees: {},
+  })
+  expect(screen.getByText(/Offline · Last connected 3/)).toBeTruthy()
+  expect(screen.queryByText(/retry in/)).toBeNull()
+})

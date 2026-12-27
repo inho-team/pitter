@@ -1,3 +1,4 @@
+import { RemoteAccess } from '../src/remote/remote.js'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -48,7 +49,7 @@ test('moves existing documents by kind only once, and keeps the sort order and u
       expect(store.assistantHome.list()).toEqual(['home'])
       expect(db.prepare('SELECT number FROM tickets ORDER BY id').all()).toEqual([{ number: 1 }, { number: 2 }])
       expect(db.prepare('SELECT * FROM docs').all()).toEqual([{ kind: 'future', id: 'a', value: '{}', created_at: 3 }])
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(10)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(11)
     } finally {
       store.close()
     }
@@ -71,7 +72,7 @@ test('adds the tool tables to a version 1 DB, and stays the same when reopened',
   const { dir, db } = legacy()
   openStore(dir).close()
   db.exec(
-    'DROP TABLE bot_tools; DROP TABLE bot_tool_versions; DROP TABLE video_jobs; DROP TABLE connections; DROP TABLE connection_secrets; DROP TABLE connection_host_keys; DROP TABLE scenes; DROP TABLE knowledge_answers; DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; DROP TABLE replica_state; DROP TABLE replica_identity; PRAGMA user_version=1',
+    'DROP TABLE bot_tools; DROP TABLE bot_tool_versions; DROP TABLE video_jobs; DROP TABLE connections; DROP TABLE connection_secrets; DROP TABLE connection_host_keys; DROP TABLE scenes; DROP TABLE knowledge_answers; DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; DROP TABLE replica_state; DROP TABLE lessons; DROP TABLE replica_identity; PRAGMA user_version=1',
   )
   db.exec(`INSERT INTO tickets(id,value,created_at) VALUES ('a','{"id":"a","number":1}',1)`)
   for (let i = 0; i < 2; i++) {
@@ -81,7 +82,7 @@ test('adds the tool tables to a version 1 DB, and stays the same when reopened',
       if (i === 0) store.botToolVersions.save('t:1', { toolId: 't', n: 1, files: { 'tool.json': '{}' } }, 1)
       expect(store.botTools.list()).toEqual([])
       expect(store.botToolVersions.list()).toHaveLength(1)
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(10)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(11)
     } finally {
       store.close()
     }
@@ -92,7 +93,7 @@ test('adds the question record table to a version 5 DB; a failure is undone, and
   const { dir, db } = legacy()
   openStore(dir).close()
   db.exec(
-    'DROP TABLE knowledge_answers; DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; DROP TABLE replica_state; DROP TABLE replica_identity; PRAGMA user_version=5',
+    'DROP TABLE knowledge_answers; DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; DROP TABLE replica_state; DROP TABLE lessons; DROP TABLE replica_identity; PRAGMA user_version=5',
   )
   db.exec(`INSERT INTO tickets(id,value,created_at) VALUES ('a','{"id":"a","number":1}',1)`)
   db.exec(`INSERT INTO scenes(id,value,created_at) VALUES ('s','{"id":"s"}',1)`)
@@ -119,7 +120,7 @@ test('adds the question record table to a version 5 DB; a failure is undone, and
       expect(store.knowledgeAnswers.list()).toEqual([answer])
       expect(store.tickets.list()).toHaveLength(1)
       expect(store.scenes.list()).toEqual([{ id: 's' }])
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(10)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(11)
     } finally {
       store.close()
     }
@@ -147,7 +148,7 @@ test('adds the table of chat stop records to a version 6 DB and leaves the quest
   expect(saved).toHaveLength(1)
   // The move fails when a table with the same name exists.
   db.exec(
-    'DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; DROP TABLE replica_state; DROP TABLE replica_identity; PRAGMA user_version=6; CREATE TABLE session_marks (x)',
+    'DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; DROP TABLE replica_state; DROP TABLE lessons; DROP TABLE replica_identity; PRAGMA user_version=6; CREATE TABLE session_marks (x)',
   )
   expect(() => openStore(dir)).toThrow(/session_marks/)
   expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(6)
@@ -159,7 +160,7 @@ test('adds the table of chat stop records to a version 6 DB and leaves the quest
       expect(store.sessionMarks.list()).toEqual([])
       expect(store.knowledgeAnswers.list()).toEqual([answer])
       expect(rows()).toEqual(saved)
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(10)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(11)
     } finally {
       store.close()
     }
@@ -234,10 +235,14 @@ test('v9 migration is atomic, preserves existing tickets and reopens a stable re
   const dir = mkdtempSync(join(tmpdir(), 'pitter-upgrade-'))
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
   const old = openStore(dir)
+  const access = new RemoteAccess(old)
+  const bound = access.claim(access.createCode().code, 'local registration', 'local-thumbprint')
+  const legacy = access.claim(access.createCode().code, 'legacy registration')
+  old.setSetting('hostUptime.fixture', { days: [{ day: 1, total: 1, up: 1 }] })
   const ticket = new TicketsService(old, new TeamsService(old)).create({ title: 'from version nine' }).tickets[0]!
   old.close()
   const db = new DatabaseSync(join(dir, 'pitter.db'))
-  db.exec('DROP TABLE replica_identity; PRAGMA user_version=9')
+  db.exec('DROP TABLE lessons; DROP TABLE replica_identity; PRAGMA user_version=9')
   expect(() => openStore(dir)).toThrow(/replica_state/)
   expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(9)
   expect(db.prepare("SELECT name FROM sqlite_schema WHERE name='replica_identity'").get()).toBeUndefined()
@@ -246,15 +251,109 @@ test('v9 migration is atomic, preserves existing tickets and reopens a stable re
   const upgraded = openStore(dir)
   expect(upgraded.replica.identity()).toBe('')
   const id = upgraded.replica.enable()
+  const migrated = new RemoteAccess(upgraded)
+  expect(migrated.verify(bound.token, 'other')).toBeUndefined()
+  expect(migrated.verify(bound.token, 'local-thumbprint')?.id).toBe(bound.device.id)
+  expect(migrated.verify(legacy.token)).toBeUndefined()
+  expect(migrated.verify(legacy.token, 'new-thumbprint')?.id).toBe(legacy.device.id)
   const page = upgraded.replica.page(0)
-  expect(page.items.map((item) => item.id)).toContain(ticket.id)
+  expect(page.items.map((item) => item.id)).toEqual([ticket.id])
+  expect(JSON.stringify(page)).not.toMatch(/thumbprint|registration|hostUptime/)
   upgraded.close()
   const reopened = openStore(dir)
   try {
+    const restored = new RemoteAccess(reopened)
+    expect(restored.verify(legacy.token, 'other')).toBeUndefined()
+    expect(restored.verify(legacy.token, 'new-thumbprint')?.id).toBe(legacy.device.id)
+    expect(reopened.getSetting('hostUptime.fixture', null)).toBeTruthy()
     expect(reopened.replica.enable()).toBe(id)
     expect(reopened.replica.page(page.cursor).items).toEqual([])
     expect(reopened.tickets.list()).toContainEqual(ticket)
   } finally {
     reopened.close()
+  }
+})
+
+function replicaFixture() {
+  const dir = mkdtempSync(join(tmpdir(), 'pitter-replica-upgrade-'))
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+  const store = openStore(dir)
+  const author = store.replica.enable()
+  const ticket = new TicketsService(store, new TeamsService(store)).create({ title: 'Replica fixture' }).tickets[0]!
+  const page = store.replica.page(0)
+  store.close()
+  const db = new DatabaseSync(join(dir, 'pitter.db'))
+  onTestFinished(() => db.close())
+  return { dir, db, author, ticket, page }
+}
+
+test('fresh databases start at v11 with local lessons and no migration backup', () => {
+  const { dir, db } = replicaFixture()
+  expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(11)
+  expect(db.prepare('SELECT * FROM lessons').all()).toEqual([])
+  expect(readdirSync(dir)).toEqual(['pitter.db'])
+})
+
+test('a populated v10 replica upgrades once and the backup retains the original identity, cursor and data', () => {
+  const { dir, db, author, ticket, page } = replicaFixture()
+  db.exec('DROP TABLE IF EXISTS lessons; PRAGMA user_version=10')
+  const rows = db.prepare('SELECT * FROM replica_state ORDER BY seq').all()
+  expect(page.items.map((item) => item.id)).toContain(ticket.id)
+  const lesson = {
+    id: 'local',
+    scope: 'member',
+    target: 'assistant',
+    when: 'migration',
+    text: 'Check rollback',
+    evidence: '#42',
+    createdAt: 1,
+    hits: 0,
+  } as const
+  for (let i = 0; i < 2; i++) {
+    const store = openStore(dir)
+    try {
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(11)
+      expect(store.replica.identity()).toBe(author)
+      expect(store.tickets.list()).toContainEqual(ticket)
+      if (i === 0) store.lessons.save(lesson.id, lesson, lesson.createdAt)
+      expect(store.lessons.list()).toEqual([lesson])
+      expect(store.replica.page(0)).toEqual(page)
+      expect(store.replica.page(page.cursor).items).toEqual([])
+    } finally {
+      store.close()
+    }
+  }
+  const backups = readdirSync(dir).filter((name) => name.startsWith('pitter.db.backup-'))
+  expect(backups).toEqual([expect.stringMatching(/^pitter\.db\.backup-v10-\d+$/)])
+  const backup = new DatabaseSync(join(dir, backups[0]!), { readOnly: true })
+  try {
+    expect(backup.prepare('PRAGMA user_version').get()?.user_version).toBe(10)
+    expect(backup.prepare('SELECT author FROM replica_identity').get()?.author).toBe(author)
+    expect(backup.prepare('SELECT * FROM replica_state ORDER BY seq').all()).toEqual(rows)
+    expect(backup.prepare("SELECT name FROM sqlite_schema WHERE name='lessons'").get()).toBeUndefined()
+  } finally {
+    backup.close()
+  }
+})
+
+test('a failure after creating lessons rolls back v11 and leaves the v10 replica ready for retry', () => {
+  const { dir, db, author, page } = replicaFixture()
+  db.exec(`DROP TABLE IF EXISTS lessons; PRAGMA user_version=10;
+    INSERT INTO settings(key,value) VALUES('krill.fixture','true');
+    CREATE TRIGGER fail_upgrade BEFORE DELETE ON settings WHEN OLD.key='krill.fixture'
+    BEGIN SELECT RAISE(ABORT, 'fixture failure'); END;`)
+  expect(() => openStore(dir)).toThrow(/fixture failure/)
+  expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(10)
+  expect(db.prepare("SELECT name FROM sqlite_schema WHERE name='lessons'").get()).toBeUndefined()
+  expect(db.prepare("SELECT key FROM settings WHERE key='pitter.fixture'").get()).toBeUndefined()
+  db.exec('DROP TRIGGER fail_upgrade')
+  const store = openStore(dir)
+  try {
+    expect(store.replica.identity()).toBe(author)
+    expect(store.replica.page(0)).toEqual(page)
+    expect(store.getSetting('pitter.fixture', false)).toBe(true)
+    expect(store.lessons.list()).toEqual([])
+  } finally {
+    store.close()
   }
 })

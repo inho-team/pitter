@@ -1,6 +1,15 @@
 import * as z from 'zod'
 
-export const DraftName = z.enum(['task_request', 'completion_report', 'pr_body', 'handoff'])
+export const DraftName = z.enum([
+  'task_request',
+  'completion_report',
+  'pr_body',
+  'handoff',
+  'brief_share',
+  'structured_report',
+  'starter_autonomy',
+  'starter_checkpoint',
+])
 export type DraftName = z.infer<typeof DraftName>
 export const DraftScope = z.enum(['personal', 'workspace', 'project'])
 export type DraftScope = z.infer<typeof DraftScope>
@@ -47,6 +56,14 @@ const evidence = {
 
 const drafts = {
   en: {
+    starter_autonomy: [
+      '[Approach: Work to completion]',
+      'Define observable success criteria and iterate until they pass. Ask if blocked or before irreversible actions, spending money or changing permissions.',
+    ],
+    starter_checkpoint: [
+      '[Approach: Pause for review]',
+      'Complete the smallest working step. Show what changed and how you checked it, then wait for my approval before continuing.',
+    ],
     task_request: [
       '# <Title>',
       '- Goal: <user outcome>',
@@ -88,8 +105,47 @@ const drafts = {
       '- Next: <exact command and file>',
       '- Watch for: <what went wrong last time>',
     ],
+    brief_share: [
+      '# <What changes and when>',
+      '',
+      '- Core message: <who needs to do what and when>',
+      '- Why: <one count or percentage and what it tells us>',
+      '- Change: <before → after, and who is unaffected>',
+      '- Effective date: <date>',
+    ],
+    structured_report: [
+      '# <Problem or proposal in one line>',
+      '',
+      '## 1. Situation',
+      '- Core message: <who faces the problem and how often>',
+      '- Detail: <cause, scale and source>',
+      '- Visual: <a table or chart showing the current pattern>',
+      '',
+      '## 2. Proposal',
+      '- Core message: <what should change and why>',
+      '- Detail: <how the new process works>',
+      '- Visual: <the revised sequence of steps>',
+      '',
+      '## 3. Requests',
+      '- Core message: <who needs to do what>',
+      '- Detail: <one request per team>',
+      '- Visual: <an example of the expected result>',
+      '',
+      '## 4. Schedule',
+      '- Core message: <target date>',
+      '- Detail: <deadline for each team>',
+      '- Visual: <a timeline of dependencies>',
+    ],
   },
   ko: {
+    starter_autonomy: [
+      '[진행 방식: 끝까지 알아서]',
+      '결과로 확인할 수 있는 기준을 정하고 통과할 때까지 반복해 주세요. 막히거나 되돌릴 수 없는 일, 비용이나 권한이 걸린 일은 먼저 물어보세요.',
+    ],
+    starter_checkpoint: [
+      '[진행 방식: 여기까지만 먼저]',
+      '가장 작은 단위로 동작하게 만든 뒤 바꾼 내용과 확인한 결과를 보여 주세요. 제가 승인할 때까지 기다려 주세요.',
+    ],
     task_request: [
       '# <제목>',
       '- 목표: <사용자가 원하는 결과>',
@@ -131,13 +187,48 @@ const drafts = {
       '- 다음 단계: <정확한 명령과 파일>',
       '- 주의 사항: <이전 시도에서 잘못된 점>',
     ],
+    brief_share: [
+      '# <무엇이 언제부터 바뀌는지 한 줄로 적으세요.>',
+      '',
+      '- 핵심 메시지: <누가 언제부터 무엇을 해야 하는지 한 문장으로 적으세요.>',
+      '- 배경과 근거: <건수나 비율 하나를 제시하고 그 의미를 설명하세요.>',
+      '- 변경 사항: <변경 전후를 비교하고 적용 대상에서 빠지는 경우를 밝히세요.>',
+      '- 적용일: <날짜를 적으세요.>',
+    ],
+    structured_report: [
+      '# <문제나 제안을 한 줄로 적으세요.>',
+      '',
+      '## 1. 문제 상황',
+      '- 핵심 메시지: <누가 얼마나 자주 문제를 겪는지 적으세요.>',
+      '- 설명과 근거: <원인과 규모를 밝히고 수치의 출처를 적으세요.>',
+      '- 시각 자료: <현재 상황을 표나 그래프로 보여 주세요.>',
+      '',
+      '## 2. 개선 방안',
+      '- 핵심 메시지: <무엇을 왜 바꿔야 하는지 적으세요.>',
+      '- 설명과 근거: <새 절차를 설명하세요.>',
+      '- 시각 자료: <바뀐 절차를 순서도로 보여 주세요.>',
+      '',
+      '## 3. 요구사항',
+      '- 핵심 메시지: <누구에게 무엇을 요청하는지 적으세요.>',
+      '- 설명과 근거: <팀별 요청을 한 줄씩 적으세요.>',
+      '- 시각 자료: <기대하는 결과의 예시를 보여 주세요.>',
+      '',
+      '## 4. 일정',
+      '- 핵심 메시지: <목표 적용일을 적으세요.>',
+      '- 설명과 근거: <팀별 마감일을 적으세요.>',
+      '- 시각 자료: <작업 순서가 드러나는 일정표를 넣으세요.>',
+    ],
   },
 }
 const brief = {
+  starter_autonomy: [1],
+  starter_checkpoint: [1],
   task_request: [1, 2, 3, 4, 5],
   completion_report: [1, 4, 5, 6, 7, 8, 9],
   pr_body: [1, 4, 7],
   handoff: [1, 2, 3, 4],
+  brief_share: [0, 2, 4, 5],
+  structured_report: [0, 2, 3, 7, 8, 12, 13, 17, 18],
 }
 export function starter(
   name: DraftName,

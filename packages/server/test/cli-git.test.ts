@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { test, expect } from 'vitest'
+import { Forwards } from '../src/browser/forward.js'
 import { localCli } from '../src/app/cli-git.js'
 import type { CliServices } from '../src/cli/cli-access.js'
 import type { ReviewDeps } from '../src/git/review-routes.js'
@@ -23,7 +24,20 @@ function fixture(approved = true) {
     approvals: { wait: async () => (approved ? 'approved' : 'denied') },
     lookup: { local: () => ({ local: true }), hosts: () => [] },
   } as unknown as CliServices
-  const app = localCli(cli, 'local', { hosts, deps: fake.deps } as unknown as ReviewDeps, {} as WorktreeService)
+  const forwards = new Forwards({
+    remote: () => false,
+    blocked: () => true,
+    open: async () => {
+      throw new Error('unreachable')
+    },
+  })
+  const app = localCli(
+    cli,
+    'local',
+    { hosts, deps: fake.deps } as unknown as ReviewDeps,
+    {} as WorktreeService,
+    forwards,
+  )
   const post = (path: string, body: unknown, token = 'local') =>
     app.request('/git/' + path, {
       method: 'POST',
@@ -80,4 +94,15 @@ test('check waits wake on host changes and detach listeners', async () => {
   f.hosts.emit('tree', 'h')
   expect(await (await waiting).json()).toEqual({ checks: [] })
   expect(f.hosts.listenerCount('tree')).toBe(0)
+})
+
+test('forward metadata and creation require the local CLI bearer token', async () => {
+  const { app } = fixture()
+  for (const method of ['GET', 'POST']) {
+    for (const headers of [undefined, { authorization: 'Bearer remote' }])
+      expect((await app.request('/forwards', { method, headers })).status).toBe(401)
+  }
+  expect(await (await app.request('/forwards', { headers: { authorization: 'Bearer local' } })).json()).toEqual({
+    forwards: [],
+  })
 })

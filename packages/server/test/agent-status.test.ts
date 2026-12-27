@@ -192,3 +192,20 @@ test('marks the sessions of hidden repositories and tells again when hiding chan
   expect(w.find('h1', 'a')).toBeDefined()
   w.stopAll()
 })
+
+test('screen connections share one subscription and release it after the last close', () => {
+  const { w } = setup()
+  const before = w.listenerCount('agents')
+  const seen: number[] = []
+  const close = Array.from({ length: 20 }, (_, i) => w.watchScreen(() => seen.push(i)))
+  expect(w.listenerCount('agents')).toBe(before + 1)
+  w.emit('agents', 'h1', [sum('a')], [])
+  expect(seen).toEqual(close.map((_, i) => i))
+  seen.length = 0
+  for (const stop of close.slice(1)) stop()
+  w.emit('agents', 'h1', [], [])
+  expect(seen).toEqual([0])
+  close[0]!()
+  close[0]!()
+  expect(w.listenerCount('agents')).toBe(before)
+})

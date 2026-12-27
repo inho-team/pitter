@@ -1,3 +1,4 @@
+import { sharedSettings } from '../storage/assistant-rules.js'
 import { draftRoute } from './templates.js'
 import { mountProjectSettingsRoutes } from './project-settings-routes.js'
 import { HistoryQuery, SpeechChange } from '@pitter/protocol'
@@ -15,7 +16,6 @@ import {
   HostPreferenceChange,
   LOCAL_PREFERENCES,
   mergeSettings,
-  readStoredSettings,
   SettingsPatch,
   type ApiError,
   type PitterSettings,
@@ -33,7 +33,7 @@ const KEY = 'pitter.settings'
 
 /** Saved settings (merged with the defaults, even in the old format). */
 export function readSettings(store: SettingsStore): PitterSettings {
-  return readStoredSettings(store.getSetting<unknown>(KEY, null))
+  return sharedSettings(store)
 }
 
 /** Settings and engine usage per device. Phones use the same routes (mobile settings screen). */
@@ -58,6 +58,7 @@ export function mountSettingsRoutes(
       (body.data.usage?.routing ||
         body.data.usage?.handoff !== undefined ||
         body.data.usage?.stopAt50 !== undefined ||
+        body.data.usage?.autoResume !== undefined ||
         LOCAL_PREFERENCES.some((k) => k in body.data))
     )
       return c.json(

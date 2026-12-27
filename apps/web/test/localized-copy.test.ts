@@ -42,7 +42,7 @@ test('production UI strings live in the language files', () => {
 test('store notices use the current UI language outside React', () => {
   try {
     showServerTextIn('ko')
-    expect(uiText('storeError.reconnecting')).toBe('서버에 다시 연결하고 있습니다.')
+    expect(uiText('storeError.reconnecting')).toBe('서버에 다시 연결하고 있어요.')
     showServerTextIn('en')
     expect(uiText('storeError.reconnecting')).toBe('Reconnecting to the server.')
   } finally {

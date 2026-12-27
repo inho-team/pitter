@@ -1,11 +1,16 @@
-import { DraftLayers, DraftName, resolveDraft, type DraftTarget } from '@pitter/protocol'
+import { DraftLayers, DraftName, resolveDraft, starter, type DraftTarget } from '@pitter/protocol'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { call } from '../connection/api'
 import { useConnection } from '../connection/provider'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
 import { Button, Card, SectionTitle } from './parts'
 import { Text } from './theme'
+
+function preview(layers: DraftLayers, name: DraftName) {
+  const { source, draft } = resolveDraft(layers, name)
+  return source === 'default' ? starter(name, lang).body : draft.body
+}
 
 export function TemplateCard() {
   const { session, lists } = useConnection()
@@ -65,7 +70,7 @@ export function TemplateCard() {
             DraftName.options.map((n) => (
               <View key={n}>
                 <SectionTitle>{t(`draft.${n}`)}</SectionTitle>
-                <Text kind="support">{resolveDraft(layers, n).draft.body}</Text>
+                <Text kind="support">{preview(layers, n)}</Text>
               </View>
             ))}
         </>

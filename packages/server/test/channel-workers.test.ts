@@ -26,10 +26,13 @@ const bot = {
 const ref = { hostId: 'mini', worktreeId: 'r::/p/app' }
 
 /** One bot chat. Each message has a fixed answer, and the test injects worker reports. */
-function setup(reply: (text: string) => string, saved?: { data: unknown; tasks: SavedTask[]; log: ReadEntry[] }) {
+function setup(
+  reply: (text: string) => string,
+  saved?: { data: Map<string, unknown>; tasks: SavedTask[]; log: ReadEntry[] },
+) {
   const log = saved?.log ?? []
   const tasks = saved?.tasks ?? []
-  const disk = { data: saved?.data }
+  const disk = { data: saved?.data ?? new Map<string, unknown>() }
   const opened: { worktreeId: string; permissionMode?: string | undefined }[] = []
   const requests: string[] = []
   const say = (role: 'user' | 'assistant', text: string) => log.push({ kind: 'message', role, text, shortened: false })
@@ -45,8 +48,8 @@ function setup(reply: (text: string) => string, saved?: { data: unknown; tasks: 
     runner: {} as never,
     workflows: workflows as never,
     store: {
-      getSetting: (_k: string, f: unknown) => structuredClone(disk.data ?? f),
-      setSetting: (_k: string, v: unknown) => void (disk.data = structuredClone(v)),
+      getSetting: (k: string, f: unknown) => structuredClone(disk.data.get(k) ?? f),
+      setSetting: (k: string, v: unknown) => void disk.data.set(k, structuredClone(v)),
     } as never,
     hosts: { connection: () => ({}) } as never,
     deps: {

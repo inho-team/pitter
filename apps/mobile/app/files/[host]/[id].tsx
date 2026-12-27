@@ -35,6 +35,29 @@ const iconOf = (path: string): IconName => ICONS[kindOf(path)]
 /** Do not search while typing. */
 const TYPING_MS = 300
 
+function listingItems(listing: Listing, searching: boolean, result: Found | undefined): Item[] {
+  return !searching
+    ? listing.state === 'ready'
+      ? listing.entries.map((entry) => ({ kind: 'entry', entry }))
+      : []
+    : result?.names
+      ? result.names.files.map((f) => ({ kind: 'file', path: f.path }))
+      : (result?.text?.files.flatMap((f): Item[] => [
+          { kind: 'file', path: f.path, count: f.matches.length },
+          ...f.matches.map((m) => ({ kind: 'match' as const, path: f.path, ...m })),
+        ]) ?? [])
+}
+function listingView(listing: Listing, found: Found, key: string) {
+  const searching = key !== ''
+  const result = found.key === key ? found : undefined
+  const items = listingItems(listing, searching, result)
+  const waiting = searching ? !result : listing.state === 'loading'
+  const problem = searching ? result?.problem : listing.state === 'failed' ? listing.problem : undefined
+  const more = searching && (result?.names?.truncated || result?.text?.truncated)
+  const empty = !waiting && !problem && items.length === 0
+  return { items, searching, waiting, problem, more, empty }
+}
+
 function Page({ host, id, path }: { host: string; id: string; path: string }) {
   const { lists } = useConnection()
   const insets = useSafeAreaInsets()
@@ -84,22 +107,7 @@ function Page({ host, id, path }: { host: string; id: string; path: string }) {
 
   const place = findWorktree(lists, host, id)
   const hostName = lists.hosts?.find((h) => h.id === host)?.name
-  const searching = key !== ''
-  const result = found.key === key ? found : undefined
-  const items: Item[] = !searching
-    ? listing.state === 'ready'
-      ? listing.entries.map((entry) => ({ kind: 'entry', entry }))
-      : []
-    : result?.names
-      ? result.names.files.map((f) => ({ kind: 'file', path: f.path }))
-      : (result?.text?.files.flatMap((f): Item[] => [
-          { kind: 'file', path: f.path, count: f.matches.length },
-          ...f.matches.map((m) => ({ kind: 'match' as const, path: f.path, ...m })),
-        ]) ?? [])
-  const waiting = searching ? !result : listing.state === 'loading'
-  const problem = searching ? result?.problem : listing.state === 'failed' ? listing.problem : undefined
-  const more = searching && (result?.names?.truncated || result?.text?.truncated)
-  const empty = !waiting && !problem && items.length === 0
+  const { items, searching, waiting, problem, more, empty } = listingView(listing, found, key)
 
   return (
     <Screen

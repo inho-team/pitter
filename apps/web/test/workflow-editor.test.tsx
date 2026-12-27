@@ -1,3 +1,6 @@
+import { createPitterStore } from '../src/api/store.js'
+import { ProcessDialog } from '../src/workflow/ProcessDialog.js'
+import { fakeClient } from './fake-client.js'
 import {
   DEFAULT_PERSONALITY,
   workflowTemplate,
@@ -58,7 +61,16 @@ const run = (over: Partial<Exclude<WorkflowRun, { kind: 'dag' }>> = {}): Workflo
   ...over,
 })
 
-function setup(over: { lang?: 'ko' | 'en'; workflow?: Workflow; runs?: WorkflowRun[] } = {}) {
+function setup(
+  over: {
+    tickets?: { id: string; assigneeId: string }[]
+    bots?: Member[]
+    groups?: Team[]
+    lang?: 'ko' | 'en'
+    workflow?: Workflow
+    runs?: WorkflowRun[]
+  } = {},
+) {
   const p = {
     onSave: vi.fn(async () => {}),
     onOn: vi.fn(async () => {}),
@@ -73,8 +85,9 @@ function setup(over: { lang?: 'ko' | 'en'; workflow?: Workflow; runs?: WorkflowR
       <WorkflowEditor
         workflow={over.workflow ?? release}
         runs={over.runs ?? [run()]}
-        teams={teams}
-        members={members}
+        tickets={over.tickets ?? []}
+        teams={over.groups ?? teams}
+        members={over.bots ?? members}
         {...p}
       />
     </I18nProvider>,
@@ -230,7 +243,7 @@ test('예약 실행은 일정 식별자를 숨기고 승인 단추는 원래 값
 
 test('빈 워크플로와 직접 실행 단계가 한국어로 열린다', () => {
   setup({ lang: 'ko', workflow: { ...release, ...workflowTemplate('team', 'blank', []) }, runs: [] })
-  expect(screen.getByRole('dialog', { name: '새 워크플로우' })).toBeTruthy()
+  expect(screen.getByRole('dialog', { name: '새 워크플로' })).toBeTruthy()
   expect(screen.getByRole('button', { name: '직접 실행' })).toBeTruthy()
 })
 
@@ -243,8 +256,86 @@ test('기본 템플릿의 사용자 입력과 바꾸지 않은 원문을 저장�
   expect(screen.getByRole('dialog', { name: 'My release' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Assign to Morgan' }).textContent).toContain('My notes')
   expect(screen.getByRole('button', { name: '사람 확인' })).toBeTruthy()
-  fireEvent.change(screen.getByRole('textbox', { name: '워크플로우 이름' }), { target: { value: '개인 릴리스' } })
+  fireEvent.change(screen.getByRole('textbox', { name: '워크플로 이름' }), { target: { value: '개인 릴리스' } })
   fireEvent.click(screen.getByRole('button', { name: '저장' }))
   await flush()
   expect(p.onSave).toHaveBeenCalledWith(expect.objectContaining({ name: '개인 릴리스', nodes: workflow.nodes }))
+})
+
+test('a rejected process is reported once by the store and can be retried', async () => {
+  const { client } = fakeClient()
+  vi.spyOn(client.workflows, 'ensure').mockRejectedValue(new TypeError('Failed to fetch'))
+  const store = createPitterStore(client)
+  render(
+    <I18nProvider lang="en">
+      <ProcessDialog
+        teams={teams}
+        members={members}
+        initial="m1"
+        onClose={() => {}}
+        onCreate={(input) => store.addProcess('team', 't1', input)}
+      />
+    </I18nProvider>,
+  )
+  fireEvent.change(screen.getByLabelText('Process name'), { target: { value: 'Release' } })
+  fireEvent.change(screen.getByLabelText('Instructions 1'), { target: { value: 'Check' } })
+  const create = screen.getByRole('button', { name: 'Create and edit' })
+  fireEvent.click(create)
+  await flush()
+  expect(store.get().notices.map((n) => n.message)).toEqual([expect.stringContaining('Check your connection')])
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(create.hasAttribute('disabled')).toBe(false)
+})
+
+function reviewWorkflow(who: string, reviewer = 'm2'): Workflow {
+  const draft = workflowTemplate('team', 'review', members)
+  draft.nodes[1]!.config.who = who
+  draft.nodes[2]!.config.who = reviewer
+  return { ...release, ...draft }
+}
+
+test('a same-family review is advisory and the swap changes only the reviewer', async () => {
+  const workflow = reviewWorkflow('lead')
+  const p = setup({ workflow, runs: [], bots: [...members.slice(0, 2), { ...members[2]!, engine: 'codex' }] })
+  fireEvent.click(screen.getByRole('button', { name: 'Request review' }))
+  expect(screen.getByText('Same-family review')).toBeTruthy()
+  const swap = screen.getByRole('button', { name: /Switch to a Bot from another family/ })
+  fireEvent.click(screen.getByRole('button', { name: 'Test run' }))
+  expect(p.onRun).toHaveBeenCalled()
+  fireEvent.change(screen.getByRole('textbox', { name: 'Workflow name' }), { target: { value: 'Edited' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await flush()
+  expect(p.onSave).toHaveBeenCalledWith(expect.objectContaining({ nodes: workflow.nodes }))
+  fireEvent.click(swap)
+  expect(screen.getByLabelText('Bot')).toHaveProperty('value', 'm3')
+  expect(screen.queryByText('Same-family review')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await flush()
+  expect((p.onSave.mock.calls[1] as unknown as [Workflow])[0].nodes[2]?.config).toEqual({
+    ...workflow.nodes[2]!.config,
+    who: 'm3',
+  })
+})
+
+test.each(['assignee', 'lead', 'team:t1', 'team:missing'])('unresolved %s does not warn', (who) => {
+  setup({ workflow: reviewWorkflow(who), runs: [], groups: [{ ...teams[0]!, leadId: null }] })
+  fireEvent.click(screen.getByRole('button', { name: 'Request review' }))
+  expect(screen.queryByText('Same-family review')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Switch to a Bot/ })).toBeNull()
+})
+
+test('the displayed ticket and a team lead can identify the same Bot without an eligible replacement', () => {
+  setup({
+    workflow: reviewWorkflow('assignee', 'team:t1'),
+    tickets: [
+      { id: 'other', assigneeId: 'missing' },
+      { id: 'k40', assigneeId: 'm1' },
+    ],
+    bots: [...members, { ...member('outside', 'Other'), engine: 'codex' }],
+    lang: 'ko',
+  })
+  expect(screen.getByText('같은 패밀리 리뷰')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '리뷰 요청' }))
+  expect(screen.getByText(/독립성이 낮아질 수 있어요/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /다른 패밀리 Bot/ })).toBeNull()
 })

@@ -1,3 +1,4 @@
+import { proof } from '../../../../packages/server/test/socket-ticket.js'
 import { expect } from '@playwright/test'
 import { test, openChat } from './fixture.js'
 
@@ -84,20 +85,18 @@ test('a paired phone keeps its cookie until revocation closes the socket', async
   await page.getByRole('button', { name: 'Add this phone' }).click()
   await expect(page.locator('[data-layout="mobile"]')).toBeVisible()
   expect((await page.context().cookies(origin)).some((cookie) => cookie.httpOnly)).toBe(true)
-  const replay = await page.request.post(origin + '/api/v1/pair', { data: { name: 'Another phone', code } })
+  const replay = await page.request.post(origin + '/api/v1/pair', {
+    headers: { dpop: proof(origin + '/api/v1/pair') },
+    data: { name: 'Another phone', code },
+  })
   expect(replay.status()).toBe(400)
   expect(await replay.json()).toMatchObject({ code: 'pairing_failed' })
   await page.reload()
   await expect(page.locator('[data-layout="mobile"]')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Add this phone' })).toHaveCount(0)
-  const result = await page.evaluate(async () => {
-    const socket = new WebSocket('ws://' + location.host + '/api/v1/ws')
-    const closed = new Promise<number>((resolve) => (socket.onclose = (e) => resolve(e.code)))
-    await new Promise<void>((resolve) => (socket.onopen = () => resolve()))
-    const res = await fetch('/api/v1/pair', { method: 'DELETE', headers: { 'content-type': 'application/json' } })
-    return [res.status, await closed]
-  })
-  expect(result).toEqual([200, 4401])
+  const [device] = await app.local('devices', undefined, 'GET')
+  await app.local('devices/' + device.id, undefined, 'DELETE')
+  await expect(page.getByRole('heading', { name: 'Add this phone' })).toBeVisible()
 })
 
 test('approval resolves across desktop and phone widths and rejects replay', async ({ page, app }) => {
@@ -152,8 +151,13 @@ test('approval resolves across desktop and phone widths and rejects replay', asy
   const hostId = app.fake.statusSubs[0]!.hostId
   const reply = await page.evaluate(
     async ({ hostId, sessionId }) => {
-      const token = new URLSearchParams(location.search).get('token')
-      const ws = new WebSocket('ws://' + location.host + '/api/v1/ws?token=' + token)
+      const { ticket } = await (
+        await fetch('/api/v1/ws-ticket', {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + window.pitter!.sessionToken },
+        })
+      ).json()
+      const ws = new WebSocket('ws://' + location.host + '/api/v1/ws?ticket=' + ticket)
       return new Promise<string>((resolve) => {
         ws.onopen = () =>
           ws.send(

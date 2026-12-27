@@ -63,6 +63,7 @@ export type TerminalTab = {
 }
 /** 에이전트 탭. 새 세션은 첫 보내기 전까지 sessionId가 없고, 고른 모델·effort를 들고 있다. */
 export type AgentTab = {
+  comparison?: string | undefined
   usageNotice?: string
   id: string
   kind: 'agent'
@@ -146,9 +147,15 @@ export type Tab = (
 export type PaneTab = Exclude<Tab, RoomTab>
 /** 에이전트 칸이 보는 대화(항목은 순서대로, itemId마다 가장 큰 revision). */
 export type AgentView = {
+  turnId?: string
+  stopping?: import('@pitter/protocol').StopState
+  sending?: boolean
+  forced?: boolean
   promptSuggestion?: PromptSuggestion
   startedAt?: number
-  history?: { state: 'ready' | 'loading' | 'failed'; load(): void }
+  history?: { state: 'ready' | 'loading' | 'failed'; load(): void; jump?(): void }
+  jumped?: string
+  gaps?: { id: string; beforeId: string; state: 'ready' | 'loading' | 'failed'; load(): void }[]
   items: AgentItem[]
   working: boolean
   contextPercent?: number
@@ -157,7 +164,7 @@ export type AgentView = {
 export type AgentSink = { update(view: AgentView): void; ended(reason: string): void }
 /** 대기 중인 메시지를 다룬 결과. gone: 이미 전달됐거나 없다. changed: 그 사이 다른 곳에서 고쳤다. */
 export type QueueOutcome = 'done' | 'unknown' | 'gone' | 'changed' | 'failed'
-export type AgentSession = { setSuggestions(enabled: boolean): void; dispose(): void }
+export type AgentSession = { resume?(): void; setSuggestions(enabled: boolean): void; dispose(): void }
 export type AgentOptions = {
   models: AgentModel[]
   current: { model?: string; effort?: string; permissionMode?: string }
@@ -201,6 +208,7 @@ export type PitterState = {
   /** 가운데 화면을 나눈 탭 그룹. */
   groups: TabGroups
   selectedWorktree?: WorktreeRef | undefined
+  selectedApproval?: string
   approvals?: import('@pitter/protocol').ApprovalRequest[]
   notices: Notice[]
   /** 내 브라우저 페이지(browser.changed). 데스크톱 앱이 아니면 비어 있다. */
@@ -233,6 +241,7 @@ export type PitterState = {
   members: Member[]
   /** 티켓(Pitter 고유 상태, tickets.changed). */
   tickets: Ticket[]
+  maintenance?: import('@pitter/protocol').Maintenance
   reviews: import('@pitter/protocol').WatchedReview[]
   /** Line notes for the comparison view. */
   notes: ReviewNote[]

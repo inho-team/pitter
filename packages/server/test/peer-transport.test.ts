@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { Peers } from '../src/remote/peers.js'
 import { tempStore } from './temp-store.js'
 import { expect, test, vi, onTestFinished } from 'vitest'
-import { start, pair } from './external-fixture.js'
+import { phoneFetch, ticketUrl } from './socket-ticket.js'
+import { start, pair, connect } from './external-fixture.js'
 import type { TicketsSnapshot } from '@pitter/protocol'
 const secrets = { seal: async (s: string) => Buffer.from(s), open: async (b: Buffer) => b.toString() }
 const send = (body: unknown) => ({
@@ -39,8 +40,15 @@ test('two running servers exchange existing and new tickets over an authenticate
     headers: { cookie },
   })
   expect(unauth.status).toBe(403)
-  const revoke = await request(ext + '/api/v1/peers/' + peers[0].id, { method: 'DELETE', headers: { cookie } })
-  expect(revoke.ok).toBe(false)
+  // A fully authenticated phone can open its own socket but cannot administer peers.
+  const revoke = await phoneFetch(ext + '/api/v1/peers/' + peers[0].id, { method: 'DELETE', headers: { cookie } })
+  expect(revoke.status).toBe(404)
+  const phoneUrl = await ticketUrl(ext.replace('http:', 'ws:') + '/api/v1/ws', { cookie })
+  const desktopUrl = phoneUrl.replace(ext.replace('http:', 'ws:'), a.server.url.replace('http:', 'ws:'))
+  expect((await connect(desktopUrl, {})).status).toBe(401)
+  const phone = await connect(phoneUrl, {})
+  expect(phone.status).toBe('open')
+  if (phone.status === 'open') phone.ws.close()
   await b.local('/api/v1/tickets', send({ title: 'new' }))
   await vi.waitFor(async () => expect(await tickets(a)).toHaveLength(3), { timeout: 7500, interval: 200 })
   await a.local('/api/v1/peers/' + peers[0].id, { method: 'DELETE' })

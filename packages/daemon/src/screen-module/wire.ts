@@ -1,4 +1,4 @@
-/** Packet on the daemon ↔ `krill Screen` socket: [u32 BE length (number of bytes that follow)][u8 kind][content] */
+/** Packet on the daemon ↔ `Pitter Screen` socket: [u32 BE length (number of bytes that follow)][u8 kind][content] */
 const LENGTH_BYTES = 4
 const HEADER = LENGTH_BYTES + 1
 /** Limit of one packet, including the 1-byte kind. */

@@ -1,3 +1,4 @@
+import { ticketUrl } from './socket-ticket.js'
 import { tempStore } from './temp-store.js'
 import {
   composeFirstMessage,
@@ -9,7 +10,7 @@ import {
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
 import { WorkflowsService } from '../src/workflows/workflows.js'
-import { startTestServer, TOKEN } from './helpers.js'
+import { startTestServer } from './helpers.js'
 
 let close: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -129,7 +130,7 @@ test('a screen that attaches gets the workflow snapshot', async () => {
   const t = await rig()
   const team = (await t.req('POST', '/api/v1/teams', { name: 'Rel', color: 'purple' })).body.teams[0]!
   await t.req('POST', '/api/v1/workflows/ensure', { scope: 'team', ownerId: team.id })
-  const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
+  const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
     headers: { origin: t.server.url },
   })
   const got: ServerMessage[] = []

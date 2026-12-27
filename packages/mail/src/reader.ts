@@ -41,6 +41,7 @@ export interface MailReader {
   readonly validity: string
   /** Messages received since the day of `since`, and which of them are unread. */
   list(since: Date): Promise<{ uids: number[]; unread: Set<number> }>
+  unread(limit: number): Promise<{ count: number; rows: MessageRow[] }>
   rows(uids: number[]): Promise<MessageRow[]>
   /** Undefined when the message is gone. */
   open(uid: number): Promise<OpenedMessage | undefined>
@@ -97,6 +98,12 @@ class ImapReader implements MailReader {
       const unread = this.found(await this.imap.search({ since, seen: false }, byUid))
       return { uids, unread: new Set(unread) }
     })
+  }
+
+  async unread(limit: number) {
+    const ids = await this.run('SEARCH', async () => this.found(await this.imap.search({ seen: false }, byUid)))
+    const rows = limit ? await this.rows(ids.sort((a, b) => b - a).slice(0, limit)) : []
+    return { count: ids.length, rows: rows.filter((r) => r.unread).sort((a, b) => b.at - a.at) }
   }
 
   async rows(uids: number[]) {

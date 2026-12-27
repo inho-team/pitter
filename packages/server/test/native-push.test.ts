@@ -195,3 +195,115 @@ test('app and web registrations do not mix, and an expired app registration is d
   await push.send(alert)
   expect(push.appStatus('d1').subscribed).toBe(false)
 })
+
+test('both transports and web share redaction, routing, grouping, byte limits and opaque approvals', async () => {
+  const { pushPayload } = await import('../src/remote/push.js')
+  const sent: { headers: Record<string, string>; body: string }[] = []
+  const g = googleReply(() => Response.json({}))
+  const push = new NativePush({
+    keyDir: keys(),
+    now: () => 0,
+    fetch: g.fetch,
+    apns: async (_, headers, body) => {
+      sent.push({ headers, body })
+      return { status: 200, body: '' }
+    },
+  })
+  const sample: Alert = {
+    ...alert,
+    worktreeId: 'private-root',
+    askId: 'q',
+    revision: 4,
+    context: {
+      project: 'Demo',
+      branch: 'feat/push',
+      agent: 'Codex',
+      model: 'sk-private',
+      summary: 'Ship? Bearer private\nLater /Users/private/a\n+ secret',
+    },
+  }
+  async function send(a: Alert) {
+    for (const sub of [phone, droid]) expect(await push.send(sub, a, 1000)).toEqual({ kind: 'ok' })
+    const ios = sent.at(-1)!
+    const android = g.calls.at(-1)!.init.body as string
+    const web = pushPayload(a, 'ko')
+    for (const body of [ios.body, android, web]) {
+      expect(Buffer.byteLength(body)).toBeLessThanOrEqual(4096)
+      expect(body).not.toMatch(/private|secret|sk-|Bearer|\/Users\//)
+    }
+    const apple = JSON.parse(ios.body)
+    const google = JSON.parse(android).message
+    expect(google.notification).toEqual(apple.aps.alert)
+    expect(JSON.parse(web)).toMatchObject(google.notification)
+    expect(google.data).toEqual(apple.body)
+    expect(google.android.notification.tag).toBe(ios.headers['apns-collapse-id'])
+    expect(google.android.notification.channel_id).toBe(a.kind === 'phone' ? 'default' : a.kind)
+    expect(apple.aps['thread-id']).toHaveLength(43)
+    return { apple, tag: google.android.notification.tag }
+  }
+  for (const level of ['minimal', 'summary', 'detail'] as const) {
+    for (const [assistant, detail] of [
+      ['digest', '3'],
+      ['upcoming', '14:00'],
+      ['staleAsk', '17'],
+    ] as const) {
+      const notice = await send({ kind: 'phone', assistant, detail, level, tag: 'test' })
+      expect(notice.apple.aps.alert.body.includes(detail)).toBe(level !== 'minimal')
+      expect(notice.apple.body).toEqual({ kind: 'phone', assistant })
+    }
+    await send({ kind: 'phone', detail: 'secret', level, tag: 'test' })
+    await send({ kind: 'phone', assistant: 'digest', detail: 'secret', level, tag: 'test' })
+    const { apple } = await send({ ...sample, level })
+    expect(apple.body).toEqual({ kind: 'needsYou', sessionId: 's', hostId: 'h', askId: 'q', revision: '4' })
+    expect(apple.aps.alert.title.includes('Demo')).toBe(level !== 'minimal')
+    expect(apple.aps.alert.body.includes('Ship?')).toBe(level !== 'minimal')
+    expect(apple.aps.alert.body.includes('Later')).toBe(level === 'detail')
+    const approval = await send({ ...sample, kind: 'approval', level, approvalId: 'opaque', quick: true })
+    expect(approval.apple.aps.category).toBe('approvalOnce')
+    expect(approval.apple.body).toEqual({ kind: 'approval', approvalId: 'opaque' })
+    expect(JSON.stringify(approval)).not.toMatch(/Demo|Codex|Ship|Later/)
+  }
+  const first = await send(sample)
+  const latest = await send({ ...sample, session: { hostId: 'h', sessionId: 'latest' }, tag: 'new' })
+  expect(latest.tag).toBe(first.tag)
+  expect(latest.apple.body.sessionId).toBe('latest')
+  const done = await send({
+    ...alert,
+    kind: 'workDone',
+    worktreeId: 'private-root',
+    turnId: 't',
+    context: { summary: '👨‍👩‍👧‍👦'.repeat(300) },
+  })
+  expect(done.apple.body.turnId).toBe('t')
+  expect(done.apple.aps['thread-id']).toBe(first.apple.aps['thread-id'])
+  expect(done.tag).not.toBe(first.tag)
+  await send({ kind: 'failed', run: 'r', tag: 'r' })
+  const before = g.calls.length
+  expect(await push.send(droid, { ...sample, askId: 'x'.repeat(4096) }, 1000)).toMatchObject({ kind: 'failed' })
+  expect(g.calls).toHaveLength(before)
+})
+
+test('masks sensitive patterns before choosing lines and filtering code', async () => {
+  const { maskPreview } = await import('../src/remote/push-content.js')
+  for (const value of [
+    'TOKEN=private',
+    'API_KEY="private value"',
+    'AUTHORIZATION: Bearer private',
+    'ghp_private',
+    'github_pat_private',
+    'xoxb-private',
+    'eyJprivate.a.b',
+    'AKIAprivate',
+    'a1'.repeat(16),
+    'https://user:private@example.invalid/?token=abc#access_token=def',
+    '?token=private',
+    'user@example.invalid',
+    '010-1234-5678',
+    '/home/private/a',
+    'C:\\Users\\private\\a',
+  ]) {
+    expect(maskPreview(value)).toBe('[redacted]')
+  }
+  expect(maskPreview('Call +82 10-1234-5678')).toBe('Call [redacted]')
+  expect(maskPreview('First\n```js\nprivate\n```\n@@ hunk\n+private\n-private\nNext')).toBe('First\nNext')
+})

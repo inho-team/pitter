@@ -70,6 +70,7 @@ vi.mock('../src/connection/provider', () => ({
 }))
 vi.mock('../src/ui/app-lock', () => ({ CoveredModal: Modal }))
 vi.mock('../src/ui/columns', () => ({
+  useEdge: () => 16,
   useWindowInsets: () => insets,
   useGo: () => go,
   useOpened: () => undefined,

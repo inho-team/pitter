@@ -2,6 +2,7 @@ import type { SceneSource } from '@pitter/scene'
 import type { ChannelAction, ChannelSnapshot } from '@pitter/protocol'
 import type { BotToolsClient } from '../../chrome/BotTools.js'
 import type {
+  ApprovedSummary,
   PersonalState,
   PersonalChange,
   CalendarClient,
@@ -42,6 +43,9 @@ import { type MailClient } from '../mail.js'
 import { type KnowledgeClient } from '../knowledge.js'
 
 export interface ServicesClient {
+  pastSessions?(
+    request: import('@pitter/protocol').PastSessionRequest,
+  ): Promise<import('@pitter/protocol').PastSessionResult>
   /** This phone's web push subscription (device cookie only; absent in the Mac window). */
   push: {
     status(): Promise<PushStatus>
@@ -71,7 +75,7 @@ export interface ServicesClient {
     deleteMember(id: string): Promise<TeamsSnapshot>
     patchAssistant(patch: AssistantPatch): Promise<TeamsSnapshot>
     personal(change?: PersonalChange): Promise<PersonalState>
-    renewAssistant(): Promise<TeamsSnapshot>
+    renewAssistant(summary?: ApprovedSummary): Promise<TeamsSnapshot>
   }
   calendar: CalendarClient
   schedule: { list(): Promise<ScheduleSnapshot>; save(change: ScheduleChange): Promise<ScheduleSnapshot> }
@@ -84,6 +88,12 @@ export interface ServicesClient {
   /** Answers after the device accepts it. The included notes count as sent from then on. */
   sendToAgent(hostId: string, a: SendToAgent): Promise<SentToAgent>
   tickets: {
+    delegation?(
+      hostId: string,
+      sessionId: string,
+      setting?: import('@pitter/protocol').Delegation | null,
+      quiet?: boolean,
+    ): Promise<import('@pitter/protocol').DelegationStatus>
     board?(action?: {
       id: string
       action: 'stop' | 'close' | 'decide'

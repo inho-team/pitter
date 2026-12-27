@@ -1,3 +1,4 @@
+import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { mkdtempSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -66,7 +67,7 @@ async function start(dataDir = mkdtempSync(join(tmpdir(), 'krill-cf-')), cloudfl
   })
   close = server.close
   const local = (path: string, init: RequestInit = {}) =>
-    fetch(`${server.url}${path}`, {
+    phoneFetch(`${server.url}${path}`, {
       ...init,
       headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', ...init.headers },
     })
@@ -116,12 +117,12 @@ test('turning it on opens its own port and starts cloudflared with the token; tu
   })
   expect(t.fake.calls).toEqual([`start:${TUNNEL}`])
   const port = r.body.port!
-  expect((await fetch(`http://127.0.0.1:${port}/api/v1/whoami`)).status).toBe(403)
+  expect((await phoneFetch(`http://127.0.0.1:${port}/api/v1/whoami`)).status).toBe(403)
   const off = await t.patch({ enabled: false })
   expect(off.body).toMatchObject({ enabled: false, state: 'off' })
   expect(off.body.port).toBeUndefined()
   expect(t.fake.calls).toEqual([`start:${TUNNEL}`, 'stop'])
-  await expect(fetch(`http://127.0.0.1:${port}/api/v1/whoami`)).rejects.toThrow()
+  await expect(phoneFetch(`http://127.0.0.1:${port}/api/v1/whoami`)).rejects.toThrow()
 })
 
 test('403 without an Access JWT, registration only with just the JWT, and the API only with both', async () => {
@@ -129,36 +130,37 @@ test('403 without an Access JWT, registration only with just the JWT, and the AP
   const { port } = (await t.patch({ ...all, enabled: true })).body
   const cf = `http://127.0.0.1:${port}`
   const jwt = { 'cf-access-jwt-assertion': goodJwt() }
-  expect((await fetch(`${cf}/api/v1/hosts`, { headers: jwt })).status).toBe(401)
+  expect((await phoneFetch(`${cf}/api/v1/hosts`, { headers: jwt })).status).toBe(401)
   const bad = accessJwt(key, { iss: 'https://evil.cloudflareaccess.com', aud: [AUD], exp: 9e9 })
-  expect((await fetch(`${cf}/api/v1/hosts`, { headers: { 'cf-access-jwt-assertion': bad } })).status).toBe(403)
+  expect((await phoneFetch(`${cf}/api/v1/hosts`, { headers: { 'cf-access-jwt-assertion': bad } })).status).toBe(403)
 
   const code = (await (await t.local('/api/v1/remote/code', { method: 'POST' })).json()) as PairCode
   // Without Tailscale, the address of the registration code is the Cloudflare address.
   expect(code.url).toBe(`https://krill.example.com/pair?code=${code.code}`)
-  const noJwt = await fetch(`${cf}/api/v1/pair`, {
+  const noJwt = await phoneFetch(`${cf}/api/v1/pair`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code: code.code, name: 'Pixel' }),
   })
   expect(noJwt.status).toBe(403)
-  const paired = await fetch(`${cf}/api/v1/pair`, {
+  const paired = await phoneFetch(`${cf}/api/v1/pair`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...jwt },
     body: JSON.stringify({ code: code.code, name: 'Pixel' }),
   })
   expect(paired.status).toBe(200)
   const cookie = (paired.headers.get('set-cookie') ?? '').split(';')[0]!
-  expect((await fetch(`${cf}/api/v1/hosts`, { headers: { ...jwt, cookie } })).status).toBe(200)
-  expect((await fetch(`${cf}/api/v1/hosts`, { headers: { cookie } })).status).toBe(403)
+  expect((await phoneFetch(`${cf}/api/v1/hosts`, { headers: { ...jwt, cookie } })).status).toBe(200)
+  expect((await phoneFetch(`${cf}/api/v1/hosts`, { headers: { cookie } })).status).toBe(403)
   // The settings API exists only in the local window.
-  expect((await fetch(`${cf}/api/v1/remote/cloudflare`, { headers: { ...jwt, cookie } })).status).not.toBe(200)
+  expect((await phoneFetch(`${cf}/api/v1/remote/cloudflare`, { headers: { ...jwt, cookie } })).status).not.toBe(200)
   // The certs come only from the configured team.
   expect(new Set(t.certs)).toEqual(new Set([`https://${TEAM}.cloudflareaccess.com/cdn-cgi/access/certs`]))
 
-  const ws = (headers: Record<string, string>) =>
-    new Promise<number | 'open'>((resolve) => {
-      const s = new WebSocket(`ws://127.0.0.1:${port}/api/v1/ws`, { headers })
+  const ws = async (headers: Record<string, string>) => {
+    const url = await ticketUrl(`ws://127.0.0.1:${port}/api/v1/ws`, { cookie, ...jwt }, 'https://krill.example.com')
+    return new Promise<number | 'open'>((resolve) => {
+      const s = new WebSocket(url, { headers })
       s.once('open', () => {
         s.close()
         resolve('open')
@@ -166,6 +168,7 @@ test('403 without an Access JWT, registration only with just the JWT, and the AP
       s.once('unexpected-response', (_q, res) => resolve(res.statusCode ?? 0))
       s.once('error', () => resolve(-1))
     })
+  }
   expect(await ws({ cookie, origin: 'https://krill.example.com' })).toBe(403)
   expect(await ws({ ...jwt, cookie, origin: 'https://evil.example.com' })).toBe(403)
   expect(await ws({ ...jwt, cookie, origin: 'https://krill.example.com' })).toBe('open')
@@ -206,7 +209,7 @@ test('a JWT header that is not an object gives 403 on both HTTP and WS, and the 
   const { port } = (await t.patch({ ...all, enabled: true })).body
   const n = Buffer.from('null').toString('base64url')
   const h = { 'cf-access-jwt-assertion': `${n}.${n}.x` }
-  expect((await fetch(`http://127.0.0.1:${port}/api/v1/whoami`, { headers: h })).status).toBe(403)
+  expect((await phoneFetch(`http://127.0.0.1:${port}/api/v1/whoami`, { headers: h })).status).toBe(403)
   expect(await wsStatus(port!, { ...h, origin: 'https://krill.example.com' })).toBe(403)
   expect((await t.local('/api/v1/remote/cloudflare')).status).toBe(200)
 })
@@ -246,7 +249,7 @@ test('a failed validation tells which field is wrong', async () => {
 
 async function pairOn(t: Awaited<ReturnType<typeof start>>, port: number) {
   const code = (await (await t.local('/api/v1/remote/code', { method: 'POST' })).json()) as PairCode
-  const r = await fetch(`http://127.0.0.1:${port}/api/v1/pair`, {
+  const r = await phoneFetch(`http://127.0.0.1:${port}/api/v1/pair`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'cf-access-jwt-assertion': goodJwt() },
     body: JSON.stringify({ code: code.code, name: 'Pixel' }),
@@ -258,9 +261,16 @@ test('revoking a device also closes its WebSocket on the Cloudflare port with 44
   const t = await start()
   const { port } = (await t.patch({ ...all, enabled: true })).body
   const cookie = await pairOn(t, port!)
-  const s = new WebSocket(`ws://127.0.0.1:${port}/api/v1/ws`, {
-    headers: { cookie, origin: 'https://krill.example.com', 'cf-access-jwt-assertion': goodJwt() },
-  })
+  const s = new WebSocket(
+    await ticketUrl(
+      `ws://127.0.0.1:${port}/api/v1/ws`,
+      { cookie, 'cf-access-jwt-assertion': goodJwt() },
+      'https://krill.example.com',
+    ),
+    {
+      headers: { cookie, origin: 'https://krill.example.com', 'cf-access-jwt-assertion': goodJwt() },
+    },
+  )
   await new Promise((r) => s.once('open', r))
   const closed = new Promise<number>((r) => s.once('close', (code) => r(code)))
   const devices = (await (await t.local('/api/v1/devices')).json()) as { id: string }[]
@@ -273,15 +283,15 @@ test('changing the team or AUD while on verifies with the new values', async () 
   const { port } = (await t.patch({ ...all, enabled: true })).body
   const cf = `http://127.0.0.1:${port}/api/v1/whoami`
   // 401 means it passed Access but has no device cookie.
-  expect((await fetch(cf, { headers: { 'cf-access-jwt-assertion': goodJwt() } })).status).toBe(401)
+  expect((await phoneFetch(cf, { headers: { 'cf-access-jwt-assertion': goodJwt() } })).status).toBe(401)
   await t.patch({ team: 'otherteam', aud: 'e'.repeat(64) })
-  expect((await fetch(cf, { headers: { 'cf-access-jwt-assertion': goodJwt() } })).status).toBe(403)
+  expect((await phoneFetch(cf, { headers: { 'cf-access-jwt-assertion': goodJwt() } })).status).toBe(403)
   const other = accessJwt(key, {
     iss: 'https://otherteam.cloudflareaccess.com',
     aud: ['e'.repeat(64)],
     exp: Math.floor(Date.now() / 1000) + 600,
   })
-  expect((await fetch(cf, { headers: { 'cf-access-jwt-assertion': other } })).status).toBe(401)
+  expect((await phoneFetch(cf, { headers: { 'cf-access-jwt-assertion': other } })).status).toBe(401)
   expect(t.certs).toContain('https://otherteam.cloudflareaccess.com/cdn-cgi/access/certs')
 })
 
@@ -290,7 +300,7 @@ test('even with a valid Bearer from the app, HTTP and WS both give 403 without a
   const { port } = (await t.patch({ ...all, enabled: true })).body
   const { code } = (await (await t.local('/api/v1/remote/code', { method: 'POST' })).json()) as PairCode
   const access = { 'cf-access-jwt-assertion': goodJwt() }
-  const paired = await fetch(`http://127.0.0.1:${port}/api/v1/pair`, {
+  const paired = await phoneFetch(`http://127.0.0.1:${port}/api/v1/pair`, {
     method: 'POST',
     headers: { ...access, 'content-type': 'application/json' },
     body: JSON.stringify({ code, name: 'phone', client: 'app' }),
@@ -298,7 +308,7 @@ test('even with a valid Bearer from the app, HTTP and WS both give 403 without a
   const { token } = (await paired.json()) as { token: string }
   const bearer = { authorization: `Bearer ${token}` }
   const who = (headers: Record<string, string>) =>
-    fetch(`http://127.0.0.1:${port}/api/v1/whoami`, { headers }).then((r) => r.status)
+    phoneFetch(`http://127.0.0.1:${port}/api/v1/whoami`, { headers }).then((r) => r.status)
   expect(await who({ ...bearer, ...access })).toBe(200)
   expect(await who(bearer)).toBe(403)
   expect(await wsStatus(port!, bearer)).toBe(403)

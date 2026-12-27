@@ -94,7 +94,7 @@ While it is on, anyone who gets into Pitter can use this computer as if sitting 
         return `${on}\nPermissions: not checked yet. They are checked when the screen is turned on or opened`
       if (platform === 'win32') return on + '\nShare your screen or allow control in the local Pitter Screen window.'
       const line = (name: string, allowed: boolean, where = name) =>
-        `${name}: ${allowed ? 'allowed' : `not allowed. Allow krill Screen on this computer in System Settings > Privacy & Security > ${where}`}`
+        `${name}: ${allowed ? 'allowed' : `not allowed. Allow Pitter Screen on this computer in System Settings > Privacy & Security > ${where}`}`
       return [
         on,
         line(SCREEN_PERMISSION, permission.screen, SCREEN_PERMISSION_PLACE),
@@ -103,7 +103,7 @@ While it is on, anyone who gets into Pitter can use this computer as if sitting 
         ...(permission.screen && permission.input
           ? []
           : [
-              `If krill Screen is not in the settings, run screen off, wait a few seconds, then run screen on to bring up the permission prompt
+              `If Pitter Screen is not in the settings, run screen off, wait a few seconds, then run screen on to bring up the permission prompt
 If it is on there but still shows as not allowed, that is an old record. Clear it with the commands below, then turn the screen off and on again
 ${RESET_COMMANDS}`,
             ]),

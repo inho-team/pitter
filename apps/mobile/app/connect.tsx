@@ -201,7 +201,7 @@ function Typed({
   // Android에서 자판이 열려도 다음 단추는 스크롤 영역 밖에 둔다.
   const column = {
     width: '100%',
-    maxWidth: 760,
+    maxWidth: SIZES['size.column'],
     alignSelf: 'center',
     paddingLeft: EDGE + insets.left,
     paddingRight: EDGE + insets.right,

@@ -10,6 +10,7 @@ export function talkRows(items: AgentItem[]): TalkRow[] {
   const rows: TalkRow[] = []
   let run: AgentItem[] | undefined
   for (const item of items) {
+    if (item.kind === 'status' && item.reason === 'usage_limit') continue
     if (item.kind === 'turn' && !badTurn(item)) continue
     if (item.kind === 'tool' || item.kind === 'reasoning') {
       if (run) run.push(item)
@@ -57,3 +58,66 @@ export const modelNow = (models: AgentModel[], id: string | undefined): AgentMod
 
 /** One-line title of a question or approval. */
 export const askTitle = (item: AgentItem): string => item.approval?.title ?? item.ask?.questions[0]?.text ?? ''
+
+function isCard(item: AgentItem | undefined) {
+  return item?.ask || item?.approval || item?.kind === 'handoff' || item?.kind === 'turn'
+}
+function newTurn(a: AgentItem | undefined, b: AgentItem | undefined) {
+  return b?.kind === 'user' || (a?.turnId && b?.turnId && a.turnId !== b.turnId)
+}
+
+/** Read in chronological order even though the list is inverted. */
+export function talkGap(before: TalkRow | undefined, next: TalkRow) {
+  if (!before) return 0
+  const a = 'item' in before ? before.item : before.run.at(-1)
+  const b = 'item' in next ? next.item : next.run[0]
+  if (newTurn(a, b)) return 32
+  if (a?.kind === 'user' || isCard(a) || isCard(b)) return 16
+  if ('run' in before && 'run' in next) return 0
+  return a?.kind === 'assistant' && b?.kind === 'assistant' ? 12 : 8
+}
+
+export const awayFromLatest = (offset: number) => offset > 120
+
+export function elapsed(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const minutes = Math.floor(total / 60)
+  return (minutes >= 60 ? Math.floor(minutes / 60) + ':' + pad(minutes % 60) : minutes) + ':' + pad(total % 60)
+}
+
+/** A snapshot can start in the middle of the most recent turn. */
+export function lastTurn(items: AgentItem[], duration?: number) {
+  const start = items.findLastIndex((i) => i.kind === 'user' && !i.childTurn)
+  const turn = items.slice(start < 0 ? 0 : start + 1)
+  const steps = turn.filter((i) => i.kind === 'tool' || i.kind === 'reasoning')
+  const files = new Set<string>()
+  for (const i of turn) {
+    if (i.kind === 'diff' && i.label) files.add(i.label)
+    for (const edit of i.activity?.edits ?? []) files.add(edit.path)
+  }
+  const end = turn.findLast((i) => i.kind === 'turn' && !i.childTurn)
+  const first = items[start]?.observedAt
+  const last = end?.observedAt ?? turn.at(-1)?.observedAt
+  const ms = duration ?? (last !== undefined && first !== undefined ? last - first : 0)
+  return {
+    steps,
+    failed: !!end && badTurn(end),
+    seconds: Math.max(0, Math.floor(ms / 1000)),
+    tools: steps.filter((i) => i.tool).length,
+    files: files.size,
+    settled: !!end || duration !== undefined || turn.some((i) => i.kind === 'assistant'),
+  }
+}
+
+export function turnSummary(turn: ReturnType<typeof lastTurn>, t: import('../i18n/text/translate').Translate) {
+  return (
+    [
+      turn.seconds && t('talk.turnDone', { n: turn.seconds }),
+      turn.tools && t('talk.turnTools', { n: turn.tools }),
+      turn.files && t('talk.turnFiles', { n: turn.files }),
+    ]
+      .filter(Boolean)
+      .join(' · ') || t(turn.failed ? 'talk.turnFailed' : 'talk.turnComplete')
+  )
+}

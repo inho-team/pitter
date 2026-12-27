@@ -1,10 +1,10 @@
-import { dashboardEngines, totalUsageCost, type HostUsage, type UsageCost } from '@pitter/protocol'
+import { formatDateTime, dashboardEngines, totalUsageCost, type HostUsage, type UsageCost } from '@pitter/protocol'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { View } from 'react-native'
 import { usageOverview } from '../connection/api'
 import { useConnection } from '../connection/provider'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
 import { Card, Fact, SectionTitle } from './parts'
 import { Text } from './theme'
 import { SIZES } from './tokens'
@@ -26,7 +26,8 @@ function DeviceUsage({ usage, now }: { usage: HostUsage; now: number }) {
           <Card key={e.engine}>
             <Fact first name={e.engine} value={[e.plan, t(`usage.${e.status}`)].filter(Boolean).join(' · ')} />
             <Text>
-              {e.updatedAt ? new Date(e.updatedAt).toLocaleString() : '—'} {stale && t('usage.stale')}
+              {e.updatedAt ? t('usage.updatedAt', { time: formatDateTime(e.updatedAt, lang) }) : '—'}{' '}
+              {stale && t('usage.stale')}
             </Text>
             {e.windows.map((w) => (
               <View key={w.kind} style={{ paddingVertical: 6 }}>
@@ -43,11 +44,11 @@ function DeviceUsage({ usage, now }: { usage: HostUsage; now: number }) {
                   />
                 </View>
                 <Text>
-                  {t('usage.reset')} · {w.resetsAt ? new Date(w.resetsAt).toLocaleString() : (w.resetText ?? '—')}
+                  {t('usage.reset')} · {w.resetsAt ? formatDateTime(w.resetsAt, lang) : (w.resetText ?? '—')}
                 </Text>
                 <Text>
                   {!stale && w.forecastAt && w.forecastAt > now
-                    ? t('usage.forecast') + ' · ' + new Date(w.forecastAt).toLocaleString()
+                    ? t('usage.forecast') + ' · ' + formatDateTime(w.forecastAt, lang)
                     : t('usage.samples')}
                 </Text>
               </View>

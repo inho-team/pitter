@@ -326,3 +326,13 @@ test('the idle cache evicts the least recently used pair and keeps visible files
   expect(await load(0)).not.toBe(first)
   pinned.release()
 })
+
+test('attachment chips show local previews, sequence and file type with size', async () => {
+  await render(<Attach />)
+  await add(file('first.JPG', 100), file('manual.pdf', 2048))
+  expect(document.querySelector('img')?.src).toBe('file:///cache/first.JPG')
+  expect(content()).toContain('PDF · 2.0KB')
+  expect(content()).toContain('1')
+  await click('attach.removeNamed first.JPG')
+  expect(document.querySelector('img')).toBeNull()
+})

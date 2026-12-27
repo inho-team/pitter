@@ -61,17 +61,10 @@ test('unlocks with a PIN to register, then unlocks with Face ID or a fingerprint
       automaticPresenceSimulation: true,
     },
   })
-  await page.goto(`${phone}/?lang=en`)
-  const paired = await page.evaluate(
-    (code) =>
-      fetch('/api/v1/pair', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code, name: 'phone' }),
-      }).then((r) => r.status),
-    code,
-  )
-  expect(paired).toBe(200)
+  await page.goto(`${phone}/pair?code=${code}&lang=en`)
+  await page.getByLabel('Name of this phone').fill('phone')
+  await page.getByRole('button', { name: 'Add this phone' }).click()
+  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
 
   const manage = async () => {
     await page.goto(`${phone}/?lang=en`)

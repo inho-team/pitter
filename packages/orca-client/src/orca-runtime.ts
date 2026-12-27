@@ -234,6 +234,7 @@ export type OrcaBundle = {
     clientOperationId: string
     expectedRuntimeFence: number | null
     body: unknown
+    usageLimitContinuationOfTurnItemId?: string
     delivery?: 'queue-if-active'
   }): Record<string, unknown>
   agentSessionSendBodyFingerprint(sessionId: string, body: unknown): string

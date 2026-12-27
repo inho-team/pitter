@@ -6,6 +6,7 @@ import {
   type TicketInput,
   type TicketPatch,
   type NoteInput,
+  type ApprovedSummary,
   type AssistantPatch,
 } from '@pitter/protocol'
 import type { StoreContext } from './context.js'
@@ -21,7 +22,7 @@ export function teamsActions(ctx: StoreContext) {
     personal: ctx.client.teams.personal,
     patchAssistant: (p: AssistantPatch) => ctx.teamsCall(ctx.client.teams.patchAssistant(p)),
     /** 비서와 새 대화로 시작한다. 앞 대화는 닫지 않는다. */
-    renewAssistant: () => ctx.teamsCall(ctx.client.teams.renewAssistant()),
+    renewAssistant: (summary?: ApprovedSummary) => ctx.teamsCall(ctx.client.teams.renewAssistant(summary)),
     /** 메모를 달고 고치고 지운다. 실패하면 알리고 false를 준다(쓰던 글을 지우지 않게). */
     addNote: (input: NoteInput) => ctx.notesCall(ctx.client.notes.create(input)),
     editNote: (id: string, text: string) => ctx.notesCall(ctx.client.notes.edit(id, text)),

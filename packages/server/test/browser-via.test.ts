@@ -110,3 +110,63 @@ test('the device stays after an app restart or after restoring a closed tab', ()
   again.service.closePage('me-p1')
   expect(again.service.reopen()).toMatchObject({ via: 'h2' })
 })
+
+test('only a user in control can reroute an agent page, without moving sibling pages', async () => {
+  const { service, fake } = rig()
+  const space = service.createSpace('temporary').id
+  const { id } = service.openPage(space, 'http://localhost:5173/a')
+  service.openPage(space, 'http://localhost:8000')
+  const switchTo = (host: string | null) => service.act(id, { do: 'via', host })
+  await expect(switchTo('h2')).rejects.toThrow()
+  service.setControl(space, 'remote')
+  await switchTo('h2')
+  expect(service.pagesOf(space).map((p) => p.via)).toEqual(['h2', undefined])
+  expect(fake.calls.at(-1)).toContain('http://localhost:5173/a via h2')
+  await expect(switchTo('missing')).rejects.toThrow()
+  await switchTo(null)
+  expect(service.pagesOf(space)[0]?.via).toBeUndefined()
+})
+
+test('phone routes require remote control or a loan and validate explicit localhost navigation', async () => {
+  const { Hono } = await import('hono')
+  const { mountBrowserRoutes } = await import('../src/browser/browser-routes.js')
+  const { service } = rig()
+  const app = new Hono()
+  const space = service.createSpace('mock').id
+  const page = service.openPage(space, 'http://localhost:5173').id
+  service.setControl(space, 'remote')
+  const { BrowserError } = await import('../src/browser/browser-url.js')
+  let remote = false
+  const deny = () => {
+    throw new BrowserError('page_closed', 'Not controlled')
+  }
+  mountBrowserRoutes(
+    app,
+    service,
+    {
+      onlyRemote: () => {
+        if (!remote) deny()
+      },
+    } as never,
+    { phone: { deviceOf: () => 'phone', lent: { only: deny } as never } },
+  )
+  const post = async (id: string, action: string, body: object) =>
+    (await app.request('/api/v1/browser/pages/' + id + '/' + action, { method: 'POST', body: JSON.stringify(body) }))
+      .status
+  const via = { do: 'via', host: 'h2' }
+  expect(await post(page, 'act', via)).toBe(404)
+  expect(await post(service.openMine('localhost:5173').id, 'act', via)).toBe(404)
+  remote = true
+  expect(await post(page, 'act', via)).toBe(200)
+  expect(service.pagesOf(space)[0]?.via).toBe('h2')
+  expect(await post(page, 'navigate', { url: 'localhost:3000', host: 'h3' })).toBe(200)
+  expect(service.pagesOf(space)[0]?.via).toBe('h3')
+  for (const [url, host] of [
+    ['localhost:47800', 'h2'],
+    ['https://unit.invalid', 'h2'],
+    ['localhost:3000', 'unknown'],
+  ])
+    expect(await post(page, 'navigate', { url, host })).toBe(400)
+  expect(await post(page, 'act', { do: 'via', host: null })).toBe(200)
+  expect(service.pagesOf(space)[0]?.via).toBeUndefined()
+})

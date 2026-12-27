@@ -6,6 +6,8 @@
 // Chats are in talks below. Allowing one approval brings the next right away (to check double taps).
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
+import { text as read } from 'node:stream/consumers'
+import { mockPrompt } from '@pitter/app-core/mock-prompt'
 import { createServer, request, type IncomingMessage } from 'node:http'
 import { connect as connectTcp } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -45,6 +47,8 @@ import { fakePushKeys, pushToSimulator } from './fake-push.mjs'
 import { sampleFiles } from './fake-files.mjs'
 import { sampleGit } from './fake-git.mjs'
 
+// A TLS front end must match the phone's signed origin, including its port.
+const tlsPort = process.env.FAKE_TLS_PORT
 const APP_PORT = Number(process.env.FAKE_APP_PORT ?? 47991)
 const CONTROL_PORT = Number(process.env.FAKE_CONTROL_PORT ?? 47990)
 /** The port the real server listens on. The app comes in through the front end on APP_PORT. */
@@ -535,6 +539,7 @@ const server = await startPitterServer({
   sessionToken: TOKEN,
   port: 0,
   externalPort: INNER_PORT,
+  externalProxyOrigin: tlsPort ? `https://127.0.0.1:${Number(tlsPort)}` : `http://127.0.0.1:${APP_PORT}`,
   cloudflarePort: 0,
   cliPort: 0,
   tailscale: null,
@@ -656,7 +661,8 @@ const screenDaemon = await fakeDaemon({
 })
 await call('PUT', `/hosts/${ids.pc}/daemon`, { code: screenDaemon.codeText() })
 
-const ws = new WebSocket(`${server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`)
+const { ticket } = await call<{ ticket: string }>('POST', '/ws-ticket')
+const ws = new WebSocket(`${server.url.replace('http', 'ws')}/api/v1/ws?ticket=${ticket}`)
 await new Promise((r) => ws.once('open', r))
 const made = new Map<string, string>()
 let people: Member[] = []
@@ -967,14 +973,12 @@ createServer((req: IncomingMessage, res) => {
     )
 }).listen(CONTROL_PORT, '127.0.0.1')
 
-const read = (req: IncomingMessage) =>
-  new Promise<string>((done) => {
-    let text = ''
-    req.on('data', (d) => (text += d)).on('end', () => done(text))
-  })
-// The front end the app connects to. Only channels are answered here; the channel skill list and the rest go to the real server.
+// Mock prompt refinement and channel conversations before forwarding other requests.
 createServer(async (req, res) => {
   const url = req.url ?? ''
+  const json = (status: number, body: unknown) =>
+    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+  if (url.startsWith('/api/v1/templates/refine')) return json(200, mockPrompt(JSON.parse((await read(req)) || 'null')))
   if (!url.startsWith('/api/v1/channels') || url === '/api/v1/channels/skills') {
     const inner = request(
       { host: '127.0.0.1', port: INNER_PORT, path: url, method: req.method, headers: req.headers },
@@ -990,8 +994,6 @@ createServer(async (req, res) => {
     })
     return void req.pipe(inner)
   }
-  const json = (status: number, body: unknown) =>
-    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
   if (req.method === 'GET')
     return json(200, new URL(url, 'http://x').searchParams.get('revision') === String(chan.revision) ? null : chan)
   const action = ChannelAction.safeParse(JSON.parse((await read(req)) || 'null'))
@@ -1018,11 +1020,7 @@ createServer(async (req, res) => {
 })
   .on('upgrade', (req, socket, head) => {
     const inner = connectTcp(INNER_PORT, '127.0.0.1', () => {
-      // The server accepts only connections whose origin matches its own address. Replace the front end's address with the inner one before passing it on.
-      const inside = (x: string | undefined) => x?.replace(`:${APP_PORT}`, `:${INNER_PORT}`)
-      const lines = Object.entries(req.headers).flatMap(([k, v]) =>
-        [v].flat().map((x) => `${k}: ${k === 'origin' || k === 'host' ? inside(x) : x}`),
-      )
+      const lines = Object.entries(req.headers).flatMap(([k, v]) => [v].flat().map((x) => `${k}: ${x}`))
       inner.write([`${req.method} ${req.url} HTTP/1.1`, ...lines, '', ''].join('\r\n'))
       inner.write(head)
       socket.pipe(inner).pipe(socket)

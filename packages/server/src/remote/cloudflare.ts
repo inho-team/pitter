@@ -22,6 +22,10 @@ const TOKEN_KEY = 'cloudflare.token'
 export class CloudflareRefused extends Error {}
 
 export class CloudflareAccess {
+  get listeningPort() {
+    return this.listener?.port
+  }
+
   private listener: Listener | undefined
   private verifier: AccessVerifier | undefined
   private openError: string | undefined

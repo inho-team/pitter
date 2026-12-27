@@ -3,12 +3,15 @@ import type {
   MailAccountCreate,
   MailAccountUpdate,
   MailBody,
+  MailBriefing,
   MailPage,
   MailSearchResult,
 } from '@pitter/protocol/mail'
 
 /** Mail. The change notice (mail.changed) has no content, so the screen reads again. */
 export type MailClient = {
+  briefing(): Promise<MailBriefing[]>
+  summarize(id: string, language: 'ko' | 'en'): Promise<{ text: string }>
   page(at: { account?: string | undefined; before?: string | undefined }): Promise<MailPage>
   search(text: string, account?: string): Promise<MailSearchResult>
   open(id: string, images: boolean): Promise<MailBody>
@@ -32,6 +35,8 @@ export function createMailClient(call: Call, get: (path: string) => Promise<Resp
   }
   const send = (method: string, body: object) => ({ method, body: JSON.stringify(body) })
   return {
+    briefing: () => call(`${at}/briefing`),
+    summarize: (id, language) => call(`${account(id)}/summary`, send('POST', { language })),
     page: (q) => call(`${at}/messages${query(q)}`),
     search: (q, id) => call(`${at}/search${query({ q, account: id })}`),
     open: (id, images) => call(`${message(id)}${images ? '?images=1' : ''}`),

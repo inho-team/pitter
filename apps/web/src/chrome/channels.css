@@ -51,7 +51,7 @@
   height: 30px;
 }
 .ch-top input::placeholder {
-  color: color-mix(in srgb, var(--ch-on) 85%, var(--ch-rail));
+  color: var(--brand-placeholder);
 }
 .ch-mode .rail {
   background: var(--ch-rail);
@@ -70,6 +70,10 @@
   --bot-tag-bg: var(--brand-selected);
   --bot-tag-ink: var(--brand-on);
   --bot-warning: var(--brand-ink);
+  --need: var(--brand-need);
+  --work-dot: var(--brand-work);
+  --done-dot: var(--brand-done);
+  --idle-dot: var(--brand-muted);
   --accent: var(--ch-ink);
   --text: var(--ch-ink);
   --text2: var(--ch-ink);
@@ -80,8 +84,9 @@
   --muted3: var(--ch-secondary);
   --line: color-mix(in srgb, var(--ch-ink) 13%, transparent);
   --line2: color-mix(in srgb, var(--ch-ink) 20%, transparent);
-  --hover: color-mix(in srgb, var(--ch-ink) 9%, transparent);
-  --active: color-mix(in srgb, var(--ch-ink) 14%, transparent);
+  --taggray: var(--brand-hover);
+  --hover: var(--brand-hover);
+  --active: var(--brand-active);
   color: var(--text);
 }
 .titlebar-left {

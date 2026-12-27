@@ -14,7 +14,7 @@ import { CountBadge, Divider, Group } from '../../src/ui/list-row'
 import { assistantName } from '../../src/ui/names'
 import { EDGE, Face, Note, Screen, Waiting } from '../../src/ui/parts'
 import { Text, useColors, useLargeText } from '../../src/ui/theme'
-import { SIZES } from '../../src/ui/tokens'
+import { PRESS, SIZES } from '../../src/ui/tokens'
 import { useNow } from '../../src/ui/use-now'
 import { stamp } from '../../src/ui/when'
 
@@ -115,7 +115,12 @@ function Bust({ row, assistant }: Person) {
       accessibilityLabel={`${row.name}, ${t(`status.${row.status}`)}`}
       disabled={!open}
       onPress={open}
-      style={({ pressed }) => ({ width: 64, alignItems: 'center', gap: SIZES['space.2'], opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({
+        width: 64,
+        alignItems: 'center',
+        gap: SIZES['space.2'],
+        opacity: pressed ? PRESS.button.opacity : 1,
+      })}
     >
       <Face iconId={row.iconId} name={row.name} color={row.color} assistant={assistant} size={56} status={row.status} />
       <Text kind="meta" numberOfLines={1} maxFontSizeMultiplier={1.5}>

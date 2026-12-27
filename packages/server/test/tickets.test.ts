@@ -1,7 +1,8 @@
+import { ticketUrl } from './socket-ticket.js'
 import type { ServerMessage, TeamsSnapshot, TicketsSnapshot } from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
-import { startTestServer, TOKEN } from './helpers.js'
+import { startTestServer } from './helpers.js'
 
 let close: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -61,7 +62,7 @@ test('bad input is 400 and unknown ids are 404', async () => {
 test('screens get a snapshot on connect and every change', async () => {
   const t = await rig()
   await t.req('POST', '/api/v1/tickets', { title: 'A' })
-  const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
+  const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
     headers: { origin: t.server.url },
   })
   const got: ServerMessage[] = []

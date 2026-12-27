@@ -1,9 +1,9 @@
-import { uiText } from '../../i18n/server-text.js'
+import { agentHistory } from './history.js'
 import type { AgentSink, AgentSession } from '../store-types.js'
 import { paneKey } from '../../terminal/pane-layout.js'
 import {
-  type AgentHistoryCursor,
-  type AgentItem,
+  turnControl,
+  type TurnControl,
   type PromptSuggestion,
   type AgentQueue,
   type ServerMessage,
@@ -16,58 +16,12 @@ export function streamActions(ctx: StoreContext) {
     connectAgent: (hostId: string, sessionId: string, sink: AgentSink, suggestions = false): AgentSession => {
       const key = paneKey({ hostId, terminalId: sessionId })
       const ref = { hostId, sessionId }
-      let items = new Map<string, AgentItem>()
-      let older: AgentHistoryCursor | undefined
-      let loading: string | undefined
-      let failed = false
-      const removed = new Set<string>()
-      const load = async () => {
-        if (disposed || !older || loading || ctx.state.disconnected) return
-        const cursor = older
-        const reqId = newId('req')
-        loading = reqId
-        failed = false
-        removed.clear()
-        push()
-        const timer = setTimeout(
-          () => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.history'))),
-          32000,
-        )
-        try {
-          const result = ctx.request(reqId)
-          ctx.client.send({ v: 1, type: 'agent.older', ...ref, reqId, cursor })
-          const page = await result
-          if (disposed || loading !== reqId) return
-          if (page.type !== 'agent.olderPage' || page.hostId !== hostId || page.sessionId !== sessionId)
-            throw new Error(uiText('storeError.wrongHistory'))
-          // 읽는 사이에 도착한 실시간 수정과 삭제가 이전 페이지보다 우선한다.
-          const merged = new Map<string, AgentItem>()
-          for (const item of page.items) if (!removed.has(item.id)) merged.set(item.id, items.get(item.id) ?? item)
-          for (const [id, item] of items) merged.set(id, item)
-          items = merged
-          older = page.older
-        } catch {
-          if (loading === reqId) failed = true
-        } finally {
-          clearTimeout(timer)
-          ctx.pendingAgent.delete(reqId)
-          if (!disposed && loading === reqId) {
-            loading = undefined
-            removed.clear()
-            push()
-          }
-        }
-      }
-      const cancelHistory = () => {
-        if (loading) ctx.pendingAgent.get(loading)?.reject(new Error(uiText('storeError.chatChanged')))
-        loading = undefined
-        older = undefined
-        failed = false
-        removed.clear()
-      }
+      const history = agentHistory(ctx, ref, () => push())
       let promptSuggestion: PromptSuggestion | null | undefined
       let startedAt: number | undefined
       let working = false
+      let control: TurnControl = {}
+      let forced = false
       let contextPercent: number | undefined
       let queue: AgentQueue | undefined
       let hostState = ctx.state.hosts.find((h) => h.id === hostId)?.state
@@ -76,16 +30,10 @@ export function streamActions(ctx: StoreContext) {
       let retryTimer: ReturnType<typeof setTimeout> | undefined
       const push = () =>
         sink.update({
-          items: [...items.values()],
-          ...(older
-            ? {
-                history: {
-                  state: loading ? ('loading' as const) : failed ? ('failed' as const) : ('ready' as const),
-                  load: () => void load(),
-                },
-              }
-            : {}),
+          ...history.view(),
           working,
+          ...control,
+          ...(forced ? { forced } : {}),
           ...(promptSuggestion && suggestions && !working && !queue?.messages.length ? { promptSuggestion } : {}),
           ...(working && startedAt ? { startedAt } : {}),
           ...(contextPercent !== undefined ? { contextPercent } : {}),
@@ -110,17 +58,12 @@ export function streamActions(ctx: StoreContext) {
           ...(suggestions ? { promptSuggestions: true } : {}),
         })
       }
-      const offReconnect = ctx.client.onReconnect(attach)
+      const offReconnect = ctx.client.onReconnect(() => {
+        if (!forced) attach()
+      })
       const applyItems = (m: Extract<ServerMessage, { type: 'agent.items' }>) => {
-        for (const i of m.items) {
-          const old = items.get(i.id)
-          if (old && old.revision > i.revision) continue
-          items.set(i.id, i)
-        }
-        for (const id of m.removed) {
-          items.delete(id)
-          if (loading) removed.add(id)
-        }
+        history.apply(m)
+        control = turnControl(control, m)
         if (m.working !== undefined) working = m.working
         if (!working) startedAt = undefined
         else if (m.startedAt) startedAt = m.startedAt
@@ -142,18 +85,17 @@ export function streamActions(ctx: StoreContext) {
           const back = now === 'connected' && hostState !== 'connected' && !attaching
           if (now !== 'connected') attaching = undefined
           hostState = now
-          if (back) attach()
+          if (back && !forced) attach()
           return
         }
-        if (!('sessionId' in m) || m.hostId !== hostId || m.sessionId !== sessionId) return
+        if (!sameSession(m, hostId, sessionId)) return
         if (m.type === 'agent.snapshot') {
-          cancelHistory()
-          older = m.older
+          history.reset(m)
           attaching = undefined
           clearTimeout(retryTimer)
           retry = 0
-          items.clear()
-          for (const i of m.items) items.set(i.id, i)
+          forced = false
+          control = turnControl(control, m)
           working = m.working
           startedAt = m.startedAt
           promptSuggestion = m.promptSuggestion
@@ -162,24 +104,31 @@ export function streamActions(ctx: StoreContext) {
         } else if (m.type === 'agent.items') {
           applyItems(m)
         } else if (m.type === 'agent.ended') {
-          cancelHistory()
-          sink.ended(m.reason)
+          history.reset()
+          control = {}
+          working = false
+          queue = undefined
+          forced = m.reason === 'forced'
+          push()
           clearTimeout(retryTimer)
           attaching = undefined
+          if (forced) return
+          sink.ended(m.reason)
           if (m.reason !== 'end') retryAttach()
         }
       })
       const session: AgentSession = {
+        resume: () => forced && attach(),
         setSuggestions(enabled) {
           if (disposed || enabled === suggestions) return
           suggestions = enabled
           promptSuggestion = undefined
-          attach()
+          if (!forced) attach()
         },
         dispose: () => {
           if (disposed) return
           disposed = true
-          cancelHistory()
+          history.reset()
           clearTimeout(retryTimer)
           off()
           offReconnect()
@@ -197,4 +146,8 @@ export function streamActions(ctx: StoreContext) {
      * 파일이 있으면 기기에 다 올라간 뒤에 답하고, 실패하면 알리고 false를 준다.
      */
   }
+}
+
+function sameSession(m: ServerMessage, hostId: string, sessionId: string) {
+  return 'sessionId' in m && m.hostId === hostId && m.sessionId === sessionId
 }

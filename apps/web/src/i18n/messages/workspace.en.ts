@@ -2,6 +2,8 @@ export const workspace = {
   'checkpoint.title': 'Checkpoints',
   'checkpoint.before': 'Before this turn…',
   'checkpoint.create': 'Create checkpoint',
+  'checkpoint.conversation': 'Restore conversation and files',
+  'checkpoint.drift': 'The next message to each affected agent will say that files were restored to {at}.',
   'checkpoint.confirm': 'Restore files',
   'checkpoint.close': 'Close',
   'checkpoint.list': 'All checkpoints',
@@ -9,7 +11,7 @@ export const workspace = {
   'checkpoint.undo': 'Undo restore',
   'checkpoint.turn': 'Before agent message',
   'checkpoint.lead':
-    'Only files will change. The branch, staging area and {n} later commits will stay intact. A checkpoint will be saved before restoring.',
+    'Conversation history will stay intact. Only files will change. The branch, staging area and {n} later commits will stay intact. A checkpoint will be saved before restoring.',
   'checkpoint.empty': 'No checkpoints yet.',
   'checkpoint.same': 'Files already match this checkpoint.',
   'checkpoint.busy': 'An agent or another operation may be active. Wait until the worktree is idle.',

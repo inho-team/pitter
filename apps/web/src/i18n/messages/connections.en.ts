@@ -17,6 +17,8 @@ export const connections = {
   'machine.loading': 'Reading…',
   'machine.none': 'No connected devices.',
   'host.connecting': 'Connecting…',
+  'host.lastConnected': 'Offline · Last connected {when}',
+  'host.offline': 'Offline',
   'host.disconnected': 'Disconnected',
   'host.retryIn': 'retry in {seconds}s',
   'host.unverified': 'Unverified',

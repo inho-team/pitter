@@ -1,8 +1,23 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { SIZES, TALK_GRID, ROUND_CONTROL } from '../src/ui/tokens'
 import { expect, test } from 'vitest'
 import { columnsOf, isOpen, placeOf } from '../src/state/layout'
 
-test('decides the number of columns by width', () => {
-  expect([320, 640, 641, 899, 900, 1366].map(columnsOf)).toEqual(['one', 'one', 'rail', 'rail', 'split', 'split'])
+test.each([
+  [320, 640, 'one'],
+  [640, 360, 'one'],
+  [844, 390, 'one'],
+  [699, 600, 'one'],
+  [900, 599, 'one'],
+  [700, 600, 'rail'],
+  [794, 715, 'rail'],
+  [899, 700, 'rail'],
+  [900, 700, 'split'],
+  [1024, 768, 'split'],
+  [1366, 1024, 'split'],
+] as const)('chooses columns at %i × %i', (width, height, expected) => {
+  expect(columnsOf(width, height)).toBe(expected)
 })
 
 const tabs = (index: number) => ({
@@ -24,4 +39,12 @@ test('finds the chosen tab and the first screen opened', () => {
   expect(isOpen(place.open, 'worktree/[host]/[id]', { host: 'h2', id: 'w' })).toBe(false)
   expect(isOpen(place.open, 'session/[host]/[id]', { host: 'h', id: 's' })).toBe(false)
   expect(isOpen(undefined, 'settings')).toBe(false)
+})
+
+test('conversation dimensions follow DESIGN.md and share the same text column', () => {
+  const doc = readFileSync(fileURLToPath(import.meta.resolve('../../../DESIGN.md')), 'utf8')
+  expect(SIZES).toMatchObject({ 'size.column': 720, 'size.sheet': 480, 'radius.floating': 24, 'radius.sheet': 16 })
+  expect(ROUND_CONTROL.shape).toMatchObject({ width: 38, height: 38, borderRadius: 19 })
+  for (const [name, size] of Object.entries(SIZES)) expect(doc).toContain('**' + name + '**: `' + size + 'px`')
+  expect(TALK_GRID).toEqual({ glyph: 16, indent: 24, chevron: 14, turnLine: 32, turnTarget: 44 })
 })

@@ -243,3 +243,18 @@ test('splits out only the called names', () => {
   expect(splitCalls('a@b.c', ['(x)'])).toEqual([{ text: 'a@b.c', call: false }])
   expect(splitCalls('안녕', [])).toEqual([{ text: '안녕', call: false }])
 })
+
+test('a short background pause preserves the revision and suspends polling', async () => {
+  const rooms = new Rooms()
+  const list = vi.fn(async (_revision: number) => snapshot())
+  rooms.start({ list, act: async () => snapshot(), skills: async () => [] })
+  await vi.advanceTimersByTimeAsync(0)
+  rooms.pause()
+  await vi.advanceTimersByTimeAsync(30000)
+  expect(list).toHaveBeenCalledTimes(1)
+  rooms.resume()
+  rooms.resume()
+  expect(list).toHaveBeenCalledTimes(2)
+  expect(list).toHaveBeenLastCalledWith(3)
+  rooms.stop()
+})

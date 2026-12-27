@@ -108,6 +108,7 @@ test('remote emergency stop uses the paired page and acknowledges a real server 
   }, ext)
   const [response, confirmed] = await Promise.all([pause, reply])
   expect(response.request().method()).toBe('POST')
+  expect(await response.request().headerValue('dpop')).toBeTruthy()
   expect(response.status()).toBe(200)
   expect(confirmed).toBe(true)
   expect(await local('/api/v1/computer/resume', { method: 'POST' })).toEqual({ ok: true })
@@ -136,7 +137,7 @@ test('remote mode: shows server notifications as OS notifications', async () => 
   sink.sink.onStatus(s('attention'))
   await expect
     .poll(() => app!.evaluate(() => (globalThis as unknown as { shown: string[] }).shown), { timeout: 10_000 })
-    .toEqual(['Fix login needs you|Open Pitter to answer.'])
+    .toEqual(['[Fix login] ❓ Needs answer|claude · Open Pitter to answer.'])
 })
 
 test('remote mode: closing the window hides it, and relaunching connects to the saved address', async () => {

@@ -138,6 +138,10 @@ function useSession(data: PaneProps & { mobile: boolean }) {
     }
   }, [active, offline, ended, view.history])
 
+  const { restore } = stick
+  useLayoutEffect(() => {
+    if (view.jumped) restore(0)
+  }, [view.jumped, restore])
   useLayoutEffect(() => stick.settle(), [stick, view, active])
 
   // Reads the options once when a session appears, so the model button can show a name instead of an id.
@@ -333,10 +337,12 @@ function useMessages(data: ReturnType<typeof useEffort>) {
             },
           ]
         : // Also strips the guidance from an assistant conversation that has not started afresh. If the text is unchanged, reuses the same value to avoid a redraw.
-          view.items.map((i) => {
-            const text = i.kind === 'user' && i.text ? visibleRequest(i.text) : i.text
-            return text === i.text ? i : { ...i, text }
-          }),
+          view.items
+            .filter((i) => i.kind !== 'handoff')
+            .map((i) => {
+              const text = i.kind === 'user' && i.text ? visibleRequest(i.text) : i.text
+              return text === i.text ? i : { ...i, text }
+            }),
     [view.items, tab.pendingText, tab.assistant],
   )
   const pending = useMemo(

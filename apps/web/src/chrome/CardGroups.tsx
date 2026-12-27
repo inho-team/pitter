@@ -6,10 +6,10 @@ import { navRow, type Guide } from './tree-parts.js'
 import type { RepoNode, WorktreeNode } from './worktree-lineage.js'
 import type { SortOrder } from './workspace-list.js'
 const DOT: Record<AgentStatus, string> = {
-  attention: 'var(--redtext)',
-  working: 'var(--hash)',
-  idle: 'var(--line4)',
-  unknown: 'var(--line4)',
+  attention: 'var(--need)',
+  working: 'var(--work-dot, var(--hash))',
+  idle: 'var(--idle-dot)',
+  unknown: 'var(--idle-dot)',
 }
 
 /** Most urgent session in the worktree. */

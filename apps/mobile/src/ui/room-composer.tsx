@@ -1,3 +1,4 @@
+import { useEdge } from './columns'
 import type { ChannelMessage, Room } from '@pitter/protocol'
 import { useRef, useState, type ComponentRef } from 'react'
 import { ActivityIndicator, Pressable, TextInput, View } from 'react-native'
@@ -7,14 +8,14 @@ import { josa, t } from '../i18n'
 import { useDraft } from '../state/device-drafts'
 import { gate } from '../state/press'
 import { newId, originalRecipient, roomTargets } from '../state/rooms'
+import { haptics } from './haptics'
 import { useDmPlace } from './dm'
 import { Icon, type IconName } from './icons'
-import { EDGE } from './parts'
 import { PlacePicker } from './place-picker'
 import { why } from './room'
 import { useSuggest } from './suggest'
 import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { PRESS, SIZES } from './tokens'
 
 /** Who receives the draft. Empty when someone is called by name, because they receive it. */
 function useReceiver(room: Room | undefined, root: ChannelMessage | undefined, text: string): string | undefined {
@@ -43,6 +44,7 @@ export function RoomComposer({
 }) {
   const colors = useColors()
   const insets = useSafeAreaInsets()
+  const edge = useEdge()
   const { rooms, lists, phase } = useConnection()
   const { data } = useRooms()
   const { at, all, place, pick } = useDmPlace(dm, thread)
@@ -84,6 +86,7 @@ export function RoomComposer({
     const said = text.trim()
     if (!said || !ready || sending || !gate.tap()) return
     setSending(true)
+    haptics.select()
     setProblem(undefined)
     rooms
       .act({
@@ -100,9 +103,13 @@ export function RoomComposer({
           const rest = latest.current.trim() === said ? '' : latest.current.replace(said, '').trimStart()
           latest.current = rest
           setText(rest)
+          haptics.success()
           setId(newId())
         },
-        (e: unknown) => setProblem(why(e)),
+        (e: unknown) => {
+          setProblem(why(e))
+          haptics.error()
+        },
       )
       .finally(() => setSending(false))
   }
@@ -117,11 +124,11 @@ export function RoomComposer({
         borderTopRightRadius: SIZES['radius.panel'],
         backgroundColor: colors.raised,
         paddingBottom: Math.max(insets.bottom, SIZES['space.2']),
-        paddingLeft: EDGE + insets.left,
-        paddingRight: EDGE + insets.right,
+        paddingLeft: edge + insets.left,
+        paddingRight: edge + insets.right,
       }}
     >
-      <View style={{ width: '100%', maxWidth: 760, alignSelf: 'center', gap: SIZES['space.1'] }}>
+      <View style={{ width: '100%', maxWidth: SIZES['size.column'], alignSelf: 'center', gap: SIZES['space.1'] }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t(tall ? 'room.shrink' : 'room.grow')}
@@ -245,7 +252,7 @@ function Tool({
         height: SIZES['size.touch'],
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: pressed ? 0.7 : 1,
+        opacity: pressed ? PRESS.button.opacity : 1,
       })}
     >
       <View

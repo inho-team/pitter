@@ -1,25 +1,57 @@
-import { chatHandoff, quickPromptFits, type AgentItem } from '@pitter/protocol'
-import { useState, useLayoutEffect, useRef } from 'react'
-import { usePitter, type PitterStore, type WorktreeRef } from '../api/store.js'
+import {
+  handoffContext,
+  handoffStrategies,
+  type HandoffStrategy,
+  quickPromptFits,
+  type AgentItem,
+} from '@pitter/protocol'
+import { useState, useEffect, useMemo, useLayoutEffect, useRef } from 'react'
+import { usePitter, type AgentView, type PitterStore, type WorktreeRef } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { HandoffPicker, type Destination } from '../terminal/HandoffPicker.js'
 import '../terminal/fork-dialog.css'
 
-type Props = WorktreeRef & { store: PitterStore; items: AgentItem[]; agent: string; offline: boolean }
+type Props = WorktreeRef & {
+  store: PitterStore
+  sessionId: string
+  history?: AgentView['history']
+  items: AgentItem[]
+  agent: string
+  offline: boolean
+}
 export function ChatHandoff(p: Props) {
   const { t } = useI18n()
-  const [draft, setDraft] = useState<string>()
+  const [draft, setDraft] = useState<AgentItem[]>()
+  const [loading, setLoading] = useState(false)
+  useEffect(() => {
+    if (!loading) return
+    if (p.history && !p.offline && p.history.state !== 'failed') {
+      if (p.history.state === 'ready') p.history.load()
+      return
+    }
+    const timer = setTimeout(() => {
+      setLoading(false)
+      if (!p.offline && !p.history) setDraft(p.items)
+      else p.store.notify(t('handoff.changed'))
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [loading, p.history, p.items, p.offline, p.store, t])
   return (
     <>
       <button
         type="button"
         style={{ alignSelf: 'flex-end', padding: '6px 12px', color: 'var(--muted)', fontSize: 12 }}
-        disabled={p.offline}
-        onClick={() => setDraft(chatHandoff(p.items))}
+        disabled={p.offline || loading}
+        onClick={() => {
+          if (p.history) {
+            p.history.load()
+            setLoading(true)
+          } else setDraft(p.items)
+        }}
       >
         {t('handoff.menu')}
       </button>
-      {draft !== undefined && <Preview {...p} original={draft} done={() => setDraft(undefined)} />}
+      {draft !== undefined && <Preview {...p} snapshot={draft} done={() => setDraft(undefined)} />}
     </>
   )
 }
@@ -30,9 +62,11 @@ function Preview({
   store,
   agent,
   offline,
-  original,
+  snapshot,
+  sessionId,
+  items,
   done,
-}: Props & { original: string; done(): void }) {
+}: Props & { snapshot: AgentItem[]; done(): void }) {
   const { t } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
@@ -42,15 +76,24 @@ function Preview({
   }, [])
   const agents = usePitter(store, (s) => s.agentsAvailable[hostId]) ?? []
   const [pick, setPick] = useState<Destination>(() => ({ agent: agents.find((a) => a !== agent) ?? agents[0] ?? '' }))
+  const [strategy, setStrategy] = useState<HandoffStrategy>('budgeted')
+  const { text: original, ...info } = useMemo(
+    () => handoffContext(snapshot, strategy === 'full' ? 256 * 1024 : 36000, strategy),
+    [snapshot, strategy],
+  )
   const [text, setText] = useState(original)
-  const ready = !offline && agents.includes(pick.agent) && !!text.trim() && quickPromptFits(text)
+  const changed =
+    items.length !== snapshot.length ||
+    items.some((item, i) => item.id !== snapshot[i]?.id || item.revision !== snapshot[i]?.revision)
+  const ready = !changed && !offline && agents.includes(pick.agent) && !!text.trim() && quickPromptFits(text)
   function start() {
     if (!ready) return
     done()
     const id = store.startAgent({ hostId, worktreeId }, pick.agent)
     if (pick.model) void store.setAgentOption(id, 'model', pick.model)
     if (pick.effort) void store.setAgentOption(id, 'effort', pick.effort)
-    if (store.sendAgent(id, text) === false) store.notify(t('handoff.changed'))
+    if (store.sendAgent(id, text, [], true, true, { sessionId, ...info, edited: text !== original }) === false)
+      store.notify(t('handoff.changed'))
   }
   return (
     <dialog
@@ -73,6 +116,28 @@ function Preview({
         hostId={hostId}
         worktreeId={worktreeId}
       />
+      <label>
+        {t('handoff.context')}
+        <select
+          value={strategy}
+          onChange={(e) => {
+            const next = e.target.value as HandoffStrategy
+            setStrategy(next)
+            setText(handoffContext(snapshot, next === 'full' ? 256 * 1024 : 36000, next).text)
+          }}
+        >
+          {handoffStrategies.map((key) => (
+            <option key={key} value={key}>
+              {t(`control.${key}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <details>
+        <summary>{t('control.budget', { count: text.length })}</summary>
+        {t('control.omitted', info.omitted)} · {t('control.private')}
+      </details>
+      {changed && <p role="alert">{t('handoff.recheck')}</p>}
       <label>
         {t('handoff.preview')}
         <textarea rows={9} value={text} onChange={(e) => setText(e.target.value)} />

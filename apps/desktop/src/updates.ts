@@ -1,3 +1,4 @@
+import { isStoreBuild } from './store-build.js'
 import { updateSnooze } from './update-snooze.js'
 import type { DesktopUpdateAction, DesktopOptions, DesktopUpdate, ReleaseNote } from '@pitter/protocol'
 import { releaseAction, verifiedRelease } from './desktop-options.js'
@@ -454,7 +455,7 @@ export function startUpdates(
   origin?: () => string,
 ) {
   // Desktop Bridge owns updates. Do not create a release client, timers, news or installer callbacks.
-  if (process.windowsStore) return undefined
+  if (isStoreBuild()) return undefined
   const window = () => {
     show()
     return get()

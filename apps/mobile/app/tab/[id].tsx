@@ -1,3 +1,4 @@
+import { BrowserVia } from '../../src/ui/browser-via'
 import type { BrowserAct, BrowserMine, BrowserPage } from '@pitter/protocol'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
@@ -124,6 +125,7 @@ function Tab({ id, pages, api, act }: { id: string; pages: BrowserPage[]; api: M
               editable={!off}
               onGo={(url) => act.run(() => api.navigate(page.id, url))}
             />
+            <BrowserVia page={page} control disabled={off} choose={(host) => send({ do: 'via', host })} />
             {pages.length > 1 && (
               <ScrollView
                 horizontal
