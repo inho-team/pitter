@@ -28,16 +28,6 @@ export function MobileSpacePane({ store, tab, active }: { store: PitterStore; ta
       setNoPaste(true)
     }
   }
-  const [color, who] = mine
-    ? ['var(--blue)', t('space.mine')]
-    : s.elsewhere
-      ? ['var(--blue)', t('space.elsewhere')]
-      : space.state === 'waiting'
-        ? ['var(--redtext)', t('space.waiting')]
-        : space.running
-          ? ['var(--accent)', t('space.driving', { name: s.name })]
-          : ['var(--muted)', t('space.watching')]
-  const handoff = space.state === 'waiting' && space.ask?.kind === 'handoff'
   const hint = noPaste
     ? t('space.noPaste')
     : s.hint
@@ -181,39 +171,7 @@ export function MobileSpacePane({ store, tab, active }: { store: PitterStore; ta
           {t('space.saveLogin', { site: s.site })}
         </label>
       )}
-      {!typing && (
-        <div style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span
-            aria-hidden="true"
-            style={{ width: 6, height: 6, flex: 'none', borderRadius: '50%', background: color }}
-          />
-          <span style={{ ...cut, flex: 1, fontSize: 12, color: 'var(--text3)' }}>{who}</span>
-          {mine && !space.kept && (
-            <button disabled={s.busy} onClick={s.giveBack} style={{ ...big, ...accent, opacity: s.busy ? 0.45 : 1 }}>
-              {t('space.return', { name: s.name })}
-            </button>
-          )}
-          {!mine && !handoff && space.state !== 'interrupted' && (
-            <button
-              disabled={s.busy}
-              onClick={s.take}
-              style={{ ...big, border: '1px solid var(--line2)', color: 'var(--text)', opacity: s.busy ? 0.45 : 1 }}
-            >
-              {t(s.elsewhere ? 'space.takeHere' : 'space.ask.take')}
-            </button>
-          )}
-          {/* Placed only on leftover spaces, so a space in use by an agent is not deleted by a stray tap on a phone. */}
-          {(space.kept || space.state === 'interrupted') && (
-            <button
-              disabled={s.busy}
-              onClick={s.finish}
-              style={{ ...big, border: '1px solid var(--line2)', color: 'var(--redtext)' }}
-            >
-              {t('space.finish')}
-            </button>
-          )}
-        </div>
-      )}
+      {!typing && <SpaceActions s={s} />}
     </section>
   )
 }
@@ -249,3 +207,49 @@ function Tool(p: { label: string; disabled?: boolean; pressed?: boolean; onClick
 const cut = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
 const big: CSSProperties = { flex: 'none', height: 44, padding: '0 16px', borderRadius: 10, fontSize: 14 }
 const accent: CSSProperties = { background: 'var(--accent-fill)', color: 'var(--accent-on)', fontWeight: 600 }
+
+function SpaceActions({ s }: { s: ReturnType<typeof useSpace> }) {
+  const { t } = useI18n()
+  const { space, mine } = s
+  if (!space) return null
+  const [color, who] = mine
+    ? ['var(--blue)', t('space.mine')]
+    : s.elsewhere
+      ? ['var(--blue)', t('space.elsewhere')]
+      : space.state === 'waiting'
+        ? ['var(--redtext)', t('space.waiting')]
+        : space.running
+          ? ['var(--accent)', t('space.driving', { name: s.name })]
+          : ['var(--muted)', t('space.watching')]
+  const handoff = space.state === 'waiting' && space.ask?.kind === 'handoff'
+  return (
+    <div style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8 }}>
+      <span aria-hidden="true" style={{ width: 6, height: 6, flex: 'none', borderRadius: '50%', background: color }} />
+      <span style={{ ...cut, flex: 1, fontSize: 12, color: 'var(--text3)' }}>{who}</span>
+      {mine && !space.kept && (
+        <button disabled={s.busy} onClick={s.giveBack} style={{ ...big, ...accent, opacity: s.busy ? 0.45 : 1 }}>
+          {t('space.return', { name: s.name })}
+        </button>
+      )}
+      {!mine && !handoff && space.state !== 'interrupted' && (
+        <button
+          disabled={s.busy}
+          onClick={s.take}
+          style={{ ...big, border: '1px solid var(--line2)', color: 'var(--text)', opacity: s.busy ? 0.45 : 1 }}
+        >
+          {t(s.elsewhere ? 'space.takeHere' : 'space.ask.take')}
+        </button>
+      )}
+      {/* Placed only on leftover spaces, so a space in use by an agent is not deleted by a stray tap on a phone. */}
+      {(space.kept || space.state === 'interrupted') && (
+        <button
+          disabled={s.busy}
+          onClick={s.finish}
+          style={{ ...big, border: '1px solid var(--line2)', color: 'var(--redtext)' }}
+        >
+          {t('space.finish')}
+        </button>
+      )}
+    </div>
+  )
+}

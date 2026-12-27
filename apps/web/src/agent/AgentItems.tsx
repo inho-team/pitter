@@ -191,82 +191,11 @@ const Item = memo(function Item({
 }) {
   const { t } = useI18n()
   const mobile = useContext(Mobile)
-  const source = useContext(Visuals)
   switch (item.kind) {
-    case 'user': {
-      const quote = readQuote(item.text ?? '')
-      return (
-        <div
-          data-item="user"
-          aria-busy={item.localImages ? true : undefined}
-          data-prompt-id={item.id}
-          data-message-id={item.id}
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}
-        >
-          <Byline self />
-          <div
-            style={{
-              maxWidth: mobile ? '82%' : '80%',
-              padding: '10px 14px',
-              borderRadius: 14,
-              border: '1px solid var(--chat-bubble-line)',
-              background: 'var(--chat-bubble)',
-              color: 'var(--chat-strong)',
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'keep-all',
-              overflowWrap: 'anywhere',
-            }}
-          >
-            {!!item.files?.length && (
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'flex-start',
-                  gap: 6,
-                  marginBottom: item.text ? 6 : 0,
-                }}
-              >
-                {item.files.map((f, i) =>
-                  i < (item.images ?? 0) && source?.image ? (
-                    <SentImage
-                      key={(item.imageKey ?? item.id) + ':' + i}
-                      local={item.localImages?.[i]}
-                      source={source}
-                      itemId={item.imageKey ?? item.id}
-                      index={i}
-                      name={f}
-                      mobile={mobile}
-                    />
-                  ) : (
-                    <FileChip key={i} name={f} />
-                  ),
-                )}
-              </div>
-            )}
-            {quote ? (
-              <>
-                <div className="chat-quoted" title={quote.excerpt}>
-                  {quote.label ?? t('agent.you')} · {quote.excerpt}
-                </div>
-                {quote.rest}
-              </>
-            ) : (
-              item.text
-            )}
-          </div>
-          {item.text && <MessageActions item={item} text={item.text} />}
-        </div>
-      )
-    }
+    case 'user':
+      return <UserMessage item={item} />
     case 'assistant':
-      return (
-        <Answer id={item.id} compact={beforeTool} latest={latestResponse}>
-          <Byline />
-          <Parts item={item} writing={writing} />
-          {!beforeTool && !writing && item.text && <MessageActions item={item} text={item.text} />}
-        </Answer>
-      )
+      return <AssistantMessage item={item} beforeTool={beforeTool} latestResponse={latestResponse} writing={writing} />
     case 'reasoning':
       return <Reasoning text={item.text} live={writing} />
     case 'tool':
@@ -312,6 +241,97 @@ const Item = memo(function Item({
       return <Muted>{t('agent.unknown', { kind: item.label ?? item.kind })}</Muted>
   }
 })
+
+function AssistantMessage({
+  item,
+  beforeTool,
+  latestResponse,
+  writing,
+}: {
+  item: DisplayItem
+  beforeTool: boolean
+  latestResponse: boolean
+  writing: boolean
+}) {
+  return (
+    <Answer id={item.id} compact={beforeTool} latest={latestResponse}>
+      <Byline />
+      <Parts item={item} writing={writing} />
+      {!beforeTool && !writing && item.text && <MessageActions item={item} text={item.text} />}
+    </Answer>
+  )
+}
+
+function UserMessage({ item }: { item: DisplayItem }) {
+  const { t } = useI18n()
+  const mobile = useContext(Mobile)
+  const source = useContext(Visuals)
+
+  const quote = readQuote(item.text ?? '')
+  return (
+    <div
+      data-item="user"
+      aria-busy={item.localImages ? true : undefined}
+      data-prompt-id={item.id}
+      data-message-id={item.id}
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}
+    >
+      <Byline self />
+      <div
+        style={{
+          maxWidth: mobile ? '82%' : '80%',
+          padding: '10px 14px',
+          borderRadius: 14,
+          border: '1px solid var(--chat-bubble-line)',
+          background: 'var(--chat-bubble)',
+          color: 'var(--chat-strong)',
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'keep-all',
+          overflowWrap: 'anywhere',
+        }}
+      >
+        {!!item.files?.length && (
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'flex-start',
+              gap: 6,
+              marginBottom: item.text ? 6 : 0,
+            }}
+          >
+            {item.files.map((f, i) =>
+              i < (item.images ?? 0) && source?.image ? (
+                <SentImage
+                  key={(item.imageKey ?? item.id) + ':' + i}
+                  local={item.localImages?.[i]}
+                  source={source}
+                  itemId={item.imageKey ?? item.id}
+                  index={i}
+                  name={f}
+                  mobile={mobile}
+                />
+              ) : (
+                <FileChip key={i} name={f} />
+              ),
+            )}
+          </div>
+        )}
+        {quote ? (
+          <>
+            <div className="chat-quoted" title={quote.excerpt}>
+              {quote.label ?? t('agent.you')} · {quote.excerpt}
+            </div>
+            {quote.rest}
+          </>
+        ) : (
+          item.text
+        )}
+      </div>
+      {item.text && <MessageActions item={item} text={item.text} />}
+    </div>
+  )
+}
 
 function MessageActions({ item, text }: { item: DisplayItem; text: string }) {
   const { t } = useI18n()
