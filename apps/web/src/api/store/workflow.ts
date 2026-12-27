@@ -30,10 +30,10 @@ export function workflowActions(ctx: StoreContext) {
     },
     selectProcess: (workflowId: string, runId?: string) =>
       ctx.set({ editor: { workflowId, ...(runId ? { runId } : {}) } }),
-    addProcess: async (scope: WorkflowScope, ownerId: string, input: WorkflowInput) => {
+    addProcess: async (scope: WorkflowScope, ownerId: string, input: WorkflowInput, openEditor = true) => {
       const snap = await ctx.flowsCall(ctx.client.workflows.ensure(scope, ownerId, input))
       const wf = snap.workflows.at(-1)
-      if (wf) ctx.set({ editor: { workflowId: wf.id } })
+      if (wf && openEditor) ctx.set({ editor: { workflowId: wf.id } })
     },
     removeProcess: async (id: string) => {
       const removed = ctx.state.workflows.find((x) => x.id === id)

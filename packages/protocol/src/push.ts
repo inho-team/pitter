@@ -371,3 +371,20 @@ export function alertText(lang: 'en' | 'ko', a: Alert): Text {
   if (a.kind === 'phone' && a.assistant) return appAlertText(lang, a)
   return TEXT[lang][a.kind](a)
 }
+
+/** Opaque coordinates only. Resolve labels from the screen's current authorized state. */
+export type ActivityEvent = {
+  kind: AlertKind | 'approved' | 'denied' | 'answered' | 'responded' | 'done' | 'canceled'
+  at: number
+  hostId?: string
+  sessionId?: string
+  terminalId?: string
+  worktreeId?: string
+  runId?: string
+  approvalId?: string
+  space?: string
+  assistant?: true
+}
+
+export const ACTIVITY_LIMIT = 100
+export const ACTIVITY_TTL = 30 * 24 * 60 * 60 * 1000

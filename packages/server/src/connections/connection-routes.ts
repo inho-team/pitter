@@ -1,3 +1,4 @@
+import { mountDbRoutes, type ConnectionPhone } from './db-routes.js'
 import {
   ConnectionAnswer,
   ConnectionCreate,
@@ -18,7 +19,7 @@ const AT = '/api/v1/connections'
 const ONE = `${AT}/:id` as const
 
 /** Requests from a registered device. Absent on the Mac window, which is not blocked. */
-export type ConnectionPhone = { unlocked(c: Context): boolean; deviceOf(c: Context): string }
+export type { ConnectionPhone }
 
 class Locked extends Error {}
 
@@ -34,6 +35,7 @@ export function mountConnectionRoutes(
 ): void {
   const error = en().localeError
   const { opener } = terminals
+  mountDbRoutes(app, store, opener, phone)
   const open = (c: Context) => !phone || phone.unlocked(c)
   const locked = (c: Context) =>
     c.json({ code: 'locked', message: 'The remote admin lock must be opened.' } satisfies ApiError, 403)

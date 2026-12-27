@@ -1,5 +1,6 @@
+import { RowActions } from '../../src/ui/row-actions'
 import type { ScreenRow } from '../../src/ui/screen-content'
-import { memberLabel, memberOf } from '@pitter/protocol'
+import { ASSISTANT_ID, memberLabel, memberOf } from '@pitter/protocol'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { Surface } from '../../src/ui/press'
@@ -329,6 +330,7 @@ function AskStrip() {
 /** One channel. Bold with a count when something needs an answer. */
 function Channel({ row: r }: { row: RoomRow }) {
   const go = useGo()
+  const opened = useOpened()
   const href = { pathname: '/room/[id]', params: { id: r.id } } as const
   const say = [
     r.name,
@@ -337,15 +339,20 @@ function Channel({ row: r }: { row: RoomRow }) {
     t('home.people', { n: r.people }),
   ]
   return (
-    <ListRow
-      icon="hash"
-      label={r.name}
-      strong={r.waits > 0}
-      on={isOpen(useOpened(), 'room/[id]', { id: r.id })}
-      onPress={() => go(href)}
-      tail={r.waits > 0 && <CountBadge count={r.waits} />}
-      say={say.filter(Boolean).join(', ')}
-    />
+    <RowActions target={{ kind: 'room', id: r.id, name: r.name }}>
+      {(hold) => (
+        <ListRow
+          {...hold}
+          icon="hash"
+          label={r.name}
+          strong={r.waits > 0}
+          on={isOpen(opened, 'room/[id]', { id: r.id })}
+          onPress={() => go(href)}
+          tail={r.waits > 0 && <CountBadge count={r.waits} />}
+          say={say.filter(Boolean).join(', ')}
+        />
+      )}
+    </RowActions>
   )
 }
 
@@ -375,26 +382,32 @@ function Person({ row, assistant }: { row: BotRow; assistant: boolean }) {
   )
   const need = row.status === 'need'
   const doing = need && asks[0] ? askTitle(asks[0].item) : row.text
+  const id = assistant ? ASSISTANT_ID : row.memberId
   return (
-    <ListRow
-      lead={
-        <Face
-          iconId={row.iconId}
-          name={row.name}
-          color={row.color}
-          assistant={assistant}
-          size={34}
-          status={row.status}
+    <RowActions target={id ? { kind: 'bot', id, name: row.name } : undefined}>
+      {(hold) => (
+        <ListRow
+          {...hold}
+          lead={
+            <Face
+              iconId={row.iconId}
+              name={row.name}
+              color={row.color}
+              assistant={assistant}
+              size={34}
+              status={row.status}
+            />
+          }
+          label={memberLabel(row)}
+          sub={doing}
+          strong={need}
+          on={on}
+          onPress={open}
+          tail={need ? <CountBadge count={Math.max(1, asks.length)} /> : row.unread && <Unread />}
+          say={[memberLabel(row), t(`status.${row.status}`), doing].filter(Boolean).join(', ')}
         />
-      }
-      label={memberLabel(row)}
-      sub={doing}
-      strong={need}
-      on={on}
-      onPress={open}
-      tail={need ? <CountBadge count={Math.max(1, asks.length)} /> : row.unread && <Unread />}
-      say={[memberLabel(row), t(`status.${row.status}`), doing].filter(Boolean).join(', ')}
-    />
+      )}
+    </RowActions>
   )
 }
 

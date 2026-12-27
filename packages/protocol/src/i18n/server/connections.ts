@@ -1,6 +1,7 @@
 import type { Row } from '../lookup.js'
 
 export const connections: Row[] = [
+  ['Check the database connection and SQL statement.', '데이터베이스 연결과 SQL 문을 확인하세요.'],
   // cli/cli-access.ts
   ['Authentication is required. Restart the Pitter app.', '인증이 필요하다. Pitter 앱을 다시 켠다.'],
   [

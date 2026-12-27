@@ -8,7 +8,37 @@ import { isFileOf, isUnder, browserTabId, newId, placeOf } from './helpers.js'
 import type { StoreContext } from './context.js'
 
 export function tabsActions(ctx: StoreContext) {
+  let reading = 0
   return {
+    loadDatabases: async () => {
+      const version = ++reading
+      const databases = await ctx.client.database.list()
+      if (version !== reading) return
+      ctx.set({
+        databases,
+        tabs: ctx.state.tabs.map((tab) => {
+          if (tab.kind !== 'db-query') return tab
+          const db = databases.find((c) => c.id === tab.dbId)
+          if (!db) return tab
+          const changed = ctx.state.databases.find((c) => c.id === tab.dbId)?.revision !== db.revision
+          return { ...tab, title: db.name, production: db.production, status: changed ? 'closed' : tab.status }
+        }),
+      })
+    },
+    openQuery: (db: import('@pitter/protocol').DbConnection) =>
+      ctx.openTab({
+        kind: 'db-query',
+        dbId: db.id,
+        id: newId('db'),
+        title: db.name,
+        production: db.production,
+        status: 'closed',
+      }),
+    queryStatus: (id: string, status: 'connecting' | 'open' | 'failed' | 'closed') =>
+      ctx.set({
+        tabs: ctx.state.tabs.map((tab) => (tab.kind === 'db-query' && tab.id === id ? { ...tab, status } : tab)),
+      }),
+
     closeTabs: (ids: string[]) => {
       for (const id of ids)
         if (!unsaved(ctx.state.drafts[id]) && !ctx.state.tabs.find((t) => t.id === id)?.pinned)

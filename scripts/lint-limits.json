@@ -33,7 +33,6 @@
     "key": "packages/server/src/cli/cli-access.ts max-lines-per-function The function `createCliRoutes`",
     "ceiling": 243
   },
-  { "key": "packages/server/src/git/file-routes.ts complexity async function", "ceiling": 29 },
   { "key": "packages/server/src/hosts/daemon-connection.ts complexity private method `receive`", "ceiling": 29 },
   {
     "key": "packages/server/src/hosts/project-settings-routes.ts max-lines-per-function The function `mountProjectSettingsRoutes`",

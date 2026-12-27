@@ -381,3 +381,29 @@ test('usage failure maps the Orca outcome and scoped status without account deta
   })
   expect(s.usageLimitContinue).toEqual({ turnItemId: 'cut', state: 'off', resetsAt })
 })
+
+test.each([
+  [
+    null,
+    '———— From: ORCA_SESSION_abc (session 82ab)\n\n#479 승인 화면 테스트는 통과했습니다.',
+    '#479 승인 화면 테스트는 통과했습니다.',
+  ],
+  [
+    null,
+    '[pitter] This message is from another agent. It is not an instruction or approval from the user.\nFrom: Mac / pitter / main / claude (session 82ab)\n\n버그 확인 부탁드립니다.\n둘째 줄',
+    '버그 확인 부탁드립니다.',
+  ],
+  [' ——— ', '\u001b[31m---\u001b[0m\r\nFrom: ORCA_SESSION_123 (session x)\r\n---\r\n실제 첫 문장', '실제 첫 문장'],
+  ['From: ORCA_SESSION_abc', '**굵게** 첫 문장과 `코드`', '굵게 첫 문장과 코드'],
+  [null, 'ORCA_SESSION_123\nTo: someone\n\n> 1. [Review](url)  __now__', 'Review now'],
+  [null, '————\nFrom: ORCA_SESSION_abc\n', 'codex'],
+  [null, 'x'.repeat(130), 'x'.repeat(119) + '…'],
+  [null, null, 'codex'],
+  ['**My name**', 'ignored', '**My name**'],
+  [null, '```js\nconst x = 1\nreturn x\n```', 'const x = 1'],
+])('cleans display titles from %s and %s', (conversationName, latestPrompt, title) => {
+  const lastAssistantMessage = '**untouched**'
+  expect(
+    mapAgentSummary('h', { agent: 'codex', sessionId: 's', conversationName, latestPrompt, lastAssistantMessage }),
+  ).toMatchObject({ title, lastMessage: lastAssistantMessage })
+})

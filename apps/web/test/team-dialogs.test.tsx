@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { createPitterStore } from '../src/api/store.js'
+import { fakeClient } from './fake-client.js'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DEFAULT_PERSONALITY, emptyChannels, type Member, type Team } from '@pitter/protocol'
 import { createMockBotTools } from '../src/api/mock-bot-tools.js'
 import type { ProfileSource } from '../src/team/BotProfile.js'
@@ -288,4 +290,49 @@ test('a session in the bot folder shows that name instead of an internal id', ()
   expect(screen.getByText(/· Bot folder$/)).toBeTruthy()
   expect(screen.getByText(/· pitter · main$/)).toBeTruthy()
   expect(screen.queryByText(/folder:abc/)).toBeNull()
+})
+
+test('channel team tabs keep team edits separate from workflow saves, test runs and canvas navigation', async () => {
+  const fake = fakeClient()
+  const store = createPitterStore(fake.client)
+  const docs = team('t', 'Docs')
+  const onSave = vi.fn(async () => {})
+  const onClose = vi.fn()
+  render(
+    <I18nProvider lang="en">
+      <TeamDialog
+        team={docs}
+        members={[seoha]}
+        spaces={[]}
+        onSave={onSave}
+        onClose={onClose}
+        channel={{
+          store,
+          choices: [docs],
+          teams: [docs],
+          select: vi.fn(),
+          initial: 'team',
+          sessions: <span>Worker session</span>,
+          count: 1,
+        }}
+      />
+    </I18nProvider>,
+  )
+  const tab = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }))
+  fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Editorial' } })
+  tab(/Workflow/)
+  fireEvent.change(await screen.findByLabelText('Workflow name'), { target: { value: 'Review copy' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(store.get().workflows[0]?.name).toBe('Review copy'))
+  expect(onSave).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Test run' }))
+  await waitFor(() => expect(fake.workflowCalls).toContain('run:wf-1'))
+  tab(/Workers/)
+  expect(screen.getByText('Worker session')).toBeTruthy()
+  tab(/^Team$/)
+  expect(screen.getByLabelText('Team name')).toHaveProperty('value', 'Editorial')
+  tab(/Workflow/)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit on canvas' }))
+  await waitFor(() => expect(store.get().editor?.workflowId).toBe('wf-1'))
+  expect(onClose).toHaveBeenCalledOnce()
 })

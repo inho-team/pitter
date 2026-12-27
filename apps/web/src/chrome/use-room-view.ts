@@ -1,3 +1,4 @@
+import type { PitterStore } from '../api/store.js'
 import { requestWorkflowEdit } from './RoomWorkflows.js'
 import { type RoomReader } from './RoomText.js'
 import { useCommandPicker } from '../agent/CommandPicker.js'
@@ -14,9 +15,9 @@ export type Props = {
   workflows: Workflow[]
   requestEdit?: (id: string, text: string) => void
   openProcess: (id: string, runId?: string) => void
-  openTeamFlow: (id: string) => void
+  store: PitterStore
+  configureRoom: (id: string, locations?: boolean) => void
   teams: Team[]
-  editTeam: (id: string) => void
   skills: () => Promise<{ name: string; description: string }[]>
   tools: BotToolsClient
   rooms: Rooms
@@ -48,7 +49,7 @@ function useRoomMessages(p: RoomViewProps) {
   const lead = dm ?? participants.find((m) => m.id === room?.leadId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [showRuns, setShowRuns] = useState(false)
+  const [settingsTab, setSettingsTab] = useState<'team' | 'workers'>()
   const input = useRef<HTMLTextAreaElement>(null)
   const { skills } = p
   const commands = useMemo(
@@ -166,8 +167,9 @@ function useRoomMessages(p: RoomViewProps) {
     setBusy,
     error,
     setError,
-    showRuns,
-    setShowRuns,
+    settingsTeams: dm ? p.teams.filter((team) => team.memberIds.includes(dm.id)) : invited,
+    settingsTab,
+    setSettingsTab,
     input,
     invited,
     menu,

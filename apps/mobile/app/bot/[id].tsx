@@ -28,7 +28,7 @@ const NEW = 'new'
 const AGENTS: Record<string, string> = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }
 
 function useBotEditor() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, remove } = useLocalSearchParams<{ id: string; remove?: string }>()
   const { lists, session, phase } = useConnection()
   const c = session.kind === 'paired' ? session.credentials : undefined
   const api = useMemo(() => (c ? teamsApi(fetch, c) : undefined), [c])
@@ -39,7 +39,7 @@ function useBotEditor() {
   const [edited, setEdited] = useState<BotForm>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
-  const [removing, setRemoving] = useState(false)
+  const [removing, setRemoving] = useState(remove === '1' && id !== ASSISTANT_ID)
   const [rules, setRules] = useState(false)
   const now = useNow()
 

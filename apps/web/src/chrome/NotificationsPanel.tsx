@@ -1,0 +1,252 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { ActivityEvent, AgentSummary } from '@pitter/protocol'
+import { isSshHost, sshHostOf } from '../api/terminal-id.js'
+import { usePitter } from '../api/store.js'
+import { useI18n } from '../i18n/index.js'
+import { relativeTime } from '../git/CommitGraph.js'
+import { resolveNotification } from '../pwa/open-space.js'
+import {
+  AgentIcon,
+  BellIcon,
+  CheckIcon,
+  CloseIcon,
+  GearIcon,
+  GlobeIcon,
+  TerminalIcon,
+  ClockIcon,
+} from '../theme/icons.js'
+import type { AppModel } from './app/model.js'
+import { EmptyState } from './EmptyState.js'
+import { timeline } from './activity-timeline.js'
+import './notifications.css'
+
+function target(model: AppModel, event: ActivityEvent, session?: AgentSummary) {
+  const { store, selectTarget } = model
+  const { approvalId, hostId, terminalId, runId, space, assistant, worktreeId } = event
+  if (approvalId && event.kind === 'approval') {
+    const open = resolveNotification(store, { approvalId })
+    if (open) return open
+  }
+  if (session)
+    return () => {
+      selectTarget({ hostId: session.hostId, worktreeId: session.worktreeId })
+      store.attachAgent(session.hostId, session.sessionId)
+    }
+  if (space) return resolveNotification(store, { space })
+  if (runId) return resolveNotification(store, { run: runId })
+  if (assistant) return resolveNotification(store, { assistant })
+  if (hostId && terminalId) return resolveNotification(store, { hostId, terminalId })
+  if (hostId && worktreeId && store.hasWorktree({ hostId, worktreeId }))
+    return () => model.chooseChannel({ hostId, worktreeId })
+}
+
+function sessionTitle(model: AppModel, session: AgentSummary) {
+  if (isSshHost(session.hostId)) {
+    const server = model.servers.find((c) => sshHostOf(c.id) === session.hostId)
+    if (!server || (server.production && model.usage.settings.notify.level === 'minimal')) return session.agent
+  }
+  return session.title || session.agent
+}
+
+function workspace(model: AppModel, hostId?: string, worktreeId?: string) {
+  if (!hostId || !worktreeId) return
+  for (const repo of model.trees[hostId] ?? []) {
+    const tree = repo.worktrees.find((w) => w.id === worktreeId)
+    if (tree) return repo.name + ' / ' + tree.displayName
+  }
+}
+
+function icon(kind: ActivityEvent['kind']) {
+  switch (kind) {
+    case 'approved':
+    case 'answered':
+    case 'done':
+    case 'workDone':
+    case 'prPassed':
+      return CheckIcon
+    case 'denied':
+    case 'failed':
+    case 'prChecks':
+    case 'canceled':
+      return CloseIcon
+    case 'bell':
+      return TerminalIcon
+    case 'approval':
+    case 'inbox':
+    case 'needsYou':
+      return ClockIcon
+    default:
+      return BellIcon
+  }
+}
+
+function Row({
+  title,
+  detail,
+  at,
+  now,
+  open,
+  Icon,
+}: {
+  title: string
+  detail?: string | undefined
+  at?: number | undefined
+  now: number
+  open: (() => void) | undefined
+  Icon: typeof BellIcon
+}) {
+  const { t, lang } = useI18n()
+  const content = (
+    <>
+      <Icon size={16} />
+      <span>
+        <strong>{title}</strong>
+        {detail && <small>{detail}</small>}
+      </span>
+      {at !== undefined && <time title={new Date(at).toLocaleString(lang)}>{relativeTime(t, at, now)}</time>}
+    </>
+  )
+  return open ? (
+    <button className="activity-row" onClick={open}>
+      {content}
+    </button>
+  ) : (
+    <div className="activity-row">{content}</div>
+  )
+}
+
+function Recent({ model, event, now }: { model: AppModel; event: ActivityEvent; now: number }) {
+  const { t, allSessions, browserSpaces, runs, workflows, opening, setOverview } = model
+  const session = allSessions.find((s) => s.hostId === event.hostId && s.sessionId === event.sessionId)
+  const space = browserSpaces.find((s) => s.id === event.space)
+  const run = runs.find((r) => r.id === event.runId)
+  const flow = run && workflows.find((w) => w.id === run.workflowId)
+  const title =
+    (session && sessionTitle(model, session)) ||
+    space?.name ||
+    (flow && run && `${flow.name} #${run.number}`) ||
+    workspace(model, event.hostId, event.worktreeId)
+  const result = t(`activity.${event.kind}`)
+  const open = target(model, event, session)
+  return (
+    <Row
+      title={title || result}
+      detail={title ? result : undefined}
+      at={event.at}
+      now={now}
+      Icon={icon(event.kind)}
+      open={
+        open &&
+        opening(() => {
+          setOverview(false)
+          open()
+        })
+      }
+    />
+  )
+}
+
+function navigate(e: KeyboardEvent<HTMLDivElement>, model: AppModel) {
+  if (e.key === 'Escape') {
+    e.stopPropagation()
+    model.hidePanel('left')
+    return
+  }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  e.preventDefault()
+  e.stopPropagation()
+  const rows = Array.from(e.currentTarget.querySelectorAll('button'))
+  const index = rows.findIndex((b) => b === e.target)
+  rows[(index + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus()
+}
+
+export function NotificationsPanel({ model }: { model: AppModel }) {
+  const { store, t, pendingSessions, waiting, allSessions, runs, opening, openSettings, setOverview } = model
+  const { lang } = useI18n()
+  const events = usePitter(store, (s) => s.activity)
+  const [now, setNow] = useState(Date.now)
+  const [limit, setLimit] = useState(50)
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    root.current?.querySelector('button')?.focus()
+    const timer = setInterval(() => setNow(Date.now()), 60000)
+    return () => clearInterval(timer)
+  }, [])
+  const rows = timeline(events, runs, allSessions, now)
+  // Preserve focus when a live event is prepended, even with multiple identical events per millisecond.
+  const occurrences = new Map<string, number>()
+  function rowKey(event: ActivityEvent) {
+    const id = JSON.stringify(event)
+    const occurrence = occurrences.get(id) ?? 0
+    occurrences.set(id, occurrence + 1)
+    return id + occurrence
+  }
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  function date(at: number) {
+    const day = new Date(at)
+    if (day.toDateString() === new Date(now).toDateString()) return t('activity.today')
+    if (day.toDateString() === yesterday.toDateString()) return t('git.yesterday')
+    return day.toLocaleDateString(lang, { month: 'short', day: 'numeric' })
+  }
+  return (
+    <div ref={root} className="activity-panel" onKeyDown={(e) => navigate(e, model)}>
+      <div className="activity-scroll">
+        <div className="workspace-heading">
+          <h2>
+            {t('activity.pending')} <span>{model.needsYou}</span>
+          </h2>
+        </div>
+        {!model.needsYou && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
+        {pendingSessions.map((s) => (
+          <Row
+            key={JSON.stringify([s.hostId, s.sessionId])}
+            title={sessionTitle(model, s)}
+            detail={[workspace(model, s.hostId, s.worktreeId), s.agent].filter(Boolean).join(' · ')}
+            at={s.updatedAt}
+            now={now}
+            Icon={AgentIcon}
+            open={opening(() => {
+              setOverview(false)
+              model.selectTarget({ hostId: s.hostId, worktreeId: s.worktreeId })
+              store.attachAgent(s.hostId, s.sessionId)
+            })}
+          />
+        ))}
+        {waiting.map((s) => (
+          <Row
+            key={s.id}
+            title={s.name}
+            detail={s.who}
+            at={events.find((e) => e.space === s.id && e.kind === 'needsYou')?.at ?? s.last?.at}
+            now={now}
+            Icon={GlobeIcon}
+            open={opening(() => {
+              setOverview(false)
+              store.openSpace(s.id)
+            })}
+          />
+        ))}
+        <div className="workspace-heading">
+          <h2>{t('activity.recent')}</h2>
+        </div>
+        {!rows.length && <EmptyState>{t('activity.empty')}</EmptyState>}
+        {rows.slice(0, limit).map((event, i) => (
+          <div key={rowKey(event)}>
+            {(!i || date(rows[i - 1]!.at) !== date(event.at)) && <h3>{date(event.at)}</h3>}
+            <Recent model={model} event={event} now={now} />
+          </div>
+        ))}
+        {rows.length > limit && (
+          <button className="activity-action" onClick={() => setLimit(limit + 50)}>
+            {t('activity.more')}
+          </button>
+        )}
+      </div>
+      <button className="activity-action" onClick={opening(() => openSettings('notifications'))}>
+        <GearIcon size={16} />
+        {t('activity.settings')}
+      </button>
+    </div>
+  )
+}

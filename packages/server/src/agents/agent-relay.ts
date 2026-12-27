@@ -19,6 +19,14 @@ import { isPendingAsk, type AgentItem, type ClientMessage, type QueueAction } fr
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
 
+function decision(a: Extract<ClientMessage, { type: 'agent.approve' | 'agent.answer' }>, item?: AgentItem) {
+  if (a.type === 'agent.answer') return 'answered'
+  const intent = item?.approval?.options.find((o) => o.id === a.optionId)?.intent ?? ''
+  if (/^(allow|accept|approve|yes)(_|$)/i.test(intent)) return 'approved'
+  if (/^(deny|reject|decline|no)(_|$)/i.test(intent)) return 'denied'
+  return 'responded'
+}
+
 function pendingQuestion(item: AgentItem, revision: number) {
   return isPendingAsk(item) && item.revision === revision && item.kind === 'question'
 }
@@ -66,6 +74,10 @@ export class AgentRelay {
   // Fences of sessions no screen has attached to yet (from the create response). Moved to the entry when the first screen attaches.
   private readonly loose = new Map<string, number>()
 
+  onResponse?: (
+    kind: 'approved' | 'denied' | 'answered' | 'responded',
+    target: { hostId: string; sessionId: string },
+  ) => void
   recovery?: UsageRecovery
   updateUsage(hostId: string, sessionId: string) {
     const e = this.entries.get(key(hostId, sessionId))
@@ -277,6 +289,7 @@ export class AgentRelay {
       }
       throw e
     }
+    this.onResponse?.(decision(a, item), { hostId, sessionId })
   }
 
   /** Paths of images attached to messages in the chats open now. No other path may be read. */

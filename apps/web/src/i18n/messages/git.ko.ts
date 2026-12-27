@@ -1,4 +1,11 @@
 export const git = {
+  'git.more': 'Git 작업 더보기',
+  'git.tree': '트리',
+  'git.list': '목록',
+  'git.details': '커밋 세부 정보',
+  'git.diff': '변경 내용 보기',
+  'git.stage': '파일 올리기',
+  'git.unstage': '파일 내리기',
   'git.noWorktree': '스페이스에서 워크트리를 고르면 변경 사항이 보여요.',
   'git.loading': 'git 상태를 읽는 중…',
   'git.checkoutBranch': '브랜치 체크아웃',

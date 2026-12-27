@@ -1,3 +1,4 @@
+import { mockDatabase } from '../src/api/mock-database.js'
 import { mockSchedule, mockCalendar } from '../src/api/mock-schedule.js'
 import { createMockBotTools } from '../src/api/mock-bot-tools.js'
 import { createMockConnections } from '../src/api/mock-connections.js'
@@ -88,6 +89,7 @@ export function fakeClient(
     calendar: mockCalendar(),
     schedule: mockSchedule(),
     knowledge: createMockKnowledge((m) => listeners.forEach((l) => l(m))),
+    database: mockDatabase(),
     connections: connections.client,
     remoteFiles: connections.files,
     mail: createMockMail((m) => listeners.forEach((l) => l(m))),

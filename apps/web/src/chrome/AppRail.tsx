@@ -6,7 +6,7 @@ import { AgentIcon, BellIcon, GearIcon, LayersIcon, SearchIcon, ServerIcon } fro
 /** 레일이 차지하는 폭(테두리 포함). tokens.css의 .rail과 같은 값이다. */
 export const RAIL_WIDTH = 48
 
-export type LeftPanel = 'spaces' | 'agents' | 'connections'
+export type LeftPanel = 'spaces' | 'agents' | 'connections' | 'notifications'
 
 type Props = {
   /** 지금 왼쪽에 보이는 패널. 서랍이 닫혀 있으면 없다. */
@@ -14,7 +14,6 @@ type Props = {
   autoHide?: boolean
   needsYou: number
   onPanel(panel: LeftPanel): void
-  onNeedsYou(): void
   onSettings(): void
   /** 빠른 이동(⌘K). */
   onMove(): void
@@ -57,9 +56,10 @@ export function AppRail(p: Props) {
           <ServerIcon size={20} stroke={1.75} />
         </RailButton>
         <RailButton
-          label={p.needsYou > 0 ? t('header.needsYou', { count: p.needsYou }) : t('rail.needsNone')}
-          disabled={p.needsYou === 0}
-          onClick={p.onNeedsYou}
+          label={p.needsYou > 0 ? t('header.needsYou', { count: p.needsYou }) : t('rail.notifications')}
+          accessibleName={p.needsYou > 0 ? undefined : t('rail.openNotifications')}
+          on={p.panel === 'notifications'}
+          onClick={() => p.onPanel('notifications')}
         >
           <BellIcon size={20} stroke={1.75} />
           {p.needsYou > 0 && <span className="rail-badge">{p.needsYou > 99 ? '99+' : p.needsYou}</span>}
@@ -115,7 +115,7 @@ function RailButton(p: {
   screen?: string
   label: string
   on?: boolean
-  disabled?: boolean
+  accessibleName?: string | undefined
   onClick(): void
   children: ReactNode
 }) {
@@ -123,9 +123,8 @@ function RailButton(p: {
     <button
       className="rail-button"
       data-screen={p.screen}
-      aria-label={p.label}
+      aria-label={p.accessibleName ?? p.label}
       title={p.label}
-      disabled={p.disabled}
       onClick={p.onClick}
       {...(p.on === undefined ? {} : { 'aria-pressed': p.on })}
     >

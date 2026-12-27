@@ -1,3 +1,4 @@
+import { RowMenu } from '../chrome/RowMenu.js'
 import { DEFAULT_ASSISTANT, memberSession, memberStatus } from '@pitter/protocol'
 import type { CSSProperties } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
@@ -34,15 +35,16 @@ export function DefaultBotRow({
   const bound = main ? { session: main } : {}
   const status = memberStatus(bound, agents)
   const badge = MEMBER_BADGE[status]
+  const chat = () => {
+    if (!store.openAssistant()) return store.notify(new Error(t('assistant.noLocal')))
+    onOpen?.()
+  }
   const open = (
     <button
       className="row"
       data-default-bot
       aria-pressed={selected}
-      onClick={() => {
-        if (!store.openAssistant()) return store.notify(new Error(t('assistant.noLocal')))
-        onOpen?.()
-      }}
+      onClick={chat}
       style={{
         flex: 1,
         minWidth: 0,
@@ -80,7 +82,14 @@ export function DefaultBotRow({
     </button>
   )
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+    <RowMenu
+      name={assistantName(bot.name, t)}
+      items={[
+        ...(onEdit ? [{ label: t('team.memberSettings'), run: onEdit }] : []),
+        { label: t('room.main'), run: chat },
+      ]}
+      style={{ alignItems: 'flex-start' }}
+    >
       {open}
       {onEdit && (
         <button
@@ -92,7 +101,7 @@ export function DefaultBotRow({
           <PencilIcon size={13} />
         </button>
       )}
-    </div>
+    </RowMenu>
   )
 }
 

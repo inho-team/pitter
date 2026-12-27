@@ -159,11 +159,6 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
                           spaces={spaces}
                           space={selected}
                           onSpace={(ref) => store.selectWorktree(ref)}
-                          chats={chats}
-                          onAttach={(s) => {
-                            setMenuOpen(false)
-                            chooseChannel(s, s)
-                          }}
                         />
                       ) : null
                     }

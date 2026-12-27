@@ -1,3 +1,4 @@
+import { ActivityLog } from './activity.js'
 import { AlertProjects, sessionContext } from './alert-context.js'
 import { cleanAlert, maskPreview } from './push-content.js'
 import { reviewKey } from '../shared/review-key.js'
@@ -39,7 +40,7 @@ export type AlerterOptions = {
   log?: (line: string) => void
 }
 
-type RunState = { failed: boolean; need?: string; steps: Record<string, string> }
+type RunState = { status: string; failed: boolean; need?: string; steps: Record<string, string> }
 const REPEAT_MS = 60_000
 /** Bells are grouped only briefly, as in orca. */
 const BELL_MS = 5_000
@@ -50,6 +51,7 @@ const ENGINE = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', g
  * The first value of each stream is the baseline, so starting up does not pour out alerts for old states.
  */
 export class Alerter extends EventEmitter {
+  readonly activity: ActivityLog
   readonly attention: Attention
   private readonly sessions = new Map<string, Map<string, SessionState>>()
   private readonly projects = new AlertProjects()
@@ -65,6 +67,7 @@ export class Alerter extends EventEmitter {
 
   constructor(private readonly o: AlerterOptions) {
     super()
+    this.activity = new ActivityLog(o.now, () => this.emit('activity'))
     this.attention = new Attention(o.now, o.store)
     this.announced = new Set(o.store?.getSetting<string[]>('ci.announced', []) ?? [])
   }
@@ -140,6 +143,7 @@ export class Alerter extends EventEmitter {
       const was = prev.get(r.id)
       const failed = r.status === 'failed' || Object.values(r.steps).includes('failed')
       next.set(r.id, {
+        status: r.status,
         failed: failed || !!was?.failed,
         ...(r.need ? { need: r.need.nodeId } : {}),
         steps: { ...r.steps },
@@ -162,6 +166,7 @@ export class Alerter extends EventEmitter {
           tag: `run-${r.id}-${r.need.nodeId}`,
         })
       this.completedSteps(r, wf, was)
+      this.activity.finished(r, was?.status)
     }
     this.runs = next
   }
@@ -247,7 +252,7 @@ export class Alerter extends EventEmitter {
     if (this.announced.size > 1024) this.announced.delete(this.announced.values().next().value!)
     this.o.store?.setSetting('ci.announced', [...this.announced])
     const checksTarget = reviewKey(ref.hostId, ref.worktreeId)
-    this.fire({ kind, name, checksTarget, tag: `ci-${checksTarget}-${key}` })
+    this.fire({ kind, name, checksTarget, tag: `ci-${checksTarget}-${key}` }, undefined, ref)
   }
 
   private sessionAlert(s: AgentSummary, kind: 'needsYou' | 'workDone', question?: AgentItem) {
@@ -324,7 +329,7 @@ export class Alerter extends EventEmitter {
     return { ...(bot ? { bot } : {}), session }
   }
 
-  private fire(a: Alert, ref = a.session): void {
+  private fire(a: Alert, ref = a.session, workspace?: { hostId: string; worktreeId: string }): void {
     const now = this.o.now()
     const settings = this.o.settings()
     if (!alertAllowed(settings, a.kind, new Date(now))) return
@@ -337,6 +342,7 @@ export class Alerter extends EventEmitter {
       a.kind === 'bell' ? BELL_MS : REPEAT_MS,
     )
     if (!accept) return
+    this.activity.alert(a, ref, workspace)
     this.sent.set(key, cooldown)
     if (this.sent.size > 1000) this.sent.delete(this.sent.keys().next().value!)
     const level = settings.notify.level

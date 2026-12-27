@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./office-zip": "./src/office-zip.ts",
     "./agent": "./src/domains/agent.ts",
     "./browser": "./src/domains/browser.ts",
     "./cli": "./src/domains/cli.ts",

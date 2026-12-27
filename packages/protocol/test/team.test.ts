@@ -132,3 +132,20 @@ test('아이콘은 전신 캐릭터의 얼굴 영역을 그대로 쓴다', () =>
     expect(face).toContain(full.slice(full.indexOf('<g id="character">'), -6))
   }
 })
+
+test.each([
+  ['Lead', undefined, 'Lead'],
+  ['Lead', '  ', 'Lead'],
+  ['총괄PD', ' 총괄 pd ', '총괄PD'],
+  ['UX Lead', 'ux_lead / Research', 'UX Lead - Research'],
+  ['리뷰어', '코드 리뷰어', '리뷰어 - 코드'],
+  ['기획작가', '기획·대본 작가', '기획작가 - 대본'],
+  ['연출감독', '비주얼 디렉터', '연출감독 - 비주얼 디렉터'],
+  ['PD', 'PD|Video,PD-Edit', 'PD - Video Edit'],
+  ['QA', 'Web / Android·iOS', 'QA - Web / Android·iOS'],
+  ['Café', 'Cafe\u0301 review', 'Café - review'],
+  ['Chair', 'AI', 'Chair - AI'],
+  ['Ann', 'Planning', 'Ann - Planning'],
+])('formats %s and %s without repeating role tokens', (name, role, expected) => {
+  expect(memberLabel({ name, role })).toBe(expected)
+})

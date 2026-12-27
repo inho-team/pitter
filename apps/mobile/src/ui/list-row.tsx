@@ -31,13 +31,27 @@ export function Group({ title, children }: { title: string; children: ReactNode 
   )
 }
 
-export function GroupTitle({ title, open, toggle }: { title: string; open: boolean; toggle(): void }) {
+export function GroupTitle({
+  title,
+  open,
+  toggle,
+  say,
+  ...hold
+}: {
+  say?: string
+  onLongPress?: () => void
+  delayLongPress?: number
+  title: string
+  open: boolean
+  toggle(): void
+}) {
   const colors = useColors()
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={title}
+      accessibilityLabel={say ?? title}
+      {...hold}
       onPress={toggle}
       style={({ pressed }) => ({
         minHeight: SIZES['size.touch'],
@@ -67,6 +81,7 @@ export function ListRow({
   strong = false,
   on = false,
   onPress,
+  ...hold
 }: {
   icon?: IconName
   lead?: ReactNode
@@ -80,12 +95,15 @@ export function ListRow({
   strong?: boolean
   /** The row is open in the next column. */
   on?: boolean
+  onLongPress?: () => void
+  delayLongPress?: number
   onPress?: (() => void) | undefined
 }) {
   const colors = useColors()
   const large = useLargeText()
   return (
     <RowPress
+      {...hold}
       fill={colors.control}
       accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={say ?? label}

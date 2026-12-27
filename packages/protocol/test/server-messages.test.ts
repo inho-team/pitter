@@ -21,6 +21,7 @@ const catalog = { commands: [{ kind: 'skill' as const, name: 'review' }], pendin
 const examples = {
   'maintenance.changed': { v: 1, type: 'maintenance.changed', state: { models: [], memories: [], folders: [] } },
   'connection.alive': { v: 1, type: 'connection.alive' },
+  'activity.changed': { v: 1, type: 'activity.changed', events: [{ kind: 'answered', at: 1, hostId, sessionId }] },
   alert: { v: 1, type: 'alert', alert: { kind: 'phone', tag: 'msg', detail: 'Ready' } },
   'terminal.liveChat': { ...terminal, type: 'terminal.liveChat', watchId: 'watch', conversation: null, replace: true },
   'terminal.conversation': {

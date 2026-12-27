@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -71,12 +72,14 @@ test('opening a terminal closes it, and switching tabs inside the panel does not
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('opening a session from Needs you in the header closes it too', async () => {
+test('choosing a pending session closes the drawer', async () => {
   const { store, fake } = await rig()
   const session = summary({ status: 'attention' })
   act(() => fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [session], available: ['claude'] }))
   openLeft()
   fireEvent.click(screen.getByRole('button', { name: /^Needs you/ }))
+  expect(store.get().tabs).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: /Fix the build/ }))
   expect(store.get().tabs).toHaveLength(1)
   expect(screen.queryByRole('dialog')).toBeNull()
 })
@@ -212,4 +215,76 @@ test.each([
   fireEvent.click(screen.getByRole('button', { name: open }))
   fireEvent.click(screen.getByRole('tab', { name: label }))
   expect(screen.getByRole('combobox', { name: scope })).toBeTruthy()
+})
+
+test('the empty notification panel reopens and links to notification settings', async () => {
+  await rig(1200)
+  const bell = screen.getByRole('button', { name: 'Open notifications' })
+  fireEvent.click(bell)
+  expect(screen.getByText('Nothing needs you')).toBeTruthy()
+  expect(screen.getByText(/When an agent finishes work/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
+  expect(bell.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(bell)
+  const settings = screen.getByRole('button', { name: 'Notification settings' })
+  expect(document.activeElement).toBe(settings)
+  fireEvent.keyDown(settings, { key: 'Escape' })
+  expect(bell.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(bell)
+  fireEvent.click(screen.getByRole('button', { name: 'Notification settings' }))
+  expect(await screen.findByText('Notify when work finishes', {}, { timeout: 3000 })).toBeTruthy()
+})
+
+test('arrow keys move between pending and recent sessions in the drawer', async () => {
+  const { fake, store } = await rig()
+  act(() => {
+    fake.emit({
+      v: 1,
+      type: 'agents.changed',
+      hostId: 'h1',
+      sessions: [summary({ status: 'attention' }), summary({ sessionId: 's2', title: 'Ship it' })],
+      available: [],
+    })
+    fake.emit({
+      v: 1,
+      type: 'activity.changed',
+      events: [{ kind: 'approved', at: Date.now(), hostId: 'h1', sessionId: 's2' }],
+    })
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Needs you 1' }))
+  const first = screen.getByRole('button', { name: /Fix the build/ })
+  const next = screen.getByRole('button', { name: /Ship it.*Approved/ })
+  expect(document.activeElement).toBe(first)
+  fireEvent.keyDown(first, { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(next)
+  fireEvent.keyDown(next, { key: 'ArrowUp' })
+  expect(document.activeElement).toBe(first)
+  await userEvent.keyboard('{ArrowDown}{Enter}')
+  expect(store.get().tabs[0]).toMatchObject({ sessionId: 's2' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('the timeline shows fifty rows first, then older activity grouped by local day', async () => {
+  const { fake } = await rig(1200)
+  const now = Date.now()
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  act(() =>
+    fake.emit({
+      v: 1,
+      type: 'activity.changed',
+      events: Array.from({ length: 51 }, (_, i) => ({
+        kind: 'answered',
+        at: i === 50 ? yesterday.getTime() : now,
+        sessionId: String(i),
+        hostId: 'h1',
+      })),
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Open notifications' }))
+  expect(screen.getAllByText('Question answered')).toHaveLength(50)
+  expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+  expect(screen.getAllByText('Question answered')).toHaveLength(51)
+  expect(screen.getByRole('heading', { name: 'Yesterday' })).toBeTruthy()
 })

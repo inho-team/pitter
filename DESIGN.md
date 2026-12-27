@@ -95,9 +95,9 @@
 - **color.dark.diff.add.bg**: `#10271a` — 어두운 테마. 더한 줄
 - **color.dark.diff.del.bg**: `#331715` — 어두운 테마. 지운 줄
 - **color.dark.head.bar**: `#1f2a40` — Dark theme. Head of phone tab screens and the rail on wide screens
-- **color.dark.head.field**: `#333d51` — Dark theme. Search field in the head and the selected tab on the rail
+- **color.dark.head.field**: `#333d51` — Dark theme. Header search field and the icon background for selected or pressed rail tabs
 - **color.dark.head.muted**: `#b9c1cf` — Dark theme. Search text in the head
-- **color.dark.head.on**: `#fff8ef` — Dark theme. Title and icons on the head
+- **color.dark.head.on**: `#fff8ef` — Dark theme. Header titles and icons, rail labels and icons
 - **color.dark.line.control**: `#77839a` — 어두운 테마. 입력칸과 외곽선 단추의 테두리
 - **color.dark.line.subtle**: `#2a3549` — 어두운 테마. 장식용 구분선
 - **color.dark.status.done**: `#7fd1a0` — 어두운 테마. 끝남, 연결됨, 성공
@@ -138,9 +138,9 @@
 - **color.light.diff.add.bg**: `#e3f5ea` — 밝은 테마. 더한 줄
 - **color.light.diff.del.bg**: `#fdeae8` — 밝은 테마. 지운 줄
 - **color.light.head.bar**: `#f07454` — Light theme. Head of phone tab screens and the rail on wide screens
-- **color.light.head.field**: `#f59e87` — Light theme. Search field in the head and the selected tab on the rail
+- **color.light.head.field**: `#f59e87` — Light theme. Header search field and the icon background for selected or pressed rail tabs
 - **color.light.head.muted**: `#3a2220` — Light theme. Search text in the head
-- **color.light.head.on**: `#111827` — Light theme. Title and icons on the head
+- **color.light.head.on**: `#111827` — Light theme. Header titles and icons, rail labels and icons
 - **color.light.line.control**: `#808691` — 밝은 테마. 입력칸과 외곽선 단추의 테두리
 - **color.light.line.subtle**: `#e2e5e9` — 밝은 테마. 장식용 구분선
 - **color.light.status.done**: `#1e7446` — 밝은 테마. 끝남, 연결됨, 성공
@@ -195,7 +195,7 @@
 
 ### Skins
 
-A skin sets the top bar and left navigation colors together with the accent color. The accent is not chosen separately. The phone uses only the head.* tokens: in the light theme head.bar equals brand.bar (gray for the white skin, to separate it from the body), and in the dark theme it is lowered to avoid glare. Body, settings, and conversation backgrounds and text follow the white or dark theme. Status symbols in the navigation area use the skin's text color when their contrast is too low.
+A skin sets the top bar and left navigation colors together with the accent color. The accent is not chosen separately. Mobile headers and the wide-screen rail share the same `head.*` tokens. In light mode, `head.bar` comes from the skin’s `brand.bar` except for the white skin, which uses a gray control background to separate the header from the body. In dark mode, each skin uses a darker bar to reduce glare. The desktop sidebar uses `brand.*` directly. Body, settings, and conversation backgrounds and text follow the white or dark theme. Status symbols in the navigation area use the skin's text color when their contrast is too low.
 
 | ID | 이름 | English |
 | --- | --- | --- |
@@ -897,13 +897,15 @@ Required.
 
 ### Layout rules
 
+- 웹에서는 대화를 보면서 수정하는 채널 이름, 참여 팀과 봇, 담당자, 작업 위치를 오른쪽 패널에 표시한다. 좁은 창에서는 같은 내용을 오른쪽 서랍에 표시한다. 팀, 봇, 티켓처럼 짧게 편집하는 대상은 대화상자에서 연다. 팀의 기본 스페이스와 워크플로는 팀 설정에서 관리한다.
+
 - 짧은 변이 600 미만이거나 폭이 700 미만이면 가로로 든 폰을 포함해 하단 탭과 한 화면을 사용한다.
 
 - A tab screen has the title, my face (Settings), the search field, and the filter button in the head, with the body panel overlapping below. The button for new work floats at the bottom right.
 
 - 짧은 변이 600 이상이고 폭이 700 이상이면 좌우 여백은 20이고 콘텐츠 최대 폭은 720이며 시트 최대 폭은 480이다. 이때 폭이 900 미만이면 왼쪽 레일과 한 화면을 사용한다. 레일을 누르면 열린 화면을 닫고 목록을 보인다.
 
-- The rail uses the same line icons and names as the bottom tabs. Its background is head.bar, like the head of tab screens, and it stays when a screen is open.
+- The rail stays visible when a screen opens and shares its icons and labels with the bottom tabs. Choosing a skin in Settings immediately updates the rail background (`head.bar`), selected and pressed icon backgrounds (`head.field`), and icons and labels (`head.on`). In the light Pitter skin, `head.on` has 6.19:1 contrast against the rail and 8.55:1 against the selected icon background.
 
 - 짧은 변이 600 이상이고 폭이 900부터 1159까지이면 레일, 목록, 작업 화면을 나란히 둔다.
 

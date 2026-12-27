@@ -1,14 +1,18 @@
 import { layers } from '../theme/layers.js'
 import { memberLabel } from '@pitter/protocol'
 import { TEAM_COLORS, TEAM_WORKFLOWS, type Member, type Team, type TeamInput } from '@pitter/protocol'
-import { useState } from 'react'
+import type { PitterStore } from '../api/store.js'
+import { lazyPanel } from '../lazy-panel.js'
+import { useId, useState, type ReactNode } from 'react'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown } from '../theme/icons.js'
 import { TextArea, TextInput } from '../theme/field.js'
-import { FieldGroup } from '../theme/form.js'
+import { FieldGroup, Tabs } from '../theme/form.js'
 import { Select } from '../theme/pick.js'
 import { DialogFrame } from './DialogFrame.js'
+
+const TeamWorkflow = lazyPanel(() => import('./TeamWorkflow.js').then((m) => m.TeamWorkflow))
 
 /** 팀 색 → CSS 색(시안 4.10절 견본). */
 export const TEAM_CSS: Record<Team['color'], { fg: string; bg: string }> = {
@@ -25,6 +29,15 @@ export type TeamDraft = Required<Omit<TeamInput, 'defaultSpace' | 'leadId'>> & {
 export type SpaceOption = { hostId: string; worktreeId: string; label: string }
 
 type Props = {
+  channel?: {
+    store: PitterStore
+    teams: Team[]
+    choices: Team[]
+    select(id: string): void
+    initial: 'team' | 'workers'
+    sessions: ReactNode
+    count: number
+  }
   team?: Team
   members: Member[]
   spaces: SpaceOption[]
@@ -33,6 +46,7 @@ type Props = {
   onCreateAndEdit?(d: TeamDraft): Promise<void>
   /** Bot이 하나도 없을 때 이 창 위에 새 Bot 창을 연다. */
   onNewMember?(): void
+  confirmDelete?: boolean
   onDelete?(): Promise<void>
   onClose(): void
 }
@@ -41,11 +55,22 @@ const quiet = { fontSize: 12.5, fontWeight: 400, color: 'var(--muted)', wordBrea
 const key = (s: { hostId: string; worktreeId: string }) => `${s.hostId}\u0000${s.worktreeId}`
 
 /** 새 팀·팀 고치기(시안 4.10절). 팀장은 고른 칩의 ★로 정한다(Q10). */
-export function TeamDialog({ team, members, spaces, onSave, onCreateAndEdit, onNewMember, onDelete, onClose }: Props) {
+export function TeamDialog({
+  confirmDelete,
+  channel,
+  team,
+  members,
+  spaces,
+  onSave,
+  onCreateAndEdit,
+  onNewMember,
+  onDelete,
+  onClose,
+}: Props) {
   const { t } = useI18n()
   const [d, setD] = useState<TeamDraft>(initialDraft(team))
   const [busy, setBusy] = useState(false)
-  const [confirm, setConfirm] = useState(false)
+  const [confirm, setConfirm] = useState(confirmDelete ?? false)
   /** 이름만 있으면 팀을 만들 수 있어, 새 팀에서는 나머지를 접어 둔다. */
   const [more, setMore] = useState(!!team)
   const unnamed = !d.name.trim()
@@ -55,10 +80,10 @@ export function TeamDialog({ team, members, spaces, onSave, onCreateAndEdit, onN
   }
   const c = TEAM_CSS[d.color]
   return (
-    <DialogFrame
-      title={team ? t('teamDlg.edit', { name: team.name }) : t('teamDlg.new')}
-      maxWidth={600}
-      zIndex={layers.dialog}
+    <TeamFrame
+      channel={channel}
+      team={team}
+      members={members}
       onClose={onClose}
       footer={
         <>
@@ -159,6 +184,83 @@ export function TeamDialog({ team, members, spaces, onSave, onCreateAndEdit, onN
           {t('teamDlg.more')}
         </button>
         {more && <TeamOptions {...{ team, spaces, d, setD, unnamed }} />}
+      </div>
+    </TeamFrame>
+  )
+}
+
+function TeamFrame({
+  channel,
+  team,
+  members,
+  onClose,
+  children,
+  footer,
+}: {
+  channel: Props['channel']
+  team: Props['team']
+  members: Member[]
+  onClose(): void
+  children: ReactNode
+  footer: ReactNode
+}) {
+  const { t } = useI18n()
+  const panel = useId()
+  const [tab, setTab] = useState<'team' | 'workflow' | 'workers'>(channel?.initial ?? 'team')
+  const [opened, setOpened] = useState(false)
+  return (
+    <DialogFrame
+      title={team ? t('teamDlg.edit', { name: team.name }) : t('teamDlg.new')}
+      maxWidth={600}
+      zIndex={layers.dialog}
+      onClose={onClose}
+      {...(channel && team
+        ? {
+            height: 680,
+            tabs: (
+              <>
+                {channel.choices.length > 1 && (
+                  <select
+                    className="room-team-choice"
+                    aria-label={t('room.teamTab')}
+                    value={team.id}
+                    onChange={(e) => channel.select(e.target.value)}
+                  >
+                    {channel.choices.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <Tabs
+                  label={t('room.teamSettings')}
+                  panel={panel}
+                  value={tab}
+                  onPick={(next) => {
+                    setTab(next)
+                    if (next === 'workflow') setOpened(true)
+                  }}
+                  tabs={[
+                    { id: 'team', label: t('room.teamTab') },
+                    { id: 'workflow', label: t('room.workflowTab') },
+                    { id: 'workers', label: t('room.sessions'), count: channel.count },
+                  ]}
+                />
+              </>
+            ),
+          }
+        : {})}
+      footer={tab === 'team' && footer}
+    >
+      <div id={panel} role={channel ? 'tabpanel' : undefined}>
+        {opened && channel && team && (
+          <div hidden={tab !== 'workflow'}>
+            <TeamWorkflow store={channel.store} team={team} teams={channel.teams} members={members} close={onClose} />
+          </div>
+        )}
+        {tab === 'workers' && channel?.sessions}
+        {tab === 'team' && children}
       </div>
     </DialogFrame>
   )

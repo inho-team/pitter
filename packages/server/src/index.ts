@@ -1,3 +1,4 @@
+import { localPreviewPath } from './git/local-preview.js'
 import { mountDelegation, removeDelegation } from './tasks/delegation.js'
 import { mountTaskBoard } from './tasks/task-board.js'
 import { createCliWork } from './app/cli-work.js'
@@ -59,6 +60,7 @@ export type PitterServer = {
   port: number
   browser: BrowserService
   browserAgents: BrowserAgents
+  localPreviewPath(request: unknown): Promise<string | undefined>
   /** Reseals the connection secrets one by one. A secret stays as it is when the callback returns nothing. */
   resealSecrets(reseal: (data: Buffer) => Promise<Buffer | undefined>): Promise<void>
   /** The computer woke up from sleep. */
@@ -221,6 +223,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     port,
     browser,
     browserAgents,
+    localPreviewPath: (request) => localPreviewPath(hosts, request),
     resealSecrets: async (reseal) => {
       await connections.reseal(reseal)
       await peers.reseal(reseal)
@@ -228,6 +231,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     wake: () => mail?.wake(),
     close: async () => {
       stopTicker()
+      flows.alerter.activity.close()
       await forwards.close()
       stopUsageWorker()
       live.close()
@@ -264,11 +268,15 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       hosts.stop()
       daemons.stop()
       ws.close()
-      server.closeAllConnections()
-      await new Promise<void>((r) => server.close(() => r()))
+      await closeHttp(server)
       store.close()
     },
   }
+}
+
+async function closeHttp(server: ReturnType<typeof createServer>): Promise<void> {
+  server.closeAllConnections()
+  await new Promise<void>((resolve) => server.close(() => resolve()))
 }
 
 async function listen(server: ReturnType<typeof createServer>, first: number): Promise<number> {

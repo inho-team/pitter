@@ -1,5 +1,6 @@
 import { usageContinuation, usageFailure } from './usage-failure.js'
 import {
+  cleanChatTitle,
   withoutCalls,
   type AgentAnswer,
   type AgentItem,
@@ -314,7 +315,7 @@ const STATUSES: readonly string[] = ['working', 'attention', 'idle']
 export function mapAgentSummary(hostId: string, raw: unknown): AgentSummary {
   if (!isObj(raw) || typeof raw.sessionId !== 'string' || typeof raw.agent !== 'string')
     throw badShape('agentSession.subscribeStatus', raw, 'The session has no sessionId or agent')
-  const title = str(raw.conversationName) ?? str(raw.latestPrompt) ?? raw.agent
+  const title = cleanChatTitle(str(raw.conversationName), true) ?? cleanChatTitle(str(raw.latestPrompt)) ?? raw.agent
   const lastMessage = str(raw.lastAssistantMessage)
   const model = str(raw.model)
   const effort = str(raw.effort)
@@ -325,7 +326,7 @@ export function mapAgentSummary(hostId: string, raw: unknown): AgentSummary {
     worktreeId: str(raw.workspaceId) ?? '',
     agent: raw.agent,
     status: (typeof raw.status === 'string' && STATUSES.includes(raw.status) ? raw.status : 'unknown') as AgentStatus,
-    title: title.length > 120 ? `${title.slice(0, 120)}…` : title,
+    title,
     ...(lastMessage ? { lastMessage: lastMessage.length > 200 ? `${lastMessage.slice(0, 200)}…` : lastMessage } : {}),
     ...(model ? { model } : {}),
     ...(effort ? { effort } : {}),

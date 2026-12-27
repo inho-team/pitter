@@ -10,6 +10,7 @@ import { calendarTrigger, AddHostRequest, type ApiError } from '@pitter/protocol
 import { Hono, type Context } from 'hono'
 import { mountDeviceRoutes } from '../devices/device-routes.js'
 import type { DeviceService } from '../devices/devices.js'
+import { mountFilePreviews } from '../git/file-preview.js'
 import { mountWorktreeFileRoutes } from '../git/file-routes.js'
 import { mountGitRoutes } from '../git/git-routes.js'
 import { mountHostPreferenceRoutes, mountSettingsRoutes, type SettingsStore } from '../hosts/settings-routes.js'
@@ -43,6 +44,8 @@ export const sessionTokenApiAuth = (token: string) => (c: Context) =>
   sameToken(tokenFrom(c.req.header('authorization'), c.req.header('cookie')), token)
 
 export type ApiOptions = {
+  previewDevice?: (c: Context) => string
+  onPreviewRevoker?: (revoke: (id: string) => void) => void
   calendar?: CalendarService
   /** Whether an /api/* request may be accepted. */
   auth: (c: Context) => boolean | Promise<boolean>
@@ -146,6 +149,8 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
   mountGitRoutes(app, hosts)
   mountCheckpoints(app, hosts)
   mountWorktreeFileRoutes(app, hosts)
+  const revokePreview = mountFilePreviews(app, hosts, opts.previewDevice)
+  opts.onPreviewRevoker?.(revokePreview)
   mountTerminalFileRoutes(app, hosts)
   mountVisualRoutes(app, hosts, opts.chatImage)
   mountSpeechRoutes(app, hosts)

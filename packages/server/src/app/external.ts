@@ -300,6 +300,7 @@ export class ExternalAccess {
   async listen(port: number, origins: (port: number) => string[], gate?: ListenerGate): Promise<Listener> {
     const tickets = new WsTickets()
     const media = new MediaGrants()
+    let revokePreview: ((id: string) => void) | undefined
     const proof = (c: Context) =>
       this.proofs.check(c.req.header('dpop') ?? '', c.req.method, new URL(c.req.url).pathname, origins(bound))
     const deviceOf = (c: Context) => this.device(c)!.id
@@ -307,6 +308,10 @@ export class ExternalAccess {
     const app = createApi(this.opts.hosts, {
       calendar: this.opts.calendar,
       phoneClient: true,
+      previewDevice: deviceOf,
+      onPreviewRevoker: (revoke) => {
+        revokePreview = revoke
+      },
       auth: async (c) => {
         if (media.allows(c)) return true
         const jkt = await proof(c)
@@ -463,6 +468,7 @@ export class ExternalAccess {
     function revoke(id: string) {
       tickets.revoke(id)
       media.revoke(id)
+      revokePreview?.(id)
     }
     this.handlers.add(ws)
     bound = (server.address() as AddressInfo).port

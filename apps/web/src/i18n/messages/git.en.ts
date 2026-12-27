@@ -1,4 +1,11 @@
 export const git = {
+  'git.more': 'More Git actions',
+  'git.tree': 'Tree',
+  'git.list': 'List',
+  'git.details': 'Commit details',
+  'git.diff': 'Open diff',
+  'git.stage': 'Stage file',
+  'git.unstage': 'Unstage file',
   'git.noWorktree': 'Pick a worktree in Spaces to see its changes.',
   'git.loading': 'Reading git status…',
   'git.checkoutBranch': 'Check out branch',

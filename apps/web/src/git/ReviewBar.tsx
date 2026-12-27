@@ -36,6 +36,10 @@ function why(t: Translate, s: ReviewStatus): string {
   return s.block ? t(`pr.block.${s.block}`) : t('pr.none')
 }
 
+function dirtyHint(status: ReviewStatus, checksOnly: boolean | undefined) {
+  return status.block === 'dirty' && !checksOnly && !status.link
+}
+
 function showAction(status: ReviewStatus, checksOnly: boolean | undefined) {
   return !checksOnly && !status.pr && status.block !== 'unsupported_provider' && status.block !== 'default_branch'
 }
@@ -54,13 +58,13 @@ export function ReviewBar({
   const { status, checks, error, loading, refresh, restarted } = useReview(store.client, worktree, at)
   const [creating, setCreating] = useState<ReviewStatus>()
   const [pulling, setPulling] = useState(false)
-  const height = touch ? 44 : 32
+  const height = touch ? 44 : 26
   const quiet: CSSProperties = {
     height,
-    padding: '0 12px',
+    padding: '0 6px',
     borderRadius: 6,
     border: '1px solid var(--line2)',
-    fontSize: 12.5,
+    fontSize: 11.5,
     display: 'inline-flex',
     alignItems: 'center',
     textDecoration: 'none',
@@ -84,8 +88,13 @@ export function ReviewBar({
       )
     if (s.block === 'dirty')
       return (
-        <button onClick={() => document.getElementById(commitField)?.focus()} style={quiet}>
-          {t('pr.commitFirst')}
+        <button
+          onClick={() => document.getElementById(commitField)?.focus()}
+          aria-label={t('pr.commitFirst')}
+          title={t('pr.commitFirst')}
+          style={{ flex: 1, textAlign: 'left', fontSize: 11.5, color: 'var(--muted)', minHeight: height }}
+        >
+          {t('pr.block.dirty')}
         </button>
       )
     if (s.block === 'needs_sync')
@@ -122,11 +131,7 @@ export function ReviewBar({
         display: 'flex',
         flexDirection: 'column',
         gap: 6,
-        padding: '6px 6px 6px 12px',
-        borderRadius: 8,
-        border: '1px solid var(--line2)',
-        background: 'var(--surface)',
-        fontSize: 12.5,
+        fontSize: 11.5,
         minWidth: 0,
       }}
     >
@@ -157,8 +162,13 @@ export function ReviewBar({
               {t(`pr.state.${pr.state}`)}
             </span>
           </>
+        ) : dirtyHint(status, checksOnly) ? (
+          action(status)
         ) : (
-          <span style={{ flex: 1, minWidth: 0, lineHeight: 1.45 }}>{why(t, status)}</span>
+          <>
+            <span style={{ flex: 1, minWidth: 0, lineHeight: 1.45 }}>{why(t, status)}</span>
+            {showAction(status, checksOnly) && action(status)}
+          </>
         )}
         <button
           aria-label={t('pr.refresh')}
@@ -184,7 +194,6 @@ export function ReviewBar({
           {t('pr.failed', { message: error })}
         </span>
       )}
-      {status && showAction(status, checksOnly) && <div style={{ display: 'flex' }}>{action(status)}</div>}
       {pr && (pr.state === 'open' || pr.state === 'draft') && (
         <ChecksList
           key={JSON.stringify([pr.url, pr.head])}

@@ -66,3 +66,9 @@ test('채널에서 /로 스킬을, @로 팀과 팀원을 찾아 넣는다', asyn
   // 부른 팀의 팀원이 받는 사람으로 보인다.
   expect(document.querySelector('.room-compose > div:last-child small')?.textContent).toMatch(/^서하 ·/)
 })
+
+test('워크트리가 없으면 팀 설정과 워커만 표시한다', () => {
+  render(<Room />)
+  const bar = document.querySelector('.room-meta')!
+  expect([...bar.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['팀 설정', '워커 · 0'])
+})

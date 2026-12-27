@@ -12,7 +12,7 @@ import { MemberDialog } from './MemberDialog.js'
 /** 비서 설정. Bot 설정과 같은 창에 새 대화, 바탕 지시문, 앞 대화를 더한다. */
 export function AssistantDialog(p: {
   store: PitterStore
-  profile: ProfileSource
+  profile?: ProfileSource
   onClose(): void
   onConnectEngine(): void
 }) {
@@ -54,7 +54,7 @@ export function AssistantDialog(p: {
         }
         onClose={onClose}
         onConnectEngine={p.onConnectEngine}
-        profile={p.profile}
+        {...(p.profile ? { profile: p.profile } : {})}
         assistant={{
           footer: (
             <button className="ui-btn" disabled={!main || busy} onClick={preview} title={t('assistant.renewHint')}>

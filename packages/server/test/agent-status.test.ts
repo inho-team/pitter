@@ -157,12 +157,13 @@ test('on reconnecting, recovers only the chats missing from the subscription lis
   fake.deps.listOpenAgents = async () => ({
     truncated: false,
     agents: [
-      { ...base, kind: 'chat', sessionId: 'missing' },
+      { ...base, kind: 'chat', sessionId: 'missing', title: '———— From: ORCA_SESSION_a\n\nReview' },
       { ...base, kind: 'chat', sessionId: 'busy' },
       { ...base, kind: 'terminal', sessionId: 'terminal' },
     ],
   })
   await w.reconcile('h1')
+  expect(w.list('h1')[1]?.title).toBe('Review')
   expect(w.list('h1').map((s) => [s.sessionId, s.status])).toEqual([
     ['busy', 'working'],
     ['missing', 'idle'],

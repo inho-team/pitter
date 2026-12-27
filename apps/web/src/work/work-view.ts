@@ -1,4 +1,7 @@
 import {
+  cleanChatTitle,
+  plainPreview,
+  workToolTarget,
   isVideoJobOver,
   memberOf,
   type AgentSummary,
@@ -39,7 +42,7 @@ export type WorkView = {
   endedAt?: number
   body: WorkBody
   /** The current action shown below. */
-  now?: string
+  now?: string | NonNullable<WorkCard['tool']>
   failed: boolean
   target: WorkTarget
 }
@@ -67,10 +70,19 @@ type Extra = {
   now: number
 }
 
+function questionOf(ask: string | undefined): WorkBody {
+  if (!ask || /^\s*(?:\{|\[\s*\{|(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+)/.test(ask)) return { kind: 'ask' }
+  return { kind: 'ask', text: plainPreview(ask, 160) }
+}
+
+function messageOf(session: AgentSummary | undefined) {
+  return plainPreview(session?.lastMessage ?? '', 200)
+}
+
 /** When several apply, shows only the first of these: something to answer, video, browser, edited files, message. */
 function bodyOf(c: WorkCard, x: Extra): WorkBody {
-  if (x.session?.terminalId) return { kind: 'text', text: x.session.lastMessage || x.session.agent }
-  if (c.state === 'attention') return { kind: 'ask', ...(c.ask ? { text: c.ask } : {}) }
+  if (x.session?.terminalId) return { kind: 'text', text: messageOf(x.session) || x.session.agent }
+  if (c.state === 'attention') return questionOf(c.ask)
   if (c.state === 'working' && x.space?.state === 'waiting') return { kind: 'browser-ask', space: x.space.name }
   if (x.job) return { kind: 'video', job: x.job }
   if (c.state === 'working' && x.space?.state === 'agent')
@@ -79,7 +91,7 @@ function bodyOf(c: WorkCard, x: Extra): WorkBody {
     const files = c.files.map((f) => ({ ...f, path: shortPath(f.path, x.root) }))
     return { kind: 'files', files, more: c.fileCount - files.length }
   }
-  const text = x.session?.lastMessage
+  const text = messageOf(x.session)
   return { kind: 'text', ...(text ? { text } : {}) }
 }
 
@@ -95,8 +107,10 @@ const rootOf = (s: Source, session: AgentSummary | undefined) =>
 function titlesOf(s: Source, c: WorkCard, session: AgentSummary | undefined) {
   const owner = s.owners?.get(JSON.stringify([c.hostId, c.sessionId]))
   const member = memberOf(s.members, c) ?? s.members.find((m) => m.id === owner)
-  const name = member?.name ?? session?.title ?? c.task
-  const task = c.task ?? (member ? session?.title : undefined)
+  const title = cleanChatTitle(session?.title, true)
+  const assigned = cleanChatTitle(c.task)
+  const name = member?.name ?? title ?? assigned ?? session?.agent
+  const task = assigned ?? (member ? title : undefined)
   return {
     ...(member ? { member } : {}),
     ...(session ? { agent: session.agent } : {}),
@@ -105,10 +119,10 @@ function titlesOf(s: Source, c: WorkCard, session: AgentSummary | undefined) {
   }
 }
 
-/** The tool name and target. Absolute paths inside the worktree are shortened. */
-function doing(c: WorkCard, body: WorkBody, { session, root }: Extra): string | undefined {
-  if (c.tool) return `${c.tool.name} ${root ? c.tool.target.replaceAll(`${root}/`, '') : c.tool.target}`.trim()
-  return body.kind === 'text' ? undefined : session?.lastMessage
+/** Older hosts can send raw input. Apply the same privacy rules before rendering tooltips too. */
+function doing(c: WorkCard, body: WorkBody, { session }: Extra): WorkView['now'] {
+  if (c.tool) return { name: c.tool.name, target: workToolTarget(c.tool.name, c.tool.target) }
+  return body.kind === 'text' ? undefined : plainPreview(session?.lastMessage ?? '', 160)
 }
 
 function viewOf(s: Source, c: WorkCard, jobs: VideoJob[], now: number): WorkView {

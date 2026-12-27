@@ -84,6 +84,7 @@ test('diff view shows changed lines and binary note', async () => {
     </I18nProvider>,
   )
   await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'Changes' }))
   expect(screen.getByText(/binary/i)).toBeTruthy()
 })
 
@@ -136,16 +137,25 @@ test('new changes re-read the open folders', async () => {
   expect(fake.reads.slice(before)).toEqual(expect.arrayContaining(['list:', 'list:docs']))
 })
 
-test('binary file shows a note', async () => {
+test('a binary file previews in place and revokes its grant on unmount', async () => {
   const fake = fakeClient()
   fake.client.files.read = async (_h, _w, path) => ({ path, content: '', truncated: false, size: 0, binary: true })
-  render(
+  fake.client.files.preview = async () => ({ url: '/file-preview/fixture', token: 'fixture', size: 2048 })
+  const lease = vi.fn(async () => {})
+  fake.client.files.lease = lease
+  const { unmount } = render(
     <I18nProvider lang="en">
       <FileView store={createPitterStore(fake.client)} tab={{ id: 'f', kind: 'file', ...REF, path: 'x.png' }} />
     </I18nProvider>,
   )
   await flush()
-  expect(screen.getByText(/Binary file/)).toBeTruthy()
+  expect(screen.getByRole('img').getAttribute('src')).toBe('/file-preview/fixture')
+  expect(screen.getByText(/image\/png · 2.0 KB/)).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toBe('/file-preview/fixture?download=1')
+  fireEvent.error(screen.getByRole('img'))
+  expect(screen.getByRole('alert')).toBeTruthy()
+  unmount()
+  expect(lease).toHaveBeenCalledWith('h1', 'fixture', true)
 })
 
 test('open folders survive closing the panel', async () => {
@@ -280,4 +290,25 @@ test('draws only visible rows even with very many files', async () => {
   act(() => document.querySelector<HTMLElement>('[data-file-row]')!.focus())
   fireEvent.keyDown(document.activeElement!, { key: 'End' })
   expect(document.activeElement!.getAttribute('data-file-row')).toBe('f4999.ts')
+})
+
+test('binary changes start in the current file preview and retain the diff notice', async () => {
+  const fake = fakeClient()
+  fake.client.files.preview = async () => ({ url: '/file-preview/fixture', token: 'fixture', size: 1024 })
+  fake.client.git.diff = async () => ({ kind: 'binary', tooLarge: false })
+  const { container } = render(
+    <I18nProvider lang="en">
+      <FileView
+        store={createPitterStore(fake.client)}
+        tab={{ id: 'f', kind: 'file', ...REF, path: 'film.mp4', diff: { staged: true } }}
+      />
+    </I18nProvider>,
+  )
+  await flush()
+  expect(container.querySelector('video')?.preload).toBe('metadata')
+  fireEvent.click(screen.getByRole('button', { name: 'Changes' }))
+  expect(screen.getByText(/Binary file/)).toBeTruthy()
+  expect(container.querySelector('video')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+  expect(container.querySelector('video')).toBeTruthy()
 })

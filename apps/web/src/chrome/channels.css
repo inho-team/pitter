@@ -35,6 +35,41 @@
   position: relative;
   -webkit-app-region: drag;
 }
+.ch-top:has(.ch-context) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(42%, 720px) minmax(max-content, 1fr);
+}
+.ch-context,
+.ch-actions,
+.kr .ch-top button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ch-actions {
+  justify-self: end;
+}
+.kr .ch-top button {
+  flex: none;
+  padding: 8px;
+  border-radius: 8px;
+}
+.kr .ch-top button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.kr .ch-top .ch-title {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+}
+.ch-top .ch-context + label {
+  width: auto;
+  min-width: 0;
+}
 .ch-top label {
   width: min(54%, 720px);
   background: color-mix(in srgb, var(--ch-on) 12%, transparent);
@@ -173,6 +208,7 @@
 }
 .ch-row span,
 .ch-row small,
+.ch-top .ch-title,
 .ch-head .ch-title {
   white-space: nowrap;
   overflow: hidden;
@@ -257,6 +293,24 @@
 @media (max-width: 1000px) {
   .ch-head button span {
     display: none;
+  }
+}
+@media (width < 1000px) {
+  .ch-actions span {
+    display: none;
+  }
+}
+@media (width < 720px) {
+  .ch-top:has(.ch-context) {
+    grid-template-columns: minmax(0, 1fr) 32% max-content;
+    gap: 4px;
+  }
+  .ch-top :is(.ch-context, .ch-actions) {
+    gap: 0;
+  }
+  .ch-top label {
+    padding: 0 6px;
+    gap: 4px;
   }
 }
 .ch-feed {

@@ -15,7 +15,7 @@ const CLOSED = 'M1.5 4Q1.5 3 2.5 3H6L8 5H14Q15 5 15 6V13H1.5Z'
 const OPEN = 'M1.5 13V4Q1.5 3 2.5 3H6L8 5H12.5Q13.5 5 13.5 6V7M1.5 13L3.5 7H15.5L13.5 13Z'
 
 /** The file tree's type icons. Told apart only by shape; color belongs to the Git state. */
-export function FileTypeIcon({ entry, open }: { entry: FileEntry; open: boolean }) {
+export function FileTypeIcon({ entry, open }: { entry: Pick<FileEntry, 'dir' | 'name'>; open: boolean }) {
   const kind = entry.dir ? 'folder' : fileKind(entry.name)
   return (
     <svg

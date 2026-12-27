@@ -244,6 +244,7 @@ vi.mock('expo-router', () => ({
   DarkTheme: { colors: {} },
   ThemeProvider: Box,
   usePathname: () => route.path,
+  useNavigation: () => ({ isFocused: () => true }),
   useLocalSearchParams: () => route.params,
   useFocusEffect: (cb) => useEffect(cb, [cb]),
 }))

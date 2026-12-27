@@ -24,7 +24,7 @@ afterAll(async () => {
   await app?.close()
   await site?.close()
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
-}, 20_000)
+})
 
 /** Pages placed in the window (title → bounds). */
 const placed = () =>

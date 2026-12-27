@@ -102,7 +102,7 @@ test('shows the current tool with its name', () => {
   const worktree = { id: 'w', branch: 'b', isMain: true, displayName: 'b', terminals: [], rootPath: '/p/app' }
   const trees = { h: [{ id: 'r', name: 'app', worktrees: [worktree] }] }
   const tool = { name: 'Edit', target: '/p/app/src/a.ts' }
-  expect(one({ trees }, card({ tool })).now).toBe('Edit src/a.ts')
+  expect(one({ trees }, card({ tool })).now).toEqual({ name: 'Edit', target: 'src/a.ts' })
   expect(one({}, card({ files })).now).toBe('On it')
 })
 
@@ -178,4 +178,54 @@ test('a terminal that needs attention shows its last message and opens that term
   expect(screen.getByText('On it')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Build the page: Open terminal' }))
   expect(t.onChat).toHaveBeenCalledWith({ kind: 'terminal', hostId: 'h', sessionId: 's' })
+})
+
+test('shows plain previews in the body and footer', () => {
+  const agents = { h: [{ ...session, lastMessage: '# **굵게**와 `코드`\n- [링크](url)' }] }
+  expect(one({ agents }, card()).body).toEqual({ kind: 'text', text: '굵게와 코드 링크' })
+  expect(one({ agents }, card({ files })).now).toBe('굵게와 코드 링크')
+})
+
+test('groups cards by urgency and hides raw tool input from older servers', async () => {
+  const t = await open()
+  t.emit({
+    v: 1,
+    type: 'work.changed',
+    cards: [
+      card({ task: 'Find', tool: { name: 'shell', target: '/bin/zsh -lc "rg private"' } }),
+      card({
+        sessionId: 'a',
+        state: 'attention',
+        task: 'Ask',
+        tool: { name: 'request_user_input_async', target: '{"questions":["private"]}' },
+      }),
+    ],
+  })
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+    'Needs you 1',
+    'Working 1',
+    'Finished in the last 10 minutes 0',
+  ])
+  expect(screen.getByText('Nothing here.')).toBeTruthy()
+  expect(screen.getByText('Running command rg')).toBeTruthy()
+  expect(screen.getByText('Requesting input')).toBeTruthy()
+  expect(document.body.innerHTML).not.toMatch(/questions|private|zsh/)
+})
+
+test('keeps readable file actions and compact multi-hour timers', async () => {
+  const t = await open()
+  t.emit({
+    v: 1,
+    type: 'work.changed',
+    cards: [
+      card({
+        task: '———— From: ORCA_SESSION_a\n\nReview',
+        startedAt: Date.now() - 7954000,
+        tool: { name: 'Edit', target: '{"file_path":"/p/src/a.ts"}' },
+      }),
+    ],
+  })
+  expect(screen.getByText('2h 12m')).toBeTruthy()
+  expect(screen.getByText('Edit src/a.ts')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Review: Open chat' })).toBeTruthy()
 })

@@ -496,7 +496,7 @@ async function startDesktop() {
     })
   }
   syncTray()
-  listenDesktop(desktop, update, fromPitter, syncTray)
+  listenDesktop(desktop, update, fromPitter, syncTray, server.localPreviewPath)
   showWindow()
   if (update) win?.webContents.once('did-finish-load', update.confirm)
 }

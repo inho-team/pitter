@@ -1,5 +1,6 @@
+import { isDaemonTerminal } from './api/terminal-id.js'
 import { appHeight } from './theme/keyboard-inset.js'
-import { SearchIcon } from './theme/icons.js'
+import { ChannelTop } from './chrome/app/ChannelHead.js'
 import { AppRail } from './chrome/AppRail.js'
 import { MachineTools } from './chrome/MachineTools.js'
 import { TidyTool } from './worktree/TidyTool.js'
@@ -25,29 +26,21 @@ export function App(props: AppProps) {
   const {
     store,
     who,
-    t,
     hosts,
     trees,
     leftTab,
     setLeftTab,
-    setOverview,
-    filter,
-    setFilter,
     usage,
     setRemoteOpen,
     openSettings,
     setMoving,
     inset,
-    layout,
     docked,
     drawer,
     showPanel,
-    opening,
     openTerminals,
     needsYou,
     floating,
-    openNeedsYou,
-    openChannels,
     remoteConnected,
   } = model
   return (
@@ -71,31 +64,7 @@ export function App(props: AppProps) {
         fontSize: 'var(--app-size, 13px)',
       }}
     >
-      {
-        <div className="ch-top titlebar">
-          <label className="field-box" data-fill="">
-            <SearchIcon size={17} />
-            <input
-              type="search"
-              aria-label={t('channel.search')}
-              placeholder={t('channel.search')}
-              value={filter}
-              onFocus={(e) => {
-                const input = e.currentTarget
-                openChannels()
-                if (layout.left === 'drawer') requestAnimationFrame(() => input.focus())
-              }}
-              onChange={(e) => {
-                setFilter(e.target.value)
-                openChannels()
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setFilter('')
-              }}
-            />
-          </label>
-        </div>
-      }
+      <ChannelTop model={model} />
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         <AppRail
           autoHide={usage.settings.appRailAutoHide}
@@ -105,10 +74,6 @@ export function App(props: AppProps) {
             setLeftTab(panel)
             showPanel('left')
           }}
-          onNeedsYou={opening(() => {
-            setOverview(false)
-            openNeedsYou()
-          })}
           onSettings={() => openSettings()}
           onMove={() => setMoving(true)}
         />
@@ -122,6 +87,12 @@ export function App(props: AppProps) {
       {who?.kind !== 'device' && floating.corner}
       <UpdateBanner
         terminals={openTerminals}
+        daemonOnly={
+          openTerminals > 0 &&
+          model.tabs.every(
+            (tab) => tab.kind !== 'terminal' || tab.panes.every((pane) => isDaemonTerminal(pane.terminalId)),
+          )
+        }
         sessions={model.allSessions}
         unsaved={model.unsavedTabs.length}
         notify={store.notify}
