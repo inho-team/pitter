@@ -6,6 +6,7 @@ import { createPitterStore } from '../src/api/store.js'
 import { StatusBar } from '../src/chrome/StatusBar.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { SettingsDialog, type SettingsSection } from '../src/settings/SettingsDialog.js'
+import { TerminalSettings } from '../src/settings/TerminalSettings.js'
 import { SettingsProvider } from '../src/settings/SettingsProvider.js'
 import { connectedHost, fakeClient } from './fake-client.js'
 
@@ -251,10 +252,17 @@ test('화면 보기: 로컬 창에서는 켜기 단추가 있고, 폰 창에서�
 })
 
 test.each([
-  ['Terminal font', 'D2Coding · 14', { terminalFont: 'd2coding', terminalSize: 14 }],
+  ['Terminal font', 'D2Coding · 17', { terminalFont: 'd2coding', terminalSize: 17 }],
   ['Scrollback', '10,000 lines', { scrollback: 10000 }],
 ] as const)('saves the terminal setting %s', async (title, option, expected) => {
-  const { fake } = rig({ section: 'terminal' })
+  const fake = fakeClient()
+  render(
+    <I18nProvider lang="en">
+      <SettingsProvider client={fake.client} hosts={[]} notify={() => {}}>
+        <TerminalSettings />
+      </SettingsProvider>
+    </I18nProvider>,
+  )
   await flush()
   fireEvent.click(picker(title, settingsRow(title)))
   // The font list has 25 sizes per family. Avoid computing every option name in jsdom.
@@ -262,6 +270,7 @@ test.each([
   const item = label.closest<HTMLElement>('[role="option"]')!
   fireEvent.click(item)
   await flush()
+  expect(fake.settingsCalls).toEqual([expected])
   expect(fake.settings).toMatchObject(expected)
 })
 
