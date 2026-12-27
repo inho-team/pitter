@@ -65,10 +65,10 @@ test('separate budgets count repeated entries and reject misleading kinds', () =
   assert.equal(suite.kind, 'test')
   assert.equal(fixture.kind, 'test')
   assert.equal(script.kind, 'script')
-  const full = [...Array(30).fill(prod), ...Array(24).fill(suite), script]
+  const full = Array(30).fill(prod)
   assert.deepEqual(budgetErrors(full), [])
   assert.match(budgetErrors([...full, prod])[0], /31 > 30/)
-  assert.match(budgetErrors([...full, fixture])[0], /26 > 25/)
+  for (const entry of [suite, fixture, script]) assert.match(budgetErrors([...full, entry])[0], /1 > 0/)
   assert.match(budgetErrors([{ ...prod, kind: 'test' }])[0], /Incorrect/)
 })
 

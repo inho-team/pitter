@@ -7,85 +7,18 @@
     "key": "apps/desktop/src/passwords/index.ts max-lines-per-function The function `createPasswords`",
     "ceiling": 273
   },
-  {
-    "key": "apps/mobile/scripts/fake-git.mts max-lines-per-function The function `sampleGit`",
-    "ceiling": 218,
-    "kind": "script"
-  },
-  { "key": "apps/mobile/scripts/fake-server.mts max-lines", "ceiling": 955, "kind": "script" },
-  {
-    "key": "apps/web/e2e/agent-composer-cases.ts max-lines-per-function The function `registerAgentComposerTests`",
-    "ceiling": 416,
-    "kind": "test"
-  },
-  {
-    "key": "apps/web/e2e/agent-interactions-cases.ts max-lines-per-function The function `registerAgentInteractionsTests`",
-    "ceiling": 441,
-    "kind": "test"
-  },
-  {
-    "key": "apps/web/e2e/agent-layout-cases.ts max-lines-per-function The function `registerAgentLayoutTests`",
-    "ceiling": 453,
-    "kind": "test"
-  },
-  {
-    "key": "apps/web/e2e/terminal-actions-cases.ts max-lines-per-function The function `registerTerminalActionsTests`",
-    "ceiling": 423,
-    "kind": "test"
-  },
-  {
-    "key": "apps/web/e2e/terminal-drag-cases.ts max-lines-per-function The function `registerTerminalDragTests`",
-    "ceiling": 220,
-    "kind": "test"
-  },
-  {
-    "key": "apps/web/e2e/terminal-history-cases.ts max-lines-per-function The function `registerTerminalHistoryTests`",
-    "ceiling": 344,
-    "kind": "test"
-  },
-  {
-    "key": "apps/web/e2e/terminal-panes-cases.ts max-lines-per-function The function `registerTerminalPanesTests`",
-    "ceiling": 445,
-    "kind": "test"
-  },
-  {
-    "key": "apps/web/e2e/terminal-views-cases.ts max-lines-per-function The function `registerTerminalViewsTests`",
-    "ceiling": 492,
-    "kind": "test"
-  },
-  { "key": "apps/web/test/fake-client.ts max-lines", "ceiling": 1122, "kind": "test" },
-  {
-    "key": "apps/web/test/fake-client.ts max-lines-per-function The function `fakeClient`",
-    "ceiling": 960,
-    "kind": "test"
-  },
-  { "key": "apps/web/test/screen-pane.test.tsx max-lines", "ceiling": 694, "kind": "test" },
   { "key": "packages/browser/src/tree.ts complexity function", "ceiling": 40 },
   { "key": "packages/cli/src/browser.ts complexity async function `browser`", "ceiling": 29 },
   { "key": "packages/cli/src/client.ts complexity async function `exchange`", "ceiling": 37 },
   { "key": "packages/cli/src/tools.ts complexity async function `tool`", "ceiling": 25 },
-  { "key": "packages/cli/test/helpers.ts complexity function `replyFor`", "ceiling": 31, "kind": "test" },
   { "key": "packages/daemon/src/daemon.ts complexity async function `answer`", "ceiling": 27 },
   { "key": "packages/daemon/src/install/launcher.ts complexity async function `watch`", "ceiling": 28 },
   { "key": "packages/daemon/src/install/mac.ts complexity async function `installMac`", "ceiling": 21 },
   { "key": "packages/daemon/src/main.ts complexity async function `main`", "ceiling": 30 },
   { "key": "packages/daemon/src/sequence-gate.ts complexity private method `step`", "ceiling": 29 },
-  { "key": "packages/daemon/test/mac-install.test.ts complexity async function", "ceiling": 22, "kind": "test" },
-  { "key": "packages/daemon/test/mac-install.test.ts max-lines", "ceiling": 606, "kind": "test" },
-  {
-    "key": "packages/daemon/test/mac-install.test.ts max-lines-per-function The function",
-    "ceiling": 315,
-    "kind": "test"
-  },
-  { "key": "packages/daemon/test/screen-hub.test.ts max-lines", "ceiling": 604, "kind": "test" },
   { "key": "packages/orca-client/src/agent-items.ts complexity function `mapAgentItem`", "ceiling": 43 },
   { "key": "packages/orca-client/src/agent-items.ts complexity function `mapMessage`", "ceiling": 35 },
   { "key": "packages/orca-client/src/git.ts complexity async function `resume`", "ceiling": 21 },
-  {
-    "key": "packages/orca-client/test/scrcpy.test.ts max-lines-per-function The function",
-    "ceiling": 325,
-    "kind": "test"
-  },
   { "key": "packages/protocol/src/channel.ts complexity function `applyChannelAction`", "ceiling": 33 },
   { "key": "packages/protocol/src/quick-event.ts complexity function `quickEvent`", "ceiling": 46 },
   { "key": "packages/server/src/app/ws.ts complexity async function", "ceiling": 50 },
@@ -111,19 +44,5 @@
     "ceiling": 239
   },
   { "key": "packages/server/src/schedule/google-calendar.ts complexity function `parse`", "ceiling": 21 },
-  { "key": "packages/server/src/tasks/task-watch.ts complexity private async method `rested`", "ceiling": 21 },
-  { "key": "packages/server/test/cli-tasks.test.ts max-lines", "ceiling": 766, "kind": "test" },
-  { "key": "packages/server/test/devices.test.ts max-lines", "ceiling": 999, "kind": "test" },
-  {
-    "key": "packages/server/test/fake-orca.ts max-lines-per-function The function `fakeOrca`",
-    "ceiling": 406,
-    "kind": "test"
-  },
-  {
-    "key": "packages/server/test/remote-files.test.ts max-lines-per-function The function",
-    "ceiling": 208,
-    "kind": "test"
-  },
-  { "key": "packages/server/test/task-watch.test.ts max-lines", "ceiling": 640, "kind": "test" },
-  { "key": "packages/server/test/workflow-engine.test.ts max-lines", "ceiling": 642, "kind": "test" }
+  { "key": "packages/server/src/tasks/task-watch.ts complexity private async method `rested`", "ceiling": 21 }
 ]

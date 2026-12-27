@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { registerPaneDetachmentTests } from './pane-detachment-cases.js'
 
 export function registerTerminalDragTests() {
   test('the input needed mark shows only when another pane is selected and collapses in a narrow title bar', async ({
@@ -132,96 +133,5 @@ export function registerTerminalDragTests() {
     await expect(grab).toHaveCount(0)
   })
 
-  test('detaching a chat pane to a new tab and merging it back keeps the draft', async ({ page }) => {
-    await page.goto('/?mock=1&lang=en&chat=markdown')
-    await page.locator('[data-kind=terminal]').first().click()
-    const panes = page.locator('[data-pane]:visible')
-    const tab = page.locator('.tab-strip [data-tab][data-active=true]')
-    const id = await tab.getAttribute('data-tab')
-    const original = page.locator(`.tab-strip [data-tab="${id}"]`)
-    const count = await page.locator('[data-tab]').count()
-    await panes.first().locator('.terminal-split').click()
-    await panes.nth(1).locator('.terminal-switch').click()
-    const editor = page.locator('.terminal-chat:visible textarea')
-    await editor.fill('Draft to move')
-    const box = (await original.boundingBox())!
-    await panes.nth(1).locator('.pane-grip').hover()
-    await page.mouse.down()
-    await page.mouse.move(box.x + box.width - 3, box.y + box.height / 2)
-    await expect(original).toHaveAttribute('data-pane-drop', 'after')
-    await page.mouse.up()
-    await expect(page.locator('[data-tab]')).toHaveCount(count + 1)
-    await expect(panes).toHaveCount(1)
-    await expect(editor).toHaveValue('Draft to move')
-    await expect(editor).toBeFocused()
-    const back = (await original.boundingBox())!
-    await panes.first().locator('.pane-grip').hover()
-    await page.mouse.down()
-    await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2)
-    await expect(original).toHaveAttribute('data-pane-drop', 'inside')
-    await page.mouse.up()
-    await expect(original).toHaveAttribute('data-active', 'true')
-    await expect(page.locator('[data-tab]')).toHaveCount(count)
-    await expect(panes).toHaveCount(2)
-    await expect(editor).toHaveValue('Draft to move')
-    await expect(editor).toBeFocused()
-  })
-
-  test('dropping a pane on the add tab button detaches it to a new last tab', async ({ page }) => {
-    await page.goto('/?mock=1&lang=en&chat=markdown')
-    await page.locator('[data-kind=terminal]').first().click()
-    const panes = page.locator('[data-pane]:visible')
-    await panes.first().locator('.terminal-split').click()
-    const add = page.locator('.workspace-tabs .tab-add')
-    const box = (await add.boundingBox())!
-    const tabs = page.locator('.tab-strip [data-tab]')
-    const count = await tabs.count()
-    await panes.first().locator('.pane-lead').hover()
-    await page.mouse.down()
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-    await expect(add).toHaveAttribute('data-pane-drop', 'after')
-    await page.mouse.up()
-    await expect(tabs).toHaveCount(count + 1)
-    await expect(tabs.last()).toHaveAttribute('data-active', 'true')
-    await expect(panes).toHaveCount(1)
-  })
-
-  test('cancels a move from the tab preview, or drops above the target pane', async ({ page }) => {
-    await page.goto('/?mock=1&lang=en&chat=markdown')
-    await page.locator('[data-kind=terminal]').first().click()
-    const active = page.locator('.tab-strip [data-tab][data-active=true]')
-    const original = page.locator(`.tab-strip [data-tab="${await active.getAttribute('data-tab')}"]`)
-    const current = page.locator('[data-tab-panel]:visible:not([data-pane-preview])')
-    await current.locator('.terminal-split').click()
-    const add = (await page.locator('.tab-add').boundingBox())!
-    await current.locator('.pane-grip').last().hover()
-    await page.mouse.down()
-    await page.mouse.move(add.x + 5, add.y + 5)
-    await page.mouse.up()
-    await expect(original).toHaveAttribute('data-active', 'false')
-    await current.locator('.terminal-switch').click()
-    const input = current.locator('.terminal-chat textarea')
-    await input.fill('Preview draft')
-    const panel = page.locator('[data-pane-preview]')
-    for (const cancel of [true, false]) {
-      const tab = (await original.boundingBox())!
-      await current.locator('.pane-grip').hover()
-      await page.mouse.down()
-      await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2)
-      await expect(panel).toBeVisible()
-      await expect(original).toHaveAttribute('data-active', 'false')
-      const rect = (await panel.boundingBox())!
-      await page.mouse.move(rect.x + rect.width / 2, rect.y + 15)
-      await expect(panel.locator('.pane-drop')).toHaveAttribute('data-edge', 'top')
-      if (cancel) await page.keyboard.press('Escape')
-      await page.mouse.up()
-      await expect(panel).toHaveCount(0)
-      await expect(input).toHaveValue('Preview draft')
-      await expect(input).toBeFocused()
-      await expect(original).toHaveAttribute('data-active', cancel ? 'false' : 'true')
-    }
-    const panes = current.locator('[data-pane]')
-    await expect(panes).toHaveCount(2)
-    expect((await panes.last().boundingBox())!.y).toBeLessThan((await panes.first().boundingBox())!.y)
-  })
+  registerPaneDetachmentTests()
 }
