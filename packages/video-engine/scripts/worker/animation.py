@@ -30,8 +30,8 @@ def node(kind, **inputs):
 def graph():
     g = {
         "1": node("CheckpointLoaderSimple", ckpt_name="animagine-xl-4.0-opt.safetensors"),
-        "2": node("CLIPTextEncode", clip=["1", 1], text="no humans, scenery, anime background art, cinematic wide shot, a single red umbrella leaning on a wooden bench under a glass bus shelter on a quiet street in Seoul, wet asphalt reflecting warm street lamps, blue hour after rain, distant buildings, hand painted, atmospheric perspective, masterpiece, best quality"),
-        "3": node("CLIPTextEncode", clip=["1", 1], text="people, text, watermark, logo, blurry, low quality, duplicate"),
+        "2": node("CLIPTextEncode", clip=["1", 1], text="no humans, scenery, anime background art, cinematic close up, (one closed red umbrella:1.45), (folded red umbrella resting horizontally on the seat of an empty wooden bench:1.4), detailed curved handle, close-up of a forgotten umbrella, rainy bus stop, soft grey overcast afternoon, water droplets on the glass, muted blue green background, hand painted, atmospheric perspective, masterpiece, best quality"),
+        "3": node("CLIPTextEncode", clip=["1", 1], text="people, person, hands, silhouette, open umbrella, text, watermark, logo, blurry, low quality, duplicate"),
         "4": node("EmptyLatentImage", width=768, height=448, batch_size=1),
         "5": node("KSampler", model=["1", 0], seed=seed, steps=18, cfg=6.0, sampler_name="euler_ancestral",
                   scheduler="normal", positive=["2", 0], negative=["3", 0], latent_image=["4", 0], denoise=1.0),
@@ -39,8 +39,8 @@ def graph():
         "7": node("SaveImage", images=["6", 0], filename_prefix=prefix + "-reference"),
         "8": node("CLIPLoader", clip_name="umt5_xxl_fp8_e4m3fn_scaled.safetensors", type="wan"),
         "9": node("VAELoader", vae_name="wan_2.1_vae.safetensors"),
-        "10": node("CLIPTextEncode", clip=["8", 0], text="Slow dolly forward toward the red umbrella. Raindrops ripple across the puddles. Warm reflections shimmer in the water. The shelter and umbrella remain still. Continuous anime shot."),
-        "11": node("CLIPTextEncode", clip=["8", 0], text="flicker, distortion, jump cut, morph, text, watermark, crowds"),
+        "10": node("CLIPTextEncode", clip=["8", 0], text="Locked still life shot of an empty bench. Tiny water droplets slide slowly down the glass behind the bench. The red object remains motionless. Only the rain moves."),
+        "11": node("CLIPTextEncode", clip=["8", 0], text="flicker, distortion, jump cut, morph, text, watermark, people, humans, walking, person, opening"),
         "12": node("WanImageToVideo", positive=["10", 0], negative=["11", 0], vae=["9", 0],
                    width=512, height=288, length=81, batch_size=1, start_image=["6", 0]),
     }
