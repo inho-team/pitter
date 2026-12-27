@@ -1,3 +1,5 @@
+import { ArchiveReview } from './ArchiveReview.js'
+import type { ReactNode } from 'react'
 import {
   needsForce,
   type ChannelSnapshot,
@@ -49,10 +51,12 @@ export function TidyTool({
   store,
   hosts,
   channels,
+  children,
 }: {
   store: PitterStore
   hosts: HostSummary[]
   channels?: ChannelSnapshot
+  children?: (tool: ReactNode, notice: ReactNode) => ReactNode
 }) {
   const { t } = useI18n()
   const tickets = usePitter(store, (s) => s.tickets)
@@ -94,31 +98,31 @@ export function TidyTool({
     refresh()
     return Promise.all(ids.map(read))
   }
-  return (
+  const notice = fresh && !open && (
+    <div role="status" className="tidy-card">
+      <p>
+        {archive.size > 0 && count === archive.size
+          ? t('tidy.reviewCompleted', { n: archive.size })
+          : extra.length || archive.size
+            ? t('tidy.extraAsk', { n: count })
+            : t('tidy.ask', { n: items.length })}
+      </p>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <button className="status-act" onClick={postpone}>
+          {t('tidy.later')}
+        </button>
+        <button className="status-act" onClick={review}>
+          {t('tidy.view')}
+        </button>
+      </div>
+    </div>
+  )
+  const tool = (
     <div className="status-tool">
       <button aria-label={t('tidy.title')} title={t('tidy.title')} aria-haspopup="dialog" onClick={review}>
         <BroomIcon size={16} />
         {count > 0 && <span>{count}</span>}
       </button>
-      {fresh && !open && (
-        <div role="status" className="tidy-card">
-          <p>
-            {archive.size > 0 && count === archive.size
-              ? t('tidy.reviewCompleted', { n: archive.size })
-              : extra.length || archive.size
-                ? t('tidy.extraAsk', { n: count })
-                : t('tidy.ask', { n: items.length })}
-          </p>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-            <button className="status-act" onClick={postpone}>
-              {t('tidy.later')}
-            </button>
-            <button className="status-act" onClick={review}>
-              {t('tidy.view')}
-            </button>
-          </div>
-        </div>
-      )}
       {open && (
         <TidyDialog
           key={open.map(keyOf).join()}
@@ -140,6 +144,18 @@ export function TidyTool({
         />
       )}
     </div>
+  )
+  return (
+    <ArchiveReview value={{ archive, review }}>
+      {children ? (
+        children(tool, notice)
+      ) : (
+        <>
+          {tool}
+          {notice}
+        </>
+      )}
+    </ArchiveReview>
   )
 }
 
@@ -274,7 +290,9 @@ function TidyDialog(p: {
               <li key={key}>
                 {a.location}
                 <small style={{ ...small, color: 'var(--muted)' }}>
-                  {[...a.tickets, a.threads && t('tidy.threads', { n: a.threads })].filter(Boolean).join(' · ')}
+                  {[...a.tickets, a.threads.length > 0 && t('tidy.threads', { n: a.threads.length })]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </small>
               </li>
             ))}

@@ -6,7 +6,7 @@ export const keyOf = (w: ChannelRef) => `${w.hostId}\n${w.worktreeId}`
 export type ArchiveCandidate = {
   location: string
   tickets: string[]
-  threads: number
+  threads: string[]
 }
 
 /** Completion is a reason to review a worktree, never proof that it can be removed. */
@@ -44,7 +44,7 @@ export function archiveCandidates(
         result.set(key, {
           location: [host.name, repo.name, tree.displayName].join(' / '),
           tickets: keys,
-          threads: found.size - keys.length,
+          threads: [...found].filter((id) => !id.startsWith(TICKET_KEY_PREFIX + '-')),
         })
       }
     }
@@ -63,8 +63,10 @@ function collectTickets({ tickets, runs }: Pick<PitterState, 'tickets' | 'runs'>
   }
 }
 
+export const threadKey = (m: { roomId: string; threadId: string }) => JSON.stringify([m.roomId, m.threadId])
+
 function collectThreads(channels: ChannelSnapshot, record: RecordSource) {
-  const threads = new Map(channels.messages.map((m) => [m.id, JSON.stringify([m.roomId, m.threadId])]))
+  const threads = new Map(channels.messages.map((m) => [m.id, threadKey(m)]))
   const unfinished = new Set<string>()
   for (const run of channels.runs) {
     const thread = threads.get(run.messageId)

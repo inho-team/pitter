@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { WorkspaceMode } from './settings/WorkspaceMode.js'
 import { isDaemonTerminal } from './api/terminal-id.js'
 import { appHeight } from './theme/keyboard-inset.js'
@@ -10,7 +11,7 @@ import { StatusBar } from './chrome/StatusBar.js'
 import { primaryUsage } from './settings/appearance.js'
 import { UI_FONT } from './theme/fonts.js'
 import { type AppProps } from './chrome/app/shared.js'
-import { useAppModel } from './chrome/app/model.js'
+import { useAppModel, type AppModel } from './chrome/app/model.js'
 import { LeftStage } from './chrome/app/LeftStage.js'
 import { CenterStage } from './chrome/app/CenterStage.js'
 import { RightStage } from './chrome/app/RightStage.js'
@@ -31,6 +32,13 @@ export function DesktopApp(props: AppProps) {
 }
 export function App(props: AppProps) {
   const model = useAppModel(props)
+  return (
+    <TidyTool store={model.store} hosts={model.hosts} channels={model.rooms.data}>
+      {(tool, notice) => <Layout model={model} tool={tool} notice={notice} />}
+    </TidyTool>
+  )
+}
+function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; notice: ReactNode }) {
   const {
     store,
     who,
@@ -106,6 +114,7 @@ export function App(props: AppProps) {
         unsaved={model.unsavedTabs.length}
         notify={store.notify}
       />
+      {notice}
       <StatusBar
         floating={who?.kind !== 'device' && floating.status}
         tools={
@@ -123,7 +132,7 @@ export function App(props: AppProps) {
                 return owner && at && `${owner.name} / ${at.displayName}`
               }}
             />
-            <TidyTool store={store} hosts={hosts} channels={model.rooms.data} />
+            {tool}
           </>
         }
         remoteConnected={remoteConnected}
