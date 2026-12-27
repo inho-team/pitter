@@ -40,6 +40,7 @@ def analyze(rows, crops, signal, spans):
                 active.append(opening)
         # Preserve exact presentation times for reviewing consonant closures in the finished cut.
         trace = [dict(ms=round(1000*(i/30-start), 1),
+                      width=rows[i].get("width"),
                       opening=round(value, 5) if value is not None else None,
                       dbfs=round(20*np.log10(max(levels[j], 1e-5)), 1))
                  for j, (i, value) in enumerate(zip(indices, openings))]
@@ -52,7 +53,21 @@ def analyze(rows, crops, signal, spans):
     return dict(shots=results, return_median=percentile(pairs, 50), return_p10=percentile(pairs, 10))
 
 
-def inspect(tool, movie):
+def presented(trace, plan, audio):
+    """Read the frame displayed at each speech target, without searching for a better match."""
+    if plan["sync"]["audio"] != audio:
+        raise ValueError("Speech targets belong to a different recording")
+    result = []
+    for event in plan["events"]:
+        t = event["ms"]
+        frame = next((row for row in reversed(trace) if row["ms"] <= t), None)
+        if frame and t-frame["ms"] >= 1000/30:
+            frame = None
+        result.append(dict(ms=t, jamo=event["jamo"], shape=event["shape"], frame=frame))
+    return result
+
+
+def inspect(tool, movie, targets=None):
     episode = json.loads((movie.parent/"episode.json").read_bytes())
     if [l["id"] for l in episode["lines"]] != ["n03","n04","n05"] or episode["format"]["fps"] != 30:
         raise ValueError("Expected the three-shot rain dialogue")
@@ -88,12 +103,19 @@ def inspect(tool, movie):
         subprocess.run(["ffmpeg","-nostdin","-v","error","-i",movie,"-an","-vf","scale=512:288",
                         "-c:v","libx264","-crf","1","-fps_mode","passthrough",reduced],check=True)
         rows, crops = decode(tool,reduced)
-    return dict(analyze(rows,crops,signal,spans), movie=sha(movie), mix=sha(audio), captions=sha(movie.with_suffix(".srt")))
+    report = analyze(rows,crops,signal,spans)
+    if targets is not None:
+        for uid, plan in targets.items():
+            shot = report["shots"][uid]
+            shot["targets"] = presented(shot["trace"], plan, sha(movie.parent/"audio"/(uid+".wav")))
+    return dict(report, movie=sha(movie), mix=sha(audio), captions=sha(movie.with_suffix(".srt")))
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("tool", type=Path)
     p.add_argument("movie", type=Path)
+    p.add_argument("--targets", type=Path, help="Measure the displayed frames at fit.py speech targets")
     args = p.parse_args()
-    print(json.dumps(inspect(args.tool,args.movie), indent=2))
+    targets = json.loads(args.targets.read_bytes()) if args.targets else None
+    print(json.dumps(inspect(args.tool,args.movie,targets), indent=2))

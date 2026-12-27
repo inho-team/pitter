@@ -5,7 +5,7 @@ from animation import graph, node
 
 
 def validate(spec):
-    if set(spec) - {"decode", "steps"} != {"kind", "portrait", "speech", "flacSha256", "frames", "motion", "seed"}:
+    if set(spec) - {"decode", "steps", "resolution"} != {"kind", "portrait", "speech", "flacSha256", "frames", "motion", "seed"}:
         raise ValueError("Invalid dialogue fields")
     if "decode" in spec and spec["decode"] != "preroll":
         raise ValueError("Invalid dialogue decoder")
@@ -16,6 +16,8 @@ def validate(spec):
             raise ValueError("Invalid asset key")
     if type(spec["frames"]) is not int or spec["frames"] not in range(17, 82, 4):
         raise ValueError("Invalid dialogue length")
+    if "resolution" in spec and (spec["resolution"] != "768x432" or spec["frames"] > 49):
+        raise ValueError("Invalid dialogue resolution or length")
     if type(spec["seed"]) is not int or not 0 <= spec["seed"] < 2**32:
         raise ValueError("Invalid seed")
     if not isinstance(spec["motion"], str) or not 0 < len(spec["motion"].strip()) <= 1200:
@@ -44,6 +46,7 @@ def dialogue_graph(root, job, spec):
     audio = stage(root, job.parent / spec["speech"] / "result", spec["flacSha256"], ".flac", b"fLaC")
     flow = {k: v for k, v in graph().items() if k in ("8", "9", "21", "22", "23")}
     flow["23"]["inputs"]["filename_prefix"] = "pitter/" + job.name
+    width, height = (768, 432) if "resolution" in spec else (512, 288)
     flow.update({
         "4": node("LoadAudio", audio=audio),
         "5": node("AudioEncoderLoader", audio_encoder_name="wav2vec2_large_english_fp16.safetensors"),
@@ -52,7 +55,7 @@ def dialogue_graph(root, job, spec):
         "10": node("CLIPTextEncode", clip=["8", 0], text=spec["motion"]),
         "11": node("CLIPTextEncode", clip=["8", 0], text="still photograph, subtitles, watermark, blurry, animation, distorted lips, bad teeth, face morphing, extra people, camera shake, cuts"),
         "12": node("WanSoundImageToVideo", positive=["10", 0], negative=["11", 0], vae=["9", 0],
-                   width=512, height=288, length=spec["frames"], batch_size=1,
+                   width=width, height=height, length=spec["frames"], batch_size=1,
                    ref_image=["6", 0], audio_encoder_output=["7", 0]),
         "13": node("UNETLoader", unet_name="wan2.2_s2v_14B_fp8_scaled.safetensors", weight_dtype="default"),
         "14": node("ModelSamplingSD3", model=["13", 0], shift=8.0),

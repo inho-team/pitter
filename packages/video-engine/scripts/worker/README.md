@@ -165,3 +165,5 @@ The name shows which desktop is configured. It does not guarantee that the compu
 The server uses the app's bundled CLI with its own local connection file. Generated clips and takes are separate from final render approvals. A completed clip never approves a final render.
 
 The editor creates a sibling folder named `pitter-edit-*` next to the source episode file. It copies the selected clip and sentence audio. Keep the original asset directory available for other scenes. Each edit replaces one scene. Review the new render before approving it. If the script, clip or audio changes after scene selection, reload the timeline.
+
+For higher source resolution, deploy the updated dialogue.py first. Add `"resolution": "768x432"` to a fresh dialogue request with 17, 21, …, 49 frames. This changes the cache key and uses 2.25 times as many pixels at the same 16 fps. Longer requests must be split or keep the default 512×288. If the terminal disconnects, retry the unchanged request after the GPU finishes to recover the saved result.

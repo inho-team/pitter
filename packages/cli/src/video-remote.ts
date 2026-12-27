@@ -25,21 +25,24 @@ const spec = z.discriminatedUnion('kind', [
     text: field.max(500),
     style: field.max(200),
   }),
-  z.strictObject({
-    kind: z.literal('dialogue'),
-    portrait: hash,
-    speech: hash,
-    flacSha256: hash,
-    frames: z
-      .int()
-      .min(17)
-      .max(81)
-      .refine((n) => n % 4 === 1),
-    motion: field,
-    seed,
-    decode: z.literal('preroll').optional(),
-    steps: z.literal(20).optional(),
-  }),
+  z
+    .strictObject({
+      kind: z.literal('dialogue'),
+      portrait: hash,
+      speech: hash,
+      flacSha256: hash,
+      frames: z
+        .int()
+        .min(17)
+        .max(81)
+        .refine((n) => n % 4 === 1),
+      motion: field,
+      seed,
+      decode: z.literal('preroll').optional(),
+      steps: z.literal(20).optional(),
+      resolution: z.literal('768x432').optional(),
+    })
+    .refine((q) => !q.resolution || q.frames <= 49),
   z.strictObject({ kind: z.literal('story'), brief: field, count: z.int().min(1).max(8) }),
   z.strictObject({ kind: z.literal('clip'), visual: field, motion: field, seed, character: z.boolean().optional() }),
   z.strictObject({ kind: z.literal('reference'), visual: field, seed, character: z.boolean().optional() }),

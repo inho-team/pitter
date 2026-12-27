@@ -75,3 +75,14 @@ class DramaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "regenerate"):
             drama.assemble(self.root, output, None)
         self.assertFalse(output.exists())
+
+    def test_high_take_rejects_wrong_decoded_dimensions(self):
+        req = dict(drama.request(self.root, "n03", steady=True), resolution="768x432")
+        drama.save(self.root / "n03.json", req)
+        clip = self.root / "n03.mp4"
+        clip.write_bytes(b"clip")
+        drama.save(self.root / "n03-result.json", dict(key=drama.key(req), sha256=drama.sha(clip)))
+        stream = dict(codec_type="video", nb_frames="49", avg_frame_rate="16/1", width=512, height=288)
+        with patch.object(drama.subprocess, "check_output", return_value=drama.json.dumps({"streams": [stream]})):
+            with self.assertRaisesRegex(ValueError, "resolution"):
+                drama.assemble(self.root, self.root / "edit", None)

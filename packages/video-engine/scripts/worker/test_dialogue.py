@@ -74,3 +74,11 @@ class DialogueTests(unittest.TestCase):
         for bad in [dict(steps=999), dict(steps=True), dict(steps=20.0), dict(decode=None), dict(decode="graph")]:
             with self.assertRaises(ValueError):
                 worker.build_graph(self.job, {**self.spec, **bad})
+
+    def test_high_resolution_has_a_fixed_memory_budget(self):
+        size = dict(resolution="768x432")
+        graph = worker.build_graph(self.job, dict(self.spec, **size))
+        self.assertEqual([graph["12"]["inputs"][k] for k in ("width", "height")], [768, 432])
+        for change in [dict(resolution="1920x1080"), dict(resolution=None), dict(size, frames=53)]:
+            with self.assertRaises(ValueError):
+                worker.build_graph(self.job, dict(self.spec, **change))

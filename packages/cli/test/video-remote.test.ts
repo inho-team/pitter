@@ -256,40 +256,42 @@ test('worker errors distinguish lock contention, low disk and cancellation', () 
   }
 })
 
-test.each([{}, { decode: 'preroll' }, { decode: 'preroll', steps: 20 }])(
-  'dialogue binds a fixed portrait and voice with bounded render options %j',
-  async (options) => {
-    const { t, input, calls, argv } = setup(undefined, true)
-    argv[argv.indexOf('--out') + 1] = join(t.dir, 'line.mp4')
-    const shot = {
-      kind: 'dialogue',
-      portrait: digest('face'),
-      speech: key,
-      flacSha256: digest('audio'),
-      frames: 49,
-      motion: 'Speaks quietly.',
-      seed: 42,
-      ...options,
-    }
-    for (const patch of [
-      { steps: 21 },
-      { steps: 0 },
-      { decode: 'custom' },
-      { frames: 48 },
-      { frames: 85 },
-      { portrait: 'C:/photo.jpg' },
-      { speech: '../other' },
-      { flacSha256: '' },
-      { graph: {} },
-    ]) {
-      writeFileSync(input, JSON.stringify({ ...shot, ...patch }))
-      expect(await run(argv, t.io)).toBe(2)
-    }
-    expect(calls).toHaveLength(0)
-    writeFileSync(input, JSON.stringify(shot))
-    expect(await run(argv, t.io)).toBe(1)
-    expect(Buffer.from(calls[0]!.body!.command!.split(' ').at(-1)!, 'base64url').toString()).toEqual(
-      JSON.stringify(shot),
-    )
-  },
-)
+test.each([
+  {},
+  { decode: 'preroll' },
+  { decode: 'preroll', steps: 20 },
+  { decode: 'preroll', steps: 20, resolution: '768x432' },
+])('dialogue binds a fixed portrait and voice with bounded render options %j', async (options) => {
+  const { t, input, calls, argv } = setup(undefined, true)
+  argv[argv.indexOf('--out') + 1] = join(t.dir, 'line.mp4')
+  const shot = {
+    kind: 'dialogue',
+    portrait: digest('face'),
+    speech: key,
+    flacSha256: digest('audio'),
+    frames: 49,
+    motion: 'Speaks quietly.',
+    seed: 42,
+    ...options,
+  }
+  for (const patch of [
+    { resolution: '1920x1080' },
+    { resolution: '768x432', frames: 53 },
+    { steps: 21 },
+    { steps: 0 },
+    { decode: 'custom' },
+    { frames: 48 },
+    { frames: 85 },
+    { portrait: 'C:/photo.jpg' },
+    { speech: '../other' },
+    { flacSha256: '' },
+    { graph: {} },
+  ]) {
+    writeFileSync(input, JSON.stringify({ ...shot, ...patch }))
+    expect(await run(argv, t.io)).toBe(2)
+  }
+  expect(calls).toHaveLength(0)
+  writeFileSync(input, JSON.stringify(shot))
+  expect(await run(argv, t.io)).toBe(1)
+  expect(Buffer.from(calls[0]!.body!.command!.split(' ').at(-1)!, 'base64url').toString()).toEqual(JSON.stringify(shot))
+})

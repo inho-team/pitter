@@ -34,3 +34,45 @@ The first command checks the portrait, speech request key, audio and clip hashes
 - Check missing and unaligned frame counts before using a summary. Inspect the worst frame and neighboring frames. Higher change_p95 indicates larger adjacent-frame changes. Hand detection can miss partial, blurred or edge-of-frame hands. Always inspect the moving picture.
 - The 30 fps report measures inner lip area divided by squared eye distance. Quiet windows require seven consecutive frames below −42 dBFS, voiced frames use −32 dBFS or higher. Missing windows have null scores. Check mouth closure during rests alongside articulation during speech. A frozen mouth could otherwise appear to improve a pause score.
 - Mark actual pause boundaries and consonant closures by ear and frame stepping. Inspect at normal speed after rendering. The reports never generate timing corrections automatically.
+
+## Korean dialogue and selective face detail
+
+These optional offline tools target the three single-person rain dialogue shots. Use macOS, Swift, FFmpeg with libx264, Python 3.11+, NumPy, SciPy, Pillow, PyTorch and Transformers. The sample used Python 3.12, torch 2.11 and transformers 5.5.4. Keep checkpoints outside the repo. Review the model terms for any intended distribution.
+
+- Place config.json, vocab.json and model.safetensors from the [pinned Korean CTC checkpoint](https://huggingface.co/raniczan/wav2vec2-xls-r-300m-korean-english/tree/3bb93c058fd07c71c53636aa178c8e581b45593c) in `~/.cache/video-engine/korean-ctc/3bb93c058fd07c71c53636aa178c8e581b45593c/`.
+- Place [realesr-general-x4v3.pth](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) in `~/.cache/video-engine/restore/`. Both loaders check SHA-256 before inference.
+
+Set take to the absolute directory containing the verified requests, clips and speech. Use new output paths for each run. Recompile the Swift tool for mouth coordinates.
+
+```sh
+swiftc landmarks.swift -o /tmp/pitter-mouth
+example=../../examples/rain-dialogue
+python3 -B "$example/drama.py" "$take" --edit "$take/raw"
+python3 -B korean.py "$take/raw/episode.json" --readings "$example/readings.json" --out "$take/phones.json"
+for line in n03 n04 n05; do
+  python3 -B performance.py /tmp/pitter-mouth "$take" "$line" > "$take/$line-track.json" || exit 1
+done
+python3 -B fit.py "$take/phones.json" "$take"/n0?-track.json --out "$take/fit.json"
+```
+
+The readings are pronunciation hints. The caption text stays unchanged. A constrained CTC path locates jamo peaks on a 20 ms grid. Compare greedy recognition to the recording and review uncertain peaks. A top label with posterior ≥ 0.55 can suggest closure, opening, rounding or spreading. Initial ㅂ, ㅃ and ㅍ use an estimated contact 55 ms before release. Diphthongs target the second vowel. The model does not measure phoneme boundaries directly.
+
+For extra contacts, rerun fit.py with a fresh output and `--contacts contacts.json`. Each entry has the shape `{"n03":{"audio":"<WAV SHA-256>","contacts_ms":[565]}}`. Measure these times relative to the start of that line. They are supplemental observations. The original confidence values stay in the report.
+
+The optimizer searches for a small change in playback speed with fixed endpoints, considering adjacent frames and quiet intervals. Scores are objective values for choosing a candidate. They cannot measure perceptual sync. Inspect each suggested sync object, adjust timing as needed and copy the approved objects into sync.json keyed by line ID. Retake any shot missing a necessary mouth shape.
+
+```sh
+python3 -B "$example/drama.py" "$take" --edit "$take/aligned" --sync "$take/sync.json"
+python3 -B restore.py /tmp/pitter-mouth "$take/aligned" --out "$take/restored"
+python3 -B detail.py /tmp/pitter-mouth "$take/aligned" "$take/restored" > "$take/detail.json"
+for cut in raw aligned restored; do
+  dir="$take/$cut"
+  ../../out/bin/vengine check "$dir/episode.json" --deep || exit 1
+  ../../out/bin/vengine render "$dir/episode.json" || exit 1
+  python3 -B "$example/verify.py" "$dir/out.mp4" --dialogue || exit 1
+  python3 -B cut.py /tmp/pitter-mouth "$dir/out.mp4" --targets "$take/fit.json" > "$dir/qa.json" || exit 1
+  for suffix in srt mix.wav narration.wav; do cmp "$take/raw/out.$suffix" "$dir/out.$suffix" || exit 1; done
+done
+```
+
+Restoration uses a fixed inference crop per shot and a face mask that follows the eyes. The 1080p base receives a bounded local luminance correction, attenuated around the mouth. Check restoration.json for source and result hashes. Inspect the worst frames from detail.json and watch for changing teeth, texture flicker and halos. Higher high-frequency energy can also mean noise. Compare the displayed frame at each speech target across cuts, including closures and the following vowels. A missing sample needs visual review.

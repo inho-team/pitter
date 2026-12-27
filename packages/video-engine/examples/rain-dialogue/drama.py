@@ -102,7 +102,7 @@ def bind(root, line, dest, trim):
     shot = read(root / f"{line}.json")
     for field in ("motion", "seed"):
         expected[field] = shot[field]
-    for field in ("decode", "steps"):
+    for field in ("decode", "steps", "resolution"):
         if field in shot:
             expected[field] = shot[field]
     video = root / f"{line}.mp4"
@@ -113,6 +113,8 @@ def bind(root, line, dest, trim):
     streams = info["streams"]
     if len(streams) != 1 or streams[0]["codec_type"] != "video" or int(streams[0]["nb_frames"]) != shot["frames"] or streams[0]["avg_frame_rate"] != "16/1":
         raise ValueError(f"{line}: expected a silent 16 fps clip with the requested frame count")
+    if f'{streams[0]["width"]}x{streams[0]["height"]}' != shot.get("resolution", "512x288"):
+        raise ValueError(f"{line}: resolution differs from the selected request")
     with wave.open(str(root / f"{line}.wav")) as src:
         samples = src.getnframes() if trim is None else round(trim * 48000)
         if not 0 < samples <= src.getnframes():
@@ -172,7 +174,10 @@ if __name__ == "__main__":
     style.add_argument("--calm", action="store_true", help="Use matching sister direction and seed for both close-ups")
     style.add_argument("--steady", action="store_true", help="Direct restrained movement with the 20-step preroll decoder")
     parser.add_argument("--sync", type=Path, help="Reviewed picture timing points for this exact edit")
+    parser.add_argument("--high", action="store_true", help="Generate 768x432 with at most 49 frames")
     args = parser.parse_args()
+    if args.high and not args.shot:
+        parser.error("--high applies only to --shot")
     if args.sync and not args.edit:
         parser.error("--sync applies only to --edit")
     if args.calm and args.shot not in ("n03", "n05"):
@@ -180,6 +185,11 @@ if __name__ == "__main__":
     if args.steady and not args.shot:
         parser.error("--steady applies only to --shot")
     if args.shot:
-        save(args.root / f"{args.shot}.json", request(args.root, args.shot, args.steady, args.calm))
+        shot = request(args.root, args.shot, args.steady, args.calm)
+        if args.high:
+            if shot["frames"] > 49:
+                parser.error("Split this take into at most 49 frames per shot")
+            shot["resolution"] = "768x432"
+        save(args.root / f"{args.shot}.json", shot)
     else:
         assemble(args.root, args.edit, args.trim_n03, read(args.sync) if args.sync else None)

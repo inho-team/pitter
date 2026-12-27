@@ -9,6 +9,7 @@ struct Sample: Encodable {
     let opening: Double?
     let eyes: [Double]?
     let width: Double?
+    let mouth: [Double]?
     let handNearFace: Bool?
 }
 
@@ -16,6 +17,7 @@ struct Geometry {
     let aperture: Double
     let eyes: [Double]
     let width: Double
+    let mouth: [Double]
 }
 
 func geometry(_ face: VNFaceObservation, _ size: CGSize) -> Geometry? {
@@ -37,9 +39,10 @@ func geometry(_ face: VNFaceObservation, _ size: CGSize) -> Geometry? {
         twiceArea += p.x * q.y - p.y * q.x
     }
     let local = lip.map { (($0.x-a.x)*(b.x-a.x) + ($0.y-a.y)*(b.y-a.y)) / (distance*distance) }
+    let mid = center(lip)
     return Geometry(aperture: abs(twiceArea) / (2 * distance * distance),
                     eyes: [a.x, size.height-a.y, b.x, size.height-b.y],
-                    width: local.max()! - local.min()!)
+                    width: local.max()! - local.min()!, mouth: [mid.x, size.height-mid.y])
 }
 
 enum Failure: Error { case invalidInput, decode }
@@ -76,7 +79,7 @@ func measure(_ asset: AVAsset) async throws -> [Sample] {
             rows.append(Sample(time: CMSampleBufferGetPresentationTimeStamp(buffer).seconds,
                                faces: faces.count, opening: value?.aperture,
                                eyes: detailed ? value?.eyes : nil, width: detailed ? value?.width : nil,
-                               handNearFace: near))
+                               mouth: detailed ? value?.mouth : nil, handNearFace: near))
         }
     }
     if #available(macOS 26.0, *) {

@@ -100,3 +100,9 @@ To adjust the picture only, create a sync.json keyed by the selected line. Copy 
 Run `python3 drama.py . --edit aligned --sync sync.json`, then check and render aligned/episode.json. Every point is [scene time, video time from the trim start] in seconds. The footage renderer linearly interpolates playback time between anchors while keeping both endpoints fixed. It selects existing frames. The scene clock, sound and captions stay unchanged. Use at most 64 increasing interior points, up to 125 ms offset and speed between 2/3 and 1.5. Embedded clip audio cannot be used with this adjustment. An excessive correction calls for a new performance.
 
 The assembler pins the clip and single-line WAV hashes in the generated scene. Changing a recording, including a same-length replacement, requires a matching new shot and a fresh timing review. Do not reuse timing anchors on trimmed audio.
+
+## Higher resolution and Korean articulation
+
+In a fresh take directory, use `--high` with `--shot` for 768×432 at 16 fps. For example, use `python3 drama.py . --shot n03 --calm --high` and the same options for n05. Use `--steady --high` for n04. The worker and CLI both enforce a maximum of 49 frames in this mode. Keep the WAVs, portraits and receipts together. Assembly checks decoded dimensions alongside frame count and hashes.
+
+The [local review procedure](../../scripts/dialogue-qa/README.md#korean-dialogue-and-selective-face-detail) uses readings.json for this script. Verify the actual pronunciation when changing voices. Apply reviewed picture timing to the native clips, then restore them before rendering. Compare against the same native take without timing adjustments or restoration.

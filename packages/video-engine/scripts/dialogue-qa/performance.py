@@ -82,15 +82,16 @@ def measure(rows, crops, ref, audio):
 def decode(tool, movie):
     size = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
                                     "-show_entries", "stream=width,height", "-of", "csv=p=0", movie])
-    if size.strip() != b"512,288":
-        raise ValueError("Expected 512x288 for eye-line sampling")
+    if size.strip() not in (b"512,288", b"768,432", b"1920,1080"):
+        raise ValueError("Unsupported dialogue dimensions")
+    width = int(size.split(b",")[0])
     rows = json.loads(subprocess.check_output([tool.resolve(), movie, "--detail"]))
     raw = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-i", movie,
                                    "-vf", "scale=512:288", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
     frames = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 288, 512)
     if len(frames) != len(rows):
         raise ValueError("Frame count mismatch")
-    return rows, [patch(img, row.get("eyes")) for img, row in zip(frames, rows)]
+    return rows, [patch(img, [v*512/width for v in row.get("eyes", [])]) for img, row in zip(frames, rows)]
 
 
 def sha(path):
@@ -103,7 +104,7 @@ def inspect(tool, root, line):
     spec = json.loads((root / (line+".json")).read_bytes())
     receipt = json.loads((root / (line+"-result.json")).read_bytes())
     speech = json.loads((root / (line+"-voice.json")).read_bytes())
-    fields = ["kind", "portrait", "speech", "flacSha256", "frames", "motion", "seed", "decode", "steps"]
+    fields = ["kind", "portrait", "speech", "flacSha256", "frames", "motion", "seed", "decode", "steps", "resolution"]
     ordered = {k:spec[k] for k in fields if k in spec}
     request = hashlib.sha256(json.dumps(ordered, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
     if (request != receipt["key"] or spec != ordered or sha(photo) != spec["portrait"]
