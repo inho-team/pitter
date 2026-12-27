@@ -1,6 +1,7 @@
-import { explain } from '../hosts/engine-router.js'
+import { taskOpening } from './task-opening.js'
 import { schedule } from './task-queue.js'
 import { available, terminalWrite } from './task-terminal.js'
+import { PromptProfiles } from '../teams/prompt-profiles.js'
 import { TaskPreflight } from './task-preflight.js'
 import {
   checkRetry,
@@ -26,7 +27,7 @@ import type { HostsService } from '../hosts/hosts-service.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { isOver, isRunning, type TaskStore } from './task-store.js'
 import { type SavedTask } from '../storage/records.js'
-import { externalText, firstText, nextText } from './task-text.js'
+import { externalText, nextText } from './task-text.js'
 
 /** Result of a stop. halted: the stop was sent and confirmed. idle: there was no turn to stop. settled: a result was decided before that. */
 export type Halt = Pick<CliTaskStopped, 'outcome' | 'queued'>
@@ -61,6 +62,7 @@ export class CliTasks {
     private readonly watch: TaskWatchPort,
     /** Checks a task a bot starts and decides the worker's permission. */
     private readonly bots?: BotPolicy,
+    private readonly profiles = new PromptProfiles(),
   ) {
     this.preflight = new TaskPreflight(hosts, messages, deps)
     this.way = { hosts, deps, messages }
@@ -244,11 +246,14 @@ export class CliTasks {
       hostId: old.hostId,
       worktreeId: old.worktreeId,
       sessionId: `krill-${q.requestId}`,
-      round: {
+      ...taskOpening(this.profiles, id, senderLine(from), {
         requestId: q.requestId,
-        text: firstText({ sender: senderLine(from), id, title: old.title, body, again: true }),
-        sent: false,
-      },
+        agent,
+        model,
+        title: old.title,
+        body,
+        again: true,
+      }),
       input,
       told: null,
       news: null,
@@ -397,13 +402,7 @@ export class CliTasks {
       worktreeId: fresh ? null : place.id,
       sessionId: terminal?.sessionId ?? `krill-${q.requestId}`,
       ...(fresh ? { fresh } : {}),
-      round: {
-        requestId: q.requestId,
-        text: caller.external
-          ? externalText(q.body)
-          : explain(firstText({ sender: senderLine(from), id, title: q.title, body: q.body }), pick),
-        sent: false,
-      },
+      ...taskOpening(this.profiles, id, senderLine(from), q, caller.external, pick),
       input,
       told: null,
       news: null,

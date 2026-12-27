@@ -1,3 +1,4 @@
+import { PromptProfileField } from './PromptProfileField.js'
 import { layers } from '../theme/layers.js'
 import type { MemberDraft } from './member-draft.js'
 export type { MemberDraft } from './member-draft.js'
@@ -126,6 +127,7 @@ function draftOf(member: Props['member'], teamIds: string[], assistant: boolean)
     role: member?.role ?? '',
     engine: member?.engine ?? 'claude',
     model: member?.model ?? null,
+    ...(member?.promptProfile ? { promptProfile: member.promptProfile } : {}),
     personality: member?.personality ?? DEFAULT_PERSONALITY,
     instructions: member?.instructions ?? '',
     teamIds,
@@ -222,6 +224,7 @@ function TabBody(p: Parts & Existing & { tab: Tab }) {
         <Section title={t('bot.engine')}>
           <EngineFields d={d} setD={setD} assistant={!!assistant} onConnect={p.onConnectEngine} />
         </Section>
+        {source.profiles && <PromptProfileField client={source.profiles} id={member.id} d={d} setD={setD} />}
         <ChannelRunFields engine={d.engine} profile={profile} />
       </div>
     )

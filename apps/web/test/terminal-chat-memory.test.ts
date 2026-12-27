@@ -5,7 +5,7 @@ import { useTerminalChat } from '../src/terminal/TerminalChat.js'
 import { fakeClient } from './fake-client.js'
 
 const conversation = { agent: 'codex', sessionId: 's', incarnation: 'run', status: 'idle' } as const
-function rig() {
+function rig(readLine?: () => string | undefined) {
   const fake = fakeClient()
   const store = createPitterStore(fake.client)
   const request = vi.spyOn(store, 'terminalChat').mockResolvedValue(conversation)
@@ -13,7 +13,7 @@ function rig() {
   const mount = (index: number) =>
     renderHook(() => {
       const tab = usePitter(store, (s) => s.tabs[index]) as TerminalTab
-      return useTerminalChat(store, tab.panes[0]!, true, false)
+      return useTerminalChat(store, tab.panes[0]!, true, false, readLine)
     })
   return { store, request, mount, fake }
 }
@@ -76,3 +76,19 @@ test.each([true, false])(
     next.unmount()
   },
 )
+
+test('opening the chat carries a line once and undo restores the draft without submitting', async () => {
+  const read = vi.fn(() => '이거 고쳐 줘')
+  const { mount, request } = rig(read)
+  const tab = mount(0)
+  await waitFor(() => expect(tab.result.current.target).toBeTruthy())
+  act(() => tab.result.current.draft.setText('saved'))
+  act(() => tab.result.current.toggle())
+  expect(tab.result.current.draft.text).toBe('saved\n이거 고쳐 줘')
+  act(() => expect(tab.result.current.draft.undoCarry()).toBe(true))
+  expect(tab.result.current.draft.text).toBe('saved')
+  act(() => tab.result.current.toggle())
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(request.mock.calls.some(([, cmd]) => cmd.kind === 'send')).toBe(false)
+  tab.unmount()
+})

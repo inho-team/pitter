@@ -1,4 +1,5 @@
 import videoPipeline from '../../../docs/video-production/data/pipeline.json' with { type: 'json' }
+import { watchLocalWork } from './app/local-work.js'
 import { mountTaskBoard } from './tasks/task-board.js'
 import { createCliWork } from './app/cli-work.js'
 import { assistants } from './external-assistants/runtime.js'
@@ -77,9 +78,10 @@ import { PhoneFit, type FitEvent } from './terminals/phone-fit.js'
 import { openStore } from './storage/store.js'
 import { teamService } from './tasks/team-service.js'
 import { TaskStore } from './tasks/task-store.js'
-import { TeamsService } from './teams/teams.js'
+import { createTeamRuntime } from './app/team-runtime.js'
 import { VideoService, type EngineSpawn } from './video/video.js'
 import { NotesService } from './git/notes.js'
+import { watchReviews } from './git/pr-watch.js'
 import { mountReviewRoutes } from './git/review-routes.js'
 import { TicketsService } from './teams/tickets.js'
 import { WorkflowsService } from './workflows/workflows.js'
@@ -144,6 +146,7 @@ export type PitterServerOptions = {
   dataDir: string
   /** Where each bot keeps its folder. Without it, channel bots work directly in the linked worktree. */
   botsDir?: string
+  liveFiles?: boolean
   computerGuard?: ComputerGuard
   sessionToken: string
   /** Default 47800. If it is taken, the next free port. 0 means any free port. */
@@ -249,7 +252,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const store = openStore(opts.dataDir)
   const daemons = new DaemonLinks(store, log, opts.daemonFile)
   const hosts = checkpointHosts(store, deps, log, daemons, opts.dataDir)
-  const teams = new TeamsService(store)
+  const { teams, live } = createTeamRuntime(store, hosts, opts)
   const tickets = new TicketsService(store, teams)
   const notes = new NotesService(store)
   hosts.on('hosts', (list: HostSummary[]) => notes.keepHosts(list.map((h) => h.id)))
@@ -397,19 +400,8 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     if (notify) alerter.onNotice(text)
   })
   alerter.watchAgents(hosts, watcher)
-  if (opts.onLocalWork) {
-    let last = 0
-    const count = () => {
-      const local = hosts.summaries().find((h) => h.isLocal)
-      // When disconnected the state is unknown, so it does not count as working.
-      const now = local?.state === 'connected' ? watcher.list(local.id).filter((s) => s.status === 'working').length : 0
-      if (now === last) return
-      last = now
-      opts.onLocalWork!(now)
-    }
-    watcher.on('agents', count)
-    hosts.on('hosts', count)
-  }
+  const prWatch = watchReviews(hosts, deps, alerter.onChecks.bind(alerter))
+  const stopLocalWork = opts.onLocalWork && watchLocalWork(hosts, watcher, opts.onLocalWork)
   const readUsage = usageReader(
     hosts,
     () => readSettings(store).usage.alert80 && (push.has() || !!opts.onAlert),
@@ -577,7 +569,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     opts.knowledge &&
     new KnowledgeService({
       // As the user decided, ask Claude, in a new session for every question.
-      ai: (prompt, signal) => chat({ engine: 'claude' }, '', prompt, signal),
+      ai: (prompt, signal) => chat({ engine: 'claude' }, '', prompt, signal, teams.profiles.get('claude')),
       ...opts.knowledge,
       store,
       dataDir: opts.dataDir,
@@ -586,8 +578,9 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     })
   void knowledge?.start()
   const channels = new ChannelService({
+    turnContext: (owner, session) => teams.turnContext(owner, session),
     toolGuide: (memberId) => botTools.guide(memberId),
-    ...(opts.botsDir ? { homes: new BotHomes({ dir: opts.botsDir, hosts, deps }) } : {}),
+    ...(opts.botsDir ? { homes: new BotHomes({ dir: opts.botsDir, hosts, deps, profiles: teams.profiles }) } : {}),
     tasks: () => saved.all(),
     asks: (t) => watcher.find(t.hostId, t.sessionId)?.status === 'attention',
     workflows,
@@ -645,6 +638,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     teams,
     tickets,
     notes,
+    prWatch,
     workflows,
     devices,
     alerts: alerter,
@@ -670,7 +664,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     log,
   }
   const tailscaleExec = opts.tailscale === undefined ? systemTailscaleExec() : opts.tailscale
-  const review = { hosts, notes, agents, deps }
+  const review = { hosts, notes, agents, deps, prWatch }
   const stopApprovals = watchAssistant(wsDeps, approvals, (s) => alerter.onQuestion(s))
   mountApprovals(app, approvals, () => 'local')
   const external = new ExternalAccess({
@@ -814,6 +808,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       `could not write the pitter command connection details: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}`,
     )
   }
+  live.start()
   hosts.start()
   mail?.start()
   taskWatch.start()
@@ -835,6 +830,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     },
     wake: () => mail?.wake(),
     close: async () => {
+      live.close()
       await assistantRuntime?.close()
       peers.close()
       stopApprovals()
@@ -863,6 +859,8 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       await cliRemote.close()
       await external.close()
       watcher.stopAll()
+      stopLocalWork?.()
+      prWatch.stop()
       hosts.stop()
       daemons.stop()
       ws.close()

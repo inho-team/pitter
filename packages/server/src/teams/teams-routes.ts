@@ -1,5 +1,7 @@
 import {
   AssistantPatch,
+  ProfileAdapter,
+  PromptProfileId,
   MemberInput,
   MemberPatch,
   TeamInput,
@@ -9,7 +11,7 @@ import {
   type ApiError,
 } from '@pitter/protocol'
 import type { Context, Hono } from 'hono'
-import type * as z from 'zod'
+import * as z from 'zod'
 import { toApiError } from '../shared/http.js'
 import { TeamBadInput, TeamNotFound, type TeamsService } from './teams.js'
 import type { TicketsService } from './tickets.js'
@@ -34,7 +36,25 @@ export const body = async <T>(c: Context, schema: z.ZodType<T>): Promise<T> => {
 export const id = (c: Context) => c.req.param('id')!
 
 /** REST for teams, members and tickets. All return the full snapshot after the change. Phones (device cookie) use it too. */
-export function mountTeamsRoutes(app: Hono, teams: TeamsService, tickets: TicketsService): void {
+export function mountTeamsRoutes(
+  app: Hono,
+  teams: TeamsService,
+  tickets: TicketsService,
+  unlocked?: (c: Context) => boolean,
+): void {
+  app.use('/api/v1/profiles', async (c, next) => {
+    c.header('Cache-Control', 'no-store')
+    if (unlocked && !unlocked(c))
+      return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
+    await next()
+  })
+  app.get('/api/v1/profiles', (c) => run(c, () => teams.profiles.list()))
+  app.patch('/api/v1/profiles', (c) =>
+    run(c, async () => {
+      const change = await body(c, z.strictObject({ id: PromptProfileId, adapter: ProfileAdapter.nullable() }))
+      return teams.profiles.save(change.id, change.adapter)
+    }),
+  )
   app.get('/api/v1/teams', (c) => run(c, () => teams.snapshot()))
   app.post('/api/v1/teams', async (c) => run(c, async () => teams.createTeam(await body(c, TeamInput))))
   app.patch('/api/v1/teams/:id', (c) => run(c, async () => teams.patchTeam(id(c), await body(c, TeamPatch))))

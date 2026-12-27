@@ -85,6 +85,7 @@ export const CliTaskRetry = z
 export type CliTaskRetry = z.infer<typeof CliTaskRetry>
 
 export const CliTask = z.object({
+  profileHash: z.string().optional(),
   ...sequence,
   gate: Gate.extend({ answer: z.string().optional() }).optional(),
   terminal: z.string().optional(),

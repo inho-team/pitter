@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CliCaptureShot, checkSceneFiles, DESIGN_RULES } from '@pitter/protocol'
+import { CliCaptureShot, checkSceneFiles, DESIGN_RULES, parsePlan } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { run } from '../src/run.js'
 import { rig, sceneFolder, toolFolder } from './helpers.js'
@@ -11,7 +11,7 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const list = rig({ noFile: true })
   expect(await run(['skills', 'list'], list.io)).toBe(0)
   expect(list.out()).toBe(
-    'pitter-3d\npitter-agents\npitter-arch-review\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-knowledge\npitter-release-check\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
+    'pitter-3d\npitter-agents\npitter-arch-review\npitter-ast-grep\npitter-browser\npitter-capture\npitter-computer\npitter-data-scientist\npitter-debugging\npitter-design\npitter-hyperplan\npitter-knowledge\npitter-release-check\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
@@ -42,6 +42,29 @@ test('the offline UX review includes the full rubric and an optional report draf
   expect(guide).toContain('Do not fix')
   expect(guide).toContain('not checked')
   expect(guide).toContain('empty draft')
+})
+
+const methodGuides = ['pitter-ast-grep', 'pitter-data-scientist', 'pitter-debugging', 'pitter-hyperplan']
+
+test.each(methodGuides)('%s returns the complete offline method guide', async (name) => {
+  const r = rig({ noFile: true })
+  expect(await run(['skills', 'get', name], r.io)).toBe(0)
+  expect(r.out()).toBe(read(`../src/skills/${name}.md`))
+})
+
+test('the hyperplan example parses as a plan with ordered dependencies', () => {
+  const example = read('../src/skills/pitter-hyperplan.md').split('```markdown\n')[1]!.split('```')[0]!
+  const plan = parsePlan(example)
+  expect(plan.steps.map(({ id, depends }) => [id, depends])).toEqual([
+    [1, []],
+    [2, [1]],
+  ])
+})
+
+test('the bug fix procedure and debugging guide link to one another', () => {
+  const bug = read('../src/skills/pitter-work.md').split('## Bug fix')[1]!.split('## Feature')[0]
+  expect(bug).toContain('pitter skills get pitter-debugging')
+  expect(read('../src/skills/pitter-debugging.md')).toContain('pitter skills get pitter-work')
 })
 
 const reviewGuides = ['pitter-arch-review', 'pitter-security-review']
@@ -245,7 +268,7 @@ test.each(['pitter-agents', 'pitter-computer', 'pitter-team', 'pitter-terminals'
   },
 )
 
-test.each([...SKILLS, 'pitter-work', 'pitter-ux-review', ...videoGuides, ...reviewGuides])(
+test.each([...SKILLS, 'pitter-work', 'pitter-ux-review', ...videoGuides, ...reviewGuides, ...methodGuides])(
   'the %s install stub loads the body',
   (name) => {
     const stub = read(`../stubs/${name}/SKILL.md`)

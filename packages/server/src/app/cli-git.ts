@@ -1,6 +1,6 @@
 import { localGame } from './local-game.js'
 import { draftRoute } from '../hosts/templates.js'
-import { CreateReview, ReviewChecksRequest } from '@pitter/protocol'
+import { WorktreeMove, CreateReview, ReviewChecksRequest } from '@pitter/protocol'
 import { Hono } from 'hono'
 import * as z from 'zod'
 import { sameToken, toApiError } from '../shared/http.js'
@@ -17,7 +17,7 @@ const checks = z.strictObject({ host: z.string(), input: ReviewChecksRequest, wa
 export function localCli(
   cli: CliServices,
   token: string,
-  { hosts, deps }: ReviewDeps,
+  { hosts, deps, prWatch }: ReviewDeps,
   worktrees: WorktreeService,
   log: (line: string) => void = () => {},
 ) {
@@ -53,6 +53,10 @@ export function localCli(
       }),
     ),
   )
+  app.post('/git/worktree-status', async (c) => {
+    const { host, ...move } = WorktreeMove.extend({ host: z.string().min(1) }).parse(await c.req.json())
+    return c.json(await worktrees.move(host, move))
+  })
   app.post('/git/status', async (c) => {
     const a = place.parse(await c.req.json())
     return c.json(await reviews.status(a.host, a.worktree, true))
@@ -69,7 +73,9 @@ export function localCli(
     })
     if (state !== 'approved' || c.req.raw.signal.aborted)
       return c.json({ code: 'forbidden', message: 'Approval required.' }, 403)
-    return c.json(await reviews.create(a.host, a.input, a.head))
+    const result = await reviews.create(a.host, a.input, a.head)
+    prWatch?.refresh(a.host, a.input.worktree)
+    return c.json(result)
   })
   app.post('/git/checks', async (c) => {
     const a = checks.parse(await c.req.json())
@@ -94,7 +100,11 @@ export function localCli(
   })
   app.route(
     '/',
-    createCliRoutes(cli, (t) => (sameToken(t, token) ? cli.lookup.local() : undefined)),
+    createCliRoutes(
+      cli,
+      (t) => (sameToken(t, token) ? cli.lookup.local() : undefined),
+      (target) => hosts.templates(target),
+    ),
   )
   return app
 }

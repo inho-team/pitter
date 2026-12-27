@@ -208,6 +208,8 @@ export const settingsAgents = {
   'settings.notify.needsYou': '봇이 나를 찾으면 폰에 알림',
   'settings.notify.workDone': '일이 끝나면 알림',
   'settings.notify.inbox': '받은함 승인(위키 묶음 · 봇 메모리 · 오케스트레이션 결정)',
+  'settings.notify.prChecks': 'PR 검사 실패',
+  'settings.notify.prPassed': 'PR 검사 통과',
   'settings.notify.pushPr': '푸시 · PR 알림',
   'settings.notify.bell': '보고 있지 않은 터미널에서 벨이 울리면 알림',
   'settings.notify.dnd': '밤 11시부터 아침 8시까지 방해 금지',

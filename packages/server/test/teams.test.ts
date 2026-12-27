@@ -1,4 +1,11 @@
-import { composeFirstMessage, DEFAULT_ASSISTANT, type ServerMessage, type TeamsSnapshot } from '@pitter/protocol'
+import { PromptProfiles } from '../src/teams/prompt-profiles.js'
+import {
+  profileSection,
+  composeFirstMessage,
+  DEFAULT_ASSISTANT,
+  type ServerMessage,
+  type TeamsSnapshot,
+} from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
 import { TeamsService } from '../src/teams/teams.js'
@@ -113,7 +120,11 @@ test('starting a member session prepends instructions, binds it and tells every 
   const bound = (x: ServerMessage) => x.type === 'teams.changed' && !!x.members[0]?.session
   for (let i = 0; i < 100 && !got.some(bound); i++) await new Promise((r) => setTimeout(r, 10))
   expect(t.fake.agentCalls.find((c) => c.method === 'create')?.args).toEqual([
-    { worktreeId: 'wt-1', agent: 'claude', text: composeFirstMessage(m, 'go ahead') },
+    {
+      worktreeId: 'wt-1',
+      agent: 'claude',
+      text: profileSection(new PromptProfiles().get('claude')) + '\n\n' + composeFirstMessage(m, 'go ahead'),
+    },
   ])
   const changed = got.find(bound)
   expect(changed && 'members' in changed && changed.members[0]!.session).toEqual({

@@ -320,7 +320,12 @@ export function replyFor(url: string, hasBody = false): unknown {
   if (pathname.endsWith('/output')) return { output }
   if (pathname.endsWith('/input')) return { ok: true }
   if (pathname.endsWith('/close')) return { closed: { hostId: 'h1', host: 'mac', id: 'term_1', stopped: true } }
+  return lookupReply(pathname, hasBody)
+}
+
+function lookupReply(pathname: string, hasBody: boolean) {
   if (pathname.endsWith('/hosts')) return { hosts: [hostRow] }
+  if (pathname.endsWith('/git/worktree-status')) return { position: { status: 'review', order: 1, updatedAt: 1 } }
   if (pathname.endsWith('/worktrees/current')) return { worktree }
   if (pathname.endsWith('/worktrees')) return { hosts: [report], worktrees: [worktree] }
   if (pathname.endsWith('/messages') || (pathname.endsWith('/sessions') && hasBody)) return { sent }

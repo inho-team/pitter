@@ -1,7 +1,12 @@
+import { mountGoals } from './cli-goals.js'
+import { runBatch, type Templates } from './cli-batch.js'
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   TeamRequest,
+  PromptProfileId,
+  profileInstructions,
+  BatchRequest,
   CLI_READ_MAX,
   CLI_SESSION_STATUSES,
   CLI_TERMINAL_READ_MAX,
@@ -105,6 +110,40 @@ export type CliServices = {
   tools?: { service: BotTools; botOf: BotOf }
 }
 
+function authenticate(
+  cli: Hono<{ Variables: { caller: CliCaller } }>,
+  auth: (token: string | undefined) => CliCaller | undefined,
+  templates?: Templates,
+  teamRun?: CliServices['teamRun'],
+) {
+  const internal = new WeakMap<Request, CliCaller>()
+  cli.use('*', async (c, next) => {
+    const h = c.req.header('authorization')
+    const caller = internal.get(c.req.raw) ?? auth(h?.startsWith('Bearer ') ? h.slice(7) : undefined)
+    if (!caller) return fail(c, 401, 'unauthorized', 'Authentication is required. Restart the Pitter app.')
+    c.set('caller', caller)
+    await next()
+  })
+  cli.post('/batch', async (c) => {
+    const parsed = await body(c, BatchRequest)
+    if (!parsed.success) return fail(c, 400, 'bad_request', why(parsed.error))
+    const caller = c.get('caller')
+    const response = await runBatch(
+      parsed.data,
+      async (path, init) => {
+        const request = new Request('http://batch.local' + path, init)
+        internal.set(request, caller)
+        return cli.fetch(request)
+      },
+      caller,
+      c.req.raw.signal,
+      templates,
+      teamRun,
+    )
+    return c.json(response)
+  })
+}
+
 /**
  * Routes only for the pitter command. Uses a token separate from the screen API. auth decides the calling device from the token.
  * Only these are possible: reading and creating tickets and changing their status and links (no deleting), looking up devices, worktrees and sessions, starting chats and messaging, stopping and closing, handing out work,
@@ -131,15 +170,10 @@ export function createCliRoutes(
     capture,
   }: CliServices,
   auth: (token: string | undefined) => CliCaller | undefined,
+  templates?: Templates,
 ): Hono {
   const cli = new Hono<{ Variables: { caller: CliCaller } }>()
-  cli.use('*', async (c, next) => {
-    const h = c.req.header('authorization')
-    const caller = auth(h?.startsWith('Bearer ') ? h.slice(7) : undefined)
-    if (!caller) return fail(c, 401, 'unauthorized', 'Authentication is required. Restart the Pitter app.')
-    c.set('caller', caller)
-    await next()
-  })
+  authenticate(cli, auth, templates, teamRun)
   cli.use('/browser/*', async (c, next) => {
     if (!c.get('caller').local)
       return fail(c, 403, 'forbidden', 'Browser commands work only on the computer that has the Pitter app.')
@@ -174,6 +208,19 @@ export function createCliRoutes(
       if (!q.success) return fail(c, 400, 'bad_request', why(q.error))
       return c.json({ result: await teamRun(c.get('caller'), q.data.me, q.data.action) })
     })
+  cli.get('/profiles', (c) => c.json(teams.profiles.list()))
+  cli.get('/profiles/effective', (c) => {
+    if (!c.get('caller').local) return fail(c, 403, 'forbidden', 'Member previews require local access.')
+    const member = teams.snapshot().members.find((m) => m.id === c.req.query('member'))
+    if (!member) return fail(c, 404, 'not_found', 'Member not found.')
+    const profile = teams.profiles.resolve(member)
+    return c.json({ profile, instructions: profileInstructions(member, profile) })
+  })
+  cli.get('/profiles/:id', (c) => {
+    const id = PromptProfileId.safeParse(c.req.param('id'))
+    return id.success ? c.json(teams.profiles.get(id.data)) : fail(c, 404, 'not_found', 'Unknown model profile.')
+  })
+  mountGoals(cli, teams, lookup)
   mountTickets(cli, tickets, teams)
   cli.get('/hosts', (c) => c.json({ hosts: lookup.hosts(c.get('caller')) }))
   cli.get('/worktrees/current', async (c) => {

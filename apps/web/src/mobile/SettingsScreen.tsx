@@ -199,7 +199,7 @@ export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onErro
         </div>
         <details className="mobile-prefs" style={card}>
           <summary>{t('mobile.moreAlerts')}</summary>
-          {(['workDone', 'inbox', 'pushPr', 'dnd'] as const).map((k) => (
+          {(['workDone', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'dnd'] as const).map((k) => (
             <Row key={k} label={t(`settings.notify.${k}`)}>
               <Box
                 label={t(`settings.notify.${k}`)}

@@ -34,11 +34,23 @@ export function verdictOf(answer: string): Verdict | undefined {
   )
 }
 
-type Work = { sender: string; id: string; title: string; body: string; again?: boolean }
+type Work = {
+  profile?: Pick<import('@pitter/protocol').PromptProfile, 'id' | 'version'> | undefined
+  sender: string
+  id: string
+  title: string
+  body: string
+  again?: boolean
+}
 
 const work = (head: string, a: Work) =>
   [
     head,
+    ...(a.profile
+      ? [
+          `Model guidance v${a.profile.version}: pitter profile show ${a.profile.id}. Project instructions take precedence.`,
+        ]
+      : []),
     a.sender,
     `Task: ${a.id} ${flat(a.title)}`,
     'Scope: editing files and committing inside this worktree. No pushing, merging, deploying, or changes outside the worktree.',

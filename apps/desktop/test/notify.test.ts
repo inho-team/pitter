@@ -27,3 +27,16 @@ test('a focused window can receive an alert for a different session', () => {
   alert({ title: 'Other session', body: 'Done', tag: 's', sessionAlert: true })
   expect(shown).toEqual(['Other session'])
 })
+
+test('clicking a CI notification passes the opaque target to the window', () => {
+  let opened: string | undefined
+  const target = 'a'.repeat(64)
+  desktopAlerts({
+    focused: () => false,
+    show: (_, click) => click(),
+    open: (t) => {
+      opened = t
+    },
+  })({ title: 'CI', body: 'Failed', tag: 'ci-' + target + '-abc' })
+  expect(opened).toBe(target)
+})

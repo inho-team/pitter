@@ -123,7 +123,11 @@ async function commandPlan(command: string | undefined, argv: string[], io: Io) 
   const dir = join(io.cwd, '.pitter', 'plans')
   const parent = join(io.cwd, '.pitter')
   if (existsSync(parent) && lstatSync(parent).isSymbolicLink()) throw new CliError('Invalid plan directory.')
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+  if (!existsSync(dir)) {
+    if (command === 'list') return print(io, values.json, { plans: [] }, () => '\n')
+    if (command === 'show' || command === 'check') throw new CliError('Plan not found.')
+    mkdirSync(dir, { recursive: true })
+  }
   if (realpathSync(dir) !== join(realpathSync(io.cwd), '.pitter', 'plans'))
     throw new CliError('Plan directory must be inside the repository.')
   if (command === 'list') {

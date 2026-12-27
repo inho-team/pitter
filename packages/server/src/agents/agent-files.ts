@@ -143,6 +143,7 @@ export async function routedStart(
   first: Parameters<typeof startSession>[2],
   files: () => Parameters<typeof startSession>[3],
   pinned = false,
+  routedText?: (pick: import('../shared/usage-gate.js').Switch) => string,
 ) {
   const router = opts.hosts.router
   const pick = router?.pick(target.hostId, first.agent, first.model, pinned)
@@ -150,7 +151,7 @@ export async function routedStart(
     ? {
         agent: pick.agent,
         worktreeId: first.worktreeId,
-        text: explain(first.text, pick),
+        text: routedText?.(pick) ?? explain(first.text, pick),
         permissionMode: 'ask' as const,
         ...(pick.model ? { model: pick.model } : {}),
       }

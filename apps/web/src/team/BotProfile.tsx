@@ -23,6 +23,7 @@ type Session = ChannelRef & { sessionId: string }
 
 /** What the dialog of a channel bot needs. Without it (a new bot) only the basic fields show. */
 export type ProfileSource = {
+  profiles?: import('./PromptProfileField.js').ProfileClient | undefined
   rooms: Rooms
   skills(): Promise<{ name: string; description: string }[]>
   tools: BotToolsClient

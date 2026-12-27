@@ -2,7 +2,7 @@
 export type DesktopAlertDeps = {
   focused(): boolean
   show(n: { title: string; body: string }, onClick: () => void): void
-  open(): void
+  open(target?: string): void
 }
 
 export function desktopAlerts(
@@ -10,6 +10,7 @@ export function desktopAlerts(
 ): (a: { title: string; body: string; tag: string; sessionAlert?: boolean }) => void {
   return (a) => {
     if (!a.sessionAlert && d.focused()) return
-    d.show({ title: a.title, body: a.body }, d.open)
+    const target = /^ci-([0-9a-f]{64})-/.exec(a.tag)?.[1]
+    d.show({ title: a.title, body: a.body }, () => d.open(target))
   }
 }

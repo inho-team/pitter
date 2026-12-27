@@ -10,7 +10,7 @@ import { Field } from './field'
 import { Text } from './theme'
 import { SIZES } from './tokens'
 
-type Props = { host: string; id: string }
+type Props = { host: string; id: string; initial?: ReviewData }
 function prompt(pr: PullRequest, check: ReviewCheck) {
   const data = JSON.stringify({
     pr: pr.number,
@@ -22,9 +22,9 @@ function prompt(pr: PullRequest, check: ReviewCheck) {
   return t('review.prompt') + '\n' + data
 }
 
-export function Review({ host, id }: Props) {
+export function Review({ host, id, initial }: Props) {
   const { session, phase, lists, live } = useConnection()
-  const [data, setData] = useState<ReviewData>()
+  const [data, setData] = useState<ReviewData | undefined>(initial)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)

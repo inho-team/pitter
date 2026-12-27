@@ -6,11 +6,20 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { format, resolveConfig } from 'prettier'
 
-import { compareLimits, measurements, approvedRaise, comparisonBase } from './lint-limit-rules.mjs'
+import {
+  classifyLimit,
+  budgetErrors,
+  compareLimits,
+  measurements,
+  approvedRaise,
+  comparisonBase,
+} from './lint-limit-rules.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const knownPath = join(root, 'scripts/lint-limits.json')
 const known = JSON.parse(readFileSync(knownPath, 'utf8'))
+const budget = budgetErrors(known)
+if (budget.length) throw new Error(budget.join('\n'))
 const { ignorePatterns } = JSON.parse(readFileSync(join(root, '.oxlintrc.json'), 'utf8'))
 
 const oxlint = join(dirname(createRequire(import.meta.url).resolve('oxlint/package.json')), 'bin/oxlint')
@@ -29,7 +38,7 @@ if (!report.number_of_files) throw new Error('oxlint checked no files')
 const { values } = parseArgs({
   options: { prune: { type: 'boolean' }, ratchet: { type: 'boolean' }, raise: { type: 'string' } },
 })
-const actual = measurements(report.diagnostics)
+const actual = measurements(report.diagnostics).map(classifyLimit)
 const { errors, left } = compareLimits(known, actual, (key) => values.raise === key)
 const update = values.prune || values.ratchet || values.raise
 if (left.length && !update)

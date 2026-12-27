@@ -111,3 +111,11 @@ export const ReviewCheckRequest = z
   })
   .strict()
 export type ReviewCheckRequest = z.infer<typeof ReviewCheckRequest>
+
+export type WatchedReview = {
+  hostId: string
+  worktreeId: string
+  target: string
+  status: ReviewStatus
+  checks: ReviewCheck[]
+}

@@ -1,3 +1,4 @@
+import { useLineReader } from './composer-draft-read.js'
 import { usePaneViewing } from '../api/use-viewing.js'
 import { isOrcaTerminal } from '../api/terminal-id.js'
 import { useWebLink } from '../browser/link-context.js'
@@ -55,7 +56,8 @@ export function TerminalPane({ store, pane, tab, active = true, focus, mobile, p
   const termRef = useRef<Terminal | null>(null)
   const { t } = useI18n()
   const offline = usePaneViewing(store, pane, tab, active)
-  const chat = useTerminalChat(store, pane, active, offline)
+  const inputLine = useLineReader(termRef)
+  const chat = useTerminalChat(store, pane, active, offline, inputLine.read)
   /** The web address under the mouse. Used by the right-click menu. */
   const follow = useWebLink()
   const followRef = useRef(follow)
@@ -262,7 +264,7 @@ export function TerminalPane({ store, pane, tab, active = true, focus, mobile, p
     )
     const batcher = createInputBatcher(session.input)
     // If ctrl or alt is latched in the phone's shortcut row, applies it to the next character.
-    const onData = term.onData((d) => batcher.push(applyLatch(d)))
+    const onData = term.onData(inputLine.track((d) => batcher.push(applyLatch(d))))
     const ios = isIOS(navigator.userAgent, navigator.maxTouchPoints)
     const macWebKit =
       navigator.platform.startsWith('Mac') &&
@@ -323,7 +325,7 @@ export function TerminalPane({ store, pane, tab, active = true, focus, mobile, p
       term.dispose()
       termRef.current = null
     }
-  }, [store, hostId, terminalId, worktreeId, mobile, phone, applyLatch, setLink, addImage])
+  }, [store, hostId, terminalId, worktreeId, mobile, phone, applyLatch, inputLine, setLink, addImage])
 
   // Returning focus to the previous pane in the next frame would steal input from another pane selected meanwhile.
   const wasChat = useRef(false)

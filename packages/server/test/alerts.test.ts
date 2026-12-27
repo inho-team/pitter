@@ -471,3 +471,23 @@ test('assistant approvals honor session views and mute without exposing the sess
   a.onApproval('b', false, session)
   expect(sent).toEqual([{ kind: 'approval', approvalId: 'a', quick: false, tag: 'approval-a' }])
 })
+
+test('CI alerts respect settings, share a PR/head deduplication key and keep paths off lock screens', () => {
+  const { a, sent, desktop, advance } = setup()
+  const ref = { hostId: 'h', worktreeId: '/private/work' }
+  a.onChecks(ref, 'https://example.com/pr/1', 'abc', 'test', false)
+  a.onChecks(ref, 'https://example.com/pr/1', 'abc', 'test', true)
+  advance(600000)
+  a.onChecks(ref, 'https://example.com/pr/1', 'abc', 'test', true)
+  expect(sent).toHaveLength(1)
+  expect(desktop).toHaveLength(1)
+  expect(sent[0]?.tag).not.toContain('private')
+  expect(appAlertText('en', sent[0]!).title).toBe('PR checks failed')
+  const off = setup({ notify: { ...DEFAULT_SETTINGS.notify, prChecks: false } })
+  off.a.onChecks(ref, 'pr', 'abc', 'test', true)
+  expect(off.sent).toHaveLength(0)
+  const both = setup({ notify: { ...DEFAULT_SETTINGS.notify, prPassed: true } })
+  both.a.onChecks(ref, 'pr', 'abc', 'test', false)
+  both.a.onChecks(ref, 'pr', 'abc', 'test', true)
+  expect(both.sent.map((a) => a.kind)).toEqual(['prPassed'])
+})

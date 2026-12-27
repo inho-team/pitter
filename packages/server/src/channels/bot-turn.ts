@@ -1,5 +1,5 @@
-import type { ReadEntry } from '@pitter/orca-client'
-import type { ChannelRef, ChannelRun, ChannelSession, ChannelWorker, Member } from '@pitter/protocol'
+import { answerParts, type ReadEntry } from '@pitter/orca-client'
+import type { ChannelMessage, ChannelRef, ChannelRun, ChannelSession, ChannelWorker, Member } from '@pitter/protocol'
 import type { SavedTask } from '../storage/records.js'
 import { isRunning } from '../tasks/task-store.js'
 
@@ -68,4 +68,12 @@ export function workersOf(run: ChannelRun, s: ChannelSession, tasks: SavedTask[]
       worktreeId: t.worktreeId,
       sessionId: t.sessionId,
     }))
+}
+
+export const written = (
+  text: string,
+  sessionId: string | undefined,
+): Pick<ChannelMessage, 'text' | 'sessionId' | 'parts'> => {
+  const parts = sessionId ? answerParts(text) : undefined
+  return { text, ...(sessionId ? { sessionId } : {}), ...(parts ? { parts } : {}) }
 }

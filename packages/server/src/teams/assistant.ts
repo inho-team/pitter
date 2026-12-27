@@ -1,8 +1,8 @@
+import { PromptProfiles } from './prompt-profiles.js'
 import { Personal } from './personal.js'
 import { randomUUID } from 'node:crypto'
 import {
-  ASSISTANT_RULES,
-  composeFirstMessage,
+  profileInstructions,
   DEFAULT_ASSISTANT,
   type AssistantBinding,
   type AssistantBot,
@@ -27,6 +27,8 @@ export class Assistant {
   constructor(
     private store: Storage,
     private changed: () => void,
+    private profiles = new PromptProfiles(),
+    private goals?: import('../goals/goals.js').Goals,
   ) {
     this.personal = new Personal(store)
     this.binding = store.assistant.list()[0] as AssistantBinding | undefined
@@ -79,14 +81,22 @@ export class Assistant {
     this.changed()
   }
   /** Values to start a new conversation with. The screen shows only what follows [Pitter 사용자 요청]. */
-  first(text: string, query = text) {
-    const { name, engine, model, effort } = this.profile
-    const named = name === DEFAULT_ASSISTANT.name ? '' : `\nThe name the user gave you is ${JSON.stringify(name)}.`
+  first(
+    text: string,
+    query = text,
+    route?: { agent: string; model?: string },
+    resume = this.goals?.take('assistant') ?? '',
+  ) {
+    const { engine, model, effort } = this.profile
+    const profile = this.profiles.resolve(
+      route ? { engine: route.agent, model: route.model, promptProfile: this.profile.promptProfile } : this.profile,
+    )
     return {
       agent: engine,
       ...(model ? { model } : {}),
       ...(effort ? { effort } : {}),
-      text: `${ASSISTANT_RULES}${named}\n\n${composeFirstMessage(this.profile, `${this.personal.context(query)}[Pitter 사용자 요청]\n${text}`)}`,
+      profileHash: profile.hash,
+      text: `${profileInstructions(this.profile, profile)}\n\n${resume}${this.personal.context(query)}[Pitter 사용자 요청]\n${text}`,
     }
   }
   matches(hostId: string, sessionId: string) {

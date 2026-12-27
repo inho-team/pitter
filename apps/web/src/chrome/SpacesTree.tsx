@@ -1,8 +1,9 @@
+import { CardGroups, StatusDot } from './CardGroups.js'
 import { Unread, useSessionMenu } from './Attention.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { PromptCacheTimer } from './PromptCacheTimer.js'
 import { ProjectMark } from '../chrome/ProjectMark.js'
-import type { AgentStatus, AgentSummary, BrowserSpaceView, HostSummary, TreeRepo, TreeTerminal } from '@pitter/protocol'
+import type { AgentSummary, BrowserSpaceView, HostSummary, TreeRepo, TreeTerminal } from '@pitter/protocol'
 import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from 'react'
 import { EngineMark } from '../agent/EngineMark.js'
 import type { WorktreeRef } from '../api/store.js'
@@ -225,7 +226,7 @@ export function SpacesTree({
             </button>
             {sorting && (
               <div role="menu" aria-label={t('panel.sort')}>
-                {(['original', 'name', 'recent'] as const).map((order) => (
+                {(['original', 'name', 'recent', 'status'] as const).map((order) => (
                   <button
                     role="menuitemradio"
                     key={order}
@@ -246,7 +247,7 @@ export function SpacesTree({
           <button
             title={foldLabel}
             aria-label={foldLabel}
-            disabled={!repoKeys.length}
+            disabled={!repoKeys.length || sort === 'status'}
             onClick={() =>
               searching ? setTemporary(new Set(allClosed ? [] : repoKeys)) : change(repoKeys, !allClosed)
             }
@@ -609,91 +610,71 @@ export function SpacesTree({
                 </span>
                 <HostState host={host} now={now} />
               </button>
-              {open && pinned.length > 0 && (
-                <div data-kind="pinned" role="group" aria-label={t('settings.pinGroup')}>
-                  <button
-                    className="row"
-                    {...navRow(1, { key: pinnedKey, open: pinnedOpen })}
-                    aria-expanded={pinnedOpen}
-                    onClick={() => toggle(pinnedKey)}
-                    style={{
-                      display: 'flex',
-                      width: '100%',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: '7px 8px',
-                      fontWeight: 600,
-                    }}
-                  >
-                    <Chevron open={pinnedOpen} />
-                    <StarIcon size={14} color="var(--accent)" />
-                    <span style={ellipsis}>{t('settings.pinGroup')}</span>
-                    <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)' }}>
-                      {pinned.length}
-                    </span>
-                  </button>
-                  {pinnedOpen &&
-                    pinned.map((node, i) =>
-                      worktreeRows(node, undefined, 2, { rails: [], last: i === pinned.length - 1 }),
-                    )}
-                </div>
-              )}
+              {open && <CardGroups {...{ sort, pinned, pinnedKey, pinnedOpen, toggle, list, worktreeRows }} />}
               {open &&
-                groupRepos(list).map(({ group, repos: nodes }) => {
-                  if (!group) return nodes.map(repoRows)
-                  const groupKey = `g:${host.id}:${group.id}`
-                  const groupOpen = !closed.has(groupKey)
-                  return (
-                    <div
-                      key={groupKey}
-                      role="group"
-                      aria-label={group.name}
-                      data-kind="group"
-                      style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-                    >
-                      <button
-                        className="row"
-                        {...navRow(1, { key: groupKey, open: groupOpen })}
-                        aria-expanded={groupOpen}
-                        title={group.name}
-                        onClick={() => toggle(groupKey)}
-                        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', textAlign: 'left' }}
+                groupRepos(sort === 'status' ? list.filter((n) => n.repo.kind === 'krill') : list).map(
+                  ({ group, repos: nodes }) => {
+                    if (!group) return nodes.map(repoRows)
+                    const groupKey = `g:${host.id}:${group.id}`
+                    const groupOpen = !closed.has(groupKey)
+                    return (
+                      <div
+                        key={groupKey}
+                        role="group"
+                        aria-label={group.name}
+                        data-kind="group"
+                        style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
                       >
-                        <Chevron open={groupOpen} />
-                        <span
+                        <button
+                          className="row"
+                          {...navRow(1, { key: groupKey, open: groupOpen })}
+                          aria-expanded={groupOpen}
+                          title={group.name}
+                          onClick={() => toggle(groupKey)}
                           style={{
-                            ...ellipsis,
-                            fontSize: 'calc(var(--app-size, 13px) - 1px)',
-                            fontWeight: 600,
-                            color: 'var(--text4)',
-                          }}
-                        >
-                          {group.name}
-                        </span>
-                        <span
-                          className="mono"
-                          style={{ marginLeft: 'auto', flex: 'none', fontSize: 11, color: 'var(--muted)' }}
-                        >
-                          {t('space.repos', { count: nodes.length })}
-                        </span>
-                      </button>
-                      {groupOpen && (
-                        <div
-                          style={{
-                            marginLeft: 12,
-                            borderLeft: '1px solid var(--line)',
-                            paddingLeft: 4,
                             display: 'flex',
-                            flexDirection: 'column',
-                            gap: 2,
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: '6px 8px',
+                            textAlign: 'left',
                           }}
                         >
-                          {nodes.map(repoRows)}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+                          <Chevron open={groupOpen} />
+                          <span
+                            style={{
+                              ...ellipsis,
+                              fontSize: 'calc(var(--app-size, 13px) - 1px)',
+                              fontWeight: 600,
+                              color: 'var(--text4)',
+                            }}
+                          >
+                            {group.name}
+                          </span>
+                          <span
+                            className="mono"
+                            style={{ marginLeft: 'auto', flex: 'none', fontSize: 11, color: 'var(--muted)' }}
+                          >
+                            {t('space.repos', { count: nodes.length })}
+                          </span>
+                        </button>
+                        {groupOpen && (
+                          <div
+                            style={{
+                              marginLeft: 12,
+                              borderLeft: '1px solid var(--line)',
+                              paddingLeft: 4,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 2,
+                            }}
+                          >
+                            {nodes.map(repoRows)}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  },
+                )}
               {!searching && open && strays.length > 0 && (
                 <div role="group" aria-label={t('space.strays')}>
                   <div className="lbl" style={{ padding: 8 }}>
@@ -707,28 +688,6 @@ export function SpacesTree({
         })}
       </section>
     </>
-  )
-}
-
-const DOT: Record<AgentStatus, string> = {
-  attention: 'var(--redtext)',
-  working: 'var(--hash)',
-  idle: 'var(--line4)',
-  unknown: 'var(--line4)',
-}
-
-/** 워크트리에서 가장 급한 세션 상태. */
-function StatusDot({ status }: { status: AgentStatus }) {
-  const { t } = useI18n()
-  const label = t(`agent.status.${status}`)
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      data-status={status}
-      style={{ flex: 'none', width: 7, height: 7, borderRadius: '50%', background: DOT[status] }}
-    />
   )
 }
 

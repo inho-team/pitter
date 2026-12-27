@@ -1,4 +1,8 @@
 export const common = {
+  'live.skill': 'Skill {name} updated. Run pitter update on remote devices.',
+  'live.profile': 'Profile {name} updated.',
+  'live.template': 'Template {name} updated.',
+  'live.bot-file': 'Bot file {name} updated.',
   'errors.notFound': 'Page not found',
   'common.home': 'Go home',
   'errors.root': 'Could not display this screen.',
