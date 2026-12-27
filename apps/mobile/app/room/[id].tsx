@@ -6,7 +6,8 @@ import { dmRoom, isDm, threadPlace } from '../../src/state/dms'
 import { findWorktree } from '../../src/state/views'
 import { roomLines } from '../../src/state/rooms'
 import { BesideDm } from '../../src/ui/dm'
-import { JumpButton, Note, Screen } from '../../src/ui/parts'
+import { View } from 'react-native'
+import { Button, JumpButton, Note, Screen } from '../../src/ui/parts'
 import { RoomList } from '../../src/ui/room'
 import { RoomComposer } from '../../src/ui/room-composer'
 
@@ -37,7 +38,7 @@ export default function Room() {
       chat
       title={thread ? t('room.thread') : `#${room.name}`}
       {...(thread ? {} : { onTitle: () => router.push({ pathname: '/room-info/[id]', params: { id } }) })}
-      action={<JumpButton />}
+      action={<RoomActions id={id} />}
       subtitle={
         thread
           ? `#${room.name}`
@@ -68,7 +69,7 @@ function Dm({ bot, thread }: { bot: Member; thread: string | undefined }) {
       title={thread ? t('room.thread') : bot.name}
       subtitle={thread ? [bot.name, where ?? t('dm.noPlace')].join(' · ') : bot.role || t('bot.edit')}
       {...(thread ? {} : { onTitle: () => router.push({ pathname: '/bot/[id]', params: { id: bot.id } }) })}
-      action={<JumpButton />}
+      action={<RoomActions id={id} />}
       footer={<RoomComposer key={`${id}/${thread ?? ''}`} roomId={id} name={bot.name} thread={thread} dm={bot.id} />}
     >
       {!thread && <BesideDm member={bot} />}
@@ -79,5 +80,14 @@ function Dm({ bot, thread }: { bot: Member; thread: string | undefined }) {
         empty={t('dm.empty', { name: bot.name })}
       />
     </Screen>
+  )
+}
+
+function RoomActions({ id }: { id: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Button label={t('tab.tickets')} onPress={() => router.push({ pathname: '/tickets', params: { roomId: id } })} />
+      <JumpButton />
+    </View>
   )
 }

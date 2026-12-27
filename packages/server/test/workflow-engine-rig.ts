@@ -68,6 +68,7 @@ const e = (from: string, to: string, label?: string): WorkflowEdge => ({
 
 function rig(
   opts: {
+    read?: AgentPort['read']
     leases?: Pick<ConstructorParameters<typeof WorkflowEngine>[0], 'store' | 'detached'>
     teams?: Team[]
     members?: Member[]
@@ -94,6 +95,7 @@ function rig(
   const worktree = vi.fn((): string | undefined => 'wt')
   const agents: AgentPort = {
     worktree,
+    ...(opts.read ? { read: opts.read } : {}),
     dispatch: async (m, ref, text, open) => {
       sent.push({ member: m.id, ref, text, ...(open ? { open } : {}) })
       return open ?? { hostId: 'h', worktreeId: ref?.worktreeId ?? 'w', sessionId: `s-${m.id}` }

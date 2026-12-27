@@ -1,3 +1,4 @@
+import { useHomeWorktrees } from '../../src/state/home-worktrees'
 import { RowActions } from '../../src/ui/row-actions'
 import type { ScreenRow } from '../../src/ui/screen-content'
 import { ASSISTANT_ID, memberLabel, memberOf } from '@pitter/protocol'
@@ -53,7 +54,7 @@ function useHome(show: Show) {
     return true
   })
   const channels = roomRows(rooms.data).filter((r) => fits(r.waits > 0, r.working))
-  const worktrees = spacesView(lists)
+  const worktrees = (useHomeWorktrees() ? spacesView(lists) : [])
     .flatMap((h) => h.repos.flatMap((r) => r.worktrees.map((w) => ({ ...w, hostId: h.host.id, host: h.host.name }))))
     .map((w) => ({ ...w, needs: w.sessions.filter((s) => s.status === 'attention').length }))
     .filter((w) =>
@@ -187,6 +188,7 @@ function Tiles({ working, onWorking }: { working: boolean; onWorking(): void }) 
         on={working}
         onPress={onWorking}
       />
+      <Tile icon="bots" title={t('floor.title')} note={t('floor.open')} onPress={() => go('/floor')} />
       <Tile
         icon="ticket"
         title={t('tab.tickets')}

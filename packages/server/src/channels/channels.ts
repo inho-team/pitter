@@ -1,4 +1,4 @@
-import { preferred } from './worktree-resolver.js'
+import { preferences } from './worktree-resolver.js'
 import { WorktreeLease } from '../storage/team-worktrees.js'
 import { Personal } from '../teams/personal.js'
 import { botChat, openBot, withNotice } from './usage.js'
@@ -88,12 +88,16 @@ export class ChannelService {
   snapshot() {
     return this.data
   }
-  act(input: ChannelAction) {
+  act(input: ChannelAction, ticketId?: string) {
     if (input.kind === 'choose') return this.flows.choose(input)
     const next = structuredClone(this.data)
     applyChannelAction(next, input, this.o.members(), this.o.teams())
     if (next.revision === this.data.revision) return
-    if (input.kind === 'post' && input.roomId.startsWith('dm:')) {
+    if (ticketId) {
+      const run = next.runs.at(-1)!
+      run.ticketId = ticketId
+      run.direct = true
+    } else if (input.kind === 'post' && input.roomId.startsWith('dm:')) {
       const command = memoryCommand(input.text)
       if (command) {
         const change = PersonalChange.safeParse(command)
@@ -192,7 +196,7 @@ export class ChannelService {
     return at
   }
   private defaultRef(run: ChannelRun) {
-    if (!run.ref && this.o.homes) run.ref = preferred(this.o, this.data, run) ?? null
+    if (!run.ref && this.o.homes) run.ref = preferences(this.o, this.data, run)[0] ?? null
   }
   private async acquire(run: ChannelRun, home: boolean) {
     if (home || !run.ref) return
@@ -258,8 +262,15 @@ export class ChannelService {
   private async location(run: ChannelRun, m: Member, resume: boolean) {
     const session = resume ? this.data.sessions.find((x) => x.sessionId === run.sessionId) : undefined
     const home = resume ? session?.home : await this.o.homes?.open(m, run.ref ? [run.ref] : [])
+    if (run.ticketId && !home) throw new ChannelError('Connect the bot folder to delegate this ticket.')
     const lease = this.stopped ? undefined : await this.acquire(run, !!home)
     return { session, home, lease }
+  }
+  private finishLease(run: ChannelRun, lease: WorktreeLease | undefined, settled: boolean) {
+    // A missing receipt does not prove that the agent stopped editing.
+    if (lease && !settled && run.state === 'unknown' && run.ref && run.sessionId && this.o.detached)
+      this.o.detached(lease, { ...run.ref, sessionId: run.sessionId })
+    else lease?.release()
   }
   private async work(run: ChannelRun, resume: boolean) {
     const s = this.data
@@ -269,6 +280,7 @@ export class ChannelService {
     const { deps } = this.o
     let lease: WorktreeLease | undefined
     let sent = resume
+    let settled = false
     try {
       const { m, room, profile, effort } = this.participant(run, msg)
       if (canRoute(run, msg, resume) && (await this.flows.route(run, msg, m, effort))) return
@@ -301,7 +313,9 @@ export class ChannelService {
       }
       const at = this.resumedSession(run, ref, session)
       if (!run.phase) {
-        const said = await this.turn(run, at, run.id, marker)
+        const said = await this.turn(run, at, run.id, marker, false, () => {
+          settled = true
+        })
         if (!said) return
         this.publish(run, msg, m, withNotice(session, said.answer, true), said.shortened)
       }
@@ -312,7 +326,7 @@ export class ChannelService {
     } catch (error) {
       this.workFailed(run, sent, error)
     } finally {
-      lease?.release()
+      this.finishLease(run, lease, settled)
       if (!this.stopped) {
         this.save()
         queueMicrotask(() => this.pump())
@@ -357,6 +371,7 @@ export class ChannelService {
     requestId: string,
     marker: string,
     news = false,
+    settled?: () => void,
   ) {
     const { deps } = this.o
     const conn = this.o.hosts.connection(at.hostId)
@@ -368,6 +383,7 @@ export class ChannelService {
         this.show(run, result.blockedOn ? 'waiting' : 'running')
         continue
       }
+      if (result.status === 'done' || result.status === 'refused') settled?.()
       // A report can be merged into one turn with other queued messages.
       if (result.status !== 'done' || (result.shared && !news)) throw new Error()
       if (result.outcome !== 'success') throw new ChannelError('The run was canceled or failed. Check the run history.')

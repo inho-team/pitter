@@ -35,6 +35,10 @@ export const GitHubIssueUrl = z
   .string()
   .max(200)
   .regex(/^https:\/\/github\.com\/[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/issues\/[1-9]\d*$/)
+export const GitHubPullRequestUrl = z
+  .string()
+  .max(200)
+  .regex(/^https:\/\/github\.com\/[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/pull\/[1-9]\d*$/)
 export const TicketInput = z
   .object({ ...Fields, source, issue: GitHubIssueUrl })
   .partial()
@@ -57,6 +61,7 @@ export type TicketComment = z.infer<typeof TicketComment>
 export const TicketComments = z.array(TicketComment).max(100)
 export type Ticket = {
   workspace?: z.infer<typeof Fields.workspace> | undefined
+  thread?: { roomId: string; threadId: string }
   session?: import('./team.js').SessionBinding
   dispatch?: 'waiting' | 'starting' | 'missingSpace' | 'missingMember' | 'blocked' | 'failed'
   runId?: string

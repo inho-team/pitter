@@ -25,6 +25,7 @@ export type AgentPort = {
     text: string,
     open?: SessionBinding,
   ): Promise<SessionBinding>
+  read?(hostId: string, sessionId: string): Promise<import('../../orca/client.js').ReadEntry[]>
   worktree?(hostId: string, sessionId: string): string | undefined
   status(hostId: string, sessionId: string): AgentStatus | undefined
 }
@@ -78,6 +79,8 @@ export type Active =
       memberId: string
       hostId?: string
       sessionId?: string
+      prMarker?: string
+      reading?: boolean
       saw: boolean
       deadline: number
       waiting: boolean

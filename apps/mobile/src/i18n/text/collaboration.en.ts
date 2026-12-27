@@ -11,6 +11,8 @@ export const collaboration = {
   'ticket.edit': 'Edit',
   'ticket.title': 'Title',
   'ticket.comments': 'Comments',
+  'ticket.allRooms': 'All tickets',
+  'ticket.thisRoom': 'This conversation',
   'ticket.body': 'Description',
   'ticket.tag': 'Tag',
   'ticket.link': 'Link text',

@@ -7,6 +7,7 @@ import { connection, data, live, go } from './chat-native'
 import { approvalItem, assistant, hosts, members, sessions, teams, trees } from './fixture'
 import { SETTLE_MS } from '../src/state/press'
 
+vi.mock('../src/state/device-prefs', () => ({ showHomeWorktrees: () => false, saveHomeWorktrees: vi.fn() }))
 vi.mock('../src/ui/icons', () => ({ Icon: Empty }))
 vi.mock('../src/ui/head', () => ({
   HeadSearch: Box,
@@ -87,7 +88,15 @@ test('home deduplicates shared members and places the assistant above the team',
   await click('home.dms')
   expect(rows('서하')).toHaveLength(1)
 })
+test('Home hides worktrees until the device opts in', async () => {
+  await render(<Home />)
+  expect(rows('home.worktrees')).toHaveLength(0)
+  expect(content()).not.toContain('feat/upload')
+  expect(rows('Review room')).toHaveLength(1)
+})
 test('need and work filters change channels, people and worktrees together', async () => {
+  const { setHomeWorktrees } = await import('../src/state/home-worktrees')
+  setHomeWorktrees(true)
   await render(<Home />)
   await filter('filter.all', 'status.need')
   expect(rows('Review room')).toHaveLength(1)
@@ -106,6 +115,8 @@ test('need and work filters change channels, people and worktrees together', asy
   await click('home.all')
   expect(rows('Build room')).toHaveLength(1)
   expect(rows('Review room')).toHaveLength(1)
+  await act(async () => setHomeWorktrees(false))
+  expect(content()).not.toContain('feat/upload')
   await click(rows('Review room')[0])
   expect(go).toHaveBeenCalledWith({ pathname: '/room/[id]', params: { id: 'a' } })
 })

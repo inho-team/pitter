@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Ticket, CliTask } from '@pitter/protocol'
+import type { Ticket, CliTask, ChannelSnapshot } from '@pitter/protocol'
 import { expect, test, vi, onTestFinished } from 'vitest'
 import { startPitterServer } from '../src/index.js'
 import type { OpenAgent } from '../src/orca/client.js'
 import { fakeOrca } from './fake-orca.js'
 
-async function fixture(failed = false) {
+async function fixture(failed = false, uncertain = false) {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-dispatch-'))
   const token = randomUUID()
   const open: OpenAgent[] = []
@@ -26,7 +26,10 @@ async function fixture(failed = false) {
   })
   async function boot() {
     fake = fakeOrca({
-      waitForAgent: async () => ({ status: 'done', outcome: 'success', shared: false }),
+      waitForAgent: async () =>
+        uncertain
+          ? { status: 'unproven', reason: 'receipt_unavailable' }
+          : { status: 'done', outcome: 'success', shared: false },
       readAgent: async () => ({
         kind: 'chat',
         limited: false,
@@ -113,7 +116,25 @@ async function fixture(failed = false) {
     expect(sink()).not.toBe(old)
     sink().onSnapshot(empty ? [] : [agent])
   }
-  return { workspace, team, request, sink, status, expose, ticket, make, start, restart, reconnect, launches, open }
+  return {
+    advance: (ms: number) => {
+      offset += ms
+    },
+    workspace,
+    member,
+    team,
+    request,
+    sink,
+    status,
+    expose,
+    ticket,
+    make,
+    start,
+    restart,
+    reconnect,
+    launches,
+    open,
+  }
 }
 
 type Fixture = Awaited<ReturnType<typeof fixture>>
@@ -238,3 +259,62 @@ test.each(['cli-drop', 'cli-drop-restart', 'cli-done', 'cli-failed', 'cli-done-r
     expect(task.state).toBe(mode.includes('drop') ? 'dropped' : mode === 'cli-failed' ? 'not_done' : 'done')
   },
 )
+
+test.each(['idle', 'restart', 'gone'])('a missing channel receipt keeps the common queue locked: %s', async (mode) => {
+  const f = await fixture(false, true)
+  const { member, workspace, request, sink, status, make, ticket, start, launches } = f
+  const channels = (body?: unknown) => request<ChannelSnapshot>('channels', body)
+  const room = { name: 'Work', leadId: member.id, participants: [{ memberId: member.id, ref: workspace }] }
+  const roomId = (await channels({ kind: 'room', room })).rooms[0]!.id
+  await channels({ kind: 'post', id: randomUUID(), roomId, text: 'Edit files' })
+  const channel = (await channels()).runs[0]!
+  expect(channel.state).toBe('unknown')
+  expect(channel.sessionId).toBeTruthy()
+  if (mode === 'restart') await f.restart()
+  sink().onSnapshot([status('working', channel.sessionId)])
+  await workflow(f)
+  const flow = await ticket(await make('flow'))
+  expect(flow.runId).toBeTruthy()
+  expect(launches).toHaveLength(0)
+  const requestId = randomUUID()
+  const worker = f.expose('krill-' + requestId)
+  const { started } = await request<{ started: { task: CliTask } }>(
+    'tasks',
+    {
+      requestId,
+      title: 'worker',
+      body: 'edit',
+      worktreeId: workspace.worktreeId,
+      agent: 'claude',
+      from: { here: { cwd: '/p/krill', real: '/p/krill' } },
+    },
+    'POST',
+    true,
+  )
+  expect(started.task.state).toBe('waiting')
+  const next = await make()
+  await start(next)
+  expect((await ticket(next)).dispatch).toBe('waiting')
+  if (mode === 'gone') {
+    sink().onSnapshot([])
+    f.advance(29000)
+    sink().onSnapshot([])
+    expect(launches).toHaveLength(0)
+    f.advance(1001)
+    sink().onSnapshot([])
+  } else sink().onStatus(status('idle', channel.sessionId))
+  await vi.waitFor(() => expect(launches).toEqual(['wt-1']))
+  sink().onStatus(status('working'))
+  await request('runs/' + flow.runId + '/cancel', {})
+  const task = async () => (await request<{ task: CliTask }>('tasks/' + started.task.id, undefined, 'GET', true)).task
+  expect((await task()).state).toBe('waiting')
+  sink().onStatus(status('idle'))
+  await vi.waitFor(async () => expect((await task()).state).toBe('working'))
+  sink().onStatus(worker)
+  expect((await ticket(next)).dispatch).toBe('waiting')
+  const idle = status('idle', worker.sessionId)
+  Object.assign(f.open[0]!, idle)
+  sink().onStatus(idle)
+  await vi.waitFor(async () => expect((await ticket(next)).session?.sessionId).toBe('session-2'))
+  expect(launches).toEqual(['wt-1', 'wt-1'])
+})

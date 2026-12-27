@@ -1,3 +1,4 @@
+import { HomeWorktreesCard } from '../src/ui/home-worktrees-card'
 import { haptics } from '../src/ui/haptics'
 import { HapticsCard } from '../src/ui/haptics-card'
 import { MaintenanceCards } from '../src/ui/maintenance'
@@ -80,6 +81,7 @@ export default function Settings() {
           <PrivacyLink />
           <BugReport area="settings" log={log} />
         </View>
+        <HomeWorktreesCard />
         <SkinCard />
         <HapticsCard />
         <AwakeCard />

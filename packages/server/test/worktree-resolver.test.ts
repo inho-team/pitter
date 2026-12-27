@@ -67,5 +67,11 @@ test('an explicit tree is checked before dispatch and ambiguity never creates a 
   expect(await resolveWorktree(inventory, run(), ref, false, vi.fn())).toEqual(ref)
   for (const source of [undefined, { ...ref, worktreeId: 'missing' }])
     await expect(resolveWorktree(inventory, run(), source, false, vi.fn())).rejects.toThrow(/Choose/)
+  const stale = { ...ref, worktreeId: 'missing' }
+  expect(await resolveWorktree(inventory, run(), [stale, ref], false, vi.fn())).toEqual(ref)
+  await expect(resolveWorktree(inventory, run(), [stale, ref], true, vi.fn())).rejects.toThrow(/Choose/)
+  const list = await hosts.worktrees(ref.hostId)
+  vi.spyOn(hosts, 'worktrees').mockResolvedValue({ ...list, truncated: true })
+  await expect(resolveWorktree(inventory, run(), [stale, ref], false, vi.fn())).rejects.toThrow(/Choose/)
   expect(create).not.toHaveBeenCalled()
 })

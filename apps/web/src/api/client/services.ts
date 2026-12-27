@@ -107,7 +107,8 @@ export function services(
     },
     sendToAgent: (h, a) => ctx.call(`${ctx.host(h)}/agent-message`, { method: 'POST', body: JSON.stringify(a) }),
     tickets: {
-      start: (id) => ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}/start`, { method: 'POST' }),
+      start: (id, delegate) =>
+        ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}/start${delegate ? '?delegate=1' : ''}`, { method: 'POST' }),
       delegation: (hostId, sessionId, setting, quiet = false) =>
         ctx.admin(
           '/api/v1/task-board/delegation?' + ctx.q({ hostId, sessionId }),
