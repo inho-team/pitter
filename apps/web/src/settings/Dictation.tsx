@@ -85,6 +85,7 @@ export function Dictation({
       </div>
     )
   if (!setup) return <span role="status">{t('hostPrefs.loading')}</span>
+  const selectedModel = setup.models.find((m) => m.id === setup.modelId)
   const locked = modelBusy || setup.models.some((m) => m.state === 'downloading')
   return (
     <section className="prefs-list quick-editor voice-options">
@@ -95,8 +96,12 @@ export function Dictation({
             <input
               type="checkbox"
               checked={setup.enabled}
-              disabled={!setup.enabled && !setup.models.some((m) => m.id === setup.modelId && m.state === 'ready')}
-              onChange={(e) => void change({ op: 'enabled', enabled: e.target.checked })}
+              disabled={!setup.enabled && selectedModel?.state !== 'ready'}
+              onChange={(e) => {
+                const enabled = e.target.checked
+                if (enabled && selectedModel?.where === 'cloud' && !window.confirm(t('settings.globalCloud'))) return
+                void change({ op: 'enabled', enabled })
+              }}
             />
             {t('settings.voiceEnabled')}
           </label>
