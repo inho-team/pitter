@@ -300,7 +300,7 @@ export const workspace = {
   'menu.startAgent': '에이전트 시작',
   'menu.spaceWhere': '위치: {location}',
   'menu.changeSpace': '변경',
-  'menu.space': '에이전트를 시작할 워크트리',
+  'menu.space': '새 탭을 열 워크트리',
   'menu.pickSpace': '워크트리 고르기',
   'menu.noSpaces': '연결된 기기에 워크트리가 없어요',
   'menu.noWorktree': '먼저 스페이스에서 워크트리를 고르세요',

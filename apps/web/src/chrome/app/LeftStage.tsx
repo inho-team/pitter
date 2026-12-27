@@ -172,7 +172,7 @@ export function LeftStage({ model }: { model: AppModel }) {
                     store.attachTerminal(hostId, terminalId, title)
                   })}
                   onNewTerminal={opening((ref: WorktreeRef) => {
-                    store.selectWorktree(ref)
+                    model.chooseLaunchSpace(ref)
                     void store.openTerminal(ref, worktreeTitle(store, ref))
                   })}
                 />

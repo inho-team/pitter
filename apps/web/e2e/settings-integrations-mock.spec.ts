@@ -41,6 +41,7 @@ test('새 채팅 권한은 에이전트별 적용값과 구버전 공통 권한�
 test('에이전트별 실행 위치를 저장하고 새 탭에서 터미널과 채팅을 구분한다', async ({ page }) => {
   await page.goto('/?mock=1&lang=ko')
   await closeChannelTab(page)
+  await page.locator('[data-kind=worktree] [data-nav]').first().click()
   await page.locator('[data-terminal-id="t1"]').click()
   const settings = page.getByRole('button', { name: '설정', exact: true })
   const dialog = page.getByRole('dialog', { name: '설정' })
