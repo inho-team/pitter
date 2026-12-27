@@ -47,9 +47,9 @@ export function ComposerPrimary({
     <button
       data-composer-action={stops ? 'stop' : 'send'}
       aria-label={label ?? (stops ? t('agent.stop', { agent: p.agentName }) : t('agent.send'))}
-      aria-busy={sending || undefined}
+      aria-busy={sending || p.stopping || undefined}
       title={label ?? (stops ? t('agent.stopTitle') : sendTitle)}
-      disabled={stops ? !!p.terminalDraft && p.busy : !ready && preview !== 'head'}
+      disabled={stops ? p.stopping || (!!p.terminalDraft && p.busy) : !ready && preview !== 'head'}
       onMouseDown={(e) => {
         e.preventDefault()
         const button = e.currentTarget
@@ -65,17 +65,23 @@ export function ComposerPrimary({
       }}
       style={{ width: size, height: size, marginLeft: p.compact ? 4 : 10 }}
     >
-      {preview === 'queue' ? (
-        <ListEnd size={16} />
-      ) : preview ? (
-        <CornerDownRight size={16} />
-      ) : stops ? (
-        <Square size={14} fill="currentColor" />
-      ) : sending ? (
-        <Loader2 size={16} />
-      ) : (
-        <ArrowUp size={16} />
-      )}
+      {primaryIcon(stops, p.stopping, preview, sending)}
     </button>
+  )
+}
+
+function primaryIcon(stops: boolean, waiting: boolean | undefined, preview: SendControls['preview'], sending: boolean) {
+  return stops && waiting ? (
+    <Loader2 size={16} />
+  ) : preview === 'queue' ? (
+    <ListEnd size={16} />
+  ) : preview ? (
+    <CornerDownRight size={16} />
+  ) : stops ? (
+    <Square size={14} fill="currentColor" />
+  ) : sending ? (
+    <Loader2 size={16} />
+  ) : (
+    <ArrowUp size={16} />
   )
 }

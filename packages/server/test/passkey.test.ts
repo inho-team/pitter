@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import { UNLOCK_HEADER, type PasskeyOptions, type Unlocked, type UnlockStatus } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { AdminLock } from '../src/remote/admin-lock.js'
@@ -91,7 +92,7 @@ async function setup() {
   const phone = async () => {
     const { cookie } = await pair(t, ext)
     const call = async <T>(path: string, body?: unknown, headers: Record<string, string> = {}) => {
-      const r = await fetch(`${ext}/api/v1/unlock${path}`, {
+      const r = await phoneFetch(`${ext}/api/v1/unlock${path}`, {
         ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
         headers: { cookie, 'content-type': 'application/json', origin: url!, ...headers },
       })
@@ -186,7 +187,7 @@ test('a status request where the browser sends no origin gets the address from H
   const { cookie } = await pair(t, ext)
   const a = authenticator()
   const post = (path: string, body: unknown, headers = {}) =>
-    fetch(`${ext}/api/v1/unlock${path}`, {
+    phoneFetch(`${ext}/api/v1/unlock${path}`, {
       method: 'POST',
       headers: { cookie, origin: ext, 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
@@ -199,7 +200,7 @@ test('a status request where the browser sends no origin gets the address from H
     h,
   )
   const status = async (base: string) =>
-    ((await (await fetch(`${base}/api/v1/unlock`, { headers: { cookie } })).json()) as UnlockStatus).passkey
+    ((await (await phoneFetch(`${base}/api/v1/unlock`, { headers: { cookie } })).json()) as UnlockStatus).passkey
   expect(await status(ext)).toBe(true)
   expect(await status(`http://127.0.0.1:${port}`)).toBe(false)
 })

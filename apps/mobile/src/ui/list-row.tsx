@@ -1,6 +1,7 @@
+import { RowPress } from './press'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { Icon, type IconName } from './icons'
 import { EDGE } from './parts'
 import { Text, useColors, useLargeText } from './theme'
@@ -10,7 +11,7 @@ import { SIZES } from './tokens'
 export const Divider = () => (
   <View
     style={{
-      height: 1,
+      height: StyleSheet.hairlineWidth,
       marginHorizontal: -EDGE,
       marginVertical: SIZES['space.2'],
       backgroundColor: useColors().lineSubtle,
@@ -18,26 +19,7 @@ export const Divider = () => (
   />
 )
 
-/** Count of items that need an answer. The row label reads out its meaning. */
-export function CountBadge({ count }: { count: number }) {
-  const colors = useColors()
-  return (
-    <View
-      style={{
-        minWidth: 26,
-        paddingHorizontal: SIZES['space.2'],
-        paddingVertical: 1,
-        borderRadius: 999,
-        backgroundColor: colors.badgeFill,
-      }}
-    >
-      <Text kind="badge" color="badgeOn" center maxFontSizeMultiplier={1.5}>
-        {count > 99 ? '99+' : count}
-      </Text>
-    </View>
-  )
-}
-
+export { CountBadge } from './count-badge'
 /** Collapsible group. */
 export function Group({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(true)
@@ -103,13 +85,14 @@ export function ListRow({
   const colors = useColors()
   const large = useLargeText()
   return (
-    <Pressable
+    <RowPress
+      fill={colors.control}
       accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={say ?? label}
       accessibilityState={{ selected: on }}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         minHeight: SIZES['size.touch'],
         marginHorizontal: -EDGE,
         paddingHorizontal: EDGE,
@@ -117,8 +100,7 @@ export function ListRow({
         flexDirection: 'row',
         alignItems: 'center',
         gap: SIZES['space.3'],
-        backgroundColor: pressed || on ? colors.control : undefined,
-      })}
+      }}
     >
       <View style={{ width: 34, alignItems: 'center' }}>
         {icon ? <Icon name={icon} size={21} color={strong ? colors.strong : colors.muted} /> : lead}
@@ -146,6 +128,6 @@ export function ListRow({
         )}
       </View>
       {tail}
-    </Pressable>
+    </RowPress>
   )
 }

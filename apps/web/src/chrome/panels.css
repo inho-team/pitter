@@ -313,3 +313,41 @@
 .prompt-cache-timer[data-cache-state='expired'] {
   color: var(--redtext);
 }
+.past-sessions {
+  padding: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.past-sessions > div {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+.past-sessions :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  padding: 6px;
+}
+.past-sessions article {
+  border-bottom: 1px solid var(--line2);
+  padding: 6px 0;
+}
+.past-sessions button {
+  padding: 6px;
+  color: var(--text3);
+}
+.past-sessions article > button:first-child {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  width: 100%;
+}
+.past-sessions button:enabled:hover,
+.past-sessions button:enabled span {
+  color: var(--accent);
+}
+.past-sessions small {
+  color: var(--muted);
+}

@@ -3,7 +3,19 @@ import { fileURLToPath } from 'node:url'
 import { contrastOf, DEFAULT_SKIN, SKIN_NAMES, SKINS } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { ago, asking, translator } from '../src/i18n/text'
-import { COLOR_NAMES, SIZES, SKIN_PALETTES, TYPE, type Palette } from '../src/ui/tokens'
+import {
+  PRESS,
+  BADGE,
+  ELEVATION,
+  MOTION,
+  HAPTICS,
+  concentricRadius,
+  COLOR_NAMES,
+  SIZES,
+  SKIN_PALETTES,
+  TYPE,
+  type Palette,
+} from '../src/ui/tokens'
 
 const doc = readFileSync(fileURLToPath(import.meta.resolve('../../../DESIGN.md')), 'utf8')
 const token = (name: string) =>
@@ -92,4 +104,52 @@ test('names who is waiting in one sentence with the right Korean particle', () =
   // No particle after a name that does not end in Hangul.
   expect(asking(ko, ['Claude', 'Fix upload'])).toBe('Claude, Fix upload 답을 기다려요')
   expect(asking(translator('en'), ['Theo', 'Min'])).toBe('Theo and Min need your answer')
+})
+
+test('모든 반경, 그림자, 햅틱과 모션이 문서와 양방향으로 일치한다', () => {
+  const values = Object.fromEntries([
+    ...Object.entries(SIZES)
+      .filter(([key]) => key.startsWith('radius.'))
+      .map(([key, n]) => [key, n + 'px']),
+    ...Object.entries(ELEVATION).map(([key, v]) => ['elevation.' + key, v]),
+    ...Object.entries(HAPTICS).map(([key, v]) => ['haptic.' + key, v]),
+    ...Object.entries(MOTION).map(([key, v]) => [
+      'motion.' + key,
+      typeof v === 'number' ? v + 'ms' : JSON.stringify(v),
+    ]),
+  ])
+  const names = [...doc.matchAll(/^- \*\*((?:radius|elevation|motion|haptic)\.[^*]+)\*\*:/gm)]
+  expect(values).toEqual(Object.fromEntries(names.map(([, name]) => [name, token(name!)])))
+})
+test('press, badges, code and nested corners', () => {
+  expect(PRESS).toEqual({
+    button: { opacity: 0.7 },
+    surface: { scale: 0.97, inMs: 100, outMs: 160 },
+    row: { releaseMs: 150 },
+  })
+  expect(BADGE).toEqual({ size: 20, ring: 2, from: 0.9, enterMs: 150 })
+  for (const role of [TYPE.caption, TYPE.meta, TYPE.badge]) expect(role.fontVariant).toEqual(['tabular-nums'])
+  expect(TYPE.code).toEqual({ fontSize: 13, lineHeight: 20, fontWeight: '400' })
+  expect([concentricRadius(16, 4), concentricRadius(12, 16)]).toEqual([12, 0])
+})
+
+test('모든 스킨과 테마에서 상태 글자, 배지와 헤더의 대비가 4.5:1 이상이다', () => {
+  for (const skin of SKINS)
+    for (const theme of THEMES) {
+      const colors = SKIN_PALETTES[skin][theme]
+      const check = (inks: (keyof Palette)[], grounds: (keyof Palette)[]) => {
+        for (const ink of inks)
+          for (const ground of grounds)
+            expect(
+              contrastOf(colors[ink], colors[ground]),
+              `${skin} ${theme} ${ink} on ${ground}`,
+            ).toBeGreaterThanOrEqual(4.5)
+      }
+      check(
+        ['strong', 'body', 'muted', 'accentText', 'need', 'work', 'done', 'idle'],
+        ['deep', 'canvas', 'raised', 'card', 'control', 'needBg', 'needSoft'],
+      )
+      check(['badgeOn'], ['badgeFill', 'badgeWork', 'badgeDone'])
+      check(['headOn', 'headMuted'], ['headBar', 'headField'])
+    }
 })

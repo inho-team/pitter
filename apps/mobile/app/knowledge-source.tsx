@@ -1,7 +1,8 @@
+import { openLink } from '../src/ui/open-link'
 import type { KnowledgeSource } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { Linking, View } from 'react-native'
+import { View } from 'react-native'
 import { useConnection } from '../src/connection/provider'
 import { lang, t } from '../src/i18n'
 import { downloadName, findSource, statusText } from '../src/state/knowledge'
@@ -103,7 +104,7 @@ function Info({ source: s, old, topicAi }: { source: KnowledgeSource; old: boole
                 <Text kind="location" color="muted" selectable>
                   {s.url}
                 </Text>
-                <Button label={t('knowledge.source.url')} onPress={() => void Linking.openURL(s.url!)} />
+                <Button label={t('knowledge.source.url')} onPress={() => void openLink(s.url!)} />
               </>
             )}
             {!!s.original && (

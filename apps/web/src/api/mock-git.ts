@@ -71,26 +71,7 @@ export function createMockGit(legacy = false, spacedPath = false): Pick<PitterCl
     ...(operation === 'unknown' ? {} : { run: 'mock-run' }),
     changes,
   })
-  const tree: Record<string, FileEntry[]> = {
-    '': [
-      { name: 'crates', dir: true, link: false },
-      { name: 'docs', dir: true, link: false },
-      { name: 'Cargo.toml', dir: false, link: false },
-      { name: 'target', dir: true, link: false },
-      { name: '.env', dir: false, link: false },
-    ],
-    crates: ['pitter-core', 'pitter-daemon', 'pitter-ide'].map((name) => ({ name, dir: true, link: false })),
-    docs: [
-      { name: 'release', dir: true, link: false },
-      { name: 'install', dir: true, link: false },
-    ],
-    target: [{ name: 'debug.log', dir: false, link: false }],
-    'docs/release': [{ name: '0.3.1.md', dir: false, link: false }],
-    'docs/install': [
-      { name: 'mac-mini.md', dir: false, link: false },
-      ...(spacedPath ? [{ name: 'mac mini.md', dir: false, link: false }] : []),
-    ],
-  }
+  const tree = sampleTree(spacedPath)
   const disk: Record<string, string> = {}
   const textOf = (path: string) =>
     disk[path] ?? (path.endsWith('.toml') ? '[workspace]\nmembers = ["crates/*"]\n' : `# ${path}\n`)
@@ -285,6 +266,29 @@ export function createMockGit(legacy = false, spacedPath = false): Pick<PitterCl
         return { files, total, truncated: a.query === 'docs' }
       },
     },
+  }
+}
+
+function sampleTree(spacedPath: boolean): Record<string, FileEntry[]> {
+  return {
+    '': [
+      { name: 'crates', dir: true, link: false },
+      { name: 'docs', dir: true, link: false },
+      { name: 'Cargo.toml', dir: false, link: false },
+      { name: 'target', dir: true, link: false },
+      { name: '.env', dir: false, link: false },
+    ],
+    crates: ['pitter-core', 'pitter-daemon', 'pitter-ide'].map((name) => ({ name, dir: true, link: false })),
+    docs: [
+      { name: 'release', dir: true, link: false },
+      { name: 'install', dir: true, link: false },
+    ],
+    target: [{ name: 'debug.log', dir: false, link: false }],
+    'docs/release': [{ name: '0.3.1.md', dir: false, link: false }],
+    'docs/install': [
+      { name: 'mac-mini.md', dir: false, link: false },
+      ...(spacedPath ? [{ name: 'mac mini.md', dir: false, link: false }] : []),
+    ],
   }
 }
 

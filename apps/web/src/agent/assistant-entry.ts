@@ -1,3 +1,4 @@
+import { ApiFailure } from '../api/api-failure.js'
 import { memoryCommand } from '@pitter/protocol'
 import type { PitterStore } from '../api/store.js'
 import type { Translate } from '../i18n/index.js'
@@ -21,7 +22,7 @@ export async function handleMemory(
     store.notify(t(command.op === 'remember' ? 'assistant.saved' : 'assistant.forgot'), 'info')
     return true
   } catch (e) {
-    store.notify(e)
+    store.notify(e instanceof ApiFailure && e.error.code === 'limit_reached' ? t('assistant.full') : e)
     return false
   }
 }

@@ -8,7 +8,7 @@ import {
   startFields,
   retryLinks,
   admit,
-  limit,
+  readmit,
   picksAgain,
   sequence,
   checkExternalAnswer,
@@ -229,11 +229,12 @@ export class CliTasks {
     const owner = { hostId: caller.hostId, sessionId: from.sessionId ?? null, chat: from.chat === true }
     checkRetry(this.tasks, old)
     // The earlier task ends soon, so do not count it.
-    admit(this.tasks, owner, from.sessionId ?? q.from.me, !!old.parent, oldId)
+    const nesting = readmit(this.tasks, old, owner, from.sessionId ?? q.from.me, oldId)
     const at = Date.now()
     const t: SavedTask = {
       id,
       ...retryLinks(old),
+      ...nesting,
       title: old.title,
       agent,
       ...(model ? { model } : {}),
@@ -282,11 +283,7 @@ export class CliTasks {
       const t = this.get(id)
       checkExternalAnswer(caller, t, () => this.watch.view(t))
       if (!again) {
-        if (isOver(t.state))
-          limit(
-            t.owner,
-            this.tasks.all().filter((x) => !isOver(x.state)),
-          )
+        if (isOver(t.state)) readmit(this.tasks, t, t.owner, t.owner.sessionId ?? undefined)
         // A follow-up means the previous news is already known.
         const news = t.news?.how === 'held' ? { ...t.news, how: 'taken' as const } : t.news
         // If the user reopened a chat that was closed, clear the closed record.

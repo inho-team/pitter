@@ -75,6 +75,7 @@ function pruneFolders(
     }
   }
   if (remaining.size !== open.size) setOpen(remaining)
+  return remaining
 }
 
 function useDirectories(p: FilesProps & { worktree: WorktreeRef }, viewport: RefObject<HTMLDivElement | null>) {
@@ -110,23 +111,28 @@ function useDirectories(p: FilesProps & { worktree: WorktreeRef }, viewport: Ref
       )
       busy = false
       if (!live) return
+      const report = (failure?: PromiseRejectedResult) => {
+        const message = failure && String(failure.reason)
+        if (failure && lastError.current !== message) notify(failure.reason)
+        lastError.current = message
+      }
+      const old = snapshot.current
       const root = results[0]!
       if (root.status === 'rejected') {
-        if (!snapshot.current['']) setFailed(true)
-        const message = String(root.reason)
-        if (lastError.current !== message) notify(root.reason)
-        lastError.current = message
+        if (!old['']) setFailed(true)
+        report(root)
         return
       }
-      lastError.current = undefined
       const next: Record<string, FileEntry[]> = {}
       results.forEach((r, i) => {
-        if (r.status === 'fulfilled') next[paths[i]!] = sortEntries(r.value)
+        const path = paths[i]!
+        if (r.status === 'fulfilled') next[path] = sortEntries(r.value)
+        else if (old[path]) next[path] = old[path]
       })
-      const old = snapshot.current
       for (const path of openRef.current) if (!folders.has(path) && old[path]) next[path] = old[path]
+      const remaining = pruneFolders(next, openRef.current, setOpen)
+      report(results.find((r, i): r is PromiseRejectedResult => r.status === 'rejected' && remaining.has(paths[i]!)))
       if (poll && JSON.stringify(old) === JSON.stringify(next)) return
-      pruneFolders(next, openRef.current, setOpen)
       setFailed(false)
       setDirs(next)
       setLoaded(true)

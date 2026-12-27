@@ -1,0 +1,191 @@
+import { RoomText } from './RoomText.js'
+import { isPending, messagePlace, messageSession } from '@pitter/protocol'
+import type { ChannelMessage, ChannelRef, ChannelRun } from '@pitter/protocol'
+import { useI18n, serverText } from '../i18n/index.js'
+import { Avatar } from './AgentsPanel.js'
+import { workspaceKey } from './panel-routing.js'
+import { TerminalIcon } from '../theme/icons.js'
+import type { RoomViewModel, Props, Space } from './use-room-view.js'
+
+/** Current state of a bot and the workers it started. */
+function runState(t: ReturnType<typeof useI18n>['t'], r: ChannelRun) {
+  return r.phase && isPending(r)
+    ? t(r.state === 'waiting' ? 'room.workerAsks' : `room.phase.${r.phase}`)
+    : t(`room.${r.state}`)
+}
+function Workers({ run, spaces, open }: { run: ChannelRun; spaces: Space[]; open: Props['openSession'] }) {
+  const { t } = useI18n()
+  return run.workers?.map((w) => {
+    const { hostId, worktreeId, sessionId } = w
+    const text = [t('room.worker'), w.title, t(w.asks ? 'room.workerAsks' : `room.task.${w.state}`)].join(' · ')
+    // There is no chat to open while the worktree is being created.
+    if (!worktreeId) return <span key={w.id}>{text}</span>
+    return (
+      <button
+        key={w.id}
+        className="room-link"
+        title={labelFor(spaces, { hostId, worktreeId })}
+        onClick={() => open({ hostId, worktreeId, sessionId })}
+      >
+        <TerminalIcon size={13} />
+        {text}
+      </button>
+    )
+  })
+}
+export const labelFor = (spaces: Space[], ref: ChannelRef) =>
+  spaces.find((x) => workspaceKey(x) === workspaceKey(ref))?.label ??
+  // 목록에 없는 워크트리는 긴 id 대신 폴더 이름만 보인다.
+  (ref.worktreeId.split(/[\\/]/).findLast(Boolean) || ref.worktreeId)
+function runDetails(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
+  const { p, members, spaces, t, bindings, targets, setTargets, target, chooseFlow } = model
+  const s = bindings.find((b) => b.sessionId === x.sessionId)
+  const selectedTree = x.recheck
+    ? spaces.find((o) => workspaceKey(o) === workspaceKey(x.ref ?? undefined))
+    : target(x.id)
+  return (
+    <div className="room-run" key={x.id} data-state={x.state}>
+      {x.flow ? (
+        <button
+          className="room-link"
+          disabled={!p.workflows.some((w) => w.id === x.flow?.id)}
+          onClick={() => p.openProcess(x.flow!.id, x.flow!.runId)}
+        >
+          {x.flow.name} #{x.flow.number} · {t(`room.${x.state}`)} {serverText(x.flow.step)}
+        </button>
+      ) : x.routing ? (
+        t('room.route')
+      ) : x.choices ? (
+        t('room.pickFlow')
+      ) : (
+        <>
+          {members.find((m) => m.id === x.memberId)?.name} · {runState(t, x)}
+        </>
+      )}{' '}
+      {serverText(x.reason)}
+      {recheckButton(model, msg, x)}
+      {x.choices && (
+        <div className="room-choices">
+          {x.recheck && <span>{selectedTree?.label ?? t('wf.reconnectTree')}</span>}
+          {!x.recheck &&
+            x.choices.some((w) => w.work) &&
+            (spaces.length ? (
+              <label>
+                {t('wf.allStepsTree')}{' '}
+                <select
+                  value={targets[x.id] ?? ''}
+                  onChange={(e) => setTargets({ ...targets, [x.id]: e.target.value })}
+                >
+                  <option value="">{t('wf.chooseTree')}</option>
+                  {spaces.map((s) => (
+                    <option key={workspaceKey(s)} value={workspaceKey(s)}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <span>{t('wf.linkWork')}</span>
+            ))}
+          {x.choices.map((w) => (
+            <button
+              key={w.id}
+              disabled={w.work && !selectedTree}
+              onClick={() => void chooseFlow(x.id, w.id, w.work ? selectedTree : undefined)}
+            >
+              {x.recheck ? serverText(w.name) : w.name}
+              {w.approval ? ' · ' + t('room.approval') : ''}
+            </button>
+          ))}
+          <button onClick={() => void chooseFlow(x.id, null)}>
+            {x.recheck ? t('wf.cancelChoice') : t('room.direct')}
+          </button>
+        </div>
+      )}
+      {s && (
+        <button className="room-link" onClick={() => p.openSession(s)}>
+          {t('room.details')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function recheckButton(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
+  const { p, r, thread, t, input } = model
+  return (
+    <>
+      {thread &&
+        msg.id === thread &&
+        x.flow &&
+        x.ref &&
+        ['done', 'failed'].includes(x.state) &&
+        p.workflows.some(
+          (w) =>
+            w.id === x.flow?.id &&
+            w.on &&
+            w.nodes.some(
+              (n) =>
+                Array.isArray(n.config.reviewTargets) &&
+                n.config.reviewTargets.length &&
+                !w.edges.some((e) => e.from === n.id),
+            ),
+        ) && (
+          <button
+            className="room-link"
+            onClick={() => {
+              r.write('/recheck ' + r.draft.replace(/^\/(?:recheck|재검수)\s*/, ''))
+              input.current?.focus()
+            }}
+          >
+            {t('wf.recheck')}
+          </button>
+        )}
+    </>
+  )
+}
+
+export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
+  const { p, r, members, spaces, data, t, lang, participants, log, byRun, jobs } = model
+  const author = participants.find((m) => m.id === msg.author)
+  const run = msg.runId ? byRun.get(msg.runId) : undefined
+  const session = messageSession(data, msg)
+  const runs = jobs.get(msg.id) ?? []
+  return (
+    <article key={msg.id} className="room-line">
+      {author ? (
+        <button className="room-face" onClick={() => r.edit({ person: author.id })} aria-label={author.name}>
+          <Avatar m={author} size={36} font={16} />
+        </button>
+      ) : (
+        <span className="ch-face">{(msg.name || t('channel.me'))[0]}</span>
+      )}
+      <div>
+        <b>{msg.name || t('channel.me')}</b>{' '}
+        <time dateTime={new Date(msg.at).toISOString()} title={new Date(msg.at).toLocaleString(lang)}>
+          {new Date(msg.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}
+        </time>
+        <RoomText message={msg} session={session} place={messagePlace(data, msg)} reader={p.reader} scroller={log} />
+        {!!msg.unassigned?.length && (
+          <small>
+            {t('room.recorded', {
+              names: msg.unassigned.map((id) => members.find((m) => m.id === id)?.name).join(', '),
+            })}
+          </small>
+        )}
+        {session && (
+          <button className="room-link" onClick={() => p.openSession(session)}>
+            <TerminalIcon size={13} />
+            {t('room.details')} · {session.home ? t('room.home') : labelFor(spaces, session)}
+          </button>
+        )}
+        {run?.workers && data.messages.findLast((x) => x.runId === run.id) === msg && (
+          <div className="room-run">
+            <Workers run={run} spaces={spaces} open={p.openSession} />
+          </div>
+        )}
+        {runs.map((x) => runDetails(model, msg, x))}
+      </div>
+    </article>
+  )
+}

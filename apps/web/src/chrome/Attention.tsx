@@ -18,7 +18,7 @@ export function Unread({ s }: { s: AgentSummary | undefined }) {
 }
 
 export function muteItems(store: PitterStore, t: Translate, hostId: string, scope: 'worktree' | 'session', id: string) {
-  return (['always', 'hour', 'off'] as const).map((duration) => ({
+  return (['always', 'hour', 'today', 'week', 'off'] as const).map((duration) => ({
     label: t(`agent.mute.${scope}.${duration}`),
     run: () => store.client.send({ v: 1, type: 'attention.mute', hostId, scope, id, duration }),
   }))

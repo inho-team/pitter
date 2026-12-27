@@ -1,4 +1,5 @@
-import type { CliDevice as Device, CliInstall, HostSummary } from '@pitter/protocol'
+import { errorMessage } from '../api/api-failure.js'
+import { formatDateTime, type CliDevice as Device, type CliInstall, type HostSummary } from '@pitter/protocol'
 import { useCallback, useEffect, useState } from 'react'
 import { isDeclined, isLocked } from '../admin/unlock.js'
 import { ApiFailure, type PitterClient } from '../api/client.js'
@@ -26,7 +27,7 @@ const row = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 } 
 
 /** A device row in settings: installs the pitter command on that device, changes its allowed scope, and revokes it. */
 export function CliDevice({ host, api }: { host: HostSummary; api: PitterClient['cliDevices'] }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [device, setDevice] = useState<Device>()
   /** The install command being shown. since is the registration time then; a different one means a new registration. */
   const [shown, setShown] = useState<CliInstall & { since: number | undefined }>()
@@ -44,8 +45,7 @@ export function CliDevice({ host, api }: { host: HostSummary; api: PitterClient[
   )
 
   useEffect(() => {
-    if (!host.isLocal)
-      find().then(setDevice, (e: unknown) => !isDeclined(e) && setError(e instanceof Error ? e.message : String(e)))
+    if (!host.isLocal) find().then(setDevice, (e: unknown) => !isDeclined(e) && setError(errorMessage(e)))
   }, [host.isLocal, find])
 
   useEffect(() => {
@@ -89,7 +89,7 @@ export function CliDevice({ host, api }: { host: HostSummary; api: PitterClient[
       setAsk(undefined)
     } catch (e) {
       const key = e instanceof ApiFailure ? REASONS[e.error.code as keyof typeof REASONS] : undefined
-      if (!isDeclined(e)) setError(key ? t(key) : e instanceof Error ? e.message : String(e))
+      if (!isDeclined(e)) setError(key ? t(key) : errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -123,7 +123,7 @@ export function CliDevice({ host, api }: { host: HostSummary; api: PitterClient[
       await navigator.clipboard.writeText(text)
       setCopied(text)
     })
-  const date = (ms: number) => new Date(ms).toLocaleString()
+  const date = (ms: number) => formatDateTime(ms, lang)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

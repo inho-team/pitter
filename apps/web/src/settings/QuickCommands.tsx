@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import { QuickChange, type QuickCommand, type QuickLibrary, type ProjectPreferences } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
@@ -26,7 +27,7 @@ export function QuickCommands({ id, client }: { id: string; client: Client }) {
           setProjects(rows)
         }
       },
-      (e) => live && fail(String(e)),
+      (e) => live && fail(errorMessage(e)),
     )
     return () => {
       live = false
@@ -51,7 +52,7 @@ export function QuickCommands({ id, client }: { id: string; client: Client }) {
       search('')
       scope('*')
     } catch (e) {
-      fail(String(e))
+      fail(errorMessage(e))
     } finally {
       setBusy(false)
     }

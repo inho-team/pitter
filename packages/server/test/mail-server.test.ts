@@ -1,3 +1,4 @@
+import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { fileURLToPath } from 'node:url'
 import type { MailAccount, MailPage } from '@pitter/protocol'
 import { expect, onTestFinished, test, vi } from 'vitest'
@@ -17,7 +18,7 @@ test('the desktop window reads mail and hears of changes, a paired phone gets ne
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
   const { cookie } = await pair(t, ext)
-  const phone = await connect(`ws://127.0.0.1:${port}/api/v1/ws`, { origin: ext, cookie })
+  const phone = await connect(await ticketUrl(`ws://127.0.0.1:${port}/api/v1/ws`, { cookie }), { origin: ext, cookie })
   if (!('ws' in phone)) throw new Error('The phone could not connect.')
   const heard: string[] = []
   phone.ws.on('message', (raw) => heard.push(String(raw)))
@@ -38,11 +39,18 @@ test('the desktop window reads mail and hears of changes, a paired phone gets ne
     expect(page.rows).toMatchObject([{ subject: 'Hello', accountId: id }])
   })
   await vi.waitFor(() => expect(window.ofType('mail.changed').length).toBeGreaterThan(0))
-  expect((await fetch(`${t.server.url}/api/v1/mail/accounts`)).status).toBe(401)
+  expect((await phoneFetch(`${t.server.url}/api/v1/mail/accounts`)).status).toBe(401)
 
   const asPhone = (path: string, init: RequestInit = {}) =>
-    fetch(`${ext}/api/v1${path}`, { ...init, headers: { cookie, origin: ext, 'content-type': 'application/json' } })
+    phoneFetch(`${ext}/api/v1${path}`, {
+      ...init,
+      headers: { cookie, origin: ext, 'content-type': 'application/json' },
+    })
   expect((await asPhone('/hosts')).status).toBe(200)
+  expect((await asPhone('/schedule')).status).toBe(200)
+  expect((await asPhone('/calendar/status')).status).toBe(200)
+  expect((await asPhone('/mail/briefing')).status).toBe(404)
+  expect((await asPhone('/mail/accounts/' + id + '/summary', { method: 'POST' })).status).toBe(404)
   expect((await asPhone('/mail/accounts')).status).toBe(404)
   expect((await asPhone('/mail/messages')).status).toBe(404)
   expect((await asPhone('/mail/search?q=Hello')).status).toBe(404)

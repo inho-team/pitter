@@ -1,3 +1,4 @@
+import { setup, ses } from './alert-fixture.js'
 import {
   appAlertText,
   alertText,
@@ -6,38 +7,11 @@ import {
   type Alert,
   type BrowserSpaceView,
   type ComputerAsk,
-  type PitterSettings,
   type Workflow,
   type WorkflowRun,
 } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { Alerter } from '../src/remote/alerts.js'
-
-function setup(settings: Partial<PitterSettings> = {}) {
-  const sent: Alert[] = []
-  const desktop: { title: string; body: string; tag: string }[] = []
-  let now = new Date(2026, 11, 19, 12, 0).getTime()
-  const a = new Alerter({
-    settings: () => ({ ...DEFAULT_SETTINGS, ...settings }),
-    push: { send: async (x: Alert) => void sent.push(x) },
-    desktop: (t) => desktop.push(t),
-    lang: () => 'en',
-    now: () => now,
-    sessionName: (s) => (s.sessionId === 's1' ? 'Seoha' : s.title),
-    botName: (s) => (s.sessionId === 's1' ? 'Seoha' : undefined),
-  })
-  return { a, sent, desktop, advance: (ms: number) => (now += ms) }
-}
-
-const ses = (sessionId: string, status: AgentSummary['status']): AgentSummary => ({
-  hostId: 'h1',
-  sessionId,
-  worktreeId: 'w',
-  agent: 'claude',
-  status,
-  title: `T-${sessionId}`,
-  updatedAt: 1,
-})
 
 test('the first list is a baseline, so sessions already waiting do not cause a flood of alerts', () => {
   const t = setup()
@@ -56,10 +30,20 @@ test('attention gives Needs you, and working to idle gives Work done', () => {
       bot: 'Seoha',
       session: { hostId: 'h1', sessionId: 's1' },
       tag: 'session-h1-s1',
+      worktreeId: 'w',
+      context: { agent: 'claude', title: 'T-s1' },
     },
-    { kind: 'workDone', name: 'T-s2', session: { hostId: 'h1', sessionId: 's2' }, tag: 'session-h1-s2' },
+    {
+      kind: 'workDone',
+      worktreeId: 'w',
+      context: { agent: 'claude', title: 'T-s2', summary: 'T-s2' },
+      name: 'T-s2',
+      session: { hostId: 'h1', sessionId: 's2' },
+      tag: 'session-h1-s2',
+    },
   ])
-  expect(t.desktop.map((d) => d.title)).toEqual(['Seoha needs you', 'T-s2 finished'])
+  expect(t.desktop[0]).toMatchObject({ sessionAlert: true, target: { session: { hostId: 'h1', sessionId: 's1' } } })
+  expect(t.desktop.map((d) => d.title)).toEqual(['[T-s1] ❓ Needs answer', '[T-s2] Done'])
 })
 
 test('does not alert again when a session drops out of the list for a moment and comes back', () => {
@@ -276,22 +260,6 @@ test('when the status subscription recovers, compares with the last state seen',
   expect(t.sent.map((a) => a.kind)).toEqual(['workDone'])
 })
 
-test('the terminal bell alerts only when turned on, and once per 5 seconds even if several screens report it', async () => {
-  const off = setup()
-  const find = async () => ({ worktree: 'feat/x', title: 'zsh' })
-  await off.a.onBell('h1-t', find)
-  expect(off.sent).toEqual([])
-  const t = setup({ notify: { ...DEFAULT_SETTINGS.notify, bell: true } })
-  await Promise.all([t.a.onBell('h1-t', find), t.a.onBell('h1-t', find)])
-  expect(t.sent).toEqual([{ kind: 'bell', name: 'feat/x', detail: 'zsh', tag: 'bell-h1-t' }])
-  t.advance(4000)
-  await t.a.onBell('h1-t', find)
-  expect(t.sent).toHaveLength(1)
-  t.advance(1000)
-  await t.a.onBell('h1-t', async () => Promise.reject(new Error('disconnected')))
-  expect(t.sent[1]).toEqual({ kind: 'bell', tag: 'bell-h1-t' })
-})
-
 test('drops removed hosts and keeps only recent missing sessions without losing live baselines', () => {
   const { a, sent } = setup()
   a.onAgents(
@@ -312,7 +280,8 @@ test('assistant alerts use the mock push and desktop paths without leaking event
   expect(sent).toHaveLength(1)
   expect(desktop[0]?.body).toContain('09:30')
   expect(alertText('ko', sent[0]!).body).toContain('일정')
-  expect(appAlertText('en', sent[0]!).body).not.toContain('09:30')
+  expect(appAlertText('en', sent[0]!).body).toContain('09:30')
+  expect(appAlertText('en', sent[0]!, 'minimal').body).not.toContain('09:30')
 })
 
 test('muted sessions and worktrees keep unread events without notifying any channel', () => {
@@ -472,6 +441,15 @@ test('assistant approvals honor session views and mute without exposing the sess
   expect(sent).toEqual([{ kind: 'approval', approvalId: 'a', quick: false, tag: 'approval-a' }])
 })
 
+test('an 80% alert includes the reset when known', () => {
+  const t = setup()
+  const resetsAt = 1900000000000
+  t.a.onUsage('h', 'test', [
+    { engine: 'codex', status: 'ok', windows: [{ kind: 'session', usedPercent: 80, resetsAt }] },
+  ])
+  expect(t.sent[0]?.detail).toContain('Resets ' + new Date(resetsAt).toLocaleString('en'))
+})
+
 test('CI alerts respect settings, share a PR/head deduplication key and keep paths off lock screens', () => {
   const { a, sent, desktop, advance } = setup()
   const ref = { hostId: 'h', worktreeId: '/private/work' }
@@ -490,4 +468,49 @@ test('CI alerts respect settings, share a PR/head deduplication key and keep pat
   both.a.onChecks(ref, 'pr', 'abc', 'test', false)
   both.a.onChecks(ref, 'pr', 'abc', 'test', true)
   expect(both.sent.map((a) => a.kind)).toEqual(['prPassed'])
+})
+
+test('a failed step and its run cause one failure notice, respecting baseline and preferences', () => {
+  for (const failed of [true, false]) {
+    const { a, sent, advance } = setup({ notify: { ...DEFAULT_SETTINGS.notify, failed } })
+    const update = (v: Parameters<typeof run>[0]) => a.onWorkflows({ workflows: [wf], runs: [run(v)] })
+    update({})
+    update({ steps: { n2: 'failed' }, error: 'Build failed\nTests failed' })
+    advance(61000)
+    update({ status: 'failed' })
+    expect(sent).toHaveLength(failed ? 1 : 0)
+    if (failed)
+      expect(sent[0]).toMatchObject({
+        kind: 'failed',
+        run: 'r1',
+        context: { title: 'Release', summary: 'Build failed\nTests failed' },
+      })
+  }
+  const { a, sent } = setup()
+  const snap = { workflows: [wf], runs: [run({ status: 'failed' })] }
+  a.onWorkflows(snap)
+  a.onWorkflows(snap)
+  expect(sent).toEqual([])
+})
+
+test('a failed run alone can notify legacy desktop clients without an unknown kind', () => {
+  const { a, sent } = setup({ notify: { ...DEFAULT_SETTINGS.notify, level: 'minimal' } })
+  const screens: Alert[] = []
+  a.on('alert', (notice) => screens.push(notice))
+  a.onWorkflows({ workflows: [wf], runs: [] })
+  a.onWorkflows({ workflows: [wf], runs: [run({ status: 'failed', error: 'private text' })] })
+  expect(sent[0]).toMatchObject({ kind: 'failed', level: 'minimal' })
+  expect(screens[0]).toMatchObject({ kind: 'phone', workflowFailed: true })
+  expect(JSON.stringify(screens)).not.toMatch(/Release|private/)
+  expect(alertText('ko', screens[0]!).title).toContain('실패')
+})
+
+test('approval requests cross DND with opaque payloads while ordinary alerts wait', () => {
+  const { a, sent, advance } = setup({ notify: { ...DEFAULT_SETTINGS.notify, dnd: true } })
+  advance(11 * 3600000)
+  a.onQuestion(ses('s1', 'attention'))
+  a.onNotice('hidden')
+  a.onApproval('opaque', false)
+  expect(sent).toEqual([{ kind: 'approval', approvalId: 'opaque', quick: false, tag: 'approval-opaque' }])
+  expect(appAlertText('en', sent[0]!)).toEqual({ title: 'Approval requested', body: 'Unlock to review.' })
 })

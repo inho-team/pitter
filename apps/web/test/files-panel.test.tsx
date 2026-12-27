@@ -320,7 +320,18 @@ test('polls only visible folders and leaves unchanged rows alone', async () => {
     await tick()
     expect(fake.reads).toHaveLength(4)
     visible.mockReturnValue(document.body)
-    const list = vi.spyOn(fake.client.files, 'list').mockRejectedValue(new Error('offline'))
+    const read = fake.client.files.list
+    const list = vi
+      .spyOn(fake.client.files, 'list')
+      .mockImplementation((host, tree, path) =>
+        path === 'docs' ? Promise.reject(new Error('unavailable')) : read(host, tree, path),
+      )
+    await tick()
+    await tick()
+    expect(document.querySelector('[data-file-row="docs/a.md"]')).toBeTruthy()
+    expect(notify).toHaveBeenCalledTimes(1)
+    notify.mockClear()
+    list.mockRejectedValue(new Error('offline'))
     await tick()
     await tick()
     expect(notify).toHaveBeenCalledTimes(1)

@@ -6,7 +6,7 @@ import { Choice } from './field'
 import { Icon } from './icons'
 import { Button, Card } from './parts'
 import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { PRESS, SIZES } from './tokens'
 
 /** Filter button in the head. The first item means no filter. Its colors invert while a filter is on. */
 export function FilterButton<T extends string>({
@@ -36,7 +36,7 @@ export function FilterButton<T extends string>({
           justifyContent: 'center',
           borderRadius: SIZES['radius.tile'],
           backgroundColor: on ? colors.headOn : colors.headField,
-          opacity: pressed ? 0.7 : 1,
+          opacity: pressed ? PRESS.button.opacity : 1,
         })}
       >
         <Icon name="filter" size={22} color={on ? colors.headBar : colors.headOn} />
@@ -76,11 +76,12 @@ export function FilterNote({ name, onClear }: { name: string; onClear(): void })
       </Text>
       <Pressable
         accessibilityRole="button"
+        hitSlop={{ left: 10, right: 10 }}
         onPress={onClear}
         style={({ pressed }) => ({
           minHeight: SIZES['size.touch'],
           justifyContent: 'center',
-          opacity: pressed ? 0.6 : 1,
+          opacity: pressed ? PRESS.button.opacity : 1,
         })}
       >
         <Text kind="section" color="accentText">

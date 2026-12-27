@@ -1,3 +1,4 @@
+import { useEdge } from './columns'
 import {
   KNOWLEDGE_QUESTION_MAX,
   type KnowledgeAnswer,
@@ -49,6 +50,7 @@ export function AskTab({
 }) {
   const api = useKnowledgeApi()
   const insets = useSafeAreaInsets()
+  const edge = useEdge()
   const connected = useConnection().phase.kind === 'connected'
   const [draft, setDraft] = useDraft(`knowledge/${topic.id}`)
   /** What was just asked. Shown even before the list is read again. */
@@ -110,10 +112,10 @@ export function AskTab({
       />
     )
   const pad = {
-    paddingLeft: EDGE + insets.left,
-    paddingRight: EDGE + insets.right,
+    paddingLeft: edge + insets.left,
+    paddingRight: edge + insets.right,
     width: '100%',
-    maxWidth: 760,
+    maxWidth: SIZES['size.column'],
     alignSelf: 'center',
   } as const
   return (
@@ -185,14 +187,15 @@ function Tell({ onGo, onCancel }: { onGo(): void; onCancel(): void }) {
     }, [onCancel]),
   )
   const insets = useSafeAreaInsets()
+  const edge = useEdge()
   return (
     <ScrollView
       contentContainerStyle={{
-        padding: EDGE,
+        padding: edge,
         paddingBottom: insets.bottom + SIZES['space.8'],
         gap: SIZES['space.3'],
         width: '100%',
-        maxWidth: 760,
+        maxWidth: SIZES['size.column'],
         alignSelf: 'center',
       }}
     >
@@ -224,6 +227,7 @@ function Composer(p: {
 }) {
   const colors = useColors()
   const insets = useSafeAreaInsets()
+  const edge = useEdge()
   const keyboard = useKeyboardOpen()
   const long = p.value.trim().length > KNOWLEDGE_QUESTION_MAX
   return (
@@ -234,11 +238,11 @@ function Composer(p: {
         backgroundColor: colors.raised,
         paddingTop: SIZES['space.2'],
         paddingBottom: Math.max(keyboard ? 0 : insets.bottom, SIZES['space.2']),
-        paddingLeft: EDGE + insets.left,
-        paddingRight: EDGE + insets.right,
+        paddingLeft: edge + insets.left,
+        paddingRight: edge + insets.right,
       }}
     >
-      <View style={{ width: '100%', maxWidth: 760, alignSelf: 'center', gap: SIZES['space.2'] }}>
+      <View style={{ width: '100%', maxWidth: SIZES['size.column'], alignSelf: 'center', gap: SIZES['space.2'] }}>
         <Problem>{p.problem}</Problem>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SIZES['space.2'] }}>
           <TextInput

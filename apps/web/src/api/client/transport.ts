@@ -1,3 +1,6 @@
+import { WakeProbe } from '@pitter/app-core/wake-probe'
+import { deviceFetch } from './proof.js'
+import { ticketSocket } from './ws-ticket.js'
 import { iconCache } from './icon-cache.js'
 import { withDeadline } from '../request-timeout.js'
 import { ApiFailure } from '../api-failure.js'
@@ -30,7 +33,7 @@ export function createTransport(
   // Keeps the initial list that arrives before the screen subscribes.
   const initial: ServerMessage[] = []
   let opened = false
-  let ws: WebSocket | undefined
+  let ws: ReturnType<typeof ticketSocket> | undefined
   let retry = 0
 
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -41,22 +44,17 @@ export function createTransport(
     clearTimeout(timer)
     timer = undefined
   }
-  let probeTimer: ReturnType<typeof setTimeout> | undefined
-  const clearProbe = () => {
-    clearTimeout(probeTimer)
-    probeTimer = undefined
-  }
+  const wake = new WakeProbe()
   const probe = () => {
-    clearProbe()
+    wake.cancel()
     const target = ws
     if (document.hidden || offline || !target || target.readyState !== WebSocket.OPEN) return
-    target.send(JSON.stringify({ v: 1, type: 'connection.probe' }))
-    probeTimer = setTimeout(() => {
+    wake.start(target, () => {
       if (ws === target && !document.hidden && target.readyState === WebSocket.OPEN) target.close()
-    }, 10000)
+    })
   }
   const pause = () => {
-    clearProbe()
+    wake.cancel()
     offline = true
     cancelRetry()
   }
@@ -69,7 +67,7 @@ export function createTransport(
     if (disposed) return
     disposed = true
     icons.dispose()
-    clearProbe()
+    wake.cancel()
     window.removeEventListener('pageshow', probe)
     document.removeEventListener('visibilitychange', probe)
     cancelRetry()
@@ -88,8 +86,7 @@ export function createTransport(
   const connect = () => {
     cancelRetry()
     if (disposed || offline || ws) return
-    const query = token ? `?token=${encodeURIComponent(token)}` : ''
-    ws = new WebSocket(`${base.replace(/^http/, 'ws')}/api/v1/ws${query}`)
+    ws = ticketSocket(base, token, 'ws')
     ws.onopen = () => {
       retry = 0
       for (const m of queue.splice(0)) ws?.send(m)
@@ -99,13 +96,13 @@ export function createTransport(
     ws.onmessage = (e) => {
       const message = socketMessage<ServerMessage>(e.data)
       if (!message) return
-      clearProbe()
+      wake.cancel()
       if (message.type === 'connection.alive') return
       if (!listeners.size) initial.push(message)
       for (const l of listeners) l(message)
     }
     ws.onclose = (e) => {
-      clearProbe()
+      wake.cancel()
       ws = undefined
       initial.length = 0
       queue.length = 0
@@ -132,24 +129,25 @@ export function createTransport(
   const frameSocket = <Status, Input>(
     path: string,
     query: Record<string, string>,
-    handlers: { status(s: Status): void; frame(b: ArrayBuffer): void; closed(code: number): void },
+    handlers: { opened?(): void; status(s: Status): void; frame(b: ArrayBuffer): void; closed(code: number): void },
   ) => {
-    const params = new URLSearchParams({ ...query, ...(token ? { token } : {}) })
-    const sock = new WebSocket(`${base.replace(/^http/, 'ws')}/api/v1/${path}?${params}`)
+    const params = new URLSearchParams(query)
+    const sock = ticketSocket(base, token, `${path}?${params}`)
+    sock.onopen = () => handlers.opened?.()
     sock.binaryType = 'arraybuffer'
     sock.onmessage = (e) => {
       if (e.data instanceof ArrayBuffer) return handlers.frame(e.data)
       const message = socketMessage<Status>(e.data)
       if (message) handlers.status(message)
     }
-    sock.onclose = (e) => handlers.closed(e.code)
+    sock.onclose = (e) => handlers.closed(e.code ?? 1006)
     return {
       // Input before opening is dropped (it is sent only while the screen is live).
       send: (input: Input) => {
         if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify(input))
       },
       close: () => {
-        sock.onclose = null
+        sock.onopen = sock.onmessage = sock.onclose = null
         sock.close()
       },
     }
@@ -157,7 +155,7 @@ export function createTransport(
 
   const call = <T>(path: string, init: RequestInit = {}): Promise<T> =>
     withDeadline(path, init, async (signal) => {
-      const r = await fetch(`${base}${path}`, {
+      const r = await deviceFetch(`${base}${path}`, {
         ...init,
         signal,
         credentials: 'same-origin',

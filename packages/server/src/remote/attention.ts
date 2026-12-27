@@ -1,3 +1,4 @@
+import { snoozeExpiry } from '@pitter/protocol'
 import type { AgentSummary, Alert, ClientMessage } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 
@@ -25,7 +26,7 @@ export class Attention {
     const now = this.now()
     for (const [name, until] of next) if (until <= now) next.delete(name)
     if (duration === 'off') next.delete(k)
-    else next.set(k, duration === 'hour' ? now + 3_600_000 : Number.MAX_SAFE_INTEGER)
+    else next.set(k, snoozeExpiry(now, duration))
     this.store?.setSetting(setting, [...next])
     this.mutes = next
   }

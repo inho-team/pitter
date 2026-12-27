@@ -36,19 +36,7 @@ export function registerAgentComposerTests() {
     await expect(page.locator('.history-load')).toHaveCount(0)
   })
 
-  test('loads earlier messages only once when within 600px of the top of the list', async ({ page }) => {
-    await page.goto('/?mock=1&lang=en&chat=paged')
-    await openMember(page, 1440)
-    await expect(page.locator('[data-prompt-id=u999]')).toBeInViewport()
-    const view = page.getByRole('log').locator('..')
-    await view.evaluate((el) => el.scrollTo(0, 900))
-    await expect(page.locator('[data-prompt-id=u906]')).toBeInViewport()
-    await expect(page.locator('[data-tick="99"]')).toHaveCount(1)
-    await view.evaluate((el) => el.scrollTo(0, 500))
-    await expect(page.locator('[data-tick="199"]')).toHaveCount(1)
-    await expect(page.locator('[data-prompt-id=u903]')).toBeInViewport()
-    await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBe(500 + 100 * (70 + 16 + 74 + 16))
-  })
+  registerAutoLoadTest()
 
   test('tells interruption from failure and rereads truncated tool output only on request', async ({ page }) => {
     await page.goto('/?mock=1&lang=en&chat=outputs')
@@ -442,5 +430,23 @@ export function registerAgentComposerTests() {
     await page.getByRole('option', { name: /studio:review-ui/ }).click()
     await expect(box).toHaveValue('/studio:review-ui ')
     await expect(page.locator('[data-item=user]')).toHaveCount(0)
+  })
+}
+
+function registerAutoLoadTest() {
+  test('loads earlier messages only once when within 600px of the top of the list', async ({ page }) => {
+    await page.goto('/?mock=1&lang=en&chat=paged')
+    await openMember(page, 1440)
+    await expect(page.locator('[data-prompt-id=u999]')).toBeInViewport()
+    const view = page.getByRole('log').locator('..')
+    await view.evaluate((el) => el.scrollTo(0, 900))
+    await expect(page.locator('[data-prompt-id=u906]')).toBeInViewport()
+    const y = async (id: number) => (await page.locator(`[data-prompt-id=u${id}]`).boundingBox())!.y
+    const pitch = (await y(907)) - (await y(906))
+    await expect(page.locator('[data-tick="99"]')).toHaveCount(1)
+    await view.evaluate((el) => el.scrollTo(0, 500))
+    await expect(page.locator('[data-tick="199"]')).toHaveCount(1)
+    await expect(page.locator('[data-prompt-id=u903]')).toBeInViewport()
+    await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBe(500 + 100 * pitch)
   })
 }

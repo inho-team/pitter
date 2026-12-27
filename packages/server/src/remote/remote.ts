@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import type { DeviceSummary } from '@pitter/protocol'
 import { ClaimRefused, OneTimeCodes } from '../shared/one-time-codes.js'
+import { deviceThumbprint } from '../storage/devices.js'
 import type { Store } from '../storage/store.js'
 
 export { ClaimRefused }
@@ -23,20 +24,33 @@ export class RemoteAccess extends EventEmitter {
     return this.codes.create(true)
   }
 
-  claim(code: string, name: string): { token: string; device: DeviceSummary } {
+  claim(code: string, name: string, jkt?: string): { token: string; device: DeviceSummary } {
     if (!this.codes.take(code))
       throw new ClaimRefused('The code is wrong or has expired. Show a new code on the desktop.')
     const token = randomBytes(32).toString('base64url')
     const device: DeviceSummary = { id: randomUUID(), name, createdAt: Date.now() }
-    this.store.saveDevice({ ...device, tokenHash: hash(token) })
+    this.store.transaction(() => {
+      this.store.saveDevice({ ...device, tokenHash: hash(token) })
+      if (jkt) this.store.setSetting(deviceThumbprint(device.id), jkt)
+    })
     this.emit('changed')
     return { token, device }
   }
 
-  verify(token: string | undefined): DeviceSummary | undefined {
-    if (!token) return undefined
+  verify(token: string | undefined, jkt?: string): DeviceSummary | undefined {
+    if (!token || !jkt) return undefined
     const d = this.store.findDeviceByHash(hash(token))
-    if (d) this.store.touchDevice(d.id, Date.now())
+    if (!d) return
+    const key = deviceThumbprint(d.id)
+    const bound = this.store.getSetting<string | null>(key, null)
+    if (bound && bound !== jkt) return
+    if (bound && Date.now() - (d.lastSeenAt ?? d.createdAt) >= 30 * 86400000) {
+      this.revoke(d.id)
+      return
+    }
+    // A registration from before key binding upgrades in place without a new pairing code.
+    if (!bound) this.store.setSetting(key, jkt)
+    this.store.touchDevice(d.id, Date.now())
     return d
   }
 

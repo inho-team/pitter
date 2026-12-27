@@ -30,7 +30,7 @@ export const files = {
   'conflict.abortTitle.revert': 'revert 그만두기',
   'conflict.abortBody': '시작하기 전으로 돌아가요. 충돌을 푸느라 고친 내용은 사라져요.',
   'conflict.prompt':
-    '{op}하다가 충돌로 멈췄습니다. 아래 파일의 충돌을 풀고 스테이지해 주세요. 이어 하기(git {op} --continue)는 제가 하겠습니다. 어느 쪽을 왜 골랐는지 알려 주세요.\n\n{files}',
+    '{op}하다가 충돌로 멈췄어요. 아래 파일의 충돌을 풀고 스테이지해 주세요. 이어 하기(git {op} --continue)는 제가 할게요. 어느 쪽을 왜 골랐는지 알려 주세요.\n\n{files}',
   'file.readOnly': '읽기 전용',
   'file.staged': '스테이지한 변경',
   'file.working': '작업 중 변경',
@@ -91,7 +91,7 @@ export const files = {
   'files.preview': '브라우저에서 미리보기',
   'file.minimap': '코드 미니맵에서 이동할 줄',
   'file.uncommitted': '커밋하지 않은 변경 사항',
-  'file.formatFailed': '{path} 파일을 포맷하지 못해 원문으로 저장을 시도합니다.',
+  'file.formatFailed': '{path} 파일을 포맷하지 못해 원문으로 저장을 시도해요.',
   'rf.open': '파일 열기',
   'rf.thisComputer': '이 컴퓨터',
   'rf.hostComputer': 'Pitter가 켜진 컴퓨터',

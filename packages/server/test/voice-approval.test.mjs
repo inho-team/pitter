@@ -7,10 +7,16 @@ import { expect, test, vi } from 'vitest'
 import { listenGlobalVoice } from '../../../apps/web/src/voice/global-voice.ts'
 import { notificationDecision } from '../../../apps/mobile/src/connection/approvals.ts'
 import { placeOfPush } from '../../../apps/mobile/src/state/push.ts'
+import { proof } from './socket-ticket.js'
 import { fakeOrca } from './fake-orca.js'
 import { screen } from './helpers.js'
 import { pair, start } from './external-fixture.js'
 import { e, n } from './workflow-engine-rig.js'
+
+// Replace the native key store with the same test signer used to pair the phone.
+vi.mock('../../../apps/mobile/src/connection/proof.ts', () => ({
+  proof: (origin, path, method) => ({ dpop: proof(origin + path.split('?')[0], method) }),
+}))
 
 async function dictate(hostId) {
   vi.stubGlobal('localStorage', { getItem: () => null })
@@ -135,7 +141,11 @@ test('reviewed dictation, assistant ticket plan, authenticated phone approval an
     const phone = { origin, deviceName: 'Phone', token: cookie.slice(cookie.indexOf('=') + 1) }
     const registered = await fetch(origin + '/api/v1/push/app', {
       method: 'POST',
-      headers: { authorization: 'Bearer ' + phone.token, 'content-type': 'application/json' },
+      headers: {
+        dpop: proof(origin + '/api/v1/push/app'),
+        authorization: 'Bearer ' + phone.token,
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({ platform: 'ios', token: 'ab'.repeat(32), lang: 'en' }),
     })
     expect(registered.ok).toBe(true)

@@ -9,7 +9,7 @@ export function requestWorkflowEdit(
   workflows: Workflow[],
   requestEdit?: (id: string, text: string) => void,
 ) {
-  const prefix = /^\/(?:workflow|워크플로우)(?=\s|$)/i.exec(draft.trim())
+  const prefix = /^\/(?:workflow|워크플로우?)(?=\s|$)/i.exec(draft.trim())
   if (prefix) {
     const command = draft.trim().slice(prefix[0].length).trim()
     const matches = workflows

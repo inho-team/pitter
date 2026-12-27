@@ -721,9 +721,8 @@ export function fakeClient(
         throw new Error('missing agent')
       },
       launch: async () => ({ defaultAgent: null, canChoose: false, agents: [] }),
-      changeLaunch: async () => {
-        throw new Error('missing agent')
-      },
+      changeLaunch: async () => Promise.reject(new Error('missing agent')),
+      refinePrompt: async () => null,
       templates: async () => ({}),
       saveTemplate: async () => ({}),
       projects: async () => [],

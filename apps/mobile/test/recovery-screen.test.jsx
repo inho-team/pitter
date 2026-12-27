@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { expect, test, vi } from 'vitest'
 import { NativeRecovery } from '../src/ui/error-boundary'
 
+vi.mock('expo-clipboard', () => ({ setStringAsync: vi.fn() }))
+const openURL = vi.hoisted(() => vi.fn())
 const back = vi.hoisted(() => vi.fn())
 vi.mock('expo-router', () => ({ router: { canGoBack: () => true, back } }))
 vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } } }))
@@ -21,7 +23,15 @@ vi.mock('react-native', () => ({
   View: ({ children }) => <div>{children}</div>,
   ScrollView: ({ children }) => <div>{children}</div>,
   Text: ({ children }) => <span>{children}</span>,
-  Button: ({ onPress, title }) => <button onClick={onPress}>{title}</button>,
+  Button: ({ onPress, title, disabled }) => (
+    <button disabled={disabled} onClick={onPress}>
+      {title}
+    </button>
+  ),
+  Platform: { OS: 'ios' },
+  Linking: { openURL },
+  TextInput: ({ onChangeText }) => <button onClick={() => onChangeText('bug test@example.com')}>type</button>,
+  Switch: ({ onValueChange }) => <button onClick={onValueChange}>consent</button>,
 }))
 
 test('native navigation remains available while retrying the screen', async () => {
@@ -52,6 +62,49 @@ test('native navigation remains available while retrying the screen', async () =
     await act(() => button('errors.retry').click())
     expect(container.textContent).toBe('working')
     expect(container.querySelector('input')).toBe(nav)
+  } finally {
+    await act(() => root.unmount())
+    vi.unstubAllGlobals()
+  }
+})
+
+test('root fallback can review and confirm without navigation or a connection provider', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const container = document.createElement('div')
+  const root = createRoot(container, { onCaughtError: () => {} })
+  function Broken() {
+    throw Error('private')
+  }
+  const click = async (label, index = 0) =>
+    act(() => {
+      ;[...container.querySelectorAll('button')].filter((b) => b.textContent === label)[index].click()
+    })
+  try {
+    await act(() =>
+      root.render(
+        <NativeRecovery root>
+          <Broken />
+        </NativeRecovery>,
+      ),
+    )
+    await click('report.start')
+    await click('type')
+    await click('type', 1)
+    await click('report.preview')
+    expect(container.textContent).toContain('report.warning')
+    expect(container.textContent).toContain('report.email × 2')
+    expect(container.textContent).not.toContain('example.com')
+    await click('report.open')
+    expect(fetch).not.toHaveBeenCalled()
+    expect(openURL).not.toHaveBeenCalled()
+    await click('consent')
+    await click('report.open')
+    const url = new URL(openURL.mock.calls[0][0])
+    expect(url.searchParams.get('title')).toBe('bug <redacted:email>')
+    expect(url.searchParams.get('body')).toContain('"area": "root"')
+    expect(container.textContent).toContain(url.searchParams.get('body'))
   } finally {
     await act(() => root.unmount())
     vi.unstubAllGlobals()

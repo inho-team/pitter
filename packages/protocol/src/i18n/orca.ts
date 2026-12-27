@@ -136,8 +136,8 @@ export const orcaKorean: [en: string, ko: string][] = [
   // mcp-management.ts
   ['Check the MCP settings again.', 'MCP 설정을 다시 확인하세요.'],
   // mcp-scope.ts
-  ['Duplicate workspace IDs.', '워크스페이스 ID가 중복됩니다.'],
-  ['Check the workspace settings again.', '워크스페이스 설정을 다시 확인하세요.'],
+  ['Duplicate workspace IDs.', '작업 공간 ID가 중복돼요.'],
+  ['Check the workspace settings again.', '작업 공간 설정을 다시 확인하세요.'],
   // pairing.ts
   [
     'Cannot read the pairing code (it must be in the orca://pair?... format).',

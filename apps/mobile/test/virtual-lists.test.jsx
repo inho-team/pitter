@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { expect, test, vi } from 'vitest'
-import { click, content, render, Empty, route } from './native'
+import { click, content, render, Empty, route, input, type } from './native'
 import { connection } from './chat-native'
 import { tickets } from './fixture'
 
@@ -50,4 +50,24 @@ test('a partially staged file exposes both actions in distinct rows', async () =
   await click('changes.stageOne a.txt')
   expect(git.run.mock.calls).toEqual([[{ op: 'unstage', paths: ['a.txt'] }], [{ op: 'stage', paths: ['a.txt'] }]])
   expect(content()).toContain('changes.commit')
+})
+
+test('cancelling commit and push preserves the message and leaves the staged files untouched', async () => {
+  const { default: Changes } = await import('../app/changes/[host]/[id]')
+  route.params = { host: 'pc', id: 'tree' }
+  git.status = {
+    branch: 'topic',
+    hasUpstream: false,
+    changes: ['staged', 'unstaged'].map((area) => ({ path: 'a.txt', area, status: 'modified' })),
+  }
+  await render(<Changes />)
+  await type('changes.message', 'keep this')
+  await click('changes.commitPush')
+  expect(content()).toContain('changes.partly a.txt')
+  expect(content()).toContain('changes.confirmPushNew topic')
+  expect(input('changes.message').disabled).toBe(true)
+  await click('changes.cancel')
+  expect(input('changes.message').value).toBe('keep this')
+  expect(input('changes.message').disabled).toBe(false)
+  expect(git.run).not.toHaveBeenCalled()
 })

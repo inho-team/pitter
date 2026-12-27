@@ -223,3 +223,13 @@ test.each([
     expect(screen.getByText(name, { selector: 'strong' })).toBeTruthy()
   }
 })
+
+test.each([
+  ['ko', '오른쪽 패널 열기', '지난 세션', '기기와 워크트리를 선택하세요.'],
+  ['en', 'Open right panel', 'Past sessions', 'Choose a device and worktree'],
+] as const)('opens history from the right toolbar in %s', async (lang, open, label, scope) => {
+  await rig(820, lang)
+  fireEvent.click(screen.getByRole('button', { name: open }))
+  fireEvent.click(screen.getByRole('tab', { name: label }))
+  expect(screen.getByRole('combobox', { name: scope })).toBeTruthy()
+})

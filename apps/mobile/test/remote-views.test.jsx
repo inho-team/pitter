@@ -28,7 +28,7 @@ const sockets = []
 class Socket {
   close = vi.fn()
   send = vi.fn()
-  constructor(url, protocols, { headers }) {
+  constructor(url, protocols, { headers } = {}) {
     this.url = url
     this.headers = headers
     sockets.push(this)
@@ -68,7 +68,12 @@ const commands = () => current().send.mock.calls.map(([raw]) => JSON.parse(raw))
 beforeEach(async () => {
   sockets.length = 0
   request.mockReset()
-  vi.stubGlobal('fetch', request)
+  let issued = 0
+  vi.stubGlobal('fetch', (url, init) => {
+    if (!url.endsWith('/ws-ticket')) return request(url, init)
+    expect(init.headers.authorization).toBe('Bearer private')
+    return Promise.resolve(Response.json({ ticket: 'short' + ++issued }))
+  })
   vi.stubGlobal('WebSocket', Socket)
   connection = {
     session: { kind: 'paired', credentials },
@@ -137,8 +142,8 @@ test('desktop screen opens after decoder readiness, gates control on a draw and 
   expect(web.source.baseUrl).toBe('https://pitter.invalid/')
   expect(content()).toBe('starting')
   await ready()
-  expect(current().url).toBe('wss://unit.invalid/api/v1/screen-ws?host=a%2Fb')
-  expect(current().headers).toEqual({ authorization: 'Bearer private' })
+  expect(current().url).toBe('wss://unit.invalid/api/v1/screen-ws?host=a%2Fb&ticket=short1')
+  expect(current().headers).toBeUndefined()
   await hear({ type: 'status', state: 'live', width: 640, height: 480 })
   const input = { type: 'pointer', x: 1, y: 2, buttons: 0 }
   control.send([input])
@@ -159,6 +164,7 @@ test('desktop screen opens after decoder readiness, gates control on a draw and 
   expect(sockets).toHaveLength(1)
   await advance(1)
   expect(sockets).toHaveLength(2)
+  expect(current().url).toContain('ticket=short2')
   expect(control.view.control).toBe(false)
   await lost(4401)
   expect(content()).toBe('disconnected')
@@ -189,8 +195,8 @@ test('device open uses the returned session, requires the bridged status and det
     'https://unit.invalid/api/v1/hosts/h/devices/ios%3Aphone/open',
     expect.objectContaining({ method: 'POST' }),
   )
-  expect(current().url).toBe('wss://unit.invalid/api/v1/device-ws?session=s%2F1&h264=1')
-  expect(current().headers.authorization).toBe('Bearer private')
+  expect(current().url).toBe('wss://unit.invalid/api/v1/device-ws?session=s%2F1&h264=1&ticket=short1')
+  expect(current().headers).toBeUndefined()
   const status = { type: 'status', state: 'live' }
   await hear(status)
   expect(injectJavaScript).toHaveBeenLastCalledWith(
@@ -304,7 +310,7 @@ async function pick(result) {
 }
 test('watchers cannot send touches and taking control exposes actions without a second socket', async () => {
   await startBrowser(false)
-  expect(current().url).toBe('wss://unit.invalid/api/v1/browser-ws?page=page%2F1&files=1')
+  expect(current().url).toBe('wss://unit.invalid/api/v1/browser-ws?page=page%2F1&files=1&ticket=short1')
   expect(findButton('pick.start')).toBeUndefined()
   await touch('begin')
   expect(commands()).toEqual([])
@@ -403,4 +409,38 @@ test('pasting chunks Unicode by code point and gives brief feedback for an empty
     { type: 'text', text: 'a'.repeat(1999) + '😀' },
     { type: 'text', text: 'end' },
   ])
+})
+
+test('localhost shows the routed device but only the controller can switch or clear it', async () => {
+  const { BrowserVia } = await import('../src/ui/browser-via')
+  const { browser } = await import('../src/connection/api')
+  connection.lists.hosts = [
+    { id: 'local', name: 'Mac', isLocal: true },
+    { id: 'other', name: 'Mini', isLocal: false },
+  ]
+  const api = browser(request, credentials)
+  const show = (control, url = 'http://localhost:3000', via = 'gone') =>
+    render(
+      <BrowserVia
+        page={{ ...page, url, via }}
+        control={control}
+        disabled={false}
+        choose={(host) => api.act(page.id, { do: 'via', host })}
+      />,
+    )
+  await show(false)
+  expect(content()).toContain('browser.viaGone')
+  expect(findButton('browser.viaOpen Mini')).toBeUndefined()
+  await show(true)
+  request.mockResolvedValueOnce(Response.json({ ok: true }))
+  await click('browser.viaOpen Mini')
+  expect(request.mock.calls[0][0].toString()).toContain('/pages/page%2F1/act')
+  expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ do: 'via', host: 'other' })
+  await show(true, 'http://127.0.0.1:3000', 'other')
+  expect(content()).toContain('browser.via Mini')
+  request.mockResolvedValueOnce(Response.json({ ok: true }))
+  await click('browser.viaHere')
+  expect(JSON.parse(request.mock.calls[1][1].body)).toEqual({ do: 'via', host: null })
+  await show(true, 'https://example.invalid', '')
+  expect(content()).toBe('')
 })

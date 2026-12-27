@@ -59,7 +59,11 @@ export function RightHeader({ model }: { model: AppModel }) {
         onClose={() => hidePanel('right')}
         gitBadge={gitBadge}
         tickets={tickets.filter((k) => k.status !== 'done').length}
-        title={rightTab === 'tickets' ? t('right.tickets') : targetName || t(`right.${rightTab}`)}
+        title={
+          rightTab === 'tickets' || rightTab === 'history'
+            ? t(`right.${rightTab}`)
+            : targetName || t(`right.${rightTab}`)
+        }
       >
         {rightTab === 'tickets' ? (
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -181,7 +185,7 @@ export function RightHeader({ model }: { model: AppModel }) {
               <DotsIcon size={15} />
             </button>
           </span>
-        ) : rightTab === 'checks' ? null : (
+        ) : rightTab === 'checks' || rightTab === 'history' ? null : (
           <button
             aria-label={t('panel.refresh')}
             title={t('panel.refresh')}

@@ -69,6 +69,7 @@ export function AppDialogs({ model }: { model: AppModel }) {
       )}
       {ticketAt && (
         <TicketDialog
+          store={store}
           key={ticketAt.id ?? 'new'}
           {...(ticketAt.id && tickets.find((k) => k.id === ticketAt.id)
             ? { ticket: tickets.find((k) => k.id === ticketAt.id)! }

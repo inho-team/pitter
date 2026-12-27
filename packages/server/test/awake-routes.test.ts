@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import type { AwakeSetting } from '@pitter/protocol'
 import { Hono } from 'hono'
 import { expect, test } from 'vitest'
@@ -68,9 +69,9 @@ test('only a registered phone can see and change it from the external port', asy
   })
   const { port } = await t.enable()
   const url = `http://127.0.0.1:${port}/api/v1/awake`
-  expect((await fetch(url)).status).toBe(401)
+  expect((await phoneFetch(url)).status).toBe(401)
   const put = (headers: Record<string, string>) =>
-    fetch(url, {
+    phoneFetch(url, {
       method: 'PUT',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify({ mode: 'on', screen: true }),
@@ -79,7 +80,10 @@ test('only a registered phone can see and change it from the external port', asy
   expect(setting.mode).toBe('agents')
 
   const { cookie } = await pair(t, `http://127.0.0.1:${port}`)
-  expect(await (await fetch(url, { headers: { cookie } })).json()).toMatchObject({ supported: true, mode: 'agents' })
+  expect(await (await phoneFetch(url, { headers: { cookie } })).json()).toMatchObject({
+    supported: true,
+    mode: 'agents',
+  })
   expect(await (await put({ cookie })).json()).toEqual({ supported: true, mode: 'on', screen: true, active: true })
   expect(setting).toEqual({ mode: 'on', screen: true })
 })

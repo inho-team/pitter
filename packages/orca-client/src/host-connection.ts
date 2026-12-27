@@ -36,6 +36,7 @@ function terminalHostOf({
   return terminalWindowsShell === 'cmd.exe' ? 'cmd' : 'windows'
 }
 
+const INTERMITTENT_MS = 120_000
 const DEFAULT_BACKOFF = [1000, 2000, 5000, 10000, 30000]
 
 /**
@@ -45,6 +46,7 @@ const DEFAULT_BACKOFF = [1000, 2000, 5000, 10000, 30000]
 export class HostConnection extends EventEmitter {
   state: HostState = { kind: 'connecting' }
   private timer: ReturnType<typeof setTimeout> | undefined
+  private intermittent = false
   private failures = 0
   private running = false
   private checking = false
@@ -59,6 +61,10 @@ export class HostConnection extends EventEmitter {
 
   static forOrca(conn: OrcaConnection, opts: Omit<HostConnectionOptions, 'getStatus'> = {}): HostConnection {
     return new HostConnection({ ...opts, getStatus: () => callOrca(conn, 'status.get', undefined, OrcaStatusShape) })
+  }
+
+  setAlwaysOn(alwaysOn: boolean | undefined): void {
+    this.intermittent = alwaysOn === false
   }
 
   start(): void {
@@ -115,10 +121,12 @@ export class HostConnection extends EventEmitter {
           : {}),
         latencyMs,
       })
-      this.schedule(this.heartbeatMs)
+      this.schedule(this.intermittent ? INTERMITTENT_MS : this.heartbeatMs)
     } catch (error) {
       if (!this.running) return
-      const wait = this.backoff[Math.min(this.failures, this.backoff.length - 1)] ?? 30_000
+      const wait = this.intermittent
+        ? INTERMITTENT_MS
+        : (this.backoff[Math.min(this.failures, this.backoff.length - 1)] ?? 30_000)
       this.failures++
       this.set({
         kind: 'disconnected',

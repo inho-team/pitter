@@ -17,7 +17,9 @@ import { useI18n } from '../i18n/index.js'
 import { CloseIcon } from '../theme/icons.js'
 
 import { Targets } from './ProcessDialog.js'
+import type { ReviewWarning } from './review-family.js'
 type Props = {
+  warning: ReviewWarning | undefined
   spaces?: { hostId: string; worktreeId: string; label: string }[] | undefined
   teams?: Team[]
   node: WorkflowNode
@@ -66,6 +68,38 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
       <span style={label}>{name}</span>
       {children}
     </label>
+  )
+}
+
+function AgentOptions(p: Props) {
+  const { t } = useI18n()
+  const c = p.node.config
+  const alternative = p.warning?.alternative
+  return (
+    <>
+      {p.warning && (
+        <div role="status" style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--redtext)' }}>
+          {t('wf.familyWarning')}
+          {alternative && (
+            <button
+              type="button"
+              style={{ ...box, height: 'auto', padding: 6, marginTop: 6 }}
+              onClick={() => p.onConfig({ ...c, who: alternative.id })}
+            >
+              {t('wf.familySwap', { name: alternative.name })}
+            </button>
+          )}
+        </div>
+      )}
+      <label style={{ display: 'flex', gap: 6, fontSize: 12, alignItems: 'center' }}>
+        <input
+          type="checkbox"
+          checked={c.chatOnly === true}
+          onChange={(e) => p.onConfig({ ...c, chatOnly: e.target.checked, reviewTargets: undefined })}
+        />
+        {t('wf.chatOnly')}
+      </label>
+    </>
   )
 }
 
@@ -192,14 +226,7 @@ export function Properties(p: Props) {
         return (
           <>
             {whoSelect(false)}
-            <label style={{ display: 'flex', gap: 6, fontSize: 12, alignItems: 'center' }}>
-              <input
-                type="checkbox"
-                checked={c.chatOnly === true}
-                onChange={(e) => p.onConfig({ ...c, chatOnly: e.target.checked, reviewTargets: undefined })}
-              />
-              {t('wf.chatOnly')}
-            </label>
+            <AgentOptions {...p} />
             {c.chatOnly !== true && (
               <Field name={t('wf.runTree')}>
                 <select

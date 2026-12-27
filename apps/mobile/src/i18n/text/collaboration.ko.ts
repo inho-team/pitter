@@ -1,6 +1,6 @@
 export const collaboration = {
   'board.none': '상태 없음',
-  'board.failed': '워크트리 상태를 저장하지 못했습니다.',
+  'board.failed': '워크트리 상태를 저장하지 못했어요.',
   'tickets.empty': '티켓이 없어요.',
   'tickets.progress': '진행 중',
   'tickets.todo': '할 일',

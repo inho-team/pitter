@@ -44,11 +44,15 @@ function estimate(row: Row, mobile: boolean, next: Row | undefined, byline: bool
 }
 
 export function VirtualRows({
+  checkpoint,
+  hasGap,
   rows,
   viewport,
   mobile,
   render,
 }: {
+  checkpoint?: boolean
+  hasGap?: boolean
   rows: Row[]
   viewport: Viewport
   mobile: boolean
@@ -91,14 +95,19 @@ export function VirtualRows({
     getScrollElement: () => scroller.current,
     initialOffset: () => scroller.current?.scrollTop ?? 0,
     getItemKey: useCallback((i: number) => keyOf(rows[i]!), [rows]),
-    estimateSize: (i) => estimate(rows[i]!, mobile, rows[i + 1], byline),
+    estimateSize: (i) => {
+      const row = rows[i]!
+      // Match CheckpointButton's minimum height before a newly prepended prompt is measured.
+      const restore = checkpoint && !Array.isArray(row) && row.kind === 'user' ? (mobile ? 44 : 30) : 0
+      return estimate(row, mobile, rows[i + 1], byline) + restore
+    },
     overscan: 6,
     gap: 16,
     scrollMargin: margin,
     rangeExtractor,
     // Changing the list height again in the frame that measured an image makes the parent scroller miss its resize notification.
     useAnimationFrameWithResizeObserver: true,
-    anchorTo: 'end',
+    anchorTo: hasGap ? 'start' : 'end',
   })
   useLayoutEffect(() => {
     // The virtual list corrects for height changes in rows above the view; useStick handles changes inside a row.

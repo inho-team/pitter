@@ -25,6 +25,24 @@ export type ProfileTarget = {
   promptProfile?: PromptProfileId | null | undefined
 }
 
+export const familyMatches = {
+  claude: { engines: ['claude'], modelPrefixes: ['claude-'] },
+  gpt: { engines: ['codex'], modelPrefixes: ['gpt-', 'o3', 'o4'] },
+  gemini: { engines: ['gemini'], modelPrefixes: ['gemini-'] },
+  deepseek: { modelPrefixes: ['deepseek'] },
+  glm: { modelPrefixes: ['glm'] },
+  kimi: { modelPrefixes: ['kimi'] },
+  grok: { modelPrefixes: ['grok'] },
+} satisfies Record<Exclude<PromptProfileId, 'generic'>, PromptProfile['match']>
+
+const families = Object.entries(familyMatches).map(([id, match]) => ({ id: id as PromptProfileId, match }))
+
+// A manually chosen prompt profile changes the instructions, not the underlying model.
+export function modelFamily({ engine, model }: ProfileTarget) {
+  const id = matchProfile({ engine, model }, families)
+  return id === 'generic' ? undefined : id
+}
+
 export function matchProfile(
   target: ProfileTarget,
   profiles: readonly Pick<PromptProfile, 'id' | 'match'>[],

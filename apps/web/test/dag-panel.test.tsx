@@ -89,7 +89,7 @@ test('live feed, conversation, dependency graph selection and recovery', () => {
 })
 
 test.each([
-  ['ko', '태스크 결과 보고가 없습니다.', 'Git 변경 내용을 확인할 수 없습니다.'],
+  ['ko', '태스크 결과 보고가 없어요.', 'Git 변경 내용을 확인할 수 없어요.'],
   ['en', 'No task report.', 'Git evidence unavailable.'],
 ] as const)('shows task failures and Git diagnostics in %s', (lang, message, git) => {
   setup(

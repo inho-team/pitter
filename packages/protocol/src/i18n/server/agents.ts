@@ -1,6 +1,11 @@
 import type { Row } from '../lookup.js'
 
 export const agents: Row[] = [
+  ['Check the conversation summary.', '대화 요약을 확인하세요.'],
+  ['Check for duplicate or missing memories.', '같은 기억이 있거나 삭제된 기억인지 확인하세요.'],
+  ['Check the memory entry or review saved memories.', '입력한 내용이나 저장한 기억을 확인하세요.'],
+  ['The conversation changed. Review the summary again.', '대화가 변경되었습니다. 요약을 다시 확인하세요.'],
+  ['Remove sensitive or private details from the summary.', '요약에서 민감한 정보나 비공개 내용을 빼 주세요.'],
   // agents/agent-files.ts
   ['Too many files are being uploaded. Try again in a moment.', '올리는 파일이 너무 많다. 잠시 뒤 다시 한다.'],
   ['The uploaded files have expired. Send them again.', '올린 파일이 만료됐다. 다시 보낸다.'],

@@ -37,6 +37,7 @@ test('the memory saver unloads hidden kept pages, preserving history without sav
   }
   const runtime = {
     pages,
+    vias: new Map(),
     held: new Map(),
     add: (p: Partial<Page>) => ({ ...p, view: { webContents: wc } }),
     taken: new Set(['kept', 'taken', 'visible', 'dirty']),

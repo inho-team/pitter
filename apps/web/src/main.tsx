@@ -1,8 +1,10 @@
+import { ReportSource } from './errors/BugReport.js'
 import { ApprovalInbox } from './agent/ApprovalInbox.js'
 import { Recovery, log, rootOptions } from './errors/recovery.js'
 import './bridge.js'
+import { MaintenanceCards } from './agent/MaintenanceCards.js'
 import { CheckAlerts } from './git/CheckAlerts.js'
-import { alertText, type WhoAmI } from '@pitter/protocol'
+import { alertTarget, alertText, type WhoAmI } from '@pitter/protocol'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.js'
@@ -132,9 +134,19 @@ function Root() {
       )}
       {state.kind === 'offline' && <OfflineScreen retry={retry} />}
       {state.kind === 'ready' && (
-        <Recovery area="root">
-          <Ready store={state.store} who={state.who} lang={lang} onLang={pickLang} />
-        </Recovery>
+        <ReportSource.Provider
+          value={{
+            hosts: () => state.store.get().hosts,
+            tab: () => {
+              const { tabs, activeTabId } = state.store.get()
+              return tabs.find((tab) => tab.id === activeTabId)?.kind
+            },
+          }}
+        >
+          <Recovery area="root">
+            <Ready store={state.store} who={state.who} lang={lang} onLang={pickLang} />
+          </Recovery>
+        </ReportSource.Provider>
       )}
     </I18nProvider>
   )
@@ -148,6 +160,7 @@ function Ready(props: { store: PitterStore; who: WhoAmI; lang: Lang; onLang(l: L
       <LinkProvider store={props.store}>
         <Shell {...props} />
         <ApprovalInbox store={props.store} />
+        <MaintenanceCards store={props.store} />
         <CheckAlerts store={props.store} lang={props.lang} />
         {/* 창을 좁혀 모바일 화면으로 바뀌어도 닫히지 않게 화면 밖에 둔다. */}
         <ConnectionsRoot store={props.store} />
@@ -176,7 +189,7 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
     if (!notify) return
     return store.onAlert((a) => {
       const text = alertText(lang, a)
-      notify(text.title, text.body, a.tag, !!a.session)
+      notify(text.title, text.body, a.tag, !!a.session, alertTarget(a))
     })
   }, [store, lang])
   useEffect(

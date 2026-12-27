@@ -1,12 +1,12 @@
+import { openLink } from './open-link'
 import type { AlignType, List, PhrasingContent, RootContent, Table } from 'mdast'
 import { memo, useMemo, type ReactNode } from 'react'
-import { Linking, Platform, ScrollView, useColorScheme, View } from 'react-native'
+import { ScrollView, StyleSheet, useColorScheme, View } from 'react-native'
 import { canOpen, parseMarkdown } from '../state/markdown'
 import { isMarked } from '../state/source-text'
 import { Text, useColors } from './theme'
 import { SIZES } from './tokens'
 
-const mono = Platform.select({ ios: 'Menlo', default: 'monospace' })
 const GAP = SIZES['space.3']
 
 /** The text of an answer. Only code and tables scroll sideways. */
@@ -107,11 +107,18 @@ function Items({ list }: { list: List }) {
 }
 
 /** Monospace text. Long lines scroll sideways. With wrap, lines break and everything shows (the end of a command to approve must not be hidden). */
-export function Pre({ children, wrap = false }: { children: string; wrap?: boolean }) {
+export function Pre({ children, wrap = false, tool = false }: { children: string; wrap?: boolean; tool?: boolean }) {
   const colors = useColors()
-  const box = { borderRadius: SIZES['radius.control'], backgroundColor: colors.control }
+  const box = tool
+    ? {
+        borderRadius: SIZES['radius.sheet'],
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.lineSubtle,
+        backgroundColor: colors.card,
+      }
+    : { borderRadius: SIZES['radius.control'], backgroundColor: colors.control }
   const text = (
-    <Text selectable kind="support" color="strong" style={{ fontFamily: mono, fontSize: 13 }}>
+    <Text selectable kind="code" color="strong">
       {children}
     </Text>
   )
@@ -187,17 +194,13 @@ function Inline({ nodes }: { nodes: PhrasingContent[] }): ReactNode {
         )
       case 'inlineCode':
         return (
-          <Text
-            key={i}
-            color="strong"
-            style={{ fontFamily: mono, fontSize: 14, backgroundColor: isMarked(n) ? mark : colors.control }}
-          >
+          <Text key={i} color="strong" kind="code" style={{ backgroundColor: isMarked(n) ? mark : colors.control }}>
             {n.value}
           </Text>
         )
       case 'link':
         return canOpen(n.url) ? (
-          <Text key={i} color="accentText" accessibilityRole="link" onPress={() => void Linking.openURL(n.url)}>
+          <Text key={i} color="accentText" accessibilityRole="link" onPress={() => void openLink(n.url)}>
             <Inline nodes={n.children} />
           </Text>
         ) : (

@@ -2,15 +2,16 @@ import { MuteButton } from '../../../src/ui/mute-button'
 import { useViewing } from '../../../src/ui/use-viewing'
 import { isPendingAsk } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useLayoutEffect } from 'react'
-import { View } from 'react-native'
+import { useLayoutEffect, useState } from 'react'
+import { Alert, View } from 'react-native'
 import { useConnection, useTalk } from '../../../src/connection/provider'
 import { t } from '../../../src/i18n'
 import { gate } from '../../../src/state/press'
 import { spacesOf } from '../../../src/state/spaces'
 import { findWorktree, findSession, sessionStatus, whoIs, type SessionRef } from '../../../src/state/views'
 import { assistantName } from '../../../src/ui/names'
-import { Composer } from '../../../src/ui/composer'
+import { useDraft } from '../../../src/state/device-drafts'
+import { Composer, quoteDraft } from '../../../src/ui/composer'
 import { Button, IconButton, Note, openOptions, openTerminal, Screen, StatusLabel } from '../../../src/ui/parts'
 import { SpaceStrip } from '../../../src/ui/space'
 import { TalkList } from '../../../src/ui/talk'
@@ -58,8 +59,13 @@ export default function Session() {
 
 /** Also subscribes to a new chat that is not in the list yet. The computer tells us whether the chat is closed. */
 function Chat({ session, head }: { session: SessionRef; head: Omit<Parameters<typeof Screen>[0], 'children'> }) {
+  const { turnId } = useLocalSearchParams<{ turnId?: string }>()
   const talk = useTalk(session)
+  const reply = useDraft(quoteDraft(session))
+  const { live } = useConnection()
+  const [loading, setLoading] = useState(false)
   const { lists } = useConnection()
+  const original = talk.items.some((i) => i.handoff?.from.sessionId === session.sessionId)
   const spaces = spacesOf(lists, session)
   const worktree = findSession(lists, session)?.worktreeId
   const place = worktree ? findWorktree(lists, session.hostId, worktree) : undefined
@@ -75,6 +81,12 @@ function Chat({ session, head }: { session: SessionRef; head: Omit<Parameters<ty
       fill
       footer={
         <>
+          {worktree && talk.phase === 'live' && !whoIs(lists, session).assistant && (
+            <Button
+              label={t('delegation.title')}
+              onPress={() => router.push({ pathname: '/admin', params: session })}
+            />
+          )}
           {spaces.length > 0 && <SpaceStrip spaces={spaces} />}
           {worktree &&
             talk.phase === 'live' &&
@@ -82,12 +94,29 @@ function Chat({ session, head }: { session: SessionRef; head: Omit<Parameters<ty
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
                 <Button
                   label={t('talk.handoff')}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/new',
-                      params: { host: session.hostId, source: session.sessionId, worktree },
-                    })
+                  disabled={
+                    loading ||
+                    original ||
+                    talk.working ||
+                    !!talk.sending ||
+                    !!talk.reason ||
+                    !!talk.queue?.messages.length ||
+                    whoIs(lists, session).assistant
                   }
+                  onPress={() => {
+                    setLoading(true)
+                    void live
+                      .loadHandoff(session)
+                      .then(
+                        () =>
+                          router.push({
+                            pathname: '/new',
+                            params: { host: session.hostId, source: session.sessionId, worktree },
+                          }),
+                        () => Alert.alert(t('control.changed')),
+                      )
+                      .finally(() => setLoading(false))
+                  }}
                 />
                 {place && (
                   <Button
@@ -107,11 +136,11 @@ function Chat({ session, head }: { session: SessionRef; head: Omit<Parameters<ty
                 )}
               </View>
             )}
-          <Composer session={session} talk={talk} />
+          {original ? <Text>{t('control.readonly')}</Text> : <Composer session={session} talk={talk} reply={reply} />}
         </>
       }
     >
-      <TalkList session={session} talk={talk} />
+      <TalkList quote={original ? undefined : reply[1]} turnId={turnId} session={session} talk={talk} />
     </Screen>
   )
 }

@@ -1,4 +1,5 @@
 import { type DiffSource } from '../../api/store.js'
+import { PastSessionsPanel } from '../PastSessionsPanel.js'
 import { workspaceKey } from '../panel-routing.js'
 import { ConflictBar } from '../../git/ConflictBar.js'
 import { FilesPanel } from '../../git/FilesPanel.js'
@@ -33,6 +34,19 @@ export function RightBody({ model }: { model: AppModel }) {
     tickets,
     setTicketAt,
   } = model
+  if (rightTab === 'history')
+    return (
+      <div className="tool-body">
+        <PastSessionsPanel
+          store={store}
+          onOpen={() => {
+            model.setView('threads')
+            model.setOverview(false)
+            closeDrawer()
+          }}
+        />
+      </div>
+    )
   return (
     <>
       <div className="tool-body" key={rightTab === 'tickets' ? rightTab : workspaceKey(selected) + rightTab}>
@@ -62,7 +76,7 @@ export function RightBody({ model }: { model: AppModel }) {
               : {})}
             onOpen={opening((path: string) => selected && store.openFile(selected, path))}
           />
-        ) : git.error && (rightTab === 'checks' || rightTab === 'git') ? (
+        ) : git.error && rightTab !== 'tickets' ? (
           <div role="alert" style={{ padding: 12, overflowWrap: 'anywhere' }}>
             {git.error} <button onClick={git.refresh}>{t('compare.retry')}</button>
           </div>

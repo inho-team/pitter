@@ -52,6 +52,17 @@ test('Google events are saved through a separate API and create no AI task or in
   await click('Save to Google')
   await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
   expect((await client.schedule.list()).items).toEqual([])
+  await click('Study')
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  await click('Delete')
+  expect(confirm.mock.calls[0]?.[0]).toContain('Study')
+  expect(confirm.mock.calls[0]?.[0]).toContain(
+    new Date(date).toLocaleDateString('en', { dateStyle: 'long', timeZone: 'UTC' }),
+  )
+  expect(write).toHaveBeenCalledTimes(2)
+  await click('Delete')
+  expect(write).toHaveBeenLastCalledWith({ type: 'delete', id: 'evt', version: 'v1' })
+  confirm.mockRestore()
 })
 
 test('cancelling the Google connection leaves an error so it can be connected again', async () => {

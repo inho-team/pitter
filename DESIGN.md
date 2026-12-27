@@ -153,6 +153,7 @@
 - **color.light.text.body**: `#333b4a` — 밝은 테마. 본문
 - **color.light.text.muted**: `#5c6372` — 밝은 테마. 시각, 위치, 도움말
 - **color.light.text.strong**: `#111827` — 밝은 테마. 제목과 이름
+- **elevation.floating**: `0 2px 6px rgba(0,0,0,0.15)` — 대화 입력창과 최신 메시지 이동 단추에 적용한다.
 - **elevation.popover**: `0 8px 24px rgba(0,0,0,0.32)` — 태블릿의 창과 끌고 있는 카드
 - **elevation.sheet**: `0 -8px 32px rgba(0,0,0,0.40)` — 시트. 뒤 화면은 검정 50퍼센트로 덮는다
 - **haptic.error**: `notification-error` — 보내기 실패, PIN 틀림
@@ -161,16 +162,21 @@
 - **haptic.success**: `notification-success` — 답 전달, 저장, 커밋과 push 완료
 - **haptic.warning**: `notification-warning` — 전체 허용, 삭제, 화면 켜기의 확인
 - **motion.change**: `200ms` — 줄 펼치기, 탭 바꾸기
+- **motion.enter**: `160ms` — 최신 메시지 이동 단추와 응답 시각이 나타날 때 적용한다.
+- **motion.swap**: `150ms` — 보내기와 중지 단추가 서로 바뀔 때 적용한다.
 - **motion.easing**: `[0.2,0,0,1]` — 들어오고 펼칠 때
 - **motion.press**: `120ms` — 누름과 고름
 - **motion.reduced**: `100ms` — 움직임 줄이기를 켰을 때의 페이드
 - **motion.sheet**: `280ms` — 시트와 화면 이동
 - **radius.card**: `12px` — 카드. px는 iOS의 pt, Android의 dp로 읽는다
 - **radius.control**: `8px` — 단추, 입력칸. px는 iOS의 pt, Android의 dp로 읽는다
+- **radius.floating**: `24px` — Radius of the floating conversation composer
 - **radius.panel**: `18px` — Top corners of the body panel over the head and of the channel composer. px means pt on iOS and dp on Android
 - **radius.pill**: `999px` — 상태 표시, 둥근 입력칸, 얼굴 그림. px는 iOS의 pt, Android의 dp로 읽는다
 - **radius.sheet**: `16px` — 시트의 위쪽 모서리. px는 iOS의 pt, Android의 dp로 읽는다
 - **radius.tile**: `14px` — Horizontal cards, waiting banner, search field. px means pt on iOS and dp on Android
+- **size.column**: `720px` — Maximum reading column width
+- **size.sheet**: `480px` — 시트의 최대 폭을 정한다.
 - **size.avatar**: `40px` — Bot 얼굴 그림. px는 iOS의 pt, Android의 dp로 읽는다
 - **size.edge**: `20px` — 터미널과 컴퓨터 화면에서 비우는 왼쪽 가장자리. px는 iOS의 pt, Android의 dp로 읽는다
 - **size.fab**: `56px` — Floating button. px means pt on iOS and dp on Android
@@ -643,9 +649,9 @@ Required.
 **Semantics:** 할 말을 쓰고 첨부, 권한, 모델을 고른다
 
 - Anatomy: field, attachment, permission, model, voice, send or stop. Channels and DMs: resize handle, field, @ and / buttons, receiving Bot, send
-- Variants: session conversation, rounded panel for channels and DMs
+- Variants: session conversation (radius.floating, size.column), rounded panel for channels and DMs
 - States: default, hover, focus-visible, disabled, loading, error, 듣는 중, 오프라인
-- Token references: color.dark.bg.card, color.light.bg.card, color.dark.line.control, color.light.line.control, color.dark.text.strong, color.light.text.strong, color.dark.text.muted, color.light.text.muted, color.dark.accent.fill, color.light.accent.fill, size.touch
+- Token references: radius.floating, size.column, color.dark.bg.card, color.light.bg.card, color.dark.line.control, color.light.line.control, color.dark.text.strong, color.light.text.strong, color.dark.text.muted, color.light.text.muted, color.dark.accent.fill, color.light.accent.fill, size.touch
 
 - Interaction kind: interactive
 
@@ -871,7 +877,7 @@ Required.
 
 - 누르는 자리는 48 이상이고 서로 8 이상 떨어진다.
 
-- 눌림은 bg.control로 바꾸고 크기는 바꾸지 않는다.
+- 단추를 누르면 배경을 bg.control로 바꾸거나 불투명도를 70%로 낮춘다. 탭 아이콘의 크기는 유지한다. 누를 수 있는 카드와 떠 있는 단추는 97%까지 줄이되 움직임 줄이기를 켜면 크기를 유지한다.
 
 - 꺼진 단추 옆에는 끈 이유를 적는다.
 
@@ -891,17 +897,17 @@ Required.
 
 ### Layout rules
 
-- 640 이하는 하단 탭과 한 화면이다.
+- 짧은 변이 600 미만이거나 폭이 700 미만이면 가로로 든 폰을 포함해 하단 탭과 한 화면을 사용한다.
 
 - A tab screen has the title, my face (Settings), the search field, and the filter button in the head, with the body panel overlapping below. The button for new work floats at the bottom right.
 
-- 641부터 899까지는 왼쪽 레일과 한 화면이다. 레일을 누르면 열린 화면을 닫고 목록을 보인다.
+- 짧은 변이 600 이상이고 폭이 700 이상이면 좌우 여백은 20이고 콘텐츠 최대 폭은 720이며 시트 최대 폭은 480이다. 이때 폭이 900 미만이면 왼쪽 레일과 한 화면을 사용한다. 레일을 누르면 열린 화면을 닫고 목록을 보인다.
 
 - The rail uses the same line icons and names as the bottom tabs. Its background is head.bar, like the head of tab screens, and it stays when a screen is open.
 
-- 900부터 1159까지는 레일, 목록, 작업 화면을 나란히 둔다.
+- 짧은 변이 600 이상이고 폭이 900부터 1159까지이면 레일, 목록, 작업 화면을 나란히 둔다.
 
-- 1160 이상은 보조 칸을 더한다.
+- 짧은 변이 600 이상이고 폭이 1160 이상이면 보조 칸을 더한다.
 
 - 화면의 가장 중요한 동작은 아래쪽 40퍼센트 안에 둔다.
 
@@ -940,6 +946,9 @@ Required.
 
 | Term | Preferred form |
 |---|---|
+| Workflow | 워크플로 |
+| Workspace | 작업 공간. Linear 워크스페이스처럼 외부 제품에서 쓰는 고유 용어는 유지한다. |
+| Mail inbox | 받은편지함. 워크플로에서 기다리는 승인은 워크플로 승인 요청으로 쓴다. |
 | Bot | 사용자가 만든 구성원. 여럿을 묶은 화면 이름은 Bots |
 | 끝남 | 답을 마친 상태 |
 | 답 필요 | 질문이나 승인을 기다리는 상태 |

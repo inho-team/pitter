@@ -1,3 +1,4 @@
+import { ticketUrl } from './socket-ticket.js'
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
 import { startTestServer, TOKEN } from './helpers.js'
@@ -29,13 +30,13 @@ test('refuses a WebSocket without the session token', async () => {
 test('refuses a WebSocket from another origin', async () => {
   const { server } = await startTestServer()
   close = server.close
-  expect(await connect(wsUrl(server.url, TOKEN), { origin: 'https://example.com' })).toEqual({ status: 403 })
+  expect(await connect(await ticketUrl(wsUrl(server.url)), { origin: 'https://example.com' })).toEqual({ status: 403 })
 })
 
 test('answers an unknown message type with error', async () => {
   const { server } = await startTestServer()
   close = server.close
-  const r = await connect(wsUrl(server.url, TOKEN), { origin: server.url })
+  const r = await connect(await ticketUrl(wsUrl(server.url)), { origin: server.url })
   if (r.status !== 'open') throw new Error(`connection failed ${r.status}`)
   const reply = new Promise<unknown>((resolve) =>
     r.ws.on('message', (m) => {
@@ -54,13 +55,28 @@ test.each(['ws', 'device-ws', 'browser-ws', 'screen-ws'])(
   async (path) => {
     const { server } = await startTestServer()
     close = server.close
-    const ws = new WebSocket(`${server.url.replace('http', 'ws')}/api/v1/${path}?token=${TOKEN}`)
+    const ws = new WebSocket(await ticketUrl(`${server.url.replace('http', 'ws')}/api/v1/${path}`))
     ws.on('error', () => undefined)
     const closed = new Promise<void>((resolve) => ws.once('close', () => resolve()))
     ws.once('open', () => ws.send(Buffer.alloc(2 * 1024 * 1024 + 1)))
     await closed
-    const next = await connect(wsUrl(server.url, TOKEN))
+    const next = await connect(await ticketUrl(wsUrl(server.url)))
     expect(next.status).toBe('open')
     if ('ws' in next) next.ws.close()
   },
 )
+
+test('local upgrades require a fresh one-use ticket, never a session token', async () => {
+  const { server, auth, logs } = await startTestServer()
+  close = server.close
+  expect(await connect(wsUrl(server.url, TOKEN))).toEqual({ status: 401 })
+  const response = await fetch(server.url + '/api/v1/ws-ticket', { method: 'POST', headers: auth })
+  expect(response.headers.get('cache-control')).toBe('no-store')
+  const { ticket } = (await response.json()) as { ticket: string }
+  const url = wsUrl(server.url) + '?ticket=' + ticket
+  const first = await connect(url)
+  expect(first.status).toBe('open')
+  if ('ws' in first) first.ws.close()
+  expect(await connect(url)).toEqual({ status: 401 })
+  expect(logs.join(' ')).not.toContain(TOKEN)
+})

@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { HostComputer as Status, HostSummary } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
@@ -47,7 +48,7 @@ export function HostComputer({
       .status(host.id)
       .then(
         (s) => live && setStatus(s),
-        (e: unknown) => live && !isDeclined(e) && setError(e instanceof Error ? e.message : String(e)),
+        (e: unknown) => live && !isDeclined(e) && setError(errorMessage(e)),
       )
       .finally(() => {
         if (live) setBusy(false)
@@ -66,7 +67,7 @@ export function HostComputer({
     } catch (e) {
       if (isDeclined(e)) return
       const key = e instanceof ApiFailure ? REASONS[e.error.code as keyof typeof REASONS] : undefined
-      setError(key ? t(key) : e instanceof Error ? e.message : String(e))
+      setError(key ? t(key) : errorMessage(e))
     } finally {
       setBusy(false)
     }

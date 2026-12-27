@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import { createServer, type AddressInfo } from 'node:net'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -75,7 +76,7 @@ async function start(
   }
   cleanup.push(stop)
   const ask = async (base: string, token: string | undefined, method: string, path: string, body?: unknown) => {
-    const r = await fetch(`${base}${path}`, {
+    const r = await phoneFetch(`${base}${path}`, {
       method,
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -155,7 +156,7 @@ test('each token works only at its own door', async () => {
   const local = (JSON.parse(readFileSync(join(t.dataDir, 'cli.json'), 'utf8')) as { token: string }).token
   const { port } = (await t.ui('PATCH', '/api/v1/remote', { enabled: true })).json as unknown as RemoteStatus
   const { code } = (await t.ui('POST', '/api/v1/remote/code')).json as { code: string }
-  const paired = await fetch(`http://127.0.0.1:${port}/api/v1/pair`, {
+  const paired = await phoneFetch(`http://127.0.0.1:${port}/api/v1/pair`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code, name: 'iPhone' }),
@@ -179,7 +180,7 @@ test('each token works only at its own door', async () => {
   const cookie = { cookie: `pitter_device=${phone}` }
   // A phone has to open the extra lock to manage commands.
   for (const method of ['POST', 'PATCH', 'DELETE'])
-    expect((await fetch(`${ext}/api/v1/hosts/${mini}/cli`, { method, headers: cookie })).status).toBe(403)
+    expect((await phoneFetch(`${ext}/api/v1/hosts/${mini}/cli`, { method, headers: cookie })).status).toBe(403)
 })
 
 test('the install file holds only the address, and the bundle only the command and the skills', async () => {
@@ -191,7 +192,7 @@ test('the install file holds only the address, and the bundle only the command a
     ['/install.ps1', `$url = '${URL47844}'`],
     ['/pitter.mjs', '// command'],
   ]) {
-    const r = await fetch(`${base}${path}`, { headers: { 'x-forwarded-host': 'evil.example' } })
+    const r = await phoneFetch(`${base}${path}`, { headers: { 'x-forwarded-host': 'evil.example' } })
     expect(r.headers.get('content-type')).toContain('charset=utf-8')
     const got = await r.text()
     expect(got).toBe(text)
@@ -202,7 +203,7 @@ test('the install file holds only the address, and the bundle only the command a
   expect(b.version).toMatch(/^[0-9a-f]{16}$/)
   expect(r.version).toBe(b.version)
   // A command installed before the rename knows only this name and this header.
-  expect((await fetch(`${base}/bundle`)).headers.get('x-krill-cli')).toBe(b.version)
+  expect((await phoneFetch(`${base}/bundle`)).headers.get('x-krill-cli')).toBe(b.version)
   expect(b.files).toEqual({
     'krill.mjs': '// command',
     'skills/pitter-tickets.md': '# Body',

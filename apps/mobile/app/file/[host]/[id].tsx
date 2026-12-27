@@ -19,7 +19,7 @@ import { Button, EDGE, Note, openEdit, Screen, Waiting } from '../../../src/ui/p
 import { useShare } from '../../../src/ui/share-file'
 import { Text, useColors } from '../../../src/ui/theme'
 import { SIZES } from '../../../src/ui/tokens'
-import { useFiles, useTextFile } from '../../../src/ui/use-files'
+import { useFiles, useTextFile, type TextDoc } from '../../../src/ui/use-files'
 
 type Params = { host: string; id: string; path: string; line?: string }
 
@@ -129,15 +129,31 @@ const Tools = ({ children }: { children: ReactNode }) => (
 
 type Editing = { unsaved: boolean; open(): void }
 
-function TextFile({ source, path, toChat, edit, head, line }: Shared & { edit: Editing; head: Head; line: number }) {
+type TextFileProps = Shared & { edit: Editing; head: Head; line: number }
+function fileNote(doc: TextDoc, line: number, picked: Lines | undefined, copied: boolean, edit: Editing) {
+  const count = doc.lines.length
+  const far = line > 0 && doc.state === 'ready' && !doc.more && count < line
+  const pickedNote = !picked
+    ? undefined
+    : copied
+      ? t('file.copied')
+      : t(picked.from === picked.to ? 'file.pickedOne' : 'file.picked', picked)
+  return doc.state !== 'ready'
+    ? undefined
+    : far
+      ? t('file.lineFar', { n: line })
+      : (pickedNote ??
+        (doc.next !== undefined
+          ? t('file.partial', { read: formatSize(doc.next), size: formatSize(doc.size) })
+          : edit.unsaved
+            ? t('edit.unsaved')
+            : undefined))
+}
+
+function TextFile(props: TextFileProps) {
+  const { source, path, line } = props
   const { doc, more } = useTextFile(source, path, line)
-  const { share, busy, problem: shareProblem } = useShare(source, path)
-  const [picked, setPicked] = useState<Lines | undefined>(line > 0 ? { from: line, to: line } : undefined)
-  const [fontSize, setFontSize] = useState(codeFont)
-  const [wrap, setWrap] = useState(codeWrap)
-  const [options, setOptions] = useState(false)
-  const [pretty, setPretty] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const { footer, pretty, fontSize, wrap, picked, pick } = useTextTools(props, doc)
   const list = useRef<CodeList>(null)
   const jumped = useRef(line === 0)
   const count = doc.lines.length
@@ -152,113 +168,8 @@ function TextFile({ source, path, toChat, edit, head, line }: Shared & { edit: E
     return () => clearTimeout(timer)
   }, [count, line])
 
-  const markdown = ['md', 'markdown', 'mdx'].includes(extOf(path)) && doc.next === undefined
-  const far = line > 0 && doc.state === 'ready' && !doc.more && count < line
-  const pickedNote = !picked
-    ? undefined
-    : copied
-      ? t('file.copied')
-      : t(picked.from === picked.to ? 'file.pickedOne' : 'file.picked', picked)
-  const note =
-    doc.state !== 'ready'
-      ? undefined
-      : far
-        ? t('file.lineFar', { n: line })
-        : (pickedNote ??
-          (doc.next !== undefined
-            ? t('file.partial', { read: formatSize(doc.next), size: formatSize(doc.size) })
-            : edit.unsaved
-              ? t('edit.unsaved')
-              : undefined))
-  const pick = (n: number) => {
-    setCopied(false)
-    setPicked(pickLine(picked, n))
-  }
-  const copy = () => {
-    if (!picked) return
-    void Clipboard.setStringAsync(doc.lines.slice(picked.from - 1, picked.to).join('\n')).then(() => setCopied(true))
-  }
-
   return (
-    <Screen
-      back
-      linked
-      fill
-      wide
-      {...head}
-      footer={
-        <Bar
-          {...(note ? { note } : {})}
-          {...(doc.problem || shareProblem ? { problem: doc.problem || shareProblem } : {})}
-        >
-          {options && (
-            <View style={{ paddingHorizontal: EDGE, gap: SIZES['space.2'] }}>
-              <Option name={t('term.size')}>
-                {([12, 13, 14] as const).map((n) => (
-                  <Button
-                    key={n}
-                    label={String(n)}
-                    kind={n === fontSize ? 'primary' : 'secondary'}
-                    selected={n === fontSize}
-                    onPress={() => {
-                      setFontSize(n)
-                      saveCodeFont(n)
-                    }}
-                  />
-                ))}
-              </Option>
-              <Option name={t('file.wrap')}>
-                {[true, false].map((on) => (
-                  <Button
-                    key={String(on)}
-                    label={t(on ? 'file.wrapOn' : 'file.wrapOff')}
-                    kind={on === wrap ? 'primary' : 'secondary'}
-                    selected={on === wrap}
-                    onPress={() => {
-                      setWrap(on)
-                      saveCodeWrap(on)
-                    }}
-                  />
-                ))}
-              </Option>
-            </View>
-          )}
-          <Tools>
-            {picked && doc.state === 'ready' ? (
-              <>
-                <Button kind="primary" label={t('file.toChat')} onPress={() => toChat({ picked, text: doc.lines })} />
-                <Button label={t('file.copy')} onPress={copy} />
-                <Button label={t('file.unpick')} onPress={() => setPicked(undefined)} />
-              </>
-            ) : (
-              <>
-                <Button label={t('file.toChat')} onPress={() => toChat()} />
-                {(doc.state === 'ready' || edit.unsaved) && (
-                  <Button label={t(edit.unsaved ? 'edit.resume' : 'edit.open')} onPress={edit.open} />
-                )}
-                {markdown && (
-                  <Button
-                    label={t(pretty ? 'file.source' : 'file.pretty')}
-                    onPress={() => {
-                      setPretty(!pretty)
-                      setOptions(false)
-                    }}
-                  />
-                )}
-                <Button label={t('file.share')} busy={busy} onPress={share} />
-                {doc.state === 'ready' && !pretty && (
-                  <Button
-                    label={t(options ? 'file.viewClose' : 'file.view')}
-                    selected={options}
-                    onPress={() => setOptions(!options)}
-                  />
-                )}
-              </>
-            )}
-          </Tools>
-        </Bar>
-      }
-    >
+    <Screen back linked fill wide {...props.head} footer={footer}>
       {doc.state === 'loading' ? (
         <View style={{ paddingHorizontal: EDGE }}>
           <Waiting />
@@ -308,6 +219,97 @@ function TextFile({ source, path, toChat, edit, head, line }: Shared & { edit: E
       )}
     </Screen>
   )
+}
+
+function useTextTools({ source, path, line, edit, toChat }: TextFileProps, doc: TextDoc) {
+  const { share, busy, problem: shareProblem } = useShare(source, path)
+  const [picked, setPicked] = useState<Lines | undefined>(line > 0 ? { from: line, to: line } : undefined)
+  const [fontSize, setFontSize] = useState(codeFont)
+  const [wrap, setWrap] = useState(codeWrap)
+  const [options, setOptions] = useState(false)
+  const [pretty, setPretty] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const markdown = ['md', 'markdown', 'mdx'].includes(extOf(path)) && doc.next === undefined
+  const note = fileNote(doc, line, picked, copied, edit)
+  const pick = (n: number) => {
+    setCopied(false)
+    setPicked(pickLine(picked, n))
+  }
+  const copy = () => {
+    if (!picked) return
+    void Clipboard.setStringAsync(doc.lines.slice(picked.from - 1, picked.to).join('\n')).then(() => setCopied(true))
+  }
+
+  const footer = (
+    <Bar {...(note ? { note } : {})} {...(doc.problem || shareProblem ? { problem: doc.problem || shareProblem } : {})}>
+      {options && (
+        <View style={{ paddingHorizontal: EDGE, gap: SIZES['space.2'] }}>
+          <Option name={t('term.size')}>
+            {([12, 13, 14] as const).map((n) => (
+              <Button
+                key={n}
+                label={String(n)}
+                kind={n === fontSize ? 'primary' : 'secondary'}
+                selected={n === fontSize}
+                onPress={() => {
+                  setFontSize(n)
+                  saveCodeFont(n)
+                }}
+              />
+            ))}
+          </Option>
+          <Option name={t('file.wrap')}>
+            {[true, false].map((on) => (
+              <Button
+                key={String(on)}
+                label={t(on ? 'file.wrapOn' : 'file.wrapOff')}
+                kind={on === wrap ? 'primary' : 'secondary'}
+                selected={on === wrap}
+                onPress={() => {
+                  setWrap(on)
+                  saveCodeWrap(on)
+                }}
+              />
+            ))}
+          </Option>
+        </View>
+      )}
+      <Tools>
+        {picked && doc.state === 'ready' ? (
+          <>
+            <Button kind="primary" label={t('file.toChat')} onPress={() => toChat({ picked, text: doc.lines })} />
+            <Button label={t('file.copy')} onPress={copy} />
+            <Button label={t('file.unpick')} onPress={() => setPicked(undefined)} />
+          </>
+        ) : (
+          <>
+            <Button label={t('file.toChat')} onPress={() => toChat()} />
+            {(doc.state === 'ready' || edit.unsaved) && (
+              <Button label={t(edit.unsaved ? 'edit.resume' : 'edit.open')} onPress={edit.open} />
+            )}
+            {markdown && (
+              <Button
+                label={t(pretty ? 'file.source' : 'file.pretty')}
+                onPress={() => {
+                  setPretty(!pretty)
+                  setOptions(false)
+                }}
+              />
+            )}
+            <Button label={t('file.share')} busy={busy} onPress={share} />
+            {doc.state === 'ready' && !pretty && (
+              <Button
+                label={t(options ? 'file.viewClose' : 'file.view')}
+                selected={options}
+                onPress={() => setOptions(!options)}
+              />
+            )}
+          </>
+        )}
+      </Tools>
+    </Bar>
+  )
+  return { footer, pretty, fontSize, wrap, picked, pick }
 }
 
 function Option({ name, children }: { name: string; children: ReactNode }) {
@@ -417,7 +419,30 @@ function Pdf({ source, path, onFail, onShown }: Shown) {
 }
 
 function Clip({ source, path, onFail, onShown }: Shown) {
-  const player = useVideoPlayer(source.raw(path))
+  const [clip, setClip] = useState<Awaited<ReturnType<Files['media']>>>()
+  useEffect(() => {
+    let active = true
+    void source.media(path).then(
+      (value) => {
+        if (active) setClip(value)
+      },
+      () => {
+        if (active) onFail()
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [source, path, onFail])
+  return clip ? <Player clip={clip} onFail={onFail} onShown={onShown} /> : null
+}
+
+function Player({
+  clip,
+  onFail,
+  onShown,
+}: Pick<Shown, 'onFail' | 'onShown'> & { clip: Awaited<ReturnType<Files['media']>> }) {
+  const player = useVideoPlayer(clip)
   const { status } = useEvent(player, 'statusChange', { status: player.status })
   useEffect(() => {
     if (status === 'error') onFail()

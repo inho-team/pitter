@@ -116,7 +116,7 @@ final class ScreenApp: NSObject, NSApplicationDelegate, @unchecked Sendable {
       options: [.userInitiated, .latencyCritical, .idleDisplaySleepDisabled], reason: "Sending the screen")
     wake = DisplayWait(from: uptime(), asleep: awakeDisplay() == nil)
     var id = IOPMAssertionID(0)
-    let status = IOPMAssertionDeclareUserActivity("krill Screen" as CFString, kIOPMUserActiveLocal, &id)
+    let status = IOPMAssertionDeclareUserActivity("Pitter Screen" as CFString, kIOPMUserActiveLocal, &id)
     if status != kIOReturnSuccess { log("could not wake the display (\(status))") }
     waitForDisplay()
   }

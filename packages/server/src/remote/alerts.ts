@@ -1,8 +1,14 @@
+import { AlertProjects, sessionContext } from './alert-context.js'
+import { cleanAlert, maskPreview } from './push-content.js'
 import { reviewKey } from '../shared/review-key.js'
 import {
   alertAllowed,
   alertText,
+  alertTarget,
+  type AlertTarget,
   type AgentSummary,
+  type AgentItem,
+  type TreeRepo,
   type Alert,
   type BrowserSpaceView,
   type ComputerAsk,
@@ -14,9 +20,10 @@ import { Attention, Cooldown, type Accept, type SessionState } from './attention
 import type { Store } from '../storage/store.js'
 import { EventEmitter } from 'node:events'
 
-export type DesktopAlert = { title: string; body: string; tag: string; sessionAlert?: boolean }
+export type DesktopAlert = { title: string; body: string; tag: string; sessionAlert?: boolean; target?: AlertTarget }
 
 export type AlerterOptions = {
+  tail?(s: AgentSummary): Promise<AgentItem[]>
   assistant?(s: AgentSummary): boolean
   settings(): PitterSettings
   store?: Pick<Store, 'getSetting' | 'setSetting'>
@@ -32,6 +39,7 @@ export type AlerterOptions = {
   log?: (line: string) => void
 }
 
+type RunState = { failed: boolean; need?: string; steps: Record<string, string> }
 const REPEAT_MS = 60_000
 /** Bells are grouped only briefly, as in orca. */
 const BELL_MS = 5_000
@@ -44,7 +52,9 @@ const ENGINE = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', g
 export class Alerter extends EventEmitter {
   readonly attention: Attention
   private readonly sessions = new Map<string, Map<string, SessionState>>()
-  private runs: Map<string, { need?: string; steps: Record<string, string> }> | undefined
+  private readonly projects = new AlertProjects()
+  private readonly pending = new Map<string, Promise<void>>()
+  private runs: Map<string, RunState> | undefined
   private readonly over80 = new Set<string>()
   private readonly sent = new Map<string, Cooldown>()
   private notices = 0
@@ -80,6 +90,7 @@ export class Alerter extends EventEmitter {
   }
 
   watchAgents(hosts: EventEmitter, watcher: EventEmitter) {
+    hosts.on('observed', (id: string, tree: TreeRepo[]) => this.projects.observe(id, tree))
     hosts.on('hosts', (list: { id: string }[]) => this.keepHosts(list.map((h) => h.id)))
     watcher.on('agents', (hostId: string, sessions: AgentSummary[]) => this.onAgents(hostId, sessions))
   }
@@ -87,6 +98,7 @@ export class Alerter extends EventEmitter {
   keepHosts(ids: string[]) {
     const present = new Set(ids)
     this.attention.keepHosts(present)
+    this.projects.keep(present)
     for (const id of this.sessions.keys()) if (!present.has(id)) this.sessions.delete(id)
   }
 
@@ -106,7 +118,7 @@ export class Alerter extends EventEmitter {
       const state: SessionState = { ...old, status: s.status, worktreeId: s.worktreeId }
       known.delete(s.sessionId)
       known.set(s.sessionId, state)
-      const tag = `session-${hostId}-${s.sessionId}`
+
       // A session seen for the first time is the baseline (the list may arrive empty before the snapshot).
       if (prev === undefined) continue
       const kind = transition(prev, s)
@@ -116,19 +128,31 @@ export class Alerter extends EventEmitter {
         delete state.unread
       } else state.unread = true
       if (kind === 'needsYou' && this.o.assistant?.(s)) continue
-      this.fire({ kind, name: this.o.sessionName(s), ...this.who(hostId, s.sessionId), tag })
+      this.sessionAlert(s, kind)
     }
   }
 
   onWorkflows(snap: WorkflowsSnapshot): void {
     const first = this.runs === undefined
     const prev = this.runs ?? new Map()
-    const next = new Map<string, { need?: string; steps: Record<string, string> }>()
+    const next = new Map<string, RunState>()
     for (const r of snap.runs) {
-      next.set(r.id, { ...(r.need ? { need: r.need.nodeId } : {}), steps: { ...r.steps } })
+      const was = prev.get(r.id)
+      const failed = r.status === 'failed' || Object.values(r.steps).includes('failed')
+      next.set(r.id, {
+        failed: failed || !!was?.failed,
+        ...(r.need ? { need: r.need.nodeId } : {}),
+        steps: { ...r.steps },
+      })
       if (first) continue
       const wf = snap.workflows.find((w) => w.id === r.workflowId)
-      const was = prev.get(r.id)
+      if (failed && !was?.failed)
+        this.fire({
+          kind: 'failed',
+          run: r.id,
+          tag: 'failed-' + r.id,
+          context: { title: maskPreview(wf?.name), summary: maskPreview(r.error) },
+        })
       if (r.need && was?.need !== r.need.nodeId)
         this.fire({
           kind: 'inbox',
@@ -137,16 +161,25 @@ export class Alerter extends EventEmitter {
           run: r.id,
           tag: `run-${r.id}-${r.need.nodeId}`,
         })
-      for (const [nodeId, st] of Object.entries(r.steps)) {
-        if (st !== 'done' || was?.steps[nodeId] === 'done') continue
-        const node = wf?.nodes.find((n) => n.id === nodeId)
-        if (node && ['action.git', 'action.pr'].includes(node.kind) && this.o.settings().notify.pushPr)
-          this.fire({ kind: 'pushPr', name: wf!.name, detail: node.title, run: r.id, tag: `run-${r.id}-${nodeId}` })
-        else if (node && ['action.git', 'action.pr', 'action.http', 'action.shell'].includes(node.kind))
-          this.fire({ kind: 'workDone', run: r.id, tag: `run-${r.id}-${nodeId}` })
-      }
+      this.completedSteps(r, wf, was)
     }
     this.runs = next
+  }
+
+  private completedSteps(
+    r: WorkflowsSnapshot['runs'][number],
+    wf: WorkflowsSnapshot['workflows'][number] | undefined,
+    was?: RunState,
+  ) {
+    if (!wf) return
+    for (const [nodeId, st] of Object.entries(r.steps)) {
+      if (st !== 'done' || was?.steps[nodeId] === 'done') continue
+      const node = wf.nodes.find((n) => n.id === nodeId)
+      if (node && ['action.git', 'action.pr'].includes(node.kind) && this.o.settings().notify.pushPr)
+        this.fire({ kind: 'pushPr', name: wf.name, detail: node.title, run: r.id, tag: `run-${r.id}-${nodeId}` })
+      else if (node && ['action.git', 'action.pr', 'action.http', 'action.shell'].includes(node.kind))
+        this.fire({ kind: 'workDone', run: r.id, tag: `run-${r.id}-${nodeId}` })
+    }
   }
 
   /** Announces a space that needs an answer once per request. Waiting requests do not survive a restart, so there is no baseline. */
@@ -188,11 +221,16 @@ export class Alerter extends EventEmitter {
   }
 
   /** The bell of a terminal nobody is watching. Rings once even if several screens report the same bell. */
-  async onBell(id: string, find: () => Promise<{ worktree?: string; title?: string }>): Promise<void> {
+  async onBell(
+    terminal: NonNullable<Alert['terminal']> | string,
+    find: () => Promise<{ worktree?: string; title?: string }>,
+  ): Promise<void> {
+    const id = typeof terminal === 'string' ? terminal : `${terminal.hostId}-${terminal.terminalId}`
     if (!this.o.settings().notify.bell || this.sent.get(`bell:bell-${id}`)?.active(this.o.now())) return
     const { worktree, title } = await find().catch((): { worktree?: string; title?: string } => ({}))
     this.fire({
       kind: 'bell',
+      ...(typeof terminal === 'string' ? {} : { terminal }),
       ...(worktree ? { name: worktree } : {}),
       ...(title && title !== worktree ? { detail: title } : {}),
       tag: `bell-${id}`,
@@ -212,19 +250,46 @@ export class Alerter extends EventEmitter {
     this.fire({ kind, name, checksTarget, tag: `ci-${checksTarget}-${key}` })
   }
 
-  onQuestion(s: AgentSummary) {
-    this.fire({
-      kind: 'needsYou',
-      name: this.o.sessionName(s),
-      ...this.who(s.hostId, s.sessionId),
-      tag: 'session-' + s.hostId + '-' + s.sessionId,
-    })
+  private sessionAlert(s: AgentSummary, kind: 'needsYou' | 'workDone', question?: AgentItem) {
+    const send = (items: AgentItem[]) => {
+      this.fire({
+        kind,
+        name: this.o.sessionName(s),
+        ...this.who(s.hostId, s.sessionId),
+        ...sessionContext(s, kind, items, this.projects.get(s)),
+        tag: 'session-' + s.hostId + '-' + s.sessionId,
+      })
+    }
+    if (question || s.terminalId || !this.o.tail) return send(question ? [question] : [])
+    if (!alertAllowed(this.o.settings(), kind, new Date(this.o.now())) || this.attention.muted(s, s.worktreeId)) return
+    // Tail reads can finish out of order. Deliver replacements in event order within the worktree.
+    const key = JSON.stringify([s.hostId, s.worktreeId, kind])
+    const tail = this.o.tail(s).catch(() => [])
+    const ready = Promise.all([this.pending.get(key), tail])
+      .then(([, items]) => {
+        if (this.sessions.get(s.hostId)?.get(s.sessionId)?.status === s.status) send(items)
+      })
+      .catch(() => this.o.log?.('Could not prepare a session notification.'))
+      .finally(() => {
+        if (this.pending.get(key) === ready) this.pending.delete(key)
+      })
+    this.pending.set(key, ready)
+  }
+
+  onQuestion(s: AgentSummary, item?: AgentItem) {
+    this.sessionAlert(s, 'needsYou', item)
   }
   onApproval(approvalId: string, quick: boolean, session?: Alert['session']) {
     this.fire({ kind: 'approval', approvalId, quick, tag: 'approval-' + approvalId }, session)
   }
-  onNotice(text: string, assistant?: 'digest' | 'upcoming'): void {
-    this.fire({ kind: 'phone', ...(assistant ? { assistant } : {}), detail: text, tag: `notice-${++this.notices}` })
+  onNotice(text: string, assistant?: Alert['assistant'], briefing?: Alert['briefing']): void {
+    this.fire({
+      kind: 'phone',
+      ...(assistant ? { assistant } : {}),
+      ...(briefing ? { briefing } : {}),
+      detail: text,
+      tag: `notice-${++this.notices}`,
+    })
   }
 
   /** Once when (device, engine, window) reaches 80% or more. After it drops, it can alert again. */
@@ -241,7 +306,13 @@ export class Alerter extends EventEmitter {
         this.fire({
           kind: 'alert80',
           name: hostName,
-          detail: `${ENGINE[e.engine]} ${w.kind} ${Math.round(w.usedPercent)}%`,
+          detail:
+            `${ENGINE[e.engine]} ${w.kind} ${Math.round(w.usedPercent)}%` +
+            (w.resetsAt
+              ? ' · ' +
+                (this.o.lang() === 'ko' ? '초기화 ' : 'Resets ') +
+                new Date(w.resetsAt).toLocaleString(this.o.lang())
+              : ''),
           tag: `usage-${key}`,
         })
       }
@@ -255,7 +326,8 @@ export class Alerter extends EventEmitter {
 
   private fire(a: Alert, ref = a.session): void {
     const now = this.o.now()
-    if (!alertAllowed(this.o.settings(), a.kind, new Date(now))) return
+    const settings = this.o.settings()
+    if (!alertAllowed(settings, a.kind, new Date(now))) return
     if (ref && this.attention.muted(ref, this.sessions.get(ref.hostId)?.get(ref.sessionId)?.worktreeId)) return
     const key = `${a.kind}:${a.tag}`
     const cooldown = this.sent.get(key) ?? new Cooldown()
@@ -267,10 +339,23 @@ export class Alerter extends EventEmitter {
     if (!accept) return
     this.sent.set(key, cooldown)
     if (this.sent.size > 1000) this.sent.delete(this.sent.keys().next().value!)
+    const level = settings.notify.level
+    if (level !== 'summary') a = { ...a, level }
     this.o.push.send(a, { accept }).catch((e: unknown) => this.o.log?.(`could not send push: ${String(e)}`))
+    if (a.context || level === 'minimal') a = cleanAlert(a, level)
     if (accept(undefined))
-      this.o.desktop?.({ ...alertText(this.o.lang(), a), tag: a.tag, ...(ref ? { sessionAlert: true } : {}) })
+      this.o.desktop?.({
+        ...alertText(this.o.lang(), a),
+        tag: a.tag,
+        target: alertTarget(a),
+        ...(ref ? { sessionAlert: true } : {}),
+      })
     // Screens (remote desktops) get it too and show it in their own language.
+    // Older desktop renderers index a fixed dictionary by kind.
+    if (a.kind === 'failed') {
+      const { title, body } = alertText(this.o.lang(), a)
+      a = { ...a, kind: 'phone', workflowFailed: true, name: title, detail: body }
+    }
     this.emit('alert', a, accept)
   }
 }

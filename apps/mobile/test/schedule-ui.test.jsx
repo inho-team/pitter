@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { beforeEach, test, expect, vi } from 'vitest'
-import { advance, button, click, content, findButton, pending, render, type } from './native'
+import { advance, button, click, content, findButton, pending, render, route, type } from './native'
 import { EMPTY } from '../src/state/lists'
 import { RequestFailed } from '../src/connection/api'
 const api = { list: vi.fn(), save: vi.fn(), google: vi.fn(), events: vi.fn() }
@@ -10,7 +10,7 @@ let Schedule, Month, connection
 vi.mock('../src/connection/provider', () => ({ useConnection: () => connection }))
 vi.mock('../src/connection/planning', () => ({ schedule: () => api }))
 vi.mock('../src/ui/columns', () => ({ useGo: () => go }))
-vi.mock('../src/ui/workflow', () => ({ Problem: ({ children }) => <span>{children}</span> }))
+vi.mock('../src/ui/workflow', () => ({ RunCard: () => null, Problem: ({ children }) => <span>{children}</span> }))
 const event = {
   id: 'a',
   title: 'Review',
@@ -122,4 +122,19 @@ test('Google results from an old month cannot replace the new month after a dela
     pathname: '/event/[id]',
     params: { id: 'external', from: 'google', month: '2027-01' },
   })
+})
+test('event deletion identifies the saved series and waits for confirmation', async () => {
+  const { default: Event } = await import('../app/event/[id]')
+  route.params = { id: event.id, day: event.date }
+  api.list.mockResolvedValue({ ...snapshot, items: [{ ...event, repeat: 'weekly' }] })
+  api.save.mockResolvedValue({ ...snapshot, revision: 5, items: [] })
+  await render(<Event />)
+  await click('cal.remove')
+  expect(content()).toContain('Review · December 25, 2026')
+  expect(content()).toContain('cal.removeSeries')
+  await click('changes.cancel')
+  expect(api.save).not.toHaveBeenCalled()
+  await click('cal.remove')
+  await click('cal.remove')
+  expect(api.save).toHaveBeenCalledExactlyOnceWith({ revision: 4, remove: event.id })
 })

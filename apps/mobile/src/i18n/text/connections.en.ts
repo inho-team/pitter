@@ -2,6 +2,8 @@ export const connections = {
   'hosts.empty': 'No computers. Add one in Pitter on your computer.',
   'host.connected': 'Connected',
   'host.connecting': 'Connecting',
+  'host.lastSeen': 'Last connected {when}',
+  'host.lastConnected': 'Offline · Last connected {when}',
   'host.disconnected': 'Offline',
   'host.work': 'In progress {n}',
   'host.need': 'Needs you {n}',

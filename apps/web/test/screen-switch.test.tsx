@@ -99,11 +99,11 @@ test('shows the same message when the server answers with a failure, and does no
 test('shows only the names of the missing permissions', () => {
   const { rerender } = rig(daemonOf({ screen: { enabled: true, permission: { screen: true, input: false } } }))
   const hint = () => document.body.textContent ?? ''
-  expect(hint()).toContain('그 컴퓨터에서 krill Screen에 손쉬운 사용을 허용하세요.')
+  expect(hint()).toContain('그 컴퓨터에서 Pitter Screen에 손쉬운 사용을 허용하세요.')
   expect(hint()).not.toContain('화면 및 시스템 오디오 녹음')
   expect(hint()).toContain('권한 창이 뜨지 않으면 화면을 껐다가 몇 초 뒤 다시 켜세요.')
   rerender(daemonOf({ screen: { enabled: true, permission: { screen: false, input: false } } }))
-  expect(hint()).toContain('krill Screen에 화면 및 시스템 오디오 녹음, 손쉬운 사용을 허용하세요.')
+  expect(hint()).toContain('Pitter Screen에 화면 및 시스템 오디오 녹음, 손쉬운 사용을 허용하세요.')
   rerender(daemonOf({ screen: { enabled: true, permission: { screen: true, input: true } } }))
   expect(hint()).not.toContain('허용하세요')
   rerender(daemonOf({ screen: { enabled: true } }))

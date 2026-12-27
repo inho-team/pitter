@@ -1,4 +1,9 @@
 export const browser = {
+  'browser.via': 'localhost · {host}',
+  'browser.viaGone': 'Removed device',
+  'browser.viaComputer': 'This computer',
+  'browser.viaOpen': 'Open on {host}',
+  'browser.viaHere': 'Open on this computer’s localhost',
   'browser.title': 'Browser',
   'browser.empty': 'No agent has a browser open',
   'browser.emptyHelp': 'When an agent works on the web, you can watch and take over here.',

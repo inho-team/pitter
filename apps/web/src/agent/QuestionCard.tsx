@@ -34,14 +34,7 @@ function isQuestionKey(e: KeyboardEvent) {
 }
 
 /** An agent's question. Whether the device received the answer is shown only through the subscribed state (resolved). Redrawn when revision changes. */
-export function QuestionCard({
-  item,
-  docked = false,
-  ask,
-  mobile,
-  disabled,
-  onAnswer,
-}: {
+type QuestionCardProps = {
   docked?: boolean
   item: AgentItem
   ask: NonNullable<AgentItem['ask']>
@@ -49,7 +42,9 @@ export function QuestionCard({
   /** Disconnected from the device or server, so it cannot be answered. */
   disabled: boolean
   onAnswer(itemId: string, revision: number, answers: AgentAnswer[]): Promise<AnswerOutcome>
-}) {
+}
+
+function useQuestionCard({ item, docked = false, ask, mobile, disabled, onAnswer }: QuestionCardProps) {
   const { t } = useI18n()
   const group = useId()
   const [drafts, setDrafts] = useState<Record<string, AnswerDraft>>(() =>
@@ -107,6 +102,40 @@ export function QuestionCard({
     outcome === 'unknown' || outcome === 'unsupported' || outcome === 'gone' || outcome === 'tooLong'
       ? t(`question.${outcome}`)
       : undefined
+
+  return {
+    docked,
+    ask,
+    mobile,
+    t,
+    group,
+    drafts,
+    outcome,
+    pending,
+    locked,
+    ready,
+    instant,
+    step,
+    collapsed,
+    setCollapsed,
+    heading,
+    current,
+    last,
+    proceed,
+    go,
+    confirm,
+    pick,
+    type,
+    onEnter,
+    note,
+  }
+}
+
+type QuestionCardModel = ReturnType<typeof useQuestionCard>
+
+export function QuestionCard(props: QuestionCardProps) {
+  const model = useQuestionCard(props)
+  const { docked, mobile, outcome, pending, locked, collapsed, setCollapsed, heading, current, pick } = model
   return (
     <div
       data-item="question"
@@ -154,6 +183,17 @@ export function QuestionCard({
             }
       }
     >
+      {questionHeading(model)}
+      {questions(model)}
+      {questionFooter(model)}
+    </div>
+  )
+}
+
+function questionHeading(model: QuestionCardModel) {
+  const { docked, ask, t, group, drafts, locked, step, collapsed, setCollapsed, heading, current, last, go } = model
+  return (
+    <>
       {docked && current && (
         <div className="question-heading" ref={heading} tabIndex={-1}>
           <MessageCircleQuestionMark aria-hidden size={14} />
@@ -194,6 +234,15 @@ export function QuestionCard({
           </div>
         </div>
       )}
+    </>
+  )
+}
+
+function questions(model: QuestionCardModel) {
+  const { docked, ask, mobile, t, group, drafts, pending, locked, step, collapsed, confirm, pick, type, onEnter } =
+    model
+  return (
+    <>
       {!collapsed &&
         (docked ? ask.questions.slice(step, step + 1) : ask.questions).map((q) => (
           <div
@@ -287,6 +336,31 @@ export function QuestionCard({
             )}
           </div>
         ))}
+    </>
+  )
+}
+
+function questionFooter(model: QuestionCardModel) {
+  const {
+    docked,
+    ask,
+    mobile,
+    t,
+    outcome,
+    pending,
+    locked,
+    ready,
+    instant,
+    step,
+    collapsed,
+    last,
+    proceed,
+    go,
+    confirm,
+    note,
+  } = model
+  return (
+    <>
       {ask.state === 'cancelled' && (
         <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{t('question.cancelled')}</div>
       )}
@@ -332,7 +406,7 @@ export function QuestionCard({
           </button>
         </div>
       )}
-    </div>
+    </>
   )
 }
 

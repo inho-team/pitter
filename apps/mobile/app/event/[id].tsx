@@ -229,7 +229,15 @@ function Buttons({
     <>
       <Button kind="primary" label={label} busy={busy} disabled={off || bad} onPress={onSave} />
       {entry && !removing && <Button label={t('cal.remove')} disabled={off} onPress={() => setRemoving(true)} />}
-      {removing && <Remove series={series} off={off} onNo={() => setRemoving(false)} onYes={onRemove} />}
+      {entry && removing && (
+        <Remove
+          target={entry.from === 'pitter' ? entry.item : entry.event}
+          series={series}
+          off={off}
+          onNo={() => setRemoving(false)}
+          onYes={onRemove}
+        />
+      )}
     </>
   )
 }
@@ -437,11 +445,26 @@ function DateField({
   )
 }
 
-function Remove({ series, off, onNo, onYes }: { series: boolean; off: boolean; onNo(): void; onYes(): void }) {
+function Remove({
+  target,
+  series,
+  off,
+  onNo,
+  onYes,
+}: {
+  target: Pick<ScheduleItem, 'title' | 'date'>
+  series: boolean
+  off: boolean
+  onNo(): void
+  onYes(): void
+}) {
   return (
     <Card style={{ padding: SIZES['space.4'], gap: SIZES['space.3'] }}>
       <Text kind="row-title" color="strong" accessibilityRole="header">
         {t('cal.removeTitle')}
+      </Text>
+      <Text kind="row-title" color="strong">
+        {target.title} · {dateText(target.date, { dateStyle: 'long' })}
       </Text>
       <Text kind="support" color="need">
         {t(series ? 'cal.removeSeries' : 'cal.removeBody')}

@@ -121,7 +121,13 @@ export class Uploads {
     const stop = new AbortController()
     this.now = { key: next.key, stop }
     this.put(next.key, { state: 'running' })
-    const failure = await send(next, (sent) => this.put(next.key, { sent }), stop.signal)
+    let failure: Upload['failure']
+    try {
+      failure = await send(next, (sent) => this.put(next.key, { sent }), stop.signal)
+    } catch {
+      // Preparing a signed request can fail before the transport starts.
+      failure = 'failed'
+    }
     this.now = undefined
     if (!failure) {
       const at = `${next.connectionId}\n${folderOf(next.to)}`

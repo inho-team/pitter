@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { HostSummary } from '@pitter/protocol'
 import { useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
@@ -47,7 +48,7 @@ export function DaemonLink({
       setStep('idle')
     } catch (e) {
       const key = e instanceof ApiFailure ? REASONS[e.error.code as keyof typeof REASONS] : undefined
-      if (!isDeclined(e)) setError(key ? t(key) : e instanceof Error ? e.message : String(e))
+      if (!isDeclined(e)) setError(key ? t(key) : errorMessage(e))
     } finally {
       // The code is single-use. Not left on screen even after a failure.
       setCode('')
