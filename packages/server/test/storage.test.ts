@@ -48,7 +48,7 @@ test('moves existing documents by kind only once, and keeps the sort order and u
       expect(store.assistantHome.list()).toEqual(['home'])
       expect(db.prepare('SELECT number FROM tickets ORDER BY id').all()).toEqual([{ number: 1 }, { number: 2 }])
       expect(db.prepare('SELECT * FROM docs').all()).toEqual([{ kind: 'future', id: 'a', value: '{}', created_at: 3 }])
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(9)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(10)
     } finally {
       store.close()
     }
@@ -71,7 +71,7 @@ test('adds the tool tables to a version 1 DB, and stays the same when reopened',
   const { dir, db } = legacy()
   openStore(dir).close()
   db.exec(
-    'DROP TABLE bot_tools; DROP TABLE bot_tool_versions; DROP TABLE video_jobs; DROP TABLE connections; DROP TABLE connection_secrets; DROP TABLE connection_host_keys; DROP TABLE scenes; DROP TABLE knowledge_answers; DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; PRAGMA user_version=1',
+    'DROP TABLE bot_tools; DROP TABLE bot_tool_versions; DROP TABLE video_jobs; DROP TABLE connections; DROP TABLE connection_secrets; DROP TABLE connection_host_keys; DROP TABLE scenes; DROP TABLE knowledge_answers; DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; DROP TABLE replica_state; DROP TABLE replica_identity; PRAGMA user_version=1',
   )
   db.exec(`INSERT INTO tickets(id,value,created_at) VALUES ('a','{"id":"a","number":1}',1)`)
   for (let i = 0; i < 2; i++) {
@@ -81,7 +81,7 @@ test('adds the tool tables to a version 1 DB, and stays the same when reopened',
       if (i === 0) store.botToolVersions.save('t:1', { toolId: 't', n: 1, files: { 'tool.json': '{}' } }, 1)
       expect(store.botTools.list()).toEqual([])
       expect(store.botToolVersions.list()).toHaveLength(1)
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(9)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(10)
     } finally {
       store.close()
     }
@@ -92,7 +92,7 @@ test('adds the question record table to a version 5 DB; a failure is undone, and
   const { dir, db } = legacy()
   openStore(dir).close()
   db.exec(
-    'DROP TABLE knowledge_answers; DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; PRAGMA user_version=5',
+    'DROP TABLE knowledge_answers; DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; DROP TABLE replica_state; DROP TABLE replica_identity; PRAGMA user_version=5',
   )
   db.exec(`INSERT INTO tickets(id,value,created_at) VALUES ('a','{"id":"a","number":1}',1)`)
   db.exec(`INSERT INTO scenes(id,value,created_at) VALUES ('s','{"id":"s"}',1)`)
@@ -119,7 +119,7 @@ test('adds the question record table to a version 5 DB; a failure is undone, and
       expect(store.knowledgeAnswers.list()).toEqual([answer])
       expect(store.tickets.list()).toHaveLength(1)
       expect(store.scenes.list()).toEqual([{ id: 's' }])
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(9)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(10)
     } finally {
       store.close()
     }
@@ -147,7 +147,7 @@ test('adds the table of chat stop records to a version 6 DB and leaves the quest
   expect(saved).toHaveLength(1)
   // The move fails when a table with the same name exists.
   db.exec(
-    'DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; PRAGMA user_version=6; CREATE TABLE session_marks (x)',
+    'DROP TABLE session_marks; DROP TABLE transfers; DROP TABLE transfer_plans; DROP TABLE mail_accounts; DROP TABLE mail_secrets; DROP TABLE replica_state; DROP TABLE replica_identity; PRAGMA user_version=6; CREATE TABLE session_marks (x)',
   )
   expect(() => openStore(dir)).toThrow(/session_marks/)
   expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(6)
@@ -159,7 +159,7 @@ test('adds the table of chat stop records to a version 6 DB and leaves the quest
       expect(store.sessionMarks.list()).toEqual([])
       expect(store.knowledgeAnswers.list()).toEqual([answer])
       expect(rows()).toEqual(saved)
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(9)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(10)
     } finally {
       store.close()
     }
@@ -228,4 +228,33 @@ test('when the last step of deleting a member fails, keeps the membership, ticke
   expect(store.tickets.list()[0]?.assigneeId).toBeNull()
   expect(store.teams.list()[0]?.memberIds).toEqual([])
   expect(changed).toHaveBeenCalledTimes(3)
+})
+
+test('v9 migration is atomic, preserves existing tickets and reopens a stable replica cursor', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pitter-upgrade-'))
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+  const old = openStore(dir)
+  const ticket = new TicketsService(old, new TeamsService(old)).create({ title: 'from version nine' }).tickets[0]!
+  old.close()
+  const db = new DatabaseSync(join(dir, 'pitter.db'))
+  db.exec('DROP TABLE replica_identity; PRAGMA user_version=9')
+  expect(() => openStore(dir)).toThrow(/replica_state/)
+  expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(9)
+  expect(db.prepare("SELECT name FROM sqlite_schema WHERE name='replica_identity'").get()).toBeUndefined()
+  db.exec('DROP TABLE replica_state')
+  db.close()
+  const upgraded = openStore(dir)
+  expect(upgraded.replica.identity()).toBe('')
+  const id = upgraded.replica.enable()
+  const page = upgraded.replica.page(0)
+  expect(page.items.map((item) => item.id)).toContain(ticket.id)
+  upgraded.close()
+  const reopened = openStore(dir)
+  try {
+    expect(reopened.replica.enable()).toBe(id)
+    expect(reopened.replica.page(page.cursor).items).toEqual([])
+    expect(reopened.tickets.list()).toContainEqual(ticket)
+  } finally {
+    reopened.close()
+  }
 })

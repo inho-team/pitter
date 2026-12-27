@@ -71,14 +71,16 @@ const open = async (store: ReturnType<typeof setup>['store']) => {
   await flush()
 }
 
-test('shows only devices of this computer even when a worktree on another device is selected', async () => {
+test('defaults to this computer and allows choosing a paired host', async () => {
   const { fake, store } = setup()
   await flush()
   store.selectWorktree({ hostId: 'h2', worktreeId: 'wt-main' })
   await open(store)
   expect(fake.deviceCalls).toEqual(['list:h1'])
-  expect(screen.queryByRole('combobox')).toBeNull()
-  expect(screen.queryByText('Mac mini')).toBeNull()
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'h2' } })
+  await flush()
+  expect(fake.deviceCalls).toEqual(['list:h1', 'list:h2'])
+  expect(screen.getByText(/Pixel_7/)).toBeTruthy()
 })
 
 test('without the Android SDK, shows install guidance and the official download; for iOS, the reason given by orca', async () => {
@@ -107,7 +109,7 @@ test('when orca on this computer is not connected, says so without asking anothe
   expect(fake.deviceCalls).toEqual([])
 })
 
-test('the + menu of the Windows app has no new simulator', async () => {
+test('the Windows app opens the simulator picker', async () => {
   const { store } = setup()
   vi.stubGlobal('pitter', { platform: 'win32' })
   render(
@@ -118,7 +120,9 @@ test('the + menu of the Windows app has no new simulator', async () => {
   await flush()
   fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
   expect(screen.getByRole('menuitem', { name: /Terminal/ })).toBeTruthy()
-  expect(screen.queryByRole('menuitem', { name: /New simulator/ })).toBeNull()
+  fireEvent.click(screen.getByRole('menuitem', { name: /New simulator/ }))
+  await flush()
+  expect(screen.getByRole('dialog', { name: 'Choose a device' })).toBeTruthy()
   vi.unstubAllGlobals()
 })
 

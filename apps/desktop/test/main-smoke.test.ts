@@ -35,12 +35,20 @@ test('app starts server, window loads chrome, node:sqlite works', async () => {
     const k = (window as unknown as { pitter?: { sessionToken: string; platform: string } }).pitter
     return { hasToken: (k?.sessionToken.length ?? 0) >= 32, platform: k?.platform }
   })
-  expect(krill).toEqual({ hasToken: true, platform: 'darwin' })
+  expect(krill).toEqual({ hasToken: true, platform: process.platform })
   // The token is not passed as a launch argument (so it does not show in the process list of the same account).
   const token = await win.evaluate(
     () => (window as unknown as { pitter: { sessionToken: string } }).pitter.sessionToken,
   )
-  const { stdout: ps } = await promisify(execFile)('ps', ['-ax', '-o', 'command='], { maxBuffer: 64 * 1024 * 1024 })
+  const { stdout: ps } =
+    process.platform === 'win32'
+      ? await promisify(execFile)(
+          'powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-Command', '(Get-CimInstance Win32_Process).CommandLine'],
+          { maxBuffer: 64 * 1024 * 1024 },
+        )
+      : await promisify(execFile)('ps', ['-ax', '-o', 'command='], { maxBuffer: 64 * 1024 * 1024 })
+  expect(ps).toContain('main.mjs')
   expect(ps).not.toContain(token)
   expect(existsSync(join(userData, 'pitter.db'))).toBe(true)
   // vitest rewrites import(), so inside Electron main it is taken with getBuiltinModule.
@@ -91,6 +99,18 @@ test('the version stays fully visible and clear of the window buttons with the n
   expect(await version.textContent()).toMatch(/^v\d+\.\d+\.\d+/)
   expect(await version.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
   await expectNoTitleBar(win, ['.titlebar-left .brand-mark', '[data-app-version]', '.titlebar-left button'])
+})
+
+test('a second launch leaves the first server and CLI connection intact', async () => {
+  await app.firstWindow()
+  const file = join(userData, 'cli.json')
+  const before = readFileSync(file, 'utf8')
+  const executable = await app.evaluate(() => process.execPath)
+  await promisify(execFile)(executable, [main], {
+    env: { ...process.env, PITTER_USER_DATA: userData, PITTER_TEST_HIDDEN: '1' },
+    timeout: 15000,
+  })
+  expect(readFileSync(file, 'utf8') === before).toBe(true)
 })
 
 test('the bundled pitter command creates and reads tickets of the running app', async () => {
@@ -170,6 +190,27 @@ test('saves desktop options and turns the menu bar icon on again', async () => {
   })
   expect(JSON.parse(readFileSync(join(userData, 'desktop-options.json'), 'utf8'))).toEqual(saved.restored.options)
 })
+test('local menu saves remote startup without switching the running session', async () => {
+  const win = await app.firstWindow()
+  const url = win.url()
+  await app.evaluate(async ({ Menu, dialog }) => {
+    const entry = Menu.getApplicationMenu()?.items[0]?.submenu?.items.find((item) =>
+      /Connect to Another Computer|다른 컴퓨터에 연결/.test(item.label),
+    )
+    if (!entry) throw new Error('No remote startup item')
+    const original = dialog.showMessageBox
+    try {
+      dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false })
+      entry.click()
+    } finally {
+      dialog.showMessageBox = original
+    }
+  })
+  await expect.poll(() => existsSync(join(userData, 'remote.json'))).toBe(true)
+  expect(JSON.parse(readFileSync(join(userData, 'remote.json'), 'utf8'))).toEqual({ remote: true })
+  expect(win.url()).toBe(url)
+})
+
 test('closing window keeps process alive in tray', async () => {
   const win = await app.firstWindow()
   const before = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.id))

@@ -67,6 +67,12 @@ export class KnowledgeAsker {
     }
   }
 
+  reloadShared() {
+    for (const id of this.answers.keys()) if (!this.running.has(id)) this.answers.delete(id)
+    for (const answer of this.opts.store.knowledgeAnswers.list())
+      if (!this.running.has(answer.id)) this.answers.set(answer.id, answer)
+  }
+
   /** Records in the order asked. */
   list(topicId: string): KnowledgeAnswer[] {
     return [...this.answers.values()]

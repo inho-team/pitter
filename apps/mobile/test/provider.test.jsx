@@ -397,3 +397,76 @@ test('the provider drains a waiting chat after reconnect even without a mounted 
   await message({ type: 'agent.done', reqId })
   expect(current.outbox.list).toEqual([])
 })
+
+test('when the server disappears the phone switches to an explicitly registered computer using its own token', async () => {
+  vault.load.mockResolvedValueOnce({ ...credentials, alternates: [next] })
+  await connect()
+  await message(hosts('offline', 'prior-host'))
+  await disconnected(1006)
+  await advance(151)
+  expect(current.session.credentials).toEqual(next)
+  expect(current.alternates).toEqual([credentials.origin])
+  expect(vault.save).toHaveBeenCalledWith({ ...next, alternates: [credentials] })
+  expect(latest().url).toBe('wss://second.invalid/api/v1/ws')
+  expect(latest().headers.authorization).toBe('Bearer two')
+  expect(current.lists).toEqual(EMPTY)
+  for (const [url, opts] of request.mock.calls) {
+    if (url.startsWith(next.origin)) expect(JSON.stringify(opts)).not.toContain('Bearer one')
+  }
+})
+
+test('an unsent letter pins its original computer and revocation never falls back', async () => {
+  vault.load.mockResolvedValueOnce({ ...credentials, alternates: [next] })
+  await connect()
+  current.outbox.list = [{ state: 'waiting' }]
+  await disconnected(1006)
+  await advance(151)
+  expect(current.session.credentials).toEqual(credentials)
+  expect(sockets).toHaveLength(1)
+  current.outbox.list = []
+  await advance(100)
+  await act(async () => latest().onopen())
+  await disconnected(4401)
+  await advance(500)
+  expect(current.session.kind).toBe('unpaired')
+  expect(request.mock.calls.some(([url]) => url.startsWith(next.origin))).toBe(false)
+})
+
+test('a failed secure write keeps the original connection and its outbox', async () => {
+  vault.load.mockResolvedValueOnce({ ...credentials, alternates: [next] })
+  vault.save.mockRejectedValueOnce(new Error('locked'))
+  await connect()
+  await disconnected(1006)
+  await advance(151)
+  expect(vault.save).toHaveBeenCalledOnce()
+  expect(current.session.credentials).toEqual(credentials)
+  expect(sockets).toHaveLength(1)
+})
+
+test('a primary that reconnects during a secure write remains the saved registration', async () => {
+  vault.load.mockResolvedValueOnce({ ...credentials, alternates: [next] })
+  const writing = pending()
+  vault.save.mockReturnValueOnce(writing.promise)
+  await connect()
+  await disconnected(1006)
+  await advance(251)
+  await act(async () => latest().onopen())
+  await act(async () => writing.resolve())
+  expect(current.session.credentials).toEqual(credentials)
+  expect(vault.save).toHaveBeenLastCalledWith({ ...credentials, alternates: [next] })
+})
+
+test('adding and removing a second computer keeps the current socket and stores separate registrations', async () => {
+  const primary = await connect()
+  request.mockResolvedValueOnce(Response.json({ ...who, token: 'two' }))
+  await act(async () => current.addComputer(target, 'phone'))
+  expect(current.alternates).toEqual([next.origin])
+  expect(vault.save).toHaveBeenLastCalledWith({ ...credentials, alternates: [next] })
+  request.mockResolvedValueOnce(Response.json({}))
+  await act(async () => {
+    expect(await current.removeComputer(next.origin)).toBe(true)
+  })
+  expect(current.alternates).toEqual([])
+  expect(vault.save).toHaveBeenLastCalledWith({ ...credentials, alternates: [] })
+  expect(primary.close).not.toHaveBeenCalled()
+})

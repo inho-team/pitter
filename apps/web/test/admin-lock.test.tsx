@@ -43,7 +43,7 @@ test('a wrong PIN shows the attempts left, and a lockout says to unlock on the l
   expect((screen.getByLabelText('PIN') as HTMLInputElement).value).toBe('')
   type('PIN', '000000')
   await press('잠금 풀기')
-  expect(screen.getByText('PIN이 잠겼어요. 맥북 Pitter의 폰 접속에서 풀어 주세요.')).toBeTruthy()
+  expect(screen.getByText('PIN이 잠겼어요. 서버 컴퓨터에서 Pitter의 폰 접속을 열고 풀어 주세요.')).toBeTruthy()
   expect(screen.queryByLabelText('PIN')).toBeNull()
   await press('취소')
   expect(s.answer()).toBe(false)
@@ -51,7 +51,7 @@ test('a wrong PIN shows the attempts left, and a lockout says to unlock on the l
 
 test('without a PIN, says to set one on the local Mac', async () => {
   await sheet({ pinSet: false })
-  expect(screen.getByText('맥북 Pitter의 폰 접속에서 원격 관리 PIN을 먼저 정해 주세요.')).toBeTruthy()
+  expect(screen.getByText('서버 컴퓨터에서 Pitter의 폰 접속을 열고 원격 관리 PIN을 먼저 정해 주세요.')).toBeTruthy()
   expect(screen.queryByLabelText('PIN')).toBeNull()
 })
 
@@ -60,7 +60,7 @@ test('an action that drops the connection shows the reason and asks', async () =
   show(<UnlockSheet unlock={fake.client.unlock} deviceName="iPhone" />)
   let answer: boolean | undefined
   act(() => void fake.client.unlock.gate.ask('cut').then((ok) => (answer = ok)))
-  expect(screen.getByRole('dialog').textContent).toContain('맥북에서만 다시 켜거나 등록할 수 있어요')
+  expect(screen.getByRole('dialog').textContent).toContain('서버 컴퓨터에서만 다시 켜거나 등록할 수 있어요')
   await press('계속하고 끊기')
   expect(answer).toBe(true)
 })

@@ -169,8 +169,11 @@ export class WorkflowEngine extends WorkflowSteps {
       for (const n of wf.nodes) {
         if (n.kind !== 'trigger.schedule') continue
         const key = `${wf.id}:${n.id}`
-        if (typeof n.config.daily === 'string' && n.config.daily === hhmm && !this.fired.has(`${key}@${minute}`)) {
-          this.fired.add(`${key}@${minute}`)
+        if (
+          typeof n.config.daily === 'string' &&
+          n.config.daily === hhmm &&
+          this.o.workflows.claimDaily(wf.id, n.id, minute)
+        ) {
           if (!this.running(wf.id)) this.begin(wf, n, null, `Daily ${hhmm}`)
         }
         const mins = Number(n.config.everyMinutes)

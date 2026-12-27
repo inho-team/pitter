@@ -38,7 +38,7 @@ export const agent = {
   'assistant.renew': '새 대화로 시작',
   'assistant.renewConfirm': '지금 대화를 두고 새로 시작할까요?',
   'assistant.renewHint': '지금 대화는 닫지 않고 남겨 둡니다',
-  'assistant.noLocal': '비서를 사용하려면 스페이스에서 이 Mac을 연결하세요.',
+  'assistant.noLocal': '비서를 사용하려면 스페이스에서 이 컴퓨터를 연결하세요.',
   'assistant.welcome': '물어볼 일이나 맡길 일을 적어 주세요. 어느 스페이스의 일인지 함께 적으면 더 빨라요.',
   'tool.title': '만든 도구',
   'tool.empty': '아직 만든 도구가 없어요. 봇이 워크트리 대화에서 도구를 만들면 여기에 표시돼요.',

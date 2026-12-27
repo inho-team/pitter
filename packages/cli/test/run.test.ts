@@ -136,15 +136,15 @@ test('says to open the app when it is not running (no file, stale file)', async 
   }
 })
 
-test('reads the connection info from the Pitter folder first, then from the krill folder', async () => {
+test.each(['darwin', 'win32'] as const)('reads Pitter then krill connection info on %s', async (platform) => {
   const r = rig()
   const home = mkdtempSync(join(tmpdir(), 'pitter-home-'))
   const put = (name: string, token: string) => {
-    const dir = join(home, 'Library/Application Support', name)
+    const dir = join(home, platform === 'win32' ? 'User Data' : 'Library/Application Support', name)
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'cli.json'), JSON.stringify({ v: 1, url: 'http://127.0.0.1:47800', token }))
   }
-  const io = { ...r.io, env: {}, home }
+  const io = { ...r.io, platform, env: platform === 'win32' ? { APPDATA: join(home, 'User Data') } : {}, home }
   const [old, now] = ['o'.repeat(TOKEN.length), 'n'.repeat(TOKEN.length)]
   put('krill', old)
   expect(await run(['ticket', 'list'], io)).toBe(0)

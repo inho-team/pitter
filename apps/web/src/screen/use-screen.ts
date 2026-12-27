@@ -96,7 +96,9 @@ export function useScreen(opts: {
   canvas: RefObject<HTMLCanvasElement | null>
 }) {
   const { store, hostId, deps, canvas } = opts
-  const unsupported = !canDecodeH264(deps)
+  const daemon = store.get().hosts.find((h) => h.id === hostId)?.daemon
+  const windows = daemon?.windows === true
+  const unsupported = windows ? !deps.createImageBitmap : !canDecodeH264(deps)
   const visible = useDocumentVisible() && opts.active
   const [state, setState] = useState<ScreenState>('starting')
   const [viewOnly, setViewOnly] = useState(false)
@@ -227,6 +229,7 @@ export function useScreen(opts: {
   }, [store, hostId, reopen])
 
   return {
+    windows,
     state: unsupported ? 'unsupported' : state,
     viewOnly,
     size,

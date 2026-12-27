@@ -38,7 +38,7 @@ export const knowledge = {
   'knowledge.ai.agreeWork': '회사 규정에서 업무 자료를 외부 AI(Claude)로 보내도 되는 것을 확인했어요.',
   'knowledge.ai.already': '이미 보낸 내용은 되돌릴 수 없어요.',
   'knowledge.ai.limit':
-    '이 맥에서 셸을 쓰는 에이전트는 지식 폴더의 파일을 직접 열 수 있어요. 에이전트가 절대 읽으면 안 되는 문서는 넣지 마세요.',
+    '이 컴퓨터에서 셸을 쓰는 에이전트는 지식 폴더의 파일을 직접 열 수 있어요. 에이전트가 절대 읽으면 안 되는 문서는 넣지 마세요.',
   'knowledge.ai.offHint': '이 주제의 자료는 Claude로 보내지 않아요. 찾기와 읽기만 할 수 있어요.',
   'knowledge.ai.send': 'AI에 보내기',
   'knowledge.ai.topicOff': '주제 전체를 보내지 않도록 해 두어 이 자료도 보내지 않아요.',
@@ -107,7 +107,8 @@ export const knowledge = {
   'knowledge.answer.cancel': '그만두기',
   'knowledge.answer.canceled': '답을 그만두었어요.',
   'knowledge.answer.again': '다시 묻기',
-  'knowledge.answer.error.ai': 'Claude에게서 답을 받지 못했어요. 이 맥의 Claude Code가 로그인돼 있는지 확인해 주세요.',
+  'knowledge.answer.error.ai':
+    'Claude에게서 답을 받지 못했어요. 이 컴퓨터의 Claude Code가 로그인돼 있는지 확인해 주세요.',
   'knowledge.answer.error.timeout': '시간이 너무 오래 걸려 멈췄어요.',
   'knowledge.answer.error.restarted': '답하는 동안 Pitter가 꺼졌어요.',
   'knowledge.answer.error.internal': '답을 만드는 중에 문제가 생겼어요.',
@@ -122,7 +123,7 @@ export const knowledge = {
   'knowledge.lostQuote': '원문에서 찾지 못한 구절: “{text}”',
   'knowledge.noQuote': '인용한 구절이 없어요.',
   'knowledge.tell.title': 'Claude로 보내는 내용',
-  'knowledge.tell.what': '물으면 다음 내용이 이 맥에 로그인된 Claude로 전송돼요.',
+  'knowledge.tell.what': '물으면 다음 내용이 이 컴퓨터에 로그인된 Claude로 전송돼요.',
   'knowledge.tell.pieces': '질문과, 자료에서 찾은 조각',
   'knowledge.tell.titles': '바로 찾지 못하면 AI가 켜진 자료의 제목(50개까지)',
   'knowledge.tell.before': '이어서 물으면 앞의 질문과 답',

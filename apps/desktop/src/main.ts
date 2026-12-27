@@ -56,13 +56,14 @@ import {
   sameOrigin,
   saveRemote,
 } from './remote.js'
+import { startupModeItems } from './startup-mode.js'
 import { copyOldData } from './old-data.js'
 import { knowledgeParts } from './knowledge-reader.js'
 import { isHidden } from './hidden.js'
 import { mailLink } from './mail-link.js'
 import { createKeychain } from './keychain.js'
 import { keyName } from './old-key.js'
-import { touchId } from './passwords/owner.js'
+import { desktopOwner } from './passwords/owner.js'
 import { listenDesktop, remoteTrack } from './desktop-ipc.js'
 import { startUpdates } from './updates.js'
 import { guardLeave } from './leave.js'
@@ -115,7 +116,9 @@ if (!ownData) {
   }
 }
 
-if (!app.requestSingleInstanceLock()) app.quit()
+// On Windows quit can race with whenReady. A second server would replace the first instance's cli.json.
+const primary = app.requestSingleInstanceLock()
+if (!primary) app.quit()
 
 // Can be registered only before the app is ready. Files can be read only in the preview session.
 protocol.registerSchemesAsPrivileged([
@@ -144,11 +147,10 @@ const webRoot = () => (app.isPackaged ? join(process.resourcesPath, 'web') : joi
 const daemonFile = () => join(app.isPackaged ? process.resourcesPath : here, 'daemon', 'daemon.mjs')
 const asset = (name: string) =>
   app.isPackaged ? join(process.resourcesPath, 'assets', name) : join(here, '../assets', name)
-// Remote mode (Windows): connects to the external address of Pitter on the local Mac without a server (design section 3, the server is on the local Mac).
 const desktop = desktopOptions(join(app.getPath('userData'), 'desktop-options.json'))
-const remote = isRemoteMode(process.platform, process.env)
+const remoteFile = join(app.getPath('userData'), 'remote.json')
+const remote = isRemoteMode(process.platform, process.env, remoteFile)
 const network = remote ? undefined : desktopNetwork(join(app.getPath('userData'), 'network.json'), app.commandLine)
-const remoteFile = () => join(app.getPath('userData'), 'remote.json')
 let voice: ReturnType<typeof installVoice> | undefined
 let remoteUrl: string | undefined
 const origin = () => (remote ? (remoteUrl ?? '') : (URL.parse(server?.url ?? '')?.origin ?? ''))
@@ -187,7 +189,8 @@ const cipher: Cipher | undefined = keychain && {
   seal: (text) => ask(keychain.seal(text)),
   open: (data) => ask(keychain.open(data)),
 }
-if (!remote) watchTrackpad(join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node'))
+if (primary && !remote)
+  watchTrackpad(join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node'))
 const browser = remote
   ? undefined
   : createBrowserHost({
@@ -205,7 +208,7 @@ const browser = remote
       cipher,
       passwordFile: join(app.getPath('userData'), 'browser-passwords'),
       // Keeps tests from asking for the user's fingerprint.
-      owner: hidden ? { check: async () => 'none', confirm: async () => true } : touchId(),
+      owner: hidden ? { check: async () => 'none', confirm: async () => true } : desktopOwner(here),
       passwordOffers: (all) => win?.webContents.send(PASSWORD_OFFERS, all),
       passwordUnfilled: (pageId) => win?.webContents.send(PASSWORD_UNFILLED, pageId),
       extensions: {
@@ -290,7 +293,7 @@ function showWindow(): void {
     if (!e.isMainFrame && !/^about:(srcdoc|blank)(#|$)/.test(e.url)) e.preventDefault()
   })
   if (remote)
-    // If Pitter on the local Mac cannot be reached, return to the connection screen and show why.
+    // If the remote Pitter server cannot be reached, return to the connection screen and show why.
     w.webContents.on('did-fail-load', (_e, code, _desc, url, isMain) => {
       if (!isMain || code === -3 || !remoteUrl || !sameOrigin(url, remoteUrl)) return
       void w.loadURL(connectPage({ error: 'unreachable', url: remoteUrl }))
@@ -373,16 +376,18 @@ app.on('quit', () => {
   if (asking) process.kill(process.pid, 'SIGKILL')
 })
 
-void app
-  .whenReady()
-  .then(startDesktop)
-  .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
+if (primary)
+  void app
+    .whenReady()
+    .then(startDesktop)
+    .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
 
 async function startDesktop() {
+  const modeItems = startupModeItems(remote, remoteFile, ko)
   const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win) : undefined
   if (!hidden && ['darwin', 'win32'].includes(process.platform))
     voice = installVoice(here, ko(), remote, () => win, origin)
-  if (remote) return startRemote(update)
+  if (remote) return startRemote(modeItems, update)
   const calendar = new GoogleCalendar(
     googleAuth({
       file: join(app.getPath('userData'), 'google-calendar.enc'),
@@ -411,13 +416,7 @@ async function startDesktop() {
     ...awakeFile(join(app.getPath('userData'), 'caffeinate.json')),
   })
   server = await startPitterServer({
-    ...(!hidden
-      ? {
-          computerGuard: computerStop(
-            join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node'),
-          ),
-        }
-      : {}),
+    ...computerStop(here, hidden),
     calendar,
     dataDir: app.getPath('userData'),
     // A hidden test instance must not touch the real bot folders.
@@ -477,7 +476,7 @@ async function startDesktop() {
   ipcMain.handle(NETWORK_GET, (e) => (fromPitter(e) ? network?.get() : undefined))
   ipcMain.handle(NETWORK_SET, (e, value: unknown) => (fromPitter(e) ? network?.save(value) : undefined))
   listenCaffeinate(ipcMain, fromPitter, caffeinate)
-  Menu.setApplicationMenu(buildMenu(send, ko(), { browser: true, update }))
+  Menu.setApplicationMenu(buildMenu(send, ko(), { browser: true, update, modeItems }))
   let tray: ReturnType<typeof createTray> | undefined
   function syncTray() {
     if (process.platform === 'darwin' && !desktop.get().showMenuBarIcon) {
@@ -489,7 +488,8 @@ async function startDesktop() {
     tray ??= createTray({
       voice,
       update,
-      iconPath: asset('trayTemplate.png'),
+      iconPath: asset(process.platform === 'win32' ? 'tray.png' : 'trayTemplate.png'),
+      modeItems,
       ko: ko(),
       open: showWindow,
       quit: () => app.quit(),
@@ -503,9 +503,9 @@ async function startDesktop() {
 }
 
 /** Starts remote mode: opens a window at the saved address (or PITTER_REMOTE_URL for tests). */
-function startRemote(update?: ReturnType<typeof startUpdates>): void {
+function startRemote(modeItems: ReturnType<typeof startupModeItems>, update?: ReturnType<typeof startUpdates>): void {
   const preset = process.env.PITTER_REMOTE_URL ? normalizeServerUrl(process.env.PITTER_REMOTE_URL) : undefined
-  remoteUrl = preset && 'url' in preset ? preset.url : loadRemote(remoteFile())
+  remoteUrl = preset && 'url' in preset ? preset.url : loadRemote(remoteFile)
   // The connection screen IPC accepts only requests from the connection screen in the app.
   const fromConnect = (e: Electron.IpcMainInvokeEvent) => isFileOf(e.senderFrame?.url, connectPage())
   ipcMain.handle(REMOTE_GET, (e) => (fromConnect(e) ? remoteUrl : undefined))
@@ -514,17 +514,18 @@ function startRemote(update?: ReturnType<typeof startUpdates>): void {
     const n = normalizeServerUrl(String(input))
     if ('error' in n) return n.error
     remoteUrl = n.url
-    saveRemote(remoteFile(), remoteUrl)
+    saveRemote(remoteFile, remoteUrl)
     void win?.loadURL(n.pairCode ? `${remoteUrl}/pair?code=${n.pairCode}` : `${remoteUrl}/`)
     return undefined
   })
   ipcMain.on(NOTIFY_CHANNEL, (e, n: { title: string; body: string; tag: string; sessionAlert?: boolean }) => {
-    // Only the screen of Pitter on the local Mac may show notifications.
+    // Only the screen of the remote Pitter server may show notifications.
     if (!remoteUrl || !sameOrigin(e.senderFrame?.url, remoteUrl)) return
     alerts({ title: String(n.title), body: String(n.body), tag: String(n.tag), sessionAlert: n.sessionAlert === true })
   })
   Menu.setApplicationMenu(
     buildMenu(send, ko(), {
+      modeItems,
       changeServer,
       update,
       ...(update ? { track: remoteTrack(desktop, update) } : {}),
@@ -546,6 +547,7 @@ function startRemote(update?: ReturnType<typeof startUpdates>): void {
     ko: ko(),
     open: showWindow,
     quit: () => app.quit(),
+    modeItems,
     changeServer,
   })
   showWindow()
