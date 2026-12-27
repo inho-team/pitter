@@ -9,6 +9,7 @@ import { useState, useEffect, useMemo, useLayoutEffect, useRef } from 'react'
 import { usePitter, type AgentView, type PitterStore, type WorktreeRef } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { HandoffPicker, type Destination } from '../terminal/HandoffPicker.js'
+import type { PaneModel } from './use-agent-pane.js'
 import '../terminal/fork-dialog.css'
 
 type Props = WorktreeRef & {
@@ -19,7 +20,37 @@ type Props = WorktreeRef & {
   agent: string
   offline: boolean
 }
-export function ChatHandoff(p: Props) {
+export function ChatHandoff({ data }: { data: PaneModel }) {
+  const { sessionId, hostId, store, offline } = data
+  return (
+    sessionId &&
+    !data.tab.assistant &&
+    !data.view.items.some((i) => i.handoff?.from.sessionId === sessionId) &&
+    data.worktreeId &&
+    !data.ended &&
+    data.view.items.some((i) => i.text && (i.kind === 'user' || i.kind === 'assistant')) && (
+      <HandoffButton
+        key={JSON.stringify([hostId, sessionId])}
+        sessionId={sessionId}
+        store={store}
+        hostId={hostId}
+        worktreeId={data.worktreeId}
+        items={data.view.items}
+        agent={data.tab.agent}
+        offline={
+          offline ||
+          data.view.working ||
+          !!data.view.sending ||
+          !!data.view.queue?.messages.length ||
+          !!data.view.forced
+        }
+        history={data.view.history}
+      />
+    )
+  )
+}
+
+function HandoffButton(p: Props) {
   const { t } = useI18n()
   const [draft, setDraft] = useState<AgentItem[]>()
   const [loading, setLoading] = useState(false)

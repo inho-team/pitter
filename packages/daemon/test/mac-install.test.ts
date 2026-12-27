@@ -1,7 +1,4 @@
-import { execFile, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -12,188 +9,33 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { createServer, type Socket } from 'node:net'
 import { dirname, join } from 'node:path'
-import { promisify } from 'node:util'
 import { describe, expect, test } from 'vitest'
-import WebSocket from 'ws'
-import { Clients } from '../src/clients.js'
 import { readCurrent, writeCurrent } from '../src/install/current.js'
 import { refuseSelf } from '../src/install/install.js'
-import { runLauncher } from '../src/install/launcher.js'
 import { askLauncher } from '../src/install/launcher-status.js'
-import { agentPlists, installMac, uninstallMac } from '../src/install/mac.js'
-import { tailscaleCli } from '../src/main.js'
-import { macLauncher, type Exec } from '../src/screen-module/launcher-mac.js'
-import { cleanup, root as packageRoot, testDir, waitFor } from './helpers.js'
-
-type OnFinished = (fn: () => Promise<void> | void) => void
-const run = promisify(execFile)
-const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
-const script = join(packageRoot, 'out/app/daemon.mjs')
-
-const DAEMON = 'dev.krill.daemon'
-const SCREEN = 'dev.krill.screen'
-const BUNDLE = 'krill Screen.app'
-const EXE = 'Contents/MacOS/krill-screen'
-const domain = () => `gui/${process.getuid!()}`
-const notFound = (label: string) => new Error(`launchctl print: Bad request.\nCould not find service "${label}"`)
-const printed = (state: string) => `${domain()}/x = {\n\tactive count = 1\n\tstate = ${state}\n\n\tpid = 1\n}\n`
-const infoPlist = (id = SCREEN) => `<plist><dict><key>CFBundleIdentifier</key>\n  <string>${id}</string></dict></plist>`
-
-/** A fake daemon that sends ready as soon as it starts. */
-const stub = (name: string) => `// ${name}
-process.on('message', () => process.exit(0))
-process.on('disconnect', () => process.exit(0))
-process.send({ type: 'ready' })
-`
-
-/** Creates a folder like an unpacked bundle. */
-function makePack(dir: string, files: Record<string, string> = {}): string {
-  const all: Record<string, string> = {
-    'daemon.mjs': stub('a'),
-    'runtime/node': 'node',
-    'runtime/launcher.mjs': 'launcher',
-    'runtime/NOTICE.md': 'notice',
-    [`${BUNDLE}/Contents/Info.plist`]: infoPlist(),
-    [`${BUNDLE}/${EXE}`]: 'app 1',
-    [`${BUNDLE}/Contents/_CodeSignature/CodeResources`]: 'signature',
-    ...files,
-  }
-  for (const [name, data] of Object.entries(all)) {
-    mkdirSync(dirname(join(dir, name)), { recursive: true })
-    writeFileSync(join(dir, name), data)
-  }
-  for (const name of ['runtime/node', `${BUNDLE}/${EXE}`]) chmodSync(join(dir, name), 0o755)
-  const hashes = Object.fromEntries(Object.entries(all).map(([n, data]) => [n, sha256(data)]))
-  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ sha256: hashes }))
-  return dir
-}
-
-async function plist(path: string): Promise<Record<string, unknown>> {
-  return JSON.parse((await run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', path])).stdout) as Record<
-    string,
-    unknown
-  >
-}
-
-/** Runs the launcher in this process instead of launchd. The real launchctl, tailscale and tccutil are not called. */
-function world(onFinished: OnFinished) {
-  const base = testDir()
-  const home = join(base, '김 a&b')
-  const support = join(home, 'Library/Application Support/krill')
-  const root = join(support, 'daemon')
-  const dataDir = join(support, 'daemon-data')
-  const agents = join(home, 'Library/LaunchAgents')
-  const app = join(home, 'Applications', BUNDLE)
-  const loaded = new Map<string, { running: boolean }>()
-  const calls: string[][] = []
-  const logs: string[] = []
-  const running: Promise<void>[] = []
-  /** Permission records that were cleared, with the app present at that time and the number of items loaded in launchd */
-  const resets: { args: string[]; app: string | false; loaded: number }[] = []
-  /** How many times bootstrap fails right after bootout */
-  const busy = { left: 0 }
-  /** Makes launchctl misbehave on purpose. */
-  const odd: {
-    onBootout?: (label: string) => void
-    bootoutFails?: boolean
-    stays?: string
-    appIgnoresKill?: boolean
-    tccutilFails?: boolean
-  } = {}
-  let serving: object = {}
-  mkdirSync(home, { recursive: true })
-  const stopDaemon = () => {
-    const current = readCurrent(root)
-    if (current) writeCurrent(root, { ...current, stopped: true })
-  }
-  onFinished(async () => {
-    stopDaemon()
-    await Promise.all(running)
-    await cleanup(base)
-  })
-
-  const exec: Exec = async (file, args) => {
-    calls.push([file, ...args])
-    if (file === 'tailscale') return args[1] === 'status' ? JSON.stringify(serving) : ''
-    if (file === 'tccutil') {
-      if (odd.tccutilFails) throw new Error('tccutil reset: failed')
-      resets.push({ args, app: existsSync(app) && readFileSync(join(app, EXE), 'utf8'), loaded: loaded.size })
-      return ''
-    }
-    expect(file).toBe('launchctl')
-    if (args[0] === 'bootstrap') {
-      expect(args[1]).toBe(domain())
-      if (busy.left-- > 0) throw new Error('launchctl bootstrap: Bootstrap failed: 5: Input/output error')
-      const { Label, ProgramArguments: argv } = (await plist(args[2]!)) as { Label: string; ProgramArguments: string[] }
-      if (loaded.has(Label)) throw new Error('launchctl bootstrap: Bootstrap failed: 5: Input/output error')
-      const service = { running: Label === DAEMON }
-      loaded.set(Label, service)
-      if (Label === DAEMON) {
-        for (const path of argv.slice(0, 2)) expect(existsSync(path)).toBe(true)
-        const ran = runLauncher({ root: argv[2]!, dataDir, pollMs: 20, backoffMs: [20], args: argv.slice(3) })
-        running.push(ran.then(() => void (service.running = false)))
-      }
-      return ''
-    }
-    const label = args.at(-1)!.slice(domain().length + 1)
-    const service = loaded.get(label)
-    if (!service) throw notFound(label)
-    if (args[0] === 'print') return printed(service.running ? 'running' : 'not running')
-    if (args[0] === 'bootout') {
-      if (label === DAEMON && service.running) stopDaemon()
-      odd.onBootout?.(label)
-      // Unloading goes on for a moment after the command ends.
-      if (odd.stays !== label) setTimeout(() => loaded.delete(label), 30)
-      if (odd.bootoutFails) throw new Error('launchctl bootout: Boot-out failed: 36: Operation now in progress')
-    }
-    if (args[0] === 'kill' && !odd.appIgnoresKill) service.running = false
-    return ''
-  }
-  const verbs = () => calls.filter(([file, verb]) => file === 'launchctl' && verb !== 'print').map((c) => c[1])
-  const log = (line: string) => logs.push(line)
-  /** Makes it accept on the socket but not answer, like a stuck launcher. It ends only when launchd unloads it. */
-  const hangLauncher = async () => {
-    const current = readCurrent(root)!
-    stopDaemon()
-    await Promise.all(running)
-    writeCurrent(root, current)
-    const sockets: Socket[] = []
-    const server = createServer((socket) => void sockets.push(socket.on('error', () => undefined)))
-    await new Promise<void>((r) => server.listen(join(root, 'l.sock'), r))
-    const end = () => {
-      server.close()
-      for (const socket of sockets) socket.destroy()
-    }
-    onFinished(end)
-    loaded.get(DAEMON)!.running = true
-    odd.onBootout = (label) => {
-      if (label === DAEMON) end()
-    }
-  }
-  return {
-    home,
-    root,
-    dataDir,
-    agents,
-    app,
-    loaded,
-    calls,
-    logs,
-    busy,
-    odd,
-    resets,
-    verbs,
-    hangLauncher,
-    serve: (status: object) => (serving = status),
-    pack: (name: string, files?: Record<string, string>) => makePack(join(base, name), files),
-    install: (from: string) => installMac({ from, home, exec, log }),
-    uninstall: (unloadMs?: number) => uninstallMac({ home, exec, log, ...(unloadMs ? { unloadMs } : {}) }),
-  }
-}
+import { agentPlists } from '../src/install/mac.js'
+import { cleanup, testDir, waitFor } from './helpers.js'
+import {
+  run,
+  sha256,
+  DAEMON,
+  SCREEN,
+  BUNDLE,
+  EXE,
+  domain,
+  infoPlist,
+  stub,
+  plist,
+  world,
+} from './mac-install-fixture.js'
 
 describe.skipIf(process.platform !== 'darwin')('Mac installation', () => {
+  installationTests()
+  recoveryTests()
+})
+
+function installationTests() {
   test('creates two agents and passes the plutil check', async ({ onTestFinished }) => {
     const w = world(onTestFinished)
     expect(await w.install(w.pack('p'))).toEqual({ appChanged: true })
@@ -393,7 +235,9 @@ describe.skipIf(process.platform !== 'darwin')('Mac installation', () => {
     expect(w.calls.at(-1)).toEqual(['tailscale', 'serve', '--tcp=47810', 'off'])
     expect(w.logs.join('\n')).toContain('47810')
   })
+}
 
+function recoveryTests() {
   test('even if the launcher is stuck and does not answer, unloads it through launchd and installs again or removes', async ({
     onTestFinished,
   }) => {
@@ -542,130 +386,4 @@ describe.skipIf(process.platform !== 'darwin')('Mac installation', () => {
     expect(() => refuseSelf('/h/krill/daemon', '/h/krill/daemon/runtime/r/node')).toThrow('cannot remove themselves')
     expect(() => refuseSelf('/h/krill/daemon', '/h/krill/daemon-data/node')).not.toThrow()
   })
-})
-
-describe.skipIf(process.platform !== 'darwin')('launcher of the screen app on a Mac', () => {
-  /** states uses one entry per print call and keeps using the last one. undefined means not loaded. */
-  function fake(states: (string | undefined)[], failing: string[] = [], graceMs = 150) {
-    const calls: string[][] = []
-    const exec: Exec = (file, args) => {
-      expect(file).toBe('launchctl')
-      expect(args.at(-1)).toBe(`${domain()}/${SCREEN}`)
-      if (args[0] !== 'print') calls.push(args.slice(0, -1))
-      if (failing.includes(args[0]!)) return Promise.reject(new Error('launchctl failed'))
-      if (args[0] !== 'print') return Promise.resolve('')
-      const state = states.length > 1 ? states.shift() : states[0]
-      return state ? Promise.resolve(printed(state)) : Promise.reject(notFound(SCREEN))
-    }
-    return { launcher: macLauncher(exec, graceMs), calls }
-  }
-
-  test('launcher.stop does not call kill if the app has already ended', async () => {
-    for (const states of [['not running'], [undefined], ['running', 'running', 'not running']]) {
-      // Allow plenty of time so the wait does not end before three checks on slow CI. It returns as soon as it sees the app has ended.
-      const { launcher, calls } = fake(states, [], 10_000)
-      await launcher.stop()
-      expect(calls).toEqual([])
-    }
-  })
-
-  test('launcher.stop ends a remaining app by label and waits until it is gone', async () => {
-    const calls: string[] = []
-    let dying = 3
-    const exec: Exec = (_, args) => {
-      calls.push(args[0]!)
-      if (args[0] === 'kill') expect(args).toEqual(['kill', 'SIGTERM', `${domain()}/${SCREEN}`])
-      const killed = calls.includes('kill')
-      return Promise.resolve(printed(killed && dying-- <= 0 ? 'not running' : 'running'))
-    }
-    // Leave enough time for four checks even on slow CI.
-    await macLauncher(exec, 1000).stop()
-    expect(calls.filter((c) => c === 'kill')).toHaveLength(1)
-    expect(dying).toBeLessThan(0)
-  })
-
-  test('launcher.stop does not hang when it cannot end the app, but ends with failure', async () => {
-    await expect(fake(['running']).launcher.stop()).rejects.toMatchObject({
-      code: 'stop_timeout',
-      message: 'The screen app does not end',
-    })
-    const broken = fake(['running'], ['print', 'kill'])
-    await expect(broken.launcher.stop()).rejects.toThrow()
-    expect(broken.calls).toEqual([['kill', 'SIGTERM']])
-  })
-
-  test('launcher.start ends the previous app if it remains and starts a new one', async () => {
-    for (const [state, args] of [
-      ['not running', ['kickstart']],
-      ['running', ['kickstart', '-k']],
-    ] as const) {
-      const { launcher, calls } = fake([state])
-      await launcher.start()
-      expect(calls).toEqual([args])
-    }
-    await expect(fake(['not running'], ['kickstart']).launcher.start()).rejects.toThrow('launchctl failed')
-  })
-})
-
-describe.skipIf(process.platform !== 'darwin')('commands on a Mac', () => {
-  test('serve --no-terminals handles the screen, and with screen on starts the app through launchd', async ({
-    onTestFinished,
-  }) => {
-    const base = testDir()
-    onTestFinished(() => cleanup(base))
-    const bin = join(base, 'bin')
-    const dir = join(base, 'data')
-    const calls = join(base, 'calls')
-    mkdirSync(bin, { recursive: true })
-    // Puts only this folder in PATH so the real launchctl is not reached.
-    const fakeCtl = `#!/bin/sh\necho "$@" >> '${calls}'\n[ "$1" = print ] || exit 0\necho 'Could not find service "x"' >&2\nexit 113\n`
-    writeFileSync(join(bin, 'launchctl'), fakeCtl, { mode: 0o755 })
-    const serve = [script, 'serve', '--no-terminals', '--dir', dir, '--port', '0', '--no-tailscale']
-    const daemon = spawn(process.execPath, serve, {
-      env: { PATH: bin, HOME: base },
-      stdio: ['ignore', 'pipe', 'inherit'],
-    })
-    const exited = new Promise((r) => daemon.once('close', r))
-    onTestFinished(async () => {
-      daemon.kill()
-      await exited
-    })
-    let log = ''
-    daemon.stdout.on('data', (d) => (log += d))
-    const port = await waitFor(() => Number(/127\.0\.0\.1:(\d+)/.exec(log)![1]))
-    const clients = new Clients(dir)
-    const { token } = clients.claim(clients.createCode())!
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/v1/screen`, { headers: { authorization: `Bearer ${token}` } })
-    const refused = await new Promise((r) => ws.once('error', (e) => r(e.message)))
-    // A daemon that does not handle the screen gives 404.
-    expect(refused).toContain('403')
-    expect(existsSync(calls)).toBe(false)
-
-    const { stdout } = await run(process.execPath, [script, 'screen', 'on', '--dir', dir])
-    expect(stdout).toContain('as if sitting in front of it')
-    await waitFor(() => expect(readFileSync(calls, 'utf8')).toContain(`kickstart ${domain()}/${SCREEN}\n`))
-  })
-
-  test('the default data folder of the commands is Application Support', async ({ onTestFinished }) => {
-    const home = testDir()
-    onTestFinished(() => cleanup(home))
-    const command = async (...args: string[]) =>
-      (await run(process.execPath, [script, ...args], { env: { HOME: home, PATH: '' } })).stdout
-    expect(await command('status')).toContain('Not installed')
-    expect(existsSync(home)).toBe(false)
-    await command('screen', 'on')
-    const dataDir = join(home, 'Library/Application Support/krill/daemon-data')
-    expect(readFileSync(join(dataDir, 'screen.json'), 'utf8')).toContain('true')
-    expect(statSync(dataDir).mode & 0o777).toBe(0o700)
-    await command('pair', '--address', '100.64.0.9')
-    expect(existsSync(join(dataDir, 'code.json'))).toBe(true)
-    await expect(command('uninstall', '--data')).rejects.toThrow('--data')
-  })
-
-  test('tailscale uses the one inside the app first', () => {
-    const bundled = '/Applications/Tailscale.app/Contents/MacOS/Tailscale'
-    expect(tailscaleCli('darwin', (path) => path === bundled)).toBe(bundled)
-    expect(tailscaleCli('darwin', () => false)).toBe('tailscale')
-    expect(tailscaleCli('linux', () => true)).toBe('tailscale')
-  })
-})
+}

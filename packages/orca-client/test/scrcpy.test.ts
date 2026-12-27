@@ -88,6 +88,12 @@ function fakeAdb(opts: { deviceHash?: string; failFirstOpens?: number; stream?: 
 const OPTS = { maxSize: 1024, bitRate: 4_000_000 }
 
 describe('startScrcpy', () => {
+  startupTests()
+  inputTests()
+  streamTests()
+})
+
+function startupTests() {
   it('pushes jar when device hash differs', async () => {
     const f = fakeAdb({ deviceHash: 'deadbeef' })
     const s = await startScrcpy(f.adb, 'emulator-5554', OPTS)
@@ -171,7 +177,9 @@ describe('startScrcpy', () => {
     expect([...got[2]!.data]).toEqual([4, 5])
     s.close()
   })
+}
 
+function inputTests() {
   it('touch maps 0..1 to pixels', async () => {
     const f = fakeAdb()
     const s = await startScrcpy(f.adb, 'emulator-5554', OPTS)
@@ -283,7 +291,9 @@ describe('startScrcpy', () => {
     expect(types(f).slice(5)).toEqual([1, 13, 13, 0, 0])
     s.close()
   })
+}
 
+function streamTests() {
   it('close kills server stream and ends once', async () => {
     const f = fakeAdb()
     const s = await startScrcpy(f.adb, 'emulator-5554', OPTS)
@@ -444,4 +454,4 @@ describe('startScrcpy', () => {
       s.close()
     })
   })
-})
+}

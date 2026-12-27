@@ -101,6 +101,7 @@ export function AgentItems({
     if (gap) return <HistoryGap key={gap.id} gap={gap} offline={offline} />
     const next = rows[index + 1]
     const last = working && row === grouped.at(-1)
+    const { inline, below } = turnButton(row, checkpoint, mobile)
     const content = Array.isArray(row) ? (
       <ToolRun key={row[0]!.id} items={row} live={last} />
     ) : row.reason === 'usage_limit' ? (
@@ -109,6 +110,7 @@ export function AgentItems({
       <Item
         key={row.id}
         item={row}
+        restore={inline}
         writing={last}
         latestResponse={row === latestResponse}
         beforeTool={Array.isArray(next) || next?.kind === 'tool'}
@@ -120,13 +122,12 @@ export function AgentItems({
     const marked = mark && (Array.isArray(row) ? row.some((i) => i.id === mark) : row.id === mark)
     const timed = startedAt && prompt === row
     const summary = summaries.get(Array.isArray(row) ? row.at(-1)!.id : row.id)
-    const restore = turnButton(row, checkpoint)
-    if (!summary && !marked && !timed && !restore) return content
+    if (!summary && !marked && !timed && !below) return content
     return (
       <div key={Array.isArray(row) ? row[0]!.id : row.id}>
         {marked && <NewMessages />}
         {content}
-        {restore}
+        {below}
         {summary && <TurnActivity summary={summary} pr={pr} />}
         {timed && <TurnClock key={startedAt} start={startedAt} />}
       </div>
@@ -173,6 +174,7 @@ function HistoryGap({ gap, offline }: { gap: NonNullable<AgentView['gaps']>[numb
 
 /** One item. While an answer is being written, only the changed item is redrawn. */
 const Item = memo(function Item({
+  restore,
   item,
   writing,
   latestResponse,
@@ -181,6 +183,7 @@ const Item = memo(function Item({
   onAnswer,
   offline,
 }: {
+  restore: ReactNode
   item: DisplayItem
   latestResponse: boolean
   beforeTool: boolean
@@ -191,82 +194,11 @@ const Item = memo(function Item({
 }) {
   const { t } = useI18n()
   const mobile = useContext(Mobile)
-  const source = useContext(Visuals)
   switch (item.kind) {
-    case 'user': {
-      const quote = readQuote(item.text ?? '')
-      return (
-        <div
-          data-item="user"
-          aria-busy={item.localImages ? true : undefined}
-          data-prompt-id={item.id}
-          data-message-id={item.id}
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}
-        >
-          <Byline self />
-          <div
-            style={{
-              maxWidth: mobile ? '82%' : '80%',
-              padding: '10px 14px',
-              borderRadius: 14,
-              border: '1px solid var(--chat-bubble-line)',
-              background: 'var(--chat-bubble)',
-              color: 'var(--chat-strong)',
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'keep-all',
-              overflowWrap: 'anywhere',
-            }}
-          >
-            {!!item.files?.length && (
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'flex-start',
-                  gap: 6,
-                  marginBottom: item.text ? 6 : 0,
-                }}
-              >
-                {item.files.map((f, i) =>
-                  i < (item.images ?? 0) && source?.image ? (
-                    <SentImage
-                      key={(item.imageKey ?? item.id) + ':' + i}
-                      local={item.localImages?.[i]}
-                      source={source}
-                      itemId={item.imageKey ?? item.id}
-                      index={i}
-                      name={f}
-                      mobile={mobile}
-                    />
-                  ) : (
-                    <FileChip key={i} name={f} />
-                  ),
-                )}
-              </div>
-            )}
-            {quote ? (
-              <>
-                <div className="chat-quoted" title={quote.excerpt}>
-                  {quote.label ?? t('agent.you')} · {quote.excerpt}
-                </div>
-                {quote.rest}
-              </>
-            ) : (
-              item.text
-            )}
-          </div>
-          {item.text && <MessageActions item={item} text={item.text} />}
-        </div>
-      )
-    }
+    case 'user':
+      return <UserMessage item={item} restore={restore} />
     case 'assistant':
-      return (
-        <Answer id={item.id} compact={beforeTool} latest={latestResponse}>
-          <Byline />
-          <Parts item={item} writing={writing} />
-          {!beforeTool && !writing && item.text && <MessageActions item={item} text={item.text} />}
-        </Answer>
-      )
+      return <AssistantMessage item={item} beforeTool={beforeTool} latestResponse={latestResponse} writing={writing} />
     case 'reasoning':
       return <Reasoning text={item.text} live={writing} />
     case 'tool':
@@ -312,6 +244,105 @@ const Item = memo(function Item({
       return <Muted>{t('agent.unknown', { kind: item.label ?? item.kind })}</Muted>
   }
 })
+
+function AssistantMessage({
+  item,
+  beforeTool,
+  latestResponse,
+  writing,
+}: {
+  item: DisplayItem
+  beforeTool: boolean
+  latestResponse: boolean
+  writing: boolean
+}) {
+  return (
+    <Answer id={item.id} compact={beforeTool} latest={latestResponse}>
+      <Byline />
+      <Parts item={item} writing={writing} />
+      {!beforeTool && !writing && item.text && <MessageActions item={item} text={item.text} />}
+    </Answer>
+  )
+}
+
+function UserMessage({ item, restore }: { item: DisplayItem; restore: ReactNode }) {
+  const { t } = useI18n()
+  const mobile = useContext(Mobile)
+  const source = useContext(Visuals)
+
+  const quote = readQuote(item.text ?? '')
+  return (
+    <div
+      data-item="user"
+      aria-busy={item.localImages ? true : undefined}
+      data-prompt-id={item.id}
+      data-message-id={item.id}
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}
+    >
+      <Byline self />
+      <div
+        style={{
+          maxWidth: mobile ? '82%' : '80%',
+          padding: '10px 14px',
+          borderRadius: 14,
+          border: '1px solid var(--chat-bubble-line)',
+          background: 'var(--chat-bubble)',
+          color: 'var(--chat-strong)',
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'keep-all',
+          overflowWrap: 'anywhere',
+        }}
+      >
+        {!!item.files?.length && (
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'flex-start',
+              gap: 6,
+              marginBottom: item.text ? 6 : 0,
+            }}
+          >
+            {item.files.map((f, i) =>
+              i < (item.images ?? 0) && source?.image ? (
+                <SentImage
+                  key={(item.imageKey ?? item.id) + ':' + i}
+                  local={item.localImages?.[i]}
+                  source={source}
+                  itemId={item.imageKey ?? item.id}
+                  index={i}
+                  name={f}
+                  mobile={mobile}
+                />
+              ) : (
+                <FileChip key={i} name={f} />
+              ),
+            )}
+          </div>
+        )}
+        {quote ? (
+          <>
+            <div className="chat-quoted" title={quote.excerpt}>
+              {quote.label ?? t('agent.you')} · {quote.excerpt}
+            </div>
+            {quote.rest}
+          </>
+        ) : (
+          item.text
+        )}
+      </div>
+      {item.text &&
+        (restore ? (
+          <div className="turn-actions">
+            <MessageActions item={item} text={item.text} />
+            {restore}
+          </div>
+        ) : (
+          <MessageActions item={item} text={item.text} />
+        ))}
+    </div>
+  )
+}
 
 function MessageActions({ item, text }: { item: DisplayItem; text: string }) {
   const { t } = useI18n()
@@ -444,6 +475,8 @@ function Muted({ children, mono }: { children: ReactNode; mono?: boolean }) {
   )
 }
 
-function turnButton(row: Row, checkpoint: Props['checkpoint']) {
-  return !Array.isArray(row) && row.kind === 'user' && checkpoint?.(row.id)
+function turnButton(row: Row, checkpoint: Props['checkpoint'], mobile: boolean) {
+  if (!checkpoint || Array.isArray(row) || row.kind !== 'user') return {}
+  const button = checkpoint(row.id)
+  return !mobile && row.text ? { inline: button } : { below: button }
 }

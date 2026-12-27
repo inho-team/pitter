@@ -29,148 +29,7 @@ export function SettingsNav({
   const [query, setQuery] = useState('')
   const other = useSearchTranslation(lang, query)
   const q = fold(query)
-  function available(id: SettingsSection, key: string) {
-    if (id === 'desktop') {
-      if ((key === 'computerAwakeMode' || key === 'keepScreenOn') && !window.pitter?.caffeinate) return false
-      if (
-        [
-          'showMenuBarIcon',
-          'minimizeToTrayOnClose',
-          'updateTrack',
-          'automaticUpdateMode',
-          'updateDelayDays',
-          'updateNow',
-        ].includes(key) &&
-        !window.pitter?.desktopOptions
-      )
-        return false
-      if (
-        (key === 'showMenuBarIcon' && window.pitter?.platform !== 'darwin') ||
-        (key === 'minimizeToTrayOnClose' && window.pitter?.platform === 'darwin')
-      )
-        return false
-    }
-    if (!local && key === 'gitDefaults') return false
-    if (!local && (key === 'restore' || key === 'pairingQr')) return false
-    return true
-  }
-  const matches = (id: SettingsSection) => {
-    const title = t(`settings.${id}`)
-    if (fold(title).includes(q) || fold(other(`settings.${id}`)).includes(q)) return title
-    for (const key of pages[id].items) {
-      if (!available(id, key)) continue
-      const label = t(`settings.${key}`)
-      if (fold(label).includes(q) || fold(other(`settings.${key}`)).includes(q)) return label
-    }
-    return aliasMatch(id, title, q, t, other)
-  }
-  type Entry = { id: SettingsSection; match: string; target?: string }
-  function addPreferences(id: SettingsSection, entries: Entry[]) {
-    if (q && local && id === 'conversation') {
-      const label = t('settings.chatPermissions')
-      if (fold(label + other('settings.chatPermissions') + 'nativeChatPermissionMode').includes(q))
-        entries.push({ id, match: label, target: 'chatPermissions' })
-    }
-    if (q && id in preferenceGroups) {
-      for (const keys of Object.values(preferenceGroups[id as PreferencePage]) as (readonly PreferenceKey[])[]) {
-        for (const key of keys) {
-          if (!visiblePreference(key, local)) continue
-          if (key === 'promptCacheTtlMs' && !settings.promptCacheTimerEnabled) continue
-          const label = t(`settings.${key}`)
-          const words = fold(
-            label +
-              other(`settings.${key}`) +
-              key +
-              (key === 'pinnedWorktreePlacement'
-                ? 'showPinnedWorktreesInGroups' + t('search.pinned') + other('search.pinned')
-                : key === 'diffFileEncoding'
-                  ? encodingKeywords + t('search.charset') + other('search.charset')
-                  : ''),
-          )
-          if (words.includes(q)) entries.push({ id, match: label, target: key })
-        }
-      }
-    }
-  }
-  function addDirectLinks(id: SettingsSection, entries: Entry[]) {
-    if (q && (id === 'mobileAccess' || id === 'emulator')) {
-      for (const key of pages[id].items) {
-        const label = t(`settings.${key}`)
-        if (
-          fold(label + other(`settings.${key}`) + (key === 'phonePairing' ? 'Tailscale Cloudflare QR' : '')).includes(q)
-        ) {
-          if (entries[0]?.match === label) entries.shift()
-          entries.push({ id, match: label, target: key })
-        }
-      }
-    }
-    if (q && (id === 'plugins' || id === 'dictation')) {
-      const direct =
-        id === 'plugins'
-          ? (['pluginDev', 'pluginBrowse'] as const)
-          : (['voiceTest', 'terminalConfirmBeforeInsert'] as const)
-      for (const key of direct) {
-        const label = t(`settings.${key}`)
-        const alias = key === 'pluginDev' ? 'devPluginPaths plugins.devLoad plugins.devUnload' : key
-        if (fold(label + other(`settings.${key}`) + alias).includes(q)) {
-          if (entries[0]?.match === label) entries.shift()
-          entries.push({ id, match: label, target: key })
-        }
-      }
-    }
-  }
-  function addCommands(id: SettingsSection, entries: Entry[]) {
-    if (q && id === 'shortcuts') {
-      for (const key of actions) {
-        if (!local && localOnly(key)) continue
-        const label = actionLabel(key, t)
-        if (fold(label + actionLabel(key, other)).includes(q)) entries.push({ id, match: label, target: key })
-      }
-    }
-    if (q && id === 'hostOptions') {
-      for (const key of hostPreferenceKeys) {
-        const label = t(`hostPrefs.${key}`)
-        if (fold(label + other(`hostPrefs.${key}`)).includes(q))
-          entries.push({ id, match: label, target: 'host-' + (key === 'shellNames' ? 'inheritShell' : key) })
-      }
-    }
-  }
-  const results = groups
-    .map(([name, ids]) => ({
-      name,
-      rows: ids.flatMap((id) => {
-        if (id === 'dev' && (!import.meta.env.DEV || !local)) return []
-        if (
-          !local &&
-          (name === 'tools' ||
-            [
-              'mobileAccess',
-              'history',
-              'providers',
-              'guide',
-              'privacy',
-              'desktop',
-              'advanced',
-              'floating',
-              'quick',
-              'cleanup',
-              'launch',
-              'projects',
-              'taskFilters',
-              'dictation',
-              'hostOptions',
-            ].includes(id))
-        )
-          return []
-        const match = matches(id)
-        const entries: Entry[] = match ? [{ id, match }] : []
-        addPreferences(id, entries)
-        addDirectLinks(id, entries)
-        addCommands(id, entries)
-        return entries
-      }),
-    }))
-    .filter((g) => g.rows.length)
+  const results = searchSettings(local, settings, q, t, other)
   // Enter may arrive before a bilingual search has its first result.
   const pending = useRef<string | undefined>(undefined)
   const first = results[0]?.rows[0]
@@ -301,4 +160,155 @@ function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate,
   )
     return title
   if (id === 'ai' && ['claude', 'codex', 'gemini', 'antigravity'].some((s) => s.includes(q))) return title
+}
+
+function searchSettings(
+  local: boolean,
+  settings: ReturnType<typeof usePitterSettings>['settings'],
+  q: string,
+  t: Translate,
+  other: Translate,
+) {
+  function available(id: SettingsSection, key: string) {
+    if (id === 'desktop') {
+      if ((key === 'computerAwakeMode' || key === 'keepScreenOn') && !window.pitter?.caffeinate) return false
+      if (
+        [
+          'showMenuBarIcon',
+          'minimizeToTrayOnClose',
+          'updateTrack',
+          'automaticUpdateMode',
+          'updateDelayDays',
+          'updateNow',
+        ].includes(key) &&
+        !window.pitter?.desktopOptions
+      )
+        return false
+      if (
+        (key === 'showMenuBarIcon' && window.pitter?.platform !== 'darwin') ||
+        (key === 'minimizeToTrayOnClose' && window.pitter?.platform === 'darwin')
+      )
+        return false
+    }
+    if (!local && key === 'gitDefaults') return false
+    if (!local && (key === 'restore' || key === 'pairingQr')) return false
+    return true
+  }
+  const matches = (id: SettingsSection) => {
+    const title = t(`settings.${id}`)
+    if (fold(title).includes(q) || fold(other(`settings.${id}`)).includes(q)) return title
+    for (const key of pages[id].items) {
+      if (!available(id, key)) continue
+      const label = t(`settings.${key}`)
+      if (fold(label).includes(q) || fold(other(`settings.${key}`)).includes(q)) return label
+    }
+    return aliasMatch(id, title, q, t, other)
+  }
+  type Entry = { id: SettingsSection; match: string; target?: string }
+  function addPreferences(id: SettingsSection, entries: Entry[]) {
+    if (q && local && id === 'conversation') {
+      const label = t('settings.chatPermissions')
+      if (fold(label + other('settings.chatPermissions') + 'nativeChatPermissionMode').includes(q))
+        entries.push({ id, match: label, target: 'chatPermissions' })
+    }
+    if (q && id in preferenceGroups) {
+      for (const keys of Object.values(preferenceGroups[id as PreferencePage]) as (readonly PreferenceKey[])[]) {
+        for (const key of keys) {
+          if (!visiblePreference(key, local)) continue
+          if (key === 'promptCacheTtlMs' && !settings.promptCacheTimerEnabled) continue
+          const label = t(`settings.${key}`)
+          const words = fold(
+            label +
+              other(`settings.${key}`) +
+              key +
+              (key === 'pinnedWorktreePlacement'
+                ? 'showPinnedWorktreesInGroups' + t('search.pinned') + other('search.pinned')
+                : key === 'diffFileEncoding'
+                  ? encodingKeywords + t('search.charset') + other('search.charset')
+                  : ''),
+          )
+          if (words.includes(q)) entries.push({ id, match: label, target: key })
+        }
+      }
+    }
+  }
+  function addDirectLinks(id: SettingsSection, entries: Entry[]) {
+    if (q && (id === 'mobileAccess' || id === 'emulator')) {
+      for (const key of pages[id].items) {
+        const label = t(`settings.${key}`)
+        if (
+          fold(label + other(`settings.${key}`) + (key === 'phonePairing' ? 'Tailscale Cloudflare QR' : '')).includes(q)
+        ) {
+          if (entries[0]?.match === label) entries.shift()
+          entries.push({ id, match: label, target: key })
+        }
+      }
+    }
+    if (q && (id === 'plugins' || id === 'dictation')) {
+      const direct =
+        id === 'plugins'
+          ? (['pluginDev', 'pluginBrowse'] as const)
+          : (['voiceTest', 'terminalConfirmBeforeInsert'] as const)
+      for (const key of direct) {
+        const label = t(`settings.${key}`)
+        const alias = key === 'pluginDev' ? 'devPluginPaths plugins.devLoad plugins.devUnload' : key
+        if (fold(label + other(`settings.${key}`) + alias).includes(q)) {
+          if (entries[0]?.match === label) entries.shift()
+          entries.push({ id, match: label, target: key })
+        }
+      }
+    }
+  }
+  function addCommands(id: SettingsSection, entries: Entry[]) {
+    if (q && id === 'shortcuts') {
+      for (const key of actions) {
+        if (!local && localOnly(key)) continue
+        const label = actionLabel(key, t)
+        if (fold(label + actionLabel(key, other)).includes(q)) entries.push({ id, match: label, target: key })
+      }
+    }
+    if (q && id === 'hostOptions') {
+      for (const key of hostPreferenceKeys) {
+        const label = t(`hostPrefs.${key}`)
+        if (fold(label + other(`hostPrefs.${key}`)).includes(q))
+          entries.push({ id, match: label, target: 'host-' + (key === 'shellNames' ? 'inheritShell' : key) })
+      }
+    }
+  }
+  return groups
+    .map(([name, ids]) => ({
+      name,
+      rows: ids.flatMap((id) => {
+        if (id === 'dev' && (!import.meta.env.DEV || !local)) return []
+        if (
+          !local &&
+          (name === 'tools' ||
+            [
+              'mobileAccess',
+              'history',
+              'providers',
+              'guide',
+              'privacy',
+              'desktop',
+              'advanced',
+              'floating',
+              'quick',
+              'cleanup',
+              'launch',
+              'projects',
+              'taskFilters',
+              'dictation',
+              'hostOptions',
+            ].includes(id))
+        )
+          return []
+        const match = matches(id)
+        const entries: Entry[] = match ? [{ id, match }] : []
+        addPreferences(id, entries)
+        addDirectLinks(id, entries)
+        addCommands(id, entries)
+        return entries
+      }),
+    }))
+    .filter((g) => g.rows.length)
 }

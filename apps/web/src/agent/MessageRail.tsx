@@ -92,43 +92,10 @@ function railSelection(
   return { searching, results, original, current, expanded }
 }
 
-export function MessageRail({ navigation, items, scroller, log }: Props) {
-  const { t } = useI18n()
-  const root = useRef<HTMLDivElement>(null)
-  const prompts = useMemo(() => promptsOf(items), [items])
+function useRailViewport({ navigation, scroller, log }: Omit<Props, 'items'>, prompts: Prompt[]) {
   const [capacity, setCapacity] = useState(0)
   const [active, setActive] = useState(0)
-  const [preview, setPreview] = useState<string | null>(null)
-  const [opener, setOpener] = useState<string | null>(null)
-  const restore = useRef<string | null>(null)
-  const [query, setQuery] = useState<string | null>(null)
-  const focusTick = useRef(false)
-  const search = useRef<HTMLInputElement>(null)
-  const [anchor, setAnchor] = useState<number | null>(null)
-  const wheel = useRef({ position: 0, direction: 0, timer: 0 })
-  const resetWheel = () => {
-    window.clearTimeout(wheel.current.timer)
-    wheel.current.direction = 0
-    root.current?.style.removeProperty('--rail-fraction')
-  }
-  useEffect(() => {
-    const state = wheel.current
-    return () => window.clearTimeout(state.timer)
-  }, [])
   const rows = useRef(new Map<string, HTMLElement>())
-  const { searching, results, original, current, expanded } = railSelection(prompts, query, preview, opener, active)
-  if (expanded && (!capacity || (searching && original < 0))) {
-    setQuery(null)
-    setPreview(null)
-    setAnchor(null)
-  }
-  const close = () => {
-    setQuery(null)
-    setPreview(null)
-    setAnchor(null)
-    resetWheel()
-  }
-
   useEffect(() => {
     const el = scroller.current
     const list = log.current
@@ -168,6 +135,43 @@ export function MessageRail({ navigation, items, scroller, log }: Props) {
       el.removeEventListener('scroll', schedule)
     }
   }, [navigation, prompts, scroller, log])
+  return { capacity, active, rows }
+}
+
+function useRailNavigation({ navigation, items, scroller, log }: Props) {
+  const root = useRef<HTMLDivElement>(null)
+  const prompts = useMemo(() => promptsOf(items), [items])
+  const { capacity, active, rows } = useRailViewport({ navigation, scroller, log }, prompts)
+  const [preview, setPreview] = useState<string | null>(null)
+  const [opener, setOpener] = useState<string | null>(null)
+  const restore = useRef<string | null>(null)
+  const [query, setQuery] = useState<string | null>(null)
+  const focusTick = useRef(false)
+  const search = useRef<HTMLInputElement>(null)
+  const [anchor, setAnchor] = useState<number | null>(null)
+  const wheel = useRef({ position: 0, direction: 0, timer: 0 })
+  const resetWheel = () => {
+    window.clearTimeout(wheel.current.timer)
+    wheel.current.direction = 0
+    root.current?.style.removeProperty('--rail-fraction')
+  }
+  useEffect(() => {
+    const state = wheel.current
+    return () => window.clearTimeout(state.timer)
+  }, [])
+
+  const { searching, results, original, current, expanded } = railSelection(prompts, query, preview, opener, active)
+  if (expanded && (!capacity || (searching && original < 0))) {
+    setQuery(null)
+    setPreview(null)
+    setAnchor(null)
+  }
+  const close = () => {
+    setQuery(null)
+    setPreview(null)
+    setAnchor(null)
+    resetWheel()
+  }
 
   useEffect(() => {
     if (!expanded) return
@@ -209,7 +213,6 @@ export function MessageRail({ navigation, items, scroller, log }: Props) {
     button?.focus({ preventScroll: true })
     focusTick.current = false
   })
-  if (!capacity || !prompts.length) return null
   const pick = (p: Prompt) => {
     const el = scroller.current
     const row = rows.current.get(p.id)
@@ -238,6 +241,93 @@ export function MessageRail({ navigation, items, scroller, log }: Props) {
     setAnchor(null)
     setQuery('')
   }
+  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || !e.deltaY || !results.length) return
+    const input = wheel.current
+    window.clearTimeout(input.timer)
+    const distance = wheelDistance(e.nativeEvent, ticks.length)
+    const direction = Math.sign(distance)
+    const reversed = input.direction !== direction
+    const delta = reversed && Math.abs(distance) < 1 ? direction : distance
+    input.position = Math.max(0, Math.min(results.length - 1, (reversed ? current : input.position) + delta))
+    input.direction = direction
+    const next = Math.round(input.position)
+    root.current?.style.setProperty('--rail-fraction', String(input.position - next))
+    input.timer = window.setTimeout(resetWheel, 140)
+    if (next !== current) step(next)
+  }
+  return {
+    capacity,
+    prompts,
+    root,
+    expanded,
+    searching,
+    close,
+    results,
+    onWheel,
+    ticks,
+    current,
+    resetWheel,
+    step,
+    startSearch,
+    search,
+    pick,
+    focusTick,
+    searchTop,
+    searchCenter,
+    active,
+    preview,
+    anchor,
+    setAnchor,
+    setPreview,
+    offset,
+    query,
+    setQuery,
+    dismiss: () => {
+      restore.current = opener
+      focusTick.current = true
+      close()
+    },
+    focusOnStep: (next: number) => {
+      focusTick.current = !searching && next >= 0 && next < results.length
+    },
+  }
+}
+
+export function MessageRail(props: Props) {
+  const { t } = useI18n()
+  const rail = useRailNavigation(props)
+  const {
+    capacity,
+    prompts,
+    root,
+    expanded,
+    searching,
+    close,
+    results,
+    onWheel,
+    ticks,
+    current,
+    resetWheel,
+    step,
+    startSearch,
+    search,
+    pick,
+    focusTick,
+    searchTop,
+    searchCenter,
+    active,
+    preview,
+    anchor,
+    setAnchor,
+    setPreview,
+    offset,
+    query,
+    setQuery,
+    dismiss,
+    focusOnStep,
+  } = rail
+  if (!capacity || !prompts.length) return null
   return (
     <div
       ref={root}
@@ -249,21 +339,7 @@ export function MessageRail({ navigation, items, scroller, log }: Props) {
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) close()
       }}
-      onWheel={(e) => {
-        if (e.ctrlKey || !e.deltaY || !results.length) return
-        const input = wheel.current
-        window.clearTimeout(input.timer)
-        const distance = wheelDistance(e.nativeEvent, ticks.length)
-        const direction = Math.sign(distance)
-        const reversed = input.direction !== direction
-        const delta = reversed && Math.abs(distance) < 1 ? direction : distance
-        input.position = Math.max(0, Math.min(results.length - 1, (reversed ? current : input.position) + delta))
-        input.direction = direction
-        const next = Math.round(input.position)
-        root.current?.style.setProperty('--rail-fraction', String(input.position - next))
-        input.timer = window.setTimeout(resetWheel, 140)
-        if (next !== current) step(next)
-      }}
+      onWheel={onWheel}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return
         if (e.altKey && e.key === 'ArrowDown') {
@@ -301,7 +377,7 @@ export function MessageRail({ navigation, items, scroller, log }: Props) {
             root.current?.querySelector<HTMLButtonElement>('[data-lit=true]')?.focus({ preventScroll: true })
             return
           }
-          focusTick.current = !searching && next >= 0 && next < results.length
+          focusOnStep(next)
           step(next)
         }
       }}
@@ -393,11 +469,7 @@ export function MessageRail({ navigation, items, scroller, log }: Props) {
             resetWheel()
             step(i)
           }}
-          dismiss={() => {
-            restore.current = opener
-            focusTick.current = true
-            close()
-          }}
+          dismiss={dismiss}
           pick={pick}
         />
       )}

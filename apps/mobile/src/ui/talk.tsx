@@ -182,39 +182,44 @@ function Handoff({ item, session }: { item: AgentItem; session: SessionRef }) {
     </Pressable>
   )
 }
+function UserMessage({ item, session }: { item: AgentItem; session: SessionRef }) {
+  const colors = useColors()
+  return (
+    <View
+      style={{
+        alignSelf: 'flex-end',
+        ...BUBBLE,
+        backgroundColor: colors.control,
+      }}
+    >
+      {!!item.images && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
+          {(item.files ?? []).slice(0, item.images).map((name, i) => (
+            <SentImage key={`${i}/${name}`} session={session} itemId={item.id} index={i} name={name} />
+          ))}
+        </View>
+      )}
+      {(item.files?.length ?? 0) > (item.images ?? 0) && (
+        <Text kind="location" color="muted">
+          {item.files!.slice(item.images ?? 0).join(', ')}
+        </Text>
+      )}
+      {!!item.text && (
+        <Text selectable color="strong">
+          {visibleRequest(item.text)}
+        </Text>
+      )}
+      <MessageActions item={item} />
+      <TurnCheckpoint session={session} turnId={item.id} />
+    </View>
+  )
+}
+
 function Item({ item, session, live }: { item: AgentItem; session: SessionRef; live: boolean }) {
   const colors = useColors()
   switch (item.kind) {
     case 'user':
-      return (
-        <View
-          style={{
-            alignSelf: 'flex-end',
-            ...BUBBLE,
-            backgroundColor: colors.control,
-          }}
-        >
-          {!!item.images && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
-              {(item.files ?? []).slice(0, item.images).map((name, i) => (
-                <SentImage key={`${i}/${name}`} session={session} itemId={item.id} index={i} name={name} />
-              ))}
-            </View>
-          )}
-          {(item.files?.length ?? 0) > (item.images ?? 0) && (
-            <Text kind="location" color="muted">
-              {item.files!.slice(item.images ?? 0).join(', ')}
-            </Text>
-          )}
-          {!!item.text && (
-            <Text selectable color="strong">
-              {visibleRequest(item.text)}
-            </Text>
-          )}
-          <MessageActions item={item} />
-          <TurnCheckpoint session={session} turnId={item.id} />
-        </View>
-      )
+      return <UserMessage item={item} session={session} />
     case 'assistant':
       return (
         <View style={{ paddingLeft: TALK_GRID.indent }}>

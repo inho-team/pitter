@@ -30,9 +30,7 @@ function problemOf(e: unknown): string {
   return t('ticket.failed', { detail: e.detail ?? '' }).trim()
 }
 
-/** One ticket. Change its status and assigned Bot, edit it, delete it, or hand it to a Bot. If id is new, it creates one. */
-export default function TicketScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+function useTicketEditor(id: string) {
   const { lists, session, phase } = useConnection()
   const c = session.kind === 'paired' ? session.credentials : undefined
   const api = useMemo(() => (c ? ticketsApi(fetch, c) : undefined), [c])
@@ -40,7 +38,6 @@ export default function TicketScreen() {
   const [form, setForm] = useState<TicketForm | undefined>(id === NEW ? EMPTY_FORM : undefined)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
-  const [removing, setRemoving] = useState(false)
   const off = phase.kind !== 'connected' || busy || !api
 
   useTicketServer(form, busy)
@@ -59,6 +56,14 @@ export default function TicketScreen() {
     }
   }
   const patch = (p: TicketPatch) => view && api && void run(() => api.patch(view.ticket.id, p))
+  return { lists, view, api, form, setForm, busy, problem, off, run, patch }
+}
+
+/** One ticket. Change its status and assigned Bot, edit it, delete it, or hand it to a Bot. If id is new, it creates one. */
+export default function TicketScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  const { lists, view, api, form, setForm, busy, problem, off, run, patch } = useTicketEditor(id)
+  const [removing, setRemoving] = useState(false)
   const alert = !!problem && (
     <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
       {problem}

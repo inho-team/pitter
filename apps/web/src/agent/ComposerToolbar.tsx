@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 
 type Controls = {
+  tools: ReactNode
   mobile: boolean
   attach: ReactNode
   permission: ReactNode
@@ -32,14 +33,15 @@ function fit(p: Controls, width: number, modelWidth: number, pinned: Control[]) 
     return left + 8 + model + right + 44
   }
   if (p.mobile || !width || (!hidden.size && required(modelWidth) <= width))
-    return { hidden: new Set<Control>(), compact: false, wrap: false }
+    // Reserve room for both localized draft actions before folding any primary controls.
+    return { hidden: new Set<Control>(), compact: false, wrap: false, toolsRow: required(modelWidth) + 260 > width }
   for (const key of ['context', 'voice', 'permission', 'attach'] as const) {
     if (required(26) <= width) break
     if (!p[key] || (key === 'permission' && p.permissionOpen) || (key === 'voice' && (p.recording || p.voiceOpen)))
       continue
     hidden.add(key)
   }
-  return { hidden, compact: true, wrap: required(26) > width }
+  return { hidden, compact: true, wrap: required(26) > width, toolsRow: true }
 }
 
 export function ComposerToolbar(p: Controls) {
@@ -51,7 +53,7 @@ export function ComposerToolbar(p: Controls) {
   const [measure, setMeasure] = useState({ width: 0, model: 0 })
   if (menu.length && (p.mobile || menu.some((key) => !p[key]))) setMenu([])
   const open = !p.mobile && menu.length > 0
-  const { hidden, compact, wrap } = fit(p, measure.width, measure.model, menu)
+  const { hidden, compact, wrap, toolsRow } = fit(p, measure.width, measure.model, menu)
   useLayoutEffect(() => {
     const row = bar.current!
     const label = row.querySelector<HTMLElement>('[data-model-label]')!
@@ -102,7 +104,13 @@ export function ComposerToolbar(p: Controls) {
     }
   }, [open])
   return (
-    <div ref={bar} className="composer-toolbar" data-fold={compact || undefined} data-wrap={wrap || undefined}>
+    <div
+      ref={bar}
+      className="composer-toolbar"
+      data-tools-row={(p.tools && toolsRow) || undefined}
+      data-fold={compact || undefined}
+      data-wrap={wrap || undefined}
+    >
       {!hidden.has('attach') && p.attach}
       {!hidden.has('permission') && p.permission}
       {hidden.size > 0 && (
@@ -132,6 +140,7 @@ export function ComposerToolbar(p: Controls) {
           )}
         </div>
       )}
+      {p.tools}
       {!wrap && <span style={{ flex: 1 }} />}
       {p.model}
       {!hidden.has('context') && p.context}
