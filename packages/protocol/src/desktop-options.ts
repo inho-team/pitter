@@ -23,4 +23,18 @@ export type DesktopUpdate = {
   notes: ReleaseNote[]
   phase: 'checking' | 'available' | 'downloading' | 'verified' | 'installing'
   progress?: number
+  mandatory?: boolean
+  store?: boolean
+  snoozedUntil?: string
+  rosetta?: boolean
+  /** Hide automatic offers when automatic checks are disabled. Manual checks still show their result. */
+  muted?: boolean
+}
+
+export type DesktopUpdateAction = 'download' | 'install' | 'later' | 'openStore' | 'openRelease'
+export type DesktopUpdateBridge = {
+  get(): Promise<{ update: DesktopUpdate | undefined } | null>
+  check(): Promise<boolean>
+  onUpdate(cb: (news: DesktopUpdate | undefined) => void): () => void
+  act(action: DesktopUpdateAction, version: string): Promise<boolean>
 }

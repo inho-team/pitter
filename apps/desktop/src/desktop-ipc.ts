@@ -1,8 +1,9 @@
-import { app, ipcMain } from 'electron'
+import { app, ipcMain, shell } from 'electron'
 import type { desktopOptions } from './desktop-options.js'
 import type { startUpdates } from './updates.js'
+import { sameOrigin } from './remote.js'
 import { rosetta } from './release.js'
-import { DESKTOP_GET, DESKTOP_PATCH, UPDATE_NOW } from './commands.js'
+import { DESKTOP_GET, DESKTOP_PATCH, UPDATE_ACT, UPDATE_GET, UPDATE_NOW } from './commands.js'
 export function listenDesktop(
   desktop: ReturnType<typeof desktopOptions>,
   update: ReturnType<typeof startUpdates> | undefined,
@@ -18,20 +19,64 @@ export function listenDesktop(
   ipcMain.handle(DESKTOP_GET, (e) => (fromPitter(e) ? state() : null))
   ipcMain.handle(DESKTOP_PATCH, (e, patch: unknown) => {
     if (!fromPitter(e)) return null
-    const before = desktop.get().updateTrack
-    if (desktop.save(patch).updateTrack !== before) update?.reset()
+    const before = desktop.get()
+    const after = desktop.save(patch)
+    if (after.updateTrack !== before.updateTrack) update?.reset()
+    else if (after.automaticUpdateMode !== before.automaticUpdateMode) update?.refresh()
     syncTray()
     return state()
   })
+  listenUpdates(update, fromPitter)
+}
+
+export function listenRemoteUpdates(
+  update: ReturnType<typeof startUpdates>,
+  contents: () => Electron.WebContents | undefined,
+  origin: () => string | undefined,
+) {
+  listenUpdates(update, (e) => {
+    const expected = origin()
+    return (
+      !!expected &&
+      e.sender === contents() &&
+      e.senderFrame === e.sender.mainFrame &&
+      sameOrigin(e.senderFrame.url, expected)
+    )
+  })
+}
+
+// Until a product ID is assigned, open the Store's updates page.
+const storeNews = { store: true, version: '', phase: 'available', ready: false, notes: [] } as const
+function listenUpdates(
+  update: ReturnType<typeof startUpdates>,
+  fromPitter: (event: Electron.IpcMainInvokeEvent) => boolean,
+) {
+  ipcMain.handle(UPDATE_GET, (e) =>
+    fromPitter(e) ? { update: process.windowsStore ? storeNews : update?.news() } : null,
+  )
+  ipcMain.handle(UPDATE_ACT, async (e, action: unknown, version: unknown) => {
+    if (!fromPitter(e) || !e.sender.isFocused() || typeof version !== 'string') return false
+    if (process.windowsStore) {
+      if (action !== 'openStore') return false
+      await shell.openExternal('ms-windows-store://downloadsandupdates')
+      return true
+    }
+    if (!update || (action !== 'openRelease' && action !== 'later' && action !== 'download' && action !== 'install'))
+      return false
+    return update.act(action, version)
+  })
   ipcMain.handle(UPDATE_NOW, (e) => {
-    if (!fromPitter(e) || !update) return false
+    if (!fromPitter(e) || process.windowsStore || !update) return false
     update()
     return true
   })
 }
 
 // Remote windows do not get desktop settings IPC. The native menu owns this preference.
-export function remoteTrack(desktop: ReturnType<typeof desktopOptions>, update: ReturnType<typeof startUpdates>) {
+export function remoteTrack(
+  desktop: ReturnType<typeof desktopOptions>,
+  update: NonNullable<ReturnType<typeof startUpdates>>,
+) {
   return {
     current: desktop.get().updateTrack,
     set(updateTrack: 'stable' | 'nightly') {

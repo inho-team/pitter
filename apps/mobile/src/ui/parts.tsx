@@ -11,15 +11,13 @@ import {
 } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { useUpdates } from 'expo-updates'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SvgXml } from 'react-native-svg'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
 import { isOpen } from '../state/layout'
 import type { SessionRef, Status } from '../state/views'
-import { applyUpdate } from '../updates'
-import { useColumns, useFirst, useOpened, useWindowInsets } from './columns'
+import { useColumns, useFirst, useOpened, useStripHeight, useWindowInsets } from './columns'
 import { Icon, Logo, StatusBadge, StatusShape, type IconName } from './icons'
 import { Text, useColors, useLargeText } from './theme'
 import { ScreenContent, type ScreenRow } from './screen-content'
@@ -84,8 +82,9 @@ export function Screen({
 }) {
   const colors = useColors()
   const insets = useSafeAreaInsets()
-  const strip = useWindowInsets().top - insets.top
-  const strips = useColumns() !== 'one'
+  const bannerHeight = useStripHeight()
+  const strip = useWindowInsets().top - insets.top + bannerHeight
+  const strips = useColumns() !== 'one' || bannerHeight > 0
   const first = useFirst()
   const offline = useConnection().phase.kind === 'offline'
   const barTitle = (
@@ -205,7 +204,6 @@ export function Screen({
             tail={listFooter}
             dim={linked && offline}
             style={[pad, COLUMN, { paddingTop: brand ? SIZES['space.4'] : 0, paddingBottom: SIZES['space.8'] }]}
-            update={linked && !back && <UpdateNotice />}
             banner={linked && <ConnectionBanner />}
           >
             {children}
@@ -627,15 +625,3 @@ export function Face({
 /** 12:40처럼 적는다. toLocaleTimeString은 앱 언어가 아니라 기기 설정을 따라 iOS에서 `AM`이 섞인다. */
 export const clock = (at: number) =>
   [new Date(at).getHours(), new Date(at).getMinutes()].map((n) => String(n).padStart(2, '0')).join(':')
-
-/** 받아 둔 새 버전이 있을 때만 보인다. 누르지 않아도 다음에 앱을 켤 때 적용된다. */
-export function UpdateNotice() {
-  const { isUpdatePending } = useUpdates()
-  if (!isUpdatePending) return null
-  return (
-    <Card style={{ padding: SIZES['space.4'], gap: SIZES['space.3'], marginBottom: SIZES['space.4'] }}>
-      <Text color="strong">{t('update.ready')}</Text>
-      <Button label={t('update.apply')} onPress={() => void applyUpdate()} />
-    </Card>
-  )
-}

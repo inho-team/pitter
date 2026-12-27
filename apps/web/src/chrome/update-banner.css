@@ -1,0 +1,71 @@
+.update-banner,
+.update-dialog > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.update-banner {
+  flex: none;
+  background: var(--menu);
+  border-top: 1px solid var(--line2);
+  padding: 6px 14px;
+}
+.update-banner > strong,
+.update-copy {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+.update-copy span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text3);
+}
+.update-copy small {
+  display: block;
+}
+.update-dialog {
+  color: var(--text);
+  background: var(--menu);
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  padding: 22px;
+  max-width: min(460px, 90vw);
+  font: inherit;
+}
+.update-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+.update-dialog > div {
+  justify-content: flex-end;
+}
+.update-dialog > strong {
+  font-size: 17px;
+}
+.update-dialog p {
+  margin: 14px 0;
+}
+.update-banner button,
+.update-dialog button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line2);
+}
+.update-banner .update-primary,
+.update-dialog .update-primary {
+  background: var(--accent-fill);
+  color: var(--accent-on);
+  font-weight: 600;
+}
+.update-banner button:disabled {
+  opacity: 0.6;
+}
+.update-banner button:focus-visible,
+.update-dialog button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

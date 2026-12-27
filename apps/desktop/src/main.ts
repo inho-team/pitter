@@ -64,7 +64,7 @@ import { mailLink } from './mail-link.js'
 import { createKeychain } from './keychain.js'
 import { keyName } from './old-key.js'
 import { desktopOwner } from './passwords/owner.js'
-import { listenDesktop, remoteTrack } from './desktop-ipc.js'
+import { listenDesktop, listenRemoteUpdates, remoteTrack } from './desktop-ipc.js'
 import { startUpdates } from './updates.js'
 import { guardLeave } from './leave.js'
 import { APP_TITLE, buildMenu } from './menu.js'
@@ -384,7 +384,7 @@ if (primary)
 
 async function startDesktop() {
   const modeItems = startupModeItems(remote, remoteFile, ko)
-  const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win) : undefined
+  const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin) : undefined
   if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)
   if (remote) return startRemote(modeItems, update)
   const calendar = new GoogleCalendar(
@@ -505,6 +505,7 @@ async function startDesktop() {
 function startRemote(modeItems: ReturnType<typeof startupModeItems>, update?: ReturnType<typeof startUpdates>): void {
   const preset = process.env.PITTER_REMOTE_URL ? normalizeServerUrl(process.env.PITTER_REMOTE_URL) : undefined
   remoteUrl = preset && 'url' in preset ? preset.url : loadRemote(remoteFile)
+  listenRemoteUpdates(update, () => win?.webContents, origin)
   // The connection screen IPC accepts only requests from the connection screen in the app.
   const fromConnect = (e: Electron.IpcMainInvokeEvent) => isFileOf(e.senderFrame?.url, connectPage())
   ipcMain.handle(REMOTE_GET, (e) => (fromConnect(e) ? remoteUrl : undefined))
