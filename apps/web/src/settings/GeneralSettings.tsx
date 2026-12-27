@@ -1,3 +1,4 @@
+import { WorkspaceModeRow, useAdvancedMode } from './WorkspaceMode.js'
 import { NotificationLevel } from '../settings/NotificationLevel.js'
 import { QuietHours } from './QuietHours.js'
 import { Select } from '../theme/pick.js'
@@ -17,6 +18,7 @@ import { card, Row, Segment, type Props } from './SettingsControls.js'
 export function General({ store, focusAgentMenu = false, local, lang, onLang, client }: Props) {
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
+  const advanced = useAdvancedMode()
   const { keys, alternate, breakLine } = chatKeys(settings)
   return (
     <>
@@ -30,6 +32,7 @@ export function General({ store, focusAgentMenu = false, local, lang, onLang, cl
           />
         </Row>
         <SkinPicker />
+        <WorkspaceModeRow />
         <Row title={t('settings.fileIconTheme')}>
           <Segment
             value={settings.fileIconTheme}
@@ -76,8 +79,10 @@ export function General({ store, focusAgentMenu = false, local, lang, onLang, cl
           />
         </Row>
       </div>
-      <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
-      {store && <StartAgentEditor store={store} focus={focusAgentMenu} />}
+      {advanced && (
+        <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
+      )}
+      {advanced && store && <StartAgentEditor store={store} focus={focusAgentMenu} />}
       <h3 className="settings-caption">{t('settings.chat')}</h3>
       <div style={card}>
         <Row title={t('settings.chatSendShortcut')} desc={t('settings.breakLine') + ' · ' + breakLine}>
