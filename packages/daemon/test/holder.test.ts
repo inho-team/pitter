@@ -162,7 +162,9 @@ test('adopts a terminal from the legacy native listener and retires it only afte
   )
   const ready = await HostClient.connect({ ...address, startBuffered: false })
   expect(ready.hello.pid).toBe(legacy.pid)
-  await ready.call({ op: 'detach' })
+  // Release the readiness probe without waiting for a reply on the closing native pipe.
+  // The real handover below still exercises SessionManager.detach().
+  ready.destroy()
   const lost: string[] = []
   const options = { dir, binary: hostBinary, conptyDllPath, onHostLost: (reason: string) => lost.push(reason) }
   const old = await SessionManager.open(options)

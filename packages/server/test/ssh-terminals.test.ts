@@ -270,6 +270,8 @@ describe('screen', () => {
     const view = await screen(t.server.url)
     view.send({ type: 'terminal.attach', reqId: 'a', ...ref, cols: 100, rows: 30 })
     await until(() => expect(text(view)).toContain('ready'))
+    // Wait for the SSH fixture to finish echoing the initial resize before observing new output.
+    await until(() => expect(text(view)).toContain('size 100x30'))
     const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8'))
     const attach = vi.spyOn(TerminalRelay.prototype, 'attach')
     onTestFinished(() => {
