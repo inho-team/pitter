@@ -19,12 +19,17 @@ const MARK: Record<VideoJob['status'], string> = { queued: '○', running: '◐'
 
 const folder = (path: string) => path.split('/').filter(Boolean).at(-2) ?? path
 const percent = (j: VideoJob) =>
-  j.progress && j.progress.total > 0 ? Math.min(100, Math.floor((j.progress.frame / j.progress.total) * 100)) : 0
+  j.sentences?.total
+    ? Math.floor((100 * j.sentences.completed) / j.sentences.total)
+    : j.progress && j.progress.total > 0
+      ? Math.min(100, Math.floor((j.progress.frame / j.progress.total) * 100))
+      : 0
 const size = (bytes: number) =>
   bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
 const message = (e: unknown) => videoText(e instanceof Error ? e.message : String(e))
 
 function kindOf(t: Translate, j: VideoJob): string {
+  if (j.kind === 'synthesize') return t('video.kind.synthesize')
   if (j.kind === 'split') return t('video.kind.split')
   return j.final ? t('video.kind.final') : t('video.kind.review')
 }
@@ -81,7 +86,7 @@ export function Videos({ store, active = true, pick }: Props) {
               <span className="video-row-title">{folder(j.out ?? j.episode)}</span>
               <span className="video-row-meta">
                 <span aria-hidden="true">{MARK[j.status]}</span> {t(`video.status.${j.status}`)}
-                {j.status === 'running' && j.progress ? ` ${percent(j)}%` : ''} · {kindOf(t, j)}
+                {progressText(j)} · {kindOf(t, j)}
               </span>
               {j.status === 'running' && <Bar job={j} label={t('video.progress')} />}
             </button>
@@ -89,7 +94,7 @@ export function Videos({ store, active = true, pick }: Props) {
         </nav>
         <section className="video-main">
           {job ? (
-            <Detail key={job.id} store={store} job={job} />
+            <Detail onStarted={setPicked} key={job.id} store={store} job={job} />
           ) : (
             <NewRender store={store} status={status} onStarted={(id) => setPicked(id)} />
           )}
@@ -100,7 +105,7 @@ export function Videos({ store, active = true, pick }: Props) {
 }
 
 function Bar({ job, label }: { job: VideoJob; label: string }) {
-  const known = !!job.progress && job.progress.total > 0
+  const known = !!job.sentences?.total || (!!job.progress && job.progress.total > 0)
   return (
     <span
       className="video-bar"
@@ -119,6 +124,7 @@ function NewRender(p: { store: PitterStore; status: VideoStatus | null; onStarte
   const { t } = useI18n()
   const id = useId()
   const [episode, setEpisode] = useState('')
+
   const [final, setFinal] = useState(false)
   const [busy, setBusy] = useState<'check' | 'start' | undefined>()
   /** 검사한 경로와 결과. 경로를 고치면 다시 검사해야 한다. */
@@ -126,6 +132,7 @@ function NewRender(p: { store: PitterStore; status: VideoStatus | null; onStarte
   const [error, setError] = useState<string | undefined>()
   const path = episode.trim()
   const why = missing(t, p.status)
+  const disabled = Boolean(!path || busy || why)
   const result = checked?.episode === path ? checked.result : undefined
   const run = async (what: 'check' | 'start', fn: () => Promise<void>) => {
     setBusy(what)
@@ -153,7 +160,7 @@ function NewRender(p: { store: PitterStore; status: VideoStatus | null; onStarte
       className="video-form"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!path || busy || why) return
+        if (disabled) return
         void (result?.ok ? start() : check())
       }}
     >
@@ -171,6 +178,17 @@ function NewRender(p: { store: PitterStore; status: VideoStatus | null; onStarte
         autoComplete="off"
         onChange={(e) => setEpisode(e.target.value)}
       />
+      {p.status?.speech && (
+        <VoiceControls
+          disabled={disabled}
+          onStart={(voice) =>
+            void run('start', async () => {
+              const j = await p.store.startVideo({ kind: 'synthesize', episode: path, voice })
+              p.onStarted(j.id)
+            })
+          }
+        />
+      )}
       <label className="video-check">
         <input type="checkbox" checked={final} onChange={(e) => setFinal(e.target.checked)} />
         <span>
@@ -186,10 +204,10 @@ function NewRender(p: { store: PitterStore; status: VideoStatus | null; onStarte
       )}
       <div className="video-actions">
         {why && <span className="video-why">{why}</span>}
-        <button type="button" className="video-ghost" disabled={!path || !!busy || !!why} onClick={() => void check()}>
+        <button type="button" className="video-ghost" disabled={disabled} onClick={() => void check()}>
           {busy === 'check' ? t('video.checking') : t('video.check')}
         </button>
-        <button type="submit" className="video-primary" disabled={!path || !!busy || !!why || !result?.ok}>
+        <button type="submit" className="video-primary" disabled={disabled || !result?.ok}>
           {busy === 'start' ? t('video.starting') : t('video.start')}
         </button>
       </div>
@@ -237,7 +255,7 @@ function CheckResult({ result }: { result: VideoCheck }) {
   )
 }
 
-function Detail({ store, job }: { store: PitterStore; job: VideoJob }) {
+function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; store: PitterStore; job: VideoJob }) {
   const { t } = useI18n()
   const [src, setSrc] = useState<string | undefined>()
   const [error, setError] = useState<string | undefined>()
@@ -282,7 +300,7 @@ function Detail({ store, job }: { store: PitterStore; job: VideoJob }) {
       <h2 className="video-h">{folder(job.out ?? job.episode)}</h2>
       <p className="video-state" data-status={job.status}>
         <span aria-hidden="true">{MARK[job.status]}</span> {t(`video.status.${job.status}`)}
-        {job.status === 'running' && job.progress ? ` ${percent(job)}%` : ''} · {kindOf(t, job)}
+        {progressText(job)} · {kindOf(t, job)}
       </p>
       {job.status === 'running' && <Bar job={job} label={t('video.progress')} />}
       {job.status === 'queued' && <p className="video-note">{t('video.queuedHint')}</p>}
@@ -301,6 +319,7 @@ function Detail({ store, job }: { store: PitterStore; job: VideoJob }) {
           }}
         />
       )}
+      {job.audioDir && <TakeReview store={store} job={job} src={src} onStarted={onStarted} />}
       {job.warning && <p className="video-warning">{videoText(job.warning)}</p>}
       {job.error && (
         <pre className="video-log" aria-label={t('video.engineSaid')}>
@@ -322,6 +341,15 @@ function Detail({ store, job }: { store: PitterStore; job: VideoJob }) {
           {job.outputs.map((o) => (
             <li key={o.name}>
               <span>{o.name}</span>
+              {job.audioDir && (
+                <button
+                  className="video-ghost"
+                  aria-label={t('video.listen') + ' ' + o.name}
+                  onClick={() => void load(o.name)}
+                >
+                  {t('video.listen')}
+                </button>
+              )}
               <span className="video-note">{size(o.bytes)}</span>
               <button
                 className="video-ghost"
@@ -348,4 +376,85 @@ function Detail({ store, job }: { store: PitterStore; job: VideoJob }) {
       )}
     </div>
   )
+}
+
+function VoiceControls({ disabled, onStart }: { disabled: boolean; onStart: (voice: string) => void }) {
+  const { t } = useI18n()
+  const id = useId()
+  const [voice, setVoice] = useState('Yuna')
+  return (
+    <>
+      <label className="video-label" htmlFor={id + '-voice'}>
+        {t('video.voice')}
+      </label>
+      <input id={id + '-voice'} className="video-input" value={voice} onChange={(e) => setVoice(e.target.value)} />
+      <div className="video-actions">
+        <button
+          type="button"
+          className="video-ghost"
+          disabled={disabled || !voice.trim()}
+          onClick={() => onStart(voice.trim())}
+        >
+          {t('video.synthesize')}
+        </button>
+      </div>
+    </>
+  )
+}
+
+function TakeReview({
+  store,
+  job,
+  src,
+  onStarted,
+}: {
+  store: PitterStore
+  job: VideoJob
+  src?: string
+  onStarted: (id: string) => void
+}) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  return (
+    <>
+      <p className="video-note">{job.audioDir}</p>
+      {src && <audio controls src={src} aria-label={t('video.listen')} />}
+      <div className="video-actions">
+        <button
+          className="video-ghost"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            setError(undefined)
+            try {
+              const input = { episode: job.episode, audio: job.audioDir }
+              const check = await store.client.video.check({ ...input, deep: true })
+              if (!check.ok) {
+                setError(check.errors.map((i) => i.message).join(' '))
+                return
+              }
+              const next = await store.startVideo({ kind: 'render', ...input })
+              onStarted(next.id)
+            } catch (e) {
+              setError(message(e))
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          {t('video.reviewTake')}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="video-error">
+          {error}
+        </p>
+      )}
+    </>
+  )
+}
+
+function progressText(job: VideoJob) {
+  return job.status === 'running' && (job.progress || job.sentences) ? ' ' + percent(job) + '%' : ''
 }

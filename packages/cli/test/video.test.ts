@@ -225,3 +225,14 @@ test('shorts resolves paths and keeps the inclusive sentence range', async () =>
     },
   })
 })
+
+test('synthesize queues a voice job with an absolute episode path', async () => {
+  const t = rig({ reply: { job: { ...running, kind: 'synthesize' } } })
+  expect(await run(['video', 'synthesize', 'ep.json', '--voice', 'Yuna', '--rate', '145'], t.io)).toBe(0)
+  expect(t.calls[0]?.body).toMatchObject({
+    episode: '/p/krill/src/ep.json',
+    kind: 'synthesize',
+    voice: 'Yuna',
+    rate: 145,
+  })
+})

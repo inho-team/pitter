@@ -130,3 +130,9 @@ Exit code 1 means that the command or the job failed, and 2 means it was used in
 - `The sandbox blocked the connection to Pitter`: your sandbox blocked the connection. Run the same command again with escalated permissions.
 - A message that the job did not finish because the app closed: Pitter closed during the job. Start it again.
 - Any other error: report it as it is.
+
+## Plan a review and synthesize local speech
+
+Run `pitter video production /path/to/episode.json --json` to create or refresh the adjacent production.json from the offline pipeline. Keep one episode per folder. Record evidence and set each checked status to pass, fail or na. Unchecked items stay unknown. A script change resets the checks and archives the previous report. This is not publication approval.
+
+On a Mac with speech support, try `pitter video synthesize /path/to/episode.json --voice Yuna --rate 145 --wait --json`. Use an installed voice. The optional voices.json beside the episode maps line IDs to overrides, for example `{"n03":{"spoken":"팔 밀리미터","voice":"Yuna","rate":145}}`. This leaves the subtitle text unchanged. Re-run after edits. Each completed take has its own folder. Pass the returned job.audioDir as --audio to check --deep, frame and review render. Listen to each changed sentence in Videos. Existing recordings are not overwritten.

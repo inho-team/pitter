@@ -234,3 +234,15 @@ test('다른 탭으로 가면 재생을 멈춘다', async () => {
   expect(pause).toHaveBeenCalledOnce()
   pause.mockRestore()
 })
+
+test('synthesized takes are playable and render with their own audio folder', async () => {
+  const { fake, dialog } = await open([
+    job({ kind: 'synthesize', out: undefined, audioDir: '/v/take', outputs: [{ name: 'a.wav', bytes: 100 }] }),
+  ])
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Listen a.wav' }))
+  await flush()
+  expect(dialog.querySelector('audio')).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Render review with this take' }))
+  await flush()
+  expect(fake.videoCalls.at(-1)).toBe('create:{"kind":"render","episode":"/v/hello/episode.json","audio":"/v/take"}')
+})

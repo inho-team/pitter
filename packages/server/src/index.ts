@@ -1,3 +1,4 @@
+import videoPipeline from '../../../docs/video-production/data/pipeline.json' with { type: 'json' }
 import { mountTaskBoard } from './tasks/task-board.js'
 import { createCliWork } from './app/cli-work.js'
 import { assistants } from './external-assistants/runtime.js'
@@ -553,6 +554,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     }),
   )
   const video = new VideoService({
+    pipeline: videoPipeline,
     store,
     engine: opts.videoEngine,
     themesDir: join(opts.dataDir, 'video', 'themes'),

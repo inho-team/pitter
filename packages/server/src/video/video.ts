@@ -1,6 +1,6 @@
 // Runs the video engine (vengine). Renders and splits are queued as jobs and run one at a time;
 // checks, previews, field lists and draft audio finish within the request. The engine is started with an argument array, without a shell.
-import { spawn, type ChildProcess } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { existsSync, renameSync, rmSync, statSync } from 'node:fs'
@@ -24,65 +24,33 @@ import {
   type VideoSnapshot,
   type VideoStatus,
 } from '@pitter/protocol'
+import { VideoLinks } from './video-links.js'
+import { production } from './production.js'
+import { staleTake, synthesize, macVoice, type Synthesis } from './synthesis.js'
 import { failure, issues, parseJson } from './video-response.js'
 import { missingSentenceAudio } from './video-audio.js'
 import { defaultOutput, outputPaths } from './video-output.js'
 import { readSculta, SCULTA } from './sculta.js'
-import type { Store } from '../storage/store.js'
-
-/** Why a video command could not be accepted. status is the HTTP status. */
-export class VideoError extends Error {
-  constructor(
-    readonly code: 'bad_request' | 'not_found' | 'video_unavailable' | 'conflict',
-    message: string,
-    /** The engine's exit code (when the engine refused). */
-    readonly exit?: number | null,
-  ) {
-    super(message)
-  }
-  get status(): 400 | 404 {
-    return this.code === 'not_found' ? 404 : 400
-  }
-}
-
-/** The part of the started engine that the service uses (replaced with a fake in tests). */
-export type EngineChild = Pick<ChildProcess, 'stdout' | 'stderr' | 'kill' | 'once' | 'exitCode' | 'signalCode'>
-export type EngineSpawn = (bin: string, args: string[], env: NodeJS.ProcessEnv) => EngineChild
-
-export type VideoOptions = {
-  store: Pick<Store, 'videoJobs'>
-  /** vengine executable. Without it, video features are unavailable. */
-  engine: string | undefined
-  /** Folder where the user keeps theme files (`<channel>.toml`). */
-  themesDir: string
-  log: (line: string) => void
-  /** Finds the session that called the command. undefined if not known yet; once known, the caller calls refresh. */
-  session?: (me: string) => VideoJob['session']
-  spawn?: EngineSpawn
-  /** PATH folders searched for required tools (for tests). */
-  searchPath?: string[]
-  now?: () => number
-  newId?: () => string
-  /** Time limit for short commands (ms). */
-  quickMs?: number
-  /** From SIGTERM to SIGKILL (ms). */
-  killMs?: number
-  /** Lifetime of output addresses (ms). */
-  linkMs?: number
-}
-
+import {
+  runQuick,
+  VideoError,
+  MESSAGE_MAX,
+  type EngineChild,
+  type EngineSpawn,
+  type VideoOptions,
+} from './engine-process.js'
+export { VideoError, type EngineChild, type EngineSpawn, type VideoOptions } from './engine-process.js'
 /** When started from Finder, the app has a short PATH. Puts the places with ffmpeg, whisper-cli and uv in front. */
 const TOOL_DIRS = ['/opt/homebrew/bin', '/usr/local/bin']
-const MESSAGE_MAX = 4000
 
 type Running = { id: string; child: EngineChild; canceled: boolean; tail: string[] }
-type Link = { path: string; expiresAt: number }
 
 export class VideoService extends EventEmitter {
   private readonly jobs = new Map<string, VideoJob>()
-  private readonly queue: { id: string; args: string[]; out?: string }[] = []
-  private readonly links = new Map<string, Link>()
+  private readonly queue: { id: string; args: string[]; out?: string; synthesis?: Synthesis }[] = []
+  private readonly links: VideoLinks
   private running: Running | undefined
+  private speech?: { id: string; controller: AbortController }
   private closed = false
   private readonly now: () => number
   private readonly newId: () => string
@@ -93,6 +61,7 @@ export class VideoService extends EventEmitter {
   constructor(private readonly opts: VideoOptions) {
     super()
     this.now = opts.now ?? Date.now
+    this.links = new VideoLinks(this.now, opts.linkMs)
     this.newId = opts.newId ?? (() => randomBytes(6).toString('hex'))
     this.spawnEngine =
       opts.spawn ?? ((bin, args, env) => spawn(bin, args, { env, stdio: ['ignore', 'pipe', 'pipe'] }) as EngineChild)
@@ -116,6 +85,9 @@ export class VideoService extends EventEmitter {
   status(): VideoStatus {
     const has = (name: string) => this.tool(name) !== undefined
     return {
+      ...(this.opts.speak || (process.platform === 'darwin' && existsSync('/usr/bin/say') && has('say'))
+        ? { speech: true }
+        : {}),
       engine: !!this.opts.engine && existsSync(this.opts.engine),
       ffmpeg: has('ffmpeg'),
       whisper: has('whisper-cli'),
@@ -150,6 +122,16 @@ export class VideoService extends EventEmitter {
     return job
   }
 
+  production(path: string) {
+    const episode = this.file(path, 'episode.json')
+    try {
+      if (!this.opts.pipeline) throw new Error('The offline production guide is unavailable.')
+      return production(episode, this.opts.pipeline)
+    } catch (e) {
+      throw new VideoError('bad_request', String(e))
+    }
+  }
+
   create(input: VideoJobCreate): VideoJob {
     this.ready(input.kind === 'split')
     const episode = this.file(input.episode, 'episode.json')
@@ -161,9 +143,13 @@ export class VideoService extends EventEmitter {
       if (out && !out.endsWith('.mp4')) throw new VideoError('bad_request', 'The output must be an .mp4 file.')
       args = ['render', episode, '--progress', '--themes', this.opts.themesDir]
       if (input.audio) args.push('--audio', this.path(input.audio, 'audio folder'))
-      const missing = missingSentenceAudio(episode, input.audio)
+      const missing = staleTake(episode, input.audio) ?? missingSentenceAudio(episode, input.audio)
       if (missing) throw new VideoError('bad_request', missing)
       if (final) args.push('--no-page-numbers')
+    } else if (input.kind === 'synthesize') {
+      if (!this.opts.speak && process.platform !== 'darwin')
+        throw new VideoError('video_unavailable', 'Local speech requires macOS.')
+      args = []
     } else {
       args = ['narration', 'split', this.file(input.take, 'recording WAV'), episode]
     }
@@ -177,7 +163,12 @@ export class VideoService extends EventEmitter {
       createdAt: this.now(),
     }
     this.jobs.set(job.id, job)
-    this.queue.push({ id: job.id, args, ...(out ? { out } : {}) })
+    this.queue.push({
+      id: job.id,
+      args,
+      ...(input.kind === 'synthesize' ? { synthesis: input } : {}),
+      ...(out ? { out } : {}),
+    })
     this.save(job)
     this.pump()
     return job
@@ -193,6 +184,7 @@ export class VideoService extends EventEmitter {
       this.finish(job, 'canceled')
       return job
     }
+    if (this.speech?.id === id) this.speech.controller.abort()
     if (this.running?.id === id && !this.running.canceled) {
       this.running.canceled = true
       this.kill(this.running.child)
@@ -241,6 +233,8 @@ export class VideoService extends EventEmitter {
     this.ready()
     const args = ['check', this.file(q.episode, 'episode.json'), '--json', '--themes', this.opts.themesDir]
     if (q.audio) args.push('--audio', this.path(q.audio, 'audio folder'))
+    const stale = staleTake(q.episode, q.audio)
+    if (stale) throw new VideoError('bad_request', stale)
     if (q.deep) args.push('--deep')
     const r = await this.quick(args)
     const report = parseJson(r.out)
@@ -357,30 +351,17 @@ export class VideoService extends EventEmitter {
     }
   }
 
-  /** Makes an address for downloading one output. Only names in the job's output list are allowed. */
   link(id: string, name: string): VideoLink {
-    const job = this.get(id)
-    if (!job.out || !job.outputs?.some((o) => o.name === name))
-      throw new VideoError('not_found', `This job has no such file: ${name}`)
-    const path = join(dirname(job.out), name)
-    if (!existsSync(path)) throw new VideoError('not_found', `The file was deleted: ${name}`)
-    const now = this.now()
-    for (const [token, l] of this.links) if (l.expiresAt <= now) this.links.delete(token)
-    const token = randomBytes(24).toString('hex')
-    const expiresAt = now + (this.opts.linkMs ?? 10 * 60_000)
-    this.links.set(token, { path, expiresAt })
-    return { url: `/video-file/${token}`, expiresAt }
+    return this.links.link(this.get(id), name)
   }
-
-  /** The file the address token points to. undefined if the token expired or is unknown. */
-  linked(token: string): string | undefined {
-    const l = this.links.get(token)
-    return l && l.expiresAt > this.now() ? l.path : undefined
+  linked(token: string) {
+    return this.links.linked(token)
   }
 
   /** When the server shuts down: ends the running engine. Jobs are closed as failed at the next start. */
   close(): void {
     this.closed = true
+    this.speech?.controller.abort()
     this.queue.length = 0
     if (this.running) this.kill(this.running.child)
   }
@@ -440,12 +421,54 @@ export class VideoService extends EventEmitter {
   }
 
   private pump(): void {
-    if (this.running || this.closed) return
+    if (this.running || this.speech || this.closed) return
     const next = this.queue.shift()
     if (!next) return
     const job = this.jobs.get(next.id)
     if (!job) return this.pump()
+    if (next.synthesis) {
+      const controller = new AbortController()
+      this.speech = { id: job.id, controller }
+      job.status = 'running'
+      job.startedAt = this.now()
+      this.save(job)
+      void synthesize(
+        next.synthesis,
+        this.opts.speak ?? macVoice(this.tool('ffmpeg')!),
+        controller.signal,
+        (completed, total, reused) => {
+          job.sentences = { completed, total, reused }
+          this.emit('video', this.snapshot())
+        },
+      )
+        .then(
+          (result) => {
+            if (this.closed) return
+            if (controller.signal.aborted) return this.finish(job, 'canceled')
+            Object.assign(job, result)
+            this.finish(job, 'done')
+          },
+          (error: unknown) => {
+            if (this.closed) return
+            if (controller.signal.aborted) return this.finish(job, 'canceled')
+            job.error = { code: null, message: String(error).slice(0, MESSAGE_MAX) }
+            this.finish(job, 'failed')
+          },
+        )
+        .finally(() => {
+          this.speech = undefined
+          this.pump()
+        })
+      return
+    }
     if (job.kind === 'render') {
+      const index = next.args.indexOf('--audio')
+      const stale = index < 0 ? undefined : staleTake(job.episode, next.args[index + 1])
+      if (stale) {
+        job.error = { code: null, message: stale }
+        this.finish(job, 'failed')
+        return this.pump()
+      }
       next.out ??= defaultOutput(job, this.jobs.values())
       next.args.splice(3, 0, '--out', next.out)
     }
@@ -523,31 +546,6 @@ export class VideoService extends EventEmitter {
     bin = this.opts.engine!,
     late = 'The engine did not finish within the time limit.',
   ): Promise<{ code: number | null; out: string; err: string }> {
-    return new Promise((resolve, reject) => {
-      const child = this.spawnEngine(bin, args, this.env)
-      let out = ''
-      let err = ''
-      let done = false
-      const timeoutMs = this.opts.quickMs ?? (args[0] === 'frame' ? 10 * 60_000 : 60_000)
-      const timer = setTimeout(() => {
-        this.kill(child)
-        settle(() => reject(new VideoError('bad_request', late)))
-      }, timeoutMs)
-      const settle = (fn: () => void) => {
-        if (done) return
-        done = true
-        clearTimeout(timer)
-        fn()
-      }
-      child.stdout?.setEncoding('utf8')
-      child.stdout?.on('data', (d: string) => (out += d))
-      child.stderr?.setEncoding('utf8')
-      child.stderr?.on('data', (d: string) => (err += d))
-      child.once('error', (e: Error) => settle(() => reject(new VideoError('video_unavailable', e.message))))
-      // exit may fire before all output has arrived. Wait for close so long JSON is not cut.
-      child.once('close', (code: number | null) =>
-        settle(() => resolve({ code, out, err: err.trim().slice(-MESSAGE_MAX) })),
-      )
-    })
+    return runQuick(bin, args, late, this.spawnEngine, this.env, (child) => this.kill(child), this.opts.quickMs)
   }
 }

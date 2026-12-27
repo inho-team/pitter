@@ -1,0 +1,124 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { expect, test } from 'vitest'
+import { VideoJobCreate } from '@pitter/protocol'
+import { setup } from './fake-video.js'
+
+test('production uses all offline checks and preserves the original episode', async () => {
+  const { episode, video } = setup()
+  const source = JSON.stringify({ lines: [{ id: 'n01', narration: '첫 문장입니다.' }], scenes: [{ lines: ['n01'] }] })
+  writeFileSync(episode, source)
+  const report = await video.production(episode)
+  expect(report.stages.map((s) => s.checks.length)).toEqual([6, 6, 8, 9, 8, 7, 8, 9])
+  expect(readFileSync(episode, 'utf8')).toBe(source)
+  expect(report.shots).toEqual([{ scene: 0, lines: ['n01'] }])
+  const file = join(dirname(episode), 'production.json')
+  const saved = JSON.parse(readFileSync(file, 'utf8'))
+  saved.stages[0].checks[0].status = 'pass'
+  saved.stages[0].checks[0].evidence = 'Reviewed'
+  writeFileSync(file, JSON.stringify(saved))
+  expect((await video.production(episode)).stages[0]?.checks[0]?.status).toBe('pass')
+  writeFileSync(episode, source.replace('첫', '둘째'))
+  expect((await video.production(episode)).stages[0]?.checks[0]?.status).toBe('unknown')
+})
+test('synthesis is a distinct job, not a recording split', () => {
+  expect(VideoJobCreate.safeParse({ kind: 'synthesize', episode: '/tmp/e.json' }).success).toBe(true)
+})
+
+function pcm() {
+  const b = Buffer.alloc(100)
+  b.write('RIFF')
+  b.writeUInt32LE(92, 4)
+  b.write('WAVEfmt ', 8)
+  b.writeUInt32LE(16, 16)
+  b.writeUInt16LE(1, 20)
+  b.writeUInt16LE(1, 22)
+  b.writeUInt32LE(48000, 24)
+  b.writeUInt32LE(96000, 28)
+  b.writeUInt16LE(2, 32)
+  b.writeUInt16LE(16, 34)
+  b.write('data', 36)
+  b.writeUInt32LE(56, 40)
+  b.writeInt16LE(3000, 44)
+  return b
+}
+test('a pronunciation edit reuses other takes, preserves the source, and serves only finished sentences', async () => {
+  const calls: string[] = []
+  const { video, episode, children } = setup({
+    speak: async ({ spoken }, path) => {
+      calls.push(spoken)
+      writeFileSync(path, pcm())
+    },
+  })
+  const source = JSON.stringify({
+    lines: [
+      { id: 'a', narration: '처음' },
+      { id: 'b', narration: '8 mm' },
+    ],
+  })
+  writeFileSync(episode, source)
+  const start = () => video.wait(video.create({ kind: 'synthesize', episode }).id, 3)
+  const first = await start()
+  expect(first.status).toBe('done')
+  expect(first.sentences).toEqual({ completed: 2, total: 2, reused: 0 })
+  writeFileSync(join(dirname(episode), 'voices.json'), JSON.stringify({ b: { spoken: '팔 밀리미터' } }))
+  const edited = await start()
+  expect(calls).toEqual(['처음', '8 mm', '팔 밀리미터'])
+  expect(edited.sentences?.reused).toBe(1)
+  expect(edited.audioDir).not.toBe(first.audioDir)
+  expect(readFileSync(episode, 'utf8')).toBe(source)
+  expect(readFileSync(join(first.audioDir!, 'b.wav'))).toEqual(pcm())
+  expect(video.link(edited.id, 'b.wav').url).toMatch(/^\/video-file\//)
+  expect(() => video.link(edited.id, 'takes.json')).toThrow()
+  expect(children).toHaveLength(0)
+})
+test('canceling synthesis unblocks the next render and exposes no partial files', async () => {
+  const { video, episode, children } = setup({
+    speak: (_, __, signal) =>
+      new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('abort')))),
+  })
+  writeFileSync(episode, JSON.stringify({ lines: [{ id: 'a', narration: '처음' }] }))
+  const job = video.create({ kind: 'synthesize', episode })
+  const other = join(dirname(episode), 'other.json')
+  writeFileSync(other, '{}')
+  const render = video.create({ kind: 'render', episode: other })
+  expect(render.status).toBe('queued')
+  video.cancel(job.id)
+  expect((await video.wait(job.id, 2)).status).toBe('canceled')
+  expect(job.audioDir).toBeUndefined()
+  await new Promise((r) => setImmediate(r))
+  expect(children).toHaveLength(1)
+  await children[0]!.exit(0)
+})
+test('rejects traversal, ambiguous file names and malformed audio', async () => {
+  const { video, episode } = setup({
+    speak: async (_, path) => {
+      writeFileSync(path, 'bad')
+    },
+  })
+  for (const ids of [['../a'], ['a', 'A'], ['ok']]) {
+    writeFileSync(episode, JSON.stringify({ lines: ids.map((id) => ({ id, narration: '처음' })) }))
+    const j = await video.wait(video.create({ kind: 'synthesize', episode }).id, 2)
+    expect(j.status).toBe('failed')
+    expect(j.audioDir).toBeUndefined()
+  }
+})
+
+test('a queued render rechecks the take when the script changes', async () => {
+  const { video, episode, children } = setup({
+    speak: async (_, out) => {
+      writeFileSync(out, pcm())
+    },
+  })
+  writeFileSync(episode, JSON.stringify({ lines: [{ id: 'a', narration: '처음' }] }))
+  const take = await video.wait(video.create({ kind: 'synthesize', episode }).id, 3)
+  await new Promise((r) => setImmediate(r))
+  const input = { kind: 'render' as const, episode, audio: take.audioDir }
+  video.create(input)
+  const queued = video.create(input)
+  writeFileSync(episode, JSON.stringify({ lines: [{ id: 'a', narration: '수정' }] }))
+  expect(() => video.create(input)).toThrow(/script or voice/)
+  await children[0]!.exit(0)
+  expect(queued.status).toBe('failed')
+  expect(children).toHaveLength(1)
+})

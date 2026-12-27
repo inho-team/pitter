@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
 import {
   isVideoJobOver,
   VIDEO_WAIT_MAX_SEC,
+  VideoProduction,
   VideoCheck,
   VideoShorts,
   VideoDraft,
@@ -62,9 +63,24 @@ function detail(j: VideoJob): string {
   return (
     fields([
       ['Job', j.id],
-      ['Kind', j.kind === 'render' ? (j.final ? 'render (final)' : 'render (review)') : 'split recording'],
+      [
+        'Kind',
+        j.kind === 'render'
+          ? j.final
+            ? 'render (final)'
+            : 'render (review)'
+          : j.kind === 'synthesize'
+            ? 'speech synthesis'
+            : 'split recording',
+      ],
       ['State', stateOf(j)],
       ['Episode', j.episode],
+      ...(j.audioDir ? ([['Audio', j.audioDir]] as [string, string][]) : []),
+      ...(j.sentences
+        ? ([
+            ['Sentences', j.sentences.completed + '/' + j.sentences.total + ' (' + j.sentences.reused + ' reused)'],
+          ] as [string, string][])
+        : []),
       ...(j.out ? ([['Output', j.out]] as [string, string][]) : []),
     ]) +
     (j.outputs ?? []).map((o) => `  ${flat(o.name)}  ${size(o.bytes)}\n`).join('') +
@@ -285,6 +301,26 @@ async function render(argv: string[], io: Io): Promise<0 | 1> {
   )
 }
 
+async function production(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(argv, { json }, 1)
+  const r = await call(io, 'POST', '/video/production', VideoProduction, { episode: at(io, positionals[0]!) }, READ_MS)
+  print(
+    io,
+    values.json,
+    r,
+    () =>
+      r.stages
+        .map((s) => s.title + ' ' + s.checks.filter((c) => c.status !== 'unknown').length + '/' + s.checks.length)
+        .join('\n') + '\nproduction.json\n',
+  )
+  return 0
+}
+async function synthesize(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(argv, { voice: text, rate: text, wait: flag, timeout: text, json }, 1)
+  const rate = values.rate === undefined ? undefined : integer('rate', values.rate, 175, 350)
+  if (rate !== undefined && rate < 80) throw new UsageError('Use a rate from 80 to 350.')
+  return begin(io, { kind: 'synthesize', episode: at(io, positionals[0]!), voice: values.voice, rate }, values)
+}
 async function split(argv: string[], io: Io): Promise<0 | 1> {
   const { values, positionals } = args(argv, { take: text, wait: flag, timeout: text, json }, 1)
   const take = at(io, required('take', values.take))
@@ -328,7 +364,23 @@ async function cancel(argv: string[], io: Io): Promise<0> {
 }
 
 const COMMANDS = new Map(
-  Object.entries({ status, schema, check, frame, shorts, draft, model, render, split, jobs, show, wait, cancel }),
+  Object.entries({
+    status,
+    schema,
+    check,
+    frame,
+    shorts,
+    draft,
+    model,
+    production,
+    synthesize,
+    render,
+    split,
+    jobs,
+    show,
+    wait,
+    cancel,
+  }),
 )
 
 /** Video engine commands. Makes videos from files on the computer that has the Pitter app. */

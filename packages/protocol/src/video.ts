@@ -4,7 +4,7 @@ import * as z from 'zod'
 const FilePath = z.string().trim().min(1).max(1024)
 
 /** Kinds of long-running jobs. render makes an MP4, and split divides one long recording into a WAV per sentence. */
-export const VIDEO_JOB_KINDS = ['render', 'split'] as const
+export const VIDEO_JOB_KINDS = ['render', 'split', 'synthesize'] as const
 export type VideoJobKind = (typeof VIDEO_JOB_KINDS)[number]
 
 export const VideoJobStatus = z.enum(['queued', 'running', 'done', 'failed', 'canceled'])
@@ -21,6 +21,8 @@ export const VideoJob = z.object({
   /** Whether it is the publish version (without scene numbers). Only for render. */
   final: z.boolean().optional(),
   status: VideoJobStatus,
+  audioDir: z.string().optional(),
+  sentences: z.object({ completed: z.number(), total: z.number(), reused: z.number() }).optional(),
   progress: z.object({ frame: z.number(), total: z.number() }).optional(),
   /** Absolute path of the MP4. Present once render finishes. */
   out: z.string().optional(),
@@ -42,6 +44,15 @@ export type VideoJob = z.infer<typeof VideoJob>
 export const isVideoJobOver = (s: VideoJobStatus) => s === 'done' || s === 'failed' || s === 'canceled'
 
 export const VideoJobCreate = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('synthesize'),
+      episode: FilePath,
+      voice: z.string().trim().min(1).max(80).optional(),
+      rate: z.number().int().min(80).max(350).optional(),
+      me,
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('render'),
@@ -152,6 +163,7 @@ export type VideoModel = z.infer<typeof VideoModel>
 
 /** Whether this computer has the engine and what it needs. whisper and uv are only needed for split, and sculta (with node) only for model. */
 export const VideoStatus = z.object({
+  speech: z.boolean().optional(),
   engine: z.boolean(),
   ffmpeg: z.boolean(),
   whisper: z.boolean(),
@@ -174,3 +186,26 @@ export const VIDEO_JOBS_KEPT = 50
 /** Longest time `pitter video wait` waits at once (seconds). */
 export const VIDEO_WAIT_MAX_SEC = 50
 export const VideoWaitRequest = z.object({ seconds: z.number().int().min(0).max(VIDEO_WAIT_MAX_SEC) }).strict()
+
+export const VideoProduction = z.object({
+  version: z.literal(1),
+  episode: z.string(),
+  revision: z.string(),
+  viewer: z.string(),
+  shots: z.array(z.object({ scene: z.number(), lines: z.array(z.string()) })),
+  stages: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      checks: z.array(
+        z.object({
+          id: z.string(),
+          text: z.string(),
+          status: z.enum(['unknown', 'pass', 'fail', 'na']),
+          evidence: z.string(),
+        }),
+      ),
+    }),
+  ),
+})
+export type VideoProduction = z.infer<typeof VideoProduction>

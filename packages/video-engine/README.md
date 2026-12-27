@@ -137,3 +137,16 @@ The separate v3d tool needs its own Python environment. Follow the installed cha
 approval steps and optional tool requirements in `out/production/AGENTS.md` and `skills/video-pipeline/SKILL.md`.
 Keep work outside the ignored `out/production` installation and provide credentials only at runtime.
 Desktop builds include only the standard engine executable. No account setup or publication runs during installation.
+
+### Korean 3D review example
+
+From the repository root, create a new working folder with the milling model and an editable script. The speech step requires a running Pitter app with local macOS speech and FFmpeg.
+
+```sh
+node packages/video-engine/examples/bracket-story/create.mjs "$HOME/bracket-story"
+cd "$HOME/bracket-story"
+pitter video production episode.json
+pitter video synthesize episode.json --voice Yuna --rate 145 --wait --json
+```
+
+Use the resulting job.audioDir with `pitter video check episode.json --audio "$TAKE" --deep` and `pitter video render episode.json --audio "$TAKE" --wait` after setting TAKE to that folder. Or listen to the sentences and start the review from the job in Videos. Change the readings in voices.json to correct pronunciations without changing the subtitles. The local .pitter-voice folder holds cached audio and complete takes, including the spoken text. Treat it as private project data.

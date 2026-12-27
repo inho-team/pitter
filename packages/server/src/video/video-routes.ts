@@ -45,6 +45,7 @@ function mount(app: Hono, prefix: string, video: VideoService): void {
   post('/check', VideoCheckRequest, (q) => video.check(q))
   post('/frame', VideoFrameRequest, (q) => video.frame(q))
   post('/shorts', VideoShortsRequest, (q) => video.shorts(q))
+  post('/production', VideoDraftRequest, (q) => video.production(q.episode))
   post('/draft', VideoDraftRequest, (q) => video.draft(q.episode))
   post('/model', VideoModelRequest, (q) => video.model(q))
   app.get(`${prefix}/jobs`, (c) => reply(c, () => ({ jobs: video.list() })))
