@@ -17,6 +17,7 @@
     "conformance": "vitest run --config vitest.conformance.config.ts"
   },
   "dependencies": {
+    "@pitter/core-runtime": "workspace:*",
     "@pitter/protocol": "workspace:*",
     "smol-toml": "1.9.1",
     "tweetnacl": "^1.0.3",

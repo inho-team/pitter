@@ -1,7 +1,7 @@
 import { DaemonFailure, type WindowsShell, type PosixProfile } from '@pitter/protocol'
 import { EventEmitter } from 'node:events'
 import { CLOSE, FromDaemon, type ScreenInfo, type Session, type ToDaemon } from '@pitter/daemon/protocol'
-import type { TerminalEnd, TerminalSnapshot } from '@pitter/orca-client'
+import type { TerminalEnd, TerminalSnapshot } from '@pitter/core-runtime/terminal-stream'
 import WebSocket from 'ws'
 import { DaemonRequestFailed } from '../shared/errors.js'
 

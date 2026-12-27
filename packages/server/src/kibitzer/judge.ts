@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { inRepo } from '@pitter/orca-client'
+import { inRepo } from '../orca/client.js'
 import type { Lesson } from '@pitter/protocol'
 import { words } from '../teams/personal.js'
 import type { SavedTask } from '../storage/records.js'

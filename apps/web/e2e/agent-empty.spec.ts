@@ -1,13 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { loadDevHost, prepareDevHome } from '../../../packages/orca-client/conformance/dev-hosts.js'
-import { SCRATCH_REPO } from '../../../packages/orca-client/conformance/scratch.js'
-import {
-  closeAgentSession,
-  createEmptyAgentSession,
-  listRepos,
-  listWorktrees,
-} from '../../../packages/orca-client/src/index.js'
+import { loadDevHost, prepareDevHome } from './orca/dev-hosts.js'
+import { SCRATCH_REPO } from './orca/scratch.js'
+import { closeAgentSession, createEmptyAgentSession, listRepos, listWorktrees } from './orca/index.js'
 import { E2E_SCRATCH, E2E_URL } from './real-env.js'
 
 const host = process.env.PITTER_E2E_HOST

@@ -1,4 +1,4 @@
-import { SendOutcomeUnknown } from '@pitter/orca-client'
+import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
 import { toApiError } from '../src/shared/http.js'
 import { afterEach, expect, test } from 'vitest'
 import { startTestServer } from './helpers.js'

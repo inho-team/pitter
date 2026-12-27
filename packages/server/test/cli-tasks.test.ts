@@ -1,4 +1,4 @@
-import { OrcaRpcError, SendRefused } from '@pitter/orca-client'
+import { OrcaRpcError, SendRefused } from '../src/orca/client.js'
 import { expect, test } from 'vitest'
 import { firstText } from '../src/tasks/task-text.js'
 import { agent, at as folder, failure, from as remote, wt } from './cli-fixture.js'

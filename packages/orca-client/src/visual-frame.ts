@@ -1,4 +1,4 @@
-// What is needed to show a chat visual in an isolated frame. Runs in the browser (@pitter/orca-client/visual-frame).
+// What is needed to show a chat visual in an isolated frame. Runs in the browser.
 // The code and message names inside the frame are orca's; the screen only knows the names exported here.
 // @ts-ignore The bundle is a build output without type declarations.
 import * as bundle from '../out/visual-frame.mjs'

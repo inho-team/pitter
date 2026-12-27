@@ -1,6 +1,6 @@
 import type { AgentItem, ServerMessage } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
-import { QuestionGone, withImages } from '@pitter/orca-client'
+import { QuestionGone, withImages } from '../src/orca/client.js'
 import { AgentRelay } from '../src/agents/agent-relay.js'
 import type { Viewer } from '../src/terminals/terminal-relay.js'
 import { fakeOrca } from './fake-orca.js'

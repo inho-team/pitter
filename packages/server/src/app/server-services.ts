@@ -15,7 +15,7 @@ import { RemoteSessions } from '../connections/remote-sessions.js'
 import { Transfers } from '../connections/transfers.js'
 import { MailService } from '../mail/mail.js'
 import { checkpointHosts } from '../git/checkpoint-hosts.js'
-import { realOrcaDeps } from '../orca/orca-deps.js'
+import { serverAdapter } from '../orca/adapter.js'
 import { openStore } from '../storage/store.js'
 import { NotesService } from '../git/notes.js'
 import { TicketsService } from '../teams/tickets.js'
@@ -33,7 +33,7 @@ import { type PitterServerOptions, PITTER_CLIENT_ID } from './server-options.js'
 export type ServerServices = ReturnType<typeof createServerServices>
 export function createServerServices(opts: PitterServerOptions) {
   installProcessErrorLogging()
-  const deps = opts.orca ? { ...opts.orca } : realOrcaDeps()
+  const deps = serverAdapter(opts, join(opts.dataDir, 'orca-client'))
   const logs = new LogService({
     logcat: (device, lines) => {
       const local = hosts.summaries().find((h) => h.isLocal)
@@ -42,7 +42,6 @@ export function createServerServices(opts: PitterServerOptions) {
     },
   })
   const log = createServerLogger(logs, opts.log)
-  deps.setOrcaClientHome(join(opts.dataDir, 'orca-client'))
   const store = openStore(opts.dataDir)
   const daemons = new DaemonLinks(store, log, opts.daemonFile)
   const hosts = checkpointHosts(store, deps, log, daemons, opts.dataDir)

@@ -2,16 +2,17 @@ import { draftKeys, draftSettings } from './templates.js'
 import type { DraftEdit, DraftTarget } from '@pitter/protocol'
 import { groupOf } from '@pitter/protocol'
 import { ShellChoice, WindowsShell, type TerminalShellInfo } from '@pitter/protocol'
-import { inRepo, terminalLaunchSupport } from '@pitter/orca-client'
+import { inRepo, terminalLaunchSupport } from '../orca/client.js'
 import { hostname } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import type { HostState, OpenAgent, OrcaConnection, OrcaRepo, OrcaWorktree } from '@pitter/orca-client'
+import type { HostState, OpenAgent, OrcaConnection, OrcaRepo, OrcaWorktree } from '../orca/client.js'
 import type { HostSummary, TreeRepo, TreeTerminal } from '@pitter/protocol'
 import { TERMINAL_PREFIX, type DaemonLinks } from './daemon-links.js'
 import type { Session } from '@pitter/daemon/protocol'
 import type { HostConnectionLike, OrcaDeps } from '../orca/orca-deps.js'
 import type { Store, StoredHost } from '../storage/store.js'
+import { disabledReason } from '../orca/adapter.js'
 import { HostNotFound } from '../shared/errors.js'
 import { HostUptime } from './uptime.js'
 
@@ -84,10 +85,15 @@ export class HostsService extends EventEmitter {
     })
   }
 
+  requireHost(id: string): void {
+    if (!this.live.has(id)) throw new HostNotFound(id)
+  }
+
   connection(id: string): OrcaConnection {
-    const l = this.live.get(id)
-    if (!l) throw new HostNotFound(id)
-    return l.stored.connection
+    if (this.deps.disabled) throw new Error(disabledReason)
+    const host = this.live.get(id)
+    if (!host) throw new HostNotFound(id)
+    return host.stored.connection
   }
 
   /** For the Git and Files panels: that device's connection and wrappers for orca git and files. */
@@ -253,12 +259,13 @@ export class HostsService extends EventEmitter {
   }
 
   async tree(id: string): Promise<TreeRepo[]> {
-    const conn = this.connection(id)
+    this.requireHost(id)
     const sessions = this.daemonSessions(id).map((s) => ({ ...s, parent: this.parentOf?.(id, s.id) }))
     // Daemon terminals work even when the orca app is off.
     // A screen-only daemon does not handle terminals, so it counts as missing.
     if (this.daemons?.get(id)?.terminals && this.live.get(id)?.conn.state.kind !== 'connected')
       return looseTerminals(sessions)
+    const conn = this.connection(id)
     const [repos, { worktrees }, terminals] = await Promise.all([
       this.deps.listRepos(conn),
       this.deps.listWorktrees(conn),
