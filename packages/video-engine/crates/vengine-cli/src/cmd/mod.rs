@@ -2,5 +2,6 @@
 pub(crate) mod frame;
 pub(crate) mod misc;
 pub(crate) mod narration;
+mod patch;
 pub(crate) mod shorts;
 mod voice;

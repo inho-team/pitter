@@ -18,7 +18,8 @@ export function reviewRun(input: Render, episode: string, jobs: Map<string, Vide
     !reviewId &&
     !existsSync(join(dir, 'production.json')) &&
     !existsSync(join(dir, '.pitter-voice')) &&
-    !audio?.includes('.pitter-voice')
+    !audio?.includes('.pitter-voice') &&
+    !audio?.includes('.pitter-patch-')
   )
     return
   if (!final && !reviewId) return { audio }

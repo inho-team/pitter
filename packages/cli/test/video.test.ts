@@ -291,3 +291,20 @@ test('review cues and retakes use the reviewed job, line ID and spoken text', as
     retake: { reviewId: 'r123', line: 'radius', spoken: '팔, 밀리미터' },
   })
 })
+
+test('patch sends one line and an optional previous audio folder to the recording queue', async () => {
+  const t = rig({ reply: { job: { ...running, kind: 'split' } } })
+  expect(
+    await run(
+      ['video', 'patch', 'episode.json', '--speaker', 'sp02', '--line', 'n04', '--take', 'n04.wav', '--audio', 'mix'],
+      t.io,
+    ),
+  ).toBe(0)
+  expect(t.calls[0]?.body).toMatchObject({
+    kind: 'split',
+    line: 'n04',
+    speaker: 'sp02',
+    audio: '/p/krill/src/mix',
+    take: '/p/krill/src/n04.wav',
+  })
+})

@@ -92,3 +92,23 @@ test('late low-confidence words stay visible when the review limit is reached', 
   expect(job.warning).toMatch(/^n22: /)
   expect(job.warning).toContain('n1: ')
 })
+
+test('single recorded line uses a separate folder and exposes only the comparison pair', async () => {
+  const { video, episode, dir, children } = setup()
+  const take = join(dir, 'qwen.wav')
+  writeFileSync(take, 'recording')
+  const job = video.create({ kind: 'split', episode, take, speaker: 'sp02', line: 'n04' })
+  const child = children[0]!
+  const out = join(dirname(episode), '.pitter-patch-' + job.id)
+  expect(child.args).toEqual(['narration', 'patch', take, episode, '--speaker', 'sp02', '--line', 'n04', '--out', out])
+  mkdirSync(out)
+  for (const name of ['n04.wav', 'previous.n04.wav', 'n01.wav']) writeFileSync(join(out, name), 'audio')
+  child.err('PATCH_REVIEW n04: speaker consistency requires a listening check.\n')
+  await child.exit(0)
+  expect(job.status).toBe('done')
+  expect(job.warning).toContain('listening check')
+  expect(job.changedLine).toBe('n04')
+  expect(job.audioDir).toBe(out)
+  expect(video.link(job.id, 'previous.n04.wav').url).toMatch(/^\/video-file\//)
+  expect(() => video.link(job.id, 'n01.wav')).toThrow()
+})

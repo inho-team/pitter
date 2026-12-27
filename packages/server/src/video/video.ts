@@ -26,7 +26,7 @@ import {
 } from '@pitter/protocol'
 import { reviewRun, renderEnv, captureProof, collectRender, discardStage, type ReviewRun } from './video-review.js'
 import { retakeSource } from './video-cues.js'
-import { splitWarning } from './video-transcript.js'
+import { recordingArgs, collectRecording } from './video-patch.js'
 import { VideoLinks } from './video-links.js'
 import { production } from './production.js'
 import { staleTake, synthesize, macVoice, type Synthesis } from './synthesis.js'
@@ -139,6 +139,7 @@ export class VideoService extends EventEmitter {
   create(input: VideoJobCreate): VideoJob {
     this.ready(input.kind === 'split')
     const episode = this.file(input.episode, 'episode.json')
+    const id = this.newId()
     let review: ReviewRun | undefined
     let args: string[]
     let out: string | undefined
@@ -157,16 +158,15 @@ export class VideoService extends EventEmitter {
         throw new VideoError('video_unavailable', 'Local speech requires macOS.')
       args = []
     } else {
-      args = ['narration', 'split', this.file(input.take, 'recording WAV'), episode]
-      if (input.speaker) args.push('--speaker', input.speaker)
+      args = recordingArgs(input, this.file(input.take, 'recording WAV'), episode, id)
     }
     const synthesis = input.kind === 'synthesize' ? retakeSource(input, this.jobs) : undefined
     const job: VideoJob = {
-      id: this.newId(),
+      id,
       kind: input.kind,
       episode,
       ...(input.kind === 'render' ? { final: input.final === true, reviewId: input.reviewId } : {}),
-      ...(input.kind === 'split' && input.speaker ? { speaker: input.speaker } : {}),
+      ...(input.kind === 'split' ? { speaker: input.speaker, changedLine: input.line } : {}),
       status: 'queued',
       ...(input.me ? { me: input.me } : {}),
       createdAt: this.now(),
@@ -513,8 +513,8 @@ export class VideoService extends EventEmitter {
     const message = said.join('\n').slice(-MESSAGE_MAX)
     // Exit code 3: the split finished, and some sentences have a low match.
     if (code === 0 || (code === 3 && job.kind === 'split')) {
-      if (job.kind === 'split') job.warning = splitWarning(job.episode, job.speaker, code === 3 ? message : undefined)
       try {
+        if (job.kind === 'split') collectRecording(job, said, code === 3 ? message : undefined)
         if (out) collectRender(job, out, run.review)
       } catch (e) {
         job.error = { code: null, message: String(e) }

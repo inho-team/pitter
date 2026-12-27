@@ -112,13 +112,13 @@ async function transfer(io: Io, host: string, id: string, key: string) {
   return { bytes, sha256: first.digest, cached: first.cached }
 }
 
-function input(path: string, episode?: string, speaker?: string) {
+function input(path: string, episode?: string, speaker?: string, line?: string) {
   try {
     if (statSync(path).size > 20000) throw new Error()
     const raw = JSON.parse(readFileSync(path, 'utf8'))
     if (episode) {
       if (raw.kind !== 'speech' || 'text' in raw) throw new Error()
-      raw.text = narrationText(episode, speaker)
+      raw.text = narrationText(episode, speaker, line)
     }
     const data = spec.parse(raw)
     const bytes = Buffer.from(JSON.stringify(data))
@@ -127,7 +127,7 @@ function input(path: string, episode?: string, speaker?: string) {
   } catch {
     if (episode)
       throw new UsageError(
-        'Use a speech request without text, one narrator (--speaker ID for conversations), spoken-only overrides and at most 500 characters.',
+        'Use a speech request without text, one narrator (--speaker ID for conversations, --line ID for a single matching sentence), spoken-only overrides and at most 500 characters.',
       )
     throw new UsageError('Expected a short JSON story, speech or clip request. See the video worker guide.')
   }
@@ -136,7 +136,7 @@ function input(path: string, episode?: string, speaker?: string) {
 function requestOptions(argv: string[], io: Io) {
   const { values, positionals } = args(
     argv,
-    { host: text, worktree: text, out: text, episode: text, speaker: text, json },
+    { host: text, worktree: text, out: text, episode: text, speaker: text, line: text, json },
     1,
   )
   const host = required('host', values.host)
@@ -145,16 +145,18 @@ function requestOptions(argv: string[], io: Io) {
   const out = resolve(io.cwd, required('out', values.out))
   const episode = values.episode === undefined ? undefined : resolve(io.cwd, required('episode', values.episode))
   const speaker = values.speaker === undefined ? undefined : required('speaker', values.speaker)
+  const line = values.line === undefined ? undefined : required('line', values.line)
+  if (line && !episode) throw new UsageError('Use --line with --episode.')
   if (speaker && !episode) throw new UsageError('Use --speaker with --episode.')
   const path = resolve(io.cwd, positionals[0]!)
-  const { data, bytes } = input(path, episode, speaker)
+  const { data, bytes } = input(path, episode, speaker, line)
   const extension = { speech: '.wav', story: '.json', clip: '.mp4', reference: '.png', animate: '.mp4' }[data.kind]
   if (existsSync(out) || !out.endsWith(extension))
     throw new UsageError('Choose a new .json, .wav, .png or .mp4 file matching the request.')
-  return { values, host, worktreeId, out, episode, speaker, path, data, bytes }
+  return { values, host, worktreeId, out, episode, speaker, line, path, data, bytes }
 }
 export async function remote(argv: string[], io: Io): Promise<0> {
-  const { values, host, worktreeId, out, episode, speaker, path, data, bytes } = requestOptions(argv, io)
+  const { values, host, worktreeId, out, episode, speaker, line, path, data, bytes } = requestOptions(argv, io)
   const key = sha(bytes)
   const requestId = io.uuid()
   const { made } = await call(
@@ -175,7 +177,7 @@ export async function remote(argv: string[], io: Io): Promise<0> {
   if (made.hostId !== host || made.requestId !== requestId) throw new CliError('Unexpected GPU terminal response.')
   try {
     const result = await transfer(io, host, made.id, key)
-    if (episode && !input(path, episode, speaker).bytes.equals(bytes))
+    if (episode && !input(path, episode, speaker, line).bytes.equals(bytes))
       throw new CliError('Narration changed during synthesis. Review the new text and try again.')
     let file: Buffer = result.bytes
     if (data.kind === 'speech') file = narrationWav(file)

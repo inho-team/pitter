@@ -360,6 +360,27 @@ async function synthesize(argv: string[], io: Io): Promise<0 | 1> {
   if (rate !== undefined && rate < 80) throw new UsageError('Use a rate from 80 to 350.')
   return begin(io, { kind: 'synthesize', episode: at(io, positionals[0]!), voice: values.voice, rate }, values)
 }
+async function patch(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(
+    argv,
+    { take: text, line: text, speaker: text, audio: text, wait: flag, timeout: text, json },
+    1,
+  )
+  const take = at(io, required('take', values.take))
+  return begin(
+    io,
+    {
+      kind: 'split',
+      episode: at(io, positionals[0]!),
+      take,
+      line: required('line', values.line),
+      speaker: values.speaker,
+      ...optional(io, 'audio', values.audio),
+    },
+    values,
+  )
+}
+
 async function split(argv: string[], io: Io): Promise<0 | 1> {
   const { values, positionals } = args(argv, { take: text, speaker: text, wait: flag, timeout: text, json }, 1)
   const take = at(io, required('take', values.take))
@@ -418,6 +439,7 @@ const COMMANDS = new Map(
     retake,
     synthesize,
     render,
+    patch,
     split,
     jobs,
     show,

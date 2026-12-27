@@ -201,3 +201,30 @@ test('conversation keeps speaker IDs through storyboard, whole speaker synthesis
   const encoded = calls[0]?.body?.command?.split(' ').at(-1)
   expect(JSON.parse(Buffer.from(encoded!, 'base64url').toString())).toEqual({ ...preset, text: '대사0 대사2' })
 })
+
+test('only the requested dialogue line goes to the selected GPU voice', async () => {
+  const { t, argv, input, calls } = setup(undefined, true)
+  const episode = join(t.dir, 'episode.json')
+  writeFileSync(
+    episode,
+    JSON.stringify({
+      speakers: { a: { name: '누나' }, b: { name: '동생' } },
+      lines: [
+        { id: 'n01', speaker: 'a', narration: '먼저 갈게.' },
+        { id: 'n02', speaker: 'b', narration: '8시야.' },
+        { id: 'n03', speaker: 'b', narration: '늦었어.' },
+      ],
+    }),
+  )
+  writeFileSync(join(t.dir, 'voices.json'), JSON.stringify({ n02: { spoken: '여덟 시야.' } }))
+  const preset = { kind: 'speech', speaker: 'Ryan', style: '다급하게', seed: 12 }
+  writeFileSync(input, JSON.stringify(preset))
+  argv[argv.indexOf('--out') + 1] = join(t.dir, 'line.wav')
+  argv.push('--line', 'n02')
+  for (const extra of [[], ['--episode', episode, '--speaker', 'a']])
+    expect(await run([...argv, ...extra], t.io)).toBe(2)
+  expect(calls).toHaveLength(0)
+  expect(await run([...argv, '--episode', episode, '--speaker', 'b'], t.io)).toBe(1)
+  const encoded = calls[0]?.body?.command?.split(' ').at(-1)
+  expect(JSON.parse(Buffer.from(encoded!, 'base64url').toString())).toEqual({ ...preset, text: '여덟 시야.' })
+})

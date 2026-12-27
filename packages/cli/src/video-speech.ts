@@ -62,7 +62,7 @@ function read(path: string) {
   return JSON.parse(readFileSync(path, 'utf8'))
 }
 
-export function narrationText(path: string, speaker?: string) {
+export function narrationText(path: string, speaker?: string, line?: string) {
   const { lines, speakers = {} } = script.parse(read(path))
   const conversation = Object.keys(speakers).length > 0
   if (
@@ -80,7 +80,7 @@ export function narrationText(path: string, speaker?: string) {
     throw new Error('Expected one narrator and distinct lines.')
   return phrase.parse(
     lines
-      .filter((l) => l.speaker === speaker)
+      .filter((l) => l.speaker === speaker && (line === undefined || l.id === line))
       .map((l) => (Object.hasOwn(edits, l.id) ? edits[l.id]!.spoken : l.narration))
       .join(' '),
   )

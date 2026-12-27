@@ -127,6 +127,19 @@ pub(crate) enum DataCmd {
 
 #[derive(Subcommand)]
 pub(crate) enum NarrationCmd {
+    /// Replace one sentence in a new copy of a split recording, preserving the original take.
+    Patch {
+        take: PathBuf,
+        episode: PathBuf,
+        #[arg(long)]
+        line: String,
+        #[arg(long)]
+        speaker: Option<String>,
+        #[arg(long)]
+        audio: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Cut a full WAV into audio/<id>.wav per sentence (exit code 3 when a score is below 0.8)
     Split {
         full: PathBuf,

@@ -7,6 +7,27 @@ use vengine_render::Failure;
 /// Runs the narration subcommand cmd and prints the result for the command line.
 pub(crate) fn narration_cmd(cmd: NarrationCmd) -> std::result::Result<(), Failure> {
     match cmd {
+        NarrationCmd::Patch {
+            take,
+            episode,
+            line,
+            speaker,
+            audio,
+            out,
+        } => {
+            let score = super::patch::record(
+                &episode,
+                &line,
+                &take,
+                speaker.as_deref(),
+                audio.as_deref(),
+                &out,
+            )?;
+            if score < narration::LOW_SCORE {
+                return Err(Failure::LowConfidence(vec![format!("{line} ({score:.2})")]));
+            }
+            Ok(())
+        }
         NarrationCmd::Split {
             full,
             episode,

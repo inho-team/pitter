@@ -95,6 +95,11 @@ export const VideoJobCreate = z.discriminatedUnion('kind', [
       episode: FilePath,
       /** The WAV of the one long recording. */
       take: FilePath,
+      line: z
+        .string()
+        .regex(/^[\w-]{1,80}$/)
+        .optional(),
+      audio: FilePath.optional(),
       speaker: z
         .string()
         .regex(/^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,79}$/)

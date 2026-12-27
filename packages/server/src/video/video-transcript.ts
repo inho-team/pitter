@@ -85,7 +85,7 @@ export function transcriptIssues(episode: string, audio?: string, speaker?: stri
   return issues
 }
 
-export function splitWarning(episode: string, speaker?: string, warning?: string) {
-  const lines = transcriptIssues(episode, undefined, speaker).map((i) => i.line + ': ' + i.message)
+export function splitWarning(episode: string, speaker?: string, warning?: string, audio?: string) {
+  const lines = transcriptIssues(episode, audio, speaker).map((i) => i.line + ': ' + i.message)
   return [warning, ...lines].filter(Boolean).join('\n') || undefined
 }
