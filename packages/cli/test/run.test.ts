@@ -10,6 +10,12 @@ const OFF = 'The Pitter app is not running. Open the app and try again.\n'
 const SANDBOX = 'The sandbox blocked the connection to Pitter. Run the same command again with escalated permissions.\n'
 
 test.each([
+  [
+    ['ticket', 'list', '--room', 'dm:a', '--team', 'b', '--status', 'todo'],
+    'GET',
+    `${BASE}?status=todo&roomId=dm%3Aa&teamId=b`,
+    undefined,
+  ],
   [['ticket', 'list'], 'GET', BASE, undefined],
   [['ticket', 'list', '--status', 'todo'], 'GET', `${BASE}?status=todo`, undefined],
   [['ticket', 'show', 'pit-12'], 'GET', `${BASE}/PIT-12`, undefined],

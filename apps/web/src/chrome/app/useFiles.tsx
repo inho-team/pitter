@@ -13,6 +13,7 @@ import { type WorkspaceModel } from './useWorkspace.js'
 
 export function useFiles(model: WorkspaceModel) {
   const { store, t, tabs, activeTabId, selected, supportsGit, offline } = model
+  const [selectedFolder, setSelectedFolder] = useState('')
   const [created, setCreated] = useState<{ key: string; path: string }>()
   const folders = useKept<ReadonlySet<string>>(store.client, selected, 'folders', new Set<string>())
   const usage = usePitterSettings()
@@ -55,8 +56,9 @@ export function useFiles(model: WorkspaceModel) {
   const currentFile =
     active?.kind === 'file' && workspaceKey(active) === workspaceKey(selected) ? active.path : undefined
   /** 위 폴더를 펼치고 트리에서 그 파일로 간다. 걸러져 있으면 그 필터만 다시 켠다. */
-  const revealFile = (at: WorktreeRef, path: string) => {
+  const revealFile = (at: WorktreeRef, path: string, folder = false) => {
     const next = new Set(folders[0])
+    if (folder) next.add(path)
     const parts = path.split('/')
     for (let i = 1; i < parts.length; i++) next.add(parts.slice(0, i).join('/'))
     folders[1](next)
@@ -76,6 +78,8 @@ export function useFiles(model: WorkspaceModel) {
 
   return {
     ...model,
+    selectedFolder,
+    setSelectedFolder,
     created,
     setCreated,
     folders,

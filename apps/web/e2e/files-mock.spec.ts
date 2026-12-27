@@ -330,3 +330,36 @@ test('file icon preferences update the open tree without changing Git colors', a
   await dialog.getByRole('button', { name: 'Material color' }).click()
   await expect(icon).toHaveAttribute('data-icon', 'folder-docs-opened')
 })
+
+test('the explorer copies the worktree path, creates in the selected folder and polls for external changes', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await openFiles(page, 1440, '&externalFile=1')
+  const right = page.locator('aside[data-region=right]')
+  const path = '/projects/pitter/worktrees/release-0.3.1-result'
+  const copy = right.getByRole('button', { name: '경로 복사', exact: true })
+  await expect(copy).toHaveAttribute('title', path)
+  await copy.click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(path)
+  await page.evaluate(() => navigator.clipboard.writeText(''))
+  await right.getByRole('button', { name: '파일 작업 더보기' }).click()
+  await page.getByRole('menuitem', { name: '경로 복사' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(path)
+  await row(page, 'docs').click()
+  await right.getByRole('button', { name: '새 폴더', exact: true }).click()
+  const input = page.getByRole('dialog').getByRole('textbox')
+  await expect(input).toHaveValue('docs/')
+  await input.fill('docs/guide')
+  await input.press('Enter')
+  await expect(row(page, 'docs/guide')).toHaveAttribute('aria-expanded', 'true')
+  await row(page, 'docs/guide').focus()
+  await right.getByRole('button', { name: '새 파일', exact: true }).click()
+  await expect(input).toHaveValue('docs/guide/')
+  await input.fill('docs/guide/first.md')
+  await input.press('Enter')
+  await expect(row(page, 'docs/guide/first.md')).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event('pitter-mock-create-file')))
+  await expect(row(page, 'docs/external.md')).toBeVisible({ timeout: 7500 })
+})

@@ -119,26 +119,30 @@ test('passes on create, rename and delete, and refuses a path that points outsid
   const sent: unknown[] = []
   const { post } = await rig({
     create: async (_c, wt, path) => (sent.push(['create', wt, path]), { state: 'exists' }),
+    createDir: async (_c, wt, path) => (sent.push(['createDir', wt, path]), { state: 'exists' }),
     rename: async (_c, wt, a) => (sent.push(['rename', wt, a]), { state: 'done' }),
     remove: async (_c, wt, a) => void sent.push(['remove', wt, a]),
   })
   expect(await post('create', { path: 'a.md' })).toEqual({ status: 200, body: { state: 'exists' } })
+  expect(await post('createDir', { path: 'a.md' })).toEqual({ status: 200, body: { state: 'exists' } })
   expect((await post('rename', { from: 'a.md', to: 'b/c.md' })).body).toEqual({ state: 'done' })
   expect((await post('delete', { path: 'b', folder: true })).body).toEqual({ state: 'done' })
   expect(sent).toEqual([
     ['create', WT, 'a.md'],
+    ['createDir', WT, 'a.md'],
     ['rename', WT, { from: 'a.md', to: 'b/c.md' }],
     ['remove', WT, { path: 'b', folder: true }],
   ])
   const refused = [
     ['create', { path: '../a' }],
+    ['createDir', { path: '../a' }],
     ['rename', { from: 'a.md', to: '/etc/x' }],
     ['rename', { from: '.git/config', to: 'a' }],
     ['delete', { path: '', folder: true }],
     ['delete', { path: 'a' }],
   ] as const
   for (const [name, a] of refused) expect((await post(name, a)).status).toBe(400)
-  expect(sent).toHaveLength(3)
+  expect(sent).toHaveLength(4)
 })
 
 test('answers that the result is unknown when the answer to a delete is lost', async () => {
