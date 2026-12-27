@@ -62,3 +62,31 @@ export async function workspaceSizes(conn: OrcaConnection) {
   const { analysis } = await callOrca(conn, 'workspaceSpace.analyze', {}, shape, { timeoutMs: 120000 })
   return analysis.worktrees.filter((w) => w.status === 'ok').map((w) => ({ name: w.displayName, bytes: w.sizeBytes }))
 }
+
+const Detected = z.object({
+  authoritative: z.literal(true),
+  source: z.literal('git'),
+  repoId: z.string(),
+  worktrees: z.array(
+    z.object({
+      id: z.string(),
+      path: z.string(),
+      branch: z.string(),
+      ownership: z.string(),
+      isPinned: z.boolean().optional(),
+      isMainWorktree: z.boolean(),
+      lastActivityAt: z.number().optional(),
+      createdAt: z.number().optional(),
+      locked: z.boolean().optional(),
+      prunable: z.boolean().optional(),
+      removing: z.boolean().optional(),
+      instanceId: z.string().optional(),
+      head: z.string().min(1),
+    }),
+  ),
+})
+export async function detectedWorktrees(conn: OrcaConnection, repo: string) {
+  const result = await callOrca(conn, 'worktree.detectedList', { repo: 'id:' + repo }, Detected)
+  if (result.repoId !== repo) throw new Error('Repository changed.')
+  return result.worktrees
+}

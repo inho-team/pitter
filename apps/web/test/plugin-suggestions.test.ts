@@ -1,4 +1,4 @@
-import { suggestionRules } from '@pitter/orca-client/plugin-catalog'
+import { suggestionRules } from '../src/orca/plugin-catalog.js'
 import type { PluginPage } from '@pitter/protocol'
 import { expect, test, vi, afterEach } from 'vitest'
 import { loadSuggestions, matchPlugin, official, syncSuggestions } from '../src/settings/plugin-suggestions.js'

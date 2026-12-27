@@ -1,7 +1,9 @@
+import { InvalidReply } from '@pitter/core-runtime/errors'
+import { validate } from '@pitter/core-runtime/expect-shape'
 import type * as z from 'zod'
 
 /** Thrown when orca sends an unexpected response, carrying the method and the received value as is (design 6.3). */
-export class UnexpectedOrcaResponse extends Error {
+export class UnexpectedOrcaResponse extends InvalidReply {
   constructor(
     readonly method: string,
     readonly received: unknown,
@@ -17,9 +19,5 @@ export class UnexpectedOrcaResponse extends Error {
 }
 
 export function expectShape<T>(method: string, value: unknown, schema: z.ZodType<T>): T {
-  const parsed = schema.safeParse(value)
-  if (!parsed.success) {
-    throw new UnexpectedOrcaResponse(method, value, parsed.error.issues)
-  }
-  return parsed.data
+  return validate(value, schema, (issues) => new UnexpectedOrcaResponse(method, value, issues))
 }

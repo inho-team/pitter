@@ -1,4 +1,4 @@
-import { OrcaRpcError } from '@pitter/orca-client'
+import { OrcaRpcError } from '../src/orca/client.js'
 import { expect, test } from 'vitest'
 import { ComputerLinks } from '../src/computer/computer-links.js'
 import { rig } from './cli-fixture.js'

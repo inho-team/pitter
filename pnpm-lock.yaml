@@ -30,6 +30,9 @@ importers:
       prettier:
         specifier: ^3.6.0
         version: 3.10.3
+      tar:
+        specifier: 8.1.10
+        version: 8.1.10
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -403,6 +406,15 @@ importers:
         specifier: ^1.15.6
         version: 1.15.6
 
+  packages/core-runtime:
+    dependencies:
+      '@pitter/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      zod:
+        specifier: ~4.6.7
+        version: 4.6.7
+
   packages/daemon:
     dependencies:
       '@pitter/protocol':
@@ -480,6 +492,9 @@ importers:
 
   packages/orca-client:
     dependencies:
+      '@pitter/core-runtime':
+        specifier: workspace:*
+        version: link:../core-runtime
       '@pitter/protocol':
         specifier: workspace:*
         version: link:../protocol
@@ -559,6 +574,9 @@ importers:
       '@pitter/orca-client':
         specifier: workspace:*
         version: link:../orca-client
+      '@pitter/core-runtime':
+        specifier: workspace:*
+        version: link:../core-runtime
       '@pitter/protocol':
         specifier: workspace:*
         version: link:../protocol

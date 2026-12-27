@@ -65,14 +65,6 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Prepare the pinned Orca client sources
-        run: |
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
-          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
       - run: pnpm --filter @pitter/orca-client bundle
       - run: node apps/mobile/scripts/update-config.cjs
       - run: pnpm --filter @pitter/mobile typecheck

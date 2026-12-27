@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentItem, AgentSummary, EngineUsage, RecoveryState, UsageWindow } from '@pitter/protocol'
-import type { AgentLoad, AgentBatch } from '@pitter/orca-client'
+import type { AgentLoad, AgentBatch } from '../orca/client.js'
 import type { Store } from '../storage/store.js'
 import type { SendReceipts } from './send-receipts.js'
 

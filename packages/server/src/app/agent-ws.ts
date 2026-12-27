@@ -9,7 +9,7 @@ import type { TeamsService } from '../teams/teams.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { quickPromptFits, memberOf, composeFirstMessage, profileSection, type ClientMessage } from '@pitter/protocol'
 import type { Viewer } from '../terminals/terminal-relay.js'
-import { agentPermissionModes } from '@pitter/orca-client'
+import { agentPermissionModes } from '@pitter/core-runtime/agent-permissions'
 import { withCalls } from './calls.js'
 import { sendWithFiles, routedStart } from '../agents/agent-files.js'
 

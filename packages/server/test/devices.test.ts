@@ -1,4 +1,4 @@
-import { AdbError, OrcaRpcError, TunnelOpenError } from '@pitter/orca-client'
+import { AdbError, OrcaRpcError, TunnelOpenError } from '../src/orca/client.js'
 import { expect, test, vi } from 'vitest'
 import { DeviceNotRunning } from '../src/devices/device-errors.js'
 import { fakeJpeg, fakeViewer, until } from './device-fakes.js'
