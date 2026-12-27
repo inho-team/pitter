@@ -194,13 +194,19 @@ export function useRoomView(props: RoomViewProps) {
   const base = useRoomMessages(props)
   const { p, r, spaces, data, roomId, thread, dm, busy, setBusy, setError, input, stickRef } = base
   const prior = data.runs.find((run) => run.messageId === thread)
-  const [chatOnly, setChatOnly] = useState(false)
+  const [locations, setLocations] = useState(new Map<string, string>())
+  const chooseLocation = (ref?: ChannelRef) => {
+    if (dm) setLocations((old) => new Map(old).set(dm.id, workspaceKey(ref)))
+  }
+  // Only an unambiguous team default can supply a location for a new DM.
+  const defaults = new Set(
+    p.teams.flatMap((team) =>
+      dm && team.memberIds.includes(dm.id) && team.defaultSpace ? [workspaceKey(team.defaultSpace)] : [],
+    ),
+  )
+  const key = dm && (locations.get(dm.id) ?? (defaults.size === 1 ? [...defaults][0] : undefined))
   const at = dm
-    ? prior
-      ? (prior.ref ?? undefined)
-      : chatOnly
-        ? undefined
-        : (p.selected ?? spaces.find((s) => workspaceKey(s) === workspaceKey(dm.session ?? dm.works?.[0])) ?? spaces[0])
+    ? spaces.find((s) => workspaceKey(s) === (thread ? workspaceKey(prior?.ref ?? undefined) : key))
     : undefined
   const send = async () => {
     if (!roomId || !r.draft.trim() || busy) return
@@ -244,7 +250,7 @@ export function useRoomView(props: RoomViewProps) {
     }
   }
 
-  return { ...base, setChatOnly, at, send, targets, setTargets, target, chooseFlow }
+  return { ...base, chooseLocation, at, send, targets, setTargets, target, chooseFlow }
 }
 
 export type RoomViewModel = ReturnType<typeof useRoomView>

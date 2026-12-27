@@ -33,6 +33,7 @@ export const collaboration = {
   'room.configure': '채널 설정',
   'room.leadFirst': '팀이나 봇을 먼저 고르세요',
   'room.lead': '담당자',
+  'room.changeLocation': '위치 변경',
   'room.space': '워크트리',
   'room.worker': '워커',
   'room.home': '봇 폴더',

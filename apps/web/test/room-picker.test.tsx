@@ -72,3 +72,60 @@ test('워크트리가 없으면 팀 설정과 워커만 표시한다', () => {
   const bar = document.querySelector('.room-meta')!
   expect([...bar.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['팀 설정', '워커 · 0'])
 })
+
+test('DM은 화면에서 선택한 워크트리를 상속하지 않고 직접 고른 위치만 사용한다', async () => {
+  const sent: unknown[] = []
+  const space = { hostId: 'h', worktreeId: 'w', label: 'app / main' }
+  const rooms = {
+    data: emptyChannels(),
+    roomId: 'dm:a',
+    dmId: 'a',
+    draft: 'hello',
+    write: () => {},
+    act: async (action: unknown) => {
+      sent.push(action)
+    },
+  }
+  const props = {
+    rooms,
+    members,
+    teams: [],
+    spaces: [space],
+    selected: space,
+    workflows: [],
+    skills: async () => [],
+  } as unknown as Props
+  const view = (overrides: Partial<Props>) => (
+    <I18nProvider lang="ko">
+      <RoomView {...props} {...overrides} />
+    </I18nProvider>
+  )
+  const { rerender } = render(view({}))
+  const send = async () => {
+    await act(async () => {
+      fireEvent.submit(document.querySelector('.room-compose')!)
+    })
+  }
+  expect(screen.queryByRole('combobox')).toBeNull()
+  await send()
+  expect(sent[0]).toMatchObject({ roomId: 'dm:a', dmRef: undefined })
+  fireEvent.click(screen.getByRole('button', { name: '위치 변경' }))
+  fireEvent.click(screen.getByText(space.label))
+  await send()
+  expect(sent[1]).toMatchObject({ dmRef: { hostId: 'h', worktreeId: 'w' } })
+  rerender(view({ spaces: [] }))
+  await send()
+  expect(sent[2]).toMatchObject({ dmRef: undefined })
+  const other = { ...rooms, roomId: 'dm:b', dmId: 'b' } as unknown as Props['rooms']
+  rerender(view({ rooms: other }))
+  await send()
+  expect(sent[3]).toMatchObject({ roomId: 'dm:b', dmRef: undefined })
+  const home = { ...team, defaultSpace: space }
+  rerender(view({ rooms: other, teams: [home] }))
+  await send()
+  expect(sent[4]).toMatchObject({ dmRef: { hostId: 'h', worktreeId: 'w' } })
+  const second = { ...space, worktreeId: 'other', label: 'app / other' }
+  rerender(view({ rooms: other, spaces: [space, second], teams: [home, { ...team, id: 'u', defaultSpace: second }] }))
+  await send()
+  expect(sent[5]).toMatchObject({ dmRef: undefined })
+})

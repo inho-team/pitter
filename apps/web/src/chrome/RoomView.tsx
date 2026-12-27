@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ContextMenu } from './ContextMenu.js'
 import { RoomTeam } from './RoomTeam.js'
 import { messageLine } from './RoomMessage.js'
 import { type Props, type RoomViewProps, useRoomView, type RoomViewModel } from './use-room-view.js'
@@ -86,9 +88,42 @@ function roomHeader(model: RoomViewModel, title: string) {
   )
 }
 
+function DmLocation({ model }: { model: RoomViewModel }) {
+  const { spaces, t, at, chooseLocation, thread } = model
+  const [anchor, setAnchor] = useState<{ x: number; y: number; keyboard: boolean }>()
+  const close = () => setAnchor(undefined)
+  return (
+    <>
+      <button
+        type="button"
+        disabled={!!thread}
+        aria-haspopup="menu"
+        aria-expanded={!!anchor}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect()
+          setAnchor({ x: rect.left, y: rect.bottom, keyboard: e.detail === 0 })
+        }}
+      >
+        {t('room.changeLocation')}
+        {at && ' · ' + at.label}
+      </button>
+      {anchor && (
+        <ContextMenu
+          {...anchor}
+          onPicked={close}
+          onDismiss={close}
+          items={[
+            { label: t('room.unassigned'), run: () => chooseLocation() },
+            ...spaces.map((s) => ({ label: s.label, run: () => chooseLocation(s) })),
+          ]}
+        />
+      )}
+    </>
+  )
+}
+
 function roomDetails(model: RoomViewModel) {
-  const { p, spaces, room, thread, t, dm, lead, setSettingsTab, settingsTeams, direct, workers, setChatOnly, at } =
-    model
+  const { p, spaces, room, t, dm, lead, setSettingsTab, settingsTeams, direct, workers } = model
   const count = new Set(room?.participants.flatMap((x) => (x.ref ? [workspaceKey(x.ref)] : []))).size
   const teamDefault =
     count === 1 &&
@@ -115,26 +150,7 @@ function roomDetails(model: RoomViewModel) {
         </button>
       )}
       {dm && spaces.length ? (
-        <select
-          aria-label={t('room.space')}
-          disabled={!!thread}
-          value={at ? workspaceKey(at) : ''}
-          onChange={(e) => {
-            const s = spaces.find((x) => workspaceKey(x) === e.target.value)
-            setChatOnly(!s)
-            if (s) p.choose(s)
-          }}
-        >
-          <option value="">{t('room.unassigned')}</option>
-          {at && !spaces.some((s) => workspaceKey(s) === workspaceKey(at)) && (
-            <option value={at ? workspaceKey(at) : ''}>{at.worktreeId}</option>
-          )}
-          {spaces.map((x) => (
-            <option key={workspaceKey(x)} value={workspaceKey(x)}>
-              {x.label}
-            </option>
-          ))}
-        </select>
+        <DmLocation key={dm.id} model={model} />
       ) : (
         room &&
         count > 0 &&
