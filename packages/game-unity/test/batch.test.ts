@@ -24,11 +24,12 @@ it.each(['2d', '3d'])('runs the same local batch operations for %s', async (kind
     'Pitter.EditorBridge.BatchEntry.CompileCheck',
   ])
   writeFileSync(join(path, 'fail'), '')
-  expect(await a.compile(path)).toMatchObject({
-    ok: false,
-    errors: 1,
-    console: [{ file: 'Assets/Test.cs', line: 12 }, { message: '[redacted]' }],
-  })
+  const failed = await a.compile(path)
+  expect(failed).toMatchObject({ ok: false, errors: 1 })
+  // The diagnostic and the secret arrive on separate pipes, so either can arrive first.
+  expect(failed.console).toHaveLength(2)
+  expect(failed.console).toContainEqual(expect.objectContaining({ level: 'error', file: 'Assets/Test.cs', line: 12 }))
+  expect(failed.console).toContainEqual(expect.objectContaining({ level: 'log', message: '[redacted]' }))
   for (const platform of ['EditMode', 'PlayMode'] as const) {
     expect(await a.runTests(path, platform)).toMatchObject({
       platform,
