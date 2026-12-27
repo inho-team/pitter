@@ -6,7 +6,7 @@ Do not send the keys to anyone or commit them to a repository. Anyone who has a 
 
 ## Where to put the keys
 
-Create a `push-keys` folder inside the data folder of the computer running the Pitter server. Use `~/Library/Application Support/Pitter/push-keys` on macOS or `%APPDATA%\Pitter\push-keys` on Windows. The public v0.5.0 Windows app is a remote client. Windows hosting requires a build from this source tree. Configure each sending server separately. Computer sync does not transfer keys or phone registrations.
+Create a `push-keys` folder inside the data folder of the computer running the Pitter server. Use `~/Library/Application Support/Pitter/push-keys` on macOS or `%APPDATA%\Pitter\push-keys` on Windows. Windows x64 hosting is available starting with v0.6.0. Configure each sending server separately. Computer sync does not transfer keys or phone registrations.
 
 | File | Contents |
 | --- | --- |
