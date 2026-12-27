@@ -8,7 +8,11 @@ function guide(name, keys) {
   const json = (key) => JSON.parse(read('data/' + key + '.json'))
   const html = read('index.html')
   const data = JSON.parse(html.split('const DATA = ')[1].split(';\n')[0])
-  for (const [, script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+  const scripts = html.split('<script>').slice(1)
+  assert.ok(scripts.length)
+  for (const block of scripts) {
+    const [script, tail] = block.split('</script>')
+    assert.notEqual(tail, undefined)
     assert.ok(html.includes("'sha256-" + createHash('sha256').update(script).digest('base64') + "'"))
   }
   for (const key of keys) assert.deepEqual(data[key], json(key))

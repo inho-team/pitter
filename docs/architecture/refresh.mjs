@@ -11,11 +11,12 @@ for (const key of ['decisions', 'matrices', 'pitfalls', 'adr', 'refs', 'meta']) 
 }
 const embedded = JSON.stringify(data).replaceAll('<', '\\u003c')
 const updated = html.replace(raw, () => embedded)
-const hashes = [...updated.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
-  ([, code]) => "'sha256-" + createHash('sha256').update(code).digest('base64') + "'",
-)
-if (!hashes.length || !updated.includes('script-src ')) throw new Error('Missing embedded script or policy')
+const scripts = updated.split('<script>')
+if (scripts.length !== 2 || !updated.includes('script-src ')) throw new Error('Expected one script and policy')
+const parts = scripts[1].split('</script>')
+if (parts.length !== 2) throw new Error('Missing script boundary')
+const hash = createHash('sha256').update(parts[0]).digest('base64')
 writeFileSync(
   file,
-  updated.replace(/script-src [^;]+;/, () => 'script-src ' + hashes.join(' ') + ';'),
+  updated.replace(/script-src [^;]+;/, () => `script-src 'sha256-${hash}';`),
 )
