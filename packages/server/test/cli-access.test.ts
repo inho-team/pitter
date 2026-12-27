@@ -95,6 +95,7 @@ test('creates, reads and moves a ticket', async () => {
   const t = await rig()
   const made = await t.cli('POST', '/cli/v1/tickets', { title: 'First task', body: 'Body' })
   expect(made.body.ticket).toEqual({
+    source: 'cli',
     key: 'PIT-1',
     title: 'First task',
     body: 'Body',

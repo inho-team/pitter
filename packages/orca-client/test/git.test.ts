@@ -340,3 +340,20 @@ test('marks the change list as incomplete if it was truncated or git could not r
     true,
   ])
 })
+
+test('creates a local directory and reports name collisions', async () => {
+  replies = [
+    { ok: true },
+    new OrcaRpcError(
+      'files.createDir',
+      'runtime_error',
+      "A file or folder named 'new' already exists in this location",
+    ),
+  ]
+  expect(await orcaFiles.createDir({}, 'wt', 'docs/new')).toEqual({ state: 'done' })
+  expect(calls[0]).toEqual({
+    method: 'files.createDir',
+    params: { worktree: 'id:wt', expectedExecutionHostId: 'local', relativePath: 'docs/new' },
+  })
+  expect(await orcaFiles.createDir({}, 'wt', 'docs/new')).toEqual({ state: 'exists' })
+})

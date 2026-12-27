@@ -187,6 +187,7 @@ export function fakeWorkspace() {
         return { state: 'saved', version: `v:${a.content}` }
       },
       create: (_h, { path }) => changeFile(`create ${path}`),
+      createFolder: (_h, { path }) => changeFile(`createFolder ${path}`),
       rename: (_h, { from, to }) => changeFile(`rename ${from} ${to}`),
       remove: (_h, { path, folder }) => changeFile(`remove ${path} ${folder}`),
       find: (_h, _w, query, signal) => files.find(query, signal),

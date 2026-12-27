@@ -160,6 +160,26 @@ test('a plain folder hides Git and PR and reads only files', async () => {
   expect(fake.reads.some((r) => r.startsWith('status:'))).toBe(false)
 })
 
+test('the files header uses the focused file parent, with a root fallback and no path on older hosts', async () => {
+  const { store } = await rig(1440)
+  act(() => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' }))
+  await settle()
+  expect(document.querySelector('.tool-path')).toBeNull()
+  const file = screen.getByRole('button', { name: 'New file' })
+  const folder = screen.getByRole('button', { name: 'New folder' })
+  expect(file.title).toBe('New file')
+  expect(folder.title).toBe('New folder')
+  fireEvent.click(screen.getByRole('treeitem', { name: /^docs/ }))
+  await settle()
+  fireEvent.focus(screen.getByRole('treeitem', { name: /^a\s*\.md/ }))
+  fireEvent.click(folder)
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Path in the worktree/ }).value).toBe('docs/')
+  act(() => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-tabs' }))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: 'New file' }))
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Path in the worktree/ }).value).toBe('')
+})
+
 test('selecting another worktree closes an open file writing dialog', async () => {
   const { store } = await rig(1440)
   act(() => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' }))

@@ -53,6 +53,9 @@ export type CliTicketUpdate = z.infer<typeof CliTicketUpdate>
 
 /** A ticket as shown in the CLI. The assignee is given as the member's name. */
 export const CliTicket = z.object({
+  roomId: TicketInput.shape.roomId,
+  teamId: TicketInput.shape.teamId,
+  source: TicketInput.shape.source,
   issue: TicketInput.shape.issue,
   key: z.string(),
   title: z.string(),

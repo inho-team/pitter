@@ -1,6 +1,13 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { type Ticket, type TicketInput, type TicketPatch, type TicketsSnapshot } from '@pitter/protocol'
+import {
+  matchesTicket,
+  type TicketFilter,
+  type Ticket,
+  type TicketInput,
+  type TicketPatch,
+  type TicketsSnapshot,
+} from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 import { TeamBadInput, TeamNotFound } from './teams.js'
 
@@ -38,8 +45,9 @@ export class TicketsService extends EventEmitter {
     this.changed()
   }
 
-  snapshot(): TicketsSnapshot {
-    return { tickets: this.tickets.map((t) => ({ ...t })) }
+  snapshot(filter?: TicketFilter): TicketsSnapshot {
+    const rows = filter ? this.tickets.filter((t) => matchesTicket(t, filter)) : this.tickets
+    return { tickets: rows.map((t) => ({ ...t })) }
   }
 
   create(input: TicketInput): TicketsSnapshot {
@@ -50,7 +58,7 @@ export class TicketsService extends EventEmitter {
 
   /** The signed relay dispatches its own task. Do not start another workflow on its behalf. */
   trackExternal(title: string, source: string): Ticket {
-    return this.insert({ title, body: 'External assistant: ' + source }, false).tickets.at(-1)!
+    return this.insert({ title, source: 'external', body: 'External assistant: ' + source }, false).tickets.at(-1)!
   }
 
   private insert(input: TicketInput, trigger: boolean): TicketsSnapshot {
@@ -63,6 +71,9 @@ export class TicketsService extends EventEmitter {
       id: this.newId(),
       number: this.next,
       ...(input.issue ? { issue: input.issue } : {}),
+      ...(input.roomId ? { roomId: input.roomId } : {}),
+      ...(input.teamId ? { teamId: input.teamId } : {}),
+      ...(input.source ? { source: input.source } : {}),
       title: input.title,
       body: input.body ?? '',
       tag: input.tag ?? '',

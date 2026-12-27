@@ -96,3 +96,22 @@ test('when the answer is lost, claims neither success nor failure and rereads th
   expect(d.onChanged).toHaveBeenCalled()
   expect(d.files()).toHaveLength(1)
 })
+
+test('a new folder stays in the tree without opening a file tab', async () => {
+  const d = open({ op: 'newFolder', path: 'docs', folder: true })
+  expect(screen.getByText('New folder')).toBeTruthy()
+  expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('docs/')
+  d.type('docs/guide')
+  d.fake.files.changed = 'exists'
+  await d.press('Create')
+  expect(screen.getByRole('alert').textContent).toContain('docs/guide already exists')
+  expect(d.onChanged).not.toHaveBeenCalled()
+  expect(d.onClose).not.toHaveBeenCalled()
+  delete d.fake.files.changed
+  d.type('docs/other')
+  await d.press('Create')
+  expect(d.fake.files.changes).toContain('createFolder docs/other')
+  expect(d.onChanged).toHaveBeenCalledWith('docs/other')
+  expect(d.files()).toHaveLength(0)
+  expect(d.onClose).toHaveBeenCalled()
+})
