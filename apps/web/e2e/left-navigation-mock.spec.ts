@@ -1,3 +1,4 @@
+import { pickValue, select } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -88,4 +89,27 @@ test('switching modes keeps the active chat and restores advanced tools', async 
   for (const label of ['Terminal', 'Worktree board', 'Start agent']) {
     await expect(menu.getByText(label, { exact: true })).toBeVisible()
   }
+})
+
+test('floating terminals follow advanced mode without losing the saved launcher or the open terminal', async ({
+  page,
+}) => {
+  await page.goto('/?mock=1&lang=en')
+  await setAdvanced(page, true)
+  const settings = page.getByRole('button', { name: 'Settings', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
+  const floating = page.getByRole('button', { name: 'Floating workspace', exact: true })
+  await settings.click()
+  await dialog.getByRole('button', { name: 'Floating workspace', exact: true }).click()
+  await dialog.getByLabel('Enable floating workspace').check()
+  await pickValue(select(dialog, 'Starting workspace'), { index: 1 })
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await floating.click()
+  await expect(page.locator('.float-panel .xterm-rows').first()).toBeVisible()
+  await setAdvanced(page, false)
+  await expect(floating).toHaveCount(0)
+  await expect(page.locator('.float-panel')).toHaveCount(0)
+  await expect(page.locator('.xterm-rows:visible').first()).toBeVisible()
+  await setAdvanced(page, true)
+  await expect(floating).toBeVisible()
 })
