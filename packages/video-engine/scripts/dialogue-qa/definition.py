@@ -136,30 +136,8 @@ def decode(path, fps):
     return np.frombuffer(buf, np.uint8).reshape(-1, HEIGHT * 3 // 2, WIDTH)
 
 
-def convert(original, src, dest, tool, record, signal, amount):
-    import cv2
-
-    cv2.setNumThreads(3)
-    flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
-    rows = json.loads(subprocess.check_output([tool.resolve(), src, "--detail"]))
-    native = decode(original, 16)
-    motion = decode(src, 30)
-    clock = record["source_frames"]
-    offset = (-record["start_samples"]) % 1600
-    validate_clock(clock, len(native), len(range(offset, len(signal), 1600)))
-    if (
-        len(rows) != len(motion)
-        or len(rows) != (len(signal) + 1599) // 1600
-        or any(abs(r["time"] - i / 30) > 0.001 for i, r in enumerate(rows))
-    ):
-        raise ValueError("Mismatched clip or landmark times")
-    half_w, half_h = 192, 144
-    grid = (
-        np.indices((2 * half_h, 2 * half_w), np.float32)[::-1].transpose(1, 2, 0).copy()
-    )
-    caps = guard(edge_levels(motion, rows))
-    gains = []
-    cmd = [
+def encoder(dest):
+    return [
         "ffmpeg",
         "-nostdin",
         "-v",
@@ -185,8 +163,33 @@ def convert(original, src, dest, tool, record, signal, amount):
         "+faststart",
         dest,
     ]
+
+
+def convert(original, src, dest, tool, record, signal, amount):
+    import cv2
+
+    cv2.setNumThreads(3)
+    flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    rows = json.loads(subprocess.check_output([tool.resolve(), src, "--detail"]))
+    native = decode(original, 16)
+    motion = decode(src, 30)
+    clock = record["source_frames"]
+    offset = (-record["start_samples"]) % 1600
+    validate_clock(clock, len(native), len(range(offset, len(signal), 1600)))
+    if (
+        len(rows) != len(motion)
+        or len(rows) != (len(signal) + 1599) // 1600
+        or any(abs(r["time"] - i / 30) > 0.001 for i, r in enumerate(rows))
+    ):
+        raise ValueError("Mismatched clip or landmark times")
+    half_w, half_h = 192, 144
+    grid = (
+        np.indices((2 * half_h, 2 * half_w), np.float32)[::-1].transpose(1, 2, 0).copy()
+    )
+    caps = guard(edge_levels(motion, rows))
+    gains = []
     previous = b""
-    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as pipe:
+    with subprocess.Popen(encoder(dest), stdin=subprocess.PIPE) as pipe:
         for i, (frame, row) in enumerate(zip(motion, rows, strict=True)):
             if i >= len(clock):
                 pipe.stdin.write(previous)

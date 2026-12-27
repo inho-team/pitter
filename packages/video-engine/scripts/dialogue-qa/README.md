@@ -163,3 +163,34 @@ python3 -B stability.py /tmp/pitter-mouth "$take/motion" "$take/defined" --windo
 ```
 
 The pass aligns each neighboring source crop to the interpolated mouth with bidirectional optical flow. It limits luma correction to existing edges and reduces the contribution of misaligned texture. A seven-frame median of edge strength controls gain within a shot. Exact source frames and quiet intervals below −42 dBFS receive zero gain before re-encoding. Inspect definition.json for per-frame gains and media hashes. Lower --strength if tooth gaps darken or lip texture flickers. Compare voiced cadence and check the teeth in motion as well as on stills. Missing tooth shapes cannot be recovered reliably.
+
+### Match visible teeth to a reviewed frame per actor
+
+Run identity.py on the short defined edit. Review each shot at 30 fps. Choose a clear, unoccluded reference showing the same row of teeth and mark only compatible visible ranges. Frame numbers are zero-based within each clip and both endpoints are included. Use the SHA-256 of the exact defined episode.json. The following ranges apply only to the reviewed rain-dialogue take.
+
+```json
+{
+  "episode": "2754ef8f7425b92127cb67c0563b31863b54d697b65b237c95d979576774dcd9",
+  "actors": {
+    "sp01": {
+      "reference": ["n03", 21],
+      "shots": {
+        "n03": [[18, 25]],
+        "n05": [[0, 7], [35, 43], [51, 56], [64, 73]]
+      }
+    },
+    "sp02": {"reference": ["n04", 38], "shots": {"n04": [[35, 41]]}}
+  }
+}
+```
+
+```sh
+python3 -B identity.py "$take/defined" /tmp/pitter-mouth "$take/review.json" "$take/matched"
+../../out/bin/vengine check "$take/matched/episode.json" --deep
+../../out/bin/vengine render "$take/matched/episode.json"
+python3 -B "$example/verify.py" "$take/matched/out.mp4" --dialogue
+python3 -B cut.py /tmp/pitter-mouth "$take/matched/out.mp4" --targets "$take/fit.json" > "$take/matched/qa.json"
+python3 -B stability.py /tmp/pitter-mouth "$take/defined" "$take/matched" --window 6.1 6.5
+```
+
+Speaker IDs must identify the visible actors. The pass aligns tooth spacing by eye distance and mouth angle, then matches brightness inside overlapping inner lip contours. It eases voiced lip motion within each shot, including outside the dental ranges. The limit is 1.6 pixels per lip at 1080p. Compare contact frames, quiet intervals and changes in tooth visibility. Track weights and displacement in identity.json. A different take needs a fresh review.
