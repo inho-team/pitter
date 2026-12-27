@@ -158,7 +158,7 @@ export const common = {
   'tidy.archive': '보관 후보 {n}개',
   'tidy.reviewCompleted': '완료된 작업의 워크트리 {n}개를 확인해 주세요.',
   'tidy.threads': '완료한 스레드 {n}개',
-  'tidy.reviewOnly': '보관 후보는 확인용입니다. 아래에서 병합이 확인된 워크트리만 선택해 정리할 수 있습니다.',
+  'tidy.reviewOnly': '보관 후보를 확인해 주세요. 병합된 워크트리만 선택해 정리할 수 있어요.',
   'tidy.candidate': '보관 후보',
   'tidy.title': '병합된 작업 정리',
   'tidy.extraAsk': '정리할 수 있는 항목이 {n}개 있어요.',
