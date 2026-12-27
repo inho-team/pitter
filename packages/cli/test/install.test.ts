@@ -31,15 +31,17 @@ test.each(WINDOWS ? (['win32'] as const) : (['darwin', 'win32'] as const))(
       bundle.files[`stubs/${name}/SKILL.md`] = readFileSync(
         new URL(`../stubs/${name}/SKILL.md`, import.meta.url),
         'utf8',
-      )
+      ).replace(/\r?\n/g, platform === 'win32' ? '\r\n' : '\n')
     }
     const d = device(platform, { '/bundle': () => reply(bundle) })
     await d.installed()
     for (const name of names) {
       const body = join(d.paths.dir, 'versions', V1, 'skills', name + '.md')
       expect(readFileSync(body, 'utf8')).toBe(bundle.files[`skills/${name}.md`])
+      const stub = bundle.files[`stubs/${name}/SKILL.md`]!.trimEnd()
+      const expected = `${stub}\n\n<!-- Managed by pitter install. Changes are lost on pitter update. -->\n`
       for (const base of [d.paths.agents, d.paths.claude])
-        expect(readFileSync(join(base, name, 'SKILL.md'), 'utf8')).toContain(bundle.files[`stubs/${name}/SKILL.md`])
+        expect(readFileSync(join(base, name, 'SKILL.md'), 'utf8')).toBe(expected)
     }
   },
 )
