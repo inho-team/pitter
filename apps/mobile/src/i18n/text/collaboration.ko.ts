@@ -11,6 +11,8 @@ export const collaboration = {
   'ticket.edit': '고치기',
   'ticket.title': '제목',
   'ticket.comments': '댓글',
+  'ticket.allRooms': '전체 티켓',
+  'ticket.thisRoom': '이 대화만',
   'ticket.body': '설명',
   'ticket.tag': '꼬리표',
   'ticket.link': '링크 글자',

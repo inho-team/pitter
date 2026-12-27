@@ -1,5 +1,6 @@
 import { RoomText } from './RoomText.js'
 import { isPending, messagePlace, messageSession } from '@pitter/protocol'
+import { MessageTickets, messageAnchor } from '../ticket/room-tickets.js'
 import type { ChannelMessage, ChannelRef, ChannelRun } from '@pitter/protocol'
 import { useI18n, serverText } from '../i18n/index.js'
 import { Avatar } from './AgentsPanel.js'
@@ -37,12 +38,49 @@ export const labelFor = (spaces: Space[], ref: ChannelRef) =>
   spaces.find((x) => workspaceKey(x) === workspaceKey(ref))?.label ??
   // 목록에 없는 워크트리는 긴 id 대신 폴더 이름만 보인다.
   (ref.worktreeId.split(/[\\/]/).findLast(Boolean) || ref.worktreeId)
-function runDetails(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
-  const { p, members, spaces, t, bindings, targets, setTargets, target, chooseFlow } = model
-  const s = bindings.find((b) => b.sessionId === x.sessionId)
+// Preview only a location shared by all file choices. The server resolves it again on approval.
+function automaticLabel(model: RoomViewModel, msg: ChannelMessage, run: ChannelRun) {
+  const { spaces, data, p, dm } = model
+  if (dm) return run.ref && labelFor(spaces, run.ref)
+  const visible = (ref?: ChannelRef | null) => ref && spaces.find((s) => workspaceKey(s) === workspaceKey(ref))
+  const current = visible(run.ref)
+  if (current) return current.label
+  const thread = new Set(
+    data.messages.filter((m) => m.roomId === msg.roomId && m.threadId === msg.threadId).map((m) => m.id),
+  )
+  const previous = data.runs.findLast(
+    (r) => r !== run && r.memberId === run.memberId && thread.has(r.messageId) && r.ref,
+  )
+  const prior = visible(previous?.ref)
+  if (prior) return prior.label
+  const defaults = run.choices
+    ?.filter((c) => c.work)
+    .map((c) => {
+      const flow = p.workflows.find((w) => w.id === c.id && w.updatedAt === c.updatedAt)
+      if (!flow) return
+      const teams = p.teams.filter((t) =>
+        flow.scope === 'team' ? t.id === flow.ownerId : t.memberIds.includes(run.memberId) && t.defaultSpace,
+      )
+      return teams.length === 1 ? visible(teams[0]?.defaultSpace) : undefined
+    })
+  return defaults?.every((space) => space === defaults[0]) ? defaults[0]?.label : undefined
+}
+
+function choiceLocation(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
+  const { spaces, targets, target } = model
+  const workChoice = !x.recheck && x.choices?.some((w) => w.work)
+  const hint = workChoice && automaticLabel(model, msg, x)
   const selectedTree = x.recheck
     ? spaces.find((o) => workspaceKey(o) === workspaceKey(x.ref ?? undefined))
     : target(x.id)
+  const lost = !model.dm && workChoice && !!targets[x.id] && targets[x.id] !== 'new' && !selectedTree
+  return { workChoice, hint, selectedTree, lost }
+}
+
+function runDetails(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
+  const { p, members, spaces, t, bindings, targets, setTargets, chooseFlow } = model
+  const s = bindings.find((b) => b.sessionId === x.sessionId)
+  const { workChoice, hint, selectedTree, lost } = choiceLocation(model, msg, x)
   return (
     <div className="room-run" key={x.id} data-state={x.state}>
       {x.flow ? (
@@ -67,14 +105,19 @@ function runDetails(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
       {x.choices && (
         <div className="room-choices">
           {x.recheck && <span>{selectedTree?.label ?? t('wf.reconnectTree')}</span>}
-          {!x.recheck && x.choices.some((w) => w.work) && (
+          {workChoice && (
             <label>
               {t('wf.location')}{' '}
               <select value={targets[x.id] ?? ''} onChange={(e) => setTargets({ ...targets, [x.id]: e.target.value })}>
                 <option value="">
                   {t('wf.automatic')}
-                  {x.ref ? ' · ' + labelFor(spaces, x.ref) : ''}
+                  {hint ? ' · ' + hint : ''}
                 </option>
+                {lost && (
+                  <option value={targets[x.id]} disabled>
+                    {t('wf.reconnectTree')}
+                  </option>
+                )}
                 <option value="new">{t('wf.newTree')}</option>
                 <optgroup label={t('wf.otherTree')}>
                   {spaces.map((s) => (
@@ -89,7 +132,7 @@ function runDetails(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
           {x.choices.map((w) => (
             <button
               key={w.id}
-              disabled={!!x.recheck && !selectedTree}
+              disabled={(!!x.recheck && !selectedTree) || (w.work && lost)}
               onClick={() =>
                 void chooseFlow(x.id, w.id, w.work ? selectedTree : undefined, !!w.work && targets[x.id] === 'new')
               }
@@ -153,7 +196,7 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
   const session = messageSession(data, msg)
   const runs = jobs.get(msg.id) ?? []
   return (
-    <article key={msg.id} className="room-line">
+    <article id={messageAnchor(msg)} key={msg.id} className="room-line">
       {author ? (
         <button className="room-face" onClick={() => r.edit({ person: author.id })} aria-label={author.name}>
           <Avatar m={author} size={36} font={16} />
@@ -185,6 +228,7 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
             <Workers run={run} spaces={spaces} open={p.openSession} />
           </div>
         )}
+        <MessageTickets actions={p.ticketActions} msg={msg} data={data} />
         {runs.map((x) => runDetails(model, msg, x))}
       </div>
     </article>

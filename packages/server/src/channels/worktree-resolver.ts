@@ -16,7 +16,7 @@ export type Inventory = {
   create: OrcaDeps['createWorktree']
 }
 
-export function preferred(o: { teams: () => Team[] }, data: ChannelSnapshot, r: ChannelRun, w?: Workflow) {
+export function preferences(o: { teams: () => Team[] }, data: ChannelSnapshot, r: ChannelRun, w?: Workflow) {
   const msg = data.messages.find((m) => m.id === r.messageId)
   const thread = new Set(
     data.messages.filter((m) => m.roomId === msg?.roomId && m.threadId === msg?.threadId).map((m) => m.id),
@@ -25,11 +25,44 @@ export function preferred(o: { teams: () => Team[] }, data: ChannelSnapshot, r: 
   const teams = o
     .teams()
     .filter((t) => (w?.scope === 'team' ? t.id === w.ownerId : t.memberIds.includes(r.memberId) && t.defaultSpace))
-  return r.ref ?? previous?.ref ?? (teams.length === 1 ? teams[0]?.defaultSpace : undefined) ?? undefined
+  return [r.ref, previous?.ref, teams.length === 1 ? teams[0]?.defaultSpace : undefined].filter(
+    (ref): ref is ChannelRef => !!ref,
+  )
 }
 
 const missing = () => new ChannelError('Choose a worktree to run in.')
+// A missing default can only be skipped when the host returned a complete inventory.
+async function existingDefault(hosts: Inventory['hosts'], defaults: ChannelRef[]) {
+  const lists = new Map<string, Awaited<ReturnType<typeof hosts.worktrees>>>()
+  for (const ref of defaults) {
+    const list =
+      lists.get(ref.hostId) ??
+      (await hosts.worktrees(ref.hostId).catch(() => {
+        throw missing()
+      }))
+    lists.set(ref.hostId, list)
+    const tree = list.worktrees.find((x) => x.id === ref.worktreeId)
+    if (tree && list.repos.some((repo) => repo.id === tree.repoId && !repo.hidden)) return ref
+    if (list.truncated) throw missing()
+  }
+  throw missing()
+}
+
 export async function resolveWorktree(
+  inventory: Inventory,
+  run: ChannelRun,
+  selection: ChannelRef | ChannelRef[] | undefined,
+  fresh: boolean,
+  save: () => void,
+): Promise<ChannelRef> {
+  // Explicit choices are binding. Only implicit defaults may fall through a confirmed removal.
+  if (Array.isArray(selection) && selection.length && !fresh && !run.creation)
+    return existingDefault(inventory.hosts, selection)
+  const source = Array.isArray(selection) ? selection[0] : selection
+  return resolveSource(inventory, run, source, fresh, save)
+}
+
+async function resolveSource(
   inventory: Inventory,
   run: ChannelRun,
   source: ChannelRef | undefined,

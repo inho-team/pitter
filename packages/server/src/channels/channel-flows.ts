@@ -1,4 +1,4 @@
-import { preferred, resolveWorktree } from './worktree-resolver.js'
+import { preferences, resolveWorktree } from './worktree-resolver.js'
 import { WorktreeLease } from '../storage/team-worktrees.js'
 import { written } from './bot-turn.js'
 import * as z from 'zod'
@@ -119,13 +119,27 @@ export class ChannelFlows {
     update: (id: string, waiting: boolean) => void,
   ) {
     const signal = AbortSignal.any([cancel, this.signal])
-    const lease = new WorktreeLease(this.o.store, ref, signal)
+    signal.throwIfAborted()
+    const lease = new WorktreeLease(this.o.store, ref)
+    let sessionId: string | undefined
+    let detached = false
+    // A stop request does not confirm that the agent stopped writing.
+    const cancelWork = () => {
+      if (!sessionId || this.signal.aborted || !this.o.detached) return lease.release()
+      detached = true
+      this.o.detached(lease, { ...ref, sessionId })
+    }
+    signal.addEventListener('abort', cancelWork, { once: true })
     try {
       if (!lease.held) await lease.ready
       signal.throwIfAborted()
-      return await this.runWork(m, ref, text, signal, update)
+      return await this.runWork(m, ref, text, signal, (id, waiting) => {
+        sessionId = id
+        update(id, waiting)
+      })
     } finally {
-      lease.release()
+      signal.removeEventListener('abort', cancelWork)
+      if (!detached) lease.release()
     }
   }
   private async runWork(
@@ -217,6 +231,17 @@ export class ChannelFlows {
       this.choosing.delete(input.runId)
     }
   }
+  private async workspace(
+    r: ChannelRun,
+    w: Workflow,
+    msg: ChannelMessage,
+    input: Extract<ChannelAction, { kind: 'choose' }>,
+  ) {
+    const defaults = preferences(this.o, this.data, r, w)
+    if (!this.o.inventory) return input.workspace ?? defaults[0]
+    const source = input.workspace ?? (msg.roomId.startsWith('dm:') ? defaults[0] : defaults)
+    return resolveWorktree(this.o.inventory, r, source, !!input.fresh, this.save)
+  }
   private async confirm(input: Extract<ChannelAction, { kind: 'choose' }>) {
     const r = this.data.runs.find((x) => x.id === input.runId)
     if (!r?.choices || r.state !== 'waiting') throw new ChannelError('This request was already handled.')
@@ -230,9 +255,7 @@ export class ChannelFlows {
         throw new ChannelError('A re-review can only run in the original worktree.')
       let workspace = input.workspace
       if (selected.work) {
-        workspace ??= preferred(this.o, this.data, r, w)
-        if (this.o.inventory)
-          workspace = await resolveWorktree(this.o.inventory, r, workspace, !!input.fresh, this.save)
+        workspace = await this.workspace(r, w, msg, input)
         if (
           this.signal.aborted ||
           !this.options(r.memberId).some((x) => x.id === w.id && x.updatedAt === selected.updatedAt)

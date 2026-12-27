@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { WorktreeLease } from '../../storage/team-worktrees.js'
 import {
   REWORK_LIMIT,
@@ -152,6 +153,10 @@ export abstract class AgentSteps extends RunState {
       saw: false,
       waiting: false,
       deadline: Number.POSITIVE_INFINITY,
+    }
+    if (n.kind === 'action.pr' && l.run.ticketId) {
+      a.prMarker = '[PR request ' + randomUUID() + ']'
+      text += '\n' + a.prMarker
     }
     const send = () => {
       delete a.queued

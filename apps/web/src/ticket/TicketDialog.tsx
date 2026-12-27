@@ -18,6 +18,8 @@ import { DialogFrame } from '../team/DialogFrame.js'
 import { TextArea, TextInput } from '../theme/field.js'
 import { Select, Suggest } from '../theme/pick.js'
 import { KNOWN_TAGS } from './tags.js'
+import { TicketChanges } from './TicketChanges.js'
+import { TicketRuns } from './TicketRuns.js'
 import { TicketSpaces } from './TicketSpaces.js'
 
 export type TicketDraft = {
@@ -31,6 +33,8 @@ export type TicketDraft = {
 
 type Props = {
   store?: PitterStore
+  seed?: import('./room-tickets.js').Seed | undefined
+  onMessage?: (link: string) => void
   ticket?: Ticket
   /** 새 티켓의 처음 상태(칸반 열의 + Add card). */
   status?: TicketStatus
@@ -56,16 +60,27 @@ export const draftOf = (k: Ticket | undefined, status: TicketStatus = 'todo'): T
   link: k?.link ?? '',
 })
 
-/** 창을 연 뒤 다른 곳에서 바뀐 티켓에, 여기서 고친 항목만 얹는다. 고친 것이 없으면 undefined. */
-export function editsOver(now: TicketDraft, opened: TicketDraft, edited: TicketDraft): TicketDraft | undefined {
-  const keys = (Object.keys(opened) as (keyof TicketDraft)[]).filter((k) => edited[k] !== opened[k])
-  return keys.length ? { ...now, ...Object.fromEntries(keys.map((k) => [k, edited[k]])) } : undefined
+/** Keep only the fields the user touched. Other fields follow live workflow updates. */
+export function useTicketDraft(ticket: Ticket | undefined, status?: TicketStatus, seed?: Props['seed']) {
+  const [initial] = useState(() => draftOf(ticket, status))
+  const [fields, setFields] = useState<Partial<TicketDraft>>(() =>
+    seed
+      ? { title: seed.title ?? initial.title, body: seed.body ?? initial.body, link: seed.link ?? initial.link }
+      : {},
+  )
+  const current = ticket ? draftOf(ticket) : initial
+  const d = { ...current, ...fields }
+  const clean = { ...d, title: d.title.trim(), tag: d.tag.trim(), link: d.link.trim() }
+  const changed = (Object.keys(fields) as (keyof TicketDraft)[]).some((key) => clean[key] !== current[key])
+  const update = (patch: Partial<TicketDraft>) => setFields((prev) => ({ ...prev, ...patch }))
+  return { d, clean, update, changed }
 }
-
 /** 티켓 대화상자(시안에 없어 만든 것): 제목·설명·태그·담당·상태·링크, Start with 팀원, 두 번 눌러 삭제. */
 export function TicketDialog({
   store,
   ticket,
+  seed,
+  onMessage,
   status,
   members,
   onSave,
@@ -77,26 +92,25 @@ export function TicketDialog({
   onSpace,
 }: Props) {
   const { t } = useI18n()
-  const [opened] = useState(() => draftOf(ticket, status))
-  const [d, setD] = useState<TicketDraft>(opened)
+  const { d, clean, update, changed } = useTicketDraft(ticket, status, seed)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const creating = !ticket && !gone
   const assignee = members.find((m) => m.id === d.assigneeId)
-  const clean = { ...d, title: d.title.trim(), tag: d.tag.trim(), link: d.link.trim() }
+  const cannotSave = busy || !clean.title || gone
   const run = (p: () => Promise<void>, after: () => void) => {
     setBusy(true)
     p().then(after, () => setBusy(false))
   }
-  /** 고친 글이 있으면 저장한 뒤 공간을 연다. 저장할 수 없으면 그대로 둔다. */
-  const openSpace = (id: string) => {
+  /** 고친 글이 있으면 저장한 뒤 이동한다. 저장할 수 없으면 그대로 둔다. */
+  const afterSave = (navigate: () => void) => {
+    if (cannotSave) return
     const go = () => {
-      onSpace?.(id)
+      navigate()
       onClose()
     }
-    const next = editsOver(draftOf(ticket), opened, clean)
-    if (!next) return go()
-    if (!busy && clean.title && !gone) run(() => onSave(next), go)
+    if (!changed) return go()
+    run(() => onSave(clean), go)
   }
   return (
     <DialogFrame
@@ -124,7 +138,7 @@ export function TicketDialog({
           <span style={{ flex: 1 }} />
           {ticket && assignee && (
             <button
-              disabled={busy || !clean.title || gone}
+              disabled={cannotSave}
               onClick={() =>
                 run(
                   () => onSave(clean),
@@ -142,11 +156,7 @@ export function TicketDialog({
           <button onClick={onClose} className="ui-btn">
             {t('member.cancel')}
           </button>
-          <button
-            disabled={busy || !clean.title || gone}
-            onClick={() => run(() => onSave(clean), onClose)}
-            className="ui-btn primary"
-          >
+          <button disabled={cannotSave} onClick={() => run(() => onSave(clean), onClose)} className="ui-btn primary">
             {ticket || gone ? t('member.save') : t('ticket.create')}
           </button>
         </>
@@ -160,16 +170,10 @@ export function TicketDialog({
           label={t('ticket.title')}
           maxLength={200}
           value={d.title}
-          onChange={(title) => setD({ ...d, title })}
+          onChange={(title) => update({ title })}
         />
         {creating && (
-          <PromptStarter
-            store={store}
-            text={d.body}
-            busy={busy}
-            max={8000}
-            onChange={(body) => setD((now) => ({ ...now, body }))}
-          />
+          <PromptStarter store={store} text={d.body} busy={busy} max={8000} onChange={(body) => update({ body })} />
         )}
         <TextArea
           placeholder={creating ? t('starter.placeholder') : undefined}
@@ -177,19 +181,19 @@ export function TicketDialog({
           maxLength={8000}
           rows={6}
           value={d.body}
-          onChange={(body) => setD({ ...d, body })}
+          onChange={(body) => update({ body })}
         />
         <div className="ui-pair">
           <Select<TicketStatus>
             label={t('ticket.statusLabel')}
             value={d.status}
-            onChange={(status) => setD({ ...d, status })}
+            onChange={(status) => update({ status })}
             options={TICKET_STATUSES.map((s) => ({ value: s, label: t(`ticket.status.${s}`) }))}
           />
           <Select
             label={t('ticket.assignee')}
             value={d.assigneeId ?? ''}
-            onChange={(id) => setD({ ...d, assigneeId: id || null })}
+            onChange={(id) => update({ assigneeId: id || null })}
             options={[
               { value: '', label: t('ticket.unassigned') },
               ...members.map((m) => ({
@@ -205,18 +209,26 @@ export function TicketDialog({
             maxLength={24}
             value={d.tag}
             options={KNOWN_TAGS}
-            onChange={(tag) => setD({ ...d, tag })}
+            onChange={(tag) => update({ tag })}
           />
           <TextInput
             label={t('ticket.link')}
             maxLength={200}
             placeholder="PR #52"
             value={d.link}
-            onChange={(link) => setD({ ...d, link })}
+            onChange={(link) => update({ link })}
           />
         </div>
-        <TicketComments store={store} ticket={ticket} />
-        {ticket && <TicketSpaces ticket={ticket} spaces={spaces ?? []} onOpen={openSpace} />}
+        {ticket && store && (
+          <>
+            <TicketChanges store={store} ticket={ticket} afterSave={afterSave} />
+            <TicketRuns store={store} ticketId={ticket.id} afterSave={afterSave} />
+          </>
+        )}
+        <TicketComments store={store} ticket={ticket} onMessage={onMessage} />
+        {ticket && (
+          <TicketSpaces ticket={ticket} spaces={spaces ?? []} onOpen={(id) => afterSave(() => onSpace?.(id))} />
+        )}
       </div>
     </DialogFrame>
   )

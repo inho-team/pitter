@@ -12,6 +12,7 @@ import type { Rooms } from './rooms.js'
 
 export type Space = ChannelRef & { label: string }
 export type Props = {
+  ticketActions?: import('../ticket/room-tickets.js').MessageActions
   workflows: Workflow[]
   requestEdit?: (id: string, text: string) => void
   openProcess: (id: string, runId?: string) => void

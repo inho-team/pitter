@@ -61,7 +61,7 @@ function useTicketEditor(id: string) {
 
 /** One ticket. Change its status and assigned Bot, edit it, delete it, or hand it to a Bot. If id is new, it creates one. */
 export default function TicketScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, roomId } = useLocalSearchParams<{ id: string; roomId?: string }>()
   const { lists, view, api, form, setForm, busy, problem, off, run, patch } = useTicketEditor(id)
   const [removing, setRemoving] = useState(false)
   const alert = !!problem && (
@@ -75,7 +75,7 @@ export default function TicketScreen() {
     const change = view ? patchOf(view.ticket, form) : undefined
     const save = () => {
       if (bad || !api) return
-      if (!view) return void run(() => api.create(inputOf(form)), router.back)
+      if (!view) return void run(() => api.create({ ...inputOf(form), ...roomOrigin(roomId) }), router.back)
       if (!change) return setForm(undefined)
       void run(
         () => api.patch(view.ticket.id, change),
@@ -258,7 +258,6 @@ function TicketBody({
 function Comments({ ticket }: { ticket: Ticket }) {
   return (
     <>
-      {' '}
       {!!ticket.comments?.length && (
         <Text kind="row-title" accessibilityRole="header">
           {t('ticket.comments')}
@@ -272,4 +271,8 @@ function Comments({ ticket }: { ticket: Ticket }) {
       ))}
     </>
   )
+}
+
+function roomOrigin(roomId?: string) {
+  return roomId ? { roomId, source: 'channel' as const } : {}
 }
