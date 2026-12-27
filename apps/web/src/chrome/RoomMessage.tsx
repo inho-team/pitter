@@ -1,4 +1,5 @@
 import { channelStatus } from '../workflow/request-runs.js'
+import { ArchiveLink } from '../worktree/ArchiveReview.js'
 import { RoomText } from './RoomText.js'
 import { isPending, messagePlace, messageSession } from '@pitter/protocol'
 import { MessageTickets, messageAnchor } from '../ticket/room-tickets.js'
@@ -231,6 +232,7 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
             <Workers run={run} spaces={spaces} open={p.openSession} />
           </div>
         )}
+        {msg.id === msg.threadId && <ArchiveLink thread={msg} />}
         <MessageTickets actions={p.ticketActions} msg={msg} data={data} />
         {runs.map((x) => runDetails(model, msg, x))}
       </div>

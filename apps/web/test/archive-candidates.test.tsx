@@ -1,4 +1,5 @@
-﻿import { emptyChannels, type ChannelRun, type Ticket } from '@pitter/protocol'
+import { ArchiveLink, ArchiveReview } from '../src/worktree/ArchiveReview.js'
+import { emptyChannels, type ChannelRun, type Ticket } from '@pitter/protocol'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
@@ -65,7 +66,7 @@ test('deduplicates completed workers and replies, and holds back the whole threa
   const reply = { ...run, id: 'r2', messageId: 'm2', ref: null, workers: [worker] }
   const data = { ...channels, messages: [message, { ...message, id: 'm2' }], runs: [run, reply] }
   expect([...archiveCandidates(hosts, snapshot, data).values()]).toEqual([
-    { location: 'MacBook / Project / Topic', tickets: ['PIT-7'], threads: 1 },
+    { location: 'MacBook / Project / Topic', tickets: ['PIT-7'], threads: [JSON.stringify(['room', 'thread'])] },
   ])
   expect(
     archiveCandidates(hosts, snapshot, { ...data, runs: [run, { ...reply, state: 'running', workers: [] }] }).size,
@@ -140,4 +141,28 @@ test('a completed thread prompts immediately and Later does not hide a subsequen
   await screen.findByRole('status')
   expect(screen.getByRole('button', { name: '병합된 작업 정리' }).textContent).toBe('1')
   expect(fake.worktrees.removals).toEqual([])
+})
+
+test('review links match only the owning room, thread and ticket and respect the ticket save guard', () => {
+  const review = vi.fn()
+  const afterSave = vi.fn<(go: () => void) => void>()
+  const archive = archiveCandidates(hosts, snapshot, channels)
+  render(
+    <I18nProvider lang="en">
+      <ArchiveReview value={{ archive, review }}>
+        <ArchiveLink thread={message} />
+        <ArchiveLink thread={{ ...message, roomId: 'other' }} />
+        <ArchiveLink thread={{ ...message, threadId: 'another' }} />
+        <ArchiveLink ticket={done} afterSave={afterSave} />
+        <ArchiveLink ticket={{ ...done, number: 8 }} afterSave={afterSave} />
+      </ArchiveReview>
+    </I18nProvider>,
+  )
+  const buttons = screen.getAllByRole('button', { name: /Archive candidate/ })
+  expect(buttons).toHaveLength(2)
+  fireEvent.click(buttons[0]!)
+  expect(review).toHaveBeenCalledTimes(1)
+  fireEvent.click(buttons[1]!)
+  expect(afterSave).toHaveBeenCalledWith(review)
+  expect(review).toHaveBeenCalledTimes(1)
 })

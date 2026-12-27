@@ -1,3 +1,4 @@
+import { ArchiveLink } from '../worktree/ArchiveReview.js'
 import { PromptStarter } from '../agent/PromptStarter.js'
 import type { PitterStore } from '../api/store.js'
 import { TicketComments } from '../ticket/TicketComments.js'
@@ -247,6 +248,7 @@ export function TicketDialog({
         </div>
         {ticket && store && (
           <>
+            <ArchiveLink ticket={ticket} afterSave={afterSave} />
             <TicketChanges store={store} ticket={ticket} afterSave={afterSave} />
             <TicketRuns store={store} ticketId={ticket.id} afterSave={afterSave} />
           </>

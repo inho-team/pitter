@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { WorkspaceMode } from './settings/WorkspaceMode.js'
 import { isDaemonTerminal } from './api/terminal-id.js'
 import { appHeight } from './theme/keyboard-inset.js'
@@ -34,12 +35,13 @@ export function App(props: AppProps) {
   const model = useAppModel(props)
   return (
     <RequestChannels.Provider value={model.rooms.data}>
-      <AppBody model={model} />
+      <TidyTool store={model.store} hosts={model.hosts} channels={model.rooms.data}>
+        {(tool, notice) => <Layout model={model} tool={tool} notice={notice} />}
+      </TidyTool>
     </RequestChannels.Provider>
   )
 }
-
-function AppBody({ model }: { model: AppModel }) {
+function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; notice: ReactNode }) {
   const {
     store,
     who,
@@ -115,6 +117,7 @@ function AppBody({ model }: { model: AppModel }) {
         unsaved={model.unsavedTabs.length}
         notify={store.notify}
       />
+      {notice}
       <StatusBar
         floating={who?.kind !== 'device' && floating.status}
         tools={
@@ -132,7 +135,7 @@ function AppBody({ model }: { model: AppModel }) {
                 return owner && at && `${owner.name} / ${at.displayName}`
               }}
             />
-            <TidyTool store={store} hosts={hosts} channels={model.rooms.data} />
+            {tool}
           </>
         }
         remoteConnected={remoteConnected}
