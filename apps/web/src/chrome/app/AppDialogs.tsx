@@ -1,3 +1,4 @@
+import { messageAnchor } from '../../ticket/room-tickets.js'
 import { RoomDialog } from '../RoomView.js'
 import { ASSISTANT_ID } from '@pitter/protocol'
 import { AssistantDialog } from '../../team/AssistantDialog.js'
@@ -71,6 +72,16 @@ export function AppDialogs({ model }: { model: AppModel }) {
         <TicketDialog
           store={store}
           key={ticketAt.id ?? 'new'}
+          seed={ticketAt.seed}
+          onMessage={(link) => {
+            const msg = rooms.data.messages.find((m) => '#' + messageAnchor(m) === link)
+            if (!msg) return store.notify(new Error(model.t('ticket.sourceGone')))
+            setTicketAt(undefined)
+            model.openRoom(msg.roomId)
+            const tab = store.get().tabs.find((x) => x.kind === 'room' && x.roomId === msg.roomId)
+            if (tab && msg.threadId !== msg.id) store.showThread(tab.id, msg.threadId)
+            requestAnimationFrame(() => document.getElementById(link.slice(1))?.scrollIntoView({ block: 'center' }))
+          }}
           {...(ticketAt.id && tickets.find((k) => k.id === ticketAt.id)
             ? { ticket: tickets.find((k) => k.id === ticketAt.id)! }
             : {})}
@@ -82,7 +93,9 @@ export function AppDialogs({ model }: { model: AppModel }) {
             closeDrawer()
             store.openSpace(id)
           }}
-          onSave={(d) => (ticketAt.id ? store.patchTicket(ticketAt.id, d) : store.createTicket(d))}
+          onSave={(d) =>
+            ticketAt.id ? store.patchTicket(ticketAt.id, d) : store.createTicket({ ...ticketAt.seed, ...d })
+          }
           onDelete={() => (ticketAt.id ? store.deleteTicket(ticketAt.id) : Promise.resolve())}
           onStart={() => ticketAt.id && startTicket(ticketAt.id)}
           onClose={() => setTicketAt(undefined)}

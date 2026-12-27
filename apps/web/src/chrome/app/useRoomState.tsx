@@ -1,3 +1,4 @@
+import { messageIndex, useTicketScope, context } from '../../ticket/room-tickets.js'
 import { roomAt } from '../rooms.js'
 import type { RoomReader } from '../RoomText.js'
 import { ChatFiles } from '../../agent/ChatFiles.js'
@@ -84,7 +85,11 @@ export function useRoomState(model: HeaderModel) {
     }),
     [store],
   )
+  const ticketScope = useTicketScope(activeRoom?.roomId, model.tickets)
+  const newRoomTicket = () => model.setTicketAt({ seed: context(activeRoom?.roomId, rooms.data) })
+  const index = useMemo(() => messageIndex(model.tickets), [model.tickets])
   const roomProps = {
+    ticketActions: { index, store, tickets: model.tickets, open: model.setTicketAt },
     reader: roomReader,
     requestEdit: (id: string, text: string) => {
       setEditRequest({ id, text })
@@ -134,6 +139,8 @@ export function useRoomState(model: HeaderModel) {
     roomMenu,
     editRequest,
     setEditRequest,
+    ticketScope,
+    newRoomTicket,
     roomProps,
     openChannels,
     remoteConnected,

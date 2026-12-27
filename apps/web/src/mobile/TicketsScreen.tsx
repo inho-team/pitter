@@ -1,7 +1,8 @@
+import { useTicketScope } from '../ticket/room-tickets.js'
 import { TaskBoard } from '../ticket/TaskBoard.js'
 import { Schedule } from '../schedule/Schedule.js'
 import { sortTickets, ticketKey, type Ticket, type TicketStatus } from '@pitter/protocol'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { GearIcon, CalendarIcon, KanbanIcon } from '../theme/icons.js'
@@ -24,7 +25,14 @@ type Filter = 'all' | 'mine' | 'unassigned'
 /** 모바일 Tickets 탭 화면(시안 5.5절): 필터 칩 → 상태 묶음 → 카드. 머리의 칸반 버튼은 Q4 결정. */
 export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
   const { t } = useI18n()
-  const tickets = usePitter(store, (s) => s.tickets)
+  const active = usePitter(store, (s) => s.tabs.find((x) => x.id === s.activeTabId))
+  const [room, setRoom] = useState<string>()
+  const current = room ?? (active?.kind === 'room' ? active.roomId : '')
+  const scope = useTicketScope(
+    current || undefined,
+    usePitter(store, (s) => s.tickets),
+  )
+  const tickets = scope.tickets
   const members = usePitter(store, (s) => s.members)
   const agents = usePitter(store, (s) => s.agents)
   const [filter, setFilter] = useState<Filter>('all')
@@ -75,9 +83,15 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
           {chip('mine', t('mobile.filterMine'))}
           {chip('unassigned', t('mobile.filterUnassigned'))}
         </div>
+        <RoomFilter store={store} members={members} value={current} setRoom={setRoom} />
         <TaskBoard store={store} tickets={tickets} onOpen={(id) => setSheet({ id })} />
         {shown.length === 0 && (
-          <p style={{ padding: '14px 8px', fontSize: 13, color: 'var(--muted)' }}>{t('ticket.empty')}</p>
+          <p style={{ padding: '14px 8px', fontSize: 13, color: 'var(--muted)' }}>
+            {t('ticket.empty')}{' '}
+            <button className="ui-btn" onClick={() => setSheet({})}>
+              {t('ticket.create')}
+            </button>
+          </p>
         )}
         {LIST_ORDER.map((status) => {
           const list = sortTickets(shown.filter((k) => k.status === status))
@@ -110,6 +124,7 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
         <TicketSheetAt
           store={store}
           at={sheet}
+          roomId={scope.roomId}
           onClose={() => setSheet(undefined)}
           onLeave={() => {
             setBoard(false)
@@ -159,5 +174,63 @@ function TicketCard({ k, onOpen, store }: { k: Ticket; onOpen(): void; store: Pi
         </span>
       </span>
     </button>
+  )
+}
+
+function RoomFilter({
+  store,
+  members,
+  value,
+  setRoom,
+}: {
+  store: PitterStore
+  members: import('@pitter/protocol').Member[]
+  value: string
+  setRoom: (s: string) => void
+}) {
+  const { t } = useI18n()
+  const [rooms, setRooms] = useState<import('@pitter/protocol').Room[]>([])
+  useEffect(() => {
+    let current = true
+    void store.client.channels.list(-1).then(
+      (data) => {
+        if (data && current) setRooms(data.rooms)
+      },
+      (e) => {
+        if (current) store.notify(e)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [store])
+  return (
+    <select
+      aria-label={t('ticket.thisRoom')}
+      value={value}
+      onChange={(e) => setRoom(e.target.value)}
+      style={{
+        width: '100%',
+        height: 44,
+        fontSize: 16,
+        color: 'var(--text)',
+        background: 'var(--bg)',
+        border: '1px solid var(--line2)',
+        borderRadius: 10,
+        padding: '0 10px',
+      }}
+    >
+      <option value="">{t('ticket.allRooms')}</option>
+      {rooms.map((r) => (
+        <option key={r.id} value={r.id}>
+          #{r.name}
+        </option>
+      ))}
+      {members.map((m) => (
+        <option key={m.id} value={'dm:' + m.id}>
+          @{m.name}
+        </option>
+      ))}
+    </select>
   )
 }

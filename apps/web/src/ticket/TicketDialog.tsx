@@ -31,6 +31,8 @@ export type TicketDraft = {
 
 type Props = {
   store?: PitterStore
+  seed?: import('./room-tickets.js').Seed | undefined
+  onMessage?: (link: string) => void
   ticket?: Ticket
   /** 새 티켓의 처음 상태(칸반 열의 + Add card). */
   status?: TicketStatus
@@ -66,6 +68,8 @@ export function editsOver(now: TicketDraft, opened: TicketDraft, edited: TicketD
 export function TicketDialog({
   store,
   ticket,
+  seed,
+  onMessage,
   status,
   members,
   onSave,
@@ -78,7 +82,12 @@ export function TicketDialog({
 }: Props) {
   const { t } = useI18n()
   const [opened] = useState(() => draftOf(ticket, status))
-  const [d, setD] = useState<TicketDraft>(opened)
+  const [d, setD] = useState<TicketDraft>(() => ({
+    ...opened,
+    title: seed?.title ?? opened.title,
+    body: seed?.body ?? opened.body,
+    link: seed?.link ?? opened.link,
+  }))
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const creating = !ticket && !gone
@@ -214,7 +223,7 @@ export function TicketDialog({
             onChange={(link) => setD({ ...d, link })}
           />
         </div>
-        <TicketComments store={store} ticket={ticket} />
+        <TicketComments store={store} ticket={ticket} onMessage={onMessage} />
         {ticket && <TicketSpaces ticket={ticket} spaces={spaces ?? []} onOpen={openSpace} />}
       </div>
     </DialogFrame>
