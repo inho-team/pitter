@@ -1,3 +1,5 @@
+import { attachPullRequest, reportedPullRequest } from '../ticket-pr.js'
+import type { Active, Live } from './types.js'
 import { DagScheduler } from '../dag.js'
 import { ended } from './state.js'
 import {
@@ -135,7 +137,7 @@ export class WorkflowEngine extends WorkflowSteps {
     for (const l of Array.from(this.lives.values())) {
       let changed = false
       for (const [id, a] of Array.from(l.active)) {
-        if (a.kind !== 'agent' || !a.sessionId || !a.hostId) continue
+        if (a.kind !== 'agent' || a.reading || !a.sessionId || !a.hostId) continue
         const st = this.o.agents.status(a.hostId, a.sessionId)
         if (st === 'working') {
           if (!a.saw || a.waiting) changed = true
@@ -149,7 +151,8 @@ export class WorkflowEngine extends WorkflowSteps {
           l.run.steps[id] = 'waiting'
         } else if (a.saw && st === 'idle') {
           // Briefly missing from the list (undefined) or unknown is not an end. A vanished session is closed by the time limit.
-          this.complete(l, id)
+          if (a.prMarker && l.run.ticketId) void this.readPr(l, id, a, l.run.ticketId)
+          else this.complete(l, id)
           changed = true
         }
         if (l.done) break
@@ -157,6 +160,23 @@ export class WorkflowEngine extends WorkflowSteps {
       if (changed) this.save(l)
     }
     // If a step finished, send the steps that were waiting for that member.
+    this.pump()
+  }
+
+  private async readPr(l: Live, id: string, a: Extract<Active, { kind: 'agent' }>, ticketId: string) {
+    a.reading = true
+    try {
+      const entries = await this.o.agents.read?.(a.hostId!, a.sessionId!)
+      if (entries && !l.done && l.active.get(id) === a) {
+        const link = reportedPullRequest(entries, a.prMarker!)
+        if (link) attachPullRequest(this.o, ticketId, l.run.id, link)
+      }
+    } catch {
+      this.o.log('Could not read the pull request result for ' + l.run.id)
+    }
+    if (l.done || l.active.get(id) !== a) return
+    this.complete(l, id)
+    this.save(l)
     this.pump()
   }
 
