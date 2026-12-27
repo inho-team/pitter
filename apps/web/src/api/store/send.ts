@@ -6,6 +6,7 @@ import { paneKey } from '../../terminal/pane-layout.js'
 import { newId } from './helpers.js'
 import type { StoreContext } from './context.js'
 
+type PromptTarget = string | { hostId: string; sessionId: string }
 export function sendActions(ctx: StoreContext) {
   return {
     sendAgent: (
@@ -128,8 +129,8 @@ export function sendActions(ctx: StoreContext) {
         ctx.pendingAgent.delete(reqId)
       }
     },
-    approve: async (tabId: string, itemId: string, revision: number, optionId: string): Promise<boolean> => {
-      const tab = ctx.agentTab(tabId)
+    approve: async (target: PromptTarget, itemId: string, revision: number, optionId: string): Promise<boolean> => {
+      const tab = typeof target === 'string' ? ctx.agentTab(target) : target
       if (!tab?.sessionId || ctx.state.disconnected) return false
       const reqId = newId('req')
       const done = ctx.request(reqId)
@@ -158,8 +159,13 @@ export function sendActions(ctx: StoreContext) {
         ctx.pendingAgent.delete(reqId)
       }
     },
-    answer: async (tabId: string, itemId: string, revision: number, answers: AgentAnswer[]): Promise<AnswerOutcome> => {
-      const tab = ctx.agentTab(tabId)
+    answer: async (
+      target: PromptTarget,
+      itemId: string,
+      revision: number,
+      answers: AgentAnswer[],
+    ): Promise<AnswerOutcome> => {
+      const tab = typeof target === 'string' ? ctx.agentTab(target) : target
       if (!tab?.sessionId || ctx.state.disconnected) return 'failed'
       const reqId = newId('req')
       const done = ctx.request(reqId)

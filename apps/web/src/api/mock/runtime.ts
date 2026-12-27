@@ -42,6 +42,7 @@ export function createRuntime(
   )
   let tickets: ReturnType<typeof mockTickets> = mockTickets().map((t) => ({ ...t, roomId: channels.rooms[0]?.id }))
   let ticketNo = 47
+  seedThreadPrompt(channels, teams)
   let notes: ReviewNote[] = []
   const noteSnap = (next: ReviewNote[]) => {
     notes = next
@@ -205,5 +206,29 @@ export function createRuntime(
     admin,
     connections,
     files,
+  }
+}
+
+function seedThreadPrompt(channels: ReturnType<typeof emptyChannels>, teams: ReturnType<typeof mockTeams>) {
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('threadPrompt')) {
+    applyChannelAction(
+      channels,
+      { kind: 'post', id: crypto.randomUUID(), roomId: channels.rooms[0]!.id, text: 'Check the report' },
+      teams.members,
+    )
+    const run = channels.runs.at(-1)!
+    run.state = 'waiting'
+    run.workers = [
+      {
+        hostId: 'mac',
+        worktreeId: 'k-1',
+        sessionId: 'a1',
+        id: 'check',
+        title: 'Report worker',
+        agent: 'claude',
+        state: 'working',
+        asks: true,
+      },
+    ]
   }
 }

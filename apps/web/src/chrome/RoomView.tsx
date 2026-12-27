@@ -1,3 +1,4 @@
+import { ThreadPrompts } from './ThreadPrompts.js'
 import { RoomTeam } from './RoomTeam.js'
 import { messageLine } from './RoomMessage.js'
 import { type Props, type RoomViewProps, useRoomView, type RoomViewModel } from './use-room-view.js'
@@ -215,6 +216,7 @@ function roomLog(model: RoomViewModel, title: string) {
                   </section>
                 )
               })}
+        {thread && p.visible !== false && <ThreadPrompts model={model} />}
       </div>
     </div>
   )

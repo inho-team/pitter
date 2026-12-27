@@ -1,6 +1,6 @@
 import { agentHistory } from './history.js'
 import type { AgentSink, AgentSession } from '../store-types.js'
-import { paneKey } from '../../terminal/pane-layout.js'
+import { sharedStreams } from './shared-streams.js'
 import {
   turnControl,
   type TurnControl,
@@ -12,9 +12,12 @@ import { newId, REATTACH_DELAYS } from './helpers.js'
 import type { StoreContext } from './context.js'
 
 export function streamActions(ctx: StoreContext) {
+  return sharedStreams(ctx, stream(ctx).connectAgent)
+}
+
+function stream(ctx: StoreContext) {
   return {
     connectAgent: (hostId: string, sessionId: string, sink: AgentSink, suggestions = false): AgentSession => {
-      const key = paneKey({ hostId, terminalId: sessionId })
       const ref = { hostId, sessionId }
       const history = agentHistory(ctx, ref, () => push())
       let promptSuggestion: PromptSuggestion | null | undefined
@@ -132,12 +135,9 @@ export function streamActions(ctx: StoreContext) {
           clearTimeout(retryTimer)
           off()
           offReconnect()
-          if (ctx.agentSessions.get(key) === session) ctx.agentSessions.delete(key)
           ctx.client.send({ v: 1, type: 'agent.detach', ...ref })
         },
       }
-      ctx.agentSessions.get(key)?.dispose()
-      ctx.agentSessions.set(key, session)
       attach()
       return session
     },
