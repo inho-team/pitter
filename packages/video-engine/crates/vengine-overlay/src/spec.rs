@@ -100,6 +100,8 @@ pub(crate) fn center() -> AlignJ {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TextSpec {
+    #[serde(default)]
+    pub(crate) screen_space: bool,
     pub(crate) text: String,
     pub(crate) x: f32,
     pub(crate) y: f32,

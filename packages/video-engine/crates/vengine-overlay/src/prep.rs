@@ -469,6 +469,19 @@ impl Prep<'_> {
         let fade = |d: Option<f32>| d.unwrap_or(FADE_IN);
         let fade_in = match spec {
             Spec::Text(s) => {
+                let g = if s.screen_space {
+                    Geo {
+                        ox: 0.,
+                        oy: 0.,
+                        k: g.s,
+                        vw: g.w,
+                        vh: g.h,
+                        ..g
+                    }
+                } else {
+                    g
+                };
+                let prep = Prep { g, ..*self };
                 let (x, y) = g.pt(s.x, s.y);
                 let a = align_of(s.align);
                 let l = self.layout(
@@ -476,9 +489,9 @@ impl Prep<'_> {
                     g.vpx(s.px),
                     Weight::Bold,
                     ink_color(th, s.ink),
-                    self.max_w(x, a),
+                    prep.max_w(x, a),
                 );
-                self.stack(vec![l], (x, y), a, 0.0, s.panel, &mut p);
+                prep.stack(vec![l], (x, y), a, 0.0, s.panel, &mut p);
                 match s.fx {
                     Some(fx) => self.apply_fx(&mut p, fx, s.cps, at, Weight::Bold, Weight::Bold),
                     None => fade(s.dur),

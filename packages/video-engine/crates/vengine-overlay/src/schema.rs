@@ -117,6 +117,12 @@ pub const DEFS: &[OverlayDef] = &[
         desc: "Text at any position",
         fields: &[
             f("text", "string", true, "Text. \\n starts a new line"),
+            f(
+                "screen_space",
+                "boolean",
+                false,
+                "Use the full screen for coordinates and size, including in portrait (default false)",
+            ),
             X,
             Y,
             f(

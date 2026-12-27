@@ -48,6 +48,7 @@ pub struct Caption {
     /// Ids of sentences whose subtitles get a theme background box (sentences of footage and image scenes with `caption_box: true`).
     /// Keeps our subtitles readable when they overlap text burned into the original video.
     boxed: HashSet<String>,
+    model_lines: HashSet<String>,
     /// Sentence id → speaker name tag (layout, background color). Filled only for conversation episodes (`speakers`).
     tags: HashMap<String, (Layout, [u8; 4])>,
     /// Sentence id → indexes of the color runs to underline (the `y` pieces of caption). The text is drawn in the default color with an accent-colored underline.
@@ -232,6 +233,12 @@ impl Caption {
             gap: ep.timing.added_gap(),
             tall,
             boxed,
+            model_lines: ep
+                .scenes
+                .iter()
+                .filter(|s| s.kind == "model3d")
+                .flat_map(|s| s.lines.iter().cloned())
+                .collect(),
             tags,
             underlines,
         })
@@ -254,7 +261,13 @@ impl Overlay for Caption {
         };
         let (w, h) = (ctx.size.0 as f32, ctx.size.1 as f32);
         let y = if self.tall {
-            h * 0.62 - layout.height / 2.0
+            // A portrait model fills the short axis around the screen center.
+            let center = if self.model_lines.contains(&span.id) {
+                0.80
+            } else {
+                0.62
+            };
+            h * center - layout.height / 2.0
         } else {
             h - 80.0 - layout.height
         };
