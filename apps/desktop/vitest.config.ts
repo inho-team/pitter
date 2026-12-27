@@ -1,3 +1,4 @@
+import { runtimeCoverage } from '../../scripts/runtime-coverage.js'
 import { defineConfig } from 'vitest/config'
 
 // Vitest applies the environment override after fileParallelism. Electron suites share OS focus.
@@ -5,6 +6,7 @@ if (process.env.VITEST_MAX_WORKERS) process.env.VITEST_MAX_WORKERS = '1'
 
 export default defineConfig({
   test: {
+    ...runtimeCoverage(),
     testTimeout: 60_000,
     hookTimeout: 60_000,
     fileParallelism: false,
