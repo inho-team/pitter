@@ -309,7 +309,7 @@ export const collaboration = {
   'work.empty': '지금 일하는 에이전트가 없어요.',
   'work.emptyHint': '에이전트에게 일을 맡기면 여기에 나와요.',
   'work.none': '해당하는 작업이 없어요.',
-  'work.recent': '최근 완료(10분)',
+  'work.recent': '최근 종료(10분)',
   'work.tool.command': '명령 실행',
   'work.tool.edit': '파일 편집',
   'work.tool.read': '파일 읽기',
