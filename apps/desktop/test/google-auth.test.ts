@@ -1,5 +1,5 @@
 import { test, expect, vi } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
@@ -102,6 +102,41 @@ test('stops saving when the keychain does not respond and discards a late result
     await auth.disconnect()
   } finally {
     vi.useRealTimers()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('disconnect during a simulated refresh prevents a late response from restoring the saved login', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'google-refresh-'))
+  try {
+    const file = join(dir, 'auth')
+    writeFileSync(file, 'fixture')
+    const started = Promise.withResolvers<void>()
+    const reply = Promise.withResolvers<Response>()
+    const seal = vi.fn(async () => Buffer.from('replacement'))
+    const auth = googleAuth({
+      file,
+      credentials: vi.fn(),
+      open: vi.fn(),
+      cipher: {
+        open: async () => JSON.stringify({ client_id: 'example', client_secret: 'test', refresh_token: 'sample' }),
+        seal,
+      },
+      request: async () => {
+        started.resolve()
+        return reply.promise
+      },
+    })
+    const token = auth.token()
+    await started.promise
+    await auth.disconnect()
+    reply.resolve(Response.json({ access_token: 'late', expires_in: 3600 }))
+    await expect(token).rejects.toThrow()
+    expect(auth.status().connected).toBe(false)
+    expect(existsSync(file)).toBe(false)
+    expect(seal).not.toHaveBeenCalled()
+    await expect(auth.token()).rejects.toThrow()
+  } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })

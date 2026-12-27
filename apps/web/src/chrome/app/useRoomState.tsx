@@ -97,6 +97,7 @@ export function useRoomState(model: HeaderModel) {
     editTeam: setTeamAt,
     skills: store.client.channels.skills,
     tools: store.client.botTools,
+    profiles: store.client.teams.profiles,
     rooms: roomAt(rooms, activeRoom?.roomId),
     members,
     spaces,

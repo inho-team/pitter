@@ -1,0 +1,115 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { contextBridge, ipcRenderer } from 'electron'
+import {
+  TOKEN_GET,
+  REMOTE_GET,
+  REMOTE_CONNECT,
+  NOTIFY_CHANNEL,
+  COMMAND_CHANNEL,
+  BROWSER_HOVER,
+  BROWSER_FOCUS,
+  EXTENSION_SHOW,
+  PASSWORD_OFFERS,
+} from '../src/commands.js'
+
+vi.mock('electron', async () => {
+  const { EventEmitter } = await import('node:events')
+  return {
+    contextBridge: { exposeInMainWorld: vi.fn() },
+    ipcRenderer: Object.assign(new EventEmitter(), {
+      invoke: vi.fn(),
+      sendSync: vi.fn(() => 'fixture'),
+      send: vi.fn(),
+    }),
+  }
+})
+afterEach(() => {
+  ipcRenderer.removeAllListeners()
+  vi.restoreAllMocks()
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+})
+async function load(protocol: string, ...flags: string[]) {
+  vi.resetModules()
+  vi.stubGlobal('location', { protocol })
+  const argv = process.argv
+  try {
+    process.argv = flags
+    await import('../src/preload.js')
+  } finally {
+    process.argv = argv
+  }
+  return Object.fromEntries(vi.mocked(contextBridge.exposeInMainWorld).mock.calls)
+}
+
+test('the local connection file can only read and change the remote address', async () => {
+  const exposed = await load('file:', '--pitter-remote=1', '--pitter-voice=1')
+  expect(Object.keys(exposed)).toEqual(['pitterConnect'])
+  const connect = exposed.pitterConnect
+  expect(Object.keys(connect).sort()).toEqual(['current', 'save'])
+  await connect.current()
+  await connect.save('https://example.test')
+  expect(vi.mocked(ipcRenderer.invoke).mock.calls).toEqual([[REMOTE_GET], [REMOTE_CONNECT, 'https://example.test']])
+  expect(ipcRenderer.sendSync).not.toHaveBeenCalled()
+})
+test('remote windows cannot retrieve the session token or control local browser and power settings', async () => {
+  const { pitter, krill } = await load('https:', '--pitter-remote=1', '--pitter-version=2.0')
+  expect(pitter).toBe(krill)
+  expect(pitter).toMatchObject({ sessionToken: '', appVersion: '2.0', remote: true, globalVoice: undefined })
+  for (const key of ['browser', 'passwords', 'extensions', 'filePath', 'caffeinate', 'network'])
+    expect(pitter).not.toHaveProperty(key)
+  expect(ipcRenderer.sendSync).not.toHaveBeenCalled()
+  pitter.notify('Update', 'Ready', 'news')
+  expect(ipcRenderer.send).toHaveBeenCalledWith(NOTIFY_CHANNEL, {
+    title: 'Update',
+    body: 'Ready',
+    tag: 'news',
+    sessionAlert: false,
+  })
+  const callback = vi.fn()
+  const off = pitter.onCommand(callback)
+  ipcRenderer.emit(COMMAND_CHANNEL, {}, 'focus')
+  off()
+  ipcRenderer.emit(COMMAND_CHANNEL, {}, 'ignored')
+  expect(callback).toHaveBeenCalledExactlyOnceWith('focus')
+})
+test('local page subscriptions strip the privileged event and detach even for grouped extension channels', async () => {
+  const { pitter } = await load('http:', '--pitter-voice=1')
+  expect(ipcRenderer.sendSync).toHaveBeenCalledExactlyOnceWith(TOKEN_GET)
+  expect(pitter.sessionToken).toBe('fixture')
+  const callback = vi.fn()
+  const off = [
+    pitter.browser.onHover(callback),
+    pitter.browser.onFocus(callback),
+    pitter.passwords.onOffers(callback),
+    pitter.extensions.onNews(callback),
+    pitter.globalVoice.onCommand(callback),
+  ]
+  const sender = { senderId: 1 }
+  ipcRenderer.emit(BROWSER_HOVER, sender, 'page', 'https://example.test')
+  ipcRenderer.emit(BROWSER_FOCUS, sender, 'page', 'space')
+  ipcRenderer.emit(PASSWORD_OFFERS, sender, [])
+  ipcRenderer.emit('browserExtensions:changed', sender)
+  ipcRenderer.emit('browserExtensions:toolbarChanged', sender, { profileId: 'work' })
+  ipcRenderer.emit('browserExtensions:popupRequested', sender, { browserPageId: 'page', extensionId: 'id' })
+  ipcRenderer.emit('browserExtensions:sidePanelsChanged', sender, [])
+  ipcRenderer.emit('browserExtensions:installPromptRequested', sender, { requestId: 'request' })
+  ipcRenderer.emit('browserExtensions:installPromptClosed', sender, { requestId: 'request' })
+  ipcRenderer.emit(EXTENSION_SHOW, sender, 'page')
+  ipcRenderer.emit('voice-command', sender, 'stop')
+  expect(callback.mock.calls).toEqual([
+    ['page', 'https://example.test'],
+    ['page', 'space'],
+    [[]],
+    [{ kind: 'list' }],
+    [{ kind: 'bar', profileId: 'work' }],
+    [{ kind: 'popup', pageId: 'page', extensionId: 'id' }],
+    [{ kind: 'panels', panels: [] }],
+    [{ kind: 'prompt', prompt: { requestId: 'request' } }],
+    [{ kind: 'promptClosed', requestId: 'request' }],
+    [{ kind: 'show', pageId: 'page' }],
+    ['stop'],
+  ])
+  for (const dispose of off) dispose()
+  expect(ipcRenderer.eventNames()).toEqual([])
+})

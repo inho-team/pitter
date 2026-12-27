@@ -209,6 +209,8 @@ export const settingsAgents = {
   'settings.notify.needsYou': 'Notify my phone when a bot needs me',
   'settings.notify.workDone': 'Notify when work finishes',
   'settings.notify.inbox': 'Inbox approvals (wiki bundles · bot memory · orchestration decisions)',
+  'settings.notify.prChecks': 'PR checks failed',
+  'settings.notify.prPassed': 'PR checks passed',
   'settings.notify.pushPr': 'Notify on push · PR',
   'settings.notify.bell': 'Notify when a bell rings in a terminal I am not viewing',
   'settings.notify.dnd': 'Do not disturb from 11 PM to 8 AM',

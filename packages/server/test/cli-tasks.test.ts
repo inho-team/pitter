@@ -1,18 +1,14 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { served } from './task-server-fixture.js'
 import { OrcaRpcError, SendOutcomeUnknown, SendRefused } from '@pitter/orca-client'
 import type { CliTaskSend, CliTaskStart, RemoteStatus } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { CliMessages, senderLine } from '../src/callers/cli-messages.js'
 import { CliTasks } from '../src/tasks/cli-tasks.js'
-import { startPitterServer } from '../src/index.js'
 import type { OrcaDeps } from '../src/orca/orca-deps.js'
 import { TaskStore, taskView } from '../src/tasks/task-store.js'
 import { type SavedTask } from '../src/storage/records.js'
 import { firstText, nextText } from '../src/tasks/task-text.js'
-import { agent, at as folder, cleanup, failure, fakeDeps, from as remote, rig, wt, type Fake } from './cli-fixture.js'
-import { TOKEN } from './helpers.js'
+import { agent, at as folder, failure, from as remote, rig, wt, type Fake } from './cli-fixture.js'
 
 const uuid = (n: number) => `7d0e1c2a-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ID = uuid(1)
@@ -100,7 +96,7 @@ test('starts in the current worktree when no place is given', async () => {
   expect(t.chats).toEqual([
     { host: 0, sessionId: `krill-${ID}`, worktreeId: 'r1::/p/krill', agent: 'codex', model: 'm1' },
   ])
-  const text = firstText({ sender, id: TASK, title: q.title, body: q.body })
+  const text = firstText({ sender, id: TASK, title: q.title, body: q.body, profile: { id: 'gpt', version: 1 } })
   expect(t.sent).toEqual([{ host: 0, id: `krill-${ID}`, text, requestId: ID }])
   expect(t.checked).toEqual([TASK])
 })
@@ -488,63 +484,8 @@ test('giving up waiting does not touch the agent or the worktree', async () => {
   expect([t.made.length, t.chats.length, t.sent.length]).toEqual(before)
 })
 
-/** The real server. The state and the answer of the side that took the work are changed from outside. */
-async function served() {
-  const kid = agent({ sessionId: `krill-${ID}`, status: 'working' })
-  const sent: { id: string; text: string }[] = []
-  const state = { answer: '' }
-  const dir = mkdtempSync(join(tmpdir(), 'krill-tasks-'))
-  const base = fakeDeps([{ name: 'mac', local: true, agents: [me, kid] }])
-  const server = await startPitterServer({
-    dataDir: dir,
-    sessionToken: TOKEN,
-    port: 0,
-    externalPort: 0,
-    tailscale: null,
-    orca: {
-      ...base,
-      localPairingCode: async () => '0',
-      sendToAgent: async (_c, a) => {
-        sent.push(a)
-        return { sessionId: a.id, delivery: 'queued' }
-      },
-      waitForAgent: async () => ({ status: 'done', outcome: 'success', shared: false }),
-      readAgent: async () => ({
-        kind: 'chat',
-        limited: false,
-        entries: [{ kind: 'message', role: 'assistant', text: state.answer, shortened: false }],
-      }),
-    },
-    log: () => {},
-  })
-  cleanup.push(() => server.close())
-  const { token } = JSON.parse(readFileSync(join(dir, 'cli.json'), 'utf8')) as { token: string }
-  const ask = async (method: string, path: string, body?: unknown, o: { signal?: AbortSignal; base?: string } = {}) => {
-    const r = await fetch(`${o.base ?? server.url}/cli/v1${path}`, {
-      method,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      ...(o.signal ? { signal: o.signal } : {}),
-    })
-    const text = await r.text()
-    return { status: r.status, body: (text.startsWith('{') ? JSON.parse(text) : {}) as Record<string, unknown> }
-  }
-  const api = (method: string, path: string, body?: unknown) =>
-    fetch(`${server.url}/api/v1${path}`, {
-      method,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }).then((r) => r.json())
-  const finish = (answer: string) => {
-    state.answer = answer
-    kid.status = 'idle'
-    kid.updatedAt++
-  }
-  return { server, sent, kid, ask, api, finish }
-}
-
 test('routes: response shapes, input checks, missing work and the external port', async () => {
-  const t = await served()
+  const t = await served(ID)
   await t.api('POST', '/hosts', { name: 'mac', pairingCode: '0' })
   const from = { here: folder('/p/krill') }
   const one = { ...q, worktreeId: 'r1::/p/krill', from }
@@ -577,7 +518,7 @@ test('routes: response shapes, input checks, missing work and the external port'
 })
 
 test('news arrives in the chat when the waiting connection is cut', async () => {
-  const t = await served()
+  const t = await served(ID)
   await t.api('POST', '/hosts/local')
   const r = await t.ask('POST', '/tasks', { ...q, worktreeId: 'r1::/p/krill' })
   expect(r.status).toBe(200)
@@ -780,7 +721,14 @@ test('handing out again sends the first body to a new chat in the same worktree 
     host: 0,
     id: `krill-${uuid(2)}`,
     requestId: uuid(2),
-    text: firstText({ sender, id: NEXT, title: q.title, body: q.body, again: true }),
+    text: firstText({
+      sender,
+      id: NEXT,
+      title: q.title,
+      body: q.body,
+      again: true,
+      profile: { id: 'gpt', version: 1 },
+    }),
   })
   expect(t.saved.get(TASK)).toMatchObject({ state: 'retried', retriedBy: NEXT })
   expect(t.closed).toEqual([])
@@ -842,7 +790,7 @@ test('handing out again does not count the earlier task toward the limit of four
 })
 
 test('routes: stop, close and hand out again', async () => {
-  const t = await served()
+  const t = await served(ID)
   await t.api('POST', '/hosts', { name: 'mac', pairingCode: '0' })
   const from = { here: folder('/p/krill') }
   await t.ask('POST', '/tasks', { ...q, worktreeId: 'r1::/p/krill', from })
@@ -870,4 +818,16 @@ test('routes: stop, close and hand out again', async () => {
   ] as const)
     expect((await t.ask('POST', path, body)).status, path).toBe(400)
   expect((await t.ask('POST', '/tasks/tk_x/stop', {})).status).toBe(404)
+})
+
+test('retry models select fresh guidance while retaining the original task profile hash', async () => {
+  const t = await setup()
+  const first = await t.start({ ...q, model: 'gpt-5.5' })
+  expect(t.sent[0]!.text.split('\n')[1]).toContain('profile show gpt')
+  expect(first.task.profileHash).toMatch(/^[a-f0-9]{64}$/)
+  t.saved.update(TASK, { state: 'failed' })
+  const retry = await t.tasks.retry(TASK, again({ model: 'gemini-3.8-flash' }), t.lookup.local())
+  expect(t.sent.at(-1)!.text.split('\n')[1]).toContain('profile show gemini')
+  expect(retry.task.profileHash).not.toBe(first.task.profileHash)
+  expect(t.saved.get(TASK)?.profileHash).toBe(first.task.profileHash)
 })

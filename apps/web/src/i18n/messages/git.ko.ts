@@ -120,6 +120,7 @@ export const git = {
   'pr.createFailed': '만들지 못했어요. {message}',
   'ci.none': '검사가 없어요',
   'ci.pass': '검사 {n}개 통과',
+  'ci.fix': '고치기',
   'ci.fail': '검사 {total}개 중 {n}개 실패',
   'ci.running': '검사 {total}개 중 {n}개 진행 중',
   'ci.done': '검사 {n}개 끝남',

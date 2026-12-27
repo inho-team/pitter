@@ -18,3 +18,9 @@ test('approval notifications only route to an opaque request and ignore injected
   expect(placeOfPush({ kind: 'approval', approvalId: id, space: 'private' })).toBe('/approval/' + id)
   expect(placeOfPush({ kind: 'approval', approvalId: '../admin', space: 'private' })).toBe('/activity')
 })
+
+test('CI push targets are opaque and cannot inject routes', () => {
+  const checksTarget = 'a'.repeat(64)
+  expect(placeOfPush({ kind: 'prChecks', checksTarget })).toBe('/checks/' + checksTarget)
+  expect(placeOfPush({ kind: 'prChecks', checksTarget: '../settings' })).toBe('/activity')
+})

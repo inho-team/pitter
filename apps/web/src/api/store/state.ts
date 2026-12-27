@@ -50,6 +50,7 @@ export function createState(
     assistantBot: DEFAULT_ASSISTANT,
     assistantPast: [],
     tickets: [],
+    reviews: [],
     notes: [],
     workflows: [],
     runs: [],

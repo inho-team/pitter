@@ -27,7 +27,6 @@ import {
   type ChannelSession,
   type ChannelWorker,
 } from '@pitter/protocol'
-import { answerParts } from '@pitter/orca-client'
 import type { Hono } from 'hono'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { HostsService } from '../hosts/hosts-service.js'
@@ -36,7 +35,7 @@ import { waitForWorkflowReport, stopOnAbort } from './workflow-session.js'
 import { LookupError } from '../shared/errors.js'
 import type { SavedTask } from '../storage/records.js'
 import type { BotHomes } from './bot-home.js'
-import { answerTo, hear, homeGuide, pending, unheard, workersOf } from './bot-turn.js'
+import { answerTo, hear, homeGuide, pending, unheard, workersOf, written } from './bot-turn.js'
 
 type Options = {
   teams: () => Team[]
@@ -51,6 +50,7 @@ type Options = {
   toolGuide?: (memberId: string) => string
   /** Bot folders and the tasks bots started. Without them, bots work directly in the linked worktree. */
   homes?: Pick<BotHomes, 'open' | 'reach'>
+  turnContext?: (owner: string, session?: string) => string
   tasks?: () => SavedTask[]
   /** Whether the worker is waiting for a person. */
   asks?: (t: SavedTask) => boolean
@@ -63,10 +63,6 @@ const ANSWER_LANGUAGE = "Write your answer in the language of the user's request
 /** Images (HTML) inside an answer are read from the private folder of the session that wrote it. */
 const VISUAL_GUIDE =
   'When an image such as a chart, table or mockup would help the answer be understood, save an HTML file in the ORCA_CHAT_SCRATCH_DIR folder and, in your final answer, write ::orca-visual{file="file-name.html" title="Title"} on its own line where it should appear. You may use this folder even though it is outside the worktree. If this environment variable is not set, answer in text only.'
-const written = (text: string, sessionId: string | undefined): Pick<ChannelMessage, 'text' | 'sessionId' | 'parts'> => {
-  const parts = sessionId ? answerParts(text) : undefined
-  return { text, ...(sessionId ? { sessionId } : {}), ...(parts ? { parts } : {}) }
-}
 const active = (r: ChannelRun) => r.state === 'running' || r.state === 'waiting'
 export class ChannelService {
   private readonly data: ChannelSnapshot
@@ -539,7 +535,7 @@ export class ChannelService {
       )
         return
       const marker = '[pitter:' + run.id + ']'
-      const makePrompt = (home: boolean) => {
+      const makePrompt = (home: boolean, session?: string) => {
         const names = this.o
           .members()
           .filter((x) => room?.participants.some((p) => p.memberId === x.id))
@@ -577,7 +573,10 @@ export class ChannelService {
           msg.text,
         ].join('\n')
 
-        return composeFirstMessage(m, prompt)
+        const extra = this.o.turnContext?.(m.id, session) ?? ''
+        return extra
+          ? extra + '[Pitter 사용자 요청]\n' + composeFirstMessage(m, prompt)
+          : composeFirstMessage(m, prompt)
       }
       let session = resume ? s.sessions.find((x) => x.sessionId === run.sessionId) : undefined
       if (!resume) {
@@ -605,7 +604,7 @@ export class ChannelService {
         await deps.sendToAgent(this.o.hosts.connection(session.hostId), {
           id: session.sessionId,
           requestId: run.id,
-          text: withNotice(session, makePrompt(!!home)),
+          text: withNotice(session, makePrompt(!!home, session.hostId + '/' + session.sessionId)),
         })
       }
       const at = session ?? (ref && run.sessionId ? { hostId: ref.hostId, sessionId: run.sessionId } : undefined)

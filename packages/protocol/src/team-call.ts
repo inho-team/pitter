@@ -73,8 +73,9 @@ export const appendCalls = (text: string, targets: unknown[]): string =>
 
 /** The text without the call information that the server appended. Text sent by another agent is left as is, so that nothing is hidden. */
 export function withoutCalls(text: string): string {
+  text = text.replace(/^\[Pitter · [^\n]*\]\n(?=\[Pitter (?:goal resume JSON|live updates)\]\n)/, '')
   // Strip the assistant's data block before a transcript or editable queue card leaves the server.
-  const memory = text.indexOf('[Pitter memory JSON]\n')
+  const memory = text.search(/\[Pitter (?:memory JSON|goal resume JSON|live updates)\]\n/)
   if (memory === 0 || (memory > 0 && text.startsWith('당신은 Pitter의 개인 비서입니다.'))) {
     const request = '[Pitter 사용자 요청]\n'
     const end = text.indexOf(request, memory)

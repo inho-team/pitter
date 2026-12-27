@@ -123,6 +123,7 @@ export const git = {
   'pr.createFailed': "Couldn't create the PR. {message}",
   'ci.none': 'No checks',
   'ci.pass': 'Checks passed: {n}',
+  'ci.fix': 'Fix',
   'ci.fail': 'Checks failed: {n} of {total}',
   'ci.running': 'Checks running: {n} of {total}',
   'ci.done': 'Checks finished: {n}',

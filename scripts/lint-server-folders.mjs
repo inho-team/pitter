@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url'
 const BASE = ['shared', 'storage', 'orca']
 /** Folders each folder uses besides the base. */
 const ALLOWED = {
-  hosts: [],
+  live: [],
+  hosts: ['live'],
+  goals: ['hosts'],
   terminals: ['hosts'],
   callers: ['hosts'],
   agents: ['hosts', 'terminals'],
@@ -25,11 +27,11 @@ const ALLOWED = {
   scenes: ['browser'],
   design: ['browser'],
   capture: ['browser'],
-  teams: [],
+  teams: ['goals', 'live'],
   workflows: ['teams'],
-  tasks: ['hosts', 'callers', 'agents'],
+  tasks: ['hosts', 'callers', 'agents', 'teams'],
   'external-assistants': ['tasks', 'teams'],
-  channels: ['hosts', 'callers', 'tasks', 'workflows'],
+  channels: ['hosts', 'callers', 'tasks', 'workflows', 'teams'],
   schedule: ['hosts'],
   remote: [],
   cli: [
@@ -42,6 +44,7 @@ const ALLOWED = {
     'design',
     'capture',
     'teams',
+    'goals',
     'tasks',
     'channels',
     'remote',

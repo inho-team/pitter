@@ -1,4 +1,8 @@
 export const common = {
+  'live.skill': '스킬 {name}을 반영했습니다. 원격 기기에서는 pitter update를 실행해 주세요.',
+  'live.profile': '프로필 {name}을 반영했습니다.',
+  'live.template': '템플릿 {name}을 반영했습니다.',
+  'live.bot-file': '봇 파일 {name}을 반영했습니다.',
   'errors.notFound': '페이지를 찾을 수 없어요.',
   'common.home': '홈으로',
   'errors.root': '화면을 표시할 수 없어요.',

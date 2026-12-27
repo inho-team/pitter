@@ -117,7 +117,7 @@ export type LogTab = { id: string; kind: 'log'; source: LogSource; title: string
 /** 3D 장면을 보는 탭. name이 없으면 장면 목록이다. fresh: 새 장면이나 새 판을 아직 보지 않았다. */
 export type SceneTab = { id: string; kind: 'scene'; name?: string; title: string; fresh?: boolean }
 /** 탭으로 여는 작업 화면. */
-export type ViewName = 'work' | 'board' | 'calendar' | 'videos' | 'knowledge' | 'mail'
+export type ViewName = 'work' | 'workBoard' | 'board' | 'calendar' | 'videos' | 'knowledge' | 'mail'
 /** 작업 화면 탭. 화면마다 하나다. pick은 영상에서 고를 작업이고, 같은 것을 다시 골라도 가게 고를 때마다 새로 만든다. */
 export type ViewTab = { id: string; kind: 'view'; view: ViewName; title: string; pick?: { id: string } }
 /** 저장한 서버의 파일을 다루는 탭. 연결마다 하나다. */
@@ -233,7 +233,8 @@ export type PitterState = {
   members: Member[]
   /** 티켓(Pitter 고유 상태, tickets.changed). */
   tickets: Ticket[]
-  /** 비교 화면의 줄 메모(notes.changed). */
+  reviews: import('@pitter/protocol').WatchedReview[]
+  /** Line notes for the comparison view. */
   notes: ReviewNote[]
   /** 워크플로우와 실행 기록(workflows.changed). */
   workflows: Workflow[]

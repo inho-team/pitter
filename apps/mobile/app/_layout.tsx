@@ -1,7 +1,7 @@
 import { NativeRecovery } from '../src/ui/error-boundary'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
-import { useMemo, useState } from 'react'
-import { Image, useColorScheme, useWindowDimensions, View } from 'react-native'
+import { useEffect, useMemo, useState } from 'react'
+import { Text, Image, useColorScheme, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ConnectionProvider, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
@@ -52,6 +52,39 @@ export default function Layout() {
   )
 }
 
+function LiveNotice() {
+  const {
+    lists: { liveChange },
+  } = useConnection()
+  const colors = useColors()
+  const insets = useSafeAreaInsets()
+  const [dismissed, dismiss] = useState<typeof liveChange>()
+  useEffect(() => {
+    if (!liveChange) return
+    const timer = setTimeout(() => dismiss(liveChange), 4500)
+    return () => clearTimeout(timer)
+  }, [liveChange])
+  if (!liveChange || dismissed === liveChange) return null
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        bottom: insets.bottom + 64,
+        left: 20,
+        right: 20,
+        backgroundColor: colors.raised,
+        padding: 12,
+        borderRadius: 10,
+      }}
+    >
+      <Text accessibilityLiveRegion="polite" style={{ color: colors.strong }}>
+        {t(`live.${liveChange.kind}`, { name: liveChange.name })}
+      </Text>
+    </View>
+  )
+}
+
 function Pages() {
   const { session, phase } = useConnection()
   const prompt = useUpdatePrompt(phase)
@@ -96,6 +129,7 @@ function Pages() {
           </View>
         </StripProvider>
       </ColumnsProvider>
+      {paired && <LiveNotice />}
     </WindowInsetsProvider>
   )
 }
@@ -171,6 +205,7 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
         <Stack.Screen name="room/[id]" />
         <Stack.Screen name="room-info/[id]" />
         <Stack.Screen name="session/[host]/[id]" />
+        <Stack.Screen name="checks/[target]" />
         <Stack.Screen name="worktree/[host]/[id]" />
         <Stack.Screen name="terminal/[host]/[id]" />
         <Stack.Screen name="screen/[host]" />

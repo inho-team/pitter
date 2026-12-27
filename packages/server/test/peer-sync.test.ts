@@ -90,6 +90,20 @@ test('numbers remain unique locally, private state never enters a page, invalid 
   expect(b.tickets.create({ title: 'C' }).tickets.at(-1)?.number).toBe(3)
 })
 
+test('members sync with automatic, explicitly selected and cleared prompt profiles', () => {
+  const a = node(),
+    b = node()
+  const member = a.teams.createMember({ name: 'Writer', engine: 'codex' }).members.find((m) => m.name === 'Writer')!
+  b.sync.apply(a.sync.page(0).items)
+  expect(b.teams.member(member.id).promptProfile).toBeUndefined()
+  a.teams.patchMember(member.id, { promptProfile: 'kimi' })
+  b.sync.apply(a.sync.page(0).items)
+  expect(b.teams.member(member.id).promptProfile).toBe('kimi')
+  a.teams.patchMember(member.id, { promptProfile: null })
+  b.sync.apply(a.sync.page(0).items)
+  expect(b.teams.member(member.id).promptProfile).toBeUndefined()
+})
+
 test('channel history arrives without task dispatch, private media, local worktrees or bot permissions', () => {
   const a = node(),
     b = node()

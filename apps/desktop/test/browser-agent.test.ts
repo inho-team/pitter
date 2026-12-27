@@ -30,7 +30,7 @@ afterAll(async () => {
   await app?.close()
   await site?.close()
   rmSync(userData, { recursive: true, force: true, maxRetries: 5 })
-}, 20_000)
+})
 
 type Reply = { ok: CliBrowserResult } | { error: { code: string; message: string } }
 /** Opens one space and runs actions like a script. Failures come back as codes. */

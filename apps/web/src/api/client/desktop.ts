@@ -9,6 +9,7 @@ import type {
 import type { DesktopOptions, DesktopUpdate, DesktopUpdateBridge } from '@pitter/protocol'
 
 export type DesktopCommand =
+  | `checks:${string}`
   | 'new-terminal'
   | 'new-browser'
   | 'reopen-tab'

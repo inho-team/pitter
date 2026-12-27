@@ -41,10 +41,13 @@ This adds the start of the agent's last reply, indented by two spaces. Orca shor
 ```bash
 pitter host list
 pitter worktree list
+pitter worktree status "r1::/p/krill" review --host "mac"
 pitter worktree list --repo pitter
 pitter worktree list --host "Mac mini" --json
 pitter session list --worktree "<worktree ID>"
 ```
+
+On the Pitter computer, use `worktree status` with `todo`, `progress`, `review`, `done` or `none` to change or clear a board card. PRs never move cards automatically.
 
 `--host` takes a device name or ID and works with `worktree list`, `session list` and `session show`. If two devices share a name, use the ID. A worktree ID is the whole value, including the path. Quote it. Two devices can have the same worktree ID, so add `--host` when you filter by one. Repositories hidden in Orca are left out of `worktree list`, but their agents still appear in `session list`.
 

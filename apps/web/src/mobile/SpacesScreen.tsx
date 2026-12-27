@@ -6,6 +6,7 @@ import { SpaceList } from '../browser/SpaceList.js'
 import { useI18n } from '../i18n/index.js'
 import {
   AgentIcon,
+  KanbanIcon,
   BranchIcon,
   DefaultBranchIcon,
   FileIcon,
@@ -85,45 +86,7 @@ export function SpacesScreen({
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px' }}>
-        <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.spaces')}</h1>
-        {onFiles && (
-          <IconButton label={t('right.files')} onClick={onFiles}>
-            <FileIcon size={20} />
-          </IconButton>
-        )}
-        {onGit && (
-          <IconButton label={t('git.badge', { n: gitChanges })} onClick={onGit} style={{ position: 'relative' }}>
-            <BranchIcon size={20} />
-            {gitChanges > 0 && (
-              <span
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  top: 7,
-                  right: 6,
-                  minWidth: 15,
-                  height: 15,
-                  padding: '0 3px',
-                  boxSizing: 'border-box',
-                  borderRadius: 999,
-                  background: 'var(--accent-fill)',
-                  color: 'var(--accent-on)',
-                  fontSize: 9.5,
-                  fontWeight: 700,
-                  lineHeight: '15px',
-                  textAlign: 'center',
-                }}
-              >
-                {gitChanges}
-              </span>
-            )}
-          </IconButton>
-        )}
-        <IconButton label={t('mobile.settings')} onClick={onSettings}>
-          <GearIcon size={19} />
-        </IconButton>
-      </div>
+      <SpaceHeader {...{ store, onOpen, onSettings, onFiles, onGit, gitChanges }} />
       <div
         style={{
           flex: 1,
@@ -378,5 +341,73 @@ export function BottomTabs({ active: current, onTab }: { active: MobileTab; onTa
         )
       })}
     </nav>
+  )
+}
+
+function SpaceHeader({
+  store,
+  onOpen,
+  onSettings,
+  onFiles,
+  onGit,
+  gitChanges,
+}: {
+  store: PitterStore
+  onOpen(): void
+  onSettings(): void
+  onFiles: Props['onFiles']
+  onGit: Props['onGit']
+  gitChanges: number
+}) {
+  const { t } = useI18n()
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px' }}>
+      <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.spaces')}</h1>
+      <IconButton
+        label={t('panel.workBoard')}
+        onClick={() => {
+          store.openView('workBoard', t('panel.workBoard'))
+          onOpen()
+        }}
+      >
+        <KanbanIcon size={19} />
+      </IconButton>
+      {onFiles && (
+        <IconButton label={t('right.files')} onClick={onFiles}>
+          <FileIcon size={20} />
+        </IconButton>
+      )}
+      {onGit && (
+        <IconButton label={t('git.badge', { n: gitChanges })} onClick={onGit} style={{ position: 'relative' }}>
+          <BranchIcon size={20} />
+          {gitChanges > 0 && (
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: 7,
+                right: 6,
+                minWidth: 15,
+                height: 15,
+                padding: '0 3px',
+                boxSizing: 'border-box',
+                borderRadius: 999,
+                background: 'var(--accent-fill)',
+                color: 'var(--accent-on)',
+                fontSize: 9.5,
+                fontWeight: 700,
+                lineHeight: '15px',
+                textAlign: 'center',
+              }}
+            >
+              {gitChanges}
+            </span>
+          )}
+        </IconButton>
+      )}
+      <IconButton label={t('mobile.settings')} onClick={onSettings}>
+        <GearIcon size={19} />
+      </IconButton>
+    </div>
   )
 }

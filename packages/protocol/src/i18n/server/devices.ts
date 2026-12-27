@@ -77,6 +77,7 @@ export const devices: Row[] = [
   ['Unknown device.', '모르는 기기다.'],
   // git/reviews.ts
   ['The branch or repository changed after it was reviewed.', '확인한 뒤 브랜치나 저장소가 바뀌었다.'],
+  ['Invalid worktree status.', '워크트리 상태가 올바르지 않습니다.'],
   ['This worktree is not in the list.', '이 워크트리는 목록에 없다.'],
   // git/worktree-routes.ts
   ['repo is required.', 'repo가 필요하다.'],

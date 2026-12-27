@@ -58,7 +58,7 @@ afterAll(async () => {
   await app?.close()
   await site?.close()
   rmSync(userData, { recursive: true, force: true, maxRetries: 5 })
-}, 20_000)
+})
 afterEach(async () => {
   for (const ws of open.splice(0)) ws.close()
   await app.evaluate(async () => {

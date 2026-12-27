@@ -1,3 +1,6 @@
+import { TICKET_STATUSES, type TicketStatus } from '@pitter/protocol'
+import { worktrees } from '../../../src/connection/api'
+import { Choice } from '../../../src/ui/field'
 import { MuteButton } from '../../../src/ui/mute-button'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
@@ -24,7 +27,7 @@ import { useNow } from '../../../src/ui/use-now'
 
 export default function Worktree() {
   const { host, id } = useLocalSearchParams<{ host: string; id: string }>()
-  const { lists, live, phase, reload } = useConnection()
+  const { lists, live, phase, reload, session } = useConnection()
   const [opening, setOpening] = useState(false)
   const [problem, setProblem] = useState('')
   const now = useNow()
@@ -42,6 +45,19 @@ export default function Worktree() {
     const { host: _host, branch: _branch, ...row } = sessionRow(lists, s)
     return row
   })
+  const move = async (status: TicketStatus | null) => {
+    if (session.kind !== 'paired') return
+    setOpening(true)
+    setProblem('')
+    try {
+      await worktrees(fetch, session.credentials, host).move({ worktree: id, status })
+      reload(host)
+    } catch {
+      setProblem(t('board.failed'))
+    } finally {
+      setOpening(false)
+    }
+  }
   const terminals = found.worktree.terminals
   const open = async () => {
     setOpening(true)
@@ -77,6 +93,23 @@ export default function Worktree() {
           onPress={() => router.push({ pathname: '/new', params: { host, worktree: id } })}
         />
       </View>
+      {found.repo.kind !== 'krill' && (
+        <>
+          <SectionTitle>{t('ticket.status')}</SectionTitle>
+          <Card accessibilityRole="radiogroup">
+            {[null, ...TICKET_STATUSES].map((status) => (
+              <Choice
+                key={status ?? 'none'}
+                first={!status}
+                label={status ? t(`tickets.${status}`) : t('board.none')}
+                on={(found.worktree.board?.status ?? null) === status}
+                disabled={opening || phase.kind !== 'connected' || space?.host.state !== 'connected'}
+                onPress={() => void move(status)}
+              />
+            ))}
+          </Card>
+        </>
+      )}
       <SectionTitle>{t('detail.terminals')}</SectionTitle>
       <View style={{ gap: SIZES['space.3'] }}>
         {terminals.length > 0 && (

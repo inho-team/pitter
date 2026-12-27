@@ -1,3 +1,4 @@
+import { useDraftCarry } from './composer-draft-read.js'
 import { isOrcaTerminal } from '../api/terminal-id.js'
 import { ApiFailure } from '../api/client.js'
 import { useClaudeModels, useModelConfirmation } from './claude-options.js'
@@ -87,22 +88,7 @@ function useStopState(open: boolean, view: TerminalConversation | null) {
   return [stopState, setStopState] as const
 }
 
-/** A hidden terminal keeps receiving output. Only the conversation history updates just in the active tab. */
-export function useTerminalChat(store: PitterStore, pane: Pane, active: boolean, offline: boolean) {
-  const { hostId, terminalId } = pane
-  const [target, setTarget] = useState<TerminalConversation | null>(null)
-  const memory = store.terminalMemory(pane)
-  const open = same(pane.chat, target)
-  const [view, setView] = useState<TerminalConversation | null>(null)
-  const [problem, setProblem] = useState<'changed' | 'readFailed' | null>(null)
-  const [cursor, setCursor] = useState<{ source: string; beforeOffset: number }>()
-  const [historyFailed, setHistoryFailed] = useState(false)
-  const [revision, refresh] = useState(0)
-  const [sending, setSending] = useState(false)
-  const [failed, setFailed] = useState<false | 'upload' | 'delivery'>(false)
-  const [stopState, setStopState] = useStopState(open, view)
-  const draft = useComposerDraft()
-  const { setPrompt, setFiles, setReply } = draft
+function useSaveDraft(memory: Memory, target: TerminalConversation | null, draft: ReturnType<typeof useComposerDraft>) {
   useLayoutEffect(() => {
     if (!target) return
     if (!draft.text && !draft.files.length && !draft.reply) {
@@ -118,6 +104,33 @@ export function useTerminalChat(store: PitterStore, pane: Pane, active: boolean,
       reply: draft.reply,
     })
   }, [memory, target, draft.text, draft.prompt.recalled, draft.files, draft.reply])
+}
+
+/** A hidden terminal keeps receiving output. Only the conversation history updates just in the active tab. */
+export function useTerminalChat(
+  store: PitterStore,
+  pane: Pane,
+  active: boolean,
+  offline: boolean,
+  readLine?: () => string | undefined,
+) {
+  const { hostId, terminalId } = pane
+  const [target, setTarget] = useState<TerminalConversation | null>(null)
+  const memory = store.terminalMemory(pane)
+  const open = same(pane.chat, target)
+  const [view, setView] = useState<TerminalConversation | null>(null)
+  const [problem, setProblem] = useState<'changed' | 'readFailed' | null>(null)
+  const [cursor, setCursor] = useState<{ source: string; beforeOffset: number }>()
+  const [historyFailed, setHistoryFailed] = useState(false)
+  const [revision, refresh] = useState(0)
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState<false | 'upload' | 'delivery'>(false)
+  const [stopState, setStopState] = useStopState(open, view)
+  const localDraft = useComposerDraft()
+  const { carry, undoCarry } = useDraftCarry(localDraft)
+  const draft = { ...localDraft, undoCarry }
+  const { setPrompt, setFiles, setReply } = draft
+  useSaveDraft(memory, target, draft)
   const delivery = memory.delivery
   const entries = delivery.read(target)
   const { visible, keep, confirmed } = useMemo(() => deliveryRows(entries, view?.items ?? []), [entries, view?.items])
@@ -463,6 +476,7 @@ export function useTerminalChat(store: PitterStore, pane: Pane, active: boolean,
       const { sessionId, incarnation, agent } = target
       store.setPaneChat(requestPane, open ? undefined : { sessionId, incarnation, agent })
       if (!open) {
+        if (active && !offline && !memory.pending && !hold && !sending) carry(readLine?.())
         memory.markUncertain()
         setProblem(null)
         setView((prev) => (prev?.source ? prev : null))

@@ -88,6 +88,12 @@ export class WorktreeService {
     return { worktreeId: w.id, branch: w.branch, setupSkipped: w.setupSkipped, baseChanged: w.baseChanged }
   }
 
+  async move(hostId: string, input: import('@pitter/protocol').WorktreeMove) {
+    if (!(await this.hosts.repoOf(hostId, input.worktree)))
+      throw new WorktreeRefused('not_found', 'This worktree is not in the list.')
+    return this.hosts.moveCard(hostId, input)
+  }
+
   async pin(hostId: string, worktree: string, pinned: boolean) {
     if (!(await this.hosts.repoOf(hostId, worktree)))
       throw new WorktreeRefused('not_found', 'This worktree is not in the list.')
@@ -156,6 +162,7 @@ export class WorktreeService {
       })
       // A worktree created again in the same folder has the same id.
       this.notes.dropWorktree(hostId, wt.id)
+      this.hosts.moveCard?.(hostId, { worktree: wt.id, status: null })
       return portsLeft.length ? { ...removed, portsLeft } : removed
     } catch (e) {
       throw settled('worktree.rm', e)

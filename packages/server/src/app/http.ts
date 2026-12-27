@@ -162,7 +162,7 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
   if (!opts.phoneClient) mountHostPreferenceRoutes(app, hosts)
   if (opts.channels) mountChannels(app, opts.channels)
   if (opts.botTools) mountBotTools(app, opts.botTools, opts.unlocked)
-  mountTeamsRoutes(app, opts.teams, opts.tickets)
+  mountTeamsRoutes(app, opts.teams, opts.tickets, opts.unlocked)
   mountPersonal(app, opts.teams.assistant.personal, opts.unlocked)
   mountWorkflowRoutes(app, opts.workflows, opts.runner)
   if (opts.video) mountVideoRoutes(app, opts.video)

@@ -164,3 +164,17 @@ test('showing a session includes the records of stopping or closing by command',
   )
   expect(JSON.parse(await print(['session', 'show', 's1', '--json'], { reply })).marks).toEqual(marks)
 })
+
+test('worktree status resolves a device before changing a card and rejects ambiguous IDs', async () => {
+  const r = rig({
+    replies: [
+      () => ({ hosts: [report], worktrees: [worktree] }),
+      () => ({ position: { status: 'review', order: 4, updatedAt: 1 } }),
+    ],
+  })
+  expect(await run(['worktree', 'status', worktree.id, 'review'], r.io)).toBe(0)
+  expect(r.calls[1]?.url).toMatch(/git\/worktree-status$/)
+  const both = rig({ reply: { hosts: [report], worktrees: [worktree, { ...worktree, hostId: 'h2' }] } })
+  expect(await run(['worktree', 'status', worktree.id, 'done'], both.io)).not.toBe(0)
+  expect(both.calls).toHaveLength(1)
+})

@@ -5,7 +5,7 @@ import type { AgentStatusWatcher } from '../agents/agent-status.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { TeamsService } from '../teams/teams.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
-import { composeFirstMessage, type ClientMessage } from '@pitter/protocol'
+import { memberOf, composeFirstMessage, profileSection, type ClientMessage } from '@pitter/protocol'
 import type { Viewer } from '../terminals/terminal-relay.js'
 import {
   workspaceSkills,
@@ -155,15 +155,34 @@ async function createChat(
   const { send } = viewer
   // When starting as a member, put its instructions and personality before the first message. If its main conversation is open, record this one as a task.
   const member = a.memberId ? opts.teams.member(a.memberId) : undefined
+  const request = calling(opts, a.text, a)
+  const resume = member ? opts.teams.turnContext(member.id) : ''
+  const memberText = (target: { agent: string; model?: string | undefined }) => {
+    if (!member) return request
+    const guidance = profileSection(
+      opts.teams.profiles.resolve({ engine: target.agent, model: target.model, promptProfile: member.promptProfile }),
+    )
+    const prompt = [guidance, composeFirstMessage(member, resume ? '[Pitter 사용자 요청]\n' + request : request)]
+      .filter(Boolean)
+      .join('\n\n')
+    return resume + prompt
+  }
   const first = {
     worktreeId: a.worktreeId,
     agent: a.agent,
-    text: member ? composeFirstMessage(member, calling(opts, a.text, a)) : calling(opts, a.text, a),
+    text: memberText(a),
     ...(a.model ? { model: a.model } : {}),
     ...(a.effort ? { effort: a.effort } : {}),
     ...(a.permissionMode ? { permissionMode: a.permissionMode } : {}),
   }
-  const { sessionId, fence, pick } = await routedStart(opts, target, first, () => opts.files.take(a.files), a.pinned)
+  const { sessionId, fence, pick } = await routedStart(
+    opts,
+    target,
+    first,
+    () => opts.files.take(a.files),
+    a.pinned,
+    (route) => explain(memberText(route), route),
+  )
   send({
     v: 1,
     type: 'agent.created',
@@ -210,9 +229,13 @@ async function startAgent(
       let switched: import('../shared/usage-gate.js').Switch | undefined
       const main = await opts.teams.assistant.start(async (name) => {
         const worktreeId = await opts.deps.assistantWorktree(conn, name)
+        const request = calling(opts, a.text)
+        const resume = opts.teams.turnContext('assistant')
+        const { profileHash, ...message } = opts.teams.assistant.first(request, a.text, undefined, resume)
+        let applied = profileHash
         const first = {
           worktreeId,
-          ...opts.teams.assistant.first(calling(opts, a.text), a.text),
+          ...message,
           permissionMode: 'ask' as const,
         }
         const { sessionId, fence, pick } = await routedStart(
@@ -221,10 +244,15 @@ async function startAgent(
           first,
           () => opts.files.take(a.files),
           a.pinned,
+          (route) => {
+            const next = opts.teams.assistant.first(explain(request, route), a.text, route, resume)
+            applied = next.profileHash
+            return next.text
+          },
         )
         switched = pick
         opts.agents.setFence(a.hostId, sessionId, fence)
-        return { hostId: a.hostId, worktreeId, sessionId }
+        return { hostId: a.hostId, worktreeId, sessionId, profileHash: applied }
       })
       send({
         v: 1,
@@ -384,8 +412,13 @@ export async function handleAgent(opts: AgentWsOptions, viewer: Viewer, m: Clien
 
 function userMessage(opts: AgentWsOptions, a: { hostId: string; sessionId: string; text: string }) {
   const text = calling(opts, a.text, opts.watcher.find(a.hostId, a.sessionId), a)
-  if (!opts.teams.assistant.matches(a.hostId, a.sessionId) || a.text.trimStart().startsWith('/')) return text
-  const context = opts.teams.assistant.personal.context(a.text)
+  if (a.text.trimStart().startsWith('/')) return text
+  const assistant = opts.teams.assistant.matches(a.hostId, a.sessionId)
+  const owner = assistant ? 'assistant' : memberOf(opts.teams.snapshot().members, a)?.id
+  if (!owner) return text
+  const context =
+    opts.teams.turnContext(owner, a.hostId + '/' + a.sessionId) +
+    (assistant ? opts.teams.assistant.personal.context(a.text) : '')
   return context ? context + '[Pitter 사용자 요청]\n' + text : text
 }
 

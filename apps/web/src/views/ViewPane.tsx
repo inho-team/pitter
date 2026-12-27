@@ -8,6 +8,7 @@ import { lazyPanel } from '../lazy-panel.js'
 const KnowledgePane = lazyPanel(() => import('../knowledge/KnowledgePane.js').then((m) => m.KnowledgePane))
 const MailPane = lazyPanel(() => import('../mail/MailPane.js').then((m) => m.MailPane))
 const Videos = lazyPanel(() => import('../video/Videos.js').then((m) => m.Videos))
+const WorkBoardPane = lazyPanel(() => import('../chrome/WorkBoardPane.js').then((m) => m.WorkBoardPane))
 const WorkPane = lazyPanel(() => import('../work/WorkPane.js').then((m) => m.WorkPane))
 
 type Props = {
@@ -26,6 +27,8 @@ type Props = {
 export function ViewPane({ store, tab, active, owners, onTicket, onChat, onAutomations }: Props) {
   const { t } = useI18n()
   switch (tab.view) {
+    case 'workBoard':
+      return <WorkBoardPane store={store} />
     case 'board':
       return <Board store={store} onTicket={onTicket} />
     case 'calendar':

@@ -1,3 +1,4 @@
+import { undoTransfer } from './composer-draft.js'
 import { useComposerDraft, type ComposerProps } from './composer-draft.js'
 export { useComposerDraft, type ComposerHandle, type ComposerProps } from './composer-draft.js'
 import { DraftPreview, ComposerDetails } from './DraftPreview.js'
@@ -370,6 +371,7 @@ export function Composer(p: ComposerProps) {
             onKeyDown={(e) => {
               // Enter during composition (Hangul and so on) commits the character (keyCode 229 is Safari's composing Enter).
               if (e.nativeEvent.isComposing || e.keyCode === 229) return
+              if (undoTransfer(e, p.terminalDraft)) return
               if (removeReference(e)) return
               if (suggestion && e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
                 e.preventDefault()

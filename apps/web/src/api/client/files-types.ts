@@ -103,6 +103,10 @@ export interface FilesClient {
   }
   /** Creating and removing worktrees. */
   worktrees: {
+    move(
+      hostId: string,
+      input: import('@pitter/protocol').WorktreeMove,
+    ): Promise<{ position: import('@pitter/protocol').BoardPosition | null }>
     pin(hostId: string, worktree: string, pinned: boolean): Promise<{ pinned: boolean }>
     /** Branches that can serve as the base of a new worktree. */
     refs(hostId: string, repoId: string, query: string): Promise<BaseRefs>

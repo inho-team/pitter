@@ -33,7 +33,15 @@ export const pages = {
   },
   notifications: {
     icon: BellIcon,
-    items: ['notify.needsYou', 'notify.workDone', 'notify.inbox', 'notify.pushPr', 'notify.dnd'],
+    items: [
+      'notify.needsYou',
+      'notify.workDone',
+      'notify.inbox',
+      'notify.pushPr',
+      'notify.prChecks',
+      'notify.prPassed',
+      'notify.dnd',
+    ],
   },
   terminal: {
     icon: TerminalIcon,
