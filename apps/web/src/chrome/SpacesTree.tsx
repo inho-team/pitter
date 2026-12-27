@@ -19,9 +19,7 @@ export function SpacesTree(props: Props) {
         className="workspace-tree"
         onKeyDown={(e) => treeKeyDown(e, toggle)}
         style={{
-          flex: '1 1 0',
           minHeight: 0,
-          overflowY: 'auto',
           padding: '6px 7px 20px',
           display: 'flex',
           flexDirection: 'column',

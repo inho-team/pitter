@@ -159,6 +159,8 @@
   border-radius: 6px;
 }
 .workspace-tree {
+  flex: 1 1 0;
+  overflow-y: auto;
   container-type: inline-size;
 }
 .workspace-tree [data-kind='worktree'] {

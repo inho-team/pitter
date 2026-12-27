@@ -15,7 +15,10 @@ const setWidth = (w: number) =>
     window.innerWidth = w
     window.dispatchEvent(new Event('resize'))
   })
-afterEach(() => void (window.innerWidth = initial))
+afterEach(() => {
+  window.innerWidth = initial
+  localStorage.removeItem('pitter.sharedWorktreesOpen')
+})
 
 test.each([
   [641, 'drawer', 'drawer'],
@@ -67,6 +70,7 @@ test('opening a terminal closes it, and switching tabs inside the panel does not
   fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
   expect(screen.getByRole('dialog')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Channels' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Shared worktrees' }))
   fireEvent.click(screen.getByRole('button', { name: /zsh/ }))
   expect(store.get().tabs).toHaveLength(1)
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -97,6 +101,7 @@ test('pressing the terminal already being viewed closes it too', async () => {
   const { store } = await rig()
   act(() => store.attachTerminal('h1', 'term-1', 'zsh'))
   openLeft()
+  fireEvent.click(screen.getByRole('button', { name: 'Shared worktrees' }))
   const dialog = screen.getByRole('dialog')
   fireEvent.click([...dialog.querySelectorAll('button')].find((b) => /zsh/.test(b.textContent ?? ''))!)
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -137,7 +142,7 @@ test('an open drawer counts as covering, so the native page is detached', async 
 test('Escape does not close the drawer while a dialog is open above it', async () => {
   await rig()
   openLeft()
-  fireEvent.click(screen.getByRole('button', { name: 'Add space' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add device' }))
   expect(screen.getAllByRole('dialog')).toHaveLength(2)
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(screen.getByRole('dialog', { name: 'Left panel' })).toBeTruthy()
@@ -287,4 +292,17 @@ test('the timeline shows fifty rows first, then older activity grouped by local 
   fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
   expect(screen.getAllByText('Question answered')).toHaveLength(51)
   expect(screen.getByRole('heading', { name: 'Yesterday' })).toBeTruthy()
+})
+
+test('the worktree tree starts folded and daily actions remain accessible', async () => {
+  await rig(1440)
+  const toggle = screen.getByRole('button', { name: 'Shared worktrees' })
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(document.querySelector('.workspace-tree')).toBeNull()
+  for (const name of ['Tickets', 'Work floor', 'Activity', 'Add device'])
+    expect(screen.getByRole('button', { name })).toBeTruthy()
+  fireEvent.click(toggle)
+  expect(document.querySelector('.workspace-tree')).toBeTruthy()
+  fireEvent.click(toggle)
+  expect(document.querySelector('.workspace-tree')).toBeNull()
 })

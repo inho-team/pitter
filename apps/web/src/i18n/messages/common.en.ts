@@ -109,7 +109,7 @@ export const common = {
   'header.settings': 'Settings',
   'header.needsYou': 'Needs you {count}',
   'left.agents': 'Bots',
-  'left.addSpace': 'Add space',
+  'left.activity': 'Activity',
   'left.newTeam': 'New team',
   'left.addMember': 'Add bot',
   'right.history': 'Past sessions',

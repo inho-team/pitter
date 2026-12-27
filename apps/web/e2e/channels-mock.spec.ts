@@ -18,7 +18,9 @@ test('채널로 시작하고, 대화방에서 패널을 접고 펴고 새 탭을
 test('대화방에 다녀와도 채팅의 초안을 유지한다', async ({ page }) => {
   await page.goto('/?mock=1&lang=ko')
   await page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).click()
-  await page.locator('.ch-feed button').first().click()
+  const feed = page.locator('.ch-feed button')
+  await expect(feed.filter({ hasText: 'master' })).toBeVisible()
+  await feed.filter({ hasText: 'docs/release' }).click()
   await expect(page.locator('[data-item="answer"]').first()).toBeVisible()
   const input = page.locator('[data-composer] textarea').first()
   await input.fill('테스트 초안')
@@ -29,7 +31,7 @@ test('대화방에 다녀와도 채팅의 초안을 유지한다', async ({ page
   await expect(input).toHaveValue('테스트 초안')
   await page.locator('.ch-row').filter({ hasText: '하린' }).click()
   // 이미 고른 탭이어도 다시 열면 대화방이 걷힌다.
-  await page.locator('[data-session]').first().click()
+  await page.locator('[data-session="a1"]').click()
   await expect(input).toBeVisible()
   await expect(input).toHaveValue('테스트 초안')
 })

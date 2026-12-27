@@ -10,7 +10,7 @@ import { useI18n } from '../i18n/index.js'
 import { Avatar } from './AgentsPanel.js'
 import { workspaceKey } from './panel-routing.js'
 import { dragOfRoom, setDraggedTab } from './tab-drag.js'
-import { PlusIcon } from '../theme/icons.js'
+import { ChevronDown, PlusIcon, TicketsIcon, WorkIcon, PulseIcon } from '../theme/icons.js'
 import './channels.css'
 
 export const Sender = createContext<{ agent: string; member: Member | undefined } | null>(null)
@@ -52,6 +52,11 @@ type Props = {
   onSelect: (ref: WorktreeRef, chat?: AgentSummary) => void
   add: () => void
   addHost: () => void
+  tickets: () => void
+  work: () => void
+  activity: () => void
+  expanded: boolean
+  toggleTree: () => void
   /** 찾는 중이 아닐 때 보일 기기·워크트리 트리. */
   children: ReactNode
 }
@@ -85,6 +90,22 @@ export function Channels(p: Props) {
   return (
     <>
       <div className="ch-list" data-searching={!!q || undefined}>
+        {!q && (
+          <>
+            <button className="ch-row" onClick={p.tickets}>
+              <TicketsIcon size={17} />
+              {t('right.tickets')}
+            </button>
+            <button className="ch-row" onClick={p.work}>
+              <WorkIcon size={17} />
+              {t('work.title')}
+            </button>
+            <button className="ch-row" onClick={p.activity}>
+              <PulseIcon size={17} />
+              {t('left.activity')}
+            </button>
+          </>
+        )}
         <h3>
           {t('channel.channels')}
           <button aria-label={t('room.new')} onClick={() => p.rooms.edit({})}>
@@ -177,13 +198,19 @@ export function Channels(p: Props) {
       </div>
       {!q && (
         <>
+          <button className="ch-add" onClick={p.addHost}>
+            <PlusIcon size={16} />
+            {t('add.title')}
+          </button>
           <div className="workspace-heading">
-            <h2>{t('room.resources')}</h2>
-            <button className="ch-add" aria-label={t('left.addSpace')} title={t('left.addSpace')} onClick={p.addHost}>
-              <PlusIcon size={16} />
-            </button>
+            <h2>
+              <button aria-expanded={p.expanded} onClick={p.toggleTree}>
+                <ChevronDown size={16} />
+                {t('room.resources')}
+              </button>
+            </h2>
           </div>
-          {p.children}
+          {p.expanded && p.children}
         </>
       )}
     </>
@@ -194,16 +221,14 @@ export function ThreadFeed({
   chats,
   members,
   spaces,
-  selected,
   onSelect,
   create,
-}: Pick<Props, 'chats' | 'members' | 'spaces' | 'selected' | 'onSelect'> & { create: () => void }) {
+}: Pick<Props, 'chats' | 'members' | 'spaces' | 'onSelect'> & { create: () => void }) {
   const { t } = useI18n()
-  const rows = chats.filter((a) => !selected || workspaceKey(a) === workspaceKey(selected))
   return (
     <section className="ch-feed">
       <h2>{t('channel.threads')}</h2>
-      {rows.map((a) => {
+      {chats.map((a) => {
         const member = memberOf(members, a)
         const space = spaces.find((s) => workspaceKey(s) === workspaceKey(a))
         return (
@@ -218,7 +243,7 @@ export function ThreadFeed({
             <span>
               <b>{member?.name ?? engineOf(a.agent).name}</b>{' '}
               <small>
-                {t(`agent.status.${a.status}`)} {!selected && space && ' · # ' + space.name}
+                {t(`agent.status.${a.status}`)} {space && ' · # ' + space.name}
               </small>
               <span>{a.title}</span>
               {a.lastMessage && <span className="ch-preview">{a.lastMessage}</span>}
@@ -226,7 +251,7 @@ export function ThreadFeed({
           </button>
         )
       })}
-      {!rows.length && <p>{t('channel.empty')}</p>}
+      {!chats.length && <p>{t('channel.empty')}</p>}
       <button className="ch-create" onClick={create}>
         <PlusIcon size={16} />
         {t('tabs.newLabel')}

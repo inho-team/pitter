@@ -108,7 +108,7 @@ export const common = {
   'header.settings': '설정',
   'header.needsYou': '확인 필요 {count}',
   'left.agents': '봇',
-  'left.addSpace': '스페이스 추가',
+  'left.activity': '활동',
   'left.newTeam': '새 팀',
   'left.addMember': '봇 추가',
   'right.history': '지난 세션',

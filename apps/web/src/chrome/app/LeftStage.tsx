@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { RowMenus } from '../RowMenu.js'
 import { SessionMenu, muteItems } from '../Attention.js'
 import { Channels } from '../Channels.js'
@@ -17,7 +18,36 @@ import { type MenuItem } from '../tab-menu.js'
 import { worktreeTitle } from './shared.js'
 import { type AppModel } from './model.js'
 
+function useNavigation(model: AppModel) {
+  const [expanded, setExpanded] = useState(() => {
+    try {
+      return localStorage.getItem('pitter.sharedWorktreesOpen') === 'true'
+    } catch {
+      return false
+    }
+  })
+  const toggleTree = () => {
+    setExpanded(!expanded)
+    try {
+      localStorage.setItem('pitter.sharedWorktreesOpen', String(!expanded))
+    } catch {
+      /* Keep the choice in memory if storage is unavailable. */
+    }
+  }
+  return {
+    expanded,
+    toggleTree,
+    tickets: () => {
+      model.setRightTab('tickets')
+      model.showPanel('right')
+    },
+    work: () => model.openView('work'),
+    activity: () => model.setLeftTab('notifications'),
+  }
+}
+
 export function LeftStage({ model }: { model: AppModel }) {
+  const navigation = useNavigation(model)
   const {
     store,
     version,
@@ -96,6 +126,7 @@ export function LeftStage({ model }: { model: AppModel }) {
               openRoom={openRoom}
               roomMenu={roomMenu}
               addHost={() => setAdding(true)}
+              {...navigation}
             >
               <SessionMenu.Provider
                 value={(s, x, y, keyboard) =>

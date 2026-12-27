@@ -172,14 +172,7 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
         renderPanel={renderPanel(model)}
       >
         {feed && !talking && (
-          <ThreadFeed
-            chats={chats}
-            members={members}
-            spaces={spaces}
-            selected={selected}
-            onSelect={chooseChannel}
-            create={showMenu}
-          />
+          <ThreadFeed chats={chats} members={members} spaces={spaces} onSelect={chooseChannel} create={showMenu} />
         )}
       </TabArea>
     </>
