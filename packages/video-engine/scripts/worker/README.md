@@ -159,7 +159,9 @@ The name shows which desktop is configured. It does not guarantee that the compu
 
 1. Open Videos, choose New render, and enter an absolute episode path on the editing computer. Expand GPU generation.
 2. For Qwen3-TTS, choose Sohee, Ryan or Aiden. Each sentence is a separate job on the desktop, up to 500 characters. Only spoken overrides in voices.json are supported. Check takes in the player and choose Render review with this take. A pronunciation edit in the review uses the same provider and voice.
-3. For Wan 2.2, enter the scene, motion and seed. Character mode changes the negative prompts. Play the returned MP4 or download it. Its folder is next to the episode. Insert it in the timeline separately.
+3. For Wan 2.2, enter the scene, motion and seed. Character mode changes the negative prompts. Play the returned MP4 or download it. Its folder is next to the episode. Open **Place clip in scene** and choose the episode audio or a completed take. Select a narrated scene and set the clip start in seconds. Choose whether to crop or show the entire frame. If the clip ends more than one frame early, confirm the displayed hold time. Choose **Create edited review**. Older clips without a recorded checksum must be generated again.
 4. Cancel stops local transfer and requests cancellation of the matching ComfyUI job. Speech inference on the PC may finish after cancellation. If the terminal disconnects, retry identical inputs to retrieve the cached result. A confirmed cancellation requires a new seed. Prompts and narration can appear in encoded form in terminal history.
 
 The server uses the app's bundled CLI with its own local connection file. Generated clips and takes are separate from final render approvals. A completed clip never approves a final render.
+
+The editor creates a sibling folder named `pitter-edit-*` next to the source episode file. It copies the selected clip and sentence audio. Keep the original asset directory available for other scenes. Each edit replaces one scene. Review the new render before approving it. If the script, clip or audio changes after scene selection, reload the timeline.

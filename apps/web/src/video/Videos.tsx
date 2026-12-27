@@ -1,3 +1,4 @@
+import { ClipPlacement } from './ClipPlacement.js'
 import { DesktopTools, VoiceControls } from './DesktopTools.js'
 import { SentenceReview, TakePlayer } from './SentenceReview.js'
 import { EmptyState } from '../chrome/EmptyState.js'
@@ -358,6 +359,7 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
         />
       )}
       {src && job.cueHash && <SentenceReview player={player} job={job} store={store} onStarted={onStarted} />}
+      <ClipPlacement job={job} store={store} onStarted={onStarted} />
       <ReviewExport job={job} store={store} onStarted={onStarted} />
       {job.audioDir && <TakeReview store={store} job={job} selection={selection} load={load} onStarted={onStarted} />}
       {job.warning && <p className="video-warning">{videoText(job.warning)}</p>}

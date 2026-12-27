@@ -1,9 +1,12 @@
+import { clipTimeline, placeClip } from './video-placement.js'
 import { reviewCues } from './video-cues.js'
 import { createReadStream, statSync } from 'node:fs'
 import { extname } from 'node:path'
 import { Readable } from 'node:stream'
 import {
   VideoCheckRequest,
+  VideoTimelineRequest,
+  VideoPlacementRequest,
   VideoShortsRequest,
   VideoDraftRequest,
   VideoFrameRequest,
@@ -58,6 +61,8 @@ function mount(app: Hono, prefix: string, video: VideoService): void {
   app.get(`${prefix}/jobs/:id`, (c) => reply(c, () => ({ job: video.get(c.req.param('id')) })))
   app.get(`${prefix}/jobs/:id/cues`, (c) => reply(c, () => reviewCues(video.get(c.req.param('id')))))
   app.post(`${prefix}/jobs/:id/cancel`, (c) => reply(c, () => ({ job: video.cancel(c.req.param('id')) })))
+  post('/jobs/:id/timeline', VideoTimelineRequest, (q, c) => clipTimeline(video, video.get(c.req.param('id')!), q))
+  post('/jobs/:id/place', VideoPlacementRequest, (q, c) => placeClip(video, video.get(c.req.param('id')!), q))
   post('/jobs/:id/wait', VideoWaitRequest, async (q, c) => ({
     job: await video.wait(c.req.param('id')!, q.seconds, c.req.raw.signal),
   }))

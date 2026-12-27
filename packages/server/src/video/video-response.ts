@@ -1,3 +1,4 @@
+import * as z from 'zod'
 import { transcriptIssues } from './video-transcript.js'
 import { missingSentenceAudio } from './video-audio.js'
 import type { VideoCheck, VideoCheckRequest } from '@pitter/protocol'
@@ -44,6 +45,7 @@ export function checkResult(q: VideoCheckRequest, report: Record<string, unknown
     q.deep && (report.audio === 'none' || report.audio === 'partial')
       ? missingSentenceAudio(q.episode, q.audio)
       : undefined
+  const spans = z.array(z.tuple([z.number().nonnegative(), z.number().positive()])).safeParse(report.scene_spans)
   const errors = issues(report.errors)
   const warnings = issues(report.warnings)
   if (q.deep && report.audio === 'ok') warnings.push(...transcriptIssues(q.episode, q.audio))
@@ -54,6 +56,7 @@ export function checkResult(q: VideoCheckRequest, report: Record<string, unknown
   }
   return {
     ok: report.ok === true && !missing,
+    ...(spans.success ? { spans: spans.data } : {}),
     ...(typeof report.lines === 'number' ? { lines: report.lines } : {}),
     ...(typeof report.scenes === 'number' ? { scenes: report.scenes } : {}),
     ...(report.audio === 'ok' || report.audio === 'none' || report.audio === 'partial' ? { audio: report.audio } : {}),

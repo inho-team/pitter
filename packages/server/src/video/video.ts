@@ -366,7 +366,7 @@ export class VideoService extends EventEmitter {
     if (this.running) this.kill(this.running.child)
   }
 
-  private tool(name: string): string | undefined {
+  tool(name: string): string | undefined {
     return findTool(this.dirs, name)
   }
 

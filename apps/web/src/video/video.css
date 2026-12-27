@@ -368,3 +368,16 @@
     min-height: 44px;
   }
 }
+.kr .video-actions.video-scenes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 16rem;
+  overflow: auto;
+}
+.kr .video-scenes .video-ghost {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  padding-block: 8px;
+}

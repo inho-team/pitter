@@ -1,3 +1,4 @@
+import { digest } from './production.js'
 import { lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import * as z from 'zod'
@@ -60,9 +61,10 @@ export async function createMedia(
     await gpu!.run({ kind: 'clip', visual, motion, seed, character }, out, signal)
     signal.throwIfAborted()
     const info = lstatSync(out)
-    if (!info.isFile() || info.size > 32 * 1024 * 1024 || readFileSync(out).toString('ascii', 4, 8) !== 'ftyp')
-      throw new Error('Expected an MP4 clip.')
-    return { out, outputs: [{ name, bytes: info.size }] }
+    if (!info.isFile() || info.size > 32 * 1024 * 1024) throw new Error('Invalid GPU output.')
+    const data = readFileSync(out)
+    if (data.toString('ascii', 4, 8) !== 'ftyp') throw new Error('Expected an MP4 clip.')
+    return { out, clipHash: digest(data), outputs: [{ name, bytes: info.size }] }
   } catch (e) {
     rmSync(dir, { recursive: true, force: true })
     throw e

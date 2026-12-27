@@ -378,3 +378,48 @@ test('a late create response cannot hide a completed cached GPU take', async () 
   })
   expect(store.get().videoJobs[0]).toEqual(complete)
 })
+
+test('places a clip only after selecting a scene and accepting the exact hold', async () => {
+  const { dialog, fake } = await open([job({ kind: 'clip', clipHash: 'a'.repeat(64) })])
+  const ui = within(dialog)
+  const place = vi.spyOn(fake.client.video, 'place')
+  fireEvent.click(ui.getByText('Place clip in scene'))
+  const submit = await ui.findByText('Create edited review')
+  expect(submit.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(ui.getByText(/Umbrella/))
+  expect(submit.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(ui.getByLabelText(/Hold the last frame for 1.00s/))
+  const field = ui.getByLabelText('Clip start (seconds)')
+  fireEvent.change(field, { target: { value: '3' } })
+  expect(submit.hasAttribute('disabled')).toBe(true)
+  fireEvent.change(field, { target: { value: '0.5' } })
+  expect(submit.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(ui.getByLabelText(/Hold the last frame for 1.50s/))
+  fireEvent.click(submit)
+  await flush()
+  expect(place).toHaveBeenCalledWith('a', expect.objectContaining({ scene: 1, from: 0.5, hold: true, fit: 'cover' }))
+  expect(fake.videoCalls.join(' ')).toContain('/v/edit/episode.json')
+})
+
+test('a late response for a previous narration cannot replace the selected timeline', async () => {
+  const { dialog, fake } = await open([
+    job({ kind: 'clip', clipHash: 'a'.repeat(64), createdAt: 2 }),
+    job({ id: 'take', kind: 'synthesize', audioDir: '/v/take' }),
+  ])
+  const ui = within(dialog)
+  const source = await fake.client.video.timeline('a', {})
+  let release = () => {}
+  const delayed = new Promise<typeof source>((resolve) => {
+    release = () => resolve({ ...source, scenes: [] })
+  })
+  fake.client.video.timeline = async (_, q) => (q.audioJob ? delayed : source)
+  fireEvent.click(ui.getByText('Place clip in scene'))
+  const audio = await ui.findByLabelText('Narration take')
+  fireEvent.change(audio, { target: { value: '' } })
+  await ui.findByText(/Umbrella/)
+  await act(async () => {
+    release()
+    await delayed
+  })
+  expect(ui.getByText(/Umbrella/)).toBeTruthy()
+})

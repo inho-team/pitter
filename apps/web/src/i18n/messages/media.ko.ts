@@ -1,4 +1,18 @@
 export const media = {
+  'video.reloadScenes': '장면 다시 불러오기',
+  'video.placeReview': '새 검토본 만들기',
+  'video.confirmHold': '마지막 화면을 {n}초간 유지합니다.',
+  'video.contain': '클립 전체 보이기',
+  'video.cover': '화면을 채우고 가장자리 자르기',
+  'video.clipFit': '화면 맞춤',
+  'video.clipFrom': '클립 시작 지점(초)',
+  'video.placementHint':
+    '클립 길이는 {n}초입니다. 한 장면을 선택하세요. 기존 음성과 자막을 유지하고 별도의 검토본을 만듭니다.',
+  'video.loadingScenes': '장면 시간을 확인하고 있습니다.',
+  'video.originalAudio': '회차 기본 음성',
+  'video.placementAudio': '내레이션 선택',
+  'video.placement': '장면에 클립 넣기',
+  'video.oldClip': '이 클립을 장면에 넣으려면 다시 생성해 주세요.',
   'draw.start': '화면에 그려 보내기',
   'draw.title': '화면에 그리기',
   'draw.failed': '화면을 찍지 못했어요. 다시 시도해 주세요.',

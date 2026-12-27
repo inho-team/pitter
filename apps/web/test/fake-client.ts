@@ -1,3 +1,4 @@
+import { fakeVideo } from './fake-video.js'
 import { emptyChannels, applyChannelAction } from '@pitter/protocol'
 import { mockPersonal } from '../src/api/mock-personal.js'
 import { mockSchedule, mockCalendar } from '../src/api/mock-schedule.js'
@@ -44,7 +45,6 @@ import type {
   TicketsSnapshot,
   WorkflowsSnapshot,
   VideoCheck,
-  VideoJob,
   VideoSnapshot,
   TreeRepo,
   AdminLockStatus,
@@ -898,42 +898,7 @@ export function fakeClient(
     connections: connections.client,
     remoteFiles: connections.files,
     mail: createMockMail((m) => listeners.forEach((l) => l(m))),
-    video: {
-      snapshot: async () => {
-        if (video.fail) throw video.fail
-        return { status: video.snapshot.status, jobs: [...video.snapshot.jobs] }
-      },
-      check: async (q) => {
-        videoCalls.push(`check:${JSON.stringify(q)}`)
-        if (video.fail) throw video.fail
-        return video.check
-      },
-      create: async (q) => {
-        videoCalls.push(`create:${JSON.stringify(q)}`)
-        if (video.fail) throw video.fail
-        const job: VideoJob = {
-          id: `v${video.snapshot.jobs.length + 1}`,
-          kind: q.kind,
-          episode: q.episode,
-          ...(q.kind === 'render' && q.final ? { final: true } : {}),
-          status: 'running',
-          createdAt: 100 + video.snapshot.jobs.length,
-        }
-        video.snapshot.jobs.push(job)
-        return job
-      },
-      cancel: async (id) => {
-        videoCalls.push(`cancel:${id}`)
-        const job = { ...video.snapshot.jobs.find((j) => j.id === id)!, status: 'canceled' as const }
-        video.snapshot.jobs = video.snapshot.jobs.map((j) => (j.id === id ? job : j))
-        return job
-      },
-      cues: async () => [{ start: 2.3, end: 4.6, text: '8mm', id: 'n02', spoken: '8mm' }],
-      link: async (id, name) => {
-        videoCalls.push(`link:${id}:${name}`)
-        return { url: `http://mac.test/video-file/${id}-${name}`, expiresAt: 9e12 }
-      },
-    },
+    video: fakeVideo(video, videoCalls),
     workflows: {
       list: async () => wsnap(),
       remove: async (id) => {

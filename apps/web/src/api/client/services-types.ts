@@ -14,6 +14,10 @@ import type {
   VideoJobCreate,
   VideoLink,
   VideoCue,
+  VideoTimelineRequest,
+  VideoPlacementRequest,
+  VideoClipTimeline,
+  VideoEdit,
   VideoSnapshot,
 } from '@pitter/protocol'
 import type {
@@ -125,6 +129,8 @@ export interface ServicesClient {
     cancel(id: string): Promise<VideoJob>
     /** An address for playing or downloading the output. Expires after a while. */
     link(id: string, name: string): Promise<VideoLink>
+    timeline(id: string, q: VideoTimelineRequest): Promise<VideoClipTimeline>
+    place(id: string, q: VideoPlacementRequest): Promise<VideoEdit>
     cues(id: string): Promise<VideoCue[]>
   }
   knowledge: KnowledgeClient

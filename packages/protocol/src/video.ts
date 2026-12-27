@@ -32,6 +32,7 @@ export const VideoJob = z.object({
   final: z.boolean().optional(),
   review: z.object({ inputs: z.string(), movie: z.string(), audio: z.string().optional() }).optional(),
   reviewId: z.string().optional(),
+  clipHash: z.string().optional(),
   cueHash: z.string().optional(),
   takeHash: z.string().optional(),
   changedLine: z.string().optional(),
@@ -143,6 +144,7 @@ export const VideoCheck = z.object({
   /** State of the sentence WAVs. With none, the timing check was skipped. */
   audio: z.enum(['ok', 'none', 'partial']).optional(),
   totalSecs: z.number().optional(),
+  spans: z.array(z.tuple([z.number(), z.number()])).optional(),
   errors: z.array(VideoIssue),
   warnings: z.array(VideoIssue),
 })
@@ -255,3 +257,21 @@ export const VideoProduction = z.object({
   ),
 })
 export type VideoProduction = z.infer<typeof VideoProduction>
+
+export const VideoTimelineRequest = z.strictObject({ audioJob: z.string().min(1).max(128).optional() })
+export type VideoTimelineRequest = z.infer<typeof VideoTimelineRequest>
+export const VideoPlacementRequest = VideoTimelineRequest.extend({
+  revision: z.string().regex(/^[a-f0-9]{64}$/),
+  scene: z.int().nonnegative(),
+  from: z.number().nonnegative(),
+  fit: z.enum(['cover', 'contain']),
+  hold: z.boolean().optional(),
+})
+export type VideoPlacementRequest = z.infer<typeof VideoPlacementRequest>
+export type VideoClipTimeline = {
+  revision: string
+  duration: number
+  fps: number
+  scenes: Array<{ kind: string; start: number; end: number; text: string; selectable: boolean }>
+}
+export type VideoEdit = { episode: string; audio: string }

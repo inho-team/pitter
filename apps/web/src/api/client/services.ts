@@ -154,6 +154,18 @@ export function services(
       cancel: async (id) =>
         (await ctx.call<{ job: VideoJob }>(`/api/v1/video/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }))
           .job,
+      timeline: (id, q) =>
+        ctx.call(`/api/v1/video/jobs/${encodeURIComponent(id)}/timeline`, {
+          method: 'POST',
+          body: JSON.stringify(q),
+          signal: AbortSignal.timeout(60000),
+        }),
+      place: (id, q) =>
+        ctx.call(`/api/v1/video/jobs/${encodeURIComponent(id)}/place`, {
+          method: 'POST',
+          body: JSON.stringify(q),
+          signal: AbortSignal.timeout(60000),
+        }),
       cues: (id) => ctx.call(`/api/v1/video/jobs/${encodeURIComponent(id)}/cues`),
       link: async (id, name) => {
         const link = await ctx.call<VideoLink>(`/api/v1/video/jobs/${encodeURIComponent(id)}/link`, {

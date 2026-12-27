@@ -48,6 +48,8 @@ struct Report {
     /// Video length when the timeline was built (seconds)
     #[serde(skip_serializing_if = "Option::is_none")]
     total_secs: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scene_spans: Option<Vec<(f32, f32)>>,
     /// Check stages actually run
     checked: Vec<&'static str>,
     errors: Vec<Issue>,
@@ -82,6 +84,7 @@ pub fn run(
         audio: None,
         audio_dir: None,
         total_secs: None,
+        scene_spans: None,
         checked: vec!["schema"],
         errors: Vec::new(),
         warnings: Vec::new(),
@@ -217,6 +220,7 @@ fn check_episode(
     match Timeline::build(ep, &audio_dir) {
         Ok(tl) => {
             r.total_secs = Some(tl.total);
+            r.scene_spans = Some(tl.scene_spans());
             for (index, scene) in ep.scenes.iter().enumerate() {
                 if scene.kind != "footage" || scene.body.get("cuts").is_some() {
                     continue;
