@@ -241,18 +241,7 @@ export function createCliRoutes(
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     return c.json({ sent: await messages.send(c.req.param('id'), input.data, c.get('caller')) })
   })
-  cli.post('/sessions/:id/stop', async (c) => {
-    const input = await body(c, CliSessionStop)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    const id = c.req.param('id')
-    return c.json({ halt: await explained(id, sessions.stop(id, input.data, c.get('caller'))) })
-  })
-  cli.post('/sessions/:id/close', async (c) => {
-    const input = await body(c, CliSessionClose)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    const id = c.req.param('id')
-    return c.json({ halt: await explained(id, sessions.close(id, input.data, c.get('caller'))) })
-  })
+  mountHaltRoutes(cli, sessions, tasks, teamRun, explained)
   const upTo = (max: number, s: string | undefined) => {
     const n = /^\d+$/.test(s ?? '') ? Number(s) : 0
     return n >= 1 && n <= max ? n : undefined
@@ -306,16 +295,6 @@ export function createCliRoutes(
     const input = await body(c, z.object({ me }).strict())
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     return c.json({ task: await tasks.drop(c.req.param('id'), input.data, c.get('caller')) })
-  })
-  cli.post('/tasks/:id/stop', async (c) => {
-    const input = await body(c, z.object({ me }).strict())
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    return c.json(await tasks.stop(c.req.param('id'), input.data, c.get('caller')))
-  })
-  cli.post('/tasks/:id/close', async (c) => {
-    const input = await body(c, z.object({ me }).strict())
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    return c.json({ task: await tasks.close(c.req.param('id'), input.data, c.get('caller')) })
   })
   cli.post('/tasks/:id/retry', async (c) => {
     const input = await body(c, CliTaskRetry)
@@ -382,6 +361,48 @@ export function createCliRoutes(
     return c.json(b, status)
   })
   return cli as unknown as Hono
+}
+
+function mountHaltRoutes(
+  cli: Hono<{ Variables: { caller: CliCaller } }>,
+  sessions: CliSessions,
+  tasks: CliTasks,
+  teamRun: CliServices['teamRun'],
+  explained: <T>(id: string, work: Promise<T>) => Promise<T>,
+) {
+  const check = async (caller: CliCaller, me: string | undefined) => {
+    if (!teamRun || !me || !caller.local) return
+    const current = await teamRun(caller, me, { op: 'current' })
+    if (!current || !('id' in current) || current.id)
+      throw new LookupError(403, 'During a team run, ask the lead to use agent-team wrap or stop.')
+  }
+  const me = z.string().min(1).optional()
+  cli.post('/sessions/:id/stop', async (c) => {
+    const input = await body(c, CliSessionStop)
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    await check(c.get('caller'), input.data.from.me)
+    const id = c.req.param('id')
+    return c.json({ halt: await explained(id, sessions.stop(id, input.data, c.get('caller'))) })
+  })
+  cli.post('/sessions/:id/close', async (c) => {
+    const input = await body(c, CliSessionClose)
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    await check(c.get('caller'), input.data.from.me)
+    const id = c.req.param('id')
+    return c.json({ halt: await explained(id, sessions.close(id, input.data, c.get('caller'))) })
+  })
+  cli.post('/tasks/:id/stop', async (c) => {
+    const input = await body(c, z.object({ me }).strict())
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    await check(c.get('caller'), input.data.me)
+    return c.json(await tasks.stop(c.req.param('id'), input.data, c.get('caller')))
+  })
+  cli.post('/tasks/:id/close', async (c) => {
+    const input = await body(c, z.object({ me }).strict())
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    await check(c.get('caller'), input.data.me)
+    return c.json({ task: await tasks.close(c.req.param('id'), input.data, c.get('caller')) })
+  })
 }
 
 function mountProfiles(cli: Hono<{ Variables: { caller: CliCaller } }>, teams: TeamsService) {

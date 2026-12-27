@@ -1,12 +1,15 @@
 import { visibleRequest, type AgentItem, type messageCalendar } from '@pitter/protocol'
 import * as Clipboard from 'expo-clipboard'
 import { createContext, useContext, useEffect, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { t } from '../i18n'
 import { Text } from './theme'
 import { haptics } from './haptics'
 import { MessageMeta } from './turn'
-import { PRESS, SIZES } from './tokens'
+import { Button, IconButton } from './buttons'
+import { Sheet } from './sheet'
+import { TurnCheckpoint } from './checkpoints'
+import type { SessionRef } from '../state/views'
 
 export const MessageContext = createContext<{
   calendar: ReturnType<typeof messageCalendar>
@@ -31,25 +34,18 @@ function quoteBlock(text: string) {
     .join('\n')
 }
 
-function Action({ label, press }: { label: string; press: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={press}
-      style={({ pressed }) => ({
-        minWidth: SIZES['size.touch'],
-        minHeight: SIZES['size.touch'],
-        justifyContent: 'center',
-        opacity: pressed ? PRESS.button.opacity : 1,
-      })}
-    >
-      <Text kind="support">{label}</Text>
-    </Pressable>
-  )
-}
-
-export function MessageActions({ item, live = false }: { item: AgentItem; live?: boolean }) {
+export function MessageActions({
+  item,
+  session,
+  live = false,
+}: {
+  session?: SessionRef
+  item: AgentItem
+  live?: boolean
+}) {
   const { calendar, quote, reveal } = useContext(MessageContext)!
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
   const [notice, setNotice] = useState('')
   useEffect(() => {
     if (!notice) return
@@ -71,24 +67,45 @@ export function MessageActions({ item, live = false }: { item: AgentItem; live?:
   }
   return (
     <MessageMeta>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: SIZES['space.3'] }}>
+      <View style={{ flexDirection: session ? 'column' : 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
         {item.observedAt !== undefined && (
           <Text kind="meta" color="muted">
             {calendar.label(item.observedAt)}
           </Text>
         )}
-        {!!text && <Action label={t('talk.copy')} press={() => void copy()} />}
-        {!!text && quote && (
-          <Action
-            label={t('talk.quote')}
-            press={() => {
-              haptics.select()
-              quote(quoteBlock(text))
+        <IconButton name="more" label={t('talk.messageActions')} onPress={() => setOpen(true)} />
+      </View>
+      {open && (
+        <Sheet visible onClose={close} title={t('talk.messageActions')} detents={['content-fit', 'large']}>
+          {!!text && (
+            <Button
+              label={t('talk.copy')}
+              onPress={() => {
+                close()
+                void copy()
+              }}
+            />
+          )}
+          {!!text && quote && (
+            <Button
+              label={t('talk.quote')}
+              onPress={() => {
+                close()
+                haptics.select()
+                quote(quoteBlock(text))
+              }}
+            />
+          )}
+          <Button
+            label={t('talk.toTop')}
+            onPress={() => {
+              close()
+              reveal(item.id)
             }}
           />
-        )}
-        <Action label={t('talk.toTop')} press={() => reveal(item.id)} />
-      </View>
+          {session && <TurnCheckpoint session={session} turnId={item.id} />}
+        </Sheet>
+      )}
       {!!notice && (
         <Text kind="support" accessibilityLiveRegion="polite">
           {notice}
