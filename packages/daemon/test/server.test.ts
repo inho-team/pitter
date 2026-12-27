@@ -54,6 +54,7 @@ async function client(port: number, token: string, onFinished: OnFinished) {
   onFinished(() => ws.terminate())
   const got: FromDaemon[] = []
   const screens = new Map<string, Screen>()
+  const tails = new Map<string, string>()
   let closed: number | undefined
   let reqId = 0
   ws.on('close', (code) => (closed = code))
@@ -61,7 +62,11 @@ async function client(port: number, token: string, onFinished: OnFinished) {
     const m = JSON.parse(String(raw)) as FromDaemon
     if (m.type !== 'data') got.push(m)
     if (m.type === 'snapshot') screens.set(m.id, Screen.from({ checkpoint: m, records: [] }, m))
-    if (m.type === 'data') screens.get(m.id)!.write(Buffer.from(m.data))
+    if (m.type === 'snapshot') tails.set(m.id, m.serialized.slice(-512))
+    if (m.type === 'data') {
+      screens.get(m.id)!.write(Buffer.from(m.data))
+      tails.set(m.id, ((tails.get(m.id) ?? '') + m.data.slice(-512)).slice(-512))
+    }
     if (m.type === 'resized') screens.get(m.id)!.resize(m.cols, m.rows)
   })
   await new Promise((ok, fail) => ws.once('open', ok).once('error', fail))
@@ -88,6 +93,7 @@ async function client(port: number, token: string, onFinished: OnFinished) {
       if (!r.ok || !r.session) throw new Error(`Could not create: ${r.ok ? '' : r.message}`)
       return r.session
     },
+    tail: (id: string) => tails.get(id) ?? '',
     text: async (id: string) => plainText(await screens.get(id)!.snapshot()),
   }
 }
@@ -168,7 +174,10 @@ test(
     fast.send({ type: 'input', id: s.id, data: `${flood(lines)}${ENTER}${printLine('flood', '-end')}` })
     // V8 instrumentation slows the million-line replay. Keep the same load and assertions.
     const replayTimeout = process.env.PITTER_COVERAGE === '1' ? 120_000 : 50_000
-    await waitFor(async () => expect(await fast.text(s.id)).toContain('flood-end'), replayTimeout)
+    // Re-serializing and replaying 5,000 lines every 30 ms competes with the daemon.
+    // Wait for the marker on the wire, then verify the actual rendered screen.
+    await waitFor(() => expect(fast.tail(s.id)).toContain('flood-end'), replayTimeout)
+    expect(await fast.text(s.id)).toContain('flood-end')
     slow.ws.resume()
     await waitFor(() => expect(slow.ofType('snapshot').length).toBeGreaterThan(1), 30_000)
     await waitFor(async () => expect(await slow.text(s.id)).toBe(await fast.text(s.id)), 30_000)
