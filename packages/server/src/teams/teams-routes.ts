@@ -91,7 +91,7 @@ export function mountTeamsRoutes(
       return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
     return run(c, () => {
       if (!tickets.start) throw new TeamBadInput('Ticket pickup unavailable.')
-      tickets.start(id(c))
+      tickets.start(id(c), c.req.query('delegate') === '1')
       return tickets.snapshot()
     })
   })

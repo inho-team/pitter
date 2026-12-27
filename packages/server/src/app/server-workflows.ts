@@ -14,7 +14,7 @@ import { watchReviews } from '../git/pr-watch.js'
 import { dagEvidence } from '../workflows/dag-evidence.js'
 import { usageReader } from '../agents/usage-poll.js'
 import { WorkflowEngine } from '../workflows/workflow-engine.js'
-import { type AgentSummary, memberOf, type WorkflowsSnapshot } from '@pitter/protocol'
+import { ticketPrompt, type AgentSummary, memberOf, type WorkflowsSnapshot } from '@pitter/protocol'
 import { approvalService } from './assistant-approvals.js'
 import { PushService } from '../remote/push.js'
 import { Alerter } from '../remote/alerts.js'
@@ -134,6 +134,12 @@ export function createServerWorkflows(
       tickets,
       teams,
       port,
+      delegate: (ticket, member, dmRef) => {
+        const roomId = 'dm:' + member.id
+        const threadId = randomUUID()
+        tools().channels.act({ kind: 'post', roomId, id: threadId, dmRef, text: ticketPrompt(ticket) }, ticket.id)
+        return { roomId, threadId }
+      },
       allowed: (h, e) => usage.preflight(h, e) === 'ok',
       log,
     }),

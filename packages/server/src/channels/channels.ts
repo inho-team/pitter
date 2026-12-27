@@ -88,12 +88,16 @@ export class ChannelService {
   snapshot() {
     return this.data
   }
-  act(input: ChannelAction) {
+  act(input: ChannelAction, ticketId?: string) {
     if (input.kind === 'choose') return this.flows.choose(input)
     const next = structuredClone(this.data)
     applyChannelAction(next, input, this.o.members(), this.o.teams())
     if (next.revision === this.data.revision) return
-    if (input.kind === 'post' && input.roomId.startsWith('dm:')) {
+    if (ticketId) {
+      const run = next.runs.at(-1)!
+      run.ticketId = ticketId
+      run.direct = true
+    } else if (input.kind === 'post' && input.roomId.startsWith('dm:')) {
       const command = memoryCommand(input.text)
       if (command) {
         const change = PersonalChange.safeParse(command)
@@ -258,6 +262,7 @@ export class ChannelService {
   private async location(run: ChannelRun, m: Member, resume: boolean) {
     const session = resume ? this.data.sessions.find((x) => x.sessionId === run.sessionId) : undefined
     const home = resume ? session?.home : await this.o.homes?.open(m, run.ref ? [run.ref] : [])
+    if (run.ticketId && !home) throw new ChannelError('Connect the bot folder to delegate this ticket.')
     const lease = this.stopped ? undefined : await this.acquire(run, !!home)
     return { session, home, lease }
   }
