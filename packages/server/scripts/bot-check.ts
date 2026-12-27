@@ -4,14 +4,10 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileS
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ChannelSnapshot, TeamsSnapshot } from '@pitter/protocol'
-import { closeAgentSession } from '../../orca-client/src/index.js'
-import { loadDevHost, prepareDevHome } from '../../orca-client/conformance/dev-hosts.js'
-import { raw } from '../../orca-client/conformance/raw.js'
-import {
-  destroyScratchWorktrees,
-  ensureScratchRepo,
-  prepareScratchWorktree,
-} from '../../orca-client/conformance/scratch.js'
+import { closeAgentSession } from './orca/index.js'
+import { loadDevHost, prepareDevHome } from './orca/dev-hosts.js'
+import { raw } from './orca/raw.js'
+import { destroyScratchWorktrees, ensureScratchRepo, prepareScratchWorktree } from './orca/scratch.js'
 import { BotHomes } from '../src/channels/bot-home.js'
 import { startPitterServer } from '../src/index.js'
 import { realOrcaDeps } from '../src/orca/orca-deps.js'

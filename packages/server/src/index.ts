@@ -41,7 +41,7 @@ export type { TailscaleExec, OrcaDeps }
 
 export { QuarantinedDatabase } from './storage/recovery.js'
 /** Used to check the scrcpy jar that the desktop app ships with. */
-export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from '@pitter/orca-client'
+export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from './orca/client.js'
 export type { BrowserAgents } from './browser/browser-agent.js'
 export { ROUTE_HEADER, type RouteFailure, type RouteProxy } from './browser/browser-route.js'
 export type { BrowserHost, BrowserHostEvents } from './browser/browser-host.js'

@@ -1,4 +1,4 @@
-import { OrcaRpcError, SendOutcomeUnknown, SendRefused, type ReadEntry, type WaitResult } from '@pitter/orca-client'
+import { OrcaRpcError, SendOutcomeUnknown, SendRefused, type ReadEntry, type WaitResult } from '../src/orca/client.js'
 import type { HostSummary } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { agent } from './cli-fixture.js'

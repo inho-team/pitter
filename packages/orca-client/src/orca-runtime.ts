@@ -1,5 +1,8 @@
-// At run time this uses the bundle made by scripts/bundle.mjs (out/orca.mjs), not the clone source.
-// The clone has no node_modules, so its source cannot be type-checked. Only the surface Pitter uses is
+import { readAvcc, type ServeSimVideoPacket } from '@pitter/core-runtime/avcc'
+import { splitAnswer } from '@pitter/core-runtime/answer-parts'
+
+// At run time this uses the bundle made by scripts/bundle.mjs (out/orca.mjs), not the vendor source.
+// The archive has no node_modules, so its source cannot be type-checked. Only the surface Pitter uses is
 // declared here by hand. If the declarations drift from reality, the bundle test (functions exist) and conformance tests (behavior) catch it.
 // @ts-ignore The bundle is a build output without type declarations.
 import * as bundle from '../out/orca.mjs'
@@ -279,3 +282,21 @@ export type OrcaBundle = {
 }
 
 export const orca = bundle as OrcaBundle
+
+// Only the grammar and codec bindings depend on the pinned vendor implementation.
+export function serveSimVideoReader(onPacket: (p: ServeSimVideoPacket) => void) {
+  return readAvcc(orca, onPacket)
+}
+
+export function answerParts(text: string) {
+  if (
+    !text.includes('::orca-visual{') &&
+    !orca.isPendingNativeChatVisualDirectiveTail(text.slice(text.lastIndexOf('\n') + 1))
+  )
+    return undefined
+  return splitAnswer(text, {
+    parse: orca.parseNativeChatVisualDirectiveLine,
+    pending: orca.isPendingNativeChatVisualDirectiveTail,
+    limit: orca.NATIVE_CHAT_VISUAL_MAX_PER_MESSAGE,
+  })
+}

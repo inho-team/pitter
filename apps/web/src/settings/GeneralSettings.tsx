@@ -30,6 +30,16 @@ export function General({ local, lang, onLang, client }: Props) {
           />
         </Row>
         <SkinPicker />
+        <Row title={t('settings.fileIconTheme')}>
+          <Segment
+            value={settings.fileIconTheme}
+            options={(['material', 'mono'] as const).map((v) => ({
+              value: v,
+              label: t(`settings.fileIconTheme.${v}`),
+            }))}
+            onPick={(fileIconTheme) => void patch({ fileIconTheme })}
+          />
+        </Row>
         <Row title={t('settings.language')} last>
           <Select
             compact

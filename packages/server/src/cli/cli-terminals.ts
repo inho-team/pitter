@@ -1,6 +1,6 @@
 import { savedResumes } from '../storage/terminal-resume.js'
 import { createHash } from 'node:crypto'
-import { OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse } from '@pitter/orca-client'
+import { OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse } from '../orca/client.js'
 import type {
   CliHostReport,
   CliTerminal,

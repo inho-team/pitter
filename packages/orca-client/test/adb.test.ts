@@ -1,7 +1,7 @@
 import { createServer, connect, type Server, type Socket } from 'node:net'
 import { Duplex } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AdbClient, AdbError } from '../src/adb.js'
+import { AdbClient, AdbError } from '@pitter/core-runtime/adb'
 
 // Fake adb server: on each connection a handler answers with the smart socket protocol.
 class Reader {

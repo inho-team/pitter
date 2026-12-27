@@ -1221,6 +1221,7 @@
     "App menu › Check for updates": {
       "user": "Replacing and restarting the running app"
     },
+    "Settings › File icons": { "screen": "Changes the appearance of file tree icons" },
     "App menu › Settings": {
       "screen": "Opens the settings screen"
     },

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import type { OpenAgent, OrcaConnection, OrcaTerminal } from '@pitter/orca-client'
+import type { OpenAgent, OrcaConnection, OrcaTerminal } from '../orca/client.js'
 import type { AgentSummary, HostSummary } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 

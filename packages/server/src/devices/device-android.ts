@@ -1,4 +1,4 @@
-import { OrcaRpcError, TunnelOpenError } from '@pitter/orca-client'
+import { OrcaRpcError, TunnelOpenError } from '../orca/client.js'
 import type { DeviceInput } from '@pitter/protocol'
 import type { DeviceAdb } from '../orca/orca-deps.js'
 import { adbError, DeviceError, errorKind } from './device-errors.js'

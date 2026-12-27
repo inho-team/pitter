@@ -1,5 +1,5 @@
 import { served } from './task-server-fixture.js'
-import { OrcaRpcError, SendRefused } from '@pitter/orca-client'
+import { OrcaRpcError, SendRefused } from '../src/orca/client.js'
 import type { CliTaskSend, RemoteStatus } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { type SavedTask } from '../src/storage/records.js'

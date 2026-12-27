@@ -1,4 +1,4 @@
-import { OrcaRpcError, SendOutcomeUnknown } from '@pitter/orca-client'
+import { OrcaRpcError, SendOutcomeUnknown } from '../src/orca/client.js'
 import type { CliTaskStart } from '@pitter/protocol'
 import { CliMessages, senderLine } from '../src/callers/cli-messages.js'
 import { CliTasks } from '../src/tasks/cli-tasks.js'

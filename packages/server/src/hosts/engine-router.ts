@@ -1,4 +1,4 @@
-import { agentPermissionModes } from '@pitter/orca-client'
+import { agentPermissionModes } from '@pitter/core-runtime/agent-permissions'
 import { refinementModel, type Member, type PitterSettings } from '@pitter/protocol'
 import { UsageGate, type Switch } from '../shared/usage-gate.js'
 import { LookupError } from '../shared/errors.js'

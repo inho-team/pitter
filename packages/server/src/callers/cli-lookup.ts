@@ -1,6 +1,6 @@
 import { realpath } from 'node:fs'
 import { promisify } from 'node:util'
-import { OrcaRpcError, UnexpectedOrcaResponse, type OpenAgent } from '@pitter/orca-client'
+import { OrcaRpcError, UnexpectedOrcaResponse, type OpenAgent } from '../orca/client.js'
 import {
   CLI_SESSION_STATUSES,
   type CliHere,

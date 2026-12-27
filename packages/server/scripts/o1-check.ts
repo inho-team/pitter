@@ -1,18 +1,15 @@
 // Real check of O1 (stop and clean up). Uses only the test repository, with a server on a temporary dataDir and the pitter command.
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { closeAgentSession } from '../../orca-client/src/index.js'
-import { loadDevHost, prepareDevHome } from '../../orca-client/conformance/dev-hosts.js'
-import { raw } from '../../orca-client/conformance/raw.js'
-import {
-  destroyScratchWorktrees,
-  ensureScratchRepo,
-  prepareScratchWorktree,
-} from '../../orca-client/conformance/scratch.js'
+import { closeAgentSession } from './orca/index.js'
+import { loadDevHost, prepareDevHome } from './orca/dev-hosts.js'
+import { raw } from './orca/raw.js'
+import { destroyScratchWorktrees, ensureScratchRepo, prepareScratchWorktree } from './orca/scratch.js'
 import { startPitterServer } from '../src/index.js'
+import { localPairing, revokeLocalPairing } from '../src/orca/local-pairing.js'
 import { realOrcaDeps } from '../src/orca/orca-deps.js'
 
 const dataDir = mkdtempSync(join(tmpdir(), 'pitter-o1-'))
@@ -105,9 +102,9 @@ const stateOf = async (id: string) => (await cli(['task', 'show', id, '--json'])
 try {
   let code = 'dev-host'
   if (hostName === 'macbook') {
-    const paired = JSON.parse(execFileSync('orca', ['pair', '--address', '127.0.0.1', '--json'], { encoding: 'utf8' }))
-    deviceId = paired.result.deviceId
-    code = paired.result.pairingUrl
+    const paired = await localPairing()
+    deviceId = paired.deviceId
+    code = paired.code
   }
   const host = await api('POST', '/hosts', { name: 'mac', pairingCode: code })
   for (let i = 0; i < 40; i++) {
@@ -270,7 +267,7 @@ try {
   await server.close().catch(() => undefined)
   if (deviceId) {
     try {
-      execFileSync('orca', ['pair', 'revoke', deviceId], { encoding: 'utf8' })
+      await revokeLocalPairing(deviceId)
       console.log('test pairing revoked')
     } catch {
       console.log('could not revoke the test pairing. Check with orca pair devices.')
