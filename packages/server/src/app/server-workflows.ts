@@ -1,3 +1,4 @@
+import { ticketPickup } from './ticket-pickup.js'
 import { workflowAgentPort } from './workflow-agent-port.js'
 import type { ChannelService } from '../channels/channels.js'
 import { scheduleTicker } from './schedule-ticker.js'
@@ -11,7 +12,7 @@ import type { VideoService } from '../video/video.js'
 import { watchReviews } from '../git/pr-watch.js'
 import { dagEvidence } from '../workflows/dag-evidence.js'
 import { usageReader } from '../agents/usage-poll.js'
-import { WorkflowEngine, type TicketEvent } from '../workflows/workflow-engine.js'
+import { WorkflowEngine } from '../workflows/workflow-engine.js'
 import { type AgentSummary, memberOf, type WorkflowsSnapshot } from '@pitter/protocol'
 import { approvalService } from './assistant-approvals.js'
 import { PushService } from '../remote/push.js'
@@ -28,6 +29,7 @@ export function createServerWorkflows(
   const { deps, log, store, hosts, teams, tickets, workflows, watcher, agents, usage } = services
   const { mail, asks } = services
   const approvals = approvalService({ deps, hosts }, (id, quick, session) => alerter.onApproval(id, quick, session))
+  const port = workflowAgentPort(deps, hosts, agents, teams, watcher)
   const runner: WorkflowEngine = new WorkflowEngine({
     approvals,
     evidence: dagEvidence(deps.git, (id) => hosts.connection(id)),
@@ -49,7 +51,7 @@ export function createServerWorkflows(
       },
       cancel: (id) => void tools().video.cancel(id),
     },
-    agents: workflowAgentPort(deps, hosts, agents, teams, watcher),
+    agents: port,
     newId: () => randomUUID(),
     now: Date.now,
     fetch,
@@ -114,7 +116,10 @@ export function createServerWorkflows(
   hosts.on('hosts', () => readUsage(true))
   workflows.on('workflows', () => readUsage(true))
   runner.recover()
-  tickets.on('ticketEvent', (ev: TicketEvent) => runner.onTicket(ev))
+  tickets.on(
+    'ticketEvent',
+    ticketPickup({ runner, tickets, teams, port, allowed: (h, e) => usage.preflight(h, e) === 'ok', log }),
+  )
   watcher.on('agents', () => runner.onAgents())
   const stopTicker = scheduleTicker(store, runner, alerter, { calendar: opts.calendar, mail, asks, watcher, tickets })
   return {

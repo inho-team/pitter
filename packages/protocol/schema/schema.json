@@ -13972,6 +13972,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "autoStartTickets": { "type": "boolean" },
       "name": { "type": "string", "minLength": 1, "maxLength": 64 },
       "color": { "type": "string", "enum": ["purple", "blue", "green", "orange"] },
       "owns": { "type": "string", "maxLength": 2000 },
@@ -14001,6 +14002,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "autoStartTickets": { "type": "boolean" },
       "name": { "type": "string", "minLength": 1, "maxLength": 64 },
       "color": { "type": "string", "enum": ["purple", "blue", "green", "orange"] },
       "owns": { "type": "string", "maxLength": 2000 },
@@ -14327,6 +14329,20 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "workspace": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "hostId": { "type": "string", "minLength": 1, "maxLength": 256 },
+              "worktreeId": { "type": "string", "minLength": 1, "maxLength": 256 }
+            },
+            "required": ["hostId", "worktreeId"],
+            "additionalProperties": false
+          },
+          { "type": "null" }
+        ]
+      },
       "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "title": { "type": "string", "minLength": 1, "maxLength": 200 },
@@ -14349,6 +14365,20 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "workspace": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "hostId": { "type": "string", "minLength": 1, "maxLength": 256 },
+              "worktreeId": { "type": "string", "minLength": 1, "maxLength": 256 }
+            },
+            "required": ["hostId", "worktreeId"],
+            "additionalProperties": false
+          },
+          { "type": "null" }
+        ]
+      },
       "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "title": { "type": "string", "minLength": 1, "maxLength": 200 },

@@ -70,6 +70,7 @@ export class TicketsService extends EventEmitter {
     const ticket: Ticket = {
       id: this.newId(),
       number: this.next,
+      ...(input.workspace ? { workspace: input.workspace } : {}),
       ...(input.issue ? { issue: input.issue } : {}),
       ...(input.roomId ? { roomId: input.roomId } : {}),
       ...(input.teamId ? { teamId: input.teamId } : {}),
@@ -90,10 +91,19 @@ export class TicketsService extends EventEmitter {
     })
     this.next += 1
     this.tickets.push(ticket)
-    const snap = this.changed()
+    this.changed()
     if (trigger) this.emit('ticketEvent', { kind: 'created', ticket })
     if (ticket.assigneeId) this.emit('ticketEvent', { kind: 'assigned', ticket })
-    return snap
+    return this.snapshot()
+  }
+
+  dispatchState(id: string, state: Pick<Ticket, 'session' | 'dispatch' | 'runId'>) {
+    const ticket = this.find(id)
+    if (!ticket) return
+    const next = { ...ticket, ...state, updatedAt: this.now() }
+    if (!state.dispatch) delete next.dispatch
+    this.replace(next)
+    this.changed()
   }
 
   find(id: string): Ticket | undefined {
@@ -111,12 +121,12 @@ export class TicketsService extends EventEmitter {
         : (p.order ?? t.order)
     const next: Ticket = { ...t, ...p, order, updatedAt: this.now() }
     this.replace(next)
-    const snap = this.changed()
+    this.changed()
     const tag = by ? { by } : {}
     if (next.status !== t.status) this.emit('ticketEvent', { kind: 'status', ticket: next, ...tag })
     if (next.assigneeId && next.assigneeId !== t.assigneeId)
       this.emit('ticketEvent', { kind: 'assigned', ticket: next, ...tag })
-    return snap
+    return this.snapshot()
   }
 
   delete(id: string): TicketsSnapshot {

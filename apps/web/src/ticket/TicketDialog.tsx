@@ -153,6 +153,7 @@ export function TicketDialog({
     >
       <div className="ui-form">
         <TicketLinks ticket={ticket} />
+        <PickupStatus ticket={ticket} />
         <TextInput
           autoFocus
           label={t('ticket.title')}
@@ -217,4 +218,10 @@ export function TicketDialog({
       </div>
     </DialogFrame>
   )
+}
+
+function PickupStatus({ ticket }: { ticket: Ticket | undefined }) {
+  const { t } = useI18n()
+  if (!ticket?.dispatch) return null
+  return <div role="status">{t(`ticket.dispatch.${ticket.dispatch}`)}</div>
 }

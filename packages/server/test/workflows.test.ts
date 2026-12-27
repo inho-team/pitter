@@ -160,6 +160,7 @@ test('a workflow that is on: moving a ticket to In progress creates a member ses
       name: 'Rel',
       color: 'purple',
       memberIds: [m.id],
+      autoStartTickets: true,
       defaultSpace: { hostId: host.id, worktreeId: 'wt-1' },
     })
   ).body.teams[0]!
@@ -182,9 +183,10 @@ test('a workflow that is on: moving a ticket to In progress creates a member ses
     .body as unknown as {
     tickets: { id: string; status: string }[]
   }
-  await t.req('PATCH', `/api/v1/tickets/${tk.tickets[0]!.id}`, { status: 'progress' })
+  expect(tk.tickets[0]?.status).toBe('progress')
   for (let i = 0; i < 100 && !t.fake.agentCalls.some((c) => c.method === 'create'); i++)
     await new Promise((r) => setTimeout(r, 10))
+  expect(t.fake.agentCalls.filter((c) => c.method === 'create')).toHaveLength(1)
   expect(t.fake.agentCalls.find((c) => c.method === 'create')?.args).toEqual([
     { worktreeId: 'wt-1', agent: 'claude', permissionMode: 'ask', text: composeFirstMessage(m, 'PIT-1 · Fix login') },
   ])
