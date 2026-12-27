@@ -727,7 +727,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const { messages, sessions, tasks, taskWatch, botOf } = createCliWork(workOptions)
   const cliTerminals = createCliTerminals(hosts, lookup, deps, store, log, { relay, daemons, ssh, terminals })
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
-  const agentTeams = teamService(store, saved, tasks, lookup, hosts, deps)
+  const agentTeams = teamService(store, saved, tasks, lookup, hosts, deps, agents)
   const cli = {
     teamRun: agentTeams.request,
     approvals,

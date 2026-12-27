@@ -1,3 +1,4 @@
+import { TeamTurns } from '../src/tasks/team-turns.js'
 import { EngineRouter } from '../src/hosts/engine-router.js'
 import { randomUUID } from 'node:crypto'
 import { teamService } from '../src/tasks/team-service.js'
@@ -7,6 +8,12 @@ import { CliMessages } from '../src/callers/cli-messages.js'
 import { CliTasks } from '../src/tasks/cli-tasks.js'
 import { TaskStore, taskView } from '../src/tasks/task-store.js'
 import { agent, at, rig } from './cli-fixture.js'
+
+const quietRelay = {
+  attach: async () => {},
+  detachAll: () => {},
+  state: () => ({ fence: 0, working: false }),
+}
 
 async function setup() {
   const sent: string[] = []
@@ -212,7 +219,7 @@ test('a local lead connects two real task records, exchanges messages and retrie
   const b = await t.start('review')
   const caller = t.lookup.local()
   vi.stubEnv('PITTER_AGENT_TEAM', '1')
-  const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps)
+  const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay)
   vi.unstubAllEnvs()
   const act = service.request!
   const start = { op: 'start' as const, members: [a.id, b.id], limits: AgentTeamLimits.parse({}) }
@@ -241,13 +248,14 @@ test('a stopped task record cannot hide pending member work on a team stop retry
   const a = await t.start('review')
   const caller = t.lookup.local()
   vi.stubEnv('PITTER_AGENT_TEAM', '1')
-  const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps).request!
+  const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay).request!
   vi.unstubAllEnvs()
   await act(caller, 's1', { op: 'start', members: [a.id], limits: AgentTeamLimits.parse({}) })
   const current = await act(caller, 's1', { op: 'current' })
   const id = String(current && 'id' in current ? current.id : '')
   t.saved.update(a.id, { state: 'halted' })
   const idle = { working: false, asks: 0, queued: 0, background: 0 }
+  const cancel = vi.spyOn(t.deps, 'stopAgent')
   const load = vi.spyOn(t.deps, 'agentLoad')
   const stop = () => act(caller, undefined, { op: 'stop', id })
   for (const pending of [{ queued: 1 }, { working: true }, { queued: null }, { background: 1 }, { asks: 1 }]) {
@@ -255,6 +263,76 @@ test('a stopped task record cannot hide pending member work on a team stop retry
     await expect(stop()).rejects.toThrow(/confirm all stops/)
     await expect(act(caller, 's1', { op: 'list', id })).resolves.toMatchObject({ status: 'stopping' })
   }
+  expect(cancel).toHaveBeenCalledTimes(1)
+  expect(cancel.mock.calls[0]?.[1]).toBe(a.sessionId)
   load.mockResolvedValueOnce(idle)
   await expect(stop()).resolves.toMatchObject({ status: 'stopped' })
+})
+
+test.each(['turn change', 'new activity', 'stream loss', 'restart'])(
+  'team stops on %s without another shared claim',
+  async (reason) => {
+    const t = await setup()
+    const a = await t.start('implement')
+    const b = await t.start('review')
+    const { AgentRelay } = await import('../src/agents/agent-relay.js')
+    const { fakeOrca } = await import('./fake-orca.js')
+    const fake = fakeOrca()
+    const relay = new AgentRelay({
+      deps: fake.deps,
+      connection: () => ({}),
+      capabilities: () => ['agent-session.subscribe-installs-host.v1'],
+      clientId: 'test',
+      log: () => {},
+    })
+    const caller = t.lookup.local()
+    vi.stubEnv('PITTER_AGENT_TEAM', '1')
+    const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, relay)
+    vi.unstubAllEnvs()
+    const halt = vi
+      .spyOn(t.tasks, 'stop')
+      .mockImplementation(async (id) => ({ outcome: 'halted', queued: false, task: t.tasks.show(id) }))
+    const act = service.request!
+    const start = await act(caller, 's1', {
+      op: 'start',
+      members: [a.id, b.id],
+      limits: AgentTeamLimits.parse({ maxMemberTurns: 1 }),
+    })
+    const id = String(start && 'id' in start ? start.id : '')
+    expect(fake.agentStreams).toHaveLength(2)
+    const sink = fake.agentStreams[0]!.sink
+    const page = { items: [], working: true, turnId: 'first', fence: 1 }
+    sink.onPage(page)
+    sink.onPage(page)
+    sink.onBatch({ items: [], removed: [], working: true, turnId: 'first' })
+    expect(halt).not.toHaveBeenCalled()
+    if (reason === 'turn change') sink.onBatch({ items: [], removed: [], working: true, turnId: 'second' })
+    if (reason === 'new activity') {
+      sink.onBatch({ items: [], removed: [], working: false })
+      sink.onBatch({ items: [], removed: [], working: true })
+    }
+    if (reason === 'stream loss') sink.onEnd({ reason: 'end' })
+    if (reason === 'restart') service.start()
+    await expect.poll(async () => await act(caller, 's1', { op: 'list', id })).toMatchObject({ status: 'stopped' })
+    expect(halt.mock.calls.map(([task]) => task).sort()).toEqual([a.id, b.id].sort())
+    await service.close()
+    expect(fake.agentStreams.every((s) => s.closed)).toBe(true)
+  },
+)
+
+test('a missing team stream stops the run even when attach never rejects', async () => {
+  vi.useFakeTimers()
+  try {
+    const turns = new TeamTurns(quietRelay)
+    const stop = vi.fn(() => turns.detach('run'))
+    turns.watch('run', 'host', ['session'], 1, stop)
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(stop).toHaveBeenCalledOnce()
+    turns.watch('another', 'host', ['other'], 1, stop)
+    turns.detach('another')
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(stop).toHaveBeenCalledOnce()
+  } finally {
+    vi.useRealTimers()
+  }
 })

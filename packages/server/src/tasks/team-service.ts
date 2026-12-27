@@ -1,3 +1,4 @@
+import { TeamTurns } from './team-turns.js'
 import type { TeamAction } from '@pitter/protocol'
 import type { CliCaller } from '../callers/cli-caller.js'
 import type { CliLookup } from '../callers/cli-lookup.js'
@@ -16,21 +17,32 @@ export function teamService(
   tasks: CliTasks,
   lookup: CliLookup,
   hosts: HostsService,
-  deps: Pick<OrcaDeps, 'agentLoad'>,
+  deps: Pick<OrcaDeps, 'agentLoad' | 'stopAgent'>,
+  relay: ConstructorParameters<typeof TeamTurns>[0],
 ) {
-  const runs = new TeamRuns(store, async (hostId, id, session) => {
-    const task = saved.get(id)
-    if (!task || task.hostId !== hostId || task.sessionId !== session)
-      throw new LookupError(404, 'Cannot find the team member.')
-    if (task.chatClosed) return
-    const result = await tasks.stop(id, {}, { hostId, local: true, everywhere: false })
-    if (result.queued || result.outcome === 'unconfirmed')
-      throw new LookupError(400, 'A member still has pending work.')
-    // A halted record returns idle on retry even if the original queue is still suspended.
-    const load = await deps.agentLoad(hosts.connection(hostId), session)
-    if (load.working !== false || load.queued !== 0 || load.asks !== 0 || load.background !== 0)
-      throw new LookupError(400, 'Cannot confirm that the member chat is idle.')
-  })
+  const turns = new TeamTurns(relay)
+  const runs = new TeamRuns(
+    store,
+    async (hostId, id, session) => {
+      const task = saved.get(id)
+      if (!task || task.hostId !== hostId || task.sessionId !== session)
+        throw new LookupError(404, 'Cannot find the team member.')
+      if (task.chatClosed) return
+      const result = await tasks.stop(id, {}, { hostId, local: true, everywhere: false })
+      if (result.queued || result.outcome === 'unconfirmed')
+        throw new LookupError(400, 'A member still has pending work.')
+      // A halted record returns idle on retry even if the original queue is still suspended.
+      const load = await deps.agentLoad(hosts.connection(hostId), session)
+      if (result.outcome === 'idle' && load.working === true) {
+        const conversationStop = hosts.capabilities(hostId).includes('agent-session.conversation-stop.v1')
+        await deps.stopAgent(hosts.connection(hostId), session, 0, { conversationStop })
+      }
+      if (load.working !== false || load.queued !== 0 || load.asks !== 0 || load.background !== 0)
+        throw new LookupError(400, 'Cannot confirm that the member chat is idle.')
+    },
+    Date.now,
+    (id) => turns.detach(id),
+  )
   const enabled = process.env.PITTER_AGENT_TEAM === '1'
   const request = async (caller: CliCaller, me: string | undefined, a: TeamAction) => {
     const host = caller.hostId
@@ -62,7 +74,18 @@ export function teamService(
         hosts.router?.check(host, t.sessionId, t.agent)
         return { id, session: t.sessionId, worktree: t.worktreeId }
       })
-      return runs.start(host, self, members, a.limits)
+      const run = runs.start(host, self, members, a.limits)
+      turns.watch(
+        run.id,
+        host,
+        members.map((m) => m.session),
+        run.limits.maxMemberTurns,
+        () => {
+          // The sweep retries any stop that has not yet been confirmed.
+          void runs.stop(host, undefined, run.id).catch(() => {})
+        },
+      )
+      return run
     }
     if (a.op === 'claim') {
       const task = saved.all().find((t) => t.hostId === host && t.sessionId === self && t.state === 'working')
@@ -77,7 +100,8 @@ export function teamService(
     start() {
       if (!enabled && !runs.hasActive()) return
       const sweep = () => void runs.sweep(!enabled)
-      sweep()
+      // A previous process cannot account for turns during downtime.
+      void runs.sweep(true)
       timer = setInterval(sweep, 3000)
       timer.unref()
     },
