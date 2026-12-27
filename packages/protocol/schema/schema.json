@@ -4809,6 +4809,21 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "comments": {
+        "maxItems": 100,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "id": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "createdAt": { "type": "number" },
+            "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
+          },
+          "required": ["body", "id", "createdAt"],
+          "additionalProperties": false
+        }
+      },
       "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "source": { "type": "string", "enum": ["manual", "channel", "workflow", "external", "cli"] },
@@ -4838,7 +4853,12 @@
         "type": "string",
         "maxLength": 200,
         "pattern": "^https:\\/\\/github\\.com\\/[a-zA-Z0-9][a-zA-Z0-9-]*\\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\\/issues\\/[1-9]\\d*$"
-      }
+      },
+      "tag": { "type": "string", "maxLength": 24 },
+      "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
+      "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 }
     },
     "required": ["title"],
     "additionalProperties": false
@@ -4848,7 +4868,9 @@
     "type": "object",
     "properties": {
       "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
-      "link": { "type": "string", "maxLength": 200 }
+      "link": { "type": "string", "maxLength": 200 },
+      "tag": { "type": "string", "maxLength": 24 },
+      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 }
     },
     "additionalProperties": false
   },
@@ -6370,6 +6392,13 @@
     "additionalProperties": false
   },
   "CreateFileRequest": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": { "worktree": { "type": "string", "minLength": 1 }, "path": { "type": "string", "maxLength": 4096 } },
+    "required": ["worktree", "path"],
+    "additionalProperties": false
+  },
+  "CreateFolderRequest": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": { "worktree": { "type": "string", "minLength": 1 }, "path": { "type": "string", "maxLength": 4096 } },
@@ -11189,8 +11218,27 @@
         "required": ["order", "hidden"],
         "additionalProperties": false
       },
+      "startAgentLayout": {
+        "default": { "order": [], "hidden": [] },
+        "type": "object",
+        "properties": {
+          "order": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          },
+          "hidden": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        },
+        "required": ["order", "hidden"],
+        "additionalProperties": false
+      },
       "appRailAutoHide": { "type": "boolean" },
       "skin": { "type": "string", "enum": ["pitter", "navy", "purple", "white", "black", "blue"] },
+      "fileIconTheme": { "default": "material", "type": "string", "enum": ["material", "mono"] },
       "cursorStyle": { "type": "string", "enum": ["block", "bar", "underline"] },
       "cursorBlink": { "type": "boolean" },
       "scrollback": { "type": "integer", "minimum": 1000, "maximum": 50000 },
@@ -13307,8 +13355,26 @@
         "required": ["order", "hidden"],
         "additionalProperties": false
       },
+      "startAgentLayout": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          },
+          "hidden": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        },
+        "required": ["order", "hidden"],
+        "additionalProperties": false
+      },
       "appRailAutoHide": { "type": "boolean" },
       "skin": { "type": "string", "enum": ["pitter", "navy", "purple", "white", "black", "blue"] },
+      "fileIconTheme": { "type": "string", "enum": ["material", "mono"] },
       "cursorStyle": { "type": "string", "enum": ["block", "bar", "underline"] },
       "cursorBlink": { "type": "boolean" },
       "scrollback": { "type": "integer", "minimum": 1000, "maximum": 50000 },
@@ -14315,6 +14381,41 @@
       ]
     },
     "additionalProperties": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
+  },
+  "TicketComment": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+      "id": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "createdAt": { "type": "number" },
+      "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
+    },
+    "required": ["body", "id", "createdAt"],
+    "additionalProperties": false
+  },
+  "TicketCommentInput": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": { "body": { "type": "string", "minLength": 1, "maxLength": 2000 } },
+    "required": ["body"],
+    "additionalProperties": false
+  },
+  "TicketComments": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "maxItems": 100,
+    "type": "array",
+    "items": {
+      "type": "object",
+      "properties": {
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "createdAt": { "type": "number" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["body", "id", "createdAt"],
+      "additionalProperties": false
+    }
   },
   "TicketFilter": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

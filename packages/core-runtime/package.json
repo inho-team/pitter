@@ -1,0 +1,25 @@
+{
+  "name": "@pitter/core-runtime",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./adb": "./src/adb.ts",
+    "./agent-files": "./src/agent-files.ts",
+    "./agent-permissions": "./src/agent-permissions.ts",
+    "./answer-parts": "./src/answer-parts.ts",
+    "./avcc": "./src/avcc.ts",
+    "./errors": "./src/errors.ts",
+    "./expect-shape": "./src/expect-shape.ts",
+    "./terminal-stream": "./src/terminal-stream.ts",
+    "./version": "./src/version.ts",
+    "./visibility-options": "./src/visibility-options.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --dir test"
+  },
+  "dependencies": {
+    "@pitter/protocol": "workspace:*",
+    "zod": "~4.6.7"
+  }
+}

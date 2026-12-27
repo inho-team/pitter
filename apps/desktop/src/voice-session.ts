@@ -109,8 +109,22 @@ export function voiceSession(options: GlobalVoiceOptions, p: Ports) {
       },
     )
   }
+  function result(text: string) {
+    if (!current) return
+    if (current.phase !== 'finish' || !text.trim()) return end('failed')
+    current.text = text
+    if (options.destination !== 'assistant' && !options.review) {
+      if (!down) return commit()
+      // Keep Escape active until the shortcut is up, then recheck focus and permissions.
+      current.phase = 'pending'
+      return
+    }
+    current.phase = 'review'
+    p.display(options.destination === 'assistant' ? 'draftReview' : 'review', text)
+  }
   function reply(event: VoiceReply) {
     if (!current || current.id !== event.id) return
+    if (current.phase !== 'draft' && !p.allowed()) return end('permissions')
     switch (event.op) {
       case 'drafted':
       case 'draftFailed':
@@ -129,16 +143,7 @@ export function voiceSession(options: GlobalVoiceOptions, p: Ports) {
         }
         return
       case 'result':
-        if (current.phase !== 'finish' || !event.text.trim()) return end('failed')
-        current.text = event.text
-        if (options.destination !== 'assistant' && !options.review) {
-          if (!down) return commit()
-          // Keep Escape active until the shortcut is up, then recheck focus and permissions.
-          current.phase = 'pending'
-          return
-        }
-        current.phase = 'review'
-        p.display(options.destination === 'assistant' ? 'draftReview' : 'review', event.text)
+        return result(event.text)
     }
   }
   return {

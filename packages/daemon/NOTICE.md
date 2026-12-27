@@ -6,7 +6,7 @@ Pitter's [terminal holder](../../docs/terminal-holder.md) uses orca's unmodified
 - Pinned commit: `2bff2a6317e7cfbd7edc011fe96d4649975b696e`
 - License: MIT, Copyright (c) 2026 Lovecast Inc.
 
-The tests build and use the pinned commit (`scripts/build-host.mjs`). On Windows with Smart App Control turned on, the signed binary from the official v1.4.314 release (SHA-256 `7d09889dfd6c7591670164f37d14d2f675e4d6ba0c8190e122da3e66a9f61eb3`) is used. Executables are not committed to the repository.
+The tests build the pinned host with Cargo using the verified [source archive](../orca-client/NOTICE.md) and its Cargo.lock (`scripts/build-host.mjs`). An explicit `KRILL_ORCA_CLONE` still selects a local checkout after commit and host status checks. The MIT license text is included in [THIRD-PARTY.txt](THIRD-PARTY.txt). On Windows with Smart App Control turned on, the signed binary from the official v1.4.314 release (SHA-256 `7d09889dfd6c7591670164f37d14d2f675e4d6ba0c8190e122da3e66a9f61eb3`) is used. Executables are not committed to the repository.
 
 The Windows tests use Microsoft ConPTY (`conpty.dll`, `OpenConsole.exe`, MIT) from npm `node-pty` 1.2.0-beta.19.
 

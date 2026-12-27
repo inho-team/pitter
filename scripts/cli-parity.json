@@ -492,7 +492,7 @@
       "todo": "P3"
     },
     "PATCH /api/v1/tickets/:id": {
-      "todo": "P2"
+      "command": "ticket update"
     },
     "POST /api/v1/approvals/:id/decision": {
       "user": "Only a human screen may review and decide a single-use approval."
@@ -710,6 +710,9 @@
     "POST /api/v1/hosts/:id/files/create": {
       "todo": "P4"
     },
+    "POST /api/v1/hosts/:id/files/createDir": {
+      "todo": "P4"
+    },
     "POST /api/v1/hosts/:id/files/delete": {
       "todo": "P4",
       "grade": "confirm"
@@ -916,6 +919,7 @@
     "POST /api/v1/tickets": {
       "command": "ticket create"
     },
+    "POST /api/v1/tickets/:id/comments": { "command": "ticket comment" },
     "POST /api/v1/transfers": {
       "todo": "P5"
     },
@@ -1220,6 +1224,8 @@
     "App menu › Check for updates": {
       "user": "Replacing and restarting the running app"
     },
+    "General settings › Start agent menu": { "screen": "Controls visibility and order in the new tab menu only" },
+    "Settings › File icons": { "screen": "Changes the appearance of file tree icons" },
     "App menu › Settings": {
       "screen": "Opens the settings screen"
     },

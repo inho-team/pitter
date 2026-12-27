@@ -10,6 +10,7 @@ export const collaboration = {
   'ticket.new': 'New ticket',
   'ticket.edit': 'Edit',
   'ticket.title': 'Title',
+  'ticket.comments': 'Comments',
   'ticket.body': 'Description',
   'ticket.tag': 'Tag',
   'ticket.link': 'Link text',

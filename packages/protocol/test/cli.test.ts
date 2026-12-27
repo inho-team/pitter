@@ -15,11 +15,19 @@ test('a browser space accepts an old ticket key and corrects it to the new key',
   expect(CliBrowserCreate.safeParse({ name: 'a', ticket: 'ENG-3' }).success).toBe(false)
 })
 
-test('the CLI creates with a title and body and edits only the status and link', () => {
+test('the CLI accepts classification and assignment but rejects invalid states and direct edits to protected fields', () => {
   expect(CliTicketCreate.safeParse({ title: 'a', body: 'b' }).success).toBe(true)
   expect(CliTicketCreate.safeParse({ title: ' ' }).success).toBe(false)
   expect(CliTicketCreate.safeParse({ title: 'a', body: 'x'.repeat(8001) }).success).toBe(false)
-  expect(CliTicketCreate.safeParse({ title: 'a', status: 'done' }).success).toBe(false)
+  expect(
+    CliTicketCreate.safeParse({ title: 'a', status: 'done', tag: 'QA', assignee: 'Min', roomId: 'r', teamId: 't' })
+      .success,
+  ).toBe(true)
+  expect(CliTicketCreate.safeParse({ title: 'a', status: 'unknown' }).success).toBe(false)
+  expect(CliTicketCreate.safeParse({ title: 'a', assigneeId: 'm1' }).success).toBe(false)
+  expect(CliTicketUpdate.safeParse({ tag: 'release', assignee: 'm1' }).success).toBe(true)
+  expect(CliTicketUpdate.safeParse({ tag: 'x'.repeat(25) }).success).toBe(false)
+  expect(CliTicketUpdate.safeParse({ assignee: ' ' }).success).toBe(false)
   expect(CliTicketUpdate.safeParse({ status: 'review' }).success).toBe(true)
   expect(CliTicketUpdate.safeParse({ link: '' }).success).toBe(true)
   expect(CliTicketUpdate.safeParse({}).success).toBe(false)

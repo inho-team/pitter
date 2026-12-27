@@ -3,10 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { OrcaGit } from '@pitter/orca-client'
+import { type OrcaGit, OrcaRpcError } from './orca/fixtures.js'
 import type { GitChange, GitChangeStatus } from '@pitter/protocol'
-// The app does not depend on this package, so import types by name and values by path.
-import { OrcaRpcError } from '../../../packages/orca-client/src/errors.js'
 
 function seedRepository(root: string) {
   const git = (...args: string[]) =>

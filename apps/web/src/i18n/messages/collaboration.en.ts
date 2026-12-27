@@ -143,6 +143,8 @@ export const collaboration = {
   'ticket.deleteConfirm': 'Delete {key}?',
   'ticket.startWith': 'Start with {name}',
   'ticket.title': 'Title',
+  'ticket.comments': 'Comments',
+  'ticket.commentAdd': 'Add comment',
   'ticket.body': 'Description',
   'ticket.tag': 'Tag',
   'ticket.assignee': 'Assignee',

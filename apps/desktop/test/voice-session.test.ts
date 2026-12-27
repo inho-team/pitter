@@ -186,3 +186,24 @@ test.each(['escape', 'focus', 'permission', 'release'] as const)(
     h.dispose()
   },
 )
+
+test.each(['meter', 'failed', 'result'] as const)(
+  'permission loss on %s cancels before showing a preview or offering an assistant draft',
+  async (op) => {
+    const h = harness('hold', false, 'assistant')
+    h.press()
+    const id = h.commands[0]!.id
+    if (op === 'result') await h.release(300)
+    h.ports.allowed.mockReturnValue(false)
+    if (op === 'meter') h.reply({ op, id, level: 0.2, preview: 'private' })
+    else if (op === 'failed') h.reply({ op, id })
+    else h.result()
+    expect(h.ports.display).toHaveBeenLastCalledWith('permissions')
+    expect(h.commands.at(-1)?.op).toBe('cancel')
+    h.result()
+    expect(h.commands.some((c) => c.op === 'draft')).toBe(false)
+    expect(h.native.insert).not.toHaveBeenCalled()
+    expect(h.ports.copy).not.toHaveBeenCalled()
+    h.dispose()
+  },
+)

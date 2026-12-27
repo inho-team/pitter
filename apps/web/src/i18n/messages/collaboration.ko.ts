@@ -142,6 +142,8 @@ export const collaboration = {
   'ticket.deleteConfirm': '{key} 티켓을 삭제할까요?',
   'ticket.startWith': '{name}에게 시키기',
   'ticket.title': '제목',
+  'ticket.comments': '댓글',
+  'ticket.commentAdd': '댓글 남기기',
   'ticket.body': '설명',
   'ticket.tag': '태그',
   'ticket.assignee': '담당',

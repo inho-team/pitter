@@ -1,7 +1,7 @@
 import { createOptions, prepareTurn, type SessionPicks } from './agent-turn.js'
 import { randomUUID } from 'node:crypto'
 import type { AgentAnswer, AgentModel, QueueAction } from '@pitter/protocol'
-import { fileReference, isInlineImage } from './agent-files.js'
+import { fileReference, isInlineImage } from '@pitter/core-runtime/agent-files'
 import { parseQueue } from './agent-queue.js'
 import { badShape } from './agent-items.js'
 import {

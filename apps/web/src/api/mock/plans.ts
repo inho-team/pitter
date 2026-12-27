@@ -96,6 +96,22 @@ export function plansApi(
       return { sessionId: 'sessionId' in a.to ? a.to.sessionId : 's1' }
     },
     tickets: {
+      comment: async (id, body) => {
+        const updatedAt = Date.now()
+        ctx.tickets = ctx.tickets.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                updatedAt,
+                comments: [
+                  ...(t.comments ?? []),
+                  { id: String(updatedAt), body, authorName: 'Pitter', createdAt: updatedAt },
+                ],
+              }
+            : t,
+        )
+        return ctx.ticketSnap()
+      },
       list: async () => ({ tickets: ctx.tickets }),
       create: async (input) => {
         const at = Date.now()
@@ -105,6 +121,9 @@ export function plansApi(
           {
             id: `k${ctx.ticketNo}`,
             number: ctx.ticketNo++,
+            roomId: input.roomId,
+            teamId: input.teamId,
+            source: input.source,
             title: input.title,
             body: input.body ?? '',
             tag: input.tag ?? '',

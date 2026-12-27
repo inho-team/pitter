@@ -8,9 +8,8 @@ import {
   type AgentSummary,
 } from '@pitter/protocol'
 import type * as z from 'zod'
-import { orca } from './orca-runtime.js'
-import { fileName, splitReferences } from './agent-files.js'
-import { answerParts } from './answer-parts.js'
+import { answerParts, orca } from './orca-runtime.js'
+import { fileName, splitReferences } from '@pitter/core-runtime/agent-files'
 import { withImages } from './chat-image.js'
 import { UnexpectedOrcaResponse } from './expect-shape.js'
 

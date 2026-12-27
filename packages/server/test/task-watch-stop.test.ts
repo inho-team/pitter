@@ -1,4 +1,4 @@
-import { type WaitResult } from '@pitter/orca-client'
+import { type WaitResult } from '../src/orca/client.js'
 import { expect, test } from 'vitest'
 import { done, saved, setup } from './task-watch-fixture.js'
 

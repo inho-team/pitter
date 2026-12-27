@@ -21,8 +21,8 @@ vi.mock('../src/rpc.js', async (orig) => {
 const { attachAgentFiles, createAgentSession, createEmptyAgentSession, setAgentOption } =
   await import('../src/agent-session.js')
 const { AutoPermissionUnavailable } = await import('../src/errors.js')
-const { agentPermissionModes } = await import('../src/agent-permissions.js')
-const { fileReference, splitReferences } = await import('../src/agent-files.js')
+const { agentPermissionModes } = await import('@pitter/core-runtime/agent-permissions')
+const { fileReference, splitReferences } = await import('@pitter/core-runtime/agent-files')
 const { mapAgentItem } = await import('../src/agent-items.js')
 
 beforeEach(() => {

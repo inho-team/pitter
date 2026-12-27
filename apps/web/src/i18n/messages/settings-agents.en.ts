@@ -179,6 +179,9 @@ export const settingsAgents = {
   'settings.railHint': 'Move the pointer to the left edge or press the edge button to show the rail.',
   'settings.railShow': 'Show app rail',
   'settings.tabChooser': 'Switch tabs',
+  'settings.fileIconTheme': 'File icons',
+  'settings.fileIconTheme.material': 'Material color',
+  'settings.fileIconTheme.mono': 'Monochrome',
   'settings.skin': 'Skin',
   'settings.skinDesc':
     'Changes the top bar, left sidebar, buttons, and highlights together. Your theme controls the content background.',

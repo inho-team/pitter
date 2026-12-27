@@ -20,6 +20,7 @@
     "@pitter/game-unity": "workspace:*",
     "@pitter/mail": "workspace:*",
     "@pitter/orca-client": "workspace:*",
+    "@pitter/core-runtime": "workspace:*",
     "@pitter/protocol": "workspace:*",
     "@pitter/scene": "workspace:*",
     "@xterm/addon-serialize": "0.14.0",

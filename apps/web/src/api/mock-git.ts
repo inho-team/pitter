@@ -242,6 +242,11 @@ function createMockFiles(spacedPath: boolean) {
       disk[a.path] = a.content
       return { state: 'saved', version: a.content }
     },
+    createFolder: async (_h, { path }) => {
+      if (entry(path)) return { state: 'exists' }
+      put(path, true)
+      return { state: 'done' }
+    },
     create: async (_h, { path }) => {
       if (entry(path)) return { state: 'exists' }
       put(path, false)
