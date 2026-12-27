@@ -4,6 +4,7 @@ import { createReadStream, createWriteStream, existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { extract } from 'tar'
 
@@ -12,10 +13,35 @@ const digest = 'df1b1bafd06e8010008366bc44307e80d6a91996cc1b24bfd9ec90dea4dc26bf
 const url = 'https://codeload.github.com/stablyai/orca/tar.gz/' + commit
 const cache = fileURLToPath(new URL('../node_modules/.cache/pitter/', import.meta.url))
 
-async function download(file) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(180_000) })
-  if (!response.ok || !response.body) throw new Error(`Cannot fetch Orca ${commit}: HTTP ${response.status}`)
-  await pipeline(response.body, createWriteStream(file, { flags: 'wx' }))
+function retryDelay(header) {
+  if (!header) return 2000
+  const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now()
+  return Number.isFinite(ms) ? Math.max(2000, ms) : 2000
+}
+
+export async function download(work, pause = sleep) {
+  for (let attempt = 0; ; attempt++) {
+    const signal = AbortSignal.timeout(180_000)
+    let delay = 2000
+    try {
+      const response = await fetch(url, { signal })
+      if (!response.ok || !response.body) {
+        await response.body?.cancel()
+        const error = new Error(`Cannot fetch Orca ${commit}: HTTP ${response.status}`)
+        if (attempt || ![408, 429, 500, 502, 503, 504].includes(response.status)) throw error
+        delay = retryDelay(response.headers.get('retry-after'))
+        if (delay > 30_000) throw error
+      } else {
+        // A timed-out body may already have written part of the archive.
+        const file = join(work, `source-${attempt}.tar.gz`)
+        await pipeline(response.body, createWriteStream(file, { flags: 'wx' }))
+        return file
+      }
+    } catch (error) {
+      if (attempt || (error.name !== 'TimeoutError' && !signal.aborted)) throw error
+    }
+    await pause(delay)
+  }
 }
 
 export async function verifyArchive(file) {
@@ -31,10 +57,9 @@ export async function orcaSource() {
   const work = await mkdtemp(join(cache, 'extract-'))
   try {
     // Check the same private copy we extract, including when supplied by an offline mirror.
-    const file = join(work, 'source.tar.gz')
-    if (process.env.PITTER_ORCA_ARCHIVE)
-      await pipeline(createReadStream(process.env.PITTER_ORCA_ARCHIVE), createWriteStream(file, { flags: 'wx' }))
-    else await download(file)
+    const mirror = process.env.PITTER_ORCA_ARCHIVE
+    const file = mirror ? join(work, 'source.tar.gz') : await download(work)
+    if (mirror) await pipeline(createReadStream(mirror), createWriteStream(file, { flags: 'wx' }))
     await verifyArchive(file)
     const source = join(work, 'source')
     await mkdir(source)
