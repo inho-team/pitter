@@ -9,18 +9,8 @@ import { VIEW_NAMES, VIEWS } from '../views/view-look.js'
 import { useI18n } from '../i18n/index.js'
 import { CubeIcon, GearIcon, GlobeIcon, LogIcon, MonitorIcon, PhoneIcon, TerminalIcon } from '../theme/icons.js'
 
-/** + 메뉴의 Start agent에 내는 에이전트(4.5절 순서). */
-export const MENU_AGENTS = ['claude', 'codex', 'gemini'] as const
-
-export function menuAgents(available: string[]) {
-  const order: string[] = [...MENU_AGENTS]
-  return [
-    ...new Set([
-      ...order.filter((id) => available.includes(id)),
-      ...available.filter((id) => /^[a-z0-9-]{1,40}$/.test(id) && !['constructor', 'prototype'].includes(id)),
-    ]),
-  ]
-}
+import { StartAgentRows } from './StartAgentRows.js'
+export { MENU_AGENTS } from './start-agents.js'
 const refKey = (r: WorktreeRef) => JSON.stringify([r.hostId, r.worktreeId])
 
 type Props = {
@@ -46,6 +36,8 @@ type Props = {
   onSpace?(ref: WorktreeRef): void
   /** 고른 워크트리 기기가 가진 에이전트 id. */
   available?: string[]
+  recent?: string[]
+  onAgentSettings?(): void
   onStartAgent?(agent: string): void
 }
 
@@ -254,6 +246,8 @@ function AgentRows({
   space,
   onSpace,
   available = [],
+  recent = [],
+  onAgentSettings,
   onStartAgent,
   keys,
 }: Props & { keys: ReturnType<typeof useBindings> }) {
@@ -261,7 +255,6 @@ function AgentRows({
   const [changing, setChanging] = useState(false)
   const changeButton = useRef<HTMLButtonElement>(null)
   const pickerId = useId()
-  const agents = menuAgents(available)
   const picked = space && spaces.find((s) => refKey(s) === refKey(space))
   return (
     <>
@@ -330,18 +323,23 @@ function AgentRows({
           )}
         </div>
       )}
-      {agents.length === 0 && (picked || spaces.length === 0) && (
-        <Empty>{t(picked ? 'menu.noAgents' : 'menu.noSpaces')}</Empty>
-      )}
-      {agents.map((a) => (
-        <Item
-          key={a}
-          icon={<EngineMark agent={a} size={18} />}
-          hint={displayKeys(keys[agentKey(a)] ?? '')}
-          label={engineOf(a).name}
-          {...(onStartAgent ? { onClick: () => onStartAgent(a) } : {})}
-        />
-      ))}
+      <StartAgentRows
+        key={space?.hostId}
+        available={available}
+        recent={recent}
+        onSettings={onAgentSettings}
+        empty={(picked || spaces.length === 0) && <Empty>{t(picked ? 'menu.noAgents' : 'menu.noSpaces')}</Empty>}
+      >
+        {(a) => (
+          <Item
+            key={a}
+            icon={<EngineMark agent={a} size={18} />}
+            hint={displayKeys(keys[agentKey(a)] ?? '')}
+            label={engineOf(a).name}
+            {...(onStartAgent ? { onClick: () => onStartAgent(a) } : {})}
+          />
+        )}
+      </StartAgentRows>
     </>
   )
 }
