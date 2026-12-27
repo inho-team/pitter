@@ -24,6 +24,8 @@ export async function restrictTeamDelivery(argv: string[], io: Io) {
   const [group, command] = argv
   const restricted =
     (group === 'plan' && command === 'run') ||
+    (group === 'tool' && command === 'run') ||
+    (group === 'task' && command === 'gate' && argv.some((arg) => /^--answer(?:=|$)/.test(arg))) ||
     group === 'terminal' ||
     (group === 'session' && ['send', 'start'].includes(command ?? '')) ||
     (group === 'task' && ['send', 'start', 'retry', 'group', 'drop', 'close'].includes(command ?? ''))

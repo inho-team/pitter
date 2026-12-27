@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { control } from './computer-fixture.js'
 
 test('default approval allows observations but no changes or foreground requests', async () => {
@@ -159,4 +159,33 @@ test('unexpected focus changes never report a partial string as confirmed', asyn
   const result = await c.act({ ...on('Numbers'), action: { kind: 'type', text: 'ABC' } }, me, signal)
   expect(result).toMatchObject({ state: 'sent', verified: false, why: expect.stringContaining('stopped early') })
   expect(world.sent).toHaveLength(1)
+})
+
+test('an idle grant cannot send input before the next periodic sweep', async () => {
+  const { c, me, on, signal, allowed, world } = await control()
+  await allowed()
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(Date.now() + 30 * 60_000)
+    await expect(c.act({ ...on('Numbers'), action: { kind: 'key', key: 'A' } }, me, signal)).rejects.toThrow(
+      'permission',
+    )
+    expect(world.sent).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('an expired card cannot grant access before the next periodic sweep', async () => {
+  const { c, me, on, signal } = await control()
+  await c.use({ ...on('mail'), reason: 'inspect', timeoutMs: 1 }, me, signal)
+  const card = c.snapshot().asks[0]!
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(Date.now() + 30 * 60_000)
+    expect(() => c.answer(card.id, true)).toThrow('ended')
+    expect(c.snapshot().uses).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
 })
