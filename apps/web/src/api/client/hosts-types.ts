@@ -33,6 +33,18 @@ import type {
 } from '@pitter/protocol'
 import { type UnlockGate } from '../../admin/unlock.js'
 
+export type PeerStatus = {
+  notified?: boolean
+  peers: { id: string; name: string; offline?: boolean; last?: number }[]
+  projects?: { id: string; computer: string; repos: { name: string; group?: string }[] }[]
+  conflicts: { kind: string; id: string; label: string; field: string; values: unknown[]; deleted: boolean }[]
+}
+export type PeerApi = {
+  status(): Promise<PeerStatus>
+  invite(): Promise<{ invite: { address: string; id: string; code: string }; expiresAt: number }>
+  join(offer: unknown): Promise<PeerStatus>
+  remove(id: string): Promise<PeerStatus>
+}
 export interface HostsClient {
   dispose?(): void
   listHosts(): Promise<HostSummary[]>
@@ -99,6 +111,7 @@ export interface HostsClient {
   whoami(): Promise<WhoAmI>
   /** Remote access settings. */
   remote: {
+    peers?: PeerApi
     status(): Promise<RemoteStatus>
     patch(p: RemoteSettingsPatch): Promise<RemoteStatus>
     code(route?: 'tailscale' | 'cloudflare'): Promise<PairCode>

@@ -121,7 +121,12 @@ function version9(db: DatabaseSync) {
     )`)
 }
 
-const migrations = [version1, version2, version3, version4, version5, version6, version7, version8, version9]
+function version10(db: DatabaseSync) {
+  db.exec(`CREATE TABLE replica_identity (singleton INTEGER PRIMARY KEY CHECK(singleton=1), author TEXT NOT NULL);
+ CREATE TABLE replica_state (seq INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL,id TEXT NOT NULL,doc TEXT NOT NULL CHECK(json_valid(doc)),UNIQUE(kind,id))`)
+}
+
+const migrations = [version1, version2, version3, version4, version5, version6, version7, version8, version9, version10]
 export function migrationVersion(db: DatabaseSync) {
   const version = Number(db.prepare('PRAGMA user_version').get()!.user_version)
   if (version > migrations.length || version < 0) throw new Error(`Unsupported Pitter DB version. (${version})`)

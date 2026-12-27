@@ -102,6 +102,7 @@ type WsHandler = {
 export type OnRoutes = (at: 'local' | 'phone', routes: readonly { method: string; path: string }[]) => void
 
 export type ExternalOptions = {
+  mountPeers?: (app: Hono) => void
   mountAssistants?: (app: Hono) => void
   calendar?: CalendarService
   store: Store
@@ -315,6 +316,7 @@ export class ExternalAccess {
               403,
             )
           })
+        if (!gate) this.opts.mountPeers?.(a)
         a.post('/api/v1/pair', async (c) => {
           const body = ClaimRequest.safeParse(await c.req.json().catch(() => null))
           if (!body.success)

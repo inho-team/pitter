@@ -109,7 +109,7 @@ test('Browser는 데스크톱 앱에서만 켜지고 새 탭을 연다', async (
   }
   const web = await open()
   expect(web.item.disabled).toBe(true)
-  expect(web.item.title).toMatch(/Mac/)
+  expect(web.item.title).toBe('Available in the Pitter app on your computer')
   web.r.unmount()
   installBridge()
   const desktop = await open()

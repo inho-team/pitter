@@ -22,6 +22,7 @@ import {
   type KnowledgeTopicPatch,
 } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
+import { KnowledgeMirror } from './mirror.js'
 import { KnowledgeAsker, type AiRun } from './ask.js'
 import { KnowledgeError } from './errors.js'
 import { KnowledgeFolder, type NewSource } from './folder.js'
@@ -53,7 +54,13 @@ export type KnowledgeOptions = KnowledgeFiles & {
   log: (line: string) => void
 }
 
-type Opened = { folder: KnowledgeFolder; index: KnowledgeIndex; intake: KnowledgeIntake; asker: KnowledgeAsker }
+type Opened = {
+  mirror: KnowledgeMirror
+  folder: KnowledgeFolder
+  index: KnowledgeIndex
+  intake: KnowledgeIntake
+  asker: KnowledgeAsker
+}
 
 const DIR_KEY = 'knowledgeDir'
 const LINK_MS = 5 * 60_000
@@ -77,6 +84,11 @@ export class KnowledgeService extends EventEmitter {
     super()
     // Each screen adds one listener.
     this.setMaxListeners(0)
+    opts.store.replica.onChange((kinds) => {
+      if (this.closed) return
+      if (!kinds.size || [...kinds].some((k) => ['topics', 'sources', 'knowledge_answers', 'chunks'].includes(k)))
+        this.syncKnowledge()
+    })
   }
 
   /** Opens the folder. It need not be awaited, so it does not hold up server startup. A failure is reported on request. */
@@ -121,6 +133,7 @@ export class KnowledgeService extends EventEmitter {
 
   async createTopic(q: KnowledgeTopicCreate): Promise<KnowledgeTopic> {
     const topic = await (await this.now()).folder.createTopic(q)
+    this.opts.store.replica.publish('topics', topic.id, topic)
     this.changed()
     return topic
   }
@@ -128,13 +141,16 @@ export class KnowledgeService extends EventEmitter {
   async updateTopic(id: string, patch: KnowledgeTopicPatch): Promise<KnowledgeTopic> {
     const o = await this.now()
     const topic = await o.folder.updateTopic(id, patch)
+    this.opts.store.replica.publish('topics', topic.id, topic)
     this.refresh(o)
     return topic
   }
 
   async removeTopic(id: string): Promise<void> {
     const o = await this.now()
-    await o.folder.removeTopic(id)
+    const removed = await o.folder.removeTopic(id)
+    this.opts.store.replica.publish('topics', id)
+    for (const source of removed) o.mirror.remove(source.id)
     o.asker.forget(id)
     this.refresh(o)
   }
@@ -171,7 +187,7 @@ export class KnowledgeService extends EventEmitter {
   async remove(topicId: string, id: string): Promise<void> {
     const o = await this.now()
     this.sourceIn(o, topicId, id)
-    await o.folder.remove(id)
+    for (const source of await o.folder.remove(id)) o.mirror.remove(source.id)
     this.refresh(o)
   }
 
@@ -241,6 +257,7 @@ export class KnowledgeService extends EventEmitter {
   async reindex(): Promise<void> {
     const { folder, index } = await this.now()
     await folder.load()
+    await this.opened?.mirror.reconcile()
     this.changed()
     await index.rebuild()
   }
@@ -324,15 +341,31 @@ export class KnowledgeService extends EventEmitter {
     const intake = new KnowledgeIntake({
       folder,
       reader: new SourceReader({ file: reader, spawn: spawnReader }),
-      onRead: () => this.refresh(o),
+      onRead: () => {
+        this.refresh(o)
+        this.syncKnowledge()
+      },
       log,
       ...(fetch ? { fetch } : {}),
     })
     const asker = new KnowledgeAsker({ folder, index, store, run: ai, onChange: () => this.changed(), log })
-    const o: Opened = { folder, index, intake, asker }
+    const mirror = new KnowledgeMirror(store.replica, folder)
+    const o: Opened = { folder, index, intake, asker, mirror }
+    await mirror.reconcile().catch((e) => this.failed(e))
     this.opened = o
     intake.resume()
     this.refresh(o)
+  }
+
+  private syncKnowledge() {
+    if (this.closed || !this.opts.store.replica.identity()) return
+    void this.queue(async () => {
+      const o = this.opened
+      if (!o) return
+      await o.mirror.reconcile()
+      o.asker.reloadShared()
+      this.refresh(o)
+    })
   }
 
   private async shut(): Promise<void> {

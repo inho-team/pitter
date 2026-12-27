@@ -6,15 +6,19 @@ Run `pnpm check` first. Run `pnpm smoke:e2e` for the browser fixture and `swift 
 
 The active ruleset for `refs/heads/main` requires the `smoke` check from GitHub Actions. Keep the job name stable in `.github/workflows/ci.yml`. If it changes, update the ruleset before merging. Verify the effective rules with `gh api repos/inho-team/pitter/rules/branches/main`.
 
-Run `pnpm smoke:e2e` without device credentials. Expect five passes and no skips for streaming, dictation, mail, pairing and approvals. On failure, inspect the `smoke-failures` artifact for the trace and screenshot. The live [mobile privacy check](mobile-store/README.md) runs separately.
+Run `pnpm smoke:e2e` without device credentials. Expect six passes and no skips for streaming, dictation, mail, phone pairing, approvals and computer QR scanning. On failure, inspect the `smoke-failures` artifact for the trace and screenshot. The live [mobile privacy check](mobile-store/README.md) runs separately.
 
-## Main computer and remote clients
+## Independent computers and remote clients
 
 See the [Windows verification record](windows-verification.md) for measured results and remaining coverage.
 
 - On a clean Windows x64 development build and on macOS, launch twice and check that only one server owns the configured port. Repeat with a port already in use by a disposable fixture. Verify the fixture remains untouched.
 - Upgrade a paired v0.5.0 Windows client. Confirm the remote address survives. Switch to local hosting, fully quit and reopen. Create a test ticket, switch back and verify the independent servers keep separate records.
 - Connect a phone and a second desktop to one server. Sleep the server, then wake it. Check loss of access, reconnection, ticket consistency and the state of an independent worker. Verify no other device silently starts hosting the shared data.
+
+For [peer sync](peer-sync.md), use disposable profiles. Pair three computers in a triangle, turn off each in turn and edit the same ticket independently. Verify both surviving peers exchange edits, all three converge on reconnect and a deletion does not resurrect. Verify remote imports produce no job launches. Disconnect a link while changes are pending and verify no backlog reaches that endpoint. Test removal from every directly connected machine.
+
+On a phone, register each server separately. Suspend the active one, check the new address and restart the phone app. Repeat with a draft, an unsent message, a pending upload and a revoked token. Confirm that none transfers to another computer.
 
 ## Review and delegation (#184, #185, #186)
 

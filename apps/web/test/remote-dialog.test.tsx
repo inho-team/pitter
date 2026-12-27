@@ -239,3 +239,45 @@ test('두 연결 주소 중 선택한 경로를 요청하고 등록 기기가 �
   expect(screen.getByText('Pixel')).toBeTruthy()
   expect(screen.queryByText('ABCD2345')).toBeNull()
 })
+
+test('only the local window can create a computer invitation or connect to another computer', async () => {
+  const fake = fakeClient()
+  fake.remote.status = {
+    enabled: true,
+    url: 'https://mac.office.ts.net:47843',
+    tailscale: 'ok',
+    keepPhoneSize: false,
+    restoreMinutes: 5,
+  }
+  const invite = { id: 'desk', address: fake.remote.status.url!, code: 'ABCD2345' }
+  const join = vi.fn(async () => ({ peers: [{ id: 'desk', name: 'Office PC' }], conflicts: [] }))
+  const remove = vi.fn(async () => ({ peers: [], conflicts: [] }))
+  fake.client.remote.peers = {
+    status: async () => ({ peers: [], conflicts: [] }),
+    invite: async () => ({ invite, expiresAt: Date.now() + 10000 }),
+    join,
+    remove,
+  }
+  const panel = (local: boolean) => (
+    <I18nProvider lang="en">
+      <RemoteDialog client={fake.client} local={local} onClose={() => {}} />
+    </I18nProvider>
+  )
+  const view = render(panel(false))
+  await flush()
+  expect(screen.queryByText('Computer sync')).toBeNull()
+  view.unmount()
+  render(panel(true))
+  await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'Create invitation' }))
+  expect(await screen.findByRole('img', { name: 'Computer invitation QR code' })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Paste invitation'), { target: { value: JSON.stringify(invite) } })
+  fireEvent.click(screen.getByText('Connect and sync'))
+  await flush()
+  expect(join).toHaveBeenCalledWith(invite)
+  expect(screen.getByText('Office PC')).toBeTruthy()
+  fireEvent.click(screen.getByText('Disconnect'))
+  await flush()
+  expect(remove).toHaveBeenCalledWith('desk')
+  expect(screen.queryByText('Office PC')).toBeNull()
+})

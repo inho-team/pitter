@@ -42,18 +42,18 @@ Pitter(피터)는 여러 컴퓨터에서 돌아가는 AI 코딩 에이전트를 
 
 ### 메인 컴퓨터가 필요한가요?
 
-네. 같은 티켓과 워크플로를 볼 기기들은 **한 대의 메인 컴퓨터에서 실행하는 Pitter 서버**에 연결합니다. 평소 쓰는 컴퓨터에서 Pitter와 Orca를 함께 실행해도 됩니다. 별도의 서버용 컴퓨터를 마련할 필요는 없습니다.
+**공개판 v0.5.0에서는 Mac 한 대가 서버를 실행합니다.** 이 브랜치의 개발판에서는 Mac과 Windows x64 PC가 각각 자기 데이터를 저장하고 독립적으로 실행됩니다. 한 대만 켜져 있어도 그 컴퓨터에서 작업할 수 있습니다.
 
-| 설치한 앱 | 메인 컴퓨터로 쓸 수 있는 기기 | Windows 앱의 역할 |
+| 설치한 앱 | 서버를 실행할 수 있는 기기 | Windows 앱의 역할 |
 | --- | --- | --- |
 | [공개판 v0.5.0](#다운로드와-설치) | Apple Silicon Mac(macOS 13 이상) | Mac에 연결하는 원격 앱입니다. |
 | [현재 소스로 빌드한 개발판](#windows에서-로컬-기능을-사용하려면) | Mac 또는 Windows x64 PC | 직접 서버를 실행하거나 다른 서버에 연결합니다. |
 
-버전 번호가 같아도 설치 파일을 받은 곳에 따라 기능이 다를 수 있습니다. 예를 들어 Windows PC 한 대만 쓴다면 현재 소스로 빌드한 개발판이 필요합니다.
+개발판에서도 기본적으로 컴퓨터마다 데이터가 분리됩니다. **컴퓨터 동기화**를 사용하려면 신뢰하는 컴퓨터끼리 Tailscale을 통해 초대를 주고받으세요. 연결된 모든 컴퓨터에 기존 티켓, 팀과 봇 설정, 채널 대화, 워크플로 정의, 프로젝트 이름, 지식 자료에서 추출한 텍스트와 답변이 전달됩니다. 다른 컴퓨터를 거쳐서도 전달되므로 초대 전에 [공유 범위와 연결 해제 방법](docs/peer-sync.md)을 확인하세요.
 
-- **연결 방법**은 기기의 역할에 따라 다릅니다. 작업할 컴퓨터의 Orca를 메인 컴퓨터의 Pitter와 페어링합니다. 폰은 메인 컴퓨터에 표시되는 QR 코드를 스캔하고, 원격 앱은 같은 서버에 연결합니다.
-- **저장 위치**도 역할에 따라 다릅니다. 티켓과 워크플로는 메인 컴퓨터에 저장하고, 코드와 작업 파일은 작업을 실행한 컴퓨터에 둡니다. 두 컴퓨터에서 서버를 각각 실행하면 데이터가 따로 저장됩니다. 서버를 바꿔도 기존 데이터는 자동으로 옮겨지지 않습니다.
-- **메인 컴퓨터가 꺼지거나 잠들면** 폰과 원격 앱에서 접속할 수 없습니다. 다른 컴퓨터에서 시작한 작업은 계속될 수 있지만, 그 컴퓨터가 서버 역할을 자동으로 이어받지는 않습니다. 메인 컴퓨터를 깨우고 Pitter가 실행 중인지 확인하세요.
+- **오프라인에서도** 각 컴퓨터에서 티켓을 편집할 수 있습니다. 연결이 복구되면 변경 사항을 합칩니다. 세 대 중 어느 한 대가 꺼져도 나머지 두 대가 즉시 동기화하려면 세 쌍을 모두 연결하세요.
+- **폰에서는** 개발판 앱에 컴퓨터를 각각 등록하세요. 현재 서버에 접속할 수 없으면 다른 등록 기기에 연결을 시도합니다. 미발송 메시지, 초안이나 전송 중인 파일이 있으면 원래 컴퓨터를 기다립니다.
+- **실행 중인 작업과 원본 파일**은 작업한 컴퓨터에 남습니다. 그 컴퓨터가 잠들면 실행 중인 터미널과 에이전트에 다시 접속하려면 컴퓨터를 깨워야 합니다. 자동 워크플로는 처음 만든 컴퓨터에서만 켤 수 있습니다.
 
 ## 홈페이지 바로가기
 
@@ -224,7 +224,7 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 
 ## 프라이버시와 로컬 우선
 
-사용자가 선택한 메인 컴퓨터가 Pitter 서버를 실행합니다. 원격 앱과 폰은 이 서버에 연결합니다.
+개발판에서는 각 컴퓨터가 자신의 Pitter 서버를 실행할 수 있습니다. 원격 앱과 폰은 한 번에 한 서버에 연결합니다.
 
 - Pitter는 기본적으로 `127.0.0.1:47800`에서만 요청을 받습니다. 데이터베이스와 설정은 Windows에서는 `%APPDATA%\Pitter`에, macOS에서는 `~/Library/Application Support/Pitter`에 저장합니다.
 - **진단 정보를 외부로 보내지 않습니다.** 설정의 개인정보와 진단 화면은 “이 화면에서는 진단 정보를 외부에 전송하지 않습니다”라고 밝히고, 진단 파일은 사용자가 직접 만들어 저장합니다. 연결한 Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 관리합니다.
@@ -255,7 +255,7 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 
 ## English
 
-Pitter is a personal, local-first Agent Development Environment (ADE) that brings the AI coding agents running on your Macs and Windows PCs into one window and lets you answer them from your phone. It pairs with the Orca app on each machine instead of replacing it, can host its server on Windows x64 or macOS in builds from this source tree, and has no vendor cloud. The public v0.5.0 Windows installer connects to a Mac server. Devices sharing tickets must connect to the same server. Independent servers do not synchronize or take over when one goes offline. Tickets, Bots, workflows, a `pitter` CLI for agent-to-agent delegation, browser and computer control, 3D scenes, and a Rust video engine (`vengine`) are built in.
+Pitter is a personal, local-first Agent Development Environment (ADE) that brings the AI coding agents running on your Macs and Windows PCs into one window and lets you answer them from your phone. It pairs with the Orca app on each machine instead of replacing it, can host its server on Windows x64 or macOS in builds from this source tree, and has no vendor cloud. The public v0.5.0 Windows installer connects to a Mac server. In this development branch, independent servers can opt into [peer sync](docs/peer-sync.md). The mobile app can switch among separately registered servers. Live processes stay on their original computer. Tickets, Bots, workflows, a `pitter` CLI for agent-to-agent delegation, browser and computer control, 3D scenes, and a Rust video engine (`vengine`) are built in.
 
 - Website: [pitter.iknow.run](https://pitter.iknow.run)
 - Downloads: [latest release](https://github.com/inho-team/pitter/releases/latest) (macOS Apple Silicon, Windows x64; iOS and Android coming soon)

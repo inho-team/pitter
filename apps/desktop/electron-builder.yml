@@ -61,7 +61,7 @@ mac:
     # Raise it together with keyName (old-key.ts). Lowering it makes macOS ask before opening saved passwords.
     PitterKeyGeneration: '2'
     NSMicrophoneUsageDescription: Needed for voice input in chat, or when a site you allowed in the browser uses the microphone.
-    NSCameraUsageDescription: Needed when a site you allowed in the browser uses the camera.
+    NSCameraUsageDescription: Used to scan computer invitations and when a site you allow uses the camera.
 win:
   extraResources:
     - from: out/native/windows

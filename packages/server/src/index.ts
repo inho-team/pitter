@@ -108,6 +108,7 @@ import { mountWorktreeRoutes } from './git/worktree-routes.js'
 import { branchRecorder } from './git/removed-branches.js'
 import { WorktreeService } from './git/worktree-service.js'
 import type { Awake } from './agents/awake-routes.js'
+import { Peers, mountPeerAdmin, mountPeerTransport } from './remote/peers.js'
 import { RemoteAccess } from './remote/remote.js'
 import { AdminLock } from './remote/admin-lock.js'
 import { mountAdminLockRoutes } from './remote/admin-lock-routes.js'
@@ -253,6 +254,12 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     member: (id) => teams.member(id),
     people: (ids) => ids.flatMap((id) => teams.snapshot().members.filter((m) => m.id === id)),
   })
+  store.replica.onChange((kinds) => {
+    if (kinds.has('members') || kinds.has('teams')) teams.reload()
+    if (kinds.has('tickets')) tickets.reload()
+    if (kinds.has('workflows')) workflows.reload()
+  })
+  const peers = new Peers(store, opts.secrets)
   const botTools = new BotTools(store, Date.now, (id) => teams.snapshot().members.find((m) => m.id === id)?.name)
   teams.on('memberDeleted', (id: string) => {
     botTools.dropOwner(id)
@@ -585,6 +592,9 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     members: () => teams.snapshot().members,
     allowed: (host, engine) => usage.preflight(host, engine) === 'ok',
   })
+  store.replica.onChange((kinds) => {
+    if (kinds.has('rooms') || kinds.has('messages')) channels.reloadHistory()
+  })
   const app = createApi(hosts, {
     channels,
     botTools,
@@ -657,6 +667,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const stopApprovals = watchAssistant(wsDeps, approvals, (s) => alerter.onQuestion(s))
   mountApprovals(app, approvals, () => 'local')
   const external = new ExternalAccess({
+    mountPeers: (a) => mountPeerTransport(a, peers),
     approvals,
     mountAssistants: (app) => assistantRuntime?.mount(app),
     connections: { store: connections, terminals: ssh, files: fileServices },
@@ -692,6 +703,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     log,
   })
   app.get('/api/v1/whoami', (c) => c.json({ kind: 'local' } satisfies WhoAmI))
+  mountPeerAdmin(app, peers, async () => (await external.status()).url)
   mountAdminLockRoutes(app, lock)
   mountWorktreeRoutes(app, worktrees)
   mountMachineRoutes(app, hosts)
@@ -800,6 +812,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   agentTeams.start()
   daemons.start()
   await external.resume()
+  peers.start()
   await cloudflare.resume()
   await cliRemote.sync()
   log(`server started: http://127.0.0.1:${port}`)
@@ -808,10 +821,14 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     port,
     browser,
     browserAgents,
-    resealSecrets: (reseal) => connections.reseal(reseal),
+    resealSecrets: async (reseal) => {
+      await connections.reseal(reseal)
+      await peers.reseal(reseal)
+    },
     wake: () => mail?.wake(),
     close: async () => {
       await assistantRuntime?.close()
+      peers.close()
       stopApprovals()
       channels.close()
       mail?.close()

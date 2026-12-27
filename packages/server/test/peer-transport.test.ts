@@ -1,0 +1,79 @@
+import { expect, test, vi, onTestFinished } from 'vitest'
+import { start, pair } from './external-fixture.js'
+import type { TicketsSnapshot } from '@pitter/protocol'
+const secrets = { seal: async (s: string) => Buffer.from(s), open: async (b: Buffer) => b.toString() }
+const send = (body: unknown) => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+test('two running servers exchange existing and new tickets over an authenticated link', async () => {
+  const a = await start('ok', undefined, { secrets }),
+    b = await start('ok', undefined, { secrets })
+  const status = await a.enable()
+  const ext = 'http://127.0.0.1:' + status.port
+  const request = fetch
+  // Only stand in for the Tailscale HTTPS proxy. Both Pitter listeners and the SQLite stores are real.
+  vi.stubGlobal('fetch', (input: string, init: RequestInit) => request(String(input).replace(status.url!, ext), init))
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  const tickets = async (t: typeof a) => ((await (await t.local('/api/v1/tickets')).json()) as TicketsSnapshot).tickets
+  await a.local('/api/v1/tickets', send({ title: 'already on A' }))
+  await b.local('/api/v1/tickets', send({ title: 'on B' }))
+  const { invite } = await (await a.local('/api/v1/peers/invite', send({}))).json()
+  expect((await b.local('/api/v1/peers/join', send({ ...invite, address: 'http://127.0.0.1' }))).status).toBe(400)
+  expect((await b.local('/api/v1/peers/join', send(invite))).status).toBe(200)
+  await vi.waitFor(async () => expect((await tickets(a)).map((x) => x.title).sort()).toEqual(['already on A', 'on B']))
+  expect(await tickets(b)).toHaveLength(2)
+  const { peers } = await (await a.local('/api/v1/peers')).json()
+  expect(peers).toHaveLength(1)
+  expect(Object.keys(peers[0]).sort()).toEqual(['id', 'last', 'name'])
+  const { cookie } = await pair(a, ext)
+  const unauth = await request(ext + '/api/v1/peers/exchange', {
+    ...send({ id: peers[0].id, cursor: 0, items: [] }),
+    headers: { cookie },
+  })
+  expect(unauth.status).toBe(403)
+  const revoke = await request(ext + '/api/v1/peers/' + peers[0].id, { method: 'DELETE', headers: { cookie } })
+  expect(revoke.ok).toBe(false)
+  await b.local('/api/v1/tickets', send({ title: 'new' }))
+  await vi.waitFor(async () => expect(await tickets(a)).toHaveLength(3), { timeout: 7500, interval: 200 })
+  await a.local('/api/v1/peers/' + peers[0].id, { method: 'DELETE' })
+  expect((await (await a.local('/api/v1/peers')).json()).peers).toEqual([])
+}, 15000)
+
+test('a revoked caller never sends its offline edits, and an online unlink removes both ends', async () => {
+  const a = await start('ok', undefined, { secrets }),
+    b = await start('ok', undefined, { secrets })
+  const status = await a.enable()
+  const ext = 'http://127.0.0.1:' + status.port
+  const request = fetch
+  let exposed = false
+  vi.stubGlobal('fetch', (input: string, init: RequestInit) => {
+    if (String(input).startsWith(status.url!) && String(init.body).includes('local after unlink')) exposed = true
+    return request(String(input).replace(status.url!, ext), init)
+  })
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  const connect = async () => {
+    const { invite } = await (await a.local('/api/v1/peers/invite', send({}))).json()
+    expect((await b.local('/api/v1/peers/join', send(invite))).ok).toBe(true)
+    await vi.waitFor(async () => expect((await (await b.local('/api/v1/peers')).json()).peers[0]?.last).toBeTruthy())
+    return invite.id
+  }
+  const id = await connect()
+  await b.local('/api/v1/peers/' + id, { method: 'DELETE' })
+  expect((await (await a.local('/api/v1/peers')).json()).peers).toEqual([])
+  await connect()
+  const caller = (await (await a.local('/api/v1/peers')).json()).peers[0].id
+  await a.local('/api/v1/peers/' + caller, { method: 'DELETE' })
+  await b.local('/api/v1/tickets', send({ title: 'local after unlink' }))
+  await vi.waitFor(async () => expect((await (await b.local('/api/v1/peers')).json()).peers[0]?.offline).toBe(true), {
+    timeout: 8000,
+    interval: 250,
+  })
+  expect(exposed).toBe(false)
+}, 15000)

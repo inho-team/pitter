@@ -28,6 +28,16 @@ export class TicketsService extends EventEmitter {
     this.next = Math.max(saved?.next ?? 1, ...this.tickets.map((t) => t.number + 1))
   }
 
+  reload() {
+    this.tickets = this.store.tickets.list()
+    this.next = Math.max(
+      this.next,
+      ...this.tickets.map((t) => t.number + 1),
+      this.store.counters.list().find((c) => c.id === 'ticket')?.next ?? 1,
+    )
+    this.changed()
+  }
+
   snapshot(): TicketsSnapshot {
     return { tickets: this.tickets.map((t) => ({ ...t })) }
   }
