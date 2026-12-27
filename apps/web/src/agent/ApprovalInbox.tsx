@@ -1,5 +1,6 @@
-import type { ApprovalPreview, ApprovalRequest } from '@pitter/protocol'
-import { useState } from 'react'
+import { formatDateTime, type ApprovalPreview, type ApprovalRequest } from '@pitter/protocol'
+import { deviceFetch } from '../api/client/proof.js'
+import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react'
 import { sessionToken } from '../api/client.js'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -9,25 +10,65 @@ export async function decideRequest(request: ApprovalRequest, decision: 'approve
   const token = sessionToken()
   const headers = { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }
   const path = '/api/v1/approvals/' + encodeURIComponent(request.id)
-  const response = await fetch(path, { headers, cache: 'no-store', redirect: 'error' })
+  const response = await deviceFetch(path, { headers, cache: 'no-store', redirect: 'error' })
   if (!response.ok) return false
   const preview: ApprovalPreview = await response.json()
   if (!preview.token || preview.id !== request.id || preview.digest !== request.digest) return false
   const body = JSON.stringify({ token: preview.token, digest: preview.digest, decision })
-  return (await fetch(path + '/decision', { method: 'POST', headers, body, redirect: 'error' })).ok
+  return (await deviceFetch(path + '/decision', { method: 'POST', headers, body, redirect: 'error' })).ok
 }
 
-export function ApprovalInbox({ store }: { store: PitterStore }) {
-  const requests = usePitter(store, (s) => s.approvals)
+const InlineContext = createContext<((id: string) => () => void) | undefined>(undefined)
+
+export function InlineReview({ request, offline }: { request: ApprovalRequest; offline: boolean }) {
+  const register = useContext(InlineContext)
+  useLayoutEffect(() => register?.(request.id), [register, request.id])
+  return <Review request={request} offline={offline} />
+}
+
+export function ApprovalInbox({ store, children }: { store: PitterStore; children?: ReactNode }) {
+  const [inline, setInline] = useState<string[]>([])
+  const register = useCallback((id: string) => {
+    setInline((ids) => [...ids, id])
+    return () =>
+      setInline((ids) => {
+        const index = ids.indexOf(id)
+        return ids.filter((_, i) => i !== index)
+      })
+  }, [])
+  return (
+    <InlineContext.Provider value={register}>
+      {children}
+      <FloatingReview store={store} inline={inline} />
+    </InlineContext.Provider>
+  )
+}
+
+function FloatingReview({ store, inline }: { store: PitterStore; inline: string[] }) {
+  const requests = usePitter(store, (s) => s.approvals)?.filter((r) => !inline.includes(r.id))
   const offline = usePitter(store, (s) => s.disconnected)
   const [dismissed, setDismissed] = useState('')
-  const request = requests?.find((r) => r.state === 'pending') ?? requests?.find((r) => r.id !== dismissed)
+  const selected = usePitter(store, (s) => s.selectedApproval)
+  const request =
+    requests?.find((r) => r.id === selected) ??
+    requests?.find((r) => r.state === 'pending') ??
+    requests?.find((r) => r.id !== dismissed)
   if (!request) return null
-  return <Review key={request.id} request={request} offline={offline} dismiss={() => setDismissed(request.id)} />
+  return (
+    <Review
+      key={request.id}
+      request={request}
+      offline={offline}
+      dismiss={() => {
+        store.selectApproval('')
+        setDismissed(request.id)
+      }}
+    />
+  )
 }
 
-function Review({ request, offline, dismiss }: { request: ApprovalRequest; offline: boolean; dismiss: () => void }) {
-  const { t } = useI18n()
+function Review({ request, offline, dismiss }: { request: ApprovalRequest; offline: boolean; dismiss?: () => void }) {
+  const { t, lang } = useI18n()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const choose = async (decision: 'approve' | 'deny') => {
@@ -38,7 +79,7 @@ function Review({ request, offline, dismiss }: { request: ApprovalRequest; offli
     setBusy(false)
   }
   return (
-    <aside className="approval-inbox" aria-label={t('approval.review')}>
+    <aside className="approval-inbox" data-inline={!dismiss || undefined} aria-label={t('approval.review')}>
       {request.state === 'pending' ? (
         <>
           <strong>
@@ -46,7 +87,7 @@ function Review({ request, offline, dismiss }: { request: ApprovalRequest; offli
           </strong>
           <p dir="auto">{request.target}</p>
           <pre dir="auto">{request.impact}</pre>
-          <time>{new Date(request.expiresAt).toLocaleString()}</time>
+          <time>{t('approval.expiresAt', { time: formatDateTime(request.expiresAt, lang) })}</time>
           {failed && <p role="alert">{t('approval.error')}</p>}
           <div>
             <button disabled={busy || offline} onClick={() => void choose('deny')}>

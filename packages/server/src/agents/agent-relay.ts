@@ -1,3 +1,9 @@
+import { type Entry, trimHistory, nextSuggestion, updateTurn, removePending } from './relay-entry.js'
+import { historyBudget } from './history-budget.js'
+import type { UsageRecovery } from './usage-recovery.js'
+import { SessionControl } from './session-control.js'
+import type { Store } from '../storage/store.js'
+import { HandoffHistory } from './handoff-history.js'
 import {
   imagePath,
   publicQueue,
@@ -8,50 +14,30 @@ import {
   type OrcaConnection,
   type QueueState,
   type TerminalEnd,
-} from '@pitter/orca-client'
+} from '../orca/client.js'
 import { isPendingAsk, type AgentItem, type ClientMessage, type QueueAction } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
 
-type Entry = {
-  hostId: string
-  sessionId: string
-  viewers: Set<Viewer>
-  readers: Set<Viewer>
-  suggesting: boolean
-  suggestion?: AgentBatch['promptSuggestion']
-  stream?: { close(): void }
-  opening?: Promise<void>
-  ready: boolean
-  startedAt?: number | undefined
-  older?: AgentPage['older']
-  historyImages: Map<string, AgentItem>
-  items: Map<string, AgentItem>
-  fence: number
-  working: boolean
-  turnId?: string
-  contextPercent?: number
-  queue?: QueueState
-  gen: number
+function decision(a: Extract<ClientMessage, { type: 'agent.approve' | 'agent.answer' }>, item?: AgentItem) {
+  if (a.type === 'agent.answer') return 'answered'
+  const intent = item?.approval?.options.find((o) => o.id === a.optionId)?.intent ?? ''
+  if (/^(allow|accept|approve|yes)(_|$)/i.test(intent)) return 'approved'
+  if (/^(deny|reject|decline|no)(_|$)/i.test(intent)) return 'denied'
+  return 'responded'
 }
 
 function pendingQuestion(item: AgentItem, revision: number) {
   return isPendingAsk(item) && item.revision === revision && item.kind === 'question'
 }
 
-function nextSuggestion(e: Entry, b: AgentBatch) {
-  const suggestion = e.suggesting
-    ? e.working || e.queue?.cards.length || b.items.some((i) => i.kind === 'user')
-      ? null
-      : b.promptSuggestion
-    : undefined
-  if (suggestion !== undefined) e.suggestion = suggestion
-  return suggestion
-}
 export type AgentRelayOptions = {
+  store?: Pick<Store, 'getSetting' | 'setSetting' | 'transaction'>
   assistant?(hostId: string, sessionId: string): boolean
   deps: Pick<
     OrcaDeps,
+    | 'stopAgent'
+    | 'closeAgentSession'
     | 'openAgentStream'
     | 'holdAgentSession'
     | 'sendAgentMessage'
@@ -66,7 +52,7 @@ export type AgentRelayOptions = {
   log: (line: string) => void
 }
 
-const key = (hostId: string, sessionId: string) => `${hostId}\u0000${sessionId}`
+const key = (hostId: string, sessionId: string) => JSON.stringify([hostId, sessionId])
 const QUEUES = 'agent-session.queued-messages.v2'
 const QUEUE_EDITS = 'agent-session.queued-message-edit.v1'
 const QUEUE_MOVES = 'agent-session.queued-message-reorder.v1'
@@ -80,7 +66,7 @@ function endReason(why: TerminalEnd): string {
 
 /**
  * Several screens share one agent session subscription. For each itemId, only the item with the highest revision is kept.
- * A screen that joins late gets all current items (agent.snapshot), then the items that change (agent.items).
+ * A screen that joins late gets a bounded tail (agent.snapshot), then the items that change (agent.items).
  * The fence used for writing and the turnId used for stopping are also kept here.
  */
 export class AgentRelay {
@@ -88,7 +74,31 @@ export class AgentRelay {
   // Fences of sessions no screen has attached to yet (from the create response). Moved to the entry when the first screen attaches.
   private readonly loose = new Map<string, number>()
 
-  constructor(private readonly opts: AgentRelayOptions) {}
+  onResponse?: (
+    kind: 'approved' | 'denied' | 'answered' | 'responded',
+    target: { hostId: string; sessionId: string },
+  ) => void
+  recovery?: UsageRecovery
+  updateUsage(hostId: string, sessionId: string) {
+    const e = this.entries.get(key(hostId, sessionId))
+    if (!e) return
+    const items = this.recovery?.observe(hostId, sessionId, e.items, e.working, false)
+    if (items?.length) this.publishItems(hostId, sessionId, items)
+  }
+  private publishItems(hostId: string, sessionId: string, items: AgentItem[]) {
+    for (const v of this.entries.get(key(hostId, sessionId))?.viewers ?? [])
+      v.send({ v: 1, type: 'agent.items', hostId, sessionId, items, removed: [] })
+  }
+  async retryLimit(viewer: Viewer, hostId: string, sessionId: string, itemId: string) {
+    const e = this.attached(viewer, hostId, sessionId)
+    if (!this.recovery || !e.items.get(itemId)?.retryLimit || e.working || e.control.activeSend)
+      throw new Error('The conversation changed.')
+    await this.recovery.retry(hostId, sessionId, itemId)
+  }
+  readonly handoffs: HandoffHistory
+  constructor(private readonly opts: AgentRelayOptions) {
+    this.handoffs = new HandoffHistory(opts.store, (h, s, items) => this.publishItems(h, s, items), opts.log)
+  }
   private suggestionsEnabled = false
 
   setPromptSuggestions(enabled: boolean) {
@@ -118,14 +128,29 @@ export class AgentRelay {
     const k = key(hostId, sessionId)
     let entry = this.entries.get(k)
     if (!entry) {
+      const control = new SessionControl(() => {
+        if (!entry || this.entries.get(k) !== entry) return
+        for (const v of entry.viewers)
+          v.send({
+            v: 1,
+            type: 'agent.items',
+            hostId,
+            sessionId,
+            items: [],
+            removed: [],
+            stopping: control.state ?? null,
+            sending: control.activeSend,
+          })
+      }, this.opts.log)
       entry = {
+        control,
         hostId,
         sessionId,
         readers: new Set(),
         suggesting: false,
         viewers: new Set(),
         ready: false,
-        historyImages: new Map(),
+        historyDetails: new Map(),
         items: new Map(),
         fence: this.loose.get(k) ?? 0,
         working: false,
@@ -164,6 +189,46 @@ export class AgentRelay {
     }
   }
 
+  private attached(viewer: Viewer, hostId: string, sessionId: string) {
+    const e = this.entries.get(key(hostId, sessionId))
+    if (!e?.viewers.has(viewer)) throw new Error('The conversation is no longer open.')
+    return e
+  }
+  checkHandoff(viewer: Viewer, hostId: string, sessionId: string) {
+    const e = this.attached(viewer, hostId, sessionId)
+    this.handoffs.writable(hostId, sessionId)
+    if (
+      !e.ready ||
+      e.working ||
+      e.control.activeSend ||
+      e.control.closing ||
+      e.queue?.cards.length ||
+      [...e.items.values()].some((i) => !i.historical && isPendingAsk(i)) ||
+      this.opts.assistant?.(hostId, sessionId)
+    )
+      throw new Error('The conversation is not available for handoff.')
+  }
+  async stop(viewer: Viewer, hostId: string, sessionId: string, expected?: string) {
+    const e = this.attached(viewer, hostId, sessionId)
+    if ((expected && expected !== e.turnId) || (!e.working && !e.control.activeSend))
+      throw new Error('This turn has already ended.')
+    const conversationStop = this.opts.capabilities(hostId).includes('agent-session.conversation-stop.v1')
+    return e.control.stop(e.working ? e.turnId : undefined, conversationStop, async (turnId) => {
+      await this.opts.deps.stopAgent(this.opts.connection(hostId), sessionId, e.fence, {
+        conversationStop,
+        ...(turnId ? { turnId } : {}),
+      })
+    })
+  }
+  async forceStop(viewer: Viewer, hostId: string, sessionId: string, id: string) {
+    const e = this.attached(viewer, hostId, sessionId)
+    if (this.opts.assistant?.(hostId, sessionId)) throw new Error('The assistant main session cannot be closed.')
+    await e.control.force(id, () => this.opts.deps.closeAgentSession(this.opts.connection(hostId), sessionId))
+    if (this.entries.get(key(hostId, sessionId)) !== e) return
+    this.drop(e)
+    for (const v of e.viewers) v.send({ v: 1, type: 'agent.ended', hostId, sessionId, reason: 'forced' })
+  }
+
   /** 다른 화면에서 이미 처리한 승인은 전달하지 않는다. 아직 받지 못한 항목은 기기가 revision으로 판정한다. */
   approvalFence(hostId: string, sessionId: string, itemId: string, revision: number): number {
     const item = this.entries.get(key(hostId, sessionId))?.items.get(itemId)
@@ -192,6 +257,7 @@ export class AgentRelay {
   /** HTTP notification replies must match the prompt currently displayed by a connected screen. */
   async respond(a: Extract<ClientMessage, { type: 'agent.approve' | 'agent.answer' }>, requirePending = false) {
     const { hostId, sessionId, itemId, revision } = a
+    this.handoffs.writable(hostId, sessionId)
     const entry = this.entries.get(key(hostId, sessionId))
     const item = entry?.items.get(itemId)
     const approval = a.type === 'agent.approve'
@@ -223,12 +289,21 @@ export class AgentRelay {
       }
       throw e
     }
+    this.onResponse?.(decision(a, item), { hostId, sessionId })
   }
 
   /** Paths of images attached to messages in the chats open now. No other path may be read. */
   imagePath(hostId: string, sessionId: string, itemId: string, index: number): string | undefined {
     const e = this.entries.get(key(hostId, sessionId))
-    return imagePath(e?.items.get(itemId) ?? e?.historyImages.get(itemId), index)
+    return imagePath(e?.items.get(itemId) ?? e?.historyDetails.get(itemId), index)
+  }
+
+  cachedOutput(viewer: Viewer, hostId: string, sessionId: string, itemId: string, revision: number) {
+    const e = this.entries.get(key(hostId, sessionId))
+    if (!e?.viewers.has(viewer)) return null
+    const item = e.items.get(itemId) ?? e.historyDetails.get(itemId)
+    if (item?.revision !== revision || !item.tool?.output) return null
+    return { text: item.tool.output, ...(item.tool.outputBytes ? { totalBytes: item.tool.outputBytes } : {}) }
   }
 
   async older<T extends { items: AgentItem[] }>(
@@ -242,13 +317,15 @@ export class AgentRelay {
     const e = this.entries.get(k)
     if (!e?.viewers.has(viewer) || e.older?.epoch !== epoch)
       throw new Error('This is not a record of the open conversation.')
-    const images = e.historyImages
+    const details = e.historyDetails
     const page = await read()
-    if (this.entries.get(k) !== e || !e.viewers.has(viewer) || images !== e.historyImages)
+    if (this.entries.get(k) !== e || !e.viewers.has(viewer) || details !== e.historyDetails)
       throw new Error('The conversation changed while the history was being read.')
+    const legacy = !this.opts.capabilities(hostId).includes('agent-session.item-detail.v1')
     for (const item of page.items) {
-      if (item.images && !e.items.has(item.id)) images.set(item.id, item)
+      if ((item.images || (legacy && item.tool?.output)) && !e.items.has(item.id)) details.set(item.id, item)
     }
+    while (details.size > 2000) details.delete(details.keys().next().value!)
     return page
   }
 
@@ -262,20 +339,32 @@ export class AgentRelay {
 
   /** With queue, the device holds the message while the agent is working. Older devices that cannot hold it take it right away. */
   async send(hostId: string, sessionId: string, text: string, images: string[] = [], queue = false): Promise<void> {
+    this.handoffs.writable(hostId, sessionId)
+    this.recovery?.supersede(hostId, sessionId, true)
+    const e = this.entries.get(key(hostId, sessionId))
+    if (e?.control.closing) throw new Error('The conversation is closing.')
     const at = [this.opts.connection(hostId), sessionId, this.state(hostId, sessionId).fence] as const
     // `/clear` is not something said to the agent; orca carries it out.
     const clear = images.length ? null : /^\/clear(?:\s+(\S[\s\S]*))?$/i.exec(text.trim())
     if (clear?.[1]) throw new Error('Text cannot follow /clear. Clear the conversation, then send the text separately.')
-    const { fence } = clear
-      ? await this.opts.deps.clearAgentSession(...at)
-      : queue && this.opts.capabilities(hostId).includes(QUEUES)
-        ? await this.opts.deps.sendAgentMessage(...at, text, images, { queue })
-        : await this.opts.deps.sendAgentMessage(...at, text, ...(images.length ? [images] : []))
-    this.setFence(hostId, sessionId, fence)
+    const finish = !clear && e && !e.working ? e.control.begin() : undefined
+    try {
+      const { fence } = clear
+        ? await this.opts.deps.clearAgentSession(...at)
+        : queue && this.opts.capabilities(hostId).includes(QUEUES)
+          ? await this.opts.deps.sendAgentMessage(...at, text, images, { queue })
+          : await this.opts.deps.sendAgentMessage(...at, text, ...(images.length ? [images] : []))
+      this.setFence(hostId, sessionId, fence)
+      finish?.(false)
+    } catch (error) {
+      finish?.(true)
+      throw error
+    }
   }
 
   async changeQueue(hostId: string, sessionId: string, action: QueueAction): Promise<void> {
     const e = this.entries.get(key(hostId, sessionId))
+    this.handoffs.writable(hostId, sessionId)
     let a = action
     if (a.op === 'edit') {
       const { messageId } = a
@@ -295,21 +384,31 @@ export class AgentRelay {
   }
 
   private snapshot(e: Entry, viewer: Viewer) {
-    return {
-      v: 1 as const,
-      type: 'agent.snapshot' as const,
-      hostId: e.hostId,
-      sessionId: e.sessionId,
-      ...(e.suggestion && e.readers.has(viewer) ? { promptSuggestion: e.suggestion } : {}),
-      items: [...e.items.values()],
-      ...(e.older ? { older: e.older } : {}),
-      working: e.working,
-      ...(e.startedAt ? { startedAt: e.startedAt } : {}),
-      ...(e.queue ? { queue: this.queueOf(e.hostId, e.queue) } : {}),
-    }
+    const frame = historyBudget(
+      {
+        ...(e.epoch && !e.older ? { historyEpoch: e.epoch } : {}),
+        v: 1 as const,
+        type: 'agent.snapshot' as const,
+        hostId: e.hostId,
+        sessionId: e.sessionId,
+        ...(e.suggestion && e.readers.has(viewer) ? { promptSuggestion: e.suggestion } : {}),
+        items: [...this.handoffs.markers(e.hostId, e.sessionId), ...e.items.values()],
+        ...(e.control.state ? { stopping: e.control.state } : {}),
+        ...(e.control.activeSend ? { sending: true } : {}),
+        ...(e.turnId ? { turnId: e.turnId } : {}),
+        ...(e.older ? { older: e.older } : {}),
+        working: e.working,
+        ...(e.startedAt ? { startedAt: e.startedAt } : {}),
+        ...(e.queue ? { queue: this.queueOf(e.hostId, e.queue) } : {}),
+      },
+      e.epoch,
+    )
+    if (!e.older && frame.older) e.older = frame.older
+    return frame
   }
 
   private drop(e: Entry): void {
+    e.control.reset()
     e.gen++
     e.stream?.close()
     e.stream = undefined
@@ -335,6 +434,8 @@ export class AgentRelay {
           onBatch: (b) => live() && this.onBatch(e, b),
           onEnd: (why) => {
             if (!live()) return
+            if (e.control.closing) return
+            e.control.reset()
             const reason = endReason(why)
             for (const v of e.viewers)
               v.send({ v: 1, type: 'agent.ended', hostId: e.hostId, sessionId: e.sessionId, reason })
@@ -348,6 +449,7 @@ export class AgentRelay {
       else stream.close()
     } catch (err) {
       if (!live()) return
+      e.control.reset()
       const reason = err instanceof Error ? err.message : String(err)
       for (const v of e.viewers) v.send({ v: 1, type: 'agent.ended', hostId: e.hostId, sessionId: e.sessionId, reason })
       this.entries.delete(key(e.hostId, e.sessionId))
@@ -357,48 +459,49 @@ export class AgentRelay {
   }
 
   private onPage(e: Entry, p: AgentPage): void {
-    e.historyImages = new Map()
+    e.historyDetails = new Map()
+    e.epoch = p.older?.epoch ?? p.epoch
     e.older = p.older
     e.items = new Map(p.items.map((i) => [i.id, i]))
+    trimHistory(e)
     if (p.fence > e.fence) e.fence = p.fence
+    if (p.working) e.control.started()
     e.working = p.working
     e.startedAt = p.working ? p.startedAt : undefined
-    if (p.turnId) e.turnId = p.turnId
+    e.turnId = p.working ? p.turnId : undefined
+    e.control.update(e.turnId, !p.working && !e.control.activeSend)
     if (p.queue) e.queue = p.queue
+    this.recovery?.observe(e.hostId, e.sessionId, e.items, e.working, false)
     e.ready = true
     e.suggestion = undefined
     for (const v of e.viewers) v.send(this.snapshot(e, v))
   }
 
-  private updateTurn(e: Entry, b: AgentBatch) {
-    if (b.fence !== undefined && b.fence > e.fence) e.fence = b.fence
-    if (b.working !== undefined) e.working = b.working
-    if (!e.working || b.cleared || (b.turnId && b.turnId !== e.turnId)) e.startedAt = undefined
-    if (e.working && b.startedAt) e.startedAt = b.startedAt
-    if (b.turnId) e.turnId = b.turnId
-    if (b.contextPercent !== undefined) e.contextPercent = b.contextPercent
-    if (b.queue) e.queue = b.queue
-  }
-
   private onBatch(e: Entry, b: AgentBatch): void {
     if (b.cleared) {
-      e.historyImages = new Map()
+      e.historyDetails = new Map()
       e.items.clear()
+      e.epoch = undefined
       e.older = undefined
     }
     const changed: AgentItem[] = []
     for (const item of b.items) {
       const old = e.items.get(item.id)
       if (old && old.revision > item.revision) continue
-      e.historyImages.delete(item.id)
+      e.historyDetails.delete(item.id)
       e.items.set(item.id, item)
       changed.push(item)
     }
     for (const id of b.removed) {
-      e.historyImages.delete(id)
+      e.historyDetails.delete(id)
       e.items.delete(id)
     }
-    this.updateTurn(e, b)
+    const finished = b.working === false && (e.working || !!e.control.state)
+    updateTurn(e, b)
+    const removed = [...b.removed]
+    if (finished) removePending(e, removed)
+    trimHistory(e)
+    if (this.recovery) changed.push(...this.recovery.changed(e.hostId, e.sessionId, e.items, e.working, b))
     if (b.cleared) {
       e.suggestion = undefined
       for (const viewer of e.viewers) viewer.send(this.snapshot(e, viewer))
@@ -409,8 +512,9 @@ export class AgentRelay {
       type: 'agent.items' as const,
       hostId: e.hostId,
       sessionId: e.sessionId,
-      items: changed,
-      removed: b.removed,
+      items: changed.filter((item) => e.items.get(item.id) === item),
+      removed,
+      ...(e.turnId ? { turnId: e.turnId } : {}),
       ...(e.startedAt ? { startedAt: e.startedAt } : {}),
       ...(b.working !== undefined ? { working: b.working } : {}),
       ...(b.contextPercent !== undefined ? { contextPercent: b.contextPercent } : {}),

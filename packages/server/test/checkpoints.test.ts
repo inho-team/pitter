@@ -158,6 +158,7 @@ test('captures the first and next messages before dispatch and refuses remote or
   const { dir, root, put, read } = setup()
   let sessionId = ''
   let turnId = ''
+  const sent: string[] = []
   let working = false
   const { deps } = fakeOrca({
     listWorktrees: async () => ({
@@ -188,6 +189,7 @@ test('captures the first and next messages before dispatch and refuses remote or
       return { sessionId, fence: 1 }
     },
     sendAgentMessage: async (_conn, _id, _fence, _text, _images, _how, turn) => {
+      sent.push(_text)
       turnId = turn!.turnId
       put('a', 'second')
       return { fence: 2 }
@@ -222,8 +224,15 @@ test('captures the first and next messages before dispatch and refuses remote or
     expect((await post(request)).error).toBe('busy')
     expect(read('a')).toBe('second')
     working = false
+    expect((await post({ ...request, mode: 'conversation' })).error).toBe('unsupported')
+    expect(read('a')).toBe('second')
     expect((await post(request)).error).toBeUndefined()
     expect(read('a')).toBe('first')
+    await deps.sendAgentMessage(conn, sessionId, 2, 'continue')
+    expect(sent[1]).toContain(new Date(second.entries[0]!.at).toISOString())
+    expect(sent[1]).toContain('continue')
+    await deps.sendAgentMessage(conn, sessionId, 3, 'again')
+    expect(sent[2]).toBe('again')
   } finally {
     hosts.stop()
     store.close()
@@ -270,4 +279,31 @@ test('restores binary files and deleted untracked contents without creating Git 
   expect((await run('restore', id, preview.token)).error).toBeUndefined()
   expect(readFileSync(binary)).toEqual(bytes)
   expect(git('show-ref')).toBe(refs)
+})
+
+test('manual restore notices survive restart and failed delivery, scoped to affected conversations', async () => {
+  const { run, place, store, put, dir } = setup()
+  const entry = (await run('create')).entries[0]!
+  put('a', 'later')
+  const preview = await run('preview', entry.id)
+  const result = await store.run(
+    place,
+    { action: 'restore', id: entry.id, worktree: place.worktree, token: preview.token },
+    async (sessions) => {
+      sessions.set('before', entry.at - 1)
+      sessions.set('after', entry.at)
+      return false
+    },
+  )
+  expect(result.checkpointDrift).toBe(entry.at)
+  const journal = new Checkpoints(dir)
+  const echo = async (text: string) => text
+  expect(await journal.send(place.hostId, 'before', 'continue', echo)).toBe('continue')
+  await expect(
+    journal.send(place.hostId, 'after', 'continue', async () => {
+      throw Error('offline')
+    }),
+  ).rejects.toThrow('offline')
+  expect(await journal.send(place.hostId, 'after', 'continue', echo)).toContain(new Date(entry.at).toISOString())
+  expect(await journal.send(place.hostId, 'after', 'again', echo)).toBe('again')
 })

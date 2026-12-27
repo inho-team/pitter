@@ -1,3 +1,9 @@
+import { HomeWorktreesCard } from '../src/ui/home-worktrees-card'
+import { haptics } from '../src/ui/haptics'
+import { HapticsCard } from '../src/ui/haptics-card'
+import { MaintenanceCards } from '../src/ui/maintenance'
+import { BugReport } from '../src/ui/bug-report'
+import { log } from '../src/ui/error-boundary'
 import { TemplateCard } from '../src/ui/templates'
 import { router } from 'expo-router'
 import { useState } from 'react'
@@ -20,9 +26,20 @@ export default function Settings() {
   if (session.kind !== 'paired') return null
   const { origin, deviceName } = session.credentials
   const disconnect = async () => {
+    haptics.warning()
     setBusy(true)
     const told = await leave()
     if (!told) Alert.alert(t('settings.unpair'), t('settings.unpairOffline'), [{ text: t('settings.ok') }])
+  }
+  const remove = (address: string) => {
+    haptics.warning()
+    setBusy(true)
+    void removeComputer(address)
+      .then((ok) => {
+        if (!ok) Alert.alert(t('settings.unpair'), t('settings.unpairOffline'))
+      })
+      .catch(() => Alert.alert(t('fail.unreachable')))
+      .finally(() => setBusy(false))
   }
   const ask = () =>
     Alert.alert(t('settings.unpairTitle'), t('settings.unpairHelp'), [
@@ -45,13 +62,13 @@ export default function Settings() {
               <Fact name={t('settings.server')} value={address.replace(/^https:\/\//, '')} />
               <Button
                 label={t('settings.removeServer')}
-                onPress={() => {
-                  void removeComputer(address)
-                    .then((ok) => {
-                      if (!ok) Alert.alert(t('settings.unpair'), t('settings.unpairOffline'))
-                    })
-                    .catch(() => Alert.alert(t('fail.unreachable')))
-                }}
+                disabled={busy}
+                onPress={() =>
+                  Alert.alert(t('settings.removeServer'), t('settings.confirmRemoveServer', { address }), [
+                    { text: t('settings.cancel'), style: 'cancel' },
+                    { text: t('settings.removeServer'), style: 'destructive', onPress: () => remove(address) },
+                  ])
+                }
               />
             </View>
           ))}
@@ -62,9 +79,13 @@ export default function Settings() {
         <View style={{ gap: SIZES['space.2'] }}>
           <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />
           <PrivacyLink />
+          <BugReport area="settings" log={log} />
         </View>
+        <HomeWorktreesCard />
         <SkinCard />
+        <HapticsCard />
         <AwakeCard />
+        <MaintenanceCards settings />
         <TemplateCard />
         <PushCard />
         <AppLockCard />

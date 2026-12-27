@@ -1,8 +1,12 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { startAgents } from '../terminal/start-agents.js'
+import { EngineMark, engineOf } from '../agent/EngineMark.js'
+import { usePitter, type PitterStore } from '../api/store.js'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { NewTabMenuLayout } from '@pitter/protocol'
 import { ArrowUpIcon, GripIcon } from '../theme/icons.js'
 import { useI18n } from '../i18n/index.js'
-import { usePitterSettings } from './SettingsProvider.js'
+import { usePitterSettings, useStartAgentSettings } from './SettingsProvider.js'
+import { useAdvancedMode } from './WorkspaceMode.js'
 import './menu-editor.css'
 
 const titles = {
@@ -41,9 +45,68 @@ export function MenuEditor({
   floating?: boolean
 }) {
   const { t } = useI18n()
+  const advanced = useAdvancedMode()
+  if (!advanced) return null
+  return (
+    <LayoutEditor
+      layout={layout}
+      save={save}
+      setting={floating ? 'floatingTerminalNewTabMenuLayout' : 'newTabMenuLayout'}
+      rows={menuOrder(layout, floating).map((id) => ({ id, name: t(titles[id]), locked: id === 'terminal' }))}
+    />
+  )
+}
+
+type AgentEditorProps = { store: PitterStore; focus?: boolean }
+export function StartAgentEditor(props: AgentEditorProps) {
+  return useAdvancedMode() ? <AgentLayout {...props} /> : null
+}
+function AgentLayout({ store, focus = false }: AgentEditorProps) {
+  const hosts = usePitter(store, (s) => s.hosts).filter((h) => h.state === 'connected')
+  const available = usePitter(store, (s) => s.agentsAvailable)
+  const sessions = usePitter(store, (s) => s.agents)
+  const { settings, patch } = useStartAgentSettings()
+  const layout = settings.startAgentLayout
+  const { order, hidden, automatic } = startAgents(
+    hosts.flatMap((h) => available[h.id] ?? []),
+    layout,
+    hosts.flatMap((h) => (sessions[h.id] ?? []).map((s) => s.agent)),
+  )
+  // Capture the automatic selection on first edit, including when the last hidden agent is enabled.
+  return (
+    <LayoutEditor
+      setting="startAgentMenu"
+      focus={focus}
+      layout={automatic ? { order: order.slice(0, 128), hidden: hidden.slice(0, 128) } : layout}
+      canReset={!automatic}
+      save={(startAgentLayout) => void patch({ startAgentLayout })}
+      rows={order.map((id) => ({ id, name: engineOf(id).name, icon: <EngineMark agent={id} size={18} /> }))}
+    />
+  )
+}
+
+function LayoutEditor({
+  layout,
+  save,
+  setting: key,
+  rows,
+  canReset = !!(layout.order.length || layout.hidden.length),
+  focus = false,
+}: {
+  layout: NewTabMenuLayout
+  save: (layout: NewTabMenuLayout) => void
+  setting: 'startAgentMenu' | 'newTabMenuLayout' | 'floatingTerminalNewTabMenuLayout'
+  rows: { id: string; name: string; locked?: boolean; icon?: ReactNode }[]
+  canReset?: boolean
+  focus?: boolean
+}) {
+  const { t } = useI18n()
   const [drag, setDrag] = useState<string>()
-  const ids = menuOrder(layout, floating)
-  const key = floating ? 'floatingTerminalNewTabMenuLayout' : 'newTabMenuLayout'
+  const ids = rows.map((row) => row.id)
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (focus) ref.current?.scrollIntoView?.({ block: 'start' })
+  }, [focus])
   function move(from: number, to: number) {
     if (from < 0 || from === to || to < 0 || to >= ids.length) return
     const next = [...ids]
@@ -57,21 +120,16 @@ export function MenuEditor({
     save({ ...layout, order: order.slice(0, 128) })
   }
   return (
-    <section className="menu-editor" data-setting={key} aria-label={t(`settings.${key}`)}>
+    <section ref={ref} className="menu-editor" data-setting={key} aria-label={t(`settings.${key}`)}>
       <div className="prefs-title">
         <h3 className="settings-caption">{t(`settings.${key}`)}</h3>
-        <button
-          type="button"
-          disabled={!layout.order.length && !layout.hidden.length}
-          onClick={() => save({ order: [], hidden: [] })}
-        >
-          {t('settings.resetMenu')}
+        <button type="button" disabled={!canReset} onClick={() => save({ order: [], hidden: [] })}>
+          {t(key === 'startAgentMenu' ? 'settings.resetStartAgentMenu' : 'settings.resetMenu')}
         </button>
       </div>
-      <p>{t('settings.menuHint')}</p>
+      <p>{t(key === 'startAgentMenu' ? 'settings.startAgentHint' : 'settings.menuHint')}</p>
       <ol>
-        {ids.map((id, i) => {
-          const name = t(titles[id])
+        {rows.map(({ id, name, icon, locked }, i) => {
           return (
             <li
               key={id}
@@ -98,8 +156,8 @@ export function MenuEditor({
               <label>
                 <input
                   type="checkbox"
-                  checked={id === 'terminal' || !layout.hidden.includes(id)}
-                  disabled={id === 'terminal'}
+                  checked={locked || !layout.hidden.includes(id)}
+                  disabled={locked}
                   onChange={(e) =>
                     save({
                       ...layout,
@@ -109,6 +167,7 @@ export function MenuEditor({
                     })
                   }
                 />
+                {icon}
                 {name}
               </label>
               {([-1, 1] as const).map((delta) => (

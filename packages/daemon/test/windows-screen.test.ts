@@ -1,5 +1,4 @@
 import { rm } from 'node:fs/promises'
-import { onTestFinished } from 'vitest'
 import { ScreenHub } from '../src/screen-module/hub.js'
 import { FakeLauncher } from './fake-helper.js'
 import { testDir, waitFor } from './helpers.js'
@@ -27,11 +26,12 @@ test.skipIf(process.platform !== 'win32')(
   },
 )
 
-test('Windows view-only sessions accept independent JPEG frames and reject input', async () => {
+test('Windows view-only sessions accept independent JPEG frames and reject input', async ({ onTestFinished }) => {
   const dir = testDir()
   const launcher = Object.assign(new FakeLauncher(dir), { localConsent: true })
   launcher.hello = { input: false }
   const hub = new ScreenHub({ dir, launcher, log: () => {} })
+  // The daemon suite is concurrent. Only this viewer test owns the hub lifetime.
   onTestFinished(async () => {
     await hub.close()
     for (const h of launcher.helpers) h.quit()
@@ -56,3 +56,43 @@ test('Windows view-only sessions accept independent JPEG frames and reject input
   expect(launcher.last.count('pointer')).toBe(0)
   view.remove()
 })
+
+test.skipIf(process.platform !== 'win32')(
+  'Windows emergency release clears held keys and buttons exactly once without native input',
+  () => {
+    // Compile only the state transitions. No Form, capture, user32 or native input APIs.
+    const methods = windowsForm.match(/  void SetButtons\(int next\)[\s\S]*?(?=  void InputMessage\()/)?.[0]
+    if (!methods || !methods.includes('void Release()')) throw new Error('Missing Windows release implementation')
+    const source = `
+using System;
+using System.Collections.Generic;
+public class HeldInput {
+  int buttons;
+  readonly HashSet<byte> held = new HashSet<byte>();
+  readonly List<string> events = new List<string>();
+  void mouse_event(int flags,int x,int y,int delta,UIntPtr extra) { events.Add("button " + flags); }
+  void keybd_event(byte key,byte scan,int flags,UIntPtr extra) { events.Add("key " + key + " " + flags); }
+  ${methods}
+  public string[] Stop() {
+    SetButtons(3);
+    Key(16,true);
+    Key(37,true);
+    Key(16,true);
+    events.Clear();
+    Release();
+    Release();
+    if (held.Count != 0 || buttons != 0) throw new Exception("Input still held");
+    return events.ToArray();
+  }
+}
+`
+    const script = `$ErrorActionPreference='Stop'\nAdd-Type -TypeDefinition @'\n${source}\n'@\n(New-Object HeldInput).Stop()`
+    const events = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+      { encoding: 'utf8', windowsHide: true },
+    )
+    expect(events.trim().split(/\r?\n/).sort()).toEqual(['button 16', 'button 4', 'key 16 2', 'key 37 3'])
+  },
+  15000,
+)

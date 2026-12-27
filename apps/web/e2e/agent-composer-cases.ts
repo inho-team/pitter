@@ -1,163 +1,23 @@
 import { expect, test } from '@playwright/test'
 import { openMember } from './open-member.js'
+import { registerTranscriptHistoryTests } from './transcript-history-cases.js'
+import { registerComposerAttachmentsTests } from './composer-attachments-cases.js'
 
 export function registerAgentComposerTests() {
-  test('joins earlier messages and keeps the position of repeated questions and the latest answer', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(window, 'IntersectionObserver', { value: undefined })
-    })
-    await page.goto('/?mock=1&lang=en&chat=paged')
-    await openMember(page, 1440)
-    const view = page.getByRole('log').locator('..')
-    const first = page.locator('[data-prompt-id=u900]')
-    await expect(page.locator('[data-prompt-id=u999]')).toBeInViewport()
-    await view.evaluate((el) => el.scrollTo(0, 0))
-    await expect(first).toBeInViewport()
-    const y = (await first.boundingBox())!.y
-    const load = page.getByRole('button', { name: 'Load earlier messages' })
-    await load.click()
-    await expect(page.locator('[data-tick="199"]')).toHaveCount(1)
-    await expect(first).toBeInViewport()
-    await expect.poll(async () => Math.abs((await first.boundingBox())!.y - y)).toBeLessThanOrEqual(1)
-    await view.evaluate((el) => el.scrollTo(0, 0))
-    await expect(page.locator('[data-prompt-id=u800]')).toBeInViewport()
-    await page.getByRole('button', { name: 'Jump to latest' }).click()
-    await expect(page.locator('[data-prompt-id=u999]')).toBeInViewport()
-  })
-
-  test('keeps reading earlier history until short pages fill the window', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 1100 })
-    await page.goto('/?mock=1&lang=en&chat=shortPages')
-    await openMember(page, 1440)
-    await expect(page.locator('[data-prompt-id=u0]')).toBeInViewport()
-    await expect(page.locator('[data-prompt-id=u3]')).toBeInViewport()
-    await expect(page.locator('.history-load')).toHaveCount(0)
-  })
-
-  test('loads earlier messages only once when within 600px of the top of the list', async ({ page }) => {
-    await page.goto('/?mock=1&lang=en&chat=paged')
-    await openMember(page, 1440)
-    await expect(page.locator('[data-prompt-id=u999]')).toBeInViewport()
-    const view = page.getByRole('log').locator('..')
-    await view.evaluate((el) => el.scrollTo(0, 900))
-    await expect(page.locator('[data-prompt-id=u906]')).toBeInViewport()
-    await expect(page.locator('[data-tick="99"]')).toHaveCount(1)
-    await view.evaluate((el) => el.scrollTo(0, 500))
-    await expect(page.locator('[data-tick="199"]')).toHaveCount(1)
-    await expect(page.locator('[data-prompt-id=u903]')).toBeInViewport()
-    await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBe(500 + 100 * (70 + 16 + 74 + 16))
-  })
-
-  test('tells interruption from failure and rereads truncated tool output only on request', async ({ page }) => {
-    await page.goto('/?mock=1&lang=en&chat=outputs')
-    await openMember(page, 1440)
-    const run = page.locator('[data-item=tool-run]')
-    await expect(run).toContainText('1 interrupted')
-    await expect(run).toContainText('1 failed')
-    await run.getByRole('button').click()
-    await expect(run.locator('[data-item=tool][data-state=interrupted]')).toHaveCount(1)
-    await run.getByRole('button', { name: /report.txt/ }).click()
-    await expect(run.locator('[data-tool-output]')).toHaveText('Ready…')
-    await run.getByRole('button', { name: 'Show full output' }).click()
-    await expect(run.locator('[data-tool-output]')).toHaveText(/^Ready[a]+END$/)
-    await expect(run.getByRole('button', { name: 'Show full output' })).toHaveCount(0)
-  })
-
-  test('shows attached images in the chat and enlarges them', async ({ page }) => {
-    await page.goto('/?mock=1&lang=ko&chat=images')
-    await openMember(page, 1440)
-    const open = page.getByRole('button', { name: 'design.png 크게 보기' })
-    const box = (await open.boundingBox())!
-    expect(box.height).toBe(200)
-    // Deleted images and files that are not images remain as names.
-    await expect(page.locator('[data-attached]')).toHaveText(['deleted.png', 'notes.pdf'])
-    if (process.env.PITTER_E2E_SHOTS) await page.screenshot({ path: `${process.env.PITTER_E2E_SHOTS}/images.png` })
-    await open.click()
-    await expect(page.getByRole('dialog', { name: 'design.png' })).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-  })
-
+  registerTranscriptHistoryTests()
   test('picks a worktree in the new tab menu and shows an open chat', async ({ page }) => {
     await page.goto('/?mock=1&lang=ko')
     await page.getByRole('button', { name: '새 탭', exact: true }).click()
     const menu = page.getByRole('menu')
-    await menu.getByLabel('에이전트를 시작할 워크트리').selectOption({ index: 1 })
+    await menu.getByLabel('새 탭을 열 워크트리').selectOption({ index: 1 })
     await expect(menu.getByRole('menuitem', { name: /Claude Code/ })).toBeVisible()
     if (process.env.PITTER_E2E_SHOTS) await page.screenshot({ path: `${process.env.PITTER_E2E_SHOTS}/new-tab.png` })
     await menu.getByRole('menuitem', { name: /Claude Code/ }).click()
     await expect(page.locator('[data-composer]')).toBeVisible()
   })
 
-  test('finds commands and skills in the composer and puts them in the draft without sending', async ({ page }) => {
-    await page.goto('/?mock=1&lang=en&chat=work')
-    await openMember(page, 1440)
-    const box = page.locator('[data-composer] textarea')
-    const list = page.getByRole('listbox', { name: 'Commands and skills' })
-    await box.fill('/')
-    await expect(list.getByRole('option')).toHaveCount(4)
-    await box.press('ArrowDown')
-    await box.press('Enter')
-    await expect(box).toHaveValue('/review ')
-    await expect(list).toHaveCount(0)
-    await box.fill('/검토')
-    await expect(list.getByRole('option')).toHaveCount(1)
-    await box.press('Tab')
-    await expect(box).toHaveValue('/review-ui ')
-    await box.fill('Please /rev')
-    await list.getByRole('option').click()
-    await expect(box).toHaveValue('Please /review-ui ')
-    await expect(box).toBeFocused()
-    await box.fill('/issue')
-    await expect(list.getByRole('option')).toBeDisabled()
-    await box.press('Enter')
-    await expect(box).toHaveValue('/issue')
-    await box.press('Escape')
-    await expect(list).toHaveCount(0)
-    await box.fill('/compact')
-    await expect(list).toBeVisible()
-    await box.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
-    await expect(box).toHaveValue('/compact')
-  })
+  registerComposerSuggestionsTests()
 
-  test('suggestions show only in an empty composer, and inserting one with Tab does not send it', async ({ page }) => {
-    await page.goto('/?mock=1&lang=en&chat=suggestion')
-    await openMember(page, 1440)
-    const box = page.locator('[data-composer] textarea')
-    const accept = page.getByRole('button', { name: 'Accept suggestion' })
-    await expect(accept).toBeVisible()
-    await expect(box).toHaveAttribute('placeholder', 'Review the changes')
-    await expect(box).toHaveValue('')
-    await box.press('Enter')
-    await expect(box).toHaveValue('')
-    await box.fill('draft')
-    await expect(accept).toHaveCount(0)
-    await box.fill('')
-    await box.press('Tab')
-    await expect(box).toHaveValue('Review the changes')
-    await expect(box).toBeFocused()
-    await expect(page.locator('[data-item=user]')).toHaveCount(1)
-    await box.fill('')
-    await expect(accept).toHaveCount(0)
-  })
-  test('next message suggestions can be turned off and on in settings', async ({ page }) => {
-    await page.goto('/?mock=1&lang=en&chat=suggestion')
-    await openMember(page, 1440)
-    const accept = page.getByRole('button', { name: 'Accept suggestion' })
-    await expect(accept).toBeVisible()
-    for (const on of [false, true]) {
-      await page.getByRole('button', { name: 'Settings', exact: true }).click()
-      const dialog = page.getByRole('dialog', { name: 'Settings' })
-      await dialog.getByRole('button', { name: 'Chat', exact: true }).click()
-      await dialog.getByLabel('Suggested prompts', { exact: true }).setChecked(on)
-      await dialog.getByRole('button', { name: 'Close' }).click()
-      await expect(accept).toHaveCount(on ? 1 : 0)
-    }
-    await accept.click()
-    await expect(page.locator('[data-composer] textarea')).toHaveValue('Review the changes')
-  })
   test('sending a draft during work in a narrow composer keeps button positions and focus', async ({ page }) => {
     await page.goto('/?mock=1&lang=en&chat=elapsed')
     await openMember(page, 1440)
@@ -248,110 +108,7 @@ export function registerAgentComposerTests() {
     await expect(list).toHaveCount(0)
   })
 
-  for (const width of [1600, 820, 390]) {
-    test('works with the approval card and attachment preview from the composer ' + width, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 })
-      await page.goto('/?mock=1&lang=en&chat=approval')
-      await openMember(page, width)
-      const card = page.locator('[data-item="approval"]')
-      const composer = page.locator('[data-composer]')
-      await expect(card).toBeVisible()
-      const before = (await card.boundingBox())!
-      const c = (await composer.boundingBox())!
-      expect(Math.abs(before.width - c.width)).toBeLessThanOrEqual(1)
-      expect(Math.abs(before.x - c.x)).toBeLessThanOrEqual(1)
-      expect(before.y + before.height).toBeLessThan(c.y)
-      const allow = card.getByRole('button', { name: 'Allow', exact: true })
-      expect((await allow.boundingBox())!.height).toBe(width === 390 ? 44 : 24)
-      if (width === 1600) expect(before.height).toBe(108)
-      await card.getByRole('button', { name: 'Collapse approval' }).click()
-      await expect(allow).toHaveCount(0)
-      await card.getByRole('button', { name: 'Expand approval' }).click()
-      await expect(allow).toBeVisible()
-      await composer.locator('[data-attach-input]').setInputFiles([
-        {
-          name: 'sample.png',
-          mimeType: 'image/png',
-          buffer: Buffer.from(
-            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFAAH/VscvDQAAAABJRU5ErkJggg==',
-            'base64',
-          ),
-        },
-        { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('sample') },
-      ])
-      const image = composer.getByRole('button', { name: 'Open sample.png' })
-      await expect(image).toBeVisible()
-      expect(await image.boundingBox()).toMatchObject({ width: 56, height: 56 })
-      expect(await composer.locator('.draft-file').boundingBox()).toMatchObject({ width: 160, height: 56 })
-      await image.click()
-      await expect(page.getByRole('dialog', { name: 'sample.png' })).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(image).toBeFocused()
-      await composer.getByRole('button', { name: 'Remove sample.png' }).click()
-      await expect(image).toHaveCount(0)
-      await expect(composer.getByText('notes.pdf')).toBeVisible()
-      await card.getByRole('button', { name: 'Deny' }).click()
-      await expect(page.locator('.approval-dock')).toHaveCount(0)
-      await expect(card).toContainText('Answered: Deny')
-      await expect(allow).toHaveCount(0)
-    })
-  }
-
-  for (const width of [1440, 390]) {
-    test('adds image pins and boxes to the draft as a numbered PNG and notes ' + width, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 })
-      await page.goto('/?mock=1&lang=en&chat=images')
-      await openMember(page, width)
-      const composer = page.locator('[data-composer]')
-      const draft = composer.locator('textarea')
-      await draft.fill('Review')
-      await page.getByRole('button', { name: 'Open design.png' }).click()
-      const viewer = page.getByRole('dialog')
-      await viewer.getByRole('button', { name: 'Annotate' }).click()
-      const picture = viewer.locator('.media-image')
-      await picture.click({ position: { x: 50, y: 40 } })
-      const editor = viewer.locator('textarea')
-      await editor.fill('first')
-      await editor.press('Enter')
-      const box = (await picture.boundingBox())!
-      await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.3)
-      await page.mouse.down()
-      await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.7, { steps: 5 })
-      await page.mouse.up()
-      await editor.fill('second')
-      await editor.press('Enter')
-      await expect(viewer.locator('[data-kind=box]')).toHaveCount(1)
-      await viewer.getByRole('button', { name: 'Done', exact: true }).click()
-      await expect(viewer).toHaveCount(0)
-      await expect(draft).toHaveValue(
-        'Review\n\nNotes on design.png (numbered marks in the attached image):\n1. first\n2. second',
-      )
-      const copy = composer.getByRole('button', { name: 'Open design-notes.png' })
-      await expect(copy).toBeVisible()
-      expect(
-        await copy.locator('img').evaluate((img: HTMLImageElement) => {
-          const canvas = document.createElement('canvas')
-          canvas.width = img.naturalWidth
-          canvas.height = img.naturalHeight
-          const ctx = canvas.getContext('2d')!
-          ctx.drawImage(img, 0, 0)
-          const pixel = ctx.getImageData(256, 180, 1, 1).data
-          return [canvas.width, canvas.height, ...pixel]
-        }),
-      ).toEqual([640, 400, 47, 91, 211, 255])
-      await copy.click()
-      await viewer.getByRole('button', { name: 'Annotate' }).click()
-      await picture.click({ position: { x: 75, y: 60 } })
-      await editor.fill('third')
-      await editor.press('Enter')
-      await expect(viewer.locator('[data-mark]')).toHaveText('3')
-      await viewer.getByRole('button', { name: 'Done', exact: true }).click()
-      await expect(composer.locator('.draft-thumbnail')).toHaveCount(2)
-      await expect(composer.getByRole('button', { name: 'Open design-notes-2.png' })).toBeVisible()
-      await expect(draft).toHaveValue(/3\. third$/)
-    })
-  }
-
+  registerComposerAttachmentsTests()
   test('edits notes by keyboard, undoes and redoes, and protects unsaved text', async ({ page }) => {
     await page.goto('/?mock=1&lang=en&chat=images')
     await openMember(page, 1440)
@@ -392,6 +149,7 @@ export function registerAgentComposerTests() {
     const pane = page.locator('[data-agent-pane]').first()
     const run = pane.getByRole('button', { name: 'Read 1 file and searched 1 time' })
     await expect(run).toBeVisible()
+    await expect(pane.locator('.md strong').filter({ hasText: 'Two tests passed.' })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     const rows = pane.locator('[data-message-id], [data-item="tool-run"]')
     const positions = await rows.evaluateAll((nodes) =>
@@ -404,6 +162,10 @@ export function registerAgentComposerTests() {
     await expect(rows.nth(1).locator('.message-actions')).toHaveCount(0)
     await expect(rows.last().locator('time')).toHaveAttribute('datetime', '2026-12-04T15:17:00.000Z')
     const card = pane.locator('[data-composer]')
+    await expect(card.getByRole('button', { name: 'Hand off to agent' })).toBeVisible()
+    const checkpoint = rows.first().getByRole('button', { name: 'Before this turn…' })
+    await expect(checkpoint).toBeVisible()
+    await expect(checkpoint).toHaveCSS('height', '30px')
     const perm = card.getByRole('button', { name: 'Permissions Always ask' })
     const model = card.getByRole('button', { name: 'Model Opus 5.5 Medium' })
     await expect(perm.locator('svg.lucide-hand')).toHaveCount(1)
@@ -435,12 +197,82 @@ export function registerAgentComposerTests() {
     await page.goto('/?mock=1&lang=ko')
     await page.getByRole('button', { name: '새 탭', exact: true }).click()
     const menu = page.getByRole('menu')
-    await menu.getByLabel('에이전트를 시작할 워크트리').selectOption({ index: 1 })
+    await menu.getByLabel('새 탭을 열 워크트리').selectOption({ index: 1 })
     await menu.getByRole('menuitem', { name: /Claude Code/ }).click()
     const box = page.locator('[data-composer] textarea')
     await box.fill('/review')
     await page.getByRole('option', { name: /studio:review-ui/ }).click()
     await expect(box).toHaveValue('/studio:review-ui ')
     await expect(page.locator('[data-item=user]')).toHaveCount(0)
+  })
+}
+
+function registerComposerSuggestionsTests() {
+  test('finds commands and skills in the composer and puts them in the draft without sending', async ({ page }) => {
+    await page.goto('/?mock=1&lang=en&chat=work')
+    await openMember(page, 1440)
+    const box = page.locator('[data-composer] textarea')
+    const list = page.getByRole('listbox', { name: 'Commands and skills' })
+    await box.fill('/')
+    await expect(list.getByRole('option')).toHaveCount(4)
+    await box.press('ArrowDown')
+    await box.press('Enter')
+    await expect(box).toHaveValue('/review ')
+    await expect(list).toHaveCount(0)
+    await box.fill('/검토')
+    await expect(list.getByRole('option')).toHaveCount(1)
+    await box.press('Tab')
+    await expect(box).toHaveValue('/review-ui ')
+    await box.fill('Please /rev')
+    await list.getByRole('option').click()
+    await expect(box).toHaveValue('Please /review-ui ')
+    await expect(box).toBeFocused()
+    await box.fill('/issue')
+    await expect(list.getByRole('option')).toBeDisabled()
+    await box.press('Enter')
+    await expect(box).toHaveValue('/issue')
+    await box.press('Escape')
+    await expect(list).toHaveCount(0)
+    await box.fill('/compact')
+    await expect(list).toBeVisible()
+    await box.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
+    await expect(box).toHaveValue('/compact')
+  })
+
+  test('suggestions show only in an empty composer, and inserting one with Tab does not send it', async ({ page }) => {
+    await page.goto('/?mock=1&lang=en&chat=suggestion')
+    await openMember(page, 1440)
+    const box = page.locator('[data-composer] textarea')
+    const accept = page.getByRole('button', { name: 'Accept suggestion' })
+    await expect(accept).toBeVisible()
+    await expect(box).toHaveAttribute('placeholder', 'Review the changes')
+    await expect(box).toHaveValue('')
+    await box.press('Enter')
+    await expect(box).toHaveValue('')
+    await box.fill('draft')
+    await expect(accept).toHaveCount(0)
+    await box.fill('')
+    await box.press('Tab')
+    await expect(box).toHaveValue('Review the changes')
+    await expect(box).toBeFocused()
+    await expect(page.locator('[data-item=user]')).toHaveCount(1)
+    await box.fill('')
+    await expect(accept).toHaveCount(0)
+  })
+  test('next message suggestions can be turned off and on in settings', async ({ page }) => {
+    await page.goto('/?mock=1&lang=en&chat=suggestion')
+    await openMember(page, 1440)
+    const accept = page.getByRole('button', { name: 'Accept suggestion' })
+    await expect(accept).toBeVisible()
+    for (const on of [false, true]) {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Settings' })
+      await dialog.getByRole('button', { name: 'Chat', exact: true }).click()
+      await dialog.getByLabel('Suggested prompts', { exact: true }).setChecked(on)
+      await dialog.getByRole('button', { name: 'Close' }).click()
+      await expect(accept).toHaveCount(on ? 1 : 0)
+    }
+    await accept.click()
+    await expect(page.locator('[data-composer] textarea')).toHaveValue('Review the changes')
   })
 }

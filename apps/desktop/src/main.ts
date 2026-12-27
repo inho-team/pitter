@@ -1,3 +1,5 @@
+import { listenAssistantLock } from './assistant-lock.js'
+import { isStoreBuild } from './store-build.js'
 import { computerStop } from './computer-stop.js'
 import { startupError } from './startup-error.js'
 import { desktopOptions } from './desktop-options.js'
@@ -71,7 +73,7 @@ import { APP_TITLE, buildMenu } from './menu.js'
 import { captureMenus } from './menu-list.js'
 import { scrcpyJarPath } from './scrcpy-jar.js'
 import { videoEnginePath } from './video-engine.js'
-import { desktopAlerts } from './notify.js'
+import { desktopAlerts, electronShow, remoteNotice, type DesktopNotice } from './notify.js'
 import { installShortcuts } from './desktop-shortcuts.js'
 import { createTray, trayHosts } from './tray.js'
 import { tellTrackpad, watchTrackpad } from './swipe/trackpad.js'
@@ -89,7 +91,7 @@ const isolatedMacBuild = macBuild && !!ownData
 app.setName(macBuild ? keyName(process.execPath, isolatedMacBuild) : APP_TITLE)
 app.setPath('userData', ownData ?? join(app.getPath('appData'), APP_TITLE))
 app.setAboutPanelOptions({ applicationName: APP_TITLE })
-if (process.platform === 'win32') app.setAppUserModelId(WINDOWS_APP_ID)
+if (process.platform === 'win32' && !isStoreBuild()) app.setAppUserModelId(WINDOWS_APP_ID)
 
 // Copy the data from when it was named krill before the lock creates files in the new folder.
 if (!ownData) {
@@ -221,12 +223,7 @@ const browser = remote
     })
 const alerts = desktopAlerts({
   focused: () => !!win && win.isVisible() && win.isFocused(),
-  show: (n, onClick) => {
-    if (!Notification.isSupported()) return
-    const note = new Notification({ title: n.title, body: n.body })
-    note.on('click', onClick)
-    note.show()
-  },
+  show: electronShow(Notification),
   open: showWindow,
 })
 
@@ -243,8 +240,9 @@ const send = (cmd: DesktopCommand) => {
   win.webContents.send(COMMAND_CHANNEL, cmd)
 }
 
-function showWindow(checksTarget?: string): void {
+function showWindow(checksTarget?: string, query?: string): void {
   if (win) {
+    if (query) send(`notification:${query}`)
     if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
@@ -349,7 +347,8 @@ function showWindow(checksTarget?: string): void {
     if (!quitting && (remote || desktop.get().showMenuBarIcon)) app.dock?.hide()
   })
   if (!hidden) void app.dock?.show()
-  const path = typeof checksTarget === 'string' ? '/?checks=' + encodeURIComponent(checksTarget) : '/'
+  const path =
+    typeof checksTarget === 'string' ? '/?checks=' + encodeURIComponent(checksTarget) : query ? '/?' + query : '/'
   void w.loadURL(remote ? (remoteUrl ? remoteUrl + path : connectPage()) : server!.url + path)
 }
 
@@ -465,6 +464,7 @@ async function startDesktop() {
     e.returnValue = fromPitter(e) ? sessionToken : ''
   })
   listenBrowser(browser, fromPitter)
+  listenAssistantLock(fromPitter)
   powerMonitor.on('resume', () => server?.wake())
   // The command that opens agent spaces arrives in stage 2. Only test windows take out the service to check it.
   if (hidden)
@@ -498,7 +498,7 @@ async function startDesktop() {
     })
   }
   syncTray()
-  listenDesktop(desktop, update, fromPitter, syncTray)
+  listenDesktop(desktop, update, fromPitter, syncTray, server.localPreviewPath)
   showWindow()
   if (update) win?.webContents.once('did-finish-load', update.confirm)
 }
@@ -520,10 +520,10 @@ function startRemote(modeItems: ReturnType<typeof startupModeItems>, update?: Re
     void win?.loadURL(n.pairCode ? `${remoteUrl}/pair?code=${n.pairCode}` : `${remoteUrl}/`)
     return undefined
   })
-  ipcMain.on(NOTIFY_CHANNEL, (e, n: { title: string; body: string; tag: string; sessionAlert?: boolean }) => {
+  ipcMain.on(NOTIFY_CHANNEL, (e, n: DesktopNotice) => {
     // Only the screen of the remote Pitter server may show notifications.
     if (!remoteUrl || !sameOrigin(e.senderFrame?.url, remoteUrl)) return
-    alerts({ title: String(n.title), body: String(n.body), tag: String(n.tag), sessionAlert: n.sessionAlert === true })
+    alerts(remoteNotice(n))
   })
   Menu.setApplicationMenu(
     buildMenu(send, ko(), {

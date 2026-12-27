@@ -41,6 +41,7 @@ import type {
   ResolveConflictResult,
   ChangeFileResult,
   CreateFileRequest,
+  CreateFolderRequest,
   DeleteFileRequest,
   RenameFileRequest,
   FoundFiles,
@@ -124,12 +125,19 @@ export interface FilesClient {
   }
   /** Worktree files. */
   files: {
+    preview?(
+      hostId: string,
+      worktree: string,
+      path: string,
+    ): Promise<import('@pitter/protocol').FileGrant & { url: string }>
+    lease?(hostId: string, token: string, close: boolean): Promise<void>
     list(hostId: string, worktreeId: string, path: string): Promise<FileEntry[]>
     read(hostId: string, worktreeId: string, path: string): Promise<FileContent>
     /** Saves only if the file has not changed since it was read. */
     format(hostId: string, a: FormatFileRequest): Promise<FormatFileResult>
     write(hostId: string, a: WriteFileRequest): Promise<WriteFileResult>
     create(hostId: string, a: CreateFileRequest): Promise<ChangeFileResult>
+    createFolder(hostId: string, a: CreateFolderRequest): Promise<ChangeFileResult>
     rename(hostId: string, a: RenameFileRequest): Promise<ChangeFileResult>
     /** Bypasses the trash. */
     remove(hostId: string, a: DeleteFileRequest): Promise<ChangeFileResult>

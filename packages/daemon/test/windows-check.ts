@@ -67,7 +67,7 @@ const restore: Gate = async (dir) => {
 }
 
 const overflow =
-  (lines: number): Gate =>
+  (lines: number, gap: boolean): Gate =>
   async (dir) => {
     const { b, s, after } = await away(dir, flood(lines))
     const last = await shows(b, s.id, `n${lines}.`)
@@ -81,7 +81,10 @@ const overflow =
       consecutive: consecutive(seen),
       input,
     }
-    return { pass: after.alive && after.gap && last && detail.consecutive && seen.length > 4900 && input, detail }
+    return {
+      pass: after.alive && after.gap === gap && last && detail.consecutive && seen.length > 4900 && input,
+      detail,
+    }
   }
 
 const exited: Gate = async (dir) => {
@@ -188,8 +191,8 @@ const profile: Gate = async (dir) => {
 
 const gates: Record<string, Gate> = {
   restore,
-  overflow2mb: overflow(200_000),
-  overflow6mb: overflow(700_000),
+  overflow2mb: overflow(200_000, false),
+  overflow6mb: overflow(700_000, true),
   exited,
   busy,
   resize,

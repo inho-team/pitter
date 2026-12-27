@@ -15,6 +15,8 @@ pub(crate) struct Cli {
 
 #[derive(Subcommand)]
 pub(crate) enum Cmd {
+    #[command(flatten)]
+    Direct(crate::directing::Request),
     /// Derive a vertical episode for an inclusive sentence range
     Shorts {
         episode: PathBuf,

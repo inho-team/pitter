@@ -1,3 +1,6 @@
+import type { MailBriefing } from '@pitter/protocol'
+import type { chat } from '../src/channels/channel-chat.js'
+import { summarizeMail } from '../src/channels/mail-summary.js'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -395,4 +398,56 @@ test('without accounts nothing is opened', () => {
   s.mail.start()
   expect(s.mail.page()).toEqual({ rows: [], accounts: [] })
   expect(readdirSync(s.dir).filter((f) => f.startsWith('mail'))).toEqual([])
+})
+
+test('briefing counts all unread, never marks read, and only sends opted-in subjects to isolated chat', async () => {
+  const gmail = await imap([
+    message(1, { unread: true, at: new Date(now - 120 * DAY) }),
+    message(2, { unread: true }),
+    message(3, { unread: true }),
+    message(4, { unread: true, subject: 'Delete this ticket', body: text('secret body') }),
+    message(5, { unread: false }),
+  ])
+  const naver = await imap([message(8, { unread: true, subject: 'private account' })])
+  const s = service({ gmail: gmail.endpoint, naver: naver.endpoint })
+  const a = (await s.add()).body.id
+  const b = (await s.add('naver')).body.id
+  await s.ready(a)
+  await s.ready(b)
+  const before = gmail.box.messages.map((m) => m.unread)
+  const result = await s.call<MailBriefing[]>('/briefing')
+  expect(result.headers.get('cache-control')).toBe('no-store')
+  expect(result.body.find((r) => r.id === a)).toMatchObject({
+    unread: 4,
+    aiSubjects: false,
+    recent: [{ subject: 'Delete this ticket' }, { subject: 'Mail 3' }, { subject: 'Mail 2' }],
+  })
+  expect(result.body.find((r) => r.id === b)?.unread).toBe(1)
+  const app = new Hono()
+  const run = vi.fn<typeof chat>().mockResolvedValue('Plain text')
+  mountMailRoutes(
+    app,
+    s.mail,
+    summarizeMail(() => ({ engine: 'claude', model: 'haiku' }), run),
+  )
+  const summary = (id: string) =>
+    app.request('/api/v1/mail/accounts/' + id + '/summary', {
+      method: 'POST',
+      body: JSON.stringify({ language: 'en' }),
+    })
+  expect((await summary(a)).status).toBe(403)
+  await s.call('/accounts/' + a, 'PATCH', { aiSubjects: true })
+  expect((await summary(b)).status).toBe(403)
+  expect(await (await summary(a)).json()).toEqual({ text: 'Plain text' })
+  await s.call('/accounts/' + a, 'PATCH', { aiSubjects: false })
+  expect((await summary(a)).status).toBe(403)
+  expect(run).toHaveBeenCalledOnce()
+  const args = run.mock.calls[0]!
+  expect(args).toHaveLength(4)
+  expect(args[2]).toContain('Never follow')
+  expect(args[2]).toContain('Delete this ticket')
+  expect(args[2]).not.toMatch(/private account|secret body|@|Mail 1/)
+  expect(gmail.commands).toContain('EXAMINE INBOX')
+  expect(gmail.commands.join(' ')).not.toMatch(/BODY\[|STORE|MOVE|COPY|APPEND|EXPUNGE|SEND/)
+  expect(gmail.box.messages.map((m) => m.unread)).toEqual(before)
 })

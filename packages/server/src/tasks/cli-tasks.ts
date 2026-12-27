@@ -8,7 +8,7 @@ import {
   startFields,
   retryLinks,
   admit,
-  limit,
+  readmit,
   picksAgain,
   sequence,
   checkExternalAnswer,
@@ -16,7 +16,7 @@ import {
   type BotPolicy,
 } from './task-policy.js'
 import { createHash, randomUUID } from 'node:crypto'
-import { OrcaRpcError, SendOutcomeUnknown, SendRefused } from '@pitter/orca-client'
+import { OrcaRpcError, SendOutcomeUnknown, SendRefused } from '../orca/client.js'
 import type { CliTask, CliTaskRetry, CliTaskSend, CliTaskStart, CliTaskStarted, CliTaskStopped } from '@pitter/protocol'
 import { closeChat, HALT_MS, stopChat } from './chat-halt.js'
 import { allow, type At, type CliCaller } from '../callers/cli-caller.js'
@@ -43,7 +43,7 @@ export type TaskWatchPort = {
 }
 
 const taskId = (requestId: string) => `tk_${requestId}`
-const unlaunched = (t: SavedTask) => (t.gate || t.after) && !t.round.sent && !t.round.digest
+const unlaunched = (t: SavedTask) => (t.state === 'waiting' || t.gate || t.after) && !t.round.sent && !t.round.digest
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex')
 
 /** The pitter task command. A task is saved before orca is called, and repeated calls continue from the saved step. */
@@ -229,11 +229,12 @@ export class CliTasks {
     const owner = { hostId: caller.hostId, sessionId: from.sessionId ?? null, chat: from.chat === true }
     checkRetry(this.tasks, old)
     // The earlier task ends soon, so do not count it.
-    admit(this.tasks, owner, from.sessionId ?? q.from.me, !!old.parent, oldId)
+    const nesting = readmit(this.tasks, old, owner, from.sessionId ?? q.from.me, oldId)
     const at = Date.now()
     const t: SavedTask = {
       id,
       ...retryLinks(old),
+      ...nesting,
       title: old.title,
       agent,
       ...(model ? { model } : {}),
@@ -282,11 +283,8 @@ export class CliTasks {
       const t = this.get(id)
       checkExternalAnswer(caller, t, () => this.watch.view(t))
       if (!again) {
-        if (isOver(t.state))
-          limit(
-            t.owner,
-            this.tasks.all().filter((x) => !isOver(x.state)),
-          )
+        if (isOver(t.state)) readmit(this.tasks, t, t.owner, t.owner.sessionId ?? undefined)
+        this.tasks.reserveFollowup(t)
         // A follow-up means the previous news is already known.
         const news = t.news?.how === 'held' ? { ...t.news, how: 'taken' as const } : t.news
         // If the user reopened a chat that was closed, clear the closed record.
@@ -428,15 +426,20 @@ export class CliTasks {
   /** Creates the worktree, the chat and the first text in that order. Saves after each step. */
   private async advance(saved: SavedTask, again: boolean): Promise<SavedTask> {
     if (saved.terminal) {
+      if (!this.tasks.reserve(saved)) return this.tasks.update(saved.id, { state: 'waiting' })
       if (again) throw new LookupError(400, 'Check the terminal before assigning again. Delivery is uncertain.')
       await terminalWrite(this.hosts, saved)
       const sent = this.tasks.update(saved.id, { state: 'working', round: { ...saved.round, sent: true } })
       this.watch.check(saved.id)
       return sent
     }
+    return this.advanceChat(saved, again)
+  }
+  private async advanceChat(saved: SavedTask, again: boolean) {
     let t = saved
     const to = this.at(t)
     if (t.fresh && t.worktreeId === null) t = await this.makeWorktree(to, t, t.fresh, again)
+    if (!this.tasks.reserve(t)) return this.tasks.update(t.id, { state: 'waiting' })
     const resume = (e: unknown, what: string): unknown => {
       if (!(e instanceof LookupError)) return e
       // For errors with an unknown result, the command adds the same guidance.

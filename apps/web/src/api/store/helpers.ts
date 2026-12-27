@@ -118,12 +118,13 @@ export const sceneTab = (s: Scene): SceneTab => ({
 })
 export type { AnswerOutcome }
 /** What a notice shows from an error the server sent. */
-export const noticeOf = (e: Pick<ApiError, 'message' | 'orcaMethod' | 'daemonFailure'>): Notice => {
+export const noticeOf = (e: Pick<ApiError, 'message' | 'orcaMethod' | 'daemonFailure'> & { code?: string }): Notice => {
   const daemonFailure = daemonFailureIn(e)
   return {
     id: newId('n'),
-    message: serverText(e.message),
-    ...(e.orcaMethod ? { orcaMethod: e.orcaMethod } : {}),
+    message: e.code === 'orca_error' ? '' : serverText(e.message),
+    ...(e.code === 'orca_error' ? { orcaFailed: true } : {}),
+    ...(e.orcaMethod && e.code === 'orca_unexpected_response' ? { orcaMethod: e.orcaMethod } : {}),
     ...(daemonFailure ? { daemonFailure } : {}),
   }
 }

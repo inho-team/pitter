@@ -1,3 +1,5 @@
+import type { HostSummary } from '@pitter/protocol'
+import { QuietHost } from '../chrome/QuietHost.js'
 import { layers } from '../theme/layers.js'
 import { ProjectMark } from '../chrome/ProjectMark.js'
 import { useMemo } from 'react'
@@ -60,25 +62,10 @@ export function SpacesScreen({
   const hosts = usePitter(store, (s) => s.hosts)
   const trees = usePitter(store, (s) => s.trees)
   const agents = usePitter(store, (s) => s.agents)
-  const all = useMemo(
-    () =>
-      Object.values(agents)
-        .flat()
-        .filter((s) => !s.hidden),
-    [agents],
-  )
   const press = useLongPress((_x, _y, el) => {
     const { host = '', worktree = '', name = '' } = el.dataset
     onRemoveWorktree?.({ hostId: host, worktreeId: worktree, name })
   })
-  const attention = all.filter((s) => s.status === 'attention')
-  const working = all.filter((s) => s.status === 'working')
-  const spaces = usePitter(store, (s) => s.browserSpaces)
-  const waiting = spaces.filter((s) => s.state === 'waiting')
-  const openSpace = (id: string) => {
-    store.openSpace(id)
-    onOpen()
-  }
   const attach = (hostId: string, sessionId: string) => {
     store.attachAgent(hostId, sessionId)
     onOpen()
@@ -98,52 +85,13 @@ export function SpacesScreen({
           gap: 14,
         }}
       >
-        {[
-          {
-            list: attention,
-            spaces: waiting,
-            label: t('mobile.needsYou', { count: attention.length + waiting.length }),
-          },
-          { list: working, spaces: [], label: t('mobile.inProgress', { count: working.length }) },
-        ]
-          .filter((g) => g.list.length + g.spaces.length > 0)
-          .map((g) => (
-            <section key={g.label} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div className="lbl">{g.label}</div>
-              <div style={card}>
-                {g.list.map((s) => (
-                  <SessionRow key={`${s.hostId}/${s.sessionId}`} s={s} onClick={() => attach(s.hostId, s.sessionId)} />
-                ))}
-                {g.spaces.length > 0 && (
-                  <div style={rows}>
-                    <SpaceList spaces={g.spaces} onOpen={openSpace} />
-                  </div>
-                )}
-              </div>
-            </section>
-          ))}
-        {spaces.length > waiting.length && (
-          <section
-            role="group"
-            aria-label={t('space.group')}
-            style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-          >
-            <div className="lbl">{t('space.group')}</div>
-            <div style={{ ...card, ...rows }}>
-              <SpaceList spaces={spaces.filter((s) => s.state !== 'waiting')} onOpen={openSpace} />
-            </div>
-          </section>
-        )}
+        <SessionGroups store={store} onOpen={onOpen} attach={attach} agents={agents} />
         {hosts.length === 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>{t('mobile.noHosts')}</p>}
         {hosts.map((host) => (
           <section key={host.id} data-kind="host" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div className="lbl" style={{ display: 'flex', gap: 8 }}>
               {host.name}
-              {host.state !== 'connected' && (
-                <span style={{ color: host.state === 'connecting' ? 'var(--hash)' : 'var(--redtext)' }}>
-                  {t(host.state === 'connecting' ? 'host.connecting' : 'host.disconnected')}
-                </span>
-              )}
+              {host.state !== 'connected' && <HostStatus host={host} />}
             </div>
             {(trees[host.id] ?? []).map((repo) => (
               <div key={repo.id} data-kind="repo" style={card}>
@@ -288,6 +236,74 @@ const card = {
   overflow: 'hidden',
 } as const
 
+function SessionGroups({
+  store,
+  onOpen,
+  attach,
+  agents,
+}: Pick<Props, 'store' | 'onOpen'> & {
+  attach: (host: string, id: string) => void
+  agents: ReturnType<PitterStore['get']>['agents']
+}) {
+  const { t } = useI18n()
+  const all = useMemo(
+    () =>
+      Object.values(agents)
+        .flat()
+        .filter((s) => !s.hidden),
+    [agents],
+  )
+  const attention = all.filter((s) => s.status === 'attention')
+  const working = all.filter((s) => s.status === 'working')
+  const spaces = usePitter(store, (s) => s.browserSpaces)
+  const waiting = spaces.filter((s) => s.state === 'waiting')
+  const openSpace = (id: string) => {
+    store.openSpace(id)
+    onOpen()
+  }
+  return (
+    <>
+      {' '}
+      {[
+        {
+          list: attention,
+          spaces: waiting,
+          label: t('mobile.needsYou', { count: attention.length + waiting.length }),
+        },
+        { list: working, spaces: [], label: t('mobile.inProgress', { count: working.length }) },
+      ]
+        .filter((g) => g.list.length + g.spaces.length > 0)
+        .map((g) => (
+          <section key={g.label} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="lbl">{g.label}</div>
+            <div style={card}>
+              {g.list.map((s) => (
+                <SessionRow key={`${s.hostId}/${s.sessionId}`} s={s} onClick={() => attach(s.hostId, s.sessionId)} />
+              ))}
+              {g.spaces.length > 0 && (
+                <div style={rows}>
+                  <SpaceList spaces={g.spaces} onOpen={openSpace} />
+                </div>
+              )}
+            </div>
+          </section>
+        ))}
+      {spaces.length > waiting.length && (
+        <section
+          role="group"
+          aria-label={t('space.group')}
+          style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+        >
+          <div className="lbl">{t('space.group')}</div>
+          <div style={{ ...card, ...rows }}>
+            <SpaceList spaces={spaces.filter((s) => s.state !== 'waiting')} onOpen={openSpace} />
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
 /** 떠 있는 알약형 하단 탭(5.0.1절). */
 export function BottomTabs({ active: current, onTab }: { active: MobileTab; onTab(tab: MobileTab): void }) {
   const { t } = useI18n()
@@ -409,5 +425,15 @@ function SpaceHeader({
         <GearIcon size={19} />
       </IconButton>
     </div>
+  )
+}
+
+function HostStatus({ host }: { host: HostSummary }) {
+  const { t } = useI18n()
+  if (host.alwaysOn === false) return <QuietHost host={host} />
+  return (
+    <span style={{ color: host.state === 'connecting' ? 'var(--hash)' : 'var(--redtext)' }}>
+      {t(host.state === 'connecting' ? 'host.connecting' : 'host.disconnected')}
+    </span>
   )
 }

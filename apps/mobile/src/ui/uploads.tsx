@@ -15,7 +15,7 @@ import { SIZES } from './tokens'
 export const sendWith =
   (files: RemoteFiles): Send =>
   async (u, sent, signal) => {
-    const { uri, headers } = files.content(u.connectionId, u.to, u.overwrite)
+    const { uri, headers } = files.content(u.connectionId, u.to, u.overwrite, 'PUT')
     const r = await new File(u.uri)
       .upload(uri, { httpMethod: 'PUT', headers, signal, onProgress: (p) => sent(p.bytesSent) })
       .catch(() => undefined)

@@ -1,8 +1,12 @@
+import { BrowserSpaces } from '../../browser/SpaceList.js'
+import { useState } from 'react'
+import { RowMenus } from '../RowMenu.js'
 import { SessionMenu, muteItems } from '../Attention.js'
 import { Channels } from '../Channels.js'
 import { ASSISTANT_ID } from '@pitter/protocol'
 import { type WorktreeRef } from '../../api/store.js'
 import { DefaultBotRow } from '../../agent/Assistant.js'
+import { NotificationsPanel } from '../NotificationsPanel.js'
 import { AgentsPanel } from '../AgentsPanel.js'
 import { PersonPlusIcon } from '../../theme/icons.js'
 import { NoHosts } from '../EmptyState.js'
@@ -11,11 +15,42 @@ import { BrandRow } from '../Header.js'
 import { worktreeOf } from '../../api/store.js'
 import { SidePanel } from '../SidePanel.js'
 import { SpacesTree } from '../SpacesTree.js'
+import { setProjectHidden, type Project } from '../../settings/hidden-projects.js'
 import { type MenuItem } from '../tab-menu.js'
 import { worktreeTitle } from './shared.js'
 import { type AppModel } from './model.js'
 
+function useNavigation(model: AppModel) {
+  const [expanded, setExpanded] = useState(() => {
+    try {
+      return localStorage.getItem('pitter.sharedWorktreesOpen') === 'true'
+    } catch {
+      return false
+    }
+  })
+  const toggleTree = () => {
+    setExpanded(!expanded)
+    try {
+      localStorage.setItem('pitter.sharedWorktreesOpen', String(!expanded))
+    } catch {
+      /* Keep the choice in memory if storage is unavailable. */
+    }
+  }
+  return {
+    expanded: model.advanced && expanded,
+    advanced: model.advanced,
+    toggleTree,
+    tickets: () => {
+      model.setRightTab('tickets')
+      model.showPanel('right')
+    },
+    work: () => model.openView('work'),
+    activity: () => model.setLeftTab('notifications'),
+  }
+}
+
 export function LeftStage({ model }: { model: AppModel }) {
+  const navigation = useNavigation(model)
   const {
     store,
     version,
@@ -61,7 +96,7 @@ export function LeftStage({ model }: { model: AppModel }) {
     connectLocal,
   } = model
   return (
-    <>
+    <RowMenus.Provider value={setCtx}>
       {(docked('left') || drawer === 'left') && (
         <SidePanel
           side="left"
@@ -79,7 +114,7 @@ export function LeftStage({ model }: { model: AppModel }) {
           />
           {leftTab === 'spaces' ? (
             <Channels
-              spaces={spaces}
+              spaces={model.advanced ? spaces : []}
               chats={chats}
               agents={workAgents}
               members={bots}
@@ -92,8 +127,10 @@ export function LeftStage({ model }: { model: AppModel }) {
               rooms={roomProps.rooms}
               talking={!!activeRoom}
               openRoom={openRoom}
-              onRoomMenu={roomMenu}
+              roomMenu={roomMenu}
               addHost={() => setAdding(true)}
+              browserSpaces={<BrowserSpaces spaces={browserSpaces} onOpen={opening(store.openSpace)} />}
+              {...navigation}
             >
               <SessionMenu.Provider
                 value={(s, x, y, keyboard) =>
@@ -116,6 +153,7 @@ export function LeftStage({ model }: { model: AppModel }) {
                   selected={selected}
                   onSelectWorktree={chooseChannel}
                   onNewWorktree={setNewIn}
+                  onProjectMenu={projectMenu(model)}
                   onWorktreeMenu={(at, x, y, keyboard) => {
                     const wt = trees[at.hostId]?.flatMap((r) => r.worktrees).find((w) => w.id === at.worktreeId)
                     if (!wt) return
@@ -136,12 +174,14 @@ export function LeftStage({ model }: { model: AppModel }) {
                     store.attachTerminal(hostId, terminalId, title)
                   })}
                   onNewTerminal={opening((ref: WorktreeRef) => {
-                    store.selectWorktree(ref)
+                    model.chooseLaunchSpace(ref)
                     void store.openTerminal(ref, worktreeTitle(store, ref))
                   })}
                 />
               </SessionMenu.Provider>
             </Channels>
+          ) : leftTab === 'notifications' ? (
+            <NotificationsPanel model={model} />
           ) : leftTab === 'connections' ? (
             <ConnectionsPanel
               store={store}
@@ -190,6 +230,9 @@ export function LeftStage({ model }: { model: AppModel }) {
                 onSpace={opening(store.openSpace)}
                 onMember={opening(openMember)}
                 onEditMember={setEditing}
+                onChat={(id) => (roomProps.rooms.loaded ? openRoom('dm:' + id) : opening(openMember)(id))}
+                onDeleteMember={(id) => setEditing(id, true)}
+                onDeleteTeam={(id) => setTeamAt(id, true)}
                 onEditTeam={setTeamAt}
                 onTeamWorkflow={(id) => void store.openWorkflow('team', id).catch(() => {})}
                 onMemberWorkflow={(id) => void store.openWorkflow('member', id).catch(() => {})}
@@ -201,6 +244,15 @@ export function LeftStage({ model }: { model: AppModel }) {
         </SidePanel>
       )}
       {grip('left')}
-    </>
+    </RowMenus.Provider>
   )
+}
+
+function projectMenu({ setCtx, store, t }: AppModel) {
+  return (project: Project, x: number, y: number, keyboard = false) => {
+    const run = () => {
+      if (!setProjectHidden(project, true)) store.notify(t('space.saveFailed'))
+    }
+    setCtx({ x, y, keyboard, items: [{ label: t('space.hideProject'), run }] })
+  }
 }

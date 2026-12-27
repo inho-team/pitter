@@ -1,5 +1,10 @@
 import { serverText } from '../i18n/server-text'
 import {
+  isPendingAsk,
+  type AgentHistoryCursor,
+  type TurnControl,
+  turnControl,
+  type HandoffRequest,
   daemonFailureIn,
   type AgentAnswer,
   type AgentCommands,
@@ -19,14 +24,27 @@ import type { StartOptions } from './delegate'
 import type { SessionRef } from './views'
 
 /** One chat. items are in order of arrival. */
-export type Talk = {
+export type Talk = TurnControl & {
+  older?: AgentHistoryCursor
   items: AgentItem[]
   working: boolean
+  workingSince?: number | undefined
+  lastTurnMs?: number | undefined
   queue?: AgentQueue
   /** Even while loading, items received earlier remain. */
   phase: 'loading' | 'live' | 'ended'
   /** The reason for ended. end if it finished normally. */
   reason?: string
+}
+
+function turnTime(previous: Talk, working = previous.working) {
+  const now = Date.now()
+  if (working) return { working, workingSince: previous.workingSince ?? now, lastTurnMs: undefined }
+  return {
+    working,
+    workingSince: undefined,
+    lastTurnMs: previous.workingSince === undefined ? previous.lastTurnMs : Math.max(0, now - previous.workingSince),
+  }
 }
 
 /** permissionMode is the computer's value as is, so it may not be one of the choices. If permissionModes is empty, there is no choice. */
@@ -128,6 +146,7 @@ export class Live {
 
   closed(): void {
     this.channel = undefined
+    this.reviewTarget = undefined
     this.hosts = []
     for (const [id, w] of this.waiting) {
       this.waiting.delete(id)
@@ -181,6 +200,7 @@ export class Live {
       case 'asks.changed':
         this.asks = m.asks
         return this.changed()
+      case 'agent.olderPage':
       case 'agent.done':
       case 'agent.created':
       case 'agent.optionsResult':
@@ -189,53 +209,101 @@ export class Live {
       case 'terminal.opened':
       case 'terminal.closed':
         return this.settle(m.reqId, (w) => w.done(m))
-      case 'error': {
-        if (!m.reqId) return
-        const e = [...this.entries.values()].find((x) => x.attaching === m.reqId)
-        if (e) return this.ended(e, attachReason(m.code, m.message))
-        return this.settle(m.reqId, (w) => w.fail(new LiveError(m.code, m.message, daemonFailureIn(m))))
-      }
+      case 'error':
+        return this.receiveError(m)
       case 'agent.snapshot':
       case 'agent.items':
-      case 'agent.ended': {
-        const e = this.entries.get(refKey(m))
-        if (!e) return
-        if (m.type === 'agent.ended') return this.ended(e, m.reason)
-        if (m.type === 'agent.snapshot') {
-          e.attaching = undefined
-          e.tries = 0
-          clearTimeout(e.timer)
-          e.items = new Map(m.items.map((i) => [i.id, i]))
-          e.talk = {
-            items: [...e.items.values()],
-            working: m.working,
-            phase: 'live',
-            ...(m.queue ? { queue: m.queue } : {}),
-          }
-          return this.changed()
-        }
-        for (const i of m.items) if ((e.items.get(i.id)?.revision ?? -1) <= i.revision) e.items.set(i.id, i)
-        for (const id of m.removed) e.items.delete(id)
-        e.talk = {
-          ...e.talk,
-          items: [...e.items.values()],
-          working: m.working ?? e.talk.working,
-          ...(m.queue ? { queue: m.queue } : {}),
-        }
-        return this.changed()
-      }
+      case 'agent.ended':
+        return this.receiveTalk(m)
       default:
         return
     }
   }
 
+  private receiveTalk(m: Extract<ServerMessage, { type: 'agent.snapshot' | 'agent.items' | 'agent.ended' }>) {
+    const e = this.entries.get(refKey(m))
+    if (!e) return
+    if (m.type === 'agent.ended') return this.ended(e, m.reason)
+    if (m.type === 'agent.snapshot') {
+      e.attaching = undefined
+      e.tries = 0
+      clearTimeout(e.timer)
+      e.items = new Map(m.items.map((i) => [i.id, i]))
+      e.talk = {
+        items: [...e.items.values()],
+        ...turnTime(e.talk, m.working),
+        ...turnControl({}, m),
+        ...(m.older ? { older: m.older } : {}),
+        phase: 'live',
+        ...(m.queue ? { queue: m.queue } : {}),
+      }
+      return this.changed()
+    }
+    for (const i of m.items) if ((e.items.get(i.id)?.revision ?? -1) <= i.revision) e.items.set(i.id, i)
+    for (const id of m.removed) e.items.delete(id)
+    e.talk = {
+      ...e.talk,
+      items: [...e.items.values()],
+      ...turnTime(e.talk, m.working),
+      turnId: undefined,
+      stopping: undefined,
+      sending: undefined,
+      ...turnControl(e.talk, m),
+      ...(m.queue ? { queue: m.queue } : {}),
+    }
+    return this.changed()
+  }
+
+  private receiveError(m: Extract<ServerMessage, { type: 'error' }>) {
+    if (!m.reqId) return
+    const e = [...this.entries.values()].find((x) => x.attaching === m.reqId)
+    if (e) return this.ended(e, attachReason(m.code, m.message))
+    return this.settle(m.reqId, (w) => w.fail(new LiveError(m.code, m.message, daemonFailureIn(m))))
+  }
+
+  async loadHandoff(ref: SessionRef) {
+    const e = this.entries.get(refKey(ref))
+    if (!e || e.talk.phase !== 'live' || e.talk.working) throw new LiveError('outcome_unknown')
+    const initial = e.talk
+    let cursor = initial.older
+    let items = e.items
+    while (cursor) {
+      const page = await this.request({ type: 'agent.older', ...only(ref), cursor })
+      if (
+        this.entries.get(refKey(ref)) !== e ||
+        e.talk !== initial ||
+        page.type !== 'agent.olderPage' ||
+        page.hostId !== ref.hostId ||
+        page.sessionId !== ref.sessionId ||
+        (page.older && (page.older.epoch !== cursor.epoch || page.older.sequence >= cursor.sequence))
+      )
+        throw new LiveError('outcome_unknown')
+      items = new Map([...page.items.map((i) => [i.id, i] as const), ...items])
+      cursor = page.older
+    }
+    e.items = items
+    e.talk = { ...initial, older: undefined, items: [...items.values()] }
+    this.changed()
+  }
+
   /** Sends text and files already handed over. Finishes after the computer receives it. */
   async say(ref: SessionRef, text: string, files: string[] = [], reqId?: string): Promise<void> {
+    const entry = this.entries.get(refKey(ref))
+    if (entry?.talk.reason === 'forced') this.attach(entry)
     await this.request({ type: 'agent.send', ...only(ref), text, ...(files.length ? { files } : {}) }, ANSWER_MS, reqId)
   }
 
-  stop(ref: SessionRef): boolean {
-    return this.post({ v: 1, type: 'agent.stop', ...only(ref) })
+  async retryLimit(ref: SessionRef, itemId: string) {
+    await this.request({ type: 'agent.retryLimit', ...only(ref), itemId }, CREATE_MS)
+  }
+
+  async stop(ref: SessionRef, stopId?: string, turnId?: string): Promise<void> {
+    await this.request(
+      stopId
+        ? { type: 'agent.forceStop', stopId, ...only(ref) }
+        : { type: 'agent.stop', ...only(ref), ...(turnId ? { turnId } : {}) },
+      40000,
+    )
   }
 
   approve(ref: SessionRef, item: AgentItem, optionId: string): Promise<AnswerOutcome> {
@@ -289,6 +357,8 @@ export class Live {
 
   /** Opens a new chat with its first message. files are the ids of files handed over beforehand. */
   async create(a: {
+    handoff?: HandoffRequest
+    pinned?: boolean
     hostId: string
     worktreeId: string
     agent: string
@@ -320,6 +390,13 @@ export class Live {
     await this.request({ type: 'terminal.close', hostId, terminalId })
   }
 
+  reviewTarget: import('@pitter/protocol').MemoryNotice | import('@pitter/protocol').SeenModel | undefined
+  prepareReview(target: NonNullable<Live['reviewTarget']>) {
+    this.reviewTarget = target
+  }
+  async maintenance(id: string, action: import('@pitter/protocol').MaintenanceAction['action']) {
+    await this.request({ type: 'maintenance.action', id, action })
+  }
   private request(m: Bare<ClientMessage>, ms = ANSWER_MS, reqId = this.nextId()): Promise<ServerMessage> {
     if (this.waiting.has(reqId)) return Promise.reject(new LiveError('outcome_unknown'))
     return new Promise((done, fail) => {
@@ -352,7 +429,11 @@ export class Live {
     for (const id of online) {
       if (this.connected.has(id)) continue
       this.connected.add(id)
-      for (const e of this.entries.values()) if (e.ref.hostId === id && !e.attaching) this.attach(e)
+      for (const e of this.entries.values())
+        if (e.ref.hostId === id && !e.attaching) {
+          if (e.talk.reason === 'forced') e.talk = { ...e.talk, phase: 'live' }
+          else this.attach(e)
+        }
     }
     this.changed()
   }
@@ -373,8 +454,9 @@ export class Live {
 
   private ended(e: Entry, reason: string): void {
     this.detached(e)
-    e.talk = { ...e.talk, working: false, phase: 'ended', reason }
-    if (reason !== 'end') {
+    for (const [id, item] of e.items) if (isPendingAsk(item) || item.tool?.state === 'running') e.items.delete(id)
+    e.talk = { items: [...e.items.values()], working: false, phase: reason === 'forced' ? 'live' : 'ended', reason }
+    if (reason !== 'end' && reason !== 'forced') {
       const wait = REATTACH_MS[Math.min(e.tries++, REATTACH_MS.length - 1)]
       e.timer = setTimeout(() => this.attach(e), wait)
     }

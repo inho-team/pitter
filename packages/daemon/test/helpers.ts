@@ -9,6 +9,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import xterm from '@xterm/headless'
 import { HostClient } from '../src/host/client.js'
+import { hostDirs } from '../src/host/generations.js'
 import { hostAddress } from '../src/host/process.js'
 import type { Checkpoint, SessionInfo, Shell } from '../src/index.js'
 
@@ -80,6 +81,11 @@ export function isAlive(pid: number): boolean {
 
 /** Tells the host in this folder (started by the test) to end, and deletes the folder. */
 export async function cleanup(dir: string): Promise<void> {
+  for (const folder of hostDirs(dir)) await shutdown(folder)
+  await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
+}
+
+async function shutdown(dir: string) {
   const { endpoint, tokenPath } = hostAddress(dir)
   // If the daemon was just killed, connections are refused briefly until the host notices the drop.
   const host = await waitFor(
@@ -98,7 +104,6 @@ export async function cleanup(dir: string): Promise<void> {
       if (isAlive(pid)) throw new Error(`The host is still running: ${pid}`)
     })
   }
-  await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
 }
 
 export type Driver = Awaited<ReturnType<typeof spawnDriver>>

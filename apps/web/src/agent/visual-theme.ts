@@ -1,4 +1,4 @@
-import type { VisualTheme } from '@pitter/orca-client/visual-frame'
+import type { VisualTheme } from '../orca/visual-frame.js'
 
 /** 그림이 쓰는 색 이름 → Pitter 토큰. */
 const TOKENS: Record<string, string> = {

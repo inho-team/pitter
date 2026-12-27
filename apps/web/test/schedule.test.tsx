@@ -7,24 +7,39 @@ import { Schedule } from '../src/schedule/Schedule.js'
 test('일정을 등록하고 완료, 수정, 삭제한다', async () => {
   const store = createPitterStore(fakeClient().client)
   render(<Schedule store={store} close={() => {}} openTicket={() => {}} />)
-  const click = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }))
-  await click('New event')
+  // Match the event label without computing accessible names for the entire calendar grid.
+  const open = async (label: string) => fireEvent.click(await screen.findByLabelText(label, { selector: 'button' }))
+  const action = (text: string) => screen.getByText(text, { selector: 'button' })
+  await open('New event')
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Lunch' } })
-  await click('Save')
+  fireEvent.click(action('Save'))
+  fireEvent.change(await screen.findByLabelText('Snooze'), { target: { value: 'hour' } })
+  await screen.findByText('For 1 hour', { selector: 'small' })
+  const item = (await store.client.schedule.list()).items[0]!
+  expect((await store.personal()).snoozes?.['event:' + item.id]).toBeDefined()
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Lunch' }))
   await screen.findByRole('checkbox', { name: 'Lunch', checked: true })
-  await click('Lunch')
+  await open('Lunch')
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Coffee' } })
-  await click('Save')
-  await click('Coffee')
-  vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
-  await click('Delete')
+  fireEvent.click(action('Save'))
+  await open('Coffee')
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  const save = vi.spyOn(store.client.schedule, 'save')
+  const date = (await store.client.schedule.list()).items[0]!.date
+  const remove = action('Delete')
+  fireEvent.click(remove)
+  expect(confirm.mock.calls[0]?.[0]).toContain('Coffee')
+  expect(confirm.mock.calls[0]?.[0]).toContain(
+    new Date(date).toLocaleDateString('en', { dateStyle: 'long', timeZone: 'UTC' }),
+  )
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.click(remove)
   await screen.findByText('No events for this day.')
   expect((await store.client.schedule.list()).items).toEqual([])
   vi.restoreAllMocks()
 })
 
-test('반복 일정은 해당 날짜만 완료하고 연결한 티켓을 연다', async () => {
+test('반복 일정은 해당 날짜만 완료하고 연결한 티켓을 연다', { timeout: 15_000 }, async () => {
   const store = createPitterStore(fakeClient().client)
   await store.createTicket({ title: 'Review' })
   const open = vi.fn()

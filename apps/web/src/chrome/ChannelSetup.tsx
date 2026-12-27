@@ -1,6 +1,9 @@
+import { CheckIcon, CloseIcon } from '../theme/icons.js'
+import { useEscape } from '../theme/useEscape.js'
+import './channel-setup.css'
 import { layers } from '../theme/layers.js'
 import { channelRoster, type ChannelRef, type Member, type Room, type Team } from '@pitter/protocol'
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { DialogFrame } from '../team/DialogFrame.js'
 import { TextInput } from '../theme/field.js'
@@ -20,7 +23,7 @@ type Props = {
 function toggle(ids: string[], id: string) {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
 }
-export function Configure(p: Props & { room: Room | undefined }) {
+export function Configure(p: Props & { room: Room | undefined; onClose?: () => void; locations?: boolean }) {
   const { room, rooms: r, members, spaces } = p
   const { t } = useI18n()
   const [name, setName] = useState(room?.name ?? '')
@@ -49,7 +52,14 @@ export function Configure(p: Props & { room: Room | undefined }) {
   const [busy, setBusy] = useState(false)
   const overLimit = refs.size > 32 || teamIds.length > 32
   const joined = members.filter((m) => refs.has(m.id))
-  const close = () => r.edit(undefined)
+  const close = p.onClose ?? (() => r.edit(undefined))
+  const locations = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (p.locations && locations.current) {
+      locations.current.open = true
+      locations.current.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [p.locations])
   const save = async () => {
     setBusy(true)
     try {
@@ -72,10 +82,9 @@ export function Configure(p: Props & { room: Room | undefined }) {
     }
   }
   return (
-    <DialogFrame
+    <SetupFrame
+      panel={!!room}
       title={t(room ? 'room.configure' : 'room.new')}
-      maxWidth={590}
-      zIndex={layers.modal}
       onClose={close}
       alert={overLimit ? t('room.rosterLimit') : error}
       footer={
@@ -96,54 +105,17 @@ export function Configure(p: Props & { room: Room | undefined }) {
       <div className="ui-form">
         <TextInput label={t('room.name')} required autoFocus={!room} value={name} maxLength={64} onChange={setName} />
         <p className="ui-hint">{t('room.selectLead')}</p>
-        {!!p.teams.length && (
-          <FieldGroup label={t('room.teams')}>
-            <div className="ui-list">
-              {p.teams.map((team) => {
-                const group = members.filter((m) => team.memberIds.includes(m.id))
-                return (
-                  <label key={team.id} className="ui-row">
-                    <input
-                      type="checkbox"
-                      aria-label={team.name}
-                      disabled={!group.length}
-                      checked={teamIds.includes(team.id)}
-                      onChange={() => setTeams(toggle(teamIds, team.id))}
-                    />
-                    <span>
-                      {team.name}
-                      <small>{group.map((m) => m.name).join(', ') || t('room.emptyTeam')}</small>
-                    </span>
-                  </label>
-                )
-              })}
-            </div>
-          </FieldGroup>
-        )}
         {!!members.length && (
-          <FieldGroup label={t('room.bots')}>
-            <div className="ui-list">
-              {members.map((m) => {
-                const inherited = included.has(m.id) && !botIds.includes(m.id)
-                return (
-                  <label key={m.id} className="ui-row">
-                    <input
-                      type="checkbox"
-                      aria-label={m.name}
-                      disabled={inherited}
-                      checked={refs.has(m.id)}
-                      onChange={() => setBots(toggle(botIds, m.id))}
-                    />
-                    <Avatar m={m} size={28} font={12} />
-                    <span>
-                      {m.name}
-                      <small>{inherited ? t('room.inTeam') : m.role || m.engine}</small>
-                    </span>
-                  </label>
-                )
-              })}
-            </div>
-          </FieldGroup>
+          <Roster
+            members={members}
+            teams={p.teams}
+            joined={joined}
+            included={included}
+            teamIds={teamIds}
+            botIds={botIds}
+            setTeams={setTeams}
+            setBots={setBots}
+          />
         )}
         {!members.length && (
           <button
@@ -170,7 +142,7 @@ export function Configure(p: Props & { room: Room | undefined }) {
           }))}
         />
         {refs.size > 0 && (
-          <details className="ui-more">
+          <details ref={locations} className="ui-more">
             <summary>
               {t('room.locations')}
               <small>
@@ -203,6 +175,145 @@ export function Configure(p: Props & { room: Room | undefined }) {
           </details>
         )}
       </div>
-    </DialogFrame>
+    </SetupFrame>
+  )
+}
+
+type FrameProps = {
+  panel: boolean
+  title: string
+  alert: string
+  onClose(): void
+  children: ReactNode
+  footer: ReactNode
+}
+function SetupFrame({ panel, ...props }: FrameProps) {
+  return panel ? <SettingsPanel {...props} /> : <DialogFrame {...props} maxWidth={590} zIndex={layers.modal} />
+}
+
+function SettingsPanel({ title, alert, onClose, children, footer }: Omit<FrameProps, 'panel'>) {
+  const { t } = useI18n()
+  useEscape(onClose)
+  return (
+    <section className="channel-settings" aria-label={title}>
+      <header>
+        <strong>{title}</strong>
+        <button className="ui-btn" aria-label={t('add.close')} onClick={onClose}>
+          <CloseIcon size={15} />
+        </button>
+      </header>
+      <div className="channel-fields">{children}</div>
+      {alert && (
+        <div role="alert" className="ui-alert">
+          {alert}
+        </div>
+      )}
+      <div className="channel-buttons">{footer}</div>
+    </section>
+  )
+}
+
+function Roster({
+  members,
+  teams,
+  joined,
+  included,
+  teamIds,
+  botIds,
+  setTeams,
+  setBots,
+}: {
+  members: Member[]
+  teams: Team[]
+  joined: Member[]
+  included: Set<string>
+  teamIds: string[]
+  botIds: string[]
+  setTeams(ids: string[]): void
+  setBots(ids: string[]): void
+}) {
+  const { t } = useI18n()
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLowerCase()
+  const matches = (m: Member) => [m.name, m.role].some((value) => value.toLowerCase().includes(query))
+  const available = members.filter((m) => !joined.includes(m) && matches(m))
+  const other = available.filter((m) => !teams.some((team) => team.memberIds.includes(m.id)))
+  const row = (m: Member) => {
+    const inherited = included.has(m.id) && !botIds.includes(m.id)
+    return (
+      <label key={m.id} className="ui-row">
+        <input
+          type="checkbox"
+          aria-label={m.name}
+          disabled={inherited}
+          checked={joined.includes(m)}
+          onChange={() => setBots(toggle(botIds, m.id))}
+        />
+        <Avatar m={m} size={24} font={11} />
+        <span>
+          {m.name}
+          <small>{inherited ? t('room.inTeam') : m.role || m.engine}</small>
+        </span>
+      </label>
+    )
+  }
+  return (
+    <div className="channel-roster">
+      <input
+        className="ui-input"
+        type="search"
+        aria-label={t('room.findBots')}
+        placeholder={t('room.findBots')}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      {!!joined.length && (
+        <details open>
+          <summary>{t('room.selectedBots', { count: joined.length })}</summary>
+          <div className="ui-list">{joined.map(row)}</div>
+        </details>
+      )}
+      {query && !members.some(matches) && <p className="ui-hint">{t('room.noBotsFound')}</p>}
+      {!!teams.length && (
+        <FieldGroup label={t('room.teams')}>
+          {teams.map((team) => {
+            const group = members.filter((m) => team.memberIds.includes(m.id))
+            if (query && !group.some(matches)) return null
+            return (
+              <div className="ui-list" key={team.id}>
+                <div className="channel-group">
+                  <input
+                    type="checkbox"
+                    aria-label={team.name}
+                    disabled={!group.length}
+                    checked={teamIds.includes(team.id)}
+                    onChange={() => setTeams(toggle(teamIds, team.id))}
+                  />
+                  <details open>
+                    <summary>
+                      {team.name} · {group.length || t('room.emptyTeam')}
+                    </summary>
+                    {group.filter((m) => available.includes(m)).map(row)}
+                    {group
+                      .filter((m) => joined.includes(m) && matches(m))
+                      .map((m) => (
+                        <small key={m.id}>
+                          <CheckIcon size={12} /> {m.name}
+                          {included.has(m.id) && !botIds.includes(m.id) && ' · ' + t('room.inTeam')}
+                        </small>
+                      ))}
+                  </details>
+                </div>
+              </div>
+            )
+          })}
+        </FieldGroup>
+      )}
+      {!!other.length && (
+        <FieldGroup label={t(teams.length ? 'room.otherBots' : 'room.bots')}>
+          <div className="ui-list">{other.map(row)}</div>
+        </FieldGroup>
+      )}
+    </div>
   )
 }

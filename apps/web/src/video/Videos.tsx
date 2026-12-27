@@ -7,9 +7,11 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { type PitterStore, usePitter } from '../api/store.js'
 import { useI18n, type Translate, videoText } from '../i18n/index.js'
 import { PlusIcon } from '../theme/icons.js'
+import { Storyboard } from './Storyboard.js'
 import './video.css'
 
 type Props = {
+  mobile?: boolean
   store: PitterStore
   /** 보고 있는 탭인지. 다른 탭으로 가면 재생을 멈춘다. */
   active?: boolean
@@ -58,7 +60,7 @@ function missing(t: Translate, s: VideoStatus | null): string | undefined {
 }
 
 /** 영상 탭. 왼쪽은 작업 목록, 오른쪽은 고른 작업이나 새 렌더다. */
-export function Videos({ store, active = true, pick }: Props) {
+export function Videos({ mobile = false, store, active = true, pick }: Props) {
   const { t } = useI18n()
   const jobs = usePitter(store, (s) => s.videoJobs)
   const status = usePitter(store, (s) => s.videoStatus)
@@ -75,6 +77,7 @@ export function Videos({ store, active = true, pick }: Props) {
     if (!active) for (const v of root.current?.querySelectorAll<HTMLMediaElement>('video,audio') ?? []) v.pause()
   }, [active])
   const at = picked ?? list[0]?.id ?? 'new'
+  const review = at === 'review'
   const job = at === 'new' ? undefined : list.find((j) => j.id === at)
   return (
     <section ref={root} aria-label={t('video.title')} className="video-pane">
@@ -82,11 +85,14 @@ export function Videos({ store, active = true, pick }: Props) {
         <nav className="video-list" aria-label={t('video.jobs')}>
           <button
             className="video-new"
-            aria-current={at === 'new' || !job ? 'true' : undefined}
+            aria-current={at === 'new' || (!review && !job) ? 'true' : undefined}
             onClick={() => setPicked('new')}
           >
             <PlusIcon size={14} stroke={2.2} />
             {t('video.new')}
+          </button>
+          <button className="video-new" aria-current={review || undefined} onClick={() => setPicked('review')}>
+            {t('video.board')}
           </button>
           {list.length === 0 && <EmptyState layout="list">{t('video.empty')}</EmptyState>}
           {list.map((j) => (
@@ -108,7 +114,10 @@ export function Videos({ store, active = true, pick }: Props) {
           ))}
         </nav>
         <section className="video-main">
-          {job ? (
+          <div hidden={!review}>
+            <Storyboard readOnly={mobile} active={review && active} />
+          </div>
+          {review ? null : job ? (
             <Detail onStarted={setPicked} key={job.id} store={store} job={job} />
           ) : (
             <NewRender store={store} status={status} onStarted={(id) => setPicked(id)} />

@@ -23,6 +23,10 @@ test('suggests a quoted retry for changes but never for destructive calls', asyn
   expect(await run(['ticket', 'create', '--titel', 'two words'], r.io)).toBe(2)
   expect(r.err()).toContain("hint: pitter ticket create --title 'two words'")
   expect(r.calls).toHaveLength(0)
+  const comment = rig({ stdin: 'review' })
+  expect(CLI_RISK['ticket comment']).toBe('change')
+  expect(await run(['ticket', 'comment', 'PIT-12', '--body-file', '-', '--josn'], comment.io)).toBe(2)
+  expect(comment.calls).toHaveLength(0)
   const stop = rig()
   expect(await run(['session', 'stop', 'abc', '--josn'], stop.io)).toBe(2)
   expect(stop.err()).toContain('--json')
@@ -54,7 +58,9 @@ test('every usage variant and team command has an explicit risk', () => {
   for (const line of (USAGE + teamHelp).split('\n')) {
     if (!line.startsWith('  pitter ')) continue
     const [group, command, sub] = line.trim().split(/\s+/).slice(1)
-    const prefix = (group === 'knowledge' && command === 'refs') || (group === 'agent-team' && command === 'task')
+    const prefix =
+      ['knowledge refs', 'agent-team task', 'kibitzer lesson'].includes(group + ' ' + command) ||
+      (group === 'host' && command === 'forward' && sub === 'list')
     const single = ['worktree-sweep', 'batch', 'update', 'install'].includes(group!)
     for (const action of (prefix ? sub : single ? group : command)!.split('|')) {
       const key = single ? action : prefix ? [group, command, action].join(' ') : group + ' ' + action

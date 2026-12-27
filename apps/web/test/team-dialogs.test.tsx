@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { createPitterStore } from '../src/api/store.js'
+import { fakeClient } from './fake-client.js'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DEFAULT_PERSONALITY, emptyChannels, type Member, type Team } from '@pitter/protocol'
 import { createMockBotTools } from '../src/api/mock-bot-tools.js'
 import type { ProfileSource } from '../src/team/BotProfile.js'
@@ -69,20 +71,23 @@ function member(props: Partial<Parameters<typeof MemberDialog>[0]> = {}) {
 test('new member: save is disabled until named, then sends all fields', async () => {
   const { onSave } = member()
   expect(screen.getByRole('dialog', { name: 'New bot' })).toBeTruthy()
-  const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+  // Avoid recomputing accessible names for every button after each form update.
+  const button = (text: string) => screen.getByText<HTMLButtonElement>(text, { selector: 'button' })
+  const save = button('Save')
   expect(save.disabled).toBe(true)
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: '하린' } })
+  expect(save.disabled).toBe(false)
   fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'QA' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Release' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Casual' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Small commits' }))
-  fireEvent.click(screen.getByRole('button', { name: /Claude Code/ }))
+  fireEvent.click(button('Release'))
+  fireEvent.click(button('Casual'))
+  fireEvent.click(button('Small commits'))
+  fireEvent.click(screen.getByText('Claude Code', { selector: 'button span' }).closest('button')!)
   fireEvent.click(screen.getByRole('option', { name: /Gemini CLI/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Auto-write' }))
+  fireEvent.click(button('Auto-write'))
   expect((screen.getByLabelText('Instructions') as HTMLTextAreaElement).value).toContain(
     'You are 하린, the QA on Release.',
   )
-  expect(screen.getByRole('button', { name: 'Rewrite' })).toBeTruthy()
+  expect(button('Rewrite')).toBeTruthy()
   fireEvent.click(save)
   await Promise.resolve()
   expect(onSave).toHaveBeenCalledWith(
@@ -131,6 +136,9 @@ test('new team: name, colour, members with a lead, space and workflow', async ()
   fireEvent.click(screen.getByRole('button', { name: '도윤 - Release manager' }))
   fireEvent.click(screen.getByRole('button', { name: 'Make 도윤 team lead' }))
   fireEvent.click(screen.getByRole('button', { name: 'More settings' }))
+  const start = screen.getByRole('checkbox', { name: /start automatically/ })
+  expect((start as HTMLInputElement).checked).toBe(false)
+  fireEvent.click(start)
   pick('Default space', 'krill · main')
   fireEvent.click(screen.getByRole('button', { name: /Release pipeline/ }))
   expect((screen.getByRole('button', { name: 'Create and edit workflow' }) as HTMLButtonElement).disabled).toBe(false)
@@ -144,6 +152,7 @@ test('new team: name, colour, members with a lead, space and workflow', async ()
     leadId: 'm2',
     defaultSpace: { hostId: 'h', worktreeId: 'w' },
     pickUp: 'label',
+    autoStartTickets: true,
     workflow: 'release',
   })
 })
@@ -288,4 +297,49 @@ test('a session in the bot folder shows that name instead of an internal id', ()
   expect(screen.getByText(/· Bot folder$/)).toBeTruthy()
   expect(screen.getByText(/· pitter · main$/)).toBeTruthy()
   expect(screen.queryByText(/folder:abc/)).toBeNull()
+})
+
+test('channel team tabs keep team edits separate from workflow saves, test runs and canvas navigation', async () => {
+  const fake = fakeClient()
+  const store = createPitterStore(fake.client)
+  const docs = team('t', 'Docs')
+  const onSave = vi.fn(async () => {})
+  const onClose = vi.fn()
+  render(
+    <I18nProvider lang="en">
+      <TeamDialog
+        team={docs}
+        members={[seoha]}
+        spaces={[]}
+        onSave={onSave}
+        onClose={onClose}
+        channel={{
+          store,
+          choices: [docs],
+          teams: [docs],
+          select: vi.fn(),
+          initial: 'team',
+          sessions: <span>Worker session</span>,
+          count: 1,
+        }}
+      />
+    </I18nProvider>,
+  )
+  const tab = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }))
+  fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Editorial' } })
+  tab(/Workflow/)
+  fireEvent.change(await screen.findByLabelText('Workflow name'), { target: { value: 'Review copy' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(store.get().workflows[0]?.name).toBe('Review copy'))
+  expect(onSave).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Test run' }))
+  await waitFor(() => expect(fake.workflowCalls).toContain('run:wf-1'))
+  tab(/Workers/)
+  expect(screen.getByText('Worker session')).toBeTruthy()
+  tab(/^Team$/)
+  expect(screen.getByLabelText('Team name')).toHaveProperty('value', 'Editorial')
+  tab(/Workflow/)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit on canvas' }))
+  await waitFor(() => expect(store.get().editor?.workflowId).toBe('wf-1'))
+  expect(onClose).toHaveBeenCalledOnce()
 })

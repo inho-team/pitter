@@ -38,7 +38,7 @@ export function useMessageFiles(text: string, setText: (value: string) => void, 
   const list = (
     <>
       {bytes > 0 && (
-        <Text kind="caption" color={warning ? 'need' : 'muted'}>
+        <Text style={{ marginHorizontal: 16, marginTop: 8 }} kind="caption" color={warning ? 'need' : 'muted'}>
           {over
             ? t('attach.overLimit', { limit })
             : [warning && t('attach.nearLimit'), t('attach.usage', { used, limit })].filter(Boolean).join(' ')}
@@ -53,43 +53,45 @@ export function useMessageFiles(text: string, setText: (value: string) => void, 
           }}
         />
       )}
-      <ScrollView style={{ maxHeight: 200, flexGrow: 0 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-        <PickedList
-          files={files}
-          disabled={busy}
-          details={({ key, paste, size, name }) =>
-            paste && (
-              <View style={{ gap: SIZES['space.1'] }}>
-                <Text kind="caption">{t('attach.textFile', { size: Math.ceil(size! / 1024) })}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.1'] }}>
-                  <Button
-                    label={t('attach.previewText')}
-                    accessibilityLabel={name + ' ' + t('attach.previewText')}
-                    selected={preview === key}
-                    onPress={() => setPreview(preview === key ? undefined : key)}
-                  />
-                  <Button
-                    disabled={busy}
-                    label={t('attach.restoreText')}
-                    accessibilityLabel={name + ' ' + t('attach.restoreText')}
-                    onPress={() => undo(key, paste)}
-                  />
+      {(files.picked.length > 0 || !!files.problem) && (
+        <ScrollView style={{ maxHeight: 200, flexGrow: 0 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+          <PickedList
+            files={files}
+            disabled={busy}
+            details={({ key, paste, size, name }) =>
+              paste && (
+                <View style={{ gap: SIZES['space.1'] }}>
+                  <Text kind="caption">{t('attach.textFile', { size: Math.ceil(size! / 1024) })}</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.1'] }}>
+                    <Button
+                      label={t('attach.previewText')}
+                      accessibilityLabel={name + ' ' + t('attach.previewText')}
+                      selected={preview === key}
+                      onPress={() => setPreview(preview === key ? undefined : key)}
+                    />
+                    <Button
+                      disabled={busy}
+                      label={t('attach.restoreText')}
+                      accessibilityLabel={name + ' ' + t('attach.restoreText')}
+                      onPress={() => undo(key, paste)}
+                    />
+                  </View>
+                  {denied === key && (
+                    <Text kind="support" color="need" accessibilityRole="alert">
+                      {t('attach.undoLimit', { limit })}
+                    </Text>
+                  )}
+                  {preview === key && (
+                    <Text kind="support" selectable>
+                      {pastePreview(paste.text)}
+                    </Text>
+                  )}
                 </View>
-                {denied === key && (
-                  <Text kind="support" color="need" accessibilityRole="alert">
-                    {t('attach.undoLimit', { limit })}
-                  </Text>
-                )}
-                {preview === key && (
-                  <Text kind="support" selectable>
-                    {pastePreview(paste.text)}
-                  </Text>
-                )}
-              </View>
-            )
-          }
-        />
-      </ScrollView>
+              )
+            }
+          />
+        </ScrollView>
+      )}
     </>
   )
   return { ...files, input, list, blocked: over || files.busy }

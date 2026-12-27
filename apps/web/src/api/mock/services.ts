@@ -1,3 +1,4 @@
+import { mockDatabase } from '../mock-database.js'
 import { type PitterClient } from '../client.js'
 import { createMockMail } from '../mock-mail.js'
 import { createMockVideo } from '../mock-video.js'
@@ -17,6 +18,7 @@ export function servicesApi(
   | 'scenes'
   | 'video'
   | 'knowledge'
+  | 'database'
   | 'connections'
   | 'remoteFiles'
   | 'mail'
@@ -83,6 +85,7 @@ export function servicesApi(
     scenes: ctx.scenes.client,
     video: createMockVideo(ctx.emit),
     knowledge: createMockKnowledge(ctx.emit, (id) => ctx.heldNames.get(id), ctx.admin),
+    database: mockDatabase(),
     connections: ctx.connections.client,
     remoteFiles: ctx.connections.files,
     mail: createMockMail(ctx.emit),

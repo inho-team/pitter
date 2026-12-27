@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream'
-import { MailAccountCreate, MailAccountUpdate, type MailApiError } from '@pitter/protocol/mail'
+import { MailAccountCreate, MailAccountUpdate, MailSummaryRequest, type MailApiError } from '@pitter/protocol/mail'
 import type { Context, Hono } from 'hono'
 import type * as z from 'zod'
 import { failureOf, MailRefused } from './errors.js'
@@ -25,7 +25,11 @@ const headerName = (name: string) =>
   encodeURIComponent(name.toWellFormed()).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 
 /** Mail for the desktop window. Phones are not served yet, so this is not mounted for them. */
-export function mountMailRoutes(app: Hono, mail: MailService): void {
+export function mountMailRoutes(
+  app: Hono,
+  mail: MailService,
+  summarize?: (subjects: string[], language: 'ko' | 'en', signal: AbortSignal) => Promise<string>,
+): void {
   const bad = (c: Context, message: string) => c.json({ code: 'bad_request', message } satisfies MailApiError, 400)
   const reply = async (c: Context, fn: () => Promise<object> | object) => {
     try {
@@ -51,6 +55,27 @@ export function mountMailRoutes(app: Hono, mail: MailService): void {
     await next()
     c.header('Cache-Control', 'no-store')
   })
+  app.get(`${AT}/briefing`, (c) => reply(c, () => mail.briefing()))
+  app.post(`${ACCOUNT}/summary`, (c) =>
+    body(c, MailSummaryRequest, async ({ language }) => {
+      const id = c.req.param('id')
+      if (!summarize || !mail.list().some((a) => a.id === id && a.aiSubjects))
+        return c.json({ code: 'forbidden', message: 'Summary disabled' }, 403)
+      const [account] = await mail.briefing(3, id)
+      if (!account?.aiSubjects || !account.recent.length)
+        return c.json({ code: 'conflict', message: 'No subjects available' }, 409)
+      try {
+        const text = await summarize(
+          account.recent.map((r) => r.subject),
+          language,
+          c.req.raw.signal,
+        )
+        return { text }
+      } catch {
+        return c.json({ code: 'internal', message: 'Summary unavailable' }, 502)
+      }
+    }),
+  )
   app.get(`${AT}/accounts`, (c) => reply(c, () => ({ accounts: mail.list() })))
   app.post(`${AT}/accounts`, (c) => body(c, MailAccountCreate, (q) => mail.create(q)))
   app.patch(ACCOUNT, (c) => body(c, MailAccountUpdate, (q) => mail.update(c.req.param('id'), q)))

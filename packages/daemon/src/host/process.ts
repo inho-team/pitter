@@ -1,14 +1,13 @@
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, writeFileSync, unlinkSync } from 'node:fs'
 import { createConnection, type Socket } from 'node:net'
+import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
 
 const READY_TIMEOUT_MS = 30_000
 /** Errors seen while the host is not up yet or is switching pipe instances. Just retry. */
 const TRANSIENT = new Set(['ENOENT', 'EBUSY', 'ECONNREFUSED', 'ECONNRESET', 'EPIPE'])
-/** Exit code when another host took the same address first. */
-const EXIT_OCCUPIED = 2
 
 /** macOS sockaddr_un limit (104 bytes, including the trailing NUL). Linux allows a little more. */
 const MAX_SOCKET_PATH = 103
@@ -68,28 +67,29 @@ export async function startHost(opts: { binary: string; dir: string; idleTimeout
   mkdirSync(opts.dir, { recursive: true, mode: 0o700 })
   ensureToken(tokenPath)
 
-  const running = await connectOnce(endpoint).catch(() => undefined)
+  const running = await connectOnce(endpoint).catch((error: NodeJS.ErrnoException) => {
+    // A hard crash can leave the socket inode behind. Never replace a file or a busy listener.
+    if (process.platform !== 'win32' && error.code === 'ECONNREFUSED' && lstatSync(endpoint).isSocket())
+      unlinkSync(endpoint)
+    else if (error.code !== 'ENOENT' && error.code !== 'EBUSY') throw error
+    return undefined
+  })
   if (running) {
     running.destroy()
   } else {
     let failed: Error | undefined
+    // Installed daemon and test driver are single-file bundles. Source tests use the same daemon bundle.
+    const script = import.meta.url.endsWith('.mjs')
+      ? fileURLToPath(import.meta.url)
+      : fileURLToPath(new URL('../../out/app/daemon.mjs', import.meta.url))
     const child = spawn(
-      opts.binary,
-      [
-        '--listen',
-        endpoint,
-        '--token-file',
-        tokenPath,
-        '--idle-timeout-ms',
-        String(opts.idleTimeoutMs),
-        // If the host dies, the shells are cleaned up with it. This does not depend on whether the daemon is alive.
-        ...(process.platform === 'win32' ? ['--kill-on-close-job'] : []),
-      ],
+      process.execPath,
+      [script, '--pitter-holder', resolve(opts.dir), resolve(opts.binary), String(opts.idleTimeoutMs)],
       { cwd: opts.dir, detached: true, stdio: 'ignore', windowsHide: true },
     )
     child.once('error', (e) => (failed = e))
     child.once('exit', (code) => {
-      if (code !== EXIT_OCCUPIED) failed = new Error(`The host exited right after starting: ${code}`)
+      failed = new Error(`The host exited right after starting: ${code}`)
     })
     child.unref()
     ;(await connectHost(endpoint, READY_TIMEOUT_MS, () => failed)).destroy()

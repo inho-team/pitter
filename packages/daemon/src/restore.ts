@@ -30,7 +30,8 @@ export function metaOf(shell: HostSession): Meta {
 }
 
 /** Decides which shell on the current host each saved session is. */
-export function planRestore(saved: SavedSession[], hello: HostHello): RestorePlan {
+export function planRestore(saved: SavedSession[], input: HostHello | HostHello[]): RestorePlan {
+  const hosts = Array.isArray(input) ? input : [input]
   const plan: RestorePlan = { live: [], exited: [], lost: [], done: [], unknown: [] }
   const taken = new Set<HostSession>()
   for (const s of saved) {
@@ -38,17 +39,17 @@ export function planRestore(saved: SavedSession[], hello: HostHello): RestorePla
       plan.done.push(s)
       continue
     }
-    const shell = hello.sessions.find((h) => isSame(s, h, hello.pid))
+    const shell = hosts.flatMap((hello) => hello.sessions.filter((h) => isSame(s, h, hello.pid)))[0]
     if (shell) {
       taken.add(shell)
       plan.live.push({ saved: s, shell })
       continue
     }
-    const exited = s.hostPid === hello.pid ? hello.exitedSessions.find((e) => e.ptyId === s.ptyId) : undefined
+    const exited = hosts.find((h) => h.pid === s.hostPid)?.exitedSessions.find((e) => e.ptyId === s.ptyId)
     if (exited) plan.exited.push({ saved: s, exitCode: exited.exitCode })
     else plan.lost.push(s)
   }
-  plan.unknown = hello.sessions.filter((h) => !taken.has(h))
+  plan.unknown = hosts.flatMap((h) => h.sessions).filter((h) => !taken.has(h))
   return plan
 }
 

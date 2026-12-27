@@ -1,8 +1,10 @@
+import { mountTickets } from './cli-tickets.js'
 import { mountGoals } from './cli-goals.js'
 import { runBatch, type Templates } from './cli-batch.js'
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  MarkReview,
   TeamRequest,
   PromptProfileId,
   profileInstructions,
@@ -23,18 +25,12 @@ import {
   CliTerminalCreate,
   CliTerminalSend,
   CliTerminalWait,
-  CliTicketCreate,
-  CliTicketUpdate,
-  parseTicketKey,
-  TICKET_STATUSES,
   ticketKey,
   type ApiError,
-  type CliTicket,
-  type Ticket,
 } from '@pitter/protocol'
-import { Hono, type Context } from 'hono'
+import { Hono } from 'hono'
 import * as z from 'zod'
-import { en } from 'zod/locales'
+import { fail, body, why } from './cli-validation.js'
 import { mountToolCliRoutes, type BotOf, type BotTools } from '../channels/bot-tools.js'
 import type { BrowserAgents } from '../browser/browser-agent.js'
 import { mountBrowserCliRoutes } from '../browser/browser-cli-routes.js'
@@ -61,14 +57,6 @@ import { mountCaptureCliRoutes } from '../capture/capture-routes.js'
 import { mountSceneCliRoutes, type SceneCli } from '../scenes/scene-routes.js'
 
 export const CLI_FILE = 'cli.json'
-
-const fail = (c: Context, status: 400 | 401 | 403 | 404, code: ApiError['code'], message: string) =>
-  c.json({ code, message } satisfies ApiError, status)
-// The command shows the reason as is, so write it in English.
-const error = en().localeError
-const body = async <T>(c: Context, schema: z.ZodType<T>) =>
-  schema.safeParse(await c.req.json().catch(() => null), { error })
-const why = (e: z.ZodError) => e.issues.map((i) => [i.path.join('.'), i.message].filter(Boolean).join(' ')).join('; ')
 
 /** Writes the connection details the command reads (0600). Swaps in a temporary file so a half-written file is never visible. */
 export function writeCliConnection(dataDir: string, c: CliConnection): void {
@@ -146,7 +134,7 @@ function authenticate(
 
 /**
  * Routes only for the pitter command. Uses a token separate from the screen API. auth decides the calling device from the token.
- * Only these are possible: reading and creating tickets and changing their status and links (no deleting), looking up devices, worktrees and sessions, starting chats and messaging, stopping and closing, handing out work,
+ * Only these are possible: reading and creating tickets and commenting and changing status, links, tags and assignees (no deleting), looking up devices, worktrees and sessions, starting chats and messaging, stopping and closing, handing out work,
  * terminals, agent browser spaces, and permitted app control. Other devices follow the permission table in the design (krill-cli-remote).
  */
 export function createCliRoutes(
@@ -208,18 +196,8 @@ export function createCliRoutes(
       if (!q.success) return fail(c, 400, 'bad_request', why(q.error))
       return c.json({ result: await teamRun(c.get('caller'), q.data.me, q.data.action) })
     })
-  cli.get('/profiles', (c) => c.json(teams.profiles.list()))
-  cli.get('/profiles/effective', (c) => {
-    if (!c.get('caller').local) return fail(c, 403, 'forbidden', 'Member previews require local access.')
-    const member = teams.snapshot().members.find((m) => m.id === c.req.query('member'))
-    if (!member) return fail(c, 404, 'not_found', 'Member not found.')
-    const profile = teams.profiles.resolve(member)
-    return c.json({ profile, instructions: profileInstructions(member, profile) })
-  })
-  cli.get('/profiles/:id', (c) => {
-    const id = PromptProfileId.safeParse(c.req.param('id'))
-    return id.success ? c.json(teams.profiles.get(id.data)) : fail(c, 404, 'not_found', 'Unknown model profile.')
-  })
+  mountDoctor(cli, teams)
+  mountProfiles(cli, teams)
   mountGoals(cli, teams, lookup)
   mountTickets(cli, tickets, teams)
   cli.get('/hosts', (c) => c.json({ hosts: lookup.hosts(c.get('caller')) }))
@@ -263,18 +241,7 @@ export function createCliRoutes(
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     return c.json({ sent: await messages.send(c.req.param('id'), input.data, c.get('caller')) })
   })
-  cli.post('/sessions/:id/stop', async (c) => {
-    const input = await body(c, CliSessionStop)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    const id = c.req.param('id')
-    return c.json({ halt: await explained(id, sessions.stop(id, input.data, c.get('caller'))) })
-  })
-  cli.post('/sessions/:id/close', async (c) => {
-    const input = await body(c, CliSessionClose)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    const id = c.req.param('id')
-    return c.json({ halt: await explained(id, sessions.close(id, input.data, c.get('caller'))) })
-  })
+  mountHaltRoutes(cli, sessions, tasks, teamRun, explained)
   const upTo = (max: number, s: string | undefined) => {
     const n = /^\d+$/.test(s ?? '') ? Number(s) : 0
     return n >= 1 && n <= max ? n : undefined
@@ -329,16 +296,6 @@ export function createCliRoutes(
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     return c.json({ task: await tasks.drop(c.req.param('id'), input.data, c.get('caller')) })
   })
-  cli.post('/tasks/:id/stop', async (c) => {
-    const input = await body(c, z.object({ me }).strict())
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    return c.json(await tasks.stop(c.req.param('id'), input.data, c.get('caller')))
-  })
-  cli.post('/tasks/:id/close', async (c) => {
-    const input = await body(c, z.object({ me }).strict())
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    return c.json({ task: await tasks.close(c.req.param('id'), input.data, c.get('caller')) })
-  })
   cli.post('/tasks/:id/retry', async (c) => {
     const input = await body(c, CliTaskRetry)
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
@@ -355,9 +312,13 @@ export function createCliRoutes(
   cli.get('/terminals/:id/output', async (c) => {
     const limit = upTo(CLI_TERMINAL_READ_MAX, c.req.query('limit'))
     if (!limit) return fail(c, 400, 'bad_request', 'The number of lines to read is not valid.')
-    const screen = c.req.query('screen') === '1'
+    const mode = {
+      screen: c.req.query('screen') === '1',
+      history: c.req.query('history') === '1',
+      host: c.req.query('host'),
+    }
     return c.json({
-      output: await terminals.read(c.req.param('id'), { limit, screen, host: c.req.query('host') }, c.get('caller')),
+      output: await terminals.read(c.req.param('id'), { limit, ...mode }, c.get('caller')),
     })
   })
   cli.post('/terminals/:id/wait', async (c) => {
@@ -402,46 +363,72 @@ export function createCliRoutes(
   return cli as unknown as Hono
 }
 
-function mountTickets(cli: Hono<{ Variables: { caller: CliCaller } }>, tickets: TicketsService, teams: TeamsService) {
-  const view = (t: Ticket): CliTicket => ({
-    issue: t.issue,
-    key: ticketKey(t),
-    title: t.title,
-    body: t.body,
-    tag: t.tag,
-    status: t.status,
-    assignee: teams.snapshot().members.find((m) => m.id === t.assigneeId)?.name ?? null,
-    link: t.link,
-    updatedAt: t.updatedAt,
-  })
-  const all = () => tickets.snapshot().tickets.sort((a, b) => a.number - b.number)
-  cli.get('/tickets', (c) => {
-    const status = c.req.query('status')
-    if (status !== undefined && !TICKET_STATUSES.some((s) => s === status))
-      return fail(c, 400, 'bad_request', `Unknown status: ${status}`)
-    return c.json({
-      tickets: all()
-        .filter((t) => !status || t.status === status)
-        .map(view),
-    })
-  })
-  cli.post('/tickets', async (c) => {
-    const input = await body(c, CliTicketCreate)
+function mountHaltRoutes(
+  cli: Hono<{ Variables: { caller: CliCaller } }>,
+  sessions: CliSessions,
+  tasks: CliTasks,
+  teamRun: CliServices['teamRun'],
+  explained: <T>(id: string, work: Promise<T>) => Promise<T>,
+) {
+  const check = async (caller: CliCaller, me: string | undefined) => {
+    if (!teamRun || !me || !caller.local) return
+    const current = await teamRun(caller, me, { op: 'current' })
+    if (!current || !('id' in current) || current.id)
+      throw new LookupError(403, 'During a team run, ask the lead to use agent-team wrap or stop.')
+  }
+  const me = z.string().min(1).optional()
+  cli.post('/sessions/:id/stop', async (c) => {
+    const input = await body(c, CliSessionStop)
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    const rows = tickets.create(input.data).tickets
-    const issue = input.data.issue?.toLowerCase()
-    return c.json({ ticket: view(issue ? rows.find((t) => t.issue?.toLowerCase() === issue)! : rows.at(-1)!) })
+    await check(c.get('caller'), input.data.from.me)
+    const id = c.req.param('id')
+    return c.json({ halt: await explained(id, sessions.stop(id, input.data, c.get('caller'))) })
   })
-  cli.on(['GET', 'PATCH'], '/tickets/:key', async (c) => {
-    const n = parseTicketKey(c.req.param('key'))
-    if (n === undefined) return fail(c, 400, 'bad_request', 'That is not a ticket key.')
-    const find = () => all().find((t) => t.number === n)
-    const found = find()
-    if (!found) return fail(c, 404, 'not_found', `No such ticket: ${ticketKey({ number: n })}.`)
-    if (c.req.method === 'GET') return c.json({ ticket: view(found) })
-    const patch = await body(c, CliTicketUpdate)
-    if (!patch.success) return fail(c, 400, 'bad_request', why(patch.error))
-    tickets.patch(found.id, patch.data)
-    return c.json({ ticket: view(find()!) })
+  cli.post('/sessions/:id/close', async (c) => {
+    const input = await body(c, CliSessionClose)
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    await check(c.get('caller'), input.data.from.me)
+    const id = c.req.param('id')
+    return c.json({ halt: await explained(id, sessions.close(id, input.data, c.get('caller'))) })
+  })
+  cli.post('/tasks/:id/stop', async (c) => {
+    const input = await body(c, z.object({ me }).strict())
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    await check(c.get('caller'), input.data.me)
+    return c.json(await tasks.stop(c.req.param('id'), input.data, c.get('caller')))
+  })
+  cli.post('/tasks/:id/close', async (c) => {
+    const input = await body(c, z.object({ me }).strict())
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    await check(c.get('caller'), input.data.me)
+    return c.json({ task: await tasks.close(c.req.param('id'), input.data, c.get('caller')) })
+  })
+}
+
+function mountProfiles(cli: Hono<{ Variables: { caller: CliCaller } }>, teams: TeamsService) {
+  cli.get('/profiles', (c) => c.json(teams.profiles.list()))
+  cli.get('/profiles/effective', (c) => {
+    if (!c.get('caller').local) return fail(c, 403, 'forbidden', 'Member previews require local access.')
+    const member = teams.snapshot().members.find((m) => m.id === c.req.query('member'))
+    if (!member) return fail(c, 404, 'not_found', 'Member not found.')
+    const profile = teams.profiles.resolve(member)
+    return c.json({ profile, instructions: profileInstructions(member, profile) })
+  })
+  cli.get('/profiles/:id', (c) => {
+    const id = PromptProfileId.safeParse(c.req.param('id'))
+    return id.success ? c.json(teams.profiles.get(id.data)) : fail(c, 404, 'not_found', 'Unknown model profile.')
+  })
+}
+
+function mountDoctor(cli: Hono<{ Variables: { caller: CliCaller } }>, teams: TeamsService) {
+  cli.on(['GET', 'POST'], '/skills/doctor', async (c) => {
+    if (!c.get('caller').local)
+      return fail(c, 403, 'forbidden', 'Review history is available only on the local computer.')
+    if (c.req.method === 'POST') {
+      const q = await body(c, MarkReview)
+      if (!q.success) return fail(c, 400, 'bad_request', why(q.error))
+      if (!teams.maintenance.mark(q.data.name, q.data.model)) return fail(c, 400, 'bad_request', 'Unknown model.')
+    }
+    return c.json(teams.maintenance.doctor())
   })
 }

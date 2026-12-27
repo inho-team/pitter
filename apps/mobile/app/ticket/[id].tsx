@@ -1,4 +1,4 @@
-import { TICKET_STATUSES, type TicketPatch } from '@pitter/protocol'
+import { TICKET_STATUSES, type Ticket, type TicketPatch } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { View } from 'react-native'
@@ -8,6 +8,7 @@ import { useConnection } from '../../src/connection/provider'
 import { t } from '../../src/i18n'
 import { drafts } from '../../src/state/device-drafts'
 import { EMPTY_FORM, formOf, formProblem, inputOf, patchOf, ticketView, type TicketForm } from '../../src/state/tickets'
+import { PromptStarter } from '../../src/ui/prompt-starter'
 import { Choice, Field } from '../../src/ui/field'
 import { Button, Card, Note, Screen, SectionTitle, Waiting } from '../../src/ui/parts'
 import { Text } from '../../src/ui/theme'
@@ -29,9 +30,7 @@ function problemOf(e: unknown): string {
   return t('ticket.failed', { detail: e.detail ?? '' }).trim()
 }
 
-/** One ticket. Change its status and assigned Bot, edit it, delete it, or hand it to a Bot. If id is new, it creates one. */
-export default function TicketScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+function useTicketEditor(id: string) {
   const { lists, session, phase } = useConnection()
   const c = session.kind === 'paired' ? session.credentials : undefined
   const api = useMemo(() => (c ? ticketsApi(fetch, c) : undefined), [c])
@@ -39,7 +38,6 @@ export default function TicketScreen() {
   const [form, setForm] = useState<TicketForm | undefined>(id === NEW ? EMPTY_FORM : undefined)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
-  const [removing, setRemoving] = useState(false)
   const off = phase.kind !== 'connected' || busy || !api
 
   useTicketServer(form, busy)
@@ -58,6 +56,14 @@ export default function TicketScreen() {
     }
   }
   const patch = (p: TicketPatch) => view && api && void run(() => api.patch(view.ticket.id, p))
+  return { lists, view, api, form, setForm, busy, problem, off, run, patch }
+}
+
+/** One ticket. Change its status and assigned Bot, edit it, delete it, or hand it to a Bot. If id is new, it creates one. */
+export default function TicketScreen() {
+  const { id, roomId } = useLocalSearchParams<{ id: string; roomId?: string }>()
+  const { lists, view, api, form, setForm, busy, problem, off, run, patch } = useTicketEditor(id)
+  const [removing, setRemoving] = useState(false)
   const alert = !!problem && (
     <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
       {problem}
@@ -69,7 +75,7 @@ export default function TicketScreen() {
     const change = view ? patchOf(view.ticket, form) : undefined
     const save = () => {
       if (bad || !api) return
-      if (!view) return void run(() => api.create(inputOf(form)), router.back)
+      if (!view) return void run(() => api.create({ ...inputOf(form), ...roomOrigin(roomId) }), router.back)
       if (!change) return setForm(undefined)
       void run(
         () => api.patch(view.ticket.id, change),
@@ -87,7 +93,7 @@ export default function TicketScreen() {
             editable={!busy}
             onChangeText={set('title')}
           />
-          <Field label={t('ticket.body')} value={form.body} multiline editable={!busy} onChangeText={set('body')} />
+          <TicketBody creating={id === NEW} busy={busy} value={form.body} change={set('body')} />
           <Field
             label={t('ticket.tag')}
             value={form.tag}
@@ -151,6 +157,7 @@ export default function TicketScreen() {
         <Text selectable color={ticket.body.trim() ? 'body' : 'muted'}>
           {ticket.body.trim() || t('ticket.noBody')}
         </Text>
+        <Comments ticket={ticket} />
         {alert}
       </View>
 
@@ -220,4 +227,52 @@ export default function TicketScreen() {
       </Card>
     </Screen>
   )
+}
+
+function TicketBody({
+  creating,
+  busy,
+  value,
+  change,
+}: {
+  creating: boolean
+  busy: boolean
+  value: string
+  change(text: string): void
+}) {
+  return (
+    <>
+      {creating && <PromptStarter text={value} onChange={change} busy={busy} max={8000} />}
+      <Field
+        label={t('ticket.body')}
+        {...(creating ? { placeholder: t('new.placeholder') } : {})}
+        value={value}
+        multiline
+        editable={!busy}
+        onChangeText={change}
+      />
+    </>
+  )
+}
+
+function Comments({ ticket }: { ticket: Ticket }) {
+  return (
+    <>
+      {!!ticket.comments?.length && (
+        <Text kind="row-title" accessibilityRole="header">
+          {t('ticket.comments')}
+        </Text>
+      )}
+      {ticket.comments?.map((c) => (
+        <Text key={c.id} selectable>
+          {c.authorName && c.authorName + ' · '}
+          {c.body}
+        </Text>
+      ))}
+    </>
+  )
+}
+
+function roomOrigin(roomId?: string) {
+  return roomId ? { roomId, source: 'channel' as const } : {}
 }

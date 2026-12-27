@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import { terminalPaletteNames, ShellVariableName } from '@pitter/protocol'
 import type {
@@ -78,7 +79,7 @@ export function HostOptions({ client, id }: { id: string; client: Client }) {
         if (live) setState(v)
       },
       (e) => {
-        if (live) setError(String(e))
+        if (live) setError(errorMessage(e))
       },
     )
     return () => {
@@ -90,7 +91,7 @@ export function HostOptions({ client, id }: { id: string; client: Client }) {
     try {
       setState(await client.changeHost(id, patch))
     } catch (e) {
-      setError(String(e))
+      setError(errorMessage(e))
     } finally {
       setSaving(false)
     }
@@ -112,73 +113,7 @@ export function HostOptions({ client, id }: { id: string; client: Client }) {
     )
   if (!state) return <div role="status">{t('hostPrefs.loading')}</div>
   if (!Object.keys(state.values).length) return <div role="status">{t('hostPrefs.empty')}</div>
-  function control(key: HostPreference, value: NonNullable<HostPreferences[HostPreference]>, disabled: boolean) {
-    const label = t(`hostPrefs.${key}`)
-    if (Array.isArray(value)) return null
-    if (typeof value === 'boolean')
-      return (
-        <input
-          type="checkbox"
-          aria-label={label}
-          disabled={disabled}
-          checked={value}
-          onChange={(e) => {
-            const checked = e.target.checked
-            if (checked && key === 'inheritShell' && !window.confirm(t('hostPrefs.shellConfirm'))) return
-            if (
-              checked &&
-              (key === 'deleteChats' || key === 'deleteTranscripts' || key === 'deleteCombined') &&
-              !window.confirm(label + '\n\n' + t('hostPrefs.historyWarning'))
-            )
-              return
-            void change({ [key]: checked })
-          }}
-        />
-      )
-    if (key === 'darkPalette' || key === 'lightPalette') {
-      return (
-        <Select
-          compact
-          aria-label={label}
-          disabled={disabled || (key === 'lightPalette' && state?.values.separateLightTheme === false)}
-          value={String(value)}
-          onChange={(v) => void change({ [key]: v })}
-          options={[
-            ...(!terminalPaletteNames.some((name) => name === value)
-              ? [{ value: String(value), label: String(value || t('settings.default')), disabled: true }]
-              : []),
-            ...terminalPaletteNames.map((name) => ({ value: name, label: name })),
-          ]}
-        />
-      )
-    }
-    if (key === 'workerDepth') return <output>{value}</output>
-    const opts = choices[key as keyof typeof choices]
-    return (
-      <Select
-        compact
-        aria-label={label}
-        disabled={disabled}
-        value={String(value)}
-        onChange={(to) => void change({ [key]: opts.find((v) => String(v) === to) })}
-        options={[
-          ...opts.map((v) => ({
-            value: String(v),
-            label:
-              typeof v === 'number'
-                ? v
-                  ? t('hostPrefs.minutes', { n: v })
-                  : t('hostPrefs.never')
-                : t(`hostPrefs.${v}`),
-            disabled: v === 'custom' && !state?.writable.includes('customPrefix'),
-          })),
-          ...(key === 'idleMinutes' && !choices.idleMinutes.some((n) => n === value)
-            ? [{ value: String(value), label: t('hostPrefs.minutes', { n: value }), disabled: true }]
-            : []),
-        ]}
-      />
-    )
-  }
+  const control = hostControl(state, change, t)
   return (
     <>
       {saving && <span role="status">{t('hostPrefs.saving')}</span>}
@@ -416,4 +351,79 @@ function ReviewBots({
       )}
     </div>
   )
+}
+
+function hostControl(
+  state: HostPreferenceState,
+  change: (patch: HostPreferenceChange) => Promise<void>,
+  t: ReturnType<typeof useI18n>['t'],
+) {
+  function control(key: HostPreference, value: NonNullable<HostPreferences[HostPreference]>, disabled: boolean) {
+    const label = t(`hostPrefs.${key}`)
+    if (Array.isArray(value)) return null
+    if (typeof value === 'boolean')
+      return (
+        <input
+          type="checkbox"
+          aria-label={label}
+          disabled={disabled}
+          checked={value}
+          onChange={(e) => {
+            const checked = e.target.checked
+            if (checked && key === 'inheritShell' && !window.confirm(t('hostPrefs.shellConfirm'))) return
+            if (
+              checked &&
+              (key === 'deleteChats' || key === 'deleteTranscripts' || key === 'deleteCombined') &&
+              !window.confirm(label + '\n\n' + t('hostPrefs.historyWarning'))
+            )
+              return
+            void change({ [key]: checked })
+          }}
+        />
+      )
+    if (key === 'darkPalette' || key === 'lightPalette') {
+      return (
+        <Select
+          compact
+          aria-label={label}
+          disabled={disabled || (key === 'lightPalette' && state.values.separateLightTheme === false)}
+          value={String(value)}
+          onChange={(v) => void change({ [key]: v })}
+          options={[
+            ...(!terminalPaletteNames.some((name) => name === value)
+              ? [{ value: String(value), label: String(value || t('settings.default')), disabled: true }]
+              : []),
+            ...terminalPaletteNames.map((name) => ({ value: name, label: name })),
+          ]}
+        />
+      )
+    }
+    if (key === 'workerDepth') return <output>{value}</output>
+    const opts = choices[key as keyof typeof choices]
+    return (
+      <Select
+        compact
+        aria-label={label}
+        disabled={disabled}
+        value={String(value)}
+        onChange={(to) => void change({ [key]: opts.find((v) => String(v) === to) })}
+        options={[
+          ...opts.map((v) => ({
+            value: String(v),
+            label:
+              typeof v === 'number'
+                ? v
+                  ? t('hostPrefs.minutes', { n: v })
+                  : t('hostPrefs.never')
+                : t(`hostPrefs.${v}`),
+            disabled: v === 'custom' && !state.writable.includes('customPrefix'),
+          })),
+          ...(key === 'idleMinutes' && !choices.idleMinutes.some((n) => n === value)
+            ? [{ value: String(value), label: t('hostPrefs.minutes', { n: value }), disabled: true }]
+            : []),
+        ]}
+      />
+    )
+  }
+  return control
 }

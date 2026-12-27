@@ -4,7 +4,7 @@ import {
   OrcaRpcError,
   serveSimVideoPath,
   type OrcaEmuOrientation,
-} from '@pitter/orca-client'
+} from '../orca/client.js'
 import type { DeviceInput } from '@pitter/protocol'
 import WebSocket from 'ws'
 import { DeviceError } from './device-errors.js'

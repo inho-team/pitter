@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import type { Duplex } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { orca, type OrcaFrameBuffer } from './orca-runtime.js'
-import type { AdbClient } from './adb.js'
+import type { AdbClient } from '@pitter/core-runtime/adb'
 
 /** sha256 of the vendored scrcpy-server v2.4 (Apache-2.0, see NOTICE.md). Checked on every read. */
 export const SCRCPY_JAR_SHA256 = '93c272b7438605c055e127f7444064ed78fa9ca49f81156777fd201e79ce7ba3'

@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import { QuickChange, type QuickCommand, type QuickLibrary, type ProjectPreferences } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
@@ -26,7 +27,7 @@ export function QuickCommands({ id, client }: { id: string; client: Client }) {
           setProjects(rows)
         }
       },
-      (e) => live && fail(String(e)),
+      (e) => live && fail(errorMessage(e)),
     )
     return () => {
       live = false
@@ -51,7 +52,7 @@ export function QuickCommands({ id, client }: { id: string; client: Client }) {
       search('')
       scope('*')
     } catch (e) {
-      fail(String(e))
+      fail(errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -91,122 +92,16 @@ export function QuickCommands({ id, client }: { id: string; client: Client }) {
         s.toLowerCase().includes(query.trim().toLowerCase()),
       ),
   )
-  if (edit) {
-    const { draft, before } = edit
-    const agent = draft.kind === 'agent'
-    const missing = draft.projectId !== null && !projects.some((p) => p.id === draft.projectId)
-    function update(value: QuickCommand) {
-      setEdit({ before, draft: value })
-      fail('')
-    }
+  if (edit)
     return (
-      <form
-        className="quick-editor"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void change({ before, next: { ...draft, label: draft.label.trim(), text: draft.text.trimEnd() } })
+      <CommandEditor
+        {...{ edit, projects, options, agents, busy, change, reset, alert }}
+        updateDraft={(next) => {
+          setEdit(next)
+          fail('')
         }}
-      >
-        <fieldset disabled={busy}>
-          <label>
-            {t('settings.quickName')}
-            <input
-              autoFocus
-              required
-              maxLength={80}
-              value={draft.label}
-              onChange={(e) => update({ ...draft, label: e.target.value })}
-            />
-          </label>
-          <label>
-            {t('settings.quickScope')}
-            <Select
-              compact
-              aria-label={t('settings.quickScope')}
-              value={draft.projectId ?? ''}
-              onChange={(v) => update({ ...draft, projectId: v || null })}
-              options={[
-                ...options,
-                ...(missing
-                  ? [{ value: draft.projectId!, label: t('settings.quickUnavailable'), disabled: true }]
-                  : []),
-              ]}
-            />
-          </label>
-          <label>
-            {t('settings.quickMode')}
-            <Select
-              compact
-              aria-label={t('settings.quickMode')}
-              value={draft.kind}
-              onChange={(v) => {
-                const base = { id: draft.id, projectId: draft.projectId, label: draft.label, text: draft.text }
-                update(
-                  v === 'terminal'
-                    ? { ...base, kind: 'terminal', enter: false }
-                    : { ...base, kind: 'agent', agent: agents[0]!.id },
-                )
-              }}
-              options={[
-                { value: 'terminal', label: t('settings.quickShell') },
-                { value: 'agent', label: t('settings.quickPrompt'), disabled: !agents.length },
-              ]}
-            />
-          </label>
-          {agent && (
-            <label>
-              {t('settings.agentPicker')}
-              <Select
-                compact
-                aria-label={t('settings.agentPicker')}
-                value={draft.agent}
-                onChange={(v) => update({ ...draft, agent: v })}
-                options={agents.map((a) => ({ value: a.id, label: a.name }))}
-              />
-            </label>
-          )}
-          <label>
-            {t(agent ? 'settings.quickPrompt' : 'settings.quickShell')}
-            <textarea
-              required
-              spellCheck={false}
-              rows={6}
-              maxLength={agent ? 262144 : 4000}
-              value={draft.text}
-              onChange={(e) => update({ ...draft, text: e.target.value })}
-            />
-          </label>
-          {agent ? (
-            <small>
-              {t('settings.quickBytes', {
-                n: new TextEncoder().encode(JSON.stringify([{ type: 'text', text: draft.text }])).length,
-              })}{' '}
-              / 262144
-            </small>
-          ) : (
-            <label className="quick-check">
-              <input
-                type="checkbox"
-                checked={draft.enter}
-                onChange={(e) => update({ ...draft, enter: e.target.checked })}
-              />
-              {t('settings.quickEnter')}
-            </label>
-          )}
-          <small>{t('settings.quickInfo')}</small>
-          {alert}
-          <div className="cleanup-actions">
-            <button type="button" onClick={reset}>
-              {t('settings.quickCancel')}
-            </button>
-            <button type="submit" disabled={missing}>
-              {t('file.save')}
-            </button>
-          </div>
-        </fieldset>
-      </form>
+      />
     )
-  }
   return (
     <section className="quick-editor">
       <div className="cleanup-actions">
@@ -289,5 +184,140 @@ export function QuickCommands({ id, client }: { id: string; client: Client }) {
         </div>
       )}
     </section>
+  )
+}
+
+function CommandEditor({
+  edit,
+  projects,
+  options,
+  agents,
+  busy,
+  change,
+  reset,
+  alert,
+  updateDraft,
+}: {
+  edit: Edit
+  projects: ProjectPreferences[]
+  options: { value: string; label: string }[]
+  agents: QuickLibrary['agents']
+  busy: boolean
+  change: (input: QuickChange) => Promise<void>
+  reset: () => void
+  alert: React.ReactNode
+  updateDraft: (next: Edit) => void
+}) {
+  const { t } = useI18n()
+  const { draft, before } = edit
+  const agent = draft.kind === 'agent'
+  const missing = draft.projectId !== null && !projects.some((p) => p.id === draft.projectId)
+  function update(value: QuickCommand) {
+    updateDraft({ before, draft: value })
+  }
+  return (
+    <form
+      className="quick-editor"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void change({ before, next: { ...draft, label: draft.label.trim(), text: draft.text.trimEnd() } })
+      }}
+    >
+      <fieldset disabled={busy}>
+        <label>
+          {t('settings.quickName')}
+          <input
+            autoFocus
+            required
+            maxLength={80}
+            value={draft.label}
+            onChange={(e) => update({ ...draft, label: e.target.value })}
+          />
+        </label>
+        <label>
+          {t('settings.quickScope')}
+          <Select
+            compact
+            aria-label={t('settings.quickScope')}
+            value={draft.projectId ?? ''}
+            onChange={(v) => update({ ...draft, projectId: v || null })}
+            options={[
+              ...options,
+              ...(missing ? [{ value: draft.projectId!, label: t('settings.quickUnavailable'), disabled: true }] : []),
+            ]}
+          />
+        </label>
+        <label>
+          {t('settings.quickMode')}
+          <Select
+            compact
+            aria-label={t('settings.quickMode')}
+            value={draft.kind}
+            onChange={(v) => {
+              const base = { id: draft.id, projectId: draft.projectId, label: draft.label, text: draft.text }
+              update(
+                v === 'terminal'
+                  ? { ...base, kind: 'terminal', enter: false }
+                  : { ...base, kind: 'agent', agent: agents[0]!.id },
+              )
+            }}
+            options={[
+              { value: 'terminal', label: t('settings.quickShell') },
+              { value: 'agent', label: t('settings.quickPrompt'), disabled: !agents.length },
+            ]}
+          />
+        </label>
+        {agent && (
+          <label>
+            {t('settings.agentPicker')}
+            <Select
+              compact
+              aria-label={t('settings.agentPicker')}
+              value={draft.agent}
+              onChange={(v) => update({ ...draft, agent: v })}
+              options={agents.map((a) => ({ value: a.id, label: a.name }))}
+            />
+          </label>
+        )}
+        <label>
+          {t(agent ? 'settings.quickPrompt' : 'settings.quickShell')}
+          <textarea
+            required
+            spellCheck={false}
+            rows={6}
+            maxLength={agent ? 262144 : 4000}
+            value={draft.text}
+            onChange={(e) => update({ ...draft, text: e.target.value })}
+          />
+        </label>
+        {agent ? (
+          <small>
+            {t('settings.quickBytes', {
+              n: new TextEncoder().encode(JSON.stringify([{ type: 'text', text: draft.text }])).length,
+            })}{' '}
+            / 262144
+          </small>
+        ) : (
+          <label className="quick-check">
+            <input
+              type="checkbox"
+              checked={draft.enter}
+              onChange={(e) => update({ ...draft, enter: e.target.checked })}
+            />
+            {t('settings.quickEnter')}
+          </label>
+        )}
+        <small>{t('settings.quickInfo')}</small>
+        {alert}
+        <div className="cleanup-actions">
+          <button type="button" onClick={reset}>
+            {t('settings.quickCancel')}
+          </button>
+          <button type="submit" disabled={missing}>
+            {t('file.save')}
+          </button>
+        </div>
+      </fieldset>
+    </form>
   )
 }

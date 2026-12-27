@@ -27,7 +27,7 @@ test('the bundled server reads its adjacent JSON and never falls back to the che
   `
   const run = () =>
     execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: out, encoding: 'utf8', stdio: 'pipe' })
-  expect(JSON.parse(run())).toEqual([548, 621, 77, 133, 80, 99, 96, 100])
+  expect(JSON.parse(run())).toEqual([548, 621, 77, 137, 80, 99, 96, 100])
   await rm(join(knowledge, 'references', 'ux.json'))
   expect(run).toThrow(/Reference data is unavailable/)
 })

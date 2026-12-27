@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { starter } from '@pitter/protocol'
 import React, { act } from 'react'
 import { createRequire } from 'node:module'
 import { beforeEach, test, vi, expect } from 'vitest'
@@ -31,11 +32,16 @@ const updates = {
   reloadAsync: vi.fn(),
   useUpdates: vi.fn(),
 }
+vi.mock('../src/ui/bug-report', () => ({ BugReport: Empty, ReportHosts: React.createContext(undefined) }))
+vi.mock('expo', () => ({ requireOptionalNativeModule: () => null }))
+const writePrefs = vi.fn((text) => {
+  prefs = text
+})
 vi.mock('../src/state/device-storage', () => ({
   deviceStorage: {
     readPrefs: () => prefs,
     write: (name, text) => {
-      if (name === 'prefs.json') prefs = text
+      if (name === 'prefs.json') writePrefs(text)
     },
   },
 }))
@@ -57,7 +63,7 @@ vi.mock('../src/ui/app-lock', () => ({
   AppLockCard: Empty,
 }))
 vi.mock('../src/ui/push', () => ({ PushListener: () => <span>listener</span>, PushCard: Empty }))
-vi.mock('../src/ui/error-boundary', () => ({ NativeRecovery: Box }))
+vi.mock('../src/ui/error-boundary', () => ({ NativeRecovery: Box, log: [] }))
 vi.mock('../src/ui/awake', () => ({ AwakeCard: Empty }))
 vi.mock('../src/ui/skin', () => ({ SkinCard: Empty }))
 vi.mock('../src/ui/columns', () => ({
@@ -117,7 +123,8 @@ test('loading exposes only the accessible splash, then unpaired users can reach 
 })
 test.each([
   [640, 'one'],
-  [641, 'rail'],
+  [641, 'one'],
+  [700, 'rail'],
   [899, 'rail'],
   [900, 'split'],
 ])('paired navigation at %i uses %s columns', async (width, mode) => {
@@ -287,6 +294,9 @@ test('the phone reads drafts on demand without posting an edit', async () => {
         { headers: { 'content-type': 'application/json' } },
       ),
   )
+  const locale = await import('../src/i18n')
+  const initial = locale.lang
+  Object.assign(locale, { lang: 'ko' })
   vi.stubGlobal('fetch', request)
   try {
     await render(<Settings />)
@@ -294,14 +304,30 @@ test('the phone reads drafts on demand without posting an edit', async () => {
     expect(request).not.toHaveBeenCalled()
     await click('draft.personal')
     expect(content()).toContain('next command')
+    expect(content()).toContain(starter('brief_share', 'ko').body.split('\n')[0])
+    expect(content()).toContain(starter('structured_report', 'ko').body.split('\n')[0])
     expect(request).toHaveBeenCalledTimes(1)
     expect(request).toHaveBeenCalledWith(
       'https://host.invalid/api/v1/templates',
       expect.objectContaining({ method: 'POST' }),
     )
   } finally {
+    Object.assign(locale, { lang: initial })
     vi.unstubAllGlobals()
   }
+})
+
+test('vibration is enabled by default and a failed save preserves the selection', async () => {
+  await render(<Settings />)
+  expect(button('settings.haptics').getAttribute('aria-pressed')).toBe('true')
+  await click('settings.haptics')
+  expect(JSON.parse(prefs).haptics).toBe(false)
+  writePrefs.mockImplementationOnce(() => {
+    throw new Error('storage')
+  })
+  await click('settings.haptics')
+  expect(content()).toContain('settings.hapticsFailed')
+  expect(button('settings.haptics').getAttribute('aria-pressed')).toBe('false')
 })
 
 test('only paired pages show a pending update outside navigation and reopen without fetching', async () => {

@@ -1,69 +1,151 @@
-import { useEffect, useRef, type RefObject } from 'react'
-import { usePitter, type PitterState, type PitterStore } from '../api/store.js'
+import { useEffect, useRef } from 'react'
+import { isSshHost } from '../api/terminal-id.js'
+import type { PitterState, PitterStore } from '../api/store.js'
 
-type Chat = { hostId: string; sessionId: string }
-/** Where the notification points. seen is the list at that time, used to tell whether the next list has arrived. */
-type Want = { space: string; seen: unknown } | { chat: Chat; seen: unknown }
+type Want =
+  | { assistant: true }
+  | { space: string }
+  | { approvalId: string }
+  | { run: string }
+  | { hostId: string; sessionId: string }
+  | { hostId: string; terminalId: string }
+type Opened = (screen: 'teams' | 'session') => void
+const PARAMS = [
+  'space',
+  'approval',
+  'run',
+  'terminalHost',
+  'terminal',
+  'sessionHost',
+  'session',
+  'chatHost',
+  'chat',
+  'assistant',
+]
 
-const PARAMS = ['space', 'chatHost', 'chat'] as const
+function address(params: URLSearchParams): Want | undefined {
+  const [space, approvalId, run, hostId, terminalId, sessionHost, session, chatHost, chat] = PARAMS.map((key) =>
+    params.get(key),
+  )
+  if (approvalId) return { approvalId }
+  if (params.get('assistant') === '1') return { assistant: true }
+  if (space) return { space }
+  if (run) return { run }
+  if (hostId && terminalId) return { hostId, terminalId }
+  if (sessionHost && session) return { hostId: sessionHost, sessionId: session }
+  if (chatHost && chat) return { hostId: chatHost, sessionId: chat }
+}
 
-/**
- * Pressing a notification opens its space or chat. If the app was closed it arrives in the address (`/?space=<id>`, `/?chatHost=<device>&chat=<session>`);
- * if open, as a message from the service worker.
- * The list may not have arrived yet, so waits for the next one, and gives up if it is not there either (a finished space or chat).
- */
-export function useOpenSpace(store: PitterStore, onOpened: () => void): void {
-  const spaces = usePitter(store, (s) => s.browserSpaces)
-  const agents = usePitter(store, (s) => s.agents)
-  const want = useRef<Want | undefined>(undefined)
+function message(data: unknown): Want | undefined {
+  if (!data || typeof data !== 'object' || !('type' in data)) return
+  const d: Record<string, unknown> = { ...data }
+  if (d.type === 'open-assistant') return { assistant: true }
+  if (d.type === 'open-space' && typeof d.space === 'string') return { space: d.space }
+  if (d.type === 'open-run' && typeof d.run === 'string') return { run: d.run }
+  if (d.type === 'open-approval' && typeof d.approvalId === 'string') return { approvalId: d.approvalId }
+  if (d.type === 'open-terminal') return coordinates(d.terminal, true)
+  if (d.type === 'open-session') return coordinates(d.session, false)
+  if (d.type === 'open-chat') return coordinates(d.chat, false)
+}
+
+function coordinates(ref: unknown, terminal: boolean): Want | undefined {
+  if (!ref || typeof ref !== 'object' || !('hostId' in ref) || typeof ref.hostId !== 'string') return
+  const hostId = ref.hostId
+  if (terminal) {
+    if ('terminalId' in ref && typeof ref.terminalId === 'string') return { hostId, terminalId: ref.terminalId }
+  } else if ('sessionId' in ref && typeof ref.sessionId === 'string') return { hostId, sessionId: ref.sessionId }
+}
+
+function list(s: PitterState, w: Want) {
+  if ('assistant' in w) return s.hosts
+  if ('space' in w) return s.browserSpaces
+  if ('approvalId' in w) return s.approvals
+  if ('run' in w) return s.runs
+  if ('sessionId' in w) return s.agents[w.hostId]
+  return isSshHost(w.hostId) ? s.ssh.terminals : s.trees[w.hostId]
+}
+
+function terminalAction(store: PitterStore, hostId: string, terminalId: string) {
+  const { trees, ssh } = store.get()
+  if (isSshHost(hostId)) {
+    const term = ssh.terminals.find((t) => t.hostId === hostId && t.terminalId === terminalId)
+    if (!term) return
+    const title = ssh.connections.find((c) => c.id === term.connectionId)?.name ?? 'SSH'
+    return () => store.attachTerminal(hostId, terminalId, title)
+  }
+  const repos = trees[hostId]
+  if (!Array.isArray(repos)) return
+  for (const repo of repos)
+    for (const tree of repo.worktrees) {
+      const term = tree.terminals.find((t) => t.id === terminalId)
+      if (term) return () => store.attachTerminal(hostId, terminalId, term.title || 'zsh', tree.id)
+    }
+}
+
+export function resolveNotification(store: PitterStore, w: Want): (() => void | boolean) | undefined {
+  const s = store.get()
+  if ('assistant' in w) return () => store.openAssistant()
+  if ('approvalId' in w) {
+    if (s.approvals?.some((r) => r.id === w.approvalId)) return () => store.selectApproval(w.approvalId)
+  } else if ('run' in w) {
+    const run = s.runs.find((r) => r.id === w.run)
+    if (run && s.workflows.some((f) => f.id === run.workflowId))
+      return () => store.selectProcess(run.workflowId, run.id)
+  } else if ('space' in w) {
+    if (s.browserSpaces.some((x) => x.id === w.space)) return () => store.openSpace(w.space)
+  } else if ('terminalId' in w) {
+    return terminalAction(store, w.hostId, w.terminalId)
+  } else if (Array.isArray(s.agents[w.hostId]) && s.agents[w.hostId]?.some((x) => x.sessionId === w.sessionId)) {
+    // The agent pane presents its pending question card inline.
+    return () => store.attachAgent(w.hostId, w.sessionId)
+  }
+}
+
+/** Handle both cold launch URLs and running PWA/desktop clicks. Retry only until the next relevant list. */
+export function useOpenSpace(store: PitterStore, onOpened: Opened): void {
   const opened = useRef(onOpened)
   useEffect(() => {
     opened.current = onOpened
   })
-
+  const pending = useRef<{ target: Want; seen: unknown } | undefined>(undefined)
   useEffect(() => {
-    const look = (to: { space: string } | { chat: Chat }) => {
-      const seen = 'space' in to ? store.get().browserSpaces : listOf(store.get(), to.chat)
-      want.current = { ...to, seen }
-      open(store, want, opened)
+    function check() {
+      if (!pending.current) return
+      const { target, seen } = pending.current
+      const open = resolveNotification(store, target)
+      if (!open && list(store.get(), target) === seen) return
+      pending.current = undefined
+      if (!open) return
+      if (open() === false && 'assistant' in target) {
+        pending.current = { target, seen }
+        return
+      }
+      if (!('approvalId' in target)) opened.current('run' in target ? 'teams' : 'session')
+    }
+    function look(target: Want | undefined) {
+      if (!target) return
+      pending.current = { target, seen: list(store.get(), target) }
+      check()
     }
     const url = new URL(location.href)
-    const [space, hostId, sessionId] = PARAMS.map((p) => url.searchParams.get(p))
-    if (space || hostId || sessionId) {
+    if (PARAMS.some((p) => url.searchParams.has(p))) {
+      const target = address(url.searchParams)
       for (const p of PARAMS) url.searchParams.delete(p)
       history.replaceState(history.state, '', url)
+      look(target)
     }
-    if (space) look({ space })
-    else if (hostId && sessionId) look({ chat: { hostId, sessionId } })
-    const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined
-    const onMessage = ({ data }: MessageEvent) => {
-      const m = data as { type?: unknown; space?: unknown; chat?: Partial<Record<keyof Chat, unknown>> } | null
-      if (m?.type === 'open-space' && typeof m.space === 'string') look({ space: m.space })
-      const { hostId: h, sessionId: s } = m?.chat ?? {}
-      if (m?.type === 'open-chat' && typeof h === 'string' && typeof s === 'string')
-        look({ chat: { hostId: h, sessionId: s } })
+    const sw = navigator.serviceWorker
+    const listener = ({ data }: MessageEvent) => look(message(data))
+    sw?.addEventListener('message', listener)
+    const off = window.pitter?.onCommand?.((cmd) => {
+      if (cmd.startsWith('notification:')) look(address(new URLSearchParams(cmd.slice('notification:'.length))))
+    })
+    const unsubscribe = store.subscribe(check)
+    check()
+    return () => {
+      unsubscribe()
+      off?.()
+      sw?.removeEventListener('message', listener)
     }
-    sw?.addEventListener('message', onMessage)
-    return () => sw?.removeEventListener('message', onMessage)
   }, [store])
-
-  useEffect(() => open(store, want, opened), [store, spaces, agents])
-}
-
-const listOf = (s: PitterState, chat: Chat) => s.agents[chat.hostId]
-
-function open(store: PitterStore, want: RefObject<Want | undefined>, opened: RefObject<() => void>): void {
-  const w = want.current
-  if (!w) return
-  const s = store.get()
-  const found =
-    'space' in w
-      ? s.browserSpaces.some((x) => x.id === w.space)
-      : listOf(s, w.chat)?.some((x) => x.sessionId === w.chat.sessionId)
-  if (!found && ('space' in w ? s.browserSpaces : listOf(s, w.chat)) === w.seen) return
-  want.current = undefined
-  if (!found) return
-  if ('space' in w) store.openSpace(w.space)
-  else store.attachAgent(w.chat.hostId, w.chat.sessionId)
-  opened.current()
 }

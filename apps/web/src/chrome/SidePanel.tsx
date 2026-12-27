@@ -28,7 +28,7 @@ export function SidePanel({ side, mode, open, width, label, onClose, children }:
   })
   useEffect(() => {
     if (!drawer || !open) return
-    dialog.current?.focus()
+    if (!dialog.current?.contains(document.activeElement)) dialog.current?.focus()
     // 서랍 위에 대화 상자가 떠 있으면 Escape는 그 대화 상자의 몫이다.
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && document.querySelectorAll('[role="dialog"]').length === 1) close.current()

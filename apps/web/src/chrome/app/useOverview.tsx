@@ -19,18 +19,15 @@ export function useOverview(model: ActivityModel) {
     usage,
     openSettings,
     setMenuOpen,
-    selectTarget,
     spaces,
     workAgents,
-    allSessions,
-    waiting,
   } = model
   const floating = useFloatingWorkspace(
     store,
     spaces.filter((s) => hosts.some((h) => h.id === s.hostId && h.state === 'connected')),
     tabs,
     activeTabId,
-    selected,
+    model.launchSpace,
     () => openSettings('floating'),
   )
   const overlay = who?.kind !== 'device' ? floating.shown : undefined
@@ -38,14 +35,6 @@ export function useOverview(model: ActivityModel) {
   const spaceLabel = (at: WorktreeRef) => spaces.find((s) => workspaceKey(s) === workspaceKey(at))?.label ?? ''
   const openMember = (id: string) => {
     if (store.openMember(id) === 'no-worktree') store.notify(new Error(t('menu.noWorktree')))
-  }
-  /** Needs you 알약: 나를 기다리는 첫 세션이나 공간을 연다. */
-  const openNeedsYou = () => {
-    const s = allSessions.find((x) => x.status === 'attention' && !x.hidden)
-    if (s) {
-      selectTarget({ hostId: s.hostId, worktreeId: s.worktreeId })
-      store.attachAgent(s.hostId, s.sessionId)
-    } else if (waiting[0]) store.openSpace(waiting[0].id)
   }
   const chats = useMemo(() => {
     const rank = (s: AgentSummary) => (s.status === 'attention' ? 0 : s.status === 'working' ? 1 : 2)
@@ -64,7 +53,7 @@ export function useOverview(model: ActivityModel) {
   }, [tabs, agents])
   const startAgent = (agent: string) => {
     setMenuOpen(false)
-    const ref = store.get().selectedWorktree
+    const ref = model.launchTarget()
     if (!ref) return store.notify(new Error(t('menu.noWorktree')))
     void store.launchAgent(ref, agent, usage.settings).catch(store.notify)
   }
@@ -84,7 +73,6 @@ export function useOverview(model: ActivityModel) {
     keepFile,
     spaceLabel,
     openMember,
-    openNeedsYou,
     chats,
     agentStatus,
     startAgent,

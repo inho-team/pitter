@@ -13,6 +13,8 @@ export function connectEvents(ctx: StoreContext) {
     switch (m.type) {
       case 'approvals.changed':
         return ctx.set({ approvals: m.requests })
+      case 'maintenance.changed':
+        return ctx.set({ maintenance: m.state })
       case 'reviews.changed':
         return ctx.set({ reviews: m.reviews })
       case 'notes.changed':
@@ -36,10 +38,14 @@ export function connectEvents(ctx: StoreContext) {
         break
       case 'connections.changed':
         void ctx.ssh.loadConnections()
+        if (ctx.state.databases.length || ctx.state.tabs.some((t) => t.kind === 'db-query'))
+          void ctx.actions().loadDatabases().catch(ctx.notify)
         break
       case 'transfers.changed':
         ctx.remoteFiles.transfersChanged()
         break
+      case 'activity.changed':
+        return ctx.set({ activity: m.events })
       case 'alert':
         for (const cb of Array.from(ctx.alertSubs)) cb(m.alert)
         break
@@ -217,6 +223,8 @@ function reconnect(ctx: StoreContext) {
     ctx.failRequests()
     ctx.set({ disconnected: false })
     void ctx.ssh.loadConnections()
+    if (ctx.state.databases.length || ctx.state.tabs.some((t) => t.kind === 'db-query'))
+      void ctx.actions().loadDatabases().catch(ctx.notify)
     for (const h of ctx.state.hosts)
       if (h.state === 'connected' || h.daemon?.state === 'connected') void ctx.refreshTree(h.id)
   })

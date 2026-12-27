@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test'
+
+export function registerTerminalChatHistoryTests() {
+  test('loads the previous 200 terminal rows and keeps the question being read', async ({ page }) => {
+    await page.goto('/?mock=1&lang=en&chat=paged')
+    await page.locator('[data-kind="terminal"]').first().click()
+    const open = page.getByRole('button', { name: 'Switch to chat' })
+    await expect(open).toBeVisible()
+    await page.evaluate(() => Object.defineProperty(window, 'IntersectionObserver', { value: undefined }))
+    await open.click()
+    const scroll = page.getByRole('log').locator('..')
+    await expect(page.locator('[data-prompt-id=u999]')).toBeInViewport()
+    await scroll.evaluate((el) => el.scrollTo(0, 0))
+    const first = page.locator('[data-prompt-id=u900]')
+    await expect(first).toBeInViewport()
+    const y = (await first.boundingBox())!.y
+    await page.getByRole('button', { name: 'Load earlier messages' }).click()
+    await expect(page.locator('[data-tick="199"]')).toHaveCount(1)
+    await expect.poll(async () => Math.abs((await first.boundingBox())!.y - y)).toBeLessThanOrEqual(1)
+    await scroll.evaluate((el) => el.scrollTo(0, 0))
+    const earlier = page.locator('[data-prompt-id=u800]')
+    await expect(earlier).toBeInViewport()
+    await page.getByRole('button', { name: 'Switch to terminal' }).click()
+    await open.click()
+    await expect(earlier).toBeInViewport()
+    await page.getByRole('button', { name: 'Jump to latest' }).click()
+    await expect(page.locator('[data-prompt-id=u999]')).toBeInViewport()
+  })
+
+  test('scrolling to the top of terminal chat loads the previous page automatically', async ({ page }) => {
+    await page.goto('/?mock=1&lang=en&chat=paged')
+    await page.locator('[data-kind="terminal"]').first().click()
+    await page.getByRole('button', { name: 'Switch to chat' }).click()
+    await expect(page.locator('[data-prompt-id=u999]')).toBeInViewport()
+    await page
+      .getByRole('log')
+      .locator('..')
+      .evaluate((el) => el.scrollTo(0, 300))
+    await expect(page.locator('[data-tick="199"]')).toHaveCount(1)
+    await expect(page.locator('[data-prompt-id=u902]')).toBeInViewport()
+  })
+
+  test('a live answer in terminal chat updates in the same row and keeps the draft being written', async ({ page }) => {
+    await page.goto('/?mock=1&lang=en&chat=live')
+    await page.locator('[data-kind="terminal"]').first().click()
+    await page.getByRole('button', { name: 'Switch to chat' }).click()
+    const log = page.getByRole('log')
+    const input = page.locator('.terminal-compose textarea')
+    await input.fill('Waiting for the reply')
+    await expect(log).toContainText('Reading…')
+    await expect(log.locator('.turn-activity')).toHaveText('Working…')
+    await expect(log).toContainText('Read complete')
+    await expect(log.locator('.turn-activity')).toHaveCount(0)
+    await expect(log).toContainText('Show me')
+    await expect(log).not.toContainText('Reading…')
+    await expect(log.locator('[data-message-id=live]')).toHaveCount(1)
+    await expect(input).toHaveValue('Waiting for the reply')
+  })
+
+  test('rereads the latest history without sending when the live subscription drops', async ({ page }) => {
+    await page.goto('/?mock=1&lang=en&chat=live-end')
+    await page.locator('[data-kind="terminal"]').first().click()
+    await page.getByRole('button', { name: 'Switch to chat' }).click()
+    const log = page.getByRole('log')
+    await expect(log).toContainText('Reading…')
+    await expect(log).toContainText('Read after disconnect')
+    await expect(log.locator('[data-item=user]')).toHaveCount(1)
+    await expect(log.locator('[data-message-id=live]')).toHaveCount(1)
+  })
+}

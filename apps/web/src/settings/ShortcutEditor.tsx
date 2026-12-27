@@ -53,15 +53,9 @@ function group(key: Action) {
     : 'keyGeneralGroup'
 }
 
-export function ShortcutEditor({ local }: { local: boolean }) {
-  const { t, lang } = useI18n()
-  const bindings = useBindings()
+function useShortcutRecording(bindings: Bindings, base: Bindings, t: ReturnType<typeof useI18n>['t']) {
   const [record, setRecord] = useState<{ key: Action; index: number }>()
   const [error, setError] = useState('')
-  const [query, search] = useState('')
-  const other = useSearchTranslation(lang, query)
-  const [filter, filterBy] = useState<(typeof filters)[number]>('keyAll')
-  const base = defaults(navigator.platform.startsWith('Mac'))
   function cancel() {
     setRecord(undefined)
     setError('')
@@ -94,6 +88,21 @@ export function ShortcutEditor({ local }: { local: boolean }) {
     values.splice(index, 1)
     save({ ...bindings, [key]: values.join(' ') })
   }
+  return { record, setRecord, error, setError, cancel, save, set, capture, remove }
+}
+
+export function ShortcutEditor({ local }: { local: boolean }) {
+  const { t, lang } = useI18n()
+  const bindings = useBindings()
+  const base = defaults(navigator.platform.startsWith('Mac'))
+  const { record, setRecord, error, setError, cancel, save, set, capture, remove } = useShortcutRecording(
+    bindings,
+    base,
+    t,
+  )
+  const [query, search] = useState('')
+  const other = useSearchTranslation(lang, query)
+  const [filter, filterBy] = useState<(typeof filters)[number]>('keyAll')
   const fold = (v: string) =>
     v
       .toLowerCase()

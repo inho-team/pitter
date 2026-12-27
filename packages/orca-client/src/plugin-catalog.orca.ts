@@ -1,8 +1,8 @@
-import { pluginCatalogSchema } from '../../../docs/references/orca/src/shared/plugins/catalog/plugin-catalog'
+import { pluginCatalogSchema } from 'orca-source/shared/plugins/catalog/plugin-catalog'
 import {
   pluginMarketplaceSchema,
   isMarketplaceListingSupported,
-} from '../../../docs/references/orca/src/shared/plugins/catalog/plugin-marketplace'
+} from 'orca-source/shared/plugins/catalog/plugin-marketplace'
 
 // A preview does not replace the source or the approval. The device checks the ID itself when installing.
 export function readListings(raw: unknown) {
@@ -32,11 +32,11 @@ export function readListings(raw: unknown) {
 import {
   pluginKillListSchema,
   isPluginKillListTooFarInFuture,
-} from '../../../docs/references/orca/src/shared/plugins/catalog/plugin-kill-list'
+} from 'orca-source/shared/plugins/catalog/plugin-kill-list'
 export {
   fileTypeOfPath,
   normalizePluginFileTypeSuggestionSettings,
-} from '../../../docs/references/orca/src/shared/plugins/contributions/plugin-file-type'
+} from 'orca-source/shared/plugins/contributions/plugin-file-type'
 
 export function blockedKeys(raw: unknown) {
   const list = pluginKillListSchema.parse(raw)

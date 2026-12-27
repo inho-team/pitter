@@ -10,6 +10,9 @@ export const HostSummary = z.object({
   appVersion: z.string().optional(),
   verified: z.boolean().optional(),
   reason: z.string().optional(),
+  /** Absent until there is a full day of observed checks. */
+  alwaysOn: z.boolean().optional(),
+  lastConnectedAt: z.number().optional(),
   retryAt: z.number().optional(),
   /** Round-trip time of the connection check (status.get) (ms). */
   latencyMs: z.number().optional(),

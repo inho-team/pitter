@@ -52,3 +52,11 @@ test('knows how many places are open from the places of agent.show', () => {
   expect(parseAgentPlaces({ orcaSessionId: 'root', kind: 'chat', places: [{ any: 1 }] })).toBe(1)
   expect(() => parseAgentPlaces({ orcaSessionId: 'root', kind: 'chat' })).toThrow(/agent\.show/)
 })
+
+test('removes sender headers from open conversation titles', () => {
+  const agents = ['From: ORCA_SESSION_a\n\n**Review**', '———— From: ORCA_SESSION_b'].map((title) => ({
+    ...openAgentRow,
+    title,
+  }))
+  expect(parseOpenAgents({ agents, truncated: false }).agents.map((a) => a.title)).toEqual(['Review', null])
+})

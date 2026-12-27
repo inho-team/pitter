@@ -1,3 +1,4 @@
+import { proof, ticketUrl } from '../../../packages/server/test/socket-ticket.js'
 import { _electron as electron, chromium, type ElectronApplication, type Page } from '@playwright/test'
 import { decodeDeviceFrame, type BrowserScreenInput, type BrowserScreenMessage } from '@pitter/protocol'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -33,7 +34,7 @@ const local = async <T>(method: string, path: string, body?: unknown) =>
 const phone = (method: string, path: string, body?: unknown) =>
   fetch(`${ext}${path}`, {
     method,
-    headers: { cookie, 'content-type': 'application/json' },
+    headers: { cookie, dpop: proof(ext + path.split('?')[0], method), 'content-type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
 
@@ -80,9 +81,11 @@ async function handoff(path: string) {
 }
 /** One phone screen. */
 async function watch(page: string) {
-  const ws = new WebSocket(`${ext.replace('http', 'ws')}/api/v1/browser-ws?page=${encodeURIComponent(page)}&cursor=1`, {
-    headers: { cookie },
-  } as unknown as string[])
+  const ws = new WebSocket(
+    await ticketUrl(`${ext.replace('http', 'ws')}/api/v1/browser-ws?page=${encodeURIComponent(page)}&cursor=1`, {
+      cookie,
+    }),
+  )
   open.push(ws)
   ws.binaryType = 'arraybuffer'
   const s = {
@@ -103,7 +106,10 @@ async function watch(page: string) {
     s.frames++
     s.size = jpegSize(decodeDeviceFrame(data as ArrayBuffer).data)
   }
-  await new Promise((r) => (ws.onopen = r))
+  await new Promise<void>((resolve, reject) => {
+    ws.onopen = () => resolve()
+    ws.onerror = () => reject(new Error('Browser socket failed to open'))
+  })
   const send = (m: BrowserScreenInput) => ws.send(JSON.stringify(m))
   const width = 390
   const height = 900
@@ -260,12 +266,15 @@ test('finishes a requested sign-in on the phone alone and returns it, and unpair
       hasTouch: true,
       locale: 'ko-KR',
     })
-    const [name, value] = [cookie.slice(0, cookie.indexOf('=')), cookie.slice(cookie.indexOf('=') + 1)]
-    await context.addCookies([{ name, value, url: ext }])
+    const { code } = await local<{ code: string }>('POST', '/api/v1/remote/code')
     const p = await context.newPage()
     const errors: string[] = []
     p.on('pageerror', (e) => errors.push(e.message))
-    await p.goto(ext)
+    // Registrations survive a failed attempt in the shared Electron fixture.
+    const deviceName = `Browser phone ${crypto.randomUUID()}`
+    await p.goto(ext + '/pair?code=' + encodeURIComponent(code))
+    await p.getByLabel('이 폰 이름').fill(deviceName)
+    await p.getByRole('button', { name: '이 폰 등록' }).tap()
     await p.getByRole('button', { name: '스페이스' }).waitFor()
     const { id } = await handoff('/signin')
     const waiting = app.evaluate(
@@ -295,6 +304,8 @@ test('finishes a requested sign-in on the phone alone and returns it, and unpair
         })
         .toBe(true)
     const tap = async (x: number, y: number) => {
+      // The remote field can change before the phone removes the prompt overlay.
+      await p.getByRole('dialog').waitFor({ state: 'hidden' })
       await settled()
       const box = (await screen.boundingBox())!
       await p.touchscreen.tap(box.x + x, box.y + y)
@@ -346,11 +357,14 @@ test('finishes a requested sign-in on the phone alone and returns it, and unpair
     expect(title).toContain(encodeURIComponent('서하'))
     expect(errors).toEqual([])
 
-    const [device] = await local<{ id: string }[]>('GET', '/api/v1/devices')
+    const devices = await local<{ id: string; name: string }[]>('GET', '/api/v1/devices')
+    const device = devices.find((d) => d.name === deviceName)
     await local('DELETE', `/api/v1/devices/${device!.id}`)
     // The screen disconnects and returns to the registration screen.
     await p.getByText(/받은 링크를 열거나 코드를/).waitFor()
     expect(await p.getByRole('img', { name: 'login' }).count()).toBe(0)
+    const fixture = devices.find((d) => d.name === 'Test phone')
+    await local('DELETE', `/api/v1/devices/${fixture!.id}`)
     expect((await phone('POST', `/api/v1/browser/spaces/${id}/take`)).status).toBe(401)
   } finally {
     await browser.close()

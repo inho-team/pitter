@@ -1,4 +1,5 @@
 import type {
+  AlertTarget,
   ExtensionAct,
   ExtensionNews,
   ExtensionReply,
@@ -9,6 +10,7 @@ import type {
 import type { DesktopOptions, DesktopUpdate, DesktopUpdateBridge } from '@pitter/protocol'
 
 export type DesktopCommand =
+  | `notification:${string}`
   | `checks:${string}`
   | 'new-terminal'
   | 'new-browser'
@@ -43,10 +45,12 @@ export type ExtensionBridge = {
 declare global {
   interface Window {
     pitter?: {
+      assistantUnlock?(): number | null
       globalVoice?: import('@pitter/protocol').VoiceBridge
       sessionToken: string
       appVersion: string
       platform: string
+      openPreview?(request: import('@pitter/protocol').BrowserDocOpen): Promise<boolean>
       /** The path on this computer of a dropped or copied file (local desktop app only). Empty text if it did not come from a file. */
       filePath?(file: File): string
       /** Desktop app menu and shortcut commands (⌘T, ⌘⇧B, ⌘W, ⌘,, ⌘R). Absent in browsers. */
@@ -85,7 +89,7 @@ declare global {
       /** Remote desktop (Windows): a window attached to Pitter on the local Mac. */
       remote?: boolean
       /** OS notifications (remote desktop only). Not shown while the window is in front. */
-      notify?(title: string, body: string, tag: string, sessionAlert?: boolean): void
+      notify?(title: string, body: string, tag: string, sessionAlert?: boolean, target?: AlertTarget): void
     }
   }
 }

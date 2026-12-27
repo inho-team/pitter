@@ -1,5 +1,8 @@
+import { mountPastSessions } from './past-sessions.js'
+import { refinePrompt } from '../channels/refine-prompt.js'
 import { mountCheckpoints } from '../git/checkpoint-hosts.js'
-import { mountChannels, type ChannelService } from '../channels/channels.js'
+import { mountChannels } from '../channels/channel-routes.js'
+import type { ChannelService } from '../channels/channels.js'
 import { mountBotTools, type BotTools } from '../channels/bot-tools.js'
 import { mountCalendar, type CalendarService } from '../schedule/calendar.js'
 import { mountSchedule } from '../schedule/schedule.js'
@@ -7,6 +10,7 @@ import { calendarTrigger, AddHostRequest, type ApiError } from '@pitter/protocol
 import { Hono, type Context } from 'hono'
 import { mountDeviceRoutes } from '../devices/device-routes.js'
 import type { DeviceService } from '../devices/devices.js'
+import { mountFilePreviews } from '../git/file-preview.js'
 import { mountWorktreeFileRoutes } from '../git/file-routes.js'
 import { mountGitRoutes } from '../git/git-routes.js'
 import { mountHostPreferenceRoutes, mountSettingsRoutes, type SettingsStore } from '../hosts/settings-routes.js'
@@ -40,9 +44,11 @@ export const sessionTokenApiAuth = (token: string) => (c: Context) =>
   sameToken(tokenFrom(c.req.header('authorization'), c.req.header('cookie')), token)
 
 export type ApiOptions = {
+  previewDevice?: (c: Context) => string
+  onPreviewRevoker?: (revoke: (id: string) => void) => void
   calendar?: CalendarService
   /** Whether an /api/* request may be accepted. */
-  auth: (c: Context) => boolean
+  auth: (c: Context) => boolean | Promise<boolean>
   /** Routes placed before authentication (external device registration). */
   before?: (app: Hono) => void
   /** Settings store (SQLite settings). */
@@ -76,8 +82,14 @@ export type ApiOptions = {
   phoneClient?: boolean
 }
 
-/** Adds and removes devices. This is an admin feature, so phones must open the lock. */
-export function mountHostAdminRoutes(app: Hono, hosts: HostsService, log: (line: string) => void): void {
+/** Manages devices and their private session history. This is an admin feature, so phones must open the lock. */
+export function mountHostAdminRoutes(
+  app: Hono,
+  opts: Pick<import('./ws-options.js').WsOptions, 'hosts' | 'watcher' | 'terminals' | 'deps'>,
+  log: (line: string) => void,
+): void {
+  const { hosts } = opts
+  mountPastSessions(app, opts)
   app.post('/api/v1/hosts', async (c) => {
     const body = AddHostRequest.safeParse(await c.req.json().catch(() => null))
     if (!body.success)
@@ -121,7 +133,7 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
   if (opts.video) mountVideoFileRoute(app, opts.video)
   if (opts.knowledge) mountKnowledgeFileRoute(app, opts.knowledge)
   app.use('/api/*', async (c, next) => {
-    if (!opts.auth(c))
+    if (!(await opts.auth(c)))
       return c.json({ code: 'unauthorized', message: 'Authentication is required.' } satisfies ApiError, 401)
     await next()
   })
@@ -137,6 +149,8 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
   mountGitRoutes(app, hosts)
   mountCheckpoints(app, hosts)
   mountWorktreeFileRoutes(app, hosts)
+  const revokePreview = mountFilePreviews(app, hosts, opts.previewDevice)
+  opts.onPreviewRevoker?.(revokePreview)
   mountTerminalFileRoutes(app, hosts)
   mountVisualRoutes(app, hosts, opts.chatImage)
   mountSpeechRoutes(app, hosts)
@@ -158,9 +172,13 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
         ? opts.teams.snapshot().teams.some((t) => t.id === id.slice(5) && t.leadId && t.memberIds.includes(t.leadId))
         : opts.teams.snapshot().members.some((m) => m.id === id),
   )
+  app.post(
+    '/api/v1/templates/refine',
+    refinePrompt(() => hosts.router?.refinement()),
+  )
   mountSettingsRoutes(app, hosts, opts.store, opts.suggestions, opts.phoneClient)
   if (!opts.phoneClient) mountHostPreferenceRoutes(app, hosts)
-  if (opts.channels) mountChannels(app, opts.channels)
+  if (opts.channels) mountChannels(app, opts.channels, opts.unlocked)
   if (opts.botTools) mountBotTools(app, opts.botTools, opts.unlocked)
   mountTeamsRoutes(app, opts.teams, opts.tickets, opts.unlocked)
   mountPersonal(app, opts.teams.assistant.personal, opts.unlocked)

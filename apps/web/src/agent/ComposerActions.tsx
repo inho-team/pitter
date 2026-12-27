@@ -21,6 +21,7 @@ import type { useDictation } from '../voice/use-dictation.js'
 import type { ComposerProps } from './composer-draft.js'
 
 type Props = {
+  tools: React.ReactNode
   p: ComposerProps
   sending: boolean
   ready: boolean
@@ -30,7 +31,7 @@ type Props = {
   voice: ReturnType<typeof useDictation>
   setNote: (note: string | undefined) => void
 }
-export function ComposerActions({ p, sending, ready, hasDraft, attach, controls, voice, setNote }: Props) {
+export function ComposerActions({ tools, p, sending, ready, hasDraft, attach, controls, voice, setNote }: Props) {
   const { t } = useI18n()
   const listening = voice.state !== 'idle'
   const mode = isMode(p.permission) ? p.permission : undefined
@@ -166,6 +167,7 @@ export function ComposerActions({ p, sending, ready, hasDraft, attach, controls,
   )
   return (
     <ComposerToolbar
+      tools={tools}
       mobile={!!p.compact}
       recording={listening}
       voiceOpen={!!voice.setup}

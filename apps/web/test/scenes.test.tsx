@@ -221,7 +221,7 @@ test('if the first picture does not appear, unloads the frame and says so', asyn
     expect(frames()).toHaveLength(1)
     act(() => vi.advanceTimersByTime(15_000))
     expect(frames()).toEqual([])
-    expect(screen.getByRole('alert').textContent).toContain('장면이 응답하지 않습니다.')
+    expect(screen.getByRole('alert').textContent).toContain('장면이 응답하지 않아요.')
   } finally {
     vi.useRealTimers()
   }
@@ -235,5 +235,5 @@ test('opens from the list, and deletes after one more confirmation', async () =>
   fireEvent.click(screen.getByRole('button', { name: '모든 판 지우기' }))
   await flush()
   expect(t.fake.sceneCalls).toEqual(['remove:snow'])
-  expect(screen.getByText(/아직 만든 장면이 없습니다/)).toBeTruthy()
+  expect(screen.getByText(/아직 만든 장면이 없어요/)).toBeTruthy()
 })

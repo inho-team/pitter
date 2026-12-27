@@ -1,8 +1,11 @@
+import { useHomeWorktrees } from '../../src/state/home-worktrees'
+import { RowActions } from '../../src/ui/row-actions'
 import type { ScreenRow } from '../../src/ui/screen-content'
-import { memberLabel, memberOf } from '@pitter/protocol'
+import { ASSISTANT_ID, memberLabel, memberOf } from '@pitter/protocol'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Surface } from '../../src/ui/press'
+import { ScrollView, View } from 'react-native'
 import { useAsks, useConnection, useRooms } from '../../src/connection/provider'
 import { asking, t } from '../../src/i18n'
 import { withDm } from '../../src/state/dms'
@@ -51,7 +54,7 @@ function useHome(show: Show) {
     return true
   })
   const channels = roomRows(rooms.data).filter((r) => fits(r.waits > 0, r.working))
-  const worktrees = spacesView(lists)
+  const worktrees = (useHomeWorktrees() ? spacesView(lists) : [])
     .flatMap((h) => h.repos.flatMap((r) => r.worktrees.map((w) => ({ ...w, hostId: h.host.id, host: h.host.name }))))
     .map((w) => ({ ...w, needs: w.sessions.filter((s) => s.status === 'attention').length }))
     .filter((w) =>
@@ -185,6 +188,7 @@ function Tiles({ working, onWorking }: { working: boolean; onWorking(): void }) 
         on={working}
         onPress={onWorking}
       />
+      <Tile icon="bots" title={t('floor.title')} note={t('floor.open')} onPress={() => go('/floor')} />
       <Tile
         icon="ticket"
         title={t('tab.tickets')}
@@ -226,12 +230,12 @@ function Tile({
 }) {
   const colors = useColors()
   return (
-    <Pressable
+    <Surface
       accessibilityRole="button"
       accessibilityLabel={[title, note].filter(Boolean).join(', ')}
       {...(on === undefined ? {} : { accessibilityState: { selected: on } })}
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         minWidth: 108,
         maxWidth: 200,
         paddingHorizontal: SIZES['space.3'],
@@ -239,8 +243,8 @@ function Tile({
         borderRadius: SIZES['radius.tile'],
         borderWidth: 1,
         borderColor: on ? colors.strong : colors.lineSubtle,
-        backgroundColor: pressed || on ? colors.control : colors.card,
-      })}
+        backgroundColor: on ? colors.control : colors.card,
+      }}
     >
       <Icon name={icon} size={23} color={colors.body} />
       <Text kind="section" color="strong" style={{ marginTop: SIZES['space.2'] }}>
@@ -249,7 +253,7 @@ function Tile({
       <Text kind="meta" color={tone}>
         {note}
       </Text>
-    </Pressable>
+    </Surface>
   )
 }
 
@@ -328,6 +332,7 @@ function AskStrip() {
 /** One channel. Bold with a count when something needs an answer. */
 function Channel({ row: r }: { row: RoomRow }) {
   const go = useGo()
+  const opened = useOpened()
   const href = { pathname: '/room/[id]', params: { id: r.id } } as const
   const say = [
     r.name,
@@ -336,15 +341,20 @@ function Channel({ row: r }: { row: RoomRow }) {
     t('home.people', { n: r.people }),
   ]
   return (
-    <ListRow
-      icon="hash"
-      label={r.name}
-      strong={r.waits > 0}
-      on={isOpen(useOpened(), 'room/[id]', { id: r.id })}
-      onPress={() => go(href)}
-      tail={r.waits > 0 && <CountBadge count={r.waits} />}
-      say={say.filter(Boolean).join(', ')}
-    />
+    <RowActions target={{ kind: 'room', id: r.id, name: r.name }}>
+      {(hold) => (
+        <ListRow
+          {...hold}
+          icon="hash"
+          label={r.name}
+          strong={r.waits > 0}
+          on={isOpen(opened, 'room/[id]', { id: r.id })}
+          onPress={() => go(href)}
+          tail={r.waits > 0 && <CountBadge count={r.waits} />}
+          say={say.filter(Boolean).join(', ')}
+        />
+      )}
+    </RowActions>
   )
 }
 
@@ -374,26 +384,32 @@ function Person({ row, assistant }: { row: BotRow; assistant: boolean }) {
   )
   const need = row.status === 'need'
   const doing = need && asks[0] ? askTitle(asks[0].item) : row.text
+  const id = assistant ? ASSISTANT_ID : row.memberId
   return (
-    <ListRow
-      lead={
-        <Face
-          iconId={row.iconId}
-          name={row.name}
-          color={row.color}
-          assistant={assistant}
-          size={34}
-          status={row.status}
+    <RowActions target={id ? { kind: 'bot', id, name: row.name } : undefined}>
+      {(hold) => (
+        <ListRow
+          {...hold}
+          lead={
+            <Face
+              iconId={row.iconId}
+              name={row.name}
+              color={row.color}
+              assistant={assistant}
+              size={34}
+              status={row.status}
+            />
+          }
+          label={memberLabel(row)}
+          sub={doing}
+          strong={need}
+          on={on}
+          onPress={open}
+          tail={need ? <CountBadge count={Math.max(1, asks.length)} /> : row.unread && <Unread />}
+          say={[memberLabel(row), t(`status.${row.status}`), doing].filter(Boolean).join(', ')}
         />
-      }
-      label={memberLabel(row)}
-      sub={doing}
-      strong={need}
-      on={on}
-      onPress={open}
-      tail={need ? <CountBadge count={Math.max(1, asks.length)} /> : row.unread && <Unread />}
-      say={[memberLabel(row), t(`status.${row.status}`), doing].filter(Boolean).join(', ')}
-    />
+      )}
+    </RowActions>
   )
 }
 

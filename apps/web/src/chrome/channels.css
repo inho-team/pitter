@@ -35,6 +35,41 @@
   position: relative;
   -webkit-app-region: drag;
 }
+.ch-top:has(.ch-context) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(42%, 720px) minmax(max-content, 1fr);
+}
+.ch-context,
+.ch-actions,
+.kr .ch-top button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ch-actions {
+  justify-self: end;
+}
+.kr .ch-top button {
+  flex: none;
+  padding: 8px;
+  border-radius: 8px;
+}
+.kr .ch-top button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.kr .ch-top .ch-title {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+}
+.ch-top .ch-context + label {
+  width: auto;
+  min-width: 0;
+}
 .ch-top label {
   width: min(54%, 720px);
   background: color-mix(in srgb, var(--ch-on) 12%, transparent);
@@ -51,7 +86,7 @@
   height: 30px;
 }
 .ch-top input::placeholder {
-  color: color-mix(in srgb, var(--ch-on) 85%, var(--ch-rail));
+  color: var(--brand-placeholder);
 }
 .ch-mode .rail {
   background: var(--ch-rail);
@@ -70,6 +105,10 @@
   --bot-tag-bg: var(--brand-selected);
   --bot-tag-ink: var(--brand-on);
   --bot-warning: var(--brand-ink);
+  --need: var(--brand-need);
+  --work-dot: var(--brand-work);
+  --done-dot: var(--brand-done);
+  --idle-dot: var(--brand-muted);
   --accent: var(--ch-ink);
   --text: var(--ch-ink);
   --text2: var(--ch-ink);
@@ -80,8 +119,9 @@
   --muted3: var(--ch-secondary);
   --line: color-mix(in srgb, var(--ch-ink) 13%, transparent);
   --line2: color-mix(in srgb, var(--ch-ink) 20%, transparent);
-  --hover: color-mix(in srgb, var(--ch-ink) 9%, transparent);
-  --active: color-mix(in srgb, var(--ch-ink) 14%, transparent);
+  --taggray: var(--brand-hover);
+  --hover: var(--brand-hover);
+  --active: var(--brand-active);
   color: var(--text);
 }
 .titlebar-left {
@@ -98,18 +138,31 @@
   font-size: 18px;
   font-weight: 700;
 }
-/* 채널과 DM이 많아도 공유 워크트리가 밀려나지 않게 반까지만 쓴다. */
 .ch-list {
-  flex: 0 1 auto;
-  max-height: 50%;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 0 10px 12px;
   color: var(--ch-ink);
   font-size: 14px;
 }
-.ch-list[data-searching] {
-  flex: 1;
-  max-height: none;
+.ch-list:has(~ .workspace-tree) {
+  flex: 1 1 120px;
+}
+.ch-mode .workspace-heading h2,
+.ch-mode .workspace-heading button {
+  width: 100%;
+}
+.ch-mode .workspace-heading button,
+.ch-mode .ch-add {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  border-radius: 8px;
+}
+.ch-mode .workspace-heading [aria-expanded='false'] svg {
+  transform: rotate(-90deg);
 }
 .ch-mode .workspace-heading h2 {
   font-size: 13px;
@@ -117,11 +170,15 @@
   color: var(--ch-secondary);
 }
 .ch-mode .workspace-heading {
-  padding: 0 16px 0 18px;
+  padding: 0 10px;
 }
 .ch-mode .ch-add {
-  padding: 6px;
-  border-radius: 8px;
+  margin: 0 10px 4px;
+  padding: 0 9px;
+  flex: none;
+}
+.ch-mode .ch-add:hover {
+  background: var(--hover);
 }
 .ch-list h3 {
   justify-content: space-between;
@@ -168,6 +225,7 @@
 }
 .ch-row span,
 .ch-row small,
+.ch-top .ch-title,
 .ch-head .ch-title {
   white-space: nowrap;
   overflow: hidden;
@@ -254,6 +312,24 @@
     display: none;
   }
 }
+@media (width < 1000px) {
+  .ch-actions span {
+    display: none;
+  }
+}
+@media (width < 720px) {
+  .ch-top:has(.ch-context) {
+    grid-template-columns: minmax(0, 1fr) 32% max-content;
+    gap: 4px;
+  }
+  .ch-top :is(.ch-context, .ch-actions) {
+    gap: 0;
+  }
+  .ch-top label {
+    padding: 0 6px;
+    gap: 4px;
+  }
+}
 .ch-feed {
   overflow: auto;
   min-height: 0;
@@ -309,4 +385,16 @@
 }
 :root[data-skin='pitter'] .titlebar-left .brand-mark-fold {
   fill: #fff4e6;
+}
+
+/* A short landscape drawer has room for a single scroll area. */
+@media (max-height: 500px) {
+  .ch-mode [data-region='left'] .ch-list {
+    flex: none;
+    overflow: visible;
+  }
+  .ch-mode [data-region='left'] .workspace-tree {
+    flex: none;
+    overflow: visible;
+  }
 }

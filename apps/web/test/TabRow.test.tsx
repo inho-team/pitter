@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
 import { TabRow } from '../src/chrome/TabRow.js'
 import { I18nProvider } from '../src/i18n/index.js'
 
@@ -29,4 +29,30 @@ test('only the active tab is the starting point for keyboard tab movement', () =
   expect(inactive.closest('[data-tab]')?.getAttribute('data-active')).toBe('false')
   expect(active.tabIndex).toBe(0)
   expect(inactive.tabIndex).toBe(-1)
+})
+
+test('More tabs dismisses the new tab menu and activates the selected tab', () => {
+  const onActivate = vi.fn()
+  const onMenuDismiss = vi.fn()
+  render(
+    <I18nProvider lang="en">
+      <TabRow
+        tabs={tabs}
+        activeTabId="a"
+        onActivate={onActivate}
+        onClose={noop}
+        onNewTab={noop}
+        menu={<div role="menu" />}
+        onMenuDismiss={onMenuDismiss}
+      />
+    </I18nProvider>,
+  )
+  const strip = screen.getByRole('tablist')
+  Object.defineProperty(strip, 'scrollWidth', { value: 500 })
+  fireEvent.scroll(strip)
+  fireEvent.click(screen.getByRole('button', { name: 'More tabs' }))
+  expect(onMenuDismiss).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('menuitem', { name: /cargo build/ }))
+  expect(onActivate).toHaveBeenCalledWith('b')
+  expect(screen.queryByRole('menuitem', { name: /cargo build/ })).toBeNull()
 })

@@ -15,6 +15,7 @@ test('turn restore previews the correct message, requires confirmation and never
       ? {
           ...result,
           selected: 'saved',
+          checkpointDrift: new Date(new Date().getFullYear(), 0, 3, 15, 4, 59).getTime(),
           files: [{ kind: 'modified', path: 'file.txt', added: 1, removed: 2, committed: true }],
         }
       : { ...result, error: 'changed' }
@@ -34,11 +35,13 @@ test('turn restore previews the correct message, requires confirmation and never
   fireEvent.click(screen.getByText('Before this turn…'))
   await screen.findByText('file.txt')
   expect(calls).toEqual([{ action: 'preview', worktree: 'tree', sessionId: 'chat', turnId: 'turn' }])
+  expect(screen.getByText('Restore conversation and files').closest('button')?.disabled).toBe(true)
+  expect(screen.getByText(/The next message/).textContent).toContain('Jan 3, 3:04 PM')
   fireEvent.click(screen.getByText('Restore files'))
   expect((await screen.findByRole('alert')).textContent).toContain('Preview again')
   expect(screen.queryByText('Restore files')).toBeNull()
   expect(calls).toHaveLength(2)
-  expect(calls[1]).toEqual({ action: 'restore', worktree: 'tree', id: 'saved', token: 'reviewed' })
+  expect(calls[1]).toEqual({ action: 'restore', mode: 'files', worktree: 'tree', id: 'saved', token: 'reviewed' })
   expect(refresh).toHaveBeenCalledTimes(1)
 })
 

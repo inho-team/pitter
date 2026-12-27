@@ -1,3 +1,4 @@
+import { mockPrompt } from '@pitter/app-core/mock-prompt'
 import type { DraftLayers } from '@pitter/protocol'
 import { mockHistory } from '../mock-history.js'
 import { isLaunchAction } from '@pitter/protocol'
@@ -11,6 +12,7 @@ export function settingsApi(ctx: MockContext): Pick<PitterClient, 'settings'> {
   const layers: DraftLayers = {}
   return {
     settings: {
+      refinePrompt: async (input) => mockPrompt(input),
       templates: async () => structuredClone(layers),
       saveTemplate: async ({ scope, name, draft }) => {
         if (draft) (layers[scope] ??= {})[name] = draft

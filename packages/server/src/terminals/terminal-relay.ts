@@ -1,11 +1,12 @@
-import type { OrcaConnection, TerminalEnd, TerminalStreamHandle, TerminalStreamSink } from '@pitter/orca-client'
+import type { Frame } from '../shared/terminal-frame.js'
+import type { OrcaConnection, TerminalEnd, TerminalStreamHandle, TerminalStreamSink } from '../orca/client.js'
 import type { ServerMessage } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { type RelaySnapshot } from '../hosts/daemon-connection.js'
 
 /** One screen watching a terminal (one WebSocket connection). */
 export type Viewer = {
-  replay?(snapshot: RelaySnapshot, backlog: readonly string[]): void
+  replay?(snapshot: RelaySnapshot, backlog: readonly Frame[]): void
   send(message: ServerMessage): void
   bufferedAmount(): number
 }
@@ -14,8 +15,6 @@ export type Viewer = {
 export const SLOW_VIEWER_BYTES = 4 * 1024 * 1024
 /** Output after the snapshot is gathered up to this much for screens that join late. Beyond it, the next attach resubscribes. */
 export const BACKLOG_BYTES = 2 * 1024 * 1024
-/** A snapshot arriving within this long after a screen changed the size may still have the old size. */
-const SETTLE_MS = 2000
 
 type Entry = {
   hostId: string
@@ -24,8 +23,9 @@ type Entry = {
   stream?: TerminalStreamHandle
   opening?: Promise<void>
   snapshot?: RelaySnapshot
-  snapshotAt: number
-  backlog: string[]
+  offset: number
+  grid?: { cols: number; rows: number } | undefined
+  backlog: Frame[]
   backlogBytes: number
   overflow: boolean
   /** Subscription generation. Filters out late notices from old subscriptions we closed. */
@@ -41,7 +41,7 @@ export type RelayOptions = {
   openStream?: (
     hostId: string,
     terminalId: string,
-    size: { cols: number; rows: number },
+    size: { cols: number; rows: number; observe?: boolean },
     sink: TerminalStreamSink & { onSnapshot(s: RelaySnapshot): void },
   ) => Promise<TerminalStreamHandle>
   onStreamEnd?: (hostId: string, why: TerminalEnd) => void
@@ -64,7 +64,14 @@ export class TerminalRelay {
 
   constructor(private readonly opts: RelayOptions) {}
 
-  async attach(viewer: Viewer, hostId: string, terminalId: string, cols: number, rows: number): Promise<void> {
+  async attach(
+    viewer: Viewer,
+    hostId: string,
+    terminalId: string,
+    cols: number,
+    rows: number,
+    observe = false,
+  ): Promise<void> {
     const k = key(hostId, terminalId)
     let entry = this.entries.get(k)
     // If the gathered output passed the limit, resubscribe to get a new snapshot. Screens already watching just continue.
@@ -74,7 +81,7 @@ export class TerminalRelay {
         hostId,
         terminalId,
         viewers: new Set(),
-        snapshotAt: 0,
+        offset: 0,
         backlog: [],
         backlogBytes: 0,
         overflow: false,
@@ -83,12 +90,13 @@ export class TerminalRelay {
       this.entries.set(k, entry)
     }
     entry.viewers.add(viewer)
-    if (entry.snapshot && viewer.replay) viewer.replay(entry.snapshot, entry.backlog)
+    if (entry.snapshot && viewer.replay) viewer.replay(entry.snapshot, entry.backlog.slice())
     else if (entry.snapshot) {
       viewer.send({ v: 1, type: 'terminal.snapshot', hostId, terminalId, ...pickSnapshot(entry.snapshot) })
-      for (const data of entry.backlog) viewer.send({ v: 1, type: 'terminal.data', hostId, terminalId, data })
+      for (const data of entry.backlog)
+        viewer.send(typeof data === 'string' ? { v: 1, type: 'terminal.data', hostId, terminalId, data } : data)
     }
-    if (!entry.stream && !entry.opening) entry.opening = this.open(entry, cols, rows)
+    if (!entry.stream && !entry.opening) entry.opening = this.open(entry, cols, rows, observe)
     await entry.opening
   }
 
@@ -97,7 +105,7 @@ export class TerminalRelay {
     const k = key(hostId, terminalId)
     const entry = this.entries.get(k)
     if (!entry || (!entry.overflow && reason === 'resize')) return
-    const { cols, rows } = entry.snapshot ?? { cols: 80, rows: 24 }
+    const { cols, rows } = entry.grid ?? entry.snapshot ?? { cols: 80, rows: 24 }
     this.reset(entry)
     entry.opening = this.open(entry, cols, rows)
     const gen = entry.gen
@@ -114,6 +122,20 @@ export class TerminalRelay {
       }
       throw e
     }
+  }
+
+  size(hostId: string, terminalId: string, cols: number, rows: number) {
+    const entry = this.entries.get(key(hostId, terminalId))
+    if (!entry || (entry.grid?.cols === cols && entry.grid.rows === rows)) return
+    entry.grid = { cols, rows }
+    if (!entry.snapshot) return
+    const frame = { v: 1, type: 'terminal.size', hostId, terminalId, cols, rows, offset: entry.offset } as const
+    remember(entry, frame)
+    for (const viewer of entry.viewers) viewer.send(frame)
+  }
+
+  watching(hostId: string, terminalId: string) {
+    return this.entries.has(key(hostId, terminalId))
   }
 
   attached(viewer: Viewer, hostId: string, terminalId: string) {
@@ -145,12 +167,13 @@ export class TerminalRelay {
     entry.stream = undefined
     entry.opening = undefined
     entry.snapshot = undefined
+    entry.grid = undefined
     entry.backlog = []
     entry.backlogBytes = 0
     entry.overflow = false
   }
 
-  private async open(entry: Entry, cols: number, rows: number): Promise<void> {
+  private async open(entry: Entry, cols: number, rows: number, observe = false): Promise<void> {
     const { hostId, terminalId } = entry
     const k = key(hostId, terminalId)
     const gen = ++entry.gen
@@ -180,39 +203,28 @@ export class TerminalRelay {
       const stream = await openStream(
         hostId,
         terminalId,
-        { cols, rows },
+        { cols, rows, ...(observe ? { observe: true } : {}) },
         {
           onSnapshot: (s: RelaySnapshot) => {
             if (!current()) return
+            const pending = entry.snapshot ? undefined : entry.grid
             entry.snapshot = s
-            entry.snapshotAt = Date.now()
+            entry.offset = 0
+            entry.overflow = false
+            entry.grid = s
             entry.backlog = []
             entry.backlogBytes = 0
             broadcast({ v: 1, type: 'terminal.snapshot', hostId, terminalId, ...pickSnapshot(s) })
+            if (pending) this.size(hostId, terminalId, pending.cols, pending.rows)
           },
           onData: (data) => {
             if (!current()) return
-            if (!entry.overflow) {
-              entry.backlog.push(data)
-              entry.backlogBytes += data.length
-              if (entry.backlogBytes > BACKLOG_BYTES) {
-                entry.overflow = true
-                entry.backlog = []
-                entry.backlogBytes = 0
-              }
-            }
+            entry.offset += Buffer.byteLength(data)
+            remember(entry, data)
             broadcast({ v: 1, type: 'terminal.data', hostId, terminalId, data })
           },
-          onResize: (r) => {
-            // The daemon does not give a new snapshot when the size changes. A screen that attaches late resubscribes to get the new size.
-            if (!current() || r.mode !== 'krill') return
-            entry.overflow = true
-            entry.backlog = []
-            entry.backlogBytes = 0
-            // If screens other than the one that changed the size are watching, they are drawing at the old size.
-            // The same goes for a lone screen that got an old-size snapshot after changing the size.
-            const settled = Date.now() - entry.snapshotAt > SETTLE_MS
-            if (entry.viewers.size > 1 || !settled) void this.refresh(hostId, terminalId).catch(() => undefined)
+          onResize: ({ cols, rows }) => {
+            if (current()) this.size(hostId, terminalId, cols, rows)
           },
           onEnd: (why) => {
             if (!current()) return
@@ -245,6 +257,15 @@ export class TerminalRelay {
       if (current()) entry.opening = undefined
     }
   }
+}
+
+function remember(entry: Entry, frame: Frame) {
+  if (entry.overflow) return
+  entry.backlogBytes += typeof frame === 'string' ? Buffer.byteLength(frame) : 64
+  if (entry.backlogBytes > BACKLOG_BYTES) {
+    entry.overflow = true
+    entry.backlog = []
+  } else entry.backlog.push(frame)
 }
 
 function pickSnapshot(s: RelaySnapshot) {

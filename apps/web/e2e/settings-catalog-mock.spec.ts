@@ -166,7 +166,7 @@ test('compares file extensions only on a device that loaded official recommendat
   await expect(load).toBeVisible()
   expect(calls).toEqual([])
   await load.click()
-  await expect(d.getByText('이 창에서 플러그인 2개를 확인했습니다.')).toBeVisible()
+  await expect(d.getByText('이 창에서 플러그인 2개를 확인했어요.')).toBeVisible()
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 920 })
   await page.getByRole('button', { name: 'docs/release-0.3.1-result' }).click()
@@ -197,7 +197,7 @@ test('compares file extensions only on a device that loaded official recommendat
   await expect(enabled).not.toBeChecked()
   await enabled.check()
   await expect(load).toBeVisible()
-  await expect(d.getByText('이 창에서 플러그인 2개를 확인했습니다.')).toHaveCount(0)
+  await expect(d.getByText('이 창에서 플러그인 2개를 확인했어요.')).toHaveCount(0)
   expect(calls.sort()).toEqual([
     'https://orca.dev/plugins/kill-list.json',
     'https://raw.githubusercontent.com/example/catalog/main/orca-catalog.json',

@@ -1,3 +1,5 @@
+import { MenuHost, RowMenu, botItems, teamItems } from '../chrome/RowMenu.js'
+import { TeamSettings, type TeamTarget } from './TeamSettings.js'
 import { memberLabel } from '@pitter/protocol'
 import { exceptAssistant, memberStatus, type Member } from '@pitter/protocol'
 import { useMemo, useState } from 'react'
@@ -32,13 +34,13 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
   const agents = usePitter(store, (s) => s.agents)
   const teams = usePitter(store, (s) => s.teams)
   const members = usePitter(store, (s) => s.members)
-  const workflows = usePitter(store, (s) => s.workflows)
   const runs = usePitter(store, (s) => s.runs)
   const editor = usePitter(store, (s) => s.editor)
-  const flow = editor ? workflows.find((w) => w.id === editor.workflowId) : undefined
+  const flow = usePitter(store, (s) => s.workflows.find((w) => w.id === editor?.workflowId))
   const settings = usePitterSettings()
   const usage = primaryUsage(hosts, settings.usage)
   const connected = hosts.filter((h) => h.state === 'connected').length
+  const [target, setTarget] = useState<TeamTarget>()
   const [editing, setEditing] = useState<string>()
   const [newTeam, setNewTeam] = useState(false)
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
@@ -69,137 +71,93 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
         </IconButton>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 96px' }}>
-        <button
-          aria-label={t('mobile.usageCard')}
-          onClick={onSettings}
-          style={{
-            width: 'calc(100% - 16px)',
-            margin: '0 8px 4px',
-            height: 44,
-            padding: '0 14px',
-            borderRadius: 12,
-            border: '1px solid var(--line)',
-            background: 'var(--surface)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 16,
-          }}
-        >
-          {barEngines(usage?.engines ?? []).map((e) => {
-            const w = e.status === 'ok' ? e.windows[0] : undefined
-            return (
-              <span key={e.engine} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <EngineMark agent={e.engine} size={17} />
-                <span style={{ fontSize: 14, fontWeight: 600 }}>{w ? clampPercent(w.usedPercent) : '–'}</span>
-                {w && <span style={{ fontSize: 11, fontWeight: 500, marginLeft: -5 }}>%</span>}
-              </span>
-            )
-          })}
-          <span
-            style={{
-              marginLeft: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              color: 'var(--muted)',
-              fontSize: 12.5,
-            }}
-          >
-            <PlugIcon size={16} />
-            {connected}
-          </span>
-        </button>
-        <DefaultBotRow store={store} onOpen={onOpen} large />
-        {groups.length === 0 && (
-          <p style={{ padding: '14px 8px', fontSize: 13, color: 'var(--muted)' }}>{t('team.empty')}</p>
-        )}
-        {groups.map((g) => (
-          <section key={g.id || 'loose'} role="group" aria-label={g.name}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 8px 6px' }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text3)' }}>{g.name}</span>
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>{g.count}</span>
-              {g.id && (
-                <button
-                  onClick={() => void store.openWorkflow('team', g.id).catch(() => {})}
-                  style={{
-                    marginLeft: 'auto',
-                    height: 32,
-                    padding: '0 10px',
-                    borderRadius: 8,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    fontSize: 12,
-                    color: 'var(--text3)',
-                  }}
-                >
-                  <WorkflowIcon size={17} />
-                  {t('mobile.workflow')}
-                </button>
-              )}
-            </div>
-            {g.list.map((m) => {
-              const status = memberStatus(m, agents)
-              const badge = MEMBER_BADGE[status]
-              return (
-                <div key={m.id} data-member={m.id} style={{ display: 'flex', alignItems: 'center', borderRadius: 12 }}>
-                  <button
-                    onClick={() => open(m)}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '10px 4px 10px 8px',
-                      textAlign: 'left',
-                    }}
+        <UsageCard usage={usage} connected={connected} onSettings={onSettings} />
+        <MenuHost>
+          <DefaultBotRow store={store} onOpen={onOpen} onEdit={() => setTarget({ kind: 'assistant' })} large />
+          {groups.length === 0 && (
+            <p style={{ padding: '14px 8px', fontSize: 13, color: 'var(--muted)' }}>{t('team.empty')}</p>
+          )}
+          {groups.map((g) => (
+            <section key={g.id || 'loose'} role="group" aria-label={g.name}>
+              <TeamHeader
+                g={g}
+                setTarget={setTarget}
+                workflow={() => void store.openWorkflow('team', g.id).catch(() => {})}
+              />
+              {g.list.map((m) => {
+                const status = memberStatus(m, agents)
+                const badge = MEMBER_BADGE[status]
+                return (
+                  <RowMenu
+                    key={m.id}
+                    name={m.name}
+                    items={botItems(t, {
+                      edit: () => setTarget({ kind: 'member', id: m.id }),
+                      chat: () => open(m),
+                      remove: () => setTarget({ kind: 'member', id: m.id, confirm: true }),
+                      workflow: () => void store.openWorkflow('member', m.id).catch(() => {}),
+                    })}
+                    data-member={m.id}
+                    style={{ display: 'flex', alignItems: 'center', borderRadius: 12 }}
                   >
-                    <Avatar m={m} size={40} font={16} />
-                    <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                        <span style={{ fontSize: 15, fontWeight: 600 }}>{memberLabel(m)}</span>
-                        {g.leadId === m.id && (
-                          <span title={t('team.lead')} style={{ fontSize: 12, color: 'var(--accent)' }}>
-                            ★
+                    <button
+                      onClick={() => open(m)}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 12,
+                        padding: '10px 4px 10px 8px',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <Avatar m={m} size={40} font={16} />
+                      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                          <span style={{ fontSize: 15, fontWeight: 600 }}>{memberLabel(m)}</span>
+                          {g.leadId === m.id && (
+                            <span title={t('team.lead')} style={{ fontSize: 12, color: 'var(--accent)' }}>
+                              ★
+                            </span>
+                          )}
+                          <span
+                            style={{
+                              marginLeft: 'auto',
+                              padding: '1px 7px',
+                              borderRadius: 4,
+                              fontSize: 11,
+                              fontWeight: 600,
+                              lineHeight: '16px',
+                              background: badge.bg,
+                              color: badge.fg,
+                            }}
+                          >
+                            {t(`team.status.${status}`)}
                           </span>
-                        )}
+                        </span>
                         <span
                           style={{
-                            marginLeft: 'auto',
-                            padding: '1px 7px',
-                            borderRadius: 4,
-                            fontSize: 11,
-                            fontWeight: 600,
-                            lineHeight: '16px',
-                            background: badge.bg,
-                            color: badge.fg,
+                            fontSize: 13,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            color: status === 'need' ? 'var(--redtext)' : 'var(--text4)',
                           }}
                         >
-                          {t(`team.status.${status}`)}
+                          {memberLine(m, agents, t('team.notStarted'))}
                         </span>
                       </span>
-                      <span
-                        style={{
-                          fontSize: 13,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          color: status === 'need' ? 'var(--redtext)' : 'var(--text4)',
-                        }}
-                      >
-                        {memberLine(m, agents, t('team.notStarted'))}
-                      </span>
-                    </span>
-                  </button>
-                  <IconButton label={`${m.name} · ${t('team.memberSettings')}`} onClick={() => setEditing(m.id)}>
-                    <PencilIcon size={16} />
-                  </IconButton>
-                </div>
-              )
-            })}
-          </section>
-        ))}
+                    </button>
+                    <IconButton label={`${m.name} · ${t('team.memberSettings')}`} onClick={() => setEditing(m.id)}>
+                      <PencilIcon size={16} />
+                    </IconButton>
+                  </RowMenu>
+                )
+              })}
+            </section>
+          ))}
+        </MenuHost>
         <div style={{ display: 'flex', gap: 8, margin: '12px 8px 0' }}>
           {[
             { label: t('mobile.newTeam'), onClick: () => setNewTeam(true) },
@@ -223,6 +181,9 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
         </div>
       </div>
       <BottomTabs active="teams" onTab={onTab} />
+      {target && (
+        <TeamSettings store={store} target={target} onClose={() => setTarget(undefined)} onSettings={onSettings} />
+      )}
       {editing && (
         <MemberSheet
           {...(editMember ? { member: editMember } : {})}
@@ -238,6 +199,7 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
       {flow && (
         <WorkflowScreen
           workflow={flow}
+          runId={editor?.runId}
           runs={runs}
           teams={teams}
           members={members}
@@ -257,5 +219,109 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
         />
       )}
     </div>
+  )
+}
+
+function UsageCard({
+  usage,
+  connected,
+  onSettings,
+}: {
+  usage: ReturnType<typeof primaryUsage>
+  connected: number
+  onSettings: Props['onSettings']
+}) {
+  const { t } = useI18n()
+  return (
+    <button
+      aria-label={t('mobile.usageCard')}
+      onClick={onSettings}
+      style={{
+        width: 'calc(100% - 16px)',
+        margin: '0 8px 4px',
+        height: 44,
+        padding: '0 14px',
+        borderRadius: 12,
+        border: '1px solid var(--line)',
+        background: 'var(--surface)',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 16,
+      }}
+    >
+      {barEngines(usage?.engines ?? []).map((e) => {
+        const w = e.status === 'ok' ? e.windows[0] : undefined
+        return (
+          <span key={e.engine} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <EngineMark agent={e.engine} size={17} />
+            <span style={{ fontSize: 14, fontWeight: 600 }}>{w ? clampPercent(w.usedPercent) : '–'}</span>
+            {w && <span style={{ fontSize: 11, fontWeight: 500, marginLeft: -5 }}>%</span>}
+          </span>
+        )
+      })}
+      <span
+        style={{
+          marginLeft: 'auto',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          color: 'var(--muted)',
+          fontSize: 12.5,
+        }}
+      >
+        <PlugIcon size={16} />
+        {connected}
+      </span>
+    </button>
+  )
+}
+
+function TeamHeader({
+  g,
+  setTarget,
+  workflow,
+}: {
+  g: { id: string; name: string; count: number }
+  setTarget(target: TeamTarget): void
+  workflow(): void
+}) {
+  const { t } = useI18n()
+  return (
+    <RowMenu
+      name={g.name}
+      items={
+        g.id
+          ? teamItems(
+              t,
+              () => setTarget({ kind: 'team', id: g.id }),
+              workflow,
+              () => setTarget({ kind: 'team', id: g.id, confirm: true }),
+            )
+          : []
+      }
+      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 8px 6px' }}
+    >
+      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text3)' }}>{g.name}</span>
+      <span style={{ fontSize: 12, color: 'var(--muted)' }}>{g.count}</span>
+      {g.id && (
+        <button
+          onClick={workflow}
+          style={{
+            marginLeft: 'auto',
+            height: 32,
+            padding: '0 10px',
+            borderRadius: 8,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 12,
+            color: 'var(--text3)',
+          }}
+        >
+          <WorkflowIcon size={17} />
+          {t('mobile.workflow')}
+        </button>
+      )}
+    </RowMenu>
   )
 }

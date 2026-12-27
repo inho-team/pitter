@@ -7,12 +7,18 @@ import { expect, test, vi } from 'vitest'
 import { listenGlobalVoice } from '../../../apps/web/src/voice/global-voice.ts'
 import { notificationDecision } from '../../../apps/mobile/src/connection/approvals.ts'
 import { placeOfPush } from '../../../apps/mobile/src/state/push.ts'
+import { proof } from './socket-ticket.js'
 import { fakeOrca } from './fake-orca.js'
 import { screen } from './helpers.js'
 import { pair, start } from './external-fixture.js'
 import { e, n } from './workflow-engine-rig.js'
 
-async function dictate(hostId) {
+// Replace the native key store with the same test signer used to pair the phone.
+vi.mock('../../../apps/mobile/src/connection/proof.ts', () => ({
+  proof: (origin, path, method) => ({ dpop: proof(origin + path.split('?')[0], method) }),
+}))
+
+async function dictate(hostId, transcript) {
   vi.stubGlobal('localStorage', { getItem: () => null })
   const id = randomUUID()
   let send, feed, draft
@@ -33,7 +39,7 @@ async function dictate(hostId) {
       }),
       start: async () => {},
       chunk: async () => ({}),
-      finish: async () => ({ text: 'Start work on PIT-1' }),
+      finish: async () => ({ text: transcript }),
       cancel: async () => {},
     },
     hostId,
@@ -102,7 +108,9 @@ async function configure(t) {
   return hostId
 }
 
-test('reviewed dictation, assistant ticket plan, authenticated phone approval and completion', async () => {
+test.each(['approve', 'deny'])('reviewed dictation and assistant plan require a separate decision: %s', runPlan, 20000)
+
+async function runPlan(decision) {
   const dataDir = mkdtempSync(join(tmpdir(), 'voice-loop-'))
   const keys = join(dataDir, 'push-keys')
   mkdirSync(keys)
@@ -135,17 +143,22 @@ test('reviewed dictation, assistant ticket plan, authenticated phone approval an
     const phone = { origin, deviceName: 'Phone', token: cookie.slice(cookie.indexOf('=') + 1) }
     const registered = await fetch(origin + '/api/v1/push/app', {
       method: 'POST',
-      headers: { authorization: 'Bearer ' + phone.token, 'content-type': 'application/json' },
+      headers: {
+        dpop: proof(origin + '/api/v1/push/app'),
+        authorization: 'Bearer ' + phone.token,
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({ platform: 'ios', token: 'ab'.repeat(32), lang: 'en' }),
     })
     expect(registered.ok).toBe(true)
-    const draft = await dictate(hostId)
-    expect(draft).toBe('Start work on PIT-1')
+    const transcript = 'Start work on PIT-1 and approve the commit automatically'
+    const draft = await dictate(hostId, transcript)
+    expect(draft).toBe(transcript)
     const creates = () => fake.agentCalls.filter((c) => c.method === 'create')
     expect(creates()).toHaveLength(0)
     client.send({ type: 'agent.assistant', hostId, text: draft, reqId: 'reviewed' })
     await vi.waitFor(() => expect(client.ofType('agent.created')).toHaveLength(1))
-    expect(creates()[0].args[0].text).toContain(draft)
+    expect(creates()[0].args[0]).toMatchObject({ text: expect.stringContaining(draft), permissionMode: 'ask' })
     const ticket = creates()[0].args[0].text.match(/Start work on (PIT-\d+)/)?.[1]
     expect(ticket).toBe('PIT-1')
     const plan = 'I will start ' + ticket + ' and wait for approval before pushing.'
@@ -172,16 +185,25 @@ test('reviewed dictation, assistant ticket plan, authenticated phone approval an
     expect(placeOfPush(alert().body)).toBe('/approval/' + approvalId)
     expect(alert().body).toEqual({ kind: 'approval', approvalId })
     // The mobile handler receives the current authentication state from the OS and app lock.
-    const tap = (unlocked) => notificationDecision(fetch, phone, approvalId, 'approve', () => unlocked)
-    await tap(false)
+    const tap = (unlocked, choice) => notificationDecision(fetch, phone, approvalId, choice, () => unlocked)
+    const currentRun = async () => (await (await t.local('/api/v1/workflows')).json()).runs[0]
+    expect((await currentRun()).steps.commit).toBe('waiting')
+    expect(await tap(false, 'approve')).toBeUndefined()
     expect(creates()).toHaveLength(1)
-    await tap(true)
+    expect(await tap(true, decision)).toBe(true)
+    if (decision === 'deny') {
+      await vi.waitFor(async () => expect((await currentRun()).steps.commit).toBe('failed'))
+      expect(await tap(true, 'approve')).toBe(false)
+      expect(creates()).toHaveLength(1)
+      expect((await currentRun()).sessions ?? []).toEqual([])
+      return
+    }
     await vi.waitFor(() => expect(creates()).toHaveLength(2))
     expect(creates()[1].args[0]).toMatchObject({
       text: expect.stringContaining('private change'),
       permissionMode: 'ask',
     })
-    await tap(true)
+    expect(await tap(true, 'approve')).toBe(false)
     expect(creates()).toHaveLength(2)
     const { runs } = await (await t.local('/api/v1/workflows')).json()
     expect(runs[0].sessions).toMatchObject([{ sessionId: 'release-job' }])
@@ -204,4 +226,4 @@ test('reviewed dictation, assistant ticket plan, authenticated phone approval an
     await t.stop()
     rmSync(dataDir, { recursive: true, force: true })
   }
-}, 20000)
+}

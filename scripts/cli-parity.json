@@ -1,6 +1,20 @@
 {
   "todo": 206,
   "calls": {
+    "POST /api/v1/db-connections/:id/cancel": {
+      "user": "Only the user manages database credentials and runs or cancels SQL"
+    },
+    "POST /api/v1/db-connections/:id/query": {
+      "user": "Only the user manages database credentials and runs or cancels SQL"
+    },
+    "DELETE /api/v1/db-connections/:id": {
+      "user": "Only the user manages database credentials and runs or cancels SQL"
+    },
+    "PATCH /api/v1/db-connections/:id": {
+      "user": "Only the user manages database credentials and runs or cancels SQL"
+    },
+    "POST /api/v1/db-connections": { "user": "Only the user manages database credentials and runs or cancels SQL" },
+    "GET /api/v1/db-connections": { "user": "Only the user manages database credentials and runs or cancels SQL" },
     "DELETE /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
     },
@@ -322,6 +336,9 @@
     "GET /api/v1/mail/accounts": {
       "user": "Reading mail. Closed to commands until each account can allow it (mail stage M3)"
     },
+    "GET /api/v1/mail/briefing": {
+      "user": "Desktop-only inbox counts and subjects"
+    },
     "GET /api/v1/mail/messages": {
       "user": "Reading mail. Closed to commands until each account can allow it (mail stage M3)"
     },
@@ -366,6 +383,12 @@
     },
     "GET /api/v1/teams": {
       "todo": "P3"
+    },
+    "GET /api/v1/task-board/delegation": {
+      "user": "Reading owner-only delegation settings"
+    },
+    "PATCH /api/v1/task-board/delegation": {
+      "user": "Changing owner-only delegation settings"
     },
     "GET /api/v1/task-board": {
       "command": "task list"
@@ -483,7 +506,7 @@
       "todo": "P3"
     },
     "PATCH /api/v1/tickets/:id": {
-      "todo": "P2"
+      "command": "ticket update"
     },
     "POST /api/v1/approvals/:id/decision": {
       "user": "Only a human screen may review and decide a single-use approval."
@@ -660,6 +683,7 @@
       "user": "Establish direct links among trusted computers"
     },
     "POST /api/v1/templates": { "command": "template show" },
+    "POST /api/v1/templates/refine": { "screen": "Refining an unsent draft in the active editor" },
     "POST /api/v1/hosts": {
       "user": "Connecting and disconnecting devices"
     },
@@ -700,12 +724,24 @@
     "POST /api/v1/hosts/:id/files/create": {
       "todo": "P4"
     },
+    "POST /api/v1/hosts/:id/files/createDir": {
+      "todo": "P4"
+    },
     "POST /api/v1/hosts/:id/files/delete": {
       "todo": "P4",
       "grade": "confirm"
     },
     "POST /api/v1/hosts/:id/files/format": {
       "todo": "P4"
+    },
+    "POST /api/v1/hosts/:id/files/preview": {
+      "screen": "Issues an opaque URL to the active file viewer"
+    },
+    "POST /api/v1/hosts/:id/files/preview/lease": {
+      "screen": "Renews or releases the file tab's preview URL"
+    },
+    "POST /api/v1/hosts/:id/files/raw": {
+      "screen": "Authorizes byte range reads for a single native media preview"
     },
     "POST /api/v1/hosts/:id/files/rename": {
       "todo": "P4"
@@ -849,6 +885,9 @@
     "POST /api/v1/mail/accounts": {
       "user": "Connecting and removing mail accounts"
     },
+    "POST /api/v1/mail/accounts/:id/summary": {
+      "user": "User-requested summary of subjects for one opted-in account"
+    },
     "POST /api/v1/members": {
       "todo": "P3"
     },
@@ -857,6 +896,9 @@
     },
     "POST /api/v1/pair": {
       "user": "Registering and removing phones"
+    },
+    "POST /api/v1/past-sessions": {
+      "user": "Private device history, opening a chat and confirming transcript deletion"
     },
     "POST /api/v1/push/app": {
       "user": "A phone turns its own notifications on and off"
@@ -897,6 +939,8 @@
     "POST /api/v1/tickets": {
       "command": "ticket create"
     },
+    "POST /api/v1/tickets/:id/comments": { "command": "ticket comment" },
+    "POST /api/v1/tickets/:id/start": { "user": "Manually starting the assigned bot from an unlocked ticket" },
     "POST /api/v1/transfers": {
       "todo": "P5"
     },
@@ -959,6 +1003,9 @@
     },
     "POST /api/v1/workflows/ensure": {
       "todo": "P3"
+    },
+    "POST /api/v1/ws-ticket": {
+      "screen": "Exchanges screen credentials for a single WebSocket upgrade"
     },
     "PUT /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
@@ -1029,6 +1076,9 @@
     "WS agent.detach": {
       "screen": "The screen subscribes to updates"
     },
+    "WS agent.forceStop": {
+      "user": "Confirm forced interruption of the active turn after a normal stop times out"
+    },
     "WS agent.forkTerminal": {
       "todo": "P2"
     },
@@ -1044,12 +1094,16 @@
     "WS agent.queue": {
       "todo": "P2"
     },
+    "WS agent.retryLimit": {
+      "user": "Confirm resuming a rate-limited turn in the current session"
+    },
     "WS agent.send": {
       "command": "session send"
     },
     "WS agent.setOption": {
       "todo": "P2"
     },
+    "WS maintenance.action": { "user": "Only the user can dismiss reminders or back up bot memory" },
     "WS agent.skills": {
       "todo": "P2"
     },
@@ -1097,6 +1151,7 @@
     "WS screen.viewing": {
       "screen": "Report only the session visible on this device"
     },
+    "WS terminal.focus": { "screen": "Gives a focused viewer control of the grid" },
     "WS terminal.input": {
       "todo": "P5",
       "grade": "ask"
@@ -1108,12 +1163,14 @@
       "todo": "P5",
       "grade": "ask"
     },
+    "WS terminal.parent": { "user": "Only a local user can consent to typing status notes in an agent terminal" },
     "WS terminal.resize": {
       "screen": "Fits the size of the visible screen"
     },
     "WS terminal.restore": {
       "screen": "Restores the size changed for a phone"
     },
+    "WS terminal.preference": { "user": "Only a local user can enable automatic shell recovery or title detection" },
     "WS terminal.resume": {
       "user": "Explicit user action on an ended agent session"
     },
@@ -1131,6 +1188,11 @@
     }
   },
   "manual": {
+    "Videos › Storyboard review": {
+      "user": "vengine storyboard exports the cards. Only the reviewer can grant local folder access and confirm each scene."
+    },
+    "Temporary localhost forwarding": { "command": "host forward" },
+    "Active localhost forwards": { "command": "host forward list" },
     "Goals › Start": { "command": "goal start" },
     "Goals › List": { "command": "goal list" },
     "Goals › Show": { "command": "goal show" },
@@ -1138,10 +1200,38 @@
     "Goals › Step": { "command": "goal step" },
     "Goals › Evidence": { "command": "goal evidence" },
     "Goals › Verify": { "command": "goal verify" },
+    "Model settings › Review skills and templates": { "command": "skills doctor" },
     "Bot settings › Model profile guidance": { "command": "profile show" },
     "Bot settings › Next conversation preview": { "command": "profile effective" },
     "CLI › Read-only batch lookups with argument validation": {
       "command": "batch"
+    },
+    "Kibitzer › lesson add": {
+      "command": "kibitzer lesson add"
+    },
+    "Kibitzer › lesson list": {
+      "command": "kibitzer lesson list"
+    },
+    "Kibitzer › lesson show": {
+      "command": "kibitzer lesson show"
+    },
+    "Kibitzer › lesson remove": {
+      "command": "kibitzer lesson remove"
+    },
+    "Kibitzer › status": {
+      "command": "kibitzer status"
+    },
+    "Kibitzer › enable": {
+      "command": "kibitzer enable"
+    },
+    "Kibitzer › disable": {
+      "command": "kibitzer disable"
+    },
+    "Kibitzer › exclude": {
+      "command": "kibitzer exclude"
+    },
+    "Kibitzer › include": {
+      "command": "kibitzer include"
     },
     "Socket › Device (simulator, emulator) screen and input": {
       "todo": "P5"
@@ -1158,6 +1248,8 @@
     "App menu › Check for updates": {
       "user": "Replacing and restarting the running app"
     },
+    "General settings › Start agent menu": { "screen": "Controls visibility and order in the new tab menu only" },
+    "Settings › File icons": { "screen": "Changes the appearance of file tree icons" },
     "App menu › Settings": {
       "screen": "Opens the settings screen"
     },

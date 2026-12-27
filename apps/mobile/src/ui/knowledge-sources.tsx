@@ -1,3 +1,4 @@
+import { useEdge } from './columns'
 import {
   knowledgeSnippet,
   knowledgeWordIn,
@@ -15,7 +16,7 @@ import { placeText, statusText } from '../state/knowledge'
 import { Check, Field } from './field'
 import { AiOffNote, openSource, Problem } from './knowledge-parts'
 import { useMarkColor } from './markdown'
-import { Button, Card, EDGE, Row } from './parts'
+import { Button, Card, Row } from './parts'
 import { Text, useColors } from './theme'
 import { SIZES } from './tokens'
 import { useAct, useFileAdder, useKnowledgeApi } from './use-knowledge'
@@ -41,6 +42,7 @@ export function SourcesTab({
   problem: string | undefined
 }) {
   const insets = useSafeAreaInsets()
+  const edge = useEdge()
   const [result, setResult] = useState<Result>()
   const rows: (KnowledgeSource | KnowledgeHit)[] = result ? result.hits : (sources ?? [])
   return (
@@ -51,11 +53,11 @@ export function SourcesTab({
       keyboardDismissMode="on-drag"
       contentContainerStyle={{
         gap: SIZES['space.2'],
-        paddingLeft: EDGE + insets.left,
-        paddingRight: EDGE + insets.right,
+        paddingLeft: edge + insets.left,
+        paddingRight: edge + insets.right,
         paddingBottom: insets.bottom + SIZES['space.8'],
         width: '100%',
-        maxWidth: 760,
+        maxWidth: SIZES['size.column'],
         alignSelf: 'center',
       }}
       ListHeaderComponent={

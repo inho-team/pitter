@@ -1,3 +1,4 @@
+import { missingGitTarget, missingWorktree } from '../shared/http.js'
 import { createHash } from 'node:crypto'
 import type { PendingAsk, ApprovalRequest } from '@pitter/protocol'
 import type { WsOptions } from './ws-options.js'
@@ -12,7 +13,10 @@ export function approvalService(
 ) {
   return new Approvals(notify, async ({ hostId, worktreeId }) => {
     const conn = hosts.connection(hostId)
-    const status = await deps.git.status(conn, worktreeId)
+    const status = await deps.git.status(conn, worktreeId).catch((e: unknown) => {
+      if (missingGitTarget(e)) throw new Error(missingWorktree.message)
+      throw e
+    })
     if (status.incomplete) throw new Error('Incomplete workspace snapshot')
     const hash = createHash('sha256').update(JSON.stringify(status))
     for (const change of status.changes) {
@@ -27,7 +31,7 @@ export function approvalService(
 export function watchAssistant(
   { deps, hosts, agents, watcher, teams, log }: Services,
   approvals: Approvals,
-  question: (s: import('@pitter/protocol').AgentSummary) => void,
+  question: (s: import('@pitter/protocol').AgentSummary, item: PendingAsk['item']) => void,
 ) {
   const active = new Map<string, AbortController>()
   const assistant = teams.assistant
@@ -79,7 +83,7 @@ export function watchAssistant(
       if (!include(ask)) continue
       if (!ask.item.approval) {
         const s = watcher.find(ask.hostId, ask.sessionId)
-        if (s) question(s)
+        if (s) question(s, ask.item)
         continue
       }
       const key = JSON.stringify(ask)

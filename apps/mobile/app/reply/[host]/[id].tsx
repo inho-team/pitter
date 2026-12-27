@@ -12,12 +12,16 @@ import { Button, Screen } from '../../../src/ui/parts'
 import { Text } from '../../../src/ui/theme'
 
 export default function Reply() {
-  const { host, id } = useLocalSearchParams<{ host: string; id: string }>()
+  const { host, id, askId } = useLocalSearchParams<{ host: string; id: string; askId?: string }>()
   const ref = { hostId: host, sessionId: id }
   const { session, lists, phase } = useConnection()
   const talk = useTalk(ref)
   const who = whoIs(lists, ref)
-  const item = talk.phase === 'live' && phase.kind === 'connected' ? talk.items.find(isPendingAsk) : undefined
+  const original = talk.items.some((i) => i.handoff?.from.sessionId === id)
+  const item =
+    talk.phase === 'live' && phase.kind === 'connected' && !original
+      ? talk.items.find((i) => isPendingAsk(i) && (!askId || i.id === askId))
+      : undefined
   const key = JSON.stringify([host, id, item?.id, item?.revision])
   const current = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {

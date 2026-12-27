@@ -1,9 +1,10 @@
-import { editPrompt, type Prompt } from './image-references.js'
+import type { DraftMemory, DraftSnapshot } from './draft-memory.js'
+import { editPrompt } from './image-references.js'
 import type { Gallery } from './image-gallery.js'
 import type { ReplyTarget } from './reply.js'
 import type { AgentItem, PromptSuggestion } from '@pitter/protocol'
 import type { CommandSource } from './CommandPicker.js'
-import { useCallback, useState, type ReactNode, type Ref } from 'react'
+import { useCallback, useLayoutEffect, useState, type ReactNode, type Ref } from 'react'
 import type { VoiceSource } from '../voice/use-dictation.js'
 
 /** Receives messages to announce from outside the input, and text that was being written elsewhere. */
@@ -16,6 +17,10 @@ export type ComposerHandle = {
 }
 
 export type ComposerProps = CommandSource & {
+  compareStore?: import('../api/store.js').PitterStore | undefined
+  memory?: DraftMemory
+  handoff?: ReactNode
+  starterStore?: import('../api/store.js').PitterStore | undefined
   details?: string | undefined
   terminalDraft?: ReturnType<typeof useComposerDraft> & { undoCarry?(): boolean }
   onReveal?(id: string): void
@@ -48,18 +53,22 @@ export type ComposerProps = CommandSource & {
   compact?: boolean
   /** true or undefined when sent. On false, the text and files stay as they are. */
   onSend(text: string, files: File[], queue: boolean): void | boolean | Promise<boolean>
+  stopping?: boolean
   onStop(): void
   onSendHead?(): void
 }
 
 /** Keeps the text and attachments while the pane is alive, even after returning to the terminal. */
-export function useComposerDraft() {
-  const [reply, setReply] = useState<ReplyTarget>()
-  const [prompt, setPrompt] = useState<Prompt & { recalled?: string | undefined }>({ text: '', marks: [] })
+export function useComposerDraft(memory?: DraftMemory) {
+  const [reply, setReply] = useState<ReplyTarget | undefined>(memory?.current?.reply)
+  const [prompt, setPrompt] = useState<DraftSnapshot['prompt']>(memory?.current?.prompt ?? { text: '', marks: [] })
   const setText = useCallback((value: string | ((old: string) => string), caret?: number) => {
     setPrompt((old) => editPrompt(old, typeof value === 'string' ? value : value(old.text), caret))
   }, [])
-  const [files, setFiles] = useState<File[]>([])
+  const [files, setFiles] = useState<File[]>(memory?.current?.files ?? [])
+  useLayoutEffect(() => {
+    memory?.save({ reply, prompt, files })
+  }, [memory, reply, prompt, files])
   return { reply, setReply, text: prompt.text, setText, prompt, setPrompt, files, setFiles }
 }
 

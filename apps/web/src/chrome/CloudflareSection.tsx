@@ -2,7 +2,7 @@ import type { CloudflarePatch, CloudflareStatus } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import { isLocked } from '../admin/unlock.js'
 import type { PitterClient } from '../api/client.js'
-import { useI18n } from '../i18n/index.js'
+import { useI18n, type Translate } from '../i18n/index.js'
 
 type Props = {
   remote: PitterClient['remote']
@@ -13,6 +13,21 @@ type Props = {
   errorText(e: unknown): string | undefined
   /** Interval for rereading the state while connecting or in error (ms). */
   pollMs?: number
+}
+
+function tunnelState(status: Props['status'], t: Translate) {
+  const state = status?.enabled ? status.state : 'off'
+  const stateText =
+    state === 'ok'
+      ? t('remote.cf.ok')
+      : state === 'starting'
+        ? t('remote.cf.starting')
+        : state === 'missing'
+          ? t('remote.cf.missing')
+          : state === 'error'
+            ? t('remote.cf.error', { error: status?.error ?? '' })
+            : undefined
+  return { state, stateText }
 }
 
 const FIELDS = ['hostname', 'team', 'aud'] as const
@@ -89,17 +104,8 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
     background: 'var(--bg)',
     color: 'var(--text)',
   } as const
-  const state = status?.enabled ? status.state : 'off'
-  const stateText =
-    state === 'ok'
-      ? t('remote.cf.ok')
-      : state === 'starting'
-        ? t('remote.cf.starting')
-        : state === 'missing'
-          ? t('remote.cf.missing')
-          : state === 'error'
-            ? t('remote.cf.error', { error: status?.error ?? '' })
-            : undefined
+  const { state, stateText } = tunnelState(status, t)
+  const disabled = !status || busy
   const names = { hostname: t('remote.cf.hostname'), team: t('remote.cf.team'), aud: t('remote.cf.aud') }
 
   return (
@@ -109,7 +115,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
         <input
           type="checkbox"
           checked={status?.enabled ?? false}
-          disabled={!status || busy}
+          disabled={disabled}
           onChange={(e) => toggle(e.target.checked)}
         />
         <span style={{ fontWeight: 500 }}>{t('remote.cf.enable')}</span>
@@ -147,7 +153,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
             style={input}
             className={k === 'aud' ? 'mono' : undefined}
             value={draft[k] ?? status?.[k] ?? ''}
-            disabled={!status || busy}
+            disabled={disabled}
             spellCheck={false}
             onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))}
           />
@@ -161,7 +167,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
           autoComplete="off"
           value={draft.token ?? ''}
           placeholder={status?.tokenSet ? t('remote.cf.tokenSaved') : t('remote.cf.tokenPlaceholder')}
-          disabled={!status || busy}
+          disabled={disabled}
           onChange={(e) => setDraft((d) => ({ ...d, token: e.target.value }))}
         />
       </label>
@@ -171,7 +177,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
         </span>
         <button
           onClick={save}
-          disabled={!status || busy}
+          disabled={disabled}
           style={{
             height: 30,
             padding: '0 12px',

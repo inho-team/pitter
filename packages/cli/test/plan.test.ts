@@ -140,6 +140,29 @@ function fixture() {
   }
 }
 
+test('joining a team during approval prevents a previously started plan from merging', async () => {
+  const f = fixture()
+  await f.approve()
+  expect(await f.cmd('run', '--ship'), f.err()).toBe(3)
+  const file = join(f.dir, 'cli.json')
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), agentTeam: true }))
+  f.io.env.ORCA_AGENT_SESSION_ID = 'lead'
+  let active = false
+  const fetch = f.io.fetch
+  f.io.fetch = async (input, init) =>
+    String(input).endsWith('/agent-team')
+      ? Response.json({ result: { id: active ? randomUUID() : null } })
+      : fetch(input, init)
+  f.io.confirm = async () => {
+    active = true
+    return true
+  }
+  expect(await f.cmd('run', '--ship', '--approve-merge', f.head()), f.err()).toBe(1)
+  expect(f.err()).toMatch(/team run/i)
+  expect(f.actions()).not.toContain('pr merge')
+  expect(f.calls.some((x) => x.path === '/git/sweep')).toBe(false)
+}, 20000)
+
 test('blocks execution without review or when approval is refused', async () => {
   const f = fixture()
   expect(await f.cmd('run')).toBe(3)

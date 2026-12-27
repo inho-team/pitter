@@ -1,3 +1,7 @@
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { observeAccessibility } from '../src/ui/accessibility'
+import { MaintenanceCards } from '../src/ui/maintenance'
+import { ReportHosts } from '../src/ui/bug-report'
 import { NativeRecovery } from '../src/ui/error-boundary'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
@@ -5,6 +9,7 @@ import { Text, Image, useColorScheme, useWindowDimensions, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ConnectionProvider, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
+import { useHinge, splitAtHinge } from '../src/state/fold'
 import { columnsOf, TABS, type Tab } from '../src/state/layout'
 import { AppLockGate, appLock } from '../src/ui/app-lock'
 import { ColumnsProvider, SidePane, StripProvider, usePlace, WindowInsetsProvider, WorkPane } from '../src/ui/columns'
@@ -25,6 +30,7 @@ export default function Layout() {
   const colors = useColors()
   const light = useColorScheme() === 'light'
   useForegroundUpdate()
+  useEffect(observeAccessibility, [])
   const theme = useMemo(() => {
     const base = light ? DefaultTheme : DarkTheme
     return {
@@ -40,15 +46,17 @@ export default function Layout() {
     }
   }, [light, colors])
   return (
-    <ThemeProvider value={theme}>
-      <NativeRecovery root>
-        <ConnectionProvider>
-          <AppLockGate>
-            <Pages />
-          </AppLockGate>
-        </ConnectionProvider>
-      </NativeRecovery>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={theme}>
+        <NativeRecovery root>
+          <ConnectionProvider>
+            <AppLockGate>
+              <Pages />
+            </AppLockGate>
+          </ConnectionProvider>
+        </NativeRecovery>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   )
 }
 
@@ -85,13 +93,20 @@ function LiveNotice() {
   )
 }
 
+function sessionColumns(paired: boolean, width: number, height: number, hinge: ReturnType<typeof useHinge>) {
+  if (!paired || (hinge?.halfOpened && !hinge.vertical)) return 'one'
+  return columnsOf(width, height)
+}
+
 function Pages() {
-  const { session, phase } = useConnection()
+  const { session, lists, phase } = useConnection()
   const prompt = useUpdatePrompt(phase)
-  const [height, setHeight] = useState(0)
+  const [bannerHeight, setBannerHeight] = useState(0)
   const colors = useColors()
   const insets = useSafeAreaInsets()
-  const { width } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
+  const hinge = useHinge()
+  const band = splitAtHinge(width, hinge)
   if (session.kind === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center' }}>
@@ -105,45 +120,67 @@ function Pages() {
     )
   }
   const paired = session.kind === 'paired'
-  const columns = paired ? columnsOf(width) : 'one'
+  const columns = sessionColumns(paired, width, height, hinge)
   const wide = columns !== 'one'
   const banner = paired && prompt.visible
   return (
-    <WindowInsetsProvider key={session.kind === 'paired' ? session.credentials.origin : 'unpaired'} value={insets}>
-      {paired && <PushListener locked={appLock.locked} />}
-      <ColumnsProvider value={columns}>
-        {paired && prompt.required && <UpdateRequired update={prompt.update} />}
-        <StripProvider value={banner ? height : 0}>
-          <View
-            style={wide || banner ? { flex: 1, paddingTop: insets.top, backgroundColor: colors.headBar } : { flex: 1 }}
-          >
-            {banner && <UpdateBanner update={prompt.update} later={prompt.later} onHeight={setHeight} />}
-            <View style={{ flex: 1, flexDirection: 'row' }}>
-              {wide && <Rail />}
-              {columns === 'split' && <ListPane />}
-              {/* 접고 펼 때 열어 둔 화면이 사라지지 않게 늘 같은 자리에 둔다. */}
-              <View style={{ flex: 1 }}>
-                <Screens paired={paired} wide={wide} />
+    <ReportHosts.Provider value={lists.hosts}>
+      <WindowInsetsProvider key={session.kind === 'paired' ? session.credentials.origin : 'unpaired'} value={insets}>
+        {paired && <PushListener locked={appLock.locked} />}
+        <ColumnsProvider value={columns}>
+          {paired && prompt.required && <UpdateRequired update={prompt.update} />}
+          <StripProvider value={banner ? bannerHeight : 0}>
+            <View
+              style={
+                wide || banner ? { flex: 1, paddingTop: insets.top, backgroundColor: colors.headBar } : { flex: 1 }
+              }
+            >
+              {banner && <UpdateBanner update={prompt.update} later={prompt.later} onHeight={setBannerHeight} />}
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  ...(band && !wide && { width: band.right, alignSelf: 'flex-end' }),
+                }}
+              >
+                {wide && (
+                  <View style={{ flexDirection: 'row', ...(band && { width: band.left, marginRight: band.gap }) }}>
+                    <Rail />
+                    {columns === 'split' && <ListPane divided={!!band} />}
+                  </View>
+                )}
+
+                {/* 접고 펼 때 열어 둔 화면이 사라지지 않게 늘 같은 자리에 둔다. */}
+                <View style={{ flex: 1 }}>
+                  <Screens paired={paired} wide={wide} />
+                </View>
               </View>
             </View>
-          </View>
-        </StripProvider>
-      </ColumnsProvider>
-      {paired && <LiveNotice />}
-    </WindowInsetsProvider>
+          </StripProvider>
+        </ColumnsProvider>
+        {paired && <MaintenanceCards />}
+        {paired && <LiveNotice />}
+      </WindowInsetsProvider>
+    </ReportHosts.Provider>
   )
 }
 
 const LISTS: Record<Tab, () => React.JSX.Element> = { index: Home, dms: Dms, activity: Activity, more: More }
 
 /** 세 칸 배치의 목록. 한 번 연 탭은 남겨 두어 보던 자리와 찾던 말을 지킨다. */
-function ListPane() {
+function ListPane({ divided }: { divided: boolean }) {
   const colors = useColors()
   const { tab } = usePlace()
   const [seen, setSeen] = useState<Tab[]>([tab])
   if (!seen.includes(tab)) setSeen([...seen, tab])
   return (
-    <View style={{ width: SIZES['size.list'], borderRightWidth: 1, borderRightColor: colors.lineSubtle }}>
+    <View
+      style={{
+        ...(divided ? { flex: 1 } : { width: SIZES['size.list'] }),
+        borderRightWidth: 1,
+        borderRightColor: colors.lineSubtle,
+      }}
+    >
       <SidePane>
         {TABS.filter((x) => seen.includes(x)).map((x) => {
           const List = LISTS[x]
@@ -187,6 +224,7 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
         <Stack.Screen name="team/[id]" />
         <Stack.Screen name="spaces" />
         <Stack.Screen name="computers" />
+        <Stack.Screen name="floor" />
         <Stack.Screen name="tickets" />
         <Stack.Screen name="workflows" />
         <Stack.Screen name="schedule" />

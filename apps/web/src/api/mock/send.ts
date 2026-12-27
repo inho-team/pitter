@@ -39,15 +39,17 @@ function skills(ctx: MockContext, m: ClientMessage) {
   if (m.type === 'agent.toolOutput')
     ctx.emit({ ...m, type: 'agent.toolResult', output: { text: 'Ready' + 'a'.repeat(5992) + 'END' } })
   if (m.type === 'agent.older' && ctx.chat?.paged) {
-    const start = Math.max(0, m.cursor.sequence - ctx.chat.paged)
+    const start = Math.max(m.fromSequence ?? 1, m.cursor.sequence - (m.limit ?? ctx.chat.paged))
     ctx.emit({
       v: 1,
       type: 'agent.olderPage',
       hostId: m.hostId,
       sessionId: m.sessionId,
       reqId: m.reqId,
-      items: ctx.chat.items.slice(start, m.cursor.sequence).map((i) => ({ ...i, historical: true as const })),
-      ...(start ? { older: { epoch: 'mock', sequence: start } } : {}),
+      items: ctx.chat.items
+        .slice(start - 1, m.cursor.sequence - 1)
+        .map((i, index) => ({ ...i, sequence: start + index, historical: true as const })),
+      ...(start > 1 ? { older: { epoch: 'mock', sequence: start } } : {}),
     })
   }
 }
@@ -95,9 +97,9 @@ function attach(ctx: MockContext, m: ClientMessage) {
       sessionId: m.sessionId,
       ...(ctx.chat?.paged
         ? {
-            items: ctx.chat.items.slice(-ctx.chat.paged),
+            items: ctx.chat.items.map((i, sequence) => ({ ...i, sequence: sequence + 1 })).slice(-ctx.chat.paged),
             working: false,
-            older: { epoch: 'mock', sequence: ctx.chat.items.length - ctx.chat.paged },
+            older: { epoch: 'mock', sequence: ctx.chat.items.length - ctx.chat.paged + 1 },
           }
         : (ctx.chat ?? { items: conversation, working: true })),
       ...(ctx.queue ? { queue: ctx.queue } : {}),
@@ -295,8 +297,6 @@ function watch(ctx: MockContext, m: ClientMessage) {
   }
 }
 function input(ctx: MockContext, m: ClientMessage) {
-  if (m.type === 'terminal.input' && ctx.chat?.echoInput)
-    ctx.emit({ v: 1, type: 'terminal.data', hostId: m.hostId, terminalId: m.terminalId, data: m.data })
   if (m.type === 'terminal.attach' && ctx.chat?.terminalAttention && !ctx.waitingPane) {
     ctx.waitingPane = m.terminalId
     ctx.emit({
@@ -321,27 +321,44 @@ function input(ctx: MockContext, m: ClientMessage) {
   if (m.type === 'terminal.restore')
     ctx.emit({ v: 1, type: 'terminal.fit', hostId: m.hostId, terminalId: m.terminalId, mode: 'desktop' })
 }
-function terminal(ctx: MockContext, m: ClientMessage) {
-  if (m.type === 'terminal.attach')
+function terminalScreen(ctx: MockContext, terminalId: string) {
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).has('imageSample')
+    ? 'a => b\r\n\x1bPq#1;2;100;0;0#1!32~\x1b\\\r\nuser@host st % '
+    : typeof location !== 'undefined' && new URLSearchParams(location.search).has('linkSample')
+      ? 'https://example.com/report'
+      : (ctx.launched.get(terminalId) ?? 'user@host st % ' + (ctx.chat?.terminalOutput ?? ''))
+}
+function terminal(ctx: MockContext, m: ClientMessage, offsets: Map<string, number>) {
+  if (!('terminalId' in m && 'hostId' in m)) return
+  const key = m.hostId + '\0' + m.terminalId
+  if (m.type === 'terminal.detach' || m.type === 'terminal.close') offsets.delete(key)
+  if (m.type === 'terminal.input' && ctx.chat?.echoInput) {
+    const offset = offsets.get(key)
+    if (offset !== undefined) offsets.set(key, offset + new TextEncoder().encode(m.data).length)
+    ctx.emit({ v: 1, type: 'terminal.data', hostId: m.hostId, terminalId: m.terminalId, data: m.data })
+  }
+  if (m.type === 'terminal.resize') {
+    const offset = offsets.get(key)
+    if (offset !== undefined) ctx.emit({ ...m, type: 'terminal.size', offset })
+  }
+  if (m.type === 'terminal.attach') {
+    offsets.set(key, 0)
     ctx.emit({
       v: 1,
       type: 'terminal.snapshot',
       hostId: m.hostId,
       terminalId: m.terminalId,
       ...(ctx.chat?.cwd ? { cwd: ctx.chat.cwd } : {}),
-      serialized:
-        typeof location !== 'undefined' && new URLSearchParams(location.search).has('imageSample')
-          ? 'a => b\r\n\x1bPq#1;2;100;0;0#1!32~\x1b\\\r\nuser@host st % '
-          : typeof location !== 'undefined' && new URLSearchParams(location.search).has('linkSample')
-            ? 'https://example.com/report'
-            : (ctx.launched.get(m.terminalId) ?? 'user@host st % ' + (ctx.chat?.terminalOutput ?? '')),
+      serialized: terminalScreen(ctx, m.terminalId),
       cols: m.cols,
       rows: m.rows,
       ...(isOrcaTerminal(m.terminalId) ? {} : { answered: true as const }),
       ...(isDaemonTerminal(m.terminalId) ? { gap: true as const } : {}),
     })
+  }
 }
 export function sender(ctx: MockContext) {
+  const offsets = new Map<string, number>()
   return (m: ClientMessage) => {
     skills(ctx, m)
     attach(ctx, m)
@@ -352,6 +369,6 @@ export function sender(ctx: MockContext) {
     watch(ctx, m)
     if (m.type === 'terminal.chat') return terminalChat(ctx, m)
     input(ctx, m)
-    terminal(ctx, m)
+    terminal(ctx, m, offsets)
   }
 }

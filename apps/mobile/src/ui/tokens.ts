@@ -1,95 +1,81 @@
-import { SKIN_COLORS, SKINS, type Skin, type SkinColors } from '@pitter/protocol'
+import { mixColor, readableColor, skinPalette, SKIN_COLORS, SKINS, type Skin } from '@pitter/protocol'
 
-/** DESIGN.md의 값. test/tokens.test.ts가 문서와 같은지 확인한다. 스킨마다 다른 색은 데스크톱과 함께 쓰는 @pitter/protocol의 표에 있다. */
-const FIXED = {
-  dark: {
-    need: '#ff9a90',
-    needBg: '#2c1614',
-    work: '#8fb4ff',
-    done: '#7fd1a0',
-    dangerFill: '#c9382c',
-    dangerOn: '#ffffff',
-    codeKeyword: '#c9a2f2',
-    codeString: '#7fd1a0',
-    codeNumber: '#e8c468',
-    codeCall: '#8fb4ff',
-    codeComment: '#8d939d',
-    diffAdd: '#10271a',
-    diffDel: '#331715',
-    needSoft: '#2a2029',
-    needLine: '#5b3a38',
-    badgeFill: '#c9382c',
-    badgeOn: '#ffffff',
-    badgeWork: '#2d5bc9',
-    badgeDone: '#1e7446',
-  },
-  light: {
-    need: '#b3261e',
-    needBg: '#fdeae8',
-    work: '#2d5bc9',
-    done: '#1e7446',
-    dangerFill: '#b3261e',
-    dangerOn: '#ffffff',
-    codeKeyword: '#7442b8',
-    codeString: '#1a6b40',
-    codeNumber: '#7a5200',
-    codeCall: '#2d5bc9',
-    codeComment: '#5c626b',
-    diffAdd: '#e3f5ea',
-    diffDel: '#fdeae8',
-    needSoft: '#fff3ee',
-    needLine: '#f6cdbf',
-    badgeFill: '#b3261e',
-    badgeOn: '#ffffff',
-    badgeWork: '#2d5bc9',
-    badgeDone: '#1e7446',
-  },
-}
-type Head = { headBar: string; headField: string; headOn: string; headMuted: string }
-const head = (headBar: string, headField: string, headOn: string, headMuted: string): Head => ({
-  headBar,
-  headField,
-  headOn,
-  headMuted,
-})
-/**
- * Head of tab screens and the rail on wide screens. Phone only. The light theme uses the skin's top bar color (gray for the white skin, to separate it from the body).
- * The dark theme lowers it to a dark color to avoid glare.
- */
-const HEAD: Record<Skin, Record<Theme, Head>> = {
-  pitter: {
-    dark: head('#1f2a40', '#333d51', '#fff8ef', '#b9c1cf'),
-    light: head('#f07454', '#f59e87', '#111827', '#3a2220'),
-  },
-  navy: {
-    dark: head('#1b2840', '#303b51', '#ffffff', '#b9c1cf'),
-    light: head('#111827', '#303643', '#ffffff', '#c0cbdf'),
-  },
-  purple: {
-    dark: head('#321c40', '#443051', '#ffffff', '#d6c3e0'),
-    light: head('#39164b', '#533462', '#ffffff', '#e4c8ee'),
-  },
-  white: {
-    dark: head('#2a2f3a', '#3d424c', '#ffffff', '#c2c5cc'),
-    light: head('#eef0f3', '#ffffff', '#111827', '#515968'),
-  },
-  black: {
-    dark: head('#000000', '#212121', '#ffffff', '#c2c2c2'),
-    light: head('#000000', '#212121', '#ffffff', '#c2c2c2'),
-  },
-  blue: {
-    dark: head('#17305e', '#2c436c', '#ffffff', '#bccbe8'),
-    light: head('#1047ac', '#2f5fb7', '#ffffff', '#e0edff'),
-  },
+// Mobile headers and the wide-screen rail share the same night colors to reduce glare.
+const night = {
+  pitter: ['#1f2a40', '#b9c1cf'],
+  navy: ['#1b2840', '#b9c1cf'],
+  purple: ['#321c40', '#d6c3e0'],
+  white: ['#2a2f3a', '#c2c5cc'],
+  black: ['#000000', '#c2c2c2'],
+  blue: ['#17305e', '#bccbe8'],
+} as const
+
+function headerColors(skin: Skin, theme: Theme) {
+  const dark = theme === 'dark'
+  const c = SKIN_COLORS[skin][theme]
+  const [bar, dim] = night[skin]
+  const headBar = dark ? bar : skin === 'white' ? c.control : c.brandBar
+  const alpha = dark && skin !== 'black' ? 0.09 : skin === 'pitter' ? 0.3 : 0.13
+  const headField = !dark && skin === 'white' ? c.canvas : mixColor(headBar, '#ffffff', alpha)
+  const grounds = [headBar, headField]
+  const on = dark ? (skin === 'pitter' ? c.strong : '#ffffff') : c.brandOn
+  const muted = dark ? dim : skin === 'pitter' ? '#3a2220' : c.brandMuted
+  return { headBar, headField, headOn: readableColor(on, grounds), headMuted: readableColor(muted, grounds) }
 }
 
-export type Palette = Record<keyof (typeof FIXED)['dark'] | keyof SkinColors | keyof Head | 'idle', string>
 export type Theme = 'dark' | 'light'
 
-const palette = (skin: Skin, theme: Theme): Palette => {
+function palette(skin: Skin, theme: Theme) {
+  const dark = theme === 'dark'
   const colors = SKIN_COLORS[skin][theme]
-  return { ...FIXED[theme], ...HEAD[skin][theme], ...colors, idle: colors.muted }
+  const p = skinPalette(skin, theme)
+  const needBg = dark ? '#2c1614' : mixColor(colors.canvas, p.warning, 0.14)
+  const needSoft = dark ? '#2a2029' : '#fff3ee'
+  const grounds = [colors.deep, colors.canvas, colors.raised, colors.card, colors.control, needBg, needSoft]
+  const diffAdd = dark ? '#10271a' : '#e3f5ea'
+  const diffDel = dark ? '#331715' : needBg
+  const code = (color: string) => readableColor(color, [colors.canvas, diffAdd, diffDel])
+  const badgeWork = p.ansi.blue[0]
+  const badgeDone = p.ansi.green[0]
+  const badgeOn = readableColor(p.ansi.white[1], [p.danger, badgeWork, badgeDone])
+  return {
+    deep: colors.deep,
+    canvas: colors.canvas,
+    raised: colors.raised,
+    card: colors.card,
+    control: colors.control,
+    lineSubtle: colors.lineSubtle,
+    lineControl: colors.lineControl,
+    accentFill: colors.accentFill,
+    accentOn: colors.accentOn,
+    strong: readableColor(colors.strong, grounds),
+    body: readableColor(colors.body, [...grounds, diffAdd, diffDel]),
+    muted: readableColor(colors.muted, [...grounds, diffAdd, diffDel]),
+    accentText: readableColor(colors.accentText, grounds),
+    ...headerColors(skin, theme),
+    need: readableColor(dark ? '#ff9a90' : p.red, grounds),
+    needBg,
+    needSoft,
+    needLine: dark ? '#5b3a38' : '#f6cdbf',
+    work: readableColor(p.blue, grounds),
+    done: readableColor(p.green, grounds),
+    idle: readableColor(colors.muted, grounds),
+    dangerFill: p.danger,
+    dangerOn: badgeOn,
+    badgeFill: p.danger,
+    badgeOn,
+    badgeWork,
+    badgeDone,
+    codeKeyword: code(p.purple),
+    codeString: code(dark ? p.green : '#1a6b40'),
+    codeNumber: code(dark ? p.yellow : '#7a5200'),
+    codeCall: code(p.blue),
+    codeComment: code(dark ? '#8d939d' : '#5c626b'),
+    diffAdd,
+    diffDel,
+  }
 }
+export type Palette = Record<keyof ReturnType<typeof palette>, string>
 /** 스킨과 테마마다 하나. 같은 조합은 늘 같은 객체라 화면이 헛되이 다시 그려지지 않는다. */
 export const SKIN_PALETTES = Object.fromEntries(
   SKINS.map((skin) => [skin, { dark: palette(skin, 'dark'), light: palette(skin, 'light') }]),
@@ -110,12 +96,6 @@ export const COLOR_NAMES: Record<keyof Palette, string> = {
   accentFill: 'accent.fill',
   accentOn: 'accent.on',
   accentText: 'accent.text',
-  brandBar: 'brand.bar',
-  brandSide: 'brand.side',
-  brandSelected: 'brand.selected',
-  brandOn: 'brand.on',
-  brandInk: 'brand.ink',
-  brandMuted: 'brand.muted',
   headBar: 'head.bar',
   headField: 'head.field',
   headOn: 'head.on',
@@ -145,6 +125,11 @@ export const COLOR_NAMES: Record<keyof Palette, string> = {
 export const SIZES = {
   'radius.control': 8,
   'radius.card': 12,
+  'radius.floating': 24,
+  'size.column': 720,
+  'size.sheet': 480,
+  'radius.sheet': 16,
+  'radius.pill': 999,
   'radius.tile': 14,
   'radius.panel': 18,
   'size.avatar': 40,
@@ -170,7 +155,8 @@ export const TYPE = {
   'row-title': { fontSize: 16, fontWeight: '600', lineHeight: 22 },
   body: { fontSize: 16, fontWeight: '400', lineHeight: 24 },
   support: { fontSize: 14, fontWeight: '400', lineHeight: 20 },
-  caption: { fontSize: 12, fontWeight: '500', lineHeight: 16 },
+  code: { fontSize: 13, lineHeight: 20, fontWeight: '400' },
+  caption: { fontVariant: ['tabular-nums'] as ['tabular-nums'], fontSize: 12, fontWeight: '500', lineHeight: 16 },
   location: { fontSize: 12, fontWeight: '400', lineHeight: 16 },
   'head-title': { fontSize: 22, fontWeight: '800', lineHeight: 28 },
   group: { fontSize: 15, fontWeight: '700', lineHeight: 20 },
@@ -178,6 +164,51 @@ export const TYPE = {
   'list-strong': { fontSize: 17, fontWeight: '700', lineHeight: 24 },
   name: { fontSize: 16, fontWeight: '700', lineHeight: 22 },
   preview: { fontSize: 15, fontWeight: '400', lineHeight: 21 },
-  meta: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
-  badge: { fontSize: 13, fontWeight: '700', lineHeight: 18 },
+  meta: { fontVariant: ['tabular-nums'] as ['tabular-nums'], fontSize: 13, fontWeight: '400', lineHeight: 18 },
+  badge: { fontVariant: ['tabular-nums'] as ['tabular-nums'], fontSize: 13, fontWeight: '700', lineHeight: 18 },
+} as const
+
+export const PRESS = {
+  button: { opacity: 0.7 },
+  surface: { scale: 0.97, inMs: 100, outMs: 160 },
+  row: { releaseMs: 150 },
+} as const
+export const BADGE = { size: 20, ring: 2, from: 0.9, enterMs: 150 } as const
+export const ELEVATION = {
+  floating: '0 2px 6px rgba(0,0,0,0.15)',
+  sheet: '0 -8px 32px rgba(0,0,0,0.40)',
+  popover: '0 8px 24px rgba(0,0,0,0.32)',
+} as const
+export const OVERLAY = 'rgba(0,0,0,0.5)'
+export const MOTION = {
+  swap: 150,
+  enter: 160,
+  press: 120,
+  change: 200,
+  sheet: 280,
+  reduced: 100,
+  easing: [0.2, 0, 0, 1],
+} as const
+export const HAPTICS = {
+  error: 'notification-error',
+  grab: 'impact-light',
+  select: 'selection',
+  success: 'notification-success',
+  warning: 'notification-warning',
+} as const
+export const concentricRadius = (parent: number, inset: number) => Math.max(parent - inset, 0)
+export const BUBBLE = { maxWidth: '85%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20 } as const
+
+export const TALK_GRID = { glyph: 16, indent: 24, chevron: 14, turnLine: 32, turnTarget: 44 } as const
+const inset = 5
+const diameter = SIZES['size.touch'] - 2 * inset
+export const ROUND_CONTROL = {
+  inset,
+  shape: {
+    width: diameter,
+    height: diameter,
+    borderRadius: concentricRadius(SIZES['radius.floating'], inset),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 } as const

@@ -8,6 +8,7 @@ export type ToPage =
   | { type: 'look'; look: Look }
   /** Clears the screen and draws from scratch. With answered, the server side replies to terminal queries. */
   | { type: 'snapshot'; data: string; cols: number; rows: number; answered: boolean }
+  | { type: 'grid'; cols: number; rows: number }
   | { type: 'write'; data: string }
   | { type: 'latch'; latch: Latch }
   | { type: 'key'; key: SpecialKey }

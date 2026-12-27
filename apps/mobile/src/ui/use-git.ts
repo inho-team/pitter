@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { git, RequestFailed, type Git } from '../connection/api'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
+import { haptics } from './haptics'
 
 /** The route to this worktree's git. Absent if the registration was removed. */
 export function useGit(hostId: string, worktreeId: string): Git | undefined {
@@ -74,11 +75,14 @@ export function useChanges(source: Git | undefined): Changes {
     },
     run: async (action) => {
       if (!source) return undefined
+      const notify = action.op === 'commit' || action.op === 'push'
       setBusy(action.op)
       setProblem('')
       try {
         const result = await source.act(action)
-        return { result, status: await read() }
+        const status = await read()
+        if (notify) haptics.success()
+        return { result, status }
       } catch (e) {
         // A request that got no reply may have been handled.
         const lost = e instanceof RequestFailed && e.reason === 'unreachable'
@@ -86,6 +90,7 @@ export function useChanges(source: Git | undefined): Changes {
         // The outcome may be unknown, so show the current state again.
         await read()
         setProblem(why)
+        if (notify) haptics.error()
         return undefined
       } finally {
         setBusy(undefined)

@@ -1,4 +1,4 @@
-import { OrcaRpcError } from '@pitter/orca-client'
+import { OrcaRpcError } from '../orca/client.js'
 import {
   DiffEncoding,
   diffEncodingOptions,
@@ -22,7 +22,7 @@ import type { Context, Hono } from 'hono'
 import { settled } from '../shared/errors.js'
 import { discard, discardable, DiscardChanged } from './discard.js'
 import type { HostsService } from '../hosts/hosts-service.js'
-import { toApiError } from '../shared/http.js'
+import { missingWorktree, toApiError } from '../shared/http.js'
 
 function readDiffEncoding(c: Context) {
   const id = c.req.query('fileEncoding')
@@ -75,6 +75,10 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
           action = body.data.action
         }
         if (!worktree) throw new BadRequest('worktree is required.')
+        if (/\/git\/(status|history|branches)$/.test(c.req.path)) {
+          const { worktrees, truncated } = await hosts.worktrees(c.req.param('id')!)
+          if (!truncated && !worktrees.some((w) => w.id === worktree)) return c.json(missingWorktree, 404)
+        }
         return c.json((await run(g, c, worktree, action)) as object)
       } catch (e) {
         if (e instanceof BadRequest) return c.json({ code: 'bad_request', message: e.message } satisfies ApiError, 400)

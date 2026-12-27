@@ -37,7 +37,7 @@ export const LIST_ORDER: TicketStatus[] = ['progress', 'todo', 'review', 'done']
 export function assigneeDot(m: Member | undefined, agents: Record<string, AgentSummary[]>): string {
   if (!m) return 'var(--muted2)'
   const s = memberStatus(m, agents)
-  return s === 'need' ? '#F2685E' : s === 'work' ? 'var(--hash)' : s === 'done' ? 'var(--blue)' : 'var(--muted2)'
+  return s === 'need' ? 'var(--need)' : s === 'work' ? 'var(--hash)' : s === 'done' ? 'var(--blue)' : 'var(--muted2)'
 }
 
 export const assigneeOf = (t: Ticket, members: Member[]) =>

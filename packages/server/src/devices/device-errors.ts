@@ -1,4 +1,4 @@
-import { AdbError, OrcaRpcError, TunnelOpenError, UnexpectedOrcaResponse } from '@pitter/orca-client'
+import { AdbError, OrcaRpcError, TunnelOpenError, UnexpectedOrcaResponse } from '../orca/client.js'
 
 const BOOT_MESSAGE = 'Start the emulator in orca on that device'
 

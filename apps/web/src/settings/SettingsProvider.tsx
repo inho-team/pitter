@@ -1,6 +1,8 @@
+import { errorMessage } from '../api/api-failure.js'
 // Shared by terminal actions and remote controls before Settings opens.
 import './settings.css'
 import {
+  formatDateTime,
   DEFAULT_SETTINGS,
   mergeSettings,
   type HostSummary,
@@ -36,12 +38,14 @@ type Value = {
   light: boolean
   /** 서버에서 설정을 읽었는가(읽기 전에는 지난번의 색과 기본값). */
   loaded: boolean
+  hasNotificationLevel?: boolean
   /** 바로 반영하고, 저장에 실패하면 되돌린 뒤 알린다. */
   patch(p: SettingsPatch): Promise<void>
   /** 연결된 기기별 사용량. 못 읽은 기기는 Error. */
   usage: Record<string, HostUsage | Error>
   readSpend?: (id: string) => Promise<HostUsage>
   refreshUsage(): void
+  refreshAgentMenu(): void
   usageUpdatedAt?: number
   refreshing: boolean
 }
@@ -55,10 +59,22 @@ const Ctx = createContext<Value>({
   patch: async () => undefined,
   usage: {},
   refreshUsage: () => undefined,
+  refreshAgentMenu: () => undefined,
   refreshing: false,
 })
 
 export const usePitterSettings = () => useContext(Ctx)
+
+export function useStartAgentSettings() {
+  const value = usePitterSettings()
+  const { refreshAgentMenu } = value
+  useEffect(() => {
+    refreshAgentMenu()
+    window.addEventListener('focus', refreshAgentMenu)
+    return () => window.removeEventListener('focus', refreshAgentMenu)
+  }, [refreshAgentMenu])
+  return value
+}
 
 const LIGHT_QUERY = '(prefers-color-scheme: light)'
 function usePrefersLight(): boolean {
@@ -85,11 +101,12 @@ export function SettingsProvider({
   notify(e: unknown, tone?: NoticeTone): void
   children: ReactNode
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [shared, setSettings] = useState<PitterSettings>(firstSettings)
   const rawFonts = useDeviceFonts()
   const fonts = useMemo(() => decodeFonts(rawFonts), [rawFonts])
   const settings = useMemo(() => (fonts ? { ...shared, ...fonts } : shared), [shared, fonts])
+  const [hasNotificationLevel, setHasNotificationLevel] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [usage, setUsage] = useState<Record<string, HostUsage | Error>>({})
   const [usageUpdatedAt, setUpdatedAt] = useState<number>()
@@ -106,6 +123,7 @@ export function SettingsProvider({
       .then((s) => {
         if (!live) return
         setSettings(mergeSettings(DEFAULT_SETTINGS, s))
+        setHasNotificationLevel(s.notify?.level !== undefined)
         setLoaded(true)
       })
       .catch((e: unknown) => live && notifyRef.current(e))
@@ -123,6 +141,26 @@ export function SettingsProvider({
 
   // 겹친 저장: 마지막 요청의 응답만 화면에 건다. 실패하면 서버 값을 다시 읽어 맞춘다(다른 저장은 이미 반영됐을 수 있다).
   const patchSeq = useRef(0)
+  const pending = useRef(0)
+  const menuRead = useRef(0)
+  const refreshAgentMenu = useCallback(() => {
+    if (pending.current) return
+    const read = ++menuRead.current
+    const version = patchSeq.current
+    void client.settings
+      .get()
+      .then(({ startAgentLayout }) => {
+        if (read !== menuRead.current || version !== patchSeq.current || !startAgentLayout) return
+        setSettings((prev) =>
+          JSON.stringify(prev.startAgentLayout) === JSON.stringify(startAgentLayout)
+            ? prev
+            : { ...prev, startAgentLayout },
+        )
+      })
+      .catch(() => {
+        // Keep the last known menu when the server is unreachable.
+      })
+  }, [client])
   const patch = useCallback(
     async (p: SettingsPatch) => {
       try {
@@ -133,18 +171,21 @@ export function SettingsProvider({
       }
       if (!Object.keys(p).length) return
       const mine = ++patchSeq.current
+      pending.current++
       setSettings((prev) => mergeSettings(prev, p))
       try {
         const saved = await client.settings.patch(p)
         if (mine === patchSeq.current) setSettings(mergeSettings(DEFAULT_SETTINGS, saved))
       } catch (e) {
-        notifyRef.current(new Error(t('settings.saveFailed', { message: e instanceof Error ? e.message : String(e) })))
+        notifyRef.current(new Error(t('settings.saveFailed', { message: errorMessage(e) })))
         try {
           const fresh = await client.settings.get()
           setSettings(mergeSettings(DEFAULT_SETTINGS, fresh))
         } catch {
           // 다시 읽지 못하면 다음 저장·새로고침 때 맞춰진다.
         }
+      } finally {
+        pending.current--
       }
     },
     [client, t],
@@ -164,7 +205,7 @@ export function SettingsProvider({
         list.map((id) =>
           client.usage(id, refresh).then(
             (u): [string, HostUsage | Error] => [id, u],
-            (e: unknown): [string, HostUsage | Error] => [id, e instanceof Error ? e : new Error(String(e))],
+            (e: unknown): [string, HostUsage | Error] => [id, e instanceof Error ? e : new Error(errorMessage(e))],
           ),
         ),
       ).then((pairs) => {
@@ -207,14 +248,14 @@ export function SettingsProvider({
                 host: names[hostId] ?? hostId,
                 window: t(`usage.window.${w.kind}`),
                 pct: clampPercent(w.usedPercent),
-              }),
+              }) + (w.resetsAt ? ' · ' + t('usage.resets', { when: formatDateTime(w.resetsAt, lang) }) : ''),
             ),
             'warn',
           )
         }
       }
     }
-  }, [usage, loaded, settings.usage.alert80, names, t])
+  }, [usage, loaded, settings.usage.alert80, names, t, lang])
 
   const readSpend = useCallback((id: string) => client.usage(id, false, true), [client])
   const value = useMemo<Value>(
@@ -229,10 +270,12 @@ export function SettingsProvider({
         }
       },
       light: settings.theme === 'light' || (settings.theme === 'system' && prefersLight),
+      hasNotificationLevel,
       loaded,
       patch,
       usage,
       readSpend,
+      refreshAgentMenu,
       refreshUsage: () => {
         setRefreshing(true)
         load(true)
@@ -240,7 +283,21 @@ export function SettingsProvider({
       ...(usageUpdatedAt ? { usageUpdatedAt } : {}),
       refreshing,
     }),
-    [readSpend, settings, fonts, t, prefersLight, loaded, patch, usage, load, usageUpdatedAt, refreshing],
+    [
+      refreshAgentMenu,
+      readSpend,
+      settings,
+      fonts,
+      t,
+      prefersLight,
+      hasNotificationLevel,
+      loaded,
+      patch,
+      usage,
+      load,
+      usageUpdatedAt,
+      refreshing,
+    ],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

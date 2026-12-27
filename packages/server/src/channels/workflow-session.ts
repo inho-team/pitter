@@ -1,5 +1,5 @@
 import { ChannelError } from '@pitter/protocol'
-import type { OrcaConnection } from '@pitter/orca-client'
+import type { OrcaConnection } from '../orca/client.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { tailOf } from '../tasks/task-text.js'
 
@@ -29,6 +29,7 @@ export async function waitForWorkflowReport(
   marker: string,
   signal: AbortSignal,
   update: (sessionId: string, waiting: boolean) => void,
+  settled: () => void,
 ) {
   let waiting = false
   for (;;) {
@@ -43,6 +44,7 @@ export async function waitForWorkflowReport(
       }
       continue
     }
+    if (result.status === 'done' || result.status === 'refused') settled()
     if (result.status !== 'done' || result.shared || result.outcome !== 'success')
       throw new ChannelError('The work did not finish. Check the session.')
     const { entries } = await deps.readAgent(conn, { id: sessionId, limit: 80 })

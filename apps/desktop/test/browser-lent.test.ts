@@ -1,3 +1,4 @@
+import { proof, ticketUrl } from '../../../packages/server/test/socket-ticket.js'
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
 import {
   decodeDeviceFrame,
@@ -46,6 +47,7 @@ const phone = (method: string, path: string, body?: unknown, unlock = true) =>
   fetch(`${ext}/api/v1${path}`, {
     method,
     headers: {
+      dpop: proof(ext + '/api/v1' + path.split('?')[0], method),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
       'content-type': 'application/json',
       ...(unlock && key ? { [UNLOCK_HEADER]: key } : {}),
@@ -88,9 +90,11 @@ afterEach(async () => {
 
 /** One phone screen. */
 async function watch(id: string) {
-  const ws = new WebSocket(`${ext.replace('http', 'ws')}/api/v1/browser-ws?page=${id}&files=1`, {
-    headers: { authorization: `Bearer ${token}` },
-  } as unknown as string[])
+  const ws = new WebSocket(
+    await ticketUrl(`${ext.replace('http', 'ws')}/api/v1/browser-ws?page=${id}&files=1`, {
+      authorization: `Bearer ${token}`,
+    }),
+  )
   open.push(ws)
   ws.binaryType = 'arraybuffer'
   const s = { frames: 0, code: 0, prompt: null as Extract<BrowserScreenMessage, { type: 'prompt' }>['prompt'] }
@@ -100,7 +104,10 @@ async function watch(id: string) {
     if (m.type === 'prompt') s.prompt = m.prompt
   }
   ws.onclose = (e) => (s.code = e.code)
-  await new Promise((r) => (ws.onopen = r))
+  await new Promise<void>((resolve, reject) => {
+    ws.onopen = () => resolve()
+    ws.onerror = () => reject(new Error('Browser socket failed to open'))
+  })
   const send = (m: BrowserScreenInput) => ws.send(JSON.stringify(m))
   send({ type: 'size', width: W, height: H })
   return Object.assign(s, {
@@ -137,7 +144,7 @@ test('puts a file chosen on the phone into the file field of the page', async ()
   const hold = async (name: string, text: string) => {
     const r = await fetch(`${ext}/api/v1/files?name=${encodeURIComponent(name)}`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, dpop: proof(ext + '/api/v1/files', 'POST') },
       body: text,
     })
     return ((await r.json()) as { id: string }).id

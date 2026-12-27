@@ -76,16 +76,6 @@ jobs:
         with:
           fetch-depth: 2
 
-      # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
-      - name: orca 클론 준비
-        run: |
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
-          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
-
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -118,7 +108,7 @@ jobs:
         with:
           workspaces: engine
 
-      - run: node --test scripts/coverage.test.mjs scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
+      - run: node --test scripts/orca-boundary.test.mjs scripts/coverage.test.mjs scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
       - run: pnpm check
         # Keep overlapping suites from starving the child processes used by CLI and Electron tests.
         env:
@@ -172,15 +162,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: orca 클론 준비
-        run: |
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
-          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
-
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -199,7 +180,7 @@ jobs:
         run: |
           pnpm --filter @pitter/daemon exec vitest run test/windows-screen.test.ts
           pnpm --filter @pitter/server exec vitest run test/video-tools.test.ts
-          pnpm --filter @pitter/desktop exec vitest run test/windows-features.test.ts
+          pnpm --filter @pitter/desktop exec vitest run test/windows-features.test.ts test/windows-control.test.ts
 
       - name: Windows 로컬 서버와 CLI 시험
         working-directory: apps/desktop
@@ -207,7 +188,7 @@ jobs:
 
       - name: 원격 모드 시험
         working-directory: apps/desktop
-        run: pnpm exec vitest run test/remote.test.ts test/remote-smoke.test.ts test/notify.test.ts
+        run: pnpm exec vitest run test/remote.test.ts test/remote-smoke.test.ts test/notify.test.ts test/windows-store.test.ts
 
       # 매매 엔진(engine/)의 Rust 빌드를 캐시한다. 버전은 engine/rust-toolchain.toml이 정한다.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -243,21 +224,21 @@ jobs:
             apps/desktop/dist/*.exe
           retention-days: 14
 
+      - name: Windows Store AppX validation
+        run: pnpm --filter @pitter/desktop pack:win-store
+      - name: Keep the unsigned validation package for inspection
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pitter-win-store-validation-x64
+          path: apps/desktop/dist/store/pitter-win-store-validation-x64.appx
+          if-no-files-found: error
+          retention-days: 14
+
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
-      - name: orca 클론 준비
-        run: |
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
-          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 

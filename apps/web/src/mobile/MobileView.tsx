@@ -13,6 +13,7 @@ export function MobileView({ store, tab, active }: { store: PitterStore; tab: Vi
   return (
     <>
       <ViewPane
+        mobile
         store={store}
         tab={tab}
         active={active}

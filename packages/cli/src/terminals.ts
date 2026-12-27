@@ -105,10 +105,12 @@ async function create(argv: string[], io: Io): Promise<0> {
 }
 
 async function read(argv: string[], io: Io): Promise<0> {
-  const { values, positionals } = args(argv, { limit: text, screen: flag, host: text, json }, 1)
+  const { values, positionals } = args(argv, { limit: text, screen: flag, history: flag, host: text, json }, 1)
+  if (values.screen && values.history) throw new UsageError('Choose either --screen or --history.')
   const q = query({
     limit: String(integer('limit', values.limit, READ_DEFAULT, CLI_TERMINAL_READ_MAX)),
     screen: values.screen ? '1' : undefined,
+    history: values.history ? '1' : undefined,
     host: filled('host', values.host),
   })
   const r = await call(io, 'GET', terminalPath(positionals[0]!, `output${q}`), Output, undefined, READ_MS)

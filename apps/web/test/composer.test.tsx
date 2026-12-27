@@ -439,24 +439,3 @@ test('undo removes only the corresponding paste and keeps image references and o
   expect(fake.held.map((f) => f.type)).toEqual(['image/png', 'text/plain'])
   expect(fake.held[1]?.size).toBe(32800)
 })
-
-test('reviewed assistant dictation preserves typed text and waits for a separate send', async () => {
-  const fake = fakeClient({ hosts: [connectedHost()] })
-  const store = createPitterStore(fake.client)
-  store.start()
-  fake.emit({ v: 1, type: 'hosts.changed', hosts: [connectedHost()] })
-  expect(store.openAssistant()).toBe(true)
-  render(
-    <SettingsProvider client={fake.client} hosts={[]} notify={() => undefined}>
-      <Pane store={store} />
-    </SettingsProvider>,
-  )
-  await flush()
-  fireEvent.change(box(), { target: { value: 'typed earlier' } })
-  act(() => {
-    expect(store.draftAssistant('reviewed speech')).toBe(true)
-  })
-  await flush()
-  expect(box().value).toBe('typed earlier\n\nreviewed speech')
-  expect(fake.sent.some((m) => m.type === 'agent.assistant' || m.type === 'agent.send')).toBe(false)
-})

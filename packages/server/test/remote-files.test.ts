@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -232,6 +233,36 @@ describe('text files', () => {
   })
 })
 
+/** Starts moving a large file and waits until the first part is moved. */
+async function begin(s: Awaited<ReturnType<typeof setup>>, direction: 'up' | 'down') {
+  const size = 64 * 1024 * 1024
+  const [src, dst] = direction === 'up' ? [s.local, s.remote] : [s.remote, s.local]
+  const fd = fs.openSync(join(src, 'big'), 'w')
+  const block = randomBytes(1024 * 1024)
+  for (let i = 0; i < size / block.length; i++) {
+    block.writeUInt32BE(i)
+    fs.writeSync(fd, block)
+  }
+  fs.closeSync(fd)
+  const from = direction === 'up' ? join(s.local, 'big') : s.at('big')
+  const { id } = (await s.send(direction, [from], direction === 'up' ? s.home : s.local)).body
+  await until(() => {
+    const [part] = parts(dst)
+    expect(part && fs.statSync(join(dst, String(part))).size).toBeGreaterThan(4 * 1024 * 1024)
+  })
+  return { id, src: join(src, 'big'), dst: join(dst, 'big') }
+}
+/** A transfer whose connection broke midway. */
+async function cut(s: Awaited<ReturnType<typeof setup>>, direction: 'up' | 'down') {
+  const x = await begin(s, direction)
+  s.sshd.drop()
+  expect((await s.wait(x.id, 'failed', LOST_MS)).failure).toBe('lost')
+  expect(fs.existsSync(x.dst)).toBe(false)
+  return x
+}
+const act = (s: Awaited<ReturnType<typeof setup>>, id: string, action: string) =>
+  s.call<Transfer>(`/transfers/${id}`, 'POST', { action })
+
 describe('transfers', { timeout: 3 * LOST_MS }, () => {
   test('uploading and downloading a folder keeps the content and the time', async () => {
     const s = await setup()
@@ -302,36 +333,6 @@ describe('transfers', { timeout: 3 * LOST_MS }, () => {
     await s.wait((await s.send('up', [join(s.local, 'x')], s.home, { onConflict: 'rename' })).body.id, 'done')
     expect(fs.readFileSync(join(s.remote, 'x (2)'), 'utf8')).toBe('file')
   })
-
-  /** Starts moving a large file and waits until the first part is moved. */
-  async function begin(s: Awaited<ReturnType<typeof setup>>, direction: 'up' | 'down') {
-    const size = 64 * 1024 * 1024
-    const [src, dst] = direction === 'up' ? [s.local, s.remote] : [s.remote, s.local]
-    const fd = fs.openSync(join(src, 'big'), 'w')
-    const block = randomBytes(1024 * 1024)
-    for (let i = 0; i < size / block.length; i++) {
-      block.writeUInt32BE(i)
-      fs.writeSync(fd, block)
-    }
-    fs.closeSync(fd)
-    const from = direction === 'up' ? join(s.local, 'big') : s.at('big')
-    const { id } = (await s.send(direction, [from], direction === 'up' ? s.home : s.local)).body
-    await until(() => {
-      const [part] = parts(dst)
-      expect(part && fs.statSync(join(dst, String(part))).size).toBeGreaterThan(4 * 1024 * 1024)
-    })
-    return { id, src: join(src, 'big'), dst: join(dst, 'big') }
-  }
-  /** A transfer whose connection broke midway. */
-  async function cut(s: Awaited<ReturnType<typeof setup>>, direction: 'up' | 'down') {
-    const x = await begin(s, direction)
-    s.sshd.drop()
-    expect((await s.wait(x.id, 'failed', LOST_MS)).failure).toBe('lost')
-    expect(fs.existsSync(x.dst)).toBe(false)
-    return x
-  }
-  const act = (s: Awaited<ReturnType<typeof setup>>, id: string, action: string) =>
-    s.call<Transfer>(`/transfers/${id}`, 'POST', { action })
 
   test.each(['up', 'down'] as const)('a broken transfer (%s) can be continued', async (direction) => {
     const s = await setup()
@@ -464,7 +465,7 @@ describe('phone', () => {
     const ext = `http://127.0.0.1:${port}`
     const { cookie } = await pair(s.t, ext)
     const raw = (path: string, init: RequestInit = {}, unlock?: string) =>
-      fetch(`${ext}/api/v1${path}`, {
+      phoneFetch(`${ext}/api/v1${path}`, {
         ...init,
         headers: { cookie, ...(unlock ? { [UNLOCK_HEADER]: unlock } : {}), ...init.headers },
       })

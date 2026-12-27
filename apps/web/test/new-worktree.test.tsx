@@ -189,7 +189,7 @@ test.each(['wide screen', 'phone'])('%s: creating selects that worktree and open
       )}
     </I18nProvider>,
   )
-  if (where === 'phone') fireEvent.click(screen.getByRole('button', { name: 'Spaces' }))
+  fireEvent.click(screen.getByRole('button', { name: where === 'phone' ? 'Spaces' : 'Shared worktrees' }))
   fireEvent.click(await screen.findByRole('button', { name: 'New worktree in krill' }))
   await waitFor(() => expect(base().value).toBe('main'))
   type(name(), 'fix')

@@ -5,7 +5,7 @@ import { createPitterStore } from '../src/api/store.js'
 import { AgentsPanel } from '../src/chrome/AgentsPanel.js'
 import { TabIcon } from '../src/chrome/TabRow.js'
 import { I18nProvider } from '../src/i18n/index.js'
-import { DEFAULT_PERSONALITY, type Member, type Team } from '@pitter/protocol'
+import { emptyChannels, DEFAULT_PERSONALITY, type Member, type Team } from '@pitter/protocol'
 import { connectedHost, fakeClient, sampleTree, summary } from './fake-client.js'
 
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
@@ -29,6 +29,8 @@ test('팀이 없으면 세션이 있어도 팀을 만들라고 안내한다', as
     })
   })
   // 세션은 스페이스 탭에 있고, 목록에 없는 워크트리의 세션도 열 수 있다.
+  const toggle = screen.getByRole('button', { name: 'Shared worktrees' })
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
   expect(within(screen.getByRole('group', { name: 'Other sessions' })).getByText('Review PR')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
   expect(screen.queryByText('Review PR')).toBeNull()
@@ -64,7 +66,7 @@ test('비서는 Bots 목록의 기본 Bot이고 누르면 하나뿐인 비서 �
       available: ['codex'],
     })
   })
-  const row = screen.getByRole('button', { name: /Pitter assistant/ })
+  const row = screen.getByRole('button', { name: /^Pitter assistant/ })
   expect(within(row).getByText('Default')).toBeTruthy()
   expect(within(row).getByText('Which space?')).toBeTruthy()
   // 비서는 설정할 수 있지만 지우거나 팀에 넣을 수 없다. 이름을 짓지 않으면 이름은 보내지 않는다.
@@ -90,7 +92,8 @@ test('비서는 Bots 목록의 기본 Bot이고 누르면 하나뿐인 비서 �
   })
   fireEvent.click(screen.getByRole('button', { name: 'Bot settings' }))
   fireEvent.click(screen.getByRole('button', { name: 'Start a new conversation' }))
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Leave this one and start fresh?' })))
+  expect(screen.getByRole('dialog', { name: 'Leave this one and start fresh?' })).toBeTruthy()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start without saving' })))
   expect(fake.teamCalls.at(-1)).toBe('renewAssistant')
   await act(async () => {
     fake.emit({
@@ -216,7 +219,7 @@ test('teams list members with status from their sessions, other sessions stay ou
   expect(within(release).queryByRole('button', { name: /^서하/ })).toBeNull()
 })
 
-test('needs-you pill opens the first session that needs you', async () => {
+test('the bell lists pending sessions before opening the selected session', async () => {
   const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
   const store = createPitterStore(fake.client)
   render(
@@ -235,6 +238,8 @@ test('needs-you pill opens the first session that needs you', async () => {
     })
   })
   fireEvent.click(screen.getByRole('button', { name: 'Needs you 1' }))
+  expect(store.get().tabs).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: /Review PR/ }))
   expect(store.get().tabs[0]).toMatchObject({ kind: 'agent', sessionId: 's9' })
 })
 
@@ -309,4 +314,80 @@ test('Bot 대화 탭은 모델 대신 Bot의 아바타를 보인다', () => {
   // Bot에 묶이지 않은 세션은 어떤 도구인지 보여야 한다.
   rerender(<TabIcon tab={tab({})} size={15} members={bots} />)
   expect(container.querySelector('[data-engine="claude"]')).toBeTruthy()
+})
+
+async function openShortcuts() {
+  const fake = fakeClient()
+  fake.teams.members = [mem('m1', 'Ada')]
+  fake.teams.teams = [team({ memberIds: ['m1'] })]
+  fake.client.channels.list = async () => ({
+    ...emptyChannels(),
+    rooms: [{ id: 'r', name: 'Planning', leadId: 'm1', participants: [{ memberId: 'm1', ref: null }] }],
+  })
+  const store = createPitterStore(fake.client)
+  render(
+    <I18nProvider lang="en">
+      <App store={store} version="0" renderTab={() => null} />
+    </I18nProvider>,
+  )
+  await flush()
+  return fake
+}
+
+const items = () => screen.getAllByRole('menuitem').map((b) => b.textContent)
+const tabs = ['Open in new tab', 'Open in split right', 'Open in split below']
+function more(row: HTMLElement, name: string) {
+  return within(row.closest<HTMLElement>('[data-row-menu]')!).getByRole('button', { name: 'More: ' + name })
+}
+
+test('channel shortcuts share pointer and keyboard menus, restore focus and open settings', async () => {
+  await openShortcuts()
+  const channel = screen.getByText('Planning', { selector: '.ch-row span' }).closest('button')!
+  const expected = [...tabs, 'Channel settings', 'Manage members']
+  fireEvent.contextMenu(channel)
+  expect(items()).toEqual(expected)
+  fireEvent.keyDown(window, { key: 'Escape' })
+  channel.focus()
+  fireEvent.keyDown(channel, { key: 'F10', shiftKey: true })
+  expect(items()).toEqual(expected)
+  expect(document.activeElement).toBe(screen.getAllByRole('menuitem')[0])
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  expect(document.activeElement).toBe(channel)
+  fireEvent.click(more(channel, 'Planning'))
+  expect(items()).toEqual(expected)
+  for (const name of ['Channel settings', 'Manage members']) {
+    fireEvent.click(screen.getByRole('menuitem', { name }))
+    const panel = screen.getByRole('region', { name: 'Channel settings' })
+    expect(within(panel).getByLabelText('Channel name')).toHaveProperty('value', 'Planning')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(panel.isConnected).toBe(false)
+    if (name === 'Channel settings') fireEvent.contextMenu(channel)
+  }
+})
+
+test('DM, bot and team shortcuts cancel bot deletion and confirm team deletion', async () => {
+  const fake = await openShortcuts()
+  const dm = screen.getByText(/^Ada\b/, { selector: '.ch-row span' })
+  fireEvent.click(more(dm, 'Ada'))
+  expect(items()).toEqual([...tabs, 'Bot settings', 'Start a conversation', 'Delete bot'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete bot' }))
+  const bot = screen.getByRole('dialog', { name: 'Ada · Bot settings' })
+  expect(within(bot).getByRole('button', { name: 'Delete Ada?' })).toBeTruthy()
+  expect(fake.teamCalls).toEqual([])
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(bot.isConnected).toBe(false)
+  expect(fake.teamCalls).toEqual([])
+  const rail = within(screen.getByRole('navigation', { name: 'App rail' }))
+  fireEvent.click(rail.getByRole('button', { name: 'Bots' }))
+  fireEvent.contextMenu(screen.getByText('Ada', { selector: '[data-member] span' }))
+  expect(items()).toEqual(['Bot settings', 'Manage teams', 'Start a conversation', 'Bot workflow', 'Delete bot'])
+  fireEvent.keyDown(window, { key: 'Escape' })
+  fireEvent.keyDown(screen.getByRole('button', { expanded: true, name: /Release/ }), { key: 'ContextMenu' })
+  expect(items()).toEqual(['Team settings', 'Manage members', 'Team workflow', 'Delete team'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete team' }))
+  expect(fake.teamCalls).toEqual([])
+  const settings = within(screen.getByRole('dialog', { name: 'Release · Team settings' }))
+  fireEvent.click(settings.getByRole('button', { name: 'Delete Release?' }))
+  await flush()
+  expect(fake.teamCalls).toEqual(['deleteTeam:t1'])
 })

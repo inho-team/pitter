@@ -122,3 +122,30 @@ test('phone notices sit above the bottom tabs', () => {
   const box = screen.getByRole('alert').parentElement!
   expect(box.style.bottom).toBe('96px')
 })
+
+test('holding a bot opens one menu without opening its chat, and team deletion requires confirmation', async () => {
+  const { fake, onOpen } = await setup()
+  const row = screen.getByText('Release notes').closest('button')!
+  vi.useFakeTimers()
+  try {
+    fireEvent.pointerDown(row, { pointerType: 'touch', clientX: 8, clientY: 9 })
+    act(() => {
+      vi.advanceTimersByTime(500)
+    })
+    expect(screen.getByRole('menuitem', { name: 'Manage teams' })).toBeTruthy()
+    fireEvent.contextMenu(row)
+    fireEvent.click(row)
+    fireEvent.touchEnd(row)
+    expect(screen.getAllByRole('menu')).toHaveLength(1)
+    expect(onOpen).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete bot' }))
+    expect(screen.getByRole('button', { name: 'Delete 서하?' })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'More: Release' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete team' }))
+    expect(screen.getByRole('button', { name: 'Delete Release?' })).toBeTruthy()
+    expect(fake.teamCalls).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
+})

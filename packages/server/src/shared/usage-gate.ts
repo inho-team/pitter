@@ -27,7 +27,7 @@ export class UsageGate {
   }
   proactive() {
     const s = this.settings()
-    return s.stopAt50 || (!!s.routing && s.handoff)
+    return s.autoResume === true || s.stopAt50 || (!!s.routing && s.handoff)
   }
   claim(hostId: string): boolean {
     if (this.claimed.has(hostId)) return false
@@ -109,6 +109,10 @@ export class UsageGate {
       at = e.updatedAt ?? row.at
     if (at > now || now - at > 15 * minute || now - row.at > 15 * minute) return
     return e.windows.filter((w) => w.resetsAt === undefined || w.resetsAt > now)
+  }
+
+  exhausted(host: string, agent: string) {
+    return this.fresh(host, agent)?.filter((w) => w.usedPercent >= 100) ?? []
   }
 
   allowance(host: string, agent: string): Allowance {

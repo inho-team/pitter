@@ -90,6 +90,7 @@ test('stages a single file and runs Commit & push', async () => {
     ],
   })
   // The screen rereads the state after every action.
+  await press('More Git actions')
   await press('Fetch')
   fireEvent.change(screen.getByLabelText('Commit message'), { target: { value: 'one file' } })
   await press(/Commit & push/i)

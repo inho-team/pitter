@@ -1,18 +1,17 @@
 import { layers, type Layer } from '../theme/layers.js'
 import { CreateRows } from '../settings/MenuEditor.js'
-import type { AgentSummary } from '@pitter/protocol'
 import type { ReactNode } from 'react'
 import { engineOf, EngineMark } from '../agent/EngineMark.js'
 import { useI18n } from '../i18n/index.js'
-import { menuAgents } from '../terminal/NewTabMenu.js'
+import { StartAgentRows } from '../terminal/StartAgentRows.js'
 import { GlobeIcon, MonitorIcon, PhoneIcon, TerminalIcon } from '../theme/icons.js'
 
 type Props = {
   available: string[]
-  running: AgentSummary[]
+  recent?: string[]
+  onAgentSettings?(): void
   onTerminal(): void
   onStartAgent(agent: string): void
-  onAttach(s: AgentSummary): void
   /** If present, shows the new simulator item. */
   chooseSimulator?: (() => void) | undefined
   onSimulator?(): void
@@ -25,10 +24,10 @@ type Props = {
 /** The mobile + new tab sheet (section 5.8). Same items as the desktop menu (section 4.5), only without shortcut hints. */
 export function NewTabSheet({
   available,
-  running,
+  recent = [],
+  onAgentSettings,
   onTerminal,
   onStartAgent,
-  onAttach,
   chooseSimulator,
   onSimulator,
   screens = [],
@@ -36,7 +35,6 @@ export function NewTabSheet({
   onClose,
 }: Props) {
   const { t } = useI18n()
-  const agents = menuAgents(available)
   return (
     <Sheet title={t('mobile.newTab')} onClose={onClose}>
       <Group label={t('menu.openNew')} />
@@ -77,35 +75,21 @@ export function NewTabSheet({
         }}
       />
       <Group label={t('menu.startAgent')} />
-      {agents.length === 0 && <Empty>{t('menu.noAgents')}</Empty>}
-      {agents.map((a) => (
-        <SheetItem
-          key={a}
-          icon={<EngineMark agent={a} size={20} />}
-          label={engineOf(a).name}
-          onClick={() => onStartAgent(a)}
-        />
-      ))}
-      <Group label={t('menu.attach')} />
-      {running.length === 0 && <Empty>{t('menu.noRunning')}</Empty>}
-      {running.slice(0, 5).map((s) => (
-        <SheetItem
-          key={`${s.hostId}/${s.sessionId}`}
-          icon={
-            <span
-              style={{
-                width: 9,
-                height: 9,
-                borderRadius: '50%',
-                background: s.status === 'attention' ? '#F2685E' : 'var(--hash)',
-              }}
-            />
-          }
-          label={s.title}
-          hint={t(s.status === 'attention' ? 'agent.status.attention' : 'agent.status.working')}
-          onClick={() => onAttach(s)}
-        />
-      ))}
+      <StartAgentRows
+        available={available}
+        recent={recent}
+        onSettings={onAgentSettings}
+        empty={<Empty>{t('menu.noAgents')}</Empty>}
+      >
+        {(a) => (
+          <SheetItem
+            key={a}
+            icon={<EngineMark agent={a} size={20} />}
+            label={engineOf(a).name}
+            onClick={() => onStartAgent(a)}
+          />
+        )}
+      </StartAgentRows>
     </Sheet>
   )
 }

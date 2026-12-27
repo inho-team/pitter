@@ -1,4 +1,12 @@
-import { isPendingAsk, latestTurn, type AgentItem, type AgentSummary, type WorkCard } from '@pitter/protocol'
+import {
+  cleanChatTitle,
+  workToolTarget,
+  isPendingAsk,
+  latestTurn,
+  type AgentItem,
+  type AgentSummary,
+  type WorkCard,
+} from '@pitter/protocol'
 import type { Viewer } from '../terminals/terminal-relay.js'
 import type { AgentRelay } from './agent-relay.js'
 import type { AgentStatusWatcher } from './agent-status.js'
@@ -35,9 +43,12 @@ function line(text: string): string {
 
 function askOf(items: AgentItem[]): string | undefined {
   const item = items.find(isPendingAsk)
-  const text = item?.approval
-    ? item.approval.detail?.replace(/\r?\n\s*/g, ' ') || item.approval.title
-    : item?.ask?.questions[0]?.text
+  if (item?.approval) {
+    const { title, detail } = item.approval
+    const target = workToolTarget(title, detail ?? '')
+    return line(target ? `${title} ${target}` : title)
+  }
+  const text = item?.ask?.questions[0]?.text
   return text ? line(text) : undefined
 }
 
@@ -47,7 +58,7 @@ function detailOf({ items: map, startedAt }: Followed): Detail {
   const ask = askOf(items)
   return {
     ...(startedAt ? { startedAt } : {}),
-    ...(tool ? { tool: { name: tool.name, target: line(tool.input) } } : {}),
+    ...(tool ? { tool: { name: tool.name, target: workToolTarget(tool.name, tool.input) } } : {}),
     ...(ask ? { ask } : {}),
     files: files.slice(0, FILES_MAX).map(({ path, added, removed, deleted }) => ({
       path,
@@ -228,7 +239,7 @@ export class WorkFloor {
   private cards(): WorkCard[] {
     for (const f of this.followed.values()) this.read(f)
     return [...this.seen.values()].map(({ hostId, sessionId, state, since, detail }) => {
-      const task = this.opts.task(hostId, sessionId)
+      const task = cleanChatTitle(this.opts.task(hostId, sessionId))
       const { tool, ask, ...rest } = detail
       return {
         hostId,

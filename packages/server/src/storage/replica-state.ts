@@ -7,6 +7,7 @@ import {
   KnowledgeAnswer,
   MemberInput,
   TeamInput,
+  TicketComments,
   TicketInput,
   WorkflowInput,
   WorkflowScope,
@@ -28,12 +29,21 @@ const schemas = {
     computer: z.string().max(128),
     repos: z.array(z.strictObject({ name: z.string().max(512), group: z.string().max(1024).optional() })).max(5000),
   }),
-  tickets: TicketInput.omit({ issue: true }).required().extend({
-    issue: TicketInput.shape.issue,
-    order: z.number(),
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  }),
+  tickets: TicketInput.omit({ workspace: true })
+    .required({
+      title: true,
+      body: true,
+      tag: true,
+      status: true,
+      assigneeId: true,
+      link: true,
+    })
+    .extend({
+      comments: TicketComments.optional(),
+      order: z.number(),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    }),
   members: MemberInput.omit({ teamIds: true, model: true })
     .required()
     .partial({ promptProfile: true })
@@ -42,7 +52,7 @@ const schemas = {
       iconId: z.int().nonnegative().optional(),
       createdAt: timestamp,
     }),
-  teams: TeamInput.omit({ defaultSpace: true }).required().extend({ createdAt: timestamp }),
+  teams: TeamInput.omit({ defaultSpace: true, autoStartTickets: true }).required().extend({ createdAt: timestamp }),
   workflows: z.strictObject({
     graph: WorkflowInput,
     scope: WorkflowScope,

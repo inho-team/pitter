@@ -1,3 +1,5 @@
+import { BugReport } from './BugReport.js'
+import type { HostSummary } from '@pitter/protocol'
 import { Component, useState, type ReactNode } from 'react'
 import { boundaryFor, localLog, type Area } from '@pitter/recovery'
 import { useI18n } from '../i18n/index.js'
@@ -14,12 +16,21 @@ export const log = localLog(
 
 const Boundary = boundaryFor(Component)
 
-export function ErrorLog() {
+export function ErrorLog({
+  area = 'settings',
+  hosts,
+  version,
+}: {
+  area?: Area | 'settings'
+  hosts?: HostSummary[]
+  version?: string
+}) {
   const { t } = useI18n()
   const [data, setData] = useState('')
   const [failed, setFailed] = useState(false)
   return (
     <section className="prefs-group">
+      <BugReport area={area} hosts={hosts} version={version} log={log} />
       <button aria-expanded={!!data} onClick={() => setData(data ? '' : JSON.stringify(log.read(), null, 2))}>
         {t('errors.view')}
       </button>
@@ -60,14 +71,15 @@ export function ErrorLog() {
   )
 }
 
-function Fallback({ root, retry }: { root: boolean; retry(): void }) {
+function Fallback({ area, retry }: { area: Area; retry(): void }) {
   const { t } = useI18n()
+  const root = area === 'root'
   return (
     <section role="alert" style={{ padding: 20, overflow: 'auto', maxHeight: '100%', boxSizing: 'border-box' }}>
       {root && <h1>Pitter</h1>}
       <p>{t(root ? 'errors.root' : 'errors.panel')}</p>
       <button onClick={root ? () => location.reload() : retry}>{t(root ? 'errors.reload' : 'errors.retry')}</button>
-      <ErrorLog />
+      <ErrorLog area={area} />
     </section>
   )
 }
@@ -78,7 +90,7 @@ function Render({ draw }: { draw: () => ReactNode }) {
 
 export function Recovery({ area, children }: { area: Area; children: ReactNode | (() => ReactNode) }) {
   return (
-    <Boundary area={area} log={log} fallback={(retry) => <Fallback root={area === 'root'} retry={retry} />}>
+    <Boundary area={area} log={log} fallback={(retry) => <Fallback area={area} retry={retry} />}>
       {typeof children === 'function' ? <Render draw={children} /> : children}
     </Boundary>
   )

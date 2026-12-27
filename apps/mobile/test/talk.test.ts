@@ -5,9 +5,18 @@ import { Drafts } from '../src/state/drafts'
 import { applyMessage, applyTree, EMPTY, type Lists } from '../src/state/lists'
 import { parseMarkdown, canOpen } from '../src/state/markdown'
 import { PressGate, SETTLE_MS } from '../src/state/press'
-import { answersInline, askKey, modelNow, moveAction, nextAsk, talkRows } from '../src/state/talk'
+import {
+  handoffBlockedByAsk,
+  answersInline,
+  askKey,
+  modelNow,
+  moveAction,
+  nextAsk,
+  talkGap,
+  talkRows,
+} from '../src/state/talk'
 import { homeOf, whoIs } from '../src/state/views'
-import { approvalItem, greeting, trees } from './fixture'
+import { approvalItem, talks, greeting, trees } from './fixture'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
@@ -254,6 +263,63 @@ test('handoff bounds recent chat context and quotes instructions while excluding
   ])
   expect(prompt).toContain('````text')
   expect(prompt).toContain('latest')
-  expect(prompt).not.toMatch(/private|secret|old/)
+  expect(prompt).not.toMatch(/private|secret/)
+  expect(prompt).toContain('old')
   expect(prompt.length).toBeLessThan(37000)
+})
+
+test('gaps follow chronological neighbors before list inversion', () => {
+  const row = (kind: AgentItem['kind']) => talkRows([{ id: 'x', revision: 1, kind }])[0]!
+  const run = row('tool'),
+    user = row('user'),
+    para = row('assistant'),
+    card = { key: 'a', item: approvalItem('a', 'a', '') }
+  expect([
+    talkGap(undefined, user),
+    talkGap(run, run),
+    talkGap(run, para),
+    talkGap(para, para),
+    talkGap(user, run),
+    talkGap(para, card),
+    talkGap(card, para),
+    talkGap(para, user),
+  ]).toEqual([0, 0, 8, 12, 16, 16, 16, 32])
+})
+
+test('elapsed time and settlement count only the latest turn and distinct edited paths', async () => {
+  const { elapsed, lastTurn, turnSummary, awayFromLatest } = await import('../src/state/talk')
+  const { translator } = await import('../src/i18n/text')
+  const t = translator('en')
+  expect([12000, 3900000].map(elapsed)).toEqual(['0:12', '1:05:00'])
+  expect([0, 120, 121].map(awayFromLatest)).toEqual([false, false, true])
+  expect(turnSummary(lastTurn([], 0), t)).toBe('Finished')
+  const summary = lastTurn([
+    { id: 'a', revision: 1, kind: 'diff', label: 'old' },
+    { id: 'user', revision: 1, kind: 'user', observedAt: 1000 },
+    { id: 'b', revision: 1, kind: 'diff', label: 'file' },
+    {
+      id: 'c',
+      revision: 1,
+      kind: 'turn',
+      observedAt: 13000,
+      activity: { edits: [{ path: 'file', added: 1, removed: 0 }] },
+    },
+  ])
+  expect(turnSummary(summary, t)).toBe('Worked for 12s · Files: 1')
+})
+
+test('handoff waits for every current question and approval, ignoring historical prompts', () => {
+  const [first, second] = talks().upload!.slice(1)
+  const approval = approvalItem('approval', 'Review', '')
+  const resolved = (item: AgentItem): AgentItem => ({ ...item, ask: { ...item.ask!, state: 'resolved', answers: [] } })
+  expect(handoffBlockedByAsk([first!, second!])).toBe(true)
+  expect(handoffBlockedByAsk([resolved(first!), second!])).toBe(true)
+  expect(handoffBlockedByAsk([resolved(first!), resolved(second!)])).toBe(false)
+  expect(handoffBlockedByAsk([approval])).toBe(true)
+  expect(
+    handoffBlockedByAsk([
+      { ...approval, historical: true },
+      { ...first!, historical: true },
+    ]),
+  ).toBe(false)
 })

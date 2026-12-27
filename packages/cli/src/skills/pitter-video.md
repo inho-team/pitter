@@ -74,6 +74,22 @@ Remarks about the shapes:
 - A message that `sculta` or `node` is missing: show the user the printed message and let them install it. Existing GLB files still render without it.
 - Do not present a shape as the real product, or a size as measured, unless the user gave you the numbers. Say which sizes you chose yourself.
 
+## Local directing before render
+
+Use the local vengine binary from the episode folder. Use a fresh output folder per revision. These offline checks need no upload, paid generation or approval. Obtain explicit user approval before paid calls, uploads or `--final`.
+
+```bash
+vengine tempo episode.json --out tempo --json
+vengine brand-scan reference.mp4 --channel demo --out brand --json
+vengine storyboard episode.json --candidate brand/themes --out review --json
+vengine audio-qa episode.json --json > audio-qa.json
+```
+
+- Compare the same opening lines in tight, default and relaxed order. Save the chosen `timing` object from `tempo/tempo.json` in the channel's episode template and reuse it on the next episode. These comparison gaps are 0, 120 and 350 ms. Recorded pauses remain intact. A missing mean means no measured boundary. Ask the user to listen to retake candidates and low matches before cutting anything.
+- Use an owned or authorized local MP4 or MOV. Replace demo with the episode channel. Inspect the palette preview and brand-sheet.json. The first minute supplies estimates only. Confirm colors before using `--themes brand/themes`. Supply owned assets and rights. Keep timing hints in the sheet and never copy source media into the episode.
+- Omit `--candidate` without a second theme. Open Videos → Storyboard review in a desktop browser with folder access, select review, listen, compare styles and save notes. A browser without folder access can read a storyboard.json summary. Apply the selected changes from `review/notes.json` to the indicated scenes (indices start at zero), then regenerate and review the changed draft. A style choice switches the preview and records a request, leaving the episode untouched. Match episode_sha256 and the card hashes before editing a copy. If every scene uses the candidate, pass --themes brand/themes for the next draft. For mixed selections, change only supported scene fields such as the overlay color or transition on selected indices. Never switch the whole channel for one card. Flag unsupported changes for review. Export to a fresh review folder without --candidate to verify the actual draft before accepting it.
+- For draft recordings add `--audio draft/audio` to the episode commands. Match the review theme. Pass `--mix out.mix.wav` to measure an existing mix instead. Placement and rhythm always use the episode and sentence WAVs. Before `--final`, attach audio-qa.json, resolve warnings, confirm all cards are reviewed on the current draft and ask a human to listen to every unchecked item, even with zero warnings. Approval of a card never authorizes publishing.
+
 ## Render
 
 A render takes minutes and uses most of the CPU, so only one runs at a time and the others wait in line. `render` returns at once with a job ID. Wait for it with `wait`, or add `--wait` to do both in one command.

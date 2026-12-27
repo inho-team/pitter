@@ -1,5 +1,8 @@
+import { filesUrl, FIND_MS, type FilePlace } from './file-source'
+import { proof } from './proof'
 import {
   API_VERSION,
+  type BrowserAct,
   daemonFailureIn,
   FileFailure,
   UNLOCK_HEADER,
@@ -23,8 +26,6 @@ import {
   type CreatedWorktree,
   type CreateWorktree,
   type AppPaired,
-  type AppPushInput,
-  type AppPushStatus,
   type ChannelAction,
   type ChannelSnapshot,
   type ConflictFix,
@@ -118,12 +119,14 @@ export async function call(
   // If the screen gives up, cut the request too.
   init.signal?.addEventListener('abort', () => abort.abort())
   try {
+    const method = init.method ?? 'GET'
     const r = await doFetch(`${origin}${path}`, {
-      method: init.method ?? 'GET',
+      method,
       // The app neither sends nor stores cookies.
       credentials: 'omit',
       signal: abort.signal,
       headers: {
+        ...proof(origin, path, method),
         ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
         ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
         ...init.headers,
@@ -135,18 +138,22 @@ export async function call(
     if (/^https:\/\/[^/]+\.cloudflareaccess\.com\//.test(r.url)) throw new RequestFailed('cloudflare')
     const body: unknown = await r.json().catch(() => undefined)
     if (r.ok && body !== undefined) return body
-    const error = body as Partial<ApiError> | undefined
-    // Do not delete the token for a 401 from another server or something in between.
-    if (r.status === 401 && error?.code === 'unauthorized') throw new RequestFailed('revoked')
-    if (r.status === 403 && error?.code === 'forbidden') throw new RequestFailed('cloudflare', error.message)
-    if (typeof error?.code === 'string')
-      throw new RequestFailed('refused', error.message, error.code, r.status, failureIn(body), daemonFailureIn(body))
-    throw new RequestFailed('unreachable', undefined, undefined, r.status)
+    throw responseFailure(r.status, body)
   } catch (e) {
     throw e instanceof RequestFailed ? e : new RequestFailed('unreachable')
   } finally {
     clearTimeout(timer)
   }
+}
+
+function responseFailure(status: number, body: unknown): RequestFailed {
+  const error = body as Partial<ApiError> | undefined
+  // Do not delete the token for a 401 from another server or something in between.
+  if (status === 401 && error?.code === 'unauthorized') return new RequestFailed('revoked')
+  if (status === 403 && error?.code === 'forbidden') return new RequestFailed('cloudflare', error.message)
+  if (typeof error?.code === 'string')
+    return new RequestFailed('refused', error.message, error.code, status, failureIn(body), daemonFailureIn(body))
+  return new RequestFailed('unreachable', undefined, undefined, status)
 }
 
 function checkVersion(who: WhoAmI): void {
@@ -184,15 +191,7 @@ export async function unpair(doFetch: Fetch, c: Credentials): Promise<void> {
   await call(doFetch, c.origin, '/api/v1/pair', { method: 'DELETE', token: c.token })
 }
 
-/** The worktree the file is in. */
-export type FilePlace = { hostId: string; worktreeId: string }
-
-const filesUrl = (at: FilePlace, name: string, query: Record<string, string | number> = {}) =>
-  `/api/v1/hosts/${encodeURIComponent(at.hostId)}/files/${name}?${Object.entries({ worktree: at.worktreeId, ...query })
-    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-    .join('&')}`
-/** Searching takes long in a large repository. */
-const FIND_MS = 30_000
+export type { FilePlace } from './file-source'
 
 /** Reads files in a worktree. A reply that is not in the agreed shape counts as a refusal. */
 export function files(doFetch: Fetch, c: Credentials, at: FilePlace) {
@@ -204,7 +203,7 @@ export function files(doFetch: Fetch, c: Credentials, at: FilePlace) {
   const has = (key: string) => (v: unknown) => typeof v === 'object' && v !== null && key in v
   const raw = (path: string) => ({
     uri: `${c.origin}${filesUrl(at, 'raw', { path })}`,
-    headers: { authorization: `Bearer ${c.token}` },
+    headers: { authorization: `Bearer ${c.token}`, ...proof(c.origin, filesUrl(at, 'raw', { path }), 'GET') },
   })
   return {
     list: (path: string, signal?: AbortSignal) =>
@@ -231,8 +230,14 @@ export function files(doFetch: Fetch, c: Credentials, at: FilePlace) {
       if (!has('state')(v)) throw new RequestFailed('refused')
       return v as WriteFileResult
     },
-    /** The address to give to components that draw images, PDFs and video. The token goes in a header, not the address. */
+    /** The address to give to components that draw images and PDFs. The token goes in a header, not the address. */
     raw,
+    media: async (path: string) => {
+      const url = filesUrl(at, 'raw', { path })
+      const { grant } = (await call(doFetch, c.origin, url, { method: 'POST', token: c.token })) as { grant: string }
+      if (!grant) throw new RequestFailed('refused')
+      return { uri: c.origin + url, headers: { authorization: 'Media ' + grant } }
+    },
     /** Gets the size before downloading. */
     size: async (path: string): Promise<number> => {
       const { uri, headers } = raw(path)
@@ -346,24 +351,6 @@ export function awake(doFetch: Fetch, c: Credentials) {
   }
 }
 
-/** Registers this phone's app for notifications. Old servers do not have this address and refuse. */
-export function appPush(doFetch: Fetch, c: Credentials) {
-  const send = async (init: Parameters<typeof call>[3]): Promise<AppPushStatus> => {
-    const v = (await call(doFetch, c.origin, '/api/v1/push/app', { token: c.token, ...init })) as Partial<AppPushStatus>
-    if (typeof v !== 'object' || v === null || typeof v.subscribed !== 'boolean' || !v.ready)
-      throw new RequestFailed('refused')
-    return v as AppPushStatus
-  }
-  return {
-    status: () => send({}),
-    enable: (body: AppPushInput) => send({ method: 'POST', body }),
-    disable: () => send({ method: 'DELETE' }),
-    /** Fails with push_failed if Apple or Google does not accept it. */
-    test: () =>
-      call(doFetch, c.origin, '/api/v1/push/app/test', { method: 'POST', token: c.token, body: {}, timeoutMs: 25_000 }),
-  }
-}
-
 /** Recent logs left by Pitter and the simulators on the computer running the server. */
 export function logs(doFetch: Fetch, c: Credentials) {
   return {
@@ -407,23 +394,18 @@ export function devices(doFetch: Fetch, c: Credentials, hostId: string) {
 export function browser(doFetch: Fetch, c: Credentials) {
   // Handing back takes time to save the sign-in and detach the page.
   const send = async (path: string, body?: unknown, method = 'POST') =>
-    void (await call(doFetch, c.origin, `/api/v1/browser/${path}`, {
-      method,
-      token: c.token,
-      timeoutMs: 30_000,
-      ...(body === undefined ? {} : { body }),
-    }))
+    void (await call(doFetch, c.origin, `/api/v1/browser/${path}`, { method, token: c.token, timeoutMs: 30_000, body }))
   const space = (id: string) => `spaces/${encodeURIComponent(id)}`
   const page = (id: string) => `pages/${encodeURIComponent(id)}`
   return {
     take: (id: string) => send(`${space(id)}/take`, { remote: true }),
-    giveBack: (id: string, saveSite?: string) =>
-      send(`${space(id)}/return`, saveSite === undefined ? {} : { saveSite }),
+    giveBack: (id: string, saveSite?: string) => send(`${space(id)}/return`, { saveSite }),
     answer: (id: string, ask: string, allow: boolean) => send(`${space(id)}/answer`, { ask, allow }),
     finish: (id: string) => send(space(id), undefined, 'DELETE'),
     back: (id: string) => send(`${page(id)}/back`),
     reload: (id: string) => send(`${page(id)}/reload`),
-    navigate: (id: string, url: string) => send(`${page(id)}/navigate`, { url }),
+    navigate: (id: string, url: string, host?: string) => send(`${page(id)}/navigate`, { url, host }),
+    act: (id: string, action: BrowserAct) => send(`${page(id)}/act`, action),
   }
 }
 export type BrowserApi = ReturnType<typeof browser>
@@ -434,7 +416,7 @@ export function chat(doFetch: Fetch, c: Credentials) {
     /** The address for uploading a file. The body is the file as is, and the id in the reply goes with the message sent. */
     hold: (name: string) => ({
       uri: `${c.origin}/api/v1/files?name=${encodeURIComponent(name)}`,
-      headers: { authorization: `Bearer ${c.token}` },
+      headers: { authorization: `Bearer ${c.token}`, ...proof(c.origin, '/api/v1/files', 'POST') },
     }),
     /** The index-th image attached to a message. ok is false if it was deleted or is not an image. */
     image: async (

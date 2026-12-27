@@ -9,7 +9,7 @@ import { SETTLE_MS } from '../src/state/press'
 import { RequestFailed } from '../src/connection/api'
 
 vi.mock('../src/ui/icons', () => ({ Icon: () => null }))
-vi.mock('../src/ui/place-picker', () => ({ PlacePicker: () => null }))
+vi.mock('../src/ui/place-picker', () => ({ PlacePicker: () => 'room.where' }))
 vi.mock('../src/ui/visual', () => ({ Visual: () => null }))
 vi.mock('../src/ui/workflow', () => ({ runHref: vi.fn() }))
 const post = vi.fn()
@@ -77,6 +77,9 @@ test('sending a thread draft does not clear its channel or another channel', asy
   expect(input('room.reply').value).toBe('')
 })
 test('a successful send retains text appended during the request', async () => {
+  const { haptics } = await import('../src/ui/haptics')
+  haptics.select.mockClear()
+  haptics.success.mockClear()
   const result = pending()
   post.mockReturnValueOnce(result.promise)
   await compose()
@@ -84,9 +87,12 @@ test('a successful send retains text appended during the request', async () => {
   await click('talk.send')
   expect(input(field).disabled).toBe(false)
   expect(button('talk.send').disabled).toBe(true)
+  expect(haptics.select).toHaveBeenCalledOnce()
+  expect(haptics.success).not.toHaveBeenCalled()
   await type(field, 'first next')
   await act(async () => result.resolve())
   expect(input(field).value).toBe('next')
+  expect(haptics.success).toHaveBeenCalledOnce()
   await advance(SETTLE_MS)
   await click('talk.send')
   expect(post.mock.calls[1][0].text).toBe('next')
@@ -135,4 +141,17 @@ test('room list distinguishes empty threads and opens replies for the exact mess
   expect(document.querySelector('[data-weight="600"]').textContent).toBe('@태오')
   await click('room.replies 2')
   expect(router.push).toHaveBeenCalledExactlyOnceWith({ pathname: '/room/[id]', params: { id: 'r', thread: 'first' } })
+})
+
+test('a new DM without a team default has no picker and sends no location', async () => {
+  await render(<RoomComposer roomId="dm:seoha" dm="seoha" name="Release" />)
+  expect(content()).not.toContain('room.where')
+  await type('dm.placeholder Release', 'Hello')
+  await click('talk.send')
+  expect(post).toHaveBeenCalledExactlyOnceWith({
+    kind: 'post',
+    id: expect.any(String),
+    roomId: 'dm:seoha',
+    text: 'Hello',
+  })
 })

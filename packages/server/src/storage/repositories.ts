@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type {
+  Lesson,
   Team,
   Member,
   Ticket,
@@ -13,6 +14,7 @@ import type {
 import type {
   SavedAnswer,
   SavedConnection,
+  SavedDatabase,
   SavedHostKey,
   SavedMailAccount,
   SavedMailSecret,
@@ -54,6 +56,7 @@ function records<T>(db: DatabaseSync, table: string, sync?: import('./replica.js
 
 export function repositories(db: DatabaseSync, sync: import('./replica.js').Replica) {
   return {
+    lessons: records<Lesson>(db, 'lessons'),
     teams: records<Team>(db, 'teams', sync),
     members: records<Member>(db, 'members', sync),
     tickets: records<Ticket>(db, 'tickets', sync),
@@ -75,7 +78,7 @@ export function repositories(db: DatabaseSync, sync: import('./replica.js').Repl
     botToolVersions: records<SavedToolFiles>(db, 'bot_tool_versions'),
     videoJobs: records<VideoJob>(db, 'video_jobs'),
     scenes: records<Scene>(db, 'scenes'),
-    connections: records<SavedConnection>(db, 'connections'),
+    connections: records<SavedConnection | SavedDatabase>(db, 'connections'),
     connectionSecrets: records<SavedSecrets>(db, 'connection_secrets'),
     connectionHostKeys: records<SavedHostKey>(db, 'connection_host_keys'),
     transfers: records<SavedTransfer>(db, 'transfers'),

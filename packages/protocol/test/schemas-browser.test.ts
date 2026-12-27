@@ -128,6 +128,7 @@ describe('browser.ts navigation and profiles', () => {
       expect(isLoopbackHost(host)).toBe(false)
   })
   it('shows a preview path instead of its internal URL', () => {
+    expect(canPreview('track.FLAC')).toBe(true)
     expect(canPreview('DOC.PDF')).toBe(true)
     expect(canPreview('index.html.js')).toBe(false)
     expect(addressOf({ url })).toBe(url)

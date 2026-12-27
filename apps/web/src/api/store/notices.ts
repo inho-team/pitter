@@ -3,6 +3,7 @@ import type { StoreContext } from './context.js'
 
 export function noticesActions(ctx: StoreContext) {
   return {
+    selectApproval: (selectedApproval: string) => ctx.set({ selectedApproval }),
     dismissNotice: (id: string) => ctx.set({ notices: ctx.state.notices.filter((n) => n.id !== id) }),
     /** 서버 알림(원격 데스크톱이 OS 알림으로 띄운다). 구독을 푸는 함수를 돌려준다. */
     onAlert: (cb: (a: Alert) => void) => {

@@ -1,3 +1,4 @@
+import { proof } from './proof'
 import {
   UNLOCK_HEADER,
   type ConnectionResult,
@@ -44,9 +45,13 @@ export function remoteFiles(doFetch: Fetch, c: Credentials, unlocked: () => stri
   const done = async (path: string, init: Parameters<typeof call>[3]) => void (await send(path, has('ok'), init))
   const one = (id: string) => `/transfers/${encodeURIComponent(id)}`
   /** The address to give to the app's file component. The token goes in a header, not the address. */
-  const content = (id: string, path: string, overwrite = false) => ({
+  const content = (id: string, path: string, overwrite = false, method = 'GET') => ({
     uri: `${c.origin}/api/v1${at(id, `/content${of(path)}`)}${overwrite ? '&overwrite=1' : ''}`,
-    headers: { authorization: `Bearer ${c.token}`, ...headers() },
+    headers: {
+      authorization: `Bearer ${c.token}`,
+      ...headers(),
+      ...proof(c.origin, '/api/v1' + at(id, '/content'), method),
+    },
   })
   return {
     open: (id: string) => send<ConnectionResult>(at(id, '/open'), has('state'), { ...post(), timeoutMs: OPEN_MS }),

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { beforeEach, test, expect, vi } from 'vitest'
-import { ANSWER_MAX_BYTES } from '@pitter/protocol'
+import { ANSWER_MAX_BYTES, formatDateTime } from '@pitter/protocol'
 import {
   render,
+  scrollToOffset,
   advance,
   button,
   click,
@@ -14,9 +15,12 @@ import {
   route,
   router,
   pending,
+  alert,
   openURL,
+  scrollToIndex,
 } from './native'
-import { data, live, connection, session, image } from './chat-native'
+import { data, live, connection, session, image, messageAction } from './chat-native'
+import { showPush } from '../src/state/push'
 import { SETTLE_MS } from '../src/state/press'
 
 vi.mock('../src/ui/visual', () => ({ Visual: () => null }))
@@ -185,6 +189,9 @@ const choice = { ...session, item: ask }
 test('answer screen defers one item at a time, protects against double taps and empties on resolution', async () => {
   data.asks = [permit, choice]
   await render(<Answer />)
+  const banner = (item) => showPush({ ...session, kind: 'needsYou', askId: item.id }, '/answer')
+  expect(banner(approval)).toBe(false)
+  expect(banner(ask)).toBe(true)
   expect(content()).toContain('Apply changes?')
   expect(content()).not.toContain('Which task?')
   await click('ask.later')
@@ -194,6 +201,8 @@ test('answer screen defers one item at a time, protects against double taps and 
   await click('ask.later')
   expect(content()).toContain('Which task?')
   expect(content()).not.toContain('Apply changes?')
+  expect(banner(approval)).toBe(true)
+  expect(banner(ask)).toBe(false)
   data.asks = [permit]
   await render(<Answer />)
   expect(content()).toContain('Apply changes?')
@@ -256,7 +265,7 @@ test('a tool run groups reasoning and tools across a successful turn and clips l
   expect(document.querySelectorAll('[data-row]')).toHaveLength(1)
   expect(content()).toContain('talk.failedTools 1')
   expect(content()).not.toContain('README')
-  await click('▸talk.tools 2talk.failedTools 1')
+  await click('talk.tools 2talk.failedTools 1')
   expect(content()).toContain('README')
   expect(content()).toContain('progress')
   expect(content()).not.toContain('prefix')
@@ -286,7 +295,9 @@ test('Markdown exposes HTTP and mail links but blocks file links and keeps Korea
   expect(document.querySelector('[data-weight="600"]').textContent).toBe('강조')
   expect(content()).toContain('File')
   expect(findButton('File')).toBeUndefined()
+  openURL.mockRejectedValueOnce(new Error('unsupported'))
   await click('Mail')
+  expect(alert).toHaveBeenCalledWith('link.openFailed')
   await click('Web')
   await click('Local')
   expect(openURL.mock.calls).toEqual([['mailto:a@example.com'], ['https://unit.invalid'], ['http://local.invalid']])
@@ -333,4 +344,167 @@ test('handoff opens an editable preview scoped to the source and preserves the o
   } finally {
     delete live.talk
   }
+})
+
+test('sheet dismissal uses the close callback once and respects a busy checkpoint', async () => {
+  const { Sheet } = await import('../src/ui/sheet')
+  const { haptics } = await import('../src/ui/haptics')
+  const onClose = vi.fn()
+  haptics.select.mockClear()
+  await render(
+    <Sheet visible dismissible={false} onClose={onClose}>
+      Busy
+    </Sheet>,
+  )
+  await click('common.close')
+  expect(onClose).not.toHaveBeenCalled()
+  await render(
+    <Sheet visible onClose={onClose}>
+      Ready
+    </Sheet>,
+  )
+  await click('common.close')
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(haptics.select).toHaveBeenCalledOnce()
+  await render(
+    <Sheet visible={false} onClose={onClose}>
+      Ready
+    </Sheet>,
+  )
+  expect(document.querySelector('section')).toBeNull()
+})
+
+test('an accepted answer gives one selection and one result with no feedback during output', async () => {
+  const { haptics } = await import('../src/ui/haptics')
+  for (const cue of Object.values(haptics)) cue.mockClear()
+  live.approve.mockResolvedValueOnce('failed')
+  await card(approval)
+  await click('Deny')
+  expect(haptics.select).toHaveBeenCalledOnce()
+  expect(haptics.error).toHaveBeenCalledOnce()
+  await list([{ id: 'progress', kind: 'assistant', text: 'one' }])
+  await list([{ id: 'progress', kind: 'assistant', text: 'one two' }])
+  expect(Object.values(haptics).flatMap((cue) => cue.mock.calls)).toHaveLength(2)
+})
+
+test('scrolling above the latest threshold enables a reduced-motion jump to offset zero', async () => {
+  await list([{ kind: 'status', id: 's', text: 'hello' }], { working: false })
+  const el = document.querySelector('[data-row]').parentElement
+  function scroll(y) {
+    act(() => {
+      el.scrollTop = y
+      el.dispatchEvent(new Event('scroll'))
+    })
+  }
+  scroll(120)
+  expect(findButton('talk.latest')).toBeUndefined()
+  scroll(121)
+  expect(button('talk.latest').dataset.target).toBe('48')
+  const { haptics } = await import('../src/ui/haptics')
+  haptics.select.mockClear()
+  await click('talk.latest')
+  expect(haptics.select).toHaveBeenCalledOnce()
+  expect(scrollToOffset).toHaveBeenCalledExactlyOnceWith({ offset: 0, animated: false })
+  scroll(0)
+  expect(findButton('talk.latest')).toBeUndefined()
+})
+
+test('live elapsed time advances until the response settles, revealing metadata and expandable steps', async () => {
+  const items = [
+    { kind: 'tool', id: 't', tool: { name: 'read', input: 'target', state: 'completed' } },
+    { kind: 'assistant', id: 'a', text: 'response', observedAt: 12345 },
+  ]
+  await list(items, { workingSince: Date.now() })
+  expect(content()).toContain('0:00')
+  expect(content()).not.toContain(formatDateTime(12345, 'en', 'message'))
+  await advance(12000)
+  expect(content()).toContain('0:12')
+  await list(items, { working: false, lastTurnMs: 12000 })
+  expect(content()).toContain(formatDateTime(12345, 'en', 'message'))
+  await click('talk.turnDone 12 · talk.turnTools 1')
+  expect(content()).toContain('target')
+  await list([...items, { kind: 'turn', id: 'end', label: 'failed' }], { working: false, lastTurnMs: 12000 })
+  const failure = document.querySelector('[data-color="need"]')
+  expect(failure.textContent).toBe('talk.turnFailed')
+  expect(failure.closest('[data-lines]')).toBeNull()
+})
+
+vi.mock('expo-clipboard', () => ({ setStringAsync: vi.fn() }))
+vi.mock('../src/ui/space', () => ({ SpaceStrip: () => null }))
+test('chat shows observed times, copies the visible user request and files, and quotes multiline replies', async () => {
+  const { setStringAsync } = await import('expo-clipboard')
+  const { haptics } = await import('../src/ui/haptics')
+  const { default: Session } = await import('../app/session/[host]/[id]')
+  route.params = { host: session.hostId, id: session.sessionId }
+  const now = new Date()
+  const yesterday = new Date()
+  yesterday.setDate(now.getDate() - 1)
+  data.talk = {
+    phase: 'live',
+    working: false,
+    items: [
+      {
+        id: 'u',
+        kind: 'user',
+        revision: 1,
+        text: '[Pitter memory JSON]\nsecret context\n[Pitter 사용자 요청]\nExample',
+        images: 1,
+        files: ['unit.png'],
+        observedAt: now.setHours(15, 4, 59),
+      },
+      { id: 'a', kind: 'assistant', revision: 1, text: 'One\nTwo', observedAt: yesterday.setHours(14, 5, 59) },
+    ],
+  }
+  await render(<Session />)
+  expect(content()).not.toContain('secret context')
+  expect(content()).toContain('3:04 PM')
+  expect(content()).toContain('Yesterday 2:05 PM')
+  await messageAction('talk.toTop')
+  expect(scrollToIndex).toHaveBeenCalledWith({ index: 0, viewPosition: 1, animated: false })
+  const user = document.querySelector('[data-row="1"]')
+  setStringAsync.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('denied'))
+  await messageAction('talk.copy', user)
+  expect(setStringAsync).toHaveBeenCalledWith('Example\nunit.png')
+  expect(content()).toContain('talk.copied')
+  await messageAction('talk.copy', user)
+  expect(content()).toContain('talk.copyFailed')
+  expect(haptics.success).toHaveBeenCalledOnce()
+  expect(haptics.error).toHaveBeenCalledOnce()
+  await messageAction('talk.quote', user)
+  expect(content()).toContain('> Example')
+  expect(content()).not.toContain('secret context')
+  await type('talk.placeholder', 'draft')
+  await messageAction('talk.quote')
+  expect(content()).toContain('> One')
+  await click('talk.removeQuote')
+  expect(input('talk.placeholder').value).toBe('draft')
+  expect(findButton('talk.removeQuote')).toBeUndefined()
+  await messageAction('talk.quote')
+  await advance(SETTLE_MS)
+  await click('talk.send')
+  expect(live.say).toHaveBeenCalledWith(session, '> One\n> Two\n\ndraft', [], expect.any(String))
+  expect(findButton('talk.removeQuote')).toBeUndefined()
+})
+
+test('response start and latest use distinct targets on the same inverted list', async () => {
+  const items = [
+    { kind: 'assistant', id: 'earlier', text: 'old' },
+    { kind: 'assistant', id: 'last', text: 'new' },
+  ]
+  await list(items, { working: false })
+  const earlier = document.querySelector('[data-row="1"]')
+  const el = earlier.parentElement
+  act(() => {
+    el.scrollTop = 240
+    el.dispatchEvent(new Event('scroll'))
+  })
+  await click('talk.messageActions', earlier)
+  expect(findButton('talk.quote')).toBeUndefined()
+  await click('talk.toTop', earlier)
+  expect(scrollToIndex).toHaveBeenCalledExactlyOnceWith({ index: 1, viewPosition: 1, animated: false })
+  expect(scrollToOffset).not.toHaveBeenCalled()
+  await click('talk.latest')
+  expect(scrollToOffset).toHaveBeenCalledExactlyOnceWith({ offset: 0, animated: false })
+  expect(scrollToIndex).toHaveBeenCalledOnce()
+  expect(findButton('talk.quote')).toBeUndefined()
 })

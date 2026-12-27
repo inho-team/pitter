@@ -1,5 +1,7 @@
-import { dayOf } from '../storage/assistant-rules.js'
-import { assistantAlerts } from './assistant-alerts.js'
+import type { AssistantTriggers } from './assistant-triggers.js'
+import { dayOf, snoozes } from '../storage/assistant-rules.js'
+import type { BriefingSources } from './briefing.js'
+import { assistantAlerts, type Notify } from './assistant-alerts.js'
 import { randomUUID } from 'node:crypto'
 import { ScheduleChange, changeSchedule, occurs, type ScheduleItem, type ScheduleSnapshot } from '@pitter/protocol'
 import type { Hono } from 'hono'
@@ -57,14 +59,16 @@ export function mountSchedule(
 export function remind(
   store: SettingsStore,
   now: Date,
-  notify: (text: string, kind?: 'digest' | 'upcoming') => void,
+  notify: Notify,
   run?: (item: ScheduleItem) => void,
+  sources?: BriefingSources,
+  triggers?: AssistantTriggers,
 ) {
   const date = dayOf(now)
   const time = now.toTimeString().slice(0, 5)
   const sent = store.getSetting<string[]>('pitter.schedule.sent', [])
   const { items } = read(store)
-  assistantAlerts(store, date, time, items, notify)
+  assistantAlerts(store, date, time, items, notify, now, triggers, sources)
   const due = items.filter(
     (x) =>
       (x.alert || x.workflowId || x.memberId) &&
@@ -75,8 +79,9 @@ export function remind(
   )
   if (!due.length) return
   store.setSetting('pitter.schedule.sent', [...sent.filter((s) => s.startsWith(date)), ...due.map((x) => date + x.id)])
+  const muted = snoozes(store, now.getTime())
   for (const x of due) {
-    if (x.alert) notify(time + ' · ' + x.title)
+    if (x.alert && !muted['event:' + x.id]) notify(time + ' · ' + x.title)
     if ((x.workflowId || x.memberId) && run) {
       try {
         run(x)

@@ -1,14 +1,18 @@
 import { layers } from '../theme/layers.js'
 import { memberLabel } from '@pitter/protocol'
 import { TEAM_COLORS, TEAM_WORKFLOWS, type Member, type Team, type TeamInput } from '@pitter/protocol'
-import { useState } from 'react'
+import type { PitterStore } from '../api/store.js'
+import { lazyPanel } from '../lazy-panel.js'
+import { useId, useState, type ReactNode } from 'react'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown } from '../theme/icons.js'
 import { TextArea, TextInput } from '../theme/field.js'
-import { FieldGroup } from '../theme/form.js'
+import { FieldGroup, Tabs } from '../theme/form.js'
 import { Select } from '../theme/pick.js'
 import { DialogFrame } from './DialogFrame.js'
+
+const TeamWorkflow = lazyPanel(() => import('./TeamWorkflow.js').then((m) => m.TeamWorkflow))
 
 /** 팀 색 → CSS 색(시안 4.10절 견본). */
 export const TEAM_CSS: Record<Team['color'], { fg: string; bg: string }> = {
@@ -25,6 +29,15 @@ export type TeamDraft = Required<Omit<TeamInput, 'defaultSpace' | 'leadId'>> & {
 export type SpaceOption = { hostId: string; worktreeId: string; label: string }
 
 type Props = {
+  channel?: {
+    store: PitterStore
+    teams: Team[]
+    choices: Team[]
+    select(id: string): void
+    initial: 'team' | 'workers'
+    sessions: ReactNode
+    count: number
+  }
   team?: Team
   members: Member[]
   spaces: SpaceOption[]
@@ -33,6 +46,7 @@ type Props = {
   onCreateAndEdit?(d: TeamDraft): Promise<void>
   /** Bot이 하나도 없을 때 이 창 위에 새 Bot 창을 연다. */
   onNewMember?(): void
+  confirmDelete?: boolean
   onDelete?(): Promise<void>
   onClose(): void
 }
@@ -41,41 +55,35 @@ const quiet = { fontSize: 12.5, fontWeight: 400, color: 'var(--muted)', wordBrea
 const key = (s: { hostId: string; worktreeId: string }) => `${s.hostId}\u0000${s.worktreeId}`
 
 /** 새 팀·팀 고치기(시안 4.10절). 팀장은 고른 칩의 ★로 정한다(Q10). */
-export function TeamDialog({ team, members, spaces, onSave, onCreateAndEdit, onNewMember, onDelete, onClose }: Props) {
+export function TeamDialog({
+  confirmDelete,
+  channel,
+  team,
+  members,
+  spaces,
+  onSave,
+  onCreateAndEdit,
+  onNewMember,
+  onDelete,
+  onClose,
+}: Props) {
   const { t } = useI18n()
-  const [d, setD] = useState<TeamDraft>({
-    name: team?.name ?? '',
-    color: team?.color ?? 'purple',
-    owns: team?.owns ?? '',
-    memberIds: team?.memberIds ?? [],
-    leadId: team?.leadId ?? null,
-    defaultSpace: team?.defaultSpace ?? null,
-    pickUp: team?.pickUp ?? 'label',
-    workflow: team?.workflow ?? 'review',
-  })
+  const [d, setD] = useState<TeamDraft>(initialDraft(team))
   const [busy, setBusy] = useState(false)
-  const [confirm, setConfirm] = useState(false)
+  const [confirm, setConfirm] = useState(confirmDelete ?? false)
   /** 이름만 있으면 팀을 만들 수 있어, 새 팀에서는 나머지를 접어 둔다. */
   const [more, setMore] = useState(!!team)
   const unnamed = !d.name.trim()
-  const toggleMember = (id: string) => {
-    const on = d.memberIds.includes(id)
-    setD({
-      ...d,
-      memberIds: on ? d.memberIds.filter((x) => x !== id) : [...d.memberIds, id],
-      leadId: on && d.leadId === id ? null : d.leadId,
-    })
-  }
   const save = (run: (d: TeamDraft) => Promise<void> = onSave) => {
     setBusy(true)
     run({ ...d, name: d.name.trim() }).then(onClose, () => setBusy(false))
   }
   const c = TEAM_CSS[d.color]
   return (
-    <DialogFrame
-      title={team ? t('teamDlg.edit', { name: team.name }) : t('teamDlg.new')}
-      maxWidth={600}
-      zIndex={layers.dialog}
+    <TeamFrame
+      channel={channel}
+      team={team}
+      members={members}
       onClose={onClose}
       footer={
         <>
@@ -165,73 +173,7 @@ export function TeamDialog({ team, members, spaces, onSave, onCreateAndEdit, onN
           value={d.owns}
           onChange={(owns) => setD({ ...d, owns })}
         />
-        <FieldGroup label={t('teamDlg.members')}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {members.map((m) => {
-              const on = d.memberIds.includes(m.id)
-              const lead = d.leadId === m.id
-              return (
-                <span
-                  key={m.id}
-                  style={{
-                    height: 34,
-                    padding: '0 4px 0 4px',
-                    borderRadius: 999,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
-                    background: on ? 'var(--active)' : 'transparent',
-                  }}
-                >
-                  <button
-                    aria-label={memberLabel(m)}
-                    aria-pressed={on}
-                    onClick={() => toggleMember(m.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      fontSize: 12.5,
-                      color: on ? 'var(--text)' : 'var(--text4)',
-                      paddingRight: on ? 0 : 8,
-                    }}
-                  >
-                    <Avatar m={m} size={26} font={11} />
-                    {memberLabel(m)}
-                  </button>
-                  {on && (
-                    <button
-                      aria-label={t('teamDlg.makeLead', { name: m.name })}
-                      aria-pressed={lead}
-                      title={t('team.lead')}
-                      onClick={() => setD({ ...d, leadId: lead ? null : m.id })}
-                      style={{
-                        padding: '0 6px',
-                        fontSize: 10.5,
-                        color: lead ? 'var(--accent)' : 'var(--muted)',
-                      }}
-                    >
-                      {lead ? `★ ${t('teamDlg.lead')}` : '☆'}
-                    </button>
-                  )}
-                </span>
-              )
-            })}
-          </div>
-          {members.length > 0 ? (
-            <span style={quiet}>{t('teamDlg.membersHelp')}</span>
-          ) : (
-            <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span style={quiet}>{t('teamDlg.noMembers')}</span>
-              {onNewMember && (
-                <button onClick={onNewMember} className="ui-btn small">
-                  {t('teamDlg.newMember')}
-                </button>
-              )}
-            </span>
-          )}
-        </FieldGroup>
+        <TeamMembers {...{ members, d, setD, onNewMember }} />
         <button
           aria-expanded={more}
           onClick={() => setMore((v) => !v)}
@@ -241,72 +183,267 @@ export function TeamDialog({ team, members, spaces, onSave, onCreateAndEdit, onN
           <ChevronDown size={12} style={{ transform: more ? 'none' : 'rotate(-90deg)' }} />
           {t('teamDlg.more')}
         </button>
-        {more && (
-          <>
-            <div className="ui-pair">
-              <Select
-                label={t('teamDlg.space')}
-                value={d.defaultSpace ? key(d.defaultSpace) : ''}
-                onChange={(v) => {
-                  const s = spaces.find((x) => key(x) === v)
-                  setD({ ...d, defaultSpace: s ? { hostId: s.hostId, worktreeId: s.worktreeId } : null })
-                }}
-                options={[
-                  { value: '', label: t('teamDlg.noSpace') },
-                  ...spaces.map((s) => ({ value: key(s), label: s.label })),
-                ]}
-              />
-              <Select<TeamDraft['pickUp']>
-                label={t('teamDlg.pickUp')}
-                value={d.pickUp}
-                onChange={(pickUp) => setD({ ...d, pickUp })}
-                options={[
-                  {
-                    value: 'label',
-                    label: unnamed ? t('teamDlg.pickUp.labelAny') : t('teamDlg.pickUp.label', { name: d.name.trim() }),
-                  },
-                  { value: 'assigned', label: t('teamDlg.pickUp.assigned') },
-                ]}
-              />
-            </div>
-            <FieldGroup label={t('teamDlg.workflow')}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
-                {TEAM_WORKFLOWS.map((w) => {
-                  const on = d.workflow === w
-                  return (
-                    <button
-                      key={w}
-                      aria-pressed={on}
-                      onClick={() => setD({ ...d, workflow: w })}
-                      style={{
-                        padding: 12,
-                        borderRadius: 10,
-                        border: `1.5px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
-                        background: on ? 'var(--active)' : 'var(--surface)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 4,
-                        textAlign: 'left',
-                      }}
-                    >
-                      <span style={{ fontSize: 13, fontWeight: 600 }}>{t(`teamDlg.wf.${w}`)}</span>
-                      <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.4 }}>
-                        {t(`teamDlg.wf.${w}.desc`)}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-              {team && d.workflow !== team.workflow && (
-                <span role="note" style={{ fontSize: 11.5, color: 'var(--hash)' }}>
-                  {t('teamDlg.workflowReplace')}
-                </span>
-              )}
-              {!team && <span style={quiet}>{t('teamDlg.workflowOff')}</span>}
-            </FieldGroup>
-          </>
+        {more && <TeamOptions {...{ team, spaces, d, setD, unnamed }} />}
+      </div>
+    </TeamFrame>
+  )
+}
+
+function TeamFrame({
+  channel,
+  team,
+  members,
+  onClose,
+  children,
+  footer,
+}: {
+  channel: Props['channel']
+  team: Props['team']
+  members: Member[]
+  onClose(): void
+  children: ReactNode
+  footer: ReactNode
+}) {
+  const { t } = useI18n()
+  const panel = useId()
+  const [tab, setTab] = useState<'team' | 'workflow' | 'workers'>(channel?.initial ?? 'team')
+  const [opened, setOpened] = useState(false)
+  return (
+    <DialogFrame
+      title={team ? t('teamDlg.edit', { name: team.name }) : t('teamDlg.new')}
+      maxWidth={600}
+      zIndex={layers.dialog}
+      onClose={onClose}
+      {...(channel && team
+        ? {
+            height: 680,
+            tabs: (
+              <>
+                {channel.choices.length > 1 && (
+                  <select
+                    className="room-team-choice"
+                    aria-label={t('room.teamTab')}
+                    value={team.id}
+                    onChange={(e) => channel.select(e.target.value)}
+                  >
+                    {channel.choices.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <Tabs
+                  label={t('room.teamSettings')}
+                  panel={panel}
+                  value={tab}
+                  onPick={(next) => {
+                    setTab(next)
+                    if (next === 'workflow') setOpened(true)
+                  }}
+                  tabs={[
+                    { id: 'team', label: t('room.teamTab') },
+                    { id: 'workflow', label: t('room.workflowTab') },
+                    { id: 'workers', label: t('room.sessions'), count: channel.count },
+                  ]}
+                />
+              </>
+            ),
+          }
+        : {})}
+      footer={tab === 'team' && footer}
+    >
+      <div id={panel} role={channel ? 'tabpanel' : undefined}>
+        {opened && channel && team && (
+          <div hidden={tab !== 'workflow'}>
+            <TeamWorkflow store={channel.store} team={team} teams={channel.teams} members={members} close={onClose} />
+          </div>
         )}
+        {tab === 'workers' && channel?.sessions}
+        {tab === 'team' && children}
       </div>
     </DialogFrame>
+  )
+}
+
+function initialDraft(team: Props['team']): TeamDraft {
+  return {
+    name: team?.name ?? '',
+    color: team?.color ?? 'purple',
+    owns: team?.owns ?? '',
+    memberIds: team?.memberIds ?? [],
+    leadId: team?.leadId ?? null,
+    defaultSpace: team?.defaultSpace ?? null,
+    autoStartTickets: team?.autoStartTickets ?? false,
+    pickUp: team?.pickUp ?? 'label',
+    workflow: team?.workflow ?? 'review',
+  }
+}
+type DraftFields = { d: TeamDraft; setD(d: TeamDraft): void }
+function TeamMembers({
+  members,
+  d,
+  setD,
+  onNewMember,
+}: DraftFields & Pick<Props, 'members'> & { onNewMember: Props['onNewMember'] }) {
+  const { t } = useI18n()
+  const toggleMember = (id: string) => {
+    const on = d.memberIds.includes(id)
+    setD({
+      ...d,
+      memberIds: on ? d.memberIds.filter((x) => x !== id) : [...d.memberIds, id],
+      leadId: on && d.leadId === id ? null : d.leadId,
+    })
+  }
+  return (
+    <FieldGroup label={t('teamDlg.members')}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {members.map((m) => {
+          const on = d.memberIds.includes(m.id)
+          const lead = d.leadId === m.id
+          return (
+            <span
+              key={m.id}
+              style={{
+                height: 34,
+                padding: '0 4px 0 4px',
+                borderRadius: 999,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
+                background: on ? 'var(--active)' : 'transparent',
+              }}
+            >
+              <button
+                aria-label={memberLabel(m)}
+                aria-pressed={on}
+                onClick={() => toggleMember(m.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  fontSize: 12.5,
+                  color: on ? 'var(--text)' : 'var(--text4)',
+                  paddingRight: on ? 0 : 8,
+                }}
+              >
+                <Avatar m={m} size={26} font={11} />
+                {memberLabel(m)}
+              </button>
+              {on && (
+                <button
+                  aria-label={t('teamDlg.makeLead', { name: m.name })}
+                  aria-pressed={lead}
+                  title={t('team.lead')}
+                  onClick={() => setD({ ...d, leadId: lead ? null : m.id })}
+                  style={{
+                    padding: '0 6px',
+                    fontSize: 10.5,
+                    color: lead ? 'var(--accent)' : 'var(--muted)',
+                  }}
+                >
+                  {lead ? `★ ${t('teamDlg.lead')}` : '☆'}
+                </button>
+              )}
+            </span>
+          )
+        })}
+      </div>
+      {members.length > 0 ? (
+        <span style={quiet}>{t('teamDlg.membersHelp')}</span>
+      ) : (
+        <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span style={quiet}>{t('teamDlg.noMembers')}</span>
+          {onNewMember && (
+            <button onClick={onNewMember} className="ui-btn small">
+              {t('teamDlg.newMember')}
+            </button>
+          )}
+        </span>
+      )}
+    </FieldGroup>
+  )
+}
+function TeamOptions({
+  team,
+  spaces,
+  d,
+  setD,
+  unnamed,
+}: DraftFields & Pick<Props, 'spaces'> & { team: Props['team']; unnamed: boolean }) {
+  const { t } = useI18n()
+  return (
+    <>
+      <div className="ui-pair">
+        <Select
+          label={t('teamDlg.space')}
+          value={d.defaultSpace ? key(d.defaultSpace) : ''}
+          onChange={(v) => {
+            const s = spaces.find((x) => key(x) === v)
+            setD({ ...d, defaultSpace: s ? { hostId: s.hostId, worktreeId: s.worktreeId } : null })
+          }}
+          options={[
+            { value: '', label: t('teamDlg.noSpace') },
+            ...spaces.map((s) => ({ value: key(s), label: s.label })),
+          ]}
+        />
+        <Select<TeamDraft['pickUp']>
+          label={t('teamDlg.pickUp')}
+          value={d.pickUp}
+          onChange={(pickUp) => setD({ ...d, pickUp })}
+          options={[
+            {
+              value: 'label',
+              label: unnamed ? t('teamDlg.pickUp.labelAny') : t('teamDlg.pickUp.label', { name: d.name.trim() }),
+            },
+            { value: 'assigned', label: t('teamDlg.pickUp.assigned') },
+          ]}
+        />
+      </div>
+      <label>
+        <input
+          type="checkbox"
+          checked={d.autoStartTickets}
+          onChange={(e) => setD({ ...d, autoStartTickets: e.target.checked })}
+        />{' '}
+        {t('teamDlg.startTickets')}
+      </label>
+      <FieldGroup label={t('teamDlg.workflow')}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+          {TEAM_WORKFLOWS.map((w) => {
+            const on = d.workflow === w
+            return (
+              <button
+                key={w}
+                aria-pressed={on}
+                onClick={() => setD({ ...d, workflow: w })}
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  border: `1.5px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
+                  background: on ? 'var(--active)' : 'var(--surface)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  textAlign: 'left',
+                }}
+              >
+                <span style={{ fontSize: 13, fontWeight: 600 }}>{t(`teamDlg.wf.${w}`)}</span>
+                <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.4 }}>
+                  {t(`teamDlg.wf.${w}.desc`)}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        {team && d.workflow !== team.workflow && (
+          <span role="note" style={{ fontSize: 11.5, color: 'var(--hash)' }}>
+            {t('teamDlg.workflowReplace')}
+          </span>
+        )}
+        {!team && <span style={quiet}>{t('teamDlg.workflowOff')}</span>}
+      </FieldGroup>
+    </>
   )
 }

@@ -1,6 +1,22 @@
 import { expect, test, vi } from 'vitest'
 import { control } from './computer-fixture.js'
 
+test('one root chat reserves one app including pending cards and reconsidered refusals', async () => {
+  const { c, use, card, mac, allowed } = await control()
+  const first = use('Numbers')
+  const ask = await card()
+  await expect(use('mail', 's1-cleared')).rejects.toThrow('another app')
+  const denied = expect(first).rejects.toThrow('refused')
+  c.answer(ask.id, false)
+  await denied
+  const id = c.snapshot().uses[0]!.id
+  await allowed('mail')
+  expect(() => c.permit(id)).toThrow('another app')
+  c.stop({ hostId: mac, sessionId: 's1' })
+  c.permit(id)
+  expect(c.snapshot().uses).toMatchObject([{ state: 'allowed', app: { name: 'Numbers' } }])
+})
+
 test('default approval allows observations but no changes or foreground requests', async () => {
   const { c, me, on, signal, world } = await control()
   const n = on('Numbers')
@@ -188,4 +204,35 @@ test('an expired card cannot grant access before the next periodic sweep', async
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('a locked screen or lost accessibility blocks actions and launches before dispatch', async () => {
+  const { c, deps, me, on, signal, allowed, world } = await control()
+  await allowed()
+  await allowed('com.apple.Pages', 's2')
+  const info = vi.spyOn(deps.computer, 'info')
+  for (const locked of [true, false]) {
+    info.mockResolvedValue({ platform: 'darwin', locked, missing: locked ? [] : ['accessibility'] })
+    expect((await c.status({ me: 's1' }, me)).input).toBe(false)
+    const reason = locked ? /locked/ : /accessibility/i
+    await expect(c.act({ ...on('Numbers'), action: { kind: 'key', key: 'A' } }, me, signal)).rejects.toThrow(reason)
+    await expect(c.open(on('com.apple.Pages', 's2'), me)).rejects.toThrow(reason)
+  }
+  expect(world.sent).toEqual([])
+  expect(world.launched).toEqual([])
+})
+
+test('an unavailable device check or a stop during the check prevents launch', async () => {
+  const { c, deps, me, on, allowed, world } = await control()
+  await allowed('com.apple.Pages')
+  const open = () => c.open(on('com.apple.Pages'), me)
+  vi.spyOn(deps.computer, 'info')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockImplementationOnce(async () => {
+      world.stop()
+      return { platform: 'darwin', locked: false, missing: [] }
+    })
+  await expect(open()).rejects.toThrow(/Cannot confirm/)
+  await expect(open()).rejects.toThrow(/stopped/)
+  expect(world.launched).toEqual([])
 })

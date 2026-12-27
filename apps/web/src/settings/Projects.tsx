@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import { ProjectAppearance } from './ProjectAppearance.js'
 import { VisibilityEditor } from './VisibilityEditor.js'
@@ -49,16 +50,13 @@ export function Projects({
     )
     client.projects(id).then(
       (r) => live && setRows(r),
-      (e) => live && fail(String(e)),
+      (e) => live && fail(errorMessage(e)),
     )
     return () => {
       live = false
     }
   }, [client, id, attempt])
   const project = rows?.find((r) => r.id === selected)
-  const picked = project?.values.browserProfileId
-  const choices = profiles?.filter((p) => !p.managed || p.id === picked)
-  const loaded = choices?.some((p) => p.id === 'default')
   async function change(updates: Partial<ProjectValues>) {
     if (!project || busy) return
     save(true)
@@ -77,7 +75,7 @@ export function Projects({
         ),
       )
     } catch (e) {
-      fail(String(e))
+      fail(errorMessage(e))
     } finally {
       save(false)
     }
@@ -106,98 +104,6 @@ export function Projects({
     groups.set(key, bucket)
   }
   if (!rows.length) return <p>{t('settings.noProjects')}</p>
-  const identityFields = () => (
-    <>
-      {project && (
-        <div key={project.id} className="prefs-list">
-          {(['displayName', 'badgeColor'] as const).map((key) => (
-            <form
-              className="project-field"
-              key={key + project.values[key]}
-              onSubmit={(e) => {
-                e.preventDefault()
-                const value = String(new FormData(e.currentTarget).get(key)).trim()
-                if (value) void change({ [key]: value })
-              }}
-            >
-              <label>
-                <span>{t(`settings.${key}`)}</span>
-                <input
-                  type={key === 'badgeColor' ? 'color' : 'text'}
-                  name={key}
-                  disabled={busy}
-                  required
-                  maxLength={256}
-                  defaultValue={project.values[key]}
-                />
-              </label>
-              <button disabled={busy} type="submit">
-                {t('file.save')}
-              </button>
-            </form>
-          ))}
-          <label>
-            <span>
-              {t('settings.browserProfileId')}
-              <small>{t(profiles && !loaded ? 'settings.profileUnavailable' : 'settings.profileScope')}</small>
-            </span>
-            <Select
-              compact
-              aria-label={t('settings.browserProfileId')}
-              disabled={busy || !loaded}
-              value={picked ?? ''}
-              onChange={(v) => void change({ browserProfileId: v || null })}
-              options={[
-                { value: '', label: t('projectValue.default') },
-                ...(picked && !choices?.some((p) => p.id === picked)
-                  ? [{ value: picked, label: t('settings.profileUnavailable'), disabled: true }]
-                  : []),
-                ...(choices?.map((p) => ({ value: p.id, label: p.name, disabled: p.managed })) ?? []),
-              ]}
-            />
-          </label>
-          {project.git &&
-            projectReviewKeys.map((k) => {
-              const value = project.values[k]
-              if (value === undefined) return null
-              return (
-                <label key={k}>
-                  <span>{t(`settings.${k}`)}</span>
-                  <Select
-                    compact
-                    aria-label={t(`settings.${k}`)}
-                    disabled={busy}
-                    value={value === null ? 'inherit' : value ? 'on' : 'off'}
-                    onChange={(v) => void change({ [k]: v === 'inherit' ? null : v === 'on' })}
-                    options={[
-                      { value: 'inherit', label: t('projectValue.default') },
-                      { value: 'on', label: t('settings.reviewOn') },
-                      { value: 'off', label: t('settings.reviewOff') },
-                    ]}
-                  />
-                </label>
-              )
-            })}
-          {(Object.keys(options) as (keyof typeof options)[]).map(
-            (key) =>
-              (project.git || key === 'setupAgentStartupPolicy') && (
-                <label key={key}>
-                  <span>{t(`settings.${key}`)}</span>
-                  <Select
-                    compact
-                    aria-label={t(`settings.${key}`)}
-                    disabled={busy}
-                    value={project.values[key] ?? 'default'}
-                    onChange={(v) => void change({ [key]: v === 'default' ? null : v })}
-                    options={options[key].map((v) => ({ value: v, label: t(`projectValue.${v}`) }))}
-                  />
-                </label>
-              ),
-          )}
-        </div>
-      )}
-    </>
-  )
   const projectPolicies = () => (
     <>
       {project && (
@@ -299,7 +205,7 @@ export function Projects({
         </label>
       </div>
       {busy && <span role="status">{t('hostPrefs.saving')}</span>}
-      {identityFields()}
+      {<ProjectIdentity {...{ project, profiles, busy, change }} />}
       {projectPolicies()}
     </>
   )
@@ -380,5 +286,114 @@ function FormatterForm({
         </div>
       </fieldset>
     </form>
+  )
+}
+
+function ProjectIdentity({
+  project,
+  profiles,
+  busy,
+  change,
+}: {
+  project: ProjectPreferences | undefined
+  profiles: Extract<ToolData, { page: 'profiles' }>['items'] | undefined
+  busy: boolean
+  change: (updates: Partial<ProjectValues>) => Promise<void>
+}) {
+  const { t } = useI18n()
+  const picked = project?.values.browserProfileId
+  const choices = profiles?.filter((p) => !p.managed || p.id === picked)
+  const loaded = choices?.some((p) => p.id === 'default')
+  return (
+    <>
+      {project && (
+        <div key={project.id} className="prefs-list">
+          {(['displayName', 'badgeColor'] as const).map((key) => (
+            <form
+              className="project-field"
+              key={key + project.values[key]}
+              onSubmit={(e) => {
+                e.preventDefault()
+                const value = String(new FormData(e.currentTarget).get(key)).trim()
+                if (value) void change({ [key]: value })
+              }}
+            >
+              <label>
+                <span>{t(`settings.${key}`)}</span>
+                <input
+                  type={key === 'badgeColor' ? 'color' : 'text'}
+                  name={key}
+                  disabled={busy}
+                  required
+                  maxLength={256}
+                  defaultValue={project.values[key]}
+                />
+              </label>
+              <button disabled={busy} type="submit">
+                {t('file.save')}
+              </button>
+            </form>
+          ))}
+          <label>
+            <span>
+              {t('settings.browserProfileId')}
+              <small>{t(profiles && !loaded ? 'settings.profileUnavailable' : 'settings.profileScope')}</small>
+            </span>
+            <Select
+              compact
+              aria-label={t('settings.browserProfileId')}
+              disabled={busy || !loaded}
+              value={picked ?? ''}
+              onChange={(v) => void change({ browserProfileId: v || null })}
+              options={[
+                { value: '', label: t('projectValue.default') },
+                ...(picked && !choices?.some((p) => p.id === picked)
+                  ? [{ value: picked, label: t('settings.profileUnavailable'), disabled: true }]
+                  : []),
+                ...(choices?.map((p) => ({ value: p.id, label: p.name, disabled: p.managed })) ?? []),
+              ]}
+            />
+          </label>
+          {project.git &&
+            projectReviewKeys.map((k) => {
+              const value = project.values[k]
+              if (value === undefined) return null
+              return (
+                <label key={k}>
+                  <span>{t(`settings.${k}`)}</span>
+                  <Select
+                    compact
+                    aria-label={t(`settings.${k}`)}
+                    disabled={busy}
+                    value={value === null ? 'inherit' : value ? 'on' : 'off'}
+                    onChange={(v) => void change({ [k]: v === 'inherit' ? null : v === 'on' })}
+                    options={[
+                      { value: 'inherit', label: t('projectValue.default') },
+                      { value: 'on', label: t('settings.reviewOn') },
+                      { value: 'off', label: t('settings.reviewOff') },
+                    ]}
+                  />
+                </label>
+              )
+            })}
+          {(Object.keys(options) as (keyof typeof options)[]).map(
+            (key) =>
+              (project.git || key === 'setupAgentStartupPolicy') && (
+                <label key={key}>
+                  <span>{t(`settings.${key}`)}</span>
+                  <Select
+                    compact
+                    aria-label={t(`settings.${key}`)}
+                    disabled={busy}
+                    value={project.values[key] ?? 'default'}
+                    onChange={(v) => void change({ [key]: v === 'default' ? null : v })}
+                    options={options[key].map((v) => ({ value: v, label: t(`projectValue.${v}`) }))}
+                  />
+                </label>
+              ),
+          )}
+        </div>
+      )}
+    </>
   )
 }

@@ -1,5 +1,5 @@
 import { beforeEach, vi } from 'vitest'
-import { Modal, insets } from './native'
+import { Modal, insets, click } from './native'
 import { EMPTY } from '../src/state/lists'
 
 export const photos = vi.fn()
@@ -70,6 +70,7 @@ vi.mock('../src/connection/provider', () => ({
 }))
 vi.mock('../src/ui/app-lock', () => ({ CoveredModal: Modal }))
 vi.mock('../src/ui/columns', () => ({
+  useEdge: () => 16,
   useWindowInsets: () => insets,
   useGo: () => go,
   useOpened: () => undefined,
@@ -100,3 +101,8 @@ vi.mock('../src/state/press', async (original) => {
   const press = await original()
   return { ...press, gate: new press.PressGate(() => Date.now()) }
 })
+
+export async function messageAction(label, scope) {
+  await click('talk.messageActions', scope)
+  await click(label, scope)
+}

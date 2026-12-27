@@ -51,19 +51,20 @@ export function createSessions(state: HostState, host: () => HostRuntime) {
     )
     return ses
   }
-  const sessionOf = (spaceId: string, owner: Page['owner']): Session => {
-    const known = host().sessions.get(spaceId)
+  const sessionOf = (jar: string, owner: Page['owner']): Session => {
+    const spaceId = owner === 'agent' ? jar.split(':')[0]! : jar
+    const known = host().sessions.get(jar)
     if (known) return known.ses
     if (spaceId === DOCS) return docSession()
     // Without `persist:` it stays in memory only. login encrypts and stores my logins separately (design section 7.4).
     // Only profiles with extensions on are kept on disk. Electron does not run extensions in a memory session.
-    const profile = host().profileOf(spaceId)
+    const profile = host().profileOf(jar)
     const partition = profile && host().ext.partitionOf(profile)
-    const ses = session.fromPartition(partition ?? `pitter-browser-${spaceId}`)
+    const ses = session.fromPartition(partition ?? `pitter-browser-${jar}`)
     const items = new Set<DownloadItem>()
-    host().sessions.set(spaceId, { ses, items })
-    const via = host().vias.get(spaceId)
-    if (via) host().routes.set(spaceId, host().takeRoute(ses, via))
+    host().sessions.set(jar, { ses, items })
+    const via = host().vias.get(jar)
+    if (via) host().routes.set(jar, host().takeRoute(ses, via))
     ses.setUserAgent(baseAgent(agent, mode()))
     ses.webRequest.onBeforeSendHeaders({ urls: partition ? WEB_REQUESTS : REWRITTEN }, (d, done) => {
       const headers = headersFor(d.url, d.resourceType === 'mainFrame', d.requestHeaders, agent)

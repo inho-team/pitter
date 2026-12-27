@@ -1,6 +1,6 @@
 # Computer sync in development builds
 
-The v0.5.0 download still uses a Mac server. In builds from current main, each Mac or Windows x64 computer can run its own server and retain its own SQLite database. Sync is optional. There is no elected leader.
+Starting with v0.6.0, each Mac or Windows x64 computer can run its own server and retain its own SQLite database. Sync is optional. There is no elected leader.
 
 ## Connect computers
 

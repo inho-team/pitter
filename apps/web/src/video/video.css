@@ -381,3 +381,41 @@
   height: auto;
   padding-block: 8px;
 }
+.kr .story-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.kr .story-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+}
+.kr .story-cards article {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kr .story-cards img,
+.kr .story-cards audio {
+  width: 100%;
+}
+.kr .story-cards img {
+  height: 180px;
+  object-fit: contain;
+  background: var(--hover);
+}
+.kr .story-cards textarea {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line2);
+  padding: 8px;
+  resize: vertical;
+}

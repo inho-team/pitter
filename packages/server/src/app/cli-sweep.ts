@@ -1,5 +1,5 @@
 import { realpath } from 'node:fs/promises'
-import { callOrca, type OrcaConnection } from '@pitter/orca-client'
+import { detectedWorktrees as detected } from '../orca/client.js'
 import { needsForce, type RemovalCheck, type TidyCandidate } from '@pitter/protocol'
 import * as z from 'zod'
 import { contains } from '../callers/cli-paths.js'
@@ -15,34 +15,7 @@ export const Sweep = z.strictObject({
   only: z.strictObject({ id: z.string(), head: z.string().min(1) }).optional(),
 })
 type Input = z.infer<typeof Sweep>
-const Detected = z.object({
-  authoritative: z.literal(true),
-  source: z.literal('git'),
-  repoId: z.string(),
-  worktrees: z.array(
-    z.object({
-      id: z.string(),
-      path: z.string(),
-      branch: z.string(),
-      ownership: z.string(),
-      isPinned: z.boolean().optional(),
-      isMainWorktree: z.boolean(),
-      lastActivityAt: z.number().optional(),
-      createdAt: z.number().optional(),
-      locked: z.boolean().optional(),
-      prunable: z.boolean().optional(),
-      removing: z.boolean().optional(),
-      instanceId: z.string().optional(),
-      head: z.string().min(1),
-    }),
-  ),
-})
-type Item = z.infer<typeof Detected>['worktrees'][number]
-async function detected(conn: OrcaConnection, repo: string) {
-  const result = await callOrca(conn, 'worktree.detectedList', { repo: 'id:' + repo }, Detected)
-  if (result.repoId !== repo) throw new Error('Repository changed.')
-  return result.worktrees
-}
+type Item = Awaited<ReturnType<typeof detected>>[number]
 
 export function keep(w: Item, merged: TidyCandidate[], days: number) {
   if (w.isMainWorktree) return 'main'

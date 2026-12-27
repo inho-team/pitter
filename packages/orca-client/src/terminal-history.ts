@@ -1,4 +1,4 @@
-import { splitReferences } from './agent-files.js'
+import { splitReferences } from '@pitter/core-runtime/agent-files'
 import { withImages, readChatImage } from './chat-image.js'
 import { createHash } from 'node:crypto'
 import { withoutCalls, type AgentItem, type TerminalConversation } from '@pitter/protocol'

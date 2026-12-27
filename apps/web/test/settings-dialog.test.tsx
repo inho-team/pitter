@@ -1,4 +1,4 @@
-import { pick } from './fields.js'
+import { pick, picker } from './fields.js'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { DEFAULT_SETTINGS, type HostSummary, type HostUsage } from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
@@ -6,6 +6,7 @@ import { createPitterStore } from '../src/api/store.js'
 import { StatusBar } from '../src/chrome/StatusBar.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { SettingsDialog, type SettingsSection } from '../src/settings/SettingsDialog.js'
+import { TerminalSettings } from '../src/settings/TerminalSettings.js'
 import { SettingsProvider } from '../src/settings/SettingsProvider.js'
 import { connectedHost, fakeClient } from './fake-client.js'
 
@@ -77,12 +78,14 @@ function rig(opts: { section?: SettingsSection; monthly?: number; device?: boole
   return { fake, calls, ui }
 }
 
+const settingsRow = (title: string) => screen.getByText(title).closest<HTMLElement>('.settings-row')!
+
 test('general: theme, skin, and language go to settings', async () => {
   const { fake, calls } = rig()
   await flush()
   fireEvent.click(screen.getByText('Light', { selector: 'button' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Blue' }))
-  pick('Language', '한국어')
+  fireEvent.click(screen.getByText('Blue', { selector: 'button[data-skin-option]' }))
+  pick('Language', '한국어', settingsRow('Language'))
   fireEvent.click(screen.getByText(/^(Ctrl\+|⌘ )Enter$/, { selector: 'button' }))
   await flush()
   expect(fake.settingsCalls).toEqual([{ theme: 'light' }, { skin: 'blue' }, { chatSendShortcut: 'mod-enter' }])
@@ -166,11 +169,21 @@ test('daemons on a device: states are visible, managing needs an unlock', async 
 test('notifications: toggles patch the notify group', async () => {
   const { fake } = rig({ section: 'notifications' })
   await flush()
-  const dnd = screen.getByLabelText('Do not disturb from 11 PM to 8 AM') as HTMLInputElement
+  const dnd = screen.getByLabelText('Do not disturb') as HTMLInputElement
   expect(dnd.checked).toBe(DEFAULT_SETTINGS.notify.dnd)
   fireEvent.click(dnd)
   await flush()
   expect(fake.settingsCalls).toEqual([{ notify: { dnd: true } }])
+  fireEvent.change(screen.getByLabelText('Quiet hours start'), { target: { value: '21:45' } })
+  await flush()
+  fireEvent.click(screen.getByLabelText('Mon'))
+  await flush()
+  expect(fake.settingsCalls.at(-1)).toEqual({
+    notify: { quiet: { from: '21:45', until: '08:00', days: [0, 2, 3, 4, 5, 6] } },
+  })
+  fireEvent.click(screen.getByLabelText(/Also allow urgent/))
+  await flush()
+  expect(fake.settingsCalls.at(-1)).toEqual({ notify: { urgent: true } })
 })
 
 function bar(usage?: HostUsage) {
@@ -238,25 +251,35 @@ test('화면 보기: 로컬 창에서는 켜기 단추가 있고, 폰 창에서�
   expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy()
 })
 
-const terminalRow = (title: string) => screen.getByText(title).closest<HTMLElement>('.settings-row')!
-
 test.each([
-  ['Terminal font', 'D2Coding · 14', { terminalFont: 'd2coding', terminalSize: 14 }],
+  ['Terminal font', 'D2Coding · 17', { terminalFont: 'd2coding', terminalSize: 17 }],
   ['Scrollback', '10,000 lines', { scrollback: 10000 }],
 ] as const)('saves the terminal setting %s', async (title, option, expected) => {
-  const { fake } = rig({ section: 'terminal' })
+  const fake = fakeClient()
+  render(
+    <I18nProvider lang="en">
+      <SettingsProvider client={fake.client} hosts={[]} notify={() => {}}>
+        <TerminalSettings />
+      </SettingsProvider>
+    </I18nProvider>,
+  )
   await flush()
-  pick(title, option, terminalRow(title))
+  fireEvent.click(picker(title, settingsRow(title)))
+  // The font list has 25 sizes per family. Avoid computing every option name in jsdom.
+  const label = within(screen.getByRole('listbox')).getByText(option)
+  const item = label.closest<HTMLElement>('[role="option"]')!
+  fireEvent.click(item)
   await flush()
+  expect(fake.settingsCalls).toEqual([expected])
   expect(fake.settings).toMatchObject(expected)
 })
 
 test('saves both cursor settings', async () => {
   const { fake } = rig({ section: 'terminal' })
   await flush()
-  fireEvent.click(within(terminalRow('Cursor shape')).getByRole('button', { name: 'Bar' }))
+  fireEvent.click(within(settingsRow('Cursor shape')).getByRole('button', { name: 'Bar' }))
   fireEvent.click(
-    within(terminalRow('Blink the active cursor')).getByRole('checkbox', { name: 'Blink the active cursor' }),
+    within(settingsRow('Blink the active cursor')).getByRole('checkbox', { name: 'Blink the active cursor' }),
   )
   await flush()
   expect(fake.settings).toMatchObject({ cursorStyle: 'bar', cursorBlink: false })

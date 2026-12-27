@@ -1,4 +1,4 @@
-import type { AgentSummary, ClientMessage, ServerMessage, WorkCard } from '@pitter/protocol'
+import type { Ticket, ChannelSnapshot, AgentSummary, ClientMessage, ServerMessage, WorkCard } from '@pitter/protocol'
 
 const EDITS = [
   { path: 'src/Header.tsx', added: 24, removed: 6 },
@@ -52,5 +52,37 @@ export function createMockWork(emit: (m: ServerMessage) => void, sessions: Agent
       files.unshift(next)
       send()
     }, TICK_MS)
+  }
+}
+
+export function seedWorkThread(channels: ChannelSnapshot, tickets: Ticket[]) {
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('workThread')) {
+    const roomId = channels.rooms[0]!.id
+    if (new URLSearchParams(location.search).has('workTicket'))
+      Object.assign(tickets[0]!, { thread: { roomId, threadId: 'upload' } })
+    for (const [hostId, id] of [
+      ['mac', 'other'],
+      ['mini', 'upload'],
+    ] as const) {
+      channels.messages.push({
+        id,
+        roomId,
+        threadId: id,
+        author: null,
+        name: 'User',
+        text: id + ' request',
+        at: 1,
+        targets: ['m1'],
+      })
+      channels.sessions.push({
+        roomId,
+        threadId: id,
+        hostId,
+        worktreeId: 's-main',
+        sessionId: 'a2',
+        memberId: 'm1',
+        agent: 'codex',
+      })
+    }
   }
 }

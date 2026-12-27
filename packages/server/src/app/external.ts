@@ -41,6 +41,9 @@ import type { HostsService } from '../hosts/hosts-service.js'
 import { ClaimRefused, type RemoteAccess } from '../remote/remote.js'
 import type { Store } from '../storage/store.js'
 import type { Tailscale } from '../remote/tailscale.js'
+import { DeviceProofs } from '../remote/proofs.js'
+import { MediaGrants } from './media-grants.js'
+import { WsTickets } from './ws-ticket.js'
 import type { WsIdentity } from './ws.js'
 import { mountApprovals, type Approvals } from '../shared/approvals.js'
 import { mountPushRoutes, type PushService } from '../remote/push.js'
@@ -149,10 +152,11 @@ export type ExternalOptions = {
   knowledge?: KnowledgeService
   /** Connection list and SSH terminals. On phones, edits and production connections sit behind the admin lock. */
   connections?: { store: ConnectionsStore; terminals: SshTerminals; files: FileServices }
-  /** Creates the WebSocket handler for the external port (device cookie auth, external origins only). */
-  createWs(authorize: (req: IncomingMessage) => WsIdentity | undefined, origins: () => string[]): WsHandler
+  /** Creates the WebSocket handler for the external port (device ticket auth, external origins only). */
+  createWs(authorize: (req: IncomingMessage, url: URL) => WsIdentity | undefined, origins: () => string[]): WsHandler
   /** External local port. Default 47801; 0 for a free port. */
   port: number
+  proxyOrigin?: string
   webRoot?: string
   onRoutes?: OnRoutes
   log(line: string): void
@@ -163,6 +167,12 @@ export type ExternalOptions = {
  * The external port accepts only device tokens (Bearer for the app, cookie for the web) and ignores session tokens. Only a device that opened the extra lock can manage devices and access.
  */
 export class ExternalAccess {
+  get listeningPort() {
+    return this.port
+  }
+
+  private readonly proofs = new DeviceProofs()
+  private readonly authenticated = new WeakMap<Context, NonNullable<ReturnType<RemoteAccess['verify']>>>()
   private main: Listener | undefined
   private port: number | undefined
   private url: string | undefined
@@ -270,12 +280,13 @@ export class ExternalAccess {
   }
 
   private device(c: Context) {
-    return this.opts.remote.verify(deviceToken(c.req.header('authorization'), c.req.header('cookie')))
+    return this.authenticated.get(c)
   }
 
   private async startListener(): Promise<void> {
     this.main = await this.listen(this.opts.port, (port) => [
       ...(this.url ? [this.url] : []),
+      ...(this.opts.proxyOrigin ? [this.opts.proxyOrigin] : []),
       `http://127.0.0.1:${port}`,
       `http://localhost:${port}`,
     ])
@@ -287,12 +298,29 @@ export class ExternalAccess {
    * WebSocket upgrade must first pass the Access JWT check (Cloudflare port).
    */
   async listen(port: number, origins: (port: number) => string[], gate?: ListenerGate): Promise<Listener> {
+    const tickets = new WsTickets()
+    const media = new MediaGrants()
+    let revokePreview: ((id: string) => void) | undefined
+    const proof = (c: Context) =>
+      this.proofs.check(c.req.header('dpop') ?? '', c.req.method, new URL(c.req.url).pathname, origins(bound))
     const deviceOf = (c: Context) => this.device(c)!.id
     const guard = unlockedOnly(this.opts.lock, deviceOf)
     const app = createApi(this.opts.hosts, {
       calendar: this.opts.calendar,
       phoneClient: true,
-      auth: (c) => this.device(c) !== undefined,
+      previewDevice: deviceOf,
+      onPreviewRevoker: (revoke) => {
+        revokePreview = revoke
+      },
+      auth: async (c) => {
+        if (media.allows(c)) return true
+        const jkt = await proof(c)
+        if (!jkt) return false
+        const d = this.opts.remote.verify(deviceToken(c.req.header('authorization'), c.req.header('cookie')), jkt)
+        if (!d) return false
+        this.authenticated.set(c, d)
+        return true
+      },
       store: this.opts.store,
       files: this.opts.files,
       teams: this.opts.teams,
@@ -332,7 +360,9 @@ export class ExternalAccess {
               403,
             )
           try {
-            const { token, device } = this.opts.remote.claim(body.data.code, body.data.name)
+            const jkt = await proof(c)
+            if (!jkt) return c.json({ code: 'unauthorized', message: 'Invalid device proof.' }, 401)
+            const { token, device } = this.opts.remote.claim(body.data.code, body.data.name, jkt)
             if (native) {
               c.header('cache-control', 'no-store')
               this.opts.log(`device registered (app): ${device.id}`)
@@ -349,6 +379,8 @@ export class ExternalAccess {
         })
       },
     })
+    media.mount(app, deviceOf)
+    tickets.mount(app, (c) => ({ kind: 'device', id: deviceOf(c) }))
     this.opts.mountAssistants?.(app)
     app.get('/api/v1/whoami', (c) => c.json(this.who(this.device(c)!.name)))
     // A device can only revoke its own registration. Others are revoked in /devices after opening the admin lock.
@@ -403,10 +435,7 @@ export class ExternalAccess {
     }
     this.opts.onRoutes?.('phone', app.routes)
     const ws = this.opts.createWs(
-      (req) => {
-        const d = this.opts.remote.verify(deviceToken(req.headers.authorization, req.headers.cookie))
-        return d ? { kind: 'device', id: d.id } : undefined
-      },
+      (_req, url) => tickets.take(url),
       () => origins(bound),
     )
     const server = createServer(httpTimeouts, getRequestListener(app.fetch))
@@ -435,12 +464,19 @@ export class ExternalAccess {
       ws.close()
       throw e
     })
+    this.opts.remote.on('revoked', revoke)
+    function revoke(id: string) {
+      tickets.revoke(id)
+      media.revoke(id)
+      revokePreview?.(id)
+    }
     this.handlers.add(ws)
     bound = (server.address() as AddressInfo).port
     this.opts.log(`external port open: 127.0.0.1:${bound}`)
     return {
       port: bound,
       close: async () => {
+        this.opts.remote.off('revoked', revoke)
         this.handlers.delete(ws)
         ws.close()
         server.closeAllConnections()

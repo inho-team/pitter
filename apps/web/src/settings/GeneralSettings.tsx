@@ -1,18 +1,22 @@
+import { HiddenProjects } from './HiddenProjects.js'
+import { NotificationLevel } from '../settings/NotificationLevel.js'
+import { QuietHours } from './QuietHours.js'
 import { Select } from '../theme/pick.js'
 import { sendKeys } from '../agent/send-shortcut.js'
-import { MenuEditor } from './MenuEditor.js'
+import { MenuEditor, StartAgentEditor } from './MenuEditor.js'
 import { RemotePanel, RestorePicker } from '../chrome/RemotePanel.js'
 import { ShortcutEditor } from './ShortcutEditor.js'
 import { type HostSummary, type PitterSettings, type RemoteStatus } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
+import { WorkspaceModeRow } from './WorkspaceMode.js'
 import { SkinPicker } from './SkinPicker.js'
 import { UsageOverview, UsagePolicy } from './UsageOverview.js'
 import { DeviceCards } from './UsageBars.js'
 import { usePitterSettings } from './SettingsProvider.js'
 import { card, Row, Segment, type Props } from './SettingsControls.js'
-export function General({ local, lang, onLang, client }: Props) {
+export function General({ hosts, store, focusAgentMenu = false, local, lang, onLang, client }: Props) {
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
   const { keys, alternate, breakLine } = chatKeys(settings)
@@ -28,6 +32,17 @@ export function General({ local, lang, onLang, client }: Props) {
           />
         </Row>
         <SkinPicker />
+        <WorkspaceModeRow />
+        <Row title={t('settings.fileIconTheme')}>
+          <Segment
+            value={settings.fileIconTheme}
+            options={(['material', 'mono'] as const).map((v) => ({
+              value: v,
+              label: t(`settings.fileIconTheme.${v}`),
+            }))}
+            onPick={(fileIconTheme) => void patch({ fileIconTheme })}
+          />
+        </Row>
         <Row title={t('settings.language')} last>
           <Select
             compact
@@ -64,7 +79,9 @@ export function General({ local, lang, onLang, client }: Props) {
           />
         </Row>
       </div>
+      <HiddenProjects hosts={hosts} />
       <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
+      {store && <StartAgentEditor store={store} focus={focusAgentMenu} />}
       <h3 className="settings-caption">{t('settings.chat')}</h3>
       <div style={card}>
         <Row title={t('settings.chatSendShortcut')} desc={t('settings.breakLine') + ' · ' + breakLine}>
@@ -251,6 +268,11 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
               onChange={(v) => void patch({ usage: { handoff: v } })}
             />
             <Check
+              label={t('settings.autoResume')}
+              checked={settings.usage.autoResume === true}
+              onChange={(v) => void patch({ usage: { autoResume: v } })}
+            />
+            <Check
               label={t('settings.stopAt50')}
               checked={settings.usage.stopAt50}
               onChange={(v) => void patch({ usage: { stopAt50: v } })}
@@ -266,18 +288,22 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
 
 export function Notifications() {
   const { t } = useI18n()
-  const { settings, patch } = usePitterSettings()
-  const keys = ['needsYou', 'workDone', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'bell', 'dnd'] as const
+  const { settings, patch, hasNotificationLevel } = usePitterSettings()
+  const keys = ['needsYou', 'workDone', 'failed', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'bell', 'dnd'] as const
   return (
     <div style={{ ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {keys.map((k) => (
-        <Check
-          key={k}
-          label={t(`settings.notify.${k}`)}
-          checked={settings.notify[k]}
-          onChange={(v) => void patch({ notify: { [k]: v } })}
-        />
-      ))}
+      <NotificationLevel />
+      {keys
+        .filter((k) => k !== 'failed' || hasNotificationLevel)
+        .map((k) => (
+          <Check
+            key={k}
+            label={t(`settings.notify.${k}`)}
+            checked={settings.notify[k]}
+            onChange={(v) => void patch({ notify: { [k]: v } })}
+          />
+        ))}
+      <QuietHours />
       <span style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>{t('settings.notify.where')}</span>
     </div>
   )

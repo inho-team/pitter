@@ -24,7 +24,7 @@ export const tasks: Row[] = [
   ['Task cannot be changed.', '현재 상태에서는 태스크를 변경할 수 없습니다.'],
   ['Task cannot be retried.', '실패하거나 중단된 태스크만 재시도할 수 있습니다.'],
   ['Task is not working.', '작업 중인 태스크만 중단할 수 있습니다.'],
-  ['No task report.', '태스크 결과 보고가 없습니다.'],
+  ['No task report.', '태스크 결과 보고가 없어요.'],
   ['DAG unavailable', 'DAG 워크플로를 사용할 수 없습니다.'],
   ['Enter a task description.', '맡길 일을 입력하세요.'],
   ['Enter a workflow request of up to 12,000 characters.', '워크플로 요청을 12,000자 이내로 입력하세요.'],
@@ -37,7 +37,7 @@ export const tasks: Row[] = [
     'The agent returned an invalid verification result. Try verification again.',
     '에이전트가 유효하지 않은 검증 결과를 반환했습니다. 다시 검증해 주세요.',
   ],
-  ['Git evidence unavailable.', 'Git 변경 내용을 확인할 수 없습니다.'],
+  ['Git evidence unavailable.', 'Git 변경 내용을 확인할 수 없어요.'],
   ['Some reported changes are unavailable.', '보고된 변경 내용 중 일부를 확인할 수 없습니다.'],
   ['Binary or too large', '바이너리 파일이거나 파일이 너무 큽니다.'],
   // scenes/scene-routes.ts
@@ -326,8 +326,8 @@ export const tasks: Row[] = [
   // workflows/workflow-routes.ts
   ['base is not a number', 'base가 숫자가 아니다'],
   // workflows/workflows.ts
-  ['The workflow was changed on another device.', '다른 기기에서 워크플로우를 바꿨습니다.'],
-  ['Workflow', '워크플로우'],
+  ['The workflow was changed on another device.', '다른 기기에서 워크플로를 바꿨어요.'],
+  ['Workflow', '워크플로'],
   ['Run', '실행'],
   // joined
   [
@@ -350,7 +350,7 @@ export const tasks: Row[] = [
   ['{0}: the user refused it. Fix it and upload it again.', '{0}: 사용자가 거절했다. 고쳐서 다시 올린다.'],
   ['Team not found: {0}', '팀을 찾지 못했다: {0}'],
   ['Ticket not found: {0}', '티켓을 찾지 못했다: {0}'],
-  ['Workflow not found: {0}', '워크플로우를 찾지 못했다: {0}'],
+  ['Workflow not found: {0}', '워크플로를 찾지 못했어요: {0}'],
   ['Run not found: {0}', '실행을 찾지 못했다: {0}'],
   ['Fix round {0} · {1}', '수정 {0}차 · {1}'],
   ['{0} re-review and fixes', '{0} 재검수 및 수정'],

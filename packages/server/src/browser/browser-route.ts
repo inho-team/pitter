@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { Agent, createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { pipeline, type Duplex } from 'node:stream'
-import { TunnelOpenError, type OrcaTunnel } from '@pitter/orca-client'
+import { TunnelOpenError, type OrcaTunnel } from '../orca/client.js'
 
 /** refused: nothing listens on that port. blocked: a port the device blocks. unreachable: the device was not reached. */
 export type RouteFailure = 'refused' | 'blocked' | 'unreachable'
@@ -25,7 +25,7 @@ const HOP = new Set([
   ROUTE_HEADER,
 ])
 
-type Tunnel = Pick<OrcaTunnel, 'open' | 'close' | 'closed'>
+export type Tunnel = Pick<OrcaTunnel, 'open' | 'close' | 'closed'>
 
 /**
  * One proxy per device. Chromium cannot attach authentication to SOCKS, so orca checks the owner of the connecting process,
@@ -64,7 +64,8 @@ export class BrowserRoutes {
   }
 }
 
-class Route {
+export class Route {
+  private stopped = false
   private readonly server: Server
   private readonly password = randomBytes(32).toString('base64url')
   private readonly expected = Buffer.from(`Basic ${Buffer.from(`${USER}:${this.password}`).toString('base64')}`)
@@ -81,13 +82,18 @@ class Route {
   constructor(
     private readonly connect: () => Promise<Tunnel>,
     private readonly idleMs: number,
+    private readonly fixed?: {
+      port: number
+      authorize(req: IncomingMessage, res: ServerResponse, password: string): Promise<number>
+    },
   ) {
     this.agent = new Agent({ keepAlive: true, maxFreeSockets: 16 })
     this.agent.createConnection = ((o: { host: string; port: number }, done: (e: unknown, s?: Duplex) => void) => {
       this.dial(o.host, Number(o.port)).then((s) => done(null, likeSocket(s)), done)
     }) as unknown as Agent['createConnection']
     this.server = createServer((req, res) => void this.forward(req, res))
-    this.server.on('connect', (req, socket, head) => void this.join(req, socket, head))
+    if (fixed) this.server.on('connect', (_req, socket) => socket.destroy())
+    else this.server.on('connect', (req, socket, head) => void this.join(req, socket, head))
     // Do not cut long requests (SSE, long responses).
     this.server.requestTimeout = 0
     this.server.on('clientError', (_e, socket) => socket.destroy())
@@ -97,17 +103,24 @@ class Route {
     return { port: this.port, user: USER, password: this.password, failed: () => this.last }
   }
 
-  listen(): Promise<Route> {
+  listen(port = 0): Promise<Route> {
     return new Promise((resolve, reject) => {
-      this.server.once('error', reject)
-      this.server.listen(0, '127.0.0.1', () => {
+      const failed = (error: Error) => {
+        this.server.off('listening', ready)
+        reject(error)
+      }
+      const ready = () => {
+        this.server.off('error', failed)
         this.port = (this.server.address() as AddressInfo).port
         resolve(this)
-      })
+      }
+      this.server.once('error', failed)
+      this.server.listen(port, '127.0.0.1', ready)
     })
   }
 
   async close(): Promise<void> {
+    this.stopped = true
     clearTimeout(this.idle)
     for (const s of [...this.tunnels, ...this.joined]) s.destroy()
     this.hangUp()
@@ -130,7 +143,7 @@ class Route {
     return () => {
       if (!held) return
       held = false
-      if (--this.busy > 0) return
+      if (--this.busy > 0 || this.stopped) return
       this.idle = setTimeout(() => this.hangUp(), this.idleMs)
       this.idle.unref()
     }
@@ -138,7 +151,13 @@ class Route {
 
   private async dial(host: string, port: number): Promise<Duplex> {
     try {
-      const stream = await (await this.current()).open(port, dialHost(host))
+      const tunnel = await this.current()
+      if (this.stopped) throw new Error('Closed')
+      const stream = await tunnel.open(port, dialHost(host))
+      if (this.stopped) {
+        stream.destroy()
+        throw new Error('Closed')
+      }
       this.last = undefined
       return stream
     } catch (e) {
@@ -171,23 +190,34 @@ class Route {
   }
 
   private async forward(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (this.fixed) {
+      const status = await this.fixed.authorize(req, res, this.password)
+      if (res.destroyed || this.stopped) return
+      if (status === 407) return void res.writeHead(407, { 'proxy-authenticate': 'Basic realm="pitter"' }).end()
+      if (status !== 200) return void res.writeHead(status).end()
+      return this.send(req, res, '127.0.0.1', this.fixed.port, req.url!)
+    }
     if (!this.allowed(req)) return void res.writeHead(407, { 'proxy-authenticate': 'Basic realm="pitter"' }).end()
     const to = /^http:/i.test(req.url ?? '') ? URL.parse(req.url!) : null
     if (!to) return void res.writeHead(400).end()
     const port = Number(to.port || 80)
     // A request that checks whether the session goes through this proxy.
     if (port === this.port) return void res.writeHead(204).end()
+    this.send(req, res, to.hostname.replace(/^\[|\]$/g, ''), port, to.pathname + to.search)
+  }
+
+  private send(req: IncomingMessage, res: ServerResponse, host: string, port: number, path: string) {
     const release = this.hold()
     res.once('close', release)
     const bare = !req.headers['content-length'] && !req.headers['transfer-encoding']
     const send = (again: boolean) => {
       const up = request({
         agent: this.agent,
-        host: to.hostname.replace(/^\[|\]$/g, ''),
+        host,
         port,
         method: req.method,
-        path: to.pathname + to.search,
-        headers: passed(req.rawHeaders),
+        path,
+        headers: passed(req.rawHeaders, this.fixed?.port),
         setHost: false,
       })
       const stop = () => up.destroy()
@@ -244,9 +274,14 @@ class Route {
 /** The device accepts only three names for itself. Names like `app.localhost` also mean the device itself. */
 const dialHost = (host: string) => (/(^|\.)localhost$/i.test(host) ? 'localhost' : host)
 
-function passed(raw: string[]): string[] {
+function passed(raw: string[], fixedPort?: number): string[] {
   const out: string[] = []
-  for (let i = 0; i < raw.length; i += 2) if (!HOP.has(raw[i]!.toLowerCase())) out.push(raw[i]!, raw[i + 1]!)
+  if (fixedPort) out.push('Host', '127.0.0.1:' + fixedPort)
+  for (let i = 0; i < raw.length; i += 2) {
+    const key = raw[i]!.toLowerCase()
+    if (fixedPort && ['host', 'authorization', 'upgrade', 'forwarded', 'x-forwarded-host'].includes(key)) continue
+    if (!HOP.has(key)) out.push(raw[i]!, raw[i + 1]!)
+  }
   return out
 }
 

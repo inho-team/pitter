@@ -89,11 +89,25 @@ export function files(
       rerun: (h, a) => ctx.call(`${ctx.host(h)}/review/rerun`, { method: 'POST', body: JSON.stringify(a) }),
     },
     files: {
+      preview: async (h, worktree, path) => {
+        const grant = await ctx.call<import('@pitter/protocol').FileGrant>(ctx.host(h) + '/files/preview', {
+          method: 'POST',
+          body: JSON.stringify({ worktree, path }),
+        })
+        return { ...grant, url: ctx.base + '/file-preview/' + encodeURIComponent(grant.token) }
+      },
+      lease: (h, token, close) =>
+        ctx.call(ctx.host(h) + '/files/preview/lease', {
+          method: 'POST',
+          body: JSON.stringify({ token, close }),
+          keepalive: close,
+        }),
       list: (h, worktree, path) => ctx.call(`${ctx.host(h)}/files/list?${ctx.q({ worktree, path })}`),
       read: (h, worktree, path) => ctx.call(`${ctx.host(h)}/files/read?${ctx.q({ worktree, path })}`),
       format: (h, a) => ctx.call(`${ctx.host(h)}/files/format`, { method: 'POST', body: JSON.stringify(a) }),
       write: (h, a) => ctx.call(`${ctx.host(h)}/files/write`, { method: 'POST', body: JSON.stringify(a) }),
       create: (h, a) => ctx.call(`${ctx.host(h)}/files/create`, { method: 'POST', body: JSON.stringify(a) }),
+      createFolder: (h, a) => ctx.call(`${ctx.host(h)}/files/createDir`, { method: 'POST', body: JSON.stringify(a) }),
       rename: (h, a) => ctx.call(`${ctx.host(h)}/files/rename`, { method: 'POST', body: JSON.stringify(a) }),
       remove: (h, a) => ctx.call(`${ctx.host(h)}/files/delete`, { method: 'POST', body: JSON.stringify(a) }),
       find: (h, worktree, query, signal) =>

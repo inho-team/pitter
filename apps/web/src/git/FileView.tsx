@@ -1,7 +1,8 @@
 import { FileSuggestion } from '../settings/PluginSuggestions.js'
 import { diffEncodingOptions } from '@pitter/protocol'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
-import { canPreview, type FileContent, type GitDiff } from '@pitter/protocol'
+import { FilePreview } from '../preview/FilePreview.js'
+import { canPreview, viewerKind, type FileContent, type GitDiff } from '@pitter/protocol'
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Markdown } from '../agent/LazyMarkdown.js'
 import { MarkdownSwitch } from './MarkdownSwitch.js'
@@ -21,8 +22,14 @@ const CodeEditor = lazy(() => import('./CodeEditor.js'))
 const LINE = 19
 const PAD = 12
 
-/** 가운데 파일 탭: 파일 내용(고치기를 누르면 편집기) 또는 변경(diff). */
-export function FileView({ store, tab, readOnly }: { store: PitterStore; tab: FileTab; readOnly?: boolean }) {
+const note = (text: string) => (
+  <div style={{ padding: '8px 16px', fontSize: 12, color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
+    {text}
+  </div>
+)
+type FileViewProps = { store: PitterStore; tab: FileTab; readOnly?: boolean }
+
+function useFileContent({ store, tab, readOnly }: FileViewProps) {
   const { client, notify } = store
   const { t } = useI18n()
   const [opened, setOpened] = useState<{ key: string; file: FileContent }>()
@@ -79,6 +86,7 @@ export function FileView({ store, tab, readOnly }: { store: PitterStore; tab: Fi
     const read = async () => {
       try {
         if (!source) {
+          if (viewerKind(path) && !/\.(csv|svg)$/i.test(path)) return
           const f = await client.files.read(hostId, worktreeId, path)
           if (live) setOpened({ key: fileKey, file: f })
           return
@@ -122,6 +130,38 @@ export function FileView({ store, tab, readOnly }: { store: PitterStore; tab: Fi
     }
   }, [at, file, rich])
 
+  return {
+    store,
+    tab,
+    readOnly,
+    client,
+    notify,
+    t,
+    setOpened,
+    root,
+    hostId,
+    worktreeId,
+    path,
+    source,
+    at,
+    checkoutRevision,
+    text,
+    draft,
+    patch,
+    editorWordWrap,
+    fileKey,
+    file,
+    diff,
+    setMode,
+    mode,
+    canSwitch,
+    rich,
+  }
+}
+
+function useFileView(props: FileViewProps) {
+  const base = useFileContent(props)
+  const { store, tab, client, notify, t, setOpened, hostId, worktreeId, path, checkoutRevision, fileKey } = base
   const blameOf = useMemo(() => ({ git: client.git, hostId, worktreeId }), [client, hostId, worktreeId])
   const [opening, setOpening] = useState(false)
   /** 보던 글은 오래됐을 수 있다. 고치기 직전에 다시 읽는다. */
@@ -159,106 +199,24 @@ export function FileView({ store, tab, readOnly }: { store: PitterStore; tab: Fi
     }),
     [store, all, hostId, worktreeId, path],
   )
-  const box = {
-    flex: 1,
-    minWidth: 0,
-    overflow: 'auto',
-    margin: 0,
-    position: 'relative',
-    isolation: 'isolate',
-    padding: `${PAD}px 16px`,
-    fontSize: 12.5,
-    lineHeight: `${LINE}px`,
-    color: 'var(--text)',
-  } as const
-  const state = draft
-    ? t(unsaved(draft) ? 'file.unsaved' : 'file.editing')
-    : !source
-      ? file && (readOnly || file.version === undefined) && t('file.readOnly')
-      : 'staged' in source
-        ? t(source.staged ? 'file.staged' : 'file.working')
-        : t('file.compared', { base: source.base })
-  const note = (text: string) => (
-    <div style={{ padding: '8px 16px', fontSize: 12, color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
-      {text}
-    </div>
-  )
+
+  return { ...base, blameOf, opening, edit, notes }
+}
+
+type FileViewModel = ReturnType<typeof useFileView>
+
+/** 가운데 파일 탭: 파일 내용(고치기를 누르면 편집기) 또는 변경(diff). */
+export function FileView(props: FileViewProps) {
+  const model = useFileView(props)
+  const { store, tab, t, root, path, at, draft, patch, editorWordWrap, setMode, canSwitch, rich, blameOf } = model
   return (
     <div
       ref={root}
       data-file-view={tab.path}
       style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}
     >
-      <div
-        style={{
-          flex: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          flexWrap: 'wrap',
-          minHeight: 36,
-          padding: '4px 16px',
-          fontSize: 11.5,
-          color: 'var(--muted)',
-          borderBottom: '1px solid var(--line)',
-        }}
-      >
-        <span className="mono" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-          {tab.path}
-          {state && ` · ${state}`}
-        </span>
-        {!source && window.pitter?.browser && canPreview(path) && (
-          <button
-            // 저장하지 않은 글은 미리보기에 나오지 않는다.
-            title={t(draft && unsaved(draft) ? 'file.previewSaved' : 'file.preview')}
-            onClick={() => void store.openDoc({ hostId, worktreeId }, path).catch(notify)}
-            style={quiet}
-          >
-            {t('file.preview')}
-          </button>
-        )}
-        {canSwitch && <MarkdownSwitch mode={mode} allowDefault={!readOnly} onChange={setMode} />}
-        {draft ? (
-          <>
-            <button onClick={() => store.leaveTab(tab.id, 'read')} style={quiet}>
-              {t('file.stopEditing')}
-            </button>
-            <button
-              disabled={!!draft.saving || !!draft.conflict || !unsaved(draft)}
-              onClick={() => void store.saveDraft(tab.id)}
-              style={{
-                ...quiet,
-                border: 0,
-                background: 'var(--accent-fill)',
-                color: 'var(--accent-on)',
-                fontWeight: 600,
-              }}
-            >
-              {t(draft.saving ? 'file.saving' : 'file.save')}
-            </button>
-          </>
-        ) : (
-          !source &&
-          !readOnly &&
-          file?.version !== undefined && (
-            <button disabled={opening} onClick={() => void edit()} style={quiet}>
-              {t('file.edit')}
-            </button>
-          )
-        )}
-      </div>
-      {source && (
-        <div style={{ padding: '8px 16px 0' }}>
-          <NotesBar store={store} worktree={{ hostId, worktreeId }} />
-        </div>
-      )}
-      {!draft && file?.locked && !readOnly && note(t(`file.locked.${file.locked}`))}
-      {!draft && file?.truncated && note(t('file.truncated'))}
-      {!source && !readOnly && (file || draft) && (
-        <FileSuggestion key={path} host={hostId} path={path} binary={!!file?.binary} />
-      )}
-      {file?.binary && note(t('file.binary'))}
-      {diff?.kind === 'binary' && note(diff.tooLarge ? t('file.tooLarge') : t('file.binary'))}
+      {fileToolbar(model)}
+      {fileNotices(model)}
       {draft && (
         <>
           <SaveProblem
@@ -286,6 +244,157 @@ export function FileView({ store, tab, readOnly }: { store: PitterStore; tab: Fi
           </Suspense>
         </>
       )}
+      {fileBody(model)}
+    </div>
+  )
+}
+
+function fileStatus(model: FileViewModel) {
+  const { readOnly, t, source, draft, file } = model
+  const state = draft
+    ? t(unsaved(draft) ? 'file.unsaved' : 'file.editing')
+    : !source
+      ? (file || viewerKind(model.path)) && (readOnly || file?.version === undefined) && t('file.readOnly')
+      : 'staged' in source
+        ? t(source.staged ? 'file.staged' : 'file.working')
+        : t('file.compared', { base: source.base })
+  return state
+}
+
+function fileToolbar(model: FileViewModel) {
+  const {
+    store,
+    tab,
+    readOnly,
+    notify,
+    t,
+    hostId,
+    worktreeId,
+    path,
+    source,
+    draft,
+    file,
+    setMode,
+    mode,
+    canSwitch,
+    opening,
+    edit,
+  } = model
+  const state = fileStatus(model)
+  return (
+    <div
+      style={{
+        flex: 'none',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        flexWrap: 'wrap',
+        minHeight: 36,
+        padding: '4px 16px',
+        fontSize: 11.5,
+        color: 'var(--muted)',
+        borderBottom: '1px solid var(--line)',
+      }}
+    >
+      <span className="mono" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+        {tab.path}
+        {state && ` · ${state}`}
+      </span>
+      {!source && window.pitter?.browser && canPreview(path) && (
+        <button
+          // 저장하지 않은 글은 미리보기에 나오지 않는다.
+          title={t(draft && unsaved(draft) ? 'file.previewSaved' : 'files.preview')}
+          onClick={() => void store.openDoc({ hostId, worktreeId }, path).catch(notify)}
+          style={quiet}
+        >
+          {t('files.preview')}
+        </button>
+      )}
+      {canSwitch && <MarkdownSwitch mode={mode} allowDefault={!readOnly} onChange={setMode} />}
+      {draft ? (
+        <>
+          <button onClick={() => store.leaveTab(tab.id, 'read')} style={quiet}>
+            {t('file.stopEditing')}
+          </button>
+          <button
+            disabled={!!draft.saving || !!draft.conflict || !unsaved(draft)}
+            onClick={() => void store.saveDraft(tab.id)}
+            style={{
+              ...quiet,
+              border: 0,
+              background: 'var(--accent-fill)',
+              color: 'var(--accent-on)',
+              fontWeight: 600,
+            }}
+          >
+            {t(draft.saving ? 'file.saving' : 'file.save')}
+          </button>
+        </>
+      ) : (
+        !source &&
+        !readOnly &&
+        file?.version !== undefined && (
+          <button disabled={opening} onClick={() => void edit()} style={quiet}>
+            {t('file.edit')}
+          </button>
+        )
+      )}
+    </div>
+  )
+}
+
+function fileNotices(model: FileViewModel) {
+  const { store, readOnly, t, hostId, worktreeId, path, source, draft, file } = model
+  return (
+    <>
+      {source && (
+        <div style={{ padding: '8px 16px 0' }}>
+          <NotesBar store={store} worktree={{ hostId, worktreeId }} />
+        </div>
+      )}
+      {!draft && file?.locked && !readOnly && note(t(`file.locked.${file.locked}`))}
+      {!draft && file?.truncated && note(t('file.truncated'))}
+      {!source && !readOnly && (file || draft) && (
+        <FileSuggestion key={path} host={hostId} path={path} binary={!!file?.binary} />
+      )}
+    </>
+  )
+}
+
+function fileBody(model: FileViewModel) {
+  const { draft, file, diff, path, source, tab, store, fileKey, t, at } = model
+  if (draft || !(viewerKind(path) || file?.binary || diff?.kind === 'binary')) return fileViewer(model)
+  const binary =
+    file?.binary || diff?.kind === 'binary' || (!source && !/\.(csv|svg)$/i.test(path) && !!viewerKind(path))
+  return (
+    <FilePreview
+      key={fileKey + JSON.stringify(source)}
+      store={store}
+      tab={tab}
+      sourceFirst={!!at && !binary}
+      alternate={!!source || !!file || binary}
+    >
+      {binary ? note(t(diff?.kind === 'binary' && diff.tooLarge ? 'file.tooLarge' : 'file.binary')) : fileViewer(model)}
+    </FilePreview>
+  )
+}
+
+function fileViewer(model: FileViewModel) {
+  const { at, text, draft, file, diff, rich, notes } = model
+  const box = {
+    flex: 1,
+    minWidth: 0,
+    overflow: 'auto',
+    margin: 0,
+    position: 'relative',
+    isolation: 'isolate',
+    padding: `${PAD}px 16px`,
+    fontSize: 12.5,
+    lineHeight: `${LINE}px`,
+    color: 'var(--text)',
+  } as const
+  return (
+    <>
       {!draft && file && rich && (
         <div className="chat file-markdown">
           <Markdown text={file.content} />
@@ -313,7 +422,7 @@ export function FileView({ store, tab, readOnly }: { store: PitterStore; tab: Fi
         </pre>
       )}
       {diff?.kind === 'text' && <DiffView original={diff.original} modified={diff.modified} notes={notes} />}
-    </div>
+    </>
   )
 }
 

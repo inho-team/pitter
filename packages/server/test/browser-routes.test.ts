@@ -1,3 +1,4 @@
+import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -46,7 +47,7 @@ async function rig(withHost = true, orca = fakeOrca().deps) {
     headers: Record<string, string> = { authorization: `Bearer ${TOKEN}` },
     base = server.url,
   ) => {
-    const r = await fetch(`${base}${path}`, {
+    const r = await phoneFetch(`${base}${path}`, {
       method,
       headers: { 'content-type': 'application/json', ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -67,7 +68,7 @@ const P = '/api/v1/browser/pages'
 
 test('a local screen opens, moves and closes tabs, and gets the changed list over WebSocket', async () => {
   const { server, fake, call } = await rig()
-  const l = listen(`${server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`)
+  const l = listen(await ticketUrl(`${server.url.replace('http', 'ws')}/api/v1/ws`))
   await l.opened
   await expect
     .poll(() => l.got.filter((m) => m.type === 'browser.changed'))
@@ -225,7 +226,7 @@ test('a phone cannot see, open or move my tabs', async () => {
   ] as const)
     expect((await from(method, path, body)).status).toBe(404)
   expect(fake.calls).toEqual([])
-  const l = listen(`${ext.replace('http', 'ws')}/api/v1/ws`, { cookie, origin: ext })
+  const l = listen(await ticketUrl(`${ext.replace('http', 'ws')}/api/v1/ws`, { cookie }), { cookie, origin: ext })
   await l.opened
   fake.events.login('locked')
   fake.events.state('me-p1', { title: 'secret title' })
@@ -383,21 +384,23 @@ test('only the local window and registered phones get the screen stream, and rev
   server.browser.openMine('example.com')
   const at = (base: string, page: string, query = '') =>
     `${base.replace('http', 'ws')}/api/v1/browser-ws?page=${encodeURIComponent(page)}${query}`
-  const open = (url: string, headers: Record<string, string> = {}) =>
-    new Promise<{ status: number; closed?: Promise<number> }>((done) => {
+  const open = async (target: string, headers: Record<string, string> = {}) => {
+    const url = headers.cookie ? await ticketUrl(target, { cookie: headers.cookie }) : target
+    return new Promise<{ status: number; closed?: Promise<number> }>((done) => {
       const ws = new WebSocket(url, { headers })
       const closed = new Promise<number>((r) => ws.once('close', r))
       ws.once('open', () => done({ status: 101, closed }))
       ws.once('unexpected-response', (_q, r) => done({ status: r.statusCode! }))
       ws.once('error', () => {})
     })
+  }
   const page = `${id}-p1`
   expect((await open(at(server.url, page))).status).toBe(401)
   const cli = JSON.parse(readFileSync(join(server.dataDir, 'cli.json'), 'utf8')) as { token: string }
   expect((await open(at(server.url, page, `&token=${cli.token}`))).status).toBe(401)
   expect((await open(at(ext, page, `&token=${TOKEN}`), { origin: ext })).status).toBe(401)
   expect((await open(at(ext, page), { cookie, origin: 'https://evil.example' })).status).toBe(403)
-  expect((await open(at(server.url, page, `&token=${TOKEN}`))).status).toBe(101)
+  expect((await open(await ticketUrl(at(server.url, page)))).status).toBe(101)
   expect(await (await open(at(ext, 'me-p1'), { cookie, origin: ext })).closed).toBe(4404)
   // The marks for a screen that answers the cursor and one that can upload files come in the address.
   const attach = vi.spyOn(BrowserScreens.prototype, 'attach')
@@ -456,7 +459,7 @@ test('closing the server with a screen attached does not let a leftover timer re
   const { id } = server.browserAgents.create({ name: 'Research' })
   server.browser.openPage(id, 'example.com')
   const ws = new WebSocket(
-    `${server.url.replace('http', 'ws')}/api/v1/browser-ws?page=${encodeURIComponent(`${id}-p1`)}&token=${TOKEN}`,
+    await ticketUrl(`${server.url.replace('http', 'ws')}/api/v1/browser-ws?page=${encodeURIComponent(`${id}-p1`)}`),
   )
   await new Promise((r) => ws.once('open', r))
   ws.on('error', () => {})

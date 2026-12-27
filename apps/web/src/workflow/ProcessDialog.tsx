@@ -50,7 +50,6 @@ export function ProcessDialog(p: Props) {
   const [trigger, setTrigger] = useState<'trigger.manual' | 'trigger.schedule' | 'trigger.ticket'>('trigger.manual')
   const [time, setTime] = useState('09:00')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const next = () => ({ who: p.initial, instructions: '' })
   const [steps, setSteps] = useState([next()])
   const label = (who: string) =>
@@ -96,8 +95,8 @@ export function ProcessDialog(p: Props) {
         nodes,
         edges: steps.map((_, i) => ({ id: 'e' + i, from: nodes[i]!.id, to: nodes[i + 1]!.id })),
       })
-    } catch (e) {
-      setError(String(e))
+    } catch {
+      // flowsCall already notified the user. Keep the form open for retry.
       setBusy(false)
     }
   }
@@ -109,7 +108,6 @@ export function ProcessDialog(p: Props) {
       maxWidth={590}
       zIndex={layers.modal}
       onClose={p.onClose}
-      alert={error}
       footer={
         <>
           <button className="ui-btn" onClick={p.onClose}>

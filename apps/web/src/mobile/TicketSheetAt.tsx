@@ -5,6 +5,7 @@ import { TicketSheet } from './TicketSheet.js'
 
 /** 티켓 id로 여는 시트. id가 없으면 새 티켓이다. onLeave는 시작한 세션이나 공간을 보러 갈 때 부른다. */
 export function TicketSheetAt(p: {
+  roomId?: string | undefined
   store: PitterStore
   at: { id?: string; status?: TicketStatus }
   onClose(): void
@@ -25,6 +26,7 @@ export function TicketSheetAt(p: {
   }
   return (
     <TicketSheet
+      store={store}
       key={id ?? 'new'}
       {...(ticket ? { ticket } : {})}
       {...(status ? { status } : {})}
@@ -35,7 +37,9 @@ export function TicketSheetAt(p: {
         store.openSpace(spaceId)
         p.onLeave()
       }}
-      onSave={(d) => (id ? store.patchTicket(id, d) : store.createTicket(d))}
+      onSave={(d) =>
+        id ? store.patchTicket(id, d) : store.createTicket(p.roomId ? { ...d, roomId: p.roomId, source: 'channel' } : d)
+      }
       onDelete={() => (id ? store.deleteTicket(id) : Promise.resolve())}
       onStart={() => id && start(id)}
       onClose={p.onClose}

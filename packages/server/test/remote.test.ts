@@ -1,3 +1,4 @@
+import { WsTickets } from '../src/app/ws-ticket.js'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,8 +42,9 @@ test('claim stores only hash and verify finds device', () => {
   const { remote, store } = make()
   const { token, device } = remote.claim(remote.createCode().code, 'iPhone')
   expect(JSON.stringify(store.listDevices())).not.toContain(token)
-  expect(remote.verify(token)?.id).toBe(device.id)
-  expect(remote.verify('nope')).toBeUndefined()
+  expect(remote.verify(token)).toBeUndefined()
+  expect(remote.verify(token, 'key')?.id).toBe(device.id)
+  expect(remote.verify('nope', 'key')).toBeUndefined()
   expect(remote.list().map((d) => d.name)).toEqual(['iPhone'])
 })
 
@@ -52,6 +54,25 @@ test('revoked device is rejected and announced', () => {
   remote.on('revoked', (id: string) => revoked.push(id))
   const { token, device } = remote.claim(remote.createCode().code, 'iPhone')
   remote.revoke(device.id)
-  expect(remote.verify(token)).toBeUndefined()
+  expect(remote.verify(token, 'key')).toBeUndefined()
   expect(revoked).toEqual([device.id])
+})
+
+test('an unused ticket expires after 45 seconds', () => {
+  const tickets = new WsTickets()
+  const ticket = tickets.issue({ kind: 'local' })
+  vi.setSystemTime(Date.now() + 45000)
+  expect(tickets.take(new URL('https://test.invalid/?ticket=' + ticket))).toBeUndefined()
+})
+test('legacy registration binds on first proof and expires after 30 days without activity', () => {
+  const { remote, store } = make()
+  const { token } = remote.claim(remote.createCode().code, 'legacy')
+  vi.setSystemTime(Date.now() + 40 * 86400000)
+  expect(remote.verify(token, 'key')).toBeDefined()
+  const reopened = new RemoteAccess(store)
+  expect(reopened.verify(token)).toBeUndefined()
+  expect(reopened.verify(token, 'other')).toBeUndefined()
+  vi.setSystemTime(Date.now() + 30 * 86400000)
+  expect(reopened.verify(token, 'key')).toBeUndefined()
+  store.close()
 })

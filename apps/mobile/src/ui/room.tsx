@@ -1,3 +1,4 @@
+import { useEdge } from './columns'
 import { isPending, type ChannelRun } from '@pitter/protocol'
 import { router } from 'expo-router'
 import { memo, useState } from 'react'
@@ -16,7 +17,7 @@ import { Markdown } from './markdown'
 import { PlacePicker } from './place-picker'
 import { clock, Face, Note, openSession, StatusLabel } from './parts'
 import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { PRESS, SIZES } from './tokens'
 import { useNow } from './use-now'
 import { Visual } from './visual'
 import { dayLabel } from './when'
@@ -43,10 +44,11 @@ export function RoomList({
   empty: string
 }) {
   const insets = useSafeAreaInsets()
+  const edge = useEdge()
   const now = useNow()
   if (!lines.length)
     return (
-      <View style={{ paddingHorizontal: EDGE }}>
+      <View style={{ paddingHorizontal: edge }}>
         <Note>{thread ? t('room.threadEmpty') : empty}</Note>
       </View>
     )
@@ -86,10 +88,10 @@ export function RoomList({
         // The list is inverted, so its end is at the top. A thread reads from its first message down.
         ...(thread ? { flexGrow: 1, justifyContent: 'flex-end' as const } : {}),
         paddingVertical: EDGE,
-        paddingLeft: EDGE + insets.left,
-        paddingRight: EDGE + insets.right,
+        paddingLeft: edge + insets.left,
+        paddingRight: edge + insets.right,
         width: '100%',
-        maxWidth: 760,
+        maxWidth: SIZES['size.column'],
         alignSelf: 'center',
       }}
     />
@@ -214,7 +216,7 @@ function Replies({ line, onPress }: { line: RoomLine; onPress(): void }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: SIZES['space.1'],
-        opacity: pressed ? 0.6 : 1,
+        opacity: pressed ? PRESS.button.opacity : 1,
       })}
     >
       {n > 0 &&
@@ -301,7 +303,7 @@ function Link({ label, onPress }: { label: string; onPress(): void }) {
       style={({ pressed }) => ({
         minHeight: SIZES['size.touch'],
         justifyContent: 'center',
-        opacity: pressed ? 0.6 : 1,
+        opacity: pressed ? PRESS.button.opacity : 1,
       })}
     >
       <Text kind="section" color="accentText">

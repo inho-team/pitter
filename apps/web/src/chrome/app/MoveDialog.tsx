@@ -46,7 +46,7 @@ export function MoveDialog({ model }: { model: AppModel }) {
               id: `chat:${s.hostId}/${s.sessionId}`,
               group: 'chats',
               title: s.title,
-              detail: [t(`agent.status.${s.status}`), spaceLabel(s)].filter(Boolean).join(' · '),
+              detail: [t(`agent.status.${s.status}`), model.advanced && spaceLabel(s)].filter(Boolean).join(' · '),
               // Bot의 채팅은 탭 이름이 Bot 이름이다.
               keywords: `${s.agent} ${memberOf(members, s)?.name ?? ''}`,
               run: opening(() => {
@@ -69,7 +69,7 @@ export function MoveDialog({ model }: { model: AppModel }) {
                   store.activate(x.id)
                 }),
               })),
-            ...spaces
+            ...(model.advanced ? spaces : [])
               .filter((s) => hosts.some((h) => h.id === s.hostId && h.state === 'connected'))
               .map((s): MoveItem => ({
                 id: `space:${s.hostId}/${s.worktreeId}`,
@@ -118,6 +118,10 @@ export function MoveDialog({ model }: { model: AppModel }) {
               ] as const
             )
               // 파일 찾기는 연결된 워크트리가 있어야 한다.
+              .filter(
+                ([key]) =>
+                  model.advanced || !(key.startsWith('find.') || key === 'menu.terminal' || key === 'panel.workBoard'),
+              )
               .filter(([key]) => !key.startsWith('find.') || (selected && !offline))
               .map(([key, keys, run]): MoveItem => ({
                 id: key,

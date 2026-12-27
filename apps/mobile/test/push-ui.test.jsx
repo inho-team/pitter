@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { test, expect, vi, beforeEach } from 'vitest'
-import { render, route, router, settings, content, button, click, findButton, pending } from './native'
+import { alert, render, route, router, settings, content, button, click, findButton, pending } from './native'
 import { RequestFailed } from '../src/connection/api'
 
-const api = { enable: vi.fn(), disable: vi.fn(), status: vi.fn(), test: vi.fn() }
+const api = { preferences: vi.fn(), enable: vi.fn(), disable: vi.fn(), status: vi.fn(), test: vi.fn() }
 const notifications = {
   DEFAULT_ACTION_IDENTIFIER: 'open',
   AndroidImportance: { HIGH: 4 },
@@ -24,7 +24,7 @@ const save = vi.fn((value) => {
 vi.mock('expo-notifications', () => notifications)
 vi.mock('../src/connection/provider', () => ({ useConnection: () => connection }))
 vi.mock('../src/state/device-prefs', () => ({ pushOn: () => enabled, savePushOn: save }))
-vi.mock('../src/connection/api', async (original) => ({ ...(await original()), appPush: () => api }))
+vi.mock('../src/connection/push', () => ({ appPush: () => api }))
 
 const status = { ready: { android: true, ios: true }, subscribed: false }
 const subscribed = { ...status, subscribed: true }
@@ -35,11 +35,12 @@ const registration = { platform: 'android', token: '123', lang: 'en' }
 
 beforeEach(async () => {
   enabled = false
-  connection = { phase: { kind: 'connected' }, session: { kind: 'paired', credentials: { token: 't' } } }
+  connection = { lists: {}, phase: { kind: 'connected' }, session: { kind: 'paired', credentials: { token: 't' } } }
   notifications.useLastNotificationResponse.mockReturnValue(null)
   notifications.getPermissionsAsync.mockResolvedValue({ granted: true })
   notifications.requestPermissionsAsync.mockResolvedValue({ granted: true })
   notifications.getDevicePushTokenAsync.mockResolvedValue({ data: 123 })
+  api.preferences.mockRejectedValue(new RequestFailed('refused'))
   api.status.mockResolvedValue(status)
   api.enable.mockResolvedValue(subscribed)
   api.disable.mockResolvedValue(status)
@@ -90,7 +91,14 @@ test('Android renewal creates a channel before reading the token and repeats onl
   enabled = true
   await render(<PushListener />)
   await render(<PushListener />)
-  expect(notifications.setNotificationChannelAsync).toHaveBeenCalledExactlyOnceWith('default', {
+  expect(notifications.setNotificationChannelAsync.mock.calls.map(([id]) => id)).toEqual([
+    'default',
+    'needsYou',
+    'workDone',
+    'failed',
+    'approval',
+  ])
+  expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith('default', {
     name: 'Pitter',
     importance: 4,
   })
@@ -258,10 +266,28 @@ test('a question opens the targeted reply screen without embedding a command', a
   expect(router.navigate).toHaveBeenCalledExactlyOnceWith('/reply/h/s%2Fx')
 })
 
+vi.mock('../src/ui/app-lock', () => ({ LockedDoor: ({ children }) => children }))
+vi.mock('../src/connection/approvals', () => ({
+  approvalApi: () => ({
+    preview: async () => ({
+      id: 'unit',
+      state: 'pending',
+      expiresAt: new Date(new Date().getFullYear(), 0, 3, 15, 4, 59).getTime(),
+    }),
+  }),
+}))
+test('the pending review labels its deadline without seconds', async () => {
+  const { default: Approval } = await import('../app/approval/[id]')
+  route.params = { id: 'unit' }
+  connection.lists = {}
+  await render(<Approval />)
+  expect(content()).toContain('approval.expiresAt Jan 3, 3:04 PM')
+})
+
 test('an iOS approval action cannot replay on unlock or reconnect, and question taps stay separate', async () => {
   const { Platform } = await import('react-native')
   const os = Platform.OS
-  const decision = vi.fn().mockResolvedValue(undefined)
+  const decision = vi.fn().mockResolvedValue(true)
   const id = '0d03c1ed-6e85-41c3-8d80-679a00243e11'
   try {
     Platform.OS = 'ios'
@@ -285,6 +311,8 @@ test('an iOS approval action cannot replay on unlock or reconnect, and question 
     tap({ kind: 'needsYou', hostId: 'h', sessionId: 's' }, 'approve')
     await render(<Listener />)
     expect(decision).not.toHaveBeenCalled()
+    expect(alert).toHaveBeenCalledTimes(2)
+    alert.mockClear()
     approve('fresh')
     await render(<Listener />)
     await render(<Listener locked={() => false} />)
@@ -295,6 +323,15 @@ test('an iOS approval action cannot replay on unlock or reconnect, and question 
       'approve',
       expect.any(Function),
     )
+    expect(alert).not.toHaveBeenCalled()
+    decision.mockRejectedValueOnce(new Error('offline'))
+    approve('failed')
+    await render(<Listener />)
+    expect(alert).toHaveBeenCalledExactlyOnceWith('approval.decisionFailed')
+    decision.mockResolvedValueOnce(false)
+    approve('expired')
+    await render(<Listener />)
+    expect(alert).toHaveBeenCalledTimes(2)
     const stillActive = decision.mock.calls[0][4]
     expect(stillActive()).toBe(true)
     connection.phase = { kind: 'disconnected' }
@@ -305,4 +342,30 @@ test('an iOS approval action cannot replay on unlock or reconnect, and question 
     vi.doUnmock('../src/connection/approvals')
     vi.resetModules()
   }
+})
+
+test('only a capable server shows disclosure choices and only the selected value is saved', async () => {
+  await render(<PushCard />)
+  expect(content()).not.toContain('push.level')
+  await render(null)
+  api.preferences
+    .mockResolvedValueOnce({ level: 'summary', failed: false })
+    .mockResolvedValueOnce({ level: 'minimal', failed: false })
+  await render(<PushCard />)
+  expect(content()).toContain('push.detail')
+  await click('push.minimal')
+  expect(api.preferences).toHaveBeenLastCalledWith({ level: 'minimal' })
+})
+test('a locked tap retains the question anchor without answering', async () => {
+  tap({ kind: 'needsYou', hostId: 'h', sessionId: 's', askId: 'q' })
+  await render(<PushListener locked={() => true} />)
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith('/reply/h/s?askId=q')
+})
+
+test('a replacement can reuse the notification ID and still open the newest session', async () => {
+  tap({ kind: 'workDone', hostId: 'h', sessionId: 'first', turnId: 'a' })
+  await render(<PushListener />)
+  tap({ kind: 'workDone', hostId: 'h', sessionId: 'latest', turnId: 'b' })
+  await render(<PushListener />)
+  expect(router.navigate.mock.calls).toEqual([['/session/h/first?turnId=a'], ['/session/h/latest?turnId=b']])
 })

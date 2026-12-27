@@ -110,11 +110,12 @@ function connection(io: Io): Target {
   return { ...parsed.data, away: false }
 }
 
-export function teamEnabled(io: Io) {
+export function teamEnabled(io: Io, strict = false) {
   if (connectionFile(io)) return false
   try {
     return connection(io).agentTeam === true
-  } catch {
+  } catch (error) {
+    if (strict) throw error
     return false
   }
 }
@@ -165,7 +166,8 @@ export async function hold<T>(
   path: string,
   schema: z.ZodType<T>,
   body: unknown,
-): Promise<{ first: T; close(): void }> {
+): Promise<{ first: T; ended: Promise<void>; close(): void }> {
+  let ended = Promise.resolve()
   const stop = new AbortController()
   const timer = setTimeout(() => stop.abort(new DOMException('', 'TimeoutError')), TIMEOUT_MS)
   try {
@@ -188,7 +190,7 @@ export async function hold<T>(
           const end = text.indexOf('\n')
           if (end >= 0) {
             // Keeps draining the empty lines that follow. If they pile up, the connection stalls.
-            void (async () => {
+            ended = (async () => {
               while (!(await reader.read()).done);
             })().catch(() => {})
             return text.slice(0, end)
@@ -197,7 +199,7 @@ export async function hold<T>(
         }
       },
     )
-    return { first, close: () => stop.abort() }
+    return { first, ended, close: () => stop.abort() }
   } catch (e) {
     stop.abort()
     throw e

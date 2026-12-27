@@ -30,28 +30,28 @@
   overflow-y: auto;
   padding: 12px;
   border: 1px solid var(--line3);
-  border-radius: 10px;
+  border-radius: var(--status-pop-radius);
   background: var(--menu);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--status-pop-shadow);
   color: var(--text3);
   font-size: 12px;
   line-height: 1.5;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-/* Placed to the left of the bottom-right notices (width 360, margin 16) so they do not cover the buttons. */
 .kr .tidy-card {
-  position: fixed;
-  right: 392px;
-  bottom: 42px;
-  z-index: var(--z-overlay);
-  box-sizing: border-box;
-  width: min(340px, calc(100vw - 408px));
-  padding: 12px;
+  /* Stay in the layout above the footer and leave room for notices on the right. */
+  margin-right: clamp(0px, 100vw - 420px, 392px);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px 12px;
   border: 1px solid var(--line3);
-  border-radius: 10px;
+  border-radius: var(--status-pop-radius);
   background: var(--menu);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--status-pop-shadow);
   color: var(--text);
   font-size: 12px;
   line-height: 1.5;

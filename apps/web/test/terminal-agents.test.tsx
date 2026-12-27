@@ -33,6 +33,8 @@ const dots = () => [...document.querySelectorAll('[data-dot]')].map((e) => e.get
 test('the terminal row in the space tree shows its state, and clicking opens that terminal only once', async () => {
   const { store, show } = await setup()
   await show(term('krill:s1', { status: 'attention', lastMessage: 'approve Write' }))
+  const toggle = screen.getByRole('button', { name: 'Shared worktrees' })
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
   const row = document.querySelector<HTMLElement>('button[data-terminal-id="krill:s1"]')!
   expect(row.title).toContain('approve Write')
   expect(within(row).getByText('Needs you')).toBeTruthy()

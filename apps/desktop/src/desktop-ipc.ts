@@ -1,15 +1,23 @@
+import { isStoreBuild } from './store-build.js'
 import { app, ipcMain, shell } from 'electron'
 import type { desktopOptions } from './desktop-options.js'
 import type { startUpdates } from './updates.js'
 import { sameOrigin } from './remote.js'
 import { rosetta } from './release.js'
-import { DESKTOP_GET, DESKTOP_PATCH, UPDATE_ACT, UPDATE_GET, UPDATE_NOW } from './commands.js'
+import { OPEN_PREVIEW, DESKTOP_GET, DESKTOP_PATCH, UPDATE_ACT, UPDATE_GET, UPDATE_NOW } from './commands.js'
 export function listenDesktop(
   desktop: ReturnType<typeof desktopOptions>,
   update: ReturnType<typeof startUpdates> | undefined,
   fromPitter: (event: Electron.IpcMainInvokeEvent) => boolean,
   syncTray: () => void,
+  resolvePreview?: (request: unknown) => Promise<string | undefined>,
 ) {
+  ipcMain.handle(OPEN_PREVIEW, async (e, request: unknown) => {
+    if (!fromPitter(e) || !e.sender.isFocused()) return false
+    const file = await resolvePreview?.(request).catch(() => undefined)
+    if (!file || !fromPitter(e) || !e.sender.isFocused()) return false
+    return (await shell.openPath(file)) === ''
+  })
   const state = () => ({
     options: desktop.get(),
     canCheck: !!update,
@@ -51,12 +59,10 @@ function listenUpdates(
   update: ReturnType<typeof startUpdates>,
   fromPitter: (event: Electron.IpcMainInvokeEvent) => boolean,
 ) {
-  ipcMain.handle(UPDATE_GET, (e) =>
-    fromPitter(e) ? { update: process.windowsStore ? storeNews : update?.news() } : null,
-  )
+  ipcMain.handle(UPDATE_GET, (e) => (fromPitter(e) ? { update: isStoreBuild() ? storeNews : update?.news() } : null))
   ipcMain.handle(UPDATE_ACT, async (e, action: unknown, version: unknown) => {
     if (!fromPitter(e) || !e.sender.isFocused() || typeof version !== 'string') return false
-    if (process.windowsStore) {
+    if (isStoreBuild()) {
       if (action !== 'openStore') return false
       await shell.openExternal('ms-windows-store://downloadsandupdates')
       return true
@@ -66,7 +72,7 @@ function listenUpdates(
     return update.act(action, version)
   })
   ipcMain.handle(UPDATE_NOW, (e) => {
-    if (!fromPitter(e) || process.windowsStore || !update) return false
+    if (!fromPitter(e) || isStoreBuild() || !update) return false
     update()
     return true
   })

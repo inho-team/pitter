@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App } from '../src/App.js'
@@ -14,7 +15,10 @@ const setWidth = (w: number) =>
     window.innerWidth = w
     window.dispatchEvent(new Event('resize'))
   })
-afterEach(() => void (window.innerWidth = initial))
+afterEach(() => {
+  window.innerWidth = initial
+  localStorage.removeItem('pitter.sharedWorktreesOpen')
+})
 
 test.each([
   [641, 'drawer', 'drawer'],
@@ -66,17 +70,20 @@ test('opening a terminal closes it, and switching tabs inside the panel does not
   fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
   expect(screen.getByRole('dialog')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Channels' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Shared worktrees' }))
   fireEvent.click(screen.getByRole('button', { name: /zsh/ }))
   expect(store.get().tabs).toHaveLength(1)
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('opening a session from Needs you in the header closes it too', async () => {
+test('choosing a pending session closes the drawer', async () => {
   const { store, fake } = await rig()
   const session = summary({ status: 'attention' })
   act(() => fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [session], available: ['claude'] }))
   openLeft()
   fireEvent.click(screen.getByRole('button', { name: /^Needs you/ }))
+  expect(store.get().tabs).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: /Fix the build/ }))
   expect(store.get().tabs).toHaveLength(1)
   expect(screen.queryByRole('dialog')).toBeNull()
 })
@@ -94,6 +101,7 @@ test('pressing the terminal already being viewed closes it too', async () => {
   const { store } = await rig()
   act(() => store.attachTerminal('h1', 'term-1', 'zsh'))
   openLeft()
+  fireEvent.click(screen.getByRole('button', { name: 'Shared worktrees' }))
   const dialog = screen.getByRole('dialog')
   fireEvent.click([...dialog.querySelectorAll('button')].find((b) => /zsh/.test(b.textContent ?? ''))!)
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -134,7 +142,7 @@ test('an open drawer counts as covering, so the native page is detached', async 
 test('Escape does not close the drawer while a dialog is open above it', async () => {
   await rig()
   openLeft()
-  fireEvent.click(screen.getByRole('button', { name: 'Add space' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add device' }))
   expect(screen.getAllByRole('dialog')).toHaveLength(2)
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(screen.getByRole('dialog', { name: 'Left panel' })).toBeTruthy()
@@ -155,6 +163,26 @@ test('a plain folder hides Git and PR and reads only files', async () => {
   expect(screen.queryByRole('tab', { name: /^Git|^Checks/ })).toBeNull()
   expect(fake.reads).toContain('list:')
   expect(fake.reads.some((r) => r.startsWith('status:'))).toBe(false)
+})
+
+test('the files header uses the focused file parent, with a root fallback and no path on older hosts', async () => {
+  const { store } = await rig(1440)
+  act(() => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' }))
+  await settle()
+  expect(document.querySelector('.tool-path')).toBeNull()
+  const file = screen.getByRole('button', { name: 'New file' })
+  const folder = screen.getByRole('button', { name: 'New folder' })
+  expect(file.title).toBe('New file')
+  expect(folder.title).toBe('New folder')
+  fireEvent.click(screen.getByRole('treeitem', { name: /^docs/ }))
+  await settle()
+  fireEvent.focus(screen.getByRole('treeitem', { name: /^a\s*\.md/ }))
+  fireEvent.click(folder)
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Path in the worktree/ }).value).toBe('docs/')
+  act(() => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-tabs' }))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: 'New file' }))
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Path in the worktree/ }).value).toBe('')
 })
 
 test('selecting another worktree closes an open file writing dialog', async () => {
@@ -202,4 +230,102 @@ test.each([
     expect(await screen.findByText(hint)).toBeTruthy()
     expect(screen.getByText(name, { selector: 'strong' })).toBeTruthy()
   }
+})
+
+test.each([
+  ['ko', '오른쪽 패널 열기', '지난 세션', '기기와 워크트리를 선택하세요.'],
+  ['en', 'Open right panel', 'Past sessions', 'Choose a device and worktree'],
+] as const)('opens history from the right toolbar in %s', async (lang, open, label, scope) => {
+  await rig(820, lang)
+  fireEvent.click(screen.getByRole('button', { name: open }))
+  fireEvent.click(screen.getByRole('tab', { name: label }))
+  expect(screen.getByRole('combobox', { name: scope })).toBeTruthy()
+})
+
+test('the empty notification panel reopens and links to notification settings', async () => {
+  await rig(1200)
+  const bell = screen.getByRole('button', { name: 'Open notifications' })
+  fireEvent.click(bell)
+  expect(screen.getByText('Nothing needs you')).toBeTruthy()
+  expect(screen.getByText(/When an agent finishes work/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
+  expect(bell.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(bell)
+  const settings = screen.getByRole('button', { name: 'Notification settings' })
+  expect(document.activeElement).toBe(settings)
+  fireEvent.keyDown(settings, { key: 'Escape' })
+  expect(bell.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(bell)
+  fireEvent.click(screen.getByRole('button', { name: 'Notification settings' }))
+  expect(await screen.findByText('Notify when work finishes', {}, { timeout: 3000 })).toBeTruthy()
+})
+
+test('arrow keys move between pending and recent sessions in the drawer', async () => {
+  const { fake, store } = await rig()
+  act(() => {
+    fake.emit({
+      v: 1,
+      type: 'agents.changed',
+      hostId: 'h1',
+      sessions: [summary({ status: 'attention' }), summary({ sessionId: 's2', title: 'Ship it' })],
+      available: [],
+    })
+    fake.emit({
+      v: 1,
+      type: 'activity.changed',
+      events: [{ kind: 'approved', at: Date.now(), hostId: 'h1', sessionId: 's2' }],
+    })
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Needs you 1' }))
+  const first = screen.getByRole('button', { name: /Fix the build/ })
+  const next = screen.getByRole('button', { name: /Ship it.*Approved/ })
+  expect(document.activeElement).toBe(first)
+  fireEvent.keyDown(first, { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(next)
+  fireEvent.keyDown(next, { key: 'ArrowUp' })
+  expect(document.activeElement).toBe(first)
+  await userEvent.keyboard('{ArrowDown}{Enter}')
+  expect(store.get().tabs[0]).toMatchObject({ sessionId: 's2' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('the timeline shows fifty rows first, then older activity grouped by local day', async () => {
+  const { fake } = await rig(1200)
+  const now = Date.now()
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  act(() =>
+    fake.emit({
+      v: 1,
+      type: 'activity.changed',
+      events: Array.from({ length: 51 }, (_, i) => ({
+        kind: 'answered',
+        at: i === 50 ? yesterday.getTime() : now,
+        sessionId: String(i),
+        hostId: 'h1',
+      })),
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Open notifications' }))
+  expect(screen.getAllByText('Question answered')).toHaveLength(50)
+  expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+  expect(screen.getAllByText('Question answered')).toHaveLength(51)
+  expect(screen.getByRole('heading', { name: 'Yesterday' })).toBeTruthy()
+})
+
+test('the worktree tree starts folded and daily actions remain accessible', async () => {
+  await rig(1440)
+  const toggle = screen.getByRole('button', { name: 'Shared worktrees' })
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(document.querySelector('.workspace-tree')).toBeNull()
+  const sidebar = within(toggle.closest('aside')!)
+  for (const name of ['Tickets', 'Work floor', 'Activity', 'Add device'])
+    expect(sidebar.getByRole('button', { name })).toBeTruthy()
+  const rail = within(screen.getByRole('navigation', { name: 'App rail' }))
+  expect(rail.getByRole('button', { name: 'Work floor' })).toBeTruthy()
+  fireEvent.click(toggle)
+  expect(document.querySelector('.workspace-tree')).toBeTruthy()
+  fireEvent.click(toggle)
+  expect(document.querySelector('.workspace-tree')).toBeNull()
 })

@@ -1,382 +1,23 @@
-import { DagStarter, requestWorkflowEdit } from './RoomWorkflows.js'
+import { useRef, useState } from 'react'
+import { useAdvancedMode } from '../settings/WorkspaceMode.js'
+import { ContextMenu } from './ContextMenu.js'
+import { ThreadPrompts } from './ThreadPrompts.js'
+import { RoomTeam } from './RoomTeam.js'
+import { messageLine } from './RoomMessage.js'
+import { type Props, type RoomViewProps, useRoomView, type RoomViewModel } from './use-room-view.js'
+import { DagStarter } from './RoomWorkflows.js'
 import { EmptyState } from './EmptyState.js'
-import { RoomText, type RoomReader } from './RoomText.js'
 import { Configure } from './ChannelSetup.js'
-import { useCommandPicker } from '../agent/CommandPicker.js'
-import type { BotToolsClient } from './BotTools.js'
-import {
-  memberLabel,
-  callTargets,
-  channelTeams,
-  defaultRecipient,
-  isPending,
-  messagePlace,
-  messageSession,
-  mentions,
-} from '@pitter/protocol'
-import type { Member, Workflow, Team, ChannelMessage, ChannelRef, ChannelRun } from '@pitter/protocol'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useI18n, serverText } from '../i18n/index.js'
+import { memberLabel, defaultRecipient, mentions } from '@pitter/protocol'
+import type { ChannelMessage } from '@pitter/protocol'
 import { Avatar } from './AgentsPanel.js'
 import { workspaceKey } from './panel-routing.js'
-import type { Rooms } from './rooms.js'
-import { ArrowUpIcon, BackIcon, GearIcon, TerminalIcon } from '../theme/icons.js'
+import { ArrowUpIcon, BackIcon, GearIcon, MoreIcon } from '../theme/icons.js'
 import './rooms.css'
 
-type Space = ChannelRef & { label: string }
-type Props = {
-  workflows: Workflow[]
-  requestEdit?: (id: string, text: string) => void
-  openProcess: (id: string, runId?: string) => void
-  openTeamFlow: (id: string) => void
-  teams: Team[]
-  editTeam: (id: string) => void
-  skills: () => Promise<{ name: string; description: string }[]>
-  tools: BotToolsClient
-  rooms: Rooms
-  reader: RoomReader
-  members: Member[]
-  spaces: Space[]
-  selected: ChannelRef | undefined
-  choose: (s: ChannelRef) => void
-  openSession: (s: NonNullable<Member['session']>) => void
-  editMember: (id: string) => void
-  openRoom: (id: string) => void
-  /** 제목 줄의 양 끝에 두는 단추(패널 열기, 새 탭). */
-  start?: ReactNode
-  end?: ReactNode
-  /** Whether the tab is visible. The scroll position lost while hidden is restored when shown again. */
-  visible?: boolean
-}
-/** Current state of a bot and the workers it started. */
-function runState(t: ReturnType<typeof useI18n>['t'], r: ChannelRun) {
-  return r.phase && isPending(r)
-    ? t(r.state === 'waiting' ? 'room.workerAsks' : `room.phase.${r.phase}`)
-    : t(`room.${r.state}`)
-}
-function Workers({ run, spaces, open }: { run: ChannelRun; spaces: Space[]; open: Props['openSession'] }) {
-  const { t } = useI18n()
-  return run.workers?.map((w) => {
-    const { hostId, worktreeId, sessionId } = w
-    const text = [t('room.worker'), w.title, t(w.asks ? 'room.workerAsks' : `room.task.${w.state}`)].join(' · ')
-    // There is no chat to open while the worktree is being created.
-    if (!worktreeId) return <span key={w.id}>{text}</span>
-    return (
-      <button
-        key={w.id}
-        className="room-link"
-        title={labelFor(spaces, { hostId, worktreeId })}
-        onClick={() => open({ hostId, worktreeId, sessionId })}
-      >
-        <TerminalIcon size={13} />
-        {text}
-      </button>
-    )
-  })
-}
-const labelFor = (spaces: Space[], ref: ChannelRef) =>
-  spaces.find((x) => workspaceKey(x) === workspaceKey(ref))?.label ??
-  // 목록에 없는 워크트리는 긴 id 대신 폴더 이름만 보인다.
-  (ref.worktreeId.split(/[\\/]/).findLast(Boolean) || ref.worktreeId)
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
-
-export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): void; phone(): void } | undefined }) {
-  const { rooms: r, members, spaces } = p
-  const { data, room, dmId, roomId, thread } = r
-  const { t, lang } = useI18n()
-  const dm = members.find((m) => m.id === dmId)
-  const participants = dm ? [dm] : members.filter((m) => room?.participants.some((x) => x.memberId === m.id))
-  const lead = dm ?? participants.find((m) => m.id === room?.leadId)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [showRuns, setShowRuns] = useState(false)
-  const input = useRef<HTMLTextAreaElement>(null)
-  const { skills } = p
-  const commands = useMemo(
-    () => async () => ({
-      commands: (await skills()).map((s) => ({ kind: 'skill' as const, ...s })),
-      pending: false,
-    }),
-    [skills],
-  )
-  const invited = room ? channelTeams(room, p.teams) : []
-  const people = dm
-    ? []
-    : [
-        ...callTargets({
-          teams: invited,
-          members: participants,
-        }).filter((target) => target.name !== 'all'),
-        { kind: 'team' as const, id: 'all', name: t('mention.everyone'), detail: t('mention.everyoneHelp') },
-      ]
-  const menu = useCommandPicker(
-    { agent: 'channel', hostId: 'channel', sessionId: 'channel', commands, people },
-    input,
-    r.draft,
-    r.write,
-    busy,
-  )
-  const log = useRef<HTMLDivElement>(null)
-  const lines = useRef<HTMLDivElement>(null)
-  const stick = useRef(true)
-  const scrolled = useRef(0)
-  const { messages, byThread, byRun, jobs } = useMemo(() => {
-    const messages = data.messages.filter((m) => m.roomId === roomId && (!thread || m.threadId === thread))
-    const byThread = new Map<string, ChannelMessage[]>()
-    for (const m of messages) {
-      if (m.id === m.threadId) continue
-      const list = byThread.get(m.threadId) ?? []
-      list.push(m)
-      byThread.set(m.threadId, list)
-    }
-    const byRun = new Map(data.runs.map((r) => [r.id, r]))
-    const jobs = new Map<string, typeof data.runs>()
-    for (const run of data.runs) {
-      if (run.state === 'done' && !run.flow) continue
-      const list = jobs.get(run.messageId) ?? []
-      list.push(run)
-      jobs.set(run.messageId, list)
-    }
-    return { messages, byThread, byRun, jobs }
-  }, [data, roomId, thread])
-  const bindings = data.sessions.filter((s) => s.roomId === roomId && (!thread || s.threadId === thread))
-  // A bot's own chat is not a worker. Count only its tasks and sessions opened directly in a worktree.
-  const direct = bindings.filter((s) => !s.home)
-  const roomOf = new Map(data.messages.map((m) => [m.id, m]))
-  const workers = [
-    ...new Map(
-      data.runs.flatMap((x) => {
-        const from = roomOf.get(x.messageId)
-        if (from?.roomId !== roomId || (thread && from?.threadId !== thread)) return []
-        return (x.workers ?? []).map((w) => [w.id, { ...w, memberId: x.memberId }] as const)
-      }),
-    ).values(),
-  ]
-  const last = messages.at(-1)
-  /** 채널 목록에서 요청 바로 아래에 이미 펼쳐 보이는 답. */
-  const isShown = (m: ChannelMessage) => !!m.runId && byRun.get(m.runId)?.origin === m.threadId
-  const openThread = (id: string) => {
-    // 새로 볼 답글이 있으면 끝에서, 이미 다 본 스레드면 처음 요청부터 보인다.
-    stick.current = (byThread.get(id) ?? []).some((m) => !isShown(m))
-    if (!stick.current && log.current) log.current.scrollTop = 0
-    r.reply(id)
-    requestAnimationFrame(() => input.current?.focus({ preventScroll: true }))
-  }
-  const closeThread = () => {
-    stick.current = true
-    r.reply(undefined)
-  }
-  useLayoutEffect(() => {
-    // Shortcuts and the left list also close a thread. The room then shows from its end.
-    if (!thread) stick.current = true
-    scrolled.current = 0
-    const el = log.current
-    if (el) el.scrollTop = stick.current ? el.scrollHeight : 0
-  }, [thread, roomId])
-  useLayoutEffect(() => {
-    const el = log.current
-    // Hiding loses the scroll position, so return to where the reader was when shown again.
-    if (el) el.scrollTop = stick.current ? el.scrollHeight : scrolled.current
-  }, [last?.id, p.visible])
-  // 그림은 글보다 늦게 자리를 잡는다. 끝을 보고 있었으면 계속 끝을 보인다.
-  useEffect(() => {
-    if (!lines.current || typeof ResizeObserver !== 'function') return
-    const observer = new ResizeObserver(() => {
-      const el = log.current
-      if (el && stick.current) el.scrollTop = el.scrollHeight
-    })
-    observer.observe(lines.current)
-    return () => observer.disconnect()
-  }, [roomId])
-  const prior = data.runs.find((run) => run.messageId === thread)
-  const [chatOnly, setChatOnly] = useState(false)
-  const at = dm
-    ? prior
-      ? (prior.ref ?? undefined)
-      : chatOnly
-        ? undefined
-        : (p.selected ?? spaces.find((s) => workspaceKey(s) === workspaceKey(dm.session ?? dm.works?.[0])) ?? spaces[0])
-    : undefined
-  const send = async () => {
-    if (!roomId || !r.draft.trim() || busy) return
-    setBusy(true)
-    setError('')
-    try {
-      if (requestWorkflowEdit(r.draft, p.workflows, p.requestEdit)) {
-        r.write('')
-        return
-      }
-      await r.act({
-        kind: 'post',
-        id: crypto.randomUUID(),
-        roomId,
-        text: r.draft.trim(),
-        threadId: thread,
-        dmRef: at && { hostId: at.hostId, worktreeId: at.worktreeId },
-      })
-      r.write('')
-      stick.current = true
-      requestAnimationFrame(() => input.current?.focus())
-    } catch (e) {
-      setError(errorText(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const [targets, setTargets] = useState<Record<string, string>>({})
-  const target = (id: string) => spaces.find((s) => workspaceKey(s) === targets[id])
-  const chooseFlow = async (runId: string, workflowId: string | null, space?: Space) => {
-    setError('')
-    try {
-      await r.act({
-        kind: 'choose',
-        runId,
-        workflowId,
-        workspace: space && { hostId: space.hostId, worktreeId: space.worktreeId },
-      })
-    } catch (e) {
-      setError(errorText(e))
-    }
-  }
-  function line(msg: ChannelMessage) {
-    const author = participants.find((m) => m.id === msg.author)
-    const run = msg.runId ? byRun.get(msg.runId) : undefined
-    const session = messageSession(data, msg)
-    const runs = jobs.get(msg.id) ?? []
-    return (
-      <article key={msg.id} className="room-line">
-        {author ? (
-          <button className="room-face" onClick={() => r.edit({ person: author.id })} aria-label={author.name}>
-            <Avatar m={author} size={36} font={16} />
-          </button>
-        ) : (
-          <span className="ch-face">{(msg.name || t('channel.me'))[0]}</span>
-        )}
-        <div>
-          <b>{msg.name || t('channel.me')}</b>{' '}
-          <time dateTime={new Date(msg.at).toISOString()} title={new Date(msg.at).toLocaleString(lang)}>
-            {new Date(msg.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}
-          </time>
-          <RoomText message={msg} session={session} place={messagePlace(data, msg)} reader={p.reader} scroller={log} />
-          {!!msg.unassigned?.length && (
-            <small>
-              {t('room.recorded', {
-                names: msg.unassigned.map((id) => members.find((m) => m.id === id)?.name).join(', '),
-              })}
-            </small>
-          )}
-          {session && (
-            <button className="room-link" onClick={() => p.openSession(session)}>
-              <TerminalIcon size={13} />
-              {t('room.details')} · {session.home ? t('room.home') : labelFor(spaces, session)}
-            </button>
-          )}
-          {run?.workers && data.messages.findLast((x) => x.runId === run.id) === msg && (
-            <div className="room-run">
-              <Workers run={run} spaces={spaces} open={p.openSession} />
-            </div>
-          )}
-          {runs.map((x) => {
-            const s = bindings.find((b) => b.sessionId === x.sessionId)
-            const selectedTree = x.recheck
-              ? spaces.find((o) => workspaceKey(o) === workspaceKey(x.ref ?? undefined))
-              : target(x.id)
-            return (
-              <div className="room-run" key={x.id} data-state={x.state}>
-                {x.flow ? (
-                  <button
-                    className="room-link"
-                    disabled={!p.workflows.some((w) => w.id === x.flow?.id)}
-                    onClick={() => p.openProcess(x.flow!.id, x.flow!.runId)}
-                  >
-                    {x.flow.name} #{x.flow.number} · {t(`room.${x.state}`)} {serverText(x.flow.step)}
-                  </button>
-                ) : x.routing ? (
-                  t('room.route')
-                ) : x.choices ? (
-                  t('room.pickFlow')
-                ) : (
-                  <>
-                    {members.find((m) => m.id === x.memberId)?.name} · {runState(t, x)}
-                  </>
-                )}{' '}
-                {serverText(x.reason)}
-                {thread &&
-                  msg.id === thread &&
-                  x.flow &&
-                  x.ref &&
-                  ['done', 'failed'].includes(x.state) &&
-                  p.workflows.some(
-                    (w) =>
-                      w.id === x.flow?.id &&
-                      w.on &&
-                      w.nodes.some(
-                        (n) =>
-                          Array.isArray(n.config.reviewTargets) &&
-                          n.config.reviewTargets.length &&
-                          !w.edges.some((e) => e.from === n.id),
-                      ),
-                  ) && (
-                    <button
-                      className="room-link"
-                      onClick={() => {
-                        r.write('/recheck ' + r.draft.replace(/^\/(?:recheck|재검수)\s*/, ''))
-                        input.current?.focus()
-                      }}
-                    >
-                      {t('wf.recheck')}
-                    </button>
-                  )}
-                {x.choices && (
-                  <div className="room-choices">
-                    {x.recheck && <span>{selectedTree?.label ?? t('wf.reconnectTree')}</span>}
-                    {!x.recheck &&
-                      x.choices.some((w) => w.work) &&
-                      (spaces.length ? (
-                        <label>
-                          {t('wf.allStepsTree')}{' '}
-                          <select
-                            value={targets[x.id] ?? ''}
-                            onChange={(e) => setTargets({ ...targets, [x.id]: e.target.value })}
-                          >
-                            <option value="">{t('wf.chooseTree')}</option>
-                            {spaces.map((s) => (
-                              <option key={workspaceKey(s)} value={workspaceKey(s)}>
-                                {s.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      ) : (
-                        <span>{t('wf.linkWork')}</span>
-                      ))}
-                    {x.choices.map((w) => (
-                      <button
-                        key={w.id}
-                        disabled={w.work && !selectedTree}
-                        onClick={() => void chooseFlow(x.id, w.id, w.work ? selectedTree : undefined)}
-                      >
-                        {x.recheck ? serverText(w.name) : w.name}
-                        {w.approval ? ' · ' + t('room.approval') : ''}
-                      </button>
-                    ))}
-                    <button onClick={() => void chooseFlow(x.id, null)}>
-                      {x.recheck ? t('wf.cancelChoice') : t('room.direct')}
-                    </button>
-                  </div>
-                )}
-                {s && (
-                  <button className="room-link" onClick={() => p.openSession(s)}>
-                    {t('room.details')}
-                  </button>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </article>
-    )
-  }
+export function RoomView(props: RoomViewProps) {
+  const model = useRoomView(props)
+  const { p, r, room, t, dm } = model
   if (!room && !dm)
     return (
       <>
@@ -408,6 +49,208 @@ export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): vo
       </>
     )
   const title = dm ? memberLabel(dm) : '# ' + room?.name
+  return (
+    <>
+      {roomHeader(model, title)}
+      {roomDetails(model)}
+      {model.settingsTab && <RoomTeam model={model} initial={model.settingsTab} />}
+      {r.error && <div role="alert">{t('room.offline')}</div>}
+      {roomLog(model, title)}
+      {roomComposer(model, title)}
+    </>
+  )
+}
+
+function roomHeader(model: RoomViewModel, title: string) {
+  const { p, r, room, thread, t, dm, participants, closeThread } = model
+  return (
+    <div className="ch-head">
+      {p.start}
+      {thread && (
+        <button title={t('room.back')} onClick={closeThread}>
+          <BackIcon size={18} />
+        </button>
+      )}
+      <button className="ch-title" onClick={() => (dm ? r.edit({ person: dm.id }) : p.configureRoom(room!.id))}>
+        {title}
+        {thread ? ' / ' + t('room.thread') : ''}
+      </button>
+      <div className="room-people">
+        {participants.slice(0, 5).map((m) => (
+          <button key={m.id} title={m.name} aria-label={m.name} onClick={() => r.edit({ person: m.id })}>
+            <Avatar m={m} size={26} font={12} />
+          </button>
+        ))}
+      </div>
+      <button title={t('room.configure')} onClick={() => (dm ? r.edit({ person: dm.id }) : p.configureRoom(room!.id))}>
+        <GearIcon size={17} />
+      </button>
+      {p.end}
+    </div>
+  )
+}
+
+function DmLocation({ model }: { model: RoomViewModel }) {
+  const { spaces, t, at, chooseLocation, thread } = model
+  const advanced = useAdvancedMode()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [anchor, setAnchor] = useState<{ x: number; y: number; keyboard: boolean }>()
+  const close = () => setAnchor(undefined)
+  const current = (selected: boolean) => (!advanced && selected ? { shortcut: '✓' } : {})
+  if (thread && !advanced) return null
+  const location = t('room.changeLocation') + (at ? ' · ' + at.label : '')
+  return (
+    <>
+      <button
+        type="button"
+        ref={trigger}
+        disabled={!!thread}
+        aria-haspopup="menu"
+        aria-expanded={!!anchor}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect()
+          setAnchor({ x: rect.left, y: rect.bottom, keyboard: e.detail === 0 })
+        }}
+      >
+        {advanced ? (
+          location
+        ) : (
+          <>
+            <MoreIcon size={14} /> {t('room.dmMore')}
+          </>
+        )}
+      </button>
+      {anchor && !thread && (
+        <ContextMenu
+          {...anchor}
+          {...(!advanced && { heading: location })}
+          onPicked={() => {
+            close()
+            if (anchor.keyboard) trigger.current?.focus()
+          }}
+          onDismiss={close}
+          items={[
+            { label: t('room.unassigned'), ...current(!at), run: () => chooseLocation() },
+            ...spaces.map((s) => ({ label: s.label, ...current(at === s), run: () => chooseLocation(s) })),
+          ]}
+        />
+      )}
+    </>
+  )
+}
+
+function roomDetails(model: RoomViewModel) {
+  const { p, spaces, room, t, dm, lead, setSettingsTab, settingsTeams, direct, workers } = model
+  const count = new Set(room?.participants.flatMap((x) => (x.ref ? [workspaceKey(x.ref)] : []))).size
+  const teamDefault =
+    count === 1 &&
+    room?.participants.every(
+      ({ memberId, ref }) =>
+        ref &&
+        settingsTeams.some(
+          (team) =>
+            team.defaultSpace &&
+            team.memberIds.includes(memberId) &&
+            workspaceKey(team.defaultSpace) === workspaceKey(ref),
+        ),
+    )
+  return (
+    <div className="room-meta">
+      {lead && (
+        <span>
+          {t('room.lead')} · {lead.name}
+        </span>
+      )}
+      {!!settingsTeams.length && (
+        <button onClick={() => setSettingsTab('team')}>
+          <GearIcon size={14} /> {t('room.teamSettings')}
+        </button>
+      )}
+      {dm && spaces.length ? (
+        <DmLocation key={dm.id} model={model} />
+      ) : (
+        room &&
+        count > 0 &&
+        !teamDefault && (
+          <button className="room-space" onClick={() => p.configureRoom(room.id, true)}>
+            {t('room.space')} · {count}
+          </button>
+        )
+      )}
+      <button onClick={() => setSettingsTab('workers')}>
+        {t('room.sessions')} · {direct.length + workers.length}
+      </button>
+    </div>
+  )
+}
+
+function roomLog(model: RoomViewModel, title: string) {
+  const { p, thread, t, dm, lead, log, lines, stickRef, scrolled, messages, byThread, isShown, openThread } = model
+  const line = (msg: ChannelMessage) => messageLine(model, msg)
+  return (
+    <div
+      role="log"
+      className="room-log"
+      ref={log}
+      onScroll={(e) => {
+        const el = e.currentTarget
+        if (!el.clientHeight) return
+        scrolled.current = el.scrollTop
+        stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 72
+      }}
+    >
+      {!messages.length && (
+        <div className="room-intro">
+          <h2>{dm?.name ?? title}</h2>
+          {p.workflows.some(
+            (w) =>
+              w.on &&
+              w.chatRule &&
+              lead &&
+              (w.scope === 'member'
+                ? w.ownerId === lead.id
+                : p.teams.some((team) => team.id === w.ownerId && team.memberIds.includes(lead.id))),
+          ) && <p>{t('room.routeHelp')}</p>}
+          <p>{dm ? dm.role : t('room.help', { name: lead?.name ?? '…' })}</p>
+        </div>
+      )}
+      <div ref={lines}>
+        {thread
+          ? messages.map((m) =>
+              m.id === thread ? (
+                <div key={m.id} className="room-root">
+                  {line(m)}
+                  <small>{t('room.replyCount', { count: messages.length - 1 })}</small>
+                </div>
+              ) : (
+                line(m)
+              ),
+            )
+          : messages
+              .filter((m) => m.threadId === m.id)
+              .map((m) => {
+                const replies = byThread.get(m.id) ?? []
+                const firstReplies = replies.filter(isShown)
+                const more = replies.length - firstReplies.length
+                return (
+                  <section key={m.id}>
+                    {line(m)}
+                    {firstReplies.map(line)}
+                    <button className="room-thread" onClick={() => openThread(m.id)}>
+                      {more ? t('room.replies', { count: more }) : t('room.reply')}
+                    </button>
+                  </section>
+                )
+              })}
+        {thread && p.visible !== false && <ThreadPrompts model={model} />}
+      </div>
+    </div>
+  )
+}
+
+function roomComposer(model: RoomViewModel, title: string) {
+  const { r, members, room, thread, t, dm, participants, lead, busy, error, input, invited, menu, messages, at, send } =
+    model
   const root = messages.find((m) => m.id === thread)
   const explicit = dm ? [] : mentions(r.draft, participants, false, invited)
   const recipients = explicit.length
@@ -423,251 +266,81 @@ export function RoomView(p: Props & { firstUse?: { connect(): void; ticket(): vo
       : []
   const missing = recipients.filter((id) => (dm ? !at : !room?.participants.find((x) => x.memberId === id)?.ref))
   return (
-    <>
-      <div className="ch-head">
-        {p.start}
-        {thread && (
-          <button title={t('room.back')} onClick={closeThread}>
-            <BackIcon size={18} />
-          </button>
-        )}
-        <button className="ch-title" onClick={() => r.edit(dm ? { person: dm.id } : { room: room!.id })}>
-          {title}
-          {thread ? ' / ' + t('room.thread') : ''}
-        </button>
-        <div className="room-people">
-          {participants.slice(0, 5).map((m) => (
-            <button key={m.id} title={m.name} aria-label={m.name} onClick={() => r.edit({ person: m.id })}>
-              <Avatar m={m} size={26} font={12} />
-            </button>
-          ))}
-        </div>
-        <button title={t('room.configure')} onClick={() => r.edit(dm ? { person: dm.id } : { room: room!.id })}>
-          <GearIcon size={17} />
-        </button>
-        {p.end}
-      </div>
-      <div className="room-meta">
-        {lead && (
-          <span>
-            {t('room.lead')} · {lead.name}
-          </span>
-        )}
-        {(room?.teamIds ? invited : p.teams.filter((team) => lead && team.memberIds.includes(lead.id))).map((team) => (
-          <span key={team.id} style={{ display: 'inline-flex', gap: 16 }}>
-            <button onClick={() => p.editTeam(team.id)}>
-              <GearIcon size={14} /> {team.name} · {t('room.teamSettings')}
-            </button>
-            <button onClick={() => p.openTeamFlow(team.id)}>{t('wf.center')}</button>
-          </span>
-        ))}
-        {dm && spaces.length ? (
-          <select
-            aria-label={t('room.space')}
-            disabled={!!thread}
-            value={at ? workspaceKey(at) : ''}
-            onChange={(e) => {
-              const s = spaces.find((x) => workspaceKey(x) === e.target.value)
-              setChatOnly(!s)
-              if (s) p.choose(s)
+    <form
+      className="room-compose"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void send()
+      }}
+    >
+      {error && <div role="alert">{error}</div>}
+      {missing.length > 0 && (
+        <small>
+          {t('room.recordOnly', { names: missing.map((id) => members.find((m) => m.id === id)?.name).join(', ') })}
+        </small>
+      )}
+      {menu.menu}
+      <textarea
+        ref={input}
+        aria-label={t('room.message')}
+        placeholder={thread ? t('room.reply') : t('room.placeholder', { name: title })}
+        maxLength={16000}
+        value={r.draft}
+        readOnly={busy}
+        {...menu.aria}
+        onChange={(e) => {
+          r.write(e.target.value)
+          menu.update(e.currentTarget)
+        }}
+        onSelect={(e) => {
+          if (!(e.nativeEvent as InputEvent).isComposing) menu.update(e.currentTarget)
+        }}
+        onCompositionStart={menu.dismiss}
+        onCompositionEnd={(e) => menu.update(e.currentTarget)}
+        onBlur={menu.dismiss}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.keyCode === 229 || menu.key(e)) return
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+            e.preventDefault()
+            void send()
+          }
+        }}
+      />
+      <div className="room-compose-tools">
+        {!dm && (
+          <button
+            type="button"
+            title={t('room.mention')}
+            onClick={() => {
+              const el = input.current
+              if (!el || busy) return
+              // 커서 자리에 @를 넣어 직접 쓴 것과 같은 목록을 연다.
+              const at = el.selectionStart
+              const lead = at && !/\s/.test(r.draft[at - 1]!) ? ' @' : '@'
+              r.write(r.draft.slice(0, at) + lead + r.draft.slice(el.selectionEnd))
+              requestAnimationFrame(() => {
+                el.focus()
+                el.setSelectionRange(at + lead.length, at + lead.length)
+                menu.update(el)
+              })
             }}
           >
-            <option value="">{t('room.unassigned')}</option>
-            {at && !spaces.some((s) => workspaceKey(s) === workspaceKey(at)) && (
-              <option value={at ? workspaceKey(at) : ''}>{at.worktreeId}</option>
-            )}
-            {spaces.map((x) => (
-              <option key={workspaceKey(x)} value={workspaceKey(x)}>
-                {x.label}
-              </option>
-            ))}
-          </select>
-        ) : (
-          room && (
-            <button onClick={() => r.edit({ room: room.id })}>
-              {t('room.space')} · {new Set(room.participants.flatMap((x) => (x.ref ? [workspaceKey(x.ref)] : []))).size}
-            </button>
-          )
-        )}
-        <button aria-expanded={showRuns} onClick={() => setShowRuns(!showRuns)}>
-          {t('room.sessions')} · {direct.length + workers.length}
-        </button>
-      </div>
-      {showRuns && (
-        <div className="room-sessions">
-          {!direct.length && !workers.length && <p>{t('room.noSessions')}</p>}
-          {workers.toReversed().map(({ hostId, worktreeId, sessionId, ...w }) => (
-            <button
-              key={w.id}
-              disabled={!worktreeId}
-              onClick={() => worktreeId && p.openSession({ hostId, worktreeId, sessionId })}
-            >
-              <b>{members.find((m) => m.id === w.memberId)?.name ?? w.agent}</b>
-              <span>{w.title}</span>
-              <small>
-                {[
-                  w.agent,
-                  worktreeId && labelFor(spaces, { hostId, worktreeId }),
-                  t(w.asks ? 'room.workerAsks' : `room.task.${w.state}`),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </small>
-            </button>
-          ))}
-          {direct
-            .slice()
-            .reverse()
-            .map((s) => {
-              const run = data.runs.findLast((x) => x.sessionId === s.sessionId)
-              return (
-                <button key={s.sessionId} onClick={() => p.openSession(s)}>
-                  <b>{members.find((m) => m.id === s.memberId)?.name ?? s.agent}</b>
-                  <span>{data.messages.find((m) => m.id === s.threadId)?.text.slice(0, 60)}</span>
-                  <small>
-                    {[s.model ?? s.agent, s.effort, labelFor(spaces, s), run && t(`room.${run.state}`)]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
-                </button>
-              )
-            })}
-        </div>
-      )}
-      {r.error && <div role="alert">{t('room.offline')}</div>}
-      <div
-        role="log"
-        className="room-log"
-        ref={log}
-        onScroll={(e) => {
-          const el = e.currentTarget
-          if (!el.clientHeight) return
-          scrolled.current = el.scrollTop
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 72
-        }}
-      >
-        {!messages.length && (
-          <div className="room-intro">
-            <h2>{dm?.name ?? title}</h2>
-            {p.workflows.some(
-              (w) =>
-                w.on &&
-                w.chatRule &&
-                lead &&
-                (w.scope === 'member'
-                  ? w.ownerId === lead.id
-                  : p.teams.some((team) => team.id === w.ownerId && team.memberIds.includes(lead.id))),
-            ) && <p>{t('room.routeHelp')}</p>}
-            <p>{dm ? dm.role : t('room.help', { name: lead?.name ?? '…' })}</p>
-          </div>
-        )}
-        <div ref={lines}>
-          {thread
-            ? messages.map((m) =>
-                m.id === thread ? (
-                  <div key={m.id} className="room-root">
-                    {line(m)}
-                    <small>{t('room.replyCount', { count: messages.length - 1 })}</small>
-                  </div>
-                ) : (
-                  line(m)
-                ),
-              )
-            : messages
-                .filter((m) => m.threadId === m.id)
-                .map((m) => {
-                  const replies = byThread.get(m.id) ?? []
-                  const firstReplies = replies.filter(isShown)
-                  const more = replies.length - firstReplies.length
-                  return (
-                    <section key={m.id}>
-                      {line(m)}
-                      {firstReplies.map(line)}
-                      <button className="room-thread" onClick={() => openThread(m.id)}>
-                        {more ? t('room.replies', { count: more }) : t('room.reply')}
-                      </button>
-                    </section>
-                  )
-                })}
-        </div>
-      </div>
-      <form
-        className="room-compose"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void send()
-        }}
-      >
-        {error && <div role="alert">{error}</div>}
-        {missing.length > 0 && (
-          <small>
-            {t('room.recordOnly', { names: missing.map((id) => members.find((m) => m.id === id)?.name).join(', ') })}
-          </small>
+            @
+          </button>
         )}
         <DagStarter room={r} input={input} />
-        {menu.menu}
-        <textarea
-          ref={input}
-          aria-label={t('room.message')}
-          placeholder={thread ? t('room.reply') : t('room.placeholder', { name: title })}
-          maxLength={16000}
-          value={r.draft}
-          readOnly={busy}
-          {...menu.aria}
-          onChange={(e) => {
-            r.write(e.target.value)
-            menu.update(e.currentTarget)
-          }}
-          onSelect={(e) => {
-            if (!(e.nativeEvent as InputEvent).isComposing) menu.update(e.currentTarget)
-          }}
-          onCompositionStart={menu.dismiss}
-          onCompositionEnd={(e) => menu.update(e.currentTarget)}
-          onBlur={menu.dismiss}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing || e.keyCode === 229 || menu.key(e)) return
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
-              e.preventDefault()
-              void send()
-            }
-          }}
-        />
-        <div>
-          {!dm && (
-            <button
-              type="button"
-              title={t('room.mention')}
-              onClick={() => {
-                const el = input.current
-                if (!el || busy) return
-                // 커서 자리에 @를 넣어 직접 쓴 것과 같은 목록을 연다.
-                const at = el.selectionStart
-                const lead = at && !/\s/.test(r.draft[at - 1]!) ? ' @' : '@'
-                r.write(r.draft.slice(0, at) + lead + r.draft.slice(el.selectionEnd))
-                requestAnimationFrame(() => {
-                  el.focus()
-                  el.setSelectionRange(at + lead.length, at + lead.length)
-                  menu.update(el)
-                })
-              }}
-            >
-              @
-            </button>
-          )}
-          <small>
-            {recipients.map((id) => members.find((m) => m.id === id)?.name).join(', ')} ·{' '}
-            {t(thread ? 'room.thread' : 'room.newThread')}
-          </small>
-          <button className="room-send" type="submit" disabled={busy || !r.draft.trim()} aria-label={t('agent.send')}>
-            <ArrowUpIcon size={18} />
-          </button>
-        </div>
-      </form>
-    </>
+        <small>
+          {recipients.map((id) => members.find((m) => m.id === id)?.name).join(', ')} ·{' '}
+          {t(thread ? 'room.thread' : 'room.newThread')}
+        </small>
+        <button className="room-send" type="submit" disabled={busy || !r.draft.trim()} aria-label={t('agent.send')}>
+          <ArrowUpIcon size={18} />
+        </button>
+      </div>
+    </form>
   )
 }
 
 export function RoomDialog(p: Props) {
-  const d = p.rooms.dialog!
-  return <Configure {...p} room={p.rooms.data.rooms.find((r) => r.id === d.room)} />
+  return <Configure {...p} room={undefined} />
 }

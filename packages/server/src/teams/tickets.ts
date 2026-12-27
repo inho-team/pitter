@@ -1,6 +1,15 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { type Ticket, type TicketInput, type TicketPatch, type TicketsSnapshot } from '@pitter/protocol'
+import {
+  TicketComments,
+  parseTicketKey,
+  matchesTicket,
+  type TicketFilter,
+  type Ticket,
+  type TicketInput,
+  type TicketPatch,
+  type TicketsSnapshot,
+} from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 import { TeamBadInput, TeamNotFound } from './teams.js'
 
@@ -14,6 +23,7 @@ type Members = { member(id: string): unknown }
  */
 export class TicketsService extends EventEmitter {
   private tickets: Ticket[]
+  start?: (id: string, delegate?: boolean) => void
   private next: number
 
   constructor(
@@ -38,8 +48,9 @@ export class TicketsService extends EventEmitter {
     this.changed()
   }
 
-  snapshot(): TicketsSnapshot {
-    return { tickets: this.tickets.map((t) => ({ ...t })) }
+  snapshot(filter?: TicketFilter): TicketsSnapshot {
+    const rows = filter ? this.tickets.filter((t) => matchesTicket(t, filter)) : this.tickets
+    return { tickets: rows.map((t) => ({ ...t })) }
   }
 
   create(input: TicketInput): TicketsSnapshot {
@@ -50,7 +61,7 @@ export class TicketsService extends EventEmitter {
 
   /** The signed relay dispatches its own task. Do not start another workflow on its behalf. */
   trackExternal(title: string, source: string): Ticket {
-    return this.insert({ title, body: 'External assistant: ' + source }, false).tickets.at(-1)!
+    return this.insert({ title, source: 'external', body: 'External assistant: ' + source }, false).tickets.at(-1)!
   }
 
   private insert(input: TicketInput, trigger: boolean): TicketsSnapshot {
@@ -62,7 +73,11 @@ export class TicketsService extends EventEmitter {
     const ticket: Ticket = {
       id: this.newId(),
       number: this.next,
+      ...(input.workspace ? { workspace: input.workspace } : {}),
       ...(input.issue ? { issue: input.issue } : {}),
+      ...(input.roomId ? { roomId: input.roomId } : {}),
+      ...(input.teamId ? { teamId: input.teamId } : {}),
+      ...(input.source ? { source: input.source } : {}),
       title: input.title,
       body: input.body ?? '',
       tag: input.tag ?? '',
@@ -79,18 +94,31 @@ export class TicketsService extends EventEmitter {
     })
     this.next += 1
     this.tickets.push(ticket)
-    const snap = this.changed()
+    this.changed()
     if (trigger) this.emit('ticketEvent', { kind: 'created', ticket })
     if (ticket.assigneeId) this.emit('ticketEvent', { kind: 'assigned', ticket })
-    return snap
+    return this.snapshot()
   }
 
+  dispatchState(id: string, state: Pick<Ticket, 'thread' | 'session' | 'dispatch' | 'runId'>) {
+    const ticket = this.find(id)
+    if (!ticket) return
+    const next = { ...ticket, ...state, updatedAt: this.now() }
+    if (!state.dispatch) delete next.dispatch
+    this.replace(next)
+    this.changed()
+  }
+
+  findKey(key: string) {
+    const number = parseTicketKey(key)
+    return this.tickets.find((t) => t.number === number)
+  }
   find(id: string): Ticket | undefined {
     return this.tickets.find((x) => x.id === id)
   }
 
   /** by: id of the workflow run that made this change (so it does not trigger itself). */
-  patch(id: string, p: TicketPatch, by?: string): TicketsSnapshot {
+  patch(id: string, p: TicketPatch, by?: string, automatic = false): TicketsSnapshot {
     const t = this.ticket(id)
     this.checkAssignee(p.assigneeId)
     // When only the column changes with no order, put it at the bottom of the new column (do not carry over the order from the old one).
@@ -100,12 +128,24 @@ export class TicketsService extends EventEmitter {
         : (p.order ?? t.order)
     const next: Ticket = { ...t, ...p, order, updatedAt: this.now() }
     this.replace(next)
-    const snap = this.changed()
+    this.changed()
     const tag = by ? { by } : {}
-    if (next.status !== t.status) this.emit('ticketEvent', { kind: 'status', ticket: next, ...tag })
+    if (!automatic && next.status !== t.status) this.emit('ticketEvent', { kind: 'status', ticket: next, ...tag })
     if (next.assigneeId && next.assigneeId !== t.assigneeId)
       this.emit('ticketEvent', { kind: 'assigned', ticket: next, ...tag })
-    return snap
+    return this.snapshot()
+  }
+
+  comment(id: string, body: string, authorName: string) {
+    const t = this.ticket(id)
+    const updatedAt = this.now()
+    const comments = TicketComments.safeParse([
+      ...(t.comments ?? []),
+      { id: this.newId(), createdAt: updatedAt, authorName, body },
+    ])
+    if (!comments.success) throw new TeamBadInput('Check the comment or the ticket comment limit.')
+    this.replace({ ...t, comments: comments.data, updatedAt })
+    return this.changed()
   }
 
   delete(id: string): TicketsSnapshot {

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { loadDevHost, prepareDevHome } from '../../../packages/orca-client/conformance/dev-hosts.js'
-import { raw } from '../../../packages/orca-client/conformance/raw.js'
-import { listWorktrees, orcaFiles, type OrcaConnection } from '../../../packages/orca-client/src/index.js'
+import { loadDevHost, prepareDevHome } from './orca/dev-hosts.js'
+import { raw } from './orca/raw.js'
+import { listWorktrees, orcaFiles, type OrcaConnection } from './orca/index.js'
 import { E2E_SCRATCH, E2E_URL } from './real-env.js'
 
 // Checks M4 (editing) with a real server and orca. Changes only files in the test worktree.

@@ -1,0 +1,38 @@
+# Validation only. Keep the remote client independent of the NSIS host resources.
+appId: dev.pitter.desktop
+productName: Pitter
+directories:
+  output: dist/store
+  buildResources: build
+files:
+  - out/main.mjs
+  - out/preload.cjs
+  - out/voice-preload.cjs
+  - package.json
+extraResources:
+  - from: assets
+    to: assets
+win:
+  target:
+    - target: appx
+      arch: [x64]
+  icon: build/icon.png
+  signExecutable: false
+appx:
+  artifactName: pitter-win-store-validation-${arch}.${ext}
+  identityName: Pitter.Validation
+  publisher: CN=ms
+  publisherDisplayName: Pitter Validation
+  displayName: Pitter
+  applicationId: Pitter
+  setBuildNumber: false
+  addAutoLaunchExtension: false
+  capabilities: [runFullTrust]
+  languages: [en-US, ko-KR]
+electronFuses:
+  runAsNode: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+npmRebuild: false

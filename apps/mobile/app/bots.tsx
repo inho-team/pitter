@@ -1,3 +1,4 @@
+import { RowActions } from '../src/ui/row-actions'
 import { exceptAssistant, memberLabel } from '@pitter/protocol'
 import { router } from 'expo-router'
 import { View } from 'react-native'
@@ -34,19 +35,24 @@ export default function Bots() {
         <>
           <SectionTitle>{t('bots.assistant')}</SectionTitle>
           <Card>
-            <Row
-              first
-              label={`${assistantName(lists)}, ${AGENTS[bot.engine] ?? bot.engine}`}
-              onPress={() => router.push({ pathname: '/bot/[id]', params: { id: bot.id } })}
-            >
-              <Dot color={bot.color} />
-              <View style={{ flex: 1 }}>
-                <Text color="strong">{assistantName(lists)}</Text>
-                <Text kind="support" color="muted">
-                  {[AGENTS[bot.engine] ?? bot.engine, bot.model].filter(Boolean).join(' · ')}
-                </Text>
-              </View>
-            </Row>
+            <RowActions key={bot.id} target={{ kind: 'bot', id: bot.id, name: assistantName(lists) }}>
+              {(hold) => (
+                <Row
+                  {...hold}
+                  first
+                  label={`${assistantName(lists)}, ${AGENTS[bot.engine] ?? bot.engine}`}
+                  onPress={() => router.push({ pathname: '/bot/[id]', params: { id: bot.id } })}
+                >
+                  <Dot color={bot.color} />
+                  <View style={{ flex: 1 }}>
+                    <Text color="strong">{assistantName(lists)}</Text>
+                    <Text kind="support" color="muted">
+                      {[AGENTS[bot.engine] ?? bot.engine, bot.model].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                </Row>
+              )}
+            </RowActions>
           </Card>
         </>
       )}
@@ -54,20 +60,24 @@ export default function Bots() {
       {members.length ? (
         <Card>
           {members.map((m, i) => (
-            <Row
-              key={m.id}
-              first={i === 0}
-              label={[m.name, m.role, AGENTS[m.engine] ?? m.engine].filter(Boolean).join(', ')}
-              onPress={() => router.push({ pathname: '/bot/[id]', params: { id: m.id } })}
-            >
-              <Face name={m.name} iconId={m.iconId} color={m.color} size={32} />
-              <View style={{ flex: 1 }}>
-                <Text color="strong">{memberLabel(m)}</Text>
-                <Text kind="support" color="muted">
-                  {AGENTS[m.engine] ?? m.engine}
-                </Text>
-              </View>
-            </Row>
+            <RowActions key={m.id} target={{ kind: 'bot', id: m.id, name: m.name }}>
+              {(hold) => (
+                <Row
+                  {...hold}
+                  first={i === 0}
+                  label={[memberLabel(m), AGENTS[m.engine] ?? m.engine].filter(Boolean).join(', ')}
+                  onPress={() => router.push({ pathname: '/bot/[id]', params: { id: m.id } })}
+                >
+                  <Face name={m.name} iconId={m.iconId} color={m.color} size={32} />
+                  <View style={{ flex: 1 }}>
+                    <Text color="strong">{memberLabel(m)}</Text>
+                    <Text kind="support" color="muted">
+                      {AGENTS[m.engine] ?? m.engine}
+                    </Text>
+                  </View>
+                </Row>
+              )}
+            </RowActions>
           ))}
         </Card>
       ) : (
@@ -81,20 +91,24 @@ export default function Bots() {
       {teams.teams.length ? (
         <Card>
           {teams.teams.map((team, i) => (
-            <Row
-              key={team.id}
-              first={i === 0}
-              label={`${team.name}, ${t('team.count', { n: team.memberIds.length })}`}
-              onPress={() => router.push({ pathname: '/team/[id]', params: { id: team.id } })}
-            >
-              <Dot color={TEAM_CSS[team.color]} />
-              <View style={{ flex: 1 }}>
-                <Text color="strong">{team.name}</Text>
-                <Text kind="support" color="muted">
-                  {t('team.count', { n: team.memberIds.length })}
-                </Text>
-              </View>
-            </Row>
+            <RowActions key={team.id} target={{ kind: 'team', id: team.id, name: team.name }}>
+              {(hold) => (
+                <Row
+                  {...hold}
+                  first={i === 0}
+                  label={`${team.name}, ${t('team.count', { n: team.memberIds.length })}`}
+                  onPress={() => router.push({ pathname: '/team/[id]', params: { id: team.id } })}
+                >
+                  <Dot color={TEAM_CSS[team.color]} />
+                  <View style={{ flex: 1 }}>
+                    <Text color="strong">{team.name}</Text>
+                    <Text kind="support" color="muted">
+                      {t('team.count', { n: team.memberIds.length })}
+                    </Text>
+                  </View>
+                </Row>
+              )}
+            </RowActions>
           ))}
         </Card>
       ) : (

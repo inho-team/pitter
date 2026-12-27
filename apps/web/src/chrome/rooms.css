@@ -165,6 +165,36 @@
 .room-compose button:hover {
   background: var(--hover);
 }
+.room-compose > small {
+  display: block;
+  margin-bottom: 8px;
+}
+.room-compose-tools {
+  flex-wrap: wrap;
+}
+.room-compose-tools small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kr .room-compose .room-dag-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.kr .room-compose .room-dag-start:active {
+  background: var(--active);
+}
+@media (pointer: coarse) {
+  .kr .room-compose .room-dag-start {
+    min-height: 44px;
+  }
+}
 .kr .room-compose .room-send {
   background: var(--ch-selected);
   color: var(--ch-on);
@@ -219,10 +249,21 @@
     display: none;
   }
 }
+.kr .room-meta button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+}
+.kr .room-meta .room-space {
+  background: var(--active);
+  border-radius: 8px;
+  padding: 0 8px;
+}
+.room-team-choice {
+  margin: 0 24px 8px;
+}
 .room-sessions {
-  flex: none;
-  max-height: 32%;
-  overflow: auto;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
   padding: 8px 16px;
@@ -267,4 +308,21 @@
 }
 .kr .room-choices button:hover {
   background: var(--hover);
+}
+
+.room-log .chat.thread-prompts {
+  container-type: inline-size;
+  margin: 12px 24px;
+  padding: 12px;
+  border-radius: 12px;
+}
+.thread-prompts .approval-dock {
+  max-height: none;
+  padding: 8px 0 0;
+}
+.room-log .approval-inbox[data-inline] {
+  position: static;
+  margin: 12px 24px;
+  width: auto;
+  box-shadow: none;
 }

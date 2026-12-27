@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { visibleRequest } from '../src/assistant.js'
-import { matchProfile, PromptProfile } from '../src/prompt-profile.js'
+import { matchProfile, modelFamily, PromptProfile } from '../src/prompt-profile.js'
 
 test('a standalone profile header and adapter stay out of conversation history', () => {
   expect(visibleRequest('[Pitter 모델 프로필: gpt v1]\nGuide\n[Pitter 사용자 요청]\nHello')).toBe('Hello')
@@ -24,4 +24,13 @@ test('profile data cannot alter permission or approval settings', () => {
   expect(PromptProfile.parse(base)).toEqual(base)
   for (const field of ['permissionMode', 'approval', 'allow', 'tools'])
     expect(PromptProfile.safeParse({ ...base, [field]: 'all' }).success).toBe(false)
+})
+
+test('review families use actual models before engines and ignore manual prompt choices', () => {
+  expect(modelFamily({ engine: 'claude', model: 'gateway/GPT-5', promptProfile: 'kimi' })).toBe('gpt')
+  expect(modelFamily({ engine: 'codex', model: 'vendor:gemini-3' })).toBe('gemini')
+  expect(modelFamily({ engine: 'codex', model: 'glm-5' })).toBe('glm')
+  expect(modelFamily({ engine: 'codex' })).toBe('gpt')
+  expect(modelFamily({ engine: 'claude' })).toBe('claude')
+  expect(modelFamily({ engine: 'other', model: 'unknown' })).toBeUndefined()
 })

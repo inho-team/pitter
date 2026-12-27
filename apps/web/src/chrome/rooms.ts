@@ -1,16 +1,18 @@
-import { emptyChannels, type ChannelAction, type ChannelSnapshot } from '@pitter/protocol'
+import { useI18n } from '../i18n/index.js'
+import { emptyChannels, memoryCommand, type ChannelAction, type ChannelSnapshot } from '@pitter/protocol'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PitterStore } from '../api/store.js'
 
 /** Data and drafts shared by all channel tabs. */
 export function useRooms(store: PitterStore) {
   const { client } = store
+  const { t } = useI18n()
   const [data, setData] = useState(emptyChannels)
   const [loaded, setLoaded] = useState(false)
   const revision = useRef(-1)
   const [error, setError] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [dialog, edit] = useState<{ room?: string; person?: string }>()
+  const [dialog, edit] = useState<{ person?: string }>()
   const accept = useCallback(
     (next: ChannelSnapshot) => {
       if (next.revision < revision.current) return
@@ -43,6 +45,10 @@ export function useRooms(store: PitterStore) {
   }, [client, accept])
   const act = async (action: ChannelAction) => {
     const snapshot = await client.channels.act(action)
+    if (action.kind === 'post' && action.roomId.startsWith('dm:')) {
+      const command = memoryCommand(action.text)
+      if (command) store.notify(t(command.op === 'remember' ? 'assistant.saved' : 'assistant.forgot'), 'info')
+    }
     accept(snapshot)
     return snapshot
   }

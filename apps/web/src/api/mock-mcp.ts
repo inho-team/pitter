@@ -1,4 +1,4 @@
-import { mcpCatalog } from '@pitter/orca-client/mcp-catalog'
+import { mcpCatalog } from '../orca/mcp-catalog.js'
 import type { McpOperation, ToolData } from '@pitter/protocol'
 type Page = Extract<ToolData, { page: 'mcp' }>
 export function mockMcp(page: Page, e: McpOperation): Page {
