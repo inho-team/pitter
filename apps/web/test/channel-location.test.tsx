@@ -1,9 +1,11 @@
 import { DEFAULT_PERSONALITY, emptyChannels, type ChannelAction, type ChannelRef } from '@pitter/protocol'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
+import { createPitterStore } from '../src/api/store.js'
 import { RoomView } from '../src/chrome/RoomView.js'
 import { roomAt } from '../src/chrome/rooms.js'
 import { I18nProvider } from '../src/i18n/index.js'
+import { fakeClient } from './fake-client.js'
 
 const teamSpace = { hostId: 'local', worktreeId: 'main' }
 const other = { hostId: 'remote', worktreeId: 'main' }
@@ -44,6 +46,7 @@ function fixture(ref: ChannelRef | null = null, context?: 'prior' | 'ambiguous')
     { data, loaded: true, act, error: false, drafts: {}, setDrafts: vi.fn(), dialog: undefined, edit: vi.fn() },
     'r',
   )
+  const store = createPitterStore(fakeClient().client)
   const view = (list = spaces) => (
     <I18nProvider lang="en">
       <RoomView
@@ -81,9 +84,9 @@ function fixture(ref: ChannelRef | null = null, context?: 'prior' | 'ambiguous')
         selected={other}
         choose={vi.fn()}
         openSession={vi.fn()}
-        openTeamFlow={vi.fn()}
+        store={store}
         openProcess={vi.fn()}
-        editTeam={vi.fn()}
+        configureRoom={vi.fn()}
         editMember={vi.fn()}
         openRoom={vi.fn()}
         skills={async () => []}
