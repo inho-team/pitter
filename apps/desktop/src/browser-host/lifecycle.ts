@@ -1,5 +1,5 @@
 import { BrowserWindow } from 'electron'
-import { BUSY_SCRIPT, dueToRest, memoryCritical, RECENT_AUDIO_MS } from '../browser-rest.js'
+import { AGENT_BUSY_SCRIPT, BUSY_SCRIPT, dueToRest, memoryCritical, RECENT_AUDIO_MS } from '../browser-rest.js'
 import { passkeyUrl } from '../passkeys/requests.js'
 import {
   type Page,
@@ -81,12 +81,14 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
     p.owner === 'user' || (host().taken.has(p.spaceId) && state.events?.kept(p.spaceId) === true)
 
   /** Whether unloading the tab would lose something. false only when it certainly would not. */
-  const inUse = async (p: Page): Promise<boolean> => {
+  const protectedPage = (p: Page, agent: boolean) =>
+    agent ? p.owner !== 'agent' || host().taken.has(p.spaceId) || !!p.passkeys?.waiting : !canRest(p)
+  const inUse = async (p: Page, agent = false): Promise<boolean> => {
     const wc = p.view.webContents
     const now = () =>
       host().pages.get(p.id) !== p ||
       wc.isDestroyed() ||
-      !canRest(p) ||
+      protectedPage(p, agent) ||
       host().seen(p) ||
       unfinished(p) ||
       state.events?.linked(p.id) === true ||
@@ -103,11 +105,17 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
     if (now()) return true
     let limit: NodeJS.Timeout | undefined
     const busy: unknown = await Promise.race([
-      wc.executeJavaScriptInIsolatedWorld(SHOT_WORLD, [{ code: BUSY_SCRIPT }]).catch(() => true),
+      wc
+        .executeJavaScriptInIsolatedWorld(SHOT_WORLD, [{ code: agent ? AGENT_BUSY_SCRIPT : BUSY_SCRIPT }])
+        .catch(() => true),
       new Promise((r) => (limit = setTimeout(() => r(true), SAVE_READ_MS))),
     ])
     clearTimeout(limit)
     return busy !== false || now()
+  }
+  const canSleepAgent = async (id: string) => {
+    const p = host().pages.get(id)
+    return !!p && !(await inUse(p, true))
   }
   const nap = async (p: Page): Promise<void> => {
     // A tab still in use starts counting from zero again.
@@ -199,5 +207,18 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
     )
   }
 
-  return { mute, answerAsk, answerPasskey, viewAs, areaIn, putPage, sleep, tick, go, open }
+  return {
+    canSleepAgent,
+    memoryCritical: critical,
+    mute,
+    answerAsk,
+    answerPasskey,
+    viewAs,
+    areaIn,
+    putPage,
+    sleep,
+    tick,
+    go,
+    open,
+  }
 }

@@ -28,6 +28,7 @@ import { BrowserRoutes } from './browser/browser-route.js'
 import type { BrowserHost, PageConsole } from './browser/browser-host.js'
 import { BrowserService } from './browser/browser.js'
 import { BrowserError } from './browser/browser-url.js'
+import { publicArticle } from './knowledge/public-article.js'
 import { BrowserAgents } from './browser/browser-agent.js'
 import { LentTabs } from './browser/browser-lent.js'
 import { BrowserScreens } from './browser/browser-screen.js'
@@ -497,6 +498,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     log,
   })
   const browserAgents = new BrowserAgents({
+    ...articleOptions(opts.knowledge),
     browser,
     store,
     session: (me) => browserSessions.of(me),
@@ -866,3 +868,7 @@ async function listen(server: ReturnType<typeof createServer>, first: number): P
 }
 
 const isChat = (s: AgentSummary | undefined) => !!s && s.terminalId === undefined
+
+function articleOptions(files: KnowledgeFiles | undefined) {
+  return files ? { article: publicArticle({ file: files.reader, spawn: files.spawnReader }) } : {}
+}

@@ -233,7 +233,7 @@ test('an old page closing late does not delete the new page when a sleeping page
       }
       delete agents.spaces.get(a.id)!.run
       agents.drop(a.page)
-      globalThis.pitterBrowser.sleepSpace(a.id)
+      globalThis.pitterBrowser.sleepPage(a.id, a.page)
       await agents.take(a.id)
       // Wait until every closing event of the old page has arrived.
       await new Promise((r) => setTimeout(r, 500))
@@ -253,7 +253,7 @@ test('can take over and give back even if the server of a sleeping page does not
       }
       delete agents.spaces.get(a.id)!.run
       agents.drop(a.page)
-      globalThis.pitterBrowser.sleepSpace(a.id)
+      globalThis.pitterBrowser.sleepPage(a.id, a.page)
     },
     { id, page },
   )
@@ -296,7 +296,7 @@ test('late events of an old page do not overwrite the state of the new page', as
         }
         delete agents.spaces.get(a.id)!.run
         agents.drop(a.page)
-        globalThis.pitterBrowser.sleepSpace(a.id)
+        globalThis.pitterBrowser.sleepPage(a.id, a.page)
       },
       { id, page },
     )
