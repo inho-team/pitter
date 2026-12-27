@@ -40,7 +40,6 @@ export function createRuntime(
     },
     teams.members,
   )
-  seedWorkThread(channels)
   let tickets = mockTickets()
   let ticketNo = 47
   let notes: ReviewNote[] = []
@@ -49,6 +48,7 @@ export function createRuntime(
     emit({ v: 1, type: 'notes.changed', notes })
     return { notes }
   }
+  seedWorkThread(channels)
   let flows = mockWorkflows(teams.members)
   const flowSnap = (next: WorkflowsSnapshot = flows) => {
     flows = next

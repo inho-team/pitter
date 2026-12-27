@@ -1,6 +1,7 @@
 import { EmptyState } from '../chrome/EmptyState.js'
 import { workToolKind, type VideoJob, type WorkFile } from '@pitter/protocol'
-import { useMemo, useState } from 'react'
+import { WorkSourceContext, type WorkSource } from './work-source-context.js'
+import { useContext, useMemo, useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { EngineMark } from '../agent/EngineMark.js'
 import { Avatar } from '../chrome/AgentsPanel.js'
@@ -12,12 +13,7 @@ import './work.css'
 
 const FILTERS = ['all', 'working', 'attention'] as const
 type Filter = (typeof FILTERS)[number]
-export type WorkSource = (at: {
-  hostId: string
-  sessionId: string
-}) => { label: string; thread: (() => void) | undefined; open: (() => void) | undefined } | undefined
 type Props = {
-  source?: WorkSource | undefined
   store: PitterStore
   /** 채널·DM에서 시킨 세션의 Bot. */
   owners: Map<string, string>
@@ -26,7 +22,8 @@ type Props = {
 }
 
 /** 작업 현장: 지금 일하는 에이전트를 카드로 모아 본다. 보는 동안만 그린다. */
-export function WorkPane({ store, owners, onChat, onVideo, source }: Props) {
+export function WorkPane({ store, owners, onChat, onVideo }: Props) {
+  const source = useContext(WorkSourceContext)
   const { t } = useI18n()
   const [filter, setFilter] = useState<Filter>('all')
   const disconnected = usePitter(store, (s) => s.disconnected)

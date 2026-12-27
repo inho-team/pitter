@@ -1,4 +1,3 @@
-import type { WorkSource } from '../work/WorkPane.js'
 import { Schedule } from '../schedule/Schedule.js'
 import type { TicketStatus } from '@pitter/protocol'
 import { usePitter, type PitterStore, type ViewTab } from '../api/store.js'
@@ -17,7 +16,6 @@ type Props = {
   tab: ViewTab
   active: boolean
   /** 채널·DM에서 시킨 세션의 Bot. */
-  source?: WorkSource
   owners: Map<string, string>
   onTicket(at: { id?: string; status?: TicketStatus }): void
   onChat(at: { hostId: string; sessionId: string }): void
@@ -26,7 +24,7 @@ type Props = {
 }
 
 /** 탭으로 여는 작업 화면. 다른 탭을 보는 동안에도 쓰던 글과 고른 것을 남긴다. */
-export function ViewPane({ store, tab, active, owners, source, onTicket, onChat, onAutomations }: Props) {
+export function ViewPane({ store, tab, active, owners, onTicket, onChat, onAutomations }: Props) {
   const { t } = useI18n()
   switch (tab.view) {
     case 'workBoard':
@@ -43,7 +41,6 @@ export function ViewPane({ store, tab, active, owners, source, onTicket, onChat,
         <WorkPane
           store={store}
           owners={owners}
-          source={source}
           onChat={onChat}
           onVideo={(id) => store.openView('videos', t('video.title'), id)}
         />
