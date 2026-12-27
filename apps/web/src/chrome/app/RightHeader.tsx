@@ -8,7 +8,7 @@ import { type AppModel } from './model.js'
 export function RightHeader({ model }: { model: AppModel }) {
   const {
     t,
-    selected,
+    panelRef: selected,
     setRightTab,
     targetName,
     supportsGit,
@@ -35,7 +35,8 @@ export function RightHeader({ model }: { model: AppModel }) {
   return (
     <>
       <RightToolBar
-        supportsGit={supportsGit}
+        ticketsOnly={model.ticketsOnly}
+        supportsGit={model.showGitTools}
         active={rightTab}
         onPick={setRightTab}
         onClose={() => hidePanel('right')}

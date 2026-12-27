@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react'
 import type { GitStatus } from '@pitter/protocol'
 import { StrictMode } from 'react'
-import { expect, test } from 'vitest'
+import { ApiFailure } from '../src/api/api-failure.js'
+import { expect, test, vi } from 'vitest'
 import { useGit } from '../src/git/useGit.js'
 import { fakeClient, sampleStatus } from './fake-client.js'
 
@@ -132,4 +133,28 @@ test('works under StrictMode double effects when mounted with a worktree', async
   })
   await flush()
   expect(result.current.status?.branch).toBe('main')
+})
+
+test('a missing worktree stops polling and triggers one tree refresh without a toast', async () => {
+  vi.useFakeTimers()
+  try {
+    const { client } = fakeClient()
+    const onError = vi.fn()
+    const onGone = vi.fn()
+    const status = vi.fn(async () => {
+      throw new ApiFailure({ code: 'worktree_gone', message: 'Gone' })
+    })
+    client.git.status = status
+    const ref = { hostId: 'h1', worktreeId: 'removed' }
+    const { result } = renderHook(() => useGit(client, ref, { full: true, onError, onGone }))
+    await act(() => vi.advanceTimersByTimeAsync(15000))
+    expect(status).toHaveBeenCalledTimes(1)
+    expect(onGone).toHaveBeenCalledWith(ref)
+    expect(onError).not.toHaveBeenCalled()
+    client.git.status = async () => sampleStatus({ branch: 'restored' })
+    await act(async () => result.current.refresh())
+    expect(result.current.status?.branch).toBe('restored')
+  } finally {
+    vi.useRealTimers()
+  }
 })

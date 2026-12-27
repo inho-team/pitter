@@ -92,6 +92,11 @@ export function createRuntime(
     typeof location !== 'undefined' && new URLSearchParams(location.search).has('legacyDiff'),
     !!ctx.chat?.cwd,
   )
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('goneGit')) {
+    files.git.status = async () => {
+      throw new ApiFailure({ code: 'orca_error', orcaMethod: 'git.status', message: 'git.status: selector_not_found' })
+    }
+  }
   // 시험용 TOML 포맷터. 입력한 명령은 실행하지 않는다.
   files.files.format = async (host, { path, content }) => {
     const config = ctx.sampleProject(host).values.editorFormatter

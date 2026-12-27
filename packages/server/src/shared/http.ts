@@ -24,11 +24,20 @@ export function cookieValue(cookie: string | undefined, name: string): string | 
   return cookie?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`))?.[1]
 }
 
+export const missingWorktree = {
+  code: 'worktree_gone',
+  message: 'This worktree is no longer on this computer.',
+} satisfies ApiError
+export function missingGitTarget(e: unknown) {
+  return e instanceof RpcFailure && e.method.startsWith('git.') && e.code === 'selector_not_found'
+}
+
 /** Turns an error into an ApiError for the screen. Input values such as pairing codes are left out. */
 export function toApiError(e: unknown): { status: 400 | 404 | 502 | 500; body: ApiError } {
   if (e instanceof HostNotFound) return { status: 404, body: { code: 'host_not_found', message: e.message } }
   if (e instanceof InvalidReply)
     return { status: 502, body: { code: 'orca_unexpected_response', message: e.message, orcaMethod: e.method } }
+  if (missingGitTarget(e)) return { status: 404, body: missingWorktree }
   if (e instanceof RpcFailure)
     return { status: 502, body: { code: 'orca_error', message: e.message, orcaMethod: e.method } }
   if (e instanceof SendOutcomeUnknown)
