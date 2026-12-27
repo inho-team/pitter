@@ -235,8 +235,8 @@ export class WorkflowEngine extends WorkflowSteps {
     const wf = structuredClone(this.o.workflows.workflow(id))
     for (const n of wf.nodes)
       if (n.kind.startsWith('agent.') && n.config.chatOnly !== true) {
-        if (!workspace) throw new TeamBadInput('Choose a worktree to run in.')
-        n.config.workspace = workspace
+        if (!workspace && !n.config.workspace) throw new TeamBadInput('Choose a worktree to run in.')
+        n.config.workspace ??= workspace
         n.config.chatOnly = false
       }
     const trig =
@@ -253,8 +253,8 @@ export class WorkflowEngine extends WorkflowSteps {
       const last = reviews[0]
       if (reviews.length !== 1 || !last || last.config.chatOnly !== false)
         throw new TeamBadInput('Check the final review step.')
-      return this.begin(wf, trig, null, 'Re-review', 0, brief, last.id)
+      return this.begin(wf, trig, null, 'Re-review', 0, brief, last.id, workspace)
     }
-    return this.begin(wf, trig, null, 'Chat', 0, brief)
+    return this.begin(wf, trig, null, 'Chat', 0, brief, undefined, workspace)
   }
 }

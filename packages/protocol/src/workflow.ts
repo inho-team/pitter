@@ -126,6 +126,7 @@ export function reviewSources(w: Pick<Workflow, 'nodes' | 'edges'>, id: string, 
 }
 
 type RunRecord = {
+  space?: { hostId: string; worktreeId: string }
   reworks?: { review: string; target: string; issue: string }[]
   followUp?: { from: string; to: string; number: number }
   followUpStop?: 'duplicate' | 'limit' | 'unavailable'
@@ -429,7 +430,6 @@ export type DagRun = RunRecord & {
   tasks: WorkflowTask[]
   waves: string[][]
   chatId?: string
-  space?: { hostId: string; worktreeId: string }
   verify: true
 }
 export type WorkflowRun = (RunRecord & { kind?: 'graph' }) | DagRun

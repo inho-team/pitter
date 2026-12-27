@@ -30,10 +30,12 @@ export abstract class RunState {
     chain = 0,
     brief?: string,
     entry?: string,
+    space?: WorkflowRun['space'],
   ): string {
     const run: WorkflowRun = {
       id: this.o.newId(),
       workflowId: wf.id,
+      ...(space ? { space } : {}),
       number: this.o.workflows.nextRunNumber(wf.id),
       trigger,
       ticketId,
@@ -91,8 +93,13 @@ export abstract class RunState {
     this.finishIfIdle(l)
   }
 
-  private *follow(l: Live, id: string, outcome?: string): Generator<string> {
+  protected releaseStep(l: Live, id: string) {
+    const a = l.active.get(id)
+    if (a?.kind === 'agent') a.lease?.release()
     l.active.delete(id)
+  }
+  private *follow(l: Live, id: string, outcome?: string): Generator<string> {
+    this.releaseStep(l, id)
     l.run.steps[id] = 'done'
     const node = this.node(l, id)
     const outs = l.wf.edges.filter((e) => e.from === id)
@@ -192,6 +199,7 @@ export abstract class RunState {
     l.done = true
     delete l.run.followUp
     for (const [id, a] of l.active) {
+      if (a.kind === 'agent') a.lease?.release()
       if (a.kind === 'agent' || a.kind === 'async') a.abort?.abort()
       if (a.kind === 'wait') clearTimeout(a.timer)
       if (a.kind === 'video') {

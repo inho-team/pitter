@@ -41,6 +41,7 @@ export type VideoPort = {
 }
 
 export type EngineOptions = {
+  store?: Pick<import('../../storage/store.js').Store, 'getSetting'>
   approvals?: Pick<import('../../shared/approvals.js').Approvals, 'wait'>
   workflows: WorkflowsService
   tickets: { find(id: string): Ticket | undefined; patch(id: string, p: TicketPatch, by?: string): unknown }
@@ -74,9 +75,10 @@ export type Active =
       saw: boolean
       deadline: number
       waiting: boolean
-      /** Not sent yet because the same member is doing another step. Called when its turn comes. */
+      lease?: import('../../storage/team-worktrees.js').WorktreeLease
       resource?: string
       abort?: AbortController
+      /** Not sent yet because the same member is doing another step. Called when its turn comes. */
       queued?: () => void
     }
   | { kind: 'wait'; timer: ReturnType<typeof setTimeout> }

@@ -208,7 +208,12 @@ test('cancel route stops every isolated channel session using conversationStop',
     const { runs } = await call<{ runs: DagRun[] }>('workflows/' + workflows[0]!.id + '/dag', { brief: 'Test' })
     const path = 'runs/' + runs[0]!.id
     await vi.waitFor(async () => expect((await call<{ runs: DagRun[] }>('workflows')).runs[0]?.phase).toBe('draft'))
-    await call(path + '/dag', { action: 'start', tasks, space: { hostId, worktreeId: 'test-tree' } })
+    await call(path + '/dag', {
+      action: 'start',
+      tasks,
+      space: { hostId, worktreeId: 'test-tree' },
+      overrides: tasks.map((t) => ({ taskId: t.id, space: { hostId, worktreeId: 'test-' + t.id } })),
+    })
     await vi.waitFor(() => expect(opened).toHaveLength(4))
     const result = await call<{ runs: DagRun[] }>(path + '/cancel', {})
     expect(result.runs[0]?.status).toBe('canceled')

@@ -77,7 +77,15 @@ export function createServerServices(opts: PitterServerOptions) {
   const fileServices = { opener: ssh.opener, sessions: remoteFiles, transfers }
   const mail = opts.mail && new MailService({ ...opts.mail, store, box: opts.secrets, dataDir: opts.dataDir, log })
   const terminals = new Terminals({ store, deps, hosts, daemons, ssh, clientId: PITTER_CLIENT_ID })
-  const worktrees = new WorktreeService(hosts, deps, terminals, notes, branchRecorder(opts.dataDir), store)
+  const worktrees = new WorktreeService(
+    hosts,
+    deps,
+    terminals,
+    notes,
+    branchRecorder(opts.dataDir),
+    store,
+    () => workflows.snapshot().runs,
+  )
   const relay = new TerminalRelay({
     deps,
     connection: (id) => hosts.connection(id),

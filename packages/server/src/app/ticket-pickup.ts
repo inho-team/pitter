@@ -3,7 +3,11 @@ import type { AgentPort, WorkflowEngine, TicketEvent } from '../workflows/workfl
 import type { TeamsService } from '../teams/teams.js'
 import type { TicketsService } from '../teams/tickets.js'
 
+import { TeamBadInput } from '../teams/teams.js'
+import type { SessionLeases } from './session-leases.js'
 type Options = {
+  leases: SessionLeases
+  running: (id: string) => boolean
   tickets: TicketsService
   teams: TeamsService
   runner: Pick<WorkflowEngine, 'onTicket' | 'matchesProgress'>
@@ -27,6 +31,12 @@ function chosen(teams: Team[], t: Ticket) {
 
 export function ticketPickup(o: Options) {
   const { runner, tickets } = o
+  tickets.start = (id) => {
+    const t = tickets.find(id)
+    if (!t || t.session || t.dispatch === 'starting' || o.running(id) || !t.assigneeId || t.status === 'done')
+      throw new TeamBadInput('Check the ticket and assignee.')
+    pickup(o, t, true)
+  }
   return (ev: TicketEvent) => {
     const t = ev.ticket
     const runId = runner.onTicket(ev)
@@ -43,34 +53,79 @@ export function ticketPickup(o: Options) {
     pickup(o, current)
   }
 }
-function pickup(o: Options, current: Ticket) {
+function pickup(o: Options, current: Ticket, manual = false) {
   const { tickets, runner } = o
   const t = current
   const { teams, members } = o.teams.snapshot()
-  const team = chosen(teams, current)
-  if (!team?.autoStartTickets) return
-  const ref = current.workspace ?? team.defaultSpace
+  const team = manual ? manualTeam(teams, t) : chosen(teams, current)
+  if (!manual && !team?.autoStartTickets) return
+  const ref = current.workspace ?? team?.defaultSpace
   if (!ref) return tickets.dispatchState(t.id, { dispatch: 'missingSpace' })
-  const who = current.assigneeId ?? team.leadId
-  const member = members.find((m) => m.id === who && team.memberIds.includes(m.id))
+  const who = current.assigneeId ?? team?.leadId
+  const member = members.find((m) => m.id === who && (team ? team.memberIds.includes(m.id) : manual && !t.teamId))
   if (!member) return tickets.dispatchState(t.id, { dispatch: 'missingMember' })
   if (!o.allowed(ref.hostId, member.engine)) return tickets.dispatchState(t.id, { dispatch: 'blocked' })
-  if (runner.matchesProgress(current)) {
+  if (t.status === 'todo' && runner.matchesProgress(current)) {
     tickets.patch(t.id, { status: 'progress' })
     return
   }
   tickets.dispatchState(t.id, { dispatch: 'starting' })
-  void send(o, current, member, ref)
+  void send(o, current, member, ref, manual)
 }
 
-async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['defaultSpace']>) {
+function manualTeam(teams: Team[], t: Ticket) {
+  if (t.teamId) return teams.find((team) => team.id === t.teamId)
+  const eligible = teams.filter((team) => team.memberIds.includes(t.assigneeId!) && team.defaultSpace)
+  return eligible.length === 1 ? eligible[0] : undefined
+}
+
+function queuedTicket(o: Options, t: Ticket) {
+  const latest = o.tickets.find(t.id)
+  if (
+    !latest ||
+    latest.status !== t.status ||
+    latest.assigneeId !== t.assigneeId ||
+    latest.runId !== t.runId ||
+    latest.session ||
+    latest.dispatch !== 'starting' ||
+    o.running(t.id)
+  )
+    throw new Error('Ticket changed.')
+  return latest
+}
+function recheck(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['defaultSpace']>, manual: boolean) {
+  const latest = queuedTicket(o, t)
+  const { teams } = o.teams.snapshot()
+  const team = manual ? manualTeam(teams, latest) : chosen(teams, latest)
+  const target = latest.workspace ?? team?.defaultSpace
+  const current = o.teams.member(member.id)
+  if (
+    (!manual && !team?.autoStartTickets) ||
+    (latest.teamId && !team) ||
+    (team && !team.memberIds.includes(member.id)) ||
+    (latest.assigneeId ?? team?.leadId) !== member.id ||
+    target?.hostId !== ref.hostId ||
+    target.worktreeId !== ref.worktreeId ||
+    !o.allowed(ref.hostId, current.engine)
+  )
+    throw new Error('Ticket assignment changed.')
+  return o.port.dispatch(current, ref, ticketPrompt(latest))
+}
+async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['defaultSpace']>, manual: boolean) {
+  let lease
   try {
-    const session = await o.port.dispatch(member, ref, ticketPrompt(t))
+    lease = o.leases.acquire(ref)
+    if (!lease.held) await lease.ready
+    if (!lease.held) return
+    const session = await recheck(o, t, member, ref, manual)
+    o.leases.track(lease, session)
+    lease = undefined
     const current = o.tickets.find(t.id)
     if (!current) return
     o.tickets.dispatchState(t.id, { session })
     if (current.status === 'todo' && current.assigneeId === t.assigneeId) o.tickets.patch(t.id, { status: 'progress' })
   } catch {
+    lease?.release()
     o.log('Ticket pickup failed for ' + t.id)
     o.tickets.dispatchState(t.id, { dispatch: 'failed' })
   }

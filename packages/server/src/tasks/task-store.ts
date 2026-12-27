@@ -1,3 +1,5 @@
+import { LookupError } from '../shared/errors.js'
+import { WorktreeLease } from '../storage/team-worktrees.js'
 import { Delegation, type CliTask, type CliTaskState } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 import { type SavedTask } from '../storage/records.js'
@@ -8,17 +10,41 @@ export const isOver = (s: CliTaskState) => OVER.has(s)
 /** States in which the agent that took the work may be working now. */
 export const isRunning = (s: CliTaskState) => s === 'waiting' || s === 'starting' || s === 'working'
 
+const taskLeases = new WeakMap<object, Map<string, WorktreeLease>>()
 const OVER_MAX = 200
 
 /** Records of handed-out work. Of finished work, only recent items are kept. */
 export class TaskStore {
   private readonly tasks = new Map<string, SavedTask>()
 
+  private readonly leases: Map<string, WorktreeLease>
+
+  reserve(t: SavedTask) {
+    if (!t.worktreeId) return true
+    let lease = this.leases.get(t.id)
+    if (!lease) {
+      lease = new WorktreeLease(this.store, { hostId: t.hostId, worktreeId: t.worktreeId })
+      this.leases.set(t.id, lease)
+    }
+    return lease.held
+  }
+  reserveFollowup(t: SavedTask) {
+    if (this.reserve(t)) return
+    this.release(t.id)
+    throw new LookupError(400, 'Another task is using this worktree. Try again later.')
+  }
+  release(id: string) {
+    this.leases.get(id)?.release()
+    this.leases.delete(id)
+  }
   constructor(
     private readonly store: Pick<Store, 'tasks' | 'transaction' | 'getSetting' | 'setSetting'>,
     private readonly now: () => number = Date.now,
   ) {
+    this.leases = taskLeases.get(store) ?? new Map()
+    taskLeases.set(store, this.leases)
     for (const t of store.tasks.list()) this.tasks.set(t.id, t)
+    for (const t of this.all()) if (t.state === 'working' || t.state === 'starting') this.reserve(t)
     const over = this.all().filter((t) => isOver(t.state))
     const needed = new Set(
       this.all()
@@ -64,9 +90,18 @@ export class TaskStore {
     return this.tasks.get(id)
   }
 
+  // Dropping notifications does not stop a running agent. Keep its place until it goes idle.
+  detached?: (lease: WorktreeLease, session: { hostId: string; worktreeId: string; sessionId: string }) => void
   save(t: SavedTask): void {
     this.store.tasks.save(t.id, t, t.createdAt)
+    const before = this.tasks.get(t.id)
     this.tasks.set(t.id, t)
+    const held = this.leases.get(t.id)
+    if (this.detached && held?.held && before?.state === 'working' && t.state === 'dropped' && t.worktreeId) {
+      this.leases.delete(t.id)
+      this.detached(held, { hostId: t.hostId, worktreeId: t.worktreeId, sessionId: t.sessionId })
+    }
+    if (!isRunning(t.state)) this.release(t.id)
   }
 
   /** Writes over the current value. Does not undo other values that changed while waiting. */
@@ -83,6 +118,7 @@ export class TaskStore {
   remove(id: string): void {
     this.store.tasks.delete(id)
     this.tasks.delete(id)
+    this.release(id)
   }
 }
 
