@@ -4809,6 +4809,9 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "source": { "type": "string", "enum": ["manual", "channel", "workflow", "external", "cli"] },
       "issue": {
         "type": "string",
         "maxLength": 200,
@@ -14311,16 +14314,28 @@
     },
     "additionalProperties": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
   },
+  "TicketFilter": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] }
+    }
+  },
   "TicketInput": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "title": { "type": "string", "minLength": 1, "maxLength": 200 },
       "body": { "type": "string", "maxLength": 8000 },
       "tag": { "type": "string", "maxLength": 24 },
       "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
       "assigneeId": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
       "link": { "type": "string", "maxLength": 200 },
+      "source": { "type": "string", "enum": ["manual", "channel", "workflow", "external", "cli"] },
       "issue": {
         "type": "string",
         "maxLength": 200,
@@ -14334,6 +14349,8 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "title": { "type": "string", "minLength": 1, "maxLength": 200 },
       "body": { "type": "string", "maxLength": 8000 },
       "tag": { "type": "string", "maxLength": 24 },
