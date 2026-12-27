@@ -11,11 +11,37 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const list = rig({ noFile: true })
   expect(await run(['skills', 'list'], list.io)).toBe(0)
   expect(list.out()).toBe(
-    'pitter-3d\npitter-agents\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-video\npitter-work\npitter-workspaces\n',
+    'pitter-3d\npitter-agents\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-work\npitter-workspaces\n',
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
   expect(get.out()).toBe(read('../src/skills/pitter-tickets.md'))
+})
+
+test('the offline UX review includes the full rubric and an optional report draft', async () => {
+  const r = rig({ noFile: true })
+  expect(await run(['skills', 'get', 'pitter-ux-review'], r.io)).toBe(0)
+  const guide = r.out()
+  expect(guide).toBe(read('../src/skills/pitter-ux-review.md'))
+  expect(guide.split('## ')[0]).toContain('pitter-design')
+  const rows = [...guide.matchAll(/^\| ([HNLC]\d+) \|/gm)].map((m) => m[1]!)
+  for (const [prefix, count] of [
+    ['H', 10],
+    ['N', 7],
+    ['L', 28],
+    ['C', 13],
+  ] as const) {
+    expect(rows.filter((id) => id.startsWith(prefix))).toEqual(
+      Array.from({ length: count }, (_, i) => prefix + (i + 1)),
+    )
+  }
+  expect(guide.match(/^### \d+\. /gm)).toHaveLength(10)
+  expect(guide.match(/^\| [0-4] \|/gm)).toHaveLength(5)
+  expect(guide).toContain('390×844')
+  expect(guide).toContain('pitter template show completion_report --json')
+  expect(guide).toContain('Do not fix')
+  expect(guide).toContain('not checked')
+  expect(guide).toContain('empty draft')
 })
 
 test('unknown skills and paths are usage errors', async () => {
@@ -145,7 +171,7 @@ test.each(['pitter-agents', 'pitter-computer', 'pitter-team', 'pitter-terminals'
   },
 )
 
-test.each([...SKILLS, 'pitter-work'])('the %s install stub loads the body', (name) => {
+test.each([...SKILLS, 'pitter-work', 'pitter-ux-review'])('the %s install stub loads the body', (name) => {
   const stub = read(`../stubs/${name}/SKILL.md`)
   expect(stub.startsWith(`---\nname: ${name}\ndescription: `)).toBe(true)
   expect(stub).toContain(`pitter skills get ${name}\n`)
