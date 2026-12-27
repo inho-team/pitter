@@ -182,6 +182,7 @@ export type Notice = {
 export type WorktreeRef = { hostId: string; worktreeId: string }
 /** 터미널 화면(xterm)이 받는 쪽. */
 export type PaneSink = {
+  size?(cols: number, rows: number): void
   reset(): void
   write(data: string): void
   ended(reason: string): void
@@ -190,7 +191,12 @@ export type PaneSink = {
 }
 /** 폰 크기로 맞춘 터미널(데스크톱 화면에 띠로 보인다). */
 export type PaneFit = { mode: 'phone'; cols?: number; rows?: number; restoreAt?: number }
-export type PaneSession = { input(data: string): void; resize(cols: number, rows: number): void; dispose(): void }
+export type PaneSession = {
+  focus?(): void
+  input(data: string, automatic?: boolean): void
+  resize(cols: number, rows: number): void
+  dispose(): void
+}
 
 export type PitterState = {
   disconnected: boolean

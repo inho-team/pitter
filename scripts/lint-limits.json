@@ -227,7 +227,6 @@
   { "key": "packages/daemon/test/screen-hub.test.ts max-lines", "ceiling": 604, "kind": "test" },
   { "key": "packages/orca-client/src/agent-items.ts complexity function `mapAgentItem`", "ceiling": 45 },
   { "key": "packages/orca-client/src/agent-items.ts complexity function `mapMessage`", "ceiling": 35 },
-  { "key": "packages/orca-client/src/agent-session.ts max-lines", "ceiling": 705 },
   { "key": "packages/orca-client/src/git.ts complexity async function `resume`", "ceiling": 21 },
   {
     "key": "packages/orca-client/test/scrcpy.test.ts max-lines-per-function The function",
@@ -239,23 +238,15 @@
   { "key": "packages/server/src/app/ws.ts complexity async function", "ceiling": 65 },
   { "key": "packages/server/src/app/ws.ts max-lines-per-function The function", "ceiling": 278 },
   { "key": "packages/server/src/app/ws.ts max-lines-per-function The function `createWsHandler`", "ceiling": 346 },
-  { "key": "packages/server/src/browser/browser-agent.ts max-lines", "ceiling": 666 },
   {
     "key": "packages/server/src/browser/browser-routes.ts max-lines-per-function The function `mountBrowserRoutes`",
     "ceiling": 221
   },
   { "key": "packages/server/src/channels/bot-tools.ts complexity method `act`", "ceiling": 32 },
-  { "key": "packages/server/src/channels/channels.ts complexity async method `draft`", "ceiling": 22 },
-  { "key": "packages/server/src/channels/channels.ts complexity private async method `work`", "ceiling": 41 },
-  { "key": "packages/server/src/channels/channels.ts complexity private method `syncFlows`", "ceiling": 31 },
-  { "key": "packages/server/src/channels/channels.ts max-lines", "ceiling": 799 },
   {
     "key": "packages/server/src/cli/cli-access.ts max-lines-per-function The function `createCliRoutes`",
     "ceiling": 249
   },
-  { "key": "packages/server/src/computer/computer-control.ts complexity async method `act`", "ceiling": 22 },
-  { "key": "packages/server/src/computer/computer-control.ts complexity private method `failed`", "ceiling": 23 },
-  { "key": "packages/server/src/computer/computer-control.ts max-lines", "ceiling": 707 },
   { "key": "packages/server/src/git/file-routes.ts complexity async function", "ceiling": 29 },
   { "key": "packages/server/src/hosts/daemon-connection.ts complexity private method `receive`", "ceiling": 29 },
   {
@@ -265,12 +256,6 @@
   {
     "key": "packages/server/src/hosts/settings-routes.ts max-lines-per-function The function `mountHostPreferenceRoutes`",
     "ceiling": 239
-  },
-  { "key": "packages/server/src/index.ts complexity async function `startPitterServer`", "ceiling": 38 },
-  { "key": "packages/server/src/index.ts max-lines", "ceiling": 836 },
-  {
-    "key": "packages/server/src/index.ts max-lines-per-function The async function `startPitterServer`",
-    "ceiling": 620
   },
   { "key": "packages/server/src/schedule/google-calendar.ts complexity function `parse`", "ceiling": 21 },
   { "key": "packages/server/src/tasks/task-watch.ts complexity private async method `rested`", "ceiling": 21 },

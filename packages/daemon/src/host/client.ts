@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
-import type { Socket } from 'node:net'
+import { Duplex, type Readable, type Writable } from 'node:stream'
 import { DaemonError } from '../errors.js'
 import { encodeJson, encodeWrite, FrameDecoder, type HostFrame } from './frame.js'
 import { connectHost } from './process.js'
@@ -15,6 +15,8 @@ export type HostSession = {
   meta?: string
 }
 export type HostHello = {
+  holder?: boolean
+  draining?: boolean
   pid: number
   nextPtyId: number
   sessions: HostSession[]
@@ -32,12 +34,13 @@ const CALL_TIMEOUT_MS = 15_000
 export class HostRefused extends Error {}
 
 export class HostClient extends EventEmitter<Events> {
+  idle = false
   hello!: HostHello
   private nextId = 1
   private closed: string | undefined
   private readonly waiting = new Map<number, Waiter>()
 
-  private constructor(private readonly socket: Socket) {
+  private constructor(private readonly socket: Duplex) {
     super()
     const decoder = new FrameDecoder()
     socket.on('data', (chunk) => {
@@ -49,6 +52,10 @@ export class HostClient extends EventEmitter<Events> {
     })
     socket.on('error', (e) => this.end(e.message))
     socket.on('close', () => this.end('The host connection closed'))
+  }
+
+  static stdio(stdout: Readable, stdin: Writable): HostClient {
+    return new HostClient(Duplex.from({ readable: stdout, writable: stdin }))
   }
 
   static async connect(opts: {
@@ -77,7 +84,7 @@ export class HostClient extends EventEmitter<Events> {
   }
 
   /** onReply is called before any output that follows the response. The Promise resolves after all output in the same chunk is handled. */
-  call<T = unknown>(command: { op: string; [key: string]: unknown }, onReply?: () => void): Promise<T> {
+  call<T = unknown>(command: { op: string; [key: string]: unknown }, onReply?: (value: T) => void): Promise<T> {
     if (this.closed) return Promise.reject(new DaemonError('host_lost', this.closed))
     const id = this.nextId++
     return new Promise<T>((ok, fail) => {
@@ -90,7 +97,7 @@ export class HostClient extends EventEmitter<Events> {
         this.waiting.delete(id)
       }
       this.waiting.set(id, {
-        ok: (v) => (done(), onReply?.(), ok(v as T)),
+        ok: (v) => (done(), onReply?.(v as T), ok(v as T)),
         fail: (e) => (done(), fail(e)),
       })
       this.socket.write(encodeJson({ id, ...command }))
@@ -99,6 +106,20 @@ export class HostClient extends EventEmitter<Events> {
 
   write(ptyId: number, data: Buffer): void {
     this.socket.write(encodeWrite(ptyId, data))
+  }
+
+  /** Pause only the driver read side. Input (including Ctrl+C) must still reach the driver.
+   * One socket chunk can decode to many frames after the first write that signalled pressure. */
+  waitForDrain(target: Writable): void {
+    if (this.socket.isPaused()) return
+    this.socket.pause()
+    const resume = () => {
+      target.off('drain', resume)
+      target.off('close', resume)
+      this.socket.resume()
+    }
+    target.once('drain', resume)
+    target.once('close', resume)
   }
 
   destroy(): void {
@@ -115,6 +136,8 @@ export class HostClient extends EventEmitter<Events> {
       const waiter = this.waiting.get(message.id)
       if (message.ok) waiter?.ok(message.payload)
       else waiter?.fail(new Error(message.error ?? 'Host error'))
+    } else if (message.event === 'idle') {
+      this.idle = true
     } else if (message.event === 'exit') {
       this.emit('exit', message.ptyId!, message.exitCode!)
     } else if (message.event !== 'inputClosed') {

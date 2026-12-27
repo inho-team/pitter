@@ -1,4 +1,4 @@
-import { isOrcaTerminal } from '../api/terminal-id.js'
+import { isDaemonTerminal, isOrcaTerminal } from '../api/terminal-id.js'
 import {
   buildAgentSessionForkPrompt,
   buildBoundedSessionTranscript,
@@ -35,7 +35,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, useMemo } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import type { Terminal } from '@xterm/xterm'
 import type { Pane, PitterStore, TerminalTab } from '../api/store.js'
@@ -317,19 +317,7 @@ export function TerminalMenu({
         e.preventDefault()
         const owner = (e.target as Element).closest('[role=menu]') ?? e.currentTarget
         if (owner === box.current) setSubmenu(undefined)
-        const buttons = Array.from(owner.querySelectorAll<HTMLButtonElement>(':scope > button:not(:disabled)'))
-        const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
-        const next =
-          e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? -1
-              : e.key === 'ArrowDown'
-                ? (i + 1) % buttons.length
-                : i <= 0
-                  ? -1
-                  : i - 1
-        buttons.at(next)?.focus()
+        moveFocus(owner, e.key)
       }}
     >
       {linkActions()}
@@ -338,6 +326,7 @@ export function TerminalMenu({
       {row(TextSelect, t('term.selectAll'), () => term.selectAll(), false, mac ? '⌘A' : 'Ctrl+Shift+A')}
       {row(Clipboard, t('space.paste'), paste, chat.offline, mac ? '⌘V' : 'Ctrl+V')}
       {quickActions()}
+      {daemonActions(store, pane, row, t)}
       {showChatActions && row(MessageSquarePlus, t('handoff.menu'), handoff, chat.sending)}
       {row(GitFork, t('fork.menu'), () => context(true))}
       {row(ClipboardCopy, t('fork.copy'), () => context(false))}
@@ -383,4 +372,58 @@ export function TerminalMenu({
     </div>,
     term.element?.closest('.kr') ?? document.body,
   )
+}
+
+function daemonActions(
+  store: PitterStore,
+  pane: Pane,
+  row: (icon: LucideIcon, label: string, run: () => void) => React.ReactNode,
+  t: ReturnType<typeof useI18n>['t'],
+) {
+  if (!isDaemonTerminal(pane.terminalId)) return null
+  const terminal = store
+    .get()
+    .trees[pane.hostId]?.flatMap((r) => r.worktrees)
+    .flatMap((w) => w.terminals)
+    .find((x) => x.id === pane.terminalId)
+  if (!terminal || terminal.ended) return null
+  return (
+    <>
+      {row(RotateCcw, t(terminal.keep ? 'term.keepOff' : 'term.keepOn'), () =>
+        store.setTerminalPreference(pane, 'keep', !terminal.keep),
+      )}
+      {row(Play, t(terminal.detectTitle ? 'term.detectOff' : 'term.detectOn'), () =>
+        store.setTerminalPreference(pane, 'detectTitle', !terminal.detectTitle),
+      )}
+      {noteTargets(store, pane).map(({ id, title }) => (
+        <Fragment key={id ?? 'unlink'}>
+          {row(Link, id ? t('term.noteTo', { title }) : t('term.noteOff'), () => store.setTerminalParent(pane, id))}
+        </Fragment>
+      ))}
+    </>
+  )
+}
+
+function noteTargets(store: PitterStore, pane: Pane) {
+  const { hostId, terminalId } = pane
+  if (!isDaemonTerminal(terminalId)) return []
+  const state = store.get()
+  const workspace = state.trees[hostId]
+    ?.flatMap((r) => r.worktrees)
+    .find((w) => w.terminals.some((t) => t.id === terminalId))
+  const child = workspace?.terminals.find((t) => t.id === terminalId)
+  if (!workspace || !child || child.ended) return []
+  if (child.parentTerminalId) return [{ id: null, title: '' }]
+  const agents = new Set(state.agents[hostId]?.map((a) => a.terminalId))
+  return workspace.terminals
+    .filter((t) => t.id !== terminalId && isDaemonTerminal(t.id) && !t.ended && agents.has(t.id))
+    .map((t) => ({ id: t.id, title: t.title + ' (' + t.id + ')' }))
+}
+
+function moveFocus(owner: Element, key: string) {
+  const buttons = Array.from(owner.querySelectorAll<HTMLButtonElement>(':scope > button:not(:disabled)'))
+  const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
+  const next =
+    key === 'Home' ? 0 : key === 'End' ? -1 : key === 'ArrowDown' ? (i + 1) % buttons.length : i <= 0 ? -1 : i - 1
+  buttons.at(next)?.focus()
 }

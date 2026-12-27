@@ -1,4 +1,12 @@
-import { ResumeArgv, AgentState, WindowsShell, PosixProfile, WslDistro, ShellPath } from '@pitter/protocol'
+import {
+  CLI_TERMINAL_READ_MAX,
+  ResumeArgv,
+  AgentState,
+  WindowsShell,
+  PosixProfile,
+  WslDistro,
+  ShellPath,
+} from '@pitter/protocol'
 import * as z from 'zod'
 
 /** The local port the daemon opens. `tailscale serve` exposes the same port on the tailnet. */
@@ -26,6 +34,9 @@ export const Session = z.object({
   alive: z.boolean(),
   exitCode: z.number().optional(),
   gap: z.boolean(),
+  keep: z.boolean().optional(),
+  detectTitle: z.boolean().optional(),
+  recoveryError: z.string().optional(),
   resume: ResumeArgv.optional().catch(undefined),
   /** Even if a later version sends an unknown state, the terminal keeps working. */
   agent: AgentState.optional().catch(undefined),
@@ -44,6 +55,8 @@ export const ScreenInfo = z.object({
 export type ScreenInfo = z.infer<typeof ScreenInfo>
 
 /** Pitter server → daemon */
+export const History = z.object({ lines: z.array(z.string()), limited: z.boolean() })
+export type History = z.infer<typeof History>
 export const ToDaemon = z.discriminatedUnion('type', [
   z.object({
     posix: PosixProfile.optional(),
@@ -56,9 +69,22 @@ export const ToDaemon = z.discriminatedUnion('type', [
     worktreeId: z.string().max(4096).optional(),
     ...size,
   }),
+  z.strictObject({
+    type: z.literal('preference'),
+    id,
+    reqId,
+    setting: z.enum(['keep', 'detectTitle']),
+    enabled: z.boolean(),
+  }),
+  z.object({ type: z.literal('history'), reqId, id, limit: z.number().int().min(1).max(CLI_TERMINAL_READ_MAX) }),
   z.object({ type: z.literal('attach'), id }),
   z.object({ type: z.literal('detach'), id }),
-  z.object({ type: z.literal('input'), id, data: z.string().max(1_000_000) }),
+  z.object({
+    type: z.literal('input'),
+    id,
+    automatic: z.enum(['reply', 'note']).optional(),
+    data: z.string().max(1_000_000),
+  }),
   z.object({ type: z.literal('resize'), reqId, id, ...size }),
   z.object({ type: z.literal('close'), reqId, id }),
 ])
@@ -90,6 +116,7 @@ export const FromDaemon = z.discriminatedUnion('type', [
     reqId: z.string(),
     ok: z.boolean(),
     session: Session.optional(),
+    history: History.optional(),
     message: z.string().optional(),
     /** The reason for a failure (DaemonFailure). A string, so a server accepts reasons added later. Older daemons do not send it. */
     failure: z.string().optional(),

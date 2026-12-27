@@ -4,7 +4,17 @@ import type { SessionManager } from './session-manager.js'
 /** An entry point with only what `Connection` uses on the terminal side. */
 export type TerminalPort = Pick<
   SessionManager,
-  'list' | 'onChange' | 'create' | 'attach' | 'write' | 'resize' | 'close' | 'detach' | 'destroy'
+  | 'preference'
+  | 'history'
+  | 'list'
+  | 'onChange'
+  | 'create'
+  | 'attach'
+  | 'write'
+  | 'resize'
+  | 'close'
+  | 'detach'
+  | 'destroy'
 >
 
 const REFUSED = 'This daemon does not handle terminals'
@@ -19,6 +29,8 @@ export function noTerminals(): TerminalPort {
     onChange: () => () => undefined,
     create: async () => refuse(),
     attach: async () => refuse(),
+    history: refuse,
+    preference: refuse,
     write: refuse,
     resize: async () => refuse(),
     close: async () => refuse(),

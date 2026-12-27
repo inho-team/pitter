@@ -63,7 +63,14 @@ test('에이전트 세션은 그 워크트리 아래, 터미널 에이전트는 
     agents: {
       h1: [
         summary({ sessionId: 's1', worktreeId: wt.id, title: 'Review PR', status: 'attention' }),
-        summary({ sessionId: term.id, terminalId: term.id, worktreeId: wt.id, title: 'tui', status: 'working' }),
+        summary({
+          sessionId: term.id,
+          terminalId: term.id,
+          worktreeId: wt.id,
+          title: 'tui',
+          status: 'working',
+          progress: 37,
+        }),
         summary({ sessionId: 's3', worktreeId: 'gone', title: 'Docs', agent: 'codex' }),
       ],
     },
@@ -82,6 +89,7 @@ test('에이전트 세션은 그 워크트리 아래, 터미널 에이전트는 
   expect(screen.queryByText('tui')).toBeNull()
   const row = document.querySelector<HTMLElement>(`[data-terminal-id="${term.id}"]`)!
   expect(within(row).getByText('In progress')).toBeTruthy()
+  expect(within(row).getByText('37%')).toBeTruthy()
   fireEvent.click(within(screen.getByRole('group', { name: 'Other sessions' })).getByText('Docs'))
   fireEvent.click(within(screen.getByRole('group', { name: 'Browser spaces' })).getByText('Shop'))
   expect(opened).toEqual(['h1/s1', 'sp', 'h1/s3', 'sp'])

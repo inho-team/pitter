@@ -67,6 +67,10 @@ export class Connection {
       if (typeof raw?.reqId === 'string') reqId = raw.reqId
       const parsed = ToDaemon.safeParse(raw)
       if (!parsed.success) throw new DaemonError('unsupported', `Unknown message: ${String(raw?.type).slice(0, 40)}`)
+      if (parsed.data.type === 'history') {
+        const { id, limit, reqId } = parsed.data
+        return this.send({ type: 'reply', reqId, ok: true, history: await this.manager.history(id, limit) })
+      }
       const session = await this.handle(parsed.data)
       if (reqId) this.send({ type: 'reply', reqId, ok: true, ...(session ? { session } : {}) })
     } catch (e) {
@@ -77,7 +81,7 @@ export class Connection {
     }
   }
 
-  private async handle(m: ToDaemon) {
+  private async handle(m: Exclude<ToDaemon, { type: 'history' }>) {
     switch (m.type) {
       case 'create': {
         const { cwd, worktreeId, cols, rows } = m
@@ -85,12 +89,14 @@ export class Connection {
         const shell = launchProfile(m, this.profiles, this.unix, this.shell)
         return await this.manager.create({ ...opts, ...(shell ? { shell } : {}) })
       }
+      case 'preference':
+        return this.manager.preference(m.id, m.setting, m.enabled)
       case 'attach':
         return void (await this.attach(m.id))
       case 'detach':
         return this.detach(m.id)
       case 'input':
-        return this.manager.write(m.id, m.data)
+        return this.manager.write(m.id, m.data, m.automatic)
       case 'resize':
         return await this.manager.resize(m.id, m.cols, m.rows)
       case 'close':

@@ -1,3 +1,4 @@
+import { PROGRAM_STATUS_REPLY } from '@pitter/protocol'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -375,4 +376,49 @@ test('Orca uses only validated provider IDs stored for this host and persists ac
   expect(fake.agentCalls.filter((c) => c.method === 'createTerminal').map((c) => c.args)).toEqual([
     [WT.id, 'claude', 'claude --resume prov-1'],
   ])
+})
+
+test('automatic DA1 and OSC status replies neither start nor finish a human draft', async () => {
+  const { terminals, id } = await setup({}, false)
+  const writes: string[] = []
+  const send = () =>
+    terminals.drafts.send(
+      id,
+      't',
+      true,
+      new AbortController().signal,
+      async () => {},
+      async () => {
+        writes.push('sent')
+      },
+    )
+  for (const reply of ['\x1b[?61;4c', PROGRAM_STATUS_REPLY]) await terminals.input(id, 't', reply, 'automatic')
+  expect(await send()).toMatchObject({ ok: true })
+  await terminals.input(id, 't', 'draft')
+  const waiting = send()
+  await terminals.input(id, 't', PROGRAM_STATUS_REPLY, 'automatic')
+  expect(writes).toHaveLength(1)
+  await terminals.input(id, 't', '\r')
+  await waiting
+  expect(writes).toHaveLength(2)
+})
+
+test('linked daemon terminals show the parent and notify it once on shell exit', async () => {
+  const { daemon, terminals, hosts, id, daemons } = await setup()
+  daemon.state.sessions = [
+    session('parent', { worktreeId: 'wt-1', agent: { state: 'working', at: 1 } }),
+    session('child', { worktreeId: 'wt-1' }),
+  ]
+  daemon.send({ type: 'sessions', sessions: daemon.state.sessions })
+  await until(() => expect(daemons.get(id)?.sessions).toHaveLength(2))
+  terminals.setParent(id, 'krill:child', 'krill:parent')
+  expect((await hosts.tree(id))[0]?.worktrees[0]?.terminals.at(-1)).toMatchObject({ parentTerminalId: 'krill:parent' })
+  daemon.state.sessions[1]!.alive = false
+  daemon.send({ type: 'sessions', sessions: daemon.state.sessions })
+  daemon.send({ type: 'sessions', sessions: daemon.state.sessions })
+  await until(() =>
+    expect(daemon.got.filter((m) => m.type === 'input')).toEqual([
+      { type: 'input', id: 'parent', automatic: 'note', data: '[child child] done ' },
+    ]),
+  )
 })

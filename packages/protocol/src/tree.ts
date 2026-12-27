@@ -6,6 +6,10 @@ export const TreeTerminal = z.object({
   id: z.string(),
   title: z.string(),
   paneTitle: z.string().optional(),
+  parentTerminalId: z.string().optional(),
+  keep: z.boolean().optional(),
+  detectTitle: z.boolean().optional(),
+  recoveryError: z.string().optional(),
   /** The shell ended and only the last screen remains (Pitter daemon terminals). */
   ended: z.literal(true).optional(),
 })

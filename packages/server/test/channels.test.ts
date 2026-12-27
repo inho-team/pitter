@@ -1,6 +1,4 @@
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { startChannelServer } from './channel-server-fixture.js'
 import { randomUUID } from 'node:crypto'
 import { messageSession, type ChannelSnapshot, type TeamsSnapshot } from '@pitter/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -14,38 +12,7 @@ afterEach(async () => {
   close = undefined
 })
 async function setup(reply: (text: string) => string, hold?: Promise<void>, foreign = false) {
-  const dataDir = mkdtempSync(join(tmpdir(), 'pitter-channels-test-'))
-  const options: unknown[] = []
-  const sent = new Map<string, string>()
-  const opened: string[] = []
-  const t = await startTestServer(
-    {
-      createEmptyAgentSession: async (_c, a) => {
-        options.push(a)
-        opened.push(a.sessionId)
-      },
-      sendToAgent: async (_c, a) => {
-        sent.set(a.id, a.text)
-        return { sessionId: a.id, delivery: 'submitted' }
-      },
-      waitForAgent: async () => {
-        await hold
-        return { status: 'done', outcome: 'success', shared: false }
-      },
-      readAgent: async (_c, a) => {
-        const text = foreign ? 'Separate conversation' : sent.get(a.id)!
-        return {
-          kind: 'chat',
-          limited: false,
-          entries: [
-            { kind: 'message', role: 'user', text, shortened: false },
-            { kind: 'message', role: 'assistant', text: reply(text), shortened: false },
-          ],
-        }
-      },
-    },
-    { dataDir },
-  )
+  const { t, dataDir, options, sent, opened } = await startChannelServer(reply, hold, foreign)
   close = t.server.close
   const request = async (path: string, body?: unknown) =>
     fetch(t.server.url + '/api/v1/' + path, {
@@ -331,6 +298,15 @@ test('hands over a chat request once and collects the results in the same thread
   })
   expect(draft.nodes.at(-1)?.config).toMatchObject({ who: t.other.id, chatOnly: true })
   expect(draft.edges.at(-1)?.from).toBe('one')
+  mock.mockResolvedValueOnce(JSON.stringify({ op: 'remove', id: 'one' }))
+  const shortened = await t.json<typeof input>('channels/draft', {
+    id: workId,
+    input: draft,
+    request: 'Remove the first assignment',
+  })
+  expect(shortened.nodes.map((node) => node.id)).toEqual(['start', draft.nodes.at(-1)!.id])
+  expect(shortened.edges).toMatchObject([{ from: 'start', to: draft.nodes.at(-1)!.id }])
+
   expect(
     (await t.json<{ workflows: { id: string; name: string }[] }>('workflows')).workflows.find((w) => w.id === workId)
       ?.name,

@@ -186,6 +186,7 @@ export async function main(argv: string[]): Promise<void> {
       }
       daemon = await startDaemon({
         dir,
+        build,
         // When handling only the screen, the terminal host is not started.
         ...(values['no-terminals']
           ? {}

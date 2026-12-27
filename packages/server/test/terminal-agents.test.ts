@@ -50,3 +50,8 @@ test('long titles and texts are cut', () => {
   const got = one({ title: '가'.repeat(150), msg: '나'.repeat(250) })
   expect(got).toMatchObject({ title: `${'가'.repeat(120)}…`, lastMessage: `${'나'.repeat(200)}…` })
 })
+
+test('keeps the rolled up percentage including zero', () => {
+  expect(one({ progress: 0 })).toMatchObject({ progress: 0 })
+  expect(one({ progress: 76 })).toMatchObject({ progress: 76 })
+})

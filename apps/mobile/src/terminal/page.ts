@@ -70,6 +70,9 @@ function start() {
     post({ type: 'latch', latch })
   }
   term.onData((typed) => {
+    // Keep reports separate from batched keystrokes. The native pane validates them.
+    if (typed.startsWith('\x1b[') && /^(?:[?>][\d;]*c|\??\d+;\d+R|0n|[IO])$/.test(typed.slice(2)))
+      return post({ type: 'input', data: typed })
     const r = applyLatch(latch, typed)
     setLatch(r.latch)
     batch.push(r.data)
@@ -84,8 +87,8 @@ function start() {
 
   const refit = () => {
     if (root.clientWidth <= 0 || root.clientHeight <= 0) return
-    fit.fit()
-    post({ type: 'size', cols: term.cols, rows: term.rows })
+    const size = fit.proposeDimensions()
+    if (size) post({ type: 'size', ...size })
   }
   let timer: ReturnType<typeof setTimeout> | undefined
   new ResizeObserver(() => {
@@ -99,10 +102,12 @@ function start() {
       case 'look':
         Object.assign(term.options, styleOf(m.look))
         return refit()
+      case 'grid':
+        return term.write('', () => term.resize(m.cols, m.rows))
       case 'snapshot':
         answered = m.answered
         // A Pitter daemon snapshot must be drawn at its original size, or characters overlap.
-        if (answered && (m.cols !== term.cols || m.rows !== term.rows)) term.resize(m.cols, m.rows)
+        term.write('', () => term.resize(m.cols, m.rows))
         // reset() runs at once while write() is queued, so queue the clear as well.
         return term.write(`\x1bc${m.data}`)
       case 'write':

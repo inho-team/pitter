@@ -239,7 +239,7 @@ describe('screen', () => {
     const phone = await screen(t.server.url)
     phone.send({ type: 'terminal.attach', reqId: 'r', ...x, cols: 45, rows: 20, phone: true })
     await until(() => expect(s.events.at(-1)).toBe('resize 45x20'))
-    await until(() => expect(desk.ofType('terminal.snapshot').at(-1)).toMatchObject({ cols: 45, rows: 20 }))
+    await until(() => expect(desk.ofType('terminal.size').at(-1)).toMatchObject({ cols: 45, rows: 20 }))
     desk.send({ type: 'terminal.restore', ...x })
     await until(() => expect(s.events.at(-1)).toBe('resize 120x40'))
     desk.ws.close()
