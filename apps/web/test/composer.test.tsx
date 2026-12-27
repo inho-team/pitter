@@ -1,5 +1,12 @@
 import { SettingsProvider } from '../src/settings/SettingsProvider.js'
-import { DEFAULT_PERSONALITY, type ClientMessage, type SpeechSetup } from '@pitter/protocol'
+import { listenGlobalVoice } from '../src/voice/global-voice.js'
+import {
+  DEFAULT_PERSONALITY,
+  type ClientMessage,
+  type SpeechSetup,
+  type VoiceCommand,
+  voiceDefaults,
+} from '@pitter/protocol'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { AgentPane } from '../src/agent/AgentPane.js'
@@ -453,10 +460,45 @@ test('reviewed assistant dictation preserves typed text and waits for a separate
   )
   await flush()
   fireEvent.change(box(), { target: { value: 'typed earlier' } })
-  act(() => {
-    expect(store.draftAssistant('reviewed speech')).toBe(true)
-  })
-  await flush()
+  fake.speech.setup = async () => ({ enabled: true, modelId: 'm', models: [{ ...model, state: 'ready' }] })
+  fake.speech.finish = async () => ({ text: 'reviewed speech' })
+  const reply = vi.fn()
+  let command!: (c: VoiceCommand) => void
+  const dispose = listenGlobalVoice(
+    {
+      settings: vi.fn(),
+      onCommand(cb) {
+        command = cb
+        return vi.fn()
+      },
+      reply,
+    },
+    fake.speech,
+    'h1',
+    'ko',
+    store,
+  )
+  try {
+    const options = { ...voiceDefaults, enabled: true, host: 'h1', destination: 'assistant', mode: 'hold' } as const
+    for (const op of ['cancel', 'draft'] as const) {
+      const id = crypto.randomUUID()
+      command({ op: 'start', id, options })
+      await flush()
+      command({ op: 'finish', id })
+      await flush()
+      expect(reply).toHaveBeenCalledWith({ op: 'result', id, text: 'reviewed speech' })
+      expect(box().value).toBe('typed earlier')
+      act(() => {
+        command({ op, id })
+        command({ op: 'draft', id })
+      })
+      await flush()
+      if (op === 'cancel') expect(box().value).toBe('typed earlier')
+    }
+    expect(reply).toHaveBeenLastCalledWith(expect.objectContaining({ op: 'drafted' }))
+  } finally {
+    dispose()
+  }
   expect(box().value).toBe('typed earlier\n\nreviewed speech')
   expect(fake.sent.some((m) => m.type === 'agent.assistant' || m.type === 'agent.send')).toBe(false)
   fireEvent.click(button('보내기'))
