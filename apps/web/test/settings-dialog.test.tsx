@@ -1,4 +1,4 @@
-import { pick } from './fields.js'
+import { pick, picker } from './fields.js'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { DEFAULT_SETTINGS, type HostSummary, type HostUsage } from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
@@ -256,7 +256,11 @@ test.each([
 ] as const)('saves the terminal setting %s', async (title, option, expected) => {
   const { fake } = rig({ section: 'terminal' })
   await flush()
-  pick(title, option, terminalRow(title))
+  fireEvent.click(picker(title, terminalRow(title)))
+  // The font list has 25 sizes per family. Avoid computing every option name in jsdom.
+  const label = within(screen.getByRole('listbox')).getByText(option)
+  const item = label.closest<HTMLElement>('[role="option"]')!
+  fireEvent.click(item)
   await flush()
   expect(fake.settings).toMatchObject(expected)
 })
