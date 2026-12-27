@@ -72,7 +72,7 @@ export function teamService(
         )
           throw new LookupError(403, 'Choose active local chat tasks owned by this lead.')
         hosts.router?.check(host, t.sessionId, t.agent)
-        return { id, session: t.sessionId, worktree: t.worktreeId }
+        return { id, session: t.sessionId, worktree: t.worktreeId, isolated: !!t.fresh }
       })
       const run = runs.start(host, self, members, a.limits)
       turns.watch(

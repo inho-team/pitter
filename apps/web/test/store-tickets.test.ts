@@ -117,3 +117,13 @@ test('startTicket says busy when the member tab is still creating its session', 
   await flush()
   expect(fake.ticketCalls).toEqual([])
 })
+
+test('uses the ticket worktree and never repeats a server launch', async () => {
+  const { store, fake } = await setup([member()], [ticket({ workspace: { hostId: 'h1', worktreeId: 'wt-2' } })])
+  store.startTicket('k1')
+  expect(store.get().tabs[0]).toMatchObject({ worktreeId: 'wt-2' })
+  const before = fake.sent.length
+  fake.emit({ v: 1, type: 'tickets.changed', tickets: [ticket({ dispatch: 'starting' })] })
+  expect(store.startTicket('k1')).toBe('busy')
+  expect(fake.sent).toHaveLength(before)
+})

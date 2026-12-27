@@ -14,7 +14,7 @@ test('the catalogue counts actual records, including inline UI data and all UX g
     ux: 548,
     companies: 621,
     terms: 77,
-    video: 133,
+    video: 137,
     arch: 80,
     security: 99,
     release: 96,
@@ -85,4 +85,9 @@ test('malformed queries fail without exposing paths or silently producing empty 
     await expect(queryReferences('search', new URLSearchParams(query))).rejects.toThrow()
   for (const limit of ['0', '2.5', '21'])
     await expect(queryReferences('search', new URLSearchParams({ q: 'a', limit }))).rejects.toThrow()
+})
+
+test('the directing workflow can look up the offline storyboard entry', async () => {
+  const video = referenceSets.find((entry) => entry.set === 'video')!
+  expect((await referenceData(video)).filter((row) => row.id === 'storyboard')).toHaveLength(1)
 })

@@ -1167,6 +1167,9 @@
     }
   },
   "manual": {
+    "Videos › Storyboard review": {
+      "user": "vengine storyboard exports the cards. Only the reviewer can grant local folder access and confirm each scene."
+    },
     "Temporary localhost forwarding": { "command": "host forward" },
     "Active localhost forwards": { "command": "host forward list" },
     "Goals › Start": { "command": "goal start" },

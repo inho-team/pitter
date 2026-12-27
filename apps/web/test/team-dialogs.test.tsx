@@ -131,6 +131,9 @@ test('new team: name, colour, members with a lead, space and workflow', async ()
   fireEvent.click(screen.getByRole('button', { name: '도윤 - Release manager' }))
   fireEvent.click(screen.getByRole('button', { name: 'Make 도윤 team lead' }))
   fireEvent.click(screen.getByRole('button', { name: 'More settings' }))
+  const start = screen.getByRole('checkbox', { name: /start automatically/ })
+  expect((start as HTMLInputElement).checked).toBe(false)
+  fireEvent.click(start)
   pick('Default space', 'krill · main')
   fireEvent.click(screen.getByRole('button', { name: /Release pipeline/ }))
   expect((screen.getByRole('button', { name: 'Create and edit workflow' }) as HTMLButtonElement).disabled).toBe(false)
@@ -144,6 +147,7 @@ test('new team: name, colour, members with a lead, space and workflow', async ()
     leadId: 'm2',
     defaultSpace: { hostId: 'h', worktreeId: 'w' },
     pickUp: 'label',
+    autoStartTickets: true,
     workflow: 'release',
   })
 })
