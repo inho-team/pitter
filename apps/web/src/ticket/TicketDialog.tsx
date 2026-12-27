@@ -18,6 +18,7 @@ import { DialogFrame } from '../team/DialogFrame.js'
 import { TextArea, TextInput } from '../theme/field.js'
 import { Select, Suggest } from '../theme/pick.js'
 import { KNOWN_TAGS } from './tags.js'
+import { TicketChanges } from './TicketChanges.js'
 import { TicketRuns } from './TicketRuns.js'
 import { TicketSpaces } from './TicketSpaces.js'
 
@@ -218,7 +219,12 @@ export function TicketDialog({
             onChange={(link) => update({ link })}
           />
         </div>
-        {ticket && store && <TicketRuns store={store} ticketId={ticket.id} afterSave={afterSave} />}
+        {ticket && store && (
+          <>
+            <TicketChanges store={store} ticket={ticket} afterSave={afterSave} />
+            <TicketRuns store={store} ticketId={ticket.id} afterSave={afterSave} />
+          </>
+        )}
         <TicketComments store={store} ticket={ticket} onMessage={onMessage} />
         {ticket && (
           <TicketSpaces ticket={ticket} spaces={spaces ?? []} onOpen={(id) => afterSave(() => onSpace?.(id))} />

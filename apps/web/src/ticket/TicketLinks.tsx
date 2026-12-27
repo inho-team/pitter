@@ -1,17 +1,26 @@
-import { GitHubPullRequestUrl, type Ticket } from '@pitter/protocol'
-export function TicketLinks({ ticket }: { ticket: Ticket | undefined }) {
+import { GitHubIssueUrl, GitHubPullRequestUrl, type Ticket } from '@pitter/protocol'
+export function TicketLinks({ ticket, includeComments }: { ticket: Ticket | undefined; includeComments?: boolean }) {
+  const links = new Set([ticket?.link, ...(includeComments ? (ticket?.comments ?? []).map((c) => c.body) : [])])
+
   return (
     <>
-      {' '}
-      {ticket?.issue && (
+      {ticket?.issue && GitHubIssueUrl.safeParse(ticket.issue).success && (
         <a href={ticket.issue} target="_blank" rel="noreferrer">
           {ticket.issue}
         </a>
       )}
-      {ticket?.link && GitHubPullRequestUrl.safeParse(ticket.link).success && (
-        <a href={ticket.link} target="_blank" rel="noreferrer">
-          {ticket.link}
-        </a>
+      {[...links].map((link) =>
+        link && GitHubPullRequestUrl.safeParse(link).success ? (
+          <a
+            key={link}
+            href={link}
+            target="_blank"
+            rel="noreferrer"
+            style={{ display: 'block', overflowWrap: 'anywhere' }}
+          >
+            {link}
+          </a>
+        ) : null,
       )}
     </>
   )

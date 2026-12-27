@@ -9,6 +9,8 @@ import {
   type TicketInput,
   type TicketPatch,
 } from '@pitter/protocol'
+import { TicketChanges } from './TicketChanges.js'
+import { TicketLinks } from './TicketLinks.js'
 import { useState } from 'react'
 import type { PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -201,10 +203,14 @@ export function MessageTickets({
         </select>
       </details>
       {linked.map((k) => (
-        <button className="room-link" key={k.id} onClick={() => open({ id: k.id })}>
-          {ticketKey(k)} · {k.title} · {t(`ticket.status.${k.status}`)} ·{' '}
-          {store.get().members.find((m) => m.id === k.assigneeId)?.name ?? t('ticket.unassigned')}
-        </button>
+        <div key={k.id} style={{ minWidth: 0 }}>
+          <button className="room-link" onClick={() => open({ id: k.id })}>
+            {ticketKey(k)} · {k.title} · {t(`ticket.status.${k.status}`)} ·{' '}
+            {store.get().members.find((m) => m.id === k.assigneeId)?.name ?? t('ticket.unassigned')}
+          </button>
+          <TicketLinks ticket={k} includeComments />
+          <TicketChanges ticket={k} store={store} />
+        </div>
       ))}
     </>
   )
