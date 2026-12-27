@@ -1,0 +1,1215 @@
+{
+ "checkedAt": "2026-12-27 11:33 KST",
+ "items": {
+  "studio-shots": {
+   "url": "https://www.studiobinder.com/blog/ultimate-guide-to-camera-shots/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-cam-moves": {
+   "url": "https://www.studiobinder.com/camera-shots/camera-movements/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-camera-shots": {
+   "url": "https://www.studiobinder.com/camera-shots/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-shot-list": {
+   "url": "https://www.studiobinder.com/blog/how-to-make-a-shot-list-software/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-transitions": {
+   "url": "https://www.studiobinder.com/blog/types-of-editing-transitions-in-film/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-dissolve": {
+   "url": "https://www.studiobinder.com/blog/what-is-a-dissolve-in-film-definition/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-wipe": {
+   "url": "https://www.studiobinder.com/blog/what-is-a-wipe-transition-in-film/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-3pt": {
+   "url": "https://www.studiobinder.com/blog/three-point-lighting-setup/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-lighting": {
+   "url": "https://www.studiobinder.com/blog/film-lighting-techniques/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-lighting-terms": {
+   "url": "https://www.studiobinder.com/blog/film-lighting-terms/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-3act": {
+   "url": "https://www.studiobinder.com/blog/three-act-structure/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-story-structure": {
+   "url": "https://www.studiobinder.com/blog/what-is-story-structure-definition/",
+   "http": 200,
+   "declared": "200"
+  },
+  "studio-screenplay": {
+   "url": "https://www.studiobinder.com/blog/how-to-write-a-screenplay-guide/",
+   "http": 200,
+   "declared": "200"
+  },
+  "eyecannndy": {
+   "url": "https://eyecannndy.com/",
+   "http": 200,
+   "declared": "200"
+  },
+  "shotdeck": {
+   "url": "https://shotdeck.com/",
+   "http": 403,
+   "declared": "403-bot"
+  },
+  "frameset": {
+   "url": "https://site.frameset.app/",
+   "http": 200,
+   "declared": "200"
+  },
+  "bmd-training": {
+   "url": "https://www.blackmagicdesign.com/products/davinciresolve/training/",
+   "http": 200,
+   "declared": "200"
+  },
+  "bmd-resolve": {
+   "url": "https://www.blackmagicdesign.com/products/davinciresolve",
+   "http": 200,
+   "declared": "200"
+  },
+  "remotion-docs": {
+   "url": "https://www.remotion.dev/docs/",
+   "http": 200,
+   "declared": "200"
+  },
+  "remotion-api": {
+   "url": "https://www.remotion.dev/docs/api",
+   "http": 200,
+   "declared": "200"
+  },
+  "remotion-easing": {
+   "url": "https://www.remotion.dev/docs/easing",
+   "http": 200,
+   "declared": "200"
+  },
+  "remotion-animating": {
+   "url": "https://www.remotion.dev/docs/animating-properties",
+   "http": 200,
+   "declared": "200"
+  },
+  "remotion-transitions": {
+   "url": "https://www.remotion.dev/docs/transitions",
+   "http": 200,
+   "declared": "200"
+  },
+  "remotion-captions": {
+   "url": "https://www.remotion.dev/docs/captions",
+   "http": 200,
+   "declared": "200"
+  },
+  "remotion-interpolate": {
+   "url": "https://www.remotion.dev/docs/interpolate",
+   "http": 200,
+   "declared": "200"
+  },
+  "remotion-use-current-frame": {
+   "url": "https://www.remotion.dev/docs/use-current-frame",
+   "http": 200,
+   "declared": "200"
+  },
+  "remotion-player": {
+   "url": "https://www.remotion.dev/docs/player/player",
+   "http": 200,
+   "declared": "200"
+  },
+  "hyperframes-gh": {
+   "url": "https://github.com/heygen-com/hyperframes/",
+   "http": 200,
+   "declared": "200"
+  },
+  "hyperframes-docs": {
+   "url": "https://developers.heygen.com/docs/hyperframes-overview",
+   "http": 200,
+   "declared": "200"
+  },
+  "ffmpeg-docs": {
+   "url": "https://www.ffmpeg.org/documentation.html",
+   "http": 200,
+   "declared": "200"
+  },
+  "ffmpeg-cli": {
+   "url": "https://ffmpeg.org/ffmpeg.html",
+   "http": 200,
+   "declared": "200"
+  },
+  "ffmpeg-filters": {
+   "url": "https://ffmpeg.org/ffmpeg-filters.html",
+   "http": 200,
+   "declared": "200"
+  },
+  "ffmpeg-loudnorm": {
+   "url": "https://ffmpeg.org/ffmpeg-filters.html#loudnorm",
+   "http": 200,
+   "declared": "200"
+  },
+  "ffmpeg-select": {
+   "url": "https://ffmpeg.org/ffmpeg-filters.html#select",
+   "http": 200,
+   "declared": "200"
+  },
+  "ffmpeg-scdet": {
+   "url": "https://ffmpeg.org/ffmpeg-filters.html#scdet",
+   "http": 200,
+   "declared": "200"
+  },
+  "ffmpeg-ebur128": {
+   "url": "https://ffmpeg.org/ffmpeg-filters.html#ebur128",
+   "http": 200,
+   "declared": "200"
+  },
+  "itu-1770": {
+   "url": "https://www.itu.int/rec/R-REC-BS.1770",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-shorts-3min": {
+   "url": "https://support.google.com/youtube/answer/15424877?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-shorts-start": {
+   "url": "https://support.google.com/youtube/answer/10059070?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-encoding": {
+   "url": "https://support.google.com/youtube/answer/1722171?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-hdr": {
+   "url": "https://support.google.com/youtube/answer/7126552?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-chapters": {
+   "url": "https://support.google.com/youtube/answer/9884579?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-retention": {
+   "url": "https://support.google.com/youtube/answer/9314415?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-engagement": {
+   "url": "https://support.google.com/youtube/answer/9313698?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-content-perf": {
+   "url": "https://support.google.com/youtube/answer/12220281?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-thumbnails": {
+   "url": "https://support.google.com/youtube/answer/72431?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-ab-test": {
+   "url": "https://support.google.com/youtube/answer/16391400?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "gads-specs": {
+   "url": "https://support.google.com/google-ads/answer/13547298?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "gads-vertical": {
+   "url": "https://support.google.com/google-ads/answer/9128498?hl=en",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-safe-zone-pdf": {
+   "url": "https://services.google.com/fh/files/misc/universalsafezones-youtube.pdf",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-creators-grow": {
+   "url": "https://www.youtube.com/creators/grow/overview/",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-creators-resources": {
+   "url": "https://www.youtube.com/creators/resources/",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-creators-shorts": {
+   "url": "https://www.youtube.com/creators/create/shorts/",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-creators-channel": {
+   "url": "https://www.youtube.com/@YouTubeCreators",
+   "http": 200,
+   "declared": "200"
+  },
+  "yt-creators-titles": {
+   "url": "https://www.youtube.com/watch?v=ubFTkoJkNX4",
+   "http": 429,
+   "declared": "429-rate"
+  },
+  "blog-shorts-deepdive": {
+   "url": "https://blog.youtube/creator-and-artist-stories/youtube-shorts-deep-dive/",
+   "http": 200,
+   "declared": "200"
+  },
+  "veo-prompt-guide": {
+   "url": "https://docs.cloud.google.com/gemini/platform/models/video/video-gen-prompt-guide",
+   "http": 200,
+   "declared": "200"
+  },
+  "veo-best-practice": {
+   "url": "https://docs.cloud.google.com/gemini/platform/models/video/best-practice",
+   "http": 200,
+   "declared": "200"
+  },
+  "runway-prompting": {
+   "url": "https://academy.runwayml.com/guides/prompting-guide",
+   "http": 200,
+   "declared": "200"
+  },
+  "runway-camera-terms": {
+   "url": "https://help.runwayml.com/hc/en-us/articles/46749315925395-Camera-Terms-Prompts-Examples",
+   "http": 403,
+   "declared": "403-bot"
+  },
+  "paddy-accelerator": {
+   "url": "https://www.paddygalloway.com/accelerator",
+   "http": 200,
+   "declared": "200"
+  },
+  "paddy-creatorscience": {
+   "url": "https://creatorscience.com/podcast/paddy-galloway-2/",
+   "http": 403,
+   "declared": "403-bot"
+  },
+  "paddy-interview-yt": {
+   "url": "https://www.youtube.com/watch?v=UHhTKwclHCs",
+   "http": 429,
+   "declared": "429-rate"
+  },
+  "mrbeast-simonw": {
+   "url": "https://simonwillison.net/2024/Sep/15/how-to-succeed-in-mrbeast-production/",
+   "http": 200,
+   "declared": "200"
+  },
+  "mrbeast-gigazine": {
+   "url": "https://gigazine.net/gsc_news/en/20240917-mrbeast-youtube-production/",
+   "http": 200,
+   "declared": "200"
+  },
+  "freesound": {
+   "url": "https://freesound.org/",
+   "http": 200,
+   "declared": "200"
+  },
+  "mixkit": {
+   "url": "https://mixkit.co/",
+   "http": 200,
+   "declared": "200"
+  },
+  "coverr": {
+   "url": "https://coverr.co/",
+   "http": 200,
+   "declared": "200"
+  },
+  "archive-org": {
+   "url": "https://archive.org/",
+   "http": 200,
+   "declared": "200"
+  },
+  "incompetech": {
+   "url": "https://incompetech.com/",
+   "http": 200,
+   "declared": "200"
+  },
+  "freemusicarchive": {
+   "url": "https://freemusicarchive.org/",
+   "http": 200,
+   "declared": "200"
+  },
+  "google-fonts": {
+   "url": "https://fonts.google.com/",
+   "http": 200,
+   "declared": "200"
+  },
+  "pixabay": {
+   "url": "https://pixabay.com/",
+   "http": 403,
+   "declared": "403-bot"
+  },
+  "pexels": {
+   "url": "https://www.pexels.com/",
+   "http": 403,
+   "declared": "403-bot"
+  },
+  "wiki-closeup": {
+   "url": "https://en.wikipedia.org/wiki/Close-up",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-medium-shot": {
+   "url": "https://en.wikipedia.org/wiki/Medium_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-long-shot": {
+   "url": "https://en.wikipedia.org/wiki/Long_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-wide-shot": {
+   "url": "https://en.wikipedia.org/wiki/Wide_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-establishing": {
+   "url": "https://en.wikipedia.org/wiki/Establishing_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-ots": {
+   "url": "https://en.wikipedia.org/wiki/Over_the_shoulder_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-pov": {
+   "url": "https://en.wikipedia.org/wiki/Point-of-view_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-high-angle": {
+   "url": "https://en.wikipedia.org/wiki/High-angle_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-low-angle": {
+   "url": "https://en.wikipedia.org/wiki/Low-angle_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-dutch": {
+   "url": "https://en.wikipedia.org/wiki/Dutch_angle",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-birds-eye": {
+   "url": "https://en.wikipedia.org/wiki/Bird%27s-eye_view",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-rule-of-thirds": {
+   "url": "https://en.wikipedia.org/wiki/Rule_of_thirds",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-framing": {
+   "url": "https://en.wikipedia.org/wiki/Framing_(visual_arts)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-shot-filmmaking": {
+   "url": "https://en.wikipedia.org/wiki/Shot_(filmmaking)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-cinematography": {
+   "url": "https://en.wikipedia.org/wiki/Cinematography",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-film-frame": {
+   "url": "https://en.wikipedia.org/wiki/Film_frame",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-depth-of-field": {
+   "url": "https://en.wikipedia.org/wiki/Depth_of_field",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-bokeh": {
+   "url": "https://en.wikipedia.org/wiki/Bokeh",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-camera-angle": {
+   "url": "https://en.wikipedia.org/wiki/Camera_angle",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-pan": {
+   "url": "https://en.wikipedia.org/wiki/Panning_(camera)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-tilt": {
+   "url": "https://en.wikipedia.org/wiki/Tilt_(camera)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-dolly": {
+   "url": "https://en.wikipedia.org/wiki/Dolly",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-tracking": {
+   "url": "https://en.wikipedia.org/wiki/Tracking_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-zoom-lens": {
+   "url": "https://en.wikipedia.org/wiki/Zoom_lens",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-dolly-zoom": {
+   "url": "https://en.wikipedia.org/wiki/Dolly_zoom",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-handheld": {
+   "url": "https://en.wikipedia.org/wiki/Hand-held_camera",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-gimbal": {
+   "url": "https://en.wikipedia.org/wiki/Gimbal",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-steadicam": {
+   "url": "https://en.wikipedia.org/wiki/Steadicam",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-whip-pan": {
+   "url": "https://en.wikipedia.org/wiki/Whip_pan",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-whip-zoom": {
+   "url": "https://en.wikipedia.org/wiki/Whip_zoom",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-crash-zoom": {
+   "url": "https://en.wikipedia.org/wiki/Crash_zoom",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-drone": {
+   "url": "https://en.wikipedia.org/wiki/Unmanned_aerial_vehicle",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-fpv": {
+   "url": "https://en.wikipedia.org/wiki/First-person_view_(remote_control)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-crane": {
+   "url": "https://en.wikipedia.org/wiki/Crane_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-jib": {
+   "url": "https://en.wikipedia.org/wiki/Jib_(camera)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-j-cut": {
+   "url": "https://en.wikipedia.org/wiki/J_cut",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-l-cut": {
+   "url": "https://en.wikipedia.org/wiki/L_cut",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-split-edit": {
+   "url": "https://en.wikipedia.org/wiki/Split_edit",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-match-cut": {
+   "url": "https://en.wikipedia.org/wiki/Match_cut",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-jump-cut": {
+   "url": "https://en.wikipedia.org/wiki/Jump_cut",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-smash-cut": {
+   "url": "https://en.wikipedia.org/wiki/Smash_cut",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-cross-cutting": {
+   "url": "https://en.wikipedia.org/wiki/Cross-cutting",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-montage": {
+   "url": "https://en.wikipedia.org/wiki/Montage_(filmmaking)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-kuleshov": {
+   "url": "https://en.wikipedia.org/wiki/Kuleshov_effect",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-180": {
+   "url": "https://en.wikipedia.org/wiki/180-degree_rule",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-cutting-on-action": {
+   "url": "https://en.wikipedia.org/wiki/Cutting_on_action",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-speed-ramp": {
+   "url": "https://en.wikipedia.org/wiki/Speed_ramp",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-freeze-frame": {
+   "url": "https://en.wikipedia.org/wiki/Freeze_frame",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-b-roll": {
+   "url": "https://en.wikipedia.org/wiki/B-roll",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-hard-cut": {
+   "url": "https://en.wikipedia.org/wiki/Hard_cut",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-cut-transition": {
+   "url": "https://en.wikipedia.org/wiki/Cut_(transition)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-continuity-editing": {
+   "url": "https://en.wikipedia.org/wiki/Continuity_editing",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-eyeline": {
+   "url": "https://en.wikipedia.org/wiki/Eyeline_match",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-cutaway": {
+   "url": "https://en.wikipedia.org/wiki/Cutaway_(filmmaking)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-shot-reverse": {
+   "url": "https://en.wikipedia.org/wiki/Shot/reverse_shot",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-dissolve": {
+   "url": "https://en.wikipedia.org/wiki/Dissolve_(filmmaking)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-wipe": {
+   "url": "https://en.wikipedia.org/wiki/Wipe_(transition)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-morphing": {
+   "url": "https://en.wikipedia.org/wiki/Morphing",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-light-leak": {
+   "url": "https://en.wikipedia.org/wiki/Light_leak",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-kinetic-type": {
+   "url": "https://en.wikipedia.org/wiki/Kinetic_typography",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-lower-third": {
+   "url": "https://en.wikipedia.org/wiki/Lower_third",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-callout": {
+   "url": "https://en.wikipedia.org/wiki/Callout",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-easing": {
+   "url": "https://en.wikipedia.org/wiki/Easing",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-key-frame": {
+   "url": "https://en.wikipedia.org/wiki/Key_frame",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-parallax": {
+   "url": "https://en.wikipedia.org/wiki/Parallax",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-compositing": {
+   "url": "https://en.wikipedia.org/wiki/Compositing",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-chroma-key": {
+   "url": "https://en.wikipedia.org/wiki/Chroma_key",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-alpha": {
+   "url": "https://en.wikipedia.org/wiki/Alpha_compositing",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-motion-tracking": {
+   "url": "https://en.wikipedia.org/wiki/Motion_tracking",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-match-moving": {
+   "url": "https://en.wikipedia.org/wiki/Match_moving",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-split-screen": {
+   "url": "https://en.wikipedia.org/wiki/Split_screen",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-color-correction": {
+   "url": "https://en.wikipedia.org/wiki/Color_correction",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-color-grading": {
+   "url": "https://en.wikipedia.org/wiki/Color_grading",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-3d-lut": {
+   "url": "https://en.wikipedia.org/wiki/3D_lookup_table",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-log-profile": {
+   "url": "https://en.wikipedia.org/wiki/Log_profile",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-rec709": {
+   "url": "https://en.wikipedia.org/wiki/Rec._709",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-exposure": {
+   "url": "https://en.wikipedia.org/wiki/Exposure_(photography)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-histogram": {
+   "url": "https://en.wikipedia.org/wiki/Histogram",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-color-balance": {
+   "url": "https://en.wikipedia.org/wiki/Color_balance",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-color-temperature": {
+   "url": "https://en.wikipedia.org/wiki/Color_temperature",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-white-balance": {
+   "url": "https://en.wikipedia.org/wiki/White_balance",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-teal-orange": {
+   "url": "https://en.wikipedia.org/wiki/Teal_and_orange",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-three-point": {
+   "url": "https://en.wikipedia.org/wiki/Three-point_lighting",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-key-light": {
+   "url": "https://en.wikipedia.org/wiki/Key_light",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-fill-light": {
+   "url": "https://en.wikipedia.org/wiki/Fill_light",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-backlight": {
+   "url": "https://en.wikipedia.org/wiki/Backlighting_(lighting_design)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-chiaroscuro": {
+   "url": "https://en.wikipedia.org/wiki/Chiaroscuro",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-golden-hour": {
+   "url": "https://en.wikipedia.org/wiki/Golden_hour_(photography)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-blue-hour": {
+   "url": "https://en.wikipedia.org/wiki/Blue_hour",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-high-key": {
+   "url": "https://en.wikipedia.org/wiki/High-key_lighting",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-low-key": {
+   "url": "https://en.wikipedia.org/wiki/Low-key_lighting",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-waveform": {
+   "url": "https://en.wikipedia.org/wiki/Waveform_monitor",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-vectorscope": {
+   "url": "https://en.wikipedia.org/wiki/Vectorscope",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-film-look": {
+   "url": "https://en.wikipedia.org/wiki/Film_look",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-vignetting": {
+   "url": "https://en.wikipedia.org/wiki/Vignetting",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-room-tone": {
+   "url": "https://en.wikipedia.org/wiki/Room_tone",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-ducking": {
+   "url": "https://en.wikipedia.org/wiki/Ducking",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-loudness": {
+   "url": "https://en.wikipedia.org/wiki/Loudness",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-ebu-r128": {
+   "url": "https://en.wikipedia.org/wiki/EBU_R_128",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-sound-bridge": {
+   "url": "https://en.wikipedia.org/wiki/Sound_bridge",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-foley": {
+   "url": "https://en.wikipedia.org/wiki/Foley_(sound_design)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-sound-design": {
+   "url": "https://en.wikipedia.org/wiki/Sound_design",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-sound-effect": {
+   "url": "https://en.wikipedia.org/wiki/Sound_effect",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-eq": {
+   "url": "https://en.wikipedia.org/wiki/Audio_equalization",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-highpass": {
+   "url": "https://en.wikipedia.org/wiki/High-pass_filter",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-compression": {
+   "url": "https://en.wikipedia.org/wiki/Dynamic_range_compression",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-limiter": {
+   "url": "https://en.wikipedia.org/wiki/Limiter",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-diegetic": {
+   "url": "https://en.wikipedia.org/wiki/Diegetic_sound",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-ambient-sound": {
+   "url": "https://en.wikipedia.org/wiki/Ambient_sound",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-voiceover": {
+   "url": "https://en.wikipedia.org/wiki/Voice-over",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-silence": {
+   "url": "https://en.wikipedia.org/wiki/Silence",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-narrative-hook": {
+   "url": "https://en.wikipedia.org/wiki/Narrative_hook",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-cold-open": {
+   "url": "https://en.wikipedia.org/wiki/Cold_open",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-in-medias-res": {
+   "url": "https://en.wikipedia.org/wiki/In_medias_res",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-three-act": {
+   "url": "https://en.wikipedia.org/wiki/Three-act_structure",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-hero-journey": {
+   "url": "https://en.wikipedia.org/wiki/Hero%27s_journey",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-show-dont-tell": {
+   "url": "https://en.wikipedia.org/wiki/Show,_don%27t_tell",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-cliffhanger": {
+   "url": "https://en.wikipedia.org/wiki/Cliffhanger",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-dramatic-question": {
+   "url": "https://en.wikipedia.org/wiki/Dramatic_question",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-storyboard": {
+   "url": "https://en.wikipedia.org/wiki/Storyboard",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-aspect-ratio": {
+   "url": "https://en.wikipedia.org/wiki/Aspect_ratio_(image)",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-safe-area": {
+   "url": "https://en.wikipedia.org/wiki/Safe_area",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-frame-rate": {
+   "url": "https://en.wikipedia.org/wiki/Frame_rate",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-shutter-speed": {
+   "url": "https://en.wikipedia.org/wiki/Shutter_speed",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-shutter-angle": {
+   "url": "https://en.wikipedia.org/wiki/Shutter_angle",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-bit-rate": {
+   "url": "https://en.wikipedia.org/wiki/Bit_rate",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-h264": {
+   "url": "https://en.wikipedia.org/wiki/Advanced_Video_Coding",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-hevc": {
+   "url": "https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-prores": {
+   "url": "https://en.wikipedia.org/wiki/Apple_ProRes",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-av1": {
+   "url": "https://en.wikipedia.org/wiki/AV1",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-ffmpeg": {
+   "url": "https://en.wikipedia.org/wiki/FFmpeg",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-subtitles": {
+   "url": "https://en.wikipedia.org/wiki/Subtitles",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-closed-captioning": {
+   "url": "https://en.wikipedia.org/wiki/Closed_captioning",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-video-chapter": {
+   "url": "https://en.wikipedia.org/wiki/Video_chapter",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-talking-head": {
+   "url": "https://en.wikipedia.org/wiki/Talking_head",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-slow-motion": {
+   "url": "https://en.wikipedia.org/wiki/Slow_motion",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-time-lapse": {
+   "url": "https://en.wikipedia.org/wiki/Time-lapse_photography",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-film-editing": {
+   "url": "https://en.wikipedia.org/wiki/Film_editing",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-film-transition": {
+   "url": "https://en.wikipedia.org/wiki/Film_transition",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  },
+  "wiki-cinematic-techniques": {
+   "url": "https://en.wikipedia.org/wiki/Cinematic_techniques",
+   "http": 200,
+   "declared": "200",
+   "via": "Wikipedia API/직접 GET (2026-12-27)"
+  }
+ }
+}
