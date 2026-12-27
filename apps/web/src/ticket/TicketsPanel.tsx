@@ -11,6 +11,7 @@ import { GlobeIcon } from '../theme/icons.js'
 import { spacesOf } from './TicketSpaces.js'
 import { LIST_ORDER, TagPill, assigneeDot, assigneeOf } from './tags.js'
 
+import { TicketEdits } from './room-tickets.js'
 import { TaskBoard } from './TaskBoard.js'
 type Props = {
   store?: import('../api/store.js').PitterStore
@@ -19,18 +20,24 @@ type Props = {
   agents: Record<string, AgentSummary[]>
   /** Agent browser spaces. Marks tickets that have one. */
   spaces?: BrowserSpaceView[]
+  onNew?(): void
   onOpen(id: string): void
 }
 
 /** The Tickets tab in the right panel (mockup section 4.0.5): groups by status → ticket rows (two-line title, key, tags, assignee). */
-export function TicketsPanel({ store, tickets, members, agents, spaces = [], onOpen }: Props) {
+export function TicketsPanel({ store, tickets, members, agents, spaces = [], onNew, onOpen }: Props) {
   const { t } = useI18n()
   const board = store && <TaskBoard store={store} tickets={tickets} onOpen={onOpen} />
   if (tickets.length === 0)
     return (
       <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>
         {board}
-        <span className="lbl">{t('ticket.empty')}</span>
+        <p className="lbl">{t('ticket.empty')}</p>
+        {onNew && (
+          <button className="ui-btn" onClick={onNew}>
+            {t('ticket.create')}
+          </button>
+        )}
       </div>
     )
   return (
@@ -47,68 +54,70 @@ export function TicketsPanel({ store, tickets, members, agents, spaces = [], onO
             {list.map((k) => {
               const m = assigneeOf(k, members)
               return (
-                <button
-                  key={k.id}
-                  className="row"
-                  data-ticket={k.id}
-                  onClick={() => onOpen(k.id)}
-                  style={{
-                    width: '100%',
-                    padding: '12px 10px',
-                    borderRadius: 8,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 9,
-                    textAlign: 'left',
-                  }}
-                >
-                  <span
+                <div key={k.id}>
+                  <button
+                    className="row"
+                    data-ticket={k.id}
+                    onClick={() => onOpen(k.id)}
                     style={{
-                      fontSize: 13,
-                      lineHeight: 1.5,
-                      color: 'var(--text)',
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {k.title}
-                  </span>
-                  <span
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      fontSize: 11,
-                      color: 'var(--muted)',
                       width: '100%',
+                      padding: '12px 10px',
+                      borderRadius: 8,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 9,
+                      textAlign: 'left',
                     }}
                   >
-                    <span className="mono">{ticketKey(k)}</span>
-                    <TagPill tag={k.tag} />
-                    {spacesOf(k, spaces).length > 0 && (
-                      <span title={t('space.group')} style={{ flex: 'none', display: 'flex' }}>
-                        <GlobeIcon size={13} />
-                      </span>
-                    )}
-                    <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: '50%',
-                          flex: 'none',
-                          background: assigneeDot(m, agents),
-                        }}
-                      />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {m?.name ?? t('ticket.unassigned')}
+                    <span
+                      style={{
+                        fontSize: 13,
+                        lineHeight: 1.5,
+                        color: 'var(--text)',
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {k.title}
+                    </span>
+                    <span
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontSize: 11,
+                        color: 'var(--muted)',
+                        width: '100%',
+                      }}
+                    >
+                      <span className="mono">{ticketKey(k)}</span>
+                      <TagPill tag={k.tag} />
+                      {spacesOf(k, spaces).length > 0 && (
+                        <span title={t('space.group')} style={{ flex: 'none', display: 'flex' }}>
+                          <GlobeIcon size={13} />
+                        </span>
+                      )}
+                      <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: '50%',
+                            flex: 'none',
+                            background: assigneeDot(m, agents),
+                          }}
+                        />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {m?.name ?? t('ticket.unassigned')}
+                        </span>
                       </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  {store && <TicketEdits store={store} ticket={k} members={members} />}
+                </div>
               )
             })}
           </section>
