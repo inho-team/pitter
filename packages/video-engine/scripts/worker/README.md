@@ -122,3 +122,21 @@ pitter video remote request.json --host "$DEVICE_ID" --worktree "$TREE_ID" --can
 - `missing` means the worker has no matching directory. Verify the request and host. This does not cancel a future submission.
 
 The 2 GiB disk check applies to new work. Completed jobs remain readable. Run `python -B -m unittest test_worker test_recovery` in this folder for simulated failures without loading models.
+
+## Drive an original character with a Korean voice take
+
+Deploy dialogue.py alongside worker.py, animation.py and storyboard.py. This path uses Wan 2.2 S2V 14B, the Wan 2.1 VAE, UMT5 and wav2vec2_large_english_fp16 on the local ComfyUI instance. Verify the audio encoder is listed before rendering. The worker uses the existing speech job's lossless FLAC. Keep its JSON receipt from `video remote … --json`. The WAV returned to the editor belongs on the narration track.
+
+For an authorized fictional character, place the same JPEG (up to 8 MiB) in the editing folder and on the PC. From D:\PitterVideo, stage the local file as follows.
+
+```powershell
+$source = 'C01.jpg'
+$hash = (Get-FileHash $source -Algorithm SHA256).Hash.ToLowerInvariant()
+New-Item -ItemType Directory -Force portraits | Out-Null
+$target = Join-Path portraits "$hash.jpg"
+if (!(Test-Path $target)) { Copy-Item $source $target }
+if ((Get-FileHash $target).Hash -ne $hash) { throw 'Portrait hash mismatch' }
+$hash
+```
+
+Use `kind: "dialogue"` with `portrait` set to that lowercase digest, `speech` set to the speech receipt's key, `flacSha256` copied from the same receipt, a short motion direction, a seed and a frame count of 17, 21, …, 81. The silent 512×288 output runs at 16 fps. This limits a single take to just over five seconds. The [bus stop example](../../examples/rain-dialogue/README.md#speech-driven-dialogue) derives the frame count from the WAV and checks the file bindings before editing. Review lip movement and voice identity separately. These hashes ensure the intended inputs were used. They do not measure lip sync.

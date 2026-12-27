@@ -50,3 +50,33 @@ pitter video patch edit/episode.json --line n04 --speaker sp02 --take new-n04.wa
 ```
 
 The patch command creates a new audio folder next to the episode. Use the returned job.audioDir for both `video check --deep --audio` and `video render --audio`. Use it as the next patch's `--audio` to keep earlier edits. The job exposes n04.wav and previous.n04.wav for comparison in Videos. The other recordings and their word times are copied unchanged. A failed voice comparison discards the staging folder. A warning or too little material for comparison requires listening to the join before approving the cut. A high transcript score alone cannot establish that the same actor seems to be speaking.
+
+## Speech-driven dialogue
+
+This variant uses three close-ups from the same script. The active speaker faces the listener. The first and last shots use the same fictional woman on screen left looking right (C01.jpg). The middle shot uses a fictional man on screen right looking left (C02.jpg). Use licensed or original portraits with a visible mouth, matching background and lighting. Keep the images private. Stage both JPEGs on the Windows worker using the [portrait instructions](../../scripts/worker/README.md#drive-an-original-character-with-a-korean-voice-take). The test portraits and media are not bundled.
+
+Work in a fresh copy of this example containing those JPEGs. Use the gpu function above. The dialogue script uses the unchanged story.json and the two speech presets. The spoken override changes only the pacing of n04.
+
+```sh
+pitter video storyboard story.json --out script
+printf '%s\n' '{"n04":{"spoken":"우리, 데리러… 나오셨나 봐."}}' > script/voices.json
+gpu sister.json --episode script/episode.json --speaker sp01 --line n03 --out n03.wav > n03-voice.json
+gpu drama-brother.json --episode script/episode.json --speaker sp02 --line n04 --out n04.wav > n04-voice.json
+gpu sister.json --episode script/episode.json --speaker sp01 --line n05 --out n05.wav > n05-voice.json
+```
+
+Listen before generating motion. Each WAV must be at most 81/16 seconds. For a replacement preset save the JSON as n03-style.json (or the corresponding line ID) and use that file in the speech command. Keep original takes in a separate folder.
+
+```sh
+for line in n03 n04 n05; do
+  python3 drama.py . --shot "$line" || exit 1
+  gpu "$line.json" --out "$line.mp4" > "$line-result.json" || exit 1
+done
+python3 drama.py . --edit cut1
+pitter video check cut1/episode.json --deep
+pitter video render cut1/episode.json --wait
+```
+
+To retake just one shot, copy the inputs and receipts to a fresh directory. Move the old shot request, MP4 and result receipt for that line aside. Recreate only that request and clip. Use a new seed for a second performance with the same audio. Assemble to a new directory. The assembler verifies the speech request, WAV, portrait, clip request and MP4 hashes, and checks the silent video frame count. It does not verify subjective quality. The optional `--trim-n03 1.9` cuts audio and picture together at 1.9 seconds for the original test take with an extra trailing sound. Do not apply it to a different take without listening.
+
+Run `python3 verify.py cut1/out.mp4 --dialogue` for the three-shot cut. For the original six-line animation, omit `--dialogue`. When checking an alternate audio directory from a patch, pass `--audio path/to/patch-folder` so the verifier uses the same take as the renderer.

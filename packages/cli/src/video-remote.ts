@@ -25,6 +25,19 @@ const spec = z.discriminatedUnion('kind', [
     text: field.max(500),
     style: field.max(200),
   }),
+  z.strictObject({
+    kind: z.literal('dialogue'),
+    portrait: hash,
+    speech: hash,
+    flacSha256: hash,
+    frames: z
+      .int()
+      .min(17)
+      .max(81)
+      .refine((n) => n % 4 === 1),
+    motion: field,
+    seed,
+  }),
   z.strictObject({ kind: z.literal('story'), brief: field, count: z.int().min(1).max(8) }),
   z.strictObject({ kind: z.literal('clip'), visual: field, motion: field, seed, character: z.boolean().optional() }),
   z.strictObject({ kind: z.literal('reference'), visual: field, seed, character: z.boolean().optional() }),
@@ -136,7 +149,7 @@ function input(path: string, episode?: string, speaker?: string, line?: string) 
       throw new UsageError(
         'Use a speech request without text, one narrator (--speaker ID for conversations, --line ID for a single matching sentence), spoken-only overrides and at most 500 characters.',
       )
-    throw new UsageError('Expected a short JSON story, speech or clip request. See the video worker guide.')
+    throw new UsageError('Expected a short JSON story, speech, dialogue or clip request. See the video worker guide.')
   }
 }
 
@@ -167,7 +180,14 @@ function requestOptions(argv: string[], io: Io) {
   if (speaker && !episode) throw new UsageError('Use --speaker with --episode.')
   const path = resolve(io.cwd, positionals[0]!)
   const { data, bytes } = input(path, episode, speaker, line)
-  const extension = { speech: '.wav', story: '.json', clip: '.mp4', reference: '.png', animate: '.mp4' }[data.kind]
+  const extension = {
+    speech: '.wav',
+    story: '.json',
+    clip: '.mp4',
+    reference: '.png',
+    animate: '.mp4',
+    dialogue: '.mp4',
+  }[data.kind]
   if (!values.cancel && (existsSync(out) || !out.endsWith(extension)))
     throw new UsageError('Choose a new .json, .wav, .png or .mp4 file matching the request.')
   return { values, host, worktreeId, out, episode, speaker, line, path, data, bytes }

@@ -15,6 +15,7 @@ from contextlib import contextmanager
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from storyboard import storyboard
+from dialogue import dialogue_graph, validate as validate_dialogue
 from animation import graph, request
 
 CHUNK = 12288
@@ -26,6 +27,8 @@ def sha(data):
 
 
 def build_graph(job, spec):
+    if spec["kind"] == "dialogue":
+        return dialogue_graph(ROOT, job, spec)
     flow = graph()
     if spec.get("character"):
         flow["3"]["inputs"]["text"] = "duplicate, extra limbs, cropped eyes, bad anatomy, text, watermark, logo, blurry, low quality"
@@ -178,6 +181,9 @@ def run_speech(job, spec):
 
 
 def produce(job, spec):
+    if spec.get("kind") == "dialogue":
+        validate_dialogue(spec)
+        return run_video(job, spec)
     if spec.get("kind") == "speech":
         if set(spec) != {"kind", "text", "speaker", "style", "seed"} or spec["speaker"] not in ("Sohee", "Ryan", "Aiden"):
             raise ValueError("Unknown voice")

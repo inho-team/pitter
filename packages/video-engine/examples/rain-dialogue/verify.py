@@ -4,7 +4,7 @@ import json
 import math
 from pathlib import Path
 import subprocess
-import sys
+import argparse
 import wave
 
 
@@ -18,15 +18,19 @@ def timecode(value):
     return int(h) * 3600 + int(m) * 60 + float(s)
 
 
-def verify(movie):
+def verify(movie, dialogue=False, audio=None):
     root = movie.parent
     episode = json.loads((root / "episode.json").read_bytes())
-    audio = root / "audio"
-    split = json.loads((audio / "split.json").read_bytes())
+    audio = audio or root / "audio"
     cues = movie.with_suffix(".srt").read_text(encoding="utf-8").strip().split("\n\n")
     lines = episode["lines"]
-    require(len(cues) == len(lines) == 6, "Expected six captions")
-    require([e["id"] for e in split] == [l["id"] for l in lines], "Speaker splits are out of order")
+    require(len(cues) == len(lines) == (3 if dialogue else 6), "Unexpected number of captions")
+    if dialogue:
+        require([l["id"] for l in lines] == ["n03", "n04", "n05"], "Wrong dialogue lines")
+        require([s["lines"] for s in episode["scenes"]] == [["n03"], ["n04"], ["n05"]], "Wrong shots")
+    else:
+        split = json.loads((audio / "split.json").read_bytes())
+        require([e["id"] for e in split] == [l["id"] for l in lines], "Speaker splits are out of order")
     durations = {}
     timing = episode["timing"]
     t = timing["lead_in"]
@@ -65,4 +69,9 @@ def verify(movie):
 
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("movie", type=Path)
+    parser.add_argument("--dialogue", action="store_true")
+    parser.add_argument("--audio", type=Path)
+    args = parser.parse_args()
+    verify(args.movie, args.dialogue, args.audio)
