@@ -1,3 +1,5 @@
+import { QuestionGone } from '@pitter/orca-client'
+import { HandoffSourceReadOnly } from './handoff-history.js'
 import { ClientMessage } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import { toApiError } from '../shared/http.js'
@@ -15,7 +17,7 @@ export function mountReplyRoute(app: Hono, agents: Pick<AgentRelay, 'respond'>) 
       await agents.respond(a, true)
       return c.json({ ok: true })
     } catch (e) {
-      const { body, status } = toApiError(e)
+      const { body, status } = toApiError(e instanceof HandoffSourceReadOnly ? new QuestionGone() : e)
       return c.json(body, body.code === 'request_gone' ? 409 : status)
     }
   })
