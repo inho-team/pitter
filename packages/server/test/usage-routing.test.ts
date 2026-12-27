@@ -121,3 +121,61 @@ test('a paired phone can read the overview without granting cross-provider conse
   }
   expect(await (await t.local('/api/v1/settings')).json()).not.toHaveProperty('usage.routing')
 })
+
+test('a late device response cannot reopen a full destination after a manual refresh', async () => {
+  const slow = Promise.withResolvers<EngineUsage[]>()
+  const started = Promise.withResolvers<void>()
+  const readings = (pct: number): EngineUsage[] => [
+    { engine: 'claude', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'session', usedPercent: 92 }] },
+    { engine: 'codex', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'weekly', usedPercent: pct }] },
+  ]
+  const old = readings(10)
+  let delay = false
+  const t = await rig({
+    usage: {
+      get: async (_, opts) => {
+        if (opts?.refresh) return readings(96)
+        if (!delay) return old
+        started.resolve()
+        return slow.promise
+      },
+      history: async () => ({ stats: null }),
+    },
+  })
+  const { id: hostId } = (await (
+    await t.req('/api/v1/hosts', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }),
+    })
+  ).json()) as { id: string }
+  Object.assign(t.fake.conns[0]!.state, { capabilities: ['agent-session.permission-modes.v1'] })
+  const routing = { session: 90, weekly: 85, order: ['claude', 'codex'], consent: true, notify: true }
+  expect(
+    (await t.req('/api/v1/settings', { method: 'PATCH', body: JSON.stringify({ usage: { routing } }) })).status,
+  ).toBe(200)
+  const path = '/api/v1/hosts/' + hostId + '/usage'
+  delay = true
+  const pending = t.req(path)
+  await started.promise
+  expect((await t.req(path + '?refresh=1')).status).toBe(200)
+  slow.resolve(old)
+  const late = await (await pending).json()
+  const ui = await screen(t.server.url)
+  try {
+    ui.send({
+      type: 'agent.create',
+      reqId: 'late',
+      hostId,
+      worktreeId: 'wt-1',
+      agent: 'claude',
+      permissionMode: 'ask',
+      text: 'test',
+    })
+    await expect.poll(() => ui.ofType('error').length + ui.ofType('agent.created').length).toBe(1)
+    expect(t.fake.agentCalls.filter((c) => c.method === 'create')).toHaveLength(0)
+    expect(ui.ofType('error')[0]?.reqId).toBe('late')
+    expect(late).toMatchObject({ engines: [{ engine: 'claude' }, { engine: 'codex', windows: [{ usedPercent: 96 }] }] })
+  } finally {
+    ui.ws.close()
+  }
+})

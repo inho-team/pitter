@@ -16,10 +16,9 @@ export function usageReader(
       if (h.state !== 'connected' || (onlyNew && (!gate || !usage.claim(h.id)))) continue
       try {
         const u = hosts.usageFor(h.id)
-        void u.usage
-          .get(u.conn, {})
+        void usage
+          .read(h.id, u.usage.get(u.conn, {}))
           .then((engines) => {
-            usage.set(h.id, engines)
             if (alert) onUsage(h.id, h.name, engines)
           })
           .catch((e: unknown) =>

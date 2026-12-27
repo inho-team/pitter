@@ -85,9 +85,9 @@ export function mountSettingsRoutes(
     const hostId = c.req.param('id')
     try {
       const u = hosts.usageFor(hostId)
-      const engines = await u.usage.get(u.conn, { refresh: c.req.query('refresh') === '1' })
+      const pending = u.usage.get(u.conn, { refresh: c.req.query('refresh') === '1' })
       c.header('Cache-Control', 'no-store')
-      const readings = hosts.router?.set(hostId, engines) ?? engines
+      const readings = await (hosts.router?.read(hostId, pending) ?? pending)
       const spend = c.req.query('overview') === '1' ? await hosts.spend?.(hostId) : undefined
       return c.json({ hostId, engines: readings, spend })
     } catch (e) {
