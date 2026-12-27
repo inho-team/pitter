@@ -150,3 +150,13 @@ pitter video synthesize episode.json --voice Yuna --rate 145 --wait --json
 ```
 
 Use the resulting job.audioDir with `pitter video check episode.json --audio "$TAKE" --deep` and `pitter video render episode.json --audio "$TAKE" --wait` after setting TAKE to that folder. Or listen to the sentences and start the review from the job in Videos. Change the readings in voices.json to correct pronunciations without changing the subtitles. The local .pitter-voice folder holds cached audio and complete takes, including the spoken text. Treat it as private project data.
+
+### Compare two installed Korean voices
+
+From the repository root on macOS, list installed names with `say -v '?'`. Choose an unused destination folder and run:
+
+```sh
+pnpm exec tsx packages/server/scripts/voice-benchmark.ts "$HOME/voice-review" Yuna 'Flo (한국어(한국))'
+```
+
+Open index.html in the destination folder. It randomizes A/B order per sentence and provides level-normalized listening copies. Save ratings before closing the page. The answer key and elapsed times are in results.json. The reported real-time factor is wall time divided by generated audio duration, including WAV conversion. Speech quality requires listening. Keep the folder private.
