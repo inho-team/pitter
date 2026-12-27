@@ -161,10 +161,12 @@ export class Peers {
   }
   accept(input: unknown) {
     const body = claim.parse(input)
+    // Tailscale Serve may now route this hostname to a different profile.
+    // A misrouted request must not consume that profile's invitation or retry budget.
+    const mine = this.store.replica.identity()
+    if (!mine || body.target !== mine || body.id === mine) throw Error('Wrong device')
     if (!(body.code.length === 8 ? this.codes.take(body.code) : this.setup?.take(body.code, body.id)))
       throw Error('Invalid code')
-    const mine = this.store.replica.enable()
-    if (body.target !== mine || body.id === mine) throw Error('Wrong device')
     const token = randomBytes(32).toString('base64url')
     this.add({ role: 'listener', id: body.id, name: body.name, hash: hash(token) })
     return { id: mine, name: this.label, token }

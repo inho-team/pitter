@@ -52,4 +52,10 @@ Three running servers also formed a triangle from two links through a simulated 
 
 An isolated iOS 27.2 simulator ran the current connection provider with two real Pitter servers, test Orca services and loopback HTTPS proxies. After the first proxy disconnected, the app opened the second server's WebSocket. On relaunch, the second server was still active and the first registration was retained in Expo SecureStore. This was an integration harness using an older native simulator shell. Its missing DeviceStorage module was replaced only in the test bundle with a stub that rejects file writes. It did not exercise drafts, attachments or the full navigation UI.
 
-Physical camera scanning, desktop keychain persistence across installed builds, production Tailscale Serve routing and failover on a physical phone remain unverified together.
+### Packaged desktop restart check
+
+At commit `8f59fc59d`, locally packaged macOS and Windows x64 apps joined a disposable third Pitter server through real Tailscale Serve. Each app used its own test profile and the packaged Electron credential store. The UI driver pasted a one-time invitation and clicked **Connect and sync**. Each computer received a ticket and sent a reply. After each process exited, the fixture created a new ticket. Both apps received and answered their new tickets on relaunch without another invitation. The fixture used test Orca services. These unsigned Windows and ad hoc signed Mac QA packages included a test entry point and omitted the video engine.
+
+During the first Windows attempt, the default Serve port had been redirected to a different local server. That server rejected the request. The successful Windows test used a separate Serve port mapped to the fixture. If a computer cannot connect, check that the invitation's Tailscale address still routes to the intended profile. A different profile now rejects the request before consuming a code or counting a failed guess.
+
+Physical camera scanning, the public installer upgrade path and failover on a physical phone were not covered by these checks.

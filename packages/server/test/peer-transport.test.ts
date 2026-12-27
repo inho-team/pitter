@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { Peers } from '../src/remote/peers.js'
+import { tempStore } from './temp-store.js'
 import { expect, test, vi, onTestFinished } from 'vitest'
 import { start, pair } from './external-fixture.js'
 import type { TicketsSnapshot } from '@pitter/protocol'
@@ -130,3 +133,21 @@ test('three authorized servers form a direct mesh and continue exchanging data w
     { timeout: 8500, interval: 250 },
   )
 }, 48000)
+
+test('claims for a different profile neither activate sync nor consume the current invitation', () => {
+  const store = tempStore()
+  const server = new Peers(store, secrets)
+  const stray = { id: randomUUID(), target: randomUUID(), name: 'other', code: 'ABCDEFGH' }
+  expect(() => server.accept(stray)).toThrow('Wrong device')
+  expect(store.replica.identity()).toBe('')
+  const { invite } = server.invite('https://same-address.tail1.ts.net:47843')
+  const valid = { ...stray, target: invite.id, code: invite.code }
+  const wrong = invite.code === 'ABCDEFGH' ? 'ABCDEFGJ' : 'ABCDEFGH'
+  for (let n = 0; n < 6; n++) expect(() => server.accept({ ...stray, code: wrong })).toThrow('Wrong device')
+  expect(() => server.accept({ ...stray, code: invite.code })).toThrow('Wrong device')
+  expect(() => server.accept({ ...valid, id: invite.id })).toThrow('Wrong device')
+  expect(server.status().peers).toEqual([])
+  expect(server.accept(valid).id).toBe(invite.id)
+  expect(() => server.accept(valid)).toThrow('Invalid code')
+  server.close()
+})
