@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
+import articulation
 from performance import sha
 from rests import check_reference, close_lips, pcm
 from rests import weights as rest_weights
@@ -118,7 +119,53 @@ def mouth_contrast(original, mask):
     return np.clip(1.15 * (y - gaussian_filter(y, 2.25)), -9, 9) * mask
 
 
-def restore_frame(model, frame, box, row, natural=False):
+def reference_crop(root, spec, plans, tool, model):
+    key = spec["reference"]
+    if not key.isalnum():
+        raise ValueError("Invalid reference line")
+    source = root / (key + ".mp4")
+    if sha(source) != plans[key]["video"]:
+        raise ValueError("Reference changed")
+    rows = json.loads(subprocess.check_output([tool.resolve(), source, "--detail"]))
+    index = spec["frame"]
+    if index >= len(rows) or rows[index]["opening"] < 0.018:
+        raise ValueError("Choose a visible dental reference")
+    row = rows[index]
+    raw = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-i",
+            source,
+            "-vf",
+            f"select=eq(n\\,{index})",
+            "-frames:v",
+            "1",
+            "-c:v",
+            "png",
+            "-f",
+            "image2pipe",
+            "-",
+        ]
+    )
+    from io import BytesIO
+
+    image = Image.open(BytesIO(raw)).convert("RGB")
+    scale = SIZE[0] / image.width
+    x, y = map(round, row["mouth"])
+    crop = image.crop((x - 80, y - 48, x + 80, y + 48))
+    size = tuple(round(v * scale) for v in crop.size)
+    result = Image.blend(
+        crop.resize(size, Image.Resampling.LANCZOS),
+        upscale(model, crop).resize(size, Image.Resampling.LANCZOS),
+        0.58,
+    )
+    return np.array(result), row, scale, np.array([x - 80, y - 48]) * scale
+
+
+def restore_frame(model, frame, box, row, natural=False, gain=0, reference=None, coverage=0):
     x, y, w, h = box
     source = Image.fromarray(frame)
     base = source.resize(SIZE, Image.Resampling.LANCZOS)
@@ -133,11 +180,29 @@ def restore_frame(model, frame, box, row, natural=False):
         # Local contrast from the source instead of stronger learned mouth texture.
         amount = mouth_contrast(original, (mask - protected) / 0.74)
         edited = np.clip(edited.astype(np.float32) + np.rint(amount[:, :, None]), 0, 255).astype(np.uint8)
+    if gain:
+        scale = SIZE[0] / source.width
+        mx, my = np.rint(np.array(row["mouth"]) * scale - dest[:2]).astype(int)
+        radius = round(center(row)[2] * scale * 0.79)
+        x0, y0 = max(mx - radius, 0), max(my - radius, 0)
+        roi = np.s_[y0 : my + radius, x0 : mx + radius]
+        edited[roi] = articulation.refine(
+            edited[roi],
+            np.asarray(learned)[roi],
+            row,
+            scale,
+            np.array(dest[:2]) + [x0, y0],
+            gain,
+            reference,
+            coverage,
+        )
     base.paste(Image.fromarray(edited), dest)
     return base
 
 
-def convert(source, dest, model, tool, *, rest=None, wav=None, points=(), natural=False):
+def convert(
+    source, dest, model, tool, *, rest=None, wav=None, points=(), natural=False, speech=None, reference=None
+):
     rows = json.loads(subprocess.check_output([tool.resolve(), source, "--detail"]))
     info = json.loads(
         subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", source])
@@ -163,6 +228,16 @@ def convert(source, dest, model, tool, *, rest=None, wav=None, points=(), natura
         if not any(amounts):
             raise ValueError("No sufficiently long quiet intervals")
         record["rest"] = {"reference": rest, "amounts": amounts.tolist(), "sync_points": points}
+    gains = np.zeros(len(rows))
+    coverage = {}
+    if speech:
+        coverage = speech.get("coverage", {})
+        if any(int(k) >= len(rows) for k in coverage):
+            raise ValueError("Missing target frame")
+        gains = articulation.speech_gain(pcm(wav), len(rows), points)
+        if rest is not None:
+            gains[amounts > 0] = 0
+        record["speech"] = {"plan": speech, "gain": gains.tolist(), "sync_points": points}
     cmd = [
         "ffmpeg",
         "-nostdin",
@@ -195,7 +270,11 @@ def convert(source, dest, model, tool, *, rest=None, wav=None, points=(), natura
         for i, (img, row) in enumerate(zip(frames, rows, strict=True)):
             if rest is not None:
                 img = close_lips(img, row, frames[k], rows[k], amounts[i])
-            encoder.stdin.write(restore_frame(model, img, box, row, natural).tobytes())
+            encoder.stdin.write(
+                restore_frame(
+                    model, img, box, row, natural, gains[i], reference, coverage.get(str(i), 0)
+                ).tobytes()
+            )
         encoder.stdin.close()
         if encoder.wait():
             raise ValueError("Failed to encode restored clip")
@@ -203,13 +282,15 @@ def convert(source, dest, model, tool, *, rest=None, wav=None, points=(), natura
     return record
 
 
-def run(root, output, tool, weights, rests=None, natural=()):
+def run(root, output, tool, weights, rests=None, natural=(), plans=None):
     if output.exists():
         raise FileExistsError(output)
     episode = json.loads((root / "episode.json").read_bytes())
     if episode.get("audio_dir", "audio") != "audio" or episode.get("base_dir") or not episode["scenes"]:
         raise ValueError("Expected a standalone rain dialogue edit")
     references = {} if rests is None else dict(rests)
+    plans = {} if plans is None else plans
+    articulation.validate(episode, plans)
     natural = set(natural)
     model = network(weights)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
@@ -224,6 +305,8 @@ def run(root, output, tool, weights, rests=None, natural=()):
             wav = root / "audio" / (uid + ".wav")
             if sha(source) != scene["composition_sha256"] or sha(wav) != scene["dialogue_audio_sha256"]:
                 raise ValueError("Assemble the original verified takes first")
+            spec = plans.get(uid, {})
+            reference = reference_crop(root, spec, plans, tool, model) if "reference" in spec else None
             report[uid] = convert(
                 source,
                 stage / source.name,
@@ -231,6 +314,8 @@ def run(root, output, tool, weights, rests=None, natural=()):
                 tool,
                 rest=references.pop(uid, None),
                 natural=uid in natural,
+                speech=spec,
+                reference=reference,
                 wav=wav,
                 points=scene.get("sync_points", []),
             )
@@ -263,6 +348,7 @@ if __name__ == "__main__":
         default=[],
         help="Line to use softer learned detail and native lip contrast",
     )
+    parser.add_argument("--articulation", type=Path, help="Reviewed speech detail plan")
     args = parser.parse_args()
     run(
         args.root,
@@ -271,4 +357,5 @@ if __name__ == "__main__":
         args.model,
         json.loads(args.rests.read_bytes()) if args.rests else None,
         args.natural,
+        json.loads(args.articulation.read_bytes()) if args.articulation else None,
     )

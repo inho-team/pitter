@@ -108,3 +108,26 @@ The frame is a zero-based index in that same native 16 fps clip. Choose it separ
 Check the entry and exit at normal speed and frame by frame. A closed reference can still produce a jump in expression. Reject distracting transitions. Compare voiced aperture and consonant releases as well as both median and peak opening in the pauses. When interpreting detail.py, separate intentional changes to the mouth from the effects of enhancement by comparing against a run without the rest option.
 
 For a shot where the eye detail appears harsh while the lip edges look soft, try `--natural n05` on restore.py. Repeat the flag for other selected lines. This reduces learned detail to 73% of its previous strength on those lines and adds a luminance correction from the original upscaled lip area, bounded to nine levels per channel. Check both teeth and eyelids at full size. The selected setting is recorded in restoration.json.
+
+## Inspect and refine short spoken transitions
+
+Recompile landmarks.swift to get both lip contours. Add `--articulation "$take/speech.json"` to the restore.py invocation. Keep the approved picture timing, rest references and other settings unchanged for comparison. Use this only for reviewed single-actor synthetic shots with one speaker ID per character. Example plan structure:
+
+```json
+{
+  "n03": { "video": "<n03 MP4 SHA-256>", "audio": "<n03 WAV SHA-256>" },
+  "n05": {
+    "video": "<n05 MP4 SHA-256>",
+    "audio": "<n05 WAV SHA-256>",
+    "reference": "n03",
+    "frame": 12,
+    "coverage": { "28": 0.83, "29": 0.83 }
+  }
+}
+```
+
+A line with just two hashes receives contour-limited edge enhancement. Energy in the corresponding WAV interval controls the gain, with zero gain at or below −42 dBFS. Frames selected for rest cleanup are excluded. This operates at the source frame rate and does not interpolate across phonemes.
+
+The optional reference is a reviewed open-mouth frame from the same character. Verify that teeth are visible and that the head angles match. Both the reference index and the coverage keys are zero-based 16 fps source frames. Coverage sets a maximum blend fraction of 0.9. Use only on frames already showing teeth. The two inner lip contours constrain the transferred area. The tool scales texture by eye spacing, adjusts local color and softens fine seams. It cannot infer true dental anatomy. A matching speaker ID alone cannot establish visual continuity.
+
+Check restoration.json for the plan and per-frame audio gain. Compare both sides of the consonant closure, the release and adjacent frames at full size. Inspect for a sudden change in tooth spacing or color, dark vertical lines and edge halos. Compare the original mix, captions and clip timing, and run stability.py over the same interval in both exports.
