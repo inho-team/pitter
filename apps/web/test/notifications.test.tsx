@@ -18,6 +18,7 @@ test('the bell opens notifications even with zero pending items', () => {
           panel={count ? 'notifications' : undefined}
           needsYou={count}
           onPanel={open}
+          onWork={vi.fn()}
           onMove={vi.fn()}
           onSettings={vi.fn()}
         />,

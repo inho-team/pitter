@@ -14,6 +14,12 @@ export function tabTarget(state: PitterState, id: string): WorktreeRef | undefin
   return undefined
 }
 
+// A room can span several repositories. Never pick a participant's workspace implicitly.
+export function panelTarget(state: PitterState, overview: boolean, view: 'room' | 'threads') {
+  if (overview) return view === 'threads' ? state.selectedWorktree : undefined
+  return state.activeTabId ? tabTarget(state, state.activeTabId) : state.selectedWorktree
+}
+
 export function visibleTools(width: number, tools: Tool[], active: Tool) {
   // Leaves out the collapse button and margins. The current tool stays even when More is opened.
   const room = width - 56
@@ -21,4 +27,15 @@ export function visibleTools(width: number, tools: Tool[], active: Tool) {
   const n = Math.max(1, Math.floor((room - 32) / 36))
   const first = tools.slice(0, n)
   return first.includes(active) ? first : [...first.slice(0, -1), active]
+}
+
+export function panelWorkspace(trees: PitterState['trees'], at?: WorktreeRef) {
+  const repo = at && trees[at.hostId]?.find((r) => r.worktrees.some((w) => w.id === at.worktreeId))
+  const target = repo?.worktrees.find((w) => w.id === at?.worktreeId)
+  return {
+    panelRef: target ? at : undefined,
+    rootPath: target?.rootPath,
+    targetName: repo && target ? repo.name + ' / ' + target.displayName : '',
+    supportsGit: !!repo && !repo.folderOnly && repo.kind !== 'krill',
+  }
 }

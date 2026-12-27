@@ -15,6 +15,7 @@ test('work floor shows live cards and opens the chat that needs an answer', asyn
   await pane.getByRole('button', { name: 'Needs you 1' }).click()
   await expect(pane.locator('.work-card')).toHaveCount(1)
   const card = pane.locator('.work-card')
+  await expect(card.getByText('master', { exact: true })).toBeVisible()
   await card.getByRole('button', { name: /: Answer$/ }).click()
   await expect(pane).toHaveCount(0)
   await expect(page.locator('[data-agent-pane]:visible')).toHaveCount(1)
@@ -77,4 +78,16 @@ test('long titles leave room for elapsed time across work grid widths', async ({
     })
     expect(fits).toBe(true)
   }
+})
+
+test('answer opens the originating thread even when two devices share a session ID', async ({ page }) => {
+  await page.goto('/?mock=1&lang=en&workThread=1')
+  await openView(page, 'Work floor')
+  const card = page.locator('.work-card[data-state=attention]')
+  await expect(card.getByRole('button', { name: '#release · master' })).toBeVisible()
+  await card.getByRole('button', { name: /: Answer$/ }).click()
+  await expect(page.locator('.room-compose')).toBeVisible()
+  await expect(page.getByText('upload request', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('other request', { exact: true })).toHaveCount(0)
+  await expect(page.locator('.room-thread')).toHaveCount(0)
 })

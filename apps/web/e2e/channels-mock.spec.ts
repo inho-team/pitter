@@ -18,7 +18,9 @@ test('채널로 시작하고, 대화방에서 패널을 접고 펴고 새 탭을
 test('대화방에 다녀와도 채팅의 초안을 유지한다', async ({ page }) => {
   await page.goto('/?mock=1&lang=ko')
   await page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).click()
-  await page.locator('.ch-feed button').first().click()
+  const feed = page.locator('.ch-feed button')
+  await expect(feed.filter({ hasText: 'master' })).toBeVisible()
+  await feed.filter({ hasText: 'docs/release' }).click()
   await expect(page.locator('[data-item="answer"]').first()).toBeVisible()
   const input = page.locator('[data-composer] textarea').first()
   await input.fill('테스트 초안')
@@ -29,7 +31,7 @@ test('대화방에 다녀와도 채팅의 초안을 유지한다', async ({ page
   await expect(input).toHaveValue('테스트 초안')
   await page.locator('.ch-row').filter({ hasText: '하린' }).click()
   // 이미 고른 탭이어도 다시 열면 대화방이 걷힌다.
-  await page.locator('[data-session]').first().click()
+  await page.locator('[data-session="a1"]').click()
   await expect(input).toBeVisible()
   await expect(input).toHaveValue('테스트 초안')
 })
@@ -297,4 +299,43 @@ test('워크스페이스 제목과 검색, 도구가 한 줄에 있고 좁은 �
   await page.setViewportSize({ width: 640, height: 850 })
   await expect(top).toHaveCount(0)
   await expect(page.getByRole('navigation').getByRole('button', { name: '봇', exact: true })).toBeVisible()
+})
+
+test('워크트리에서 DM으로 이동하면 티켓만 보이고 돌아오면 Git이 복원된다', async ({ page }) => {
+  await page.goto('/?mock=1&lang=ko')
+  await page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).click()
+  await page.locator('.ch-feed button').first().click()
+  await page.locator('.ch-top button[title="Git"]').click()
+  const tools = page.locator('.tool-strip')
+  await expect(tools.getByRole('tab', { name: /Git/ })).toBeVisible()
+  await page.locator('.ch-row').filter({ hasText: '하린' }).click()
+  await expect(page.locator('.room-compose')).toBeVisible()
+  await expect(tools.getByRole('tab', { name: /파일|Git|체크|지난 세션/ })).toHaveCount(0)
+  await expect(tools.getByRole('tab', { name: /티켓/ }).first()).toBeVisible()
+  await page.getByRole('tab').nth(1).click()
+  await expect(tools.getByRole('tab', { name: /Git/ })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('삭제된 워크트리의 Git 오류는 패널에서만 안내한다', async ({ page }) => {
+  await page.goto('/?mock=1&lang=ko&goneGit=1')
+  await page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).click()
+  await page.locator('.ch-top button[title="Git"]').click()
+  await expect(page.locator('.tool-body')).toContainText('이 워크트리를 찾을 수 없어요.')
+  await expect(page.locator('.notice')).toHaveCount(0)
+  await expect(page.getByText(/selector_not_found/)).toHaveCount(0)
+})
+
+test('DM에서 위치를 명시적으로 바꾸고 연결을 해제한다', async ({ page }) => {
+  await page.goto('/?mock=1&lang=ko')
+  await page.locator('.ch-row').filter({ hasText: '하린' }).click()
+  const change = page.getByRole('button', { name: /^위치 변경/ })
+  await change.click()
+  await page
+    .getByRole('menuitem', { name: /docs\/release/ })
+    .first()
+    .click()
+  await expect(change).toContainText('docs/release')
+  await change.click()
+  await page.getByRole('menuitem', { name: '워크트리 없음' }).click()
+  await expect(change).toHaveText('위치 변경')
 })

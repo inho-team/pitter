@@ -52,9 +52,30 @@ async function setup() {
       <App store={store} version="0" renderTab={() => null} />
     </I18nProvider>,
   )
-  fireEvent.click(await screen.findByTitle('Channel settings'))
+  const settings = await screen.findByTitle('Channel settings')
+  const bar = document.querySelector('.room-meta')
+  expect(bar).toBeTruthy()
+  expect(bar?.textContent).not.toContain('Worktree · 0')
+  fireEvent.click(settings)
   return { fake, store, save, ref, id: data.rooms[0]!.id }
 }
+
+test('selected bots stay above the team list during search and team selection', async () => {
+  await setup()
+  const panel = within(document.querySelector<HTMLElement>('[data-region="right"]')!)
+  const expectPinned = (names: string[]) => {
+    const selected = panel.getByText(`Selected bots (${names.length})`).closest('details')!
+    const team = panel.getByRole('checkbox', { name: 'Docs' })
+    expect(selected.compareDocumentPosition(team) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const name of names) expect(within(selected).getByRole('checkbox', { name, checked: true })).toBeTruthy()
+  }
+
+  expectPinned(['Ann'])
+  fireEvent.change(panel.getByRole('searchbox'), { target: { value: 'developer' } })
+  expectPinned(['Ann'])
+  fireEvent.click(panel.getByRole('checkbox', { name: 'Docs' }))
+  expectPinned(['Ann', 'Kim'])
+})
 
 test('channel settings keep selection during search and save team locations from the right panel', async () => {
   const { save, ref, id } = await setup()
@@ -85,7 +106,7 @@ test('channel settings keep selection during search and save team locations from
   )
   await waitFor(() => expect(panel.queryByRole('searchbox')).toBeNull())
   fireEvent.click(screen.getByRole('button', { name: 'Worktree · 1' }))
-  expect(panel.getByText('Workspaces and devices').closest('details')?.open).toBe(true)
+  expect(panel.getByText('Worktrees and devices').closest('details')?.open).toBe(true)
   fireEvent.click(panel.getByRole('button', { name: 'Cancel' }))
   fireEvent.click(screen.getByRole('button', { name: 'Workers · 0' }))
   expect(screen.getByRole('tab', { name: 'Workers', selected: true })).toBeTruthy()

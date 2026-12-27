@@ -145,6 +145,7 @@ export function mockWorkflows(members: Member[]): WorkflowsSnapshot {
       }),
       run({
         id: 'run-11',
+        sessions: [{ hostId: 'mac', worktreeId: 'k-1', sessionId: 'a1', memberId: 'm1', nodeId: 'a1' }],
         workflowId: 'wf-release',
         number: 11,
         steps: Object.fromEntries(release.nodes.map((n) => [n.id, 'done'])),

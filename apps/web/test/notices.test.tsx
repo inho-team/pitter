@@ -1,3 +1,4 @@
+import { noticeOf } from '../src/api/store/helpers.js'
 // @vitest-environment jsdom
 import { DaemonFailure, type ApiError } from '@pitter/protocol'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -56,4 +57,18 @@ test('every daemon failure has Korean and English text', () => {
   const later = { code: 'internal', message: 'original', daemonFailure: 'added_later' } as unknown as ApiError
   expect(refusedText(later, translator('ko'))).toBe('Pitter 데몬이 요청을 처리하지 못했어요.')
   expect(refusedText({ code: 'internal', message: 'original' }, translator('ko'))).toBe('original')
+})
+
+test('only invalid replies use the unexpected response title', () => {
+  const failure = noticeOf({ code: 'orca_error', orcaMethod: 'git.status', message: 'git.status: selector_not_found' })
+  const invalid = noticeOf({ code: 'orca_unexpected_response', orcaMethod: 'git.status', message: 'invalid' })
+  render(
+    <I18nProvider lang="ko">
+      <Notices notices={[failure, invalid]} onDismiss={() => {}} />
+    </I18nProvider>,
+  )
+  const [first, second] = screen.getAllByRole('alert')
+  expect(first!.textContent).toContain('요청을 처리하지 못했어요')
+  expect(first!.innerHTML).not.toMatch(/selector_not_found|예상하지 못한 응답/)
+  expect(second!.textContent).toContain('예상하지 못한 응답')
 })

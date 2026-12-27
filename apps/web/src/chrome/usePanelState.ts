@@ -15,14 +15,15 @@ function read(): Partial<Record<Side, boolean>> {
   }
 }
 
-export function usePanelState(owner: object, selected: WorktreeRef | undefined) {
+export function usePanelState(owner: object, selected: WorktreeRef | undefined, ticketsOnly = !selected) {
   const { settings } = usePitterSettings()
   const [saved, setCollapsed] = useState(read)
   const collapsed = { left: saved.left ?? false, right: saved.right ?? !settings.rightSidebarOpenByDefault }
   const [global, setGlobal] = useState<'tickets' | 'history'>()
   const [preferred, remember] = useKept<Tool>(owner, selected, 'tool', selected ? 'files' : 'tickets')
-  const rightTab = global ?? preferred
+  const rightTab = ticketsOnly ? 'tickets' : (global ?? preferred)
   function pick(tool: Tool) {
+    if (ticketsOnly) return
     if (tool === 'tickets' || tool === 'history') return setGlobal(tool)
     setGlobal(undefined)
     remember(tool)

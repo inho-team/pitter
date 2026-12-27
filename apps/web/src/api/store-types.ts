@@ -183,6 +183,7 @@ export type NoticeTone = 'info' | 'warn' | 'error'
 export type Notice = {
   id: string
   message: string
+  orcaFailed?: boolean
   orcaMethod?: string
   daemonFailure?: DaemonFailure
   tone?: NoticeTone

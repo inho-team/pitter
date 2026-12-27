@@ -45,7 +45,11 @@ export function Notices({
     <div data-rect="notices" className="notices" style={{ bottom }}>
       {notices.slice(-3).map((n) => {
         const tone = n.tone ?? 'error'
-        const text = n.daemonFailure ? t(`daemon.fail.${n.daemonFailure}`) : noticeText(n.message, t)
+        const text = n.orcaFailed
+          ? t('error.orcaFailed')
+          : n.daemonFailure
+            ? t(`daemon.fail.${n.daemonFailure}`)
+            : noticeText(n.message, t)
         const Icon = tone === 'info' || tone === 'success' ? BellIcon : AlertIcon
         return (
           <div key={n.id} role={tone === 'error' ? 'alert' : 'status'} className="notice" data-tone={tone}>
@@ -54,7 +58,7 @@ export function Notices({
             </span>
             <div className="notice-body">
               {n.orcaMethod && <strong>{t('error.orca', { method: n.orcaMethod })}</strong>}
-              <span title={text === n.message ? undefined : n.message}>{text}</span>
+              <span title={n.orcaFailed || text === n.message ? undefined : n.message}>{text}</span>
               {actions}
             </div>
             <button aria-label={t('error.dismiss')} onClick={() => onDismiss(n.id)}>

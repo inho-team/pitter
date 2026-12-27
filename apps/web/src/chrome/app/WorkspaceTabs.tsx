@@ -15,6 +15,8 @@ import { tabRowMenu } from '../tab-row-menu.js'
 import { ViewPane } from '../../views/ViewPane.js'
 import { TabRow } from '../TabRow.js'
 import { NewTabMenu } from '../../terminal/NewTabMenu.js'
+import { WorkSourceContext } from '../../work/work-source-context.js'
+import { workSource } from './work-source.js'
 import { type AppModel } from './model.js'
 
 export function WorkspaceTabs({ model }: { model: AppModel }) {
@@ -176,14 +178,7 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
         renderPanel={renderPanel(model)}
       >
         {feed && !talking && (
-          <ThreadFeed
-            chats={chats}
-            members={members}
-            spaces={spaces}
-            selected={selected}
-            onSelect={chooseChannel}
-            create={showMenu}
-          />
+          <ThreadFeed chats={chats} members={members} spaces={spaces} onSelect={chooseChannel} create={showMenu} />
         )}
       </TabArea>
     </>
@@ -228,15 +223,17 @@ function renderPanel(model: AppModel) {
         }
       >
         {tab.kind === 'view' ? (
-          <ViewPane
-            store={store}
-            tab={tab}
-            active={visible}
-            owners={roomOwners}
-            onTicket={setTicketAt}
-            onChat={openWorkChat}
-            onAutomations={who?.kind !== 'device' ? () => openSettings('automations') : undefined}
-          />
+          <WorkSourceContext.Provider value={(at) => workSource(model, at)}>
+            <ViewPane
+              store={store}
+              tab={tab}
+              active={visible}
+              owners={roomOwners}
+              onTicket={setTicketAt}
+              onChat={openWorkChat}
+              onAutomations={who?.kind !== 'device' ? () => openSettings('automations') : undefined}
+            />
+          </WorkSourceContext.Provider>
         ) : tab.kind === 'room' ? (
           <div className="room-tab">
             <RoomView

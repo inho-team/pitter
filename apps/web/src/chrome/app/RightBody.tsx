@@ -12,7 +12,7 @@ export function RightBody({ model }: { model: AppModel }) {
   const {
     store,
     t,
-    selected,
+    panelRef: selected,
     agents,
     rightTab,
     offline,

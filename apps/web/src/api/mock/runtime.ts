@@ -5,7 +5,7 @@ import { ApiFailure } from '../client.js'
 import { createUnlockGate, sendAdmin } from '../../admin/unlock.js'
 import { createMockGit } from '../mock-git.js'
 import { mockScenes } from '../mock-scenes.js'
-import { createMockWork } from '../mock-work.js'
+import { createMockWork, seedWorkThread } from '../mock-work.js'
 import { demoSettings } from '../demo-settings.js'
 import { createMockConnections } from '../mock-connections.js'
 import { type PitterSettings, type ReviewNote, type WorkflowRun, type WorkflowsSnapshot } from '@pitter/protocol'
@@ -49,6 +49,7 @@ export function createRuntime(
     emit({ v: 1, type: 'notes.changed', notes })
     return { notes }
   }
+  seedWorkThread(channels)
   let flows = mockWorkflows(teams.members)
   const flowSnap = (next: WorkflowsSnapshot = flows) => {
     flows = next
@@ -93,6 +94,11 @@ export function createRuntime(
     typeof location !== 'undefined' && new URLSearchParams(location.search).has('legacyDiff'),
     !!ctx.chat?.cwd,
   )
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('goneGit')) {
+    files.git.status = async () => {
+      throw new ApiFailure({ code: 'orca_error', orcaMethod: 'git.status', message: 'git.status: selector_not_found' })
+    }
+  }
   if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('externalFile')) {
     window.addEventListener(
       'pitter-mock-create-file',
