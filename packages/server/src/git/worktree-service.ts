@@ -1,4 +1,4 @@
-import { reserveRemoval, teamWorktrees } from '../storage/team-worktrees.js'
+import { isolatedKey, reserveRemoval, teamWorktrees } from '../storage/team-worktrees.js'
 import {
   needsForce,
   type BaseRefs,
@@ -140,7 +140,14 @@ export class WorktreeService {
     if (this.store && !release)
       throw new WorktreeRefused('bad_request', 'A team run or another removal is using this worktree.')
     try {
-      return await this.removeReserved(hostId, a, sweep)
+      const key = isolatedKey(hostId, a.worktree)
+      const isolated = this.store?.getSetting<boolean>(key, false)
+      // Tidy and sweep both request verified merged removal. Manual deletion does not.
+      if (isolated && (!a.merged || a.force || !a.deleteBranch))
+        throw new WorktreeRefused('bad_request', 'Use sweep or tidy for isolated team worktrees.')
+      const result = await this.removeReserved(hostId, a, sweep ?? (isolated ? {} : undefined))
+      if (isolated && result.state === 'removed') this.store?.setSetting(key, false)
+      return result
     } finally {
       release?.()
     }

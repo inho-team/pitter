@@ -1,10 +1,10 @@
-import { activeKey, teamRunKey as key, removalPending } from '../storage/team-worktrees.js'
+import { activeKey, isolatedKey, teamRunKey as key, removalPending } from '../storage/team-worktrees.js'
 import { randomUUID } from 'node:crypto'
 import { AgentTeamLimits, type AgentTeamRun, type TeamAction, type TeamMember } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 import { LookupError } from '../shared/errors.js'
 
-type Participant = Pick<TeamMember, 'id' | 'session' | 'worktree'>
+type Participant = Pick<TeamMember, 'id' | 'session' | 'worktree'> & { isolated?: boolean }
 type Action = Exclude<TeamAction, { op: 'start' | 'stop' | 'answer' | 'current' }>
 const reject = (message: string): never => {
   throw new LookupError(400, message)
@@ -62,7 +62,7 @@ export class TeamRuns {
       host,
       lead,
       limits,
-      members: people.map((m) => ({ ...m, turns: 0, accepted: false })),
+      members: people.map(({ id, session, worktree }) => ({ id, session, worktree, turns: 0, accepted: false })),
       createdAt: this.now(),
       messages: [],
       tasks: [],
@@ -75,6 +75,7 @@ export class TeamRuns {
         active.length < 32 && !sessions.some((s) => this.current(host, s)),
         'An agent already belongs to a run or the run limit was reached.',
       )
+      for (const member of people) if (member.isolated) this.db.setSetting(isolatedKey(host, member.worktree), true)
       this.db.setSetting(key(run.id), run)
       this.db.setSetting(activeKey, [...active, run.id])
     })
