@@ -86,3 +86,8 @@ test('malformed queries fail without exposing paths or silently producing empty 
   for (const limit of ['0', '2.5', '21'])
     await expect(queryReferences('search', new URLSearchParams({ q: 'a', limit }))).rejects.toThrow()
 })
+
+test('the directing workflow can look up the offline storyboard entry', async () => {
+  const video = referenceSets.find((entry) => entry.set === 'video')!
+  expect((await referenceData(video)).filter((row) => row.id === 'storyboard')).toHaveLength(1)
+})

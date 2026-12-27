@@ -12,6 +12,7 @@ const WorkBoardPane = lazyPanel(() => import('../chrome/WorkBoardPane.js').then(
 const WorkPane = lazyPanel(() => import('../work/WorkPane.js').then((m) => m.WorkPane))
 
 type Props = {
+  mobile?: boolean
   store: PitterStore
   tab: ViewTab
   active: boolean
@@ -24,7 +25,7 @@ type Props = {
 }
 
 /** 탭으로 여는 작업 화면. 다른 탭을 보는 동안에도 쓰던 글과 고른 것을 남긴다. */
-export function ViewPane({ store, tab, active, owners, onTicket, onChat, onAutomations }: Props) {
+export function ViewPane({ mobile = false, store, tab, active, owners, onTicket, onChat, onAutomations }: Props) {
   const { t } = useI18n()
   switch (tab.view) {
     case 'workBoard':
@@ -48,7 +49,7 @@ export function ViewPane({ store, tab, active, owners, onTicket, onChat, onAutom
     case 'mail':
       return <MailPane store={store} active={active} />
     case 'videos':
-      return <Videos store={store} active={active} pick={tab.pick} />
+      return <Videos mobile={mobile} store={store} active={active} pick={tab.pick} />
     case 'knowledge':
       return <KnowledgePane client={store.client} />
   }
