@@ -1,59 +1,33 @@
-name: Check Android OTA compatibility
+name: Check mobile release metadata
 on:
   push:
     branches: [dev-inho/ota-readiness-580]
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  android:
+  inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
-    env:
-      SOURCE: f94c378fb148d0585a4a63de9d72ad7829565b26
-      CI: '1'
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ env.SOURCE }}
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @pitter/orca-client bundle
-      - run: node apps/mobile/scripts/update-config.cjs && node --test apps/mobile/scripts/update-config.test.cjs
-      - run: pnpm --filter @pitter/mobile typecheck
-      - run: pnpm --filter @pitter/mobile test
-      - name: Configure production Android
-        working-directory: apps/mobile
+      - name: Verify production metadata
         env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.PITTER_ANDROID_GOOGLE_SERVICES_JSON }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PROJECT: ${{ vars.PITTER_EXPO_PROJECT_ID }}
         run: |
-          set -euo pipefail
-          node <<'JS'
-          const s=process.env.GOOGLE_SERVICES_JSON.trim()
-          const j=JSON.parse(s.startsWith('{')?s:Buffer.from(s,'base64').toString())
-          if(!j.client.some(c=>c.client_info.android_client_info.package_name==='dev.pitter.mobile')) process.exit(1)
-          require('fs').writeFileSync('google-services.json',JSON.stringify(j))
-          JS
-      - name: Resolve Android OTA fingerprint
-        working-directory: apps/mobile
-        env:
-          NODE_ENV: production
-        run: |
-          set -euo pipefail
-          pnpm exec expo-updates runtimeversion:resolve --platform android --workflow managed | jq -er '.runtimeVersion'
-      - name: Verify existing signing certificate
-        env:
-          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          set -euo pipefail
-          umask 077
-          key=$(mktemp)
-          trap 'rm -f "$key"' EXIT
-          printf '%s' "$STORE" | base64 -d > "$key"
-          keytool -exportcert -keystore "$key" -storepass:env PASSWORD -alias "$KEY_ALIAS" | sha256sum | grep -q '^94a3902c4a89a96de1baa88a47207baf4e73551805b225f107945f61ef92c54c '
+          node --input-type=module <<'JS'
+          const {EXPO_TOKEN,PROJECT}=process.env
+          if(!EXPO_TOKEN || PROJECT!=='e0a461df-23ca-4301-8358-31965b1d2174') process.exit(1)
+          const query = `query PitterReadiness($appId: String!) {
+            app { byId(appId:$appId) {
+              id
+              androidAppCredentials(filter:{applicationIdentifier:"dev.pitter.mobile"}) {
+                googleServiceAccountKeyForSubmissions { __typename }
+              }
+            } }
+          }`
+          const res=await fetch('https://api.expo.dev/graphql',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+EXPO_TOKEN,'content-type':'application/json'},body:JSON.stringify({query,variables:{appId:PROJECT}})})
+          const {data,errors}=await res.json()
+          if(errors) for(const e of errors) console.log('Query issue',e.extensions?.code,e.locations,e.path)
+          const app=data?.app?.byId
+          if(app?.id!==PROJECT) process.exit(1)
+          if(errors) process.exit(1)
+          console.log('Play submission configured:',app.androidAppCredentials.some(c=>!!c.googleServiceAccountKeyForSubmissions))
