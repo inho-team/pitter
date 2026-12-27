@@ -121,6 +121,10 @@ export function fakeCollaboration() {
     },
     tickets: {
       comment: async (id, body) => addComment(tickets, id, body),
+      start: async (id) => {
+        ticketCalls.push('startTicket:' + id)
+        return tsnap()
+      },
       list: async () => tsnap(),
       create: async (input) => {
         ticketCalls.push(`createTicket:${JSON.stringify(input)}`)

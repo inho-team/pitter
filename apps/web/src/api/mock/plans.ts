@@ -112,6 +112,10 @@ export function plansApi(
         )
         return ctx.ticketSnap()
       },
+      start: async (id) => {
+        ctx.tickets = ctx.tickets.map((t) => (t.id === id ? { ...t, status: 'progress', updatedAt: Date.now() } : t))
+        return ctx.ticketSnap()
+      },
       list: async () => ({ tickets: ctx.tickets }),
       create: async (input) => {
         const at = Date.now()

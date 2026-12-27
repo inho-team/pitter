@@ -22,6 +22,7 @@ type Members = { member(id: string): unknown }
  */
 export class TicketsService extends EventEmitter {
   private tickets: Ticket[]
+  start?: (id: string) => void
   private next: number
 
   constructor(

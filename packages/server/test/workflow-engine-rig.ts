@@ -68,6 +68,7 @@ const e = (from: string, to: string, label?: string): WorkflowEdge => ({
 
 function rig(
   opts: {
+    leases?: Pick<ConstructorParameters<typeof WorkflowEngine>[0], 'store' | 'detached'>
     teams?: Team[]
     members?: Member[]
     work?: ConstructorParameters<typeof WorkflowEngine>[0]['work']
@@ -112,6 +113,7 @@ function rig(
     await flush()
   }
   const engine = new WorkflowEngine({
+    ...opts.leases,
     approvals,
     workflows,
     tickets: {

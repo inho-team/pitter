@@ -1,3 +1,4 @@
+import { SessionLeases } from './session-leases.js'
 import { ticketPickup } from './ticket-pickup.js'
 import { workflowAgentPort } from './workflow-agent-port.js'
 import type { ChannelService } from '../channels/channels.js'
@@ -30,7 +31,10 @@ export function createServerWorkflows(
   const { mail, asks } = services
   const approvals = approvalService({ deps, hosts }, (id, quick, session) => alerter.onApproval(id, quick, session))
   const port = workflowAgentPort(deps, hosts, agents, teams, watcher)
+  const leases = new SessionLeases(store, watcher, tickets.snapshot().tickets, workflows.snapshot().runs)
   const runner: WorkflowEngine = new WorkflowEngine({
+    detached: (lease, session) => leases.track(lease, session),
+    store,
     approvals,
     evidence: dagEvidence(deps.git, (id) => hosts.connection(id)),
     work: (...args) => tools().channels.processWork(...args),
@@ -115,10 +119,22 @@ export function createServerWorkflows(
   // When a device attaches or a workflow is turned on, read once without waiting for the next round.
   hosts.on('hosts', () => readUsage(true))
   workflows.on('workflows', () => readUsage(true))
+  services.saved.detached = (lease, session) => leases.track(lease, session)
+  const running = (id: string) =>
+    workflows.snapshot().runs.some((r) => r.ticketId === id && ['running', 'waiting'].includes(r.status))
   runner.recover()
   tickets.on(
     'ticketEvent',
-    ticketPickup({ runner, tickets, teams, port, allowed: (h, e) => usage.preflight(h, e) === 'ok', log }),
+    ticketPickup({
+      leases,
+      running,
+      runner,
+      tickets,
+      teams,
+      port,
+      allowed: (h, e) => usage.preflight(h, e) === 'ok',
+      log,
+    }),
   )
   watcher.on('agents', () => runner.onAgents())
   const stopTicker = scheduleTicker(store, runner, alerter, { calendar: opts.calendar, mail, asks, watcher, tickets })
@@ -130,7 +146,10 @@ export function createServerWorkflows(
     alerter,
     prWatch,
     usagePoll,
-    stopTicker,
+    stopTicker: () => {
+      leases.close()
+      stopTicker()
+    },
     stopLocalWork,
     stopUsageWorker,
     receipts,

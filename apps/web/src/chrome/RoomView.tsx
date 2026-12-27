@@ -104,26 +104,32 @@ function roomDetails(model: RoomViewModel) {
         </span>
       ))}
       {dm && spaces.length ? (
-        <select
-          aria-label={t('room.space')}
-          disabled={!!thread}
-          value={at ? workspaceKey(at) : ''}
-          onChange={(e) => {
-            const s = spaces.find((x) => workspaceKey(x) === e.target.value)
-            setChatOnly(!s)
-            if (s) p.choose(s)
-          }}
-        >
-          <option value="">{t('room.unassigned')}</option>
-          {at && !spaces.some((s) => workspaceKey(s) === workspaceKey(at)) && (
-            <option value={at ? workspaceKey(at) : ''}>{at.worktreeId}</option>
-          )}
-          {spaces.map((x) => (
-            <option key={workspaceKey(x)} value={workspaceKey(x)}>
-              {x.label}
-            </option>
-          ))}
-        </select>
+        <details>
+          <summary>
+            {t('wf.location')} /{' '}
+            {at
+              ? (spaces.find((s) => workspaceKey(s) === workspaceKey(at))?.label ?? at.worktreeId)
+              : t('wf.automatic')}
+          </summary>
+          <select
+            aria-label={t('room.space')}
+            disabled={!!thread}
+            value={at ? workspaceKey(at) : ''}
+            onChange={(e) => {
+              setChatOnly(e.target.value)
+            }}
+          >
+            <option value="">{t('wf.automatic')}</option>
+            {at && !spaces.some((s) => workspaceKey(s) === workspaceKey(at)) && (
+              <option value={at ? workspaceKey(at) : ''}>{at.worktreeId}</option>
+            )}
+            {spaces.map((x) => (
+              <option key={workspaceKey(x)} value={workspaceKey(x)}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        </details>
       ) : (
         room && (
           <button onClick={() => r.edit({ room: room.id })}>

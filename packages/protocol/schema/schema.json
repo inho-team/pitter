@@ -1730,7 +1730,8 @@
             },
             "required": ["hostId", "worktreeId"],
             "additionalProperties": false
-          }
+          },
+          "fresh": { "type": "boolean" }
         },
         "required": ["kind", "runId", "workflowId"],
         "additionalProperties": false

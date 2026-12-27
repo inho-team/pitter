@@ -1,4 +1,4 @@
-import { isolatedKey, reserveRemoval, teamWorktrees } from '../storage/team-worktrees.js'
+import { isolatedKey, leased, reserveRemoval, teamWorktrees } from '../storage/team-worktrees.js'
 import {
   needsForce,
   type BaseRefs,
@@ -45,6 +45,7 @@ export class WorktreeService {
     private readonly notes: Pick<NotesService, 'dropWorktree'>,
     private readonly recordBranch: (b: RemovedBranch) => Promise<void> = async () => undefined,
     private readonly store?: Pick<import('../storage/store.js').Store, 'getSetting' | 'setSetting'>,
+    private readonly runs: () => import('@pitter/protocol').WorkflowRun[] = () => [],
   ) {
     this.resources = new TidyResources(hosts, deps, recordBranch, Date.now, undefined, store)
   }
@@ -111,7 +112,11 @@ export class WorktreeService {
     ])
     const known = new Set(tree.flatMap((r) => r.worktrees.filter((w) => !w.isMain).map((w) => w.id)))
     const held = teamWorktrees(this.store, hostId)
-    const candidates = found.filter((w) => known.has(w.worktreeId) && !held.has(w.worktreeId))
+    for (const run of this.runs())
+      if (run.space?.hostId === hostId && ['running', 'waiting'].includes(run.status)) held.add(run.space.worktreeId)
+    const candidates = found.filter(
+      (w) => known.has(w.worktreeId) && !held.has(w.worktreeId) && !leased(this.store, hostId, w.worktreeId),
+    )
     if (this.hosts.summaries().some((h) => h.id === hostId && h.isLocal)) {
       for (const w of candidates) {
         const repo = tree.find((r) => r.worktrees.some((x) => x.id === w.worktreeId && !x.pinned))

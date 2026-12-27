@@ -1,3 +1,4 @@
+import { WorktreeLease } from '../src/storage/team-worktrees.js'
 import { tempStore } from './temp-store.js'
 import { TeamRuns } from '../src/tasks/team-runs.js'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
@@ -204,6 +205,11 @@ test('tidy rechecks isolated worktrees and releases the id for reuse only after 
   await expect(service.remove('h', request)).rejects.toThrow(/sweep or tidy/)
   expect(removed()).toEqual([])
   state.merged = true
+  const lease = new WorktreeLease(store, { hostId: 'h', worktreeId: 'w' })
+  await expect(service.remove('h', { ...request, merged: true })).rejects.toThrow(/team run/i)
+  expect(removed()).toEqual([])
+  lease.release()
+  await expect(service.remove('h', request)).rejects.toThrow(/sweep or tidy/)
   await expect(service.remove('h', { ...request, merged: true })).resolves.toMatchObject({ state: 'removed' })
   await expect(service.remove('h', { ...request, token: 'stale' })).rejects.toThrow(/changed/)
 })
