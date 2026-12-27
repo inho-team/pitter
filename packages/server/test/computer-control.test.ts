@@ -136,6 +136,7 @@ describe('ending', () => {
   test('after a stop no new action goes out, and using it again needs a new request', async () => {
     const { c, world, me, on, allowed, signal, mac } = await control()
     await allowed()
+    await c.read({ ...on('Numbers'), shot: false }, me)
     const waiting = c.act({ ...on('Numbers'), action: click, front: { reason: 'focus', timeoutMs: 30000 } }, me, signal)
     const gone = failure(waiting)
     await vi.waitFor(() => expect(c.snapshot().asks).toHaveLength(1))
