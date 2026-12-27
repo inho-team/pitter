@@ -40,7 +40,7 @@ export function mountChannels(app: Hono, service: ChannelService, unlocked?: (c:
         !unlocked(c)
       )
         return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
-      service.act(input)
+      await service.act(input)
       return c.json(service.snapshot())
     } catch (e) {
       if (e instanceof ChannelError) return c.json({ code: 'bad_request', message: e.message }, 400)

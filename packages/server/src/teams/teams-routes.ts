@@ -8,6 +8,7 @@ import {
   MemberPatch,
   TeamInput,
   TeamPatch,
+  TicketCommentInput,
   TicketFilter,
   TicketInput,
   TicketPatch,
@@ -85,6 +86,18 @@ export function mountTeamsRoutes(
     }),
   )
   app.post('/api/v1/tickets', (c) => run(c, async () => tickets.create(await body(c, TicketInput))))
+  app.post('/api/v1/tickets/:id/start', (c) => {
+    if (unlocked && !unlocked(c))
+      return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
+    return run(c, () => {
+      if (!tickets.start) throw new TeamBadInput('Ticket pickup unavailable.')
+      tickets.start(id(c))
+      return tickets.snapshot()
+    })
+  })
   app.patch('/api/v1/tickets/:id', (c) => run(c, async () => tickets.patch(id(c), await body(c, TicketPatch))))
+  app.post('/api/v1/tickets/:id/comments', (c) =>
+    run(c, async () => tickets.comment(id(c), (await body(c, TicketCommentInput)).body, 'Pitter')),
+  )
   app.delete('/api/v1/tickets/:id', (c) => run(c, () => tickets.delete(id(c))))
 }

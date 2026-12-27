@@ -1,3 +1,4 @@
+import { ticketProgress } from '../workflows/ticket-progress.js'
 import { createAgentViews } from './agent-views.js'
 import { createTeamRuntime } from './team-runtime.js'
 import { Peers } from '../remote/peers.js'
@@ -77,7 +78,15 @@ export function createServerServices(opts: PitterServerOptions) {
   const fileServices = { opener: ssh.opener, sessions: remoteFiles, transfers }
   const mail = opts.mail && new MailService({ ...opts.mail, store, box: opts.secrets, dataDir: opts.dataDir, log })
   const terminals = new Terminals({ store, deps, hosts, daemons, ssh, clientId: PITTER_CLIENT_ID })
-  const worktrees = new WorktreeService(hosts, deps, terminals, notes, branchRecorder(opts.dataDir), store)
+  const worktrees = new WorktreeService(
+    hosts,
+    deps,
+    terminals,
+    notes,
+    branchRecorder(opts.dataDir),
+    store,
+    () => workflows.snapshot().runs,
+  )
   const relay = new TerminalRelay({
     deps,
     connection: (id) => hosts.connection(id),
@@ -106,6 +115,19 @@ export function createServerServices(opts: PitterServerOptions) {
   hosts.on('hidden', (id: string) => watcher.rehide(id))
   const views = createAgentViews({ store, teams, deps, hosts, watcher, log, clientId: PITTER_CLIENT_ID })
   const { agents, suggestions, asks, saved, work, chatImage } = views
+  saved.onTicketState = (task) => {
+    const ticket = task.ticket && tickets.findKey(task.ticket)
+    if (!ticket) return
+    if (task.state === 'working') ticketProgress({ tickets, log }, ticket.id, task.id, 'start')
+    if (
+      task.state === 'done' &&
+      !saved.all().some((t) => t.ticket === task.ticket && !['done', 'retried', 'dropped', 'halted'].includes(t.state))
+    )
+      ticketProgress({ tickets, log }, ticket.id, task.id, 'done')
+    if (task.state === 'halted') ticketProgress({ tickets, log }, ticket.id, task.id, 'canceled')
+    if (['blocked', 'not_done', 'failed'].includes(task.state))
+      ticketProgress({ tickets, log }, ticket.id, task.id, 'failed')
+  }
   const usage = new EngineRouter(
     hosts,
     watcher,

@@ -41,9 +41,16 @@ export type VideoPort = {
 }
 
 export type EngineOptions = {
+  detached?: (lease: import('../../storage/team-worktrees.js').WorktreeLease, session: SessionBinding) => void
+  store?: Pick<import('../../storage/store.js').Store, 'getSetting'>
   approvals?: Pick<import('../../shared/approvals.js').Approvals, 'wait'>
   workflows: WorkflowsService
-  tickets: { find(id: string): Ticket | undefined; patch(id: string, p: TicketPatch, by?: string): unknown }
+  tickets: {
+    comment?(id: string, body: string, authorName: string): unknown
+    findKey?(key: string): Ticket | undefined
+    find(id: string): Ticket | undefined
+    patch(id: string, p: TicketPatch, by?: string, automatic?: boolean): unknown
+  }
   teams: { snapshot(): TeamsSnapshot }
   agents: AgentPort
   evidence?: (ref: { hostId: string; worktreeId: string }, answer: string) => Promise<string>
@@ -74,9 +81,11 @@ export type Active =
       saw: boolean
       deadline: number
       waiting: boolean
-      /** Not sent yet because the same member is doing another step. Called when its turn comes. */
+      sending?: boolean
+      lease?: import('../../storage/team-worktrees.js').WorktreeLease
       resource?: string
       abort?: AbortController
+      /** Not sent yet because the same member is doing another step. Called when its turn comes. */
       queued?: () => void
     }
   | { kind: 'wait'; timer: ReturnType<typeof setTimeout> }
@@ -85,6 +94,7 @@ export type Active =
   | { kind: 'video'; jobId: string; timer: ReturnType<typeof setTimeout>; stop: AbortController }
 
 export type Live = {
+  autoTransition?: boolean
   run: WorkflowRun
   /** A copy of the graph at the start. This run uses it to the end even if the graph is edited meanwhile. */
   wf: Workflow

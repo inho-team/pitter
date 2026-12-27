@@ -9,6 +9,7 @@ import type { SavedTask } from '../storage/records.js'
 import type { BotHomes } from './bot-home.js'
 
 export type Options = {
+  inventory?: import('./worktree-resolver.js').Inventory
   teams: () => Team[]
   runner: WorkflowEngine
   workflows: WorkflowsService

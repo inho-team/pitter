@@ -1,4 +1,4 @@
-import { TICKET_STATUSES, type TicketPatch } from '@pitter/protocol'
+import { TICKET_STATUSES, type Ticket, type TicketPatch } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { View } from 'react-native'
@@ -157,6 +157,7 @@ export default function TicketScreen() {
         <Text selectable color={ticket.body.trim() ? 'body' : 'muted'}>
           {ticket.body.trim() || t('ticket.noBody')}
         </Text>
+        <Comments ticket={ticket} />
         {alert}
       </View>
 
@@ -250,6 +251,25 @@ function TicketBody({
         editable={!busy}
         onChangeText={change}
       />
+    </>
+  )
+}
+
+function Comments({ ticket }: { ticket: Ticket }) {
+  return (
+    <>
+      {' '}
+      {!!ticket.comments?.length && (
+        <Text kind="row-title" accessibilityRole="header">
+          {t('ticket.comments')}
+        </Text>
+      )}
+      {ticket.comments?.map((c) => (
+        <Text key={c.id} selectable>
+          {c.authorName && c.authorName + ' · '}
+          {c.body}
+        </Text>
+      ))}
     </>
   )
 }

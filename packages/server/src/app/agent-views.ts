@@ -1,6 +1,6 @@
 import type { ReadImage } from '../agents/visual-routes.js'
 import { AgentRelay } from '../agents/agent-relay.js'
-import { TaskStore } from '../tasks/task-store.js'
+import { TicketTaskStore } from '../tasks/task-store.js'
 import { AskWatcher } from '../agents/asks.js'
 import { WorkFloor } from '../agents/work-floor.js'
 import type { AgentStatusWatcher } from '../agents/agent-status.js'
@@ -33,7 +33,7 @@ export function createAgentViews({ store, teams, deps, hosts, watcher, log, clie
   const suggestions = (enabled: boolean) => agents.setPromptSuggestions(enabled)
   suggestions(readSettings(store).nativeChatPromptSuggestions)
   const asks = new AskWatcher({ watcher, relay: agents, log })
-  const saved = new TaskStore(store)
+  const saved = new TicketTaskStore(store)
   const work = new WorkFloor({
     watcher,
     relay: agents,

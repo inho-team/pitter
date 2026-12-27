@@ -11,7 +11,7 @@ export interface StoreActions {
   closeTerminal: (pane: Pane) => void
   openAssistant: () => boolean
   startAgent: (ref: WorktreeRef, agent: string, quote?: string) => string
-  openMember: (memberId: string) => 'opened' | 'no-worktree'
+  openMember: (memberId: string, workspace?: { hostId: string; worktreeId: string }) => 'opened' | 'no-worktree'
   patchTicket: (id: string, p: TicketPatch) => Promise<void>
   ensureWorkflow: (scope: WorkflowScope, ownerId: string) => Promise<string | undefined>
   attachAgent: (hostId: string, sessionId: string, quote?: string) => void

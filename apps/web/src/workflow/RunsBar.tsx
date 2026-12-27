@@ -68,6 +68,7 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
           }}
         >
           <span style={{ fontFamily: 'var(--mono, monospace)', color: 'var(--text3)' }}>#{r.number}</span>
+          {r.space && <span title={r.space.hostId}>{r.space.worktreeId.split(/[\\/]/).at(-1)}</span>}
           <BadgePill badge={RUN_BADGE[r.status]} label={t(RUN_BADGE[r.status].key as MessageKey)} />
           <span>
             {t('wf.runMeta', {

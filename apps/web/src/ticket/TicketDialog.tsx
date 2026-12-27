@@ -1,5 +1,6 @@
 import { PromptStarter } from '../agent/PromptStarter.js'
 import type { PitterStore } from '../api/store.js'
+import { TicketComments } from '../ticket/TicketComments.js'
 import { TicketLinks } from '../ticket/TicketLinks.js'
 import { layers } from '../theme/layers.js'
 import {
@@ -153,6 +154,7 @@ export function TicketDialog({
     >
       <div className="ui-form">
         <TicketLinks ticket={ticket} />
+        <PickupStatus ticket={ticket} />
         <TextInput
           autoFocus
           label={t('ticket.title')}
@@ -213,8 +215,15 @@ export function TicketDialog({
             onChange={(link) => setD({ ...d, link })}
           />
         </div>
+        <TicketComments store={store} ticket={ticket} />
         {ticket && <TicketSpaces ticket={ticket} spaces={spaces ?? []} onOpen={openSpace} />}
       </div>
     </DialogFrame>
   )
+}
+
+function PickupStatus({ ticket }: { ticket: Ticket | undefined }) {
+  const { t } = useI18n()
+  if (!ticket?.dispatch) return null
+  return <div role="status">{t(`ticket.dispatch.${ticket.dispatch}`)}</div>
 }
