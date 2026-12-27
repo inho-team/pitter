@@ -30,7 +30,7 @@ const message = (e: unknown) => videoText(e instanceof Error ? e.message : Strin
 
 function kindOf(t: Translate, j: VideoJob): string {
   if (j.kind === 'synthesize') return t('video.kind.synthesize')
-  if (j.kind === 'split') return t('video.kind.split')
+  if (j.kind === 'split') return t('video.kind.split') + (j.speaker ? ' · ' + j.speaker : '')
   return j.final ? t('video.kind.final') : t('video.kind.review')
 }
 

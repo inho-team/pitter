@@ -1,4 +1,6 @@
-import type { VideoCheck } from '@pitter/protocol'
+import { transcriptIssues } from './video-transcript.js'
+import { missingSentenceAudio } from './video-audio.js'
+import type { VideoCheck, VideoCheckRequest } from '@pitter/protocol'
 
 /** Read the last line of engine output text as a JSON object. */
 export function parseJson(text: string): Record<string, unknown> | undefined {
@@ -34,4 +36,29 @@ export function failure(v: Record<string, unknown> | undefined, err: string): st
     .map((i) => i.message)
     .join('\n')
   return said || err || 'The engine refused the request.'
+}
+
+export function checkResult(q: VideoCheckRequest, report: Record<string, unknown>): VideoCheck {
+  // An episode being written can have its structure checked without WAVs. Only the detailed check for rendering blocks on them.
+  const missing =
+    q.deep && (report.audio === 'none' || report.audio === 'partial')
+      ? missingSentenceAudio(q.episode, q.audio)
+      : undefined
+  const errors = issues(report.errors)
+  const warnings = issues(report.warnings)
+  if (q.deep && report.audio === 'ok') warnings.push(...transcriptIssues(q.episode, q.audio))
+  if (missing) {
+    const issue = errors.find((i) => i.code === 'missing_audio')
+    if (issue) issue.message = missing
+    else errors.push({ code: 'missing_audio', message: missing })
+  }
+  return {
+    ok: report.ok === true && !missing,
+    ...(typeof report.lines === 'number' ? { lines: report.lines } : {}),
+    ...(typeof report.scenes === 'number' ? { scenes: report.scenes } : {}),
+    ...(report.audio === 'ok' || report.audio === 'none' || report.audio === 'partial' ? { audio: report.audio } : {}),
+    ...(typeof report.total_secs === 'number' ? { totalSecs: report.total_secs } : {}),
+    errors,
+    warnings: missing ? warnings.filter((i) => i.code !== 'no_audio') : warnings,
+  }
 }

@@ -270,3 +270,9 @@ test('render forwards the explicitly approved review', async () => {
   expect(await run(['video', 'render', '/v/episode.json', '--final', '--approve-review', 'review-1'], r.io)).toBe(0)
   expect(r.calls[0]!.body).toMatchObject({ final: true, reviewId: 'review-1' })
 })
+
+test('split selects an episode speaker independently of the TTS voice', async () => {
+  const r = rig({ reply: { job: running } })
+  expect(await run(['video', 'split', '/p/episode.json', '--take', '/p/take.wav', '--speaker', 'sp01'], r.io)).toBe(0)
+  expect(r.calls[0]!.body).toMatchObject({ kind: 'split', speaker: 'sp01' })
+})

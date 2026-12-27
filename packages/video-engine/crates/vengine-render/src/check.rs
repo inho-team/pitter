@@ -215,7 +215,18 @@ fn check_episode(
     r.audio = Some("ok");
     r.checked.push("timeline");
     match Timeline::build(ep, &audio_dir) {
-        Ok(tl) => r.total_secs = Some(tl.total),
+        Ok(tl) => {
+            r.total_secs = Some(tl.total);
+            for (index, scene) in ep.scenes.iter().enumerate() {
+                if scene.kind != "footage" || scene.body.get("cuts").is_some() {
+                    continue;
+                }
+                let (start, end) = tl.scene_span(scene);
+                if let Some(issue) = held_frame(&scene.body, end - start, ep.format.fps as f64) {
+                    r.warnings.push(issue.scene(index));
+                }
+            }
+        }
         Err(Error::Validation(v)) => {
             r.errors.extend(strings("word_ref", v));
             return;
@@ -251,4 +262,29 @@ fn failure_text(f: Failure) -> String {
         Failure::Other(m) => m,
         Failure::Reported(c) => format!("exit code {c}"),
     }
+}
+
+/// The decoder holds the final frame after the selected out point. One frame of rounding is harmless.
+fn held_frame(body: &serde_json::Value, span: f32, fps: f64) -> Option<Issue> {
+    let duration = body["out"].as_f64()? - body["in"].as_f64().unwrap_or(0.);
+    let held = span as f64 - duration;
+    if duration <= 0. || held <= fps.recip() + 1e-5 {
+        return None;
+    }
+    Some(Issue::new(
+        "footage_hold",
+        format!(
+            "The last frame will hold for {held:.2}s. The scene lasts {span:.2}s and the clip covers {duration:.2}s."
+        ),
+    ))
+}
+
+#[test]
+fn warns_about_a_short_trim_after_retiming() {
+    let trim = serde_json::json!({"in":1.5,"out":4.5});
+    assert!(held_frame(&trim, 3.0 + 1.0 / 30.0, 30.).is_none());
+    assert!(held_frame(&trim, 2.9, 30.).is_none());
+    let issue = held_frame(&trim, 3.42, 30.).unwrap();
+    assert_eq!(issue.code, "footage_hold");
+    assert!(issue.message.contains("0.42s"));
 }

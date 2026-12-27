@@ -1,6 +1,11 @@
 import type { Row } from '../lookup.js'
 
+export const videoReview: Row[] = [
+  ['Check the recording. Script “{0}”, transcript “{1}”.', '대본은 “{0}”입니다. “{1}” 부분을 다시 들어 보세요.'],
+]
+
 export const tasks: Row[] = [
+  ...videoReview,
   // workflows/dag.ts, workflow-routes.ts and dag-evidence.ts
   ['Choose a workflow member.', '워크플로를 담당할 팀원을 선택하세요.'],
   ['The workflow agent is unavailable.', '워크플로 에이전트를 사용할 수 없습니다.'],

@@ -2,6 +2,7 @@ import { desktopKorean } from './desktop.js'
 import { koreanLookup, type Row } from './lookup.js'
 import { orcaKorean } from './orca.js'
 import { protocolKorean } from './protocol.js'
+import { videoReview } from './server/tasks.js'
 import { serverKorean } from './server.js'
 import { videoEngineKorean } from './video-engine.js'
 
@@ -14,7 +15,7 @@ const lookup = koreanLookup(KOREAN_TEXT)
 export const KOREAN_VIDEO_TEXT = videoEngineKorean
 // The engine puts the place in front: `scenes[3].body: …`, `parts[2] …`.
 const prefixes = [/^([^:\n]{1,80}: )(.+)$/, /^([\w.]{1,40}\[\d+\] )(.+)$/]
-const engine = koreanLookup(KOREAN_VIDEO_TEXT, { prefixes })
+const engine = koreanLookup([...KOREAN_VIDEO_TEXT, ...videoReview], { prefixes })
 const surelyEngine = koreanLookup(KOREAN_VIDEO_TEXT, { prefixes, strict: true })
 
 /** The engine reports one problem per line. */

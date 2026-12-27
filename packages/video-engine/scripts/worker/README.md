@@ -100,3 +100,9 @@ pitter video remote style.json --episode episode.json --host "$DEVICE_ID" --work
 For a standalone test, include a text field in the request and omit --episode. Use one speaker (Sohee, Ryan or Aiden), up to 500 characters and a style of up to 200 characters. The worker accepts no reference recordings. An episode may use spoken overrides in voices.json. Per-line voice or rate changes are rejected. Change the seed to request another full take. The cache key covers the normalized request. Clear or version the cache before changing providers or model weights.
 
 The CLI checks the returned FLAC digest, then uses local FFmpeg to write a fresh 48 kHz mono PCM16 WAV. The JSON reports both hashes. Run the existing split job in an isolated copy of the episode with its own audio directory. Splitting writes sentence files and may replace existing recordings. Inspect split.json and the speaker check, then render a review. A skipped speaker check is inconclusive. Keep the original take and avoid splicing separate syntheses.
+
+## Two speakers and character shots
+
+The [rain dialogue example](../../examples/rain-dialogue/README.md) uses two spoken takes and independent reaction shots. For a conversation, supply a speaker name for every storyboard line. The importer assigns sp01, sp02 and subsequent IDs in first-appearance order. Check episode.json after changing that order. The --speaker value is an episode ID. The speaker in the speech preset is a model voice. Use the same episode ID when splitting the resulting WAV. A split writes only the selected speaker's lines. Keep the other speaker's files and split.json together.
+
+For character generation add `"character": true` to a clip request, or to both reference and animate. This removes the scenery preset's exclusions for humans. It does not add lip sync. Review eye lines, clothing, facial continuity and any background changes before accepting a shot.

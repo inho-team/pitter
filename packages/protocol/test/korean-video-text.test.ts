@@ -73,3 +73,9 @@ describe('Korean for the video engine', () => {
     )
   })
 })
+
+it('keeps the sentence ID and the two words in a transcript review', () => {
+  expect(koreanVideoText('n02: Check the recording. Script “손잡이에”, transcript “돈잡이에”.')).toBe(
+    'n02: 대본은 “손잡이에”입니다. “돈잡이에” 부분을 다시 들어 보세요.',
+  )
+})

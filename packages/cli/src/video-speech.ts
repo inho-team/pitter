@@ -48,7 +48,8 @@ export function narrationWav(data: Buffer): Buffer {
 }
 
 const phrase = z.string().trim().min(1).max(500)
-const single = z.object({
+const script = z.object({
+  speakers: z.record(z.string(), z.object({ name: z.string() })).optional(),
   lines: z
     .array(z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]+$/), narration: phrase, speaker: z.string().optional() }))
     .min(1)
@@ -61,16 +62,26 @@ function read(path: string) {
   return JSON.parse(readFileSync(path, 'utf8'))
 }
 
-export function narrationText(path: string) {
-  const { lines } = single.parse(read(path))
+export function narrationText(path: string, speaker?: string) {
+  const { lines, speakers = {} } = script.parse(read(path))
+  const conversation = Object.keys(speakers).length > 0
+  if (
+    conversation
+      ? !speaker ||
+        !Object.hasOwn(speakers, speaker) ||
+        lines.some((l) => !l.speaker || !Object.hasOwn(speakers, l.speaker))
+      : !!speaker || lines.some((l) => l.speaker !== undefined)
+  )
+    throw new Error('Select one known conversation speaker.')
   const voices = join(dirname(path), 'voices.json')
   const edits = settings.parse(existsSync(voices) ? read(voices) : {})
   const ids = new Set(lines.map((l) => l.id))
-  if (
-    ids.size !== lines.length ||
-    new Set(lines.map((l) => l.speaker)).size !== 1 ||
-    Object.keys(edits).some((key) => !ids.has(key))
-  )
+  if (ids.size !== lines.length || Object.keys(edits).some((key) => !ids.has(key)))
     throw new Error('Expected one narrator and distinct lines.')
-  return phrase.parse(lines.map((l) => (Object.hasOwn(edits, l.id) ? edits[l.id]!.spoken : l.narration)).join(' '))
+  return phrase.parse(
+    lines
+      .filter((l) => l.speaker === speaker)
+      .map((l) => (Object.hasOwn(edits, l.id) ? edits[l.id]!.spoken : l.narration))
+      .join(' '),
+  )
 }

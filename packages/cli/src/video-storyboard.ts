@@ -41,7 +41,15 @@ export async function storyboard(argv: string[], io: Io): Promise<0> {
       spoken: match?.[2] ?? shot.narration,
     }
   })
-  const lines = shots.map(({ id, spoken }) => ({ id, narration: spoken }))
+  const names = [...new Set(shots.flatMap((s) => (s.speaker ? [s.speaker] : [])))]
+  if (names.length > 1 && shots.some((s) => !s.speaker)) throw new UsageError('Label every line in a conversation.')
+  const ids = new Map(names.map((name, i) => [name, 'sp' + String(i + 1).padStart(2, '0')]))
+  const speakers = names.length < 2 ? undefined : Object.fromEntries([...ids].map(([name, id]) => [id, { name }]))
+  const lines = shots.map(({ id, spoken, speaker }) => ({
+    id,
+    narration: spoken,
+    speaker: speakers && speaker ? ids.get(speaker) : undefined,
+  }))
   const cast = castShots(values.cast === undefined ? undefined : resolve(io.cwd, required('cast', values.cast)), shots)
   const scenes = shots
     .filter((s) => cast.included(s.id))
@@ -64,7 +72,7 @@ export async function storyboard(argv: string[], io: Io): Promise<0> {
   writeFileSync(
     episode,
     JSON.stringify(
-      { channel: 'example', format: { aspect: '16:9', fps: 30 }, timing: cast.timing, lines, scenes },
+      { channel: 'example', format: { aspect: '16:9', fps: 30 }, timing: cast.timing, speakers, lines, scenes },
       null,
       2,
     ),

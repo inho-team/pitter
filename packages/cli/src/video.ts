@@ -77,6 +77,7 @@ function detail(j: VideoJob): string {
       ],
       ['State', stateOf(j)],
       ['Episode', j.episode],
+      ...(j.speaker ? ([['Speaker', j.speaker]] as [string, string][]) : []),
       ...(j.audioDir ? ([['Audio', j.audioDir]] as [string, string][]) : []),
       ...(j.sentences
         ? ([
@@ -325,9 +326,9 @@ async function synthesize(argv: string[], io: Io): Promise<0 | 1> {
   return begin(io, { kind: 'synthesize', episode: at(io, positionals[0]!), voice: values.voice, rate }, values)
 }
 async function split(argv: string[], io: Io): Promise<0 | 1> {
-  const { values, positionals } = args(argv, { take: text, wait: flag, timeout: text, json }, 1)
+  const { values, positionals } = args(argv, { take: text, speaker: text, wait: flag, timeout: text, json }, 1)
   const take = at(io, required('take', values.take))
-  return begin(io, { kind: 'split', episode: at(io, positionals[0]!), take }, values)
+  return begin(io, { kind: 'split', episode: at(io, positionals[0]!), take, speaker: values.speaker }, values)
 }
 
 async function jobs(argv: string[], io: Io): Promise<0> {

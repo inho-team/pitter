@@ -1,6 +1,10 @@
 import type { Row } from '../lookup.js'
 
 export const render: Row[] = [
+  [
+    'The last frame will hold for {0*}s. The scene lasts {1*}s and the clip covers {2*}s.',
+    '마지막 프레임이 {0}초 동안 정지합니다. 장면은 {1}초이고 클립은 {2}초입니다.',
+  ],
   // vengine-encode/src/convert.rs
   ['invalid RGBA frame size: {0*}, {1*} bytes', 'RGBA 프레임 크기가 잘못됐다: {0}, {1}바이트'],
   ['cannot create the color converter', '색상 변환기를 만들 수 없다'],

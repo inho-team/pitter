@@ -26,9 +26,16 @@ const spec = z.discriminatedUnion('kind', [
     style: field.max(200),
   }),
   z.strictObject({ kind: z.literal('story'), brief: field, count: z.int().min(1).max(8) }),
-  z.strictObject({ kind: z.literal('clip'), visual: field, motion: field, seed }),
-  z.strictObject({ kind: z.literal('reference'), visual: field, seed }),
-  z.strictObject({ kind: z.literal('animate'), reference: hash, sha256: hash, motion: field, seed }),
+  z.strictObject({ kind: z.literal('clip'), visual: field, motion: field, seed, character: z.boolean().optional() }),
+  z.strictObject({ kind: z.literal('reference'), visual: field, seed, character: z.boolean().optional() }),
+  z.strictObject({
+    kind: z.literal('animate'),
+    reference: hash,
+    sha256: hash,
+    motion: field,
+    seed,
+    character: z.boolean().optional(),
+  }),
 ])
 const partInfo = z.tuple([
   z.coerce
@@ -105,13 +112,13 @@ async function transfer(io: Io, host: string, id: string, key: string) {
   return { bytes, sha256: first.digest, cached: first.cached }
 }
 
-function input(path: string, episode?: string) {
+function input(path: string, episode?: string, speaker?: string) {
   try {
     if (statSync(path).size > 20000) throw new Error()
     const raw = JSON.parse(readFileSync(path, 'utf8'))
     if (episode) {
       if (raw.kind !== 'speech' || 'text' in raw) throw new Error()
-      raw.text = narrationText(episode)
+      raw.text = narrationText(episode, speaker)
     }
     const data = spec.parse(raw)
     const bytes = Buffer.from(JSON.stringify(data))
@@ -120,24 +127,34 @@ function input(path: string, episode?: string) {
   } catch {
     if (episode)
       throw new UsageError(
-        'Use a speech request without text, a single narrator, spoken-only overrides and at most 500 characters.',
+        'Use a speech request without text, one narrator (--speaker ID for conversations), spoken-only overrides and at most 500 characters.',
       )
     throw new UsageError('Expected a short JSON story, speech or clip request. See the video worker guide.')
   }
 }
 
-export async function remote(argv: string[], io: Io): Promise<0> {
-  const { values, positionals } = args(argv, { host: text, worktree: text, out: text, episode: text, json }, 1)
+function requestOptions(argv: string[], io: Io) {
+  const { values, positionals } = args(
+    argv,
+    { host: text, worktree: text, out: text, episode: text, speaker: text, json },
+    1,
+  )
   const host = required('host', values.host)
   if (!z.uuid().safeParse(host).success) throw new UsageError('Use the exact device ID from pitter host list.')
   const worktreeId = required('worktree', values.worktree)
   const out = resolve(io.cwd, required('out', values.out))
   const episode = values.episode === undefined ? undefined : resolve(io.cwd, required('episode', values.episode))
+  const speaker = values.speaker === undefined ? undefined : required('speaker', values.speaker)
+  if (speaker && !episode) throw new UsageError('Use --speaker with --episode.')
   const path = resolve(io.cwd, positionals[0]!)
-  const { data, bytes } = input(path, episode)
+  const { data, bytes } = input(path, episode, speaker)
   const extension = { speech: '.wav', story: '.json', clip: '.mp4', reference: '.png', animate: '.mp4' }[data.kind]
   if (existsSync(out) || !out.endsWith(extension))
     throw new UsageError('Choose a new .json, .wav, .png or .mp4 file matching the request.')
+  return { values, host, worktreeId, out, episode, speaker, path, data, bytes }
+}
+export async function remote(argv: string[], io: Io): Promise<0> {
+  const { values, host, worktreeId, out, episode, speaker, path, data, bytes } = requestOptions(argv, io)
   const key = sha(bytes)
   const requestId = io.uuid()
   const { made } = await call(
@@ -158,7 +175,7 @@ export async function remote(argv: string[], io: Io): Promise<0> {
   if (made.hostId !== host || made.requestId !== requestId) throw new CliError('Unexpected GPU terminal response.')
   try {
     const result = await transfer(io, host, made.id, key)
-    if (episode && !input(path, episode).bytes.equals(bytes))
+    if (episode && !input(path, episode, speaker).bytes.equals(bytes))
       throw new CliError('Narration changed during synthesis. Review the new text and try again.')
     let file: Buffer = result.bytes
     if (data.kind === 'speech') file = narrationWav(file)

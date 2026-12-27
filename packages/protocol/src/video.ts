@@ -22,6 +22,7 @@ export const VideoJob = z.object({
   final: z.boolean().optional(),
   review: z.object({ inputs: z.string(), movie: z.string(), audio: z.string().optional() }).optional(),
   reviewId: z.string().optional(),
+  speaker: z.string().optional(),
   status: VideoJobStatus,
   audioDir: z.string().optional(),
   sentences: z.object({ completed: z.number(), total: z.number(), reused: z.number() }).optional(),
@@ -74,6 +75,10 @@ export const VideoJobCreate = z.discriminatedUnion('kind', [
       episode: FilePath,
       /** The WAV of the one long recording. */
       take: FilePath,
+      speaker: z
+        .string()
+        .regex(/^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,79}$/)
+        .optional(),
       me,
     })
     .strict(),

@@ -257,3 +257,17 @@ test('approving the displayed review pins its job and audio', async () => {
     'create:{"kind":"render","episode":"/v/hello/episode.json","audio":"/v/take","final":true,"reviewId":"a"}',
   )
 })
+
+test('flags the speaker and word to check even when alignment succeeds', async () => {
+  const { dialog } = await open([
+    job({
+      kind: 'split',
+      speaker: 'sp02',
+      out: undefined,
+      outputs: undefined,
+      warning: 'n02: Check the recording. Script “손잡이에”, transcript “돈잡이에”.',
+    }),
+  ])
+  expect(dialog.textContent).toContain('Narration split · sp02')
+  expect(dialog.textContent).toContain('n02: Check the recording.')
+})

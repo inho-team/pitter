@@ -25,6 +25,9 @@ def sha(data):
 
 def build_graph(job, spec):
     flow = graph()
+    if spec.get("character"):
+        flow["3"]["inputs"]["text"] = "duplicate, extra limbs, cropped eyes, bad anatomy, text, watermark, logo, blurry, low quality"
+        flow["11"]["inputs"]["text"] = "flicker, distortion, jump cut, face morphing, text, watermark, duplicate, camera shake"
     for key, field in (("5", "seed"), ("16", "noise_seed"), ("20", "noise_seed")):
         flow[key]["inputs"][field] = spec["seed"]
     flow["23"]["inputs"]["filename_prefix"] = "pitter/" + job.name
@@ -114,7 +117,9 @@ def produce(job, spec):
         return json.dumps(storyboard(spec["brief"], spec["count"]), ensure_ascii=False).encode()
     fields = {"reference": {"visual"}, "clip": {"visual", "motion"}, "animate": {"reference", "sha256", "motion"}}
     keys = fields.get(spec.get("kind"))
-    if keys and set(spec) == keys | {"kind", "seed"}:
+    if "character" in spec and type(spec["character"]) is not bool:
+        raise ValueError("Invalid character setting")
+    if keys and set(spec) - {"character"} == keys | {"kind", "seed"}:
         if spec["kind"] == "animate" and not all(re.fullmatch("[a-f0-9]{64}", spec[k]) for k in ("reference", "sha256")):
             raise ValueError("Invalid reference ID")
         if type(spec["seed"]) is not int or not 0 <= spec["seed"] < 2**32:

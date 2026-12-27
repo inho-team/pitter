@@ -175,3 +175,29 @@ test('episode speech uses pronunciation overrides for a single complete take', a
     text: '지름은 팔 밀리미터입니다. 왜일까요?',
   })
 })
+
+test('conversation keeps speaker IDs through storyboard, whole speaker synthesis and split', async () => {
+  const { t, argv, input, calls } = setup(undefined, true)
+  const dir = join(t.dir, 'conversation')
+  const episode = join(dir, 'episode.json')
+  const shots = ['가', '나', '가'].map((speaker, i) => ({
+    speaker,
+    visual: '정류장',
+    camera: '고정',
+    narration: '대사' + i,
+  }))
+  writeFileSync(input, JSON.stringify({ shots }))
+  expect(await run(['video', 'storyboard', input, '--out', dir], t.io)).toBe(0)
+  const ep = JSON.parse(readFileSync(episode, 'utf8'))
+  expect(ep.speakers).toEqual({ sp01: { name: '가' }, sp02: { name: '나' } })
+  expect(ep.lines.map((l: { speaker: string }) => l.speaker)).toEqual(['sp01', 'sp02', 'sp01'])
+  const preset = { kind: 'speech', speaker: 'Sohee', seed: 3, style: '조용하게' }
+  writeFileSync(input, JSON.stringify(preset))
+  argv[argv.indexOf('--out') + 1] = join(t.dir, 'first.wav')
+  argv.push('--episode', episode)
+  for (const extra of [[], ['--speaker', 'missing']]) expect(await run([...argv, ...extra], t.io)).toBe(2)
+  expect(calls).toHaveLength(0)
+  expect(await run([...argv, '--speaker', 'sp01'], t.io)).toBe(1)
+  const encoded = calls[0]?.body?.command?.split(' ').at(-1)
+  expect(JSON.parse(Buffer.from(encoded!, 'base64url').toString())).toEqual({ ...preset, text: '대사0 대사2' })
+})

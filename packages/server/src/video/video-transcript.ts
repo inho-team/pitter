@@ -1,0 +1,84 @@
+import { lstatSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import * as z from 'zod'
+import type { VideoIssue } from '@pitter/protocol'
+
+const episodeSchema = z.object({
+  audio_dir: z.string().optional(),
+  lines: z
+    .array(z.object({ id: z.string().regex(/^[\w-]{1,80}$/), narration: z.string(), speaker: z.string().optional() }))
+    .max(2000),
+})
+const transcription = z.object({ id: z.string(), words: z.array(z.object({ text: z.string() })) })
+
+function read(file: string, limit = 4_000_000): unknown {
+  const info = lstatSync(file, { throwIfNoEntry: false })
+  if (!info?.isFile() || info.size > limit) return
+  return JSON.parse(readFileSync(file, 'utf8'))
+}
+
+function readWords(file: string) {
+  try {
+    return read(file, 128_000)
+  } catch {
+    return undefined
+  }
+}
+
+function words(s: string) {
+  return s
+    .normalize('NFC')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+}
+function near(parts: string[], offset: number) {
+  for (const word of parts) {
+    if (offset < word.length) return word.slice(0, 64)
+    offset -= word.length
+  }
+  return '…'
+}
+
+function compare(script: string, heard: string) {
+  const a = words(script),
+    b = words(heard)
+  const left = a.join('').toLowerCase(),
+    right = b.join('').toLowerCase()
+  if (left === right) return
+  let i = 0
+  while (left[i] === right[i]) i++
+  return 'Check the recording. Script “' + near(a, i) + '”, transcript “' + near(b, i) + '”.'
+}
+
+// Compare only aligned takes. A mismatch is a listening cue, never an automatic retake.
+export function transcriptIssues(episode: string, audio?: string, speaker?: string): VideoIssue[] {
+  const issues: VideoIssue[] = []
+  try {
+    const base = dirname(episode)
+    const ep = episodeSchema.parse(read(episode))
+    const dir = audio ?? resolve(base, ep.audio_dir ?? 'audio')
+    const split = read(join(dir, 'split.json'))
+    if (!Array.isArray(split)) return []
+    const ids = new Set(split.map((row) => row?.id))
+    const edits = z
+      .record(z.string(), z.object({ spoken: z.string().optional() }))
+      .parse(read(join(base, 'voices.json')) ?? {})
+    for (const line of ep.lines) {
+      if ((speaker && speaker !== line.speaker) || !ids.has(line.id)) continue
+      const entry = transcription.safeParse(readWords(join(dir, line.id + '.words.json')))
+      if (!entry.success || entry.data.id !== line.id) continue
+      const heard = entry.data.words.map((w) => w.text).join(' ')
+      const message = compare(edits[line.id]?.spoken ?? line.narration, heard)
+      if (message) issues.push({ code: 'check_transcript', line: line.id, message })
+      if (issues.length >= 20) break
+    }
+  } catch {
+    /* An incomplete transcript cannot establish a mismatch. */
+  }
+  return issues
+}
+
+export function splitWarning(episode: string, speaker?: string, warning?: string) {
+  const lines = transcriptIssues(episode, undefined, speaker).map((i) => i.line + ': ' + i.message)
+  return [warning, ...lines].filter(Boolean).join('\n') || undefined
+}

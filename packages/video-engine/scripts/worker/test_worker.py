@@ -25,6 +25,15 @@ class VideoWorkerTests(unittest.TestCase):
         root.start()
         self.addCleanup(root.stop)
 
+    def test_character_presets_allow_people_without_changing_scenery(self):
+        spec = dict(kind="clip", visual="Adult", motion="Blink", seed=8)
+        self.assertIn("people", worker.build_graph(self.job, spec)["3"]["inputs"]["text"])
+        nodes = worker.build_graph(self.job, dict(spec, character=True))
+        for node in ("3", "11"):
+            self.assertNotIn("people", nodes[node]["inputs"]["text"])
+        with self.assertRaises(ValueError):
+            worker.produce(self.job, dict(spec, character="false"))
+
     def test_reference_never_loads_video_models(self):
         nodes = worker.build_graph(self.job, dict(kind="reference", visual="Bench", seed=42))
         self.assertEqual(nodes["7"]["class_type"], "SaveImage")

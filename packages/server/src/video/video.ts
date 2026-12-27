@@ -25,10 +25,11 @@ import {
   type VideoStatus,
 } from '@pitter/protocol'
 import { reviewRun, renderEnv, captureProof, collectRender, discardStage, type ReviewRun } from './video-review.js'
+import { splitWarning } from './video-transcript.js'
 import { VideoLinks } from './video-links.js'
 import { production } from './production.js'
 import { staleTake, synthesize, macVoice, type Synthesis } from './synthesis.js'
-import { failure, issues, parseJson } from './video-response.js'
+import { failure, checkResult, parseJson } from './video-response.js'
 import { missingSentenceAudio } from './video-audio.js'
 import { defaultOutput } from './video-output.js'
 import { readSculta, SCULTA } from './sculta.js'
@@ -156,12 +157,14 @@ export class VideoService extends EventEmitter {
       args = []
     } else {
       args = ['narration', 'split', this.file(input.take, 'recording WAV'), episode]
+      if (input.speaker) args.push('--speaker', input.speaker)
     }
     const job: VideoJob = {
       id: this.newId(),
       kind: input.kind,
       episode,
       ...(input.kind === 'render' ? { final: input.final === true, reviewId: input.reviewId } : {}),
+      ...(input.kind === 'split' && input.speaker ? { speaker: input.speaker } : {}),
       status: 'queued',
       ...(input.me ? { me: input.me } : {}),
       createdAt: this.now(),
@@ -245,29 +248,7 @@ export class VideoService extends EventEmitter {
     const report = parseJson(r.out)
     if (!report || typeof report.ok !== 'boolean')
       throw new VideoError('bad_request', r.err || 'Could not check it.', r.code)
-    // An episode being written can have its structure checked without WAVs. Only the detailed check for rendering blocks on them.
-    const missing =
-      q.deep && (report.audio === 'none' || report.audio === 'partial')
-        ? missingSentenceAudio(q.episode, q.audio)
-        : undefined
-    const errors = issues(report.errors)
-    const warnings = issues(report.warnings)
-    if (missing) {
-      const issue = errors.find((i) => i.code === 'missing_audio')
-      if (issue) issue.message = missing
-      else errors.push({ code: 'missing_audio', message: missing })
-    }
-    return {
-      ok: report.ok && !missing,
-      ...(typeof report.lines === 'number' ? { lines: report.lines } : {}),
-      ...(typeof report.scenes === 'number' ? { scenes: report.scenes } : {}),
-      ...(report.audio === 'ok' || report.audio === 'none' || report.audio === 'partial'
-        ? { audio: report.audio }
-        : {}),
-      ...(typeof report.total_secs === 'number' ? { totalSecs: report.total_secs } : {}),
-      errors,
-      warnings: missing ? warnings.filter((i) => i.code !== 'no_audio') : warnings,
-    }
+    return checkResult(q, report)
   }
 
   async frame(q: VideoFrameRequest): Promise<VideoFrame> {
@@ -530,7 +511,7 @@ export class VideoService extends EventEmitter {
     const message = said.join('\n').slice(-MESSAGE_MAX)
     // Exit code 3: the split finished, and some sentences have a low match.
     if (code === 0 || (code === 3 && job.kind === 'split')) {
-      if (code === 3) job.warning = message
+      if (job.kind === 'split') job.warning = splitWarning(job.episode, job.speaker, code === 3 ? message : undefined)
       try {
         if (out) collectRender(job, out, run.review)
       } catch (e) {

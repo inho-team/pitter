@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { dirname, join } from 'node:path'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { setup, outputs } from './fake-video.js'
 const inputs = 'a'.repeat(64)
 const movie = 'b'.repeat(64)
@@ -37,4 +37,36 @@ test('a managed export requires a specific completed review and matching audio',
   expect(retry.status).toBe('done')
   expect(retry.out).toBe(join(dir, 'out.publish.mp4'))
   expect(existsSync(retry.out!)).toBe(true)
+})
+
+test('passes a selected conversation speaker to the splitter', () => {
+  const { video, episode, children, dir } = setup()
+  const take = join(dir, 'actor.wav')
+  writeFileSync(take, 'audio')
+  video.create({ kind: 'split', episode, take, speaker: 'sp02' })
+  expect(children[0]!.args).toEqual(['narration', 'split', take, episode, '--speaker', 'sp02'])
+})
+
+test('high alignment still flags a different word only for the selected speaker', async () => {
+  const { video, episode, children, dir } = setup()
+  const audio = join(dir, 'takes')
+  mkdirSync(audio)
+  const lines = [
+    { id: 'n01', speaker: 'sp01', narration: '저 우산.' },
+    { id: 'n02', speaker: 'sp02', narration: '손잡이에 이름이 있어.' },
+    { id: 'n03', speaker: 'sp02', narration: '8mm.' },
+  ]
+  writeFileSync(episode, JSON.stringify({ lines, audio_dir: audio }))
+  writeFileSync(join(dirname(episode), 'voices.json'), JSON.stringify({ n03: { spoken: '팔 밀리미터' } }))
+  writeFileSync(join(audio, 'split.json'), JSON.stringify(lines.map((l) => ({ id: l.id, score: 0.92 }))))
+  for (const [i, text] of ['다른 화자', '돈잡이에 이름이 있어', '팔밀리미터!'].entries()) {
+    const id = lines[i]!.id
+    writeFileSync(join(audio, id + '.words.json'), JSON.stringify({ id, words: [{ text }] }))
+  }
+  const take = join(dir, 'actor.wav')
+  writeFileSync(take, 'audio')
+  const job = video.create({ kind: 'split', episode, take, speaker: 'sp02' })
+  await children[0]!.exit(0)
+  expect(job.status).toBe('done')
+  expect(job.warning).toBe('n02: Check the recording. Script “손잡이에”, transcript “돈잡이에”.')
 })
