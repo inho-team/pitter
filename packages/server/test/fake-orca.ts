@@ -374,10 +374,8 @@ export function fakeOrca(over: Partial<OrcaDeps> = {}) {
         agentCalls.push({ method: 'files.write', args: [wt, a] })
         return { state: 'saved', version: 'v2' }
       },
-      create: async (_c, wt, path) => {
-        agentCalls.push({ method: 'files.create', args: [wt, path] })
-        return { state: 'done' }
-      },
+      createDir: rec('files.createDir', { state: 'done' }),
+      create: rec('files.create', { state: 'done' }),
       rename: async (_c, wt, a) => {
         agentCalls.push({ method: 'files.rename', args: [wt, a] })
         return { state: 'done' }

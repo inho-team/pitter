@@ -41,6 +41,7 @@ import type {
   ResolveConflictResult,
   ChangeFileResult,
   CreateFileRequest,
+  CreateFolderRequest,
   DeleteFileRequest,
   RenameFileRequest,
   FoundFiles,
@@ -130,6 +131,7 @@ export interface FilesClient {
     format(hostId: string, a: FormatFileRequest): Promise<FormatFileResult>
     write(hostId: string, a: WriteFileRequest): Promise<WriteFileResult>
     create(hostId: string, a: CreateFileRequest): Promise<ChangeFileResult>
+    createFolder(hostId: string, a: CreateFolderRequest): Promise<ChangeFileResult>
     rename(hostId: string, a: RenameFileRequest): Promise<ChangeFileResult>
     /** Bypasses the trash. */
     remove(hostId: string, a: DeleteFileRequest): Promise<ChangeFileResult>

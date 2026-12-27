@@ -57,7 +57,6 @@ import type {
   ReviewStatus,
   ResolveConflictRequest,
   ResolveConflictResult,
-  ChangeFileResult,
   FoundFiles,
   FoundText,
   SearchTextRequest,
@@ -161,10 +160,10 @@ export function fakeClient(
     find: async () => ({ files: [], truncated: false }),
     search: async () => ({ files: [], total: 0, truncated: false }),
   }
-  const changeFile = async (line: string): Promise<ChangeFileResult> => {
+  const changeFile = async (line: string) => {
     files.changes.push(line)
     if (files.fail) throw files.fail
-    return { state: files.changed ?? 'done' }
+    return { state: files.changed ?? 'done' } as const
   }
   const settingsCalls: SettingsPatch[] = []
   /** 서버에 맡긴 파일. */
@@ -550,6 +549,7 @@ export function fakeClient(
         return { state: 'saved', version: `v:${a.content}` }
       },
       create: (_h, { path }) => changeFile(`create ${path}`),
+      createFolder: (_h, { path }) => changeFile(`createFolder ${path}`),
       rename: (_h, { from, to }) => changeFile(`rename ${from} ${to}`),
       remove: (_h, { path, folder }) => changeFile(`remove ${path} ${folder}`),
       find: (_h, _w, query, signal) => files.find(query, signal),

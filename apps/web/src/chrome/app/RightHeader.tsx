@@ -1,3 +1,4 @@
+import { FilePlus, FolderPlus } from 'lucide-react'
 import { displayKeys } from '../../settings/bindings.js'
 import { PlusIcon, SearchIcon } from '../../theme/icons.js'
 import { RightToolBar } from '../RightToolBar.js'
@@ -32,9 +33,26 @@ export function RightHeader({ model }: { model: AppModel }) {
     tickets,
     setTicketAt,
   } = model
+  const { rootPath, selectedFolder, store } = model
+  const copyPath = async () => {
+    if (!rootPath) return
+    try {
+      await navigator.clipboard.writeText(rootPath)
+      store.notify(t('files.pathCopied'), 'info')
+    } catch {
+      store.notify(t('files.copyFailed'))
+    }
+  }
   return (
     <>
       <RightToolBar
+        pathLine={
+          rightTab === 'files' && rootPath ? (
+            <button className="tool-path" title={rootPath} aria-label={t('files.copyPath')} onClick={copyPath}>
+              <bdi dir="ltr">{rootPath}</bdi>
+            </button>
+          ) : null
+        }
         supportsGit={supportsGit}
         active={rightTab}
         onPick={setRightTab}
@@ -111,10 +129,23 @@ export function RightHeader({ model }: { model: AppModel }) {
               aria-label={t('files.new')}
               title={t('files.new')}
               disabled={!selected || offline}
-              onClick={() => selected && setFileTask({ at: selected, task: { op: 'new', path: '', folder: true } })}
+              onClick={() =>
+                selected && setFileTask({ at: selected, task: { op: 'new', path: selectedFolder, folder: true } })
+              }
               style={headButton}
             >
-              <PlusIcon size={14} />
+              <FilePlus size={15} aria-hidden />
+            </button>
+            <button
+              aria-label={t('files.newFolder')}
+              title={t('files.newFolder')}
+              disabled={!selected || offline}
+              onClick={() =>
+                selected && setFileTask({ at: selected, task: { op: 'newFolder', path: selectedFolder, folder: true } })
+              }
+              style={headButton}
+            >
+              <FolderPlus size={15} aria-hidden />
             </button>
             <button
               title={t('panel.fileMore')}
@@ -127,6 +158,7 @@ export function RightHeader({ model }: { model: AppModel }) {
                   x: b.right,
                   y: b.bottom,
                   items: [
+                    ...(rootPath ? [{ label: t('files.copyPath'), run: copyPath }] : []),
                     {
                       label: (showHidden ? '✓ ' : '') + t('panel.hidden'),
                       run: () => setShowHidden(!showHidden),

@@ -89,6 +89,7 @@ export const trees: Record<string, TreeRepo[]> = {
         },
         {
           id: 'k-1',
+          rootPath: '/projects/pitter/worktrees/release-0.3.1-result',
           branch: 'docs/release-0.3.1-result',
           isMain: false,
           displayName: 'docs/release-0.3.1-result',

@@ -47,7 +47,9 @@ export function RightBody({ model }: { model: AppModel }) {
             changes={git.status?.changes ?? []}
             notify={store.notify}
             rev={filesRev}
+            poll
             folders={folders}
+            onFolder={model.setSelectedFolder}
             showHidden={showHidden}
             git={!!git.status}
             showIgnored={showIgnored}

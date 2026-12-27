@@ -6,8 +6,8 @@ import { unsaved } from '../api/drafts.js'
 import { useI18n } from '../i18n/index.js'
 import { Button, CloseButton, fieldOf, Frame } from '../worktree/Frame.js'
 
-/** The action. For new, path is the folder to create in ('' at the top); otherwise it is the selected item. */
-export type FileTask = { op: 'new' | 'rename' | 'delete'; path: string; folder: boolean }
+/** The action. For creation, path is the folder to create in ('' at the top); otherwise it is the selected item. */
+export type FileTask = { op: 'new' | 'newFolder' | 'rename' | 'delete'; path: string; folder: boolean }
 
 /** Creates, renames or deletes a file. Never overwrites an existing name. */
 export function FileDialog(p: {
@@ -23,8 +23,9 @@ export function FileDialog(p: {
   const { store, worktree } = p
   const { hostId, worktreeId } = worktree
   const { op, path, folder } = p.task
+  const creating = op === 'new' || op === 'newFolder'
   const name = path.split('/').at(-1)!
-  const [typed, setTyped] = useState(op === 'new' ? path && `${path}/` : op === 'rename' ? path : '')
+  const [typed, setTyped] = useState(creating ? path && `${path}/` : op === 'rename' ? path : '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const lost = usePitter(
@@ -41,7 +42,7 @@ export function FileDialog(p: {
   )
   const to = FilePath.safeParse(typed.trim())
   const ready =
-    !busy && (op === 'delete' ? !folder || typed.trim() === name : to.success && (op === 'new' || to.data !== path))
+    !busy && (op === 'delete' ? !folder || typed.trim() === name : to.success && (creating || to.data !== path))
 
   const run = async () => {
     if (!ready) return
@@ -58,17 +59,19 @@ export function FileDialog(p: {
         const r =
           op === 'new'
             ? await files.create(hostId, { ...at, path: to.data })
-            : await files.rename(hostId, { ...at, from: path, to: to.data })
+            : op === 'newFolder'
+              ? await files.createFolder(hostId, { ...at, path: to.data })
+              : await files.rename(hostId, { ...at, from: path, to: to.data })
         if (r.state === 'exists') return setError(t('files.exists', { path: to.data }))
         if (op === 'rename') store.moveFiles(worktree, path, to.data)
         // Opens an empty file in the editor so it can be written right away.
-        else {
+        else if (op === 'new') {
           if (p.stillSelected && !p.stillSelected()) return
           const id = store.openFile(worktree, to.data)
           void files.read(hostId, worktreeId, to.data).then((f) => store.editFile(id, f), store.notify)
         }
       }
-      p.onChanged(op === 'new' && to.success ? to.data : undefined)
+      p.onChanged(creating && to.success ? to.data : undefined)
       p.onClose()
     } catch (e) {
       p.onChanged()
@@ -82,7 +85,7 @@ export function FileDialog(p: {
   const label = t(op === 'delete' ? 'files.typeName' : 'files.path', { name })
   return (
     <Frame
-      title={t(op === 'new' ? 'files.new' : op === 'rename' ? 'files.rename' : 'files.delete')}
+      title={t(`files.${op}`)}
       phone={false}
       onClose={p.onClose}
       footer={
@@ -94,7 +97,7 @@ export function FileDialog(p: {
             disabled={!ready}
             onClick={() => void run()}
           >
-            {t(op === 'new' ? 'files.create' : op === 'rename' ? 'files.move' : 'files.remove')}
+            {t(creating ? 'files.create' : op === 'rename' ? 'files.move' : 'files.remove')}
           </Button>
         </>
       }
@@ -140,7 +143,7 @@ export function FileDialog(p: {
           />
           {op !== 'delete' && (
             <span style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--muted)' }}>
-              {t(op === 'new' ? 'files.newHint' : 'files.renameHint')}
+              {t(creating ? 'files.newHint' : 'files.renameHint')}
             </span>
           )}
         </label>

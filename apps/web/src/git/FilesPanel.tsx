@@ -1,6 +1,6 @@
 import { EmptyState } from '../chrome/EmptyState.js'
 import type { FileEntry, GitChange } from '@pitter/protocol'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type KeyboardEvent } from 'react'
 import type { PitterClient } from '../api/client.js'
 import type { WorktreeRef } from '../api/store.js'
 import { useKept } from './kept.js'
@@ -11,6 +11,7 @@ import { STATUS_COLOR } from './ChangeRow.js'
 import { indentStep, splitName, treeRows, treeStatus } from './file-tree.js'
 import { FileTypeIcon } from './FileTypeIcon.js'
 import { FILE_DRAG } from './file-drag.js'
+import { GIT_POLL_MS } from './useGit.js'
 import { useIgnored } from './useIgnored.js'
 
 /** Hidden items: the worktree's .git (file or folder). */
@@ -33,10 +34,12 @@ type FilesProps = {
   worktree: WorktreeRef | undefined
   changes: GitChange[]
   notify(e: unknown): void
+  onFolder?(path: string): void
   onOpen(path: string): void
   onPreview?(path: string): void
   /** Rereads when it changes (after creating or deleting here). */
   rev?: number
+  poll?: boolean
   folders?: [ReadonlySet<string>, (next: ReadonlySet<string>) => void]
   showHidden?: boolean
   /** It is a git repository, so ignored items can be queried. */
@@ -57,62 +60,128 @@ export function FilesPanel(p: FilesProps) {
   return <FilesTree key={`${p.worktree.hostId}\u0000${p.worktree.worktreeId}`} {...p} worktree={p.worktree} />
 }
 
-function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
-  const { t } = useI18n()
+// Drop deleted folders only when their parent was read successfully.
+function pruneFolders(
+  dirs: Record<string, FileEntry[]>,
+  open: ReadonlySet<string>,
+  setOpen: (next: ReadonlySet<string>) => void,
+) {
+  const remaining = new Set(open)
+  for (const path of open) {
+    const slash = path.lastIndexOf('/')
+    const parent = dirs[path.slice(0, Math.max(0, slash))]
+    if (parent && !parent.some((entry) => entry.dir && entry.name === path.slice(slash + 1))) {
+      for (const child of remaining) if (child === path || child.startsWith(path + '/')) remaining.delete(child)
+    }
+  }
+  if (remaining.size !== open.size) setOpen(remaining)
+}
+
+function useDirectories(p: FilesProps & { worktree: WorktreeRef }, viewport: RefObject<HTMLDivElement | null>) {
   const [dirs, setDirs] = useState<Record<string, FileEntry[]>>({})
   const own = useKept<ReadonlySet<string>>(p.client, p.worktree, 'folders', NONE)
   const [open, setOpen] = p.folders ?? own
   const [loaded, setLoaded] = useState(false)
-  const viewport = useRef<HTMLDivElement>(null)
-  const [scroll, saveScroll] = useKept(p.client, p.worktree, 'fileScroll', 0)
-  const { created, onRevealed } = p
   const openRef = useRef(open)
   const generation = useRef(0)
   const requests = useRef(new Map<string, number>())
+  const pending = useRef(0)
+  const snapshot = useRef(dirs)
+  const lastError = useRef<string | undefined>(undefined)
   const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    snapshot.current = dirs
+    openRef.current = open
+  })
+  const { client, worktree, notify, poll: polling } = p
+  // When the change list changes (new files and so on), rereads the root and expanded folders. Folders that are gone drop out.
+  const changesKey = `${p.rev ?? 0}\n${p.changes.map((c) => `${c.status}:${c.path}`).join('\n')}`
+  useEffect(() => {
+    let live = true
+    const epoch = ++generation.current
+    let busy = false
+    const read = async (poll: boolean) => {
+      if (busy || (poll && (pending.current || document.hidden || !viewport.current?.offsetParent))) return
+      busy = true
+      const folders = new Set(openRef.current)
+      const paths = ['', ...folders]
+      const results = await Promise.allSettled(
+        paths.map((d) => client.files.list(worktree.hostId, worktree.worktreeId, d)),
+      )
+      busy = false
+      if (!live) return
+      const root = results[0]!
+      if (root.status === 'rejected') {
+        if (!snapshot.current['']) setFailed(true)
+        const message = String(root.reason)
+        if (lastError.current !== message) notify(root.reason)
+        lastError.current = message
+        return
+      }
+      lastError.current = undefined
+      const next: Record<string, FileEntry[]> = {}
+      results.forEach((r, i) => {
+        if (r.status === 'fulfilled') next[paths[i]!] = sortEntries(r.value)
+      })
+      const old = snapshot.current
+      for (const path of openRef.current) if (!folders.has(path) && old[path]) next[path] = old[path]
+      if (poll && JSON.stringify(old) === JSON.stringify(next)) return
+      pruneFolders(next, openRef.current, setOpen)
+      setFailed(false)
+      setDirs(next)
+      setLoaded(true)
+    }
+    void read(false)
+    const timer = polling ? setInterval(() => void read(true), GIT_POLL_MS) : undefined
+    return () => {
+      clearInterval(timer)
+      generation.current = epoch + 1
+      live = false
+    }
+  }, [client, worktree.hostId, worktree.worktreeId, changesKey, notify, viewport, polling, setOpen])
+
+  const toggle = (path: string) => {
+    const next = new Set(open)
+    if (next.has(path)) next.delete(path)
+    else {
+      next.add(path)
+      const current = generation.current
+      const seq = (requests.current.get(path) ?? 0) + 1
+      requests.current.set(path, seq)
+      if (!dirs[path]) {
+        pending.current++
+        client.files
+          .list(worktree.hostId, worktree.worktreeId, path)
+          .then((list) => {
+            if (generation.current === current && requests.current.get(path) === seq)
+              setDirs((d) => ({ ...d, [path]: sortEntries(list) }))
+          })
+          .catch((e) => {
+            if (generation.current === current && requests.current.get(path) === seq) notify(e)
+          })
+          .finally(() => {
+            pending.current--
+          })
+      }
+    }
+    setOpen(next)
+  }
+  return { dirs, open, loaded, failed, toggle }
+}
+
+function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
+  const { t } = useI18n()
+  const { client, worktree, notify } = p
+  const viewport = useRef<HTMLDivElement>(null)
+  const { dirs, open, loaded, failed, toggle } = useDirectories(p, viewport)
+  const [scroll, saveScroll] = useKept(p.client, p.worktree, 'fileScroll', 0)
+  const { created, onRevealed } = p
   useEffect(() => {
     if (!loaded || !viewport.current) return
     viewport.current.scrollTop = scroll
   }, [loaded, scroll])
-  useEffect(() => {
-    openRef.current = open
-  })
-  const { client, worktree, notify } = p
-  // When the change list changes (new files and so on), rereads the root and expanded folders. Folders that are gone drop out.
-  const changesKey = `${p.rev ?? 0}\n${p.changes.map((c) => `${c.status}:${c.path}`).join('\n')}`
   const { onMenu } = p
   const menu = useLongPress((x, y, el) => onMenu?.(el.dataset.path!, 'folder' in el.dataset, x, y))
-
-  useEffect(() => {
-    let live = true
-    const epoch = ++generation.current
-    const folders = new Set(openRef.current)
-    const paths = ['', ...folders]
-    void Promise.allSettled(paths.map((d) => client.files.list(worktree.hostId, worktree.worktreeId, d))).then(
-      (results) => {
-        if (!live) return
-        const root = results[0]!
-        if (root.status === 'rejected') {
-          setFailed(true)
-          return notify(root.reason)
-        }
-        setFailed(false)
-        const next: Record<string, FileEntry[]> = {}
-        results.forEach((r, i) => {
-          if (r.status === 'fulfilled') next[paths[i]!] = sortEntries(r.value)
-        })
-        setDirs((old) => {
-          for (const path of openRef.current) if (!folders.has(path) && old[path]) next[path] = old[path]
-          return next
-        })
-        setLoaded(true)
-      },
-    )
-    return () => {
-      generation.current = epoch + 1
-      live = false
-    }
-  }, [client, worktree.hostId, worktree.worktreeId, changesKey, notify])
 
   const { ignored, unknown } = useIgnored(client, worktree, dirs, p.git === true, notify)
   const showHidden = p.showHidden !== false
@@ -135,6 +204,12 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
 
   /** The row with the keyboard. Stays drawn even when scrolled off screen so focus is not lost. */
   const [cursor, setCursor] = useState<string>()
+  const selected = cursor && rows.find((r) => r.path === cursor)
+  const folder = selected ? (selected.entry.dir ? selected.path : selected.path.split('/').slice(0, -1).join('/')) : ''
+  const { onFolder } = p
+  useEffect(() => {
+    onFolder?.(folder)
+  }, [folder, onFolder])
   const focusNext = useRef(false)
   useEffect(() => {
     if (!focusNext.current) return
@@ -159,33 +234,12 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
 
   if (failed)
     return (
-      <div role="alert" style={{ padding: 16 }}>
+      <div ref={viewport} role="alert" style={{ padding: 16 }}>
         {t('panel.readError')}
       </div>
     )
   if (!loaded) return <EmptyState loading>{t('git.loading')}</EmptyState>
 
-  const toggle = (path: string) => {
-    const next = new Set(open)
-    if (next.has(path)) next.delete(path)
-    else {
-      next.add(path)
-      const current = generation.current
-      const seq = (requests.current.get(path) ?? 0) + 1
-      requests.current.set(path, seq)
-      if (!dirs[path])
-        client.files
-          .list(worktree.hostId, worktree.worktreeId, path)
-          .then((list) => {
-            if (generation.current === current && requests.current.get(path) === seq)
-              setDirs((d) => ({ ...d, [path]: sortEntries(list) }))
-          })
-          .catch((e) => {
-            if (generation.current === current && requests.current.get(path) === seq) notify(e)
-          })
-    }
-    setOpen(next)
-  }
   const moveTo = (index: number) => {
     const row = rows[index]
     if (!row) return
@@ -289,6 +343,7 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
                 onFocus={() => setCursor(path)}
                 onKeyDown={onKeyDown}
                 onClick={(event) => {
+                  setCursor(path)
                   if (e.dir) toggle(path)
                   else if (event.detail === 1 && p.onPreview) p.onPreview(path)
                   else p.onOpen(path)
