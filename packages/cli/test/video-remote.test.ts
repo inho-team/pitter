@@ -1,0 +1,134 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from 'vitest'
+import { run } from '../src/run.js'
+import { parsePart } from '../src/video-remote.js'
+import { rig } from './helpers.js'
+
+const digest = (s: string) => createHash('sha256').update(s).digest('hex')
+const device = { hostId: '268ec15b-7d33-488f-80ed-4420fe542e64', host: 'gpu', id: 'own' }
+const prompt = JSON.stringify({ kind: 'story', brief: "'$(Write-Output injected);\n대사", count: 1 })
+const result = JSON.stringify({ shots: [{ visual: '서울', camera: '와이드', narration: '어디야?' }] })
+const key = digest(prompt)
+function setup(hash = digest(result)) {
+  const t = rig()
+  const input = join(t.dir, 'input.json')
+  const out = join(t.dir, 'output.json')
+  writeFileSync(input, prompt)
+  const made = { ...device, requestId: t.io.uuid() }
+  const lines = [
+    'PV1 ' + key + ' 0',
+    'META ' + Buffer.byteLength(result) + ' ' + hash + ' 1',
+    Buffer.from(result).toString('base64'),
+    'END ' + key + ' 0',
+  ]
+  const replies = [
+    { made },
+    { output: { ...device, lines, limited: false, screenUnavailable: false } },
+    { closed: { ...device, stopped: true } },
+  ]
+  const calls: { url: string; body?: Record<string, string> }[] = []
+  t.io.fetch = async (url, init) => {
+    calls.push({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) : undefined })
+    return new Response(JSON.stringify(replies.shift()))
+  }
+  const argv = ['video', 'remote', input, '--host', device.hostId, '--worktree', 'r::C:/work', '--out', out, '--json']
+  return { t, argv, input, out, calls }
+}
+
+test('remote storyboard uses an explicit host, passes only encoded data and closes its own terminal', async () => {
+  const { t, argv, calls, out } = setup()
+  expect(await run(argv, t.io)).toBe(0)
+  expect(readFileSync(out, 'utf8')).toBe(result)
+  expect(JSON.parse(t.out())).toMatchObject({ key, cached: true })
+  expect(calls[0]?.body?.host).toBe(device.hostId)
+  expect(calls[0]?.body?.command).not.toContain('Write-Output')
+  expect(calls.at(-1)?.url).toMatch(/terminals\/own\/close$/)
+  expect(await run(argv, t.io)).toBe(2)
+  expect(calls).toHaveLength(3)
+})
+test('a bad checksum does not publish a file', async () => {
+  const { t, argv, out, calls } = setup('0'.repeat(64))
+  expect(await run(argv, t.io)).toBe(1)
+  expect(t.err()).toMatch(/checksum/)
+  expect(existsSync(out)).toBe(false)
+  expect(calls.at(-1)?.url).toMatch(/terminals\/own\/close$/)
+})
+test('arbitrary worker actions are rejected before terminal creation', async () => {
+  const { t, argv, input, calls } = setup()
+  writeFileSync(input, JSON.stringify({ kind: 'exec', command: 'unexpected' }))
+  expect(await run(argv, t.io)).toBe(2)
+  expect(calls).toHaveLength(0)
+})
+test('stale, incomplete and truncated chunks cannot replace the requested part', () => {
+  expect(parsePart(['PV1 ' + key + ' 1', 'END ' + key + ' 1'], key, 2)).toBeUndefined()
+  expect(parsePart(['PV1 ' + key + ' 1'], key, 1)).toBeUndefined()
+  expect(() => parsePart(['END ' + key + ' 1'], key, 1)).toThrow(/header/)
+  expect(() => parsePart(['PV1 ' + key + ' 0', 'META 10 ' + key + ' 1', 'YWJj', 'END ' + key + ' 0'], key, 0)).toThrow(
+    /chunk/,
+  )
+})
+
+test('only the editor cast file assigns voices and local clip paths', async () => {
+  const { t, input } = setup()
+  const dir = join(t.dir, 'boards')
+  const cast = join(t.dir, 'cast.json')
+  writeFileSync(
+    input,
+    JSON.stringify({
+      shots: [
+        { camera: '고정', visual: '우산', speaker: '누나', narration: '누구 거야?', clip: 'bad.mp4', voice: 'other' },
+        { camera: '고정', visual: '손잡이', speaker: '동생', narration: '엄마 거야.' },
+      ],
+    }),
+  )
+  writeFileSync(join(t.dir, 'shot.mp4'), 'clip')
+  const manifest = {
+    voices: { 누나: { voice: 'Yuna' }, 동생: { voice: 'Eddy', rate: 145 } },
+    footage: { n01: { clip: 'shot.mp4', rights: 'Internal test only', in: 0.25, out: 3 } },
+  }
+  const cmd = ['video', 'storyboard', input, '--out', dir, '--cast', cast]
+  writeFileSync(cast, JSON.stringify({ ...manifest, voices: { 누나: manifest.voices.누나 } }))
+  expect(await run(cmd, t.io)).toBe(2)
+  expect(existsSync(dir)).toBe(false)
+  writeFileSync(cast, JSON.stringify(manifest))
+  expect(await run(cmd, t.io)).toBe(0)
+  expect(JSON.parse(readFileSync(join(dir, 'voices.json'), 'utf8'))).toEqual({
+    n01: manifest.voices.누나,
+    n02: manifest.voices.동생,
+  })
+  const ep = JSON.parse(readFileSync(join(dir, 'episode.json'), 'utf8'))
+  expect(ep.scenes[0]).toMatchObject({
+    kind: 'footage',
+    clip: 'n01.mp4',
+    in: 0.25,
+    out: 3,
+    rights: 'Internal test only',
+  })
+  expect(ep.scenes[1].kind).toBe('card')
+  expect(readFileSync(join(dir, 'n01.mp4'), 'utf8')).toBe('clip')
+})
+
+test('one continuous shot can cover several speakers without restarting the clip', async () => {
+  const { t, input } = setup()
+  const dir = join(t.dir, 'scene')
+  const cast = join(t.dir, 'cast.json')
+  writeFileSync(
+    input,
+    JSON.stringify({
+      shots: ['누나', '동생'].map((speaker) => ({ camera: '고정', visual: '우산', speaker, narration: '안녕' })),
+    }),
+  )
+  writeFileSync(join(t.dir, 'a.mp4'), 'test')
+  const clip = { clip: 'a.mp4', rights: 'test', out: 5 }
+  const cmd = ['video', 'storyboard', input, '--out', dir, '--cast', cast]
+  writeFileSync(cast, JSON.stringify({ footage: { n01: { ...clip, through: 'n02' }, n02: clip } }))
+  expect(await run(cmd, t.io)).toBe(2)
+  const timing = { lead_in: 0.2, outro: 0.3 }
+  writeFileSync(cast, JSON.stringify({ timing, footage: { n01: { ...clip, through: 'n02' } } }))
+  expect(await run(cmd, t.io)).toBe(0)
+  const ep = JSON.parse(readFileSync(join(dir, 'episode.json'), 'utf8'))
+  expect(ep.timing).toEqual(timing)
+  expect(ep.scenes).toEqual([{ ...clip, in: 0, clip: 'n01.mp4', kind: 'footage', lines: ['n01', 'n02'] }])
+})

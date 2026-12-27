@@ -1,3 +1,4 @@
+import { remote } from './video-remote.js'
 import { storyboard } from './video-storyboard.js'
 import { resolve } from 'node:path'
 import {
@@ -374,6 +375,7 @@ const COMMANDS = new Map(
     draft,
     model,
     production,
+    remote,
     storyboard,
     synthesize,
     render,

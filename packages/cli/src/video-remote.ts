@@ -1,0 +1,176 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { CliTerminalMade, CliTerminalClosed, CliTerminalRead } from '@pitter/protocol'
+import * as z from 'zod'
+import { args, json, required, text, UsageError } from './args.js'
+import { call, CliError } from './client.js'
+import { print, query } from './lookup.js'
+import type { Io } from './io.js'
+import { storyboardData } from './video-storyboard.js'
+
+const chunkSize = 12288
+const worker = String.raw`D:\PitterVideo\.venv\Scripts\python.exe -I D:\PitterVideo\worker.py`
+const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex')
+const field = z.string().trim().min(1).max(1200)
+const hash = z.string().regex(/^[0-9a-f]{64}$/)
+const seed = z.int().min(0).max(4294967295)
+const spec = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('story'), brief: field, count: z.int().min(1).max(8) }),
+  z.strictObject({ kind: z.literal('clip'), visual: field, motion: field, seed }),
+  z.strictObject({ kind: z.literal('reference'), visual: field, seed }),
+  z.strictObject({ kind: z.literal('animate'), reference: hash, sha256: hash, motion: field, seed }),
+])
+const partInfo = z.tuple([
+  z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(32 * 1024 * 1024),
+  z.string().regex(/^[0-9a-f]{64}$/),
+  z.enum(['0', '1']),
+])
+type Part = { size: number; digest: string; cached: boolean; bytes: Buffer }
+
+export function parsePart(lines: string[], key: string, index: number): Part | undefined {
+  const end = lines.lastIndexOf('END ' + key + ' ' + index)
+  const start = lines.lastIndexOf('PV1 ' + key + ' ' + index)
+  if (end < 0 || end < start) {
+    const failure = lines.find((line) => /^PV1-ERROR [A-Za-z]+$/.test(line))
+    if (failure) throw new CliError('GPU worker failed: ' + failure.slice(10))
+    if (lines.some((line) => /CommandNotFoundException|can.t open file .*worker\.py/.test(line)))
+      throw new CliError('Install the video worker in D:\\PitterVideo on the selected PC.')
+    return
+  }
+  const meta = lines[start + 1]?.split(' ')
+  const info = partInfo.safeParse(meta?.slice(1))
+  if (start < 0 || meta?.[0] !== 'META' || !info.success) throw new CliError('Missing GPU output header.')
+  const [size, digest, cached] = info.data
+  const encoded = lines.slice(start + 2, end).join('')
+  const bytes = Buffer.from(encoded, 'base64')
+  if (bytes.toString('base64') !== encoded || bytes.length !== Math.min(chunkSize, size - index * chunkSize))
+    throw new CliError('Incomplete GPU output chunk.')
+  return { size, digest, cached: cached === '1', bytes }
+}
+
+async function receive(io: Io, host: string, id: string, key: string, index: number) {
+  const path = '/terminals/' + encodeURIComponent(id)
+  if (index > 0)
+    await call(
+      io,
+      'POST',
+      path + '/input',
+      z.object({ ok: z.literal(true) }),
+      { host, text: worker + ' ' + key + ' ' + index, enter: true, interrupt: false },
+      60000,
+    )
+  const deadline = io.now() + (index ? 30000 : 780000)
+  do {
+    const { output } = await call(
+      io,
+      'GET',
+      path + '/output' + query({ host, limit: '300' }),
+      z.object({ output: CliTerminalRead }),
+      undefined,
+      30000,
+    )
+    if (output.id !== id || output.hostId !== host) throw new CliError('Worker output came from another device.')
+    const part = parsePart(output.lines, key, index)
+    if (part) return part
+    await delay(index ? 350 : 1200)
+  } while (io.now() < deadline)
+  throw new CliError('Worker timed out. Check the GPU job before retrying.')
+}
+
+async function transfer(io: Io, host: string, id: string, key: string) {
+  const first = await receive(io, host, id, key, 0)
+  const chunks = [first.bytes]
+  for (let i = 1; i * chunkSize < first.size; i++) {
+    const part = await receive(io, host, id, key, i)
+    if (part.digest !== first.digest || part.size !== first.size)
+      throw new CliError('GPU output changed during transfer.')
+    chunks.push(part.bytes)
+  }
+  const bytes = Buffer.concat(chunks)
+  if (sha(bytes) !== first.digest) throw new CliError('GPU output checksum mismatch.')
+  return { bytes, sha256: first.digest, cached: first.cached }
+}
+
+function input(path: string) {
+  try {
+    if (statSync(path).size > 20000) throw new Error()
+    const data = spec.parse(JSON.parse(readFileSync(path, 'utf8')))
+    const bytes = Buffer.from(JSON.stringify(data))
+    if (bytes.length > 5000) throw new Error()
+    return { data, bytes }
+  } catch {
+    throw new UsageError('Expected a short JSON story or clip request. See the video worker guide.')
+  }
+}
+
+export async function remote(argv: string[], io: Io): Promise<0> {
+  const { values, positionals } = args(argv, { host: text, worktree: text, out: text, json }, 1)
+  const host = required('host', values.host)
+  if (!z.uuid().safeParse(host).success) throw new UsageError('Use the exact device ID from pitter host list.')
+  const worktreeId = required('worktree', values.worktree)
+  const out = resolve(io.cwd, required('out', values.out))
+  const { data, bytes } = input(resolve(io.cwd, positionals[0]!))
+  const extension = { story: '.json', clip: '.mp4', reference: '.png', animate: '.mp4' }[data.kind]
+  if (existsSync(out) || !out.endsWith(extension))
+    throw new UsageError('Choose a new .json, .png or .mp4 file matching the request.')
+  const key = sha(bytes)
+  const requestId = io.uuid()
+  const { made } = await call(
+    io,
+    'POST',
+    '/terminals',
+    z.object({ made: CliTerminalMade }),
+    {
+      host,
+      worktreeId,
+      requestId,
+      retry: false,
+      title: 'Pitter video ' + key.slice(0, 12),
+      command: worker + ' ' + bytes.toString('base64url') + '='.repeat((3 - (bytes.length % 3)) % 3),
+    },
+    60000,
+  )
+  if (made.hostId !== host || made.requestId !== requestId) throw new CliError('Unexpected GPU terminal response.')
+  try {
+    const result = await transfer(io, host, made.id, key)
+    if (data.kind === 'story') {
+      let story
+      try {
+        story = storyboardData.parse(JSON.parse(result.bytes.toString()))
+      } catch {
+        throw new CliError('Invalid shot list from the GPU worker.')
+      }
+      if (story.shots.length !== data.count) throw new CliError('Unexpected number of shots.')
+    } else if (data.kind === 'reference') {
+      if (result.bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a')
+        throw new CliError('Expected a PNG reference.')
+    } else if (result.bytes.toString('ascii', 4, 8) !== 'ftyp') throw new CliError('Expected an MP4 clip.')
+    try {
+      writeFileSync(out, result.bytes, { flag: 'wx', mode: 0o600 })
+    } catch {
+      throw new CliError('Cannot save the verified result. Choose a new writable output path.')
+    }
+    print(io, values.json, { out, key, sha256: result.sha256, cached: result.cached }, () => out + '\n')
+    return 0
+  } finally {
+    try {
+      const { closed } = await call(
+        io,
+        'POST',
+        '/terminals/' + encodeURIComponent(made.id) + '/close',
+        z.object({ closed: CliTerminalClosed }),
+        { host },
+        60000,
+      )
+      if (!closed.stopped) io.err('Could not verify shutdown of ' + made.id + '\n')
+    } catch {
+      io.err('Check the dedicated video terminal: ' + made.id + '\n')
+    }
+  }
+}

@@ -21,3 +21,49 @@ Run `.\.venv\Scripts\python.exe check.py` to verify loopback API access, CUDA an
 Transfer the reviewed shot list to the editing machine. Run `pitter video storyboard story.json --out new-folder` to import only the camera, visual and dialogue text as editable cards. This step does not copy footage or infer usage rights.
 
 When launched from a Pitter terminal on Windows, keep that terminal open for the duration of the work. Closing it may end both services. Run check.py after startup, including when a previous terminal disconnected. The launcher does not register a login task or change the system environment.
+
+## Submit from the editing Mac
+
+Copy worker.py next to animation.py and storyboard.py in D:\PitterVideo. Keep the launcher terminal open. Use a trusted Pitter device and its full Windows PowerShell worktree ID. The worker checks for an RTX 5060 Ti before starting a new job. Only the isolated worker paths are used. The request is encoded for shell transport, not encrypted in terminal history. Do not put secrets in it.
+
+```sh
+pitter host list --json
+pitter worktree list --host "$DEVICE_ID" --json
+pitter video remote request.json --host "$DEVICE_ID" --worktree "$TREE_ID" --out story.json --json
+pitter video storyboard story.json --out edit --cast cast.json
+```
+
+Use one JSON request per file. These are separate examples.
+
+```json
+{ "kind": "story", "brief": "비가 그친 정류장에서 성인 남매가 엄마의 우산을 발견한다.", "count": 3 }
+```
+
+```json
+{ "kind": "reference", "visual": "Rainy bus shelter, one red umbrella, anime background art", "seed": 424004 }
+```
+
+Save a reference to a new .png path. Inspect it for extra objects and continuity before requesting motion. In the next request, replace the two placeholders with the exact key and sha256 from that reference response. Save the animation to a new .mp4 path.
+
+```json
+{
+  "kind": "animate",
+  "reference": "<reference job key>",
+  "sha256": "<verified reference checksum>",
+  "motion": "Fixed camera. Only the rain and water reflections move.",
+  "seed": 424004
+}
+```
+
+For unattended rough drafts, a clip request accepts visual, motion and seed together. Each invocation opens its own short-lived terminal on the selected device, validates returned chunks and the final SHA-256, then closes that terminal. The transport is intended for short previews, capped at 32 MiB. Repeating identical inputs reuses a completed job on the same machine. After a disconnect, choose a new output path if needed. A saved ComfyUI prompt ID is polled without starting another render. Interrupting the client does not cancel an already submitted ComfyUI prompt. Inspect the queue before reclaiming disk space. Jobs and workflow records remain private to the worker folder and are not expired automatically.
+
+An optional cast.json maps speaker names to installed voices and shot IDs to editor-approved media. Paths are relative to cast.json. Set rights to the actual basis for use and trim times in seconds. Only mapped shots replace the text cards. With a nonempty voice map, every speaker must have an entry.
+
+```json
+{
+  "voices": { "누나": { "voice": "Yuna" }, "남동생": { "voice": "Eddy (한국어(한국))", "rate": 145 } },
+  "footage": { "n01": { "clip": "opening.mp4", "in": 0, "out": 4.9, "rights": "<documented basis for this clip>" } }
+}
+```
+
+A continuous shot can span several lines without replaying the source. For example, set the first footage entry's through field to n03 to include n01, n02 and n03. Ranges cannot overlap. The optional timing object sets lead_in and outro in seconds on the whole episode. Match the trim range to the measured narration and inspect the result for frozen frames or jumps.
