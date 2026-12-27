@@ -160,8 +160,9 @@ function Ready(props: { store: PitterStore; who: WhoAmI; lang: Lang; onLang(l: L
   return (
     <SettingsProvider client={props.store.client} hosts={hosts} notify={props.store.notify}>
       <LinkProvider store={props.store}>
-        <Shell {...props} />
-        <ApprovalInbox store={props.store} />
+        <ApprovalInbox store={props.store}>
+          <Shell {...props} />
+        </ApprovalInbox>
         <MaintenanceCards store={props.store} />
         <CheckAlerts store={props.store} lang={props.lang} />
         {/* 창을 좁혀 모바일 화면으로 바뀌어도 닫히지 않게 화면 밖에 둔다. */}

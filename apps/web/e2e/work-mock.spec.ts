@@ -91,3 +91,13 @@ test('answer opens the originating thread even when two devices share a session 
   await expect(page.getByText('other request', { exact: true })).toHaveCount(0)
   await expect(page.locator('.room-thread')).toHaveCount(0)
 })
+
+test('rail cards show a delegated ticket and Answer returns to the assigned thread', async ({ page }) => {
+  await page.goto('/?mock=1&lang=en&workThread=1&workTicket=1')
+  await page.getByRole('navigation', { name: 'App rail' }).getByRole('button', { name: 'Work floor' }).click()
+  const card = page.locator('.work-card[data-state=attention]')
+  await expect(card.getByRole('button', { name: '#release · PIT-40 · master' })).toBeVisible()
+  await card.getByRole('button', { name: /: Answer$/ }).click()
+  await expect(page.getByText('upload request', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('other request', { exact: true })).toHaveCount(0)
+})

@@ -1,5 +1,5 @@
 {
-  "todo": 207,
+  "todo": 206,
   "calls": {
     "POST /api/v1/db-connections/:id/cancel": {
       "user": "Only the user manages database credentials and runs or cancels SQL"
@@ -506,7 +506,7 @@
       "todo": "P3"
     },
     "PATCH /api/v1/tickets/:id": {
-      "todo": "P2"
+      "command": "ticket update"
     },
     "POST /api/v1/approvals/:id/decision": {
       "user": "Only a human screen may review and decide a single-use approval."
@@ -939,6 +939,8 @@
     "POST /api/v1/tickets": {
       "command": "ticket create"
     },
+    "POST /api/v1/tickets/:id/comments": { "command": "ticket comment" },
+    "POST /api/v1/tickets/:id/start": { "user": "Manually starting the assigned bot from an unlocked ticket" },
     "POST /api/v1/transfers": {
       "todo": "P5"
     },
@@ -1186,6 +1188,9 @@
     }
   },
   "manual": {
+    "Videos › Storyboard review": {
+      "user": "vengine storyboard exports the cards. Only the reviewer can grant local folder access and confirm each scene."
+    },
     "Temporary localhost forwarding": { "command": "host forward" },
     "Active localhost forwards": { "command": "host forward list" },
     "Goals › Start": { "command": "goal start" },

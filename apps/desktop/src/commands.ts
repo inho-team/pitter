@@ -39,6 +39,7 @@ export const BROWSER_INSERT = 'pitter:browser:insert'
 /** main → screen: focus entered the placed page. Presses on the page do not reach the screen. */
 export const BROWSER_FOCUS = 'pitter:browser:focus'
 /** screen → main: session token (synchronous). Passed as a launch argument, it would show in the process list. */
+export const ASSISTANT_UNLOCK = 'pitter:assistant:unlock-generation'
 export const TOKEN_GET = 'pitter:token:get'
 export const NETWORK_GET = 'pitter:network:get'
 export const NETWORK_SET = 'pitter:network:set'

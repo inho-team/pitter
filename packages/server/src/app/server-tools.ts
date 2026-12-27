@@ -199,6 +199,8 @@ export function createServerTools(
     })
   void knowledge?.start()
   const channels = new ChannelService({
+    detached: saved.detached,
+    inventory: { hosts, base: deps.defaultBaseRef, create: deps.createWorktree },
     turnContext: (owner, session) => teams.turnContext(owner, session),
     toolGuide: (memberId) => botTools.guide(memberId),
     ...(opts.botsDir ? { homes: new BotHomes({ dir: opts.botsDir, hosts, deps, teams }) } : {}),

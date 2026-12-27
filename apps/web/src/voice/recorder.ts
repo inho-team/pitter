@@ -3,10 +3,11 @@ import { DICTATION_RATE } from '@pitter/protocol'
 
 /** stop finishes after handing over all remaining sound. It also releases the microphone. */
 export type Recorder = { stop(): Promise<void> }
-export type Record = (onAudio: (samples: Float32Array) => void) => Promise<Recorder>
+export type Record = (onAudio: (samples: Float32Array) => void, signal?: AbortSignal) => Promise<Recorder>
 
 /** Listens to the microphone at 16kHz mono. */
-export const recordMic: Record = async (onAudio) => {
+export const recordMic: Record = async (onAudio, signal) => {
+  signal?.throwIfAborted()
   // Without https, the browser does not give the microphone at all.
   if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('', 'NotSupportedError')
   const { deviceId } = inputPreferences()
@@ -20,14 +21,22 @@ export const recordMic: Record = async (onAudio) => {
     },
   })
   let audio: AudioContext | undefined
+  let released = false
   const release = () => {
+    if (released) return
+    released = true
     media.getTracks().forEach((t) => t.stop())
     void audio?.close().catch(() => undefined)
   }
+  // Cancellation can arrive before the worklet is ready to accept a stop message.
+  signal?.addEventListener('abort', release, { once: true })
   try {
+    signal?.throwIfAborted()
     audio = new AudioContext({ sampleRate: DICTATION_RATE })
     await audio.audioWorklet.addModule('/mic-worklet.js')
+    signal?.throwIfAborted()
     await audio.resume()
+    signal?.throwIfAborted()
     const node = new AudioWorkletNode(audio, 'krill-mic', { numberOfOutputs: 0 })
     let ended: () => void = () => undefined
     const end = new Promise<void>((r) => (ended = r))
@@ -44,5 +53,7 @@ export const recordMic: Record = async (onAudio) => {
   } catch (e) {
     release()
     throw e
+  } finally {
+    signal?.removeEventListener('abort', release)
   }
 }

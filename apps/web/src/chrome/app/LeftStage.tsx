@@ -15,6 +15,7 @@ import { BrandRow } from '../Header.js'
 import { worktreeOf } from '../../api/store.js'
 import { SidePanel } from '../SidePanel.js'
 import { SpacesTree } from '../SpacesTree.js'
+import { setProjectHidden, type Project } from '../../settings/hidden-projects.js'
 import { type MenuItem } from '../tab-menu.js'
 import { worktreeTitle } from './shared.js'
 import { type AppModel } from './model.js'
@@ -152,6 +153,7 @@ export function LeftStage({ model }: { model: AppModel }) {
                   selected={selected}
                   onSelectWorktree={chooseChannel}
                   onNewWorktree={setNewIn}
+                  onProjectMenu={projectMenu(model)}
                   onWorktreeMenu={(at, x, y, keyboard) => {
                     const wt = trees[at.hostId]?.flatMap((r) => r.worktrees).find((w) => w.id === at.worktreeId)
                     if (!wt) return
@@ -244,4 +246,13 @@ export function LeftStage({ model }: { model: AppModel }) {
       {grip('left')}
     </RowMenus.Provider>
   )
+}
+
+function projectMenu({ setCtx, store, t }: AppModel) {
+  return (project: Project, x: number, y: number, keyboard = false) => {
+    const run = () => {
+      if (!setProjectHidden(project, true)) store.notify(t('space.saveFailed'))
+    }
+    setCtx({ x, y, keyboard, items: [{ label: t('space.hideProject'), run }] })
+  }
 }

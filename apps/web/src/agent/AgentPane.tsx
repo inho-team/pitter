@@ -1,3 +1,4 @@
+import { AssistantVoiceSend } from './AssistantVoiceSend.js'
 import { TodayCard } from './TodayCard.js'
 import { DelegationPanel } from './DelegationPanel.js'
 import { ChatHandoff } from './ChatHandoff.js'
@@ -121,6 +122,16 @@ function Messages(data: PaneModel) {
     </ToolOutputContext.Provider>
   )
 }
+function VoiceChoice({ tab, active, mobile, offline, ended, store, pending, view }: PaneModel) {
+  if (!tab.assistant || !active || mobile || offline || ended) return null
+  return (
+    <AssistantVoiceSend
+      key={JSON.stringify([tab.id, tab.sessionId])}
+      store={store}
+      busy={!!(pending.length || view.working || view.sending || tab.pendingText)}
+    />
+  )
+}
 function History(data: PaneModel) {
   const {
     store,
@@ -145,6 +156,7 @@ function History(data: PaneModel) {
   return (
     <>
       {tab.assistant && active && <TodayCard store={store} />}
+      <VoiceChoice {...data} />
       <ChatFiles store={store} hostId={hostId} worktreeId={active && !offline ? worktreeId : undefined}>
         <Transcript
           jumpStart={!offline && !ended && view.history?.state !== 'loading' ? view.history?.jump : undefined}
@@ -215,6 +227,7 @@ function Controls(data: PaneModel) {
           />
         )}
         <PendingPrompts
+          store={store}
           scope={[hostId, sessionId]}
           items={tab.assistant ? pending.filter((i) => i.kind !== 'approval') : pending}
           mobile={mobile}

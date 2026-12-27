@@ -309,3 +309,20 @@
 .kr .room-choices button:hover {
   background: var(--hover);
 }
+
+.room-log .chat.thread-prompts {
+  container-type: inline-size;
+  margin: 12px 24px;
+  padding: 12px;
+  border-radius: 12px;
+}
+.thread-prompts .approval-dock {
+  max-height: none;
+  padding: 8px 0 0;
+}
+.room-log .approval-inbox[data-inline] {
+  position: static;
+  margin: 12px 24px;
+  width: auto;
+  box-shadow: none;
+}

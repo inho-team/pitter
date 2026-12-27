@@ -120,6 +120,11 @@ export function fakeCollaboration() {
       return { sessionId: 'sessionId' in a.to ? a.to.sessionId : 'sess-new' }
     },
     tickets: {
+      comment: async (id, body) => addComment(tickets, id, body),
+      start: async (id) => {
+        ticketCalls.push('startTicket:' + id)
+        return tsnap()
+      },
       list: async () => tsnap(),
       create: async (input) => {
         ticketCalls.push(`createTicket:${JSON.stringify(input)}`)
@@ -197,4 +202,21 @@ export function fakeCollaboration() {
     },
   } satisfies Partial<PitterClient>
   return { api, controls: { review, teams, teamCalls, tickets, ticketCalls, workflows, workflowCalls, workflowFail } }
+}
+
+function addComment(tickets: TicketsSnapshot, id: string, body: string) {
+  const updatedAt = Date.now()
+  tickets.tickets = tickets.tickets.map((t) =>
+    t.id === id
+      ? {
+          ...t,
+          updatedAt,
+          comments: [
+            ...(t.comments ?? []),
+            { id: String(updatedAt), body, authorName: 'Pitter', createdAt: updatedAt },
+          ],
+        }
+      : t,
+  )
+  return { tickets: [...tickets.tickets] }
 }

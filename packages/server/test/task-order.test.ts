@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { Hono } from 'hono'
 import { mountDelegation } from '../src/tasks/delegation.js'
 import { TeamTurns } from '../src/tasks/team-turns.js'
@@ -9,7 +10,7 @@ import { expect, test, vi } from 'vitest'
 import { CliMessages } from '../src/callers/cli-messages.js'
 import { CliTasks } from '../src/tasks/cli-tasks.js'
 import { TaskStore, taskView } from '../src/tasks/task-store.js'
-import { agent, at, rig } from './cli-fixture.js'
+import { agent, at, rig, wt } from './cli-fixture.js'
 
 const quietRelay = {
   attach: async () => {},
@@ -17,14 +18,26 @@ const quietRelay = {
   state: () => ({ fence: 0, working: false }),
 }
 
-async function setup() {
+async function setup(parallel = false) {
   const sent: string[] = []
-  const t = await rig([{ name: 'local', local: true, agents: [agent()] }], 50, {
-    sendToAgent: async (_, a) => {
-      sent.push(a.id)
-      return { sessionId: a.id, delivery: 'submitted' }
+  const t = await rig(
+    [
+      {
+        name: 'local',
+        local: true,
+        agents: [agent()],
+        worktrees: [wt('/p/krill', { isMain: true }), ...Array.from({ length: 32 }, (_, i) => wt('/p/task-' + i))],
+      },
+    ],
+    50,
+    {
+      sendToAgent: async (_, a) => {
+        sent.push(a.id)
+        return { sessionId: a.id, delivery: 'submitted' }
+      },
     },
-  })
+  )
+  let index = 0
   const build = () => {
     const saved = new TaskStore(t.store)
     const tasks = new CliTasks(t.hosts, t.lookup, new CliMessages(t.hosts, t.lookup, t.deps, () => {}), t.deps, saved, {
@@ -52,6 +65,7 @@ async function setup() {
             agent: 'codex',
             requestId: randomUUID(),
             group: 'release',
+            ...(parallel ? { worktreeId: 'r1::/p/task-' + index++ } : {}),
             after,
             nested,
             gate,
@@ -62,8 +76,37 @@ async function setup() {
       ).task
     return { tasks, saved, start }
   }
-  return { ...build(), deps: t.deps, store: t.store, build, sent, lookup: t.lookup, hosts: t.hosts, host: t.ids[0]! }
+  const localGit = async () => {
+    execFileSync('git', ['init', '--quiet'], { cwd: t.dir })
+    const data = await t.hosts.worktrees(t.ids[0]!)
+    vi.spyOn(t.hosts, 'worktrees').mockResolvedValue({
+      ...data,
+      worktrees: data.worktrees.map((w) => ({ ...w, path: t.dir })),
+    })
+  }
+  return {
+    ...build(),
+    localGit,
+    deps: t.deps,
+    store: t.store,
+    build,
+    sent,
+    lookup: t.lookup,
+    hosts: t.hosts,
+    host: t.ids[0]!,
+  }
 }
+test('a worker waits behind another request in the same tree and runs once after release', async () => {
+  const t = await setup()
+  const a = await t.start('first')
+  const b = await t.start('second')
+  expect(b.state).toBe('waiting')
+  await t.tasks.schedule()
+  expect(t.sent).toEqual([a.sessionId])
+  t.saved.update(a.id, { state: 'done' })
+  await Promise.all([t.tasks.schedule(), t.tasks.schedule()])
+  expect(t.sent).toEqual([a.sessionId, b.sessionId])
+})
 test('queues review and repair until successful predecessors, even across restart', async () => {
   const t = await setup()
   const a = await t.start('implement'),
@@ -89,7 +132,7 @@ test('failure blocks downstream work without creating chats', async () => {
   expect(t.sent).toHaveLength(1)
 })
 test('explicit delegation stops after one nested level', async () => {
-  const t = await setup()
+  const t = await setup(true)
   const a = await t.start('implement')
   await expect(t.start('review', undefined, a.sessionId, true)).rejects.toMatchObject({ status: 403 })
   t.saved.setDelegation(t.host, 's1', { max: 6, depth: 2 })
@@ -220,11 +263,27 @@ test('competing retries create only one replacement', async () => {
   expect(t.sent).toHaveLength(2)
 })
 
-test('a local lead connects two real task records, exchanges messages and retries an unconfirmed stop', async () => {
+test('team startup fails closed when the repository base cannot be verified', async () => {
   const t = await setup()
+  const a = await t.start('review')
+  await t.localGit()
+  vi.spyOn(t.deps, 'defaultBaseRef').mockResolvedValue(null)
+  vi.stubEnv('PITTER_AGENT_TEAM', '1')
+  const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay).request!
+  vi.unstubAllEnvs()
+  const caller = t.lookup.local()
+  await expect(act(caller, 's1', { op: 'start', members: [a.id], limits: AgentTeamLimits.parse({}) })).rejects.toThrow(
+    /base branch/,
+  )
+  expect(await act(caller, 's1', { op: 'current' })).toEqual({ id: null })
+})
+
+test('a local lead connects two real task records, exchanges messages and retries an unconfirmed stop', async () => {
+  const t = await setup(true)
   const a = await t.start('implement')
   const b = await t.start('review')
   const caller = t.lookup.local()
+  await t.localGit()
   vi.stubEnv('PITTER_AGENT_TEAM', '1')
   const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay)
   vi.unstubAllEnvs()
@@ -254,6 +313,7 @@ test('a stopped task record cannot hide pending member work on a team stop retry
   const t = await setup()
   const a = await t.start('review')
   const caller = t.lookup.local()
+  await t.localGit()
   vi.stubEnv('PITTER_AGENT_TEAM', '1')
   const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay).request!
   vi.unstubAllEnvs()
@@ -296,7 +356,7 @@ test('owner settings persist, validate bounds, and cannot be set on a worker', a
   expect(t.saved.delegation({ hostId: t.host, sessionId: 's1', chat: true })).toBeNull()
 })
 test('a single owner budget covers simultaneous direct and nested assignments', async () => {
-  const t = await setup()
+  const t = await setup(true)
   t.saved.setDelegation(t.host, 's1', { max: 6, depth: 2 })
   const first = await t.start('first')
   const batch = await Promise.allSettled(
@@ -343,7 +403,7 @@ test('worker inputs cannot opt in and a limit belongs to a single host and chat'
 test.each(['turn change', 'new activity', 'stream loss', 'restart'])(
   'team stops on %s without another shared claim',
   async (reason) => {
-    const t = await setup()
+    const t = await setup(true)
     const a = await t.start('implement')
     const b = await t.start('review')
     const { AgentRelay } = await import('../src/agents/agent-relay.js')
@@ -357,6 +417,7 @@ test.each(['turn change', 'new activity', 'stream loss', 'restart'])(
       log: () => {},
     })
     const caller = t.lookup.local()
+    await t.localGit()
     vi.stubEnv('PITTER_AGENT_TEAM', '1')
     const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, relay)
     vi.unstubAllEnvs()

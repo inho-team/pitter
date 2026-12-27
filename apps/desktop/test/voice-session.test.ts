@@ -20,11 +20,12 @@ function harness(
   let esc: (() => void) | undefined
   let up = () => {}
   const native = {
+    capture: vi.fn(),
     release: () =>
       new Promise<void>((resolve) => {
         up = resolve
       }),
-    insert: vi.fn(async () => true),
+    insert: vi.fn(async (): Promise<boolean | 'changed'> => true),
     close: vi.fn(),
   }
   const ports = {
@@ -207,3 +208,57 @@ test.each(['meter', 'failed', 'result'] as const)(
     h.dispose()
   },
 )
+
+for (const destination of ['cursor', 'assistant'] as const) {
+  test.each(['hold', 'auto', 'toggle'] as const)(
+    `permission loss before %s key release cancels recording for ${destination}`,
+    async (mode) => {
+      const h = harness(mode, false, destination)
+      h.press()
+      h.ports.allowed.mockReturnValue(false)
+      await h.release(300)
+      expect(h.commands.map((c) => c.op)).toEqual(['start', 'cancel'])
+      expect(h.ports.display).toHaveBeenLastCalledWith('permissions')
+      h.result()
+      expect(h.native.insert).not.toHaveBeenCalled()
+      expect(h.ports.copy).not.toHaveBeenCalled()
+      h.dispose()
+    },
+  )
+}
+
+test('permission loss on release clears a preview already shown for review', async () => {
+  const h = harness('toggle', true)
+  h.press()
+  await h.release(10)
+  h.press()
+  h.result()
+  expect(h.ports.display).toHaveBeenLastCalledWith('review', 'test')
+  h.ports.allowed.mockReturnValue(false)
+  await h.release(10)
+  expect(h.ports.display).toHaveBeenLastCalledWith('permissions')
+  expect(h.commands.map((c) => c.op)).toEqual(['start', 'finish', 'cancel'])
+  h.ports.allowed.mockReturnValue(true)
+  h.press()
+  expect(h.commands.at(-1)?.op).toBe('start')
+  expect(h.native.insert).not.toHaveBeenCalled()
+  expect(h.ports.copy).not.toHaveBeenCalled()
+  h.dispose()
+})
+
+test.each([false, true])('the initial cursor target survives toggle and review presses (review=%s)', async (review) => {
+  const h = harness('toggle', review)
+  h.native.insert.mockResolvedValue('changed')
+  h.press()
+  expect(h.native.capture).toHaveBeenCalledOnce()
+  await h.release(1)
+  h.press()
+  await h.release(1)
+  h.result()
+  if (review) h.press()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.native.capture).toHaveBeenCalledOnce()
+  expect(h.commands.map((c) => c.op)).toEqual(['start', 'finish', 'cancel'])
+  expect(h.ports.copy).not.toHaveBeenCalled()
+  h.dispose()
+})

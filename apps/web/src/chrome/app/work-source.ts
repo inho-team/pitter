@@ -1,4 +1,4 @@
-import { channelRoom, ticketKey, type ChannelSnapshot } from '@pitter/protocol'
+import { channelRoom, ticketKey, type ChannelSnapshot, type Ticket } from '@pitter/protocol'
 import type { AppModel } from './model.js'
 
 type Ref = { hostId: string; sessionId: string }
@@ -12,6 +12,24 @@ export function workThread(data: ChannelSnapshot, at: Ref) {
   return data.messages.find((m) => m.roomId === source.roomId && m.id === source.threadId && m.threadId === m.id)
 }
 
+// Direct pickup and delegated threads can exist without a workflow run.
+type OriginTicket = Pick<Ticket, 'id' | 'number'> & {
+  session?: Ref
+  thread?: { roomId: string; threadId: string }
+}
+export function workTicket(
+  tickets: OriginTicket[],
+  at: Ref,
+  root: ReturnType<typeof workThread>,
+  runTicketId?: string | null,
+) {
+  const workflow = tickets.find((k) => k.id === runTicketId)
+  if (workflow) return workflow
+  const direct = tickets.find((k) => k.session?.hostId === at.hostId && k.session.sessionId === at.sessionId)
+  if (direct || !root) return direct
+  return tickets.find((k) => k.thread?.roomId === root.roomId && k.thread.threadId === root.id)
+}
+
 export function workSource(model: AppModel, at: Ref) {
   const { store, rooms, members } = model
   const data = rooms.data
@@ -22,7 +40,7 @@ export function workSource(model: AppModel, at: Ref) {
   const session = agents[at.hostId]?.find(same)
   const tree = session && trees[at.hostId]?.flatMap((r) => r.worktrees).find((w) => w.id === session.worktreeId)
   const run = runs.find((r) => r.ticketId && r.sessions?.some(same))
-  const ticket = tickets.find((k) => k.id === run?.ticketId)
+  const ticket = workTicket(tickets, at, root, run?.ticketId)
   const thread =
     room && root
       ? () => {

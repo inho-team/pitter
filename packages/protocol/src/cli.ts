@@ -2,7 +2,7 @@ import { PROGRAM_STATES } from './program-status.js'
 import { oneLine } from './cli-input.js'
 import * as z from 'zod'
 import { HostSummary } from './hosts.js'
-import { OLD_TICKET_KEY_PREFIX, TICKET_KEY_PREFIX, TICKET_STATUSES, TicketInput } from './ticket.js'
+import { TicketComments, OLD_TICKET_KEY_PREFIX, TICKET_KEY_PREFIX, TICKET_STATUSES, TicketInput } from './ticket.js'
 
 /** Connection info for the CLI, which the server writes to cli.json in the data folder. Created anew every time the app starts. */
 export const CliConnection = z.object({
@@ -42,17 +42,29 @@ export const CLI_VERSION_HEADER = 'x-pitter-cli'
 export const OLD_CLI_VERSION_HEADER = 'x-krill-cli'
 
 /** Values accepted when creating from the CLI. Length limits match the screen (TicketInput). */
-export const CliTicketCreate = TicketInput.pick({ title: true, body: true, issue: true }).strict()
+const assignee = z.string().trim().min(1).max(256).optional()
+export const CliTicketCreate = TicketInput.pick({
+  title: true,
+  body: true,
+  issue: true,
+  tag: true,
+  status: true,
+  roomId: true,
+  teamId: true,
+})
+  .extend({ assignee })
+  .strict()
 export type CliTicketCreate = z.infer<typeof CliTicketCreate>
 
-/** The CLI can only change the status and the link. */
-export const CliTicketUpdate = TicketInput.pick({ status: true, link: true })
+export const CliTicketUpdate = TicketInput.pick({ status: true, link: true, tag: true })
+  .extend({ assignee })
   .strict()
-  .refine((p) => p.status !== undefined || p.link !== undefined, 'A status or a link is required.')
+  .refine((p) => Object.values(p).some((v) => v !== undefined), 'A ticket change is required.')
 export type CliTicketUpdate = z.infer<typeof CliTicketUpdate>
 
 /** A ticket as shown in the CLI. The assignee is given as the member's name. */
 export const CliTicket = z.object({
+  comments: TicketComments.optional(),
   roomId: TicketInput.shape.roomId,
   teamId: TicketInput.shape.teamId,
   source: TicketInput.shape.source,

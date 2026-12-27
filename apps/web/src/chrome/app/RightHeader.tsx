@@ -1,3 +1,4 @@
+import { ScopeButton } from '../../ticket/room-tickets.js'
 import { FilePlus, FolderPlus } from 'lucide-react'
 import { displayKeys } from '../../settings/bindings.js'
 import { PlusIcon, SearchIcon } from '../../theme/icons.js'
@@ -30,8 +31,8 @@ export function RightHeader({ model }: { model: AppModel }) {
     setCtx,
     hidePanel,
     bindings,
-    tickets,
-    setTicketAt,
+    ticketScope,
+    newRoomTicket,
   } = model
   const { rootPath, selectedFolder, store } = model
   const copyPath = async () => {
@@ -59,7 +60,7 @@ export function RightHeader({ model }: { model: AppModel }) {
         onPick={setRightTab}
         onClose={() => hidePanel('right')}
         gitBadge={gitBadge}
-        tickets={tickets.filter((k) => k.status !== 'done').length}
+        tickets={ticketScope.tickets.filter((k) => k.status !== 'done').length}
         title={
           rightTab === 'tickets' || rightTab === 'history'
             ? t(`right.${rightTab}`)
@@ -68,10 +69,11 @@ export function RightHeader({ model }: { model: AppModel }) {
       >
         {rightTab === 'tickets' ? (
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <ScopeButton scope={ticketScope} />
             <button
               aria-label={t('ticket.new')}
               title={t('ticket.new')}
-              onClick={() => setTicketAt({})}
+              onClick={newRoomTicket}
               style={{
                 width: 28,
                 height: 26,

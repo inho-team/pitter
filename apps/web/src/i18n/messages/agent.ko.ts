@@ -160,6 +160,11 @@ export const agent = {
   'profiles.save': '공통 안내문 저장',
   'profiles.reset': '기본으로 되돌리기',
   'profiles.error': '프로필을 불러오거나 저장하지 못했어요. 안내문을 확인하고 다시 시도해 주세요.',
+  'assistant.voiceSend': '이 대화에서 확인한 음성 초안 자동 전송',
+  'assistant.voiceHint':
+    '내용이 맞을 때만 단축키를 다시 누르세요. 1분 안에 이 창으로 돌아오면 5초 후 음성 문구만 보내요. 대화를 떠나면 꺼져요. 작업은 따로 승인해야 해요.',
+  'assistant.voiceCancel': '전송 취소 (Esc)',
+  'assistant.voiceSeconds': '{count}초 후 전송',
   'assistant.rules': '바탕 지시문(고칠 수 없음)',
   'assistant.past': '앞 대화',
   'assistant.renew': '새 대화로 시작',

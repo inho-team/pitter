@@ -20,6 +20,7 @@ export const TicketFilter = z.object({
 export type TicketFilter = z.infer<typeof TicketFilter>
 
 const Fields = {
+  workspace: z.strictObject({ hostId: contextId, worktreeId: contextId }).nullable(),
   roomId: contextId,
   teamId: contextId,
   title: z.string().trim().min(1).max(200),
@@ -34,6 +35,10 @@ export const GitHubIssueUrl = z
   .string()
   .max(200)
   .regex(/^https:\/\/github\.com\/[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/issues\/[1-9]\d*$/)
+export const GitHubPullRequestUrl = z
+  .string()
+  .max(200)
+  .regex(/^https:\/\/github\.com\/[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/pull\/[1-9]\d*$/)
 export const TicketInput = z
   .object({ ...Fields, source, issue: GitHubIssueUrl })
   .partial()
@@ -46,7 +51,21 @@ export const TicketPatch = z
   .strict()
 export type TicketPatch = z.infer<typeof TicketPatch>
 
+export const TicketCommentInput = z.object({ body: z.string().trim().min(1).max(2000) }).strict()
+export const TicketComment = TicketCommentInput.extend({
+  id: z.string().min(1).max(256),
+  createdAt: z.number(),
+  authorName: z.string().min(1).max(128).optional(),
+})
+export type TicketComment = z.infer<typeof TicketComment>
+export const TicketComments = z.array(TicketComment).max(100)
 export type Ticket = {
+  workspace?: z.infer<typeof Fields.workspace> | undefined
+  thread?: { roomId: string; threadId: string }
+  session?: import('./team.js').SessionBinding
+  dispatch?: 'waiting' | 'starting' | 'missingSpace' | 'missingMember' | 'blocked' | 'failed'
+  runId?: string
+  comments?: TicketComment[]
   roomId?: string | undefined
   teamId?: string | undefined
   source?: z.infer<typeof source> | undefined
