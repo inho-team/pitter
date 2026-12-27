@@ -67,106 +67,13 @@ export function ScreenView({
   ref?: Ref<ScreenHandle>
 }) {
   const { t } = useI18n()
-  const visible = useSyncExternalStore(watchVisible, isVisible)
-  const [epoch, setEpoch] = useState(0)
-  const [link, setLink] = useState<'opening' | 'open' | 'retrying' | 'lost'>('opening')
-  const [image, setImage] = useState<{ width: number; height: number }>()
-  const [prompt, setPrompt] = useState<BrowserPrompt | null>(null)
-  const [notice, setNotice] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
+  const { box, canvas, cursor, conn, on, send, image, prompt, link, status, reconnect } = useScreenStream(
+    client,
+    page.id,
+    control,
+    t,
+  )
   const keys = useRef<KeySinkHandle>(null)
-  const cursor = useRef<AgentCursorHandle>(null)
-  const conn = useRef<BrowserScreenConnection | undefined>(undefined)
-  const retries = useRef(0)
-  const pageId = page.id
-  const on = control && link === 'open'
-  const send = (m: BrowserScreenInput) => {
-    if (on) conn.current?.send(m)
-  }
-
-  useEffect(() => {
-    if (!visible) return
-    let retry: ReturnType<typeof setTimeout> | undefined
-    const stream = createDeviceStream({
-      connect: (h) => {
-        const c = client.watch(pageId, {
-          opened: () => setLink('open'),
-          message: (m) => {
-            if (m.type === 'prompt') setPrompt(m.prompt)
-            else if (m.type === 'cursor') cursor.current?.show(m)
-            else setNotice(true)
-          },
-          frame: h.frame,
-          closed: h.closed,
-        })
-        conn.current = c
-        // Input is sent directly through conn.
-        return { send: () => {}, close: c.close }
-      },
-      deps: { createImageBitmap: (b) => createImageBitmap(b) },
-      sink: {
-        status: () => {},
-        notice: () => {},
-        draw: (img, width, height) => {
-          retries.current = 0
-          const el = canvas.current
-          if (!el) return
-          if (el.width !== width) el.width = width
-          if (el.height !== height) el.height = height
-          el.getContext('2d')?.drawImage(img, 0, 0)
-          setImage((old) => (old?.width === width && old.height === height ? old : { width, height }))
-        },
-        closed: (code) => {
-          const delay = FINAL_CLOSE.has(code) ? undefined : RETRY_DELAYS[retries.current++]
-          setPrompt(null)
-          setLink(delay === undefined ? 'lost' : 'retrying')
-          if (delay !== undefined) retry = setTimeout(() => setEpoch((n) => n + 1), delay)
-        },
-      },
-    })
-    return () => {
-      clearTimeout(retry)
-      stream.close()
-      conn.current = undefined
-      setLink('opening')
-      setPrompt(null)
-    }
-  }, [client, pageId, visible, epoch])
-
-  // Reports the pane size only while operating, so a view-only screen does not change the operator's size.
-  useEffect(() => {
-    const el = box.current
-    if (!on || !el) return
-    let last = ''
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const tell = () => {
-      const r = el.getBoundingClientRect()
-      const size = { width: side(r.width), height: side(r.height) }
-      const key = `${size.width}x${size.height}`
-      if (key === last || !r.width) return
-      last = key
-      conn.current?.send({ type: 'size', ...size })
-    }
-    tell()
-    if (typeof ResizeObserver === 'undefined') return
-    const watch = new ResizeObserver(() => {
-      clearTimeout(timer)
-      timer = setTimeout(tell, SIZE_MS)
-    })
-    watch.observe(el)
-    return () => {
-      clearTimeout(timer)
-      watch.disconnect()
-    }
-  }, [on])
-
-  useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(() => setNotice(false), NOTICE_MS)
-    return () => clearTimeout(timer)
-  }, [notice])
-
   useImperativeHandle(ref, () => ({
     keys: (open) => (open ? keys.current?.focus() : keys.current?.blur()),
     paste: (text) => {
@@ -199,23 +106,7 @@ export function ScreenView({
     send({ type: 'touch', phase, ...at(e) })
   }
 
-  // When viewing starts, puts the cursor where the last press was. Later positions arrive first through the screen stream.
-  const seen = image !== undefined
-  const [px, py] = [point?.x, point?.y]
-  useEffect(() => {
-    if (seen && px !== undefined && py !== undefined) cursor.current?.show({ n: 0, x: px, y: py })
-  }, [seen, px, py])
-
-  const status =
-    link === 'retrying'
-      ? t('device.status.reconnecting')
-      : link === 'lost'
-        ? t('device.status.disconnected')
-        : notice
-          ? t('space.fileOnMac')
-          : undefined
-  const width = image?.width ?? 1
-  const height = image?.height ?? 1
+  const { width, height } = useScreenGeometry(cursor, image, point)
   return (
     <div
       ref={box}
@@ -304,10 +195,7 @@ export function ScreenView({
           {status}
           {link === 'lost' && (
             <button
-              onClick={() => {
-                retries.current = 0
-                setEpoch((n) => n + 1)
-              }}
+              onClick={reconnect}
               style={{ minHeight: mobile ? 44 : 24, padding: '0 8px', color: 'var(--accent)', fontWeight: 600 }}
             >
               {t('space.reconnect')}
@@ -325,4 +213,151 @@ export function ScreenView({
       )}
     </div>
   )
+}
+
+function useScreenStream(
+  client: PitterClient['browser'],
+  pageId: string,
+  control: boolean,
+  t: ReturnType<typeof useI18n>['t'],
+) {
+  const visible = useSyncExternalStore(watchVisible, isVisible)
+  const [epoch, setEpoch] = useState(0)
+  const [link, setLink] = useState<'opening' | 'open' | 'retrying' | 'lost'>('opening')
+  const [image, setImage] = useState<{ width: number; height: number }>()
+  const [prompt, setPrompt] = useState<BrowserPrompt | null>(null)
+  const [notice, setNotice] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const cursor = useRef<AgentCursorHandle>(null)
+  const conn = useRef<BrowserScreenConnection | undefined>(undefined)
+  const retries = useRef(0)
+  const on = control && link === 'open'
+  const send = (m: BrowserScreenInput) => {
+    if (on) conn.current?.send(m)
+  }
+
+  useEffect(() => {
+    if (!visible) return
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const stream = createDeviceStream({
+      connect: (h) => {
+        const c = client.watch(pageId, {
+          opened: () => setLink('open'),
+          message: (m) => {
+            if (m.type === 'prompt') setPrompt(m.prompt)
+            else if (m.type === 'cursor') cursor.current?.show(m)
+            else setNotice(true)
+          },
+          frame: h.frame,
+          closed: h.closed,
+        })
+        conn.current = c
+        // Input is sent directly through conn.
+        return { send: () => {}, close: c.close }
+      },
+      deps: { createImageBitmap: (b) => createImageBitmap(b) },
+      sink: {
+        status: () => {},
+        notice: () => {},
+        draw: (img, width, height) => {
+          retries.current = 0
+          const el = canvas.current
+          if (!el) return
+          if (el.width !== width) el.width = width
+          if (el.height !== height) el.height = height
+          el.getContext('2d')?.drawImage(img, 0, 0)
+          setImage((old) => (old?.width === width && old.height === height ? old : { width, height }))
+        },
+        closed: (code) => {
+          const delay = FINAL_CLOSE.has(code) ? undefined : RETRY_DELAYS[retries.current++]
+          setPrompt(null)
+          setLink(delay === undefined ? 'lost' : 'retrying')
+          if (delay !== undefined) retry = setTimeout(() => setEpoch((n) => n + 1), delay)
+        },
+      },
+    })
+    return () => {
+      clearTimeout(retry)
+      stream.close()
+      conn.current = undefined
+      setLink('opening')
+      setPrompt(null)
+    }
+  }, [client, pageId, visible, epoch])
+
+  // Reports the pane size only while operating, so a view-only screen does not change the operator's size.
+  useEffect(() => {
+    const el = box.current
+    if (!on || !el) return
+    let last = ''
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tell = () => {
+      const r = el.getBoundingClientRect()
+      const size = { width: side(r.width), height: side(r.height) }
+      const key = `${size.width}x${size.height}`
+      if (key === last || !r.width) return
+      last = key
+      conn.current?.send({ type: 'size', ...size })
+    }
+    tell()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => {
+      clearTimeout(timer)
+      timer = setTimeout(tell, SIZE_MS)
+    })
+    watch.observe(el)
+    return () => {
+      clearTimeout(timer)
+      watch.disconnect()
+    }
+  }, [on])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(false), NOTICE_MS)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  const status =
+    link === 'retrying'
+      ? t('device.status.reconnecting')
+      : link === 'lost'
+        ? t('device.status.disconnected')
+        : notice
+          ? t('space.fileOnMac')
+          : undefined
+  return {
+    box,
+    canvas,
+    cursor,
+    conn,
+    on,
+    send,
+    image,
+    prompt,
+    link,
+    status,
+    reconnect: () => {
+      retries.current = 0
+      setEpoch((n) => n + 1)
+    },
+  }
+}
+
+function useScreenGeometry(
+  cursor: React.RefObject<AgentCursorHandle | null>,
+  image: { width: number; height: number } | undefined,
+  point: { x: number; y: number } | undefined,
+) {
+  // When viewing starts, puts the cursor where the last press was. Later positions arrive first through the screen stream.
+  const seen = image !== undefined
+  const [px, py] = [point?.x, point?.y]
+  useEffect(() => {
+    if (seen && px !== undefined && py !== undefined) cursor.current?.show({ n: 0, x: px, y: py })
+  }, [seen, px, py, cursor])
+
+  const width = image?.width ?? 1
+  const height = image?.height ?? 1
+  return { width, height }
 }

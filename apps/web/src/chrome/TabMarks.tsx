@@ -4,7 +4,7 @@ import '../connections/connections.css'
 import { useI18n } from '../i18n/index.js'
 
 export function dotColor(status: AgentStatus | undefined): string | undefined {
-  if (status === 'attention') return '#F2685E'
+  if (status === 'attention') return 'var(--need)'
   if (status === 'working') return 'var(--hash)'
   return undefined
 }

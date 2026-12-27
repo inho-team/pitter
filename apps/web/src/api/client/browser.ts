@@ -1,3 +1,4 @@
+import { deviceFetch } from './proof.js'
 import { REQUEST_MS } from '../request-timeout.js'
 import type {
   BrowserImportSource,
@@ -6,10 +7,11 @@ import type {
   BrowserSitePermissions,
   BrowserVisit,
   BrowserScreenMessage,
+  BrowserScreenInput,
   PickedElement,
 } from '@pitter/protocol'
 import type { PitterClient } from './types.js'
-import { socketMessage, type Transport } from './transport.js'
+import { type Transport } from './transport.js'
 
 export function browser(ctx: Transport): Pick<PitterClient, 'browser'> {
   return {
@@ -46,7 +48,7 @@ export function browser(ctx: Transport): Pick<PitterClient, 'browser'> {
       top: async () => (await ctx.call<{ visits: BrowserVisit[] }>('/api/v1/browser/top')).visits,
       icon: (url) =>
         ctx.icons.get(url, async () => {
-          const response = await fetch(`${ctx.base}/api/v1/browser/icon?${ctx.q({ url })}`, {
+          const response = await deviceFetch(`${ctx.base}/api/v1/browser/icon?${ctx.q({ url })}`, {
             signal: AbortSignal.timeout(REQUEST_MS),
             credentials: 'same-origin',
             headers: ctx.token ? { authorization: `Bearer ${ctx.token}` } : {},
@@ -83,27 +85,12 @@ export function browser(ctx: Transport): Pick<PitterClient, 'browser'> {
       finishSpace: (id) => ctx.call(ctx.space(id), { method: 'DELETE' }),
       takeSpace: (id, remote) =>
         ctx.call(ctx.space(id, '/take'), { method: 'POST', body: JSON.stringify(remote ? { remote: true } : {}) }),
-      watch: (id, handlers) => {
-        const params = new URLSearchParams({ page: id, cursor: '1', ...(ctx.token ? { token: ctx.token } : {}) })
-        const sock = new WebSocket(`${ctx.base.replace(/^http/, 'ws')}/api/v1/browser-ws?${params}`)
-        sock.binaryType = 'arraybuffer'
-        sock.onopen = () => handlers.opened()
-        sock.onmessage = (e) => {
-          if (e.data instanceof ArrayBuffer) return handlers.frame(e.data)
-          const message = socketMessage<BrowserScreenMessage>(e.data)
-          if (message) handlers.message(message)
-        }
-        sock.onclose = (e) => handlers.closed(e.code)
-        return {
-          send: (m) => {
-            if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify(m))
-          },
-          close: () => {
-            sock.onopen = sock.onmessage = sock.onclose = null
-            sock.close()
-          },
-        }
-      },
+      watch: (id, handlers) =>
+        ctx.frameSocket<BrowserScreenMessage, BrowserScreenInput>(
+          'browser-ws',
+          { page: id, cursor: '1' },
+          { ...handlers, status: handlers.message },
+        ),
       returnSpace: (id, saveSite) =>
         ctx.call(ctx.space(id, '/return'), { method: 'POST', body: JSON.stringify(saveSite ? { saveSite } : {}) }),
       answerSpace: (id, ask, allow) =>

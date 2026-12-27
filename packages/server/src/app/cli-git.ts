@@ -1,5 +1,10 @@
+import { localGame } from './local-game.js'
+import type { Forwards } from '../browser/forward.js'
+import { mountForwards } from './forward-routes.js'
+import { mountKibitzer } from '../kibitzer/routes.js'
+import type { Kibitzer } from '../kibitzer/service.js'
 import { draftRoute } from '../hosts/templates.js'
-import { CreateReview, ReviewChecksRequest } from '@pitter/protocol'
+import { WorktreeMove, CreateReview, ReviewChecksRequest } from '@pitter/protocol'
 import { Hono } from 'hono'
 import * as z from 'zod'
 import { sameToken, toApiError } from '../shared/http.js'
@@ -13,16 +18,27 @@ const place = z.object({ host: z.string().min(1), worktree: z.string().min(1) })
 const create = z.strictObject({ host: z.string(), head: z.string().min(1), input: CreateReview })
 const checks = z.strictObject({ host: z.string(), input: ReviewChecksRequest, wait: z.boolean() })
 
-export function localCli(cli: CliServices, token: string, { hosts, deps }: ReviewDeps, worktrees: WorktreeService) {
+export function localCli(
+  cli: CliServices,
+  token: string,
+  { hosts, deps, prWatch }: ReviewDeps,
+  worktrees: WorktreeService,
+  forwards?: Forwards,
+  kibitzer?: Kibitzer,
+  log: (line: string) => void = () => {},
+) {
   const app = new Hono()
+  localGame(app, token, cli.approvals, log)
   const reviews = new ReviewService(hosts, deps)
-  for (const path of ['/git/*', '/templates'])
+  for (const path of ['/git/*', '/templates', '/forwards', '/kibitzer'])
     app.use(path, async (c, next) => {
       const header = c.req.header('authorization')
       if (!header?.startsWith('Bearer ') || !sameToken(header.slice(7), token))
         return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
       await next()
     })
+  if (forwards) mountForwards(app, cli.lookup, forwards)
+  if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)
   app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts))
   app.onError((e, c) => {
     if (e instanceof z.ZodError) return c.json({ code: 'bad_request', message: 'Invalid Git request.' }, 400)
@@ -45,6 +61,10 @@ export function localCli(cli: CliServices, token: string, { hosts, deps }: Revie
       }),
     ),
   )
+  app.post('/git/worktree-status', async (c) => {
+    const { host, ...move } = WorktreeMove.extend({ host: z.string().min(1) }).parse(await c.req.json())
+    return c.json(await worktrees.move(host, move))
+  })
   app.post('/git/status', async (c) => {
     const a = place.parse(await c.req.json())
     return c.json(await reviews.status(a.host, a.worktree, true))
@@ -61,7 +81,9 @@ export function localCli(cli: CliServices, token: string, { hosts, deps }: Revie
     })
     if (state !== 'approved' || c.req.raw.signal.aborted)
       return c.json({ code: 'forbidden', message: 'Approval required.' }, 403)
-    return c.json(await reviews.create(a.host, a.input, a.head))
+    const result = await reviews.create(a.host, a.input, a.head)
+    prWatch?.refresh(a.host, a.input.worktree)
+    return c.json(result)
   })
   app.post('/git/checks', async (c) => {
     const a = checks.parse(await c.req.json())
@@ -86,7 +108,11 @@ export function localCli(cli: CliServices, token: string, { hosts, deps }: Revie
   })
   app.route(
     '/',
-    createCliRoutes(cli, (t) => (sameToken(t, token) ? cli.lookup.local() : undefined)),
+    createCliRoutes(
+      cli,
+      (t) => (sameToken(t, token) ? cli.lookup.local() : undefined),
+      (target) => hosts.templates(target),
+    ),
   )
   return app
 }

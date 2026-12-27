@@ -1,15 +1,12 @@
-// Bundles orca's extension code (MIT, source in packages/orca-client/NOTICE.md) straight from the clone.
+// Bundles orca's extension code (MIT, source in packages/orca-client/NOTICE.md) from the verified archive.
 // Kept apart from the app bundle because it is read only when extensions are on. src/extensions/orca-shims.ts stands in for the rest of orca.
 import { build } from 'esbuild'
-import { execFileSync } from 'node:child_process'
-import { readFileSync, realpathSync } from 'node:fs'
+import { orcaSource } from '../../../scripts/orca-source.mjs'
+import { readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = fileURLToPath(new URL('..', import.meta.url))
-const pinned = /PINNED_ORCA_COMMIT = '([0-9a-f]{40})'/.exec(
-  readFileSync(join(here, '../../packages/orca-client/scripts/bundle.mjs'), 'utf8'),
-)?.[1]
 const EXT = 'main/browser/extensions/'
 /** Modules outside extensions that are used as is. Importing anything not listed here or below stops the bundling. */
 const KEPT = [
@@ -84,6 +81,10 @@ const PROCESS_HOST = { '@orca/process-host': 'run-process' }
 const KIND = [/\b(\w+)\.getType\(\)/g, 'kindOf($1)']
 const HOST = [/\b(\w+)\.hostWebContents\b/g, 'hostOf($1)']
 const PATCHES = {
+  'native-messaging/browser-extension-native-host-process': [
+    [/program: process\.execPath/g, 'program: windowsNode()', 1],
+    [/ELECTRON_RUN_AS_NODE: '1'/g, "NODE_OPTIONS: '', NODE_PATH: '', ELECTRON_RUN_AS_NODE: ''", 1],
+  ],
   'tabs-and-windows/browser-extension-tab-lifecycle': [[...KIND, 1]],
   'tabs-and-windows/browser-extension-tab-model': [
     [...KIND, 1],
@@ -107,11 +108,7 @@ const PATCHES = {
 const posix = (p) => p.split(sep).join('/')
 
 export async function bundleExtensions(out) {
-  const clone = realpathSync(join(here, '../../docs/references/orca'))
-  const commit = execFileSync('git', ['-C', clone, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-  if (commit !== pinned)
-    throw new Error(`The orca clone is at commit ${commit}. It must be the pinned commit ${pinned}.`)
-  const src = join(clone, 'src')
+  const src = join(await orcaSource(), 'src')
   const shims = join(here, 'src/extensions/orca-shims.ts')
   const patched = new Set()
   const unknown = new Set()
@@ -120,6 +117,7 @@ export async function bundleExtensions(out) {
   const orca = {
     name: 'orca',
     setup(b) {
+      b.onResolve({ filter: /\/windows-pty-job$/ }, () => ({ path: join(here, 'native/windows/job.cjs') }))
       b.onResolve({ filter: /^orca\// }, (a) => ({ path: join(src, `${a.path.slice(5)}.ts`) }))
       b.onResolve({ filter: /^@orca\// }, (a) => {
         const file = PROCESS_HOST[a.path] ?? /^@orca\/process-host\/([\w-]+)$/.exec(a.path)?.[1]
@@ -127,7 +125,7 @@ export async function bundleExtensions(out) {
           ? { path: join(src, 'packages/process-host/src', `${file}.ts`) }
           : { errors: [{ text: `Unknown package: ${a.path}` }] }
       })
-      // Packages are not installed in the clone. Pitter's are used.
+      // Packages are not installed in the archive. Pitter's are used.
       b.onResolve({ filter: /^(zod|tldts|fflate)$/ }, (a) =>
         a.importer.startsWith(src) ? b.resolve(a.path, { kind: a.kind, resolveDir: here }) : undefined,
       )
@@ -153,7 +151,7 @@ export async function bundleExtensions(out) {
           contents = contents.replace(from, to)
         }
         patched.add(name.slice(EXT.length))
-        const helpers = ['kindOf', 'hostOf'].filter((f) => contents.includes(`${f}(`))
+        const helpers = ['kindOf', 'hostOf', 'windowsNode'].filter((f) => contents.includes(`${f}(`))
         const add = helpers.length ? `import { ${helpers.join(', ')} } from ${JSON.stringify(shims)}\n` : ''
         return { contents: add + contents, loader: 'ts' }
       })
@@ -171,6 +169,15 @@ export async function bundleExtensions(out) {
     banner: {
       js: "import { createRequire as __pitterRequire } from 'node:module'; const require = __pitterRequire(import.meta.url);",
     },
+  })
+  await build({
+    ...common,
+    external: ['*.node'],
+    entryPoints: [join(src, EXT, 'native-messaging/browser-extension-native-host-supervisor-entry.ts')],
+    outfile: join(out, 'native/windows/extension-supervisor.cjs'),
+    platform: 'node',
+    format: 'cjs',
+    target: 'node24',
   })
   if (unknown.size)
     throw new Error(`The extension bundle imports unknown orca modules:\n${[...unknown].sort().join('\n')}`)

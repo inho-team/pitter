@@ -1,0 +1,12 @@
+[package]
+name = "pitter-consent"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+windows = { version = "0.58.0", features = ["Foundation", "Security_Credentials_UI", "Win32_System_WinRT", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
+
+[lib]
+name = "pitter_job"
+crate-type = ["cdylib"]

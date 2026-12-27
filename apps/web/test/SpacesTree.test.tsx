@@ -63,7 +63,14 @@ test('에이전트 세션은 그 워크트리 아래, 터미널 에이전트는 
     agents: {
       h1: [
         summary({ sessionId: 's1', worktreeId: wt.id, title: 'Review PR', status: 'attention' }),
-        summary({ sessionId: term.id, terminalId: term.id, worktreeId: wt.id, title: 'tui', status: 'working' }),
+        summary({
+          sessionId: term.id,
+          terminalId: term.id,
+          worktreeId: wt.id,
+          title: 'tui',
+          status: 'working',
+          progress: 37,
+        }),
         summary({ sessionId: 's3', worktreeId: 'gone', title: 'Docs', agent: 'codex' }),
       ],
     },
@@ -82,6 +89,7 @@ test('에이전트 세션은 그 워크트리 아래, 터미널 에이전트는 
   expect(screen.queryByText('tui')).toBeNull()
   const row = document.querySelector<HTMLElement>(`[data-terminal-id="${term.id}"]`)!
   expect(within(row).getByText('In progress')).toBeTruthy()
+  expect(within(row).getByText('37%')).toBeTruthy()
   fireEvent.click(within(screen.getByRole('group', { name: 'Other sessions' })).getByText('Docs'))
   fireEvent.click(within(screen.getByRole('group', { name: 'Browser spaces' })).getByText('Shop'))
   expect(opened).toEqual(['h1/s1', 'sp', 'h1/s3', 'sp'])
@@ -193,4 +201,33 @@ test('숨긴 저장소의 세션은 다른 세션에 넣지 않는다', () => {
   })
   expect(within(screen.getByRole('group', { name: 'Other sessions' })).getByText('Docs')).toBeTruthy()
   expect(screen.queryByText('Secret')).toBeNull()
+})
+
+test('group by status puts children in their own groups and keeps unassigned main worktrees', () => {
+  const tree = structuredClone(sampleTree)
+  const child = tree[0]!.worktrees[1]!
+  child.parentId = 'wt-main'
+  child.board = { status: 'review', order: 1, updatedAt: 1 }
+  renderTree({ trees: { h1: tree } })
+  fireEvent.click(screen.getByRole('button', { name: 'Sort worktrees' }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Group by status' }))
+  expect(within(screen.getByRole('group', { name: 'Review' })).getByText(child.displayName)).toBeTruthy()
+  expect(within(screen.getByRole('group', { name: 'No status' })).getByText('main')).toBeTruthy()
+  expect(screen.getAllByText(child.displayName)).toHaveLength(1)
+})
+
+test('an intermittent computer shows its last connection without a retry countdown', () => {
+  renderTree({
+    hosts: [
+      connectedHost({
+        state: 'disconnected',
+        alwaysOn: false,
+        lastConnectedAt: Date.now() - 10800000,
+        retryAt: Date.now() + 120000,
+      }),
+    ],
+    trees: {},
+  })
+  expect(screen.getByText(/Offline · Last connected 3/)).toBeTruthy()
+  expect(screen.queryByText(/retry in/)).toBeNull()
 })

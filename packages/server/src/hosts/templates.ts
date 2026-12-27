@@ -23,8 +23,8 @@ export async function draftKeys(hosts: Catalog, target: DraftTarget): Promise<Ke
   }
 }
 
-export function draftSettings(store: SettingsStore, keys: Keys, edit?: DraftEdit) {
-  const layers: DraftLayers = {}
+export function draftSettings(store: SettingsStore, keys: Keys, edit?: DraftEdit, files?: DraftLayers['personal']) {
+  const layers: DraftLayers = files && Object.keys(files).length ? { personal: { ...files } } : {}
   const key = (scope: DraftScope, name: DraftName) => 'templates.' + scope + '.' + keys[scope] + '.' + name
   for (const scope of ['personal', 'workspace', 'project'] as const) {
     if (!keys[scope]) continue
@@ -39,6 +39,7 @@ export function draftSettings(store: SettingsStore, keys: Keys, edit?: DraftEdit
       throw new Error('Reload before saving.')
     store.setSetting(key(scope, name), draft)
     if (draft) (layers[scope] ??= {})[name] = draft
+    else if (scope === 'personal' && files?.[name]) (layers.personal ??= {})[name] = files[name]
     else delete layers[scope]?.[name]
   }
   return layers

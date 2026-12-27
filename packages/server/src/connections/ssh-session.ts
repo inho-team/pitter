@@ -108,10 +108,13 @@ export class SshSession {
   }
 
   resize(cols: number, rows: number): void {
-    if (this.over || (cols === this.cols && rows === this.rows)) return
-    this.term.resize(cols, rows)
+    if (this.over) return
+    this.term.write('', () => {
+      if (this.over || (cols === this.cols && rows === this.rows)) return
+      this.term.resize(cols, rows)
+      for (const sink of this.ready) sink.onResize({ mode: 'krill', cols, rows })
+    })
     this.opts.shell.resize(cols, rows)
-    for (const sink of this.ready) sink.onResize({ mode: 'krill', cols, rows })
   }
 
   /** The user closed it. */

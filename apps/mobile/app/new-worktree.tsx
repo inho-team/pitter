@@ -150,39 +150,7 @@ export default function NewWorktree() {
             </Text>
           )}
         </View>
-        <View style={{ gap: SIZES['space.2'] }}>
-          <Field
-            label={t('wt.base')}
-            placeholder={base || t(refs ? 'wt.pickBase' : 'wt.loadingBase')}
-            autoCapitalize="none"
-            value={query ?? base}
-            editable={!locked}
-            onFocus={() => setQuery('')}
-            onChangeText={setQuery}
-          />
-          {query !== undefined && !locked && (
-            <Card accessibilityRole="radiogroup">
-              {refs?.refs.length === 0 && (
-                <Text color="muted" style={{ padding: SIZES['space.4'] }}>
-                  {t('wt.noBase')}
-                </Text>
-              )}
-              {refs?.refs.slice(0, 30).map((r, i) => (
-                <Choice
-                  key={r}
-                  first={i === 0}
-                  label={r}
-                  on={r === base}
-                  onPress={() => {
-                    setBase(r)
-                    setQuery(undefined)
-                    Keyboard.dismiss()
-                  }}
-                />
-              ))}
-            </Card>
-          )}
-        </View>
+        <BasePicker base={base} query={query} refs={refs} locked={locked} setQuery={setQuery} setBase={setBase} />
         {problem !== '' && (
           <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {problem}
@@ -206,5 +174,57 @@ export default function NewWorktree() {
         )}
       </View>
     </Screen>
+  )
+}
+
+function BasePicker({
+  base,
+  query,
+  refs,
+  locked,
+  setQuery,
+  setBase,
+}: {
+  base: string
+  query: string | undefined
+  refs: BaseRefs | undefined
+  locked: boolean
+  setQuery: (value: string | undefined) => void
+  setBase: (value: string) => void
+}) {
+  return (
+    <View style={{ gap: SIZES['space.2'] }}>
+      <Field
+        label={t('wt.base')}
+        placeholder={base || t(refs ? 'wt.pickBase' : 'wt.loadingBase')}
+        autoCapitalize="none"
+        value={query ?? base}
+        editable={!locked}
+        onFocus={() => setQuery('')}
+        onChangeText={setQuery}
+      />
+      {query !== undefined && !locked && (
+        <Card accessibilityRole="radiogroup">
+          {refs?.refs.length === 0 && (
+            <Text color="muted" style={{ padding: SIZES['space.4'] }}>
+              {t('wt.noBase')}
+            </Text>
+          )}
+          {refs?.refs.slice(0, 30).map((r, i) => (
+            <Choice
+              key={r}
+              first={i === 0}
+              label={r}
+              on={r === base}
+              onPress={() => {
+                setBase(r)
+                setQuery(undefined)
+                Keyboard.dismiss()
+              }}
+            />
+          ))}
+        </Card>
+      )}
+    </View>
   )
 }

@@ -1,4 +1,7 @@
+import { MaintenanceLedger } from './maintenance.js'
+import { Goals } from '../goals/goals.js'
 import { EventEmitter } from 'node:events'
+import { PromptProfiles } from './prompt-profiles.js'
 import { Assistant } from './assistant.js'
 import { randomUUID } from 'node:crypto'
 import {
@@ -6,6 +9,7 @@ import {
   DEFAULT_PERSONALITY,
   MEMBER_COLORS,
   BOT_ICON_COUNT,
+  type ApprovedSummary,
   type AssistantPatch,
   type Member,
   type MemberInput,
@@ -47,6 +51,12 @@ type DocStore = Pick<
  * Teams and members (Pitter's own state). Membership is defined by the team's memberIds. Every change announces a snapshot via 'teams'.
  */
 export class TeamsService extends EventEmitter {
+  live?: import('../live/live-files.js').LiveFiles
+  turnContext(owner: string, session?: string) {
+    return this.goals.take(owner) + (session ? (this.live?.take(owner, session) ?? '') : '')
+  }
+  readonly maintenance: MaintenanceLedger
+  readonly goals: Goals
   readonly assistant: Assistant
   private teams: Team[]
   private members: Member[]
@@ -54,9 +64,13 @@ export class TeamsService extends EventEmitter {
   constructor(
     private readonly store: DocStore,
     private readonly newId: () => string = randomUUID,
+    readonly profiles = new PromptProfiles(),
+    botsDir?: string,
   ) {
     super()
-    this.assistant = new Assistant(store, () => this.changed())
+    this.maintenance = new MaintenanceLedger(store, profiles, botsDir)
+    this.goals = new Goals(store)
+    this.assistant = new Assistant(store, () => this.changed(), profiles, this.goals)
     this.teams = store.teams.list()
     this.members = store.members.list()
     if (this.members.some((m) => m.iconId === undefined)) {
@@ -78,6 +92,12 @@ export class TeamsService extends EventEmitter {
     return new Set(this.members.flatMap((m) => (m.iconId === undefined ? [] : [m.iconId])))
   }
 
+  reload() {
+    this.teams = this.store.teams.list()
+    this.members = this.store.members.list()
+    this.changed()
+  }
+
   snapshot(): TeamsSnapshot {
     return {
       ...(this.assistant.session ? { assistant: this.assistant.session } : {}),
@@ -91,11 +111,12 @@ export class TeamsService extends EventEmitter {
 
   patchAssistant(patch: AssistantPatch): TeamsSnapshot {
     this.assistant.patch(patch)
+    if (patch.model) this.maintenance.see(patch.model, this.assistant.bot.engine)
     return this.snapshot()
   }
 
-  renewAssistant(): TeamsSnapshot {
-    this.assistant.renew()
+  renewAssistant(summary?: ApprovedSummary): TeamsSnapshot {
+    this.assistant.renew(summary)
     return this.snapshot()
   }
 
@@ -116,6 +137,7 @@ export class TeamsService extends EventEmitter {
       memberIds: [...new Set(input.memberIds ?? [])],
       leadId: input.leadId ?? null,
       defaultSpace: input.defaultSpace ?? null,
+      ...(input.autoStartTickets ? { autoStartTickets: true } : {}),
       pickUp: input.pickUp ?? 'label',
       workflow: input.workflow ?? 'review',
       createdAt: Date.now(),
@@ -155,6 +177,7 @@ export class TeamsService extends EventEmitter {
       color: input.color ?? MEMBER_COLORS[this.members.length % MEMBER_COLORS.length]!,
       role: input.role ?? '',
       engine: input.engine,
+      ...(input.promptProfile ? { promptProfile: input.promptProfile } : {}),
       ...(input.model ? { model: input.model } : {}),
       personality: input.personality ?? DEFAULT_PERSONALITY,
       instructions: input.instructions ?? '',
@@ -165,6 +188,7 @@ export class TeamsService extends EventEmitter {
       this.saveMember(member)
       if (input.teamIds) this.setTeams(member.id, input.teamIds)
     })
+    this.maintenance.see(member.model, member.engine)
     return this.changed()
   }
 
@@ -183,6 +207,7 @@ export class TeamsService extends EventEmitter {
       })
     }
     const next: Member = { ...m, ...rest, personality: { ...m.personality, ...personality } }
+    if (next.engine !== m.engine) delete next.model
     if (model !== undefined) {
       if (model === null) delete next.model
       else next.model = model
@@ -191,6 +216,7 @@ export class TeamsService extends EventEmitter {
       this.replaceMember(next)
       if (teamIds) this.setTeams(id, teamIds)
     })
+    if (model) this.maintenance.see(next.model, next.engine)
     return this.changed()
   }
 

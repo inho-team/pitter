@@ -1,5 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import {
+  hapticsOn,
+  saveHapticsOn,
   codeFont,
   codeWrap,
   knowledgeTold,
@@ -13,6 +15,8 @@ import {
   savePushOn,
   saveTerminalFont,
   terminalFont,
+  saveUpdateSnooze,
+  updateSnooze,
 } from '../src/state/device-prefs'
 
 let raw: string | null
@@ -124,4 +128,21 @@ test('a failed skin save does not switch the visible theme', async () => {
   expect(skin.get()).toBe('black')
   expect(heard).not.toHaveBeenCalled()
   off()
+})
+test('haptics are opt-out and survive other preference saves', () => {
+  expect(hapticsOn()).toBe(true)
+  saveHapticsOn(false)
+  savePushOn(true)
+  expect(hapticsOn()).toBe(false)
+  saveHapticsOn(true)
+  expect(hapticsOn()).toBe(true)
+})
+
+test('snoozing an update preserves the lock and ignores malformed reminders', () => {
+  raw = JSON.stringify({ appLock: true, updateSnooze: { id: 'a', until: 'tomorrow' } })
+  expect(updateSnooze()).toBeUndefined()
+  const next = { id: 'a', until: 12345 }
+  saveUpdateSnooze(next)
+  expect(updateSnooze()).toEqual(next)
+  expect(lockSettings().enabled).toBe(true)
 })

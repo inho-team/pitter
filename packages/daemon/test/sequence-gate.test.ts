@@ -47,3 +47,12 @@ test('does not hold invalid bytes or never-ending strings forever', () => {
   expect(out).toBeGreaterThan(0)
   expect(gate.held.length).toBeLessThanOrEqual(65_536)
 })
+
+test('bulk ASCII cannot escape an unfinished OSC sequence', () => {
+  const gate = new SequenceGate()
+  const chunk = Buffer.from('n20.\r\n'.repeat(2048))
+  expect(gate.push(chunk)).toEqual(chunk)
+  gate.push(Buffer.from('\x1b]2;'))
+  expect(gate.push(chunk)).toHaveLength(0)
+  expect(gate.push(Buffer.from('\x07'))).toEqual(Buffer.concat([Buffer.from('\x1b]2;'), chunk, Buffer.from('\x07')]))
+})

@@ -1,43 +1,10 @@
 import type { OrcaDeps } from '../src/orca/orca-deps.js'
 import { resumeCommand } from '../src/app/ws.js'
-import { SendOutcomeUnknown } from '@pitter/orca-client'
-import { withoutCalls, type ServerMessage, type TeamsSnapshot } from '@pitter/protocol'
-import { afterEach, expect, test, vi } from 'vitest'
-import WebSocket from 'ws'
-import { startTestServer, TOKEN } from './helpers.js'
+import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
+import { withoutCalls, type TeamsSnapshot } from '@pitter/protocol'
+import { expect, test, vi } from 'vitest'
 
-let close: (() => Promise<void>) | undefined
-afterEach(async () => {
-  await close?.()
-  close = undefined
-})
-
-async function open(over: Parameters<typeof startTestServer>[0] = {}) {
-  const t = await startTestServer(over)
-  close = t.server.close
-  const res = await fetch(`${t.server.url}/api/v1/hosts`, {
-    method: 'POST',
-    headers: { ...t.auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
-  })
-  const hostId = ((await res.json()) as { id: string }).id
-  const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
-    headers: { origin: t.server.url },
-  })
-  const got: ServerMessage[] = []
-  ws.on('message', (m) => got.push(JSON.parse(String(m)) as ServerMessage))
-  await new Promise((r) => ws.once('open', r))
-  const until = async (pred: (m: ServerMessage) => boolean) => {
-    for (let i = 0; i < 100; i++) {
-      const m = got.find(pred)
-      if (m) return m
-      await new Promise((r) => setTimeout(r, 10))
-    }
-    throw new Error(`no message came: ${JSON.stringify(got.map((m) => m.type))}`)
-  }
-  return { ...t, ws, got, until, hostId, send: (m: object) => ws.send(JSON.stringify({ v: 1, ...m })) }
-}
-
+import { open } from './agent-socket.js'
 test('agent.create replies created', async () => {
   const t = await open()
   t.send({ type: 'agent.create', reqId: 'r1', hostId: t.hostId, worktreeId: 'wt-1', agent: 'claude', text: 'hi' })
@@ -187,7 +154,8 @@ test('an alert that was sent also goes to the screen as alert (an OS notificatio
     type: 'alert',
     alert: {
       kind: 'needsYou',
-      name: 'Fix login',
+      level: 'summary',
+      context: expect.objectContaining({ agent: 'claude', title: 'Fix login' }),
       session: { hostId: t.hostId, sessionId: 's1' },
       tag: `session-${t.hostId}-s1`,
     },
@@ -475,7 +443,10 @@ test('tickets and steps the assistant takes are done in separately opened sessio
   })
   await t.until((m) => m.type === 'agent.created' && m.reqId === 'k')
   expect(t.fake.agentCalls.some((c) => c.method === 'send')).toBe(false)
-  expect((await (await fetch(`${t.server.url}/api/v1/teams`, { headers: t.auth })).json()).assistant).toEqual(main)
+  expect((await (await fetch(`${t.server.url}/api/v1/teams`, { headers: t.auth })).json()).assistant).toEqual({
+    ...main,
+    profileHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+  })
   t.ws.close()
 })
 

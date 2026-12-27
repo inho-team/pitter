@@ -5,6 +5,7 @@ export type MemberDraft = {
   role: string
   engine: Member['engine']
   model: string | null
+  promptProfile?: import('@pitter/protocol').PromptProfileId | null
   /** 비서만 고른다. */
   effort?: string | null
   personality: Personality

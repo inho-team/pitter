@@ -294,7 +294,8 @@ done
     fs::write(&mock, "#!/bin/sh\nexit 3\n").unwrap();
     let error = preview("2");
     assert!(!error.status.success());
-    assert!(String::from_utf8_lossy(&error.stderr).contains("Blender"));
+    let stderr = String::from_utf8_lossy(&error.stderr);
+    assert!(stderr.contains("Blender"), "preview stderr: {stderr}");
 }
 
 /// A selected range must still find the original audio from a nested folder.

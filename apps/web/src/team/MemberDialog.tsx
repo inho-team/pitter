@@ -1,3 +1,4 @@
+import { PromptProfileField } from './PromptProfileField.js'
 import { layers } from '../theme/layers.js'
 import type { MemberDraft } from './member-draft.js'
 export type { MemberDraft } from './member-draft.js'
@@ -26,6 +27,7 @@ type Props = {
   memberTeams: string[]
   onSave(d: MemberDraft): Promise<void>
   /** 없으면 지울 수 없는 Bot이다. */
+  confirmDelete?: boolean
   onDelete?(): Promise<void>
   onClose(): void
   onConnectEngine(): void
@@ -44,7 +46,7 @@ export function MemberDialog(props: Props) {
   const [d, setD] = useState<MemberDraft>(() => draftOf(member, memberTeams, !!assistant))
   const [first] = useState(d)
   const profile = useBotProfile(source, member?.id ?? '', d.engine)
-  const [confirm, setConfirm] = useState(false)
+  const [confirm, setConfirm] = useState(props.confirmDelete ?? false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('info')
@@ -126,6 +128,7 @@ function draftOf(member: Props['member'], teamIds: string[], assistant: boolean)
     role: member?.role ?? '',
     engine: member?.engine ?? 'claude',
     model: member?.model ?? null,
+    ...(member?.promptProfile ? { promptProfile: member.promptProfile } : {}),
     personality: member?.personality ?? DEFAULT_PERSONALITY,
     instructions: member?.instructions ?? '',
     teamIds,
@@ -222,6 +225,7 @@ function TabBody(p: Parts & Existing & { tab: Tab }) {
         <Section title={t('bot.engine')}>
           <EngineFields d={d} setD={setD} assistant={!!assistant} onConnect={p.onConnectEngine} />
         </Section>
+        {source.profiles && <PromptProfileField client={source.profiles} id={member.id} d={d} setD={setD} />}
         <ChannelRunFields engine={d.engine} profile={profile} />
       </div>
     )

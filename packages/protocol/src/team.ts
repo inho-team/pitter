@@ -1,3 +1,4 @@
+import { PromptProfileId } from './prompt-profile.js'
 import * as z from 'zod'
 import type { AgentSummary } from './agent.js'
 
@@ -31,6 +32,7 @@ export const DEFAULT_PERSONALITY: Personality = {
 }
 
 const TeamFields = {
+  autoStartTickets: z.boolean(),
   name: Name,
   color: z.enum(TEAM_COLORS),
   owns: z.string().max(2000),
@@ -51,6 +53,7 @@ export const TeamPatch = z.object(TeamFields).partial().strict()
 export type TeamPatch = z.infer<typeof TeamPatch>
 
 export type Team = {
+  autoStartTickets?: boolean | undefined
   id: string
   name: string
   color: (typeof TEAM_COLORS)[number]
@@ -64,6 +67,7 @@ export type Team = {
 }
 
 const MemberFields = {
+  promptProfile: PromptProfileId.nullable(),
   name: Name,
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   role: z.string().trim().max(60),
@@ -79,6 +83,7 @@ export const MemberInput = z
     color: MemberFields.color.optional(),
     role: MemberFields.role.optional(),
     model: MemberFields.model.optional(),
+    promptProfile: MemberFields.promptProfile.optional(),
     personality: Personality.optional(),
     instructions: MemberFields.instructions.optional(),
     /** Teams to join on creation. */
@@ -98,10 +103,24 @@ export type MemberPatch = z.infer<typeof MemberPatch>
 
 export type SessionBinding = { hostId: string; worktreeId: string; sessionId: string }
 export function memberLabel(m: { name: string; role?: string }) {
-  return m.role?.trim() ? `${m.name} - ${m.role.trim()}` : m.name
+  const role = m.role?.trim()
+  if (!role) return m.name
+  const split = /[\s·/,|_-]+/u
+  const names = m.name.normalize().toLowerCase().split(split).filter(Boolean)
+  const parts = role.split(split).filter(Boolean)
+  const compact = names.join('')
+  if (compact === parts.join('').normalize().toLowerCase()) return m.name
+  const remaining = parts.filter((part) => {
+    const key = part.normalize().toLowerCase()
+    // Korean compound job titles often omit spaces. Keep unrelated Latin substrings intact.
+    return !names.includes(key) && key !== compact && !(/[가-힣]/u.test(key) && compact.includes(key))
+  })
+  const label = remaining.length === parts.length ? role : remaining.join(' ')
+  return label ? `${m.name} - ${label}` : m.name
 }
 
 export type Member = {
+  promptProfile?: PromptProfileId | null
   iconId?: number
   id: string
   name: string
@@ -121,7 +140,7 @@ export type Member = {
 }
 
 export type AssistantBot = Omit<Member, 'session'>
-export type AssistantBinding = SessionBinding
+export type AssistantBinding = SessionBinding & { profileHash?: string }
 export type TeamsSnapshot = {
   teams: Team[]
   /** Includes the assistant (ASSISTANT_ID). The assistant carries no session. */

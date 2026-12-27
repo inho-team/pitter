@@ -5,7 +5,7 @@ import { browserDeps, type DeviceStreamDeps } from '../device/device-stream.js'
 import { useI18n } from '../i18n/index.js'
 import type { MessageKey } from '../i18n/en.js'
 import { MonitorIcon } from '../theme/icons.js'
-import { SHORTCUTS } from './screen-input.js'
+import { SHORTCUTS, WINDOWS_SHORTCUTS } from './screen-input.js'
 import { useScreen, type ScreenState } from './use-screen.js'
 
 /** The guidance that covers the screen. Absent when live. */
@@ -20,6 +20,13 @@ const NOTES: Record<Exclude<ScreenState, 'live'>, MessageKey> = {
   no_screen_permission: 'screen.no_screen_permission',
   helper_failed: 'screen.helper_failed',
 }
+function screenLabels(windows: boolean) {
+  return {
+    shortcuts: windows ? WINDOWS_SHORTCUTS : SHORTCUTS,
+    viewOnlyKey: windows ? 'screen.windowsView' : 'screen.viewOnly',
+    notes: windows ? { ...NOTES, starting: 'screen.windowsWait' as const } : NOTES,
+  } as const
+}
 const REOPENABLE = new Set<ScreenState>([
   'no_screen_permission',
   'helper_failed',
@@ -31,34 +38,221 @@ const REOPENABLE = new Set<ScreenState>([
 /** The monitor ratio used when the size is unknown. */
 const DEFAULT_SCREEN: Size = { width: 16, height: 9 }
 
-/**
- * Screen tab body: views and operates another computer's screen. While the pane has focus and control is possible, every key goes to that computer.
- * With mobile, only viewing and one-finger press and drag work. deps is where tests and the fake API replace the decoder.
- */
-export function ScreenPane({
-  store,
-  tab,
-  active,
-  mobile = false,
-  deps,
-}: {
+type ScreenPaneProps = {
   store: PitterStore
   tab: ScreenTab
   active: boolean
   mobile?: boolean
   deps?: DeviceStreamDeps
-}) {
+}
+
+/**
+ * Screen tab body: views and operates another computer's screen. While the pane has focus and control is possible, every key goes to that computer.
+ * With mobile, only viewing and one-finger press and drag work. deps is where tests and the fake API replace the decoder.
+ */
+export function ScreenPane(props: ScreenPaneProps) {
+  const { tab, active, mobile = false } = props
+  const {
+    t,
+    canvasRef,
+    stageRef,
+    windows,
+    state,
+    viewOnly,
+    size,
+    keys,
+    reopen,
+    labels,
+    focused,
+    setFocused,
+    stageSize,
+    control,
+    onLostPointerCapture,
+    release,
+    onPointer,
+    onKey,
+  } = useScreenControls(props)
+
+  // ── Layout ──
+  const fit = stageSize ? containRect(stageSize, size ?? DEFAULT_SCREEN) : undefined
+
+  return (
+    <div
+      data-screen-pane={tab.id}
+      data-screen-state={state}
+      data-active={active || undefined}
+      style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+    >
+      {!mobile && (
+        <div
+          role="toolbar"
+          aria-label={tab.title}
+          style={{
+            flex: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            height: 40,
+            padding: '0 10px',
+            background: 'var(--panel)',
+            borderBottom: '1px solid var(--line)',
+          }}
+        >
+          <MonitorIcon size={15} style={{ color: 'var(--accent)' }} />
+          <span style={{ fontSize: 13, fontWeight: 600, ...ellipsis }}>{tab.title}</span>
+          {focused && control && (
+            <span style={{ fontSize: 11.5, color: 'var(--muted)', ...ellipsis }}>{t('screen.inputOn')}</span>
+          )}
+          <div style={{ flex: 1 }} />
+          {labels.shortcuts.map(({ id, codes }) => (
+            <button
+              key={id}
+              disabled={!control}
+              // Keeps focus on the screen even during a press.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                keys.press([...codes], !windows && id === 'hangul')
+                stageRef.current?.focus({ preventScroll: true })
+              }}
+              style={buttonStyle}
+            >
+              {t(`screen.key.${id}`)}
+            </button>
+          ))}
+        </div>
+      )}
+      {viewOnly && (
+        <div
+          style={{
+            flex: 'none',
+            padding: '8px 12px',
+            fontSize: 12.5,
+            lineHeight: 1.5,
+            wordBreak: 'keep-all',
+            color: 'var(--text3)',
+            background: 'var(--menu)',
+            borderBottom: '1px solid var(--line)',
+          }}
+        >
+          {t(labels.viewOnlyKey)}
+        </div>
+      )}
+      <div
+        ref={stageRef}
+        {...(mobile ? {} : { tabIndex: 0, role: 'application', 'aria-label': tab.title })}
+        onKeyDown={onKey}
+        onKeyUp={onKey}
+        onFocus={(e) => e.target === e.currentTarget && setFocused(true)}
+        onBlur={(e) => {
+          if (e.target !== e.currentTarget) return
+          setFocused(false)
+          release()
+        }}
+        style={{
+          position: 'relative',
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+          background: 'var(--bg)',
+          border: mobile ? 'none' : `2px solid ${focused && control ? 'var(--accent)' : 'transparent'}`,
+          borderRadius: 0,
+          outline: 'none',
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          onPointerDown={onPointer}
+          onPointerMove={onPointer}
+          onPointerUp={onPointer}
+          onPointerCancel={release}
+          onLostPointerCapture={onLostPointerCapture}
+          onContextMenu={(e) => e.preventDefault()}
+          style={{
+            display: 'block',
+            width: fit ? fit.width : '100%',
+            height: fit ? fit.height : '100%',
+            background: '#000',
+            touchAction: 'none',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            WebkitTouchCallout: 'none',
+            // The video already contains that computer's cursor.
+            cursor: control ? 'none' : 'default',
+          }}
+        />
+        {state !== 'live' && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 12,
+              padding: 24,
+              textAlign: 'center',
+              background: 'rgba(0,0,0,.62)',
+              color: '#F2F2F0',
+              fontSize: 13,
+              lineHeight: 1.6,
+              wordBreak: 'keep-all',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            <span role="status" style={{ maxWidth: 440 }}>
+              {t(labels.notes[state])}
+            </span>
+            {REOPENABLE.has(state) && (
+              <button
+                onClick={reopen}
+                style={{
+                  ...buttonStyle,
+                  height: 32,
+                  padding: '0 14px',
+                  color: 'inherit',
+                  border: '1px solid currentColor',
+                }}
+              >
+                {t('device.reopen')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
+
+const buttonStyle = {
+  flex: 'none',
+  height: 26,
+  padding: '0 9px',
+  borderRadius: 6,
+  border: '1px solid var(--line2)',
+  fontSize: 12,
+  whiteSpace: 'nowrap',
+  color: 'var(--text3)',
+} as const
+
+function useScreenControls({ store, tab, active, mobile = false, deps }: ScreenPaneProps) {
   const { t } = useI18n()
   const resolved = useMemo(() => deps ?? browserDeps(), [deps])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
-  const { state, viewOnly, size, keys, pointer, reopen } = useScreen({
+  const { windows, state, viewOnly, size, keys, pointer, reopen } = useScreen({
     store,
     hostId: tab.hostId,
     active,
     deps: resolved,
     canvas: canvasRef,
   })
+  const labels = screenLabels(windows)
   const [focused, setFocused] = useState(false)
   const [stageSize, setStageSize] = useState<Size>()
   // A hidden pane may lose focus without a blur event.
@@ -114,6 +308,12 @@ export function ScreenPane({
     return () => el.removeEventListener('wheel', onWheel)
   }, [pointer])
 
+  const onLostPointerCapture = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // On macOS, capture loss can arrive before the last move and pointerup.
+    if (pressed.current?.id !== e.pointerId) return
+    clearTimeout(captureTimeout.current)
+    captureTimeout.current = setTimeout(release, 100)
+  }
   const onPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
     const at = (buttons: number) => ({ clientX: e.clientX, clientY: e.clientY, timeStamp: e.timeStamp, buttons })
@@ -149,175 +349,24 @@ export function ScreenPane({
     if (e.type === 'keydown') keys.down(e)
     else keys.up(e)
   }
-
-  // ── Layout ──
-  const fit = stageSize ? containRect(stageSize, size ?? DEFAULT_SCREEN) : undefined
-
-  return (
-    <div
-      data-screen-pane={tab.id}
-      data-screen-state={state}
-      data-active={active || undefined}
-      style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
-    >
-      {!mobile && (
-        <div
-          role="toolbar"
-          aria-label={tab.title}
-          style={{
-            flex: 'none',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            height: 40,
-            padding: '0 10px',
-            background: 'var(--panel)',
-            borderBottom: '1px solid var(--line)',
-          }}
-        >
-          <MonitorIcon size={15} style={{ color: 'var(--accent)' }} />
-          <span style={{ fontSize: 13, fontWeight: 600, ...ellipsis }}>{tab.title}</span>
-          {focused && control && (
-            <span style={{ fontSize: 11.5, color: 'var(--muted)', ...ellipsis }}>{t('screen.inputOn')}</span>
-          )}
-          <div style={{ flex: 1 }} />
-          {SHORTCUTS.map(({ id, codes }) => (
-            <button
-              key={id}
-              disabled={!control}
-              // Keeps focus on the screen even during a press.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                keys.press(codes, id === 'hangul')
-                stageRef.current?.focus({ preventScroll: true })
-              }}
-              style={buttonStyle}
-            >
-              {t(`screen.key.${id}`)}
-            </button>
-          ))}
-        </div>
-      )}
-      {viewOnly && (
-        <div
-          style={{
-            flex: 'none',
-            padding: '8px 12px',
-            fontSize: 12.5,
-            lineHeight: 1.5,
-            wordBreak: 'keep-all',
-            color: 'var(--text3)',
-            background: 'var(--menu)',
-            borderBottom: '1px solid var(--line)',
-          }}
-        >
-          {t('screen.viewOnly')}
-        </div>
-      )}
-      <div
-        ref={stageRef}
-        {...(mobile ? {} : { tabIndex: 0, role: 'application', 'aria-label': tab.title })}
-        onKeyDown={onKey}
-        onKeyUp={onKey}
-        onFocus={(e) => e.target === e.currentTarget && setFocused(true)}
-        onBlur={(e) => {
-          if (e.target !== e.currentTarget) return
-          setFocused(false)
-          release()
-        }}
-        style={{
-          position: 'relative',
-          flex: 1,
-          minHeight: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-          background: 'var(--bg)',
-          border: mobile ? 'none' : `2px solid ${focused && control ? 'var(--accent)' : 'transparent'}`,
-          borderRadius: 0,
-          outline: 'none',
-        }}
-      >
-        <canvas
-          ref={canvasRef}
-          onPointerDown={onPointer}
-          onPointerMove={onPointer}
-          onPointerUp={onPointer}
-          onPointerCancel={release}
-          onLostPointerCapture={(e) => {
-            // On macOS, capture loss can arrive before the last move and pointerup.
-            if (pressed.current?.id !== e.pointerId) return
-            clearTimeout(captureTimeout.current)
-            captureTimeout.current = setTimeout(release, 100)
-          }}
-          onContextMenu={(e) => e.preventDefault()}
-          style={{
-            display: 'block',
-            width: fit ? fit.width : '100%',
-            height: fit ? fit.height : '100%',
-            background: '#000',
-            touchAction: 'none',
-            userSelect: 'none',
-            WebkitUserSelect: 'none',
-            WebkitTouchCallout: 'none',
-            // The video already contains that computer's cursor.
-            cursor: control ? 'none' : 'default',
-          }}
-        />
-        {state !== 'live' && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 12,
-              padding: 24,
-              textAlign: 'center',
-              background: 'rgba(0,0,0,.62)',
-              color: '#F2F2F0',
-              fontSize: 13,
-              lineHeight: 1.6,
-              wordBreak: 'keep-all',
-              overflowWrap: 'anywhere',
-            }}
-          >
-            <span role="status" style={{ maxWidth: 440 }}>
-              {t(NOTES[state])}
-            </span>
-            {REOPENABLE.has(state) && (
-              <button
-                onClick={reopen}
-                style={{
-                  ...buttonStyle,
-                  height: 32,
-                  padding: '0 14px',
-                  color: 'inherit',
-                  border: '1px solid currentColor',
-                }}
-              >
-                {t('device.reopen')}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  )
+  return {
+    t,
+    canvasRef,
+    stageRef,
+    windows,
+    state,
+    viewOnly,
+    size,
+    keys,
+    reopen,
+    labels,
+    focused,
+    setFocused,
+    stageSize,
+    control,
+    onLostPointerCapture,
+    release,
+    onPointer,
+    onKey,
+  }
 }
-
-const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
-
-const buttonStyle = {
-  flex: 'none',
-  height: 26,
-  padding: '0 9px',
-  borderRadius: 6,
-  border: '1px solid var(--line2)',
-  fontSize: 12,
-  whiteSpace: 'nowrap',
-  color: 'var(--text3)',
-} as const

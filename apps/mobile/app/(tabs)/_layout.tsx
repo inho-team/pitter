@@ -1,3 +1,4 @@
+import { haptics } from '../../src/ui/haptics'
 import { Tabs } from 'expo-router'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -53,6 +54,11 @@ export default function TabsLayout() {
         <Tabs.Screen
           key={name}
           name={name}
+          listeners={({ navigation }) => ({
+            tabPress: () => {
+              if (!navigation.isFocused()) haptics.select()
+            },
+          })}
           options={{
             title: t(`tab.${key}`),
             tabBarIcon: ({ focused, color }) => (

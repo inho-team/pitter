@@ -1,3 +1,5 @@
+import { RowMenu } from './RowMenu.js'
+import type { MenuItem } from './tab-menu.js'
 import { memberLabel } from '@pitter/protocol'
 import type { Rooms } from './rooms.js'
 import { isPending, memberOf, memberSession, type AgentSummary, type Member } from '@pitter/protocol'
@@ -8,7 +10,7 @@ import { useI18n } from '../i18n/index.js'
 import { Avatar } from './AgentsPanel.js'
 import { workspaceKey } from './panel-routing.js'
 import { dragOfRoom, setDraggedTab } from './tab-drag.js'
-import { PlusIcon } from '../theme/icons.js'
+import { ChevronDown, PlusIcon, TicketsIcon, WorkIcon, PulseIcon } from '../theme/icons.js'
 import './channels.css'
 
 export const Sender = createContext<{ agent: string; member: Member | undefined } | null>(null)
@@ -36,7 +38,7 @@ type Props = {
   rooms: Rooms
   /** fresh opens a new tab. */
   openRoom: (id: string, fresh?: boolean) => void
-  onRoomMenu: (id: string, x: number, y: number) => void
+  roomMenu: (id: string) => MenuItem[]
   talking: boolean
   spaces: (WorktreeRef & { label: string; name: string; host: string })[]
   selected: WorktreeRef | undefined
@@ -50,6 +52,13 @@ type Props = {
   onSelect: (ref: WorktreeRef, chat?: AgentSummary) => void
   add: () => void
   addHost: () => void
+  tickets: () => void
+  work: () => void
+  activity: () => void
+  browserSpaces: ReactNode
+  advanced: boolean
+  expanded: boolean
+  toggleTree: () => void
   /** 찾는 중이 아닐 때 보일 기기·워크트리 트리. */
   children: ReactNode
 }
@@ -71,10 +80,6 @@ export function Channels(p: Props) {
   const opens = (id: string) => ({
     draggable: true,
     onClick: (e: MouseEvent) => p.openRoom(id, e.metaKey || e.ctrlKey),
-    onContextMenu: (e: MouseEvent) => {
-      e.preventDefault()
-      p.onRoomMenu(id, e.clientX, e.clientY)
-    },
     onDragStart: (e: DragEvent) => {
       // Draw the drop areas after the drag starts. Chromium cancels the drag if they appear at once.
       setTimeout(() => setDraggedTab(dragOfRoom(id)))
@@ -87,6 +92,22 @@ export function Channels(p: Props) {
   return (
     <>
       <div className="ch-list" data-searching={!!q || undefined}>
+        {!q && (
+          <>
+            <button className="ch-row" onClick={p.tickets}>
+              <TicketsIcon size={17} />
+              {t('right.tickets')}
+            </button>
+            <button className="ch-row" onClick={p.work}>
+              <WorkIcon size={17} />
+              {t('work.title')}
+            </button>
+            <button className="ch-row" onClick={p.activity}>
+              <PulseIcon size={17} />
+              {t('left.activity')}
+            </button>
+          </>
+        )}
         <h3>
           {t('channel.channels')}
           <button aria-label={t('room.new')} onClick={() => p.rooms.edit({})}>
@@ -94,16 +115,13 @@ export function Channels(p: Props) {
           </button>
         </h3>
         {rooms.map((room) => (
-          <button
-            className="ch-row"
-            key={room.id}
-            aria-pressed={p.talking && room.id === p.rooms.roomId}
-            {...opens(room.id)}
-          >
-            <b>#</b>
-            <span>{room.name}</span>
-            <small>{needs.has(room.id) ? t('room.waiting') : room.participants.length}</small>
-          </button>
+          <RowMenu key={room.id} name={room.name} items={p.roomMenu(room.id)}>
+            <button className="ch-row" aria-pressed={p.talking && room.id === p.rooms.roomId} {...opens(room.id)}>
+              <b>#</b>
+              <span>{room.name}</span>
+              <small>{needs.has(room.id) ? t('room.waiting') : room.participants.length}</small>
+            </button>
+          </RowMenu>
         ))}
         {q && !rooms.length && !spaces.length && !chats.length && !members.length && <p>{t('channel.none')}</p>}
         <h3>
@@ -123,20 +141,22 @@ export function Channels(p: Props) {
                 ? t(`agent.status.${a.status}`)
                 : null
           return (
-            <button
-              className="ch-row"
-              key={m.id}
-              title={memberLabel(m)}
-              aria-current={p.talking && m.id === p.rooms.dmId}
-              {...opens('dm:' + m.id)}
-            >
-              <Avatar m={m} size={22} font={11} />
-              <span>{memberLabel(m)}</span>
-              {p.toolWaiting?.has(m.id) && <i className="tool-wait" role="img" aria-label={t('tool.waiting')} />}
-              {label && <small>{label}</small>}
-            </button>
+            <RowMenu key={m.id} name={m.name} items={p.roomMenu('dm:' + m.id)}>
+              <button
+                className="ch-row"
+                title={memberLabel(m)}
+                aria-current={p.talking && m.id === p.rooms.dmId}
+                {...opens('dm:' + m.id)}
+              >
+                <Avatar m={m} size={22} font={11} />
+                <span>{memberLabel(m)}</span>
+                {p.toolWaiting?.has(m.id) && <i className="tool-wait" role="img" aria-label={t('tool.waiting')} />}
+                {label && <small>{label}</small>}
+              </button>
+            </RowMenu>
           )
         })}
+        {!q && !p.expanded && p.browserSpaces}
         {!!q && !!spaces.length && (
           <>
             <h3>{t('room.resources')}</h3>
@@ -181,13 +201,21 @@ export function Channels(p: Props) {
       </div>
       {!q && (
         <>
-          <div className="workspace-heading">
-            <h2>{t('room.resources')}</h2>
-            <button className="ch-add" aria-label={t('left.addSpace')} title={t('left.addSpace')} onClick={p.addHost}>
-              <PlusIcon size={16} />
-            </button>
-          </div>
-          {p.children}
+          <button className="ch-add" onClick={p.addHost}>
+            <PlusIcon size={16} />
+            {t('add.title')}
+          </button>
+          {p.advanced && (
+            <div className="workspace-heading">
+              <h2>
+                <button aria-expanded={p.expanded} onClick={p.toggleTree}>
+                  <ChevronDown size={16} />
+                  {t('room.resources')}
+                </button>
+              </h2>
+            </div>
+          )}
+          {p.expanded && p.children}
         </>
       )}
     </>
@@ -198,16 +226,14 @@ export function ThreadFeed({
   chats,
   members,
   spaces,
-  selected,
   onSelect,
   create,
-}: Pick<Props, 'chats' | 'members' | 'spaces' | 'selected' | 'onSelect'> & { create: () => void }) {
+}: Pick<Props, 'chats' | 'members' | 'spaces' | 'onSelect'> & { create: () => void }) {
   const { t } = useI18n()
-  const rows = chats.filter((a) => !selected || workspaceKey(a) === workspaceKey(selected))
   return (
     <section className="ch-feed">
       <h2>{t('channel.threads')}</h2>
-      {rows.map((a) => {
+      {chats.map((a) => {
         const member = memberOf(members, a)
         const space = spaces.find((s) => workspaceKey(s) === workspaceKey(a))
         return (
@@ -222,7 +248,7 @@ export function ThreadFeed({
             <span>
               <b>{member?.name ?? engineOf(a.agent).name}</b>{' '}
               <small>
-                {t(`agent.status.${a.status}`)} {!selected && space && ' · # ' + space.name}
+                {t(`agent.status.${a.status}`)} {space && ' · # ' + space.name}
               </small>
               <span>{a.title}</span>
               {a.lastMessage && <span className="ch-preview">{a.lastMessage}</span>}
@@ -230,7 +256,7 @@ export function ThreadFeed({
           </button>
         )
       })}
-      {!rows.length && <p>{t('channel.empty')}</p>}
+      {!chats.length && <p>{t('channel.empty')}</p>}
       <button className="ch-create" onClick={create}>
         <PlusIcon size={16} />
         {t('tabs.newLabel')}

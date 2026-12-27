@@ -4,8 +4,10 @@
 <dict>
   <key>CFBundleIdentifier</key>
   <string>dev.krill.screen</string>
+  <key>CFBundleDisplayName</key>
+  <string>Pitter Screen</string>
   <key>CFBundleName</key>
-  <string>krill Screen</string>
+  <string>Pitter Screen</string>
   <key>CFBundleExecutable</key>
   <string>krill-screen</string>
   <key>CFBundlePackageType</key>

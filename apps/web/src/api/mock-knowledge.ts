@@ -59,114 +59,9 @@ export function createMockKnowledge(
 ): KnowledgeClient {
   let seq = 0
   let revision = 0
-  const id = (name: string) => `mock${name}`.padEnd(16, '0').slice(0, 16)
   const newId = () => id(`new${++seq}`)
   let dir = '/Volumes/Data/Pitter Knowledge'
-  let topics: KnowledgeTopic[] = [
-    { id: id('dev'), name: 'Server operations', kind: 'dev', ai: true, createdAt: now - 9 * MINUTE },
-    { id: id('work'), name: '결제 업무', kind: 'work', ai: false, createdAt: now - 8 * MINUTE },
-    { id: id('study'), name: 'Statistics study', kind: 'study', ai: true, createdAt: now - 7 * MINUTE },
-  ]
-  const base = { topicId: id('dev'), ai: true, status: 'ready' as const }
-  let sources: KnowledgeSource[] = [
-    {
-      ...base,
-      id: id('deploy'),
-      kind: 'text',
-      title: 'Deployment steps.md',
-      addedAt: now - 6 * MINUTE,
-      original: 'original.md',
-    },
-    {
-      ...base,
-      id: id('pool'),
-      kind: 'pdf',
-      title: 'Connection pool guide.pdf',
-      addedAt: now - 5 * MINUTE,
-      original: 'original.pdf',
-    },
-    {
-      ...base,
-      id: id('terms'),
-      kind: 'csv',
-      title: 'Terms.csv',
-      addedAt: now - 5 * MINUTE,
-      original: 'original.csv',
-      ai: false,
-    },
-    {
-      ...base,
-      id: id('scan'),
-      kind: 'pdf',
-      title: 'Scanned minutes.pdf',
-      addedAt: now - 4 * MINUTE,
-      original: 'original.pdf',
-      status: 'unreadable',
-      reason: 'no_text',
-    },
-    {
-      ...base,
-      id: id('web'),
-      kind: 'web',
-      title: 'https://example.com/articles/how-we-run-a-very-long-address-without-any-break',
-      url: 'https://example.com/articles/how-we-run-a-very-long-address-without-any-break',
-      addedAt: now - MINUTE,
-      status: 'reading',
-    },
-    {
-      ...base,
-      topicId: id('work'),
-      id: id('refund'),
-      kind: 'text',
-      title: 'Refund policy',
-      addedAt: now - 3 * MINUTE,
-      original: 'original.txt',
-    },
-  ]
-  const texts = new Map([
-    [id('deploy'), DEPLOY],
-    [id('pool'), PDF],
-    [id('terms'), CSV],
-    [id('refund'), 'Request a refund within 7 days of receipt. The person in charge replies within two days.'],
-  ])
-  const spot = (source: string, quote: string, page?: number): KnowledgeSpot => {
-    const start = texts.get(source)!.indexOf(quote)
-    return { sourceId: source, start, end: start + quote.length, ...(page ? { page } : {}) }
-  }
-  const quote = (source: string, text: string, page?: number) => ({ text, spot: spot(source, text, page) })
-  const first: KnowledgeAnswer = {
-    id: id('answer'),
-    topicId: id('dev'),
-    threadId: id('answer'),
-    question: 'Can I deploy on Friday too? How do I roll back if something goes wrong?',
-    status: 'done',
-    sentences: [
-      {
-        text: 'Do not deploy on Fridays unless there is an urgent outage.',
-        quotes: [quote(id('deploy'), '금요일에는 급한 장애가 아니면 배포하지 않는다.')],
-        checked: true,
-      },
-      {
-        text: 'To roll back, redeploy the previous version with `deploy rollback`. <img src=x onerror=alert(1)>',
-        quotes: [
-          quote(id('deploy'), 'redeploy **the previous version** with `deploy rollback`.'),
-          quote(id('pool'), '연결 풀의 크기는 기본 10이다.', 4),
-        ],
-        checked: true,
-      },
-      {
-        text: 'Rolling back usually takes 5 minutes.',
-        quotes: [{ text: 'A rollback finishes within 5 minutes.' }],
-        checked: false,
-      },
-    ],
-    missing: 'The sources do not say whom to notify after a rollback.',
-    notFound: false,
-    sent: [id('deploy'), id('pool')],
-    createdAt: now - 2 * MINUTE,
-    endedAt: now - 2 * MINUTE + 4000,
-  }
-  let answers: KnowledgeAnswer[] = [first]
+  let { topics, sources, answers, texts, quote } = sampleKnowledge(now)
 
   const changed = () => {
     revision++
@@ -350,4 +245,114 @@ export function createMockKnowledge(
       changed()
     },
   }
+}
+
+const id = (name: string) => `mock${name}`.padEnd(16, '0').slice(0, 16)
+function sampleKnowledge(now: number) {
+  const topics: KnowledgeTopic[] = [
+    { id: id('dev'), name: 'Server operations', kind: 'dev', ai: true, createdAt: now - 9 * MINUTE },
+    { id: id('work'), name: '결제 업무', kind: 'work', ai: false, createdAt: now - 8 * MINUTE },
+    { id: id('study'), name: 'Statistics study', kind: 'study', ai: true, createdAt: now - 7 * MINUTE },
+  ]
+  const base = { topicId: id('dev'), ai: true, status: 'ready' as const }
+  const sources: KnowledgeSource[] = [
+    {
+      ...base,
+      id: id('deploy'),
+      kind: 'text',
+      title: 'Deployment steps.md',
+      addedAt: now - 6 * MINUTE,
+      original: 'original.md',
+    },
+    {
+      ...base,
+      id: id('pool'),
+      kind: 'pdf',
+      title: 'Connection pool guide.pdf',
+      addedAt: now - 5 * MINUTE,
+      original: 'original.pdf',
+    },
+    {
+      ...base,
+      id: id('terms'),
+      kind: 'csv',
+      title: 'Terms.csv',
+      addedAt: now - 5 * MINUTE,
+      original: 'original.csv',
+      ai: false,
+    },
+    {
+      ...base,
+      id: id('scan'),
+      kind: 'pdf',
+      title: 'Scanned minutes.pdf',
+      addedAt: now - 4 * MINUTE,
+      original: 'original.pdf',
+      status: 'unreadable',
+      reason: 'no_text',
+    },
+    {
+      ...base,
+      id: id('web'),
+      kind: 'web',
+      title: 'https://example.com/articles/how-we-run-a-very-long-address-without-any-break',
+      url: 'https://example.com/articles/how-we-run-a-very-long-address-without-any-break',
+      addedAt: now - MINUTE,
+      status: 'reading',
+    },
+    {
+      ...base,
+      topicId: id('work'),
+      id: id('refund'),
+      kind: 'text',
+      title: 'Refund policy',
+      addedAt: now - 3 * MINUTE,
+      original: 'original.txt',
+    },
+  ]
+  const texts = new Map([
+    [id('deploy'), DEPLOY],
+    [id('pool'), PDF],
+    [id('terms'), CSV],
+    [id('refund'), 'Request a refund within 7 days of receipt. The person in charge replies within two days.'],
+  ])
+  const spot = (source: string, quote: string, page?: number): KnowledgeSpot => {
+    const start = texts.get(source)!.indexOf(quote)
+    return { sourceId: source, start, end: start + quote.length, ...(page ? { page } : {}) }
+  }
+  const quote = (source: string, text: string, page?: number) => ({ text, spot: spot(source, text, page) })
+  const first: KnowledgeAnswer = {
+    id: id('answer'),
+    topicId: id('dev'),
+    threadId: id('answer'),
+    question: 'Can I deploy on Friday too? How do I roll back if something goes wrong?',
+    status: 'done',
+    sentences: [
+      {
+        text: 'Do not deploy on Fridays unless there is an urgent outage.',
+        quotes: [quote(id('deploy'), '금요일에는 급한 장애가 아니면 배포하지 않는다.')],
+        checked: true,
+      },
+      {
+        text: 'To roll back, redeploy the previous version with `deploy rollback`. <img src=x onerror=alert(1)>',
+        quotes: [
+          quote(id('deploy'), 'redeploy **the previous version** with `deploy rollback`.'),
+          quote(id('pool'), '연결 풀의 크기는 기본 10이다.', 4),
+        ],
+        checked: true,
+      },
+      {
+        text: 'Rolling back usually takes 5 minutes.',
+        quotes: [{ text: 'A rollback finishes within 5 minutes.' }],
+        checked: false,
+      },
+    ],
+    missing: 'The sources do not say whom to notify after a rollback.',
+    notFound: false,
+    sent: [id('deploy'), id('pool')],
+    createdAt: now - 2 * MINUTE,
+    endedAt: now - 2 * MINUTE + 4000,
+  }
+  const answers: KnowledgeAnswer[] = [first]
+  return { topics, sources, answers, texts, quote }
 }

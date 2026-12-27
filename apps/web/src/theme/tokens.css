@@ -1,4 +1,4 @@
-/* 색 토큰. 테마별 본문 색과 스킨별 탐색 색·강조색은 skins.css에 있고, 여기에는 모든 스킨에서 같은 상태·분류 색만 둔다.
+/* 색 토큰. 본문, 탐색, 강조, 상태 색은 skins.css에서 생성한다.
    다크가 기본, html.light(설정 테마)면 라이트. */
 @import './skins.css';
 @font-face {
@@ -9,8 +9,11 @@
   src: url('./fonts/Geist-Variable.woff2') format('woff2');
 }
 
-/* Shared stacking order, low to high. */
 :root {
+  --status-pop-radius: 10px;
+  --status-pop-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+
+  /* Shared stacking order, low to high. */
   --z-raised: 10;
   --z-control: 20;
   --z-dropdown: 30;
@@ -27,26 +30,9 @@
 .kr,
 .terminal-colors [data-terminal-mode='dark'],
 .code-editor[data-editor-theme='dark'] {
-  --engc: #e39a6b;
   --terminal-divider: #3f3f46;
-  --pane-warning: #eab308;
-  --pane-warning-text: var(--pane-warning);
-  --green: #7fd1a0;
-  --blue: #8fb4ff;
-  --purple: #c9a2f2;
-  --hash: #e8c468;
-  --ref: #f39a8d;
-  --redtext: #f8a59e;
-  --redbg: #432e2d;
-  --redrow: #352a2a;
   --redline: #7a4744;
-  --tagblue: #33415c;
-  --taggreen: #2f4438;
-  --tagamber: #463a28;
-  --tagpurple: #443857;
   --amberline: #6a5634;
-  --amberbg: #40372a;
-  --amberrow: #353028;
   /* 글자·선·점에 쓰는 강조. 단추의 바탕은 --accent-fill, 그 위의 글자는 --accent-on이다. */
   --accent: var(--skin-accent);
   --accent-fill: var(--skin-accent-fill);
@@ -57,30 +43,28 @@
 .light .kr,
 .terminal-colors [data-terminal-mode='light'],
 .code-editor[data-editor-theme='light'] {
-  --engc: #a9521f;
   --terminal-divider: #d4d4d8;
-  --pane-warning: #ca8a04;
-  --pane-warning-text: color-mix(in srgb, var(--pane-warning) 70%, #0a0a0a);
-  --green: #1e7446;
-  --blue: #2d5bc9;
-  --purple: #7442b8;
-  --hash: #8f6300;
-  --ref: #b4432f;
-  --redtext: #b3261e;
-  --redbg: #fbe8e6;
-  --redrow: #fdf1f0;
   --redline: #f0c2bd;
-  --tagblue: #e5ecfb;
-  --taggreen: #e2f3e8;
-  --tagamber: #f9edd8;
-  --tagpurple: #efe6f9;
   --amberline: #e8cf9f;
-  --amberbg: #f9edd8;
-  --amberrow: #fdf7ec;
 }
 /* 터미널 색 미리 보기와, 편집기 테마를 어둡게·밝게로 직접 고른 편집기는 스킨을 따르지 않는다. */
 .terminal-colors [data-terminal-mode='dark'],
 .code-editor[data-editor-theme='dark'] {
+  --engc: #e39a6b;
+  --green: #7fd1a0;
+  --blue: #8fb4ff;
+  --purple: #c9a2f2;
+  --hash: #e8c468;
+  --ref: #f39a8d;
+  --redtext: #f8a59e;
+  --redbg: #432e2d;
+  --redrow: #352a2a;
+  --tagblue: #33415c;
+  --taggreen: #2f4438;
+  --tagamber: #463a28;
+  --tagpurple: #443857;
+  --amberbg: #40372a;
+  --amberrow: #353028;
   --bg: #272727;
   --panel: #2d2d2d;
   --surface: #313131;
@@ -103,6 +87,21 @@
 }
 .terminal-colors [data-terminal-mode='light'],
 .code-editor[data-editor-theme='light'] {
+  --engc: #a9521f;
+  --green: #1e7446;
+  --blue: #2d5bc9;
+  --purple: #7442b8;
+  --hash: #8f6300;
+  --ref: #b4432f;
+  --redtext: #b3261e;
+  --redbg: #fbe8e6;
+  --redrow: #fdf1f0;
+  --tagblue: #e5ecfb;
+  --taggreen: #e2f3e8;
+  --tagamber: #f9edd8;
+  --tagpurple: #efe6f9;
+  --amberbg: #f9edd8;
+  --amberrow: #fdf7ec;
   --bg: #fafaf8;
   --panel: #f3f3f0;
   --surface: #ffffff;
@@ -292,9 +291,9 @@ a,
   height: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: #c93b32;
+  background: var(--badge-fill);
   box-shadow: 0 0 0 2px var(--panel);
-  color: #fff;
+  color: var(--badge-on);
   font-size: 10px;
   font-weight: 600;
   line-height: 16px;
@@ -360,6 +359,10 @@ a,
   .hover-plus {
     opacity: 1;
   }
+}
+
+.computer-pause {
+  min-height: 32px;
 }
 
 /* 데스크톱 패널을 폰 전체 화면으로 열 때: 손가락 크기와, iOS가 초점에 확대하지 않는 글자 크기. */
@@ -648,4 +651,18 @@ a,
   [aria-orientation='horizontal'] > .split-grip {
     inset: -12px 0;
   }
+}
+
+/* Small brand marks on light surfaces. Keep the white backing on the DSH image. */
+.light .ch-mode [data-engine='claude'] > svg {
+  fill: currentColor;
+}
+.light .ch-mode [data-engine='antigravity'] > img {
+  filter: grayscale(1) brightness(0.42);
+}
+.light .ch-mode [data-engine='dsh'] > img {
+  filter: grayscale(1) brightness(0.7) contrast(2.5);
+}
+.light .ch-mode footer [data-engine='gemini'] > img {
+  filter: brightness(0.9);
 }

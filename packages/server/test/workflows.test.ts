@@ -1,3 +1,4 @@
+import { ticketUrl } from './socket-ticket.js'
 import { tempStore } from './temp-store.js'
 import {
   composeFirstMessage,
@@ -9,7 +10,7 @@ import {
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
 import { WorkflowsService } from '../src/workflows/workflows.js'
-import { startTestServer, TOKEN } from './helpers.js'
+import { startTestServer } from './helpers.js'
 
 let close: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -129,7 +130,7 @@ test('a screen that attaches gets the workflow snapshot', async () => {
   const t = await rig()
   const team = (await t.req('POST', '/api/v1/teams', { name: 'Rel', color: 'purple' })).body.teams[0]!
   await t.req('POST', '/api/v1/workflows/ensure', { scope: 'team', ownerId: team.id })
-  const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
+  const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
     headers: { origin: t.server.url },
   })
   const got: ServerMessage[] = []
@@ -159,6 +160,7 @@ test('a workflow that is on: moving a ticket to In progress creates a member ses
       name: 'Rel',
       color: 'purple',
       memberIds: [m.id],
+      autoStartTickets: true,
       defaultSpace: { hostId: host.id, worktreeId: 'wt-1' },
     })
   ).body.teams[0]!
@@ -181,9 +183,10 @@ test('a workflow that is on: moving a ticket to In progress creates a member ses
     .body as unknown as {
     tickets: { id: string; status: string }[]
   }
-  await t.req('PATCH', `/api/v1/tickets/${tk.tickets[0]!.id}`, { status: 'progress' })
+  expect(tk.tickets[0]?.status).toBe('progress')
   for (let i = 0; i < 100 && !t.fake.agentCalls.some((c) => c.method === 'create'); i++)
     await new Promise((r) => setTimeout(r, 10))
+  expect(t.fake.agentCalls.filter((c) => c.method === 'create')).toHaveLength(1)
   expect(t.fake.agentCalls.find((c) => c.method === 'create')?.args).toEqual([
     { worktreeId: 'wt-1', agent: 'claude', permissionMode: 'ask', text: composeFirstMessage(m, 'PIT-1 · Fix login') },
   ])

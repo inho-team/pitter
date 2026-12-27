@@ -1,3 +1,4 @@
+import { phoneFetch, proof } from './socket-ticket.js'
 import { generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,7 +8,7 @@ import { expect, test, vi } from 'vitest'
 import { pair, start } from './external-fixture.js'
 import { screen } from './helpers.js'
 
-test('reviewed assistant text, plan, private push, paired decision, original session and completion', async () => {
+test.each(['approve', 'move'])('assistant plan, private push, paired decision and completion: %s', async (scenario) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-approval-'))
   const keyDir = join(dataDir, 'push-keys')
   mkdirSync(keyDir)
@@ -27,7 +28,7 @@ test('reviewed assistant text, plan, private push, paired decision, original ses
   const ext = 'http://127.0.0.1:' + (await t.enable()).port
   const { cookie } = await pair(t, ext)
   const phone = (path: string, body?: object) =>
-    fetch(ext + '/api/v1/' + path, {
+    phoneFetch(ext + '/api/v1/' + path, {
       headers: { cookie, 'content-type': 'application/json' },
       ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
     })
@@ -78,7 +79,7 @@ test('reviewed assistant text, plan, private push, paired decision, original ses
     expect(push()).not.toMatch(/secret|git merge|private|token|digest/)
     const { approvalId } = JSON.parse(push()!).body
     const path = 'approvals/' + approvalId
-    expect((await fetch(ext + '/api/v1/' + path)).status).toBe(401)
+    expect((await phoneFetch(ext + '/api/v1/' + path)).status).toBe(401)
     client.send({
       type: 'agent.approve',
       reqId: 'bypass',
@@ -89,9 +90,13 @@ test('reviewed assistant text, plan, private push, paired decision, original ses
       optionId: 'all',
     })
     await vi.waitFor(() => expect(client.ofType('error').some((e) => e.reqId === 'bypass')).toBe(true))
-    const bypass = await fetch(ext + '/api/v1/push/app/reply', {
+    const bypass = await phoneFetch(ext + '/api/v1/push/app/reply', {
       method: 'POST',
-      headers: { authorization: 'Bearer ' + cookie.slice(cookie.indexOf('=') + 1), 'content-type': 'application/json' },
+      headers: {
+        dpop: proof(ext + '/api/v1/push/app/reply'),
+        authorization: 'Bearer ' + cookie.slice(cookie.indexOf('=') + 1),
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({
         v: 1,
         type: 'agent.approve',
@@ -108,6 +113,14 @@ test('reviewed assistant text, plan, private push, paired decision, original ses
     const { token, digest, impact } = (await (await phone(path)).json()) as ApprovalPreview
     expect(impact).toContain('git merge')
     const decision = { token, digest, decision: 'approve' }
+    if (scenario === 'move') {
+      status.onSnapshot([{ ...s, status: 'attention', worktreeId: 'different' }])
+      expect((await phone(path + '/decision', decision)).status).toBe(409)
+      expect(await (await phone(path)).json()).toMatchObject({ state: 'stale' })
+      await vi.waitFor(() => expect(client.ofType('approvals.changed').at(-1)?.requests[0]?.state).toBe('stale'))
+      expect(calls()).toEqual([])
+      return
+    }
     expect((await phone(path + '/decision', decision)).ok).toBe(true)
     expect((await phone(path + '/decision', decision)).status).toBe(409)
     expect(calls()).toHaveLength(1)

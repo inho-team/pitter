@@ -7,15 +7,22 @@ import { newId } from './helpers.js'
 import type { StoreContext } from './context.js'
 
 export function assistantActions(ctx: StoreContext) {
+  const assistantTab = () => ctx.state.tabs.find((t): t is AgentTab => t.kind === 'agent' && !!t.assistant)
+  const assistantHost = () => ctx.state.assistant?.hostId ?? ctx.state.hosts.find((h) => h.isLocal)?.id
   return {
+    maintenance: async (id: string, action: import('@pitter/protocol').MaintenanceAction['action']) => {
+      const reqId = newId('req')
+      const done = ctx.request(reqId)
+      ctx.client.send({ v: 1, type: 'maintenance.action', reqId, id, action })
+      await done
+    },
     openAssistant: (): boolean => {
-      const existing = ctx.state.tabs.find((t) => t.kind === 'agent' && t.assistant)
+      const existing = assistantTab()
       if (existing) {
         ctx.actions().activate(existing.id)
         return true
       }
-      const main = ctx.state.assistant
-      const hostId = main?.hostId ?? ctx.state.hosts.find((h) => h.isLocal)?.id
+      const hostId = assistantHost()
       if (!hostId || !ctx.state.hosts.some((h) => h.id === hostId && h.isLocal)) return false
       ctx.openTab({
         kind: 'agent',
@@ -27,7 +34,11 @@ export function assistantActions(ctx: StoreContext) {
     },
     draftAssistant: (text: string) => {
       const draft = text.trim()
-      if (!draft || ctx.state.disconnected || !ctx.actions().openAssistant()) return false
+      if (!draft || ctx.state.disconnected) return false
+      // The host can disconnect while the transcript is awaiting review.
+      const hostId = assistantTab()?.hostId ?? assistantHost()
+      if (!ctx.state.hosts.some((h) => h.id === hostId && h.isLocal && h.state === 'connected')) return false
+      if (!ctx.actions().openAssistant()) return false
       const tab = ctx.agentTab(ctx.state.activeTabId ?? '')
       if (!tab?.assistant || tab.pendingText !== undefined) return false
       const prior = ctx.agentQuotes.get(tab.id)?.quote
@@ -62,7 +73,7 @@ export function assistantActions(ctx: StoreContext) {
       void ctx.refreshTree(m.hostId)
     },
     /** 고른 워크트리에 새 에이전트 탭을 연다. 세션은 첫 보내기 때 만든다. */
-    startAgent: (ref: WorktreeRef, agent: string, quote?: string) => {
+    startAgent: (ref: WorktreeRef, agent: string, quote?: string, review?: { model?: string | undefined }) => {
       const tab: AgentTab = {
         id: newId('tab'),
         kind: 'agent',
@@ -70,6 +81,7 @@ export function assistantActions(ctx: StoreContext) {
         worktreeId: ref.worktreeId,
         agent,
         title: agent,
+        ...(review ? { permissionMode: 'ask' as const, ...(review.model ? { model: review.model } : {}) } : {}),
       }
       if (quote) ctx.agentQuotes.set(tab.id, { tab, quote })
       ctx.openTab(tab)
@@ -92,22 +104,28 @@ export function assistantActions(ctx: StoreContext) {
      * 팀원을 연다: 답을 기다리는 세션이나 메인 대화가 열려 있으면 그 탭, 아니면 고른 워크트리(없으면 팀 기본 스페이스)에 팀원 탭을 연다.
      * 세션은 첫 보내기 때 서버가 지시문을 붙여 만든다.
      */
-    openMember: (memberId: string): 'opened' | 'no-worktree' => {
+    openMember: (memberId: string, workspace?: { hostId: string; worktreeId: string }): 'opened' | 'no-worktree' => {
       const m = ctx.state.members.find((x) => x.id === memberId)
       if (!m) return 'opened'
       const chat = memberSession(m, ctx.state.agents)
       const live = chat?.status === 'attention' ? chat : mainSession(m, ctx.state.agents)
-      if (live) {
+      if (live && (!workspace || (live.hostId === workspace.hostId && live.worktreeId === workspace.worktreeId))) {
         ctx.actions().attachAgent(live.hostId, live.sessionId)
         return 'opened'
       }
-      const draft = ctx.state.tabs.find((t) => t.kind === 'agent' && t.memberId === m.id && !t.sessionId)
+      const draft = ctx.state.tabs.find(
+        (t) =>
+          t.kind === 'agent' &&
+          t.memberId === m.id &&
+          !t.sessionId &&
+          (!workspace || (t.hostId === workspace.hostId && t.worktreeId === workspace.worktreeId)),
+      )
       if (draft) {
         ctx.set({ activeTabId: draft.id })
         return 'opened'
       }
       const space = ctx.state.teams.find((t) => t.memberIds.includes(m.id) && t.defaultSpace)?.defaultSpace ?? undefined
-      const ref = ctx.state.selectedWorktree ?? space
+      const ref = workspace ?? ctx.state.selectedWorktree ?? space
       // 화면이 알맞은 언어로 알린다.
       if (!ref) return 'no-worktree'
       ctx.openTab({

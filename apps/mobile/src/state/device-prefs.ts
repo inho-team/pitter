@@ -6,11 +6,14 @@ const SIZES: readonly unknown[] = [12, 13, 14]
 export type CodeFont = TerminalFont
 
 type Prefs = {
+  updateSnooze?: unknown
   terminalFont?: unknown
   codeFont?: unknown
   codeWrap?: unknown
   appLock?: unknown
   push?: unknown
+  homeWorktrees?: unknown
+  haptics?: unknown
   skin?: unknown
   knowledgeTold?: unknown
 }
@@ -70,3 +73,20 @@ export const saveSkin = (v: Skin) => save({ skin: v })
 /** 지식에서 물을 때 Claude로 보내는 내용을 알렸다. 이 폰에서 한 번만 알린다. */
 export const knowledgeTold = () => read().prefs.knowledgeTold === true
 export const saveKnowledgeTold = () => save({ knowledgeTold: true })
+
+export const hapticsOn = () => read().prefs.haptics !== false
+export const saveHapticsOn = (on: boolean) => save({ haptics: on })
+
+export type UpdateSnooze = { id: string; until: number }
+
+export function updateSnooze(): UpdateSnooze | undefined {
+  const value = read().prefs.updateSnooze
+  if (!value || typeof value !== 'object' || !('id' in value) || !('until' in value)) return
+  const { id, until } = value
+  if (typeof id === 'string' && typeof until === 'number' && Number.isFinite(until)) return { id, until }
+}
+
+export const saveUpdateSnooze = (updateSnooze: UpdateSnooze) => save({ updateSnooze })
+
+export const showHomeWorktrees = () => read().prefs.homeWorktrees === true
+export const saveHomeWorktrees = (on: boolean) => save({ homeWorktrees: on })

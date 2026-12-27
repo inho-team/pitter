@@ -1,3 +1,5 @@
+import { control } from './computer-fixture.js'
+import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { mkdirSync, mkdtempSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -15,7 +17,7 @@ import { cleanup, testDir, waitFor } from '../../daemon/test/helpers.js'
 import { DaemonLinks } from '../src/hosts/daemon-links.js'
 import { screenSocket } from '../src/computer/screen-ws.js'
 import { openStore } from '../src/storage/store.js'
-import { startTestServer, TOKEN } from './helpers.js'
+import { startTestServer } from './helpers.js'
 
 const CLICK: ScreenInput = { type: 'pointer', x: 0.5, y: 0.5, buttons: 1, clicks: 1 }
 const SHIFT: ScreenInput = { type: 'key', code: 'ShiftLeft', down: true, mods: 1 }
@@ -61,7 +63,7 @@ async function start(opts: Parameters<typeof daemonWith>[0] = {}) {
   )
   onTestFinished(() => server.close())
   const api = async <T>(path: string, method: string, body?: object) => {
-    const r = await fetch(`${server.url}/api/v1${path}`, {
+    const r = await phoneFetch(`${server.url}/api/v1${path}`, {
       method,
       headers: { ...auth, 'content-type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -71,14 +73,24 @@ async function start(opts: Parameters<typeof daemonWith>[0] = {}) {
   }
   const { id: hostId } = await api<{ id: string }>('/hosts', 'POST', { name: 'Test', pairingCode: 'x' })
   await api(`/hosts/${hostId}/daemon`, 'PUT', { code: d.code() })
-  const url = (host = hostId) =>
-    `${server.url.replace('http', 'ws')}/api/v1/screen-ws?host=${encodeURIComponent(host)}&token=${TOKEN}`
-  return { ...d, server, api, hostId, url, serverLogs: logs, watch: (host?: string) => watch(url(host), server.url) }
+  const url = (host = hostId) => `${server.url.replace('http', 'ws')}/api/v1/screen-ws?host=${encodeURIComponent(host)}`
+  return {
+    ...d,
+    server,
+    api,
+    hostId,
+    url,
+    serverLogs: logs,
+    watch: async (host?: string) => watch(await ticketUrl(url(host)), server.url),
+  }
 }
 
 /** One web screen. */
 async function watch(url: string, origin: string, opts: WebSocket.ClientOptions = {}) {
-  const ws = new WebSocket(url, { origin, ...opts })
+  const ws = new WebSocket(url, {
+    origin,
+    ...opts,
+  })
   onTestFinished(() => ws.terminate())
   const statuses: ScreenStatus[] = []
   const frames: Buffer[] = []
@@ -103,10 +115,12 @@ async function watch(url: string, origin: string, opts: WebSocket.ClientOptions 
 }
 
 /** Starts only screenSocket. Attached at `/quick`, it is asked every 50 ms whether it is alive. */
-async function bare(open: () => WebSocket | undefined) {
+async function bare(open: () => WebSocket | undefined, computer?: Parameters<typeof screenSocket>[4]) {
   const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' })
   await new Promise((ok) => wss.once('listening', ok))
-  wss.on('connection', (ws, req) => screenSocket(ws, open, () => false, req.url === '/quick' ? 50 : undefined))
+  wss.on('connection', (ws, req) =>
+    screenSocket(ws, open, () => false, req.url === '/quick' ? 50 : undefined, computer),
+  )
   onTestFinished(() => {
     for (const c of wss.clients) c.terminate()
     wss.close()
@@ -325,13 +339,17 @@ test('revoking a phone cuts it with 4401, and later input does not reach the app
   const { port } = await t.api<RemoteStatus>('/remote', 'PATCH', { enabled: true })
   const ext = `http://127.0.0.1:${port}`
   const { code } = await t.api<{ code: string }>('/remote/code', 'POST')
-  const paired = await fetch(`${ext}/api/v1/pair`, {
+  const paired = await phoneFetch(`${ext}/api/v1/pair`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code, name: 'Test phone' }),
   })
   const cookie = (paired.headers.get('set-cookie') ?? '').split(';')[0]!
-  const phone = await watch(`ws://127.0.0.1:${port}/api/v1/screen-ws?host=${t.hostId}`, ext, { headers: { cookie } })
+  const phone = await watch(
+    await ticketUrl(`ws://127.0.0.1:${port}/api/v1/screen-ws?host=${t.hostId}`, { cookie }),
+    ext,
+    { headers: { cookie } },
+  )
   await phone.live()
   phone.send(SHIFT)
   await until(() => t.launcher.last.count('key') === 1)
@@ -364,8 +382,8 @@ test('401 without a token, 403 from another origin', async () => {
         .on('open', () => fail(new Error('it opened')))
         .on('error', () => undefined)
     })
-  expect(await refused(url().replace(TOKEN, ''), server.url)).toBe(401)
-  expect(await refused(url(), 'https://evil.example')).toBe(403)
+  expect(await refused(url(), server.url)).toBe(401)
+  expect(await refused(await ticketUrl(url()), 'https://evil.example')).toBe(403)
   expect(launcher.starts).toBe(0)
 })
 
@@ -396,6 +414,44 @@ test('input that is too large cuts only that screen, and the server keeps runnin
   a.ws.send('x'.repeat(2 * 1024 * 1024 + 1))
   await until(() => a.closed.length === 1 && launcher.last.count('release') === 1)
   expect(b.closed).toEqual([])
+})
+
+test('the registered stop callback interrupts typing and releases held input on every screen', async () => {
+  const { c, allowed, world, on, me, signal } = await control()
+  await allowed()
+  await allowed('mail', 's2')
+  const { open, tries } = await slowDaemon()
+  const { watch } = await bare(open, c)
+  const connect = async (i: number) => {
+    const client = await watch()
+    await until(() => tries.length > i)
+    const daemon = await tries[i]!.accept()
+    const got: ScreenInput[] = []
+    daemon.on('message', (raw) => got.push(JSON.parse(String(raw))))
+    daemon.send(Buffer.from([2]))
+    await until(() => client.frames.length === 1)
+    client.send(SHIFT)
+    client.send(CLICK)
+    await until(() => got.length === 2)
+    return { client, got }
+  }
+  const screens = [await connect(0), await connect(1)]
+  world.act = async () => world.stop()
+  await expect(c.act({ ...on('Numbers'), action: { kind: 'type', text: 'ab' } }, me, signal)).rejects.toThrow('stopped')
+  expect(world.sent.map((x) => x.action)).toEqual([{ kind: 'type', text: 'a' }])
+  expect(c.snapshot().uses).toEqual([])
+  for (const { client, got } of screens) {
+    client.send(CLICK)
+    client.send({ type: 'release' })
+    await until(() => got.length >= 4)
+    expect(got).toEqual([SHIFT, CLICK, { type: 'release' }, { type: 'release' }])
+  }
+  c.resume()
+  for (const { client, got } of screens) {
+    client.send(CLICK)
+    await until(() => got.length === 5)
+    expect(got.at(-1)).toEqual(CLICK)
+  }
 })
 
 test('emergency stop releases held input, keeps video live and blocks new input until resume', async () => {

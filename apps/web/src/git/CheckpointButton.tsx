@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CheckpointRequest, CheckpointResult } from '@pitter/protocol'
+import { formatDateTime, type CheckpointRequest, type CheckpointResult } from '@pitter/protocol'
 import type { PitterClient } from '../api/client.js'
 import type { WorktreeRef } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -18,7 +18,7 @@ export function CheckpointButton({
   phone: boolean
   refresh?: () => void
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [open, setOpen] = useState(false)
   const [result, setResult] = useState<CheckpointResult>()
   const [busy, setBusy] = useState(false)
@@ -78,13 +78,24 @@ export function CheckpointButton({
                 </Button>
               )}
               {selected && result && result.files.length > 0 && (
-                <Button
-                  phone={phone}
-                  kind="danger"
-                  onClick={() => void run({ action: 'restore', id: selected, token: result.token })}
-                >
-                  {t('checkpoint.confirm')}
-                </Button>
+                <>
+                  <Button
+                    phone={phone}
+                    disabled
+                    onClick={() =>
+                      void run({ action: 'restore', mode: 'conversation', id: selected, token: result.token })
+                    }
+                  >
+                    {t('checkpoint.conversation')}
+                  </Button>
+                  <Button
+                    phone={phone}
+                    kind="danger"
+                    onClick={() => void run({ action: 'restore', mode: 'files', id: selected, token: result.token })}
+                  >
+                    {t('checkpoint.confirm')}
+                  </Button>
+                </>
               )}
             </>
           }
@@ -100,6 +111,9 @@ export function CheckpointButton({
                   <>
                     <strong>{t('checkpoint.preview')}</strong>
                     <span>{t('checkpoint.lead', { n: result.commits })}</span>
+                    {result.checkpointDrift && (
+                      <span>{t('checkpoint.drift', { at: formatDateTime(result.checkpointDrift, lang) })}</span>
+                    )}
                     {!result.files.length && t('checkpoint.same')}
                     {result.files.map((f) => (
                       <div key={f.path}>
@@ -122,7 +136,7 @@ export function CheckpointButton({
                     {!result.entries.length && t('checkpoint.empty')}
                     {result.entries.map((e) => (
                       <Button key={e.id} phone={phone} onClick={() => void run({ action: 'preview', id: e.id })}>
-                        {t(`checkpoint.${e.label}`)} · {new Date(e.at).toLocaleString()}
+                        {t(`checkpoint.${e.label}`)} · {formatDateTime(e.at, lang)}
                       </Button>
                     ))}
                   </>

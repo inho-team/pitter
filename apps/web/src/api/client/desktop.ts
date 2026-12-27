@@ -1,4 +1,5 @@
 import type {
+  AlertTarget,
   ExtensionAct,
   ExtensionNews,
   ExtensionReply,
@@ -6,9 +7,11 @@ import type {
   PasswordOffer,
   PasswordReply,
 } from '@pitter/protocol'
-import type { DesktopOptions, DesktopUpdate } from '@pitter/protocol'
+import type { DesktopOptions, DesktopUpdate, DesktopUpdateBridge } from '@pitter/protocol'
 
 export type DesktopCommand =
+  | `notification:${string}`
+  | `checks:${string}`
   | 'new-terminal'
   | 'new-browser'
   | 'reopen-tab'
@@ -45,10 +48,12 @@ declare global {
       unity?: import('@pitter/protocol').UnityStudioBridge
       unitySnapshot?: () => Promise<import('@pitter/protocol').UnityStudioResult | null>
       onUnityChange?: (cb: () => void) => () => void
+      assistantUnlock?(): number | null
       globalVoice?: import('@pitter/protocol').VoiceBridge
       sessionToken: string
       appVersion: string
       platform: string
+      openPreview?(request: import('@pitter/protocol').BrowserDocOpen): Promise<boolean>
       /** The path on this computer of a dropped or copied file (local desktop app only). Empty text if it did not come from a file. */
       filePath?(file: File): string
       /** Desktop app menu and shortcut commands (⌘T, ⌘⇧B, ⌘W, ⌘,, ⌘R). Absent in browsers. */
@@ -74,7 +79,9 @@ declare global {
       mail?: { onLink(cb: (url: string) => void): () => void }
       /** Keep awake (desktop app only). */
       network?: { get(): Promise<NetworkState>; save(value: NetworkState['settings']): Promise<NetworkState | null> }
+      updates?: DesktopUpdateBridge
       desktopOptions?: {
+        act?: DesktopUpdateBridge['act']
         get(): Promise<DesktopState>
         patch(value: Partial<DesktopOptions>): Promise<DesktopState>
         check(): Promise<boolean>
@@ -85,7 +92,7 @@ declare global {
       /** Remote desktop (Windows): a window attached to Pitter on the local Mac. */
       remote?: boolean
       /** OS notifications (remote desktop only). Not shown while the window is in front. */
-      notify?(title: string, body: string, tag: string, sessionAlert?: boolean): void
+      notify?(title: string, body: string, tag: string, sessionAlert?: boolean, target?: AlertTarget): void
     }
   }
 }

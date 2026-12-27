@@ -1,6 +1,6 @@
 import { EmptyState } from '../chrome/EmptyState.js'
 import type { FileEntry, GitChange } from '@pitter/protocol'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type KeyboardEvent } from 'react'
 import type { PitterClient } from '../api/client.js'
 import type { WorktreeRef } from '../api/store.js'
 import { useKept } from './kept.js'
@@ -11,6 +11,7 @@ import { STATUS_COLOR } from './ChangeRow.js'
 import { indentStep, splitName, treeRows, treeStatus } from './file-tree.js'
 import { FileTypeIcon } from './FileTypeIcon.js'
 import { FILE_DRAG } from './file-drag.js'
+import { GIT_POLL_MS } from './useGit.js'
 import { useIgnored } from './useIgnored.js'
 
 /** Hidden items: the worktree's .git (file or folder). */
@@ -33,10 +34,12 @@ type FilesProps = {
   worktree: WorktreeRef | undefined
   changes: GitChange[]
   notify(e: unknown): void
+  onFolder?(path: string): void
   onOpen(path: string): void
   onPreview?(path: string): void
   /** Rereads when it changes (after creating or deleting here). */
   rev?: number
+  poll?: boolean
   folders?: [ReadonlySet<string>, (next: ReadonlySet<string>) => void]
   showHidden?: boolean
   /** It is a git repository, so ignored items can be queried. */
@@ -57,113 +60,91 @@ export function FilesPanel(p: FilesProps) {
   return <FilesTree key={`${p.worktree.hostId}\u0000${p.worktree.worktreeId}`} {...p} worktree={p.worktree} />
 }
 
-function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
-  const { t } = useI18n()
+// Drop deleted folders only when their parent was read successfully.
+function pruneFolders(
+  dirs: Record<string, FileEntry[]>,
+  open: ReadonlySet<string>,
+  setOpen: (next: ReadonlySet<string>) => void,
+) {
+  const remaining = new Set(open)
+  for (const path of open) {
+    const slash = path.lastIndexOf('/')
+    const parent = dirs[path.slice(0, Math.max(0, slash))]
+    if (parent && !parent.some((entry) => entry.dir && entry.name === path.slice(slash + 1))) {
+      for (const child of remaining) if (child === path || child.startsWith(path + '/')) remaining.delete(child)
+    }
+  }
+  if (remaining.size !== open.size) setOpen(remaining)
+  return remaining
+}
+
+function useDirectories(p: FilesProps & { worktree: WorktreeRef }, viewport: RefObject<HTMLDivElement | null>) {
   const [dirs, setDirs] = useState<Record<string, FileEntry[]>>({})
   const own = useKept<ReadonlySet<string>>(p.client, p.worktree, 'folders', NONE)
   const [open, setOpen] = p.folders ?? own
   const [loaded, setLoaded] = useState(false)
-  const viewport = useRef<HTMLDivElement>(null)
-  const [scroll, saveScroll] = useKept(p.client, p.worktree, 'fileScroll', 0)
-  const { created, onRevealed } = p
   const openRef = useRef(open)
   const generation = useRef(0)
   const requests = useRef(new Map<string, number>())
+  const pending = useRef(0)
+  const snapshot = useRef(dirs)
+  const lastError = useRef<string | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
-    if (!loaded || !viewport.current) return
-    viewport.current.scrollTop = scroll
-  }, [loaded, scroll])
-  useEffect(() => {
+    snapshot.current = dirs
     openRef.current = open
   })
-  const { client, worktree, notify } = p
+  const { client, worktree, notify, poll: polling } = p
   // When the change list changes (new files and so on), rereads the root and expanded folders. Folders that are gone drop out.
   const changesKey = `${p.rev ?? 0}\n${p.changes.map((c) => `${c.status}:${c.path}`).join('\n')}`
-  const { onMenu } = p
-  const menu = useLongPress((x, y, el) => onMenu?.(el.dataset.path!, 'folder' in el.dataset, x, y))
-
   useEffect(() => {
     let live = true
     const epoch = ++generation.current
-    const folders = new Set(openRef.current)
-    const paths = ['', ...folders]
-    void Promise.allSettled(paths.map((d) => client.files.list(worktree.hostId, worktree.worktreeId, d))).then(
-      (results) => {
-        if (!live) return
-        const root = results[0]!
-        if (root.status === 'rejected') {
-          setFailed(true)
-          return notify(root.reason)
-        }
-        setFailed(false)
-        const next: Record<string, FileEntry[]> = {}
-        results.forEach((r, i) => {
-          if (r.status === 'fulfilled') next[paths[i]!] = sortEntries(r.value)
-        })
-        setDirs((old) => {
-          for (const path of openRef.current) if (!folders.has(path) && old[path]) next[path] = old[path]
-          return next
-        })
-        setLoaded(true)
-      },
-    )
+    let busy = false
+    const read = async (poll: boolean) => {
+      if (busy || (poll && (pending.current || document.hidden || !viewport.current?.offsetParent))) return
+      busy = true
+      const folders = new Set(openRef.current)
+      const paths = ['', ...folders]
+      const results = await Promise.allSettled(
+        paths.map((d) => client.files.list(worktree.hostId, worktree.worktreeId, d)),
+      )
+      busy = false
+      if (!live) return
+      const report = (failure?: PromiseRejectedResult) => {
+        const message = failure && String(failure.reason)
+        if (failure && lastError.current !== message) notify(failure.reason)
+        lastError.current = message
+      }
+      const old = snapshot.current
+      const root = results[0]!
+      if (root.status === 'rejected') {
+        if (!old['']) setFailed(true)
+        report(root)
+        return
+      }
+      const next: Record<string, FileEntry[]> = {}
+      results.forEach((r, i) => {
+        const path = paths[i]!
+        if (r.status === 'fulfilled') next[path] = sortEntries(r.value)
+        else if (old[path]) next[path] = old[path]
+      })
+      for (const path of openRef.current) if (!folders.has(path) && old[path]) next[path] = old[path]
+      const remaining = pruneFolders(next, openRef.current, setOpen)
+      report(results.find((r, i): r is PromiseRejectedResult => r.status === 'rejected' && remaining.has(paths[i]!)))
+      if (poll && JSON.stringify(old) === JSON.stringify(next)) return
+      setFailed(false)
+      setDirs(next)
+      setLoaded(true)
+    }
+    void read(false)
+    const timer = polling ? setInterval(() => void read(true), GIT_POLL_MS) : undefined
     return () => {
+      clearInterval(timer)
       generation.current = epoch + 1
       live = false
     }
-  }, [client, worktree.hostId, worktree.worktreeId, changesKey, notify])
-
-  const { ignored, unknown } = useIgnored(client, worktree, dirs, p.git === true, notify)
-  const showHidden = p.showHidden !== false
-  const showIgnored = p.showIgnored !== false
-  const rows = useMemo(
-    () => treeRows(dirs, { open, ignored, showHidden, showIgnored, unknown }),
-    [dirs, open, ignored, showHidden, showIgnored, unknown],
-  )
-  const statusOf = useMemo(() => treeStatus(p.changes), [p.changes])
-  const [size, setSize] = useState({ width: 300, height: 0 })
-  useLayoutEffect(() => {
-    const el = viewport.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }))
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [loaded, failed])
-  // Phone screens do not pass folder state. Touch devices keep a height that a finger can press.
-  const rowHeight = !p.folders ? 44 : typeof matchMedia === 'function' && matchMedia(COARSE).matches ? 36 : 26
-
-  /** The row with the keyboard. Stays drawn even when scrolled off screen so focus is not lost. */
-  const [cursor, setCursor] = useState<string>()
-  const focusNext = useRef(false)
-  useEffect(() => {
-    if (!focusNext.current) return
-    focusNext.current = false
-    viewport.current?.querySelector<HTMLElement>('[data-file-row][tabindex="0"]')?.focus({ preventScroll: true })
-  }, [cursor])
-  const show = (index: number) => {
-    const el = viewport.current
-    if (!el) return
-    const top = index * rowHeight
-    if (top < el.scrollTop) el.scrollTop = top
-    else if (el.clientHeight && top + rowHeight > el.scrollTop + el.clientHeight)
-      el.scrollTop = top + rowHeight - el.clientHeight
-  }
-  const createdAt = created ? rows.findIndex((r) => r.path === created) : -1
-  useEffect(() => {
-    if (createdAt < 0) return
-    show(createdAt)
-    onRevealed?.()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- moves only once, when the created file appears in the tree.
-  }, [createdAt, created])
-
-  if (failed)
-    return (
-      <div role="alert" style={{ padding: 16 }}>
-        {t('panel.readError')}
-      </div>
-    )
-  if (!loaded) return <EmptyState loading>{t('git.loading')}</EmptyState>
+  }, [client, worktree.hostId, worktree.worktreeId, changesKey, notify, viewport, polling, setOpen])
 
   const toggle = (path: string) => {
     const next = new Set(open)
@@ -173,7 +154,8 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
       const current = generation.current
       const seq = (requests.current.get(path) ?? 0) + 1
       requests.current.set(path, seq)
-      if (!dirs[path])
+      if (!dirs[path]) {
+        pending.current++
         client.files
           .list(worktree.hostId, worktree.worktreeId, path)
           .then((list) => {
@@ -183,47 +165,61 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
           .catch((e) => {
             if (generation.current === current && requests.current.get(path) === seq) notify(e)
           })
+          .finally(() => {
+            pending.current--
+          })
+      }
     }
     setOpen(next)
   }
-  const moveTo = (index: number) => {
-    const row = rows[index]
-    if (!row) return
-    focusNext.current = row.path !== cursor
-    show(index)
-    setCursor(row.path)
-  }
-  const at = Math.max(
-    0,
-    rows.findIndex((r) => r.path === cursor),
-  )
-  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    const row = rows[at]
-    if (!row || e.metaKey || e.ctrlKey || e.altKey) return
-    const { path, entry } = row
-    if (e.key === 'F10' && e.shiftKey && onMenu) {
-      const b = e.currentTarget.getBoundingClientRect()
-      onMenu(path, entry.dir, b.left + 24, b.bottom, true)
-    } else if (e.shiftKey) return
-    else if (e.key === 'ArrowDown') moveTo(at + 1)
-    else if (e.key === 'ArrowUp') moveTo(at - 1)
-    else if (e.key === 'Home') moveTo(0)
-    else if (e.key === 'End') moveTo(rows.length - 1)
-    else if (e.key === 'ArrowRight') {
-      if (entry.dir && !open.has(path)) toggle(path)
-      else if (entry.dir && rows[at + 1]?.path.startsWith(`${path}/`)) moveTo(at + 1)
-    } else if (e.key === 'ArrowLeft') {
-      if (entry.dir && open.has(path)) toggle(path)
-      else moveTo(rows.findIndex((r) => r.path === path.slice(0, path.lastIndexOf('/'))))
-    } else return
-    e.preventDefault()
-  }
+  return { dirs, open, loaded, failed, toggle }
+}
+
+function entryColor(status: keyof typeof STATUS_COLOR | undefined, ignored: boolean | undefined, folder: boolean) {
+  if (status) return STATUS_COLOR[status]
+  if (ignored) return 'var(--muted)'
+  return folder ? 'var(--text3)' : 'var(--text4)'
+}
+
+function hasModifier(e: KeyboardEvent<HTMLElement>) {
+  return e.metaKey || e.ctrlKey || e.altKey
+}
+
+function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
+  const {
+    t,
+    failed,
+    loaded,
+    menu,
+    open,
+    viewport,
+    scroll,
+    saveScroll,
+    worktree,
+    onMenu,
+    rows,
+    statusOf,
+    size,
+    rowHeight,
+    setCursor,
+    toggle,
+    at,
+    onKeyDown,
+  } = useFilesTree(p)
+  if (failed)
+    return (
+      <div ref={viewport} role="alert" style={{ padding: 16 }}>
+        {t('panel.readError')}
+      </div>
+    )
+  if (!loaded) return <EmptyState loading>{t('git.loading')}</EmptyState>
   const step = indentStep(
     size.width,
     rows.reduce((n, r) => Math.max(n, r.depth), 0),
   )
   const first = Math.max(0, Math.floor(scroll / rowHeight) - OVERSCAN)
   const last = Math.ceil((scroll + (size.height || 800)) / rowHeight) + OVERSCAN
+  const outsideWindow = (i: number) => (i < first || i > last) && i !== at
   return (
     <div
       ref={viewport}
@@ -236,7 +232,7 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
         style={{ position: 'relative', height: rows.length * rowHeight, minWidth: 0 }}
       >
         {rows.map((r, i) => {
-          if ((i < first || i > last) && i !== at) return null
+          if (outsideWindow(i)) return null
           const { path, entry: e, depth } = r
           const status = r.ignored ? undefined : statusOf.get(path)
           const [stem, tail] = splitName(e.name)
@@ -289,6 +285,7 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
                 onFocus={() => setCursor(path)}
                 onKeyDown={onKeyDown}
                 onClick={(event) => {
+                  setCursor(path)
                   if (e.dir) toggle(path)
                   else if (event.detail === 1 && p.onPreview) p.onPreview(path)
                   else p.onOpen(path)
@@ -304,19 +301,13 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
                   outlineOffset: -2,
                   fontSize: 12.5,
                   textAlign: 'left',
-                  color: status
-                    ? STATUS_COLOR[status]
-                    : r.ignored
-                      ? 'var(--muted)'
-                      : e.dir
-                        ? 'var(--text3)'
-                        : 'var(--text4)',
+                  color: entryColor(status, r.ignored, e.dir),
                 }}
               >
                 <span aria-hidden style={{ display: 'flex', color: 'var(--muted)', width: 12, flex: 'none' }}>
                   {e.dir && <ChevronDown size={11} style={{ transform: open.has(path) ? '' : 'rotate(-90deg)' }} />}
                 </span>
-                <FileTypeIcon entry={e} open={open.has(path)} />
+                <FileTypeIcon entry={e} open={open.has(path)} ignored={r.ignored} />
                 <span
                   style={{
                     flex: 1,
@@ -374,4 +365,121 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
       </div>
     </div>
   )
+}
+
+function useFilesTree(p: FilesProps & { worktree: WorktreeRef }) {
+  const { t } = useI18n()
+  const { client, worktree, notify } = p
+  const viewport = useRef<HTMLDivElement>(null)
+  const { dirs, open, loaded, failed, toggle } = useDirectories(p, viewport)
+  const [scroll, saveScroll] = useKept(p.client, p.worktree, 'fileScroll', 0)
+  const { created, onRevealed } = p
+  useEffect(() => {
+    if (!loaded || !viewport.current) return
+    viewport.current.scrollTop = scroll
+  }, [loaded, scroll])
+  const { onMenu } = p
+  const menu = useLongPress((x, y, el) => onMenu?.(el.dataset.path!, 'folder' in el.dataset, x, y))
+
+  const { ignored, unknown } = useIgnored(client, worktree, dirs, p.git === true, notify)
+  const showHidden = p.showHidden !== false
+  const showIgnored = p.showIgnored !== false
+  const rows = useMemo(
+    () => treeRows(dirs, { open, ignored, showHidden, showIgnored, unknown }),
+    [dirs, open, ignored, showHidden, showIgnored, unknown],
+  )
+  const statusOf = useMemo(() => treeStatus(p.changes), [p.changes])
+  const [size, setSize] = useState({ width: 300, height: 0 })
+  useLayoutEffect(() => {
+    const el = viewport.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [loaded, failed])
+  // Phone screens do not pass folder state. Touch devices keep a height that a finger can press.
+  const rowHeight = !p.folders ? 44 : typeof matchMedia === 'function' && matchMedia(COARSE).matches ? 36 : 26
+
+  /** The row with the keyboard. Stays drawn even when scrolled off screen so focus is not lost. */
+  const [cursor, setCursor] = useState<string>()
+  const selected = cursor && rows.find((r) => r.path === cursor)
+  const folder = selected ? (selected.entry.dir ? selected.path : selected.path.split('/').slice(0, -1).join('/')) : ''
+  const { onFolder } = p
+  useEffect(() => {
+    onFolder?.(folder)
+  }, [folder, onFolder])
+  const focusNext = useRef(false)
+  useEffect(() => {
+    if (!focusNext.current) return
+    focusNext.current = false
+    viewport.current?.querySelector<HTMLElement>('[data-file-row][tabindex="0"]')?.focus({ preventScroll: true })
+  }, [cursor])
+  const show = (index: number) => {
+    const el = viewport.current
+    if (!el) return
+    const top = index * rowHeight
+    if (top < el.scrollTop) el.scrollTop = top
+    else if (el.clientHeight && top + rowHeight > el.scrollTop + el.clientHeight)
+      el.scrollTop = top + rowHeight - el.clientHeight
+  }
+  const createdAt = created ? rows.findIndex((r) => r.path === created) : -1
+  useEffect(() => {
+    if (createdAt < 0) return
+    show(createdAt)
+    onRevealed?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- moves only once, when the created file appears in the tree.
+  }, [createdAt, created])
+
+  const moveTo = (index: number) => {
+    const row = rows[index]
+    if (!row) return
+    focusNext.current = row.path !== cursor
+    show(index)
+    setCursor(row.path)
+  }
+  const at = Math.max(
+    0,
+    rows.findIndex((r) => r.path === cursor),
+  )
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const row = rows[at]
+    if (!row || hasModifier(e)) return
+    const { path, entry } = row
+    if (e.key === 'F10' && e.shiftKey && onMenu) {
+      const b = e.currentTarget.getBoundingClientRect()
+      onMenu(path, entry.dir, b.left + 24, b.bottom, true)
+    } else if (e.shiftKey) return
+    else if (e.key === 'ArrowDown') moveTo(at + 1)
+    else if (e.key === 'ArrowUp') moveTo(at - 1)
+    else if (e.key === 'Home') moveTo(0)
+    else if (e.key === 'End') moveTo(rows.length - 1)
+    else if (e.key === 'ArrowRight') {
+      if (entry.dir && !open.has(path)) toggle(path)
+      else if (entry.dir && rows[at + 1]?.path.startsWith(`${path}/`)) moveTo(at + 1)
+    } else if (e.key === 'ArrowLeft') {
+      if (entry.dir && open.has(path)) toggle(path)
+      else moveTo(rows.findIndex((r) => r.path === path.slice(0, path.lastIndexOf('/'))))
+    } else return
+    e.preventDefault()
+  }
+  return {
+    t,
+    failed,
+    loaded,
+    menu,
+    open,
+    viewport,
+    scroll,
+    saveScroll,
+    worktree,
+    onMenu,
+    rows,
+    statusOf,
+    size,
+    rowHeight,
+    setCursor,
+    toggle,
+    at,
+    onKeyDown,
+  }
 }

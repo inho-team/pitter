@@ -9,7 +9,7 @@ import {
   type HeldFile,
   type PermissionMode,
 } from '@pitter/protocol'
-import type { OrcaConnection } from '@pitter/orca-client'
+import type { OrcaConnection } from '../orca/client.js'
 import type { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AgentRelay } from './agent-relay.js'
@@ -143,6 +143,7 @@ export async function routedStart(
   first: Parameters<typeof startSession>[2],
   files: () => Parameters<typeof startSession>[3],
   pinned = false,
+  routedText?: (pick: import('../shared/usage-gate.js').Switch) => string,
 ) {
   const router = opts.hosts.router
   const pick = router?.pick(target.hostId, first.agent, first.model, pinned)
@@ -150,12 +151,12 @@ export async function routedStart(
     ? {
         agent: pick.agent,
         worktreeId: first.worktreeId,
-        text: explain(first.text, pick),
+        text: routedText?.(pick) ?? explain(first.text, pick),
         permissionMode: 'ask' as const,
         ...(pick.model ? { model: pick.model } : {}),
       }
     : first
   const result = await startSession(opts.deps, target, args, files())
-  router?.announce(target.hostId, pick)
+  router?.recordStart(target.hostId, result.sessionId, first.agent, pick)
   return { ...result, pick }
 }

@@ -1,3 +1,4 @@
+import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -132,7 +133,7 @@ async function server() {
   })
   close = s.close
   const ask = async <T>(base: string, method: string, path: string, body: unknown, headers: Record<string, string>) => {
-    const r = await fetch(`${base}${path}`, {
+    const r = await phoneFetch(`${base}${path}`, {
       method,
       headers: { 'content-type': 'application/json', ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -160,7 +161,7 @@ async function server() {
   const { body: remote } = await ui<RemoteStatus>('PATCH', '/api/v1/remote', { enabled: true })
   const { body: code } = await ui<{ code: string }>('POST', '/api/v1/remote/code')
   const ext = `http://127.0.0.1:${remote.port}`
-  const r = await fetch(`${ext}/api/v1/pair`, {
+  const r = await phoneFetch(`${ext}/api/v1/pair`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code: code.code, name: 'iPhone' }),
@@ -185,7 +186,9 @@ test('turned on in settings, the card goes to the screen and the phone and is an
 
   const w = await screen(t.s.url)
   const seen: ComputerSnapshot[] = []
-  const p = new WebSocket(`${t.ext.replace('http', 'ws')}/api/v1/ws`, { headers: { cookie: t.cookie, origin: t.ext } })
+  const p = new WebSocket(await ticketUrl(`${t.ext.replace('http', 'ws')}/api/v1/ws`, { cookie: t.cookie }), {
+    headers: { cookie: t.cookie, origin: t.ext },
+  })
   p.on('message', (m) => {
     const x = JSON.parse(String(m)) as { type: string } & ComputerSnapshot
     if (x.type === 'computer.changed') seen.push(x)

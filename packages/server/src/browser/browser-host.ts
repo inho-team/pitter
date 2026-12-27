@@ -35,6 +35,9 @@ export type ImportedCookie = {
 }
 
 export interface BrowserHost {
+  canSleepAgent(pageId: string): Promise<boolean>
+  throttleAgent(pageId: string, idle: boolean): void
+  memoryCritical(): boolean
   bind(events: BrowserHostEvents): void
   /** profile exists only on my pages. Without it, the default profile. With doc, shows a worktree file cut off from the outside. */
   open(p: {

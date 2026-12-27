@@ -1,3 +1,4 @@
+import { ticketProgress } from '../ticket-progress.js'
 import { type Ticket, type Workflow, type WorkflowNode, type WorkflowRun } from '@pitter/protocol'
 import { Followups } from '../workflow-followups.js'
 import { type EngineOptions, type Live, BRANCHING } from './types.js'
@@ -8,7 +9,6 @@ export abstract class RunState {
   protected abstract pump(): void
   protected abstract execute(l: Live, n: WorkflowNode): void
   protected readonly lives = new Map<string, Live>()
-  protected readonly fired = new Set<string>()
   protected readonly every = new Map<string, number>()
   /** Run id → event chain depth (0 when a person starts it). */
   protected readonly chains = new Map<string, number>()
@@ -31,10 +31,12 @@ export abstract class RunState {
     chain = 0,
     brief?: string,
     entry?: string,
+    space?: WorkflowRun['space'],
   ): string {
     const run: WorkflowRun = {
       id: this.o.newId(),
       workflowId: wf.id,
+      ...(space ? { space } : {}),
       number: this.o.workflows.nextRunNumber(wf.id),
       trigger,
       ticketId,
@@ -54,9 +56,11 @@ export abstract class RunState {
       traversals: [],
       chats: new Map(),
     }
+    l.autoTransition = !!ticketId && trig.config.autoTransition !== false
     this.lives.set(run.id, l)
     this.chains.set(run.id, chain)
     if (this.chains.size > 500) this.chains.delete(this.chains.keys().next().value!)
+    if (l.autoTransition) ticketProgress(this.o, ticketId, run.id, 'start')
     if (entry) {
       l.run.steps[trig.id] = 'done'
       this.enter(l, entry)
@@ -92,8 +96,13 @@ export abstract class RunState {
     this.finishIfIdle(l)
   }
 
-  private *follow(l: Live, id: string, outcome?: string): Generator<string> {
+  protected releaseStep(l: Live, id: string) {
+    const a = l.active.get(id)
+    if (a?.kind === 'agent') a.lease?.release()
     l.active.delete(id)
+  }
+  private *follow(l: Live, id: string, outcome?: string): Generator<string> {
+    this.releaseStep(l, id)
     l.run.steps[id] = 'done'
     const node = this.node(l, id)
     const outs = l.wf.edges.filter((e) => e.from === id)
@@ -193,6 +202,12 @@ export abstract class RunState {
     l.done = true
     delete l.run.followUp
     for (const [id, a] of l.active) {
+      if (a.kind === 'agent' && a.lease) {
+        // A direct agent can still be editing after the run is canceled.
+        const session = l.chats.get(a.memberId)
+        if (session && session.sessionId === a.sessionId && this.o.detached) this.o.detached(a.lease, session)
+        else if (!a.sending || !this.o.detached) a.lease.release()
+      }
       if (a.kind === 'agent' || a.kind === 'async') a.abort?.abort()
       if (a.kind === 'wait') clearTimeout(a.timer)
       if (a.kind === 'video') {
@@ -208,6 +223,7 @@ export abstract class RunState {
     this.lives.delete(l.run.id)
     l.run = ended(l.run, status, this.o.now())
     this.save(l)
+    if (l.autoTransition) ticketProgress(this.o, l.run.ticketId, l.run.id, status)
     this.pump()
   }
 

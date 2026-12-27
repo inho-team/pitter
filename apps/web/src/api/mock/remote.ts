@@ -21,7 +21,14 @@ export function remoteApi(ctx: MockContext): Pick<PitterClient, 'onMessage' | 'o
                 ? { ...s, status: 'idle' as const, updatedAt: Date.now() - 245_000 }
                 : s,
             ),
-          available: ['claude', 'codex', 'gemini'],
+          available: [
+            'claude',
+            'codex',
+            'gemini',
+            ...(typeof location !== 'undefined' && new URLSearchParams(location.search).has('manyAgents')
+              ? ['opencode', 'grok', ...Array.from({ length: 20 }, (_, i) => 'extra-' + i)]
+              : []),
+          ],
         })
       return () => ctx.listeners.delete(l)
     },

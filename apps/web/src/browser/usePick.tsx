@@ -13,8 +13,8 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
-import { ChatIcon, PencilIcon, PickIcon } from '../theme/icons.js'
-import { BarButton, browserErrorText } from './AddressBar.js'
+import { PickButtons, PickBar } from './PickControls.js'
+import { browserErrorText } from './AddressBar.js'
 import { DrawOverlay } from './draw/DrawOverlay.js'
 import { cropBox } from './note-images.js'
 import { NO_DRAFT, NoteCard, type NoteDraft } from './NoteCard.js'
@@ -97,145 +97,39 @@ export function usePick(
   on: boolean,
   session?: BrowserSpaceView['session'],
 ): { button: ReactNode; below: ReactNode; over: ReactNode; start(to: 'note' | 'copy'): void } {
-  const { t } = useI18n()
-  const [picking, setPicking] = useState<'note' | 'copy'>()
-  const [notes, setNotes] = useState<Note[]>([])
-  const [open, setOpen] = useState(false)
-  const [drawing, setDrawing] = useState<{ url: string; image: string }>()
-  const [told, setTold] = useState('')
-  /** Elements without a written note yet. */
-  const [chosen, setChosen] = useState<PickedElement[]>([])
-  const current = useRef(chosen)
-  useLayoutEffect(() => {
-    current.current = chosen
-  })
-  /** The screen to lay behind the note card while it is open. */
-  const [shot, setShot] = useState<string>()
-  const [stepping, setStepping] = useState(false)
-  /** Text closed before finishing. Kept on its element until picking ends. */
-  const [drafts, setDrafts] = useState<Record<string, NoteDraft>>({})
-  /** The path taken up through outer elements. Going inward retraces it. */
-  const trail = useRef<PickedElement[]>([])
-  const going = useRef<AbortController>(undefined)
-  const can = on && pageId !== undefined && !!window.pitter?.browser
-  const api = store.client.browser
-  const stop = useCallback(() => {
-    going.current?.abort()
-    going.current = undefined
-    setPicking(undefined)
-  }, [])
-  const cancel = useCallback(() => {
-    stop()
-    setChosen([])
-    setShot(undefined)
-    setDrafts({})
-    trail.current = []
-  }, [stop])
-
-  // Ends when leaving the tab or when the page changes.
-  useEffect(
-    () =>
-      can
-        ? () => {
-            cancel()
-            setDrawing(undefined)
-          }
-        : undefined,
-    [can, pageId, cancel],
-  )
-  // Esc is heard on the page side when the page has focus, and here when Pitter has it.
-  useEffect(() => {
-    if (!picking) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && cancel()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [picking, cancel])
-  useEffect(() => {
-    if (!told) return
-    const timer = setTimeout(() => setTold(''), TOLD_MS)
-    return () => clearTimeout(timer)
-  }, [told])
-
-  const page = usePitter(store, (s) =>
-    pageId === undefined
-      ? undefined
-      : (s.browserPages[pageId] ?? s.browserSpaces.flatMap((x) => x.pages).find((x) => x.id === pageId)),
-  )
-  const { url, marking, remark } = useMarks(api, pageId, {
-    on: can,
-    covered: shot !== undefined || drawing !== undefined,
-    page,
+  const {
+    start,
+    can,
+    picking,
+    cancel,
+    drawing,
+    setDrawing,
     notes,
+    setOpen,
+    shot,
+    told,
     chosen,
-  })
+    stop,
+    api,
+    setShot,
+    copyText,
+    setChosen,
+    open,
+    setNotes,
+    again,
+    copied,
+    add,
+    drafts,
+    stepping,
+    setDrafts,
+    trail,
+    clearTrail,
+    startDrawing,
+    closeCard,
+    t,
+    setStepping,
+  } = useElementPicker(store, pageId, on)
 
-  const add = (note: PageNote & { images?: string[] }) =>
-    setNotes((all) => [...all, { ...note, id: ++seq, withImage: true }].slice(-PAGE_NOTES_MAX))
-  const copied = (work: Promise<boolean | void>, say: 'pick.copied' | 'pick.copiedImage' = 'pick.copied') =>
-    work.then((ok) => (ok === false ? store.notify(new Error(t('pick.copyFailed'))) : setTold(t(say))), store.notify)
-  const copyText = (all: PickedElement[]) => copied(copy({ text: textOf(all) }))
-  /** Copies what was picked with C or S while pointing. */
-  const copyPicked = async (e: PickedElement) => {
-    if (e.key !== 's') return copyText([e])
-    if (e.image) return copied(copy({ png: e.image }), 'pick.copiedImage')
-    store.notify(new Error(t(e.noImage === 'secret' ? 'pick.secretImage' : 'pick.imageFailed')))
-  }
-  /** Picks the next one. Must happen after the screen has changed, the page is back and numbering has started. */
-  const [resume, setResume] = useState<{ to: 'note' | 'copy' }>()
-  const again = (to: 'note' | 'copy' = 'note') => setResume({ to })
-  const start = (to: 'note' | 'copy') => {
-    if (!can || pageId === undefined || open || drawing || shot !== undefined) return
-    stop()
-    const mine = new AbortController()
-    going.current = mine
-    setPicking(to)
-    const over = () => going.current !== mine || mine.signal.aborted
-    const run = async () => {
-      await marking.current
-      if (over()) return
-      const element = await api.pick(pageId, mine.signal, to === 'copy')
-      if (over()) return
-      const card = element && to === 'note' && !element.more
-      // Opening the card needs a screenshot without numbers, so they are added again after it closes.
-      if (!card) remark()
-      if (!element) return cancel()
-      if (to === 'copy') {
-        await copyPicked(element)
-        if (over()) return
-        stop()
-        // Copying with a key continues picking. Esc ends it.
-        return element.key ? again('copy') : undefined
-      }
-      const next = toggled(current.current, element).slice(-NOTE_ELEMENTS_MAX)
-      const image = element.more || !next.length ? '' : ((await window.pitter?.browser?.capture(pageId)) ?? '')
-      if (over()) return
-      stop()
-      trail.current = []
-      setChosen(next)
-      // Continues picking if Shift was held or a picked element was pressed again to remove it.
-      if (element.more || !next.length) {
-        remark()
-        return again()
-      }
-      setShot(image)
-    }
-    void run().catch((e: unknown) => {
-      if (over()) return
-      cancel()
-      store.notify(new Error(browserErrorText(e, t)))
-    })
-  }
-  const latest = useRef(start)
-  useLayoutEffect(() => {
-    latest.current = start
-  })
-  useEffect(() => {
-    if (resume) latest.current(resume.to)
-  }, [resume])
-  const closeCard = () => {
-    setShot(undefined)
-    trail.current = []
-  }
   const key = keyOf(chosen[0])
   const step = async (to: BrowserPickStep['to']) => {
     const from = chosen.at(-1)
@@ -260,7 +154,7 @@ export function usePick(
     if (!next) return
     if (to === 'parent') trail.current.push(from)
     // After moving sideways, the path taken up no longer leads inside this element.
-    else if (to !== 'child') trail.current = []
+    else if (to !== 'child') clearTrail()
     const moved = next
     const was = drafts[key]
     const all = [...chosen.slice(0, -1).filter((e) => e.ref !== moved.ref), moved]
@@ -268,14 +162,7 @@ export function usePick(
     // The text being written follows when the element moves.
     if (was) setDrafts((d) => ({ ...d, [keyOf(all[0])]: was }))
   }
-  const startDrawing = () => {
-    if (!can || pageId === undefined) return
-    cancel()
-    void window.pitter?.browser?.capture(pageId).then((image) => {
-      if (image) setDrawing({ url: url ?? '', image })
-      else store.notify(new Error(t('draw.failed')))
-    }, store.notify)
-  }
+
   const full = notes.length >= PAGE_NOTES_MAX
 
   return {
@@ -380,7 +267,7 @@ export function usePick(
             onRemove={(i) => {
               const rest = chosen.filter((_, k) => k !== i)
               const was = drafts[key]
-              trail.current = []
+              clearTrail()
               setChosen(rest)
               if (was && rest[0]) setDrafts((d) => ({ ...d, [keyOf(rest[0])]: was }))
             }}
@@ -407,67 +294,187 @@ export function usePick(
     ),
   }
 }
-
-function PickButtons(p: {
-  picking: boolean
-  drawing: boolean
-  notes: number
-  onPick(): void
-  onDraw(): void
-  onNotes(): void
-}) {
+function useElementPicker(store: PitterStore, pageId: string | undefined, on: boolean) {
   const { t } = useI18n()
-  const full = p.notes >= PAGE_NOTES_MAX
-  return (
-    <>
-      <BarButton label={t('pick.start')} disabled={full} pressed={p.picking} onClick={p.onPick}>
-        <PickIcon size={15} />
-      </BarButton>
-      <BarButton label={t('draw.start')} disabled={full} pressed={p.drawing} onClick={p.onDraw}>
-        <PencilIcon size={14} />
-      </BarButton>
-      {p.notes > 0 && (
-        <button type="button" className="browser-notes-count" onClick={p.onNotes}>
-          <ChatIcon size={13} />
-          {t('pick.notes', { n: p.notes })}
-        </button>
-      )}
-    </>
-  )
-}
+  const [picking, setPicking] = useState<'note' | 'copy'>()
+  const [notes, setNotes] = useState<Note[]>([])
+  const [open, setOpen] = useState(false)
+  const [drawing, setDrawing] = useState<{ url: string; image: string }>()
+  const [told, setTold] = useState('')
+  /** Elements without a written note yet. */
+  const [chosen, setChosen] = useState<PickedElement[]>([])
+  const current = useRef(chosen)
+  useLayoutEffect(() => {
+    current.current = chosen
+  })
+  /** The screen to lay behind the note card while it is open. */
+  const [shot, setShot] = useState<string>()
+  const [stepping, setStepping] = useState(false)
+  /** Text closed before finishing. Kept on its element until picking ends. */
+  const [drafts, setDrafts] = useState<Record<string, NoteDraft>>({})
+  /** The path taken up through outer elements. Going inward retraces it. */
+  const trail = useRef<PickedElement[]>([])
+  const clearTrail = useCallback(() => {
+    trail.current = []
+  }, [])
+  const going = useRef<AbortController>(undefined)
+  const can = on && pageId !== undefined && !!window.pitter?.browser
+  const api = store.client.browser
+  const stop = useCallback(() => {
+    going.current?.abort()
+    going.current = undefined
+    setPicking(undefined)
+  }, [])
+  const cancel = useCallback(() => {
+    stop()
+    setChosen([])
+    setShot(undefined)
+    setDrafts({})
+    clearTrail()
+  }, [stop, clearTrail])
 
-function PickBar(p: {
-  picking: 'note' | 'copy' | undefined
-  told: string
-  /** The card is open and the screen is frozen. */
-  held: boolean
-  chosen: number
-  onWrite(): void
-  onCopy(): void
-  onClear(): void
-}) {
-  const { t } = useI18n()
-  if (!p.picking && !p.told && !p.held) return null
-  const some = p.picking === 'note' && p.chosen > 0
-  const hint = p.picking === 'copy' ? 'pick.copyHint' : 'pick.hint'
-  return (
-    <div className="browser-pick-bar">
-      <span role="status" className="browser-clip">
-        {p.told || (some ? t('pick.chosen', { n: p.chosen }) : t(hint))}
-      </span>
-      {some && (
-        <>
-          <button type="button" className="text" onClick={p.onWrite}>
-            {t('pick.write')}
-          </button>
-          <button type="button" className="text" onClick={p.onCopy}>
-            {t('pick.copyElements')}
-          </button>
-          <button type="button" className="text" onClick={p.onClear}>
-            {t('pick.clearChosen')}
-          </button>
-        </>
-      )}
-    </div>
+  // Ends when leaving the tab or when the page changes.
+  useEffect(
+    () =>
+      can
+        ? () => {
+            cancel()
+            setDrawing(undefined)
+          }
+        : undefined,
+    [can, pageId, cancel],
   )
+  // Esc is heard on the page side when the page has focus, and here when Pitter has it.
+  useEffect(() => {
+    if (!picking) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && cancel()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [picking, cancel])
+  useEffect(() => {
+    if (!told) return
+    const timer = setTimeout(() => setTold(''), TOLD_MS)
+    return () => clearTimeout(timer)
+  }, [told])
+
+  const page = usePitter(store, (s) =>
+    pageId === undefined
+      ? undefined
+      : (s.browserPages[pageId] ?? s.browserSpaces.flatMap((x) => x.pages).find((x) => x.id === pageId)),
+  )
+  const { url, marking, remark } = useMarks(api, pageId, {
+    on: can,
+    covered: shot !== undefined || drawing !== undefined,
+    page,
+    notes,
+    chosen,
+  })
+
+  const add = (note: PageNote & { images?: string[] }) =>
+    setNotes((all) => [...all, { ...note, id: ++seq, withImage: true }].slice(-PAGE_NOTES_MAX))
+  const copied = (work: Promise<boolean | void>, say: 'pick.copied' | 'pick.copiedImage' = 'pick.copied') =>
+    work.then((ok) => (ok === false ? store.notify(new Error(t('pick.copyFailed'))) : setTold(t(say))), store.notify)
+  const copyText = (all: PickedElement[]) => copied(copy({ text: textOf(all) }))
+  /** Copies what was picked with C or S while pointing. */
+  const copyPicked = async (e: PickedElement) => {
+    if (e.key !== 's') return copyText([e])
+    if (e.image) return copied(copy({ png: e.image }), 'pick.copiedImage')
+    store.notify(new Error(t(e.noImage === 'secret' ? 'pick.secretImage' : 'pick.imageFailed')))
+  }
+  /** Picks the next one. Must happen after the screen has changed, the page is back and numbering has started. */
+  const [resume, setResume] = useState<{ to: 'note' | 'copy' }>()
+  const again = (to: 'note' | 'copy' = 'note') => setResume({ to })
+  const start = (to: 'note' | 'copy') => {
+    if (!can || pageId === undefined || open || drawing || shot !== undefined) return
+    stop()
+    const mine = new AbortController()
+    going.current = mine
+    setPicking(to)
+    const over = () => going.current !== mine || mine.signal.aborted
+    const run = async () => {
+      await marking.current
+      if (over()) return
+      const element = await api.pick(pageId, mine.signal, to === 'copy')
+      if (over()) return
+      const card = element && to === 'note' && !element.more
+      // Opening the card needs a screenshot without numbers, so they are added again after it closes.
+      if (!card) remark()
+      if (!element) return cancel()
+      if (to === 'copy') {
+        await copyPicked(element)
+        if (over()) return
+        stop()
+        // Copying with a key continues picking. Esc ends it.
+        return element.key ? again('copy') : undefined
+      }
+      const next = toggled(current.current, element).slice(-NOTE_ELEMENTS_MAX)
+      const image = element.more || !next.length ? '' : ((await window.pitter?.browser?.capture(pageId)) ?? '')
+      if (over()) return
+      stop()
+      clearTrail()
+      setChosen(next)
+      // Continues picking if Shift was held or a picked element was pressed again to remove it.
+      if (element.more || !next.length) {
+        remark()
+        return again()
+      }
+      setShot(image)
+    }
+    void run().catch((e: unknown) => {
+      if (over()) return
+      cancel()
+      store.notify(new Error(browserErrorText(e, t)))
+    })
+  }
+  const latest = useRef(start)
+  useLayoutEffect(() => {
+    latest.current = start
+  })
+  useEffect(() => {
+    if (resume) latest.current(resume.to)
+  }, [resume])
+  const startDrawing = () => {
+    if (!can || pageId === undefined) return
+    cancel()
+    void window.pitter?.browser?.capture(pageId).then((image) => {
+      if (image) setDrawing({ url: url ?? '', image })
+      else store.notify(new Error(t('draw.failed')))
+    }, store.notify)
+  }
+  const closeCard = () => {
+    setShot(undefined)
+    clearTrail()
+  }
+  return {
+    start,
+    can,
+    picking,
+    cancel,
+    drawing,
+    setDrawing,
+    notes,
+    setOpen,
+    shot,
+    told,
+    chosen,
+    stop,
+    api,
+    setShot,
+    copyText,
+    setChosen,
+    open,
+    setNotes,
+    again,
+    copied,
+    add,
+    drafts,
+    stepping,
+    setDrafts,
+    trail,
+    clearTrail,
+    startDrawing,
+    closeCard,
+    t,
+    setStepping,
+  }
 }

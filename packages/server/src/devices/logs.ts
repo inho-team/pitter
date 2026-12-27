@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
-import type { OrcaLogEntry } from '@pitter/orca-client'
+import type { OrcaLogEntry } from '../orca/client.js'
 import type { LogChunk, LogLevel, LogLine, LogRequest } from '@pitter/protocol'
 import { parseDeviceId } from './device-errors.js'
 

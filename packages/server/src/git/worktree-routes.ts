@@ -1,12 +1,13 @@
 import {
   TidyResource,
   PinWorktree,
+  WorktreeMove,
   CreateWorktree,
   RemoveWorktree,
   type ApiError,
   type RemovalChanged,
 } from '@pitter/protocol'
-import { OrcaRpcError } from '@pitter/orca-client'
+import { OrcaRpcError } from '../orca/client.js'
 import type { Context, Hono } from 'hono'
 import { toApiError } from '../shared/http.js'
 import { WorktreeChanged, WorktreeRefused, type WorktreeService } from './worktree-service.js'
@@ -69,6 +70,15 @@ export function mountWorktreeRoutes(
       // Only a check was asked for, but orca has no record. Either it was not created or the record was deleted.
       if (body.data.replay && e instanceof OrcaRpcError && e.code === 'retry_not_replayable')
         return refuse(c, 409, 'request_gone', e.message)
+      return failed(c, e)
+    }
+  })
+  app.post(`${BASE}/status`, async (c) => {
+    const input = WorktreeMove.safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return refuse(c, 400, 'bad_request', 'Invalid worktree status.')
+    try {
+      return c.json(await worktrees.move(c.req.param('id'), input.data))
+    } catch (e) {
       return failed(c, e)
     }
   })

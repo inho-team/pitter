@@ -1,79 +1,15 @@
-import { CheckpointButton } from './CheckpointButton.js'
-import { ChangeGroups } from './ChangeList.js'
-import type { GitAction, GitActionResult, GitChange } from '@pitter/protocol'
-import { useState, type CSSProperties, type ReactNode } from 'react'
-import type { PitterClient } from '../api/client.js'
-import type { DiffSource, WorktreeRef } from '../api/store.js'
+import { BranchToolbar, chip } from './BranchToolbar.js'
+import { type GitPanelProps, useGitPanelBody, type GitPanelBodyModel } from './use-git-panel-body.js'
+import { ChangeGroups, ChangeViewMode } from './ChangeList.js'
+import { useState, type ReactNode } from 'react'
 import { BranchCompare, ChangesTabs } from './BranchCompare.js'
 import { ChangeRow } from './ChangeRow.js'
 import { DiscardDialog } from './DiscardDialog.js'
-import { useKept } from './kept.js'
-import { useI18n, type Translate } from '../i18n/index.js'
-import { BranchIcon } from '../theme/icons.js'
-import { BranchMenu } from './BranchMenu.js'
 import { CommitDraftControl } from './CommitDraftControl.js'
 import { CommitGraph } from './CommitGraph.js'
-import { useGit, type GitView } from './useGit.js'
-
-export type GitPanelProps = {
-  client: PitterClient
-  worktree: WorktreeRef | undefined
-  notify(e: unknown): void
-  onCheckout?(worktree: WorktreeRef): void
-  /** 변경 파일을 누르면 가운데에 diff 탭을 연다. */
-  onOpenDiff(path: string, source: DiffSource): void
-  /** App이 배지용으로 이미 읽고 있으면 그것을 쓴다. */
-  view?: GitView
-  /** 커밋 그래프 위에 놓을 것(PR과 메모). */
-  review?: ((git: GitView) => ReactNode) | undefined
-  /** 충돌로 멈췄을 때 브랜치 줄 아래에 놓을 것. 없으면 여기서는 풀 수 없다고 알린다. */
-  conflict?: ((at: { git: GitView; run(action: GitAction): Promise<unknown>; busy: boolean }) => ReactNode) | undefined
-  /** 폰 전체 화면: 커밋 줄도 손가락 크기(44)로 그린다. */
-  touch?: boolean
-}
 
 /** 커밋 메시지 칸의 id. */
 export const COMMIT_FIELD = 'git-commit-message'
-
-const chip: CSSProperties = {
-  height: 30,
-  padding: '0 10px',
-  borderRadius: 6,
-  border: '1px solid var(--line2)',
-  fontSize: 11.5,
-  color: 'var(--text3)',
-}
-
-const NOTES = ['conflicted', 'empty', 'autostash-conflict', 'rebase-empty', 'stopped', 'stale'] as const
-/** 결과 줄: note가 있으면 경고(충돌·빈 커밋·stash 남음), 없으면 동작별 완료 문구. */
-export function resultLine(t: Translate, action: GitAction, r: GitActionResult): { text: string; warn: boolean } {
-  if (r.note) {
-    const known = NOTES.find((n) => n === r.note)
-    return { text: known ? t(`git.note.${known}`) : r.note, warn: true }
-  }
-  return { text: resultText(t, action), warn: false }
-}
-
-function resultText(t: Translate, action: GitAction): string {
-  switch (action.op) {
-    case 'fetch':
-      return t('git.fetched')
-    case 'pull':
-      return t('git.pulled')
-    case 'push':
-      return t('git.pushed')
-    case 'commit':
-      return action.push ? `${t('git.committed')} · ${t('git.pushed')}` : t('git.committed')
-    case 'switch':
-      return t('git.switched', { name: action.name })
-    case 'continue':
-      return t('conflict.continued')
-    case 'abort':
-      return t('conflict.aborted')
-    default:
-      return t('git.done')
-  }
-}
 
 /** 데스크톱 Git 패널. 워크트리가 바뀌면 결과 줄을 새로 시작한다. 커밋 메시지는 워크트리마다 따로 남는다. */
 export function GitPanel(props: GitPanelProps) {
@@ -82,164 +18,62 @@ export function GitPanel(props: GitPanelProps) {
 }
 
 /** 시안 4.4절 ①–⑥. 본문 padding 16, 세로 간격 14. */
-function GitPanelBody({
-  client,
-  worktree,
-  notify,
-  onOpenDiff,
-  onCheckout,
-  view,
-  review,
-  conflict,
-  touch,
-}: GitPanelProps) {
-  const { t } = useI18n()
-  const own = useGit(client, view ? undefined : worktree, { full: true, onError: notify })
-  const git = view ?? own
-  const [menu, setMenu] = useState(false)
-  const [result, setResult] = useState<{ text: string; warn: boolean } | undefined>()
-  const [selected, setSelected] = useState<string | undefined>()
-  const [message, setMessage] = useKept(client, worktree, 'message', '')
-  const [description, setDescription] = useKept(client, worktree, 'description', '')
-  const [busy, setBusy] = useState(false)
-  const [discarding, setDiscarding] = useState<{ first?: GitChange }>()
-  const [compare, setCompare] = useKept(client, worktree, 'compare', false)
-
-  if (!worktree) return <Hint text={t('git.noWorktree')} />
-  const { status, history, branches } = git
-  if (!status) return <Hint text={t('git.loading')} />
-
-  const run = async (action: GitAction) => {
-    setBusy(true)
-    const r = await git.act(action)
-    if (r && (action.op === 'switch' || action.op === 'checkout')) onCheckout?.(worktree)
-    setBusy(false)
-    setResult(r ? resultLine(t, action, r) : undefined)
-    return r
-  }
-  const staged = status.changes.filter((c) => c.area === 'staged')
-  const conflicts = status.changes.some((c) => c.conflict)
-  const branchName = status.branch ?? t('git.detached')
-  const commit = history?.commits.find((c) => c.id === selected)
-  /** orca는 원격 브랜치 위로만 rebase한다. */
-  const remoteRef = commit?.refs.find((r) => r.kind === 'remote' && !r.name.endsWith('/HEAD'))?.name
-  // 충돌한 파일을 스테이지하면 확인 없이 해결됨이 된다. 충돌은 위에서 푼다.
-  const stageable = [...new Set(status.changes.filter((c) => !c.conflict).map((c) => c.path))]
-  const fullMessage = description.trim() ? `${message.trim()}\n\n${description.trim()}` : message.trim()
-  const doCommit = async (push: boolean) => {
-    const ok = await run({ op: 'commit', message: fullMessage, ...(push ? { push: true } : {}) })
-    if (ok) {
-      setMessage('')
-      setDescription('')
-    }
-  }
-
+function GitPanelBody(props: GitPanelProps) {
+  const model = useGitPanelBody(props)
+  if (typeof model === 'string') return <Hint text={model} />
+  const { conflict, touch, git, result, busy, run } = model
   return (
     <div
       data-panel="git"
       style={{ padding: touch ? 16 : 12, display: 'flex', flexDirection: 'column', gap: touch ? 14 : 10 }}
     >
       {/* ① 브랜치·Pull·Push */}
-      <div style={{ position: 'relative', display: 'flex', gap: 8 }}>
-        <button
-          title={t('git.checkoutBranch')}
-          aria-label={`${t('git.checkoutBranch')} ${branchName}`}
-          aria-expanded={menu}
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={() => setMenu((m) => !m)}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            height: 32,
-            padding: '0 8px',
-            borderRadius: 6,
-            border: '1px solid var(--line2)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            fontSize: 12,
-            color: 'var(--text)',
-          }}
-        >
-          <BranchIcon size={13} stroke={2.2} color="var(--green)" />
-          <span
-            className="mono"
-            style={{
-              flex: 1,
-              minWidth: 0,
-              textAlign: 'left',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {branchName}
-          </span>
-          <span style={{ fontSize: 10, color: 'var(--muted)' }}>⌄</span>
-        </button>
-        <button
-          disabled={busy}
-          onClick={() => void run({ op: 'pull' })}
-          style={{
-            height: 32,
-            padding: '0 10px',
-            borderRadius: 6,
-            border: '1px solid var(--line2)',
-            fontSize: 12,
-            color: 'var(--text3)',
-          }}
-        >
-          {t('git.pull', { n: status.behind })}
-        </button>
-        <button
-          disabled={busy}
-          onClick={() => void run({ op: 'push' })}
-          style={{
-            height: 32,
-            padding: '0 10px',
-            borderRadius: 6,
-            background: 'var(--accent-fill)',
-            color: 'var(--accent-on)',
-            fontWeight: 600,
-            fontSize: 12,
-          }}
-        >
-          {t('git.push', { n: status.ahead })}
-        </button>
-        {menu && (
-          <BranchMenu
-            branches={branches ?? []}
-            ahead={status.ahead}
-            onDismiss={() => setMenu(false)}
-            onPick={(b) => {
-              setMenu(false)
-              if (!b.current) void run({ op: 'switch', name: b.name, kind: b.kind })
-            }}
-            onCreate={(name) => {
-              setMenu(false)
-              void run({ op: 'switch', name, kind: 'new' })
-            }}
-          />
-        )}
-      </div>
+      <BranchToolbar model={model} />
       {conflict?.({ git, run, busy })}
-      {/* ② 동작 칩 */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <button style={chip} disabled={busy} onClick={() => void run({ op: 'fetch' })}>
-          {t('git.fetch')}
-        </button>
-        <CheckpointButton client={client} at={worktree} phone={!!touch} refresh={git.refresh} />
-        <UnavailableActions t={t} />
-      </div>
       {result && (
         <div style={{ fontSize: 11.5, color: result.warn ? 'var(--hash)' : 'var(--green)' }}>
           {result.warn ? '! ' : '✓ '}
           {result.text}
         </div>
       )}
-      {review?.(git)}
       {/* ⑥ 변경·커밋 */}
-      <ChangesTabs compare={compare} onChange={setCompare} touch={touch} />
+      {changeList(model)}
+      {commitHistory(model)}
+    </div>
+  )
+}
+
+function changeList(model: GitPanelBodyModel) {
+  const {
+    client,
+    worktree,
+    notify,
+    onOpenDiff,
+    touch,
+    t,
+    git,
+    busy,
+    discarding,
+    setDiscarding,
+    compare,
+    setCompare,
+    status,
+    branches,
+    run,
+    staged,
+  } = model
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ flex: 1 }}>
+          <ChangesTabs compare={compare} onChange={setCompare} touch={touch} />
+        </div>
+        <ChangeViewMode touch={touch} />
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <CommitForm model={model} />
+        {model.review?.(git)}
+      </div>
       {compare && (
         <BranchCompare
           client={client}
@@ -262,23 +96,20 @@ function GitPanelBody({
           </span>
           <span style={{ flex: 1 }} />
           {status.changes.length > 0 && (
-            <button style={{ marginRight: 12, fontSize: 11, color: 'var(--muted)' }} onClick={() => setDiscarding({})}>
+            <button
+              style={{ minHeight: touch ? 44 : 24, marginRight: 8, fontSize: 11, color: 'var(--muted)' }}
+              onClick={() => setDiscarding({})}
+            >
               {t('discard.open')}
             </button>
           )}
           {staged.length > 0 ? (
             <button
-              style={{ fontSize: 11, color: 'var(--muted)' }}
+              disabled={busy}
+              style={{ minHeight: touch ? 44 : 24, fontSize: 11, color: 'var(--muted)' }}
               onClick={() => void run({ op: 'unstage', paths: staged.map((c) => c.path) })}
             >
               {t('git.unstageAll')}
-            </button>
-          ) : stageable.length > 0 ? (
-            <button
-              style={{ fontSize: 11, color: 'var(--muted)' }}
-              onClick={() => void run({ op: 'stage', paths: stageable })}
-            >
-              {t('git.stageAll')}
             </button>
           ) : null}
         </div>
@@ -293,6 +124,7 @@ function GitPanelBody({
           <ChangeGroups changes={status.changes} touch={touch}>
             {(c, tree) => {
               const on = c.area === 'staged'
+              const toggle = () => void run({ op: on ? 'unstage' : 'stage', paths: [c.path] })
               return (
                 <ChangeRow
                   key={`${c.area}:${c.path}`}
@@ -305,9 +137,11 @@ function GitPanelBody({
                       aria-label={c.path}
                       checked={on}
                       disabled={busy || !!c.conflict}
-                      onChange={() => void run({ op: on ? 'unstage' : 'stage', paths: [c.path] })}
+                      onChange={toggle}
                     />
                   }
+                  busy={busy}
+                  onToggle={c.conflict ? undefined : toggle}
                   onOpen={() => onOpenDiff(c.path, { staged: on })}
                   onDiscard={c.conflict ? undefined : () => setDiscarding({ first: c })}
                 />
@@ -327,6 +161,98 @@ function GitPanelBody({
           onClose={() => setDiscarding(undefined)}
         />
       )}
+    </>
+  )
+}
+
+function CommitForm({ model }: { model: GitPanelBodyModel }) {
+  const { conflict, touch, t, message, setMessage, description, busy, staged, conflicts, doCommit } = model
+  const { stageable, run } = model
+  const [expanded, setExpanded] = useState(!!description)
+  const disabled = busy || conflicts || !message.trim() || !staged.length
+  const offerStage = !staged.length && !!stageable.length
+  const height = touch ? 44 : 34
+  const button = { ...chip, height, padding: '0 6px' }
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 4 }}>
+      <div style={{ display: 'flex', gap: 4 }}>
+        <input
+          id={COMMIT_FIELD}
+          aria-label={t('git.commitMessage')}
+          placeholder={t('git.commitMessage')}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            height,
+            padding: '0 6px',
+            borderRadius: 6,
+            border: '1px solid var(--line2)',
+            background: 'var(--bg)',
+            color: 'var(--text)',
+            // 16보다 작으면 iOS가 초점에 화면을 확대한다.
+            fontSize: touch ? 16 : 12,
+          }}
+        />
+
+        {offerStage && (
+          <button style={button} disabled={busy} onClick={() => void run({ op: 'stage', paths: stageable })}>
+            {t('git.stageAll')}
+          </button>
+        )}
+        <button
+          disabled={disabled}
+          onClick={() => void doCommit(false)}
+          style={{
+            ...button,
+            fontWeight: 600,
+            ...(!disabled && { background: 'var(--accent-fill)', color: 'var(--accent-on)' }),
+          }}
+        >
+          {t('git.commit')}
+        </button>
+        {!offerStage && (
+          <button style={button} disabled={disabled} onClick={() => void doCommit(true)}>
+            {t('git.commitPush')}
+          </button>
+        )}
+      </div>
+      <button
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+        style={{ justifySelf: 'start', minHeight: touch ? 44 : 20, fontSize: 11, color: 'var(--muted)' }}
+      >
+        {expanded ? '▾' : '▸'} {t('git.details')}
+        {description && !expanded ? ' •' : ''}
+      </button>
+      {expanded && <CommitDetails model={model} />}
+      {conflicts && (
+        <div style={{ fontSize: 11.5, color: 'var(--redtext)' }}>
+          {t(conflict ? 'git.conflicts' : 'git.conflictsPhone')}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CommitDetails({ model }: { model: GitPanelBodyModel }) {
+  const {
+    client,
+    worktree,
+    touch,
+    t,
+    message,
+    setMessage,
+    description,
+    setDescription,
+    busy,
+    status,
+    staged,
+    conflicts,
+  } = model
+  return (
+    <>
       <CommitDraftControl
         key={JSON.stringify([status.head, status.branch, staged])}
         field={COMMIT_FIELD}
@@ -340,28 +266,15 @@ function GitPanelBody({
           setDescription(body)
         }}
       />
-      <input
-        id={COMMIT_FIELD}
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        style={{
-          height: touch ? 44 : 34,
-          padding: '0 12px',
-          borderRadius: 6,
-          border: '1px solid var(--line2)',
-          background: 'var(--bg)',
-          color: 'var(--text)',
-          // 16보다 작으면 iOS가 초점에 화면을 확대한다.
-          fontSize: touch ? 16 : 12,
-        }}
-      />
       <textarea
         rows={2}
         placeholder={t('git.description')}
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         style={{
-          padding: '10px 12px',
+          boxSizing: 'border-box',
+          width: '100%',
+          padding: '4px 6px',
           borderRadius: 6,
           border: '1px solid var(--line2)',
           background: 'var(--bg)',
@@ -372,49 +285,14 @@ function GitPanelBody({
           fontFamily: 'inherit',
         }}
       />
-      <label
-        title={t('git.notInOrca')}
-        style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--text4)', opacity: 0.6 }}
-      >
-        <input type="checkbox" disabled />
-        {t('git.amend')}
-      </label>
-      {conflicts && (
-        <div style={{ fontSize: 11.5, color: 'var(--redtext)' }}>
-          {t(conflict ? 'git.conflicts' : 'git.conflictsPhone')}
-        </div>
-      )}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button
-          disabled={busy || conflicts || !message.trim() || staged.length === 0}
-          onClick={() => void doCommit(false)}
-          style={{
-            flex: 1,
-            height: 34,
-            borderRadius: 6,
-            fontSize: 12,
-            fontWeight: 600,
-            background: 'var(--accent-fill)',
-            color: 'var(--accent-on)',
-          }}
-        >
-          {t('git.commit')}
-        </button>
-        <button
-          disabled={busy || conflicts || !message.trim() || staged.length === 0}
-          onClick={() => void doCommit(true)}
-          style={{
-            height: 34,
-            padding: '0 10px',
-            borderRadius: 6,
-            border: '1px solid var(--line2)',
-            fontSize: 12,
-            color: 'var(--text)',
-          }}
-        >
-          {t('git.commitPush')}
-        </button>
-      </div>{' '}
+    </>
+  )
+}
+
+function commitHistory(model: GitPanelBodyModel) {
+  const { touch, t, selected, setSelected, status, history, run, branchName, commit, remoteRef } = model
+  return (
+    <>
       {/* ③ 커밋 그래프 머리 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 12, fontWeight: 600 }}>{t('git.graph')}</span>
@@ -496,9 +374,11 @@ function GitPanelBody({
           </div>
         )}
       </div>
-    </div>
+    </>
   )
 }
+
+export { resultLine, type GitPanelProps } from './use-git-panel-body.js'
 
 function Chip({ label, tip, onClick }: { label: string; tip: string; onClick?: (() => void) | undefined }) {
   return (
@@ -510,12 +390,4 @@ function Chip({ label, tip, onClick }: { label: string; tip: string; onClick?: (
 
 function Hint({ text }: { text: string }): ReactNode {
   return <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: 'var(--muted)' }}>{text}</div>
-}
-
-function UnavailableActions({ t }: { t: Translate }) {
-  return (['git.stash', 'git.popStash', 'git.merge', 'git.rebase'] as const).map((k) => (
-    <button key={k} style={chip} disabled title={t('git.notInOrca')}>
-      {t(k)}
-    </button>
-  ))
 }

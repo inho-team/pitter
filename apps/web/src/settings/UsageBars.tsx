@@ -1,4 +1,4 @@
-import { usageEngines, type EngineUsage, type UsageWindow } from '@pitter/protocol'
+import { formatDateTime, usageEngines, type EngineUsage, type UsageWindow } from '@pitter/protocol'
 import { EngineMark } from '../agent/EngineMark.js'
 import { useI18n, serverText } from '../i18n/index.js'
 import { barColor, clampPercent } from './appearance.js'
@@ -87,7 +87,7 @@ export function usageSlots(windows: UsageWindow[]): [UsageWindow | undefined, Us
 
 /** The engine card in settings. Space is reserved even without a plan or limits, so the cards match in height and bars. */
 export function UsageCard({ e }: { e: EngineUsage }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const now = useNow(30000)
   const stale = e.status !== 'ok' || !e.updatedAt || e.updatedAt > now || now - e.updatedAt > 900000
   const slots = e.windows.length > 2 ? e.windows : usageSlots(e.windows)
@@ -95,8 +95,8 @@ export function UsageCard({ e }: { e: EngineUsage }) {
     <div className="usage-card">
       <EngineHead e={e} size={36} steady />
       <small>
-        {e.updatedAt ? new Date(e.updatedAt).toLocaleString() : '—'} {stale && t('usage.stale')}{' '}
-        {e.status === 'error' && t('usage.readError')}
+        {e.updatedAt ? t('usage.updatedAt', { time: formatDateTime(e.updatedAt, lang) }) : '—'}{' '}
+        {stale && t('usage.stale')} {e.status === 'error' && t('usage.readError')}
       </small>
       <div className="usage-slots">
         {slots.some(Boolean) ? (
@@ -105,10 +105,10 @@ export function UsageCard({ e }: { e: EngineUsage }) {
               <div key={w.kind}>
                 <UsageBar w={w} />
                 <small>
-                  {w.resetsAt && new Date(w.resetsAt).toLocaleString()}
+                  {w.resetsAt && t('usage.resets', { when: formatDateTime(w.resetsAt, lang) })}
                   <br />
                   {!stale && w.forecastAt && w.forecastAt > now
-                    ? t('usage.forecast') + ' ' + new Date(w.forecastAt).toLocaleString()
+                    ? t('usage.forecast') + ' ' + formatDateTime(w.forecastAt, lang)
                     : t('usage.samples')}
                 </small>
               </div>

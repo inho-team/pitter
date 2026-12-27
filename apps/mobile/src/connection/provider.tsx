@@ -1,3 +1,4 @@
+import { ticketSocket } from './ws-ticket'
 import Constants from 'expo-constants'
 import type { PendingAsk } from '@pitter/protocol'
 import {
@@ -22,7 +23,7 @@ import { uploads } from '../state/uploads'
 import type { SessionRef } from '../state/views'
 import { channelAct, channelSkills, channels, check, claim, tree, unpair, type Credentials } from './api'
 import { deviceVault } from './device-vault'
-import { ServerLink, type Phase, type Socket } from './link'
+import { ServerLink, type Phase } from './link'
 import type { PairTarget } from './pair-link'
 
 type Session =
@@ -39,6 +40,9 @@ export type Connection = {
   seenAt?: number
   /** The type of the message that could not be read. */
   problem?: string
+  alternates: string[]
+  addComputer(target: PairTarget, name: string): Promise<void>
+  removeComputer(origin: string): Promise<boolean>
   pair(target: PairTarget, name: string): Promise<void>
   /** Removes this phone's registration. false if the server was out of reach and it was deleted only on the phone. */
   leave(): Promise<boolean>
@@ -83,25 +87,124 @@ export function useRooms(): RoomsState {
 
 export const appVersion = Constants.expoConfig?.version ?? ''
 
-/** React Native's WebSocket takes request headers as its third argument. The token does not go in the address. */
-const NativeSocket = WebSocket as unknown as new (
-  url: string,
-  protocols: string[],
-  options: { headers: Record<string, string> },
-) => Socket
+function useAlternate(
+  phase: Phase,
+  credentials: Credentials | undefined,
+  alternates: Credentials[],
+  outbox: Outbox,
+  linkRef: { current: ServerLink | undefined },
+  switchTo: (c: Credentials) => void,
+  edits: { current: number },
+) {
+  const offline = phase.kind === 'offline' && phase.reason === 'unreachable'
+  useEffect(() => {
+    if (!credentials || !offline || !alternates.length) return
+    let done = false
+    const current = linkRef.current
+    const blocked = () =>
+      done ||
+      linkRef.current !== current ||
+      AppState.currentState === 'background' ||
+      outbox.problem ||
+      outbox.list.length > 0 ||
+      drafts.pending ||
+      uploads.list?.some((item) => item.state !== 'done')
+    const find = async () => {
+      if (blocked()) return
+      const version = edits.current
+      const candidate = await Promise.any(
+        alternates.map(async (c) => {
+          await check(fetch, c)
+          return c
+        }),
+      )
+      if (blocked() || version !== edits.current) return
+      const next = [...alternates.filter((c) => c !== candidate), credentials]
+      await deviceVault.save({ ...candidate, alternates: next })
+      if (version !== edits.current || linkRef.current !== current) return
+      if (blocked()) {
+        await deviceVault.save({ ...credentials, alternates })
+        return
+      }
+      current?.stop()
+      outbox.stop()
+      clearOutbox()
+      switchTo(candidate)
+    }
+    const attempt = () => {
+      void find()
+        .catch(() => {})
+        .finally(() => {
+          if (!done) timer = setTimeout(attempt, 5000)
+        })
+    }
+    let timer = setTimeout(attempt, 150)
+    return () => {
+      done = true
+      clearTimeout(timer)
+    }
+  }, [offline, credentials, alternates, outbox, linkRef, switchTo, edits])
+}
 
-const openSocket = (c: Credentials): Socket =>
-  new NativeSocket(`${c.origin.replace(/^http/, 'ws')}/api/v1/ws`, [], {
-    headers: { authorization: `Bearer ${c.token}` },
+function registrations(
+  credentials: Credentials | undefined,
+  alternates: Credentials[],
+  setAlternates: (list: Credentials[]) => void,
+  beginEdit: () => () => boolean,
+): Pick<Connection, 'addComputer' | 'removeComputer'> {
+  return {
+    addComputer: async (target, name) => {
+      if (!credentials || [credentials, ...alternates].some((c) => c.origin === target.origin))
+        throw Error('Already paired')
+      const current = beginEdit()
+      const added = await claim(fetch, target, name)
+      const next = [...alternates, added]
+      try {
+        if (!current()) throw Error('Connection changed')
+        beginEdit()
+        await deviceVault.save({ ...credentials, alternates: next })
+      } catch (e) {
+        await unpair(fetch, added).catch(() => {})
+        throw e
+      }
+      setAlternates(next)
+    },
+    removeComputer: async (origin) => {
+      const removed = alternates.find((c) => c.origin === origin)
+      if (!credentials || !removed) return false
+      beginEdit()
+      const next = alternates.filter((c) => c !== removed)
+      await deviceVault.save({ ...credentials, alternates: next })
+      setAlternates(next)
+      return unpair(fetch, removed).then(
+        () => true,
+        () => false,
+      )
+    },
+  }
+}
+
+function observeAppState(link: ServerLink, rooms: Rooms) {
+  if (AppState.currentState !== 'background') link.start()
+  return AppState.addEventListener('change', (s) => {
+    if (s === 'active') link.start()
+    else if (s === 'background') {
+      link.pause()
+      rooms.pause()
+      drafts.save()
+    }
   })
+}
 
 export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ kind: 'loading' })
+  const [alternates, setAlternates] = useState<Credentials[]>([])
   const [phase, setPhase] = useState<Phase>({ kind: 'connecting' })
   const [lists, setLists] = useState<Lists>(EMPTY)
   const [seenAt, setSeenAt] = useState<number>()
   const [problem, setProblem] = useState<string>()
   // Points only at the current connection, regardless of rendering.
+  const edits = useRef(0)
   const linkRef = useRef<ServerLink>(undefined)
   const reloadRef = useRef<(hostId: string) => Promise<void>>(undefined)
   const [live] = useState(() => new Live())
@@ -109,27 +212,38 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [rooms] = useState(() => new Rooms())
   const credentials = session.kind === 'paired' ? session.credentials : undefined
 
+  const clearSession = useCallback(() => {
+    edits.current++
+    linkRef.current?.stop()
+    outbox.stop()
+    clearOutbox()
+    live.clear()
+    rooms.clear()
+    drafts.clear()
+    uploads.clear()
+    setLists(EMPTY)
+    setSeenAt(undefined)
+    setProblem(undefined)
+    setAlternates([])
+  }, [live, rooms, outbox])
+
   const forget = useCallback(
     async (revoked: boolean) => {
-      linkRef.current?.stop()
-      outbox.stop()
-      clearOutbox()
-      live.clear()
-      rooms.clear()
-      drafts.clear()
-      uploads.clear()
-      setLists(EMPTY)
-      setSeenAt(undefined)
-      setProblem(undefined)
+      clearSession()
       setSession({ kind: 'unpaired', revoked })
       await deviceVault.clear()
     },
-    [live, rooms, outbox],
+    [clearSession],
   )
 
   useEffect(() => {
     deviceVault.load().then(
-      (c) => setSession(c ? { kind: 'paired', credentials: c } : { kind: 'unpaired', revoked: false }),
+      (c) => {
+        if (!c) return setSession({ kind: 'unpaired', revoked: false })
+        const { alternates = [], ...credentials } = c
+        setAlternates(alternates)
+        setSession({ kind: 'paired', credentials })
+      },
       // If storage cannot be read, treat it as not registered. The value is not deleted.
       () => setSession({ kind: 'unpaired', revoked: false }),
     )
@@ -152,7 +266,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     }
     reloadRef.current = loadTree
     const l = new ServerLink(
-      { check: () => check(fetch, credentials), socket: () => openSocket(credentials) },
+      { check: () => check(fetch, credentials), socket: () => ticketSocket(credentials, 'ws') },
       {
         phase: (p) => {
           setPhase(p)
@@ -168,6 +282,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
           // Keep the time of the disconnect as the `as of` time. It does not change while retrying.
           setSeenAt((at) => (p.kind === 'connected' ? undefined : (at ?? Date.now())))
         },
+        resumed: () => rooms.resume(),
         opened: () => {
           connected.clear()
           setProblem(undefined)
@@ -197,18 +312,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       },
     )
     linkRef.current = l
-    if (AppState.currentState !== 'background') l.start()
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') l.start()
-      else if (s === 'background') {
-        l.stop()
-        live.closed()
-        rooms.stop()
-        drafts.save()
-        // The lists stop at the time the app went to the background.
-        setSeenAt((at) => at ?? Date.now())
-      }
-    })
+    const sub = observeAppState(l, rooms)
     return () => {
       current = false
       outbox.stop()
@@ -221,6 +325,33 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     }
   }, [credentials, forget, live, rooms, outbox])
 
+  const switchTo = useCallback(
+    (candidate: Credentials) => {
+      if (!credentials) return
+      live.clear()
+      rooms.clear()
+      uploads.clear()
+      setLists(EMPTY)
+      setSeenAt(undefined)
+      setProblem(undefined)
+      setPhase({ kind: 'connecting' })
+      setAlternates([...alternates.filter((c) => c !== candidate), credentials])
+      setSession({ kind: 'paired', credentials: candidate })
+    },
+    [credentials, alternates, live, rooms],
+  )
+  useAlternate(phase, credentials, alternates, outbox, linkRef, switchTo, edits)
+
+  const manage = useCallback(
+    () =>
+      registrations(credentials, alternates, setAlternates, () => {
+        const link = linkRef.current
+        const version = ++edits.current
+        return () => linkRef.current === link && edits.current === version
+      }),
+    [credentials, alternates],
+  )
+
   const value = useMemo<Connection>(
     () => ({
       session,
@@ -228,20 +359,23 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       lists,
       ...(seenAt === undefined ? {} : { seenAt }),
       ...(problem === undefined ? {} : { problem }),
+      alternates: alternates.map((c) => c.origin),
+      addComputer: (target, name) => manage().addComputer(target, name),
+      removeComputer: (origin) => manage().removeComputer(origin),
       pair: async (target, name) => {
         const c = await claim(fetch, target, name)
-        clearOutbox()
         await deviceVault.save(c)
+        clearSession()
         setSession({ kind: 'paired', credentials: c })
       },
       leave: async () => {
         if (!credentials) return true
+        edits.current++
         // Disconnect first, so the server closing the connection on removal is not taken as someone else removing it.
         outbox.stop()
         linkRef.current?.stop()
-        const told = await unpair(fetch, credentials).then(
-          () => true,
-          () => false,
+        const told = (await Promise.allSettled([credentials, ...alternates].map((c) => unpair(fetch, c)))).every(
+          (x) => x.status === 'fulfilled',
         )
         await forget(false)
         return told
@@ -252,7 +386,21 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       rooms,
       outbox,
     }),
-    [session, phase, lists, seenAt, problem, credentials, forget, live, rooms, outbox],
+    [
+      session,
+      phase,
+      lists,
+      seenAt,
+      problem,
+      credentials,
+      forget,
+      live,
+      rooms,
+      outbox,
+      alternates,
+      manage,
+      clearSession,
+    ],
   )
   return <Context.Provider value={value}>{children}</Context.Provider>
 }

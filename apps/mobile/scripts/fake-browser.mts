@@ -161,6 +161,7 @@ export async function realBrowser(): Promise<FakeBrowser | undefined> {
     }
   }
   return {
+    memoryCritical: () => false,
     bind: (e) => void (events = e),
     open,
     navigate: (id, to) => later(id, (p) => send('Page.navigate', { url: to }, p.session)),

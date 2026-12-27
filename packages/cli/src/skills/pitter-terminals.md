@@ -22,9 +22,10 @@ pitter terminal create --worktree "r1::/path/to/worktree" --title "dev server" -
 pitter terminal read term_4f9d922d5c9afdc8
 pitter terminal read term_4f9d922d5c9afdc8 --limit 200
 pitter terminal read term_4f9d922d5c9afdc8 --screen
+pitter terminal read krill:s1 --history --limit 200
 ```
 
-`Created` means that the terminal opened. It does not mean that the command worked. Read the terminal to check. `read` prints the newest 50 lines, and `--limit` goes up to 2000. Use `--screen` for programs that redraw the whole screen. `The beginning is missing` means that older lines are missing, so do not treat the output as complete.
+`Created` means that the terminal opened. It does not mean that the command worked. Read the terminal to check. `read` prints the newest 50 lines, and `--limit` goes up to 2000. Use `--screen` for the current view. Use `--history` to include earlier full-screen pages on a Pitter daemon. On Orca terminals it reads the Orca tail. SSH history is unavailable. `The beginning is missing` means that older lines are missing, so do not treat the output as complete.
 
 ## Wait for output, a status or the terminal to end
 
@@ -95,9 +96,9 @@ Exit code 1 means that the command failed, and 2 means it was used incorrectly.
 
 - `The Pitter app is not running` or `The Pitter app does not seem to be running`: the Pitter app is not running. Ask the user to open it. Do not start it yourself.
 - `The sandbox blocked the connection to Pitter`: your sandbox blocked the connection. Run the same command again with escalated permissions.
-- `Cannot connect to Pitter on the user's Mac`: you are on another device, and the user's Mac is asleep or offline, Pitter is not running there, or the user revoked this device. Tell the user. Do not retry in a loop.
+- `Cannot connect to the Pitter server`: you are on another device, and the server computer is asleep or offline, Pitter is not running there, or the user revoked this device. Tell the user. Do not retry in a loop.
 - `This device was revoked` or `The Pitter connection info on this device is missing or damaged`: ask the user to install the command on this device again from the Pitter settings.
-- `The command on this device has a different version than Pitter on the user's Mac. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
+- `The CLI version on this device differs from the Pitter server version. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
 - `only on the device itself`: from this device you may open, read, type into or close terminals only on this device itself. Do not work around it with Orca, SSH or another agent. Tell the user what you wanted to do, and that they can allow it in the Pitter settings.
 - `No live terminal`: the terminal ended or the ID is wrong. Check `pitter terminal list`.
 - `Closed, but could not confirm that the program inside ended`: the terminal is closed, but a program may still be running. Tell the user.

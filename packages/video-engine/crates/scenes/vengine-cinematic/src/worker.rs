@@ -88,7 +88,7 @@ impl Session {
                 while let Ok((elapsed, duration)) = incoming.recv() {
                     let result = writeln!(input, "[{elapsed},{duration}]")
                         .map_err(|e| {
-                            io::Error::new(e.kind(), format!("Blender frame request failed: {e}"))
+                            io::Error::new(e.kind(), format!("writing Blender frame request: {e}"))
                         })
                         .and_then(|_| wait_for_frame(&mut output));
                     let failed = result.is_err();
@@ -310,6 +310,19 @@ mod tests {
             let bytes = render_frame(&mut worker, elapsed, 4., Duration::from_secs(5))?;
             assert_eq!(bytes, format!("[{elapsed},4]").as_bytes());
         }
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn child_exiting_before_request_reports_blender_write_error() -> io::Result<()> {
+        let mut session = fixture("exit 3")?;
+        assert_eq!(session.child.wait()?.code(), Some(3));
+        let mut worker = Some(session);
+        let error = render_frame(&mut worker, 1., 2., Duration::from_secs(5)).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::BrokenPipe);
+        assert!(error.to_string().contains("Blender"), "{error}");
+        assert!(worker.is_none());
         Ok(())
     }
 

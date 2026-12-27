@@ -34,7 +34,7 @@ afterAll(async () => {
   await app?.close()
   await site?.close()
   rmSync(userData, { recursive: true, force: true, maxRetries: 5 })
-}, 20_000)
+})
 
 const place = (id: string) =>
   win.evaluate(`window.pitter.browser.place(${JSON.stringify(id)}, ${JSON.stringify(AREA)})`)

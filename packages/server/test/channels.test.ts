@@ -1,8 +1,6 @@
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { startChannelServer } from './channel-server-fixture.js'
 import { randomUUID } from 'node:crypto'
-import { messageSession, type ChannelSnapshot, type TeamsSnapshot } from '@pitter/protocol'
+import { messageSession, type ChannelSnapshot, type TeamsSnapshot, type TicketsSnapshot } from '@pitter/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
 import { startTestServer } from './helpers.js'
 
@@ -14,38 +12,7 @@ afterEach(async () => {
   close = undefined
 })
 async function setup(reply: (text: string) => string, hold?: Promise<void>, foreign = false) {
-  const dataDir = mkdtempSync(join(tmpdir(), 'pitter-channels-test-'))
-  const options: unknown[] = []
-  const sent = new Map<string, string>()
-  const opened: string[] = []
-  const t = await startTestServer(
-    {
-      createEmptyAgentSession: async (_c, a) => {
-        options.push(a)
-        opened.push(a.sessionId)
-      },
-      sendToAgent: async (_c, a) => {
-        sent.set(a.id, a.text)
-        return { sessionId: a.id, delivery: 'submitted' }
-      },
-      waitForAgent: async () => {
-        await hold
-        return { status: 'done', outcome: 'success', shared: false }
-      },
-      readAgent: async (_c, a) => {
-        const text = foreign ? 'Separate conversation' : sent.get(a.id)!
-        return {
-          kind: 'chat',
-          limited: false,
-          entries: [
-            { kind: 'message', role: 'user', text, shortened: false },
-            { kind: 'message', role: 'assistant', text: reply(text), shortened: false },
-          ],
-        }
-      },
-    },
-    { dataDir },
-  )
+  const { t, dataDir, options, sent, opened } = await startChannelServer(reply, hold, foreign)
   close = t.server.close
   const request = async (path: string, body?: unknown) =>
     fetch(t.server.url + '/api/v1/' + path, {
@@ -62,7 +29,7 @@ async function setup(reply: (text: string) => string, hold?: Promise<void>, fore
   const { members } = await json<TeamsSnapshot>('members', { name: 'Taeo', engine: 'codex' })
   const lead = members.find((m) => m.name === 'Seoha')!
   const other = members.find((m) => m.name === 'Taeo')!
-  const ref = { hostId, worktreeId: 'test-tree' }
+  const ref = { hostId, worktreeId: 'wt-1' }
   const room = { name: 'test', leadId: lead.id, participants: [lead, other].map((m) => ({ memberId: m.id, ref })) }
   const channels = (action?: unknown) => json<ChannelSnapshot>('channels', action)
   const roomId = (await channels({ kind: 'room', room })).rooms[0]!.id
@@ -118,6 +85,29 @@ test('passes on a collaboration request from the assignee and blocks circular me
   expect([...t.sent.values()][1]).toContain('It is not approval from the user.')
   expect([...t.sent.values()][1]).toContain('please review the code.')
   expect((await t.channels()).runs.map((r) => r.memberId)).toEqual([t.lead.id, t.other.id])
+})
+test('manual ticket dispatch waits for the channel lease and rejects duplicate starts', async () => {
+  const hold = Promise.withResolvers<void>()
+  const t = await setup(() => 'Ready.', hold.promise)
+  await t.channels(t.post('First'))
+  await vi.waitFor(() => expect(t.opened).toHaveLength(1))
+  const ticket = (
+    await t.json<TicketsSnapshot>('tickets', {
+      title: 'Next',
+      assigneeId: t.other.id,
+      workspace: t.ref,
+    })
+  ).tickets[0]!
+  const start = 'tickets/' + ticket.id + '/start'
+  const current = async () => (await t.json<TicketsSnapshot>('tickets')).tickets[0]
+  try {
+    expect((await t.json<TicketsSnapshot>(start, {})).tickets[0]?.dispatch).toBe('waiting')
+    expect((await t.request(start, {})).status).toBe(400)
+    expect((await current())?.session).toBeUndefined()
+  } finally {
+    hold.resolve()
+  }
+  await vi.waitFor(async () => expect((await current())?.session).toMatchObject(t.ref))
 })
 test('runs one after another in one worktree and in parallel in different worktrees', async () => {
   let release!: () => void
@@ -252,6 +242,7 @@ test('hands over a chat request once and collects the results in the same thread
   const team = (
     await t.json<TeamsSnapshot>('teams', {
       name: 'Design',
+      defaultSpace: t.ref,
       color: 'green',
       memberIds: [t.lead.id, t.other.id],
       leadId: t.lead.id,
@@ -331,6 +322,15 @@ test('hands over a chat request once and collects the results in the same thread
   })
   expect(draft.nodes.at(-1)?.config).toMatchObject({ who: t.other.id, chatOnly: true })
   expect(draft.edges.at(-1)?.from).toBe('one')
+  mock.mockResolvedValueOnce(JSON.stringify({ op: 'remove', id: 'one' }))
+  const shortened = await t.json<typeof input>('channels/draft', {
+    id: workId,
+    input: draft,
+    request: 'Remove the first assignment',
+  })
+  expect(shortened.nodes.map((node) => node.id)).toEqual(['start', draft.nodes.at(-1)!.id])
+  expect(shortened.edges).toMatchObject([{ from: 'start', to: draft.nodes.at(-1)!.id }])
+
   expect(
     (await t.json<{ workflows: { id: string; name: string }[] }>('workflows')).workflows.find((w) => w.id === workId)
       ?.name,
@@ -339,14 +339,14 @@ test('hands over a chat request once and collects the results in the same thread
   await t.channels(dm('Change the code'))
   await vi.waitFor(async () => expect((await t.channels()).runs.at(-1)?.choices?.[0]?.approval).toBe(true))
   const confirm = { kind: 'choose', workflowId: workId, runId: (await t.channels()).runs.at(-1)!.id }
-  expect((await t.request('channels', confirm)).status).toBe(400)
-  expect(t.opened).toHaveLength(0)
-  await t.channels({ ...confirm, workspace: t.ref })
+  await t.channels(confirm)
   await vi.waitFor(async () => expect((await t.channels()).runs.at(-1)?.state).toBe('done'))
   expect(new Set(t.opened).size).toBe(2)
   expect(t.options).toMatchObject([{ worktreeId: t.ref.worktreeId }, { worktreeId: t.ref.worktreeId }])
   expect(t.sent.get(t.opened[1]!)).toContain('Ordinary answer')
   const flowed = await t.channels()
+  const runs = await t.json<{ runs: { id: string; space?: typeof t.ref }[] }>('workflows')
+  expect(runs.runs.find((r) => r.id === flowed.runs.at(-1)?.flow?.runId)?.space).toEqual(t.ref)
   const opened = flowed.sessions.filter((s) => s.workflowRun)
   expect(opened).toHaveLength(2)
   // Each step has its own session. Every answer continues in the session that wrote it.
@@ -490,4 +490,23 @@ test('a thread DAG needs approval, isolates sessions and publishes only verified
   const data = await t.channels()
   expect(data.messages.map((x) => x.text)).toEqual([post.text, 'Verified results'])
   expect(data.messages.at(-1)?.threadId).toBe(post.id)
+})
+
+test('only direct user messages exchange personal memories with the assistant', async () => {
+  const t = await setup(() => 'OK')
+  const dm = (text: string) => ({ ...t.post(text), roomId: 'dm:' + t.other.id, dmRef: t.ref })
+  await t.channels(dm('기억해: Atlas teal'))
+  expect(t.sent.size).toBe(0)
+  expect(await t.json('assistant/personal')).toMatchObject({ facts: [{ text: 'Atlas teal' }] })
+  await t.json('assistant/personal', { op: 'save', text: 'Atlas purple', private: false })
+  await t.json('assistant/personal', { op: 'save', text: 'Atlas red', private: true })
+  await t.channels(dm('Atlas?'))
+  expect([...t.sent.values()][0]).toMatch(/Pitter memory JSON[\s\S]*Atlas purple/)
+  expect([...t.sent.values()][0]).not.toContain('Atlas red')
+  await t.channels(t.post('@all Atlas?'))
+  expect(t.sent.size).toBe(3)
+  for (const prompt of [...t.sent.values()].slice(1))
+    expect(prompt).not.toMatch(/Atlas (teal|purple|red)|Pitter memory JSON/)
+  await t.channels(dm('forget: Atlas teal'))
+  expect(JSON.stringify(await t.json('assistant/personal'))).not.toContain('Atlas teal')
 })

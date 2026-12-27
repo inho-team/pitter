@@ -38,7 +38,12 @@ export const protocolKorean: [en: string, ko: string][] = [
   ['Either choose a worktree or create a new one, not both.', '워크트리를 정하거나 새로 만드는 것 중 하나만 된다.'],
   ['Effort must be given together with a model.', '강도는 모델과 함께 준다.'],
   // cli.ts
-  ['A status or a link is required.', '상태나 링크가 필요하다.'],
+  ['A ticket change is required.', '티켓에서 변경할 항목을 하나 이상 지정해 주세요.'],
+  [
+    'Unknown or ambiguous assignee. Use a member ID.',
+    '담당자를 찾을 수 없거나 이름이 겹쳐요. 팀원 ID를 입력해 주세요.',
+  ],
+  ['Ticket comment limit reached.', '이 티켓에는 댓글을 더 추가할 수 없어요.'],
   ['Give either agent or member, not both.', 'agent와 member 가운데 하나만 준다.'],
   ['Stopped', '멈춤'],
   ['Closed', '닫음'],

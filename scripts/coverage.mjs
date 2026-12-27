@@ -15,24 +15,31 @@ const report = [
   '| Area | Lines | Branches | Functions | Statements | Test LOC share |',
   '|---|---:|---:|---:|---:|---:|',
 ]
-const floors = { 'packages/scene': 30, 'packages/protocol': 75, 'apps/mobile': 25 }
-for (const [dir, minimum] of Object.entries(floors)) {
+const floors = {
+  'packages/protocol': 89,
+  'packages/server': 93,
+  'packages/daemon': 91,
+  'packages/cli': 93,
+  'packages/browser': 89,
+  'packages/scene': 80,
+  'apps/mobile': 55,
+  'apps/desktop': 80,
+  'apps/web': 60,
+}
+
+// CI already ran the suites with PITTER_COVERAGE=1. Standalone runs use package
+// test scripts so that the desktop build and Electron setup still run first.
+if (!process.argv.includes('--report-only')) {
   execFileSync(
     'pnpm',
-    [
-      'exec',
-      'vitest',
-      'run',
-      '--dir',
-      'test',
-      '--coverage',
-      '--coverage.include=src/**/*.{ts,tsx}',
-      ...(dir === 'apps/mobile' ? ['--coverage.include=app/**/*.{ts,tsx}'] : []),
-      '--coverage.reporter=text-summary',
-      '--coverage.reporter=json-summary',
-    ],
-    { cwd: dir, stdio: 'inherit' },
+    ['-r', '--workspace-concurrency=2', ...Object.keys(floors).map((dir) => '--filter=./' + dir), 'test'],
+    {
+      stdio: 'inherit',
+      env: { ...process.env, PITTER_COVERAGE: '1', VITEST_MAX_WORKERS: process.env.VITEST_MAX_WORKERS || '2' },
+    },
   )
+}
+for (const [dir, minimum] of Object.entries(floors)) {
   const { total } = JSON.parse(readFileSync(dir + '/coverage/coverage-summary.json', 'utf8'))
   if (!Number.isFinite(total.lines.pct) || total.lines.pct < minimum) {
     console.error(dir + ' line coverage is below ' + minimum + '%')

@@ -1,3 +1,5 @@
+import { ApiFailure } from '../api/api-failure.js'
+import { uiText } from '../i18n/server-text.js'
 import type { GitAction, GitActionResult, GitBranch, GitHistory, GitStatus } from '@pitter/protocol'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { PitterClient } from '../api/client.js'
@@ -12,11 +14,17 @@ export type GitView = GitSnapshot & {
   act(action: GitAction): Promise<GitActionResult | false>
   refresh(): void
 }
-type Opts = { full?: boolean; poll?: boolean; onError?: (e: unknown) => void }
+type Opts = { onGone?: (ref: WorktreeRef) => void; full?: boolean; poll?: boolean; onError?: (e: unknown) => void }
 type WatchOpts = { full?: boolean; poll?: boolean }
 
 /** A state summary that decides whether the commit list and branches must be reread. */
 const sigOf = (s: GitStatus) => [s.branch, s.head, s.ahead, s.behind, s.operation].join('\u0000')
+function isMissing(e: unknown) {
+  return (
+    e instanceof ApiFailure &&
+    (e.error.code === 'worktree_gone' || (e.error.code === 'orca_error' && /\bselector_not_found\b/.test(e.message)))
+  )
+}
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
@@ -28,7 +36,9 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 function createGitWatcher(client: PitterClient, ref: WorktreeRef | undefined, opts: WatchOpts) {
   let snap: GitSnapshot = {}
   let onError: ((e: unknown) => void) | undefined
+  let onGone: Opts['onGone']
   let disposed = false
+  let gone = false
   let timer: ReturnType<typeof setInterval> | undefined
   let seq = 0
   let applied = 0
@@ -36,8 +46,29 @@ function createGitWatcher(client: PitterClient, ref: WorktreeRef | undefined, op
   let lastError: string | undefined
   let polling = false
   const listeners = new Set<() => void>()
+  const fail = (e: unknown, ref: WorktreeRef) => {
+    if (isMissing(e)) {
+      if (gone) return
+      gone = true
+      applied = ++seq
+      clearInterval(timer)
+      snap = { error: uiText('error.worktreeGone') }
+      for (const l of listeners) l()
+      onGone?.(ref)
+      return
+    }
+    if (message(e) !== lastError) {
+      snap = {
+        ...snap,
+        error: e instanceof ApiFailure && e.error.code === 'orca_error' ? uiText('error.orcaFailed') : message(e),
+      }
+      for (const l of listeners) l()
+      lastError = message(e)
+      onError?.(e)
+    }
+  }
   const load = async (force = false) => {
-    if (!ref) return
+    if (!ref || gone || disposed) return
     const my = ++seq
     try {
       const status = await client.git.status(ref.hostId, ref.worktreeId)
@@ -62,12 +93,7 @@ function createGitWatcher(client: PitterClient, ref: WorktreeRef | undefined, op
     } catch (e) {
       if (disposed || my < applied) return
       applied = my
-      if (message(e) !== lastError) {
-        snap = { ...snap, error: message(e) }
-        for (const l of listeners) l()
-        lastError = message(e)
-        onError?.(e)
-      }
+      fail(e, ref)
     }
   }
   const poll = async () => {
@@ -81,7 +107,8 @@ function createGitWatcher(client: PitterClient, ref: WorktreeRef | undefined, op
   }
   return {
     get: () => snap,
-    setOnError(fn: ((e: unknown) => void) | undefined) {
+    setOnError(fn: Opts['onError'], missing: Opts['onGone']) {
+      onGone = missing
       onError = fn
     },
     subscribe(l: () => void) {
@@ -90,15 +117,24 @@ function createGitWatcher(client: PitterClient, ref: WorktreeRef | undefined, op
     },
     start() {
       // StrictMode calls start again after dispose on the same watcher.
+      gone = false
       disposed = false
       void load()
       if (ref && opts.poll !== false) timer = setInterval(() => void poll(), GIT_POLL_MS)
     },
     dispose() {
+      applied = ++seq
       disposed = true
       if (timer) clearInterval(timer)
     },
-    refresh: () => void load(),
+    refresh: () => {
+      if (disposed) return
+      if (gone && ref) {
+        gone = false
+        if (opts.poll !== false) timer = setInterval(() => void poll(), GIT_POLL_MS)
+      }
+      void load()
+    },
     async act(action: GitAction): Promise<GitActionResult | false> {
       if (!ref || disposed || snap.error) return false
       try {
@@ -106,6 +142,10 @@ function createGitWatcher(client: PitterClient, ref: WorktreeRef | undefined, op
         await load(true)
         return r
       } catch (e) {
+        if (!disposed && isMissing(e)) {
+          fail(e, ref)
+          return false
+        }
         if (!disposed) onError?.(e)
         await load(true)
         return false
@@ -121,7 +161,7 @@ function createGitWatcher(client: PitterClient, ref: WorktreeRef | undefined, op
 export function useGit(client: PitterClient, ref: WorktreeRef | undefined, opts: Opts = {}): GitView {
   const hostId = ref?.hostId
   const worktreeId = ref?.worktreeId
-  const { full, poll, onError } = opts
+  const { full, poll, onError, onGone } = opts
   const watcher = useMemo(
     () =>
       createGitWatcher(client, hostId && worktreeId ? { hostId, worktreeId } : undefined, {
@@ -130,7 +170,7 @@ export function useGit(client: PitterClient, ref: WorktreeRef | undefined, opts:
       }),
     [client, hostId, worktreeId, full, poll],
   )
-  useEffect(() => watcher.setOnError(onError))
+  useEffect(() => watcher.setOnError(onError, onGone))
   useEffect(() => {
     watcher.start()
     return () => watcher.dispose()

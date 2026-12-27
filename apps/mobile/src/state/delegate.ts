@@ -6,6 +6,12 @@ import { findSession, spacesView, type SessionRef, type SpaceRef } from './views
 /** Who gets the task. */
 export type Who = { kind: 'member'; id: string } | { kind: 'agent'; agent: string } | { kind: 'assistant' }
 
+export type NewParams = { assistant?: string; member?: string; host?: string; worktree?: string; source?: string }
+export function initialWho(given: NewParams): Who | undefined {
+  if (given.source) return
+  if (given.assistant === '1') return { kind: 'assistant' }
+  if (given.member) return { kind: 'member', id: given.member }
+}
 export type Plan =
   /** Continues in a chat that is already open. */
   | { kind: 'continue'; session: SessionRef; member: Member }
@@ -28,6 +34,7 @@ export function agentsAt(l: Lists, hostId?: string): string[] {
 export const places = (l: Lists): (SpaceRef & { host: string; repo: string; name: string })[] =>
   spacesView(l)
     .filter((s) => s.host.state === 'connected')
+    .sort((a, b) => Number(b.host.alwaysOn === true) - Number(a.host.alwaysOn === true))
     .flatMap((s) =>
       s.repos.flatMap((r) =>
         r.worktrees.map((w) => ({
@@ -40,13 +47,17 @@ export const places = (l: Lists): (SpaceRef & { host: string; repo: string; name
       ),
     )
 
+function selectedMember(l: Lists, who: Who | undefined): Member | undefined {
+  return who?.kind === 'member' ? l.teams?.members.find((m) => m.id === who.id) : undefined
+}
+
 /** What can be done with what is written now. */
 export function planOf(
   l: Lists,
   d: { text: string; who?: Who | undefined; where?: SpaceRef | undefined; fresh: boolean },
 ): Plan {
   const { who, where } = d
-  const member = who?.kind === 'member' ? l.teams?.members.find((m) => m.id === who.id) : undefined
+  const member = selectedMember(l, who)
   if (!d.text.trim()) return { kind: 'missing', what: 'text' }
   if (!who || (who.kind === 'member' && !member)) return { kind: 'missing', what: 'who' }
   if (who.kind === 'assistant') {

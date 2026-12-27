@@ -13,6 +13,13 @@ export const SHORTCUTS: { id: 'hangul' | 'switchApp' | 'spotlight' | 'missionCon
   { id: 'missionControl', codes: ['ControlLeft', 'ArrowUp'] },
 ]
 
+export const WINDOWS_SHORTCUTS = [
+  { id: 'hangul', codes: ['Lang1'] },
+  { id: 'switchApp', codes: ['AltLeft', 'Tab'] },
+  { id: 'search', codes: ['MetaLeft', 'KeyS'] },
+  { id: 'taskView', codes: ['MetaLeft', 'Tab'] },
+] as const
+
 const CODE_MAX = 32
 const MODIFIER_CODE = /^(Shift|Control|Alt|Meta)/
 

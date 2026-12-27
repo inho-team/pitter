@@ -10,6 +10,9 @@ export const HostSummary = z.object({
   appVersion: z.string().optional(),
   verified: z.boolean().optional(),
   reason: z.string().optional(),
+  /** Absent until there is a full day of observed checks. */
+  alwaysOn: z.boolean().optional(),
+  lastConnectedAt: z.number().optional(),
   retryAt: z.number().optional(),
   /** Round-trip time of the connection check (status.get) (ms). */
   latencyMs: z.number().optional(),
@@ -25,6 +28,7 @@ export const HostSummary = z.object({
       update: z.enum(['available', 'updating', 'manual', 'app_older']).optional(),
       /** `false` for a screen-only daemon that does not handle terminals. orca creates new terminals on that device. */
       terminals: z.literal(false).optional(),
+      windows: z.literal(true).optional(),
       /** State of a daemon that has the screen module. Whether it is on is shown only from the value the daemon reported. */
       screen: z
         .object({

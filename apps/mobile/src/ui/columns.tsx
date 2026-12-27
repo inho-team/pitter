@@ -4,11 +4,16 @@ import { Platform } from 'react-native'
 import { SafeAreaInsetsContext, useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context'
 import { placeOf, type Columns, type Nav, type Place, type Tab } from '../state/layout'
 
+const StripHeight = createContext(0)
+export const StripProvider = StripHeight.Provider
+export const useStripHeight = () => useContext(StripHeight)
+
 const Layout = createContext<Columns>('one')
 export const ColumnsProvider = Layout.Provider
 
 /** The current layout. Before connecting there is no rail, so it is one screen at any width. */
 export const useColumns = (): Columns => useContext(Layout)
+export const useEdge = () => (useColumns() === 'one' ? 16 : 20)
 
 export const usePlace = (): Place => placeOf(useRootNavigationState() as Nav | undefined)
 
@@ -44,10 +49,15 @@ export function WorkPane({ id, modal, children }: { id: string; modal: boolean; 
   const columns = useColumns()
   const first = usePlace().open?.key === id
   // An iOS sheet floats separately above the window. Everything else is inside the rail and the top strip.
-  const inside = columns !== 'one' && !(modal && Platform.OS === 'ios')
+  const sheet = modal && Platform.OS === 'ios'
+  const height = useStripHeight()
+  const top = height || columns !== 'one' ? 0 : insets.top
+  const left = columns !== 'one' ? 0 : insets.left
   return (
-    <SafeAreaInsetsContext.Provider value={inside ? { ...insets, top: 0, left: 0 } : insets}>
-      <First.Provider value={columns === 'split' && first}>{children}</First.Provider>
+    <SafeAreaInsetsContext.Provider value={sheet ? insets : { ...insets, top, left }}>
+      <StripProvider value={sheet ? 0 : height}>
+        <First.Provider value={columns === 'split' && first}>{children}</First.Provider>
+      </StripProvider>
     </SafeAreaInsetsContext.Provider>
   )
 }

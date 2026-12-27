@@ -19,7 +19,9 @@ const terminal = { v: 1, hostId, terminalId } as const
 const session = { v: 1, hostId, sessionId } as const
 const catalog = { commands: [{ kind: 'skill' as const, name: 'review' }], pending: false }
 const examples = {
+  'maintenance.changed': { v: 1, type: 'maintenance.changed', state: { models: [], memories: [], folders: [] } },
   'connection.alive': { v: 1, type: 'connection.alive' },
+  'activity.changed': { v: 1, type: 'activity.changed', events: [{ kind: 'answered', at: 1, hostId, sessionId }] },
   alert: { v: 1, type: 'alert', alert: { kind: 'phone', tag: 'msg', detail: 'Ready' } },
   'terminal.liveChat': { ...terminal, type: 'terminal.liveChat', watchId: 'watch', conversation: null, replace: true },
   'terminal.conversation': {
@@ -41,9 +43,11 @@ const examples = {
   'terminal.paneTitle': { ...terminal, type: 'terminal.paneTitle', reqId, title: null },
   'terminal.closed': { v: 1, type: 'terminal.closed', reqId },
   'terminal.snapshot': { ...terminal, type: 'terminal.snapshot', serialized: 'hello', cols: 80, rows: 24, gap: true },
+  'terminal.size': { ...terminal, type: 'terminal.size', cols: 40, rows: 20, offset: 7 },
   'terminal.data': { ...terminal, type: 'terminal.data', data: 'hello\r\n' },
   'terminal.ended': { ...terminal, type: 'terminal.ended', reason: 'exit' },
   'terminal.fit': { ...terminal, type: 'terminal.fit', mode: 'phone', cols: 40, rows: 15 },
+  'live.changed': { v: 1, type: 'live.changed', kind: 'skill', name: 'pitter-work' },
   'hosts.changed': {
     v: 1,
     type: 'hosts.changed',
@@ -96,6 +100,7 @@ const examples = {
   'browser.changed': { v: 1, type: 'browser.changed', available: true, pages: [], spaces: [] },
   'computer.changed': { v: 1, type: 'computer.changed', asks: [], uses: [] },
   'devices.changed': { v: 1, type: 'devices.changed', devices: [] },
+  'reviews.changed': { v: 1, type: 'reviews.changed', reviews: [] },
   'notes.changed': { v: 1, type: 'notes.changed', notes: [] },
   'teams.changed': { v: 1, type: 'teams.changed', teams: [], members: [DEFAULT_ASSISTANT] },
   'tickets.changed': { v: 1, type: 'tickets.changed', tickets: [] },

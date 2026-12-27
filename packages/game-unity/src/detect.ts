@@ -14,13 +14,17 @@ export function detect(root: string, path: string) {
     .object({ dependencies: z.record(z.string(), z.string()) })
     .parse(JSON.parse(read(dir, 'Packages/manifest.json')))
   const packages = Object.keys(manifest.dependencies)
-  const two = packages.some((s) => /^com\.unity\.(feature\.2d$|2d\.)/.test(s))
+  const settings = 'ProjectSettings/EditorSettings.asset'
+  const defaultsTo2D =
+    existsSync(join(dir, settings)) && /^\s*m_DefaultBehaviorMode:\s*1\s*$/m.test(read(dir, settings))
+  const two = defaultsTo2D || packages.some((s) => /^com\.unity\.(feature\.2d$|2d\.)/.test(s))
   const graphics = 'ProjectSettings/GraphicsSettings.asset'
   const pipeline =
     existsSync(join(dir, graphics)) && /m_CustomRenderPipeline:\s*\{fileID:\s*[1-9]/.test(read(dir, graphics))
   const three =
-    pipeline ||
-    packages.some((s) => /^com\.unity\.(feature\.3d$|render-pipelines\.(universal|high-definition)$)/.test(s))
+    packages.includes('com.unity.feature.3d') ||
+    packages.includes('com.unity.render-pipelines.high-definition') ||
+    (!defaultsTo2D && (pipeline || packages.includes('com.unity.render-pipelines.universal')))
   return GameProject.parse({
     id: 'unity-' + createHash('sha256').update(dir).digest('hex').slice(0, 24),
     engine: 'unity',

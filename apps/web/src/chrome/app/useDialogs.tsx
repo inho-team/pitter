@@ -13,8 +13,13 @@ export function useDialogs(model: FilesModel) {
   const [remoteOpen, setRemoteOpen] = useState(false)
   const [pluginReview, setPluginReview] = useState<ReviewPlugin>()
   const [settingsAt, setSettingsAt] = useState<SettingsSection>()
-  const openSettings = (section: SettingsSection = 'general') => setSettingsAt(section)
+  const [focusAgentMenu, setFocusAgentMenu] = useState(false)
+  const openSettings = (section: SettingsSection = 'general', agentMenu = false) => {
+    setFocusAgentMenu(agentMenu)
+    setSettingsAt(section)
+  }
   const changeSection = (section?: SettingsSection) => {
+    setFocusAgentMenu(false)
     setPluginReview(undefined)
     setSettingsAt(section)
   }
@@ -36,7 +41,7 @@ export function useDialogs(model: FilesModel) {
   const [pickingDevice, setPickingDevice] = useState<'auto' | 'manual'>()
   const localId = hosts.find((h) => h.isLocal && h.state === 'connected')?.id
   const emulator = localId ? (usage.settings.emulatorByHost[localId] ?? {}) : {}
-  const simulatorEnabled = window.pitter?.platform !== 'win32' && emulator.enabled !== false
+  const simulatorEnabled = emulator.enabled !== false
   function launchSimulator(mode: 'auto' | 'manual') {
     if (!simulatorEnabled) return
     setMenuOpen(false)
@@ -74,6 +79,7 @@ export function useDialogs(model: FilesModel) {
     pluginReview,
     setPluginReview,
     settingsAt,
+    focusAgentMenu,
     openSettings,
     changeSection,
     menuOpen,

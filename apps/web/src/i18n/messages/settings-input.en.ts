@@ -7,7 +7,7 @@ export const settingsInput = {
   'settings.globalDraftHint':
     'Review the text and press the shortcut again to append it to the assistant draft. You choose when to send it.',
   'settings.globalVoice': 'Global dictation',
-  'settings.globalRemote': 'Audio goes to the connected Mac. Reconnecting turns global dictation off.',
+  'settings.globalRemote': 'Audio goes to the connected server. Reconnecting turns global dictation off.',
   'settings.globalLocal':
     'With a downloaded local model, audio stays on this computer. Choose the microphone and silence timeout below.',
   'settings.globalEnable': 'Dictate in other apps. Press Esc to cancel.',
@@ -248,6 +248,9 @@ export const settingsInput = {
   'settings.closeDialog': 'Close dialog',
   'settings.breakLine': 'New line in chat',
   'settings.preview': 'Terminal preview',
+  'settings.advancedMode': 'Advanced mode',
+  'settings.advancedModeDesc':
+    'Show shared worktrees, files, Git, checks, past sessions and tools for starting agents and terminals on this device. Open tabs stay open.',
   'settings.display': 'Appearance',
   'settings.shared': 'Language is local to this device. Choose where to save fonts in Fonts.',
   'settings.conversation': 'Chat',

@@ -3,7 +3,6 @@ import type { Operator } from '@pitter/browser'
 import {
   BrowserDocOpen,
   DEFAULT_PROFILE,
-  isLoopbackHost,
   searchUrl,
   type BrowserAct,
   type BrowserFound,
@@ -208,10 +207,15 @@ export class BrowserService extends BrowserSettings {
   }
 
   /** Creates the page anew because its cookie store changed. What ties it to the previous page is left behind. */
-  private restart(page: BrowserPage, at: { profile?: string; via?: string }, url = page.url): void {
+  private restart(page: BrowserPage, at: { profile?: string; via?: string }, url = page.url, space = this.me): void {
     this.host().close(page.id)
-    this.me.pages.set(page.id, this.displayed(moved(page, at, url)))
-    this.wake(this.me, this.me.pages.get(page.id)!)
+    const next = moved(page, at, url)
+    if (space !== this.me) {
+      this.emit('agentClosed', page.id)
+      space.pages.set(page.id, { ...next, sleeping: true })
+      this.changed(space)
+    }
+    this.wake(space, space === this.me ? this.displayed(next) : next)
   }
 
   /** Fetches only icons that are in open tabs or the visit history. */
@@ -262,11 +266,11 @@ export class BrowserService extends BrowserSettings {
   }
 
   /** Things to tell a page to do. Find gives the number found. */
-  async act(pageId: string, a: BrowserAct): Promise<BrowserFound | void> {
+  async act(pageId: string, a: BrowserAct, phone = false): Promise<BrowserFound | void> {
     const { space, page } = this.operable(pageId)
     if (a.do === 'popup') return this.answerPopup(space, page, a.open)
     if (a.do === 'docAllow') return this.allowDoc(space, page, a.path)
-    if (a.do === 'via') return this.moveTo(space, page, a.host ?? undefined)
+    if (a.do === 'via') return this.moveTo(space, page, a.host ?? undefined, phone)
     if (page.sleeping) return
     if (a.do === 'zoom') return this.zoom(pageId, a.to)
     if (a.do === 'scheme') return this.look(page, { scheme: a.to ?? undefined })
@@ -294,12 +298,12 @@ export class BrowserService extends BrowserSettings {
   }
 
   /** Opens the localhost being viewed on another device. Empty means this computer. */
-  private moveTo(space: Space, page: BrowserPage, host: string | undefined): void {
-    if (space !== this.me || page.doc || page.via === host) return
+  private moveTo(space: Space, page: BrowserPage, host: string | undefined, phone: boolean): void {
+    if (page.doc || page.via === host) return
     const at = { ...this.inProfile(page.profile), ...(host ? this.viaOf(page.url, host) : {}) }
     if (host && !at.via) throw new BrowserError('bad_request', 'This address cannot be opened on that device.')
-    this.address(page.url, !!at.via)
-    this.restart(page, at)
+    this.address(page.url, !phone && !!at.via)
+    this.restart(page, at, page.url, space)
   }
 
   /** Applies a changed view to open tabs. Without host, to all tabs. */
@@ -329,18 +333,12 @@ export class BrowserService extends BrowserSettings {
   }
 
   /** typed: text typed in the address bar, so search if it is not an address. host: the device of the worktree being viewed. */
-  navigate(pageId: string, address: string, typed = false, host?: string): void {
+  navigate(pageId: string, address: string, typed = false, host?: string, phone = false): void {
     const { space, page } = this.operable(pageId)
-    // When moving between localhosts, stay on the device being viewed. The user may have chosen this computer.
-    const here = isLoopbackHost(URL.parse(page.url)?.hostname ?? '')
-    const text = this.typed(address, typed)
-    const { url, via } =
-      // Reload. Another site it moved to for sign-in is also reopened in the session being viewed.
-      text === page.url && page.via
-        ? { url: this.address(text, true), via: page.via }
-        : this.routed(text, space !== this.me ? undefined : here ? page.via : host)
-    if (space === this.me && !page.doc && page.via !== via)
-      return this.restart(page, { ...this.inProfile(page.profile), ...(via ? { via } : {}) }, url)
+    const targetHost = phone || space === this.me ? host : undefined
+    const { url, via } = this.destination(page, this.typed(address, typed), targetHost, phone)
+    if (!page.doc && page.via !== via)
+      return this.restart(page, { ...this.inProfile(page.profile), ...(via ? { via } : {}) }, url, space)
     // A preview is cut off from the outside. Web addresses open in a newly created page.
     if (page.doc) {
       this.host().close(pageId)
@@ -410,15 +408,13 @@ export class BrowserService extends BrowserSettings {
     if (!page.sleeping) this.host().close(pageId)
   }
 
-  /** Unloads the pages of an idle space and keeps only addresses and titles. */
-  sleepSpace(spaceId: string): void {
+  sleepPage(spaceId: string, id: string): void {
     const space = this.agentSpace(spaceId)
-    for (const [id, page] of space.pages) {
-      if (page.sleeping) continue
-      const { error: _, view: _v, prompt: _p, passkey: _k, audible: _a, ...rest } = page
-      space.pages.set(id, { ...rest, loading: false, canGoBack: false, canGoForward: false, sleeping: true })
-      this.host().close(id)
-    }
+    const page = space.pages.get(id)
+    if (!page || page.sleeping || space.control !== 'agent') return
+    const { error: _, view: _v, prompt: _p, passkey: _k, audible: _a, ...rest } = page
+    space.pages.set(id, { ...rest, loading: false, canGoBack: false, canGoForward: false, sleeping: true })
+    this.host().close(id)
     this.changed(space)
   }
 

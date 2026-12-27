@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest'
-import { DEFAULT_SETTINGS, mergeSettings, readStoredSettings, SettingsPatch, SKINS } from '../src/index.js'
+import {
+  DEFAULT_SETTINGS,
+  LOCAL_PREFERENCES,
+  PitterSettings,
+  mergeSettings,
+  readStoredSettings,
+  SettingsPatch,
+  SKINS,
+} from '../src/index.js'
 
 describe('settings', () => {
   test('a device without a link setting shows the menu, and the choice survives changes to other settings', () => {
@@ -25,10 +33,14 @@ describe('settings', () => {
     expect(DEFAULT_SETTINGS.skin).toBe('pitter')
     expect(DEFAULT_SETTINGS.terminalSize).toBe(14)
     expect(DEFAULT_SETTINGS.notify).toEqual({
+      level: 'summary',
+      failed: true,
       needsYou: true,
       workDone: true,
       inbox: true,
       pushPr: false,
+      prChecks: true,
+      prPassed: false,
       bell: false,
       dnd: false,
     })
@@ -177,5 +189,75 @@ test('keeps the theme and other settings when reading an earlier skin', () => {
       theme: 'light',
       terminalSize: 16,
     })
+  }
+})
+
+test('usage continuation requires an explicit boolean opt-in and can be turned off again', () => {
+  expect(readStoredSettings({ usage: { autoResume: 'true' } }).usage.autoResume).toBeUndefined()
+  const on = mergeSettings(DEFAULT_SETTINGS, SettingsPatch.parse({ usage: { autoResume: true } }))
+  expect(readStoredSettings(on).usage.autoResume).toBe(true)
+  expect(mergeSettings(on, { usage: { autoResume: false } }).usage.autoResume).toBe(false)
+})
+
+test('legacy settings receive PR defaults without resetting preferences on partial edits', () => {
+  const notify: Partial<typeof DEFAULT_SETTINGS.notify> = { ...DEFAULT_SETTINGS.notify }
+  delete notify.prChecks
+  delete notify.prPassed
+  expect(PitterSettings.parse({ ...DEFAULT_SETTINGS, notify }).notify).toEqual(DEFAULT_SETTINGS.notify)
+  const custom = mergeSettings(DEFAULT_SETTINGS, { notify: { prChecks: false, prPassed: true } })
+  const patch = SettingsPatch.parse({ notify: { dnd: true } })
+  expect(patch.notify).toEqual({ dnd: true })
+  expect(mergeSettings(custom, patch).notify).toMatchObject({ prChecks: false, prPassed: true, dnd: true })
+})
+
+test('start menu choices are shared and old snapshots use automatic visibility', () => {
+  const empty = { order: [], hidden: [] }
+  expect(DEFAULT_SETTINGS.startAgentLayout).toEqual(empty)
+  expect(PitterSettings.parse({ ...DEFAULT_SETTINGS, startAgentLayout: undefined }).startAgentLayout).toEqual(empty)
+  expect(LOCAL_PREFERENCES).not.toContain('startAgentLayout')
+  const startAgentLayout = { order: ['codex', 'claude'], hidden: ['claude'] }
+  const saved = mergeSettings(DEFAULT_SETTINGS, SettingsPatch.parse({ startAgentLayout }))
+  expect(readStoredSettings(saved).startAgentLayout).toEqual(startAgentLayout)
+  expect(mergeSettings(saved, SettingsPatch.parse({ theme: 'dark' })).startAgentLayout).toEqual(startAgentLayout)
+  expect(SettingsPatch.safeParse({ startAgentLayout: { order: [], hidden: Array(129).fill('codex') } }).success).toBe(
+    false,
+  )
+})
+
+test('file icons default to Material for old settings and retain a saved monochrome choice', () => {
+  expect(readStoredSettings({}).fileIconTheme).toBe('material')
+  const legacy: Partial<PitterSettings> = { ...DEFAULT_SETTINGS }
+  delete legacy.fileIconTheme
+  expect(PitterSettings.parse(legacy).fileIconTheme).toBe('material')
+  const patch = SettingsPatch.parse({ theme: 'light' })
+  expect(patch).toEqual({ theme: 'light' })
+  expect(mergeSettings({ ...DEFAULT_SETTINGS, fileIconTheme: 'mono' }, patch).fileIconTheme).toBe('mono')
+  expect(readStoredSettings({ fileIconTheme: 'mono' }).fileIconTheme).toBe('mono')
+  expect(SettingsPatch.safeParse({ fileIconTheme: 'unknown' }).success).toBe(false)
+})
+
+test('legacy snapshots default disclosure without resetting explicit choices on partial patches', () => {
+  const notify: Partial<PitterSettings['notify']> = { ...DEFAULT_SETTINGS.notify }
+  delete notify.level
+  delete notify.failed
+  expect(PitterSettings.parse({ ...DEFAULT_SETTINGS, notify }).notify).toMatchObject({ level: 'summary', failed: true })
+  expect(readStoredSettings({ notify: { level: 'unknown' } }).notify.level).toBe('summary')
+  expect(SettingsPatch.safeParse({ notify: { level: 'unknown' } }).success).toBe(false)
+  const custom = mergeSettings(DEFAULT_SETTINGS, SettingsPatch.parse({ notify: { level: 'minimal', failed: false } }))
+  expect(mergeSettings(custom, SettingsPatch.parse({ notify: { bell: true } })).notify).toMatchObject({
+    level: 'minimal',
+    failed: false,
+    bell: true,
+  })
+})
+
+test('quiet days and times survive unrelated patches and reject malformed windows', () => {
+  const quiet = { from: '22:30', until: '07:15', days: [1, 3, 5] }
+  const stored = readStoredSettings({ notify: { quiet, urgent: true } })
+  expect(mergeSettings(stored, { notify: { dnd: true } }).notify).toMatchObject({ quiet, urgent: true, dnd: true })
+  for (const patch of [{ from: '24:00' }, { until: '12:60' }, { days: [7] }, { days: [1, 1] }]) {
+    const notify = { quiet: { ...quiet, ...patch } }
+    expect(SettingsPatch.safeParse({ notify }).success).toBe(false)
+    expect(mergeSettings(stored, { notify }).notify.quiet).toEqual(quiet)
   }
 })

@@ -47,13 +47,29 @@ export function admit(
   nested?: boolean,
   except?: string,
 ) {
-  const open = tasks.all().filter((t) => !isOver(t.state) && t.id !== except)
-  const parent = me ? open.find((t) => t.hostId === owner.hostId && t.sessionId === me) : undefined
+  const parent = me
+    ? tasks.all().find((t) => !isOver(t.state) && t.hostId === owner.hostId && t.sessionId === me)
+    : undefined
+  if (nested && !parent) throw new LookupError(403, 'Only an active worker may request nested delegation.')
   if (parent && owner.sessionId === null) throw new LookupError(403, 'The worker session could not be verified.')
-  if (parent && (!nested || parent.parent || parent.external || parent.state !== 'working'))
+  const root = parent?.owner ?? owner
+  const setting = tasks.delegation(root)
+  if (
+    parent &&
+    (!nested ||
+      parent.parent ||
+      parent.external ||
+      parent.state !== 'working' ||
+      parent.depth !== 2 ||
+      setting?.depth !== 2)
+  )
     throw new LookupError(403, 'You cannot hand work to another agent while doing work that was handed to you.')
-  limit(owner, open)
-  return parent ? { parent: parent.id } : {}
+  const delegationMax = limit(tasks, root, setting, except)
+  return {
+    delegationMax,
+    depth: setting?.depth ?? (1 as const),
+    ...(parent ? { parent: parent.id, delegationRoot: root } : {}),
+  }
 }
 export function sequence(tasks: TaskStore, q: CliTaskStart, owner: SavedTask['owner']) {
   const before = q.after ? tasks.get(q.after) : undefined
@@ -72,13 +88,24 @@ export function sequence(tasks: TaskStore, q: CliTaskStart, owner: SavedTask['ow
     ...(q.ticket ? { ticket: q.ticket } : {}),
   }
 }
-export function limit(owner: SavedTask['owner'], open: SavedTask[]): void {
-  const mine = open.filter((t) => t.owner.hostId === owner.hostId && t.owner.sessionId === owner.sessionId)
-  if (mine.length >= OPEN_MAX)
+function limit(
+  tasks: TaskStore,
+  owner: SavedTask['owner'],
+  setting: ReturnType<TaskStore['delegation']>,
+  except?: string,
+) {
+  const max = setting?.max ?? OPEN_MAX
+  const mine = tasks.open(owner, except)
+  if (mine.length < max) return max
+  if (setting)
     throw new LookupError(
       403,
-      'Up to four tasks can be handed out at the same time. Check on finished ones, or clear them with pitter task drop.',
+      `Open tasks (${mine.length}/${max}): ${mine.map((t) => t.id + ' ' + t.title).join(', ')}. Clear finished workers with pitter task drop.`,
     )
+  throw new LookupError(
+    403,
+    'Up to four tasks can be handed out at the same time. Check on finished ones, or clear them with pitter task drop.',
+  )
 }
 
 export function retryLinks(old: SavedTask) {
@@ -112,4 +139,20 @@ export function checkRetry(tasks: TaskStore, old: SavedTask) {
   const oldId = old.id
   if (tasks.get(oldId) !== old || tasks.all().some((t) => t.retryOf === oldId && t.state === 'starting'))
     throw new LookupError(400, 'The original task changed or a retry is already starting.')
+}
+
+export function readmit(
+  tasks: TaskStore,
+  old: SavedTask,
+  owner: SavedTask['owner'],
+  me: string | undefined,
+  except?: string,
+) {
+  if (old.owner.sessionId && old.owner.sessionId !== owner.sessionId)
+    throw new LookupError(403, 'Only the original chat can retry this work.')
+  if (old.parent && (!owner.sessionId || tasks.get(old.parent)?.sessionId !== owner.sessionId))
+    throw new LookupError(403, 'Only the original worker can retry nested work.')
+  const admitted = admit(tasks, owner, me, !!old.parent, except)
+  if (admitted.parent !== old.parent) throw new LookupError(403, 'The parent task is no longer active.')
+  return admitted
 }

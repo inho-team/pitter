@@ -1,3 +1,4 @@
+import { WorkflowIcon } from '../theme/icons.js'
 import { uiText } from '../i18n/server-text.js'
 import type { RefObject } from 'react'
 import type { Workflow } from '@pitter/protocol'
@@ -9,7 +10,7 @@ export function requestWorkflowEdit(
   workflows: Workflow[],
   requestEdit?: (id: string, text: string) => void,
 ) {
-  const prefix = /^\/(?:workflow|워크플로우)(?=\s|$)/i.exec(draft.trim())
+  const prefix = /^\/(?:workflow|워크플로우?)(?=\s|$)/i.exec(draft.trim())
   if (prefix) {
     const command = draft.trim().slice(prefix[0].length).trim()
     const matches = workflows
@@ -27,13 +28,14 @@ export function DagStarter({ room: r, input }: { room: Rooms; input: RefObject<H
   const { t } = useI18n()
   return (
     <button
-      className="room-link"
+      className="room-dag-start"
       type="button"
       onClick={() => {
         r.write('/dag ' + r.draft.replace(/^\/dag\s*/i, ''))
         input.current?.focus()
       }}
     >
+      <WorkflowIcon size={13} />
       {t('dag.new')}
     </button>
   )

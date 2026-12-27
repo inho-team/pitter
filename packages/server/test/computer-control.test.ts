@@ -1,4 +1,4 @@
-import { OrcaRpcError, SendOutcomeUnknown } from '@pitter/orca-client'
+import { OrcaRpcError, SendOutcomeUnknown } from '../src/orca/client.js'
 import type { CliComputerAct, ComputerAction } from '@pitter/protocol'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { failure, from } from './cli-fixture.js'
@@ -124,6 +124,8 @@ describe('permission', () => {
     const far = { ...on('mail', 's3'), host: 'mac', reason: 'x', timeoutMs: 1 }
     const signal = new AbortController().signal
     expect((await failure(c.use(far, from(mini), signal))).status).toBe(403)
+    await expect(c.use(far, from(mini, true), signal)).rejects.toThrow('another app')
+    c.stop({ hostId: mini, sessionId: 's3' })
     expect(await c.use(far, from(mini, true), signal)).toMatchObject({ host: 'mac', state: 'waiting' })
     // Chat s1 on mac is not the one behind a command called from mini.
     expect((await failure(use('Numbers', 's1', from(mini)))).status).toBe(403)
@@ -132,9 +134,10 @@ describe('permission', () => {
 
 describe('ending', () => {
   test('after a stop no new action goes out, and using it again needs a new request', async () => {
-    const { c, world, me, on, allowed, use, signal, mac } = await control()
+    const { c, world, me, on, allowed, signal, mac } = await control()
     await allowed()
-    const waiting = use('mail')
+    await c.read({ ...on('Numbers'), shot: false }, me)
+    const waiting = c.act({ ...on('Numbers'), action: click, front: { reason: 'focus', timeoutMs: 30000 } }, me, signal)
     const gone = failure(waiting)
     await vi.waitFor(() => expect(c.snapshot().asks).toHaveLength(1))
     c.stop({ hostId: mac, sessionId: 's1' })
@@ -207,7 +210,7 @@ describe('ending', () => {
     vi.useFakeTimers()
     await vi.advanceTimersByTimeAsync(29 * MIN)
     await c.read({ ...on('Numbers'), shot: false }, me)
-    const asked = c.use({ ...on('mail'), reason: 'x', timeoutMs: 1 }, me, signal)
+    const asked = c.use({ ...on('mail', 's2'), reason: 'x', timeoutMs: 1 }, me, signal)
     await vi.advanceTimersByTimeAsync(1)
     expect(await asked).toMatchObject({ state: 'waiting' })
     await vi.advanceTimersByTimeAsync(29 * MIN)

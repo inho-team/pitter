@@ -2,6 +2,7 @@ import { DEFAULT_ASSISTANT, type AssistantBot, type ServerMessage } from '@pitte
 import { expect, test } from 'vitest'
 import { applyMessage, applyTree, BadMessage, EMPTY, type Lists } from '../src/state/lists'
 import { assistantBot, botsView, spacesView, ticketsView, whoIs, workRows } from '../src/state/views'
+import { places } from '../src/state/delegate'
 import { jumpItems } from '../src/state/jump'
 import { greeting, hosts, sessions, trees } from './fixture'
 
@@ -128,4 +129,19 @@ test("chats for assigned work show as the Bot's and do not push out the main cha
       .sections.flatMap((s) => s.rows)
       .find((r) => r.name === '서하')!.session,
   ).toEqual({ hostId: main.hostId, sessionId: main.sessionId })
+})
+
+test('live guidance updates replace the last toast without changing teams or approvals', () => {
+  const state = full()
+  const next = applyMessage(state, { v: 1, type: 'live.changed', kind: 'skill', name: 'sample' })
+  expect(next.liveChange).toMatchObject({ kind: 'skill', name: 'sample' })
+  expect(next.teams).toBe(state.teams)
+  expect(next.approvals).toBe(state.approvals)
+})
+
+test('offers connected always-on machines first without changing the host list', () => {
+  const list = full()
+  const rated = hosts.map((h) => ({ ...h, alwaysOn: h.id === 'pc' }))
+  expect(places({ ...list, hosts: rated })[0]?.hostId).toBe('pc')
+  expect(rated[0]?.id).toBe('laptop')
 })

@@ -1,6 +1,10 @@
+import { reportUsage, withCorrection } from './correction.js'
+import { batch } from './batch.js'
+import { kibitzer } from './kibitzer.js'
 import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
 import {
   CLI_SESSION_STATUSES,
+  optionFix,
   CliTicket,
   TICKET_STATUSES,
   type CliTicketCreate,
@@ -13,6 +17,7 @@ import { browser } from './browser.js'
 import { call, CliError, teamEnabled, connectionFile, isWaiting } from './client.js'
 import { capture } from './capture.js'
 import { computer } from './computer.js'
+import { knowledge } from './knowledge.js'
 import { design } from './design.js'
 import { install, update } from './install.js'
 import { host, session, worktree } from './lookup.js'
@@ -26,7 +31,10 @@ import { game } from './game.js'
 import { scene } from './scene.js'
 import { video } from './video.js'
 import { tool } from './tools.js'
+import { goal } from './goal.js'
+import { profile } from './profile.js'
 import { template, skillDrafts } from './templates.js'
+import { doctor } from './doctor.js'
 import { skillGuide, skillNames } from './skills.js'
 
 import type { Io } from './io.js'
@@ -34,13 +42,19 @@ export type { Io } from './io.js'
 const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 
 export const USAGE = `Usage:
-  pitter ticket list [--status ${TICKET_STATUSES.join('|')}] [--json]
+  Use --error json or PITTER_ERROR_JSON=1 for structured usage errors.
+  pitter batch --json [--file plan.json|-]
+  pitter ticket list [--room id] [--team id] [--status ${TICKET_STATUSES.join('|')}] [--json]
   pitter ticket show PIT-12 [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
-  pitter ticket create --title "title" [--body-file file|-] [--json]
-  pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--json]
+  pitter ticket create --title "title" [--body-file file|-] [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id] [--json]
+  pitter ticket comment PIT-12 --body-file file|- [--json]
+  pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--tag tag] [--assignee name|id] [--json]
   pitter host list [--json]
+  pitter host forward <host> <port> [--local port] [--minutes 1..120] [--json]   (local only, 15 minutes by default, Ctrl-C stops)
+  pitter host forward list [--json]
   pitter worktree list [--host device] [--repo repository] [--json]
+  pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
   pitter worktree current [--json]
   pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
   pitter worktree-sweep [same options]
@@ -62,6 +76,17 @@ export const USAGE = `Usage:
   pitter task gate taskID [--answer choice] [--json]
   pitter task note taskID --text "progress" [--json]
   pitter task inbox taskID [--json]
+  pitter kibitzer lesson add --scope worktree|repo|bot|member --target ID --when condition --text reminder --evidence reference
+                            [--cue signal] [--pitfall mistake --strategy alternative]
+  pitter kibitzer lesson list
+  pitter kibitzer lesson show ID
+  pitter kibitzer lesson remove ID
+  pitter kibitzer status
+  pitter kibitzer enable --engine claude|codex|gemini --daily-tokens N
+  pitter kibitzer disable
+  pitter kibitzer exclude member|task ID
+  pitter kibitzer include member|task ID
+    Local only. Changes need approval in Pitter. Enabling sends matched task excerpts to the chosen model and can incur charges.
   pitter task list [--all] [--json]
   pitter task show <task ID> [--json]
   pitter task wait <task ID> [--timeout seconds] [--json]
@@ -74,7 +99,7 @@ export const USAGE = `Usage:
   pitter terminal report <claude|codex> <session ID>
   pitter terminal list [--host device] [--worktree ID] [--json]
   pitter terminal create --worktree ID [--title title] [--command command] [--host device] [--retry requestID] [--json]
-  pitter terminal read <terminal ID> [--limit lines] [--screen] [--host device] [--json]
+  pitter terminal read <terminal ID> [--limit lines] [--screen | --history] [--host device] [--json]
   pitter terminal send <terminal ID> (--text text [--enter] | --enter | --interrupt) [--no-wait] [--host device] [--json]
   pitter terminal wait <terminal ID> [--for pattern] [--regex] [--screen] [--ended] [--state working|blocked|done|idle|error] [--timeout seconds] [--host device] [--json]
   pitter terminal close <terminal ID> [--host device] [--json]
@@ -146,10 +171,28 @@ export const USAGE = `Usage:
   pitter tool save <folder> [--json]
   pitter tool pull <name> [--to folder] [--force] [--json]
   pitter tool run <name> [--timeout seconds] [-- arguments…]
+  pitter goal start --file <path|-> [--ticket key] [--worktree id] [--member id] [--json]
+  pitter goal list [--json]
+  pitter goal show <id> [--json]
+  pitter goal resume <id> [--json]
+  pitter goal step <id> <n> --status doing|done|blocked|skipped [--note text] [--json]
+  pitter goal evidence <id> <n> --kind test|command|diff|file|link|commit|note --ref text [--digest sha256] [--json]
+  pitter goal verify <id> [--json]
+  pitter profile list [--json]
+  pitter profile show <id> [--json]
+  pitter profile effective --member <id> [--json]
   pitter template list [--scope personal|workspace|project] [--json]
   pitter template show <name> [--scope scope] [--json]
   pitter template edit <name> [--scope scope] [--body-file file] [--lang ko|en] [--style brief|detailed] [--json]
   pitter template reset <name> [--scope scope] [--json]
+  pitter knowledge list [--json]
+  pitter knowledge sources <topic> [--json]
+  pitter knowledge search <text> [--topic name-or-id] [--limit 1-20] [--json]
+  pitter knowledge text <topic> <source-id> [--start N] [--end N] [--json]
+  pitter knowledge refs list [--json]
+  pitter knowledge refs search [text] [--set name] [--where key=value]... [--limit 1-20] [--json]
+  pitter knowledge refs get <set> <id> [--json]
+  pitter skills doctor [--mark-reviewed <name> [--model id]] [--json]
   pitter skills list
   pitter skills get <name>
   pitter update (only for a command installed on another device)
@@ -161,6 +204,8 @@ const MESSAGES = new Map(Object.entries({ start, send, wait, read, stop, close }
 /** Commands that only work on the computer that has the app. */
 const LOCAL = new Map(
   Object.entries({
+    goal: { name: 'Goal', run: goal },
+    kibitzer: { name: 'Kibitzer', run: kibitzer },
     template: { name: 'Template', run: template },
     browser: { name: 'Browser', run: browser },
     video: { name: 'Video', run: video },
@@ -185,6 +230,7 @@ const detail = (t: CliTicket) =>
     ...(t.issue ? ['Issue: ' + t.issue] : []),
     ...(t.link ? [`Link: ${flat(t.link)}`] : []),
     ...(t.body ? ['', t.body] : []),
+    ...(t.comments ?? []).map((c) => flat(c.authorName ?? 'Comment') + ': ' + flat(c.body)),
   ].join('\n') + '\n'
 
 function status(s: string | undefined): TicketStatus | undefined {
@@ -195,18 +241,25 @@ function status(s: string | undefined): TicketStatus | undefined {
 }
 
 export { key } from './args.js'
+async function listTickets(argv: string[], io: Io) {
+  const { values } = args(argv, { status: text, room: text, team: text, json }, 0)
+  const only = status(values.status)
+  const query = new URLSearchParams()
+  if (only) query.set('status', only)
+  if (values.room !== undefined) query.set('roomId', values.room)
+  if (values.team !== undefined) query.set('teamId', values.team)
+  const r = await call(io, 'GET', `/tickets${query.size ? '?' + query : ''}`, Many)
+  if (values.json) io.out(`${JSON.stringify(r)}\n`)
+  else io.out(r.tickets.map(line).join('') || 'No tickets.\n')
+  return
+}
+
 async function ticket(command: string | undefined, argv: string[], io: Io): Promise<void> {
   const show = (asJson: boolean | undefined, t: CliTicket, human: (t: CliTicket) => string) =>
     io.out(asJson ? `${JSON.stringify({ ticket: t })}\n` : human(t))
   switch (command) {
-    case 'list': {
-      const { values } = args(argv, { status: text, json }, 0)
-      const only = status(values.status)
-      const r = await call(io, 'GET', `/tickets${only ? `?status=${only}` : ''}`, Many)
-      if (values.json) io.out(`${JSON.stringify(r)}\n`)
-      else io.out(r.tickets.map(line).join('') || 'No tickets.\n')
-      return
-    }
+    case 'list':
+      return listTickets(argv, io)
     case 'show': {
       const { values, positionals } = args(argv, { json }, 1)
       const r = await call(io, 'GET', `/tickets/${key(positionals[0]!)}`, One)
@@ -220,12 +273,29 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
         line,
       )
     }
+    case 'comment': {
+      const { values, positionals } = args(argv, { 'body-file': text, json }, 1)
+      const path = values['body-file']
+      if (!path) throw new UsageError('--body-file is required.')
+      const url = '/tickets/' + key(positionals[0]!) + '/comments'
+      const body = await bodyText(path, io, 'The comment is empty.')
+      return show(values.json, (await call(io, 'POST', url, One, { body })).ticket, line)
+    }
     case 'create': {
-      const { values } = args(argv, { title: text, 'body-file': text, json }, 0)
+      const { values } = args(
+        argv,
+        { title: text, tag: text, assignee: text, status: text, room: text, team: text, 'body-file': text, json },
+        0,
+      )
       if (!values.title?.trim()) throw new UsageError('--title is required.')
       const path = values['body-file']
       const input: CliTicketCreate = {
         title: values.title,
+        tag: values.tag,
+        assignee: values.assignee,
+        status: status(values.status),
+        roomId: values.room,
+        teamId: values.team,
         ...(path === undefined
           ? {}
           : { body: await bodyText(path, io, 'The body is empty, so no ticket was created.') }),
@@ -233,10 +303,13 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
       return show(values.json, (await call(io, 'POST', '/tickets', One, input)).ticket, line)
     }
     case 'update': {
-      const { values, positionals } = args(argv, { status: text, link: text, json }, 1)
+      const { values, positionals } = args(argv, { status: text, link: text, tag: text, assignee: text, json }, 1)
       const to = status(values.status)
-      if (to === undefined && values.link === undefined) throw new UsageError('--status or --link is required.')
+      if ([to, values.link, values.tag, values.assignee].every((x) => x === undefined))
+        throw new UsageError('A ticket change is required.')
       const patch: CliTicketUpdate = {
+        tag: values.tag,
+        assignee: values.assignee,
         ...(to === undefined ? {} : { status: to }),
         ...(values.link === undefined ? {} : { link: values.link }),
       }
@@ -249,6 +322,7 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
 }
 
 async function skills(command: string | undefined, argv: string[], io: Io) {
+  if (command === 'doctor') return doctor(argv, io)
   if (command === 'list') {
     args(argv, {}, 0)
     io.out(skillNames().join('\n') + '\n')
@@ -257,14 +331,25 @@ async function skills(command: string | undefined, argv: string[], io: Io) {
   if (command !== 'get') throw new UsageError(`Unknown skill command: ${command ?? '(none)'}`)
   const name = args(argv, {}, 1).positionals[0]!
   const guide = skillGuide(name)
-  if (guide === undefined) throw new UsageError(`Unknown skill: ${name}`)
+  if (guide === undefined) {
+    const { expected } = optionFix(name, skillNames())
+    throw new UsageError(
+      'Unknown skill: ' + name + (expected.length ? '. Expected ' + expected.join(' or ') + '.' : ''),
+      { field: 'skill', got: name, expected },
+    )
+  }
   io.out(guide)
-  if (/^(pitter|krill)-(team|work)$/.test(name)) io.out('\n' + (await skillDrafts(io)))
+  if (/^(pitter|krill)-(team|work|document)$/.test(name)) io.out('\n' + (await skillDrafts(io)))
 }
 
+const standalone = new Map(Object.entries({ batch, install, update }))
 const actions = new Map<string, (command: string | undefined, rest: string[], io: Io) => Promise<number>>(
   Object.entries({
     task,
+    knowledge: async (command, rest, io) => {
+      await knowledge(command, rest, io)
+      return 0
+    },
     terminal,
     computer,
     plan,
@@ -280,44 +365,52 @@ const actions = new Map<string, (command: string | undefined, rest: string[], io
 
 /** The pitter command. 0 success, 1 failed to run (for design check, also when it found errors), 2 incorrect use, 3 waiting for the user's answer or the user is using the browser space. tool run gives the exit code of the tool. */
 export async function run(argv: string[], io: Io): Promise<number> {
-  const [group, command, ...rest] = argv
+  return withCorrection(argv, io, dispatch)
+}
+async function dispatch(argv: string[], io: Io) {
+  const [group = '', command, ...rest] = argv
   try {
     if (isHelp(group) || isHelp(command)) throw new HelpAsked()
     if (teamEnabled(io)) {
       if (group === 'agent-team') return await agentTeam(argv.slice(1), io)
       await restrictTeamDelivery(argv, io)
     }
-    if (group === 'install') return await install(argv.slice(1), io)
-    if (group === 'update') return await update(argv.slice(1), io)
+    const single = standalone.get(group)
+    if (single) return await single(argv.slice(1), io)
     const message = group === 'session' ? MESSAGES.get(command ?? '') : undefined
     if (message) return await message(rest, io)
-    const action = actions.get(group ?? '')
+    const action = actions.get(group)
     if (action) return await action(command, rest, io)
-    const local = LOCAL.get(group ?? '')
+    const local = LOCAL.get(group)
     if (local) {
       if (connectionFile(io))
         throw new CliError(`${local.name} commands work only on the computer that has the Pitter app.`)
       return await local.run(command, rest, io)
     }
     if (group === 'ticket') await ticket(command, rest, io)
+    else if (group === 'profile') await profile(command, rest, io)
     else if (group === 'host') await host(command, rest, io)
     else if (group === 'session') await session(command, rest, io)
     else if (group === 'skills') await skills(command, rest, io)
     else throw new UsageError(group ? `Unknown command: ${group}` : 'A command is required.')
     return 0
   } catch (e) {
-    if (e instanceof HelpAsked) {
-      io.out(USAGE + (teamEnabled(io) ? teamHelp : ''))
-      return 0
-    }
-    if (e instanceof UsageError) {
-      io.err(`${e.message}\n${USAGE}`)
-      return 2
-    }
-    if (e instanceof CliError) {
-      io.err(`${flat(e.message)}\n`)
-      return isWaiting(e.code) ? 3 : 1
-    }
-    throw e
+    return handleError(e, io, group)
   }
+}
+function handleError(e: unknown, io: Io, group?: string) {
+  if (e instanceof HelpAsked) {
+    io.out(USAGE + (teamEnabled(io) ? teamHelp : ''))
+    return 0
+  }
+  if (e instanceof UsageError) {
+    if (!group) io.err(USAGE)
+    else reportUsage(e, io)
+    return 2
+  }
+  if (e instanceof CliError) {
+    io.err(`${flat(e.message)}\n`)
+    return isWaiting(e.code) ? 3 : 1
+  }
+  throw e
 }

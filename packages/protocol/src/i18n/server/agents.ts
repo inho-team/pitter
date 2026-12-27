@@ -1,6 +1,11 @@
 import type { Row } from '../lookup.js'
 
 export const agents: Row[] = [
+  ['Check the conversation summary.', '대화 요약을 확인하세요.'],
+  ['Check for duplicate or missing memories.', '같은 기억이 있거나 삭제된 기억인지 확인하세요.'],
+  ['Check the memory entry or review saved memories.', '입력한 내용이나 저장한 기억을 확인하세요.'],
+  ['The conversation changed. Review the summary again.', '대화가 변경되었습니다. 요약을 다시 확인하세요.'],
+  ['Remove sensitive or private details from the summary.', '요약에서 민감한 정보나 비공개 내용을 빼 주세요.'],
   // agents/agent-files.ts
   ['Too many files are being uploaded. Try again in a moment.', '올리는 파일이 너무 많다. 잠시 뒤 다시 한다.'],
   ['The uploaded files have expired. Send them again.', '올린 파일이 만료됐다. 다시 보낸다.'],
@@ -338,6 +343,21 @@ export const agents: Row[] = [
   ['The re-review request was canceled.', '재검수 요청을 취소했습니다.'],
   ['The assignee changed.', '담당자가 바뀌었습니다.'],
   ['User', '사용자'],
+  [
+    'Another task is using this worktree. Waiting for its turn.',
+    '이 워크트리에서 다른 작업이 진행 중이에요. 차례가 되면 시작할게요.',
+  ],
+  [
+    'Another task is using this worktree. Try again later.',
+    '다른 작업이 이 워크트리를 사용 중이에요. 잠시 후 다시 시도하세요.',
+  ],
+  ['Worktree removal in progress.', '워크트리를 삭제하는 중이에요.'],
+  ['Check the ticket and assignee.', '티켓과 담당자를 확인하세요.'],
+  ['Ticket pickup unavailable.', '지금은 티켓을 시작할 수 없어요.'],
+  [
+    'Worktree creation could not be confirmed. Check the worktree list before retrying.',
+    '워크트리가 만들어졌는지 확인할 수 없어요. 다시 시도하기 전에 목록을 확인하세요.',
+  ],
   ['Choose a worktree to run in.', '실행할 워크트리를 선택하세요.'],
   ['The run was canceled.', '실행이 취소됐습니다.'],
   [

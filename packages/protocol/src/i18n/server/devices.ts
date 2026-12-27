@@ -1,6 +1,10 @@
 import type { Row } from '../lookup.js'
 
 export const devices: Row[] = [
+  // teams/maintenance.ts
+  ['Memory notice expired.', '메모리 정리 알림이 만료되었습니다.'],
+  ['Invalid bot folder.', '봇 폴더를 확인해 주세요.'],
+  ['Invalid memory file.', '메모리 파일을 확인해 주세요.'],
   // design/design-check.ts
   ['UI check', 'UI 검사'],
   [
@@ -77,6 +81,7 @@ export const devices: Row[] = [
   ['Unknown device.', '모르는 기기다.'],
   // git/reviews.ts
   ['The branch or repository changed after it was reviewed.', '확인한 뒤 브랜치나 저장소가 바뀌었다.'],
+  ['Invalid worktree status.', '워크트리 상태가 올바르지 않습니다.'],
   ['This worktree is not in the list.', '이 워크트리는 목록에 없다.'],
   // git/worktree-routes.ts
   ['repo is required.', 'repo가 필요하다.'],
@@ -95,6 +100,10 @@ export const devices: Row[] = [
     '커밋하지 않은 변경이 있거나 상태를 확인하지 못해 정리하지 않는다.',
   ],
   ['Something would be lost, so confirmation is required.', '사라지는 것이 있어 확인이 필요하다.'],
+  [
+    'A team run or another removal is using this worktree.',
+    '팀이 이 워크트리를 사용 중이거나 다른 삭제 요청을 처리하고 있습니다.',
+  ],
   ["The repository's main worktree cannot be deleted.", '저장소의 본 워크트리는 지울 수 없다.'],
   // hosts/daemon-connection.ts
   ['Could not connect to the Pitter daemon', 'Pitter 데몬에 연결할 수 없다'],
@@ -243,8 +252,12 @@ export const devices: Row[] = [
   ['The address is not valid.', '주소가 올바르지 않다.'],
   ['The web page is too large.', '웹 글이 너무 크다.'],
   // orca/local-pairing.ts
-  ['orca {0} failed to run: {1*}', 'orca {0} 실행 실패: {1}'],
-  ['Could not read the output of orca pair.', 'orca pair 출력을 읽을 수 없다.'],
+  ['Orca connections are disabled.', 'Orca 연결이 꺼져 있습니다.'],
+  [
+    'Install the Orca CLI or set PITTER_ORCA_CLI to its executable path.',
+    'Orca CLI를 설치하거나 PITTER_ORCA_CLI에 실행 파일 경로를 지정하세요.',
+  ],
+  ['Check that Orca is running and try pairing again.', 'Orca가 실행 중인지 확인한 후 다시 페어링하세요.'],
   ['The output of orca pair has no deviceId.', 'orca pair 출력에 deviceId가 없다.'],
   // remote/admin-lock-routes.ts
   ['The PIN must be 6 to 12 digits.', 'PIN은 숫자 6~12자리다.'],

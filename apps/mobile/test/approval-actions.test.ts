@@ -13,7 +13,7 @@ test.each([
     .fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ id, token: 'single', digest: 'hash', state, risk, quick }))
     .mockResolvedValueOnce(Response.json({ ok: true }))
-  await notificationDecision(send, c, id, 'approve', () => true)
+  expect(await notificationDecision(send, c, id, 'approve', () => true)).toBe(count === 2)
   expect(send).toHaveBeenCalledTimes(count)
   if (count === 2)
     expect(send).toHaveBeenLastCalledWith(

@@ -14,6 +14,9 @@ export type HostTree = { repos: TreeRepo[]; error?: true }
 
 /** The current state as reported by the server. Lists not received yet are absent. */
 export type Lists = {
+  maintenance?: import('@pitter/protocol').Maintenance
+  reviews?: import('@pitter/protocol').WatchedReview[]
+  liveChange?: import('@pitter/protocol').LiveChange
   approvals?: import('@pitter/protocol').ApprovalRequest[]
   hosts?: HostSummary[]
   teams?: TeamsSnapshot
@@ -24,6 +27,7 @@ export type Lists = {
   available: Record<string, string[]>
   trees: Record<string, HostTree>
   /** Browser spaces made by agents. If available is false, Pitter on this computer cannot run a browser. */
+  videos?: import('@pitter/protocol').VideoJob[]
   browser?: { available: boolean; spaces: BrowserSpaceView[] }
 }
 
@@ -45,6 +49,14 @@ export function applyMessage(l: Lists, m: ServerMessage): Lists {
     if (!ok) throw new BadMessage(m.type)
   }
   switch (m.type) {
+    case 'maintenance.changed':
+      return { ...l, maintenance: m.state }
+    case 'reviews.changed':
+      need(Array.isArray(m.reviews))
+      return { ...l, reviews: m.reviews }
+    case 'live.changed':
+      need(['skill', 'profile', 'template', 'bot-file'].includes(m.kind) && typeof m.name === 'string')
+      return { ...l, liveChange: m }
     case 'approvals.changed':
       need(Array.isArray(m.requests))
       return { ...l, approvals: m.requests }
@@ -86,6 +98,9 @@ export function applyMessage(l: Lists, m: ServerMessage): Lists {
     case 'workflows.changed':
       need(Array.isArray(m.workflows) && Array.isArray(m.runs))
       return { ...l, workflows: { workflows: m.workflows, runs: m.runs } }
+    case 'video.changed':
+      need(Array.isArray(m.jobs))
+      return { ...l, videos: m.jobs }
     case 'browser.changed':
       need(Array.isArray(m.spaces))
       return { ...l, browser: { available: m.available, spaces: m.spaces } }

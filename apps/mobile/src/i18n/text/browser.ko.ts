@@ -1,4 +1,13 @@
 export const browser = {
+  'browser.preview': '브라우저 미리보기',
+  'browser.hidePreview': '미리보기 닫기',
+  'browser.previewReadOnly': '보기 전용',
+  'browser.previewPoint': '보기 전용 · 에이전트가 마지막으로 누른 곳을 표시해요',
+  'browser.via': 'localhost · {host}',
+  'browser.viaGone': '지운 기기',
+  'browser.viaComputer': '이 컴퓨터',
+  'browser.viaOpen': '{host}에서 열기',
+  'browser.viaHere': '이 컴퓨터의 localhost로 열기',
   'browser.title': '브라우저',
   'browser.empty': '에이전트가 연 브라우저가 없어요',
   'browser.emptyHelp': '에이전트가 웹에서 일하면 여기에서 보고 이어받을 수 있어요.',

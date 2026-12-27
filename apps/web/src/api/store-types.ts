@@ -63,6 +63,7 @@ export type TerminalTab = {
 }
 /** 에이전트 탭. 새 세션은 첫 보내기 전까지 sessionId가 없고, 고른 모델·effort를 들고 있다. */
 export type AgentTab = {
+  comparison?: string | undefined
   usageNotice?: string
   id: string
   kind: 'agent'
@@ -117,7 +118,7 @@ export type LogTab = { id: string; kind: 'log'; source: LogSource; title: string
 /** 3D 장면을 보는 탭. name이 없으면 장면 목록이다. fresh: 새 장면이나 새 판을 아직 보지 않았다. */
 export type SceneTab = { id: string; kind: 'scene'; name?: string; title: string; fresh?: boolean }
 /** 탭으로 여는 작업 화면. */
-export type ViewName = 'work' | 'board' | 'calendar' | 'videos' | 'studio' | 'knowledge' | 'mail'
+export type ViewName = 'work' | 'workBoard' | 'board' | 'calendar' | 'videos' | 'studio' | 'knowledge' | 'mail'
 /** 작업 화면 탭. 화면마다 하나다. pick은 영상에서 고를 작업이고, 같은 것을 다시 골라도 가게 고를 때마다 새로 만든다. */
 export type ViewTab = { id: string; kind: 'view'; view: ViewName; title: string; pick?: { id: string } }
 /** 저장한 서버의 파일을 다루는 탭. 연결마다 하나다. */
@@ -137,6 +138,14 @@ export type Tab = (
   | LogTab
   | SceneTab
   | ViewTab
+  | {
+      id: string
+      kind: 'db-query'
+      dbId: string
+      title: string
+      status: 'connecting' | 'closed' | 'open' | 'failed'
+      production: boolean
+    }
   | FilesTab
   | RemoteFileTab
   | RoomTab
@@ -146,9 +155,15 @@ export type Tab = (
 export type PaneTab = Exclude<Tab, RoomTab>
 /** 에이전트 칸이 보는 대화(항목은 순서대로, itemId마다 가장 큰 revision). */
 export type AgentView = {
+  turnId?: string
+  stopping?: import('@pitter/protocol').StopState
+  sending?: boolean
+  forced?: boolean
   promptSuggestion?: PromptSuggestion
   startedAt?: number
-  history?: { state: 'ready' | 'loading' | 'failed'; load(): void }
+  history?: { state: 'ready' | 'loading' | 'failed'; load(): void; jump?(): void }
+  jumped?: string
+  gaps?: { id: string; beforeId: string; state: 'ready' | 'loading' | 'failed'; load(): void }[]
   items: AgentItem[]
   working: boolean
   contextPercent?: number
@@ -157,7 +172,7 @@ export type AgentView = {
 export type AgentSink = { update(view: AgentView): void; ended(reason: string): void }
 /** 대기 중인 메시지를 다룬 결과. gone: 이미 전달됐거나 없다. changed: 그 사이 다른 곳에서 고쳤다. */
 export type QueueOutcome = 'done' | 'unknown' | 'gone' | 'changed' | 'failed'
-export type AgentSession = { setSuggestions(enabled: boolean): void; dispose(): void }
+export type AgentSession = { resume?(): void; setSuggestions(enabled: boolean): void; dispose(): void }
 export type AgentOptions = {
   models: AgentModel[]
   current: { model?: string; effort?: string; permissionMode?: string }
@@ -168,6 +183,7 @@ export type NoticeTone = 'info' | 'warn' | 'error'
 export type Notice = {
   id: string
   message: string
+  orcaFailed?: boolean
   orcaMethod?: string
   daemonFailure?: DaemonFailure
   tone?: NoticeTone
@@ -175,6 +191,7 @@ export type Notice = {
 export type WorktreeRef = { hostId: string; worktreeId: string }
 /** 터미널 화면(xterm)이 받는 쪽. */
 export type PaneSink = {
+  size?(cols: number, rows: number): void
   reset(): void
   write(data: string): void
   ended(reason: string): void
@@ -183,7 +200,12 @@ export type PaneSink = {
 }
 /** 폰 크기로 맞춘 터미널(데스크톱 화면에 띠로 보인다). */
 export type PaneFit = { mode: 'phone'; cols?: number; rows?: number; restoreAt?: number }
-export type PaneSession = { input(data: string): void; resize(cols: number, rows: number): void; dispose(): void }
+export type PaneSession = {
+  focus?(): void
+  input(data: string, automatic?: boolean): void
+  resize(cols: number, rows: number): void
+  dispose(): void
+}
 
 export type PitterState = {
   disconnected: boolean
@@ -201,6 +223,8 @@ export type PitterState = {
   /** 가운데 화면을 나눈 탭 그룹. */
   groups: TabGroups
   selectedWorktree?: WorktreeRef | undefined
+  selectedApproval?: string
+  pendingDecisions?: ReadonlySet<string>
   approvals?: import('@pitter/protocol').ApprovalRequest[]
   notices: Notice[]
   /** 내 브라우저 페이지(browser.changed). 데스크톱 앱이 아니면 비어 있다. */
@@ -233,12 +257,15 @@ export type PitterState = {
   members: Member[]
   /** 티켓(Pitter 고유 상태, tickets.changed). */
   tickets: Ticket[]
-  /** 비교 화면의 줄 메모(notes.changed). */
+  maintenance?: import('@pitter/protocol').Maintenance
+  reviews: import('@pitter/protocol').WatchedReview[]
+  /** Line notes for the comparison view. */
   notes: ReviewNote[]
   /** 워크플로우와 실행 기록(workflows.changed). */
   workflows: Workflow[]
   runs: WorkflowRun[]
-  /** 3D 장면(scenes.changed). */
+  activity: import('@pitter/protocol').ActivityEvent[]
+  /** 3D 장면(scenes.changed). 폰에는 아직 오지 않는다. */
   scenes: Scene[]
   /** 이 앱에 장면 키트가 있다. */
   scenesReady: boolean
@@ -258,6 +285,7 @@ export type PitterState = {
   /** 고정해서 닫을지 묻는 탭. end가 있으면 그 터미널까지 끝낸다. */
   closingPinned?: { tabId: string; end?: Pane } | undefined
   /** 저장한 서버와 열린 SSH 터미널(connections.changed). */
+  databases: import('@pitter/protocol').DbConnection[]
   ssh: SshState
   /** 서버와 주고받는 파일(transfers.changed). 파일 탭을 열기 전에는 읽지 않는다. */
   transfers: Transfer[]

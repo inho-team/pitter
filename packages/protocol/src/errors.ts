@@ -31,6 +31,7 @@ export type ApiErrorCode =
   | 'bad_request'
   | 'conflict'
   | 'host_not_found'
+  | 'worktree_gone'
   | 'not_found'
   | 'host_disconnected'
   | 'orca_error'

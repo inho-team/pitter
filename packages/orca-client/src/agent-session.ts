@@ -1,18 +1,9 @@
 import { createOptions, prepareTurn, type SessionPicks } from './agent-turn.js'
 import { randomUUID } from 'node:crypto'
-import type {
-  PromptSuggestion,
-  AgentCommands,
-  AgentHistoryCursor,
-  AgentAnswer,
-  AgentItem,
-  AgentModel,
-  QueueAction,
-  AgentSummary,
-} from '@pitter/protocol'
-import { fileReference, isInlineImage } from './agent-files.js'
-import { parseQueue, type QueueState } from './agent-queue.js'
-import { badShape, mapAgentItem, mapAgentSummary } from './agent-items.js'
+import type { AgentAnswer, AgentModel, QueueAction } from '@pitter/protocol'
+import { fileReference, isInlineImage } from '@pitter/core-runtime/agent-files'
+import { parseQueue } from './agent-queue.js'
+import { badShape } from './agent-items.js'
 import {
   AnswerUnsupported,
   AutoPermissionUnavailable,
@@ -24,46 +15,14 @@ import {
   transportError,
 } from './errors.js'
 import { UnexpectedOrcaResponse } from './expect-shape.js'
-import { orca, type RemoteRuntimeTransportCallbacks, type RuntimeRpcResponse } from './orca-runtime.js'
-import { callOrcaRaw, ensureClientHome, type OrcaConnection } from './rpc.js'
-import type { TerminalEnd } from './terminal-stream.js'
+import { orca } from './orca-runtime.js'
+import { callOrcaRaw, type OrcaConnection } from './rpc.js'
 
+import { AGENT_CLIENT_CAPABILITIES, opts, type Obj, isObj, unwrap, call, fenceOf } from './agent-rpc.js'
+export { AGENT_CLIENT_CAPABILITIES } from './agent-rpc.js'
+export * from './agent-stream.js'
 // Calls and subscriptions for orca structured agent sessions (native chat). For a summary of the clone survey, see the orca API summary in the B1b plan.
 
-/** Client capabilities Pitter declares. A host that does not know a name ignores it. */
-export const AGENT_CLIENT_CAPABILITIES = [
-  'agent-session.structured.v1',
-  'agent-session.structured.claude.v1',
-  'agent-session.structured.registered-agents.v1',
-  'agentSession.create.message.v1',
-  'agent-session.turn-item.v1',
-  'agent-session.commands-on-request.v1',
-  // Also accepts queued messages that contain images.
-  'agent-session.queued-image-cards.v1',
-] as const
-
-const opts = { capabilities: AGENT_CLIENT_CAPABILITIES, timeoutMs: 30_000 }
-type Obj = Record<string, unknown>
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
-
-/** Turns failed responses and refusals into errors that carry the method name, and returns the success value. */
-function unwrap(method: string, response: RuntimeRpcResponse<unknown>): Obj {
-  if (!response.ok) throw new OrcaRpcError(method, response.error.code, response.error.message, response.error.data)
-  const r = response.result
-  if (!isObj(r)) throw badShape(method, r, 'The result is not an object')
-  if (r.ok === false) {
-    const refusal = isObj(r.refusal) ? r.refusal : {}
-    const code = typeof refusal.code === 'string' ? refusal.code : 'refused'
-    throw new OrcaRpcError(method, code, typeof refusal.message === 'string' ? refusal.message : code, refusal.details)
-  }
-  return r
-}
-
-async function call(conn: OrcaConnection, method: string, params: unknown, timeoutMs = opts.timeoutMs): Promise<Obj> {
-  return unwrap(method, await callOrcaRaw(conn, method, params, { ...opts, timeoutMs }))
-}
-
-const fenceOf = (r: Obj, fallback: number) => (typeof r.fence === 'number' ? r.fence : fallback)
 /** orca accepts a fence only as a positive number or null (no check). Pitter's 0 means "not known yet". */
 const expectedFence = (fence: number) => (fence > 0 ? fence : null)
 
@@ -157,10 +116,13 @@ export async function sendAgentMessage(
   text: string,
   images: string[] = [],
   /** With queue, the device holds the message while the agent is working and sends it later. The device needs `agent-session.queued-messages.v2`. */
-  how: { queue?: boolean } = {},
+  how: { queue?: boolean; recovery?: { itemId: string; check(): Promise<void> } } = {},
   turn = prepareTurn(sessionId),
 ): Promise<{ fence: number }> {
+  // Run after checkpoint capture. The host checks the cut again atomically at admission.
+  if (how.recovery) await how.recovery.check()
   const params = orca.structuredAgentSessionMessageSendMutation({
+    ...(how.recovery ? { usageLimitContinuationOfTurnItemId: how.recovery.itemId } : {}),
     sessionId,
     clientOperationId: turn.messageId,
     expectedRuntimeFence: expectedFence(fence),
@@ -429,6 +391,8 @@ export async function closeAgentSession(conn: OrcaConnection, sessionId: string)
 
 /** What is pending in a chat. A value the device did not report is null (which does not mean none). */
 export type AgentLoad = {
+  failedItemId?: string
+  fence?: number
   /** Whether a turn is running. A turn waiting for an answer is also running. */
   working: boolean | null
   /** Number of approvals and questions waiting for an answer. */
@@ -455,7 +419,15 @@ export async function agentLoad(conn: OrcaConnection, sessionId: string): Promis
   if (!response.ok) throw new OrcaRpcError(method, response.error.code, response.error.message, response.error.data)
   const page = isObj(response.result) ? response.result.page : undefined
   if (!isObj(page)) throw badShape(method, response.result, 'There is no page')
+  const latest = page.latestTurn
+  const failed =
+    page.sessionId === sessionId &&
+    isObj(latest) &&
+    typeof latest.itemId === 'string' &&
+    isObj(latest.turn) &&
+    latest.turn.outcome === 'failure'
   return {
+    ...(failed ? { failedItemId: latest.itemId as string, fence: fenceOf(page, 0) } : {}),
     working: typeof page.working === 'boolean' ? page.working : null,
     asks: Array.isArray(page.actionablePromptIds) ? page.actionablePromptIds.length : null,
     queued: parseQueue(method, sessionId, page)?.cards.length ?? null,
@@ -489,322 +461,4 @@ export async function agentProviderSession(
   const p = isObj(r) && isObj(r.providerSession) ? r.providerSession : undefined
   if (!p || typeof p.id !== 'string') return undefined
   return { key: String(p.key), id: p.id, ...(typeof p.cwd === 'string' ? { cwd: p.cwd } : {}) }
-}
-
-export type AgentStatusSink = {
-  onSnapshot(sessions: AgentSummary[]): void
-  onStatus(session: AgentSummary): void
-  onRemoved(sessionIds: string[]): void
-  onEnd(why: TerminalEnd): void
-}
-
-/** The end of a subscription (end, close, error, unknown frame) is reported only once. */
-function endOnce(method: string, onEnd: (why: TerminalEnd) => void) {
-  let ended = false
-  const end = (why: TerminalEnd) => {
-    if (ended) return
-    ended = true
-    onEnd(why)
-  }
-  const base: Omit<RemoteRuntimeTransportCallbacks, 'onResponse'> = {
-    onBinary: () => end({ error: `${method}: received a binary frame` }),
-    onError: (e) => end({ error: `${method}: ${e.code}: ${e.message}` }),
-    onClose: (code, reason) => end({ ...(code !== undefined ? { code } : {}), reason: reason ?? '' }),
-  }
-  return { end, isEnded: () => ended, base }
-}
-
-export function createAgentStatusCallbacks(hostId: string, sink: AgentStatusSink): RemoteRuntimeTransportCallbacks {
-  const method = 'agentSession.subscribeStatus'
-  const e = endOnce(method, sink.onEnd)
-  return {
-    ...e.base,
-    onResponse: (response) => {
-      if (e.isEnded()) return
-      try {
-        const f = unwrap(method, response)
-        if (f.type === 'snapshot' && Array.isArray(f.sessions))
-          sink.onSnapshot(f.sessions.map((s) => mapAgentSummary(hostId, s)))
-        else if (f.type === 'status') sink.onStatus(mapAgentSummary(hostId, f.session))
-        else if (f.type === 'removed' && Array.isArray(f.sessionIds)) sink.onRemoved(f.sessionIds.map(String))
-        else if (f.type === 'end') e.end({ reason: 'end' })
-        else throw badShape(method, f, `Unknown frame: ${JSON.stringify(f).slice(0, 300)}`)
-      } catch (err) {
-        e.end({ error: err instanceof Error ? err.message : String(err) })
-      }
-    },
-  }
-}
-
-// Rows from before /clear are not shown again in older pages.
-function transcriptPage(p: Obj) {
-  const raw = Array.isArray(p.items) ? p.items : []
-  const clear = raw.findLastIndex(
-    (r: unknown) => isObj(r) && isObj(r.body) && r.body.kind === 'status' && !!r.body.contextClear,
-  )
-  const items = (clear < 0 ? raw : raw.slice(clear)).map(mapAgentItem)
-  const first = isObj(p.window) ? p.window.oldest : null
-  const older =
-    clear < 0 &&
-    p.hasOlder === true &&
-    isObj(first) &&
-    typeof first.epoch === 'string' &&
-    first.epoch === p.epoch &&
-    typeof first.sequence === 'number' &&
-    Number.isSafeInteger(first.sequence) &&
-    first.sequence > 0
-      ? { epoch: first.epoch, sequence: first.sequence }
-      : undefined
-  return { items, ...(older ? { older } : {}), ...(clear >= 0 ? { cleared: true as const } : {}) }
-}
-
-export async function readToolOutput(conn: OrcaConnection, sessionId: string, itemId: string, revision: number) {
-  const method = 'agentSession.item'
-  const { item } = await call(conn, method, { sessionId, itemId })
-  if (
-    !isObj(item) ||
-    item.itemId !== itemId ||
-    item.revision !== revision ||
-    !isObj(item.body) ||
-    item.body.kind !== 'tool-call'
-  )
-    throw badShape(method, item, 'The tool run record changed.')
-  const output = item.body.output
-  if (
-    !isObj(output) ||
-    typeof output.head !== 'string' ||
-    typeof output.truncated !== 'boolean' ||
-    typeof output.byteLength !== 'number'
-  )
-    throw badShape(method, item, 'There is no tool output.')
-  return { text: output.head, ...(output.truncated ? { totalBytes: output.byteLength } : {}) }
-}
-
-// Searching skills does not create a session. Uses only the list the host filtered per agent.
-export async function workspaceSkills(conn: OrcaConnection, worktreeId: string, agent: string): Promise<AgentCommands> {
-  const method = 'skills.discover'
-  const r = await call(conn, method, { worktreeId, agent, compact: true }, 10000)
-  if (r.compact !== true || !Array.isArray(r.skills))
-    throw badShape(method, {}, 'Cannot get the skill list for this agent.')
-  const commands: AgentCommands['commands'] = []
-  const seen = new Set<string>()
-  const safe = (value: unknown): value is string =>
-    typeof value === 'string' && value.length <= 200 && /^[\p{L}\p{N}_][\p{L}\p{N}\p{M}_.:-]*$/u.test(value)
-  for (const row of r.skills) {
-    if (!isObj(row)) continue
-    const folder =
-      typeof row.directoryPath === 'string' ? row.directoryPath.split(/[\\/]/).filter(Boolean).at(-1) : undefined
-    const name = row.pluginName
-      ? safe(row.pluginName) && safe(folder)
-        ? row.pluginName + ':' + folder
-        : undefined
-      : safe(row.name)
-        ? row.name
-        : folder
-    if (!safe(name) || seen.has(name)) continue
-    seen.add(name)
-    const description =
-      typeof row.description === 'string'
-        ? row.description
-            .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
-            .trim()
-            .slice(0, 240)
-        : ''
-    commands.push({ kind: 'skill', name, ...(description ? { description } : {}) })
-  }
-  return { commands, pending: false }
-}
-
-// Sends only the fields the menu uses to the web and keeps the host's skill paths back.
-export async function agentCommands(conn: OrcaConnection, sessionId: string): Promise<AgentCommands> {
-  const method = 'agentSession.commands'
-  const r = await call(conn, method, { sessionId }, 10_000)
-  if (r.commands !== undefined && !Array.isArray(r.commands))
-    throw badShape(method, r, 'The command list is not an array.')
-  const commands: AgentCommands['commands'] = []
-  for (const row of r.commands ?? []) {
-    if (
-      !isObj(row) ||
-      (row.kind !== 'command' && row.kind !== 'skill') ||
-      typeof row.name !== 'string' ||
-      !row.name ||
-      row.name.length > 256 ||
-      /[\s\p{Cc}]/u.test(row.name) ||
-      /^[/$]/.test(row.name)
-    )
-      continue
-    const item: AgentCommands['commands'][number] = { kind: row.kind, name: row.name }
-    for (const field of ['displayName', 'description', 'argumentHint', 'unavailableReason'] as const) {
-      const value = row[field]
-      if (typeof value === 'string' && value.trim()) item[field] = value.slice(0, 1024)
-    }
-    if (row.mcp === true) item.mcp = true
-    commands.push(item)
-  }
-  return { commands, pending: r.commandsPending === true }
-}
-
-export async function olderAgentPage(conn: OrcaConnection, sessionId: string, cursor: AgentHistoryCursor) {
-  const method = 'agentSession.history'
-  const r = await call(conn, method, { sessionId, direction: 'before', cursor, limit: 200 })
-  const p = r.page
-  if (
-    !isObj(p) ||
-    p.sessionId !== sessionId ||
-    p.epoch !== cursor.epoch ||
-    p.direction !== 'before' ||
-    !Array.isArray(p.items) ||
-    p.items.some(
-      (item: unknown) => !isObj(item) || typeof item.sequence !== 'number' || item.sequence >= cursor.sequence,
-    )
-  )
-    throw badShape(method, p, 'The history belongs to another conversation or is outside the requested range.')
-  const page = transcriptPage(p)
-  if (page.older && page.older.sequence >= cursor.sequence)
-    throw badShape(method, p, 'The start of the older history did not move.')
-  // Image paths are stored keyed by the object mapAgentItem created.
-  for (const item of page.items as AgentItem[]) item.historical = true
-  return page
-}
-
-export type AgentPage = {
-  startedAt?: number
-  older?: AgentHistoryCursor
-  items: AgentItem[]
-  fence: number
-  working: boolean
-  turnId?: string
-  queue?: QueueState
-}
-export type AgentBatch = {
-  promptSuggestion?: PromptSuggestion | null
-  startedAt?: number
-  cleared?: true
-  items: AgentItem[]
-  removed: string[]
-  fence?: number
-  working?: boolean
-  turnId?: string
-  contextPercent?: number
-  /** If absent, the queue is unchanged. */
-  queue?: QueueState
-}
-export type AgentStreamSink = {
-  onPage(p: AgentPage): void
-  onBatch(b: AgentBatch): void
-  onEnd(why: TerminalEnd): void
-}
-
-const turnIdOf = (latest: unknown) =>
-  isObj(latest) && isObj(latest.turn) && typeof latest.turn.turnId === 'string' ? latest.turn.turnId : undefined
-
-function timing(latest: unknown) {
-  if (!isObj(latest) || !isObj(latest.turn) || latest.turn.completedAt !== undefined) return {}
-  const at = latest.turn.requestedAt ?? latest.turn.startedAt ?? latest.observedAt
-  return typeof at === 'number' && Number.isSafeInteger(at) && at > 0 ? { startedAt: at } : {}
-}
-
-function suggestion(raw: unknown) {
-  if (raw === undefined) return {}
-  if (
-    isObj(raw) &&
-    typeof raw.id === 'string' &&
-    raw.id &&
-    typeof raw.text === 'string' &&
-    raw.text.trim() &&
-    raw.text.length <= 16384
-  )
-    return { promptSuggestion: { id: raw.id, text: raw.text } }
-  return { promptSuggestion: null }
-}
-
-function contextPercent(usage: unknown): number | undefined {
-  if (!isObj(usage) || !isObj(usage.used)) return undefined
-  const p = usage.used.percentage
-  return typeof p === 'number' ? Math.max(0, Math.round(p)) : undefined
-}
-
-export function createAgentStreamCallbacks(sessionId: string, sink: AgentStreamSink): RemoteRuntimeTransportCallbacks {
-  const method = 'agentSession.subscribe'
-  const e = endOnce(method, sink.onEnd)
-  const page = (f: Obj): AgentPage => {
-    const p = isObj(f.page) ? f.page : {}
-    const turnId = turnIdOf(p.latestTurn)
-    const queue = parseQueue(method, sessionId, f) ?? parseQueue(method, sessionId, p)
-    return {
-      ...transcriptPage(p),
-      ...timing(p.latestTurn),
-      fence: fenceOf(f, fenceOf(p, 0)),
-      working: p.working === true,
-      ...(turnId ? { turnId } : {}),
-      ...(queue ? { queue } : {}),
-    }
-  }
-  return {
-    ...e.base,
-    onResponse: (response) => {
-      if (e.isEnded()) return
-      try {
-        const f = unwrap(method, response)
-        if (f.type === 'snapshot' || f.type === 'reset') sink.onPage(page(f))
-        else if (f.type === 'batch' && isObj(f.batch)) {
-          const b = f.batch
-          const turnId = turnIdOf(f.latestTurn)
-          const pct = contextPercent(f.contextUsage)
-          const queue = parseQueue(method, sessionId, f)
-          sink.onBatch({
-            ...transcriptPage(b),
-            ...timing(f.latestTurn),
-            ...suggestion(f.promptSuggestion),
-            removed: Array.isArray(b.removedItemIds) ? b.removedItemIds.map(String) : [],
-            ...(typeof f.fence === 'number' ? { fence: f.fence } : {}),
-            ...(typeof f.working === 'boolean' ? { working: f.working } : {}),
-            ...(turnId ? { turnId } : {}),
-            ...(pct !== undefined ? { contextPercent: pct } : {}),
-            ...(queue ? { queue } : {}),
-          })
-        } else if (f.type === 'end') e.end({ reason: 'end' })
-        else throw badShape(method, f, `Unknown frame: ${JSON.stringify(f).slice(0, 300)}`)
-      } catch (err) {
-        e.end({ error: err instanceof Error ? err.message : String(err) })
-      }
-    },
-  }
-}
-
-/** Subscribes to the device's session status list. */
-export async function subscribeAgentStatus(
-  conn: OrcaConnection,
-  hostId: string,
-  sink: AgentStatusSink,
-): Promise<{ close(): void }> {
-  ensureClientHome()
-  const sub = await orca.subscribeRemoteRuntimeTransport(
-    conn,
-    'agentSession.subscribeStatus',
-    {},
-    15_000,
-    createAgentStatusCallbacks(hostId, sink),
-    { clientCapabilities: AGENT_CLIENT_CAPABILITIES },
-  )
-  return { close: () => sub.close() }
-}
-
-/** Subscribes to the conversation items of one session. */
-export async function openAgentStream(
-  conn: OrcaConnection,
-  sessionId: string,
-  sink: AgentStreamSink,
-  promptSuggestions = false,
-): Promise<{ close(): void }> {
-  ensureClientHome()
-  const sub = await orca.subscribeRemoteRuntimeTransport(
-    conn,
-    'agentSession.subscribe',
-    { sessionId, ...(promptSuggestions ? { capabilities: { promptSuggestions: 1 } } : {}) },
-    15_000,
-    createAgentStreamCallbacks(sessionId, sink),
-    { clientCapabilities: AGENT_CLIENT_CAPABILITIES },
-  )
-  return { close: () => sub.close() }
 }

@@ -4,7 +4,7 @@ import * as z from 'zod'
 import { VisibilityEdit, VisibilityFields, type VisibilityState } from '@pitter/protocol'
 import { orca } from './orca-runtime.js'
 import { callOrca, type OrcaConnection } from './rpc.js'
-import { visibilityOptions } from './visibility-options.js'
+import { visibilityOptions } from '@pitter/core-runtime/visibility-options'
 const prefs = VisibilityFields.omit({ sources: true }).partial()
 const globalSchema = z.object({
   settings: z.object({

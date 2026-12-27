@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { OrcaRpcError, type OrcaConnection } from '@pitter/orca-client'
+import { OrcaRpcError, type OrcaConnection } from '../orca/client.js'
 import type { ApiErrorCode, HostComputer, HostComputerOff } from '@pitter/protocol'
 import * as z from 'zod'
 import { LookupError } from '../shared/errors.js'
@@ -38,7 +38,10 @@ export class ComputerLinks extends EventEmitter {
   constructor(
     private readonly store: Store,
     private readonly hosts: HostsService,
-    private readonly deps: Pick<OrcaDeps, 'pairFromCode' | 'localControlPairing' | 'revokeLocalPairing' | 'computer'>,
+    private readonly deps: Pick<
+      OrcaDeps,
+      'pairFromCode' | 'localControlPairing' | 'revokeLocalPairing' | 'computer' | 'disabled'
+    >,
     private readonly log: (line: string) => void,
   ) {
     super()
@@ -193,6 +196,7 @@ export class ComputerLinks extends EventEmitter {
   }
 
   private saved(): Saved[] {
+    if (this.deps.disabled) return []
     return this.store.computerLinks.list().flatMap((d) => {
       const r = Saved.safeParse(d)
       return r.success ? [r.data] : []

@@ -4,13 +4,32 @@ import { DEFAULT_PREFERENCES, PreferenceFields } from './preferences.js'
 import { DEFAULT_SKIN, SKINS, storedSkin } from './skins.js'
 import * as z from 'zod'
 
+export const notificationLevels = ['minimal', 'summary', 'detail'] as const
+export type NotificationLevel = (typeof notificationLevels)[number]
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+export const defaultQuiet = { from: '23:00', until: '08:00', days: [0, 1, 2, 3, 4, 5, 6] }
 const Notify = z.object({
+  level: z.enum(notificationLevels),
+  failed: z.boolean(),
   needsYou: z.boolean(),
   workDone: z.boolean(),
   inbox: z.boolean(),
   pushPr: z.boolean(),
+  prChecks: z.boolean(),
+  prPassed: z.boolean(),
   bell: z.boolean(),
   dnd: z.boolean(),
+  urgent: z.boolean().optional(),
+  quiet: z
+    .strictObject({
+      from: clock,
+      until: clock,
+      days: z
+        .array(z.int().min(0).max(6))
+        .max(7)
+        .refine((days) => new Set(days).size === days.length),
+    })
+    .optional(),
 })
 export const usageEngines = ['claude', 'codex', 'antigravity', 'gemini'] as const
 const threshold = z.number().int().min(1).max(100)
@@ -35,6 +54,7 @@ const Routing = z.strictObject({
 export type UsageRouting = z.infer<typeof Routing>
 const Usage = z.object({
   routing: Routing.optional(),
+  autoResume: z.boolean().optional(),
   alert80: z.boolean(),
   handoff: z.boolean(),
   stopAt50: z.boolean(),
@@ -92,8 +112,10 @@ const Fields = {
   ),
   emulatorByHost: emulators,
   newTabMenuLayout: NewTabMenuLayout,
+  startAgentLayout: NewTabMenuLayout,
   appRailAutoHide: z.boolean(),
   skin: z.enum(SKINS),
+  fileIconTheme: z.enum(['material', 'mono']),
   cursorStyle: z.enum(['block', 'bar', 'underline']),
   cursorBlink: z.boolean(),
   scrollback: z.number().int().min(1000).max(50000),
@@ -107,7 +129,20 @@ const Fields = {
 }
 
 /** Pitter settings (saved on the server and shared by the local screen and the phone). The language is kept per device. */
-export const PitterSettings = z.object({ ...Fields, notify: Notify, usage: Usage })
+// Default new fields only on full snapshots. PATCH must preserve omitted preferences.
+const SnapshotNotify = Notify.extend({
+  level: Notify.shape.level.default('summary'),
+  failed: Notify.shape.failed.default(true),
+  prChecks: Notify.shape.prChecks.default(true),
+  prPassed: Notify.shape.prPassed.default(false),
+})
+export const PitterSettings = z.object({
+  ...Fields,
+  startAgentLayout: NewTabMenuLayout.default(() => ({ order: [], hidden: [] })),
+  fileIconTheme: Fields.fileIconTheme.default('material'),
+  notify: SnapshotNotify,
+  usage: Usage,
+})
 export type PitterSettings = z.infer<typeof PitterSettings>
 
 export const DEFAULT_SETTINGS: PitterSettings = {
@@ -128,15 +163,28 @@ export const DEFAULT_SETTINGS: PitterSettings = {
   nativeChatProviders: {},
   emulatorByHost: {},
   newTabMenuLayout: { order: [], hidden: [] },
+  startAgentLayout: { order: [], hidden: [] },
   appRailAutoHide: false,
   skin: DEFAULT_SKIN,
+  fileIconTheme: 'material',
   terminalFont: 'system',
   terminalSize: 14,
   cursorStyle: 'block',
   cursorBlink: true,
   terminalWordSeparator: defaultWordSeparator,
   scrollback: 5000,
-  notify: { needsYou: true, workDone: true, inbox: true, pushPr: false, bell: false, dnd: false },
+  notify: {
+    level: 'summary',
+    failed: true,
+    needsYou: true,
+    workDone: true,
+    inbox: true,
+    pushPr: false,
+    prChecks: true,
+    prPassed: false,
+    bell: false,
+    dnd: false,
+  },
   usage: { alert80: true, handoff: true, stopAt50: false },
 }
 
@@ -167,30 +215,21 @@ export function mergeSettings(base: PitterSettings, input: unknown): PitterSetti
     const result = schema.safeParse(src[key])
     if (result.success) Object.assign(next, { [key]: result.data })
   }
-  const group = <T extends Record<string, boolean>>(value: unknown, fallback: T): T => {
-    if (!value || typeof value !== 'object') return fallback
-    const out = { ...fallback }
-    for (const k of Object.keys(fallback) as (keyof T)[]) {
-      const v = (value as Record<string, unknown>)[k as string]
-      if (typeof v === 'boolean') out[k] = v as T[keyof T]
-    }
-    return out
-  }
   return {
     ...next,
-    notify: group(src.notify, base.notify),
-    usage: mergeUsage(base.usage, src.usage),
+    notify: mergeGroup(base.notify, src.notify, Notify.shape),
+    usage: mergeGroup(base.usage, src.usage, Usage.shape),
   }
 }
 
-function mergeUsage(base: PitterSettings['usage'], value: unknown) {
+function mergeGroup<T extends object>(base: T, value: unknown, shape: Record<string, z.ZodType>) {
   const next = { ...base }
   if (value && typeof value === 'object')
-    for (const [k, schema] of Object.entries(Usage.shape)) {
+    for (const [k, schema] of Object.entries(shape)) {
       const field = Object.getOwnPropertyDescriptor(value, k)
       if (!field) continue
       const parsed = schema.safeParse(field.value)
-      if (parsed.success) Object.assign(next, { [k]: parsed.data })
+      if (parsed.success && parsed.data !== undefined) Object.assign(next, { [k]: parsed.data })
     }
   return next
 }

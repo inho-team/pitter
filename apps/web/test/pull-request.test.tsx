@@ -275,3 +275,26 @@ test('old check failures are not actionable and an open handoff expires when che
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(fake.review.sent).toEqual([])
 })
+
+test('a background update offers a single fix for current failures without opening each check', async () => {
+  const { fake } = await open(withPr([check('waiting', null)]))
+  act(() =>
+    fake.emit({
+      v: 1,
+      type: 'reviews.changed',
+      reviews: [
+        {
+          ...REF,
+          target: 'target',
+          status: fake.pr.status,
+          checks: [check('build', 'failure'), check('test', 'timed_out'), check('old', 'failure', { stale: true })],
+        },
+      ],
+    }),
+  )
+  fireEvent.click(button('Fix'))
+  const body = field('Message').value
+  expect(body).toContain('build')
+  expect(body).toContain('test')
+  expect(body).not.toContain('old')
+})

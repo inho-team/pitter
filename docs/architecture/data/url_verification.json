@@ -1,0 +1,754 @@
+{
+ "checkedAt": "2026-12-27 11:51 KST",
+ "total": 187,
+ "results": {
+  "sqlite-wal": {
+   "st": "200",
+   "u": "https://sqlite.org/wal.html"
+  },
+  "sqlite-pragma": {
+   "st": "200",
+   "u": "https://sqlite.org/pragma.html"
+  },
+  "sqlite-txn": {
+   "st": "200",
+   "u": "https://sqlite.org/lang_transaction.html"
+  },
+  "sqlite-whentouse": {
+   "st": "200",
+   "u": "https://sqlite.org/whentouse.html"
+  },
+  "sqlite-howtocorrupt": {
+   "st": "200",
+   "u": "https://sqlite.org/howtocorrupt.html"
+  },
+  "sqlite-backup": {
+   "st": "200",
+   "u": "https://sqlite.org/backup.html"
+  },
+  "sqlite-vacuum": {
+   "st": "200",
+   "u": "https://sqlite.org/lang_vacuum.html"
+  },
+  "sqlite-atomic": {
+   "st": "200",
+   "u": "https://sqlite.org/atomiccommit.html"
+  },
+  "sqlite-rescode": {
+   "st": "200",
+   "u": "https://sqlite.org/rescode.html"
+  },
+  "sqlite-locking": {
+   "st": "200",
+   "u": "https://sqlite.org/lockingv3.html"
+  },
+  "sqlite-isolation": {
+   "st": "200",
+   "u": "https://sqlite.org/isolation.html"
+  },
+  "sqlite-altertable": {
+   "st": "200",
+   "u": "https://sqlite.org/lang_altertable.html"
+  },
+  "sqlite-foreignkeys": {
+   "st": "200",
+   "u": "https://sqlite.org/foreignkeys.html"
+  },
+  "sqlite-quickstart": {
+   "st": "200",
+   "u": "https://sqlite.org/quickstart.html"
+  },
+  "pg-mvcc": {
+   "st": "200",
+   "u": "https://www.postgresql.org/docs/current/mvcc.html"
+  },
+  "pg-iso": {
+   "st": "200",
+   "u": "https://www.postgresql.org/docs/current/transaction-iso.html"
+  },
+  "pg-explicit-locking": {
+   "st": "200",
+   "u": "https://www.postgresql.org/docs/current/explicit-locking.html"
+  },
+  "pg-wal": {
+   "st": "200",
+   "u": "https://www.postgresql.org/docs/current/wal.html"
+  },
+  "pg-perf-tips": {
+   "st": "200",
+   "u": "https://www.postgresql.org/docs/current/performance-tips.html"
+  },
+  "node-sqlite": {
+   "st": "200",
+   "u": "https://nodejs.org/api/sqlite.html"
+  },
+  "node-fs": {
+   "st": "200",
+   "u": "https://nodejs.org/api/fs.html"
+  },
+  "node-child-process": {
+   "st": "200",
+   "u": "https://nodejs.org/api/child_process.html"
+  },
+  "node-async-hooks": {
+   "st": "200",
+   "u": "https://nodejs.org/api/async_context.html"
+  },
+  "node-cluster": {
+   "st": "200",
+   "u": "https://nodejs.org/api/cluster.html"
+  },
+  "rfc6455": {
+   "st": "200",
+   "u": "https://www.rfc-editor.org/rfc/rfc6455.html"
+  },
+  "rfc9110": {
+   "st": "200",
+   "u": "https://www.rfc-editor.org/rfc/rfc9110.html"
+  },
+  "mdn-ws": {
+   "st": "200",
+   "u": "https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API"
+  },
+  "mdn-sse": {
+   "st": "200",
+   "u": "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events"
+  },
+  "mdn-abort": {
+   "st": "200",
+   "u": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController"
+  },
+  "mdn-visibility": {
+   "st": "200",
+   "u": "https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API"
+  },
+  "rfc8446": {
+   "st": "200",
+   "u": "https://www.rfc-editor.org/rfc/rfc8446.html"
+  },
+  "aws-backoff": {
+   "st": "200",
+   "u": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/"
+  },
+  "aws-timeouts": {
+   "st": "200",
+   "u": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+  },
+  "aws-cascading": {
+   "st": "200",
+   "u": "https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/"
+  },
+  "sre-overload": {
+   "st": "200",
+   "u": "https://sre.google/sre-book/handling-overload/"
+  },
+  "sre-cascading": {
+   "st": "200",
+   "u": "https://sre.google/sre-book/addressing-cascading-failures/"
+  },
+  "grpc-core": {
+   "st": "200",
+   "u": "https://grpc.io/docs/what-is-grpc/core-concepts/"
+  },
+  "hono-docs": {
+   "st": "200",
+   "u": "https://hono.dev/docs/"
+  },
+  "ws-readme": {
+   "st": "200",
+   "u": "https://github.com/websockets/ws/blob/master/doc/ws.md"
+  },
+  "stripe-idempotency": {
+   "st": "200",
+   "u": "https://docs.stripe.com/api/idempotent_requests"
+  },
+  "graphql": {
+   "st": "200",
+   "u": "https://graphql.org/learn/thinking-in-graphs/"
+  },
+  "jsonrpc": {
+   "st": "200",
+   "u": "https://www.jsonrpc.org/specification"
+  },
+  "react-effects": {
+   "st": "200",
+   "u": "https://react.dev/learn/you-might-not-need-an-effect"
+  },
+  "react-sync-effects": {
+   "st": "200",
+   "u": "https://react.dev/learn/synchronizing-with-effects"
+  },
+  "react-usememo": {
+   "st": "200",
+   "u": "https://react.dev/reference/react/useMemo"
+  },
+  "react-lazy": {
+   "st": "200",
+   "u": "https://react.dev/reference/react/lazy"
+  },
+  "react-suspense": {
+   "st": "200",
+   "u": "https://react.dev/reference/react/Suspense"
+  },
+  "react-error-boundary": {
+   "st": "200",
+   "u": "https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary"
+  },
+  "react-sync-store": {
+   "st": "200",
+   "u": "https://react.dev/reference/react/useSyncExternalStore"
+  },
+  "react-usetransition": {
+   "st": "200",
+   "u": "https://react.dev/reference/react/useTransition"
+  },
+  "react-useref": {
+   "st": "200",
+   "u": "https://react.dev/learn/referencing-values-with-refs"
+  },
+  "react-state-reset": {
+   "st": "200",
+   "u": "https://react.dev/learn/preserving-and-resetting-state"
+  },
+  "react-render": {
+   "st": "200",
+   "u": "https://react.dev/learn/render-and-commit"
+  },
+  "react-strict-mode": {
+   "st": "200",
+   "u": "https://react.dev/reference/react/StrictMode"
+  },
+  "react-context": {
+   "st": "200",
+   "u": "https://react.dev/learn/passing-data-deeply-with-context"
+  },
+  "react-hooks-lint": {
+   "st": "200",
+   "u": "https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps"
+  },
+  "overreacted-useeffect": {
+   "st": "200",
+   "u": "https://overreacted.io/a-complete-guide-to-useeffect/"
+  },
+  "kent-state": {
+   "st": "200",
+   "u": "https://kentcdodds.com/blog/application-state-management-with-react"
+  },
+  "tanstack-query": {
+   "st": "200",
+   "u": "https://tanstack.com/query/latest/docs/framework/react/overview"
+  },
+  "tanstack-virtual": {
+   "st": "200",
+   "u": "https://tanstack.com/virtual/latest"
+  },
+  "webdev-code-splitting": {
+   "st": "200",
+   "u": "https://web.dev/articles/reduce-javascript-payloads-with-code-splitting"
+  },
+  "vite-features": {
+   "st": "200",
+   "u": "https://vite.dev/guide/features"
+  },
+  "rn-performance": {
+   "st": "200",
+   "u": "https://reactnative.dev/docs/performance"
+  },
+  "rn-flatlist": {
+   "st": "200",
+   "u": "https://reactnative.dev/docs/optimizing-flatlist-configuration"
+  },
+  "rn-images": {
+   "st": "200",
+   "u": "https://reactnative.dev/docs/images"
+  },
+  "rn-new-arch": {
+   "st": "200",
+   "u": "https://reactnative.dev/architecture/landing-page"
+  },
+  "rn-turbo-modules": {
+   "st": "200",
+   "u": "https://reactnative.dev/docs/turbo-native-modules-introduction"
+  },
+  "rn-security": {
+   "st": "200",
+   "u": "https://reactnative.dev/docs/security"
+  },
+  "expo-eas-update": {
+   "st": "200",
+   "u": "https://docs.expo.dev/eas-update/how-it-works/"
+  },
+  "expo-updates": {
+   "st": "200",
+   "u": "https://docs.expo.dev/versions/latest/sdk/updates/"
+  },
+  "expo-eas-update-faq": {
+   "st": "200",
+   "u": "https://docs.expo.dev/eas-update/faq/"
+  },
+  "expo-router": {
+   "st": "200",
+   "u": "https://docs.expo.dev/router/introduction/"
+  },
+  "expo-filesystem": {
+   "st": "200",
+   "u": "https://docs.expo.dev/versions/latest/sdk/filesystem/"
+  },
+  "expo-secure-store": {
+   "st": "200",
+   "u": "https://docs.expo.dev/versions/latest/sdk/securestore/"
+  },
+  "expo-notifications": {
+   "st": "200",
+   "u": "https://docs.expo.dev/versions/latest/sdk/notifications/"
+  },
+  "expo-new-arch": {
+   "st": "200",
+   "u": "https://docs.expo.dev/guides/new-architecture/"
+  },
+  "expo-hermes": {
+   "st": "200",
+   "u": "https://docs.expo.dev/guides/using-hermes/"
+  },
+  "expo-image": {
+   "st": "200",
+   "u": "https://docs.expo.dev/versions/latest/sdk/image/"
+  },
+  "electron-perf": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/tutorial/performance"
+  },
+  "electron-security": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/tutorial/security"
+  },
+  "electron-ipc": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/tutorial/ipc"
+  },
+  "electron-context-bridge": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/api/context-bridge"
+  },
+  "electron-process-model": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/tutorial/process-model"
+  },
+  "electron-browser-window": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/api/browser-window"
+  },
+  "electron-message-ports": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/tutorial/message-ports"
+  },
+  "electron-utility-process": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/api/utility-process"
+  },
+  "electron-fuses": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/tutorial/fuses"
+  },
+  "electron-updates": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/tutorial/updates"
+  },
+  "electron-asar": {
+   "st": "200",
+   "u": "https://www.electronjs.org/docs/latest/tutorial/asar-archives"
+  },
+  "rust-errors": {
+   "st": "200",
+   "u": "https://doc.rust-lang.org/book/ch09-00-error-handling.html"
+  },
+  "rust-concurrency": {
+   "st": "200",
+   "u": "https://doc.rust-lang.org/book/ch16-00-concurrency.html"
+  },
+  "rust-clippy": {
+   "st": "200",
+   "u": "https://rust-lang.github.io/rust-clippy/master/index.html"
+  },
+  "rust-clippy-unwrap": {
+   "st": "200",
+   "u": "https://rust-lang.github.io/rust-clippy/master/index.html#unwrap_used"
+  },
+  "tokio-spawn-blocking": {
+   "st": "200",
+   "u": "https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html"
+  },
+  "tokio-shared-state": {
+   "st": "200",
+   "u": "https://tokio.rs/tokio/tutorial/shared-state"
+  },
+  "tokio-channels": {
+   "st": "200",
+   "u": "https://tokio.rs/tokio/tutorial/channels"
+  },
+  "tokio-select": {
+   "st": "200",
+   "u": "https://tokio.rs/tokio/tutorial/select"
+  },
+  "thiserror": {
+   "st": "200",
+   "u": "https://docs.rs/thiserror/latest/thiserror/"
+  },
+  "anyhow": {
+   "st": "200",
+   "u": "https://docs.rs/anyhow/latest/anyhow/"
+  },
+  "rayon": {
+   "st": "200",
+   "u": "https://docs.rs/rayon/latest/rayon/"
+  },
+  "rust-perf-book": {
+   "st": "200",
+   "u": "https://nnethercote.github.io/perf-book/introduction.html"
+  },
+  "rust-unsafe-guidelines": {
+   "st": "200",
+   "u": "https://rust-lang.github.io/unsafe-code-guidelines/"
+  },
+  "ts-strict": {
+   "st": "200",
+   "u": "https://www.typescriptlang.org/tsconfig/#strict"
+  },
+  "ts-narrowing": {
+   "st": "200",
+   "u": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html"
+  },
+  "ts-no-unchecked": {
+   "st": "200",
+   "u": "https://www.typescriptlang.org/tsconfig/#noUncheckedIndexedAccess"
+  },
+  "ts-modules": {
+   "st": "200",
+   "u": "https://www.typescriptlang.org/docs/handbook/modules/introduction.html"
+  },
+  "ts-enums": {
+   "st": "200",
+   "u": "https://www.typescriptlang.org/docs/handbook/enums.html"
+  },
+  "zod": {
+   "st": "200",
+   "u": "https://zod.dev/"
+  },
+  "tseslint-floating": {
+   "st": "200",
+   "u": "https://typescript-eslint.io/rules/no-floating-promises/"
+  },
+  "tseslint-misused": {
+   "st": "200",
+   "u": "https://typescript-eslint.io/rules/no-misused-promises/"
+  },
+  "oxc-linter": {
+   "st": "200",
+   "u": "https://oxc.rs/docs/guide/usage/linter.html"
+  },
+  "semver": {
+   "st": "200",
+   "u": "https://semver.org/"
+  },
+  "conventional-commits": {
+   "st": "200",
+   "u": "https://www.conventionalcommits.org/en/v1.0.0/"
+  },
+  "mf-adr": {
+   "st": "200",
+   "u": "https://martinfowler.com/bliki/ArchitectureDecisionRecord.html"
+  },
+  "nygard-adr": {
+   "st": "200",
+   "u": "https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions"
+  },
+  "adr-github": {
+   "st": "200",
+   "u": "https://adr.github.io/"
+  },
+  "mf-feature-toggles": {
+   "st": "200",
+   "u": "https://martinfowler.com/articles/feature-toggles.html"
+  },
+  "mf-circuitbreaker": {
+   "st": "200",
+   "u": "https://martinfowler.com/bliki/CircuitBreaker.html"
+  },
+  "mf-monolithfirst": {
+   "st": "200",
+   "u": "https://martinfowler.com/bliki/MonolithFirst.html"
+  },
+  "mf-strangler": {
+   "st": "200",
+   "u": "https://martinfowler.com/bliki/StranglerFigApplication.html"
+  },
+  "mf-cqrs": {
+   "st": "200",
+   "u": "https://martinfowler.com/bliki/CQRS.html"
+  },
+  "mf-event-sourcing": {
+   "st": "200",
+   "u": "https://martinfowler.com/eaaDev/EventSourcing.html"
+  },
+  "mf-optimistic-lock": {
+   "st": "200",
+   "u": "https://martinfowler.com/eaaCatalog/optimisticOfflineLock.html"
+  },
+  "mf-pessimistic-lock": {
+   "st": "200",
+   "u": "https://martinfowler.com/eaaCatalog/pessimisticOfflineLock.html"
+  },
+  "mf-microservice-premium": {
+   "st": "200",
+   "u": "https://martinfowler.com/bliki/MicroservicePremium.html"
+  },
+  "mf-test-pyramid": {
+   "st": "200",
+   "u": "https://martinfowler.com/articles/practical-test-pyramid.html"
+  },
+  "mf-tech-debt": {
+   "st": "200",
+   "u": "https://martinfowler.com/bliki/TechnicalDebt.html"
+  },
+  "google-testing-e2e": {
+   "st": "200",
+   "u": "https://testing.googleblog.com/2015/04/just-say-no-to-more-end-to-end-tests.html"
+  },
+  "azure-cqrs": {
+   "st": "200",
+   "u": "https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs"
+  },
+  "azure-retry": {
+   "st": "200",
+   "u": "https://learn.microsoft.com/en-us/azure/architecture/patterns/retry"
+  },
+  "azure-circuit": {
+   "st": "200",
+   "u": "https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker"
+  },
+  "azure-cache-aside": {
+   "st": "200",
+   "u": "https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside"
+  },
+  "12factor-config": {
+   "st": "200",
+   "u": "https://12factor.net/config"
+  },
+  "12factor-logs": {
+   "st": "200",
+   "u": "https://12factor.net/logs"
+  },
+  "c4model": {
+   "st": "200",
+   "u": "https://c4model.com/"
+  },
+  "pitter-repo": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter"
+  },
+  "pitter-storage-readme": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/packages/server/src/storage/README.md"
+  },
+  "pitter-storage-store": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/packages/server/src/storage/store.ts"
+  },
+  "pitter-storage-recovery": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/packages/server/src/storage/recovery.ts"
+  },
+  "pitter-storage-tx": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/packages/server/src/storage/transactions.ts"
+  },
+  "pitter-storage-migrations": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/packages/server/src/storage/migrations.ts"
+  },
+  "pitter-ws": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/packages/server/src/app/ws.ts"
+  },
+  "pitter-daemon-connection": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/packages/server/src/hosts/daemon-connection.ts"
+  },
+  "pitter-transport": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/apps/web/src/api/client/transport.ts"
+  },
+  "pitter-request-timeout": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/apps/web/src/api/request-timeout.ts"
+  },
+  "pitter-atomic-json": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/apps/desktop/src/atomic-json.ts"
+  },
+  "pitter-window-state": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/apps/desktop/src/window-state.ts"
+  },
+  "pitter-web-store": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/apps/web/src/api/store/index.ts"
+  },
+  "pitter-device-outbox": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/apps/mobile/src/state/device-outbox.ts"
+  },
+  "pitter-video-cargo": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/packages/video-engine/Cargo.toml"
+  },
+  "pitter-protocol": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/tree/main/packages/protocol/src"
+  },
+  "pitter-web-pkg": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/apps/web/package.json"
+  },
+  "pitter-mobile-pkg": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/apps/mobile/package.json"
+  },
+  "pitter-desktop-pkg": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/apps/desktop/package.json"
+  },
+  "pitter-http-timeouts": {
+   "st": "200",
+   "u": "https://github.com/inho-team/pitter/blob/main/packages/server/src/shared/http-timeouts.ts"
+  },
+  "wiki-acid": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/ACID"
+  },
+  "wiki-wal": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Write-ahead_logging"
+  },
+  "wiki-oCC": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Optimistic_concurrency_control"
+  },
+  "wiki-mvcc": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Multiversion_concurrency_control"
+  },
+  "wiki-2pl": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Two-phase_locking"
+  },
+  "wiki-idempotence": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Idempotence"
+  },
+  "wiki-backoff": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Exponential_backoff"
+  },
+  "wiki-thundering-herd": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Thundering_herd_problem"
+  },
+  "wiki-circuit-breaker": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Circuit_breaker_design_pattern"
+  },
+  "wiki-race": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Race_condition"
+  },
+  "wiki-deadlock": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Deadlock"
+  },
+  "wiki-eventual": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Eventual_consistency"
+  },
+  "wiki-cap": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/CAP_theorem"
+  },
+  "wiki-monorepo": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Monorepo"
+  },
+  "wiki-lazy-loading": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Lazy_loading"
+  },
+  "wiki-memory-leak": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Memory_leak"
+  },
+  "wiki-websocket": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/WebSocket"
+  },
+  "wiki-sse": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Server-sent_events"
+  },
+  "wiki-polling": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Push_technology"
+  },
+  "wiki-technical-debt": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Technical_debt"
+  },
+  "wiki-dep-hell": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Dependency_hell"
+  },
+  "wiki-semver": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Software_versioning"
+  },
+  "wiki-feature-toggle": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Feature_toggle"
+  },
+  "wiki-strangler": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Strangler_fig_pattern"
+  },
+  "wiki-cache": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Cache_(computing)"
+  },
+  "wiki-denormalization": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Denormalization"
+  },
+  "wiki-single-source": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Single_source_of_truth"
+  },
+  "wiki-virtual-dom": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Virtual_DOM"
+  },
+  "wiki-event-loop": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Event_loop"
+  },
+  "wiki-ipc": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Inter-process_communication"
+  },
+  "wiki-sandbox": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/Sandbox_(computer_security)"
+  },
+  "wiki-sqlite": {
+   "st": "200",
+   "u": "https://en.wikipedia.org/wiki/SQLite"
+  }
+ }
+}

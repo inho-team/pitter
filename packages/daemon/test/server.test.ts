@@ -54,6 +54,7 @@ async function client(port: number, token: string, onFinished: OnFinished) {
   onFinished(() => ws.terminate())
   const got: FromDaemon[] = []
   const screens = new Map<string, Screen>()
+  const tails = new Map<string, string>()
   let closed: number | undefined
   let reqId = 0
   ws.on('close', (code) => (closed = code))
@@ -61,7 +62,11 @@ async function client(port: number, token: string, onFinished: OnFinished) {
     const m = JSON.parse(String(raw)) as FromDaemon
     if (m.type !== 'data') got.push(m)
     if (m.type === 'snapshot') screens.set(m.id, Screen.from({ checkpoint: m, records: [] }, m))
-    if (m.type === 'data') screens.get(m.id)!.write(Buffer.from(m.data))
+    if (m.type === 'snapshot') tails.set(m.id, m.serialized.slice(-512))
+    if (m.type === 'data') {
+      screens.get(m.id)!.write(Buffer.from(m.data))
+      tails.set(m.id, ((tails.get(m.id) ?? '') + m.data.slice(-512)).slice(-512))
+    }
     if (m.type === 'resized') screens.get(m.id)!.resize(m.cols, m.rows)
   })
   await new Promise((ok, fail) => ws.once('open', ok).once('error', fail))
@@ -88,6 +93,7 @@ async function client(port: number, token: string, onFinished: OnFinished) {
       if (!r.ok || !r.session) throw new Error(`Could not create: ${r.ok ? '' : r.message}`)
       return r.session
     },
+    tail: (id: string) => tails.get(id) ?? '',
     text: async (id: string) => plainText(await screens.get(id)!.snapshot()),
   }
 }
@@ -153,23 +159,32 @@ test('two connections share one terminal, and it continues when one of them drop
   await waitFor(async () => expect(await b.text(s.id)).toContain('still-2'))
 })
 
-test('even with a connection that is not reading, the others receive everything, and it catches up once it reads again', async ({
-  onTestFinished,
-}) => {
-  const { dir, connect } = await start(onTestFinished)
-  const [slow, fast] = [await connect(), await connect()]
-  const s = await fast.create(dir)
-  for (const c of [slow, fast]) c.send({ type: 'attach', id: s.id })
-  for (const c of [slow, fast]) await waitFor(() => expect(c.ofType('snapshot')).toHaveLength(1))
-  slow.ws.pause()
-  const lines = 1_000_000
-  fast.send({ type: 'input', id: s.id, data: `${flood(lines)}${ENTER}${printLine('flood', '-end')}` })
-  await waitFor(async () => expect(await fast.text(s.id)).toContain('flood-end'), 50_000)
-  slow.ws.resume()
-  await waitFor(() => expect(slow.ofType('snapshot').length).toBeGreaterThan(1), 30_000)
-  await waitFor(async () => expect(await slow.text(s.id)).toBe(await fast.text(s.id)), 30_000)
-  expect(slow.closed()).toBeUndefined()
-})
+test(
+  'even with a connection that is not reading, the others receive everything, and it catches up once it reads again',
+  async ({ onTestFinished }) => {
+    // A paused socket cannot answer pings. Keep the heartbeat outside this replay.
+    // The silent-client test below exercises heartbeat eviction separately.
+    const { dir, connect } = await start(onTestFinished, { pingMs: 200_000 })
+    const [slow, fast] = [await connect(), await connect()]
+    const s = await fast.create(dir)
+    for (const c of [slow, fast]) c.send({ type: 'attach', id: s.id })
+    for (const c of [slow, fast]) await waitFor(() => expect(c.ofType('snapshot')).toHaveLength(1))
+    slow.ws.pause()
+    const lines = 1_000_000
+    fast.send({ type: 'input', id: s.id, data: `${flood(lines)}${ENTER}${printLine('flood', '-end')}` })
+    // V8 instrumentation slows the million-line replay. Keep the same load and assertions.
+    const replayTimeout = process.env.PITTER_COVERAGE === '1' ? 120_000 : 50_000
+    // Re-serializing and replaying 5,000 lines every 30 ms competes with the daemon.
+    // Wait for the marker on the wire, then verify the actual rendered screen.
+    await waitFor(() => expect(fast.tail(s.id)).toContain('flood-end'), replayTimeout)
+    expect(await fast.text(s.id)).toContain('flood-end')
+    slow.ws.resume()
+    await waitFor(() => expect(slow.ofType('snapshot').length).toBeGreaterThan(1), 30_000)
+    await waitFor(async () => expect(await slow.text(s.id)).toBe(await fast.text(s.id)), 30_000)
+    expect(slow.closed()).toBeUndefined()
+  },
+  process.env.PITTER_COVERAGE === '1' ? 190_000 : undefined,
+)
 
 test('an ended terminal gives its last screen and the exit, and a missing terminal is reported as gone', async ({
   onTestFinished,
@@ -254,20 +269,23 @@ async function mute(port: number, token: string, onFinished: OnFinished) {
   return { ws, state }
 }
 
-test('keeps a connection whose ping reply is late because of backed-up output, and drops one that does not reply', async ({
-  onTestFinished,
-}) => {
-  const pingMs = 1000
-  const { daemon, token } = await start(onTestFinished, { pingMs })
-  const late = await mute(daemon.port, token, onTestFinished)
-  const dead = await mute(daemon.port, token, onTestFinished)
-  // Answers every other time. The reply always goes out after the next ping.
-  let pings = 0
-  late.ws.on('ping', () => ++pings % 2 === 0 && late.ws.pong())
-  await waitFor(() => expect(dead.state.closed).toBe(true))
-  await new Promise((r) => setTimeout(r, pingMs * 4))
-  expect(late.state.closed).toBe(false)
-})
+// A million-line replay in the same event loop can starve both endpoints.
+test(
+  'keeps a connection whose ping reply is late because of backed-up output, and drops one that does not reply',
+  { concurrent: false },
+  async ({ onTestFinished }) => {
+    const pingMs = 1000
+    const { daemon, token } = await start(onTestFinished, { pingMs })
+    const late = await mute(daemon.port, token, onTestFinished)
+    // Answers every other time. The reply always goes out after the next ping.
+    let pings = 0
+    late.ws.on('ping', () => ++pings % 2 === 0 && late.ws.pong())
+    const dead = await mute(daemon.port, token, onTestFinished)
+    await waitFor(() => expect(dead.state.closed).toBe(true))
+    await waitFor(() => expect(pings).toBeGreaterThanOrEqual(6))
+    expect(late.state.closed).toBe(false)
+  },
+)
 
 test('if the registration list cannot be read, refuses only that connection and the daemon keeps running', async ({
   onTestFinished,

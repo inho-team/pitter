@@ -39,7 +39,7 @@ async function start(dir: string, imap: Awaited<ReturnType<typeof startFakeImap>
     if (!res.ok) throw Error(path + ' ' + res.status + ' ' + (await res.text()))
     return res.json()
   }
-  return { fake, server, local, dir, url: server.url + '/?token=' + TOKEN + '&lang=en' }
+  return { fake, server, local, dir, url: server.url + '/?lang=en' }
 }
 type App = Awaited<ReturnType<typeof start>>
 export const test = base.extend<{ app: App }>({
@@ -60,6 +60,15 @@ export const test = base.extend<{ app: App }>({
       const app = await start(dir, imap)
       try {
         await app.local('hosts/local', { name: 'Mac' })
+        await _page.context().addInitScript(
+          ({ base, token }) => {
+            if (location.origin === base)
+              Object.defineProperty(window, 'pitter', {
+                value: { sessionToken: token, platform: 'darwin', appVersion: 'test' },
+              })
+          },
+          { base: app.server.url, token: TOKEN },
+        )
         await runTest(app)
       } finally {
         await app.server.close()
@@ -72,7 +81,9 @@ export const test = base.extend<{ app: App }>({
 })
 
 export async function openChat(page: Page, app: App) {
+  await page.addInitScript(() => localStorage.setItem('pitter.advancedMode', 'true'))
   await page.goto(app.url)
+  await page.getByRole('button', { name: 'Shared worktrees', expanded: false }).click()
   await page.locator('[data-kind="worktree"]').first().click()
   await page.locator('[data-new-tab]').click()
   await page.getByRole('menuitem', { name: /Claude Code/ }).click()

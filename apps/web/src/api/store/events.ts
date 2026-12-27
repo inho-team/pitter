@@ -1,3 +1,4 @@
+import { uiText } from '../../i18n/server-text.js'
 import { trackPromptIdle } from '../prompt-cache.js'
 import { paneKey } from '../../terminal/pane-layout.js'
 import { type ApiError, BROWSER_PREFS, type ServerMessage } from '@pitter/protocol'
@@ -8,27 +9,16 @@ import type { StoreContext } from './context.js'
 
 export function connectEvents(ctx: StoreContext) {
   reconnect(ctx)
-  function browser(m: Extract<ServerMessage, { type: 'browser.changed' }>) {
-    // 없으면 쓸 수 있다는 뜻이므로 앞의 값을 잇지 않는다.
-    if (window.pitter?.browser)
-      ctx.set({
-        browserLogin: m.login,
-        browserDownloads: m.downloads ?? [],
-        browserSearch: m.search ?? 'google',
-        browserPrefs: m.prefs ?? BROWSER_PREFS,
-        browserProfiles: m.profiles ?? [],
-      })
-    // 내 탭은 페이지를 보여 줄 수 있는 데스크톱 앱에서만 만든다. 공간은 어디서나 본다.
-    ctx.syncBrowser(window.pitter?.browser ? m.pages : [], m.spaces)
-  }
   function updates(m: ServerMessage) {
     switch (m.type) {
       case 'approvals.changed':
-        ctx.set({ approvals: m.requests })
-        break
+        return ctx.set({ approvals: m.requests })
+      case 'maintenance.changed':
+        return ctx.set({ maintenance: m.state })
+      case 'reviews.changed':
+        return ctx.set({ reviews: m.reviews })
       case 'notes.changed':
-        ctx.set({ notes: m.notes })
-        break
+        return ctx.set({ notes: m.notes })
       case 'tickets.changed':
         ctx.pushed.tickets = true
         ctx.set({ tickets: m.tickets })
@@ -42,19 +32,25 @@ export function connectEvents(ctx: StoreContext) {
         ctx.set({ videoJobs: m.jobs, videoStatus: m.status })
         break
       case 'mail.changed':
-        ctx.set({ mailNews: ctx.state.mailNews + 1 })
-        break
+        return ctx.set({ mailNews: ctx.state.mailNews + 1 })
       case 'scenes.changed':
         ctx.syncScenes(m)
         break
       case 'connections.changed':
         void ctx.ssh.loadConnections()
+        if (ctx.state.databases.length || ctx.state.tabs.some((t) => t.kind === 'db-query'))
+          void ctx.actions().loadDatabases().catch(ctx.notify)
         break
       case 'transfers.changed':
         ctx.remoteFiles.transfersChanged()
         break
+      case 'activity.changed':
+        return ctx.set({ activity: m.events })
       case 'alert':
         for (const cb of Array.from(ctx.alertSubs)) cb(m.alert)
+        break
+      case 'live.changed':
+        ctx.notify(uiText(`live.${m.kind}`, { name: m.name }), 'info')
         break
       case 'workflow.notice':
         ctx.notify(m.text, 'info')
@@ -181,7 +177,7 @@ export function connectEvents(ctx: StoreContext) {
   const onMessage = (m: ServerMessage) => {
     switch (m.type) {
       case 'browser.changed':
-        return browser(m)
+        return browser(ctx, m)
       case 'hosts.changed':
         hosts(m)
         break
@@ -227,7 +223,23 @@ function reconnect(ctx: StoreContext) {
     ctx.failRequests()
     ctx.set({ disconnected: false })
     void ctx.ssh.loadConnections()
+    if (ctx.state.databases.length || ctx.state.tabs.some((t) => t.kind === 'db-query'))
+      void ctx.actions().loadDatabases().catch(ctx.notify)
     for (const h of ctx.state.hosts)
       if (h.state === 'connected' || h.daemon?.state === 'connected') void ctx.refreshTree(h.id)
   })
+}
+
+function browser(ctx: StoreContext, m: Extract<ServerMessage, { type: 'browser.changed' }>) {
+  // 없으면 쓸 수 있다는 뜻이므로 앞의 값을 잇지 않는다.
+  if (window.pitter?.browser)
+    ctx.set({
+      browserLogin: m.login,
+      browserDownloads: m.downloads ?? [],
+      browserSearch: m.search ?? 'google',
+      browserPrefs: m.prefs ?? BROWSER_PREFS,
+      browserProfiles: m.profiles ?? [],
+    })
+  // 내 탭은 페이지를 보여 줄 수 있는 데스크톱 앱에서만 만든다. 공간은 어디서나 본다.
+  ctx.syncBrowser(window.pitter?.browser ? m.pages : [], m.spaces)
 }

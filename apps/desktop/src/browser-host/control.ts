@@ -8,6 +8,9 @@ export function createControl(
   runtime: HostRuntime,
 ): Pick<
   DesktopBrowserHost,
+  | 'canSleepAgent'
+  | 'memoryCritical'
+  | 'throttleAgent'
   | 'download'
   | 'reload'
   | 'close'
@@ -21,6 +24,14 @@ export function createControl(
   | 'listed'
 > {
   return {
+    canSleepAgent: runtime.canSleepAgent,
+    memoryCritical: runtime.memoryCritical,
+    throttleAgent: (id, idle) => {
+      const p = runtime.pages.get(id)
+      if (!p || p.owner !== 'agent' || (idle && (runtime.taken.has(p.spaceId) || runtime.seen(p)))) return
+      const wc = runtime.live(id)
+      if (wc && wc.getBackgroundThrottling() !== idle) wc.setBackgroundThrottling(idle)
+    },
     download: (id, a) => {
       const d = runtime.downloads.get(id)
       if (!d) return
@@ -51,6 +62,7 @@ export function createControl(
       runtime.sizes.delete(spaceId)
       for (const p of runtime.pages.values()) {
         if (p.spaceId !== spaceId || p.view.webContents.isDestroyed()) continue
+        p.view.webContents.setBackgroundThrottling(false)
         runtime.sizes.delete(p.id)
         if (who !== 'user') {
           runtime.settle(p, { ok: false })

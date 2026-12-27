@@ -1,13 +1,18 @@
+import type { ReactNode } from 'react'
+import { WorkspaceMode } from './settings/WorkspaceMode.js'
+import { isDaemonTerminal } from './api/terminal-id.js'
 import { appHeight } from './theme/keyboard-inset.js'
-import { SearchIcon } from './theme/icons.js'
+import { ChannelTop } from './chrome/app/ChannelHead.js'
 import { AppRail } from './chrome/AppRail.js'
 import { MachineTools } from './chrome/MachineTools.js'
 import { TidyTool } from './worktree/TidyTool.js'
+import { UpdateBanner } from './chrome/UpdateBanner.js'
 import { StatusBar } from './chrome/StatusBar.js'
 import { primaryUsage } from './settings/appearance.js'
 import { UI_FONT } from './theme/fonts.js'
 import { type AppProps } from './chrome/app/shared.js'
-import { useAppModel } from './chrome/app/model.js'
+import { RequestChannels } from './workflow/request-runs.js'
+import { type AppModel, useAppModel } from './chrome/app/model.js'
 import { LeftStage } from './chrome/app/LeftStage.js'
 import { CenterStage } from './chrome/app/CenterStage.js'
 import { RightStage } from './chrome/app/RightStage.js'
@@ -19,34 +24,42 @@ import { FileDialogs } from './chrome/app/FileDialogs.js'
 import './chrome/panels.css'
 export { worktreeTitle, type AppProps } from './chrome/app/shared.js'
 /** 데스크톱 골격(4.0.1절): 레일 48 · 왼쪽 280 · 가운데 · 오른쪽 360(양옆은 끌어서 조절) · 상태 표시줄 34. 헤더 줄 없이 모든 영역이 창 맨 위에서 시작한다. */
+export function DesktopApp(props: AppProps) {
+  return (
+    <WorkspaceMode>
+      <App {...props} />
+    </WorkspaceMode>
+  )
+}
 export function App(props: AppProps) {
   const model = useAppModel(props)
+  return (
+    <RequestChannels.Provider value={model.rooms.data}>
+      <TidyTool store={model.store} hosts={model.hosts} channels={model.rooms.data}>
+        {(tool, notice) => <Layout model={model} tool={tool} notice={notice} />}
+      </TidyTool>
+    </RequestChannels.Provider>
+  )
+}
+function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; notice: ReactNode }) {
   const {
     store,
     who,
-    t,
     hosts,
     trees,
     leftTab,
     setLeftTab,
-    setOverview,
-    filter,
-    setFilter,
     usage,
     setRemoteOpen,
     openSettings,
     setMoving,
     inset,
-    layout,
     docked,
     drawer,
     showPanel,
-    opening,
     openTerminals,
     needsYou,
     floating,
-    openNeedsYou,
-    openChannels,
     remoteConnected,
   } = model
   return (
@@ -70,31 +83,7 @@ export function App(props: AppProps) {
         fontSize: 'var(--app-size, 13px)',
       }}
     >
-      {
-        <div className="ch-top titlebar">
-          <label className="field-box" data-fill="">
-            <SearchIcon size={17} />
-            <input
-              type="search"
-              aria-label={t('channel.search')}
-              placeholder={t('channel.search')}
-              value={filter}
-              onFocus={(e) => {
-                const input = e.currentTarget
-                openChannels()
-                if (layout.left === 'drawer') requestAnimationFrame(() => input.focus())
-              }}
-              onChange={(e) => {
-                setFilter(e.target.value)
-                openChannels()
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setFilter('')
-              }}
-            />
-          </label>
-        </div>
-      }
+      <ChannelTop model={model} />
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         <AppRail
           autoHide={usage.settings.appRailAutoHide}
@@ -104,11 +93,8 @@ export function App(props: AppProps) {
             setLeftTab(panel)
             showPanel('left')
           }}
-          onNeedsYou={opening(() => {
-            setOverview(false)
-            openNeedsYou()
-          })}
           onSettings={() => openSettings()}
+          onWork={() => model.openView('work')}
           onMove={() => setMoving(true)}
         />
         {/* 서랍은 레일을 덮지 않는다. */}
@@ -119,6 +105,19 @@ export function App(props: AppProps) {
         </div>
       </div>
       {who?.kind !== 'device' && floating.corner}
+      <UpdateBanner
+        terminals={openTerminals}
+        daemonOnly={
+          openTerminals > 0 &&
+          model.tabs.every(
+            (tab) => tab.kind !== 'terminal' || tab.panes.every((pane) => isDaemonTerminal(pane.terminalId)),
+          )
+        }
+        sessions={model.allSessions}
+        unsaved={model.unsavedTabs.length}
+        notify={store.notify}
+      />
+      {notice}
       <StatusBar
         floating={who?.kind !== 'device' && floating.status}
         tools={
@@ -136,7 +135,7 @@ export function App(props: AppProps) {
                 return owner && at && `${owner.name} / ${at.displayName}`
               }}
             />
-            <TidyTool store={store} hosts={hosts} />
+            {tool}
           </>
         }
         remoteConnected={remoteConnected}

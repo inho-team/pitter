@@ -1,10 +1,19 @@
-import { needsForce, type HostSummary, type RemovalCheck, type TidyCandidate } from '@pitter/protocol'
-import { useEffect, useRef, useState } from 'react'
+import { ArchiveReview } from './ArchiveReview.js'
+import type { ReactNode } from 'react'
+import {
+  needsForce,
+  type ChannelSnapshot,
+  type HostSummary,
+  type RemovalCheck,
+  type TidyCandidate,
+} from '@pitter/protocol'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import { ApiFailure } from '../api/client.js'
 import { refusedText } from '../api/daemon-failure.js'
 import { unsaved } from '../api/drafts.js'
-import type { PitterStore } from '../api/store.js'
+import { archiveCandidates, keyOf, type ArchiveCandidate } from './archive-candidates.js'
+import { usePitter, type PitterStore } from '../api/store.js'
 import { sizeText } from '../chrome/MachineTools.js'
 import '../chrome/machine-tools.css'
 import { useMachine } from '../chrome/useMachine.js'
@@ -19,9 +28,15 @@ const EVERY_MS = 30 * 60_000
 const LATER = 'pitter.tidy.later'
 
 type Item = TidyCandidate & { hostId: string; host: string }
-type Row = { check?: RemovalCheck; error?: string; picked?: boolean; result?: string; done?: boolean }
+type Row = {
+  check?: RemovalCheck
+  error?: string
+  picked?: boolean
+  suggested?: boolean
+  result?: string
+  done?: boolean
+}
 
-const keyOf = (w: { hostId: string; worktreeId: string }) => `${w.hostId}\n${w.worktreeId}`
 const readLater = (): string[] => {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(LATER) ?? '[]')
@@ -32,8 +47,25 @@ const readLater = (): string[] => {
 }
 
 /** The cleanup button in the status bar. When newly merged worktrees appear, asks with a card and removes only those the user chooses. */
-export function TidyTool({ store, hosts }: { store: PitterStore; hosts: HostSummary[] }) {
+export function TidyTool({
+  store,
+  hosts,
+  channels,
+  children,
+}: {
+  store: PitterStore
+  hosts: HostSummary[]
+  channels?: ChannelSnapshot
+  children?: (tool: ReactNode, notice: ReactNode) => ReactNode
+}) {
   const { t } = useI18n()
+  const tickets = usePitter(store, (s) => s.tickets)
+  const runs = usePitter(store, (s) => s.runs)
+  const trees = usePitter(store, (s) => s.trees)
+  const archive = useMemo(
+    () => archiveCandidates(hosts, { tickets, runs, trees }, channels),
+    [hosts, tickets, runs, trees, channels],
+  )
   const connected = hosts.filter((h) => h.state === 'connected')
   const ids = connected.map((h) => h.id)
   const { readings, read } = useMachine(ids, (id) => store.client.worktrees.merged(id), EVERY_MS)
@@ -48,8 +80,11 @@ export function TidyTool({ store, hosts }: { store: PitterStore; hosts: HostSumm
     const error = readings[h.id]?.error ?? resources.readings[h.id]?.error
     return error ? [`${h.name}: ${error}`] : []
   })
-  const keys = [...items.map(keyOf), ...extra.map(extraKey)]
-  const fresh = keys.some((k) => !later.includes(k))
+  const merged = items.map(keyOf)
+  const count = new Set([...merged, ...archive.keys()]).size + extra.length
+  const keys = [...merged, ...extra.map(extraKey), ...[...archive.keys()].map((k) => 'archive:' + k)]
+  const dismissed = new Set(later)
+  const fresh = keys.some((k) => !dismissed.has(k))
   const postpone = () => {
     setLater(keys)
     localStorage.setItem(LATER, JSON.stringify(keys))
@@ -63,30 +98,37 @@ export function TidyTool({ store, hosts }: { store: PitterStore; hosts: HostSumm
     refresh()
     return Promise.all(ids.map(read))
   }
-  return (
+  const notice = fresh && !open && (
+    <div role="status" className="tidy-card">
+      <p>
+        {archive.size > 0 && count === archive.size
+          ? t('tidy.reviewCompleted', { n: archive.size })
+          : extra.length || archive.size
+            ? t('tidy.extraAsk', { n: count })
+            : t('tidy.ask', { n: items.length })}
+      </p>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <button className="status-act" onClick={postpone}>
+          {t('tidy.later')}
+        </button>
+        <button className="status-act" onClick={review}>
+          {t('tidy.view')}
+        </button>
+      </div>
+    </div>
+  )
+  const tool = (
     <div className="status-tool">
       <button aria-label={t('tidy.title')} title={t('tidy.title')} aria-haspopup="dialog" onClick={review}>
         <BroomIcon size={16} />
-        {keys.length > 0 && <span>{keys.length}</span>}
+        {count > 0 && <span>{count}</span>}
       </button>
-      {fresh && !open && (
-        <div role="status" className="tidy-card">
-          <p>{extra.length ? t('tidy.extraAsk', { n: keys.length }) : t('tidy.ask', { n: items.length })}</p>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-            <button className="status-act" onClick={postpone}>
-              {t('tidy.later')}
-            </button>
-            <button className="status-act" onClick={review}>
-              {t('tidy.view')}
-            </button>
-          </div>
-        </div>
-      )}
       {open && (
         <TidyDialog
           key={open.map(keyOf).join()}
           store={store}
           items={open}
+          archive={archive}
           extra={extra}
           hosts={connected}
           refresh={refresh}
@@ -103,6 +145,18 @@ export function TidyTool({ store, hosts }: { store: PitterStore; hosts: HostSumm
       )}
     </div>
   )
+  return (
+    <ArchiveReview value={{ archive, review }}>
+      {children ? (
+        children(tool, notice)
+      ) : (
+        <>
+          {tool}
+          {notice}
+        </>
+      )}
+    </ArchiveReview>
+  )
 }
 
 function TidyDialog(p: {
@@ -110,6 +164,7 @@ function TidyDialog(p: {
   hosts: HostSummary[]
   refresh: () => void
   store: PitterStore
+  archive: Map<string, ArchiveCandidate>
   items: Item[]
   errors: string[]
   onAgain(): void
@@ -130,7 +185,7 @@ function TidyDialog(p: {
   /** Preselects only those with nothing to lose. Files that exist only in this folder are for the user to review and select. */
   const checked = (w: Item, check: RemovalCheck): Row => ({
     check,
-    picked: !blocked(check) && !hasDraft(w) && !needsForce(check, true, true),
+    suggested: !p.archive.has(keyOf(w)) && !blocked(check) && !hasDraft(w) && !needsForce(check, true, true),
   })
 
   useEffect(() => {
@@ -150,7 +205,11 @@ function TidyDialog(p: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const chosen = items.filter((w) => rows[keyOf(w)]?.picked && !rows[keyOf(w)]?.done)
+  const picked = (w: Item) => {
+    const row = rows[keyOf(w)]
+    return row?.picked ?? (!!row?.suggested && !p.archive.has(keyOf(w)))
+  }
+  const chosen = items.filter((w) => picked(w) && !rows[keyOf(w)]?.done)
 
   /** Removes one. false means the user gave up unlocking, so the rest stop too. */
   const removeOne = async (w: Item, check: RemovalCheck): Promise<boolean> => {
@@ -223,7 +282,25 @@ function TidyDialog(p: {
         </>
       }
     >
-      <span style={line}>{t(items.length ? 'tidy.hint' : 'tidy.none')}</span>
+      {p.archive.size > 0 && (
+        <section style={{ ...line, overflowWrap: 'anywhere' }}>
+          <strong>{t('tidy.archive', { n: p.archive.size })}</strong>
+          <ul style={{ paddingInlineStart: 18 }}>
+            {[...p.archive].map(([key, a]) => (
+              <li key={key}>
+                {a.location}
+                <small style={{ ...small, color: 'var(--muted)' }}>
+                  {[...a.tickets, a.threads.length > 0 && t('tidy.threads', { n: a.threads.length })]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
+              </li>
+            ))}
+          </ul>
+          {t('tidy.reviewOnly')}
+        </section>
+      )}
+      {(items.length > 0 || !p.archive.size) && <span style={line}>{t(items.length ? 'tidy.hint' : 'tidy.none')}</span>}
       <TidyResources api={store.client.worktrees} items={p.extra} hosts={p.hosts} refresh={p.refresh} />
       {p.errors.map((e) => (
         <span key={e} role="alert" style={{ ...line, color: 'var(--redtext)' }}>
@@ -234,7 +311,8 @@ function TidyDialog(p: {
         <TidyRow
           key={keyOf(w)}
           item={w}
-          row={rows[keyOf(w)] ?? {}}
+          row={{ ...rows[keyOf(w)], picked: picked(w) }}
+          candidate={p.archive.has(keyOf(w))}
           busy={busy}
           draft={hasDraft(w)}
           onPick={(picked) => put(w, { picked })}
@@ -244,7 +322,14 @@ function TidyDialog(p: {
   )
 }
 
-function TidyRow(p: { item: Item; row: Row; busy: boolean; draft: boolean; onPick(picked: boolean): void }) {
+function TidyRow(p: {
+  candidate: boolean
+  item: Item
+  row: Row
+  busy: boolean
+  draft: boolean
+  onPick(picked: boolean): void
+}) {
   const { t } = useI18n()
   const { item: w, row: r, draft } = p
   const c = r.check
@@ -260,7 +345,9 @@ function TidyRow(p: { item: Item; row: Row; busy: boolean; draft: boolean; onPic
       <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         {w.repo} / {w.name}
         <small style={{ ...small, color: 'var(--muted)' }}>
-          {[w.host, w.pr && t('tidy.pr', { n: w.pr }), w.bytes && sizeText(w.bytes)].filter(Boolean).join(' · ')}
+          {[w.host, p.candidate && t('tidy.candidate'), w.pr && t('tidy.pr', { n: w.pr }), w.bytes && sizeText(w.bytes)]
+            .filter(Boolean)
+            .join(' · ')}
         </small>
         {!c && !r.error && <small style={small}>{t('wt.checking')}</small>}
         {c && !r.done && <Losses check={c} />}

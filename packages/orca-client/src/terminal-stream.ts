@@ -2,17 +2,13 @@ import * as z from 'zod'
 import { orca, type RemoteRuntimeTransportCallbacks } from './orca-runtime.js'
 import { ensureClientHome, type OrcaConnection } from './rpc.js'
 
-export type TerminalSnapshot = { serialized: string; cols: number; rows: number; cwd?: string }
-export type TerminalEnd = { exitCode?: number; code?: number; reason?: string; error?: string }
-
-export type TerminalStreamSink = {
-  onSnapshot(s: TerminalSnapshot): void
-  onData(chunk: string): void
-  onResize(r: { mode: string; cols: number; rows: number }): void
-  onEnd(why: TerminalEnd): void
-}
-
-export type TerminalStreamHandle = { close(): void }
+import type { TerminalEnd, TerminalStreamHandle, TerminalStreamSink } from '@pitter/core-runtime/terminal-stream'
+export type {
+  TerminalEnd,
+  TerminalSnapshot,
+  TerminalStreamHandle,
+  TerminalStreamSink,
+} from '@pitter/core-runtime/terminal-stream'
 
 type Callbacks = RemoteRuntimeTransportCallbacks
 

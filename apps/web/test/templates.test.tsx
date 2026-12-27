@@ -40,3 +40,14 @@ test('a PR starter is inserted only by a click', async () => {
   fireEvent.click(button)
   expect(insert).toHaveBeenCalledWith('custom')
 })
+
+test('the draft picker starts on Task request and offers both document presets', async () => {
+  const { settings } = fakeClient().client
+  settings.templates = async () => ({})
+  render(<TemplateEditor host="h" project={{ id: 'a' }} client={settings} />)
+  fireEvent.click(screen.getByText('Load drafts'))
+  fireEvent.click(await screen.findByRole('button', { name: /Task request/ }))
+  expect(await screen.findByRole('option', { name: 'Brief share' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('option', { name: 'Structured report' }))
+  expect(screen.getByRole('textbox', { name: 'Draft' })).toHaveProperty('value', starter('structured_report').body)
+})

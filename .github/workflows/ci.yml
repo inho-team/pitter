@@ -76,16 +76,6 @@ jobs:
         with:
           fetch-depth: 2
 
-      # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
-      - name: orca 클론 준비
-        run: |
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
-          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
-
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -95,6 +85,17 @@ jobs:
 
       - run: node scripts/release-version.mjs check
       - run: pnpm install --frozen-lockfile
+
+      - name: Check generated protocol schemas and released compatibility
+        run: |
+          release=packages/protocol/schema/released.json
+          # On a PR, HEAD is the test merge and its first parent is the base.
+          if git diff --quiet HEAD^1 HEAD -- "$release" || [[ -z "$(git ls-tree HEAD^1 -- "$release")" ]]; then
+            pnpm api:schema --check
+          else
+            git show "HEAD^1:$release" > "$RUNNER_TEMP/previous-release.json"
+            pnpm api:schema --check "$RUNNER_TEMP/previous-release.json"
+          fi
 
       # 폰 화면 시험이 폰 크기의 Chromium을 쓴다.
       - run: pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell
@@ -107,13 +108,14 @@ jobs:
         with:
           workspaces: engine
 
-      - run: node --test scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
+      - run: node --test scripts/orca-boundary.test.mjs scripts/coverage.test.mjs scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
       - run: pnpm check
         # Keep overlapping suites from starving the child processes used by CLI and Electron tests.
         env:
           VITEST_MAX_WORKERS: '2'
           npm_config_workspace_concurrency: '2'
-      - run: node scripts/coverage.mjs
+          PITTER_COVERAGE: '1'
+      - run: node scripts/coverage.mjs --report-only
 
       - name: 맥 화면 앱 시험
         run: swift test --package-path packages/screen-mac
@@ -150,7 +152,7 @@ jobs:
         working-directory: packages/video-engine
         run: cargo test --release --locked --target-dir out/target
 
-  # Windows 데스크톱(맥북 Pitter에 붙는 원격 창): 빌드하고 원격 모드 시험을 돌린 뒤 설치본을 만든다.
+  # Windows에서 로컬 서버와 원격 연결을 시험하고 설치본을 만든다.
   windows:
     runs-on: windows-latest
     timeout-minutes: 40
@@ -159,15 +161,6 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: orca 클론 준비
-        run: |
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
-          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -183,9 +176,19 @@ jobs:
       - name: 웹·데스크톱 빌드
         run: pnpm --filter @pitter/web build && pnpm --filter @pitter/desktop build
 
+      - name: Windows 화면 공유 도우미와 영상 도구 시험
+        run: |
+          pnpm --filter @pitter/daemon exec vitest run test/windows-screen.test.ts
+          pnpm --filter @pitter/server exec vitest run test/video-tools.test.ts
+          pnpm --filter @pitter/desktop exec vitest run test/windows-features.test.ts test/windows-control.test.ts
+
+      - name: Windows 로컬 서버와 CLI 시험
+        working-directory: apps/desktop
+        run: pnpm exec vitest run test/main-smoke.test.ts -t 'app starts server|a second launch|bundled pitter command|local window saves|local menu saves'
+
       - name: 원격 모드 시험
         working-directory: apps/desktop
-        run: pnpm exec vitest run test/remote.test.ts test/remote-smoke.test.ts test/notify.test.ts
+        run: pnpm exec vitest run test/remote.test.ts test/remote-smoke.test.ts test/notify.test.ts test/windows-store.test.ts
 
       # 매매 엔진(engine/)의 Rust 빌드를 캐시한다. 버전은 engine/rust-toolchain.toml이 정한다.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -206,7 +209,12 @@ jobs:
 
       - name: 설치본
         working-directory: apps/desktop
-        run: pnpm pack:win
+        run: |
+          node ../../packages/video-engine/scripts/build.mjs --windows
+          ../../packages/video-engine/out/windows/vengine.exe --help
+          pnpm exec vitest run test/video-engine.test.ts
+          pnpm pack:win
+          node scripts/check-windows.mjs
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -216,21 +224,21 @@ jobs:
             apps/desktop/dist/*.exe
           retention-days: 14
 
+      - name: Windows Store AppX validation
+        run: pnpm --filter @pitter/desktop pack:win-store
+      - name: Keep the unsigned validation package for inspection
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pitter-win-store-validation-x64
+          path: apps/desktop/dist/store/pitter-win-store-validation-x64.appx
+          if-no-files-found: error
+          retention-days: 14
+
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
-      - name: orca 클론 준비
-        run: |
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
-          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 

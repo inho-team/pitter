@@ -191,6 +191,16 @@ export async function runScript(io: Io, run: CliBrowserRun, code: string): Promi
   const api = {
     id: space.id,
     name: space.name,
+    read: (url: string, o: { max?: number } = {}) =>
+      start(
+        'read()',
+        () => clean({ read: url, max: o.max }),
+        60_000,
+        (r) => {
+          tell('read', r.receipt)
+          return String(r.receipt.value)
+        },
+      ),
     newPage: (url: string, o: Timeout = {}) =>
       start(
         'newPage()',
@@ -204,17 +214,7 @@ export async function runScript(io: Io, run: CliBrowserRun, code: string): Promi
     page: (name: string) => new Page(name),
     pages: () => space.pages.map((p) => new Page(p.page)),
   }
-  const print =
-    (write: (s: string) => void) =>
-    (...a: unknown[]) =>
-      write(`${formatWithOptions({ depth: 6 }, ...a)}\n`)
-  const log = {
-    log: print(io.out),
-    info: print(io.out),
-    debug: print(io.out),
-    warn: print(io.err),
-    error: print(io.err),
-  }
+  const log = scriptConsole(io)
 
   // The warning that the Node feature behind import() in scripts is experimental gives the agent nothing to do. Only that one is dropped.
   const warn = process.emitWarning
@@ -277,4 +277,18 @@ function explain(e: unknown): string {
   if (!(e instanceof Error)) return `The script threw a value: ${String(e)}`
   const lines = (e.stack ?? `${e.name}: ${e.message}`).split('\n')
   return lines.filter((l) => !/^\s+at /.test(l) || l.includes(FILE)).join('\n')
+}
+
+function scriptConsole(io: Io) {
+  const print =
+    (write: (s: string) => void) =>
+    (...a: unknown[]) =>
+      write(`${formatWithOptions({ depth: 6 }, ...a)}\n`)
+  return {
+    log: print(io.out),
+    info: print(io.out),
+    debug: print(io.out),
+    warn: print(io.err),
+    error: print(io.err),
+  }
 }

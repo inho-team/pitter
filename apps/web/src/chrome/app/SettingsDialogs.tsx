@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { listenGlobalVoice } from '../../voice/global-voice.js'
+import { listenAssistantVoice } from '../../agent/assistant-voice.js'
 import { RecentTabs } from '../RecentTabs.js'
 import { type WorktreeRef } from '../../api/store.js'
 import { AddHostDialog } from '../AddHostDialog.js'
@@ -39,10 +39,7 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
   } = model
   const hostId = hosts.find((h) => h.isLocal)?.id ?? ''
   const voice = window.pitter?.globalVoice
-  useEffect(
-    () => voice && listenGlobalVoice(voice, store.client.speech, hostId, lang, store),
-    [voice, store, hostId, lang],
-  )
+  useEffect(() => voice && listenAssistantVoice(voice, hostId, lang, store), [voice, store, hostId, lang])
   return (
     <>
       <RecentTabs
@@ -60,6 +57,7 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
           floating={floating.settings}
           store={store}
           section={settingsAt}
+          focusAgentMenu={model.focusAgentMenu}
           pluginReview={pluginReview}
           onSection={changeSection}
           onClose={() => changeSection()}
@@ -95,7 +93,7 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
           onClose={() => setNewIn(undefined)}
           onCreated={opening((ref: WorktreeRef) => {
             setNewIn(undefined)
-            store.selectWorktree(ref)
+            model.chooseLaunchSpace(ref)
             // 어떤 에이전트로 시작할지는 사용자가 고른다.
             showMenu()
           })}

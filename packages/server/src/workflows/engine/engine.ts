@@ -1,3 +1,5 @@
+import { attachPullRequest, reportedPullRequest } from '../ticket-pr.js'
+import type { Active, Live } from './types.js'
 import { DagScheduler } from '../dag.js'
 import { ended } from './state.js'
 import {
@@ -107,7 +109,14 @@ export class WorkflowEngine extends WorkflowSteps {
         this.o.workflows.putRun({ ...ended(r, 'failed', this.o.now()), error: 'Stopped because the server restarted' })
   }
 
-  onTicket(ev: TicketEvent): void {
+  matchesProgress(ticket: Ticket) {
+    const ev: TicketEvent = { kind: 'status', ticket: { ...ticket, status: 'progress' } }
+    return this.o.workflows
+      .list()
+      .some((w) => w.on && w.nodes.some((n) => n.kind === 'trigger.ticket' && this.matches(w, n, ev)))
+  }
+  onTicket(ev: TicketEvent): string | undefined {
+    let started: string | undefined
     const by = ev.by ? this.workflowOfRun(ev.by) : undefined
     // Count the chain length so workflows do not trigger each other forever through ticket states.
     const chain = ev.by ? (this.chains.get(ev.by) ?? 0) + 1 : 0
@@ -118,8 +127,9 @@ export class WorkflowEngine extends WorkflowSteps {
     for (const wf of this.o.workflows.list()) {
       if (!wf.on || wf.id === by) continue
       const trig = wf.nodes.find((n) => n.kind === 'trigger.ticket' && this.matches(wf, n, ev))
-      if (trig) this.begin(wf, trig, ev.ticket.id, `${ticketKey(ev.ticket)} · ${ev.kind}`, chain)
+      if (trig) started = this.begin(wf, trig, ev.ticket.id, `${ticketKey(ev.ticket)} · ${ev.kind}`, chain)
     }
+    return started
   }
 
   /** When an agent's state changed (watcher 'agents'). */
@@ -127,7 +137,7 @@ export class WorkflowEngine extends WorkflowSteps {
     for (const l of Array.from(this.lives.values())) {
       let changed = false
       for (const [id, a] of Array.from(l.active)) {
-        if (a.kind !== 'agent' || !a.sessionId || !a.hostId) continue
+        if (a.kind !== 'agent' || a.reading || !a.sessionId || !a.hostId) continue
         const st = this.o.agents.status(a.hostId, a.sessionId)
         if (st === 'working') {
           if (!a.saw || a.waiting) changed = true
@@ -141,7 +151,8 @@ export class WorkflowEngine extends WorkflowSteps {
           l.run.steps[id] = 'waiting'
         } else if (a.saw && st === 'idle') {
           // Briefly missing from the list (undefined) or unknown is not an end. A vanished session is closed by the time limit.
-          this.complete(l, id)
+          if (a.prMarker && l.run.ticketId) void this.readPr(l, id, a, l.run.ticketId)
+          else this.complete(l, id)
           changed = true
         }
         if (l.done) break
@@ -149,6 +160,23 @@ export class WorkflowEngine extends WorkflowSteps {
       if (changed) this.save(l)
     }
     // If a step finished, send the steps that were waiting for that member.
+    this.pump()
+  }
+
+  private async readPr(l: Live, id: string, a: Extract<Active, { kind: 'agent' }>, ticketId: string) {
+    a.reading = true
+    try {
+      const entries = await this.o.agents.read?.(a.hostId!, a.sessionId!)
+      if (entries && !l.done && l.active.get(id) === a) {
+        const link = reportedPullRequest(entries, a.prMarker!)
+        if (link) attachPullRequest(this.o, ticketId, l.run.id, link)
+      }
+    } catch {
+      this.o.log('Could not read the pull request result for ' + l.run.id)
+    }
+    if (l.done || l.active.get(id) !== a) return
+    this.complete(l, id)
+    this.save(l)
     this.pump()
   }
 
@@ -169,8 +197,11 @@ export class WorkflowEngine extends WorkflowSteps {
       for (const n of wf.nodes) {
         if (n.kind !== 'trigger.schedule') continue
         const key = `${wf.id}:${n.id}`
-        if (typeof n.config.daily === 'string' && n.config.daily === hhmm && !this.fired.has(`${key}@${minute}`)) {
-          this.fired.add(`${key}@${minute}`)
+        if (
+          typeof n.config.daily === 'string' &&
+          n.config.daily === hhmm &&
+          this.o.workflows.claimDaily(wf.id, n.id, minute)
+        ) {
           if (!this.running(wf.id)) this.begin(wf, n, null, `Daily ${hhmm}`)
         }
         const mins = Number(n.config.everyMinutes)
@@ -210,6 +241,7 @@ export class WorkflowEngine extends WorkflowSteps {
     const c = n.config
     if (wf.scope === 'member' && !c.memberId && t.assigneeId !== wf.ownerId) return false
     if (wf.scope === 'team') {
+      if (t.teamId && t.teamId !== wf.ownerId) return false
       const team = this.o.teams.snapshot().teams.find((x) => x.id === wf.ownerId)
       if (team?.pickUp === 'assigned' && !(t.assigneeId && team.memberIds.includes(t.assigneeId))) return false
       // If the trigger names its own label, look only at that label.
@@ -223,8 +255,8 @@ export class WorkflowEngine extends WorkflowSteps {
     const wf = structuredClone(this.o.workflows.workflow(id))
     for (const n of wf.nodes)
       if (n.kind.startsWith('agent.') && n.config.chatOnly !== true) {
-        if (!workspace) throw new TeamBadInput('Choose a worktree to run in.')
-        n.config.workspace = workspace
+        if (!workspace && !n.config.workspace) throw new TeamBadInput('Choose a worktree to run in.')
+        n.config.workspace ??= workspace
         n.config.chatOnly = false
       }
     const trig =
@@ -241,8 +273,8 @@ export class WorkflowEngine extends WorkflowSteps {
       const last = reviews[0]
       if (reviews.length !== 1 || !last || last.config.chatOnly !== false)
         throw new TeamBadInput('Check the final review step.')
-      return this.begin(wf, trig, null, 'Re-review', 0, brief, last.id)
+      return this.begin(wf, trig, null, 'Re-review', 0, brief, last.id, workspace)
     }
-    return this.begin(wf, trig, null, 'Chat', 0, brief)
+    return this.begin(wf, trig, null, 'Chat', 0, brief, undefined, workspace)
   }
 }

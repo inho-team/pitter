@@ -59,7 +59,11 @@ test('assistant settings apply from the next conversation and survive a restart'
     db = openStore(dir)
     const again = new TeamsService(db).assistant
     expect(again.bot).toMatchObject({ name: 'Haru', engine: 'claude', personality: { tone: 'polite' } })
-    expect(again.first('x')).toEqual({ agent: 'claude', text: expect.any(String) })
+    expect(again.first('x')).toEqual({
+      agent: 'claude',
+      text: expect.stringContaining('claude v1]'),
+      profileHash: expect.any(String),
+    })
   } finally {
     db.close()
     rmSync(dir, { recursive: true, force: true })

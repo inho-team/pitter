@@ -1,5 +1,8 @@
+export const OPEN_PREVIEW = 'open-preview-file'
 /** main → screen commands (menu and shortcuts). */
 export type DesktopCommand =
+  | `notification:${string}`
+  | `checks:${string}`
   | 'new-terminal'
   | 'new-browser'
   | 'reopen-tab'
@@ -16,6 +19,7 @@ export type BrowserCommand = 'browser-find' | 'browser-address' | 'browser-histo
 export const COMMAND_CHANNEL = 'pitter:command'
 export const CAFFEINATE_GET = 'pitter:caffeinate:get'
 export const CAFFEINATE_SET = 'pitter:caffeinate:set'
+export const REMOTE_PAUSE = 'pitter:remote:pause'
 export const REMOTE_CONNECT = 'pitter:remote:connect'
 export const REMOTE_GET = 'pitter:remote:get'
 /** main → screen: the address of a link pressed in a message. */
@@ -35,6 +39,7 @@ export const BROWSER_INSERT = 'pitter:browser:insert'
 /** main → screen: focus entered the placed page. Presses on the page do not reach the screen. */
 export const BROWSER_FOCUS = 'pitter:browser:focus'
 /** screen → main: session token (synchronous). Passed as a launch argument, it would show in the process list. */
+export const ASSISTANT_UNLOCK = 'pitter:assistant:unlock-generation'
 export const TOKEN_GET = 'pitter:token:get'
 export const NETWORK_GET = 'pitter:network:get'
 export const NETWORK_SET = 'pitter:network:set'
@@ -55,3 +60,5 @@ export const UNITY_STUDIO = 'pitter:unity:studio'
 
 export const UNITY_CHANGED = 'pitter:unity:changed'
 export const UNITY_SNAPSHOT = 'pitter:unity:snapshot'
+export const UPDATE_GET = 'pitter:desktop:update:get'
+export const UPDATE_ACT = 'pitter:desktop:update:act'

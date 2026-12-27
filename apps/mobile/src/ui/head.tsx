@@ -1,13 +1,14 @@
+import { Surface } from './press'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
 import { Pressable, useColorScheme, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { t } from '../i18n'
-import { useColumns, useGo } from './columns'
+import { useColumns, useEdge, useGo } from './columns'
 import { Icon, Logo, type IconName } from './icons'
 import { EDGE, Face } from './parts'
 import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { ELEVATION, PRESS, SIZES } from './tokens'
 
 /** Search field in the head of a tab screen. Opens quick jump. The filter button sits next to it. */
 export function HeadSearch({ children }: { children?: ReactNode }) {
@@ -27,7 +28,7 @@ export function HeadSearch({ children }: { children?: ReactNode }) {
           paddingHorizontal: SIZES['radius.tile'],
           borderRadius: SIZES['radius.tile'],
           backgroundColor: colors.headField,
-          opacity: pressed ? 0.7 : 1,
+          opacity: pressed ? PRESS.button.opacity : 1,
         })}
       >
         <Icon name="search" size={21} color={colors.headMuted} />
@@ -53,7 +54,7 @@ export function MeButton() {
         minHeight: SIZES['size.touch'],
         alignItems: 'flex-end',
         justifyContent: 'center',
-        opacity: pressed ? 0.7 : 1,
+        opacity: pressed ? PRESS.button.opacity : 1,
       })}
     >
       <Face name={t('room.me')} color="#475569" size={36} />
@@ -95,17 +96,18 @@ export function FloatButton({
   const light = useColorScheme() === 'light'
   const insets = useSafeAreaInsets()
   // Without the tab bar, avoid the home indicator here.
+  const edge = useEdge()
   const bottom = useColumns() === 'one' ? 0 : insets.bottom
   const fill = light ? colors.strong : colors.accentFill
   const on = light ? colors.canvas : colors.accentOn
   return (
-    <Pressable
+    <Surface
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         position: 'absolute',
-        right: EDGE + insets.right,
+        right: edge + insets.right,
         bottom: EDGE + bottom,
         minWidth: text ? undefined : SIZES['size.fab'],
         minHeight: text ? SIZES['size.touch'] : SIZES['size.fab'],
@@ -116,9 +118,8 @@ export function FloatButton({
         justifyContent: 'center',
         gap: SIZES['space.2'],
         backgroundColor: fill,
-        opacity: pressed ? 0.85 : 1,
-        boxShadow: '0 6px 18px rgba(0,0,0,0.28)',
-      })}
+        boxShadow: ELEVATION.floating,
+      }}
     >
       {icon && <Icon name={icon} size={25} color={on} />}
       {text && (
@@ -133,7 +134,7 @@ export function FloatButton({
           </Text>
         </View>
       )}
-    </Pressable>
+    </Surface>
   )
 }
 /** Empty space at the end of a list so the floating button does not cover the last row. */

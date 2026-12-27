@@ -1,5 +1,5 @@
 import type { translator } from '../i18n/tables.js'
-import type { CatalogEntry } from '@pitter/orca-client/mcp-catalog'
+import type { CatalogEntry } from '../orca/mcp-catalog.js'
 
 export function toolLabels(t: ReturnType<typeof translator>) {
   const text = (key: string, fallback: string) => (t.hasKey(key) ? t(key) : fallback)

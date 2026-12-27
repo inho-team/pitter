@@ -1,4 +1,6 @@
 import {
+  BoardPosition,
+  TICKET_STATUSES,
   CLI_SESSION_STATUSES,
   CliHost,
   CliHostReport,
@@ -12,6 +14,7 @@ import {
 import * as z from 'zod'
 import { args, filled, flat, json, noControl, text, UsageError } from './args.js'
 import { call } from './client.js'
+import { forward } from './forward.js'
 import { here } from './here.js'
 import type { Io } from './io.js'
 
@@ -57,6 +60,7 @@ export const print = (io: Io, asJson: boolean | undefined, data: unknown, human:
   io.out(asJson ? `${JSON.stringify(data)}\n` : human())
 
 export async function host(command: string | undefined, argv: string[], io: Io): Promise<void> {
+  if (command === 'forward') return forward(argv, io)
   if (command !== 'list') throw unknown('device', command)
   const { values } = args(argv, { json }, 0)
   const r = await call(io, 'GET', '/hosts', Hosts)
@@ -71,6 +75,23 @@ export async function host(command: string | undefined, argv: string[], io: Io):
 }
 
 export async function worktree(command: string | undefined, argv: string[], io: Io): Promise<void> {
+  if (command === 'status') {
+    const {
+      values,
+      positionals: [id, status],
+    } = args(argv, { host: text, json }, 2)
+    const parsed = z.enum(TICKET_STATUSES).or(z.literal('none')).safeParse(status)
+    if (!parsed.success) throw new UsageError('Use todo, progress, review, done or none.')
+    const list = await call(io, 'GET', `/worktrees${query({ host: filled('host', values.host) })}`, Worktrees)
+    const matches = list.worktrees.filter((w) => w.id === id)
+    if (matches.length !== 1) throw new UsageError('Choose one worktree by ID and --host.')
+    const result = await call(io, 'POST', '/git/worktree-status', z.object({ position: BoardPosition.nullable() }), {
+      host: matches[0]!.hostId,
+      worktree: id,
+      status: parsed.data === 'none' ? null : parsed.data,
+    })
+    return print(io, values.json, result, () => row([id, result.position?.status ?? 'none']))
+  }
   if (command === 'list') {
     const { values } = args(argv, { host: text, repo: text, json }, 0)
     const r = await call(

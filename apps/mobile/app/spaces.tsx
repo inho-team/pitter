@@ -1,7 +1,8 @@
+import { useNow } from '../src/ui/use-now'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 import { useConnection } from '../src/connection/provider'
-import { t } from '../src/i18n'
+import { ago, t } from '../src/i18n'
 import { spacesView, type SpaceHost, type WorktreeRow } from '../src/state/views'
 import { Icon } from '../src/ui/icons'
 import { Card, Note, Row, Screen, SectionTitle, StatusLabel, Waiting } from '../src/ui/parts'
@@ -40,10 +41,13 @@ function Worktree({ hostId, w }: { hostId: string; w: WorktreeRow }) {
 }
 
 function Host({ space }: { space: SpaceHost }) {
+  const now = useNow()
   const { host, loading, error, repos } = space
   const note =
     host.state === 'disconnected'
-      ? t('spaces.offline')
+      ? host.alwaysOn === false && host.lastConnectedAt !== undefined
+        ? t('host.lastConnected', { when: ago(t, host.lastConnectedAt, now) })
+        : t('spaces.offline')
       : error
         ? t('spaces.error')
         : loading || host.state === 'connecting'

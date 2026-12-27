@@ -44,3 +44,6 @@ export const BUSY_SCRIPT = `(() => {
   }
   return false
 })()`
+
+// Sign-in can be waiting for a second device even when none of the inputs have changed.
+export const AGENT_BUSY_SCRIPT = `Boolean(document.querySelector('input[type=password],input[autocomplete="one-time-code"],[contenteditable=true]')) || ${BUSY_SCRIPT}`

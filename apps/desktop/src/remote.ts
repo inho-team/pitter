@@ -1,12 +1,23 @@
-// Remote mode (Windows): connects to the external address of Pitter on the local Mac without its own server.
 import { readFileSync } from 'node:fs'
 import { writeJsonAtomic } from './atomic-json.js'
 
 /** Windows toasts appear only if this equals the AUMID of the Start menu shortcut (electron-builder appId). */
 export const WINDOWS_APP_ID = 'dev.pitter.desktop'
 
-export function isRemoteMode(platform: string, env: Record<string, string | undefined>): boolean {
-  return platform === 'win32' || env.PITTER_REMOTE === '1'
+function preference(file: string): boolean | undefined {
+  try {
+    const { remote } = JSON.parse(readFileSync(file, 'utf8'))
+    return typeof remote === 'boolean' ? remote : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function isRemoteMode(platform: string, env: NodeJS.ProcessEnv, file: string): boolean {
+  if (env.PITTER_REMOTE === '0') return false
+  if (env.PITTER_REMOTE === '1' || env.PITTER_REMOTE_URL) return true
+  // Windows releases before local hosting saved only the address.
+  return preference(file) ?? (platform === 'win32' && !!loadRemote(file))
 }
 
 /** Turns the Pitter address typed by the user into an origin. https only; http only for localhost in tests. */
@@ -40,8 +51,8 @@ export function loadRemote(file: string): string | undefined {
   }
 }
 
-export function saveRemote(file: string, url: string | undefined): void {
-  writeJsonAtomic(file, url ? { url } : {})
+export function saveRemote(file: string, url: string | undefined, remote = preference(file)): void {
+  writeJsonAtomic(file, { url, remote })
 }
 
 /** Whether the address has exactly the same origin (a prefix comparison would also pass mac.ts.net.evil.com). */

@@ -1,5 +1,5 @@
 import { BrowserWindow } from 'electron'
-import { BUSY_SCRIPT, dueToRest, memoryCritical, RECENT_AUDIO_MS } from '../browser-rest.js'
+import { AGENT_BUSY_SCRIPT, BUSY_SCRIPT, dueToRest, memoryCritical, RECENT_AUDIO_MS } from '../browser-rest.js'
 import { passkeyUrl } from '../passkeys/requests.js'
 import {
   type Page,
@@ -81,12 +81,14 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
     p.owner === 'user' || (host().taken.has(p.spaceId) && state.events?.kept(p.spaceId) === true)
 
   /** Whether unloading the tab would lose something. false only when it certainly would not. */
-  const inUse = async (p: Page): Promise<boolean> => {
+  const protectedPage = (p: Page, agent: boolean) =>
+    agent ? p.owner !== 'agent' || host().taken.has(p.spaceId) || !!p.passkeys?.waiting : !canRest(p)
+  const inUse = async (p: Page, agent = false): Promise<boolean> => {
     const wc = p.view.webContents
     const now = () =>
       host().pages.get(p.id) !== p ||
       wc.isDestroyed() ||
-      !canRest(p) ||
+      protectedPage(p, agent) ||
       host().seen(p) ||
       unfinished(p) ||
       state.events?.linked(p.id) === true ||
@@ -103,11 +105,17 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
     if (now()) return true
     let limit: NodeJS.Timeout | undefined
     const busy: unknown = await Promise.race([
-      wc.executeJavaScriptInIsolatedWorld(SHOT_WORLD, [{ code: BUSY_SCRIPT }]).catch(() => true),
+      wc
+        .executeJavaScriptInIsolatedWorld(SHOT_WORLD, [{ code: agent ? AGENT_BUSY_SCRIPT : BUSY_SCRIPT }])
+        .catch(() => true),
       new Promise((r) => (limit = setTimeout(() => r(true), SAVE_READ_MS))),
     ])
     clearTimeout(limit)
     return busy !== false || now()
+  }
+  const canSleepAgent = async (id: string) => {
+    const p = host().pages.get(id)
+    return !!p && !(await inUse(p, true))
   }
   const nap = async (p: Page): Promise<void> => {
     // A tab still in use starts counting from zero again.
@@ -156,6 +164,19 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
       const wc = host().live(p.id)
       void (back ? wc?.navigationHistory.restore(back) : wc?.loadURL(url))?.catch(() => {})
     }
+    if (p.owner === 'agent' && host().vias.has(p.jar)) {
+      p.next = url
+      const current = () => host().pages.get(p.id) === p && p.next === url
+      p.ready = Promise.resolve(host().routes.get(p.jar)).then(
+        () => {
+          if (current()) load()
+        },
+        () => {
+          if (current()) state.events?.state(p.id, { url, loading: false, error: ROUTE_ERRORS.unreachable })
+        },
+      )
+      return
+    }
     if (p.owner !== 'user' || p.jar === DOCS) return load()
     p.next = url
     const mine = () => {
@@ -177,7 +198,13 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
 
   const open = (o: Opening): void => {
     const { pageId, spaceId, owner, url, profile, doc, via } = o
-    const jar = doc ? DOCS : owner === 'user' ? jarOf(profile, via) : spaceId
+    const jar = doc
+      ? DOCS
+      : owner === 'user'
+        ? jarOf(profile, via)
+        : via
+          ? spaceId + ':' + jarOf(undefined, via)
+          : spaceId
     const waiting = host().held.get(jar)
     if (waiting) return void waiting.set(pageId, o)
     if (via) host().vias.set(jar, via)
@@ -185,7 +212,7 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
     // Do not load an empty new tab. A late about:blank would overwrite the address just typed and also stay in the back history.
     if (owner === 'user' && url === 'about:blank') return state.events?.state(pageId, { loading: false })
     // Restore a kept page directly. The agent's blank-page bootstrap clears navigation history.
-    if (owner === 'user' || host().naps.has(pageId)) return go(p, url)
+    if (owner === 'user' || via || host().naps.has(pageId)) return go(p, url)
     // A page that has never opened a document does not answer CDP commands (stage 2 test). Show a blank page first so it is not
     // tied up by an address whose server does not answer. Failure is reported through did-fail-load.
     p.ready = p.view.webContents.loadURL('about:blank').catch(() => {})
@@ -199,5 +226,18 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
     )
   }
 
-  return { mute, answerAsk, answerPasskey, viewAs, areaIn, putPage, sleep, tick, go, open }
+  return {
+    canSleepAgent,
+    memoryCritical: critical,
+    mute,
+    answerAsk,
+    answerPasskey,
+    viewAs,
+    areaIn,
+    putPage,
+    sleep,
+    tick,
+    go,
+    open,
+  }
 }

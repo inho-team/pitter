@@ -52,28 +52,47 @@ self.addEventListener('push', (e) => {
       tag: d.tag || undefined,
       // Alerts again even when a notification with the same tag changes (Work done after Needs you, and so on).
       renotify: !!d.tag,
-      data: d.space ? { space: d.space } : d.chat ? { chat: d.chat } : undefined,
+      data: destination(d),
       icon: '/icon-192.png',
       badge: '/icon-192.png',
     }),
   )
 })
 
-// Pressing a notification brings an open Pitter window forward, or opens a new one. For a space or chat notification, opens that.
+function destination({ kind, assistant, checksTarget, approvalId, space, run, session, terminal, chat }) {
+  if (assistant === true || (kind === 'phone' && ['digest', 'upcoming', 'staleAsk', 'stalledWork', 'idleTicket'].includes(assistant))) return { assistant: true }
+  if (checksTarget) return { checksTarget }
+  if (approvalId) return { approvalId }
+  if (space) return { space }
+  if (run) return { run }
+  if (terminal) return { terminal }
+  if (session) return { session }
+  if (chat) return { chat }
+}
+
+function address({ assistant, checksTarget, approvalId, space, run, session, terminal, chat }) {
+  const enc = encodeURIComponent
+  if (assistant) return ['/?assistant=1', 'open-assistant']
+  if (checksTarget) return ['/?checks=' + enc(checksTarget), 'open-checks']
+  if (approvalId) return ['/?approval=' + enc(approvalId), 'open-approval']
+  if (space) return ['/?space=' + enc(space), 'open-space']
+  if (run) return ['/?run=' + enc(run), 'open-run']
+  if (terminal) return ['/?terminalHost=' + enc(terminal.hostId) + '&terminal=' + enc(terminal.terminalId), 'open-terminal']
+  if (session) return ['/?sessionHost=' + enc(session.hostId) + '&session=' + enc(session.sessionId), 'open-session']
+  if (chat) return ['/?chatHost=' + enc(chat.hostId) + '&chat=' + enc(chat.sessionId), 'open-chat']
+  return ['/']
+}
+
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
-  const { space, chat } = e.notification.data || {}
-  const path = space
-    ? '/?space=' + encodeURIComponent(space)
-    : chat
-      ? '/?chatHost=' + encodeURIComponent(chat.hostId) + '&chat=' + encodeURIComponent(chat.sessionId)
-      : '/'
+  const data = destination(e.notification.data || {})
+  const [path, type] = address(data || {})
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       const mine = list.find((c) => c.url.startsWith(self.location.origin))
       if (!mine) return self.clients.openWindow(path)
-      if (space) mine.postMessage({ type: 'open-space', space })
-      else if (chat) mine.postMessage({ type: 'open-chat', chat })
+      if (type === 'open-assistant') mine.postMessage({ type })
+      else if (type) mine.postMessage({ type, ...data })
       return mine.focus()
     }),
   )

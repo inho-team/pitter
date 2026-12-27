@@ -103,7 +103,7 @@ export type RunStep = 'running' | 'waiting' | 'done' | 'failed' | 'skipped'
 export type RunStatus = 'running' | 'waiting' | 'done' | 'failed' | 'canceled'
 export const REWORK_LIMIT = 3
 /** A section that can repeat is limited to consecutive run steps without branches or external work. */
-export function reviewSources(w: Pick<Workflow, 'nodes' | 'edges'>, id: string) {
+export function reviewSources(w: Pick<Workflow, 'nodes' | 'edges'>, id: string, mode: 'rework' | 'review' = 'rework') {
   const result: WorkflowNode[] = []
   const seen = new Set([id])
   while (true) {
@@ -114,7 +114,7 @@ export function reviewSources(w: Pick<Workflow, 'nodes' | 'edges'>, id: string) 
       !prev ||
       seen.has(prev.id) ||
       !prev.kind.startsWith('agent.') ||
-      prev.config.chatOnly !== false ||
+      (mode === 'rework' ? prev.config.chatOnly !== false : prev.config.chatOnly === true) ||
       w.edges.filter((e) => e.from === prev.id).length !== 1
     )
       break
@@ -126,6 +126,7 @@ export function reviewSources(w: Pick<Workflow, 'nodes' | 'edges'>, id: string) 
 }
 
 type RunRecord = {
+  space?: { hostId: string; worktreeId: string }
   reworks?: { review: string; target: string; issue: string }[]
   followUp?: { from: string; to: string; number: number }
   followUpStop?: 'duplicate' | 'limit' | 'unavailable'
@@ -235,6 +236,7 @@ export function workflowTemplate(
       name: 'Personal routine',
       nodes: [
         node('a1', 'trigger.ticket', 24, 60, 'When assigned a ticket', `When assigned to ${name(0)}`, {
+          autoTransition: true,
           event: 'assigned',
           memberId: me,
         }),
@@ -256,8 +258,10 @@ export function workflowTemplate(
           who: reviewer,
           instructions: 'Review the latest changes for {{ticket.key}} and leave fixes as comments.',
         }),
-        node('a8', 'action.status', 604, 360, 'Ticket Done', 'Move the ticket to Done', { status: 'done' }),
-        node('a9', 'action.notify', 604, 510, 'Report', 'Summary to phone', { text: '{{ticket.key}} is done' }),
+        node('a8', 'action.status', 604, 360, 'Ticket review', 'Move the ticket to Review', { status: 'review' }),
+        node('a9', 'action.notify', 604, 510, 'Report', 'Summary to phone', {
+          text: '{{ticket.key}} is ready for review',
+        }),
       ],
       edges: [
         edge('a1', 'a2'),
@@ -281,6 +285,7 @@ export function workflowTemplate(
       name: 'Ticket review',
       nodes: [
         node('n1', 'trigger.ticket', 24, 60, 'Ticket status changed', 'Moved to In progress', {
+          autoTransition: true,
           event: 'status',
           status: 'progress',
         }),
@@ -300,6 +305,7 @@ export function workflowTemplate(
     name: 'Release pipeline',
     nodes: [
       node('n1', 'trigger.ticket', 24, 60, 'Ticket status changed', 'Label release · moved to In progress', {
+        autoTransition: true,
         event: 'status',
         status: 'progress',
         tag: 'release',
@@ -429,7 +435,6 @@ export type DagRun = RunRecord & {
   tasks: WorkflowTask[]
   waves: string[][]
   chatId?: string
-  space?: { hostId: string; worktreeId: string }
   verify: true
 }
 export type WorkflowRun = (RunRecord & { kind?: 'graph' }) | DagRun

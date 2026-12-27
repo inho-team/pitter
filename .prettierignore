@@ -28,3 +28,9 @@ docs/ui-ux/*/index.html
 packages/design/references/ux-data.json
 docs/video-production/index.html
 docs/video-production/data/*.json
+docs/architecture/index.html
+docs/architecture/data/*.json
+docs/security-review/index.html
+docs/security-review/data/*.json
+docs/release-compliance/index.html
+docs/release-compliance/data/*.json

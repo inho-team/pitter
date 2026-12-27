@@ -13,105 +13,38 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { CliBundle } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
-import { installPaths } from '../src/install.js'
-import { run, type Io } from '../src/run.js'
 import { netError, REQUEST } from './helpers.js'
 
-const URL_ = 'https://mac.tail1.ts.net:47844'
-const V1 = '1'.repeat(16)
-const V2 = '2'.repeat(16)
-const WINDOWS = process.platform === 'win32'
-/** A command that prints the arguments and environment it received. */
-const ECHO = `import { text } from 'node:stream/consumers'
-console.log(JSON.stringify({
-  args: process.argv.slice(2), connection: process.env.PITTER_CONNECTION ?? process.env.KRILL_CONNECTION, node: process.env.ELECTRON_RUN_AS_NODE,
-  options: process.env.NODE_OPTIONS ?? null, stdin: process.argv.includes('-') ? await text(process.stdin) : null,
-}))
-if (process.env.PITTER_TEST_SWAP) {
-  const { writeFileSync } = await import('node:fs')
-  writeFileSync(process.env.PITTER_TEST_SWAP, '@echo off\\r\\n' + 'exit /b 9\\r\\n'.repeat(400))
-}
-if (process.argv.includes('fail')) {
-  console.error('오류 글')
-  process.exitCode = 3
-}
-`
-/** The Electron used by the desktop app tests. */
-const electron = () =>
-  createRequire(new URL('../../../apps/desktop/package.json', import.meta.url))('electron') as string
-const files = {
-  'krill.mjs': ECHO,
-  'skills/pitter-tickets.md': '# Body',
-  'stubs/pitter-tickets/SKILL.md': '---\nname: pitter-tickets\n---\n\nGuide\n',
-}
+import { URL_, V1, V2, WINDOWS, electron, files, type Reply, reply, device } from './install-device.js'
 
-type Reply = () => Response | Promise<Response>
-const reply = (body: unknown, status = 200, version = V1) =>
-  new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'x-pitter-cli': version } })
-
-function device(platform: 'darwin' | 'win32' = 'darwin', over: Record<string, Reply> = {}, runtime = process.execPath) {
-  const home = mkdtempSync(join(tmpdir(), '한글 홈 '))
-  const env: NodeJS.ProcessEnv = { LOCALAPPDATA: join(home, 'AppData/Local'), PATH: '/usr/bin' }
-  const paths = installPaths(platform, env, home)
-  const calls: string[] = []
-  const bodies: unknown[] = []
-  const replies: Record<string, Reply> = {
-    '/bundle': () => reply({ version: V1, files } satisfies CliBundle),
-    '/claim': () => reply({ token: 'device-token', hostId: 'h2' }),
-    ...over,
-  }
-  const go = async (...argv: string[]) => {
-    let out = ''
-    let err = ''
-    const io: Io = {
-      out: (s) => void (out += s),
-      err: (s) => void (err += s),
-      env,
-      home,
-      platform,
-      runtime,
-      cwd: home,
-      uuid: () => REQUEST,
-      now: Date.now,
-      stdin: async () => 'text',
-      fetch: async (input, init) => {
-        const { origin, pathname } = new URL(String(input))
-        expect(origin).toBe(URL_)
-        calls.push(`${init?.method ?? 'GET'} ${pathname}`)
-        bodies.push(init?.body ? JSON.parse(String(init.body)) : undefined)
-        return (replies[pathname] ?? (() => reply({ tickets: [] })))()
-      },
+test.each(WINDOWS ? (['win32'] as const) : (['darwin', 'win32'] as const))(
+  'remote installation on %s includes the four method guides and both agent stubs',
+  async (platform) => {
+    const names = ['pitter-ast-grep', 'pitter-data-scientist', 'pitter-debugging', 'pitter-hyperplan']
+    const bundle: CliBundle = { version: V1, files: { ...files } }
+    for (const name of names) {
+      bundle.files[`skills/${name}.md`] = readFileSync(new URL(`../src/skills/${name}.md`, import.meta.url), 'utf8')
+      bundle.files[`stubs/${name}/SKILL.md`] = readFileSync(
+        new URL(`../stubs/${name}/SKILL.md`, import.meta.url),
+        'utf8',
+      ).replace(/\r?\n/g, platform === 'win32' ? '\r\n' : '\n')
     }
-    return { code: await run(argv, io), out, err }
-  }
-  const install = () => go('install', '--url', URL_, '--code', 'ABCD2345')
-  /** All files under the home folder and their contents. */
-  const tree = () => {
-    const found: Record<string, string> = {}
-    const walk = (dir: string) => {
-      for (const e of readdirSync(dir, { withFileTypes: true })) {
-        const path = join(dir, e.name)
-        if (e.isDirectory()) walk(path)
-        else
-          found[relative(home, path).replaceAll('\\', '/')] = e.isSymbolicLink() ? '(link)' : readFileSync(path, 'utf8')
-      }
+    const d = device(platform, { '/bundle': () => reply(bundle) })
+    await d.installed()
+    for (const name of names) {
+      const body = join(d.paths.dir, 'versions', V1, 'skills', name + '.md')
+      expect(readFileSync(body, 'utf8')).toBe(bundle.files[`skills/${name}.md`])
+      const stub = bundle.files[`stubs/${name}/SKILL.md`]!.trimEnd()
+      const expected = `${stub}\n\n<!-- Managed by pitter install. Changes are lost on pitter update. -->\n`
+      for (const base of [d.paths.agents, d.paths.claude])
+        expect(readFileSync(join(base, name, 'SKILL.md'), 'utf8')).toBe(expected)
     }
-    walk(home)
-    return found
-  }
-  /** Passes the connection info like an installed command does. */
-  const installed = async () => {
-    expect((await install()).code).toBe(0)
-    env.PITTER_CONNECTION = paths.connection
-    calls.length = 0
-  }
-  return { home, env, paths, calls, bodies, replies, go, install, installed, tree }
-}
+  },
+)
 
 test.skipIf(WINDOWS)('installs on macOS for the first time', async () => {
   const d = device()
@@ -464,9 +397,9 @@ const fails = (e: Error) => () => Promise.reject(e)
 
 test.each<[string, Reply, string]>([
   ...['ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'ECONNREFUSED', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'].map(
-    (c): [string, Reply, string] => [c, fails(netError(c)), "Cannot connect to Pitter on the user's Mac"],
+    (c): [string, Reply, string] => [c, fails(netError(c)), 'Cannot connect to the Pitter server'],
   ),
-  ['502', () => reply('<html>Bad Gateway', 502), "Cannot connect to Pitter on the user's Mac"],
+  ['502', () => reply('<html>Bad Gateway', 502), 'Cannot connect to the Pitter server'],
   ['401', () => reply({ code: 'unauthorized', message: 'x' }, 401), 'was revoked'],
   ['403', () => reply({ code: 'forbidden', message: 'Server text as is.' }, 403), 'Server text as is.\n'],
 ])('from another device: %s', async (_name, answer, text) => {
@@ -533,7 +466,7 @@ test('when the local Mac does not answer, says that it may be asleep', async () 
   expect(limit.mock.calls[0]![0]).toBeGreaterThanOrEqual(15_000)
   limit.mockRestore()
   expect(r.code).toBe(1)
-  expect(r.err).toContain("Cannot connect to Pitter on the user's Mac")
+  expect(r.err).toContain('Cannot connect to the Pitter server')
 })
 
 test('update does not rewrite a launcher with the same content', async () => {

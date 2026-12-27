@@ -1,6 +1,6 @@
 # Pitter video
 
-These commands run the video engine inside the Pitter app on the user's Mac. The engine turns an `episode.json` (sentences and scenes) and one WAV file per sentence into an MP4 with subtitles. The files stay on that Mac, and the user can watch the jobs and play the result in Pitter. Add `--json` when you need to parse the output. Relative paths are read from the folder where you run the command.
+These commands run the video engine inside the Pitter app on the computer running the server. The engine turns an `episode.json` (sentences and scenes) and one WAV file per sentence into an MP4 with subtitles. The files stay on that computer, and the user can watch the jobs and play the result in Pitter. Add `--json` when you need to parse the output. Relative paths are read from the folder where you run the command.
 
 ## Before you start
 
@@ -43,7 +43,7 @@ pitter video frame /path/to/episode.json --at n03.end-0.3 --out /tmp/n03.png --a
 
 ## Render a city
 
-Run `pitter video schema cinematic` to check support. A `cinematic` scene generates a fictional boulevard with Blender 5.3 and Cycles. The engine includes the city generator. Blender must be available on the rendering Mac. No Sculta model, add-on or external Python environment is needed. Use `quality: "draft"` for previews, then `quality: "cinematic"` for the more detailed render. The first frame may take several minutes. Preview with `frame` before submitting a long job. Restarting a job can reuse completed city frames.
+Run `pitter video schema cinematic` to check support. A `cinematic` scene generates a fictional boulevard with Blender 5.3 and Cycles. The engine includes the city generator. Blender must be available on the rendering computer. No Sculta model, add-on or external Python environment is needed. Use `quality: "draft"` for previews, then `quality: "cinematic"` for the more detailed render. The first frame may take several minutes. Preview with `frame` before submitting a long job. Restarting a job can reuse completed city frames.
 
 ## Make a 3D model
 
@@ -78,6 +78,22 @@ Remarks about the shapes:
 - A message that `sculta` or `node` is missing: show the user the printed message and let them install it. Existing GLB files still render without it.
 - Do not present a shape as the real product, or a size as measured, unless the user gave you the numbers. Say which sizes you chose yourself.
 
+## Local directing before render
+
+Use the local vengine binary from the episode folder. Use a fresh output folder per revision. These offline checks need no upload, paid generation or approval. Obtain explicit user approval before paid calls, uploads or `--final`.
+
+```bash
+vengine tempo episode.json --out tempo --json
+vengine brand-scan reference.mp4 --channel demo --out brand --json
+vengine storyboard episode.json --candidate brand/themes --out review --json
+vengine audio-qa episode.json --json > audio-qa.json
+```
+
+- Compare the same opening lines in tight, default and relaxed order. Save the chosen `timing` object from `tempo/tempo.json` in the channel's episode template and reuse it on the next episode. These comparison gaps are 0, 120 and 350 ms. Recorded pauses remain intact. A missing mean means no measured boundary. Ask the user to listen to retake candidates and low matches before cutting anything.
+- Use an owned or authorized local MP4 or MOV. Replace demo with the episode channel. Inspect the palette preview and brand-sheet.json. The first minute supplies estimates only. Confirm colors before using `--themes brand/themes`. Supply owned assets and rights. Keep timing hints in the sheet and never copy source media into the episode.
+- Omit `--candidate` without a second theme. Open Videos → Storyboard review in a desktop browser with folder access, select review, listen, compare styles and save notes. A browser without folder access can read a storyboard.json summary. Apply the selected changes from `review/notes.json` to the indicated scenes (indices start at zero), then regenerate and review the changed draft. A style choice switches the preview and records a request, leaving the episode untouched. Match episode_sha256 and the card hashes before editing a copy. If every scene uses the candidate, pass --themes brand/themes for the next draft. For mixed selections, change only supported scene fields such as the overlay color or transition on selected indices. Never switch the whole channel for one card. Flag unsupported changes for review. Export to a fresh review folder without --candidate to verify the actual draft before accepting it.
+- For draft recordings add `--audio draft/audio` to the episode commands. Match the review theme. Pass `--mix out.mix.wav` to measure an existing mix instead. Placement and rhythm always use the episode and sentence WAVs. Before `--final`, attach audio-qa.json, resolve warnings, confirm all cards are reviewed on the current draft and ask a human to listen to every unchecked item, even with zero warnings. Approval of a card never authorizes publishing.
+
 ## Render
 
 A render takes minutes and uses most of the CPU, so only one runs at a time and the others wait in line. `render` returns at once with a job ID. Wait for it with `wait`, or add `--wait` to do both in one command.
@@ -106,7 +122,7 @@ Cancel only jobs that you started, unless the user asks.
 
 ## Split a narration recording
 
-When the narration is one long recording, `split` cuts it into one WAV per sentence and writes the word timings. It needs `whisper` and `uv` on that Mac (`status` shows them).
+When the narration is one long recording, `split` cuts it into one WAV per sentence and writes the word timings. It needs `whisper-cli` and `uv` on that computer (`status` shows them).
 
 ```bash
 pitter video split /path/to/episode.json --take /path/to/take.wav --wait
@@ -123,13 +139,13 @@ A line that starts with `!` after `done` names sentences that did not match the 
 
 ## Not available
 
-Automatic review of a finished video, thumbnails and channel themes are not part of this engine. `model3d` scenes draw only GLB files: CAD solids, `.3dm` files, physics and Cycles are unavailable in that scene type. Map scenes need map data on that Mac; if `check` says that it is missing, tell the user.
+Automatic review of a finished video, thumbnails and channel themes are not part of this engine. `model3d` scenes draw only GLB files: CAD solids, `.3dm` files, physics and Cycles are unavailable in that scene type. Map scenes need map data on that computer; if `check` says that it is missing, tell the user.
 
 ## Errors
 
 Exit code 1 means that the command or the job failed, and 2 means it was used incorrectly.
 
-- `Video commands work only on the computer that has the Pitter app`: you are on another device. These commands work only on the Mac that runs Pitter. Tell the user.
+- `Video commands work only on the computer that has the Pitter app`: you are on another device. These commands work only on the computer running the Pitter server. Tell the user.
 - `The Pitter app is not running` or `The Pitter app does not seem to be running`: the Pitter app is not running. Ask the user to open it. Do not start it yourself.
 - `The sandbox blocked the connection to Pitter`: your sandbox blocked the connection. Run the same command again with escalated permissions.
 - A message that the job did not finish because the app closed: Pitter closed during the job. Start it again.

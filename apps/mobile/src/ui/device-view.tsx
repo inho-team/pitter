@@ -1,3 +1,4 @@
+import { ticketSocket } from '../connection/ws-ticket'
 import type { DeviceInput } from '@pitter/protocol'
 import { useActiveSession } from './use-active-session'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -7,7 +8,7 @@ import { useConnection } from '../connection/provider'
 import type { FromPage, ToPage } from '../device/bridge'
 import { PAGE } from '../device/page.generated'
 import { DeviceSession, type DeviceDeps, type DeviceView as View } from '../state/device'
-import { encode, NativeSocket, pageSource } from './screen-view'
+import { encode, pageSource } from './screen-view'
 
 type Page = NativeWebView<object>
 
@@ -45,13 +46,7 @@ export function useDevice(hostId: string, deviceId: string): DeviceControl {
     if (!c || !api) return
     session.use({
       open: () => api.open(deviceId),
-      // React Native's WebSocket accepts request headers. The token does not go in the address.
-      socket: (id) =>
-        new NativeSocket(
-          `${c.origin.replace(/^http/, 'ws')}/api/v1/device-ws?session=${encodeURIComponent(id)}&h264=1`,
-          [],
-          { headers: { authorization: `Bearer ${c.token}` } },
-        ),
+      socket: (id) => ticketSocket(c, `device-ws?session=${encodeURIComponent(id)}&h264=1`),
       toPage,
       encode,
       needsH264: deviceId.startsWith('android:'),

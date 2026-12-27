@@ -41,6 +41,7 @@ import type {
   ResolveConflictResult,
   ChangeFileResult,
   CreateFileRequest,
+  CreateFolderRequest,
   DeleteFileRequest,
   RenameFileRequest,
   FoundFiles,
@@ -103,6 +104,10 @@ export interface FilesClient {
   }
   /** Creating and removing worktrees. */
   worktrees: {
+    move(
+      hostId: string,
+      input: import('@pitter/protocol').WorktreeMove,
+    ): Promise<{ position: import('@pitter/protocol').BoardPosition | null }>
     pin(hostId: string, worktree: string, pinned: boolean): Promise<{ pinned: boolean }>
     /** Branches that can serve as the base of a new worktree. */
     refs(hostId: string, repoId: string, query: string): Promise<BaseRefs>
@@ -120,12 +125,19 @@ export interface FilesClient {
   }
   /** Worktree files. */
   files: {
+    preview?(
+      hostId: string,
+      worktree: string,
+      path: string,
+    ): Promise<import('@pitter/protocol').FileGrant & { url: string }>
+    lease?(hostId: string, token: string, close: boolean): Promise<void>
     list(hostId: string, worktreeId: string, path: string): Promise<FileEntry[]>
     read(hostId: string, worktreeId: string, path: string): Promise<FileContent>
     /** Saves only if the file has not changed since it was read. */
     format(hostId: string, a: FormatFileRequest): Promise<FormatFileResult>
     write(hostId: string, a: WriteFileRequest): Promise<WriteFileResult>
     create(hostId: string, a: CreateFileRequest): Promise<ChangeFileResult>
+    createFolder(hostId: string, a: CreateFolderRequest): Promise<ChangeFileResult>
     rename(hostId: string, a: RenameFileRequest): Promise<ChangeFileResult>
     /** Bypasses the trash. */
     remove(hostId: string, a: DeleteFileRequest): Promise<ChangeFileResult>

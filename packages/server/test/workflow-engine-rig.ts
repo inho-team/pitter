@@ -68,10 +68,13 @@ const e = (from: string, to: string, label?: string): WorkflowEdge => ({
 
 function rig(
   opts: {
+    read?: AgentPort['read']
+    leases?: Pick<ConstructorParameters<typeof WorkflowEngine>[0], 'store' | 'detached'>
     teams?: Team[]
     members?: Member[]
     work?: ConstructorParameters<typeof WorkflowEngine>[0]['work']
     allowance?: ConstructorParameters<typeof WorkflowEngine>[0]['allowance']
+    comment?: (id: string, body: string, author: string) => unknown
     video?: VideoPort
   } = {},
 ) {
@@ -89,7 +92,10 @@ function rig(
   const patches: [string, TicketPatch, string | undefined][] = []
   const statuses = new Map<string, AgentStatus>()
   const sent: { member: string; ref: unknown; text: string; open?: SessionBinding | undefined }[] = []
+  const worktree = vi.fn((): string | undefined => 'wt')
   const agents: AgentPort = {
+    worktree,
+    ...(opts.read ? { read: opts.read } : {}),
     dispatch: async (m, ref, text, open) => {
       sent.push({ member: m.id, ref, text, ...(open ? { open } : {}) })
       return open ?? { hostId: 'h', worktreeId: ref?.worktreeId ?? 'w', sessionId: `s-${m.id}` }
@@ -110,9 +116,11 @@ function rig(
     await flush()
   }
   const engine = new WorkflowEngine({
+    ...opts.leases,
     approvals,
     workflows,
     tickets: {
+      ...(opts.comment ? { comment: opts.comment } : {}),
       find: (id) => tickets.get(id),
       patch: (id, p, by) => {
         patches.push([id, p, by])
@@ -167,6 +175,7 @@ function rig(
   }
   const runs = () => workflows.snapshot().runs
   return {
+    worktree,
     requests,
     approvals,
     approve,

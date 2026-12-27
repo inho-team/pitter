@@ -1,7 +1,8 @@
+import { ticketUrl } from './socket-ticket.js'
 import type { ServerMessage, TeamsSnapshot, TicketsSnapshot } from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
-import { startTestServer, TOKEN } from './helpers.js'
+import { startTestServer } from './helpers.js'
 
 let close: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -61,7 +62,7 @@ test('bad input is 400 and unknown ids are 404', async () => {
 test('screens get a snapshot on connect and every change', async () => {
   const t = await rig()
   await t.req('POST', '/api/v1/tickets', { title: 'A' })
-  const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
+  const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
     headers: { origin: t.server.url },
   })
   const got: ServerMessage[] = []
@@ -77,6 +78,47 @@ test('screens get a snapshot on connect and every change', async () => {
   const all = got.filter((x) => x.type === 'tickets.changed')
   expect(all.map((x) => 'tickets' in x && x.tickets.map((y) => y.title))).toEqual([['A'], ['A', 'B']])
   ws.close()
+})
+
+test('two connected screens receive inline changes with their original room and a reconnect gets the latest values', async () => {
+  const t = await rig()
+  const member = (await t.req('POST', '/api/v1/members', { name: 'Seoha', engine: 'claude' })).body.members[0]!
+  const roomId = 'dm:' + member.id
+  const { id } = (await t.req('POST', '/api/v1/tickets', { title: 'Follow up', roomId, source: 'channel' })).body
+    .tickets[0]!
+  const sockets: WebSocket[] = []
+  async function screen() {
+    const ws = new WebSocket(await ticketUrl(t.server.url.replace('http', 'ws') + '/api/v1/ws'), {
+      headers: { origin: t.server.url },
+    })
+    sockets.push(ws)
+    let latest: TicketsSnapshot['tickets'][number] | undefined
+    ws.on('message', (raw) => {
+      const m = JSON.parse(String(raw)) as ServerMessage
+      if (m.type === 'tickets.changed') latest = m.tickets.find((k) => k.id === id)
+    })
+    await new Promise<void>((resolve, reject) => {
+      ws.once('open', resolve)
+      ws.once('error', reject)
+    })
+    return { ws, read: () => latest }
+  }
+  try {
+    const first = await screen()
+    const second = await screen()
+    const read = () => [first.read(), second.read()]
+    const before = { roomId, status: 'todo', assigneeId: null }
+    await expect.poll(read).toMatchObject([before, before])
+    const patch = { status: 'progress', assigneeId: member.id }
+    expect((await t.req('PATCH', '/api/v1/tickets/' + id, patch)).status).toBe(200)
+    const after = { roomId, ...patch }
+    await expect.poll(read).toMatchObject([after, after])
+    second.ws.close()
+    const reconnected = await screen()
+    await expect.poll(reconnected.read).toMatchObject(after)
+  } finally {
+    for (const ws of sockets) ws.close()
+  }
 })
 
 test('changing only the status puts the ticket at the bottom of its new column', async () => {
@@ -101,4 +143,54 @@ test('preserves issue identity across duplicate imports and PR updates', async (
   await t.req('PATCH', path, { link: 'PR #8', status: 'review' })
   expect((await post(issue)).body.tickets).toMatchObject([{ issue, link: 'PR #8', status: 'review' }])
   expect((await t.req('PATCH', path, { issue: issue + '1' })).status).toBe(400)
+})
+
+test('ticket origin survives edits and combined filters never narrow the stored snapshot', async () => {
+  const { req } = await rig()
+  const base = '/api/v1/tickets'
+  await req('POST', base, { title: 'Legacy' })
+  const context = { roomId: 'dm:bot', teamId: 'team', source: 'channel' }
+  const created = await req('POST', base, { title: 'Message', ...context })
+  expect(created.status).toBe(200)
+  const id = created.body.tickets[1]!.id
+  await req('PATCH', base + '/' + id, { status: 'review' })
+  const list = async (query: string) => (await req('GET', base + query)).body.tickets
+  expect(await list('?roomId=dm%3Abot&teamId=team&status=review')).toEqual([
+    expect.objectContaining({ id, ...context }),
+  ])
+  for (const filter of ['?roomId=other', '?teamId=other', '?status=done']) expect(await list(filter)).toEqual([])
+  expect((await req('GET', base + '?status=bad')).status).toBe(400)
+  expect(await list('')).toHaveLength(2)
+})
+
+test.each(['assigned', 'label'] as const)('an opted-in team picks up a %s ticket once', async (pickUp) => {
+  const t = await rig()
+  const { id: hostId } = (await (
+    await fetch(t.server.url + '/api/v1/hosts', {
+      method: 'POST',
+      headers: { ...t.auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
+    })
+  ).json()) as { id: string }
+  const member = (await t.req('POST', '/api/v1/members', { name: 'Min', engine: 'claude' })).body.members[0]!
+  const team = (
+    await t.req('POST', '/api/v1/teams', {
+      name: 'Rel',
+      color: 'purple',
+      memberIds: [member.id],
+      leadId: member.id,
+      pickUp,
+      autoStartTickets: true,
+      defaultSpace: { hostId, worktreeId: 'wt-1' },
+    })
+  ).body.teams[0]!
+  expect(team.autoStartTickets).toBe(true)
+  const input = pickUp === 'label' ? { tag: 'Rel' } : { assigneeId: member.id }
+  await t.req('POST', '/api/v1/tickets', { title: 'Fix login', ...input })
+  await expect
+    .poll(async () => (await t.req('GET', '/api/v1/tickets')).body.tickets[0])
+    .toMatchObject({ status: 'progress', session: { hostId, worktreeId: 'wt-1' } })
+  const calls = t.fake.agentCalls.filter((c) => c.method === 'create')
+  expect(calls).toHaveLength(1)
+  expect(calls[0]?.args[0]).toMatchObject({ permissionMode: 'ask', text: expect.stringContaining('PIT-1 · Fix login') })
 })

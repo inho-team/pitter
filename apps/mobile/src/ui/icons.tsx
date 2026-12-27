@@ -1,5 +1,6 @@
+import { useAccessibility } from './accessibility'
 import { useEffect, useState } from 'react'
-import { AccessibilityInfo, Animated, Easing, useWindowDimensions } from 'react-native'
+import { Animated, Easing, useWindowDimensions } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
 import type { Status } from '../state/views'
 import { useColors } from './theme'
@@ -11,6 +12,7 @@ const box = (x: number, y: number, w: number, h: number, r: number) =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`
 
 const PATHS = {
+  close: ['M6 6l12 12M18 6L6 18'],
   bots: [box(4, 8, 16, 11, 2), 'M12 4v4', 'M9 13v2', 'M15 13v2'],
   branch: [
     ring(7, 5.5, 2.2),
@@ -172,7 +174,10 @@ export function StatusShape({
         </>
       )}
       {status === 'work' && (
-        <Circle cx={7} cy={7} r={5.5} stroke={color} strokeWidth={2} strokeDasharray="24 11" strokeLinecap="round" />
+        <>
+          <Circle cx={7} cy={7} r={5.5} stroke={color} strokeWidth={2} strokeOpacity={0.3} />
+          <Path d="M1.5 7a5.5 5.5 0 0 1 11 0" stroke={color} strokeWidth={2} strokeLinecap="round" />
+        </>
       )}
       {status === 'done' && <Path d="M2.500 7.500l3 3 6-7" stroke={color} strokeWidth={2} strokeLinecap="round" />}
       {status === 'idle' && <Circle cx={7} cy={7} r={5} stroke={color} strokeWidth={1.8} />}
@@ -189,25 +194,34 @@ export function StatusShape({
   return status === 'work' && !still ? <Spin>{shape}</Spin> : shape
 }
 
-/** 도는 고리. 움직임 줄이기를 켜면 멈춘다. */
+let clock: Animated.Value | undefined
+let spinning = 0
+let loop: Animated.CompositeAnimation | undefined
 function Spin({ children }: { children: React.ReactNode }) {
-  const [turn] = useState(() => new Animated.Value(0))
+  const { reduced } = useAccessibility()
+  const [turn] = useState(() => (clock ??= new Animated.Value(0)))
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(turn, { toValue: 1, duration: 1200, easing: Easing.linear, useNativeDriver: true }),
-    )
-    const apply = (reduced: boolean) => {
-      loop.stop()
-      turn.setValue(0)
-      if (!reduced) loop.start()
+    if (reduced) return
+    if (++spinning === 1) {
+      loop = Animated.loop(
+        Animated.timing(turn, {
+          toValue: 1,
+          duration: 1000,
+          easing: Easing.linear,
+          useNativeDriver: true,
+          isInteraction: false,
+        }),
+      )
+      loop.start()
     }
-    void AccessibilityInfo.isReduceMotionEnabled().then(apply)
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', apply)
     return () => {
-      sub.remove()
-      loop.stop()
+      if (--spinning === 0) {
+        loop?.stop()
+        turn.setValue(0)
+      }
     }
-  }, [turn])
+  }, [turn, reduced])
+  if (reduced) return children
   const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] })
   return <Animated.View style={{ transform: [{ rotate }] }}>{children}</Animated.View>
 }

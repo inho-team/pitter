@@ -13,6 +13,7 @@ export async function schedule(store: TaskStore, turn: Turn, start: (t: SavedTas
       const state = t.after ? store.get(t.after)?.state : 'done'
       if (state === 'done') {
         if (t.gate && !t.gate.answer) return
+        if (!store.reserve(t)) return
         const launching = store.update(id, { state: 'starting' })
         try {
           await start(launching)

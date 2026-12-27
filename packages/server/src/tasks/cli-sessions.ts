@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AgentLoad } from '@pitter/orca-client'
+import type { AgentLoad } from '../orca/client.js'
 import {
   sessionMarkLine,
   type AssistantBinding,

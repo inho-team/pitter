@@ -1,7 +1,8 @@
-import { OrcaRpcError, type ComputerTarget, type OrcaApp, type OrcaComputerState } from '@pitter/orca-client'
+import { OrcaRpcError, type ComputerTarget, type OrcaApp, type OrcaComputerState } from '../src/orca/client.js'
 import type { ComputerAction } from '@pitter/protocol'
 import { vi } from 'vitest'
 import type { CliCaller } from '../src/callers/cli-caller.js'
+import type { ComputerGuard } from '../src/computer/computer-permissions.js'
 import { ComputerControl } from '../src/computer/computer-control.js'
 import { ComputerLinks } from '../src/computer/computer-links.js'
 import type { OrcaDeps } from '../src/orca/orca-deps.js'
@@ -12,7 +13,12 @@ export const TREE = '0 window Table\n\t1 button Save\n\t2 text area secret text'
 
 /** Two Macs and fake apps that can be controlled. Chats s1 and s2 are on mac, s3 is on mini. */
 export async function control(
-  over: { approveAction?: boolean; platform?: string; confirm?: (action: 'stop' | 'resume') => Promise<boolean> } = {},
+  over: {
+    guard?: ComputerGuard
+    approveAction?: boolean
+    platform?: string
+    confirm?: (action: 'stop' | 'resume') => Promise<boolean>
+  } = {},
 ) {
   const world = {
     guard: 'armed' as 'armed' | 'unarmed' | 'secure',
@@ -87,7 +93,7 @@ export async function control(
     const c = new ComputerControl({
       approvals: { wait: async () => (over.approveAction === false ? 'denied' : 'approved') },
       links,
-      guard: {
+      guard: over.guard ?? {
         ...(over.confirm ? { confirm: over.confirm } : {}),
         state: () => world.guard,
         watch(stop) {

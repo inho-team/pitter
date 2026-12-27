@@ -1,10 +1,6 @@
-import type { ReactNode } from 'react'
-import { KeyboardAvoidingView, View } from 'react-native'
-import { CoveredModal } from './app-lock'
-import { useWindowInsets } from './columns'
-import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
-import { useKeyboardOpen } from './use-keyboard'
+import { Children, isValidElement, type ReactNode } from 'react'
+import { ScrollView, View, type ScrollViewProps } from 'react-native'
+import { Sheet } from './sheet'
 
 /**
  * Waits until any open dialog or system picker has fully gone down. If the dialog changes before that, iOS fails to show the new one,
@@ -26,37 +22,16 @@ export function AskSheet({
   /** The buttons placed at the end. */
   actions: ReactNode
 }) {
-  const colors = useColors()
-  const insets = useWindowInsets()
-  const keyboard = useKeyboardOpen()
+  // Existing prompts wrap long sections in ScrollViews. Keep their spacing and use a single gesture owner.
   return (
-    <CoveredModal transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}
-      >
-        <View
-          accessibilityViewIsModal
-          style={{
-            alignSelf: 'center',
-            width: '100%',
-            maxWidth: 560,
-            maxHeight: '80%',
-            gap: SIZES['space.3'],
-            padding: SIZES['space.4'],
-            paddingBottom: SIZES['space.4'] + (keyboard ? 0 : insets.bottom),
-            borderTopLeftRadius: SIZES['radius.card'],
-            borderTopRightRadius: SIZES['radius.card'],
-            backgroundColor: colors.raised,
-          }}
-        >
-          <Text kind="row-title" color="strong" accessibilityRole="header">
-            {title}
-          </Text>
-          {children}
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: SIZES['space.2'] }}>{actions}</View>
-        </View>
-      </KeyboardAvoidingView>
-    </CoveredModal>
+    <Sheet visible title={title} onClose={onClose} actions={actions} detents={['content-fit', 'large']}>
+      {Children.map(children, (child) =>
+        isValidElement<ScrollViewProps>(child) && child.type === ScrollView ? (
+          <View style={child.props.contentContainerStyle}>{child.props.children}</View>
+        ) : (
+          child
+        ),
+      )}
+    </Sheet>
   )
 }

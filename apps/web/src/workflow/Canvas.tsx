@@ -7,12 +7,14 @@ import { BadgePill, NodeIcon, STEP_BADGE, isBackLabel } from './kinds.js'
 
 export const NODE_W = 200
 export const NODE_H = 64
+const line = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
 const STAGE_W = 830
 const STAGE_H = 600
 
 export type Selection = { node: string } | { edge: string } | null
 
 type Props = {
+  warnings: ReadonlyMap<string, unknown>
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
   members: Member[]
@@ -68,38 +70,7 @@ export function path(a: WorkflowNode, b: WorkflowNode): { d: string; mx: number;
 /** 노드 캔버스(시안 4.11절). 노드는 끌어 옮기고, 오른쪽 포트에서 다른 노드로 끌어 잇는다. */
 export function Canvas(p: Props) {
   const { t } = useI18n()
-  const stage = useRef<HTMLDivElement>(null)
-  const [drag, setDrag] = useState<Drag>(null)
-  const [link, setLink] = useState<Link>(null)
-  const byId = new Map(p.nodes.map((n) => [n.id, n]))
-  const w = Math.max(STAGE_W, ...p.nodes.map((n) => n.x + NODE_W + 60))
-  const h = Math.max(STAGE_H, ...p.nodes.map((n) => n.y + NODE_H + 80))
-
-  const local = (e: { clientX: number; clientY: number }) => {
-    const r = stage.current?.getBoundingClientRect()
-    return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) }
-  }
-  const onPointerMove = (e: PointerEvent) => {
-    const at = local(e)
-    if (drag) p.onMove(drag.id, Math.max(0, Math.round(at.x - drag.dx)), Math.max(0, Math.round(at.y - drag.dy)))
-    else if (link) setLink({ ...link, x: at.x, y: at.y })
-  }
-  const onPointerUp = (e: PointerEvent) => {
-    if (link) {
-      const el = document.elementFromPoint?.(e.clientX, e.clientY)
-      const to = el?.closest<HTMLElement>('[data-node]')?.dataset.node
-      if (to && to !== link.from) p.onConnect(link.from, to)
-    }
-    setDrag(null)
-    setLink(null)
-  }
-  const onDrop = (e: DragEvent) => {
-    const kind = e.dataTransfer.getData('application/x-pitter-node')
-    if (!kind) return
-    e.preventDefault()
-    const at = local(e)
-    p.onDropKind(kind, Math.max(0, Math.round(at.x - NODE_W / 2)), Math.max(0, Math.round(at.y - NODE_H / 2)))
-  }
+  const { stage, setDrag, link, setLink, byId, w, h, local, onPointerMove, onPointerUp, onDrop } = useCanvasDrag(p)
   const linkFrom = link ? byId.get(link.from) : undefined
 
   return (
@@ -233,31 +204,15 @@ export function Canvas(p: Props) {
               >
                 <NodeIcon node={n} members={p.members} />
                 <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: 'var(--text)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {n.title}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 11.5,
-                      color: 'var(--muted)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {n.sub}
-                  </span>
+                  <span style={{ ...line, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{n.title}</span>
+                  <span style={{ ...line, fontSize: 11.5, color: 'var(--muted)' }}>{n.sub}</span>
                 </span>
               </button>
+              {p.warnings.has(n.id) && (
+                <span style={{ position: 'absolute', top: '100%', left: 4, fontSize: 11, color: 'var(--redtext)' }}>
+                  {t('wf.sameFamily')}
+                </span>
+              )}
               {step && (
                 <span style={{ position: 'absolute', top: -9, right: 10 }}>
                   <BadgePill badge={STEP_BADGE[step]} label={t(STEP_BADGE[step].key as MessageKey)} />
@@ -298,4 +253,40 @@ function port(side: 'left' | 'right') {
     border: '2px solid var(--line4)',
     boxSizing: 'border-box',
   } as const
+}
+
+function useCanvasDrag(p: Props) {
+  const stage = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<Drag>(null)
+  const [link, setLink] = useState<Link>(null)
+  const byId = new Map(p.nodes.map((n) => [n.id, n]))
+  const w = Math.max(STAGE_W, ...p.nodes.map((n) => n.x + NODE_W + 60))
+  const h = Math.max(STAGE_H, ...p.nodes.map((n) => n.y + NODE_H + 80))
+
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = stage.current?.getBoundingClientRect()
+    return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) }
+  }
+  const onPointerMove = (e: PointerEvent) => {
+    const at = local(e)
+    if (drag) p.onMove(drag.id, Math.max(0, Math.round(at.x - drag.dx)), Math.max(0, Math.round(at.y - drag.dy)))
+    else if (link) setLink({ ...link, x: at.x, y: at.y })
+  }
+  const onPointerUp = (e: PointerEvent) => {
+    if (link) {
+      const el = document.elementFromPoint?.(e.clientX, e.clientY)
+      const to = el?.closest<HTMLElement>('[data-node]')?.dataset.node
+      if (to && to !== link.from) p.onConnect(link.from, to)
+    }
+    setDrag(null)
+    setLink(null)
+  }
+  const onDrop = (e: DragEvent) => {
+    const kind = e.dataTransfer.getData('application/x-pitter-node')
+    if (!kind) return
+    e.preventDefault()
+    const at = local(e)
+    p.onDropKind(kind, Math.max(0, Math.round(at.x - NODE_W / 2)), Math.max(0, Math.round(at.y - NODE_H / 2)))
+  }
+  return { stage, setDrag, link, setLink, byId, w, h, local, onPointerMove, onPointerUp, onDrop }
 }

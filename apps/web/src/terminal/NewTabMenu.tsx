@@ -1,29 +1,17 @@
+import { useAdvancedMode } from '../settings/WorkspaceMode.js'
 import { layers } from '../theme/layers.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { CreateRows, MenuEditor } from '../settings/MenuEditor.js'
 import { useBindings, displayKeys, agentKey } from '../settings/bindings.js'
-import type { AgentSummary } from '@pitter/protocol'
-import { useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { engineOf, EngineMark } from '../agent/EngineMark.js'
 import type { ViewName, WorktreeRef } from '../api/store.js'
 import { VIEW_NAMES, VIEWS } from '../views/view-look.js'
 import { useI18n } from '../i18n/index.js'
 import { CubeIcon, GearIcon, GlobeIcon, LogIcon, MonitorIcon, PhoneIcon, TerminalIcon } from '../theme/icons.js'
 
-/** + 메뉴의 Start agent에 내는 에이전트(4.5절 순서). */
-export const MENU_AGENTS = ['claude', 'codex', 'gemini'] as const
-
-export function menuAgents(available: string[]) {
-  const order: string[] = [...MENU_AGENTS]
-  return [
-    ...new Set([
-      ...order.filter((id) => available.includes(id)),
-      ...available.filter((id) => /^[a-z0-9-]{1,40}$/.test(id) && !['constructor', 'prototype'].includes(id)),
-    ]),
-  ]
-}
-/** 붙기 목록에 한 번에 보이는 채팅 수. 이보다 많으면 찾는 칸을 둔다. */
-const SHOWN = 5
+import { StartAgentRows } from './StartAgentRows.js'
+export { MENU_AGENTS } from './start-agents.js'
 const refKey = (r: WorktreeRef) => JSON.stringify([r.hostId, r.worktreeId])
 
 type Props = {
@@ -44,48 +32,34 @@ type Props = {
   /** 탭으로 여는 작업 화면. */
   onView?(view: ViewName): void
   /** 에이전트를 시작할 수 있는 워크트리와 지금 고른 것. */
-  spaces?: (WorktreeRef & { label: string })[]
+  spaces?: (WorktreeRef & { label: string; location: string })[]
   space?: WorktreeRef | undefined
   onSpace?(ref: WorktreeRef): void
   /** 고른 워크트리 기기가 가진 에이전트 id. */
   available?: string[]
+  recent?: string[]
+  onAgentSettings?(): void
   onStartAgent?(agent: string): void
-  /** 열려 있는 채팅. 확인 필요, 진행 중, 최근 순서다. */
-  chats?: AgentSummary[]
-  onAttach?(s: AgentSummary): void
 }
 
 /** + 새 탭 메뉴(4.5절). New simulator는 기기 고르기를 연다. */
-export function NewTabMenu({
-  onTerminal,
-  onBrowser,
-  chooseSimulator,
-  onSimulator,
-  screens = [],
-  onScreen,
-  onLogs,
-  onScenes,
-  onView,
-  spaces = [],
-  space,
-  onSpace,
-  available = [],
-  onStartAgent,
-  chats = [],
-  onAttach,
-}: Props) {
+export function NewTabMenu(props: Props) {
+  const {
+    onTerminal,
+    onBrowser,
+    chooseSimulator,
+    onSimulator,
+    screens = [],
+    onScreen,
+    onLogs,
+    onScenes,
+    onView,
+  } = props
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
+  const advanced = useAdvancedMode()
   const [editing, setEditing] = useState(false)
   const keys = useBindings()
-  const [query, setQuery] = useState('')
-  const agents = menuAgents(available)
-  const picked = space && spaces.find((s) => refKey(s) === refKey(space))
-  const where = new Map(spaces.map((s) => [refKey(s), s.label]))
-  const wanted = query.trim().toLowerCase()
-  const found = wanted
-    ? chats.filter((s) => `${s.title} ${where.get(refKey(s)) ?? ''}`.toLowerCase().includes(wanted))
-    : chats
   return (
     <div
       role="menu"
@@ -106,28 +80,31 @@ export function NewTabMenu({
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 10px' }}>
         <span className="lbl">{t('menu.openNew')}</span>
-        <button
-          type="button"
-          style={{ color: 'var(--text3)', padding: 5 }}
-          aria-label={t('settings.editMenu')}
-          aria-expanded={editing}
-          onClick={() => setEditing(!editing)}
-        >
-          <GearIcon size={15} />
-        </button>
+        {advanced && (
+          <button
+            type="button"
+            style={{ color: 'var(--text3)', padding: 5 }}
+            aria-label={t('settings.editMenu')}
+            aria-expanded={editing}
+            onClick={() => setEditing(!editing)}
+          >
+            <GearIcon size={15} />
+          </button>
+        )}
       </div>
-      {editing ? (
+      {advanced && editing ? (
         <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
       ) : (
         <>
+          {advanced && <LaunchLocation {...props} />}
           <CreateRows
             rows={{
-              terminal: (
+              terminal: advanced && (
                 <Item
                   icon={<TerminalIcon size={16} />}
                   label={t('menu.terminal')}
                   hint={displayKeys(keys.newTerm)}
-                  onClick={onTerminal}
+                  {...(props.onSpace && !props.space ? { title: t('menu.pickSpace') } : { onClick: onTerminal })}
                 />
               ),
               browser: (
@@ -174,7 +151,7 @@ export function NewTabMenu({
               <div className="lbl" style={{ padding: '10px 10px 6px' }}>
                 {t('menu.views')}
               </div>
-              {VIEW_NAMES.map((view) => {
+              {VIEW_NAMES.filter((view) => advanced || view !== 'workBoard').map((view) => {
                 const { title, Icon } = VIEWS[view]
                 return (
                   <Item
@@ -189,83 +166,7 @@ export function NewTabMenu({
               })}
             </>
           )}
-          <Sep />
-          <div className="lbl" style={{ padding: '10px 10px 6px' }}>
-            {t('menu.startAgent')}
-          </div>
-          {spaces.length > 0 && onSpace && (
-            <div style={{ padding: '0 10px 6px' }}>
-              <select
-                aria-label={t('menu.space')}
-                value={picked ? refKey(picked) : ''}
-                onChange={(e) => {
-                  const s = spaces.find((x) => refKey(x) === e.target.value)
-                  if (s) onSpace({ hostId: s.hostId, worktreeId: s.worktreeId })
-                }}
-                style={field}
-              >
-                {!picked && (
-                  <option value="" disabled>
-                    {t('menu.pickSpace')}
-                  </option>
-                )}
-                {spaces.map((s) => (
-                  <option key={refKey(s)} value={refKey(s)}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          {agents.length === 0 && (picked || spaces.length === 0) && (
-            <Empty>{t(picked ? 'menu.noAgents' : 'menu.noSpaces')}</Empty>
-          )}
-          {agents.map((a) => (
-            <Item
-              key={a}
-              icon={<EngineMark agent={a} size={18} />}
-              hint={displayKeys(keys[agentKey(a)] ?? '')}
-              label={engineOf(a).name}
-              {...(onStartAgent ? { onClick: () => onStartAgent(a) } : {})}
-            />
-          ))}
-          <Sep />
-          <div className="lbl" style={{ padding: '10px 10px 6px' }}>
-            {t('menu.chats')}
-          </div>
-          {chats.length > SHOWN && (
-            <div style={{ padding: '0 10px 6px' }}>
-              <input
-                type="search"
-                aria-label={t('menu.findChat')}
-                placeholder={t('menu.findChat')}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                style={field}
-              />
-            </div>
-          )}
-          {found.length === 0 && <Empty>{t(chats.length ? 'menu.noFound' : 'menu.noChats')}</Empty>}
-          {found.slice(0, SHOWN).map((s) => (
-            <Item
-              key={`${s.hostId}/${s.sessionId}`}
-              icon={
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    background:
-                      s.status === 'attention' ? '#F2685E' : s.status === 'working' ? 'var(--hash)' : 'var(--line4)',
-                  }}
-                />
-              }
-              label={s.title}
-              title={where.get(refKey(s))}
-              hint={t(`agent.status.${s.status}`)}
-              {...(onAttach ? { onClick: () => onAttach(s) } : {})}
-            />
-          ))}
+          {advanced && <AgentRows {...props} keys={keys} />}
         </>
       )}
     </div>
@@ -342,5 +243,117 @@ function Item(p: {
         </span>
       )}
     </button>
+  )
+}
+
+function LaunchLocation({ spaces = [], space, onSpace }: Props) {
+  const { t } = useI18n()
+  const [changing, setChanging] = useState(false)
+  const changeButton = useRef<HTMLButtonElement>(null)
+  const pickerId = useId()
+
+  const picked = space && spaces.find((s) => refKey(s) === refKey(space))
+  return (
+    <>
+      {spaces.length > 0 && onSpace && (
+        <div
+          style={{ padding: '0 10px 6px', fontSize: 12, color: 'var(--muted)' }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || !changing) return
+            e.stopPropagation()
+            setChanging(false)
+            changeButton.current?.focus()
+          }}
+        >
+          {picked && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span
+                title={picked.label}
+                style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
+                {t('menu.spaceWhere', { location: picked.location })}
+              </span>
+              {spaces.length > 1 && (
+                <button
+                  type="button"
+                  ref={changeButton}
+                  aria-expanded={changing}
+                  aria-controls={changing ? pickerId : undefined}
+                  style={{ color: 'var(--hash)', padding: '2px 0' }}
+                  onClick={() => setChanging(!changing)}
+                >
+                  {t('menu.changeSpace')}
+                </button>
+              )}
+            </div>
+          )}
+          {(!picked || changing) && (
+            <select
+              id={pickerId}
+              autoFocus={changing}
+              aria-label={t('menu.space')}
+              value={picked ? refKey(picked) : ''}
+              onChange={(e) => {
+                const s = spaces.find((x) => refKey(x) === e.target.value)
+                if (!s) return
+                onSpace({ hostId: s.hostId, worktreeId: s.worktreeId })
+                setChanging(false)
+                changeButton.current?.focus()
+              }}
+              style={field}
+            >
+              {!picked && (
+                <option value="" disabled>
+                  {t('menu.pickSpace')}
+                </option>
+              )}
+              {spaces.map((s) => (
+                <option key={refKey(s)} value={refKey(s)}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+function AgentRows({
+  spaces = [],
+  space,
+  available = [],
+  recent = [],
+  onAgentSettings,
+  onStartAgent,
+  keys,
+}: Props & { keys: ReturnType<typeof useBindings> }) {
+  const { t } = useI18n()
+  const picked = space && spaces.find((s) => refKey(s) === refKey(space))
+  return (
+    <>
+      <Sep />
+      <div className="lbl" style={{ padding: '10px 10px 6px' }}>
+        {t('menu.startAgent')}
+      </div>
+      <StartAgentRows
+        key={space?.hostId}
+        available={available}
+        recent={recent}
+        onSettings={onAgentSettings}
+        empty={(picked || spaces.length === 0) && <Empty>{t(picked ? 'menu.noAgents' : 'menu.noSpaces')}</Empty>}
+      >
+        {(a) => (
+          <Item
+            key={a}
+            icon={<EngineMark agent={a} size={18} />}
+            hint={displayKeys(keys[agentKey(a)] ?? '')}
+            label={engineOf(a).name}
+            {...(onStartAgent ? { onClick: () => onStartAgent(a) } : {})}
+          />
+        )}
+      </StartAgentRows>
+    </>
   )
 }

@@ -95,6 +95,13 @@ export type TerminalFile = { path: string }
 export const terminalClientMessages = [
   z.strictObject({
     v: z.literal(1),
+    type: z.literal('terminal.preference'),
+    ...Ref,
+    setting: z.enum(['keep', 'detectTitle']),
+    enabled: z.boolean(),
+  }),
+  z.strictObject({
+    v: z.literal(1),
     type: z.literal('terminal.resume'),
     reqId: z.string(),
     ...Ref,
@@ -129,6 +136,8 @@ export const terminalClientMessages = [
     ...Size,
     /** A phone screen attaches. The server sets the terminal to this size (the phone size). */
     phone: z.literal(true).optional(),
+    observer: z.boolean().optional(),
+    resumed: z.boolean().optional(),
   }),
   z.object({
     v: z.literal(1),
@@ -147,7 +156,20 @@ export const terminalClientMessages = [
     ...Ref,
     action: z.enum(['clear', 'reset']),
   }),
-  z.object({ v: z.literal(1), type: z.literal('terminal.input'), ...Ref, data: z.string().max(1_000_000) }),
+  z.object({
+    v: z.literal(1),
+    type: z.literal('terminal.input'),
+    automatic: z.literal(true).optional(),
+    ...Ref,
+    data: z.string().max(1_000_000),
+  }),
+  z.object({
+    v: z.literal(1),
+    type: z.literal('terminal.parent'),
+    ...Ref,
+    parentId: z.string().min(1).max(128).nullable(),
+  }),
+  z.object({ v: z.literal(1), type: z.literal('terminal.focus'), ...Ref }),
   z.object({ v: z.literal(1), type: z.literal('terminal.resize'), ...Ref, ...Size }),
   z.object({ v: z.literal(1), type: z.literal('terminal.detach'), ...Ref }),
   /** The bell rang in a terminal that is not being viewed. */
@@ -206,6 +228,8 @@ export type TerminalServerMessage =
       /** The server side answers terminal queries such as the cursor position. The screen does not answer. */
       answered?: true
     }
+  /** UTF-8 bytes after the snapshot, excluding the serialized snapshot itself. */
+  | { v: 1; type: 'terminal.size'; hostId: string; terminalId: string; offset: number; cols: number; rows: number }
   | { v: 1; type: 'terminal.data'; hostId: string; terminalId: string; data: string }
   | { v: 1; type: 'terminal.ended'; exitCode?: number; hostId: string; terminalId: string; reason: string }
   | {
@@ -220,6 +244,7 @@ export type TerminalServerMessage =
       restoreAt?: number
     }
   | { v: 1; type: 'hosts.changed'; hosts: z.infer<typeof HostSummary>[] }
+  | { v: 1; type: 'reviews.changed'; reviews: import('./pull-request.js').WatchedReview[] }
   | { v: 1; type: 'tree.changed'; hostId: string }
   | {
       v: 1

@@ -31,7 +31,7 @@ afterAll(async () => {
   await app?.close()
   await site?.close()
   rmSync(userData, { recursive: true, force: true, maxRetries: 5 })
-}, 20_000)
+})
 
 async function open(path: string) {
   const { id, run } = await app.evaluate(() => {

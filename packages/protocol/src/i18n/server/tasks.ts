@@ -11,7 +11,7 @@ export const tasks: Row[] = [
   ['Task cannot be changed.', '현재 상태에서는 태스크를 변경할 수 없습니다.'],
   ['Task cannot be retried.', '실패하거나 중단된 태스크만 재시도할 수 있습니다.'],
   ['Task is not working.', '작업 중인 태스크만 중단할 수 있습니다.'],
-  ['No task report.', '태스크 결과 보고가 없습니다.'],
+  ['No task report.', '태스크 결과 보고가 없어요.'],
   ['DAG unavailable', 'DAG 워크플로를 사용할 수 없습니다.'],
   ['Enter a task description.', '맡길 일을 입력하세요.'],
   ['Enter a workflow request of up to 12,000 characters.', '워크플로 요청을 12,000자 이내로 입력하세요.'],
@@ -24,7 +24,7 @@ export const tasks: Row[] = [
     'The agent returned an invalid verification result. Try verification again.',
     '에이전트가 유효하지 않은 검증 결과를 반환했습니다. 다시 검증해 주세요.',
   ],
-  ['Git evidence unavailable.', 'Git 변경 내용을 확인할 수 없습니다.'],
+  ['Git evidence unavailable.', 'Git 변경 내용을 확인할 수 없어요.'],
   ['Some reported changes are unavailable.', '보고된 변경 내용 중 일부를 확인할 수 없습니다.'],
   ['Binary or too large', '바이너리 파일이거나 파일이 너무 큽니다.'],
   // scenes/scene-routes.ts
@@ -242,12 +242,18 @@ export const tasks: Row[] = [
   ['This job has no such file: {0}', '이 작업에 없는 파일: {0}'],
   ['The file was deleted: {0}', '파일이 지워졌다: {0}'],
   ['This app has no video engine.', '영상 엔진이 이 앱에 들어 있지 않다.'],
-  ['ffmpeg is missing. Install: `brew install ffmpeg`.', 'ffmpeg가 없다. `brew install ffmpeg`로 설치한다.'],
   [
-    'whisper-cli is missing. Install it with `brew install whisper-cpp`.',
-    'whisper-cli가 없다. `brew install whisper-cpp`로 설치한다.',
+    'ffmpeg is missing. Install FFmpeg and add it to PATH.',
+    'ffmpeg 실행 파일을 찾을 수 없습니다. FFmpeg 패키지를 설치하고 실행 파일이 있는 폴더를 PATH에 추가하세요.',
   ],
-  ['uv is missing. Install it with `brew install uv`.', 'uv가 없다. `brew install uv`로 설치한다.'],
+  [
+    'whisper-cli is missing. Install whisper.cpp and add it to PATH.',
+    'whisper-cli 실행 파일을 찾을 수 없습니다. whisper.cpp 패키지를 설치하고 실행 파일이 있는 폴더를 PATH에 추가하세요.',
+  ],
+  [
+    'uv is missing. Install uv and add it to PATH.',
+    'uv 실행 파일을 찾을 수 없습니다. uv 패키지를 설치하고 실행 파일이 있는 폴더를 PATH에 추가하세요.',
+  ],
   ['The {0*} path must be absolute: {1}', '{0} 경로는 절대 경로여야 한다: {1}'],
   ['The {0*} file does not exist: {1}', '{0} 파일이 없다: {1}'],
   ['The engine ended (exit code {0})', '엔진이 끝났다(종료 코드 {0})'],
@@ -307,8 +313,8 @@ export const tasks: Row[] = [
   // workflows/workflow-routes.ts
   ['base is not a number', 'base가 숫자가 아니다'],
   // workflows/workflows.ts
-  ['The workflow was changed on another device.', '다른 기기에서 워크플로우를 바꿨습니다.'],
-  ['Workflow', '워크플로우'],
+  ['The workflow was changed on another device.', '다른 기기에서 워크플로를 바꿨어요.'],
+  ['Workflow', '워크플로'],
   ['Run', '실행'],
   // joined
   [
@@ -331,7 +337,7 @@ export const tasks: Row[] = [
   ['{0}: the user refused it. Fix it and upload it again.', '{0}: 사용자가 거절했다. 고쳐서 다시 올린다.'],
   ['Team not found: {0}', '팀을 찾지 못했다: {0}'],
   ['Ticket not found: {0}', '티켓을 찾지 못했다: {0}'],
-  ['Workflow not found: {0}', '워크플로우를 찾지 못했다: {0}'],
+  ['Workflow not found: {0}', '워크플로를 찾지 못했어요: {0}'],
   ['Run not found: {0}', '실행을 찾지 못했다: {0}'],
   ['Fix round {0} · {1}', '수정 {0}차 · {1}'],
   ['{0} re-review and fixes', '{0} 재검수 및 수정'],

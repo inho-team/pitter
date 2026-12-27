@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test'
-import { E2E_PORT, E2E_SCRATCH } from './e2e/real-env.js'
+import { E2E_TOKEN, E2E_PORT, E2E_SCRATCH } from './e2e/real-env.js'
 
 // Screen tests. By default, opens a Vite dev server with the mock API (?mock=1) at 1440×900.
 // With PITTER_E2E_HOST, also starts a real Pitter server (with the orca on a conformance test device) and runs the terminal tests.
@@ -12,7 +12,28 @@ export default defineConfig({
   testDir: 'e2e',
   testIgnore: '**/smoke/**',
   workers: 1,
-  use: { baseURL: devUrl, viewport: { width: 1440, height: 900 } },
+  use: {
+    // Existing terminal and workspace suites start with a returning user's expanded tree.
+    storageState: {
+      cookies: real
+        ? [
+            {
+              name: 'pitter_session',
+              value: E2E_TOKEN,
+              domain: '127.0.0.1',
+              path: '/api/v1',
+              httpOnly: true,
+              secure: false,
+              expires: -1,
+              sameSite: 'Strict' as const,
+            },
+          ]
+        : [],
+      origins: [{ origin: devUrl, localStorage: [{ name: 'pitter.sharedWorktreesOpen', value: 'true' }] }],
+    },
+    baseURL: devUrl,
+    viewport: { width: 1440, height: 900 },
+  },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },
     // Chat, terminal switching, remote management and knowledge are also checked in WebKit.

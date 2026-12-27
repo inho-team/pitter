@@ -14,15 +14,21 @@ const btn = {
 } as const
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
 
+function missingPermissions(daemon: NonNullable<HostSummary['daemon']>, t: ReturnType<typeof useI18n>['t']) {
+  const screenState = daemon.screen
+  if (!screenState) return []
+  return daemon.windows
+    ? []
+    : [
+        ...(screenState.permission?.screen === false ? [t('screenSwitch.perm.screen')] : []),
+        ...(screenState.permission?.input === false ? [t('screenSwitch.perm.input')] : []),
+      ]
+}
 /** The longest wait for the notice that the state changed. */
 export const SCREEN_SWITCH_WAIT_MS = 10_000
 
-/**
- * The screen viewing row in settings. On is shown only from the value the device summary reports.
- * Without `api` (a phone that is not unlocked), shows only the state, with no button or warning.
- */
-export function ScreenSwitch({ host, api }: { host: HostSummary; api?: Pick<PitterClient['daemon'], 'setScreen'> }) {
-  const { t } = useI18n()
+type ScreenProps = { host: HostSummary; api?: Pick<PitterClient['daemon'], 'setScreen'> | undefined }
+function useScreenChange({ host, api }: ScreenProps) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   // The requested on value, while waiting for the summary to reach it after the request got to the daemon.
@@ -48,15 +54,9 @@ export function ScreenSwitch({ host, api }: { host: HostSummary; api?: Pick<Pitt
     return () => clearTimeout(timer)
   }, [waitingFor])
 
-  if (!host.daemon || !screenState) return null
   const waiting = waitingFor !== undefined
-  const missing = [
-    ...(screenState.permission?.screen === false ? [t('screenSwitch.perm.screen')] : []),
-    ...(screenState.permission?.input === false ? [t('screenSwitch.perm.input')] : []),
-  ]
-
   const change = async (target: boolean) => {
-    if (!api) return
+    if (!api || !screenState) return
     setConfirming(false)
     setFailedAt(undefined)
     setBusy(true)
@@ -70,8 +70,21 @@ export function ScreenSwitch({ host, api }: { host: HostSummary; api?: Pick<Pitt
     }
   }
   // If it was turned on elsewhere first, collapses the confirmation step.
-  const showConfirm = confirming && !screenState.enabled
+  const showConfirm = confirming && !enabled
   const idle = !busy && !waiting
+  return { idle, showConfirm, setConfirming, change, failedAt }
+}
+
+/**
+ * The screen viewing row in settings. On is shown only from the value the device summary reports.
+ * Without `api` (a phone that is not unlocked), shows only the state, with no button or warning.
+ */
+export function ScreenSwitch({ host, api }: ScreenProps) {
+  const { t } = useI18n()
+  const { idle, showConfirm, setConfirming, change, failedAt } = useScreenChange({ host, api })
+  const screenState = host.daemon?.screen
+  if (!host.daemon || !screenState) return null
+  const missing = missingPermissions(host.daemon, t)
   const usable = idle && host.daemon.state === 'connected'
 
   // When the daemon is disconnected, phones show that instead of the last value.
@@ -87,8 +100,8 @@ export function ScreenSwitch({ host, api }: { host: HostSummary; api?: Pick<Pitt
         <span style={{ ...note, color: 'var(--text)' }}>
           {`${t('screenSwitch.name')} · ${t(screenState.enabled ? 'screenSwitch.on' : 'screenSwitch.off')}`}
         </span>
-        {(busy || waiting) && <span style={note}>{t('screenSwitch.changing')}</span>}
-        {api && !showConfirm && !busy && !waiting && (
+        {!idle && <span style={note}>{t('screenSwitch.changing')}</span>}
+        {api && !showConfirm && idle && (
           <button
             style={btn}
             disabled={!usable}
@@ -100,7 +113,7 @@ export function ScreenSwitch({ host, api }: { host: HostSummary; api?: Pick<Pitt
       </div>
       {api && showConfirm && (
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <span style={note}>{t('screenSwitch.warn')}</span>
+          <span style={note}>{t(host.daemon.windows ? 'screen.windowsWait' : 'screenSwitch.warn')}</span>
           <button style={btn} disabled={!usable} onClick={() => void change(true)}>
             {t('screenSwitch.confirmYes')}
           </button>

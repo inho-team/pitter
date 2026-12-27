@@ -1,3 +1,4 @@
+import { ticketUrl } from './socket-ticket.js'
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -76,10 +77,25 @@ test('the command token works only on the ticket routes', async () => {
     expect((await t.send(t.server.url, token, 'GET', '/cli/v1/tickets')).status).toBe(401)
 })
 
+test('forwards and Kibitzer require the local command token even on the desktop listener', async () => {
+  const t = await rig()
+  for (const [method, path, body] of [
+    ['GET', '/cli/v1/forwards', undefined],
+    ['POST', '/cli/v1/forwards', {}],
+    ['POST', '/cli/v1/kibitzer', { op: 'status' }],
+  ] as const) {
+    for (const token of [undefined, TOKEN])
+      expect((await t.send(t.server.url, token, method, path, body)).status, path).toBe(401)
+    const result = await t.cli(method, path, body)
+    expect(result.status, path).toBe(method === 'POST' && path.endsWith('/forwards') ? 400 : 200)
+  }
+})
+
 test('creates, reads and moves a ticket', async () => {
   const t = await rig()
   const made = await t.cli('POST', '/cli/v1/tickets', { title: 'First task', body: 'Body' })
   expect(made.body.ticket).toEqual({
+    source: 'cli',
     key: 'PIT-1',
     title: 'First task',
     body: 'Body',
@@ -140,7 +156,7 @@ test('does not return the web page for an unknown command route', async () => {
 test('a ticket changed by a command reaches the screen at once', async () => {
   const t = await rig()
   await t.cli('POST', '/cli/v1/tickets', { title: 'A' })
-  const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
+  const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
     headers: { origin: t.server.url },
   })
   const seen: string[] = []
@@ -188,4 +204,39 @@ test.each([
   } finally {
     vi.unstubAllEnvs()
   }
+})
+
+test('skills doctor persists only approved review metadata for known models', async () => {
+  const t = await rig()
+  await t.ui('POST', '/api/v1/members', { name: 'Example', engine: 'codex', model: 'gpt-new' })
+  const path = '/cli/v1/skills/doctor'
+  const review = { name: 'pitter-team', model: 'gpt-new' }
+  expect((await t.cli('POST', path, review)).status).toBe(400)
+  expect((await t.cli('POST', path, { ...review, approved: true, body: 'replace' })).status).toBe(400)
+  expect((await t.cli('GET', path)).body).toMatchObject({ models: [{ id: 'gpt-new' }], reviewed: {} })
+  expect((await t.cli('POST', path, { ...review, approved: true })).status).toBe(200)
+  expect((await t.cli('GET', path)).body).toMatchObject({
+    reviewed: { 'pitter-team': { model: 'gpt-new', family: 'gpt', at: expect.any(Number) } },
+  })
+})
+
+test('assigns by name or id, validates changes and shares comments with the board', async () => {
+  const t = await rig()
+  const { members } = await t.ui<TeamsSnapshot>('POST', '/api/v1/members', { name: 'Seoha', engine: 'claude' })
+  const base = '/cli/v1/tickets'
+  expect((await t.cli('POST', base, { title: 'A', assignee: 'Seoha', tag: 'a' })).body.ticket).toMatchObject({
+    assignee: 'Seoha',
+    tag: 'a',
+    status: 'todo',
+  })
+  const key = base + '/PIT-1'
+  expect((await t.cli('PATCH', key, { assignee: 'missing' })).status).toBe(400)
+  expect((await t.cli('PATCH', key, { assignee: members[0]!.id, tag: 'b' })).body.ticket.tag).toBe('b')
+  expect((await t.cli('POST', key + '/comments', { body: ' ' })).status).toBe(400)
+  expect((await t.cli('POST', base + '/PIT-99/comments', { body: 'test' })).status).toBe(404)
+  await t.cli('POST', key + '/comments', { body: 'Start' })
+  const { tickets } = await t.ui<TicketsSnapshot>('GET', '/api/v1/tickets')
+  expect(tickets[0]?.comments?.[0]?.body).toBe('Start')
+  await t.ui('POST', '/api/v1/tickets/' + tickets[0]!.id + '/comments', { body: 'Review' })
+  expect((await t.cli('GET', key)).body.ticket.comments?.map((x) => x.body)).toEqual(['Start', 'Review'])
 })

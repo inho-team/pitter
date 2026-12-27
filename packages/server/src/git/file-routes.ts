@@ -1,6 +1,7 @@
-import { FILE_CHUNK_BYTES, SAFE_WRITE_CAPABILITY } from '@pitter/orca-client'
+import { SAFE_WRITE_CAPABILITY } from '../orca/client.js'
 import {
   CreateFileRequest,
+  CreateFolderRequest,
   DeleteFileRequest,
   FilePath,
   RenameFileRequest,
@@ -14,7 +15,7 @@ import {
 import type { Context, Hono } from 'hono'
 import type * as z from 'zod'
 import { settled } from '../shared/errors.js'
-import { byteRange, mediaType } from '../shared/media.js'
+import { fileBytes } from './file-preview.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { toApiError } from '../shared/http.js'
 
@@ -91,69 +92,13 @@ export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
   app.get(`${BASE}/raw`, async (c) => {
     const [worktree, path] = [c.req.query('worktree'), FilePath.safeParse(c.req.query('path'))]
     if (!worktree || !path.success) return bad(c, 'worktree and a path inside the worktree are required.')
-    const want = byteRange(c.req.header('range'))
-    if (want === 'bad') return bad(c, 'Range accepts only a single bytes range.')
-    const { signal } = c.req.raw
-    try {
-      const h = hosts.gitFor(c.req.param('id'))
-      const read = (offset: number, length: number) =>
-        h.files.chunk(h.conn, worktree, { path: path.data, offset, length: Math.min(length, FILE_CHUNK_BYTES) }, signal)
-      // A range counted from the end needs the size to decide where it starts.
-      let first = await read(
-        want?.start ?? 0,
-        want?.last !== undefined ? 1 : want?.end === undefined ? FILE_CHUNK_BYTES : want.end - want.start! + 1,
-      )
-      if (!first) throw new FileMissing()
-      const { size } = first
-      const start = want?.last === undefined ? (want?.start ?? 0) : Math.max(0, size - want.last)
-      if (want?.last !== undefined) first = (await read(start, size - start)) ?? first
-      const end = Math.min(want?.end ?? size - 1, size - 1)
-      const headers = {
-        'content-type': mediaType(path.data),
-        'accept-ranges': 'bytes',
-        'cache-control': 'private, no-store',
-        // Keeps an SVG or HTML from running scripts as if it were a screen of this server.
-        'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'",
-        'x-content-type-options': 'nosniff',
-      }
-      if (want && (start >= size || end < start))
-        return c.body(null, 416, { ...headers, 'content-range': `bytes */${size}` })
-      let at = start
-      let next: Uint8Array | undefined = first.bytes
-      const body = new ReadableStream<Uint8Array>({
-        async pull(out) {
-          try {
-            const got = next ?? (await read(at, end - at + 1))?.bytes
-            next = undefined
-            // The file shrank while being read. The promised length cannot be met, so disconnect.
-            if (!got?.length) return out.error(new Error('The file changed while being read.'))
-            const part = got.subarray(0, end - at + 1)
-            out.enqueue(part)
-            at += part.length
-            if (at > end) out.close()
-          } catch (e) {
-            out.error(e)
-          }
-        },
-      })
-      return new Response(size === 0 ? null : body, {
-        status: want ? 206 : 200,
-        headers: {
-          ...headers,
-          'content-length': String(size === 0 ? 0 : end - start + 1),
-          ...(want ? { 'content-range': `bytes ${start}-${end}/${size}` } : {}),
-        },
-      })
-    } catch (e) {
-      if (e instanceof FileMissing) return missing(c)
-      const { status, body } = toApiError(e)
-      return c.json(body, status)
-    }
+    return fileBytes(c, hosts, { id: c.req.param('id'), path: path.data, worktree }, c.req.query('download') === '1')
   })
   change('write', 'files.writeIfUnchanged', WriteFileRequest, (h, { worktree, ...a }) =>
     h.files.write(h.conn, worktree, a),
   )
   change('create', 'files.createFile', CreateFileRequest, (h, a) => h.files.create(h.conn, a.worktree, a.path))
+  change('createDir', 'files.createDir', CreateFolderRequest, (h, a) => h.files.createDir(h.conn, a.worktree, a.path))
   change('rename', 'files.rename', RenameFileRequest, (h, { worktree, ...a }) => h.files.rename(h.conn, worktree, a))
   change('delete', 'files.delete', DeleteFileRequest, async (h, { worktree, ...a }) => {
     await h.files.remove(h.conn, worktree, a)

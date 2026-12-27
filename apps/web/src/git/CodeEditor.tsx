@@ -68,6 +68,30 @@ const theme = EditorView.theme({
   '.cm-searchMatch-selected': { background: 'var(--amberline)' },
 })
 
+function applyDocument(view: EditorView, text: string, beforeFormat: string | undefined) {
+  if (beforeFormat !== undefined) {
+    if (view.state.sliceDoc() !== beforeFormat) return
+    const pos = view.state.selection.main.head
+    const old = view.state.doc.lineAt(pos)
+    const doc = view.state.toText(text)
+    const line = doc.line(Math.min(doc.lines, old.number))
+    view.dispatch({
+      annotations: isolateHistory.of('full'),
+      changes: { from: 0, to: view.state.doc.length, insert: doc },
+      selection: { anchor: Math.min(line.to, line.from + pos - old.from) },
+    })
+    return
+  }
+  if (!text.endsWith('\n')) return
+  const current = view.state.sliceDoc()
+  if (text === current + '\n' || text === current + '\r\n') {
+    view.dispatch({
+      annotations: isolateHistory.of('full'),
+      changes: { from: view.state.doc.length, insert: text.slice(current.length) },
+    })
+  }
+}
+
 /** The code editor. Takes the text only once at the start (change key to replace it from outside). Keeps the file's line endings. */
 export default function CodeEditor(p: {
   /** Where to read who edited each line. Absent for files on saved servers. */
@@ -259,28 +283,7 @@ export default function CodeEditor(p: {
   // The formatted result is applied only to an editor that still holds the original text. Keeps the undo history and the cursor's line.
   useLayoutEffect(() => {
     const view = editor.current
-    if (!view) return
-    if (p.beforeFormat !== undefined) {
-      if (view.state.sliceDoc() !== p.beforeFormat) return
-      const pos = view.state.selection.main.head
-      const old = view.state.doc.lineAt(pos)
-      const doc = view.state.toText(p.text)
-      const line = doc.line(Math.min(doc.lines, old.number))
-      view.dispatch({
-        annotations: isolateHistory.of('full'),
-        changes: { from: 0, to: view.state.doc.length, insert: doc },
-        selection: { anchor: Math.min(line.to, line.from + pos - old.from) },
-      })
-      return
-    }
-    if (!p.text.endsWith('\n')) return
-    const current = view.state.sliceDoc()
-    if (p.text === current + '\n' || p.text === current + '\r\n') {
-      view.dispatch({
-        annotations: isolateHistory.of('full'),
-        changes: { from: view.state.doc.length, insert: p.text.slice(current.length) },
-      })
-    }
+    if (view) applyDocument(view, p.text, p.beforeFormat)
   }, [p.text, p.beforeFormat])
   const { at } = p
   useEffect(() => {

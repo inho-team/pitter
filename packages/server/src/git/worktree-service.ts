@@ -1,3 +1,4 @@
+import { isolatedKey, leased, reserveRemoval, teamWorktrees } from '../storage/team-worktrees.js'
 import {
   needsForce,
   type BaseRefs,
@@ -43,7 +44,8 @@ export class WorktreeService {
     private readonly terminals: Pick<Terminals, 'close'>,
     private readonly notes: Pick<NotesService, 'dropWorktree'>,
     private readonly recordBranch: (b: RemovedBranch) => Promise<void> = async () => undefined,
-    store?: Pick<import('../storage/store.js').Store, 'getSetting' | 'setSetting'>,
+    private readonly store?: Pick<import('../storage/store.js').Store, 'getSetting' | 'setSetting'>,
+    private readonly runs: () => import('@pitter/protocol').WorkflowRun[] = () => [],
   ) {
     this.resources = new TidyResources(hosts, deps, recordBranch, Date.now, undefined, store)
   }
@@ -88,6 +90,12 @@ export class WorktreeService {
     return { worktreeId: w.id, branch: w.branch, setupSkipped: w.setupSkipped, baseChanged: w.baseChanged }
   }
 
+  async move(hostId: string, input: import('@pitter/protocol').WorktreeMove) {
+    if (!(await this.hosts.repoOf(hostId, input.worktree)))
+      throw new WorktreeRefused('not_found', 'This worktree is not in the list.')
+    return this.hosts.moveCard(hostId, input)
+  }
+
   async pin(hostId: string, worktree: string, pinned: boolean) {
     if (!(await this.hosts.repoOf(hostId, worktree)))
       throw new WorktreeRefused('not_found', 'This worktree is not in the list.')
@@ -103,7 +111,12 @@ export class WorktreeService {
       this.hosts.tree(hostId),
     ])
     const known = new Set(tree.flatMap((r) => r.worktrees.filter((w) => !w.isMain).map((w) => w.id)))
-    const candidates = found.filter((w) => known.has(w.worktreeId))
+    const held = teamWorktrees(this.store, hostId)
+    for (const run of this.runs())
+      if (run.space?.hostId === hostId && ['running', 'waiting'].includes(run.status)) held.add(run.space.worktreeId)
+    const candidates = found.filter(
+      (w) => known.has(w.worktreeId) && !held.has(w.worktreeId) && !leased(this.store, hostId, w.worktreeId),
+    )
     if (this.hosts.summaries().some((h) => h.id === hostId && h.isLocal)) {
       for (const w of candidates) {
         const repo = tree.find((r) => r.worktrees.some((x) => x.id === w.worktreeId && !x.pinned))
@@ -128,6 +141,24 @@ export class WorktreeService {
 
   /** Deletes only when the reviewed state (token) equals the current one. */
   async remove(hostId: string, a: RemoveWorktree, sweep?: { head?: string }): Promise<RemovedWorktree> {
+    const release = this.store && reserveRemoval(this.store, hostId, a.worktree)
+    if (this.store && !release)
+      throw new WorktreeRefused('bad_request', 'A team run or another removal is using this worktree.')
+    try {
+      const key = isolatedKey(hostId, a.worktree)
+      const isolated = this.store?.getSetting<boolean>(key, false)
+      // Tidy and sweep both request verified merged removal. Manual deletion does not.
+      if (isolated && (!a.merged || a.force || !a.deleteBranch))
+        throw new WorktreeRefused('bad_request', 'Use sweep or tidy for isolated team worktrees.')
+      const result = await this.removeReserved(hostId, a, sweep ?? (isolated ? {} : undefined))
+      if (isolated && result.state === 'removed') this.store?.setSetting(key, false)
+      return result
+    } finally {
+      release?.()
+    }
+  }
+
+  private async removeReserved(hostId: string, a: RemoveWorktree, sweep?: { head?: string }): Promise<RemovedWorktree> {
     const wt = await this.removable(hostId, a.worktree)
     const { check, head, safe } = await this.check(hostId, wt)
     if (sweep && (!safe || (sweep.head && sweep.head !== head) || a.force || !a.merged))
@@ -156,6 +187,7 @@ export class WorktreeService {
       })
       // A worktree created again in the same folder has the same id.
       this.notes.dropWorktree(hostId, wt.id)
+      this.hosts.moveCard?.(hostId, { worktree: wt.id, status: null })
       return portsLeft.length ? { ...removed, portsLeft } : removed
     } catch (e) {
       throw settled('worktree.rm', e)

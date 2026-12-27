@@ -1,4 +1,7 @@
+import { runtimeCoverage } from '../../scripts/runtime-coverage.js'
 import { defineConfig } from 'vitest/config'
 
-// The server imports @pitter/orca-client, so the orca bundle must exist first.
-export default defineConfig({ test: { globalSetup: ['../orca-client/test/global-setup.ts'], testTimeout: 15_000 } })
+// Prepare the pinned adapter before loading server fixtures.
+export default defineConfig({
+  test: { ...runtimeCoverage(), globalSetup: ['./scripts/orca/global-setup.ts'], testTimeout: 15_000 },
+})

@@ -80,14 +80,15 @@ function pageCases(ko: boolean): MenuLine[] {
 
 /** update tells whether this app can check for updates. If not, the real menu has no such entry either. */
 export const captureMenus =
-  (update: boolean) =>
+  (update: boolean, startup: (ko: boolean) => MenuItemConstructorOptions[] = () => []) =>
   (which: CaptureMenu, lang: 'ko' | 'en'): MenuLine[] => {
     const ko = lang === 'ko'
     const check = update ? Object.assign(() => {}, { rollback: nothing }) : undefined
     if (which === 'page') return pageCases(ko)
-    if (which === 'app') return list(menuTemplate(nothing, ko, { browser: true, update: check }))
+    const modeItems = startup(ko)
+    if (which === 'app') return list(menuTemplate(nothing, ko, { browser: true, update: check, modeItems }))
     return list(
-      trayTemplate({ ko, open: nothing, quit: nothing, hosts: async () => [], update: check }, [
+      trayTemplate({ ko, open: nothing, quit: nothing, hosts: async () => [], update: check, modeItems }, [
         { name: ko ? '예시 맥' : 'Example Mac', state: 'connected' },
         { name: ko ? '예시 PC' : 'Example PC', state: 'disconnected' },
       ]),

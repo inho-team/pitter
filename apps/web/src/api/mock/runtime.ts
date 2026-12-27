@@ -5,7 +5,7 @@ import { ApiFailure } from '../client.js'
 import { createUnlockGate, sendAdmin } from '../../admin/unlock.js'
 import { createMockGit } from '../mock-git.js'
 import { mockScenes } from '../mock-scenes.js'
-import { createMockWork } from '../mock-work.js'
+import { createMockWork, seedWorkThread } from '../mock-work.js'
 import { demoSettings } from '../demo-settings.js'
 import { createMockConnections } from '../mock-connections.js'
 import { type PitterSettings, type ReviewNote, type WorkflowRun, type WorkflowsSnapshot } from '@pitter/protocol'
@@ -40,14 +40,16 @@ export function createRuntime(
     },
     teams.members,
   )
-  let tickets = mockTickets()
+  let tickets: ReturnType<typeof mockTickets> = mockTickets().map((t) => ({ ...t, roomId: channels.rooms[0]?.id }))
   let ticketNo = 47
+  seedThreadPrompt(channels, teams)
   let notes: ReviewNote[] = []
   const noteSnap = (next: ReviewNote[]) => {
     notes = next
     emit({ v: 1, type: 'notes.changed', notes })
     return { notes }
   }
+  seedWorkThread(channels, tickets)
   let flows = mockWorkflows(teams.members)
   const flowSnap = (next: WorkflowsSnapshot = flows) => {
     flows = next
@@ -92,6 +94,20 @@ export function createRuntime(
     typeof location !== 'undefined' && new URLSearchParams(location.search).has('legacyDiff'),
     !!ctx.chat?.cwd,
   )
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('goneGit')) {
+    files.git.status = async () => {
+      throw new ApiFailure({ code: 'orca_error', orcaMethod: 'git.status', message: 'git.status: selector_not_found' })
+    }
+  }
+  if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('externalFile')) {
+    window.addEventListener(
+      'pitter-mock-create-file',
+      () => {
+        void files.files.create('mac', { worktree: 'k-1', path: 'docs/external.md' })
+      },
+      { once: true },
+    )
+  }
   // 시험용 TOML 포맷터. 입력한 명령은 실행하지 않는다.
   files.files.format = async (host, { path, content }) => {
     const config = ctx.sampleProject(host).values.editorFormatter
@@ -196,5 +212,29 @@ export function createRuntime(
     admin,
     connections,
     files,
+  }
+}
+
+function seedThreadPrompt(channels: ReturnType<typeof emptyChannels>, teams: ReturnType<typeof mockTeams>) {
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('threadPrompt')) {
+    applyChannelAction(
+      channels,
+      { kind: 'post', id: crypto.randomUUID(), roomId: channels.rooms[0]!.id, text: 'Check the report' },
+      teams.members,
+    )
+    const run = channels.runs.at(-1)!
+    run.state = 'waiting'
+    run.workers = [
+      {
+        hostId: 'mac',
+        worktreeId: 'k-1',
+        sessionId: 'a1',
+        id: 'check',
+        title: 'Report worker',
+        agent: 'claude',
+        state: 'working',
+        asks: true,
+      },
+    ]
   }
 }

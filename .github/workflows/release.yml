@@ -84,17 +84,23 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           set -euo pipefail
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca fetch -q --depth 1 https://github.com/stablyai/orca "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
           pnpm install --frozen-lockfile
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             node -e "const f='./apps/desktop/package.json';require('fs').writeFileSync(f,JSON.stringify({...require(f),version:process.env.TAG.slice(1)}))"
           fi
       - if: runner.os == 'Windows'
         run: pnpm --filter @pitter/desktop dist:win
+      - name: Windows Store AppX validation
+        if: runner.os == 'Windows' && github.event_name != 'schedule'
+        run: pnpm --filter @pitter/desktop pack:win-store
+      - name: Keep the unsigned validation package for inspection
+        if: runner.os == 'Windows' && github.event_name != 'schedule'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pitter-win-store-validation-x64
+          path: apps/desktop/dist/store/pitter-win-store-validation-x64.appx
+          if-no-files-found: error
+          retention-days: 14
       - if: runner.os == 'macOS'
         run: brew install ffmpeg
       - if: runner.os == 'macOS'

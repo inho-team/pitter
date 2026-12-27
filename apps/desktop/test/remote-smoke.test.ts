@@ -64,7 +64,7 @@ const launch = () =>
 test('remote mode: takes an address, registers the computer, and opens Pitter on the local Mac', async () => {
   app = await launch()
   const win = await app.firstWindow()
-  await win.getByRole('heading', { name: 'Connect to Pitter on your Mac' }).waitFor({ timeout: 20_000 })
+  await win.getByRole('heading', { name: 'Connect to another Pitter server' }).waitFor({ timeout: 20_000 })
   // Screens without a header can also be dragged by the top to move the window.
   await expectNoTitleBar(win, ['#url', '#go'])
   await win.getByLabel('Pitter address').fill('http://example.com')
@@ -85,6 +85,33 @@ test('remote mode: takes an address, registers the computer, and opens Pitter on
     return { remote: w?.remote, token: w?.sessionToken, caffeinate: 'caffeinate' in (w ?? {}) }
   })
   expect(k).toEqual({ remote: true, token: '', caffeinate: false })
+})
+
+test('remote emergency stop uses the paired page and acknowledges a real server pause', async () => {
+  const win = await app!.firstWindow()
+  const pause = win.waitForResponse((r) => r.url() === ext + '/api/v1/computer/pause', { timeout: 5000 })
+  const reply = app!.evaluate(({ BrowserWindow, MessageChannelMain }, origin) => {
+    const { port1, port2 } = new MessageChannelMain()
+    return new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        port1.close()
+        resolve(false)
+      }, 4000)
+      port1.once('message', ({ data }) => {
+        clearTimeout(timer)
+        port1.close()
+        resolve(data === true)
+      })
+      port1.start()
+      BrowserWindow.getAllWindows()[0]!.webContents.postMessage('pitter:remote:pause', origin, [port2])
+    })
+  }, ext)
+  const [response, confirmed] = await Promise.all([pause, reply])
+  expect(response.request().method()).toBe('POST')
+  expect(await response.request().headerValue('dpop')).toBeTruthy()
+  expect(response.status()).toBe(200)
+  expect(confirmed).toBe(true)
+  expect(await local('/api/v1/computer/resume', { method: 'POST' })).toEqual({ ok: true })
 })
 
 test('remote mode: shows server notifications as OS notifications', async () => {
@@ -110,7 +137,7 @@ test('remote mode: shows server notifications as OS notifications', async () => 
   sink.sink.onStatus(s('attention'))
   await expect
     .poll(() => app!.evaluate(() => (globalThis as unknown as { shown: string[] }).shown), { timeout: 10_000 })
-    .toEqual(['Fix login needs you|Open Pitter to answer.'])
+    .toEqual(['[Fix login] ❓ Needs answer|claude · Open Pitter to answer.'])
 })
 
 test('remote mode: closing the window hides it, and relaunching connects to the saved address', async () => {

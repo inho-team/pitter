@@ -13,6 +13,12 @@ import { Button, CloseButton, fieldOf, Frame } from './Frame.js'
 /** The worktree to remove. */
 export type WorktreeAt = WorktreeRef & { name: string }
 
+function removalState(check: RemovalCheck | undefined, deleteBranch: boolean, busy: boolean, typed: string) {
+  const force = !!check && needsForce(check, deleteBranch)
+  const ready = !!check && !busy && (!force || typed.trim() === check.name)
+  return { force, ready }
+}
+
 /** What will be lost, one line each. A few files are shown by name. */
 function losses(c: RemovalCheck, deleteBranch: boolean, t: Translate): { text: string; files?: string[] }[] {
   const out: { text: string; files?: string[] }[] = []
@@ -62,8 +68,7 @@ export function RemoveWorktreeDialog(p: { store: PitterStore; at: WorktreeAt; ph
   const { drafts } = store.get()
   const unwritten = store.worktreeTabs({ hostId, worktreeId }).filter((id) => unsaved(drafts[id])).length
   if (check && unwritten) lost.push({ text: t('wt.lost.unsaved', { n: unwritten }) })
-  const force = !!check && needsForce(check, deleteBranch)
-  const ready = !!check && !busy && (!force || typed.trim() === check.name)
+  const { force, ready } = removalState(check, deleteBranch, busy, typed)
 
   const remove = async () => {
     if (!check) return

@@ -1,3 +1,5 @@
+import type { DraftSnapshot } from '../../agent/draft-memory.js'
+import { errorMessage } from '../api-failure.js'
 import { uiText } from '../../i18n/server-text.js'
 import type { AgentTab, AgentSession, NoticeTone, Notice, PaneSession, PitterState } from '../store-types.js'
 import { paneKey } from '../../terminal/pane-layout.js'
@@ -6,7 +8,6 @@ import { sessionLayout } from '../session-layout.js'
 import { savedGroups } from '../saved-groups.js'
 import { oneGroup, settleGroups } from '../../chrome/tab-groups.js'
 import { ApiFailure, type PitterClient } from '../client.js'
-import { serverText } from '../../i18n/index.js'
 import { NO_SSH } from '../connection-tools.js'
 import { createTabTools } from '../tab-tools.js'
 import { isSshHost } from '../terminal-id.js'
@@ -50,14 +51,17 @@ export function createState(
     assistantBot: DEFAULT_ASSISTANT,
     assistantPast: [],
     tickets: [],
+    reviews: [],
     notes: [],
     workflows: [],
     runs: [],
+    activity: [],
     scenes: [],
     scenesReady: false,
     videoJobs: [],
     videoStatus: null,
     mailNews: 0,
+    databases: [],
     ssh: NO_SSH,
     transfers: [],
     editor: null,
@@ -65,6 +69,7 @@ export function createState(
   // 초안은 탭 정보와 함께 저장하지 않는다. 작성창이 마운트되면 한 번만 가져간다.
   const agentQuotes = new Map<string, { tab: AgentTab; quote: string }>()
   // 창 크기나 폰의 선택 칸이 바뀌어 화면을 다시 그려도 초안은 탭이 닫힐 때까지 메모리에만 둔다.
+  const chatDrafts = new Map<string, DraftSnapshot>()
   const paneMemory = new Map<string, PaneMemory>()
   const listeners = new Set<() => void>()
   const settle = (before: PitterState) => {
@@ -132,10 +137,7 @@ export function createState(
     return list.map((s) => ({ ...s, status: 'unknown' as const }))
   }
   const notify = (e: unknown, tone: NoticeTone = 'error') => {
-    const n: Notice =
-      e instanceof ApiFailure
-        ? noticeOf(e.error)
-        : { id: newId('n'), message: serverText(e instanceof Error ? e.message : String(e)) }
+    const n: Notice = e instanceof ApiFailure ? noticeOf(e.error) : { id: newId('n'), message: errorMessage(e) }
     set({ notices: appendNotice(state.notices, { ...n, tone }) })
   }
 
@@ -151,13 +153,24 @@ export function createState(
     try {
       const tree = await client.tree(hostId)
       if (treeRequests.get(hostId) !== generation || state.disconnected) return
-      set({ trees: { ...state.trees, [hostId]: tree }, tabs: syncTitles(state.tabs, hostId, tree) })
+      const selected = state.selectedWorktree
+      const stale =
+        selected?.hostId === hostId && !tree.some((repo) => repo.worktrees.some((w) => w.id === selected.worktreeId))
+      set({
+        ...(stale ? { selectedWorktree: undefined } : {}),
+        trees: { ...state.trees, [hostId]: tree },
+        tabs: syncTitles(state.tabs, hostId, tree),
+      })
     } catch (e) {
       notify(e)
     }
   }
 
   function clean(before: PitterState) {
+    if (before.tabs !== state.tabs && chatDrafts.size) {
+      const kept = new Set(state.tabs.filter((t) => t.kind === 'agent').map((t) => t.id))
+      for (const id of chatDrafts.keys()) if (!kept.has(id)) chatDrafts.delete(id)
+    }
     if (before.tabs !== state.tabs && agentQuotes.size) {
       for (const [id, { tab }] of agentQuotes) {
         const next = state.tabs.find((t) => t.id === id)
@@ -184,6 +197,7 @@ export function createState(
     get state() {
       return state
     },
+    chatDrafts,
     agentQuotes,
     paneMemory,
     listeners,

@@ -1,8 +1,16 @@
-import { composeFirstMessage, DEFAULT_ASSISTANT, type ServerMessage, type TeamsSnapshot } from '@pitter/protocol'
+import { ticketUrl } from './socket-ticket.js'
+import { PromptProfiles } from '../src/teams/prompt-profiles.js'
+import {
+  profileSection,
+  composeFirstMessage,
+  DEFAULT_ASSISTANT,
+  type ServerMessage,
+  type TeamsSnapshot,
+} from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
 import { TeamsService } from '../src/teams/teams.js'
-import { startTestServer, TOKEN } from './helpers.js'
+import { startTestServer } from './helpers.js'
 import { tempStore } from './temp-store.js'
 
 let close: (() => Promise<void>) | undefined
@@ -91,7 +99,7 @@ test('starting a member session prepends instructions, binds it and tells every 
   const m = (
     await t.req('POST', '/api/v1/members', { name: 'Seoha', engine: 'claude', instructions: 'You are Seoha.' })
   ).body.members[0]!
-  const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
+  const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
     headers: { origin: t.server.url },
   })
   const got: ServerMessage[] = []
@@ -113,7 +121,11 @@ test('starting a member session prepends instructions, binds it and tells every 
   const bound = (x: ServerMessage) => x.type === 'teams.changed' && !!x.members[0]?.session
   for (let i = 0; i < 100 && !got.some(bound); i++) await new Promise((r) => setTimeout(r, 10))
   expect(t.fake.agentCalls.find((c) => c.method === 'create')?.args).toEqual([
-    { worktreeId: 'wt-1', agent: 'claude', text: composeFirstMessage(m, 'go ahead') },
+    {
+      worktreeId: 'wt-1',
+      agent: 'claude',
+      text: profileSection(new PromptProfiles().get('claude')) + '\n\n' + composeFirstMessage(m, 'go ahead'),
+    },
   ])
   const changed = got.find(bound)
   expect(changed && 'members' in changed && changed.members[0]!.session).toEqual({
@@ -145,7 +157,7 @@ test('handed-out work does not change the main conversation, and a changed main 
 test('a (re)connecting screen gets the current teams snapshot', async () => {
   const t = await rig()
   await t.req('POST', '/api/v1/teams', { name: 'Release', color: 'purple' })
-  const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
+  const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
     headers: { origin: t.server.url },
   })
   const got: ServerMessage[] = []

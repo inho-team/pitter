@@ -1,6 +1,7 @@
 import type { Alert, AppPushInput } from '@pitter/protocol'
-import { appAlertText } from '@pitter/protocol'
-import { createHash, createPrivateKey, sign, type KeyObject } from 'node:crypto'
+import { pushJson, pushKeys } from './push-content.js'
+import { notificationChannel } from '@pitter/protocol'
+import { createPrivateKey, sign, type KeyObject } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { connect } from 'node:http2'
 import { join } from 'node:path'
@@ -105,20 +106,24 @@ function jwt(header: object, claims: object, key: KeyObject): string {
 /** Where the app opens when a notification is pressed. FCM takes only strings, so all are strings. The id has meaning only on this computer. */
 export function alertData(a: Alert): Record<string, string> {
   if (a.kind === 'approval') return { kind: a.kind, approvalId: a.approvalId ?? '' }
+  if (a.kind === 'phone' && a.assistant) return { kind: a.kind, assistant: a.assistant }
+  if (a.kind === 'bell' && a.terminal)
+    return { kind: a.kind, terminalHostId: a.terminal.hostId, terminalId: a.terminal.terminalId }
   const session = a.session ?? a.chat
   return {
     kind: a.kind,
+    ...(session && a.askId
+      ? { askId: a.askId, ...(a.revision !== undefined ? { revision: String(a.revision) } : {}) }
+      : {}),
+    ...(session && a.turnId ? { turnId: a.turnId } : {}),
     ...(session ? { hostId: session.hostId, sessionId: session.sessionId } : {}),
+    ...(a.checksTarget ? { checksTarget: a.checksTarget } : {}),
     ...(a.space ? { space: a.space } : {}),
     ...(a.run ? { run: a.run } : {}),
   }
 }
 
 const isUrgent = (a: Alert) => a.kind === 'approval' || a.kind === 'needsYou' || a.kind === 'inbox' || a.kind === 'test'
-/** Notifications about the same thing collapse into one. tag contains the session id, and APNs takes only up to 64 bytes, so it is shortened. */
-const collapse = (a: Alert) => createHash('sha256').update(a.tag).digest('base64url')
-
-/** Notifies the phone app through Apple and Google. Both companies can see the content, so only the kind and the bot's name are sent. */
 export class NativePush {
   private apple: { id: string; token: string; at: number } | undefined
   private google: { id: string; token: string; until: number } | undefined
@@ -156,18 +161,18 @@ export class NativePush {
       'apns-push-type': 'alert',
       'apns-priority': isUrgent(a) ? '10' : '5',
       'apns-expiration': String(Math.floor(this.o.now() / 1000) + 3600),
-      'apns-collapse-id': collapse(a),
+      'apns-collapse-id': pushKeys(a).collapseId,
     }
-    const body = JSON.stringify({
+    const body = pushJson(a, s.lang, (alert) => ({
       aps: {
         ...(a.kind === 'approval' ? { category: a.quick ? 'approvalOnce' : 'approval' } : {}),
-        alert: appAlertText(s.lang, a),
+        alert,
         sound: 'default',
-        'thread-id': a.kind,
+        'thread-id': pushKeys(a).threadId,
       },
       // expo-notifications passes what is under body to the app.
       body: alertData(a),
-    })
+    }))
     // A token from a development install works only on the test server. The app cannot reliably tell which it is, so try them in turn.
     for (const host of [APNS.production, APNS.sandbox]) {
       const r = await this.apns(`${host}/3/device/${s.token}`, headers, body, timeoutMs)
@@ -195,22 +200,23 @@ export class NativePush {
   private async toGoogle(s: AppSub, a: Alert, timeoutMs: number): Promise<Sent> {
     const k = readFirebaseKey(this.o.keyDir)
     if (!k) return { kind: 'failed', why: 'there is no Firebase key' }
+    const body = pushJson(a, s.lang, (notification) => ({
+      message: {
+        token: s.token,
+        notification,
+        data: alertData(a),
+        android: {
+          priority: isUrgent(a) ? 'HIGH' : 'NORMAL',
+          ttl: '3600s',
+          notification: { tag: pushKeys(a).collapseId, channel_id: notificationChannel(a.kind) },
+        },
+      },
+    }))
     const token = await this.googleToken(k, timeoutMs)
     const r = await this.fetch(`https://fcm.googleapis.com/v1/projects/${k.project}/messages:send`, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        message: {
-          token: s.token,
-          notification: appAlertText(s.lang, a),
-          data: alertData(a),
-          android: {
-            priority: isUrgent(a) ? 'HIGH' : 'NORMAL',
-            ttl: '3600s',
-            notification: { tag: collapse(a), channel_id: 'default' },
-          },
-        },
-      }),
+      body,
       signal: AbortSignal.timeout(timeoutMs),
       redirect: 'error',
     })

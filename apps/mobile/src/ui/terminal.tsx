@@ -42,6 +42,7 @@ export function useTerminal(terminal: TerminalRef): TerminalControl {
   useEffect(
     () =>
       pane.open({
+        size: (cols, rows) => send({ type: 'grid', cols, rows }),
         snapshot: (s) => send({ type: 'snapshot', ...s }),
         write: (data) => send({ type: 'write', data }),
       }),

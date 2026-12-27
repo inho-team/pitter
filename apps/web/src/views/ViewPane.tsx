@@ -9,9 +9,11 @@ const KnowledgePane = lazyPanel(() => import('../knowledge/KnowledgePane.js').th
 const MailPane = lazyPanel(() => import('../mail/MailPane.js').then((m) => m.MailPane))
 const Studio = lazyPanel(() => import('../studio/Studio.js').then((m) => m.Studio))
 const Videos = lazyPanel(() => import('../video/Videos.js').then((m) => m.Videos))
+const WorkBoardPane = lazyPanel(() => import('../chrome/WorkBoardPane.js').then((m) => m.WorkBoardPane))
 const WorkPane = lazyPanel(() => import('../work/WorkPane.js').then((m) => m.WorkPane))
 
 type Props = {
+  mobile?: boolean
   store: PitterStore
   tab: ViewTab
   active: boolean
@@ -24,9 +26,11 @@ type Props = {
 }
 
 /** 탭으로 여는 작업 화면. 다른 탭을 보는 동안에도 쓰던 글과 고른 것을 남긴다. */
-export function ViewPane({ store, tab, active, owners, onTicket, onChat, onAutomations }: Props) {
+export function ViewPane({ mobile = false, store, tab, active, owners, onTicket, onChat, onAutomations }: Props) {
   const { t } = useI18n()
   switch (tab.view) {
+    case 'workBoard':
+      return <WorkBoardPane store={store} />
     case 'board':
       return <Board store={store} onTicket={onTicket} />
     case 'calendar':
@@ -48,7 +52,7 @@ export function ViewPane({ store, tab, active, owners, onTicket, onChat, onAutom
     case 'studio':
       return <Studio store={store} active={active} pick={tab.pick} />
     case 'videos':
-      return <Videos store={store} active={active} pick={tab.pick} />
+      return <Videos mobile={mobile} store={store} active={active} pick={tab.pick} />
     case 'knowledge':
       return <KnowledgePane client={store.client} />
   }

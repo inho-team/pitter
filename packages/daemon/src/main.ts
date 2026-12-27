@@ -19,6 +19,7 @@ import {
   SCREEN_PERMISSION_PLACE,
   type Exec as RunFile,
 } from './screen-module/launcher-mac.js'
+import { windowsLauncher } from './screen-module/launcher-windows.js'
 import { ScreenSetting } from './screen-module/setting.js'
 
 const win = process.platform === 'win32'
@@ -78,8 +79,8 @@ export function screenCommand(
 ): string {
   switch (action) {
     case 'on':
-      if (platform !== 'darwin')
-        throw new Error('This device does not support screen viewing yet. It works only on macOS')
+      if (platform !== 'darwin' && platform !== 'win32')
+        throw new Error('This device does not support screen viewing yet. It works on Windows and macOS')
       setting.set(true)
       return `Screen turned on. If a permission prompt appears on this computer, allow it
 While it is on, anyone who gets into Pitter can use this computer as if sitting in front of it`
@@ -91,8 +92,9 @@ While it is on, anyone who gets into Pitter can use this computer as if sitting 
       const permission = setting.permission()
       if (!permission)
         return `${on}\nPermissions: not checked yet. They are checked when the screen is turned on or opened`
+      if (platform === 'win32') return on + '\nShare your screen or allow control in the local Pitter Screen window.'
       const line = (name: string, allowed: boolean, where = name) =>
-        `${name}: ${allowed ? 'allowed' : `not allowed. Allow krill Screen on this computer in System Settings > Privacy & Security > ${where}`}`
+        `${name}: ${allowed ? 'allowed' : `not allowed. Allow Pitter Screen on this computer in System Settings > Privacy & Security > ${where}`}`
       return [
         on,
         line(SCREEN_PERMISSION, permission.screen, SCREEN_PERMISSION_PLACE),
@@ -101,7 +103,7 @@ While it is on, anyone who gets into Pitter can use this computer as if sitting 
         ...(permission.screen && permission.input
           ? []
           : [
-              `If krill Screen is not in the settings, run screen off, wait a few seconds, then run screen on to bring up the permission prompt
+              `If Pitter Screen is not in the settings, run screen off, wait a few seconds, then run screen on to bring up the permission prompt
 If it is on there but still shows as not allowed, that is an old record. Clear it with the commands below, then turn the screen off and on again
 ${RESET_COMMANDS}`,
             ]),
@@ -184,12 +186,13 @@ export async function main(argv: string[]): Promise<void> {
       }
       daemon = await startDaemon({
         dir,
+        build,
         // When handling only the screen, the terminal host is not started.
         ...(values['no-terminals']
           ? {}
           : { binary: values.binary ?? join(here, 'bin', win ? 'orca-terminal-host.exe' : 'orca-terminal-host') }),
         ...(conptyDllPath ? { conptyDllPath } : {}),
-        ...(mac && values['no-terminals'] ? { screen: macLauncher(runFile) } : {}),
+        ...screenLauncher(dir, values['no-terminals']),
         port,
         log,
         // The launcher starts <install folder>\\app\\<version>\\daemon.mjs.
@@ -279,4 +282,9 @@ async function manageMac(command: 'install' | 'uninstall', here: string, flags: 
   }
   await installMac({ from: here, home: homedir(), exec: runFile })
   console.log(MAC_INSTALLED)
+}
+
+function screenLauncher(dir: string, noTerminals?: boolean) {
+  if (win) return { screen: windowsLauncher(dir) }
+  return mac && noTerminals ? { screen: macLauncher(runFile) } : {}
 }

@@ -30,7 +30,7 @@ afterAll(async () => {
   await app?.close()
   await site?.close()
   rmSync(userData, { recursive: true, force: true, maxRetries: 5 })
-}, 20_000)
+})
 
 type Reply = { ok: CliBrowserResult } | { error: { code: string; message: string } }
 /** Opens one space and runs actions like a script. Failures come back as codes. */
@@ -512,4 +512,25 @@ test.runIf(process.platform === 'darwin')('dropdowns and pickers show no menu on
         .map((w) => w.isAudioMuted()),
     ),
   ).toEqual([true])
+})
+
+test('the desktop host protects sign-in and unfinished input but releases read-only pages', async () => {
+  const s = await space('/inner')
+  await s.send({ open: site.url + '/signin' })
+  const check = () =>
+    app.evaluate(async ({ webContents }, id) => {
+      const host = globalThis.pitterBrowser.agentHost!
+      // Playwright captures every renderer during this test.
+      const w = webContents.getAllWebContents().filter((w) => /\/(inner|signin)$/.test(w.getURL()))
+      const captured = w.map((x) => x.isBeingCaptured)
+      try {
+        for (const x of w) x.isBeingCaptured = () => false
+        return await Promise.all(['p1', 'p2'].map((name) => host.canSleepAgent(id + '-' + name)))
+      } finally {
+        w.forEach((x, i) => (x.isBeingCaptured = captured[i]!))
+      }
+    }, s.id)
+  await expect.poll(check).toEqual([true, false])
+  await s.act({ do: 'fill', target: 'loc=css:input', text: 'draft' })
+  expect(await check()).toEqual([false, false])
 })

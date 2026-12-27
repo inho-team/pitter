@@ -2,9 +2,7 @@
 
 The web composer is ported from `src/shared/native-chat/input/composer/native-chat-markdown-{lines,list-items,line-edits}.ts` and the editing tests at Orca commit `791edad3a279877609a19a0681a81b624ac031ad` into `apps/web/src/agent` and `apps/web/test`. The MIT license below applies.
 
-`@pitter/orca-client` imports the client code of orca (https://github.com/stablyai/orca) directly from a clone at the pinned commit `2bff2a6317e7cfbd7edc011fe96d4649975b696e` (`docs/references/orca`, not committed) and bundles it with esbuild (`src/orca.ts`, `scripts/bundle.mjs`). The code is not copied into this repository. Bundling checks that the clone is at the pinned commit and stops if it is not.
-
-Preparing the clone: `git clone https://github.com/stablyai/orca docs/references/orca && git -C docs/references/orca checkout 2bff2a6317e7cfbd7edc011fe96d4649975b696e` The orca license is as follows.
+The client, browser utilities and desktop extension builds use [Orca](https://github.com/stablyai/orca) at commit `2bff2a6317e7cfbd7edc011fe96d4649975b696e`. The build verifies the source archive SHA-256 (`df1b1bafd06e8010008366bc44307e80d6a91996cc1b24bfd9ec90dea4dc26bf`) before extraction. The build cache is not committed. See [the shared resolver](../../scripts/orca-source.mjs) and [the common runtime notice](../core-runtime/NOTICE.md). The following MIT terms apply to the bundled and ported code.
 
 ```
 MIT License
@@ -56,7 +54,7 @@ All are taken from the same pinned commit under the MIT license above.
 - `src/main/emulator/android/scrcpy-video-frame-parser.ts`, `scrcpy-control-protocol.ts`, `h264-sps-picture-size.ts`
 - `src/shared/remote-runtime/relay/relay-frame-buffer.ts`
 
-All are taken from the same pinned commit under the MIT license above. The server start arguments and the order of opening sockets follow `scrcpy-server-deploy.ts` and `scrcpy-stream-session.ts` of the same clone (the code was not taken but newly written in `src/scrcpy.ts`).
+All are taken from the same pinned commit under the MIT license above. The server start arguments and the order of opening sockets follow `scrcpy-server-deploy.ts` and `scrcpy-stream-session.ts` of the same archive (the code was not taken but newly written in `src/scrcpy.ts`).
 
 ## orca files for chat visuals (chat visual exports of `src/orca.ts`)
 
@@ -71,13 +69,13 @@ All are taken from the same pinned commit under the MIT license above. The serve
 - The recommended server list and address handling functions of `mcp-server-catalog.ts` and `bot-mcp-apps.ts` (`src/mcp-catalog.orca.ts`, `out/mcp-catalog.mjs`)
 - `native-chat-visual-shell.ts`, `native-chat-visual-csp.ts`, `native-chat-visual-theme.ts`, `native-chat-visual-height-governor.ts` and the files they pull in (`src/visual-frame.orca.ts`, browser bundle `out/visual-frame.mjs`)
 
-All are taken from the same pinned commit under the MIT license above. The two code block regular expressions in `src/answer-parts.ts` are ported from the expressions in `native-chat-visual-directive.ts`.
+All are taken from the same pinned commit under the MIT license above. The two code block regular expressions in `packages/core-runtime/src/answer-parts.ts` are ported from the expressions in `native-chat-visual-directive.ts`.
 
 ## orca files for the composer
 
 - `src/shared/source-control/ai/`: supported models and reasoning efforts of the agents per Git action, run device identifiers and model selection rules (`src/project-action-models.ts`)
-- `src/shared/agent-launch/permissions/agent-chat-permission-support.ts`: the table of permissions that can be chosen per tool (`src/agent-permissions.ts`)
-- `src/shared/native-chat/input/composer/agent-image-paste.ts`, `agent-inline-image-types.ts`: file reference notation and image formats (`src/agent-files.ts`, `packages/protocol/src/composer.ts`)
+- `src/shared/agent-launch/permissions/agent-chat-permission-support.ts`: the table of permissions that can be chosen per tool (`packages/core-runtime/src/agent-permissions.ts`)
+- `src/shared/native-chat/input/composer/agent-image-paste.ts`, `agent-inline-image-types.ts`: file reference notation and image formats (`packages/core-runtime/src/agent-files.ts`, `packages/protocol/src/composer.ts`)
 - From `src/shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers.ts`, the code that strips the number markers of sent images is used as is (`stripSentImagePromptMarkers` in `src/orca.ts`).
 - `src/shared/agent-session/requests/structured-agent-session-send-mutation.ts`: the content fingerprint of a queued message. The code is used as is (`agentSessionSendBodyFingerprint` in `src/orca.ts`)
 - orca's `queuedMessageEditableText`: the condition for a queued message to be editable (`src/agent-queue.ts`)

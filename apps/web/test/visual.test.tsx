@@ -74,9 +74,9 @@ test('uses the file name when there is no title', async () => {
 })
 
 test.each([
-  ['missing', '그림 파일이 없습니다.'],
-  ['unreadable', '그림을 열 수 없습니다(너무 크거나 HTML이 아님).'],
-  ['unsupported', '이 기기의 orca를 업데이트해야 볼 수 있습니다.'],
+  ['missing', '그림 파일이 없어요.'],
+  ['unreadable', '그림을 열 수 없어요(너무 크거나 HTML이 아님).'],
+  ['unsupported', '이 기기의 orca를 업데이트해야 볼 수 있어요.'],
 ] as const)('%s', async (reason, text) => {
   await show(async () => ({ ok: false, reason }))
   expect(screen.getByText(text)).toBeTruthy()
@@ -86,7 +86,7 @@ test.each([
 test('retries when reading fails', async () => {
   const read = vi.fn(async () => page()).mockRejectedValueOnce(new Error('끊김'))
   await show(read)
-  expect(screen.getByText('그림을 읽지 못했습니다.')).toBeTruthy()
+  expect(screen.getByText('그림을 읽지 못했어요.')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
   await flush()
   expect(frame()).toBeTruthy()
@@ -95,7 +95,7 @@ test('retries when reading fails', async () => {
 test('shows the reason and file name instead of reading when there are too many', async () => {
   const read = vi.fn(async () => page())
   await show(read, { over: true })
-  expect(screen.getByText('그림이 너무 많아 표시하지 않았습니다.')).toBeTruthy()
+  expect(screen.getByText('그림이 너무 많아 표시하지 않았어요.')).toBeTruthy()
   expect(screen.getByText('a.html')).toBeTruthy()
   expect(read).not.toHaveBeenCalled()
 })

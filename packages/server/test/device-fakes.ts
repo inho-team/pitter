@@ -10,7 +10,7 @@ import {
   type OrcaEmuDevice,
   type ScrcpyPacket,
   type StartScrcpyOptions,
-} from '@pitter/orca-client'
+} from '../src/orca/client.js'
 import type { DeviceStatus } from '@pitter/protocol'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { DeviceViewer } from '../src/devices/device-session.js'

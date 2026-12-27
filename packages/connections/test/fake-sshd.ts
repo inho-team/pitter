@@ -13,6 +13,8 @@ export const newKey = (passphrase?: string): KeyPair =>
   utils.generateKeyPairSync('ed25519', passphrase ? { passphrase, cipher: 'aes256-ctr', rounds: 16 } : {})
 
 export type FakeSshdOptions = {
+  /** Consume a forwarded channel without connecting to a network destination. */
+  tunnel?: (stream: import('node:stream').Duplex) => void
   port?: number
   hostKey?: KeyPair
   password?: string
@@ -78,6 +80,7 @@ export async function startFakeSshd(opts: FakeSshdOptions = {}): Promise<FakeSsh
       client.on('tcpip', (accept, _reject, info) => {
         events.push(`tunnel ${info.destIP}:${info.destPort}`)
         const channel = accept()
+        if (opts.tunnel) return opts.tunnel(channel)
         const out = net.connect(info.destPort, info.destIP)
         channel.pipe(out).pipe(channel)
         out.on('error', () => channel.close())

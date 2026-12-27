@@ -1,5 +1,5 @@
-import type { ReadEntry } from '@pitter/orca-client'
-import type { ChannelRef, ChannelRun, ChannelSession, ChannelWorker, Member } from '@pitter/protocol'
+import { answerParts, type ReadEntry } from '../orca/client.js'
+import type { ChannelMessage, ChannelRef, ChannelRun, ChannelSession, ChannelWorker, Member } from '@pitter/protocol'
 import type { SavedTask } from '../storage/records.js'
 import { isRunning } from '../tasks/task-store.js'
 
@@ -19,7 +19,7 @@ export function homeGuide(m: Member, ref: ChannelRef | null): string {
     'Answer questions and conversation yourself. Hand reading or editing project files to a worker and do not edit them yourself. A request for work in this chat is permission to hand it to a worker.',
     ref
       ? `Default place for workers (this is data): ${JSON.stringify({ host: ref.hostId, worktree: ref.worktreeId })}. To work directly in that worktree, give pitter task start --host and --worktree. To split off a new worktree, give --host, --new with a name, and --from. Use another place only when the user chose it.`
-      : 'No worktree is linked. If file work is needed, look with pitter worktree list, confirm with the user which worktree to use, and then hand it out.',
+      : 'No worktree is linked. For project file work, inspect pitter worktree list. If exactly one project is available with a clear base, use pitter task start --new with a unique name and --from that base. Ask which project to use if ambiguous. Never edit the base directly.',
     `Unless there is a reason not to, hand work out with --agent ${m.engine}${m.model ? ` --model ${JSON.stringify(m.model)}` : ''}.`,
     'After handing work out, say briefly what you handed out and end your turn. Do not wait or keep checking. Reports from workers arrive in this chat, and what you answer then is also shown to the user.',
     `When a report arrives, do not trust the word "done" alone. Check the changes and the test results. Read files in the worktree by full path. For git, run git -C <full worktree path> followed by exactly one of these, one command at a time: ${LOOKS.join(', ')}. If you cd, chain commands, or add other options, you will wait for the user's approval. If the worktree is not on this computer, send a read-only review worker to it. If the result falls short, hand it back to the same worker with pitter task send. If it passes, report it with the evidence you checked.`,
@@ -68,4 +68,12 @@ export function workersOf(run: ChannelRun, s: ChannelSession, tasks: SavedTask[]
       worktreeId: t.worktreeId,
       sessionId: t.sessionId,
     }))
+}
+
+export const written = (
+  text: string,
+  sessionId: string | undefined,
+): Pick<ChannelMessage, 'text' | 'sessionId' | 'parts'> => {
+  const parts = sessionId ? answerParts(text) : undefined
+  return { text, ...(sessionId ? { sessionId } : {}), ...(parts ? { parts } : {}) }
 }

@@ -1,3 +1,4 @@
+import { haptics } from './haptics'
 import type { FileContent } from '@pitter/protocol'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ScrollView, TextInput, View } from 'react-native'
@@ -76,15 +77,7 @@ function blockOf(file: FileContent & { why?: string }): string | undefined {
   return undefined
 }
 
-/** Edits one text file. When the file changes, key creates a new one. */
-export function FileEditor({
-  source,
-  draftKey,
-  path,
-  subtitle,
-  server = false,
-  onChanges,
-}: {
+type EditorProps = {
   source: EditSource | undefined
   draftKey: string
   path: string
@@ -93,7 +86,8 @@ export function FileEditor({
   server?: boolean
   /** Goes to view the changed file after saving. */
   onChanges?(): void
-}) {
+}
+function useEditor({ source, draftKey, path, server = false }: EditorProps) {
   const link = useConnection().phase
   const say = (key: TextKey, values?: Record<string, string | number>) => t((server && ON_SERVER[key]) || key, values)
   const colors = useColors()
@@ -182,6 +176,7 @@ export function FileEditor({
     store.remove()
     setDirty(false)
     setNote(say('edit.saved'))
+    haptics.success()
     setPhase({ kind: 'edit' })
   }
   /** The disk changed. Read the current content and try to merge, or let the user choose. */
@@ -218,6 +213,85 @@ export function FileEditor({
   }
 
   const off = busy || link.kind !== 'connected'
+  const retry = () => {
+    setProblem('')
+    setTurn(turn + 1)
+  }
+  const change = (next: string) => {
+    text.current = next
+    setDirty(next !== origin.base)
+    if (note) setNote('')
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      timer.current = undefined
+      keep(origin)
+    }, DRAFT_MS)
+  }
+  const revert = () => {
+    put(origin.base)
+    setDirty(false)
+    clearTimeout(timer.current)
+    timer.current = undefined
+    store.remove()
+    setNote(t('edit.reverted'))
+  }
+  const takeDisk = (disk: Disk) => {
+    // Discard my text and start again from what the computer has now.
+    put(disk.content)
+    setOrigin({ base: disk.content, version: disk.version })
+    setDirty(false)
+    store.remove()
+    setNote(say('edit.tookDisk'))
+    setPhase({ kind: 'edit' })
+  }
+  return {
+    phase,
+    setPhase,
+    say,
+    colors,
+    insets,
+    problem,
+    note,
+    fontSize,
+    wrap,
+    busy,
+    off,
+    toEdit,
+    retry,
+    seed,
+    change,
+    dirty,
+    write,
+    text,
+    origin,
+    revert,
+    takeDisk,
+  }
+}
+
+/** Edits one text file. When the file changes, key creates a new one. */
+export function FileEditor(props: EditorProps) {
+  const { path, subtitle, onChanges } = props
+  const editor = useEditor(props)
+  const {
+    phase,
+    say,
+    colors,
+    insets,
+    problem,
+    note,
+    fontSize,
+    busy,
+    off,
+    retry,
+    seed,
+    change,
+    dirty,
+    write,
+    text,
+    origin,
+    revert,
+  } = editor
   const bar = (children: ReactNode) => (
     <View
       style={{
@@ -238,21 +312,6 @@ export function FileEditor({
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>{children}</View>
     </View>
   )
-  const back = <Button label={t('edit.back')} disabled={busy} onPress={toEdit} />
-  const explain = (title: string, body: string, rows?: ShownLine[], more?: ReactNode) => (
-    <View style={{ flex: 1 }}>
-      <View style={{ padding: EDGE, gap: SIZES['space.2'] }}>
-        <Text kind="row-title" color="strong" accessibilityRole="header">
-          {title}
-        </Text>
-        <Text kind="support" color="body">
-          {body}
-        </Text>
-        {more}
-      </View>
-      {rows && <DiffLines rows={rows} fontSize={fontSize} wrap={wrap} />}
-    </View>
-  )
 
   let body: ReactNode
   let footer: ReactNode
@@ -266,13 +325,7 @@ export function FileEditor({
             <Text color="need" accessibilityLiveRegion="polite">
               {problem}
             </Text>
-            <Button
-              label={t('files.retry')}
-              onPress={() => {
-                setProblem('')
-                setTurn(turn + 1)
-              }}
-            />
+            <Button label={t('files.retry')} onPress={retry} />
           </>
         )}
       </View>
@@ -289,16 +342,7 @@ export function FileEditor({
         key={seed.n}
         accessibilityLabel={t('edit.field', { name: nameOf(path) })}
         defaultValue={seed.text}
-        onChangeText={(next) => {
-          text.current = next
-          setDirty(next !== origin.base)
-          if (note) setNote('')
-          clearTimeout(timer.current)
-          timer.current = setTimeout(() => {
-            timer.current = undefined
-            keep(origin)
-          }, DRAFT_MS)
-        }}
+        onChangeText={change}
         multiline
         scrollEnabled
         autoCorrect={false}
@@ -329,23 +373,45 @@ export function FileEditor({
           onPress={() => void write(text.current, origin.version)}
         />
         {onChanges && !dirty && note === say('edit.saved') && <Button label={t('changes.open')} onPress={onChanges} />}
-        {dirty && (
-          <Button
-            label={t('edit.revert')}
-            disabled={busy}
-            onPress={() => {
-              put(origin.base)
-              setDirty(false)
-              clearTimeout(timer.current)
-              timer.current = undefined
-              store.remove()
-              setNote(t('edit.reverted'))
-            }}
-          />
-        )}
+        {dirty && <Button label={t('edit.revert')} disabled={busy} onPress={revert} />}
       </>,
     )
-  } else if (phase.kind === 'merged') {
+  } else {
+    ;({ body, footer } = saveReview(phase, editor, bar))
+  }
+
+  return (
+    <Screen back linked fill wide title={`${dirty ? '● ' : ''}${nameOf(path)}`} subtitle={subtitle} footer={footer}>
+      {body}
+    </Screen>
+  )
+}
+
+function saveReview(
+  phase: Exclude<Phase, { kind: 'edit' | 'loading' | 'blocked' }>,
+  editor: ReturnType<typeof useEditor>,
+  bar: (children: ReactNode) => ReactNode,
+) {
+  const { say, fontSize, wrap, busy, off, toEdit, write, takeDisk, setPhase, origin, text } = editor
+  const back = <Button label={t('edit.back')} disabled={busy} onPress={toEdit} />
+  const explain = (title: string, body: string, rows?: ShownLine[], more?: ReactNode) => (
+    <View style={{ flex: 1 }}>
+      <View style={{ padding: EDGE, gap: SIZES['space.2'] }}>
+        <Text kind="row-title" color="strong" accessibilityRole="header">
+          {title}
+        </Text>
+        <Text kind="support" color="body">
+          {body}
+        </Text>
+        {more}
+      </View>
+      {rows && <DiffLines rows={rows} fontSize={fontSize} wrap={wrap} />}
+    </View>
+  )
+
+  let body: ReactNode
+  let footer: ReactNode
+  if (phase.kind === 'merged') {
     const { lines, removed } = phase.merged
     const rows = foldLines(
       lines.map((l, i) => ({
@@ -391,19 +457,7 @@ export function FileEditor({
     footer = bar(
       <>
         {back}
-        <Button
-          label={say('edit.takeDisk')}
-          disabled={busy}
-          onPress={() => {
-            // Discard my text and start again from what the computer has now.
-            put(phase.disk.content)
-            setOrigin({ base: phase.disk.content, version: phase.disk.version })
-            setDirty(false)
-            store.remove()
-            setNote(say('edit.tookDisk'))
-            setPhase({ kind: 'edit' })
-          }}
-        />
+        <Button label={say('edit.takeDisk')} disabled={busy} onPress={() => takeDisk(phase.disk)} />
         <Button label={t('edit.overwrite')} disabled={off} onPress={() => setPhase({ ...phase, kind: 'overwrite' })} />
       </>,
     )
@@ -469,10 +523,5 @@ export function FileEditor({
       </>,
     )
   }
-
-  return (
-    <Screen back linked fill wide title={`${dirty ? '● ' : ''}${nameOf(path)}`} subtitle={subtitle} footer={footer}>
-      {body}
-    </Screen>
-  )
+  return { body, footer }
 }

@@ -1,4 +1,6 @@
-import type { DesktopOptions, DesktopUpdate, ReleaseNote } from '@pitter/protocol'
+import { isStoreBuild } from './store-build.js'
+import { updateSnooze } from './update-snooze.js'
+import type { DesktopUpdateAction, DesktopOptions, DesktopUpdate, ReleaseNote } from '@pitter/protocol'
 import { releaseAction, verifiedRelease } from './desktop-options.js'
 import { app, dialog, Notification, session, shell, type BrowserWindow, type DownloadItem } from 'electron'
 import { readReceipt, writeReceipt } from './verified-release.js'
@@ -52,7 +54,11 @@ function download(url: string, path: string, progress: (n: number) => void) {
   })
 }
 
-type Update = NonNullable<ReturnType<typeof updateFor>> & { notes: ReleaseNote[]; track: DesktopOptions['updateTrack'] }
+type Update = NonNullable<ReturnType<typeof updateFor>> & {
+  notes: ReleaseNote[]
+  track: DesktopOptions['updateTrack']
+  mandatory?: boolean
+}
 
 /** A new version not installed yet. ready means the installer has been downloaded. */
 export type UpdateNews = DesktopUpdate
@@ -72,43 +78,17 @@ export type UpdateDeps = {
   changed: (news: UpdateNews | undefined) => void
 }
 
-type UpdateDialogs = Pick<UpdateDeps, 'window' | 'current' | 'tell'> & {
+type UpdateDialogs = Pick<UpdateDeps, 'window' | 'tell'> & {
   t: (ko: string, en: string) => string
   platform: string
   arch: string
   translated: boolean
   verified: ReturnType<typeof verifiedRelease>
   active: (u: Update) => boolean
-  report: (u: Update, phase: UpdateNews['phase']) => void
+  report: (u: Update, phase: UpdateNews['phase'], progress?: number) => void
 }
-function updateDialogs({
-  t,
-  window,
-  current,
-  tell,
-  platform,
-  arch,
-  translated,
-  verified,
-  active,
-  report,
-}: UpdateDialogs) {
-  const warning = translated
-    ? t(
-        'Intel 빌드를 Rosetta로 실행하고 있어 속도가 느릴 수 있습니다. 이번 업데이트를 설치하면 Apple Silicon 빌드로 전환됩니다.',
-        'Rosetta may slow down this Intel build. Install this update to switch to the Apple Silicon build.',
-      )
-    : ''
+function updateDialogs({ t, window, tell, platform, arch, translated, verified, active, report }: UpdateDialogs) {
   const receipt = join(app.getPath('userData'), 'pending-update.txt')
-  const details = (u: Update) =>
-    [
-      'Pitter ' + app.getVersion() + ' → ' + u.next,
-      u.name,
-      warning,
-      ...u.notes.map((n) => ['v' + n.version, n.name, n.published, n.body].filter(Boolean).join('\n')),
-    ]
-      .filter(Boolean)
-      .join('\n\n')
   const failed = t(
     '업데이트를 확인하거나 설치본을 저장하고 여는 중에 오류가 발생했습니다.',
     'Could not check for updates, verify, save or open the installer.',
@@ -130,40 +110,12 @@ function updateDialogs({
       if (!w.isDestroyed()) w.off('closed', closed)
     }
   }
-  /**
-   * A question long after the press, such as when a download finishes. If a window is visible, attach to it without bringing it forward;
-   * if not, use a notification instead of showing a window. Clicking the notification then opens the window.
-   */
-  async function askLater(title: string, body: string, go: (w?: BrowserWindow) => Promise<void>) {
-    const w = current()
-    if (w?.isVisible() && !w.isMinimized()) await go(w)
-    else tell(title, body, () => void go())
-  }
-  async function offerInstaller(update: Update, file: string, w?: BrowserWindow) {
+  async function install(update: Update, file: string | undefined) {
     if (!active(update)) return
     const mac = platform === 'darwin'
-    const guide = mac
-      ? t(
-          '설치를 누르면 디스크 이미지가 열립니다. Pitter를 종료하고 응용 프로그램 폴더로 옮긴 뒤 다시 실행하세요.',
-          'Install opens the disk image. Quit Pitter, move it to Applications and open it again.',
-        )
-      : t(
-          '작업을 저장하세요. 설치하면 Pitter가 다시 시작됩니다.',
-          'Save your work. Pitter will restart after installation.',
-        )
-    const choice = await ask(
-      {
-        message: t('다운로드 파일을 검증했습니다.', 'Download verified'),
-        detail: guide + '\n\n' + details(update),
-        buttons: [t('설치', 'Install'), t('나중에', 'Later')],
-        cancelId: 1,
-        defaultId: 1,
-      },
-      w,
-    )
-    if (choice !== 0 || !active(update)) return
     let pending = false
     try {
+      if (!file) throw Error('Installer missing')
       await verifyDownload(file, update.digest)
       if (!active(update)) return
       report(update, 'installing')
@@ -180,7 +132,7 @@ function updateDialogs({
     } catch {
       if (pending) await rm(receipt, { force: true }).catch(() => {})
       report(update, 'available')
-      await offerReleases(w)
+      await offerReleases()
     }
   }
   async function offerReleases(w?: BrowserWindow) {
@@ -249,10 +201,50 @@ function updateDialogs({
       /* No outstanding disk image. */
     }
   }
-  return { details, failed, ask, askLater, offerInstaller, offerReleases, offerRollback, confirm }
+  return { ask, install, offerReleases, offerRollback, confirm }
 }
 
-/** Creates the function that checks for updates. A check the user started asks in a window; an automatic check only uses OS notifications. */
+async function saveInstaller(
+  update: Update,
+  { active, verified, report }: Pick<UpdateDialogs, 'active' | 'verified' | 'report'>,
+) {
+  const { next, name, url, digest } = update
+  const dir = await mkdtemp(join(app.getPath('downloads'), 'pitter-' + next + '-'))
+  const file = join(dir, name)
+  try {
+    report(update, 'downloading', 0)
+    await download(url, file, (n) => report(update, 'downloading', n))
+    await verifyDownload(file, digest)
+    if (!active(update)) throw Error('Track changed')
+    await verified.remember(digest, file, app.getVersion())
+  } catch (e) {
+    report(update, 'available')
+    await rm(file, { force: true }).catch(() => {})
+    await rmdir(dir).catch(() => {})
+    throw e
+  }
+}
+
+function updateNotifications({
+  t,
+  current,
+  tell,
+  window,
+}: Pick<UpdateDialogs, 't' | 'tell' | 'window'> & Pick<UpdateDeps, 'current'>) {
+  const received = [
+    t('새 버전을 내려받았습니다.', 'Update downloaded'),
+    t(
+      '눌러서 릴리스 노트를 보고 설치 여부를 선택하세요.',
+      'Click to review release notes and choose whether to install.',
+    ),
+  ] as const
+  function announce(title: string, body: string) {
+    const w = current()
+    if (!w?.isVisible() || w.isMinimized()) tell(title, body, () => window())
+  }
+  return { announce, received }
+}
+
 export function createUpdates({
   ko,
   options,
@@ -267,26 +259,32 @@ export function createUpdates({
   const history = releaseHistory()
   const verified = verifiedRelease(join(app.getPath('userData'), 'verified-release.txt'), app.getPath('downloads'))
   const translated = rosetta(platform, app.runningUnderARM64Translation)
+  const snooze = updateSnooze(join(app.getPath('userData'), 'update-snooze.json'))
+  let candidate: Update | undefined
+  let manualOffer = false
   let last: UpdateNews | undefined
   function publish(news?: UpdateNews) {
     last = news
     changed(news)
   }
-  const active = (u: Update) => u.track === options().updateTrack
+  const active = (u: Update) => candidate === u && u.track === options().updateTrack
   function report(u: Update, phase: UpdateNews['phase'], progress?: number) {
     if (!active(u)) return
     publish({
       version: u.next,
+      ...snooze.status(u.next, u.mandatory),
+      ...(u.mandatory ? { mandatory: true } : {}),
+      muted: !manualOffer && options().automaticUpdateMode === 'off',
+      rosetta: translated,
       notes: u.notes,
       ready: phase === 'verified' || phase === 'installing',
       phase,
       ...(progress === undefined ? {} : { progress }),
     })
   }
-  const { details, failed, ask, askLater, offerInstaller, offerReleases, offerRollback, confirm } = updateDialogs({
+  const { ask, install, offerReleases, offerRollback, confirm } = updateDialogs({
     t,
     window,
-    current,
     tell,
     platform,
     arch,
@@ -308,53 +306,36 @@ export function createUpdates({
     if (action === 'off') return { action }
     const target = release && updateFor(release, current, platform, arch, track, translated)
     if (!target) {
+      candidate = undefined
       publish()
       return { action }
     }
     const update = { ...target, notes, track }
-    report(update, verified.saved(update.digest) ? 'verified' : 'available')
+    candidate = update
+    manualOffer = manual
+    if (manual) snooze.clear()
+    const file = verified.saved(update.digest)
+    const ready =
+      file &&
+      (!manual ||
+        (await verifyDownload(file, update.digest).then(
+          () => true,
+          () => false,
+        )))
+    if (!active(update)) return { action: 'off' as const }
+    report(update, ready ? 'verified' : 'available')
+    if (last?.snoozedUntil) return { action: 'off' as const }
     const done = !manual && (action === 'auto' ? verified.matches(update.digest) : told === update.next)
     return done ? { action: 'off' as const } : { action, update }
   }
   async function receive(update: Update) {
-    const { next, name, url, digest } = update
-    const dir = await mkdtemp(join(app.getPath('downloads'), 'pitter-' + next + '-'))
-    const file = join(dir, name)
-    try {
-      report(update, 'downloading', 0)
-      await download(url, file, (n) => report(update, 'downloading', n))
-      await verifyDownload(file, digest)
-      if (!active(update)) throw Error('Track changed')
-      await verified.remember(digest, file, app.getVersion())
-    } catch (e) {
-      report(update, 'available')
-      await rm(file, { force: true }).catch(() => {})
-      await rmdir(dir).catch(() => {})
-      throw e
-    }
-    told = next
+    await saveInstaller(update, { active, verified, report })
+    if (!active(update)) return
+    told = update.next
     report(update, 'verified')
-    return file
   }
-  /** The downloaded installer. Not used if it changed in the meantime. */
-  async function kept({ digest }: Update) {
-    const file = verified.saved(digest)
-    if (!file) return undefined
-    return verifyDownload(file, digest).then(
-      () => file,
-      () => undefined,
-    )
-  }
-  const received = [
-    t('새 버전을 내려받았습니다.', 'Update downloaded'),
-    t(
-      '눌러서 릴리스 노트를 보고 설치 여부를 선택하세요.',
-      'Click to review release notes and choose whether to install.',
-    ),
-  ] as const
-  /** A check the user started. Asks in a window. */
+  const { announce, received } = updateNotifications({ t, current, tell, window })
   async function byHand() {
-    let downloading = false
     try {
       const { action, update } = await find(true)
       if (action === 'off') return
@@ -363,43 +344,24 @@ export function createUpdates({
         await ask({ message: t('최신 버전을 사용하고 있습니다.', 'You are up to date.'), detail: now })
         return
       }
-      const file = await kept(update)
-      if (file) {
-        told = update.next
-        await offerInstaller(update, file)
-        return
-      }
-      if (!active(update)) return
-      report(update, 'available')
-      const choice = await ask({
-        message: t('새 버전이 있습니다.', 'Update available'),
-        detail: details(update),
-        buttons: [t('다운로드', 'Download'), t('나중에', 'Later')],
-        cancelId: 1,
-      })
       told = update.next
-      if (choice !== 0 || !active(update)) return
-      downloading = true
-      const fresh = await receive(update)
-      await askLater(...received, (w) => offerInstaller(update, fresh, w))
+      window()
     } catch {
-      if (downloading) await askLater(failed, t('눌러서 자세히 봅니다.', 'Click for details.'), offerReleases)
-      else await offerReleases()
+      await offerReleases()
     }
   }
-  /** Automatic check. Shows only a notification so work is not interrupted, and asks in a window once it is clicked. */
   async function byTimer() {
     const { action, update } = await find(false).catch(() => ({ action: 'off' as const, update: null }))
     if (action === 'off' || !update) return
     if (action === 'notify') {
       told = update.next
       const change = 'Pitter ' + app.getVersion() + ' → ' + update.next
-      tell(t('새 버전이 있습니다.', 'Update available'), change, () => void check(true))
+      announce(t('새 버전이 있습니다.', 'Update available'), change)
       return
     }
     try {
       await receive(update)
-      tell(...received, () => void check(true))
+      if (active(update)) announce(...received)
     } catch {
       // A later automatic check can retry without interrupting the user.
     }
@@ -415,7 +377,7 @@ export function createUpdates({
     }
     busy = true
     const previous = last
-    publish({ version: '', ready: false, notes: [], phase: 'checking' })
+    if (!last) publish({ version: '', ready: false, notes: [], phase: 'checking' })
     try {
       await (manual ? byHand() : byTimer())
     } finally {
@@ -427,16 +389,57 @@ export function createUpdates({
     if (busy) return
     busy = true
     try {
+      snooze.clear()
+      if (candidate && last) report(candidate, last.phase)
       await offerRollback()
     } finally {
       busy = false
     }
   }
+  async function act(action: DesktopUpdateAction, version: string) {
+    const update = candidate
+    if (!update || !active(update) || update.next !== version || !last) return false
+    if (action === 'openRelease') {
+      await shell.openExternal(releases)
+      return true
+    }
+    if (last.snoozedUntil && Date.parse(last.snoozedUntil) > Date.now()) return false
+    if (busy || !['available', 'verified'].includes(last.phase)) return false
+    if (action === 'later' && !last.mandatory) {
+      snooze.later(version)
+      report(update, last.phase)
+      return true
+    }
+    busy = true
+    try {
+      if (action === 'download' && last.phase === 'available') {
+        await receive(update)
+        if (active(update)) announce(...received)
+      } else if (action === 'install' && last.phase === 'verified') {
+        await install(update, verified.saved(update.digest))
+      } else return false
+      return true
+    } catch {
+      await offerReleases()
+      return false
+    } finally {
+      busy = false
+    }
+  }
   return Object.assign(check, {
+    act,
+    refresh: () => {
+      if (candidate && last) {
+        manualOffer = false
+        report(candidate, last.phase, last.progress)
+      }
+    },
     confirm: () => confirm(() => void check(true)),
     rollback,
     reset: () => {
       told = ''
+      candidate = undefined
+      snooze.clear()
       publish()
     },
   })
@@ -444,7 +447,15 @@ export function createUpdates({
 export const CHECK_INTERVAL = 15 * 60 * 1000
 
 /** show brings the window to the front (creating it if needed) and get returns that window. */
-export function startUpdates(ko: boolean, options: UpdateDeps['options'], show: () => void, get: UpdateDeps['window']) {
+export function startUpdates(
+  ko: boolean,
+  options: UpdateDeps['options'],
+  show: () => void,
+  get: UpdateDeps['window'],
+  origin?: () => string,
+) {
+  // Desktop Bridge owns updates. Do not create a release client, timers, news or installer callbacks.
+  if (isStoreBuild()) return undefined
   const window = () => {
     show()
     return get()
@@ -460,13 +471,16 @@ export function startUpdates(ko: boolean, options: UpdateDeps['options'], show: 
   let news: UpdateNews | undefined
   const changed: UpdateDeps['changed'] = (next) => {
     news = next
-    get()?.webContents.send(UPDATE_NEWS, next)
+    const contents = get()?.webContents
+    if (contents && (!origin || URL.parse(contents.getURL())?.origin === origin())) contents.send(UPDATE_NEWS, next)
   }
   const check = createUpdates({ ko, options, window, current: get, tell, changed })
   setTimeout(() => void check(false), 15000).unref()
   setInterval(() => void check(false), CHECK_INTERVAL).unref()
   return Object.assign(() => void check(true), {
     news: () => news,
+    act: check.act,
+    refresh: check.refresh,
     reset: check.reset,
     confirm: check.confirm,
     rollback: () => void check.rollback(),

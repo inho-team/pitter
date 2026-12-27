@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { approvedRaise, compareLimits, measurements, comparisonBase } from './lint-limit-rules.mjs'
+import {
+  budgetErrors,
+  classifyLimit,
+  approvedRaise,
+  compareLimits,
+  measurements,
+  comparisonBase,
+} from './lint-limit-rules.mjs'
 
 test('tracks diagnostic values in source order, including repeated anonymous functions', () => {
   const diagnostic = (code, message, offset) => ({
@@ -48,4 +55,26 @@ test('checks the actual base parent even when the pull request event is stale', 
   assert.equal(comparisonBase(pr, 'refs/pull/328/merge'), 'HEAD^1')
   assert.equal(comparisonBase(pr, 'refs/pull/328/head'), 'older')
   assert.equal(comparisonBase(pr, undefined), 'older')
+})
+
+test('separate budgets count repeated entries and reject misleading kinds', () => {
+  const prod = { key: 'apps/web/src/main.ts max-lines', ceiling: 501 }
+  const suite = classifyLimit({ ...prod, key: 'packages/server/test/a.ts max-lines' })
+  const fixture = classifyLimit({ ...prod, key: 'apps/web/e2e/a.ts max-lines' })
+  const script = classifyLimit({ ...prod, key: 'apps/mobile/scripts/fake.mts max-lines' })
+  assert.equal(suite.kind, 'test')
+  assert.equal(fixture.kind, 'test')
+  assert.equal(script.kind, 'script')
+  const full = Array(30).fill(prod)
+  assert.deepEqual(budgetErrors(full), [])
+  assert.match(budgetErrors([...full, prod])[0], /31 > 30/)
+  for (const entry of [suite, fixture, script]) assert.match(budgetErrors([...full, entry])[0], /1 > 0/)
+  assert.match(budgetErrors([{ ...prod, kind: 'test' }])[0], /Incorrect/)
+})
+
+test('each approved raise needs a separate removed exception', () => {
+  const base = ['a', 'b', 'c'].map((key) => ({ key, ceiling: 20 }))
+  const raised = base.map((row) => ({ ...row, ceiling: 21 }))
+  assert.deepEqual(compareLimits(base, raised.slice(0, 1), () => true).errors, [])
+  assert.match(compareLimits(base, raised.slice(0, 2), () => true).errors[0], /Remove at least one/)
 })

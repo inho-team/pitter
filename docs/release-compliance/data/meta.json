@@ -1,0 +1,34 @@
+{
+ "title": "pitter 출시 준수 백과사전 — 스토어 심사·접근성·개인정보 체크리스트",
+ "shortTitle": "출시 준수 백과사전",
+ "checkDate": "2026-12-27",
+ "checkDateKo": "2026년 12월 27일",
+ "builtAt": "2026-12-27 12:19 KST",
+ "pitterMain": "6b22aff",
+ "pitterMainAt": "2026-12-27 12:15 KST",
+ "nItems": 96,
+ "nSources": 100,
+ "nCats": 4,
+ "catCounts": {
+  "apple": 24,
+  "play": 24,
+  "a11y": 26,
+  "privacy": 22
+ },
+ "levelCounts": {
+  "필수": 74,
+  "권장": 8,
+  "확인": 14
+ },
+ "platCounts": {
+  "ios": 43,
+  "android": 43,
+  "web": 23,
+  "common": 19
+ },
+ "srcStateCounts": {
+  "200": 82,
+  "403": 17,
+  "wait": 1
+ }
+}

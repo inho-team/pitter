@@ -2,24 +2,28 @@ import { draftKeys, draftSettings } from './templates.js'
 import type { DraftEdit, DraftTarget } from '@pitter/protocol'
 import { groupOf } from '@pitter/protocol'
 import { ShellChoice, WindowsShell, type TerminalShellInfo } from '@pitter/protocol'
-import { inRepo, terminalLaunchSupport } from '@pitter/orca-client'
+import { inRepo, terminalLaunchSupport } from '../orca/client.js'
+import { hostname } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import type { HostState, OpenAgent, OrcaConnection, OrcaRepo, OrcaWorktree } from '@pitter/orca-client'
+import type { HostState, OpenAgent, OrcaConnection, OrcaRepo, OrcaWorktree } from '../orca/client.js'
 import type { HostSummary, TreeRepo, TreeTerminal } from '@pitter/protocol'
 import { TERMINAL_PREFIX, type DaemonLinks } from './daemon-links.js'
 import type { Session } from '@pitter/daemon/protocol'
 import type { HostConnectionLike, OrcaDeps } from '../orca/orca-deps.js'
 import type { Store, StoredHost } from '../storage/store.js'
+import { disabledReason } from '../orca/adapter.js'
 import { HostNotFound } from '../shared/errors.js'
+import { HostUptime } from './uptime.js'
 
-type Live = { stored: StoredHost; conn: HostConnectionLike; treeSig?: string; hidden?: string[] }
+type Live = { uptime: HostUptime; stored: StoredHost; conn: HostConnectionLike; treeSig?: string; hidden?: string[] }
 
 /**
  * Keeps the connections of registered devices. Emits 'hosts' when a state changes, 'tree' (hostId) when the tree changes, and 'hidden' (hostId) when the hidden repositories change.
  * Tree changes are found by rereading the list every treePollMs and comparing (Task 3 Ruling: polling instead of layout.subscribe).
  */
 export class HostsService extends EventEmitter {
+  parentOf?: (host: string, id: string) => string | undefined
   spend?: (host: string) => Promise<import('@pitter/protocol').UsageSpend[]>
   router?: import('./engine-router.js').EngineRouter
   private readonly live = new Map<string, Live>()
@@ -37,7 +41,9 @@ export class HostsService extends EventEmitter {
     super()
     daemons?.on('state', () => this.emit('hosts', this.summaries()))
     daemons?.on('sessions', (id) => {
-      const sig = JSON.stringify(this.daemonSessions(id).map((s) => [s.id, s.alive, s.worktreeId]))
+      const sig = JSON.stringify(
+        this.daemonSessions(id).map((s) => [s.id, s.alive, s.worktreeId, s.keep, s.detectTitle, s.recoveryError]),
+      )
       if (sig === (this.daemonSigs.get(id) ?? '[]')) return
       this.daemonSigs.set(id, sig)
       this.emit('tree', id)
@@ -57,11 +63,12 @@ export class HostsService extends EventEmitter {
   }
 
   summaries(): HostSummary[] {
-    return [...this.live.values()].map(({ stored, conn }) => {
+    return [...this.live.values()].map(({ stored, conn, uptime }) => {
       const daemon = this.daemons?.get(stored.id)
       const update = this.daemons?.updateState(stored.id)
       return {
         ...summarize(stored, conn.state),
+        ...uptime.summary(conn.state.kind === 'connected'),
         ...(daemon
           ? {
               daemon: {
@@ -69,6 +76,7 @@ export class HostsService extends EventEmitter {
                 ...(daemon.reason ? { reason: daemon.reason } : {}),
                 ...(update ? { update } : {}),
                 ...(daemon.terminals ? {} : { terminals: false as const }),
+                ...(daemon.screen && daemon.platform === 'win32' ? { windows: true as const } : {}),
                 ...(daemon.screen ? { screen: daemon.screen } : {}),
               },
             }
@@ -77,10 +85,15 @@ export class HostsService extends EventEmitter {
     })
   }
 
+  requireHost(id: string): void {
+    if (!this.live.has(id)) throw new HostNotFound(id)
+  }
+
   connection(id: string): OrcaConnection {
-    const l = this.live.get(id)
-    if (!l) throw new HostNotFound(id)
-    return l.stored.connection
+    if (this.deps.disabled) throw new Error(disabledReason)
+    const host = this.live.get(id)
+    if (!host) throw new HostNotFound(id)
+    return host.stored.connection
   }
 
   /** For the Git and Files panels: that device's connection and wrappers for orca git and files. */
@@ -93,8 +106,9 @@ export class HostsService extends EventEmitter {
     return (await this.tree(id)).find((r) => r.kind !== 'krill' && r.worktrees.some((w) => w.id === worktreeId))
   }
 
+  templateFiles?: import('../live/template-files.js').TemplateFiles
   async templates(target: DraftTarget, edit?: DraftEdit) {
-    return draftSettings(this.store, await draftKeys(this, target), edit)
+    return draftSettings(this.store, await draftKeys(this, target), edit, this.templateFiles?.read())
   }
 
   async defaultBase(id: string, worktreeId: string, upstream?: string): Promise<string | null> {
@@ -218,8 +232,11 @@ export class HostsService extends EventEmitter {
     const l = this.live.get(id)
     if (!l) throw new HostNotFound(id)
     l.conn.stop()
+    l.uptime.clear()
     this.live.delete(id)
     this.store.setSetting('terminalShell.' + id, null)
+    this.store.setSetting('delegation:' + id, {})
+    this.store.setSetting('workBoard:' + id, [])
     this.store.deleteHost(id)
     this.log(`device deleted: ${l.stored.id.slice(0, 8)}`)
     void this.daemons?.unlink(id)
@@ -227,13 +244,28 @@ export class HostsService extends EventEmitter {
     this.emit('hosts', this.summaries())
   }
 
+  private board(id: string) {
+    return new Map(this.store.getSetting<[string, import('@pitter/protocol').BoardPosition][]>('workBoard:' + id, []))
+  }
+
+  moveCard(hostId: string, { worktree, status, order }: import('@pitter/protocol').WorktreeMove) {
+    const board = this.board(hostId)
+    const position = status ? { status, order: order ?? Date.now(), updatedAt: Date.now() } : null
+    if (position) board.set(worktree, position)
+    else if (!board.delete(worktree)) return { position }
+    this.store.setSetting('workBoard:' + hostId, [...board])
+    this.emit('tree', hostId)
+    return { position }
+  }
+
   async tree(id: string): Promise<TreeRepo[]> {
-    const conn = this.connection(id)
-    const sessions = this.daemonSessions(id)
+    this.requireHost(id)
+    const sessions = this.daemonSessions(id).map((s) => ({ ...s, parent: this.parentOf?.(id, s.id) }))
     // Daemon terminals work even when the orca app is off.
     // A screen-only daemon does not handle terminals, so it counts as missing.
     if (this.daemons?.get(id)?.terminals && this.live.get(id)?.conn.state.kind !== 'connected')
       return looseTerminals(sessions)
+    const conn = this.connection(id)
     const [repos, { worktrees }, terminals] = await Promise.all([
       this.deps.listRepos(conn),
       this.deps.listWorktrees(conn),
@@ -244,6 +276,7 @@ export class HostsService extends EventEmitter {
     // Ask only when some repository is in a group. This way older orcas that do not know groups are not called.
     const groups = shown.some((r) => r.groupId) ? await this.deps.listProjectGroups(conn) : []
     const here = new Set(worktrees.filter((w) => shown.some((r) => r.id === w.repoId)).map((w) => w.id))
+    const board = this.board(id)
     const tree: TreeRepo[] = shown.map((r) => ({
       id: r.id,
       name: r.name,
@@ -256,6 +289,7 @@ export class HostsService extends EventEmitter {
         .sort((a, b) => Number(b.isMain) - Number(a.isMain))
         .map((w) => ({
           id: w.id,
+          ...(board.has(w.id) ? { board: board.get(w.id)! } : {}),
           rootPath: w.path,
           branch: w.branch,
           isMain: w.isMain,
@@ -274,6 +308,17 @@ export class HostsService extends EventEmitter {
           ],
         })),
     }))
+    const replica = this.store.replica
+    if (this.live.get(id)?.stored.isLocal && replica?.identity()) {
+      const repos = tree.map((r) => ({
+        name: r.name.slice(0, 512),
+        ...(r.group ? { group: r.group.name.slice(0, 1024) } : {}),
+      }))
+      replica.publish('projects', replica.identity(), {
+        computer: hostname().slice(0, 128),
+        repos: repos.slice(0, 5000),
+      })
+    }
     return [...tree, ...looseTerminals(sessions.filter((s) => !s.worktreeId || !here.has(s.worktreeId)))]
   }
 
@@ -315,11 +360,21 @@ export class HostsService extends EventEmitter {
 
   private track(stored: StoredHost): Live {
     const conn = this.deps.hostConnection(stored.connection)
-    const l: Live = { stored, conn }
+    const uptime = new HostUptime(this.store, stored.id)
+    conn.setAlwaysOn?.(uptime.alwaysOn)
+    const l: Live = { stored, conn, uptime }
     this.live.set(stored.id, l)
     let wasUp = false
     conn.on('state', (s: HostState) => {
-      if (s.kind === 'disconnected') this.log(`device disconnected: ${stored.id.slice(0, 8)}: ${s.reason}`)
+      if (this.live.get(stored.id) !== l) return
+      try {
+        if (s.kind !== 'connecting') uptime.observe(s.kind === 'connected')
+      } catch {
+        this.log('Could not persist device availability.')
+      }
+      conn.setAlwaysOn?.(uptime.alwaysOn)
+      if (s.kind === 'disconnected' && (wasUp || uptime.alwaysOn !== false))
+        this.log(`device disconnected: ${stored.id.slice(0, 8)}: ${s.reason}`)
       this.emit('hosts', this.summaries())
       // When orca turns off and on, the place where daemon terminals sit changes.
       const up = s.kind === 'connected'
@@ -334,7 +389,9 @@ export class HostsService extends EventEmitter {
     for (const [id, l] of this.live) {
       if (l.conn.state.kind !== 'connected' && this.daemonSessions(id).length === 0) continue
       try {
-        const sig = JSON.stringify(await this.tree(id))
+        const tree = await this.tree(id)
+        if (l.conn.state.kind === 'connected') this.emit('observed', id, tree)
+        const sig = JSON.stringify(tree)
         if (l.treeSig !== undefined && l.treeSig !== sig) this.emit('tree', id)
         l.treeSig = sig
       } catch (e) {
@@ -344,14 +401,19 @@ export class HostsService extends EventEmitter {
   }
 }
 
-const daemonTerminal = (s: Session): TreeTerminal => ({
+type TreeSession = Session & { parent?: string | undefined }
+const daemonTerminal = (s: TreeSession): TreeTerminal => ({
   id: TERMINAL_PREFIX + s.id,
   title: s.title,
+  ...(s.keep ? { keep: true } : {}),
+  ...(s.detectTitle ? { detectTitle: true } : {}),
+  ...(s.recoveryError ? { recoveryError: s.recoveryError } : {}),
+  ...(s.parent ? { parentTerminalId: TERMINAL_PREFIX + s.parent } : {}),
   ...(s.alive ? {} : { ended: true as const }),
 })
 
 /** Groups daemon terminals that have no worktree to sit in by folder. */
-function looseTerminals(sessions: Session[]): TreeRepo[] {
+function looseTerminals(sessions: TreeSession[]): TreeRepo[] {
   if (sessions.length === 0) return []
   const folders = [...new Set(sessions.map((s) => s.cwd))]
   return [

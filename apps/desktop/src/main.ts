@@ -1,4 +1,6 @@
 import { desktopUnity, listenUnity } from './unity-ipc.js'
+import { listenAssistantLock } from './assistant-lock.js'
+import { isStoreBuild } from './store-build.js'
 import { computerStop } from './computer-stop.js'
 import { startupError } from './startup-error.js'
 import { desktopOptions } from './desktop-options.js'
@@ -57,22 +59,23 @@ import {
   sameOrigin,
   saveRemote,
 } from './remote.js'
+import { startupModeItems } from './startup-mode.js'
 import { copyOldData } from './old-data.js'
 import { knowledgeParts } from './knowledge-reader.js'
 import { isHidden } from './hidden.js'
 import { mailLink } from './mail-link.js'
 import { createKeychain } from './keychain.js'
 import { keyName } from './old-key.js'
-import { touchId } from './passwords/owner.js'
-import { listenDesktop, remoteTrack } from './desktop-ipc.js'
+import { desktopOwner } from './passwords/owner.js'
+import { listenDesktop, listenRemoteUpdates, remoteTrack } from './desktop-ipc.js'
 import { startUpdates } from './updates.js'
 import { guardLeave } from './leave.js'
 import { APP_TITLE, buildMenu } from './menu.js'
 import { captureMenus } from './menu-list.js'
 import { scrcpyJarPath } from './scrcpy-jar.js'
 import { videoEnginePath } from './video-engine.js'
-import { desktopAlerts } from './notify.js'
-import { installVoice } from './global-voice.js'
+import { desktopAlerts, electronShow, remoteNotice, type DesktopNotice } from './notify.js'
+import { installShortcuts } from './desktop-shortcuts.js'
 import { createTray, trayHosts } from './tray.js'
 import { tellTrackpad, watchTrackpad } from './swipe/trackpad.js'
 import { systemMedia } from './system-media.js'
@@ -89,7 +92,7 @@ const isolatedMacBuild = macBuild && !!ownData
 app.setName(macBuild ? keyName(process.execPath, isolatedMacBuild) : APP_TITLE)
 app.setPath('userData', ownData ?? join(app.getPath('appData'), APP_TITLE))
 app.setAboutPanelOptions({ applicationName: APP_TITLE })
-if (process.platform === 'win32') app.setAppUserModelId(WINDOWS_APP_ID)
+if (process.platform === 'win32' && !isStoreBuild()) app.setAppUserModelId(WINDOWS_APP_ID)
 
 // Copy the data from when it was named krill before the lock creates files in the new folder.
 if (!ownData) {
@@ -116,7 +119,9 @@ if (!ownData) {
   }
 }
 
-if (!app.requestSingleInstanceLock()) app.quit()
+// On Windows quit can race with whenReady. A second server would replace the first instance's cli.json.
+const primary = app.requestSingleInstanceLock()
+if (!primary) app.quit()
 
 // Can be registered only before the app is ready. Files can be read only in the preview session.
 protocol.registerSchemesAsPrivileged([
@@ -145,12 +150,11 @@ const webRoot = () => (app.isPackaged ? join(process.resourcesPath, 'web') : joi
 const daemonFile = () => join(app.isPackaged ? process.resourcesPath : here, 'daemon', 'daemon.mjs')
 const asset = (name: string) =>
   app.isPackaged ? join(process.resourcesPath, 'assets', name) : join(here, '../assets', name)
-// Remote mode (Windows): connects to the external address of Pitter on the local Mac without a server (design section 3, the server is on the local Mac).
 const desktop = desktopOptions(join(app.getPath('userData'), 'desktop-options.json'))
-const remote = isRemoteMode(process.platform, process.env)
+const remoteFile = join(app.getPath('userData'), 'remote.json')
+const remote = isRemoteMode(process.platform, process.env, remoteFile)
 const network = remote ? undefined : desktopNetwork(join(app.getPath('userData'), 'network.json'), app.commandLine)
-const remoteFile = () => join(app.getPath('userData'), 'remote.json')
-let voice: ReturnType<typeof installVoice> | undefined
+let voice: ReturnType<typeof installShortcuts>
 let remoteUrl: string | undefined
 const origin = () => (remote ? (remoteUrl ?? '') : (URL.parse(server?.url ?? '')?.origin ?? ''))
 /** Keeps tests from reading the real browsers on this Mac. */
@@ -188,7 +192,8 @@ const cipher: Cipher | undefined = keychain && {
   seal: (text) => ask(keychain.seal(text)),
   open: (data) => ask(keychain.open(data)),
 }
-if (!remote) watchTrackpad(join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node'))
+if (primary && !remote)
+  watchTrackpad(join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node'))
 const browser = remote
   ? undefined
   : createBrowserHost({
@@ -206,7 +211,7 @@ const browser = remote
       cipher,
       passwordFile: join(app.getPath('userData'), 'browser-passwords'),
       // Keeps tests from asking for the user's fingerprint.
-      owner: hidden ? { check: async () => 'none', confirm: async () => true } : touchId(),
+      owner: hidden ? { check: async () => 'none', confirm: async () => true } : desktopOwner(here),
       passwordOffers: (all) => win?.webContents.send(PASSWORD_OFFERS, all),
       passwordUnfilled: (pageId) => win?.webContents.send(PASSWORD_UNFILLED, pageId),
       extensions: {
@@ -219,13 +224,8 @@ const browser = remote
     })
 const alerts = desktopAlerts({
   focused: () => !!win && win.isVisible() && win.isFocused(),
-  show: (n, onClick) => {
-    if (!Notification.isSupported()) return
-    const note = new Notification({ title: n.title, body: n.body })
-    note.on('click', onClick)
-    note.show()
-  },
-  open: () => showWindow(),
+  show: electronShow(Notification),
+  open: showWindow,
 })
 
 /** Remote mode: returns to the connection screen to take the address again. */
@@ -241,11 +241,13 @@ const send = (cmd: DesktopCommand) => {
   win.webContents.send(COMMAND_CHANNEL, cmd)
 }
 
-function showWindow(): void {
+function showWindow(checksTarget?: string, query?: string): void {
   if (win) {
+    if (query) send(`notification:${query}`)
     if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
+    if (typeof checksTarget === 'string') send(`checks:${checksTarget}`)
     return
   }
   if (!server && !remote) return
@@ -291,7 +293,7 @@ function showWindow(): void {
     if (!e.isMainFrame && !/^about:(srcdoc|blank)(#|$)/.test(e.url)) e.preventDefault()
   })
   if (remote)
-    // If Pitter on the local Mac cannot be reached, return to the connection screen and show why.
+    // If the remote Pitter server cannot be reached, return to the connection screen and show why.
     w.webContents.on('did-fail-load', (_e, code, _desc, url, isMain) => {
       if (!isMain || code === -3 || !remoteUrl || !sameOrigin(url, remoteUrl)) return
       void w.loadURL(connectPage({ error: 'unreachable', url: remoteUrl }))
@@ -346,7 +348,9 @@ function showWindow(): void {
     if (!quitting && (remote || desktop.get().showMenuBarIcon)) app.dock?.hide()
   })
   if (!hidden) void app.dock?.show()
-  void w.loadURL(remote ? (remoteUrl ? `${remoteUrl}/` : connectPage()) : `${server!.url}/`)
+  const path =
+    typeof checksTarget === 'string' ? '/?checks=' + encodeURIComponent(checksTarget) : query ? '/?' + query : '/'
+  void w.loadURL(remote ? (remoteUrl ? remoteUrl + path : connectPage()) : server!.url + path)
 }
 
 app.on('second-instance', () => showWindow())
@@ -374,16 +378,17 @@ app.on('quit', () => {
   if (asking) process.kill(process.pid, 'SIGKILL')
 })
 
-void app
-  .whenReady()
-  .then(startDesktop)
-  .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
+if (primary)
+  void app
+    .whenReady()
+    .then(startDesktop)
+    .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
 
 async function startDesktop() {
-  const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win) : undefined
-  if (!hidden && ['darwin', 'win32'].includes(process.platform))
-    voice = installVoice(here, ko(), remote, () => win, origin)
-  if (remote) return startRemote(update)
+  const modeItems = startupModeItems(remote, remoteFile, ko)
+  const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin) : undefined
+  if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)
+  if (remote) return startRemote(modeItems, update)
   const calendar = new GoogleCalendar(
     googleAuth({
       file: join(app.getPath('userData'), 'google-calendar.enc'),
@@ -414,13 +419,7 @@ async function startDesktop() {
   const unity = desktopUnity(ko(), () => win)
   server = await startPitterServer({
     game: unity,
-    ...(!hidden
-      ? {
-          computerGuard: computerStop(
-            join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node'),
-          ),
-        }
-      : {}),
+    ...computerStop(here, hidden),
     calendar,
     dataDir: app.getPath('userData'),
     // A hidden test instance must not touch the real bot folders.
@@ -448,7 +447,7 @@ async function startDesktop() {
     onLocalWork: (n) => caffeinate.working(n),
     // Sleep prevention can be viewed and changed from the phone too.
     awake: { get: () => caffeinate.get(), set: (s) => caffeinate.set(s) },
-    menus: captureMenus(!!update),
+    menus: captureMenus(!!update, (korean) => startupModeItems(remote, remoteFile, () => korean)),
     ...(browser ? { browser } : {}),
   })
   // Not awaited, because it lasts until the user answers if macOS asks for confirmation.
@@ -469,6 +468,7 @@ async function startDesktop() {
   })
   listenBrowser(browser, fromPitter)
   listenUnity(fromPitter, unity)
+  listenAssistantLock(fromPitter)
   powerMonitor.on('resume', () => server?.wake())
   // The command that opens agent spaces arrives in stage 2. Only test windows take out the service to check it.
   if (hidden)
@@ -481,7 +481,7 @@ async function startDesktop() {
   ipcMain.handle(NETWORK_GET, (e) => (fromPitter(e) ? network?.get() : undefined))
   ipcMain.handle(NETWORK_SET, (e, value: unknown) => (fromPitter(e) ? network?.save(value) : undefined))
   listenCaffeinate(ipcMain, fromPitter, caffeinate)
-  Menu.setApplicationMenu(buildMenu(send, ko(), { browser: true, update }))
+  Menu.setApplicationMenu(buildMenu(send, ko(), { browser: true, update, modeItems }))
   let tray: ReturnType<typeof createTray> | undefined
   function syncTray() {
     if (process.platform === 'darwin' && !desktop.get().showMenuBarIcon) {
@@ -493,7 +493,8 @@ async function startDesktop() {
     tray ??= createTray({
       voice,
       update,
-      iconPath: asset('trayTemplate.png'),
+      iconPath: asset(process.platform === 'win32' ? 'tray.png' : 'trayTemplate.png'),
+      modeItems,
       ko: ko(),
       open: showWindow,
       quit: () => app.quit(),
@@ -501,15 +502,16 @@ async function startDesktop() {
     })
   }
   syncTray()
-  listenDesktop(desktop, update, fromPitter, syncTray)
+  listenDesktop(desktop, update, fromPitter, syncTray, server.localPreviewPath)
   showWindow()
   if (update) win?.webContents.once('did-finish-load', update.confirm)
 }
 
 /** Starts remote mode: opens a window at the saved address (or PITTER_REMOTE_URL for tests). */
-function startRemote(update?: ReturnType<typeof startUpdates>): void {
+function startRemote(modeItems: ReturnType<typeof startupModeItems>, update?: ReturnType<typeof startUpdates>): void {
   const preset = process.env.PITTER_REMOTE_URL ? normalizeServerUrl(process.env.PITTER_REMOTE_URL) : undefined
-  remoteUrl = preset && 'url' in preset ? preset.url : loadRemote(remoteFile())
+  remoteUrl = preset && 'url' in preset ? preset.url : loadRemote(remoteFile)
+  listenRemoteUpdates(update, () => win?.webContents, origin)
   // The connection screen IPC accepts only requests from the connection screen in the app.
   const fromConnect = (e: Electron.IpcMainInvokeEvent) => isFileOf(e.senderFrame?.url, connectPage())
   ipcMain.handle(REMOTE_GET, (e) => (fromConnect(e) ? remoteUrl : undefined))
@@ -518,17 +520,18 @@ function startRemote(update?: ReturnType<typeof startUpdates>): void {
     const n = normalizeServerUrl(String(input))
     if ('error' in n) return n.error
     remoteUrl = n.url
-    saveRemote(remoteFile(), remoteUrl)
+    saveRemote(remoteFile, remoteUrl)
     void win?.loadURL(n.pairCode ? `${remoteUrl}/pair?code=${n.pairCode}` : `${remoteUrl}/`)
     return undefined
   })
-  ipcMain.on(NOTIFY_CHANNEL, (e, n: { title: string; body: string; tag: string; sessionAlert?: boolean }) => {
-    // Only the screen of Pitter on the local Mac may show notifications.
+  ipcMain.on(NOTIFY_CHANNEL, (e, n: DesktopNotice) => {
+    // Only the screen of the remote Pitter server may show notifications.
     if (!remoteUrl || !sameOrigin(e.senderFrame?.url, remoteUrl)) return
-    alerts({ title: String(n.title), body: String(n.body), tag: String(n.tag), sessionAlert: n.sessionAlert === true })
+    alerts(remoteNotice(n))
   })
   Menu.setApplicationMenu(
     buildMenu(send, ko(), {
+      modeItems,
       changeServer,
       update,
       ...(update ? { track: remoteTrack(desktop, update) } : {}),
@@ -550,6 +553,7 @@ function startRemote(update?: ReturnType<typeof startUpdates>): void {
     ko: ko(),
     open: showWindow,
     quit: () => app.quit(),
+    modeItems,
     changeServer,
   })
   showWindow()

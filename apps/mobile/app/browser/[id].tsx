@@ -1,3 +1,4 @@
+import { BrowserVia } from '../../src/ui/browser-via'
 import type { BrowserPage, BrowserSpaceView } from '@pitter/protocol'
 import { BROWSER_AGENT_SIZE } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -173,6 +174,14 @@ function Head({
           page={page}
           editable={mine && !off}
           onGo={(url) => run(api?.navigate(page.id, url))}
+        />
+      )}
+      {page && (
+        <BrowserVia
+          page={page}
+          control={mine}
+          disabled={off}
+          choose={(host) => run(api?.act(page.id, { do: 'via', host }))}
         />
       )}
       {ask && (

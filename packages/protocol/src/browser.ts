@@ -76,7 +76,7 @@ export const isLoopbackHost = (hostname: string) => /^(localhost|.+\.localhost|1
 export const DEVICE_UNREACHABLE = -130
 /** Files that can be viewed in the browser. */
 export const canPreview = (path: string) =>
-  /\.(html?|pdf|svg|png|jpe?g|gif|webp|avif|bmp|ico|mp4|webm|mov|mp3|wav|m4a|ogg)$/i.test(path)
+  /\.(html?|pdf|svg|png|jpe?g|gif|webp|avif|bmp|ico|mp4|webm|mov|mp3|wav|m4a|ogg|flac)$/i.test(path)
 export const BrowserDocOpen = z
   .object({ hostId: z.string().min(1).max(200), worktreeId: z.string().min(1).max(4096), path: FilePath })
   .strict()

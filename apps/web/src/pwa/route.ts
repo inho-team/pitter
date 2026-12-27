@@ -8,7 +8,8 @@ export type Route = 'bypass' | 'shell' | 'cache'
  * - /assets: files have hashed names, so cache first.
  */
 export function route(url: URL, origin: string, navigate: boolean): Route {
-  if (url.origin !== origin || url.pathname.startsWith('/api/')) return 'bypass'
+  if (url.origin !== origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/file-preview/'))
+    return 'bypass'
   if (navigate) return 'shell'
   if (url.pathname.startsWith('/assets/')) return 'cache'
   return 'bypass'

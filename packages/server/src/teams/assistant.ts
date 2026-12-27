@@ -1,9 +1,10 @@
-import { Personal } from './personal.js'
+import { PromptProfiles } from './prompt-profiles.js'
+import { Personal, SummaryError } from './personal.js'
 import { randomUUID } from 'node:crypto'
 import {
-  ASSISTANT_RULES,
-  composeFirstMessage,
+  profileInstructions,
   DEFAULT_ASSISTANT,
+  type ApprovedSummary,
   type AssistantBinding,
   type AssistantBot,
   type AssistantPatch,
@@ -27,8 +28,10 @@ export class Assistant {
   constructor(
     private store: Storage,
     private changed: () => void,
+    private profiles = new PromptProfiles(),
+    private goals?: import('../goals/goals.js').Goals,
   ) {
-    this.personal = new Personal(store)
+    this.personal = new Personal(store, () => this.binding)
     this.binding = store.assistant.list()[0] as AssistantBinding | undefined
     this.name = (store.assistantHome.list()[0] as string | undefined) ?? 'krill-assistant-' + randomUUID()
     // Fields added after saving are filled with defaults. For model and effort, empty is also a chosen value, so keep them as saved.
@@ -68,8 +71,13 @@ export class Assistant {
     this.changed()
   }
   /** Starts a new conversation from the next message. The previous one is not closed and stays in the list. */
-  renew() {
+  renew(summary?: ApprovedSummary) {
     if (this.busy) throw new Error('The assistant conversation is being prepared. Try again once it is ready.')
+    if (summary) {
+      if (!this.matches(summary.hostId, summary.sessionId))
+        throw new SummaryError('The conversation changed. Review the summary again.')
+      this.personal.keep(summary)
+    }
     if (!this.binding) return
     const past = [this.binding, ...this.before].slice(0, PAST_LIMIT)
     this.store.setSetting(PAST, past)
@@ -79,14 +87,23 @@ export class Assistant {
     this.changed()
   }
   /** Values to start a new conversation with. The screen shows only what follows [Pitter 사용자 요청]. */
-  first(text: string, query = text) {
-    const { name, engine, model, effort } = this.profile
-    const named = name === DEFAULT_ASSISTANT.name ? '' : `\nThe name the user gave you is ${JSON.stringify(name)}.`
+  first(
+    text: string,
+    query = text,
+    route?: { agent: string; model?: string },
+    resume = this.goals?.take('assistant') ?? '',
+    memory = this.personal.context(query),
+  ) {
+    const { engine, model, effort } = this.profile
+    const profile = this.profiles.resolve(
+      route ? { engine: route.agent, model: route.model, promptProfile: this.profile.promptProfile } : this.profile,
+    )
     return {
       agent: engine,
       ...(model ? { model } : {}),
       ...(effort ? { effort } : {}),
-      text: `${ASSISTANT_RULES}${named}\n\n${composeFirstMessage(this.profile, `${this.personal.context(query)}[Pitter 사용자 요청]\n${text}`)}`,
+      profileHash: profile.hash,
+      text: `${profileInstructions(this.profile, profile)}\n\n${resume}${memory}[Pitter 사용자 요청]\n${text}`,
     }
   }
   matches(hostId: string, sessionId: string) {

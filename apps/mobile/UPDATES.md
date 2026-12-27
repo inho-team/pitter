@@ -15,6 +15,8 @@ prebuilding. After native dependencies, permissions, config or modules change,
 ship a new binary. The fingerprint prevents existing installations from loading
 incompatible JavaScript. This includes the native device storage module.
 
+See the [local dry run and release checklist](../../docs/mobile-updates.md) before enabling publication.
+
 Publishing requires an explicit GitHub repository variable
 `PITTER_EXPO_PROJECT_ID` matching the installed build, even for the default
 project. Set the GitHub Actions secret `EXPO_TOKEN` and set

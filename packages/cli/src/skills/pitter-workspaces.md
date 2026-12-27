@@ -41,10 +41,13 @@ This adds the start of the agent's last reply, indented by two spaces. Orca shor
 ```bash
 pitter host list
 pitter worktree list
+pitter worktree status "r1::/p/krill" review --host "mac"
 pitter worktree list --repo pitter
 pitter worktree list --host "Mac mini" --json
 pitter session list --worktree "<worktree ID>"
 ```
+
+On the Pitter computer, use `worktree status` with `todo`, `progress`, `review`, `done` or `none` to change or clear a board card. PRs never move cards automatically.
 
 `--host` takes a device name or ID and works with `worktree list`, `session list` and `session show`. If two devices share a name, use the ID. A worktree ID is the whole value, including the path. Quote it. Two devices can have the same worktree ID, so add `--host` when you filter by one. Repositories hidden in Orca are left out of `worktree list`, but their agents still appear in `session list`.
 
@@ -66,8 +69,8 @@ Exit code 1 means the command failed, and 2 means it was used incorrectly.
 
 - `The Pitter app is not running` or `The Pitter app does not seem to be running`: the Pitter app is not running. Ask the user to open it. Do not start it yourself.
 - `The sandbox blocked the connection to Pitter`: your sandbox blocked the connection. Run the same command again with escalated permissions.
-- `Cannot connect to Pitter on the user's Mac`: you are on another device, and the user's Mac is asleep or offline, Pitter is not running there, or the user revoked this device. Tell the user. Do not retry in a loop.
+- `Cannot connect to the Pitter server`: you are on another device, and the server computer is asleep or offline, Pitter is not running there, or the user revoked this device. Tell the user. Do not retry in a loop.
 - `This device was revoked` or `The Pitter connection info on this device is missing or damaged`: ask the user to install the command on this device again from the Pitter settings.
-- `The command on this device has a different version than Pitter on the user's Mac. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
+- `The CLI version on this device differs from the Pitter server version. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
 - `Disconnected`, `Still connecting` or `Did not answer within`: Pitter cannot reach that device now. Tell the user which device it is.
 - Any other error: report it as it is.

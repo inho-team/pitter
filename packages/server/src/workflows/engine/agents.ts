@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { WorktreeLease } from '../../storage/team-worktrees.js'
 import {
   REWORK_LIMIT,
   reviewSources,
@@ -86,7 +88,10 @@ export abstract class AgentSteps extends RunState {
     const m = isolated || textOnly || team ? selected : this.withinLimit(l, selected)
     const pinned = n.config.workspace as { hostId: string; worktreeId: string } | undefined
     const owner = this.o.teams.snapshot().teams.find((t) => l.wf.scope === 'team' && t.id === l.wf.ownerId)
-    const ref = isolated ? (pinned ?? (team ?? owner)?.defaultSpace) : team ? team.defaultSpace : this.spaceFor(l, m)
+    const ref =
+      pinned ??
+      this.ticket(l)?.workspace ??
+      (isolated ? (team ?? owner)?.defaultSpace : team ? team.defaultSpace : this.spaceFor(l, m))
 
     return { m, ref, team, textOnly, isolated }
   }
@@ -134,6 +139,7 @@ export abstract class AgentSteps extends RunState {
   }
   protected agent(l: Live, n: WorkflowNode, who: string, text: string, question?: string): void {
     const { m, ref, team, textOnly, isolated } = this.prepare(l, n, who)
+    if (ref && !textOnly) l.run.space ??= { hostId: ref.hostId, worktreeId: ref.worktreeId }
     const review = this.review(l, n, isolated, text)
     const { sources, targets } = review
     text = review.text
@@ -147,6 +153,10 @@ export abstract class AgentSteps extends RunState {
       saw: false,
       waiting: false,
       deadline: Number.POSITIVE_INFINITY,
+    }
+    if (n.kind === 'action.pr' && l.run.ticketId) {
+      a.prMarker = '[PR request ' + randomUUID() + ']'
+      text += '\n' + a.prMarker
     }
     const send = () => {
       delete a.queued
@@ -215,7 +225,7 @@ export abstract class AgentSteps extends RunState {
           })
         return
       }
-      this.dispatch(l, n, m, a, prompt, ref ?? null, !!team)
+      this.dispatch(l, n, m, a, prompt, ref ?? null, !!team || !!n.config.workspace || !!this.ticket(l)?.workspace)
     }
     l.lastMember = m.id
     l.run.steps[n.id] = 'running'
@@ -239,15 +249,36 @@ export abstract class AgentSteps extends RunState {
   ): void {
     const open = this.chatOf(l, m)
     const here = !fixed || (open?.hostId === ref?.hostId && open?.worktreeId === ref?.worktreeId)
-    const dispatch = () => this.o.agents.dispatch(m, ref, prompt, here ? open : undefined)
+    const dispatch = () => {
+      a.sending = true
+      return this.o.agents.dispatch(m, ref, prompt, here ? open : undefined)
+    }
     const perform = async () => {
+      const place = here && open ? open : ref
+      if (place && this.o.store) {
+        a.lease = new WorktreeLease(this.o.store, place)
+        if (!a.lease.held) {
+          a.waiting = true
+          l.run.steps[n.id] = 'waiting'
+          await a.lease.ready
+          if (l.done || !a.lease.held) throw new StepError('Canceled')
+          a.waiting = false
+          l.run.steps[n.id] = 'running'
+          this.save(l)
+        }
+      }
       if (!n.kind.startsWith('action.')) return dispatch()
       const workspace = here && open ? open : ref
       if (!workspace || !this.o.approvals) throw new StepError('Approval unavailable')
       a.abort = new AbortController()
       a.waiting = true
       l.run.steps[n.id] = 'waiting'
+      const inspect = () => {
+        if (here && open && this.o.agents.worktree?.(open.hostId, open.sessionId) !== open.worktreeId)
+          throw new StepError('Approval: stale')
+      }
       const state = await this.o.approvals.wait({
+        inspect,
         operation: n.kind,
         workspace,
         signal: a.abort.signal,
@@ -257,12 +288,18 @@ export abstract class AgentSteps extends RunState {
         impact: prompt,
       })
       if (l.done || l.active.get(n.id) !== a || state !== 'approved') throw new StepError('Approval: ' + state)
+      inspect()
       a.waiting = false
       l.run.steps[n.id] = 'running'
       return dispatch()
     }
     void perform()
       .then((s) => {
+        a.sending = false
+        if (l.done) {
+          if (a.lease) this.o.detached?.(a.lease, s)
+          return
+        }
         a.hostId = s.hostId
         a.sessionId = s.sessionId
         l.chats.set(m.id, s)
@@ -272,6 +309,8 @@ export abstract class AgentSteps extends RunState {
         if (!l.done) this.save(l)
       })
       .catch((e: Error) => {
+        a.sending = false
+        if (l.done) return a.lease?.release()
         this.fail(l, n.id, e.message)
         this.save(l)
       })
@@ -324,7 +363,7 @@ export abstract class AgentSteps extends RunState {
       l.run.reworks = [...(l.run.reworks ?? []), { review: n.id, target: target.id, issue }]
       reply.text = '[Fix round ' + (count + 1) + ' → ' + target.title + ']\n' + issue
       l.run.replies = [...(l.run.replies ?? []), reply]
-      l.active.delete(n.id)
+      this.releaseStep(l, n.id)
       delete l.run.steps[n.id]
       for (const s of sources) {
         delete l.run.steps[s.id]

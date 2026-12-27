@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { PitterStore, WorktreeRef, Tab } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown, CloseIcon, ExpandIcon, LayersIcon, PlusIcon } from '../theme/icons.js'
+import { useAdvancedMode, WorkspaceModeRow } from './WorkspaceMode.js'
 import './floating.css'
 
 type Space = WorktreeRef & { label: string }
@@ -44,7 +45,7 @@ function sameRef(a: WorktreeRef, b: WorktreeRef) {
   return a.hostId === b.hostId && a.worktreeId === b.worktreeId
 }
 
-export function useFloatingWorkspace(
+function useFloatingPanel(
   store: PitterStore,
   spaces: Space[],
   tabs: Tab[],
@@ -59,11 +60,9 @@ export function useFloatingWorkspace(
   const [panel, setPanel] = useState<{ id: string; behind: string | undefined }>()
   const [last, setLast] = useState<string>()
   const [error, setError] = useState(false)
-  const {
-    floatingTerminalEnabled: enabled,
-    floatingTerminalTriggerLocation: position,
-    floatingTerminalCwd: folder,
-  } = options
+  const { floatingTerminalEnabled, floatingTerminalTriggerLocation: position, floatingTerminalCwd: folder } = options
+  const advanced = useAdvancedMode()
+  const enabled = advanced && floatingTerminalEnabled
   const target = folder ?? selected
   const space = target && spaces.find((s) => sameRef(s, target))
   const shown = enabled && panel && active === panel.id ? panel : undefined
@@ -127,6 +126,55 @@ export function useFloatingWorkspace(
     else if (last && tabs.some((tab) => tab.id === last)) show(last)
     else void create()
   }
+  return {
+    t,
+    options,
+    advanced,
+    menu,
+    setMenu,
+    setPanel,
+    show,
+    pending,
+    error,
+    enabled,
+    position,
+    folder,
+    space,
+    shown,
+    openExtra,
+    update,
+    hide,
+    create,
+    toggle,
+  }
+}
+
+export function useFloatingWorkspace(
+  store: PitterStore,
+  spaces: Space[],
+  tabs: Tab[],
+  active: string | undefined,
+  selected: WorktreeRef | undefined,
+  configure: () => void,
+) {
+  const panel = useFloatingPanel(store, spaces, tabs, active, selected, configure)
+  const {
+    t,
+    options,
+    menu,
+    setMenu,
+    setPanel,
+    show,
+    pending,
+    enabled,
+    position,
+    space,
+    shown,
+    openExtra,
+    hide,
+    create,
+    toggle,
+  } = panel
   const button = enabled ? (
     <button
       type="button"
@@ -236,6 +284,17 @@ export function useFloatingWorkspace(
       </button>
     </div>
   ) : null
+  return {
+    settings: panel.advanced ? floatingSettings(panel, spaces) : <WorkspaceModeRow />,
+    shown,
+    header,
+    corner: position === 'floating-button' ? button : null,
+    status: position === 'status-bar' ? button : null,
+  }
+}
+
+function floatingSettings(panel: ReturnType<typeof useFloatingPanel>, spaces: Space[]) {
+  const { t, enabled, position, folder, space, options, update, error } = panel
   const floatingOptions = () => (
     <>
       <label>
@@ -286,7 +345,7 @@ export function useFloatingWorkspace(
       </label>
     </>
   )
-  const settings = (
+  return (
     <section className="prefs-group">
       <div className="prefs-title">
         <h3 className="settings-caption">{t('settings.floating')}</h3>
@@ -301,11 +360,4 @@ export function useFloatingWorkspace(
       {error && <p role="alert">{t('settings.floatError')}</p>}
     </section>
   )
-  return {
-    settings,
-    shown,
-    header,
-    corner: position === 'floating-button' ? button : null,
-    status: position === 'status-bar' ? button : null,
-  }
 }

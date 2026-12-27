@@ -200,3 +200,45 @@ test('pressing an app control notification opens its chat', async () => {
   await sw.fire('notificationclick', click)
   expect(sw.posted).toEqual([{ type: 'open-chat', chat }])
 })
+
+test('a CI notification opens checks in a new or running app', async () => {
+  const sw = runSw()
+  const checksTarget = 'a'.repeat(64)
+  await sw.fire('push', { data: { json: () => ({ checksTarget }) } })
+  const click = { notification: { close() {}, data: sw.shown[0]!.opts.data } }
+  await sw.fire('notificationclick', click)
+  expect(sw.opened).toEqual(['/?checks=' + checksTarget])
+  sw.setWindows(['https://mac.ts.net:47843/'])
+  await sw.fire('notificationclick', click)
+  expect(sw.posted).toEqual([{ type: 'open-checks', checksTarget }])
+})
+
+test('assistant reminders open the assistant in cold and warm windows', async () => {
+  const sw = runSw()
+  await sw.fire('push', { data: { json: () => ({ kind: 'phone', assistant: 'digest' }) } })
+  const click = { notification: { close() {}, data: sw.shown[0]!.opts.data } }
+  await sw.fire('notificationclick', click)
+  expect(sw.opened).toEqual(['/?assistant=1'])
+  sw.setWindows(['https://mac.ts.net:47843/'])
+  await sw.fire('notificationclick', click)
+  expect(sw.posted).toEqual([{ type: 'open-assistant' }])
+})
+
+test.each([
+  ['approval', { approvalId: 'a/1' }, 'approval=a%2F1'],
+  ['run', { run: 'r&2' }, 'run=r%262'],
+  ['session', { session: { hostId: 'h 1', sessionId: 's/2' } }, 'sessionHost=h%201&session=s%2F2'],
+  ['terminal', { terminal: { hostId: 'h-1', terminalId: 't#2' } }, 'terminalHost=h-1&terminal=t%232'],
+] as const)('routes %s in a closed and running app', async (type, data, path) => {
+  const sw = runSw()
+  await sw.fire('push', {
+    data: { json: () => ({ ...data, title: 'private', chat: { hostId: 'legacy', sessionId: 'fallback' } }) },
+  })
+  const click = { notification: { close() {}, data: sw.shown[0]!.opts.data } }
+  expect(click.notification.data).toEqual(data)
+  await sw.fire('notificationclick', click)
+  expect(sw.opened).toEqual(['/?' + path])
+  sw.setWindows(['https://mac.ts.net:47843/'])
+  await sw.fire('notificationclick', click)
+  expect(sw.posted).toEqual([{ type: 'open-' + type, ...data }])
+})

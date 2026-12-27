@@ -1,23 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { lstat, readFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ChannelRef, Member } from '@pitter/protocol'
+import { botInstructions, BOT_RULES, type ChannelRef, type Member, type ProfileTarget } from '@pitter/protocol'
 import { z } from 'zod'
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
+import { PromptProfiles } from '../teams/prompt-profiles.js'
 import { LOOKS } from './bot-turn.js'
-
-const RULES = `<!-- Pitter manages this file and rewrites it whenever a chat opens. Keep notes in MEMORY.md. -->
-# Bot folder
-
-One Pitter bot uses this folder for all of its channels and direct messages. It is not a project repository.
-
-- Read MEMORY.md when a chat starts. Note briefly only facts and user decisions that later chats need. Do not write passwords, tokens, or personal data.
-- Channels and direct messages share this memory. Note what you heard in a direct message only when the user wants it, and do not carry it into a channel.
-- Write the text for workers under tasks/.
-- Do not edit project files yourself. Hand edits to a worker with \`pitter task\`.
-- Before you hand out work for the first time, read \`pitter skills get pitter-team\`.
-`
 
 /** Allowed without asking: the bot's memory, task texts, and commands that manage and read workers. The rest follows the bot's permission setting. */
 const CLAUDE_SETTINGS = {
@@ -27,6 +17,7 @@ const CLAUDE_SETTINGS = {
       'Edit(/tasks/**)',
       'Bash(pitter task:*)',
       'Bash(pitter skills:*)',
+      'Bash(pitter batch:*)',
       'Bash(pitter session list:*)',
       'Bash(pitter session show:*)',
       'Bash(pitter session read:*)',
@@ -40,6 +31,25 @@ const once = (path: string, text: string) =>
   writeFile(path, text, { flag: 'wx', mode: 0o600 }).catch((e: NodeJS.ErrnoException) => {
     if (e.code !== 'EEXIST') throw e
   })
+
+// Replace the instruction itself, including a stale symlink, without writing through it.
+async function replaceGuide(path: string, text: string) {
+  // Avoid broadcasting a change when another turn reopens the same managed folder.
+  const current = await lstat(path).catch(() => undefined)
+  if (
+    current?.isFile() &&
+    current.size === Buffer.byteLength(text) &&
+    (await readFile(path, 'utf8').catch(() => undefined)) === text
+  )
+    return
+  const tmp = path + '.' + randomUUID()
+  try {
+    await writeFile(tmp, text, { mode: 0o600, flag: 'wx' })
+    await rename(tmp, path)
+  } finally {
+    await rm(tmp, { force: true })
+  }
+}
 
 /** How many worktrees a bot may see. */
 const DIRS_MAX = 50
@@ -72,31 +82,35 @@ export class BotHomes {
   constructor(
     private readonly o: {
       dir: string
+      profiles?: PromptProfiles
+      teams?: Pick<import('../teams/teams.js').TeamsService, 'profiles' | 'maintenance'>
       hosts: Pick<HostsService, 'connection' | 'summaries' | 'worktrees'>
       deps: Pick<OrcaDeps, 'botFolder'>
     },
   ) {}
 
   /** Undefined when the orca app on this computer is not connected. */
-  async open(m: Pick<Member, 'id' | 'name'>, sees: ChannelRef[] = []): Promise<ChannelRef | undefined> {
+  async open(m: Pick<Member, 'id' | 'name'> & ProfileTarget, sees: ChannelRef[] = []): Promise<ChannelRef | undefined> {
     const local = this.local()
     if (!local) return undefined
     if (!/^[\w-]+$/.test(m.id)) throw new Error('The bot ID cannot be used as a folder name.')
     const path = join(this.o.dir, m.id)
     await mkdir(join(path, 'tasks'), { recursive: true, mode: 0o700 })
     await mkdir(join(path, '.claude'), { recursive: true, mode: 0o700 })
+    const profile = (this.o.teams?.profiles ?? this.o.profiles ?? new PromptProfiles()).resolve(m)
     await Promise.all([
-      writeFile(join(path, 'AGENTS.md'), RULES),
-      writeFile(join(path, 'CLAUDE.md'), '@AGENTS.md\n'),
-      writeFile(join(path, 'GEMINI.md'), '@AGENTS.md\n'),
+      replaceGuide(join(path, profile.instructionFile), botInstructions(profile)),
+      ...(profile.instructionFile === 'AGENTS.md' ? [] : [once(join(path, 'AGENTS.md'), BOT_RULES)]),
       once(join(path, 'MEMORY.md'), '# Memory\n'),
       once(join(path, '.claude', 'settings.json'), JSON.stringify(CLAUDE_SETTINGS, null, 2) + '\n'),
     ])
     await this.reach(m, sees)
-    return {
+    const place = {
       hostId: local.id,
       worktreeId: await this.o.deps.botFolder(this.o.hosts.connection(local.id), path, m.name),
     }
+    this.o.teams?.maintenance.bot(m, place)
+    return place
   }
 
   /**

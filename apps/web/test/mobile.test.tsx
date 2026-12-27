@@ -1,3 +1,4 @@
+import { showSettings } from './mobile-settings-fixture.js'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
@@ -219,29 +220,6 @@ test('changes screen does not commit over an unresolved conflict', async () => {
   expect(screen.getByText(/Resolve the conflicts in Pitter on your computer/)).toBeTruthy()
 })
 
-async function showSettings() {
-  const hosts = [
-    connectedHost({ id: 'h1', name: 'MacBook' }),
-    connectedHost({ id: 'h2', name: 'Mac mini', isLocal: false }),
-  ]
-  const fake = fakeClient({ hosts })
-  fake.usage.h1 = {
-    hostId: 'h1',
-    engines: [{ engine: 'claude', status: 'ok', plan: 'max_5x', windows: [{ kind: 'session', usedPercent: 62 }] }],
-  }
-  const onBack = vi.fn()
-  const onLang = vi.fn()
-  render(
-    <I18nProvider lang="en">
-      <SettingsProvider client={fake.client} hosts={hosts} notify={() => undefined}>
-        <SettingsScreen hosts={hosts} lang="en" onLang={onLang} onBack={onBack} />
-      </SettingsProvider>
-    </I18nProvider>,
-  )
-  await flush()
-  return { fake, onLang, onBack }
-}
-
 test('mobile settings: usage cards and connected hosts', async () => {
   await showSettings()
   expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy()
@@ -250,24 +228,13 @@ test('mobile settings: usage cards and connected hosts', async () => {
   expect(screen.getByText('1 connected')).toBeTruthy()
 })
 
-test('mobile settings: theme', async () => {
-  const { fake } = await showSettings()
-  fireEvent.click(screen.getByRole('button', { name: 'Light' }))
-  await flush()
-  expect(fake.settingsCalls).toEqual([{ theme: 'light' }])
-})
-
-test('mobile settings: send shortcut and queued follow-ups', async () => {
-  const { fake } = await showSettings()
-  fireEvent.change(screen.getByLabelText('Send shortcut'), { target: { value: 'shift-enter' } })
-  fireEvent.click(screen.getByLabelText('Queue follow-ups while working'))
-  await flush()
-  expect(fake.settingsCalls).toEqual([{ chatSendShortcut: 'shift-enter' }, { chatQueueFollowUps: false }])
-})
-
 test('mobile settings: attention and usage alerts', async () => {
   const { fake } = await showSettings()
-  fireEvent.click(screen.getByLabelText('Needs-you alerts'))
+  fireEvent.click(
+    screen.getByLabelText(
+      'Needs-you alerts (questions, approvals, browser sign-in and permissions, app control requests)',
+    ),
+  )
   fireEvent.click(screen.getByLabelText('Alert at 80% of limit'))
   await flush()
   expect(fake.settingsCalls).toEqual([{ notify: { needsYou: false } }, { usage: { alert80: false } }])
@@ -429,4 +396,36 @@ test('mobile settings: the daemon screen status row shows even without orca, and
   expect(region.textContent).not.toContain('· on')
   expect(region.textContent).toContain('not reachable')
   expect(region.querySelectorAll('button')).toHaveLength(0)
+})
+
+test('the phone saves the first visibility edit, reorders the list and restores defaults', async () => {
+  const { store, fake } = await setup()
+  fake.emit({
+    v: 1,
+    type: 'agents.changed',
+    hostId: 'h1',
+    available: ['codex', 'claude', 'extra', 'other'],
+    sessions: [],
+  })
+  render(
+    <I18nProvider lang="en">
+      <SettingsProvider client={fake.client} hosts={store.get().hosts} notify={vi.fn()}>
+        <SettingsScreen store={store} hosts={store.get().hosts} lang="en" onLang={vi.fn()} onBack={vi.fn()} />
+      </SettingsProvider>
+    </I18nProvider>,
+  )
+  await flush()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'extra' }))
+  await flush()
+  expect(fake.settingsCalls.at(-1)).toEqual({
+    startAgentLayout: { order: ['claude', 'codex', 'extra', 'other'], hidden: ['other'] },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Move Codex up' }))
+  await flush()
+  expect(fake.settingsCalls.at(-1)).toEqual({
+    startAgentLayout: { order: ['codex', 'claude', 'extra', 'other'], hidden: ['other'] },
+  })
+  fireEvent.click(screen.getByRole('region', { name: 'Start agent menu' }).querySelector('button')!)
+  await flush()
+  expect(fake.settingsCalls.at(-1)).toEqual({ startAgentLayout: { order: [], hidden: [] } })
 })

@@ -1,5 +1,6 @@
+import { join } from 'node:path'
 import { createRequire } from 'node:module'
-import { app, dialog } from 'electron'
+import { app, dialog, globalShortcut } from 'electron'
 
 type NativeStop = {
   arm(stop: () => void): void
@@ -7,8 +8,47 @@ type NativeStop = {
   state(): 'armed' | 'unarmed' | 'secure'
 }
 
-/** Only the local Mac hosts the server. Hidden test windows never load the tap. */
-export function computerStop(file: string) {
+export function windowsStop(keys: Pick<typeof globalShortcut, 'register' | 'unregister' | 'isRegistered'>): NativeStop {
+  const key = 'Control+Alt+Shift+F10'
+  const alias = 'Control+Alt+Shift+Escape'
+  let aliasOwned = false
+  let owned = false
+  return {
+    arm(stop) {
+      if (owned && keys.isRegistered(key)) return
+      owned = keys.register(key, stop)
+      // F10 is advertised by the UI. The Escape alias is optional on systems
+      // where another application or Windows reserves it.
+      if (owned && !aliasOwned) {
+        try {
+          aliasOwned = keys.register(alias, stop)
+        } catch {
+          aliasOwned = false
+        }
+      }
+    },
+    disarm() {
+      if (aliasOwned) keys.unregister(alias)
+      aliasOwned = false
+      if (owned) keys.unregister(key)
+      owned = false
+    },
+    state() {
+      return owned && keys.isRegistered(key) ? 'armed' : 'unarmed'
+    },
+  }
+}
+
+/** Never register global keys in an isolated test window. */
+export function computerStop(here: string, hidden: boolean) {
+  if (hidden) return {}
+  if (process.platform === 'win32') return { computerGuard: nativeGuard(() => windowsStop(globalShortcut)) }
+  if (process.platform !== 'darwin') return {}
+  const file = join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node')
+  return { computerGuard: nativeGuard(() => createRequire(import.meta.url)(file) as NativeStop) }
+}
+
+function nativeGuard(load: () => NativeStop) {
   let native: NativeStop | undefined
   let callback: (() => void) | undefined
   let confirming = false
@@ -23,7 +63,7 @@ export function computerStop(file: string) {
     state() {
       try {
         if (!callback) return 'unarmed' as const
-        native ??= createRequire(import.meta.url)(file) as NativeStop
+        native ??= load()
         native.arm(callback)
         return native.state()
       } catch {

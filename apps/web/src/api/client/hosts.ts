@@ -105,6 +105,8 @@ export function hosts(
       disable: (id) => ctx.admin(`${ctx.host(id)}/computer`, { method: 'DELETE' }),
     },
     worktrees: {
+      move: (id, input) =>
+        ctx.call(`${ctx.host(id)}/worktrees/status`, { method: 'POST', body: JSON.stringify(input) }),
       pin: (id, worktree, pinned) =>
         ctx.admin(`${ctx.host(id)}/worktrees/pin`, { method: 'POST', body: JSON.stringify({ worktree, pinned }) }),
       refs: (id, repo, query) => ctx.call(`${ctx.host(id)}/worktrees/refs?${ctx.q({ repo, query })}`),

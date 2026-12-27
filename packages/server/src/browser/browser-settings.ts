@@ -319,10 +319,30 @@ export abstract class BrowserSettings extends EventEmitter {
     return this.host().shot(pageId, rect)
   }
 
+  get agentHost(): Pick<BrowserHost, 'canSleepAgent' | 'memoryCritical' | 'throttleAgent'> | undefined {
+    return this.opts.host
+  }
+
   protected host(): BrowserHost {
     if (!this.opts.host)
       throw new BrowserError('browser_unavailable', 'The browser is not available in this environment.')
     return this.opts.host
+  }
+
+  protected destination(page: BrowserPage, text: string, host: string | undefined, phone: boolean) {
+    // A phone supplies a device only for an explicit localhost choice. Desktop host is a worktree hint.
+    if (phone && host) {
+      const target = this.routed(text, host)
+      if (!target.via) throw new BrowserError('bad_request', 'Choose a registered device and a localhost address.')
+      this.address(target.url)
+      return target
+    }
+    // Reload an intervening sign-in page in the same session.
+    if (text === page.url && page.via) return { url: this.address(text, !phone), via: page.via }
+    const here = isLoopbackHost(URL.parse(page.url)?.hostname ?? '')
+    const target = this.routed(text, here ? page.via : host)
+    if (phone && target.via) this.address(target.url)
+    return target
   }
 
   /** The address to open and the device whose localhost it is. An address the server reported as `0.0.0.0` is that device's localhost. */

@@ -1,6 +1,8 @@
+import { RequestChannels, workOutcome } from '../workflow/request-runs.js'
 import { EmptyState } from '../chrome/EmptyState.js'
-import type { VideoJob, WorkFile } from '@pitter/protocol'
-import { useMemo, useState } from 'react'
+import { workToolKind, type VideoJob, type WorkFile } from '@pitter/protocol'
+import { WorkSourceContext, type WorkSource } from './work-source-context.js'
+import { useContext, useMemo, useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { EngineMark } from '../agent/EngineMark.js'
 import { Avatar } from '../chrome/AgentsPanel.js'
@@ -22,6 +24,9 @@ type Props = {
 
 /** 작업 현장: 지금 일하는 에이전트를 카드로 모아 본다. 보는 동안만 그린다. */
 export function WorkPane({ store, owners, onChat, onVideo }: Props) {
+  const source = useContext(WorkSourceContext)
+  const data = useContext(RequestChannels)
+  const runs = usePitter(store, (s) => s.runs)
   const { t } = useI18n()
   const [filter, setFilter] = useState<Filter>('all')
   const disconnected = usePitter(store, (s) => s.disconnected)
@@ -37,6 +42,7 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
     [cards, agents, members, trees, browserSpaces, videoJobs, disconnected, owners, now],
   )
   const pick = (f: Filter) => (f === 'all' ? views : views?.filter((v) => v.state === f)) ?? []
+  const groups = filter === 'all' ? (['attention', 'working', 'done', 'unknown'] as const) : [filter]
   const open = ({ target: to }: WorkView) => {
     if (to.kind === 'video') onVideo(to.jobId)
     else if (to.kind === 'space') store.openSpace(to.spaceId)
@@ -65,12 +71,39 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
       ) : (
         <div className="work-pane">
           {disconnected && <p className="work-note">{t('work.offline')}</p>}
-          {pick(filter).length === 0 && <p className="work-note">{t('work.none')}</p>}
-          <ul className="work-grid">
-            {pick(filter).map((v) => (
-              <Card key={v.key} view={v} now={now} onOpen={() => open(v)} />
-            ))}
-          </ul>
+          {groups.map((state) => {
+            const rows = views.filter((v) => v.state === state)
+            if (state === 'unknown' && !rows.length) return null
+            return (
+              <section key={state} className="work-group">
+                {filter === 'all' && (
+                  <h3>
+                    {state === 'done' ? t('work.recent') : t(`work.state.${state}`)} <span>{rows.length}</span>
+                  </h3>
+                )}
+                {rows.length ? (
+                  <ul className="work-grid">
+                    {rows.map((v) => (
+                      <Card
+                        result={
+                          v.state === 'done' && 'sessionId' in v.target
+                            ? workOutcome(data, runs, v.target, v.startedAt, v.endedAt)
+                            : undefined
+                        }
+                        source={'sessionId' in v.target ? source?.(v.target) : undefined}
+                        key={v.key}
+                        view={v}
+                        now={now}
+                        onOpen={() => open(v)}
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="work-note">{t('work.none')}</p>
+                )}
+              </section>
+            )
+          })}
         </div>
       )}
     </section>
@@ -82,27 +115,54 @@ function openLabel(t: Translate, v: WorkView): string {
   return t(`work.open.${v.target.kind}`)
 }
 
-function Card(p: { view: WorkView; now: number; onOpen(): void }) {
+function activity(t: Translate, now: WorkView['now']) {
+  if (!now || typeof now === 'string') return now
+  const kind = workToolKind(now.name)
+  const label = kind === 'other' ? now.name : t(`work.tool.${kind}`)
+  return now.target ? `${label} ${now.target}` : label
+}
+
+function Card(p: {
+  result: ReturnType<typeof workOutcome>
+  source: ReturnType<WorkSource>
+  view: WorkView
+  now: number
+  onOpen(): void
+}) {
   const { t } = useI18n()
   const { view: v } = p
   const name = v.name ?? t('video.title')
   const label = openLabel(t, v)
+  const answer = v.body.kind === 'ask' ? p.source?.thread : undefined
+  const current = v.failed ? t('work.failed') : activity(t, v.now)
   return (
     <li className="work-card" data-state={v.state} aria-label={name}>
       <div className="work-who">
         <Mark view={v} />
         <div>
           <strong title={name}>{name}</strong>
+          {p.source &&
+            (p.source.open ? (
+              <button className="work-source" title={p.source.label} onClick={p.source.open}>
+                {p.source.label}
+              </button>
+            ) : (
+              <span title={p.source.label}>{p.source.label}</span>
+            ))}
           {v.task && <span title={v.task}>{v.task}</span>}
         </div>
-        <Status view={v} now={p.now} />
+        <Status result={p.result} view={v} now={p.now} />
       </div>
       <div className="work-body">
         <Body body={v.body} />
       </div>
       <div className="work-foot">
-        <span title={v.now}>{v.failed ? t('work.failed') : v.now}</span>
-        <button data-main={v.state === 'attention' || undefined} aria-label={`${name}: ${label}`} onClick={p.onOpen}>
+        <span title={current}>{current}</span>
+        <button
+          data-main={v.state === 'attention' || undefined}
+          aria-label={`${name}: ${label}`}
+          onClick={answer ?? p.onOpen}
+        >
           {label}
         </button>
       </div>
@@ -125,11 +185,17 @@ function Mark({ view: v }: { view: WorkView }) {
   )
 }
 
-function Status({ view: v, now }: { view: WorkView; now: number }) {
+function Status({ view: v, now, result }: { view: WorkView; now: number; result: ReturnType<typeof workOutcome> }) {
   const { t } = useI18n()
   if (v.state === 'done') {
+    if (result)
+      return (
+        <span className="work-state" data-result={result}>
+          {result === 'canceled' ? t('wf.run.canceled') : t(`room.${result}`)}
+        </span>
+      )
     const minutes = Math.max(0, Math.floor((now - (v.endedAt ?? now)) / 60_000))
-    return <span className="work-state">✓ {minutes ? t('work.doneAgo', { minutes }) : t('work.doneNow')}</span>
+    return <span className="work-state">{minutes ? t('work.doneAgo', { minutes }) : t('work.doneNow')}</span>
   }
   return (
     <span className="work-state">
@@ -145,7 +211,7 @@ function Elapsed({ since }: { since: number }) {
   const two = (n: number) => String(n).padStart(2, '0')
   const h = Math.floor(s / 3600)
   const m = Math.floor(s / 60) % 60
-  return <span className="work-time"> {h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`}</span>
+  return <span className="work-time"> {h ? `${h}h ${two(m)}m` : `${m}:${two(s % 60)}`}</span>
 }
 
 function Body({ body }: { body: WorkBody }) {

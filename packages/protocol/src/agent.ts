@@ -77,7 +77,31 @@ export type AgentAnswer = z.infer<typeof AgentAnswer>
 export type AgentImage = { ok: true; mimeType: string; data: string } | { ok: false }
 
 export type PromptSuggestion = { id: string; text: string }
+export const handoffStrategies = ['budgeted', 'full', 'summary', 'request-only', 'none'] as const
+export type HandoffStrategy = (typeof handoffStrategies)[number]
+const count = z.number().int().nonnegative()
+const HandoffRequest = z
+  .object({
+    sessionId: z.string().min(1).max(512),
+    strategy: z.enum(handoffStrategies),
+    turns: count,
+    tools: count,
+    omitted: z.object({ turns: count, tools: count, bytes: count }).strict(),
+    edited: z.boolean(),
+  })
+  .strict()
+export type HandoffRequest = z.infer<typeof HandoffRequest>
+type Endpoint = { sessionId: string; agent: string; model?: string }
+export type HandoffRecord = Omit<HandoffRequest, 'sessionId'> & { from: Endpoint; to: Endpoint; at: number }
+export type StopState = { id: string; elapsed: number; force: boolean }
+export type RecoveryState = 'off' | 'pending' | 'orca' | 'stopped' | 'sent' | 'unavailable'
 export type AgentItem = {
+  reason?: 'usage_limit'
+  resetsAt?: number
+  engine?: string
+  recovery?: RecoveryState
+  retryLimit?: true
+  childTurn?: true
   turnId?: string
   activity?: {
     edits?: {
@@ -100,7 +124,19 @@ export type AgentItem = {
   excludeFromRecall?: true
   id: string
   revision: number
-  kind: 'user' | 'assistant' | 'reasoning' | 'tool' | 'approval' | 'question' | 'diff' | 'status' | 'turn' | 'unknown'
+  handoff?: HandoffRecord
+  kind:
+    | 'handoff'
+    | 'user'
+    | 'assistant'
+    | 'reasoning'
+    | 'tool'
+    | 'approval'
+    | 'question'
+    | 'diff'
+    | 'status'
+    | 'turn'
+    | 'unknown'
   /** Text of a bubble, an answer or a status line. */
   text?: string
   /** Names of the files the user attached to this message. */
@@ -140,6 +176,8 @@ export type PendingAsk = { hostId: string; sessionId: string; item: AgentItem }
 export type AgentStatus = 'working' | 'attention' | 'idle' | 'unknown'
 
 export type AgentSummary = {
+  progress?: number
+  usageLimitContinue?: { turnItemId: string; resetsAt: number; state: 'scheduled' | 'cancelled' | 'failed' | 'off' }
   unread?: true
   seenAt?: number
   hostId: string
@@ -244,7 +282,7 @@ export const agentClientMessages = [
     hostId: z.string().min(1).max(512),
     scope: z.enum(['session', 'worktree']),
     id: z.string().min(1).max(512),
-    duration: z.enum(['hour', 'always', 'off']),
+    duration: z.enum(['hour', 'today', 'week', 'always', 'off']),
   }),
   z
     .object({
@@ -263,6 +301,7 @@ export const agentClientMessages = [
     .object({
       v: z.literal(1),
       type: z.literal('agent.create'),
+      handoff: HandoffRequest.optional(),
       pinned: z.boolean().optional(),
       reqId: z.string(),
       hostId: z.string(),
@@ -296,7 +335,15 @@ export const agentClientMessages = [
     })
     .strict(),
   z.object({ v: z.literal(1), type: z.literal('agent.commands'), reqId: z.string(), ...S }).strict(),
-  z.object({ v: z.literal(1), type: z.literal('agent.older'), reqId: z.string(), ...S, cursor: HistoryCursor }),
+  z.object({
+    v: z.literal(1),
+    type: z.literal('agent.older'),
+    reqId: z.string(),
+    ...S,
+    cursor: HistoryCursor,
+    limit: z.number().int().min(1).max(200).optional(),
+    fromSequence: z.number().int().positive().optional(),
+  }),
   z.object({
     v: z.literal(1),
     type: z.literal('agent.attach'),
@@ -305,6 +352,15 @@ export const agentClientMessages = [
     ...S,
   }),
   z.object({ v: z.literal(1), type: z.literal('agent.detach'), ...S }),
+  z
+    .object({
+      v: z.literal(1),
+      type: z.literal('agent.retryLimit'),
+      reqId: z.string().min(1),
+      ...S,
+      itemId: z.string().min(1).max(512),
+    })
+    .strict(),
   /** With reqId, answers with agent.done after sending. */
   z
     .object({
@@ -318,7 +374,22 @@ export const agentClientMessages = [
       files: FileIds.optional(),
     })
     .refine(hasContent),
-  z.object({ v: z.literal(1), type: z.literal('agent.stop'), ...S }),
+  z.object({
+    v: z.literal(1),
+    type: z.literal('agent.stop'),
+    turnId: z.string().min(1).optional(),
+    reqId: z.string().min(1).max(512).optional(),
+    ...S,
+  }),
+  z
+    .object({
+      v: z.literal(1),
+      type: z.literal('agent.forceStop'),
+      reqId: z.string().min(1),
+      stopId: z.string().min(1).max(512),
+      ...S,
+    })
+    .strict(),
   z.object({
     v: z.literal(1),
     type: z.literal('agent.approve'),
@@ -451,6 +522,10 @@ export type AgentServerMessage =
   | {
       v: 1
       type: 'agent.snapshot'
+      historyEpoch?: string
+      turnId?: string
+      stopping?: StopState
+      sending?: boolean
       promptSuggestion?: PromptSuggestion | null
       startedAt?: number
       older?: AgentHistoryCursor
@@ -463,6 +538,9 @@ export type AgentServerMessage =
   | {
       v: 1
       type: 'agent.items'
+      turnId?: string
+      stopping?: StopState | null
+      sending?: boolean
       promptSuggestion?: PromptSuggestion | null
       startedAt?: number
       hostId: string

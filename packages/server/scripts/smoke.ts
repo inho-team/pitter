@@ -4,8 +4,8 @@
 import { randomBytes } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import WebSocket from 'ws'
-import { loadDevHost, prepareDevHome } from '../../orca-client/conformance/dev-hosts.js'
-import { destroyScratchWorktrees, prepareScratchWorktree } from '../../orca-client/conformance/scratch.js'
+import { loadDevHost, prepareDevHome } from './orca/dev-hosts.js'
+import { destroyScratchWorktrees, prepareScratchWorktree } from './orca/scratch.js'
 import { startPitterServer } from '../src/index.js'
 
 const dataDir = '/tmp/krill-b1a-dev'
@@ -33,7 +33,10 @@ try {
     tree.some((r) => r.worktrees.some((w) => w.id === wt.id)),
   )
 
-  const ws = new WebSocket(`${server.url.replace('http', 'ws')}/api/v1/ws?token=${token}`, { origin: server.url })
+  const { ticket } = (await (
+    await fetch(server.url + '/api/v1/ws-ticket', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+  ).json()) as { ticket: string }
+  const ws = new WebSocket(`${server.url.replace('http', 'ws')}/api/v1/ws?ticket=${ticket}`, { origin: server.url })
   await new Promise((r) => ws.once('open', r))
   let output = ''
   const seen = new Set<string>()

@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { updateConfig, checkProduction } = require('./update-config.cjs')
+const { planPush } = require('./update-plan.cjs')
 const config = require('../app.json').expo
 const id = require('node:crypto').randomUUID()
 
@@ -31,4 +32,26 @@ test('non-production profiles cannot receive production updates', () => {
     assert.equal(built.updates.requestHeaders['expo-channel-name'], profile)
     assert.throws(() => checkProduction(built))
   }
+})
+
+test('native resources and dependencies block automatic updates even alongside JS', () => {
+  for (const path of [
+    'apps/mobile/assets/icon.png',
+    'apps/mobile/assets/icon-foreground.png',
+    'apps/mobile/assets/notification-icon.png',
+    'apps/mobile/locales/en.json',
+    'apps/mobile/app.json',
+    'apps/mobile/package.json',
+    'apps/mobile/modules/storage/index.ts',
+    'apps/mobile/plugins/config.js',
+    'pnpm-lock.yaml',
+  ]) {
+    assert.equal(planPush([path, 'apps/mobile/src/index.ts']), 'native', path)
+  }
+})
+
+test('only changes that affect the mobile bundle need automatic publication', () => {
+  assert.equal(planPush(['apps/mobile/UPDATES.md', 'apps/mobile/test/example.test.jsx']), 'skip')
+  assert.equal(planPush(['apps/mobile/app/index.tsx', 'README.md']), 'ready')
+  assert.equal(planPush(['apps/mobile/assets/help.png']), 'ready')
 })

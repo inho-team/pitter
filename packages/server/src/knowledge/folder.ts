@@ -123,21 +123,25 @@ export class KnowledgeFolder {
     return source.ai && this.topic(source.topicId).ai
   }
 
-  createTopic({ name, kind }: KnowledgeTopicCreate): Promise<KnowledgeTopic> {
+  createTopic(
+    { name, kind }: KnowledgeTopicCreate,
+    imported?: Pick<KnowledgeTopic, 'id' | 'createdAt'>,
+  ): Promise<KnowledgeTopic> {
     return this.alone(async () => {
       // The format was already checked on values from the screen, but names that leave the folder are blocked here too.
       const topic = KnowledgeTopic.parse({
-        id: this.newId(),
+        id: imported?.id ?? this.newId(),
         name,
         kind,
-        ai: knowledgeStartsWithAi(kind),
-        createdAt: this.now(),
+        ai: !imported && knowledgeStartsWithAi(kind),
+        createdAt: imported?.createdAt ?? this.now(),
       })
       await mkdir(this.root, { recursive: true, mode: 0o700 })
       await this.freeName(topic.name)
       const adding = join(this.root, ADDING + topic.id)
       const dir = join(this.root, topic.name)
-      await mkdir(join(adding, 'sources'), { recursive: true, mode: 0o700 })
+      await mkdir(adding, { mode: 0o700 })
+      await mkdir(join(adding, 'sources'), { mode: 0o700 })
       await writeWhole(join(adding, 'topic.json'), json(SavedTopic.parse(topic)))
       await rename(adding, dir)
       this.topicMap.set(topic.id, { topic, dir })
@@ -291,7 +295,25 @@ export class KnowledgeFolder {
     return [...found]
   }
 
-  private async create(source: KnowledgeSource, bytes?: Uint8Array): Promise<KnowledgeSource> {
+  hideShared(topic?: string, source?: string) {
+    if (topic) {
+      this.topicMap.delete(topic)
+      for (const s of this.sources(topic)) this.sourceMap.delete(s.id)
+    }
+    if (source) this.sourceMap.delete(source)
+  }
+
+  importText(input: KnowledgeSource, text: string) {
+    return this.alone(async () => {
+      const source = KnowledgeSource.parse({ ...input, ai: false, status: 'ready' })
+      if (this.sourceMap.has(source.id)) return
+      const topic = this.topicEntry(source.topicId)
+      if (!(await isFolder(topic.dir))) throw Error('Invalid knowledge folder')
+      await this.create(source, undefined, text)
+    })
+  }
+
+  private async create(source: KnowledgeSource, bytes?: Uint8Array, text?: string): Promise<KnowledgeSource> {
     KnowledgeSource.parse(source)
     const sources = join(this.topicEntry(source.topicId).dir, 'sources')
     await mkdir(sources, { recursive: true, mode: 0o700 })
@@ -299,6 +321,7 @@ export class KnowledgeFolder {
     const adding = join(sources, ADDING + source.id)
     await mkdir(adding, { mode: 0o700 })
     try {
+      if (text !== undefined) await writeWhole(join(adding, 'text.md'), text)
       if (bytes) await writeWhole(join(adding, source.original!), bytes)
       await writeWhole(join(adding, 'source.json'), json(SavedSource.parse(source)))
       await rename(adding, join(sources, source.id))

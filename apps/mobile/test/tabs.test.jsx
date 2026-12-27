@@ -7,6 +7,7 @@ import { connection, data, live, go } from './chat-native'
 import { approvalItem, assistant, hosts, members, sessions, teams, trees } from './fixture'
 import { SETTLE_MS } from '../src/state/press'
 
+vi.mock('../src/state/device-prefs', () => ({ showHomeWorktrees: () => false, saveHomeWorktrees: vi.fn() }))
 vi.mock('../src/ui/icons', () => ({ Icon: Empty }))
 vi.mock('../src/ui/head', () => ({
   HeadSearch: Box,
@@ -87,7 +88,15 @@ test('home deduplicates shared members and places the assistant above the team',
   await click('home.dms')
   expect(rows('서하')).toHaveLength(1)
 })
+test('Home hides worktrees until the device opts in', async () => {
+  await render(<Home />)
+  expect(rows('home.worktrees')).toHaveLength(0)
+  expect(content()).not.toContain('feat/upload')
+  expect(rows('Review room')).toHaveLength(1)
+})
 test('need and work filters change channels, people and worktrees together', async () => {
+  const { setHomeWorktrees } = await import('../src/state/home-worktrees')
+  setHomeWorktrees(true)
   await render(<Home />)
   await filter('filter.all', 'status.need')
   expect(rows('Review room')).toHaveLength(1)
@@ -106,6 +115,8 @@ test('need and work filters change channels, people and worktrees together', asy
   await click('home.all')
   expect(rows('Build room')).toHaveLength(1)
   expect(rows('Review room')).toHaveLength(1)
+  await act(async () => setHomeWorktrees(false))
+  expect(content()).not.toContain('feat/upload')
   await click(rows('Review room')[0])
   expect(go).toHaveBeenCalledWith({ pathname: '/room/[id]', params: { id: 'a' } })
 })
@@ -174,4 +185,18 @@ test('home and activity expose separate virtual rows for their dynamic items', a
   expect(document.querySelectorAll('[data-row]').length).toBeGreaterThan(4)
   await render(<Activity />)
   expect(document.querySelectorAll('[data-row]').length).toBeGreaterThan(1)
+})
+test('Home rows open settings and DM actions on long press, leaving taps for navigation', async () => {
+  await render(<Home />)
+  for (const [prefix, action] of [
+    ['Review room', 'Review room room.settings'],
+    ['서하', '서하 menu.chat'],
+  ]) {
+    const row = button(rows(prefix)[0])
+    await act(async () => row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })))
+    expect(go).not.toHaveBeenCalled()
+    await click(action)
+  }
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/new-room', params: { id: 'a' } })
+  expect(go).toHaveBeenCalledWith({ pathname: '/room/[id]', params: { id: 'dm:seoha' } })
 })

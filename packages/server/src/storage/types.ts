@@ -12,6 +12,7 @@ export type StoredHost = {
 
 export type Store = ReturnType<typeof repositories> &
   ReturnType<typeof transactions> & {
+    replica: import('./replica.js').Replica
     listHosts(): StoredHost[]
     saveHost(host: StoredHost): void
     deleteHost(id: string): void

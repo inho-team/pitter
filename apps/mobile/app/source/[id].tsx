@@ -1,3 +1,4 @@
+import { useEdge } from '../../src/ui/columns'
 import { knowledgeMarkedBy, type KnowledgeSource } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { memo, useMemo, useState } from 'react'
@@ -8,7 +9,7 @@ import { findSource, placeText, readSpot, statusText, titleOf, type SpotParams }
 import { firstShown, paragraphsOf, type Paragraph } from '../../src/state/source-text'
 import { Problem } from '../../src/ui/knowledge-parts'
 import { Block, useMarkColor } from '../../src/ui/markdown'
-import { Button, EDGE, IconButton, Note, Screen, Waiting } from '../../src/ui/parts'
+import { Button, IconButton, Note, Screen, Waiting } from '../../src/ui/parts'
 import { Text } from '../../src/ui/theme'
 import { SIZES } from '../../src/ui/tokens'
 import { useKnowledge } from '../../src/ui/use-knowledge'
@@ -78,6 +79,7 @@ export default function SourceScreen() {
 
 function SourceText({ source, old, params }: { source: KnowledgeSource; old: boolean; params: Params }) {
   const insets = useSafeAreaInsets()
+  const edge = useEdge()
   // The values in the address do not change while the screen is up.
   const [spot] = useState(() => readSpot(params))
   const text = useSourceText(source, spot)
@@ -91,7 +93,7 @@ function SourceText({ source, old, params }: { source: KnowledgeSource; old: boo
   const lost = text.loaded && !!spot && !all.some((x) => x.marked)
   if (!text.loaded)
     return (
-      <View style={{ paddingHorizontal: EDGE }}>
+      <View style={{ paddingHorizontal: edge }}>
         {text.problem ? (
           <Note action={<Button label={t('knowledge.reload')} busy={text.busy} onPress={text.retry} />}>
             {text.problem}
@@ -111,11 +113,11 @@ function SourceText({ source, old, params }: { source: KnowledgeSource; old: boo
       contentContainerStyle={{
         gap: SIZES['space.3'],
         paddingTop: SIZES['space.2'],
-        paddingLeft: EDGE + insets.left,
-        paddingRight: EDGE + insets.right,
+        paddingLeft: edge + insets.left,
+        paddingRight: edge + insets.right,
         paddingBottom: insets.bottom + SIZES['space.8'],
         width: '100%',
-        maxWidth: 760,
+        maxWidth: SIZES['size.column'],
         alignSelf: 'center',
       }}
       ListHeaderComponent={

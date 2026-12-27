@@ -18,16 +18,28 @@ export const teamHelp = `
 `
 const reply = z.object({ result: z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]) })
 
+function appliesSweep([group, command, ...rest]: string[]) {
+  if (group === 'worktree-sweep') return command === '--apply' || rest.includes('--apply')
+  return group === 'worktree' && command === 'sweep' && rest.includes('--apply')
+}
+
 export async function restrictTeamDelivery(argv: string[], io: Io) {
   const me = io.env.ORCA_AGENT_SESSION_ID
   if (!me) return
   const [group, command] = argv
   const restricted =
     (group === 'plan' && command === 'run') ||
+    appliesSweep(argv) ||
+    (group === 'tool' && command === 'run') ||
+    (group === 'task' && command === 'gate' && argv.some((arg) => /^--answer(?:=|$)/.test(arg))) ||
     group === 'terminal' ||
-    (group === 'session' && ['send', 'start'].includes(command ?? '')) ||
-    (group === 'task' && ['send', 'start', 'retry', 'group', 'drop', 'close'].includes(command ?? ''))
+    (group === 'session' && ['send', 'start', 'stop', 'close'].includes(command ?? '')) ||
+    (group === 'task' && ['send', 'start', 'retry', 'group', 'drop', 'stop', 'close'].includes(command ?? ''))
   if (!restricted) return
+  await requireOutsideTeam(io, me)
+}
+
+export async function requireOutsideTeam(io: Io, me: string) {
   const res = await call(io, 'POST', '/agent-team', z.object({ result: z.object({ id: z.uuid().nullable() }) }), {
     me,
     action: { op: 'current' },

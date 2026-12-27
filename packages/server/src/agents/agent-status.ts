@@ -1,7 +1,9 @@
 import { EventEmitter } from 'node:events'
-import type { OpenAgent, OrcaConnection, OrcaTerminal } from '@pitter/orca-client'
-import type { AgentSummary, HostSummary } from '@pitter/protocol'
+import type { OpenAgent, OrcaConnection, OrcaTerminal } from '../orca/client.js'
+import { cleanChatTitle, type AgentSummary, type HostSummary } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
+
+type ScreenListener = (hostId: string, sessions: AgentSummary[], available: string[]) => void
 
 type Sub = {
   gen: number
@@ -44,6 +46,22 @@ export class AgentStatusWatcher extends EventEmitter {
     this.retryMs = opts.retryMs ?? 5000
   }
 
+  private readonly screens = new Set<ScreenListener>()
+  private readonly notifyScreens: ScreenListener = (...args) => {
+    // Subscriptions changed by a callback apply to the next status event.
+    const current = [...this.screens]
+    for (const screen of current) screen(...args)
+  }
+
+  /** Share one watcher subscription across local windows and registered phones. */
+  watchScreen(screen: ScreenListener): () => void {
+    if (!this.screens.size) this.on('agents', this.notifyScreens)
+    this.screens.add(screen)
+    return () => {
+      if (this.screens.delete(screen) && !this.screens.size) this.off('agents', this.notifyScreens)
+    }
+  }
+
   /** Opens and closes subscriptions to match the device's connection state. */
   sync(hosts: HostSummary[]): void {
     const connected = new Set(hosts.filter((h) => h.state === 'connected').map((h) => h.id))
@@ -74,7 +92,7 @@ export class AgentStatusWatcher extends EventEmitter {
           sessionId: a.sessionId,
           agent: a.agent,
           worktreeId: a.worktreeId,
-          title: (a.title || a.agent).slice(0, 120),
+          title: cleanChatTitle(a.title) ?? a.agent,
           status: a.status,
           updatedAt: a.updatedAt,
           ...(a.lastMessage ? { lastMessage: a.lastMessage.slice(0, 200) } : {}),
@@ -211,6 +229,7 @@ export class AgentStatusWatcher extends EventEmitter {
           if (!live()) return
           sub.revision++
           for (const id of ids) sub.sessions.delete(id)
+          this.emit('removed', hostId, ids)
           this.publish(hostId)
         },
         onEnd: (why) => {
@@ -258,7 +277,13 @@ function matchTerminals(hostId: string, panes: OpenAgent[], terminals: OrcaTermi
       terminalId: t.handle,
       worktreeId: t.worktreeId,
       agent: a.agent ?? 'agent',
-      title: (a.title || t.paneTitle || a.workspace || t.title || a.agent || 'Terminal').slice(0, 120),
+      title:
+        cleanChatTitle(a.title) ??
+        cleanChatTitle(t.paneTitle) ??
+        cleanChatTitle(a.workspace) ??
+        cleanChatTitle(t.title) ??
+        a.agent ??
+        'Terminal',
       status: a.status,
       updatedAt: a.updatedAt,
       ...(a.lastMessage ? { lastMessage: a.lastMessage.slice(0, 200) } : {}),

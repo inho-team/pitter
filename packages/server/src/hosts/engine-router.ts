@@ -1,5 +1,5 @@
-import { agentPermissionModes } from '@pitter/orca-client'
-import type { Member, PitterSettings } from '@pitter/protocol'
+import { agentPermissionModes } from '@pitter/core-runtime/agent-permissions'
+import { refinementModel, type Member, type PitterSettings } from '@pitter/protocol'
 import { UsageGate, type Switch } from '../shared/usage-gate.js'
 import { LookupError } from '../shared/errors.js'
 
@@ -42,8 +42,17 @@ export class EngineRouter extends UsageGate {
       throw new LookupError(400, 'The usage policy changed. Start a new task.')
     return pick
   }
+  // A follow-up can arrive before Orca publishes a newly created chat.
+  private readonly started = new Map<string, string>()
+  recordStart(host: string, session: string, agent: string, choice?: Switch) {
+    const key = JSON.stringify([host, session])
+    this.started.set(key, choice?.agent ?? agent)
+    if (this.started.size > 512) this.started.delete(this.started.keys().next().value!)
+    this.announce(host, choice)
+  }
   check(host: string, session: string, fallback?: string) {
-    const agent = this.watcher.find(host, session)?.agent ?? fallback
+    const agent =
+      this.watcher.find(host, session)?.agent ?? this.started.get(JSON.stringify([host, session])) ?? fallback
     if (agent) this.pick(host, agent, undefined, true)
   }
   preflight(host: string, agent: string) {
@@ -54,6 +63,13 @@ export class EngineRouter extends UsageGate {
     } catch {
       return 'blocked'
     }
+  }
+  refinement() {
+    const choice = refinementModel(this.hosts.summaries(), (id) => this.watcher.available(id))
+    if (!choice) return
+    const { host, engine, model } = choice
+    this.pick(host, engine, model, true)
+    return { engine, model }
   }
   local(m: Member) {
     const host = this.hosts.summaries().find((h) => h.isLocal && h.state === 'connected')

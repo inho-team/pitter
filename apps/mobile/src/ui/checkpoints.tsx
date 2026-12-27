@@ -1,12 +1,13 @@
+import { haptics } from './haptics'
 import { useState } from 'react'
 import { View } from 'react-native'
-import type { CheckpointRequest, CheckpointResult } from '@pitter/protocol'
+import { formatDateTime, type CheckpointRequest, type CheckpointResult } from '@pitter/protocol'
 import type { Git } from '../connection/api'
 import { useConnection } from '../connection/provider'
 import { findSession, type SessionRef } from '../state/views'
-import { t } from '../i18n'
-import { CoveredModal } from './app-lock'
-import { Button, Screen } from './parts'
+import { lang, t } from '../i18n'
+import { Sheet } from './sheet'
+import { Button } from './parts'
 import { Text } from './theme'
 import { useGit } from './use-git'
 
@@ -34,6 +35,7 @@ export function Checkpoints({
     if (!busy) setOpen(false)
   }
   async function run(request: Omit<CheckpointRequest, 'worktree'>) {
+    if (request.action === 'restore') haptics.warning()
     setOpen(true)
     setBusy(true)
     setDone(false)
@@ -61,69 +63,63 @@ export function Checkpoints({
         onPress={() => (turn ? void run({ action: 'preview', ...turn }) : list())}
       />
       {open && (
-        <CoveredModal onRequestClose={close} animationType="slide">
-          <Screen
-            title={t('checkpoint.title')}
-            action={<Button label={t('checkpoint.close')} disabled={busy} onPress={close} />}
-          >
-            <View style={{ gap: 12 }}>
-              {busy && <Text>{t('checkpoint.loading')}</Text>}
-              {done && <Text>{t('checkpoint.done')}</Text>}
-              {result?.error ? (
-                <Text color="need">{t(`checkpoint.${result.error}`)}</Text>
-              ) : (
-                result && (
-                  <>
-                    {selected ? (
-                      <>
-                        <Text>{t('checkpoint.preview')}</Text>
-                        <Text>{t('checkpoint.lead', { n: result.commits })}</Text>
-                        {!result.files.length && <Text>{t('checkpoint.same')}</Text>}
-                        {result.files.map((f) => (
-                          <View key={f.path}>
-                            <Text>
-                              {f.oldPath && f.oldPath + ' → '}
-                              {f.path}
-                            </Text>
-                            <Text color="muted">
-                              {t(`checkpoint.${f.kind}`)} ·{' '}
-                              {t(f.committed ? 'checkpoint.committed' : 'checkpoint.local')}{' '}
-                              {f.added !== null && `+${f.added} −${f.removed}`}
-                            </Text>
-                          </View>
-                        ))}
-                        {result.files.length > 0 && (
-                          <Button
-                            label={t('checkpoint.confirm')}
-                            kind="danger"
-                            onPress={() => void run({ action: 'restore', id: selected, token: result.token })}
-                          />
-                        )}
-                      </>
-                    ) : (
-                      <>
+        <Sheet visible onClose={close} dismissible={!busy} title={t('checkpoint.title')} detents={['large']}>
+          <View style={{ gap: 12 }}>
+            {busy && <Text>{t('checkpoint.loading')}</Text>}
+            {done && <Text>{t('checkpoint.done')}</Text>}
+            {result?.error ? (
+              <Text color="need">{t(`checkpoint.${result.error}`)}</Text>
+            ) : (
+              result && (
+                <>
+                  {selected ? (
+                    <>
+                      <Text>{t('checkpoint.preview')}</Text>
+                      <Text>{t('checkpoint.lead', { n: result.commits })}</Text>
+                      {!result.files.length && <Text>{t('checkpoint.same')}</Text>}
+                      {result.files.map((f) => (
+                        <View key={f.path}>
+                          <Text>
+                            {f.oldPath && f.oldPath + ' → '}
+                            {f.path}
+                          </Text>
+                          <Text color="muted">
+                            {t(`checkpoint.${f.kind}`)} · {t(f.committed ? 'checkpoint.committed' : 'checkpoint.local')}{' '}
+                            {f.added !== null && `+${f.added} −${f.removed}`}
+                          </Text>
+                        </View>
+                      ))}
+                      {result.files.length > 0 && (
                         <Button
-                          label={t('checkpoint.create')}
-                          kind="primary"
-                          onPress={() => void run({ action: 'create' })}
+                          label={t('checkpoint.confirm')}
+                          kind="danger"
+                          onPress={() => void run({ action: 'restore', id: selected, token: result.token })}
                         />
-                        {!result.entries.length && <Text>{t('checkpoint.empty')}</Text>}
-                        {result.entries.map((e) => (
-                          <Button
-                            key={e.id}
-                            label={t(`checkpoint.${e.label}`) + ' · ' + new Date(e.at).toLocaleString()}
-                            onPress={() => void run({ action: 'preview', id: e.id })}
-                          />
-                        ))}
-                      </>
-                    )}
-                  </>
-                )
-              )}
-              {(selected || result?.error) && <Button label={t('checkpoint.list')} onPress={list} />}
-            </View>
-          </Screen>
-        </CoveredModal>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        label={t('checkpoint.create')}
+                        kind="primary"
+                        onPress={() => void run({ action: 'create' })}
+                      />
+                      {!result.entries.length && <Text>{t('checkpoint.empty')}</Text>}
+                      {result.entries.map((e) => (
+                        <Button
+                          key={e.id}
+                          label={t(`checkpoint.${e.label}`) + ' · ' + formatDateTime(e.at, lang)}
+                          onPress={() => void run({ action: 'preview', id: e.id })}
+                        />
+                      ))}
+                    </>
+                  )}
+                </>
+              )
+            )}
+            {(selected || result?.error) && <Button label={t('checkpoint.list')} onPress={list} />}
+          </View>
+        </Sheet>
       )}
     </>
   )

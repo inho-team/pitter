@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CliCaptureShot, checkSceneFiles, DESIGN_RULES } from '@pitter/protocol'
+import { CliCaptureShot, checkSceneFiles, DESIGN_RULES, parsePlan } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { run } from '../src/run.js'
 import { rig, sceneFolder, toolFolder } from './helpers.js'
@@ -11,7 +11,7 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const list = rig({ noFile: true })
   expect(await run(['skills', 'list'], list.io)).toBe(0)
   expect(list.out()).toBe(
-    'pitter-3d\npitter-agents\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-game\npitter-script-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
+    'pitter-3d\npitter-agents\npitter-arch-review\npitter-ast-grep\npitter-browser\npitter-capture\npitter-computer\npitter-data-scientist\npitter-debugging\npitter-design\npitter-document\npitter-game\npitter-hyperplan\npitter-knowledge\npitter-release-check\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
@@ -42,6 +42,67 @@ test('the offline UX review includes the full rubric and an optional report draf
   expect(guide).toContain('Do not fix')
   expect(guide).toContain('not checked')
   expect(guide).toContain('empty draft')
+})
+
+const methodGuides = ['pitter-ast-grep', 'pitter-data-scientist', 'pitter-debugging', 'pitter-hyperplan']
+
+test.each(methodGuides)('%s returns the complete offline method guide', async (name) => {
+  const r = rig({ noFile: true })
+  expect(await run(['skills', 'get', name], r.io)).toBe(0)
+  expect(r.out()).toBe(read(`../src/skills/${name}.md`))
+})
+
+test('the hyperplan example parses as a plan with ordered dependencies', () => {
+  const example = read('../src/skills/pitter-hyperplan.md').split('```markdown\n')[1]!.split('```')[0]!
+  const plan = parsePlan(example)
+  expect(plan.steps.map(({ id, depends }) => [id, depends])).toEqual([
+    [1, []],
+    [2, [1]],
+  ])
+})
+
+test('the bug fix procedure and debugging guide link to one another', () => {
+  const bug = read('../src/skills/pitter-work.md').split('## Bug fix')[1]!.split('## Feature')[0]
+  expect(bug).toContain('pitter skills get pitter-debugging')
+  expect(read('../src/skills/pitter-debugging.md')).toContain('pitter skills get pitter-work')
+})
+
+const reviewGuides = ['pitter-arch-review', 'pitter-security-review']
+
+test.each(reviewGuides)('%s returns the offline review guide without the app', async (name) => {
+  const r = rig({ noFile: true })
+  expect(await run(['skills', 'get', name], r.io)).toBe(0)
+  const guide = r.out()
+  expect(guide).toBe(read(`../src/skills/${name}.md`))
+  const architecture = name === 'pitter-arch-review'
+  const folder = architecture ? 'architecture' : 'security-review'
+  expect(guide).toContain(`docs/${folder}/index.html`)
+  expect(guide).toContain(`docs/${folder}/data/`)
+  expect(guide).toContain('Report only')
+  expect(guide).toContain('encyclopedia data unavailable')
+  expect(guide).toContain('file:line')
+  expect(guide.match(/^### \d+\. /gm)).toHaveLength(architecture ? 8 : 7)
+})
+
+test('architecture review uses the editable ADR templates and explains when to draft one', () => {
+  const guide = read('../src/skills/pitter-arch-review.md')
+  const adr: { templates: { id: string }[] } = JSON.parse(read('../../../docs/architecture/data/adr.json'))
+  for (const { id } of adr.templates) expect(guide).toContain('`' + id + '`')
+  expect(guide).toContain('reversal cost of 3 or higher')
+  expect(guide).toContain('new dependency')
+})
+
+test('security review separates responsibilities and limits evidence collection', () => {
+  const guide = read('../src/skills/pitter-security-review.md')
+  for (const skill of ['pitter-design', 'pitter-ux-review', 'pitter-browser', 'pitter-video', 'pitter-arch-review'])
+    expect(guide.split('## ')[0]).toContain(skill)
+  for (const rule of [
+    'Mask secrets',
+    'No external requests',
+    'Never mark an unrun dynamic test as passed',
+    'checklists.json',
+  ])
+    expect(guide).toContain(rule)
 })
 
 const videoGuides = ['pitter-video-production', 'pitter-script-review']
@@ -95,6 +156,7 @@ const SKILLS = [
   'pitter-capture',
   'pitter-computer',
   'pitter-design',
+  'pitter-document',
   'pitter-game',
   'pitter-team',
   'pitter-terminals',
@@ -205,9 +267,9 @@ const REMOTE = SKILLS.filter((s) => !LOCAL.includes(s))
 test.each(REMOTE)('the %s body says what to do when another device cannot connect', (name) => {
   const guide = read(`../src/skills/${name}.md`)
   for (const said of [
-    "Cannot connect to Pitter on the user's Mac",
+    'Cannot connect to the Pitter server',
     'This device was revoked',
-    "The command on this device has a different version than Pitter on the user's Mac",
+    'The CLI version on this device differs from the Pitter server version',
   ])
     expect(guide).toContain(`\`${said}`)
 })
@@ -222,7 +284,7 @@ test.each(['pitter-agents', 'pitter-computer', 'pitter-team', 'pitter-terminals'
   },
 )
 
-test.each([...SKILLS, 'pitter-work', 'pitter-ux-review', ...videoGuides])(
+test.each([...SKILLS, 'pitter-work', 'pitter-ux-review', ...videoGuides, ...reviewGuides, ...methodGuides])(
   'the %s install stub loads the body',
   (name) => {
     const stub = read(`../stubs/${name}/SKILL.md`)
@@ -309,6 +371,10 @@ test('the team skill writes the work type and evidence in the task file, and che
   expect(guide).toContain('Do not check out another branch in your own worktree')
   expect(guide).toContain('Permission to open a pull request is not permission to merge it')
   expect(guide).toContain("Never present your own judgment as the user's approval")
+  expect(guide).toContain('different engine or model family')
+  expect(guide).toContain('report the reduced independence')
+  expect(guide).toContain("Challenge the author's assumptions and look first for counterexamples")
+  expect(guide).toContain('the review was not independent')
   expect(guide).toContain('A check by the agent that wrote the change is not independent')
 })
 
@@ -350,15 +416,54 @@ test('the capture skill forbids a second Pitter and presenting sample data as re
   expect(CliCaptureShot.parse({ screen: 'settings', steps: JSON.parse(sample) }).steps).toHaveLength(4)
 })
 
-test.each(['pitter-team', 'pitter-work'])('%s offers optional starter drafts offline', async (name) => {
+test.each(['pitter-team', 'pitter-work', 'pitter-document'])(
+  '%s offers optional starter drafts offline',
+  async (name) => {
+    const r = rig({ noFile: true })
+    expect(await run(['skills', 'get', name], r.io)).toBe(0)
+    expect(r.calls).toEqual([])
+    expect(r.out().startsWith(read(`../src/skills/${name}.md`))).toBe(true)
+    for (const draft of ['task_request', 'completion_report', 'pr_body', 'handoff', 'brief_share', 'structured_report'])
+      expect(r.out()).toContain('### ' + draft + ' (default)')
+    for (const [type] of WORK) {
+      const row = read('../src/skills/pitter-work.md')
+        .split('\n')
+        .find((l) => l.startsWith('| ' + type + ' |'))!
+      expect(r.out().split('### completion_report')[1]).toContain(type + ': ' + row.split('|')[3]!.trim())
+    }
+  },
+)
+
+test.each(['pitter-knowledge', 'pitter-release-check'])('%s prints the installed offline guide', async (name) => {
   const r = rig({ noFile: true })
   expect(await run(['skills', 'get', name], r.io)).toBe(0)
-  for (const draft of ['task_request', 'completion_report', 'pr_body', 'handoff'])
-    expect(r.out()).toContain('### ' + draft)
-  for (const [type] of WORK) {
-    const row = read('../src/skills/pitter-work.md')
-      .split('\n')
-      .find((l) => l.startsWith('| ' + type + ' |'))!
-    expect(r.out().split('### completion_report')[1]).toContain(type + ': ' + row.split('|')[3]!.trim())
+  expect(r.out()).toBe(read(`../src/skills/${name}.md`))
+  if (name === 'pitter-release-check') {
+    expect(r.out().match(/^### \d+\. /gm)).toHaveLength(6)
+    for (const verdict of ['PASS', 'FAIL', 'UNVERIFIED', 'N/A', 'HOLD']) expect(r.out()).toContain(verdict)
   }
+})
+
+test('the reference index and review guides point to each other', () => {
+  const index = read('../src/skills/pitter-knowledge.md')
+  for (const name of [
+    'ux-review',
+    'video-production',
+    'script-review',
+    'arch-review',
+    'security-review',
+    'release-check',
+  ]) {
+    expect(index).toContain('pitter-' + name)
+    expect(read(`../src/skills/pitter-${name}.md`)).toContain('pitter-knowledge')
+  }
+})
+
+test('local directing keeps listening and approval ahead of publishing', () => {
+  const guide = read('../src/skills/pitter-video.md')
+  for (const command of ['audio-qa', 'tempo', 'brand-scan', 'storyboard']) expect(guide).toContain('vengine ' + command)
+  expect(guide).toContain('review/notes.json')
+  expect(guide).toContain('even with zero warnings')
+  const production = read('../src/skills/pitter-video-production.md')
+  expect(production.split('Color & Sound Finishing')[1]?.split('###')[0]).toContain('requires human listening')
 })

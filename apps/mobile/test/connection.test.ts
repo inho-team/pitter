@@ -94,6 +94,7 @@ test('tells the user to update an old server that gives no token', async () => {
 })
 
 class FakeSocket implements Socket {
+  readyState = 1
   sent: string[] = []
   send(data: string) {
     this.sent.push(data)
@@ -222,7 +223,7 @@ test('notices a network that dropped without a close, using a check request', as
   expect(sockets[0]!.closed).toBe(true)
 })
 
-test('closes the old socket and connects anew after going to the background and back', async () => {
+test('explicit stop always closes the old socket before restarting', async () => {
   const { link, sockets } = setup()
   link.start()
   await settle()
@@ -312,4 +313,44 @@ test('notification text replies never retry a lost response and verify the activ
   expect(await expired.approve(ref, item, 'yes')).toBe('gone')
   expect(unlock).toHaveBeenCalledOnce()
   expect(post).toHaveBeenCalledOnce()
+})
+
+test('background expiration and socket loss wait for foreground before checking again', async () => {
+  const { link, sockets, state } = setup()
+  const check = (state.check = vi.fn(async () => undefined))
+  link.start()
+  await settle()
+  sockets[0]!.onopen!()
+  link.pause()
+  await vi.advanceTimersByTimeAsync(90000)
+  expect(sockets[0]!.closed).toBe(true)
+  expect(check).toHaveBeenCalledTimes(1)
+  link.start()
+  await settle()
+  sockets[1]!.onopen!()
+  link.pause()
+  sockets[1]!.onclose!({ code: 1006 })
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(check).toHaveBeenCalledTimes(2)
+  link.start()
+  await settle()
+  expect(sockets).toHaveLength(3)
+})
+
+test('a server update confirms wake and a background revocation cancels all retries', async () => {
+  const { link, sockets, log } = setup()
+  link.start()
+  await settle()
+  const socket = sockets[0]!
+  socket.onopen!()
+  link.pause()
+  link.start()
+  socket.onmessage!({ data: JSON.stringify({ v: 1, type: 'hosts.changed', hosts: [] }) })
+  await vi.advanceTimersByTimeAsync(3001)
+  expect(log.at(-1)).toBe('hosts.changed')
+  link.pause()
+  socket.onclose!({ code: 4401 })
+  await vi.advanceTimersByTimeAsync(90000)
+  expect(log.at(-1)).toBe('revoked')
+  expect(sockets).toHaveLength(1)
 })

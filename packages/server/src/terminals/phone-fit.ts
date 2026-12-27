@@ -128,6 +128,8 @@ export class PhoneFit extends EventEmitter {
   private async fit(e: Entry, size: Size): Promise<void> {
     e.size = size
     const r = await this.opts.resize(e.hostId, e.terminalId, size)
+    // A later rotation or restore may have won while the RPC was in flight.
+    if (this.entries.get(key(e.hostId, e.terminalId)) !== e || e.size !== size) return
     e.size = { cols: r.cols, rows: r.rows }
     this.emitState(e)
   }

@@ -1,12 +1,6 @@
 import { toolLabels } from './tool-labels.js'
 import { Select } from '../theme/pick.js'
-import {
-  mcpCatalog,
-  mcpCategories,
-  mcpCatalogUrl,
-  type CatalogEntry,
-  type McpCategory,
-} from '@pitter/orca-client/mcp-catalog'
+import { mcpCatalog, mcpCategories, mcpCatalogUrl, type CatalogEntry, type McpCategory } from '../orca/mcp-catalog.js'
 import { McpOperation, type ToolData } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
@@ -193,6 +187,39 @@ export function McpCatalogPanel({
         </fieldset>
       </section>
     )
+  return (
+    <CatalogBrowser
+      {...{ page, close, filter, select, query, search }}
+      onChoose={(e) => {
+        load(undefined)
+        rename(e.id)
+        region('')
+        pick('')
+        choose(e)
+      }}
+    />
+  )
+}
+
+function CatalogBrowser({
+  page,
+  close,
+  filter,
+  select,
+  query,
+  search,
+  onChoose,
+}: {
+  page: Page
+  close: (page?: Page, focus?: Item, custom?: boolean) => void
+  filter: Filter
+  select: (value: Filter) => void
+  query: string
+  search: (value: string) => void
+  onChoose: (e: CatalogEntry) => void
+}) {
+  const { t } = useI18n()
+  const { line } = toolLabels(t)
   const labels = {
     all: t('settings.mcpEvery'),
     mine: t('settings.mcpInstalled'),
@@ -258,11 +285,7 @@ export function McpCatalogPanel({
                           close(undefined, existing)
                           return
                         }
-                        load(undefined)
-                        rename(e.id)
-                        region('')
-                        pick('')
-                        choose(e)
+                        onChoose(e)
                       }}
                     >
                       {t(existing ? 'settings.mcpManage' : 'settings.mcpChoose')}

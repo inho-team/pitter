@@ -3,7 +3,7 @@ import { openView } from './open-view.js'
 
 // 시안 크기(1440×900)에서 영역 크기와 글꼴을 확인한다(01-design-mockup 4.0절).
 // 시안은 content-box라 테두리 1px가 높이·너비 바깥에 붙는다(281/361/41/35). 여백은 시안보다 넓혔다.
-// 창 맨 위의 검색 줄(44) 아래에서 세 영역이 시작한다. 가운데는 제목 줄(56) 다음이 탭 줄이다.
+// 창 맨 위의 검색 줄(44) 아래에서 세 영역이 시작한다. 가운데는 탭 줄부터 시작한다.
 test('크롬 영역이 시안 크기와 같다', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await expect(page.getByText('Mac mini', { exact: true })).toBeVisible()
@@ -14,7 +14,8 @@ test('크롬 영역이 시안 크기와 같다', async ({ page }) => {
   expect((await box('[data-region="right"]')).width).toBe(361)
   expect((await box('[data-region="center"] .tab-area-strip')).height).toBe(41)
   expect((await box('[data-region="left"] > div')).height).toBe(56)
-  expect((await box('.ch-head')).height).toBe(56)
+  await expect(page.locator('.ch-head:visible')).toHaveCount(0)
+  expect((await box('[data-region="center"] .tab-area-strip')).y).toBe(44)
   expect((await box('footer')).height).toBe(35)
   const rootFont = await page.locator('.kr').evaluate((el) => getComputedStyle(el).fontSize)
   expect(rootFont).toBe('13px')
@@ -34,7 +35,7 @@ test('크롬 영역이 시안 크기와 같다', async ({ page }) => {
   expect(fonts).toEqual({ inter: true, mono: true, kr: true })
 })
 
-test('레일에는 여섯 개만 두고, 작업 화면은 탭으로 연다', async ({ page }) => {
+test('the rail opens the work floor and reuses the same tab from the view menu', async ({ page }) => {
   await page.goto('/?mock=1&lang=ko')
   const rail = page.getByRole('navigation', { name: '앱 레일' })
   expect((await rail.boundingBox())!).toMatchObject({ x: 0, y: 44, width: 48 })
@@ -42,7 +43,9 @@ test('레일에는 여섯 개만 두고, 작업 화면은 탭으로 연다', asy
   await rail.getByRole('button', { name: '봇' }).click()
   await expect(page.getByRole('heading', { name: /^봇/ })).toBeVisible()
   await expect(rail.getByRole('button', { name: '확인 필요 1' })).toBeVisible()
-  await expect(rail.getByRole('button')).toHaveCount(6)
+  await expect(rail.getByRole('button')).toHaveCount(7)
+  await rail.getByRole('button', { name: '작업 현장' }).click()
+  await expect(page.getByRole('region', { name: '작업 현장' })).toBeVisible()
   await expect(rail.locator('[aria-pressed=true]')).toHaveCount(1)
   for (const [where, button] of [
     [page.locator('footer'), '폰 접속'],

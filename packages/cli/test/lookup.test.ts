@@ -164,3 +164,85 @@ test('showing a session includes the records of stopping or closing by command',
   )
   expect(JSON.parse(await print(['session', 'show', 's1', '--json'], { reply })).marks).toEqual(marks)
 })
+
+test('worktree status resolves a device before changing a card and rejects ambiguous IDs', async () => {
+  const r = rig({
+    replies: [
+      () => ({ hosts: [report], worktrees: [worktree] }),
+      () => ({ position: { status: 'review', order: 4, updatedAt: 1 } }),
+    ],
+  })
+  expect(await run(['worktree', 'status', worktree.id, 'review'], r.io)).toBe(0)
+  expect(r.calls[1]?.url).toMatch(/git\/worktree-status$/)
+  const both = rig({ reply: { hosts: [report], worktrees: [worktree, { ...worktree, hostId: 'h2' }] } })
+  expect(await run(['worktree', 'status', worktree.id, 'done'], both.io)).not.toBe(0)
+  expect(both.calls).toHaveLength(1)
+})
+
+test('host forward lists metadata and validates ports and lifetime before calling Pitter', async () => {
+  const r = rig({ reply: { forwards: [] } })
+  expect(await run(['host', 'forward', 'list', '--json'], r.io)).toBe(0)
+  expect(JSON.parse(r.out())).toEqual({ forwards: [] })
+  for (const args of [
+    ['mini', '0'],
+    ['mini', '8080', '--minutes', '121'],
+    ['mini', '8080', '--local', '65536'],
+  ])
+    expect(await run(['host', 'forward', ...args], r.io)).toBe(2)
+  expect(r.calls).toHaveLength(1)
+})
+
+test('host forward holds a local CLI request and prints the short-lived URL only at creation', async () => {
+  const first = {
+    host: 'h2',
+    port: 5173,
+    local: 18080,
+    expiresAt: 100000,
+    requests: 0,
+    log: [],
+    url: 'http://pitter:' + 'a'.repeat(43) + '@127.0.0.1:18080/',
+  }
+  const r = rig({ reply: JSON.stringify(first) + '\n' })
+  expect(await run(['host', 'forward', 'mini', '5173', '--local', '18080'], r.io)).toBe(0)
+  expect(r.calls[0]).toMatchObject({
+    method: 'POST',
+    url: 'http://127.0.0.1:47800/cli/v1/forwards',
+    body: { host: 'mini', port: 5173, local: 18080, minutes: 15 },
+  })
+  expect(r.out()).toContain(first.url)
+  expect(r.out()).toContain('requests 0')
+})
+
+test('Ctrl-C aborts the held forward connection and unregisters the handler', async () => {
+  const r = rig()
+  const before = process.listeners('SIGINT')
+  const first = {
+    host: 'h2',
+    port: 5173,
+    local: 5173,
+    expiresAt: 100000,
+    requests: 0,
+    log: [],
+    url: 'http://pitter:' + 'a'.repeat(43) + '@127.0.0.1:5173/',
+  }
+  let aborted = false
+  r.io.fetch = async (_url, init) =>
+    new Response(
+      new ReadableStream({
+        start(out) {
+          out.enqueue(new TextEncoder().encode(JSON.stringify(first) + '\n'))
+          init!.signal!.addEventListener('abort', () => {
+            aborted = true
+            out.close()
+          })
+        },
+      }),
+    )
+  r.io.out = () => {
+    const handler = process.listeners('SIGINT').find((h) => !before.includes(h))
+    handler?.('SIGINT')
+  }
+  expect(await run(['host', 'forward', 'mini', '5173'], r.io)).toBe(0)
+  expect(aborted).toBe(true)
+  expect(process.listeners('SIGINT')).toEqual(before)
+})

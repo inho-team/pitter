@@ -29,26 +29,35 @@ export function useActivity(model: ShortcutsModel) {
   const browserPages = usePitter(store, (s) => s.browserPages)
   const browserSpaces = usePitter(store, (s) => s.browserSpaces)
   const waiting = browserSpaces.filter((s) => s.state === 'waiting')
-  const needsYou = allSessions.filter((s) => s.status === 'attention' && !s.hidden).length + waiting.length
+  const pendingSessions = allSessions.filter((s) => s.status === 'attention' && !s.hidden)
+  const needsYou = pendingSessions.length + waiting.length
   useOpenSpace(store, closeDrawer)
   const teams = usePitter(store, (s) => s.teams)
   const members = usePitter(store, (s) => s.members)
   // 비서는 목록 맨 위에 따로 보인다. 고르는 곳에는 members를 그대로 쓴다.
   const bots = useMemo(() => exceptAssistant(members), [members])
   /** 팀원 설정 대화상자: 팀원 id, 새 팀원이면 'new'. */
-  const [bot, setBot] = useState<string>()
+  const [bot, setBot, confirmBot] = useEditTarget()
   /** 팀 대화상자: 'new' 또는 팀 id. */
-  const [teamAt, setTeamAt] = useState<string>()
+  const [teamAt, setTeamAt, confirmTeam] = useEditTarget()
   const tickets = usePitter(store, (s) => s.tickets)
   const workflows = usePitter(store, (s) => s.workflows)
   const runs = usePitter(store, (s) => s.runs)
   const editor = usePitter(store, (s) => s.editor)
   const flow = editor ? workflows.find((w) => w.id === editor.workflowId) : undefined
   /** 티켓 대화상자: 티켓 id, 또는 새 티켓의 처음 상태. */
-  const [ticketAt, setTicketAt] = useState<{ id?: string; status?: TicketStatus }>()
+  const [ticketAt, setTicketAt] = useState<{
+    id?: string
+    status?: TicketStatus
+    seed?: import('../../ticket/room-tickets.js').Seed
+  }>()
   const scenesReady = usePitter(store, (s) => s.scenesReady)
   const startTicket = (id: string) => {
-    const r = store.startTicket(id)
+    const r = store.startTicket(id, ({ roomId, threadId }) => {
+      store.openRoom(roomId)
+      const tab = store.get().activeTabId
+      if (tab) store.showThread(tab, threadId)
+    })
     if (r === 'no-assignee') store.notify(new Error(t('ticket.noAssignee')))
     else if (r === 'busy') store.notify(new Error(t('ticket.busy')))
     else if (r === 'no-worktree') store.notify(new Error(t('menu.noWorktree')))
@@ -63,6 +72,7 @@ export function useActivity(model: ShortcutsModel) {
     allSessions,
     browserPages,
     browserSpaces,
+    pendingSessions,
     waiting,
     needsYou,
     teams,
@@ -70,6 +80,8 @@ export function useActivity(model: ShortcutsModel) {
     bots,
     bot,
     setBot,
+    confirmBot,
+    confirmTeam,
     teamAt,
     setTeamAt,
     tickets,
@@ -83,3 +95,9 @@ export function useActivity(model: ShortcutsModel) {
   }
 }
 export type ActivityModel = ReturnType<typeof useActivity>
+
+function useEditTarget() {
+  const [target, set] = useState<{ id: string; confirm: boolean }>()
+  const edit = (id: string | undefined, confirm = false) => set(id ? { id, confirm } : undefined)
+  return [target?.id, edit, target?.confirm ?? false] as const
+}

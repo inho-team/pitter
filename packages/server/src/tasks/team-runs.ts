@@ -1,18 +1,19 @@
+import { activeKey, isolatedKey, teamRunKey as key, removalPending } from '../storage/team-worktrees.js'
+import { protectTeamGit, releaseTeamGit, type TeamGit } from './team-git.js'
 import { randomUUID } from 'node:crypto'
 import { AgentTeamLimits, type AgentTeamRun, type TeamAction, type TeamMember } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 import { LookupError } from '../shared/errors.js'
 
-type Participant = Pick<TeamMember, 'id' | 'session' | 'worktree'>
+type Participant = Pick<TeamMember, 'id' | 'session' | 'worktree'> & { isolated?: boolean }
 type Action = Exclude<TeamAction, { op: 'start' | 'stop' | 'answer' | 'current' }>
-const activeKey = 'agent-team.active'
-const key = (id: string) => 'agent-team.run.' + id
 const reject = (message: string): never => {
   throw new LookupError(400, message)
 }
 function requireTeam(ok: unknown, message = 'Not allowed for this team run.'): asserts ok {
   if (!ok) reject(message)
 }
+const guards = (id: string) => 'agent-team.git.' + id
 const expired = (r: AgentTeamRun, now: number) => now >= r.createdAt + r.limits.maxWallClockMinutes * 60000
 const view = (r: AgentTeamRun) => ({
   id: r.id,
@@ -31,6 +32,7 @@ export class TeamRuns {
     private db: Pick<Store, 'transaction' | 'getSetting' | 'setSetting'>,
     private halt: (host: string, task: string, session: string) => Promise<void>,
     private now: () => number = Date.now,
+    private onStopping?: (id: string) => void,
   ) {}
   hasActive() {
     return this.active().length > 0
@@ -49,7 +51,7 @@ export class TeamRuns {
       if (r.host === host && (r.lead === session || r.members.some((m) => m.session === session))) return r.id
     }
   }
-  start(host: string, lead: string, people: Participant[], options: Partial<AgentTeamLimits>) {
+  start(host: string, lead: string, people: Participant[], options: Partial<AgentTeamLimits>, git?: TeamGit) {
     const limits = AgentTeamLimits.parse(options)
     requireTeam(
       people.length > 0 && people.length <= Math.min(limits.maxMembers, limits.maxParallelMembers),
@@ -62,21 +64,30 @@ export class TeamRuns {
       host,
       lead,
       limits,
-      members: people.map((m) => ({ ...m, turns: 0, accepted: false })),
+      members: people.map(({ id, session, worktree }) => ({ id, session, worktree, turns: 0, accepted: false })),
       createdAt: this.now(),
       messages: [],
       tasks: [],
       status: 'running',
     }
-    this.db.transaction(() => {
-      const active = this.active()
-      requireTeam(
-        active.length < 32 && !sessions.some((s) => this.current(host, s)),
-        'An agent already belongs to a run or the run limit was reached.',
-      )
-      this.db.setSetting(key(run.id), run)
-      this.db.setSetting(activeKey, [...active, run.id])
-    })
+    if (git) protectTeamGit(run.id, sessions, git)
+    try {
+      this.db.transaction(() => {
+        if (git) this.db.setSetting(guards(run.id), git.dirs)
+        requireTeam(!people.some((m) => removalPending(this.db, host, m.worktree)), 'Worktree removal is in progress.')
+        const active = this.active()
+        requireTeam(
+          active.length < 32 && !sessions.some((s) => this.current(host, s)),
+          'An agent already belongs to a run or the run limit was reached.',
+        )
+        for (const member of people) if (member.isolated) this.db.setSetting(isolatedKey(host, member.worktree), true)
+        this.db.setSetting(key(run.id), run)
+        this.db.setSetting(activeKey, [...active, run.id])
+      })
+    } catch (error) {
+      if (git) releaseTeamGit(run.id, git.dirs)
+      throw error
+    }
     return view(run)
   }
   private edit<T>(host: string, id: string, fn: (r: AgentTeamRun) => T, readOnly = false): T {
@@ -149,6 +160,7 @@ export class TeamRuns {
   private finish(host: string, id: string) {
     const existing = this.stopping.get(id)
     if (existing) return existing
+    this.onStopping?.(id)
     const promise = this.haltAll(host, id).finally(() => this.stopping.delete(id))
     this.stopping.set(id, promise)
     return promise
@@ -160,6 +172,9 @@ export class TeamRuns {
       'Unable to confirm all stops. Retrying.',
     )
     this.edit(host, id, (r) => {
+      const dirs = this.db.getSetting<string[]>(guards(id), [])
+      releaseTeamGit(id, dirs)
+      if (dirs.length) this.db.setSetting(guards(id), [])
       r.status = 'stopped'
       r.endedAt = this.now()
       r.messages = []

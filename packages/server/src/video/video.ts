@@ -1,3 +1,4 @@
+import { findTool, videoPath } from './video-tools.js'
 // Runs the video engine (vengine). Renders and splits are queued as jobs and run one at a time;
 // checks, previews, field lists and draft audio finish within the request. The engine is started with an argument array, without a shell.
 import { Studio } from './studio.js'
@@ -61,8 +62,6 @@ export type VideoOptions = {
   linkMs?: number
 }
 
-/** When started from Finder, the app has a short PATH. Puts the places with ffmpeg, whisper-cli and uv in front. */
-const TOOL_DIRS = ['/opt/homebrew/bin', '/usr/local/bin']
 const MESSAGE_MAX = 4000
 
 type Running = { id: string; child: EngineChild; canceled: boolean; tail: string[] }
@@ -95,9 +94,10 @@ export class VideoService extends EventEmitter {
     this.now = opts.now ?? Date.now
     this.newId = opts.newId ?? (() => randomBytes(6).toString('hex'))
     this.spawnEngine =
-      opts.spawn ?? ((bin, args, env) => spawn(bin, args, { env, stdio: ['ignore', 'pipe', 'pipe'] }) as EngineChild)
-    const path = (process.env.PATH ?? '').split(delimiter).filter(Boolean)
-    this.dirs = opts.searchPath ?? [...TOOL_DIRS.filter((d) => !path.includes(d)), ...path]
+      opts.spawn ??
+      ((bin, args, env) =>
+        spawn(bin, args, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }) as EngineChild)
+    this.dirs = opts.searchPath ?? videoPath(opts.engine)
     this.env = { ...process.env, PATH: this.dirs.join(delimiter) }
     for (const j of opts.store.videoJobs.list()) {
       // When the app quits, the engine ends too. Close running and queued jobs as failed.
@@ -343,8 +343,20 @@ export class VideoService extends EventEmitter {
     const temp = join(dirname(out), `.${basename(out, '.glb')}.${randomBytes(6).toString('hex')}.glb`)
     try {
       const r = await this.quick(
-        ['eval', model, '--unit', 'mm', '--scene', '--strict', '--critique', '--json', '--out', temp],
-        sculta,
+        [
+          ...(sculta.endsWith('.mjs') ? [sculta] : []),
+          'eval',
+          model,
+          '--unit',
+          'mm',
+          '--scene',
+          '--strict',
+          '--critique',
+          '--json',
+          '--out',
+          temp,
+        ],
+        sculta.endsWith('.mjs') ? this.tool('node') : sculta,
         'The model was not built within the time limit. Split the parts, or reduce the segments of circles and curved surfaces.',
       )
       const made = readSculta(
@@ -389,16 +401,16 @@ export class VideoService extends EventEmitter {
   }
 
   private tool(name: string): string | undefined {
-    return this.dirs.map((d) => join(d, name)).find((p) => existsSync(p))
+    return findTool(this.dirs, name)
   }
 
   private ready(split = false): void {
     const s = this.status()
     if (!s.engine) throw new VideoError('video_unavailable', 'This app has no video engine.')
-    if (!s.ffmpeg) throw new VideoError('video_unavailable', 'ffmpeg is missing. Install: `brew install ffmpeg`.')
+    if (!s.ffmpeg) throw new VideoError('video_unavailable', 'ffmpeg is missing. Install FFmpeg and add it to PATH.')
     if (split && !s.whisper)
-      throw new VideoError('video_unavailable', 'whisper-cli is missing. Install it with `brew install whisper-cpp`.')
-    if (split && !s.uv) throw new VideoError('video_unavailable', 'uv is missing. Install it with `brew install uv`.')
+      throw new VideoError('video_unavailable', 'whisper-cli is missing. Install whisper.cpp and add it to PATH.')
+    if (split && !s.uv) throw new VideoError('video_unavailable', 'uv is missing. Install uv and add it to PATH.')
   }
 
   private path(p: string, what: string): string {

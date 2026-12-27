@@ -36,7 +36,7 @@ test('a desktop and a phone share the same Pitter terminal, and the size returns
   expect(desk.ofType('terminal.snapshot')[0]).toMatchObject({ cols: 110, rows: 30, answered: true })
   expect(desk.ofType('terminal.snapshot')[0]).not.toHaveProperty('gap')
   phone.send({ type: 'terminal.attach', reqId: 'r3', ...ref, cols: 40, rows: 20, phone: true })
-  await vi.waitFor(() => expect(phone.ofType('terminal.snapshot').at(-1)).toMatchObject({ cols: 40, rows: 20 }))
+  await vi.waitFor(() => expect(phone.ofType('terminal.size').at(-1)).toMatchObject({ cols: 40, rows: 20 }))
   expect(desk.ofType('terminal.fit').at(-1)).toMatchObject({ mode: 'phone', cols: 40 })
 
   phone.send({ type: 'terminal.input', ...ref, data: 'é' })
@@ -47,8 +47,8 @@ test('a desktop and a phone share the same Pitter terminal, and the size returns
   phone.ws.close()
   desk.send({ type: 'terminal.restore', ...ref })
   await vi.waitFor(() => expect(daemon.state.sessions[0]).toMatchObject({ cols: 110, rows: 30 }))
-  // Both at the phone size and after returning, the desktop gets a snapshot of that size.
-  await vi.waitFor(() => expect(desk.ofType('terminal.snapshot').map((m) => m.cols)).toEqual([110, 40, 110]))
+  // Both at the phone size and after returning, the desktop gets a size control.
+  await vi.waitFor(() => expect(desk.ofType('terminal.size').map((m) => m.cols)).toEqual([40, 110]))
   desk.send({ type: 'terminal.close', reqId: 'r4', ...ref })
   await vi.waitFor(() => expect(desk.ofType('terminal.closed')).toMatchObject([{ reqId: 'r4' }]))
   expect(daemon.state.sessions).toEqual([])

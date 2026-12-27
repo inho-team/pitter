@@ -1,3 +1,4 @@
+import { windowsExecutable } from '../orca/windows-executable.js'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 
@@ -26,11 +27,11 @@ const CANDIDATES = [
 
 /** Runs this computer's tailscale CLI. null if missing. */
 export function systemTailscaleExec(): TailscaleExec | null {
-  const bin = CANDIDATES.find((p) => existsSync(p))
+  const bin = process.platform === 'win32' ? windowsExecutable('tailscale') : CANDIDATES.find((p) => existsSync(p))
   if (!bin) return null
   return (args) =>
     new Promise((resolve, reject) =>
-      execFile(bin, args, { timeout: 15_000 }, (err, stdout, stderr) =>
+      execFile(bin, args, { windowsHide: true, timeout: 15_000 }, (err, stdout, stderr) =>
         err ? reject(new Error(`tailscale ${args[0]}: ${String(stderr || err.message).trim()}`)) : resolve(stdout),
       ),
     )

@@ -33,7 +33,14 @@ test('remote dialog shows qr and revokes device', async () => {
   await flush()
   expect(screen.getByRole('img', { name: 'QR code' })).toBeTruthy()
   expect(screen.getByText('ABCD2345')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Remove iPhone' }))
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  const remove = screen.getByRole('button', { name: 'Remove iPhone' })
+  fireEvent.click(remove)
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/iPhone.*QR/))
+  expect(fake.remoteCalls).not.toContain('revoke:d1')
+  fireEvent.click(remove)
+  expect(remove.hasAttribute('disabled')).toBe(true)
+  confirm.mockRestore()
   await flush()
   expect(fake.remoteCalls).toContain('revoke:d1')
   expect(screen.queryByText('iPhone')).toBeNull()
@@ -238,4 +245,64 @@ test('두 연결 주소 중 선택한 경로를 요청하고 등록 기기가 �
   await flush()
   expect(screen.getByText('Pixel')).toBeTruthy()
   expect(screen.queryByText('ABCD2345')).toBeNull()
+})
+
+test('only the local window can create a computer invitation or connect to another computer', async () => {
+  const fake = fakeClient()
+  fake.remote.status = {
+    enabled: true,
+    url: 'https://mac.office.ts.net:47843',
+    tailscale: 'ok',
+    keepPhoneSize: false,
+    restoreMinutes: 5,
+  }
+  const invite = { id: 'desk', address: fake.remote.status.url!, code: 'ABCD2345' }
+  const join = vi.fn(async () => ({ peers: [{ id: 'desk', name: 'Office PC' }], conflicts: [] }))
+  const remove = vi.fn(async () => ({ peers: [], conflicts: [] }))
+  const group = vi.fn(async (enabled: boolean) => ({
+    peers: [{ id: 'desk', name: 'Office PC' }],
+    conflicts: [],
+    ...(enabled ? { setupUntil: Date.now() + 300000 } : {}),
+  }))
+  fake.client.remote.peers = {
+    group,
+    status: async () => ({ peers: [], conflicts: [] }),
+    invite: async () => ({ invite, expiresAt: Date.now() + 10000 }),
+    join,
+    remove,
+  }
+  const panel = (local: boolean) => (
+    <I18nProvider lang="en">
+      <RemoteDialog client={fake.client} local={local} onClose={() => {}} />
+    </I18nProvider>
+  )
+  const view = render(panel(false))
+  await flush()
+  expect(screen.queryByText('Computer sync')).toBeNull()
+  view.unmount()
+  render(panel(true))
+  await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'Create invitation' }))
+  expect(await screen.findByRole('img', { name: 'Computer invitation QR code' })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Paste invitation'), { target: { value: JSON.stringify(invite) } })
+  fireEvent.click(screen.getByText('Connect and sync'))
+  await flush()
+  expect(join).toHaveBeenCalledWith(invite)
+  expect(screen.getByText('Office PC')).toBeTruthy()
+  expect(group).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Allow group setup for 5 minutes'))
+  await flush()
+  expect(group).toHaveBeenCalledWith(true)
+  fireEvent.click(screen.getByText('Stop group setup'))
+  await flush()
+  expect(group).toHaveBeenLastCalledWith(false)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  fireEvent.click(screen.getByText('Disconnect'))
+  expect(confirm).toHaveBeenCalledWith('Stop syncing with “Office PC”?')
+  expect(remove).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Disconnect'))
+  confirm.mockRestore()
+  await flush()
+  expect(remove).toHaveBeenCalledWith('desk')
+  expect(screen.queryByText('Office PC')).toBeNull()
 })

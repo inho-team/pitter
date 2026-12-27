@@ -1,4 +1,4 @@
-import { BROWSER_AGENT_SIZE } from '@pitter/protocol'
+import { BROWSER_AGENT_SIZE, type BrowserSpaceView } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import { usePitter, type PitterStore, type SpaceTab } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -54,7 +54,6 @@ export function useSpace(store: PitterStore, tab: SpaceTab) {
     setBusy(true)
     void p.catch((e: unknown) => store.notify(new Error(browserErrorText(e, t)))).finally(() => setBusy(false))
   }
-  const last = space?.last
   const site = mine && !space.kept ? page?.site : undefined
   return {
     api,
@@ -71,22 +70,7 @@ export function useSpace(store: PitterStore, tab: SpaceTab) {
     /** Shows brief guidance when pressed while the agent operates. */
     hint: hint && !mine,
     showHint: () => setHint(true),
-    /** Where the agent last pressed (0..1). */
-    point:
-      !mine && !elsewhere && last?.point && last.pageId === page?.id
-        ? { x: last.point.x / BROWSER_AGENT_SIZE.width, y: last.point.y / BROWSER_AGENT_SIZE.height }
-        : undefined,
-    /** The reason shown instead of the image. */
-    why:
-      space?.state === 'interrupted'
-        ? t('space.interrupted')
-        : !page
-          ? t('space.empty')
-          : page.sleeping
-            ? t('space.sleeping')
-            : mine && page.error
-              ? `${t('browser.failed')} ${page.error.text}`
-              : undefined,
+    ...screenState(space, page, mine, elsewhere, t),
     site,
     saving: site !== undefined && save === site,
     setSaving: (on: boolean) => setSave(on ? site : undefined),
@@ -105,3 +89,31 @@ export function useSpace(store: PitterStore, tab: SpaceTab) {
 
 /** Tab name: the title, or the address's host. */
 export const pageLabel = (p: { title: string; url: string }) => p.title || URL.parse(p.url)?.host || p.url
+
+function screenState(
+  space: BrowserSpaceView | undefined,
+  page: BrowserSpaceView['pages'][number] | undefined,
+  mine: boolean,
+  elsewhere: boolean,
+  t: ReturnType<typeof useI18n>['t'],
+) {
+  const last = space?.last
+  return {
+    /** Where the agent last pressed (0..1). */
+    point:
+      !mine && !elsewhere && last?.point && last.pageId === page?.id
+        ? { x: last.point.x / BROWSER_AGENT_SIZE.width, y: last.point.y / BROWSER_AGENT_SIZE.height }
+        : undefined,
+    /** The reason shown instead of the image. */
+    why:
+      space?.state === 'interrupted'
+        ? t('space.interrupted')
+        : !page
+          ? t('space.empty')
+          : page.sleeping
+            ? t('space.sleeping')
+            : mine && page.error
+              ? `${t('browser.failed')} ${page.error.text}`
+              : undefined,
+  }
+}

@@ -1,3 +1,5 @@
+import { useAdvancedMode } from '../../settings/WorkspaceMode.js'
+import { panelTarget, panelWorkspace } from '../panel-routing.js'
 import { useRooms } from '../rooms.js'
 import { usePendingTools } from '../BotTools.js'
 import { useMemo, useState } from 'react'
@@ -23,7 +25,6 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
   const [treeMemory] = useState(() => new TreeMemory())
   const servers = usePitter(store, (s) => s.ssh.connections)
   const [leftTab, setLeftTab] = useState<LeftPanel>('spaces')
-  const { rightTab: requested, pick: setRightTab, collapsed, fold } = usePanelState(store.client, selected)
   const toolWaiting = usePendingTools(store.client.botTools)
   const rooms = useRooms(store)
   const roomOwners = useMemo(
@@ -35,11 +36,14 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
   /** 탭 대신 위의 화면을 보인다. 보던 탭이 있으면(폰 폭에 다녀온 때 등) 그 탭부터 보인다. */
   const [overview, setOverview] = useState(() => !store.get().activeTabId)
   const [filter, setFilter] = useState('')
-  const repo = selected && trees[selected.hostId]?.find((r) => r.worktrees.some((w) => w.id === selected.worktreeId))
-  const target = repo?.worktrees.find((w) => w.id === selected?.worktreeId)
-  const targetName = repo && target ? repo.name + ' / ' + target.displayName : ''
-  const supportsGit = !repo?.folderOnly && repo?.kind !== 'krill'
-  const rightTab = !supportsGit && (requested === 'git' || requested === 'checks') ? 'files' : requested
+  const advanced = useAdvancedMode()
+  const welcome = overview && view === 'room' && rooms.loaded && !rooms.data.rooms.length
+  const at = welcome ? selected : panelTarget(store.get(), overview, view)
+  const { panelRef, targetName, supportsGit, rootPath } = panelWorkspace(trees, advanced ? at : undefined)
+  const ticketsOnly = !advanced || (!panelRef && !welcome)
+  const showGitTools = supportsGit || (welcome && !selected)
+  const { rightTab: requested, pick: setRightTab, collapsed, fold } = usePanelState(store.client, panelRef, ticketsOnly)
+  const rightTab = !showGitTools && (requested === 'git' || requested === 'checks') ? 'files' : requested
   const disconnected = usePitter(store, (s) => s.disconnected)
   const offline = selected && (disconnected || hosts.find((h) => h.id === selected.hostId)?.state !== 'connected')
 
@@ -52,6 +56,10 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
     activeTabId,
     groups,
     selected,
+    panelRef,
+    advanced,
+    ticketsOnly,
+    showGitTools,
     notices,
     agents,
     agentsAvailable,
@@ -72,6 +80,7 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
     filter,
     setFilter,
     targetName,
+    rootPath,
     supportsGit,
     rightTab,
     offline,

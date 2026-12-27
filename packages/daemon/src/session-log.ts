@@ -14,6 +14,7 @@ export type Checkpoint = { serialized: string; cols: number; rows: number }
 export type LogRecord = { type: 'output'; data: Buffer } | { type: 'resize'; cols: number; rows: number }
 export type WriteFile = (path: string, data: Buffer | string, flag: 'a' | 'w') => void
 
+// Take a screen snapshot every 4 MiB of framed output, never on a timer for quiet shells.
 const ROTATE_BYTES = 4 * 1024 * 1024
 const HEADER = 5
 const OUTPUT = 1
@@ -36,6 +37,11 @@ export class SessionLog {
   private generation: number
   private size: number
   private rotating = false
+  private offset = 0
+
+  get outputBytes() {
+    return this.offset
+  }
 
   private constructor(
     private readonly dir: string,
@@ -43,15 +49,23 @@ export class SessionLog {
   ) {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     let damaged = this.setAsideBrokenCheckpoint()
+    const checkpoint = this.checkpoint()
+    this.offset = checkpoint?.outputBytes ?? 0
     // Discards the last record if it was cut off by a crash during the write.
     for (const n of this.generations()) {
       const bytes = readFileSync(this.path(n))
       const { records, end } = parse(bytes)
+      if (n >= (checkpoint?.generation ?? 0)) {
+        for (const record of records) {
+          if (record.type === 'output') this.offset += record.data.length
+          if (record.type === 'hole' && record.offset !== undefined) this.offset = record.offset
+        }
+      }
       if (records.some((r) => r.type === 'hole')) damaged = true
       if (end < bytes.length) truncateSync(this.path(n), end)
     }
     this.damaged = damaged
-    this.generation = this.generations().at(-1) ?? this.checkpoint()?.generation ?? 0
+    this.generation = this.generations().at(-1) ?? checkpoint?.generation ?? 0
     this.size = readIfExists(this.path(this.generation))?.length ?? 0
   }
 
@@ -68,7 +82,26 @@ export class SessionLog {
   }
 
   appendOutput(data: Buffer): void {
-    this.append(OUTPUT, data)
+    try {
+      this.append(OUTPUT, data)
+    } finally {
+      this.offset += data.length
+    }
+  }
+
+  /** Store the next absolute byte position in the existing HOLE frame. Older readers ignore its payload. */
+  skipTo(offset: number): void {
+    if (offset <= this.offset) return
+    this.offset = offset
+    this.hole = true
+  }
+
+  // Keep the divider in history, but count only the new holder's bytes for replay.
+  beginShell(divider: Buffer, cols: number, rows: number) {
+    this.appendOutput(divider)
+    this.offset = 0
+    this.hole = true
+    this.appendResize(cols, rows)
   }
 
   appendResize(cols: number, rows: number): void {
@@ -107,6 +140,7 @@ export class SessionLog {
    */
   beginRotate(): (checkpoint: Checkpoint) => void {
     const generation = ++this.generation
+    const outputBytes = this.offset
     this.size = 0
     this.rotating = true
     return (checkpoint) => {
@@ -114,7 +148,7 @@ export class SessionLog {
       const path = join(this.dir, 'checkpoint.json')
       // Even if the new log is empty, the file must exist so the next open knows the generation.
       this.write(this.path(generation), '', 'a')
-      this.write(`${path}.tmp`, JSON.stringify({ generation, ...checkpoint }), 'w')
+      this.write(`${path}.tmp`, JSON.stringify({ generation, outputBytes, ...checkpoint }), 'w')
       renameSync(`${path}.tmp`, path)
       for (const n of this.generations()) if (n < generation - 1) unlinkSync(this.path(n))
     }
@@ -122,7 +156,12 @@ export class SessionLog {
 
   private append(type: number, payload: Buffer): void {
     const path = this.path(this.generation)
-    const bytes = Buffer.concat([...(this.hole ? [frame(HOLE, Buffer.alloc(0))] : []), frame(type, payload)])
+    let bytes = frame(type, payload)
+    if (this.hole) {
+      const position = Buffer.alloc(8)
+      position.writeDoubleBE(this.offset)
+      bytes = Buffer.concat([frame(HOLE, position), bytes])
+    }
     try {
       this.write(path, bytes, 'a')
     } catch (e) {
@@ -153,7 +192,7 @@ export class SessionLog {
     return true
   }
 
-  private checkpoint(): (Checkpoint & { generation: number }) | undefined {
+  private checkpoint(): (Checkpoint & { generation: number; outputBytes?: number }) | undefined {
     const raw = readIfExists(join(this.dir, 'checkpoint.json'))
     return raw && JSON.parse(raw.toString('utf8'))
   }
@@ -170,7 +209,7 @@ export class SessionLog {
   }
 }
 
-type StoredRecord = LogRecord | { type: 'hole' } | { type: 'carry'; data: Buffer }
+type StoredRecord = LogRecord | { type: 'hole'; offset?: number } | { type: 'carry'; data: Buffer }
 
 function frame(type: number, payload: Buffer): Buffer {
   const header = Buffer.alloc(HEADER)
@@ -189,7 +228,8 @@ function parse(bytes: Buffer): { records: StoredRecord[]; end: number } {
     const payload = bytes.subarray(at + HEADER, next)
     if (type === OUTPUT) records.push({ type: 'output', data: payload })
     else if (type === CARRY) records.push({ type: 'carry', data: payload })
-    else if (type === HOLE) records.push({ type: 'hole' })
+    else if (type === HOLE)
+      records.push({ type: 'hole', offset: payload.length === 8 ? payload.readDoubleBE() : undefined })
     else if (type === RESIZE && payload.length === 4)
       records.push({ type: 'resize', cols: payload.readUInt16BE(0), rows: payload.readUInt16BE(2) })
     else break

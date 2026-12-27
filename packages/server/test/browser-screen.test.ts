@@ -134,7 +134,7 @@ test('continues when an idle page opens again, and tells when it closes', async 
   const v = t.view()
   await tick()
   t.pass(31 * 60_000)
-  t.agents.sweep()
+  await t.agents.sweep()
   await t.agents.take(t.id)
   await tick()
   expect(t.calls.filter((c) => c === 'startScreencast')).toHaveLength(2)

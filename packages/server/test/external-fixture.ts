@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +14,7 @@ export async function start(
   tailscale: 'ok' | 'missing' = 'ok',
   webRoot?: string,
   more: Partial<Parameters<typeof startPitterServer>[0]> = {},
+  dnsName = 'mac.tail1.ts.net.',
 ) {
   const runs: string[][] = []
   const fake = fakeOrca()
@@ -34,7 +36,7 @@ export async function start(
         ? null
         : async (args) => {
             runs.push(args)
-            return args[0] === 'status' ? JSON.stringify({ Self: { DNSName: 'mac.tail1.ts.net.' } }) : ''
+            return args[0] === 'status' ? JSON.stringify({ Self: { DNSName: dnsName } }) : ''
           },
   })
   /** Turns it off during a test. Called several times, it turns off only once. */
@@ -55,7 +57,7 @@ export async function start(
 
 export async function pair(t: Awaited<ReturnType<typeof start>>, ext: string, headers: Record<string, string> = {}) {
   const { code } = (await (await t.local('/api/v1/remote/code', { method: 'POST' })).json()) as { code: string }
-  const r = await fetch(`${ext}/api/v1/pair`, {
+  const r = await phoneFetch(`${ext}/api/v1/pair`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify({ code, name: 'iPhone' }),

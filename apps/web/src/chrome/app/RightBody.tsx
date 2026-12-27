@@ -1,4 +1,5 @@
 import { type DiffSource } from '../../api/store.js'
+import { PastSessionsPanel } from '../PastSessionsPanel.js'
 import { workspaceKey } from '../panel-routing.js'
 import { ConflictBar } from '../../git/ConflictBar.js'
 import { FilesPanel } from '../../git/FilesPanel.js'
@@ -11,7 +12,7 @@ export function RightBody({ model }: { model: AppModel }) {
   const {
     store,
     t,
-    selected,
+    panelRef: selected,
     agents,
     rightTab,
     offline,
@@ -30,9 +31,23 @@ export function RightBody({ model }: { model: AppModel }) {
     opening,
     browserSpaces,
     members,
-    tickets,
+    ticketScope,
+    newRoomTicket,
     setTicketAt,
   } = model
+  if (rightTab === 'history')
+    return (
+      <div className="tool-body">
+        <PastSessionsPanel
+          store={store}
+          onOpen={() => {
+            model.setView('threads')
+            model.setOverview(false)
+            closeDrawer()
+          }}
+        />
+      </div>
+    )
   return (
     <>
       <div className="tool-body" key={rightTab === 'tickets' ? rightTab : workspaceKey(selected) + rightTab}>
@@ -47,7 +62,9 @@ export function RightBody({ model }: { model: AppModel }) {
             changes={git.status?.changes ?? []}
             notify={store.notify}
             rev={filesRev}
+            poll
             folders={folders}
+            onFolder={model.setSelectedFolder}
             showHidden={showHidden}
             git={!!git.status}
             showIgnored={showIgnored}
@@ -60,7 +77,7 @@ export function RightBody({ model }: { model: AppModel }) {
               : {})}
             onOpen={opening((path: string) => selected && store.openFile(selected, path))}
           />
-        ) : git.error && (rightTab === 'checks' || rightTab === 'git') ? (
+        ) : git.error && rightTab !== 'tickets' ? (
           <div role="alert" style={{ padding: 12, overflowWrap: 'anywhere' }}>
             {git.error} <button onClick={git.refresh}>{t('compare.retry')}</button>
           </div>
@@ -110,7 +127,8 @@ export function RightBody({ model }: { model: AppModel }) {
         ) : (
           <TicketsPanel
             store={store}
-            tickets={tickets}
+            tickets={ticketScope.tickets}
+            onNew={newRoomTicket}
             members={members}
             agents={agents}
             spaces={browserSpaces}

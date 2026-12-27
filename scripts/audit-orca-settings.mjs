@@ -2,22 +2,17 @@ import { destinations } from './orca-settings-destinations.mjs'
 import { mappedFields } from './orca-settings-ports.mjs'
 // Reads only the pinned Orca source. Does not access profiles or running devices.
 import ts from 'typescript'
-import { execFileSync } from 'node:child_process'
+import { orcaSource } from './orca-source.mjs'
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const clone = join(root, 'docs/references/orca')
-const pinned = readFileSync(join(root, 'packages/orca-client/scripts/bundle.mjs'), 'utf8').match(
-  /PINNED_ORCA_COMMIT = '([0-9a-f]+)'/,
-)[1]
-if (execFileSync('git', ['-C', clone, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() !== pinned)
-  throw Error('Check the pinned Orca commit.')
+const vendor = await orcaSource()
 const out = resolve(process.argv[2] ?? join(root, 'docs/analysis/orca-settings'))
 mkdirSync(out, { recursive: true })
-const ui = join(clone, 'src/renderer/src/components/settings')
-const shared = join(clone, 'src/shared')
+const ui = join(vendor, 'src/renderer/src/components/settings')
+const shared = join(vendor, 'src/shared')
 const files = readdirSync(ui, { recursive: true })
   .filter((f) => /\.tsx?$/.test(f) && !/[.](test|spec|fixture)[.]/.test(f))
   .sort()
@@ -25,7 +20,7 @@ const compact = (s) => s.replace(/\s+/g, ' ').trim()
 const loc = (node) => {
   const file = node.getSourceFile()
   return (
-    relative(clone, file.fileName).replace('src/renderer/src/components/settings/', '') +
+    relative(vendor, file.fileName).replace('src/renderer/src/components/settings/', '') +
     ':' +
     (file.getLineAndCharacterOfPosition(node.getStart()).line + 1)
   )
@@ -34,7 +29,7 @@ function save(name, header, rows) {
   if (!rows.length) throw Error(name)
   const text =
     [header, ...rows].map((row) => row.map((s) => compact(String(s ?? '')) || '—').join('\t')).join('\n') + '\n'
-  const clean = text.replaceAll(clone + '/', '').replaceAll(clone.replaceAll('\\', '/') + '/', '')
+  const clean = text.replaceAll(vendor + '/', '').replaceAll(vendor.replaceAll('\\', '/') + '/', '')
   if (/\/(?:Users|home)\//.test(clean)) throw Error('Check for personal paths: ' + name)
   writeFileSync(join(out, name + '.tsv'), clean)
   console.log(name, rows.length)

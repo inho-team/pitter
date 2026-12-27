@@ -1,34 +1,16 @@
+import { ticketSocket } from '../connection/ws-ticket'
 import type { ScreenInput } from '@pitter/protocol'
 import { useActiveSession } from './use-active-session'
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
 import { WebView as NativeWebView, type WebViewMessageEvent } from 'react-native-webview'
-import type { Credentials } from '../connection/api'
 import { useConnection } from '../connection/provider'
 import type { FromPage, ToPage } from '../screen/bridge'
 import { PAGE } from '../screen/page.generated'
-import {
-  canWatchScreen,
-  ScreenSession,
-  type ScreenDeps,
-  type ScreenSocket,
-  type ScreenView as View,
-} from '../state/screen'
+import { canWatchScreen, ScreenSession, type ScreenDeps, type ScreenView as View } from '../state/screen'
 
 /** With the library's default type argument, no props can be given. */
 type Page = NativeWebView<object>
-
-/** React Native's WebSocket takes request headers as its third argument. The token does not go in the address. */
-export const NativeSocket = WebSocket as unknown as new (
-  url: string,
-  protocols: string[],
-  options: { headers: Record<string, string> },
-) => ScreenSocket
-
-const openSocket = (c: Credentials, hostId: string): ScreenSocket =>
-  new NativeSocket(`${c.origin.replace(/^http/, 'ws')}/api/v1/screen-ws?host=${encodeURIComponent(hostId)}`, [], {
-    headers: { authorization: `Bearer ${c.token}` },
-  })
 
 const CHUNK = 0x8000
 /** Turns frame bytes into text to pass to the page. */
@@ -75,7 +57,7 @@ export function useScreen(hostId: string): ScreenControl {
     session.use({
       socket: () => {
         if (!c) throw new Error('not registered')
-        return openSocket(c, hostId)
+        return ticketSocket(c, 'screen-ws?host=' + encodeURIComponent(hostId))
       },
       toPage,
       encode,

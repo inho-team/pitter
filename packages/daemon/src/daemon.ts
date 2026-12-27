@@ -31,6 +31,8 @@ export type DaemonOptions = {
   dir: string
   /** Terminal host executable. Without it, no host is started and terminals are not handled (screen only). */
   binary?: string
+  /** Version of a standalone daemon without a launcher. */
+  build?: number
   conptyDllPath?: string
   /** Opens only on 127.0.0.1. 0 means any free port (tests). */
   port: number
@@ -91,6 +93,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ port: number; 
     screenOn = on
     tellScreen()
     opts.log(on ? 'Screen turned on' : 'Screen turned off')
+    if (on && opts.screen?.localConsent) return
     if (on) hub.askPermission().catch((e) => opts.log(`Could not check the screen permission: ${errorCode(e)}`))
     else void hub.stop(SCREEN_CLOSE.disabled)
   }
@@ -156,10 +159,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ port: number; 
     SessionManager.open({
       dir: opts.dir,
       binary: binary as string,
+      build: opts.install?.app ?? opts.build?.toString(),
       ...(opts.conptyDllPath ? { conptyDllPath: opts.conptyDllPath } : {}),
       onHostLost: (reason) => void reopen(reason),
     })
-  /** If the host ended, all shells ended too. Keep the records and continue with a new host. */
+  /** Reattach surviving generations and restore the last screen for each lost shell. */
   const reopen = async (reason: string) => {
     opts.log(`Lost the terminal host: ${reason}`)
     manager?.destroy()
