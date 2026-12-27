@@ -149,6 +149,7 @@ export function registerAgentComposerTests() {
     const pane = page.locator('[data-agent-pane]').first()
     const run = pane.getByRole('button', { name: 'Read 1 file and searched 1 time' })
     await expect(run).toBeVisible()
+    await expect(pane.locator('.md strong').filter({ hasText: 'Two tests passed.' })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     const rows = pane.locator('[data-message-id], [data-item="tool-run"]')
     const positions = await rows.evaluateAll((nodes) =>
@@ -161,6 +162,10 @@ export function registerAgentComposerTests() {
     await expect(rows.nth(1).locator('.message-actions')).toHaveCount(0)
     await expect(rows.last().locator('time')).toHaveAttribute('datetime', '2026-12-04T15:17:00.000Z')
     const card = pane.locator('[data-composer]')
+    await expect(card.getByRole('button', { name: 'Hand off to agent' })).toBeVisible()
+    const checkpoint = rows.first().getByRole('button', { name: 'Before this turn…' })
+    await expect(checkpoint).toBeVisible()
+    await expect(checkpoint).toHaveCSS('height', '30px')
     const perm = card.getByRole('button', { name: 'Permissions Always ask' })
     const model = card.getByRole('button', { name: 'Model Opus 5.5 Medium' })
     await expect(perm.locator('svg.lucide-hand')).toHaveCount(1)

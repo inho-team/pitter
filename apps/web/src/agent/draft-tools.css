@@ -1,0 +1,24 @@
+/* Keep draft actions beside permissions when the model and both buttons fit. */
+.composer-toolbar > .draft-tools > .ui-btn {
+  height: 28px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+.composer-toolbar:is([data-tools-row], :has(> .draft-tools > [aria-expanded='true'])) {
+  flex-wrap: wrap;
+}
+.composer-toolbar:is([data-tools-row], :has(> .draft-tools > [aria-expanded='true'])) > .draft-tools {
+  order: -1;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+}
+
+.composer-toolbar > .draft-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.composer-toolbar > .draft-tools:has(> [aria-expanded='true']) > div {
+  flex-basis: 100%;
+}

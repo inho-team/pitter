@@ -415,6 +415,8 @@ function attachTerminal({
   })
   ro.observe(el)
   const refit = () => {
+    // A hidden tab measures as a 2×1 grid in FitAddon. Keep its last visible PTY size.
+    if (!el.clientWidth || !el.clientHeight) return
     const { cols, rows } = fit.proposeDimensions() ?? term
     if (cols >= 2 && rows >= 1) session.resize(cols, rows)
   }

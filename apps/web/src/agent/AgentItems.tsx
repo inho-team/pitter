@@ -101,6 +101,7 @@ export function AgentItems({
     if (gap) return <HistoryGap key={gap.id} gap={gap} offline={offline} />
     const next = rows[index + 1]
     const last = working && row === grouped.at(-1)
+    const { inline, below } = turnButton(row, checkpoint, mobile)
     const content = Array.isArray(row) ? (
       <ToolRun key={row[0]!.id} items={row} live={last} />
     ) : row.reason === 'usage_limit' ? (
@@ -109,6 +110,7 @@ export function AgentItems({
       <Item
         key={row.id}
         item={row}
+        restore={inline}
         writing={last}
         latestResponse={row === latestResponse}
         beforeTool={Array.isArray(next) || next?.kind === 'tool'}
@@ -120,13 +122,12 @@ export function AgentItems({
     const marked = mark && (Array.isArray(row) ? row.some((i) => i.id === mark) : row.id === mark)
     const timed = startedAt && prompt === row
     const summary = summaries.get(Array.isArray(row) ? row.at(-1)!.id : row.id)
-    const restore = turnButton(row, checkpoint)
-    if (!summary && !marked && !timed && !restore) return content
+    if (!summary && !marked && !timed && !below) return content
     return (
       <div key={Array.isArray(row) ? row[0]!.id : row.id}>
         {marked && <NewMessages />}
         {content}
-        {restore}
+        {below}
         {summary && <TurnActivity summary={summary} pr={pr} />}
         {timed && <TurnClock key={startedAt} start={startedAt} />}
       </div>
@@ -173,6 +174,7 @@ function HistoryGap({ gap, offline }: { gap: NonNullable<AgentView['gaps']>[numb
 
 /** One item. While an answer is being written, only the changed item is redrawn. */
 const Item = memo(function Item({
+  restore,
   item,
   writing,
   latestResponse,
@@ -181,6 +183,7 @@ const Item = memo(function Item({
   onAnswer,
   offline,
 }: {
+  restore: ReactNode
   item: DisplayItem
   latestResponse: boolean
   beforeTool: boolean
@@ -193,7 +196,7 @@ const Item = memo(function Item({
   const mobile = useContext(Mobile)
   switch (item.kind) {
     case 'user':
-      return <UserMessage item={item} />
+      return <UserMessage item={item} restore={restore} />
     case 'assistant':
       return <AssistantMessage item={item} beforeTool={beforeTool} latestResponse={latestResponse} writing={writing} />
     case 'reasoning':
@@ -262,7 +265,7 @@ function AssistantMessage({
   )
 }
 
-function UserMessage({ item }: { item: DisplayItem }) {
+function UserMessage({ item, restore }: { item: DisplayItem; restore: ReactNode }) {
   const { t } = useI18n()
   const mobile = useContext(Mobile)
   const source = useContext(Visuals)
@@ -328,7 +331,15 @@ function UserMessage({ item }: { item: DisplayItem }) {
           item.text
         )}
       </div>
-      {item.text && <MessageActions item={item} text={item.text} />}
+      {item.text &&
+        (restore ? (
+          <div className="turn-actions">
+            <MessageActions item={item} text={item.text} />
+            {restore}
+          </div>
+        ) : (
+          <MessageActions item={item} text={item.text} />
+        ))}
     </div>
   )
 }
@@ -464,6 +475,8 @@ function Muted({ children, mono }: { children: ReactNode; mono?: boolean }) {
   )
 }
 
-function turnButton(row: Row, checkpoint: Props['checkpoint']) {
-  return !Array.isArray(row) && row.kind === 'user' && checkpoint?.(row.id)
+function turnButton(row: Row, checkpoint: Props['checkpoint'], mobile: boolean) {
+  if (!checkpoint || Array.isArray(row) || row.kind !== 'user') return {}
+  const button = checkpoint(row.id)
+  return !mobile && row.text ? { inline: button } : { below: button }
 }

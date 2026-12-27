@@ -27,6 +27,7 @@ export function registerComposerLayoutTests() {
     await page
       .locator('[data-attach-input]')
       .setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('sample') })
+    await expect(page.locator('.composer-toolbar')).toContainText('256 KiB 중 1 KiB를 사용했어요.')
     await expect(box).toHaveCSS('height', '70px')
     await expect(page.locator('.transcript-viewport')).toHaveCSS('height', '188px')
     await resize(320)
@@ -39,6 +40,27 @@ export function registerComposerLayoutTests() {
     await expect(box).toHaveValue('')
     expect(await height()).toBe(48)
   })
+
+  for (const width of [390, 1440]) {
+    test(`handoff and checkpoint controls stay accessible with a draft (${width})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/?mock=1&lang=en&chat=compare')
+      await openMember(page, width)
+      const pane = page.locator('[data-agent-pane]').first()
+      const box = pane.locator('[data-composer] textarea')
+      await box.fill('Keep my draft')
+      const handoff = pane.getByRole('button', { name: 'Hand off to agent' })
+      const checkpoint = pane.getByRole('button', { name: 'Before this turn…' }).last()
+      await expect(checkpoint).toHaveCSS('height', width === 390 ? '44px' : '30px')
+      await expect(handoff).toBeInViewport({ ratio: 1 })
+      await handoff.press('Enter')
+      const dialog = page.getByRole('dialog', { name: 'Hand off to another agent' })
+      await expect(dialog.getByLabel('Preview context')).toHaveValue(/Review the parser change/)
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await expect(box).toHaveValue('Keep my draft')
+    })
+  }
 
   test('a long chat does not shift the app screen', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 420 })

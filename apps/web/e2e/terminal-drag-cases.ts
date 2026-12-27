@@ -17,7 +17,7 @@ export function registerTerminalDragTests() {
     await expect(badge).toBeVisible()
     await expect(badge).toHaveCSS('height', '16px')
     await expect(badge).toHaveCSS('font-size', '10px')
-    await expect(badge).toHaveCSS('color', 'rgb(234, 179, 8)')
+    await expect(badge).toHaveCSS('color', 'rgb(234, 180, 10)')
     await first.locator('[data-terminal]').click()
     await expect(badge).toHaveCount(0)
     await expect(header.locator('.pane-lead i')).toHaveCount(0)
@@ -31,7 +31,7 @@ export function registerTerminalDragTests() {
       const { backgroundColor, width } = getComputedStyle(el, '::before')
       return { backgroundColor, width }
     })
-    expect(dot.backgroundColor).toBe('rgb(202, 138, 4)')
+    expect(dot.backgroundColor).toBe('rgb(172, 117, 3)')
     expect(dot.width).toBe('5px')
     const width = (px: number) => first.evaluate((el, value) => el.style.setProperty('width', value + 'px'), px)
     await width(132)
