@@ -19,3 +19,5 @@ For a first install, use the [manual installation guide](https://docs.comfy.org/
 Run `.\.venv\Scripts\python.exe check.py` to verify loopback API access, CUDA and the installed model filenames. For a separate GPU test, `.\.venv\Scripts\python.exe animation.py` submits one original establishing shot to the isolated ComfyUI queue. It uses Animagine XL for the reference and Wan 2.2 I2V for 81 frames at 16 fps. The workflow is recorded in logs. Check the reported job ID before retrying. The output goes to ComfyUI\output\pitter. No files are published.
 
 Transfer the reviewed shot list to the editing machine. Run `pitter video storyboard story.json --out new-folder` to import only the camera, visual and dialogue text as editable cards. This step does not copy footage or infer usage rights.
+
+When launched from a Pitter terminal on Windows, keep that terminal open for the duration of the work. Closing it may end both services. Run check.py after startup, including when a previous terminal disconnected. The launcher does not register a login task or change the system environment.
