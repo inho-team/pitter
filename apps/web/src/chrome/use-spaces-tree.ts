@@ -1,3 +1,4 @@
+import { useHiddenProjects, visibleProjects, type Project } from '../settings/hidden-projects.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import type { AgentSummary, BrowserSpaceView, HostSummary, TreeRepo } from '@pitter/protocol'
 import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from 'react'
@@ -37,6 +38,7 @@ export type Props = {
   onNewTerminal(ref: WorktreeRef): void
   /** 저장소에 새 워크트리를 만든다. */
   onNewWorktree?(at: RepoAt): void
+  onProjectMenu?(project: Project, x: number, y: number, keyboard?: boolean): void
   /** 워크트리 줄의 문맥 메뉴. 본 워크트리에서는 부르지 않는다. */
   onWorktreeMenu?(at: WorktreeAt, x: number, y: number, keyboard?: boolean): void
   onOpenAgent?(hostId: string, sessionId: string): void
@@ -64,6 +66,7 @@ export function useSpacesTree({
   onSelectWorktree,
   onOpenTerminal,
   onNewTerminal,
+  onProjectMenu,
   onNewWorktree,
   onWorktreeMenu,
   onOpenAgent,
@@ -91,13 +94,21 @@ export function useSpacesTree({
     if (!next.delete(k)) next.add(k)
     setTemporary(next)
   }
+  const hidden = useHiddenProjects()
   const rows = useMemo(
     () =>
       hosts.map((host) => ({
         host,
-        ...workspaceList(trees[host.id] ?? [], agents[host.id] ?? [], host.name, query, sort, placement),
+        ...workspaceList(
+          visibleProjects(trees[host.id] ?? [], host.id, hidden),
+          agents[host.id] ?? [],
+          host.name,
+          query,
+          sort,
+          placement,
+        ),
       })),
-    [hosts, trees, agents, query, sort, placement],
+    [hosts, trees, agents, query, sort, placement, hidden],
   )
   const reveal = useRef(false)
   useLayoutEffect(() => {
@@ -142,6 +153,7 @@ export function useSpacesTree({
     onSelectWorktree,
     onOpenTerminal,
     onNewTerminal,
+    onProjectMenu,
     onNewWorktree,
     onWorktreeMenu,
     onOpenAgent,
