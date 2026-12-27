@@ -95,13 +95,10 @@ export function voiceSession(options: GlobalVoiceOptions, p: Ports) {
     void p.native.release(options.key.slice(-1)).then(
       () => {
         down = false
-        if (turn === current && turn?.phase === 'pending') return commit()
-        if (
-          !prior &&
-          turn === current &&
-          (options.mode === 'hold' || (options.mode === 'auto' && performance.now() - at >= 300))
-        )
-          finish()
+        if (!turn || turn !== current || turn.phase === 'draft') return
+        if (!p.allowed()) return end('permissions')
+        if (turn.phase === 'pending') return commit()
+        if (!prior && (options.mode === 'hold' || (options.mode === 'auto' && performance.now() - at >= 300))) finish()
       },
       () => {
         down = false

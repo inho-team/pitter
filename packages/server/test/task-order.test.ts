@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { Hono } from 'hono'
 import { mountDelegation } from '../src/tasks/delegation.js'
 import { TeamTurns } from '../src/tasks/team-turns.js'
@@ -75,7 +76,25 @@ async function setup(parallel = false) {
       ).task
     return { tasks, saved, start }
   }
-  return { ...build(), deps: t.deps, store: t.store, build, sent, lookup: t.lookup, hosts: t.hosts, host: t.ids[0]! }
+  const localGit = async () => {
+    execFileSync('git', ['init', '--quiet'], { cwd: t.dir })
+    const data = await t.hosts.worktrees(t.ids[0]!)
+    vi.spyOn(t.hosts, 'worktrees').mockResolvedValue({
+      ...data,
+      worktrees: data.worktrees.map((w) => ({ ...w, path: t.dir })),
+    })
+  }
+  return {
+    ...build(),
+    localGit,
+    deps: t.deps,
+    store: t.store,
+    build,
+    sent,
+    lookup: t.lookup,
+    hosts: t.hosts,
+    host: t.ids[0]!,
+  }
 }
 test('a worker waits behind another request in the same tree and runs once after release', async () => {
   const t = await setup()
@@ -244,11 +263,27 @@ test('competing retries create only one replacement', async () => {
   expect(t.sent).toHaveLength(2)
 })
 
+test('team startup fails closed when the repository base cannot be verified', async () => {
+  const t = await setup()
+  const a = await t.start('review')
+  await t.localGit()
+  vi.spyOn(t.deps, 'defaultBaseRef').mockResolvedValue(null)
+  vi.stubEnv('PITTER_AGENT_TEAM', '1')
+  const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay).request!
+  vi.unstubAllEnvs()
+  const caller = t.lookup.local()
+  await expect(act(caller, 's1', { op: 'start', members: [a.id], limits: AgentTeamLimits.parse({}) })).rejects.toThrow(
+    /base branch/,
+  )
+  expect(await act(caller, 's1', { op: 'current' })).toEqual({ id: null })
+})
+
 test('a local lead connects two real task records, exchanges messages and retries an unconfirmed stop', async () => {
   const t = await setup(true)
   const a = await t.start('implement')
   const b = await t.start('review')
   const caller = t.lookup.local()
+  await t.localGit()
   vi.stubEnv('PITTER_AGENT_TEAM', '1')
   const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay)
   vi.unstubAllEnvs()
@@ -278,6 +313,7 @@ test('a stopped task record cannot hide pending member work on a team stop retry
   const t = await setup()
   const a = await t.start('review')
   const caller = t.lookup.local()
+  await t.localGit()
   vi.stubEnv('PITTER_AGENT_TEAM', '1')
   const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay).request!
   vi.unstubAllEnvs()
@@ -381,6 +417,7 @@ test.each(['turn change', 'new activity', 'stream loss', 'restart'])(
       log: () => {},
     })
     const caller = t.lookup.local()
+    await t.localGit()
     vi.stubEnv('PITTER_AGENT_TEAM', '1')
     const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, relay)
     vi.unstubAllEnvs()

@@ -10,4 +10,6 @@ pub mod schema;
 pub mod validate;
 
 pub use failure::Failure;
-pub use render::{Prepared, RenderScope, draw_frame, prepare_render, render, save_stills};
+pub use render::{
+    Prepared, RenderScope, draw_frame, prepare_render, render, save_stills, write_wav,
+};

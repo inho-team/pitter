@@ -1,6 +1,7 @@
 import type { AgentTeamRun } from '@pitter/protocol'
 import type { Store } from './store.js'
 
+export const isolatedKey = (host: string, worktree: string) => 'agent-team.isolated.' + JSON.stringify([host, worktree])
 export const activeKey = 'agent-team.active'
 export const teamRunKey = (id: string) => 'agent-team.run.' + id
 
