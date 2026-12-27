@@ -98,11 +98,15 @@ export type PersonalState = {
 }
 
 export function memoryCommand(raw: string) {
-  const match = /^(remember|forget|기억해|까먹어)(?:\s*[:：]\s*|\s+)(.+)$/i.exec(raw.trim())
+  const input = raw.trim()
+  const match = /^(remember|forget|기억해|까먹어)(?=[\s:：])/i.exec(input)
   if (!match) return
+  const rest = input.slice(match[0].length).trimStart()
+  const text = /^[:：]/.test(rest) ? rest.slice(1).trimStart() : rest
+  if (!text || /[\r\n\u2028\u2029]/.test(text)) return
   return {
     op: /^(remember|기억해)$/i.test(match[1]!) ? ('remember' as const) : ('forget' as const),
-    text: match[2]!.trim(),
+    text,
   }
 }
 

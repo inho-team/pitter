@@ -105,6 +105,8 @@ test('approval resolves across desktop and phone widths and rejects replay', asy
   await box.press('Enter')
   await expect.poll(() => app.fake.agentStreams.length).toBeGreaterThan(0)
   const stream = app.fake.agentStreams.at(-1)!
+  const review = page.getByText(/Review skills, templates and bot instructions/)
+  await expect(review).toBeVisible()
   const status = app.fake.statusSubs[0]!
   status.sink.onSnapshot([
     {
@@ -128,6 +130,7 @@ test('approval resolves across desktop and phone widths and rejects replay', asy
   const card = page.getByRole('group', { name: approval.title })
   await expect(card.getByRole('button', { name: 'Allow' })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
+  await expect(review).toBeHidden()
   await page.getByRole('button', { name: 'Spaces' }).click()
   await page
     .locator('section')

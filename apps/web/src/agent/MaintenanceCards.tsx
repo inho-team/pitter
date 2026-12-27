@@ -20,7 +20,10 @@ export function MaintenanceCards({
   const trees = usePitter(store, (s) => s.trees)
   const offline = usePitter(store, (s) => s.disconnected)
   const [busy, setBusy] = useState(false)
-  if (!state || offline) return null
+  const agents = usePitter(store, (s) => s.agents)
+  // Keep the path to a pending question clear, including after a narrow viewport switch.
+  const needsAnswer = Object.values(agents).some((list) => list.some((a) => !a.hidden && a.status === 'attention'))
+  if (!state || offline || (!settings && needsAnswer)) return null
   const memory = settings ? undefined : state.memories[0]
   const models = settings ? state.models : state.models.filter((m) => m.status === 'new').slice(0, 1)
   if (!memory && !models.length) return null
@@ -52,6 +55,9 @@ export function MaintenanceCards({
               position: 'fixed',
               right: 16,
               top: 56,
+              maxHeight: 'calc(100dvh - 80px)',
+              boxSizing: 'border-box',
+              overflowY: 'auto',
               width: 'min(390px,90vw)',
               padding: 16,
               zIndex: layers.overlay,

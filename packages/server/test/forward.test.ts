@@ -10,16 +10,18 @@ import { Hono } from 'hono'
 import type { Socket } from 'node:net'
 
 async function fixture() {
-  const site = createServer((req, res) =>
+  const site = createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
     res.end(
       JSON.stringify({
         host: req.headers.host,
         auth: req.headers.authorization,
         proxy: req.headers['proxy-authorization'],
         url: req.url,
-      }),
-    ),
-  )
+      }).replaceAll('<', '\\u003c'),
+    )
+  })
   site.listen(0, '127.0.0.1')
   await once(site, 'listening')
   const port = (site.address() as AddressInfo).port
