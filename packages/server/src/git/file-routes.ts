@@ -1,6 +1,7 @@
 import { FILE_CHUNK_BYTES, SAFE_WRITE_CAPABILITY } from '../orca/client.js'
 import {
   CreateFileRequest,
+  CreateFolderRequest,
   DeleteFileRequest,
   FilePath,
   RenameFileRequest,
@@ -154,6 +155,7 @@ export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
     h.files.write(h.conn, worktree, a),
   )
   change('create', 'files.createFile', CreateFileRequest, (h, a) => h.files.create(h.conn, a.worktree, a.path))
+  change('createDir', 'files.createDir', CreateFolderRequest, (h, a) => h.files.createDir(h.conn, a.worktree, a.path))
   change('rename', 'files.rename', RenameFileRequest, (h, { worktree, ...a }) => h.files.rename(h.conn, worktree, a))
   change('delete', 'files.delete', DeleteFileRequest, async (h, { worktree, ...a }) => {
     await h.files.remove(h.conn, worktree, a)

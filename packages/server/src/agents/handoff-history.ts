@@ -1,6 +1,8 @@
 import type { AgentItem, HandoffRecord } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 
+export class HandoffSourceReadOnly extends Error {}
+
 const key = (host: string, session: string) => 'handoff.' + JSON.stringify([host, session])
 
 /** Metadata only. Neither the preview nor any transcript is stored here. */
@@ -53,6 +55,6 @@ export class HandoffHistory {
     const k = key(host, session)
     if (this.transfers.has(k)) throw new Error('Handoff in progress.')
     if (this.history(k).some((h) => h.from.sessionId === session))
-      throw new Error('The original conversation is read-only.')
+      throw new HandoffSourceReadOnly('The original conversation is read-only.')
   }
 }

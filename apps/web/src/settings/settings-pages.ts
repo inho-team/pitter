@@ -27,6 +27,7 @@ export const pages = {
       'fileIconTheme.mono',
       'appRailAutoHide',
       'newTabMenuLayout',
+      'startAgentMenu',
       'ctrlTabOrderMode',
       'language',
       'chatSendShortcut',

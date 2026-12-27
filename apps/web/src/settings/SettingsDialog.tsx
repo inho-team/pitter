@@ -24,7 +24,6 @@ import { GitDefaultsPanel } from './GitDefaultsPanel.js'
 import { PreferencePanel } from './PreferencePanel.js'
 import { ClosePrompts } from './ClosePrompts.js'
 import { MaintenanceCards } from '../agent/MaintenanceCards.js'
-import type { PitterStore } from '../api/store.js'
 import { QuickSettings } from './QuickSettings.js'
 import { useReturnFocus } from '../knowledge/use-focus.js'
 import { useEscape } from '../theme/useEscape.js'
@@ -40,7 +39,7 @@ import { TerminalSettings } from './TerminalSettings.js'
 export { Segment } from './SettingsControls.js'
 export type { SettingsSection } from './SettingsNav.js'
 
-type DialogProps = Props & { store?: PitterStore; pluginReview?: ReviewPlugin | undefined }
+type DialogProps = Props & { pluginReview?: ReviewPlugin | undefined }
 /** 설정 대화상자(4.9절): 왼쪽 메뉴 220 + 오른쪽 섹션. */
 export function SettingsDialog(props: DialogProps) {
   const { t } = useI18n()
@@ -62,7 +61,7 @@ export function SettingsDialog(props: DialogProps) {
       if (!row) return false
       const details = row.closest('details')
       if (details) details.open = true
-      row.scrollIntoView?.({ block: 'center' })
+      row.scrollIntoView?.({ block: destination?.name === 'startAgentMenu' ? 'start' : 'center' })
       const control = row.querySelector<HTMLElement>('input:enabled,button:enabled') ?? row
       if (control === row) control.tabIndex = -1
       control.focus({ preventScroll: true })

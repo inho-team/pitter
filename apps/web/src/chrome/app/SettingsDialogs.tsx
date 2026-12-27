@@ -60,6 +60,7 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
           floating={floating.settings}
           store={store}
           section={settingsAt}
+          focusAgentMenu={model.focusAgentMenu}
           pluginReview={pluginReview}
           onSection={changeSection}
           onClose={() => changeSection()}
