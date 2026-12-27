@@ -29,7 +29,7 @@ export class TeamRuns {
   private readonly stopping = new Map<string, Promise<void>>()
   constructor(
     private db: Pick<Store, 'transaction' | 'getSetting' | 'setSetting'>,
-    private halt: (host: string, task: string) => Promise<void>,
+    private halt: (host: string, task: string, session: string) => Promise<void>,
     private now: () => number = Date.now,
   ) {}
   hasActive() {
@@ -154,7 +154,7 @@ export class TeamRuns {
     return promise
   }
   private async haltAll(host: string, id: string) {
-    const results = await Promise.allSettled(this.read(id).members.map((m) => this.halt(host, m.id)))
+    const results = await Promise.allSettled(this.read(id).members.map((m) => this.halt(host, m.id, m.session)))
     requireTeam(
       results.every((x) => x.status === 'fulfilled'),
       'Unable to confirm all stops. Retrying.',

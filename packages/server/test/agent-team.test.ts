@@ -1,3 +1,5 @@
+import { fork } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +18,7 @@ function setup() {
     db.close()
     rmSync(dir, { recursive: true, force: true })
   })
-  let now = 1000
+  let now = Date.now()
   const halt = vi.fn(async (_host: string, _id: string) => {})
   const runs = new TeamRuns(db, halt, () => now)
   const start = (limits = {}) =>
@@ -27,6 +29,7 @@ function setup() {
       limits,
     )
   return {
+    dir,
     runs,
     halt,
     start,
@@ -93,3 +96,29 @@ test('deadline prevents new claims and sweeps both sessions without a poll', asy
   expect(halt).toHaveBeenCalledTimes(2)
   expect(runs.apply('h', 'lead', { op: 'list', id })).toMatchObject({ status: 'stopped' })
 })
+
+test('separate SQLite connections racing a claim observe one winner and one conflict', async () => {
+  const { dir, runs, start } = setup()
+  const { id } = start()
+  runs.apply('h', 'lead', { op: 'create', id, title: 'Review', body: 'Review the contract' })
+  const children = ['a', 'b'].map((member) =>
+    fork(new URL('./team-claim.ts', import.meta.url), [dir, id, member], { execArgv: ['--import', 'tsx'] }),
+  )
+  try {
+    const ready = await Promise.all(children.map((child) => once(child, 'message')))
+    expect(ready.map(([value]) => value)).toEqual(['ready', 'ready'])
+    const replies = children.map((child) => once(child, 'message'))
+    const exits = children.map((child) => once(child, 'exit'))
+    for (const child of children) child.send('claim')
+    const results = (await Promise.all(replies)).map(([value]) => value)
+    expect(results.slice().sort()).toEqual(['Task is not open.', 'claimed'])
+    const winner = results.indexOf('claimed') === 0 ? 'a' : 'b'
+    expect(runs.apply('h', 'lead', { op: 'list', id })).toMatchObject({ tasks: [{ claimedBy: winner }] })
+    expect(await Promise.all(exits)).toEqual([
+      [0, null],
+      [0, null],
+    ])
+  } finally {
+    for (const child of children) if (child.exitCode === null) child.kill()
+  }
+}, 20000)
