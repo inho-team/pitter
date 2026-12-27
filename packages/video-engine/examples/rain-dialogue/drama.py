@@ -74,6 +74,9 @@ def bind(root, line, dest, trim):
     shot = read(root / f"{line}.json")
     for field in ("motion", "seed"):
         expected[field] = shot[field]
+    for field in ("decode", "steps"):
+        if field in shot:
+            expected[field] = shot[field]
     video = root / f"{line}.mp4"
     receipt = read(root / f"{line}-result.json")
     if shot != expected or key(expected) != receipt["key"] or sha(video) != receipt["sha256"]:

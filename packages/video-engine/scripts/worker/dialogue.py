@@ -5,8 +5,12 @@ from animation import graph, node
 
 
 def validate(spec):
-    if set(spec) != {"kind", "portrait", "speech", "flacSha256", "frames", "motion", "seed"}:
+    if set(spec) - {"decode", "steps"} != {"kind", "portrait", "speech", "flacSha256", "frames", "motion", "seed"}:
         raise ValueError("Invalid dialogue fields")
+    if "decode" in spec and spec["decode"] != "preroll":
+        raise ValueError("Invalid dialogue decoder")
+    if "steps" in spec and (type(spec["steps"]) is not int or spec["steps"] != 20):
+        raise ValueError("Invalid dialogue sampling steps")
     for field in ("portrait", "speech", "flacSha256"):
         if not isinstance(spec[field], str) or not re.fullmatch("[0-9a-f]{64}", spec[field]):
             raise ValueError("Invalid asset key")
@@ -52,8 +56,15 @@ def dialogue_graph(root, job, spec):
                    ref_image=["6", 0], audio_encoder_output=["7", 0]),
         "13": node("UNETLoader", unet_name="wan2.2_s2v_14B_fp8_scaled.safetensors", weight_dtype="default"),
         "14": node("ModelSamplingSD3", model=["13", 0], shift=8.0),
-        "20": node("KSampler", model=["14", 0], seed=spec["seed"], steps=10, cfg=6.0,
+        "20": node("KSampler", model=["14", 0], seed=spec["seed"], steps=spec.get("steps", 10), cfg=6.0,
                    sampler_name="uni_pc", scheduler="simple", positive=["12", 0], negative=["12", 1],
                    latent_image=["12", 2], denoise=1.0),
     })
+    if spec.get("decode") == "preroll":
+        # Follow the installed S2V template's temporal VAE warm-up, then cap the output to the shot.
+        flow["15"] = node("LatentCut", samples=["20", 0], dim="t", index=0, amount=1)
+        flow["16"] = node("LatentConcat", samples1=["15", 0], samples2=["20", 0], dim="t")
+        flow["21"]["inputs"]["samples"] = ["16", 0]
+        flow["17"] = node("ImageFromBatch", image=["21", 0], batch_index=3, length=spec["frames"])
+        flow["22"]["inputs"]["images"] = ["17", 0]
     return flow

@@ -37,6 +37,8 @@ const spec = z.discriminatedUnion('kind', [
       .refine((n) => n % 4 === 1),
     motion: field,
     seed,
+    decode: z.literal('preroll').optional(),
+    steps: z.literal(20).optional(),
   }),
   z.strictObject({ kind: z.literal('story'), brief: field, count: z.int().min(1).max(8) }),
   z.strictObject({ kind: z.literal('clip'), visual: field, motion: field, seed, character: z.boolean().optional() }),

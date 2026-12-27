@@ -57,3 +57,20 @@ class DialogueTests(unittest.TestCase):
             run.assert_not_called()
             worker.produce(self.job, self.spec)
             run.assert_called_once()
+
+    def test_preroll_reuses_sampler_and_preserves_length(self):
+        base = worker.build_graph(self.job, self.spec)
+        padded = worker.build_graph(self.job, dict(self.spec, decode="preroll"))
+        self.assertEqual(base["20"], padded["20"])
+        self.assertEqual(base["21"]["inputs"]["samples"], ["20", 0])
+        self.assertEqual(padded["21"]["inputs"]["samples"], ["16", 0])
+        self.assertEqual(padded["15"]["inputs"], dict(samples=["20", 0], dim="t", index=0, amount=1))
+        self.assertEqual(padded["16"]["inputs"], dict(samples1=["15", 0], samples2=["20", 0], dim="t"))
+        self.assertEqual(padded["22"]["inputs"]["images"], ["17", 0])
+        self.assertEqual(padded["17"]["inputs"], dict(image=["21", 0], batch_index=3, length=49))
+        quality = worker.build_graph(self.job, dict(self.spec, decode="preroll", steps=20))
+        padded["20"]["inputs"]["steps"] = 20
+        self.assertEqual(quality, padded)
+        for bad in [dict(steps=999), dict(steps=True), dict(steps=20.0), dict(decode=None), dict(decode="graph")]:
+            with self.assertRaises(ValueError):
+                worker.build_graph(self.job, {**self.spec, **bad})
