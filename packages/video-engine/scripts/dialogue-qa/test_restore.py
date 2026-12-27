@@ -46,3 +46,15 @@ class RestorationTest(unittest.TestCase):
         result = stats([row], [dict(row, opening=0.012)], [1], [2])
         self.assertEqual(result["opening_delta_p95"], 0.002)
         self.assertEqual(result["high_frequency_ratio"], 2)
+
+    def test_mouth_contrast_is_local_bounded_and_neutral(self):
+        from restore import mouth_contrast
+
+        base = np.full((40, 40, 3), 90, np.uint8)
+        base[20:] = 160
+        mask = np.zeros((40, 40))
+        mask[:, 10:30] = 1
+        d = mouth_contrast(base, mask)
+        self.assertLessEqual(np.max(np.abs(d)), 9)
+        self.assertGreater(d[20, 20], 0)
+        self.assertTrue(np.all(d[:, :10] == 0))

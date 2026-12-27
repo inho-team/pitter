@@ -113,7 +113,12 @@ def blend(base, enhanced, mask):
     return np.clip(base.astype(np.float32) + amount[:, :, None], 0, 255).astype(np.uint8)
 
 
-def restore_frame(model, frame, box, row):
+def mouth_contrast(original, mask):
+    y = luminance(original).astype(np.float32)
+    return np.clip(1.15 * (y - gaussian_filter(y, 2.25)), -9, 9) * mask
+
+
+def restore_frame(model, frame, box, row, natural=False):
     x, y, w, h = box
     source = Image.fromarray(frame)
     base = source.resize(SIZE, Image.Resampling.LANCZOS)
@@ -122,13 +127,17 @@ def restore_frame(model, frame, box, row):
     original = np.asarray(base.crop(dest))
     learned = upscale(model, source.crop((x, y, x + w, y + h))).resize(size, Image.Resampling.LANCZOS)
     mask = face_mask(row, box, *source.size)
-    mask = protect_lips(mask, row, box, *source.size)
-    edited = blend(original, np.asarray(learned), mask)
+    protected = protect_lips(mask, row, box, *source.size)
+    edited = blend(original, np.asarray(learned), protected * 0.73 if natural else protected)
+    if natural:
+        # Local contrast from the source instead of stronger learned mouth texture.
+        amount = mouth_contrast(original, (mask - protected) / 0.74)
+        edited = np.clip(edited.astype(np.float32) + np.rint(amount[:, :, None]), 0, 255).astype(np.uint8)
     base.paste(Image.fromarray(edited), dest)
     return base
 
 
-def convert(source, dest, model, tool, *, rest=None, wav=None, points=()):
+def convert(source, dest, model, tool, *, rest=None, wav=None, points=(), natural=False):
     rows = json.loads(subprocess.check_output([tool.resolve(), source, "--detail"]))
     info = json.loads(
         subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", source])
@@ -146,6 +155,8 @@ def convert(source, dest, model, tool, *, rest=None, wav=None, points=()):
     )
     frames = np.frombuffer(raw, np.uint8).reshape(len(rows), height, width, 3)
     record = {"original": sha(source), "frames": len(rows), "box": box, "weights": DIGEST}
+    if natural:
+        record["natural"] = True
     if rest is not None:
         k = check_reference(rows, rest, record["original"], sha(wav))
         amounts = rest_weights(pcm(wav), len(rows), points)
@@ -184,7 +195,7 @@ def convert(source, dest, model, tool, *, rest=None, wav=None, points=()):
         for i, (img, row) in enumerate(zip(frames, rows, strict=True)):
             if rest is not None:
                 img = close_lips(img, row, frames[k], rows[k], amounts[i])
-            encoder.stdin.write(restore_frame(model, img, box, row).tobytes())
+            encoder.stdin.write(restore_frame(model, img, box, row, natural).tobytes())
         encoder.stdin.close()
         if encoder.wait():
             raise ValueError("Failed to encode restored clip")
@@ -192,13 +203,14 @@ def convert(source, dest, model, tool, *, rest=None, wav=None, points=()):
     return record
 
 
-def run(root, output, tool, weights, rests=None):
+def run(root, output, tool, weights, rests=None, natural=()):
     if output.exists():
         raise FileExistsError(output)
     episode = json.loads((root / "episode.json").read_bytes())
     if episode.get("audio_dir", "audio") != "audio" or episode.get("base_dir") or not episode["scenes"]:
         raise ValueError("Expected a standalone rain dialogue edit")
     references = {} if rests is None else dict(rests)
+    natural = set(natural)
     model = network(weights)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         stage = Path(tmp) / "edit"
@@ -218,6 +230,7 @@ def run(root, output, tool, weights, rests=None):
                 model,
                 tool,
                 rest=references.pop(uid, None),
+                natural=uid in natural,
                 wav=wav,
                 points=scene.get("sync_points", []),
             )
@@ -228,6 +241,8 @@ def run(root, output, tool, weights, rests=None):
                 raise ValueError("Input changed")
             scene["composition_sha256"] = report[uid]["video"]
             (stage / "audio" / wav.name).write_bytes(wav.read_bytes())
+        if natural - set(report):
+            raise ValueError("Unknown natural detail line")
         if references:
             raise ValueError("Unmatched rest reference")
         for name, data in [("episode", episode), ("restoration", report)]:
@@ -242,6 +257,12 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--model", type=Path, default=MODEL)
     parser.add_argument("--rests", type=Path, help="Reviewed same-take closed lip frames keyed by line")
+    parser.add_argument(
+        "--natural",
+        action="append",
+        default=[],
+        help="Line to use softer learned detail and native lip contrast",
+    )
     args = parser.parse_args()
     run(
         args.root,
@@ -249,4 +270,5 @@ if __name__ == "__main__":
         args.tool,
         args.model,
         json.loads(args.rests.read_bytes()) if args.rests else None,
+        args.natural,
     )
