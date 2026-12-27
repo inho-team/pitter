@@ -11,12 +11,13 @@ test('a conflicting emergency hotkey never arms or unregisters another shortcut'
   expect(guard.state()).toBe('unarmed')
   guard.disarm()
   expect(keys.unregister).not.toHaveBeenCalled()
-  keys.register.mockReturnValue(true)
+  keys.register.mockReturnValueOnce(true).mockReturnValueOnce(false)
   guard.arm(stop)
   expect(guard.state()).toBe('armed')
   expect(keys.register).toHaveBeenCalledWith('Control+Alt+Shift+F10', stop)
   guard.disarm()
   expect(keys.unregister).toHaveBeenCalledOnce()
+  expect(keys.unregister).toHaveBeenCalledWith('Control+Alt+Shift+F10')
 })
 test('Windows Hello fails closed without a window, on failure and on cancellation', async () => {
   const run = vi.fn(async (_args: string[]) => 'available')
@@ -42,4 +43,17 @@ test('only browser native host registry paths use the bundled lookup helper', as
   expect(registry.getRegistryKey('HKCU', key + '\\other')).toBeNull()
   expect(registry.getRegistryKey('HKLM', 'SOFTWARE\\Other')).toBeNull()
   expect(read).not.toHaveBeenCalled()
+})
+
+test('a local Windows guard registers the Escape alias once and releases both keys', () => {
+  const keys = { register: vi.fn(() => true), unregister: vi.fn(), isRegistered: vi.fn(() => true) }
+  const guard = windowsStop(keys)
+  const stop = vi.fn()
+  guard.arm(stop)
+  guard.arm(stop)
+  expect(keys.register).toHaveBeenCalledTimes(2)
+  expect(keys.register).toHaveBeenCalledWith('Control+Alt+Shift+Escape', stop)
+  guard.disarm()
+  expect(keys.unregister).toHaveBeenCalledWith('Control+Alt+Shift+Escape')
+  expect(keys.unregister).toHaveBeenCalledWith('Control+Alt+Shift+F10')
 })

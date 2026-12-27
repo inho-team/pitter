@@ -10,12 +10,26 @@ type NativeStop = {
 
 export function windowsStop(keys: Pick<typeof globalShortcut, 'register' | 'unregister' | 'isRegistered'>): NativeStop {
   const key = 'Control+Alt+Shift+F10'
+  const alias = 'Control+Alt+Shift+Escape'
+  let aliasOwned = false
   let owned = false
   return {
     arm(stop) {
-      if (!owned || !keys.isRegistered(key)) owned = keys.register(key, stop)
+      if (owned && keys.isRegistered(key)) return
+      owned = keys.register(key, stop)
+      // F10 is advertised by the UI. The Escape alias is optional on systems
+      // where another application or Windows reserves it.
+      if (owned && !aliasOwned) {
+        try {
+          aliasOwned = keys.register(alias, stop)
+        } catch {
+          aliasOwned = false
+        }
+      }
     },
     disarm() {
+      if (aliasOwned) keys.unregister(alias)
+      aliasOwned = false
       if (owned) keys.unregister(key)
       owned = false
     },

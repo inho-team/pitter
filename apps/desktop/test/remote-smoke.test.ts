@@ -87,6 +87,32 @@ test('remote mode: takes an address, registers the computer, and opens Pitter on
   expect(k).toEqual({ remote: true, token: '', caffeinate: false })
 })
 
+test('remote emergency stop uses the paired page and acknowledges a real server pause', async () => {
+  const win = await app!.firstWindow()
+  const pause = win.waitForResponse((r) => r.url() === ext + '/api/v1/computer/pause', { timeout: 5000 })
+  const reply = app!.evaluate(({ BrowserWindow, MessageChannelMain }, origin) => {
+    const { port1, port2 } = new MessageChannelMain()
+    return new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        port1.close()
+        resolve(false)
+      }, 4000)
+      port1.once('message', ({ data }) => {
+        clearTimeout(timer)
+        port1.close()
+        resolve(data === true)
+      })
+      port1.start()
+      BrowserWindow.getAllWindows()[0]!.webContents.postMessage('pitter:remote:pause', origin, [port2])
+    })
+  }, ext)
+  const [response, confirmed] = await Promise.all([pause, reply])
+  expect(response.request().method()).toBe('POST')
+  expect(response.status()).toBe(200)
+  expect(confirmed).toBe(true)
+  expect(await local('/api/v1/computer/resume', { method: 'POST' })).toEqual({ ok: true })
+})
+
 test('remote mode: shows server notifications as OS notifications', async () => {
   await app!.evaluate(({ Notification }) => {
     const g = globalThis as unknown as { shown: string[] }
