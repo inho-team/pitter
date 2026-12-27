@@ -188,3 +188,48 @@ export function TakePlayer({
     </>
   )
 }
+
+export function ReviewExport({
+  store,
+  job,
+  onStarted,
+}: {
+  store: PitterStore
+  job: VideoJob
+  onStarted: (id: string) => void
+}) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  if (!job.review || job.status !== 'done') return null
+  const approve = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const next = await store.startVideo({
+        kind: 'render',
+        episode: job.episode,
+        audio: job.review?.audio,
+        final: true,
+        reviewId: job.id,
+      })
+      onStarted(next.id)
+    } catch (e) {
+      setError(videoText(e instanceof Error ? e.message : String(e)))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="video-actions">
+      <button className="video-ghost" disabled={busy} onClick={() => void approve()}>
+        {t('video.approveReview')}
+      </button>
+      {error && (
+        <p role="alert" className="video-error">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}

@@ -10,7 +10,7 @@ test('production uses all offline checks and preserves the original episode', as
   const source = JSON.stringify({ lines: [{ id: 'n01', narration: '첫 문장입니다.' }], scenes: [{ lines: ['n01'] }] })
   writeFileSync(episode, source)
   const report = await video.production(episode)
-  expect(report.stages.map((s) => s.checks.length)).toEqual([6, 6, 8, 9, 8, 7, 8, 9])
+  expect(report.stages.map((s) => s.checks.length)).toEqual([6, 6, 8, 6, 9, 8, 7, 8, 9])
   expect(readFileSync(episode, 'utf8')).toBe(source)
   expect(report.shots).toEqual([{ scene: 0, lines: ['n01'] }])
   const file = join(dirname(episode), 'production.json')
