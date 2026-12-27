@@ -98,6 +98,7 @@ export type CliServices = {
   computer: ComputerControl
   video: VideoService
   scenes: SceneCli
+  knowledgeRoutes?: Hono
   design: DesignChecks
   capture: Captures
   /** Tools made by bots. The bot is found from the calling session. */
@@ -126,6 +127,7 @@ export function createCliRoutes(
     video,
     scenes,
     design,
+    knowledgeRoutes,
     capture,
   }: CliServices,
   auth: (token: string | undefined) => CliCaller | undefined,
@@ -331,6 +333,7 @@ export function createCliRoutes(
   mountComputerCliRoutes(cli as unknown as Hono, computer)
   mountVideoCliRoutes(cli as unknown as Hono, video)
   mountSceneCliRoutes(cli as unknown as Hono, scenes)
+  if (knowledgeRoutes) cli.route('/knowledge', knowledgeRoutes)
   mountDesignCliRoutes(cli as unknown as Hono, design)
   mountCaptureCliRoutes(cli as unknown as Hono, capture)
   cli.all('*', (c) => fail(c, 404, 'not_found', 'Unknown command route.'))

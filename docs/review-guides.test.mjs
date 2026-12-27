@@ -39,3 +39,21 @@ test('security review preserves all checklist and source records', () => {
     assert.equal(status[r.u].checkedAt, r.checkedAt)
   }
 })
+test('release checks resolve to the dated offline sources', () => {
+  const { data, json } = guide('release-compliance', ['items', 'sources'])
+  const status = json('url_verification')
+  assert.equal(data.items.length, 96)
+  assert.equal(data.items.filter((i) => i.level === '필수').length, 74)
+  const ids = new Set(data.sources.map((s) => s.id))
+  assert.equal(ids.size, 100)
+  for (const i of data.items) for (const id of i.src) assert.ok(ids.has(id), id)
+  for (const s of data.sources) {
+    assert.equal(status[s.id].url, s.url)
+    // PERMVIEW returned HTTP 200 for a queue page, without the requested document.
+    if (s.id === 'PERMVIEW') {
+      assert.equal(status[s.id].http, '200')
+      assert.equal(s.vst.code, 'wait')
+    } else assert.equal(status[s.id].http, s.vst.code)
+    assert.match(status[s.id].checkedAt, /^2026-12-27/)
+  }
+})

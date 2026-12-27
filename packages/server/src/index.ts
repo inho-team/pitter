@@ -8,6 +8,7 @@ import { BotHomes } from './channels/bot-home.js'
 import { ChannelService } from './channels/channels.js'
 import { BotTools } from './channels/bot-tools.js'
 import { chat } from './channels/channel-chat.js'
+import { knowledgeCliRoutes } from './knowledge/knowledge-cli-routes.js'
 import { KnowledgeService, type KnowledgeFiles } from './knowledge/knowledge.js'
 export { defaultKnowledgeDir } from './knowledge/folder.js'
 export type { ReaderSpawn } from './knowledge/reader-process.js'
@@ -715,6 +716,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
   const agentTeams = teamService(store, saved, tasks, lookup, hosts)
   const cli = {
+    knowledgeRoutes: knowledgeCliRoutes(knowledge),
     teamRun: agentTeams.request,
     approvals,
     tickets,

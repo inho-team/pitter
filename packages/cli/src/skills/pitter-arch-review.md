@@ -1,5 +1,7 @@
 # Pitter architecture review
 
+For targeted reference lookup, read `pitter skills get pitter-knowledge` and retrieve only the entries needed for this task.
+
 Review a decision about structure, storage, transport, state, rendering, deployment, process boundaries or dependencies. Explain what the choice buys, what it costs to reverse and which condition would change the recommendation.
 
 Leave measurements to `pitter-design`, usability to `pitter-ux-review`, production planning to `pitter-video-production`, security findings to `pitter-security-review` and task coordination to `pitter-work`. Merge overlapping observations and name the responsible skill.
