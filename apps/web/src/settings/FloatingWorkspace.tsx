@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { PitterStore, WorktreeRef, Tab } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown, CloseIcon, ExpandIcon, LayersIcon, PlusIcon } from '../theme/icons.js'
+import { useAdvancedMode, WorkspaceModeRow } from './WorkspaceMode.js'
 import './floating.css'
 
 type Space = WorktreeRef & { label: string }
@@ -59,11 +60,9 @@ function useFloatingPanel(
   const [panel, setPanel] = useState<{ id: string; behind: string | undefined }>()
   const [last, setLast] = useState<string>()
   const [error, setError] = useState(false)
-  const {
-    floatingTerminalEnabled: enabled,
-    floatingTerminalTriggerLocation: position,
-    floatingTerminalCwd: folder,
-  } = options
+  const { floatingTerminalEnabled, floatingTerminalTriggerLocation: position, floatingTerminalCwd: folder } = options
+  const advanced = useAdvancedMode()
+  const enabled = advanced && floatingTerminalEnabled
   const target = folder ?? selected
   const space = target && spaces.find((s) => sameRef(s, target))
   const shown = enabled && panel && active === panel.id ? panel : undefined
@@ -130,6 +129,7 @@ function useFloatingPanel(
   return {
     t,
     options,
+    advanced,
     menu,
     setMenu,
     setPanel,
@@ -285,7 +285,7 @@ export function useFloatingWorkspace(
     </div>
   ) : null
   return {
-    settings: floatingSettings(panel, spaces),
+    settings: panel.advanced ? floatingSettings(panel, spaces) : <WorkspaceModeRow />,
     shown,
     header,
     corner: position === 'floating-button' ? button : null,

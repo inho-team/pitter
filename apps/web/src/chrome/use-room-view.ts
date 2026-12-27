@@ -25,6 +25,7 @@ export type Props = {
   reader: RoomReader
   members: Member[]
   spaces: Space[]
+  dmLocations: ReturnType<typeof useDmLocations>
   selected: ChannelRef | undefined
   choose: (s: ChannelRef) => void
   openSession: (s: NonNullable<Member['session']>) => void
@@ -191,13 +192,33 @@ function useRoomMessages(p: RoomViewProps) {
   }
 }
 
+// Keep explicit choices in the desktop window while room tabs unmount.
+// An explicit "no worktree" must suppress the team default, even after a tree disappears.
+export function useDmLocations(spaces: ChannelRef[]) {
+  const [locations, setLocations] = useState(new Map<string, string>())
+  if (locations.size) {
+    const available = new Set(spaces.map(workspaceKey))
+    const none = workspaceKey()
+    const stale = [...locations].filter(([, key]) => key !== none && !available.has(key))
+    if (stale.length) {
+      const next = new Map(locations)
+      for (const [id] of stale) next.set(id, none)
+      setLocations(next)
+    }
+  }
+  const scope = (dm: Member) => JSON.stringify([dm.session?.hostId, dm.id])
+  return {
+    get: (dm: Member) => locations.get(scope(dm)),
+    choose: (dm: Member, ref?: ChannelRef) => setLocations((old) => new Map(old).set(scope(dm), workspaceKey(ref))),
+  }
+}
+
 export function useRoomView(props: RoomViewProps) {
   const base = useRoomMessages(props)
   const { p, r, spaces, data, roomId, thread, dm, busy, setBusy, setError, input, stickRef } = base
   const prior = data.runs.find((run) => run.messageId === thread)
-  const [locations, setLocations] = useState(new Map<string, string>())
   const chooseLocation = (ref?: ChannelRef) => {
-    if (dm) setLocations((old) => new Map(old).set(dm.id, workspaceKey(ref)))
+    if (dm && !thread) p.dmLocations.choose(dm, ref)
   }
   // Only an unambiguous team default can supply a location for a new DM.
   const defaults = new Set(
@@ -205,7 +226,7 @@ export function useRoomView(props: RoomViewProps) {
       dm && team.memberIds.includes(dm.id) && team.defaultSpace ? [workspaceKey(team.defaultSpace)] : [],
     ),
   )
-  const key = dm && (locations.get(dm.id) ?? (defaults.size === 1 ? [...defaults][0] : undefined))
+  const key = dm && (p.dmLocations.get(dm) ?? (defaults.size === 1 ? [...defaults][0] : undefined))
   const at = dm
     ? spaces.find((s) => workspaceKey(s) === (thread ? workspaceKey(prior?.ref ?? undefined) : key))
     : undefined

@@ -227,6 +227,7 @@ function Controls(data: PaneModel) {
           />
         )}
         <PendingPrompts
+          store={store}
           scope={[hostId, sessionId]}
           items={tab.assistant ? pending.filter((i) => i.kind !== 'approval') : pending}
           mobile={mobile}

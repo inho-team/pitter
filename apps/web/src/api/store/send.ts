@@ -6,6 +6,19 @@ import { paneKey } from '../../terminal/pane-layout.js'
 import { newId } from './helpers.js'
 import type { StoreContext } from './context.js'
 
+type PromptTarget = string | { hostId: string; sessionId: string }
+
+// One decision across tabs and remounted threads, even if the second click chooses a different option.
+function reserveDecision(ctx: StoreContext, key: string) {
+  if (ctx.state.pendingDecisions?.has(key)) return
+  ctx.set({ pendingDecisions: new Set(ctx.state.pendingDecisions).add(key) })
+  return () => {
+    const pendingDecisions = new Set(ctx.state.pendingDecisions)
+    pendingDecisions.delete(key)
+    ctx.set({ pendingDecisions })
+  }
+}
+
 export function sendActions(ctx: StoreContext) {
   return {
     sendAgent: (
@@ -128,9 +141,11 @@ export function sendActions(ctx: StoreContext) {
         ctx.pendingAgent.delete(reqId)
       }
     },
-    approve: async (tabId: string, itemId: string, revision: number, optionId: string): Promise<boolean> => {
-      const tab = ctx.agentTab(tabId)
+    approve: async (target: PromptTarget, itemId: string, revision: number, optionId: string): Promise<boolean> => {
+      const tab = typeof target === 'string' ? ctx.agentTab(target) : target
       if (!tab?.sessionId || ctx.state.disconnected) return false
+      const release = reserveDecision(ctx, JSON.stringify([tab.hostId, tab.sessionId, itemId, revision]))
+      if (!release) return false
       const reqId = newId('req')
       const done = ctx.request(reqId)
       const timer = setTimeout(
@@ -156,10 +171,16 @@ export function sendActions(ctx: StoreContext) {
       } finally {
         clearTimeout(timer)
         ctx.pendingAgent.delete(reqId)
+        release()
       }
     },
-    answer: async (tabId: string, itemId: string, revision: number, answers: AgentAnswer[]): Promise<AnswerOutcome> => {
-      const tab = ctx.agentTab(tabId)
+    answer: async (
+      target: PromptTarget,
+      itemId: string,
+      revision: number,
+      answers: AgentAnswer[],
+    ): Promise<AnswerOutcome> => {
+      const tab = typeof target === 'string' ? ctx.agentTab(target) : target
       if (!tab?.sessionId || ctx.state.disconnected) return 'failed'
       const reqId = newId('req')
       const done = ctx.request(reqId)

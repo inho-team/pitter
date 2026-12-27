@@ -93,7 +93,7 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
           onClose={() => setNewIn(undefined)}
           onCreated={opening((ref: WorktreeRef) => {
             setNewIn(undefined)
-            store.selectWorktree(ref)
+            model.chooseLaunchSpace(ref)
             // 어떤 에이전트로 시작할지는 사용자가 고른다.
             showMenu()
           })}

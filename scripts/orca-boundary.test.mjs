@@ -1,10 +1,61 @@
 import assert from 'node:assert/strict'
-import { globSync, readFileSync, readdirSync } from 'node:fs'
+import { globSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { verifyArchive } from './orca-source.mjs'
+import { commit, download, verifyArchive } from './orca-source.mjs'
 
 test('rejects unexpected build inputs before extraction', async () => {
   await assert.rejects(verifyArchive(new URL('./orca-source.mjs', import.meta.url)), /checksum mismatch/)
+})
+
+test('retries a timed-out Orca body once with a fresh file and timeout', async (t) => {
+  const work = mkdtempSync(join(tmpdir(), 'orca-fetch-'))
+  t.after(() => rmSync(work, { recursive: true, force: true }))
+  const signals = []
+  t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
+    assert.equal(url, 'https://codeload.github.com/stablyai/orca/tar.gz/' + commit)
+    signals.push(signal)
+    if (signals.length > 1) return new Response('replacement')
+    return new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(new TextEncoder().encode('partial'))
+        },
+        pull(c) {
+          c.error(new DOMException('timeout', 'TimeoutError'))
+        },
+      }),
+    )
+  })
+  const file = await download(work, async () => {})
+  assert.equal(signals.length, 2)
+  assert.notEqual(signals[0], signals[1])
+  assert.equal(readFileSync(file, 'utf8'), 'replacement')
+  await assert.rejects(verifyArchive(file), /checksum mismatch/)
+})
+
+test('bounds Orca retries, honors Retry-After and fails fast on permanent errors', async (t) => {
+  for (const [status, retryAfter, expected] of [
+    [429, '5', [5000]],
+    [503, '', [2000]],
+    [429, '90', []],
+    [404, '', []],
+  ]) {
+    const delays = []
+    const request = t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(null, { status, headers: { 'Retry-After': retryAfter } }),
+    )
+    await assert.rejects(
+      download(tmpdir(), async (ms) => delays.push(ms)),
+      new RegExp('HTTP ' + status),
+    )
+    assert.deepEqual(delays, expected)
+    assert.equal(request.mock.callCount(), expected.length + 1)
+    request.mock.restore()
+  }
 })
 
 const root = new URL('../', import.meta.url)

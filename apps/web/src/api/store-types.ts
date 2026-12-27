@@ -224,6 +224,7 @@ export type PitterState = {
   groups: TabGroups
   selectedWorktree?: WorktreeRef | undefined
   selectedApproval?: string
+  pendingDecisions?: ReadonlySet<string>
   approvals?: import('@pitter/protocol').ApprovalRequest[]
   notices: Notice[]
   /** 내 브라우저 페이지(browser.changed). 데스크톱 앱이 아니면 비어 있다. */

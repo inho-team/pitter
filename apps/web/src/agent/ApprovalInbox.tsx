@@ -1,6 +1,6 @@
 import { formatDateTime, type ApprovalPreview, type ApprovalRequest } from '@pitter/protocol'
 import { deviceFetch } from '../api/client/proof.js'
-import { useState } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react'
 import { sessionToken } from '../api/client.js'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -18,8 +18,34 @@ export async function decideRequest(request: ApprovalRequest, decision: 'approve
   return (await deviceFetch(path + '/decision', { method: 'POST', headers, body, redirect: 'error' })).ok
 }
 
-export function ApprovalInbox({ store }: { store: PitterStore }) {
-  const requests = usePitter(store, (s) => s.approvals)
+const InlineContext = createContext<((id: string) => () => void) | undefined>(undefined)
+
+export function InlineReview({ request, offline }: { request: ApprovalRequest; offline: boolean }) {
+  const register = useContext(InlineContext)
+  useLayoutEffect(() => register?.(request.id), [register, request.id])
+  return <Review request={request} offline={offline} />
+}
+
+export function ApprovalInbox({ store, children }: { store: PitterStore; children?: ReactNode }) {
+  const [inline, setInline] = useState<string[]>([])
+  const register = useCallback((id: string) => {
+    setInline((ids) => [...ids, id])
+    return () =>
+      setInline((ids) => {
+        const index = ids.indexOf(id)
+        return ids.filter((_, i) => i !== index)
+      })
+  }, [])
+  return (
+    <InlineContext.Provider value={register}>
+      {children}
+      <FloatingReview store={store} inline={inline} />
+    </InlineContext.Provider>
+  )
+}
+
+function FloatingReview({ store, inline }: { store: PitterStore; inline: string[] }) {
+  const requests = usePitter(store, (s) => s.approvals)?.filter((r) => !inline.includes(r.id))
   const offline = usePitter(store, (s) => s.disconnected)
   const [dismissed, setDismissed] = useState('')
   const selected = usePitter(store, (s) => s.selectedApproval)
@@ -41,7 +67,7 @@ export function ApprovalInbox({ store }: { store: PitterStore }) {
   )
 }
 
-function Review({ request, offline, dismiss }: { request: ApprovalRequest; offline: boolean; dismiss: () => void }) {
+function Review({ request, offline, dismiss }: { request: ApprovalRequest; offline: boolean; dismiss?: () => void }) {
   const { t, lang } = useI18n()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -53,7 +79,7 @@ function Review({ request, offline, dismiss }: { request: ApprovalRequest; offli
     setBusy(false)
   }
   return (
-    <aside className="approval-inbox" aria-label={t('approval.review')}>
+    <aside className="approval-inbox" data-inline={!dismiss || undefined} aria-label={t('approval.review')}>
       {request.state === 'pending' ? (
         <>
           <strong>

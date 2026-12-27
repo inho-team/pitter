@@ -1,3 +1,4 @@
+import { useDmLocations } from '../use-room-view.js'
 import { botItems } from '../RowMenu.js'
 import { roomAt } from '../rooms.js'
 import type { RoomReader } from '../RoomText.js'
@@ -108,7 +109,9 @@ export function useRoomState(model: HeaderModel) {
     setSettings(undefined)
     if (drawer === 'right') hidePanel('right')
   }
+  const dmLocations = useDmLocations(spaces)
   const roomProps = {
+    dmLocations,
     store,
     configureRoom: (id: string, locations = false) => {
       setSettings({ id, locations })

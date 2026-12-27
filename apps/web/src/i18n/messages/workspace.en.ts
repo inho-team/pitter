@@ -307,7 +307,7 @@ export const workspace = {
   'menu.startAgent': 'Start agent',
   'menu.spaceWhere': 'Location: {location}',
   'menu.changeSpace': 'Change',
-  'menu.space': 'Worktree to start the agent in',
+  'menu.space': 'Worktree for new tabs',
   'menu.pickSpace': 'Choose a worktree',
   'menu.noSpaces': 'No worktrees on the connected devices',
   'menu.noWorktree': 'Pick a worktree in Spaces first',

@@ -1,3 +1,4 @@
+import { useAdvancedMode } from '../settings/WorkspaceMode.js'
 import { layers } from '../theme/layers.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { CreateRows, MenuEditor } from '../settings/MenuEditor.js'
@@ -56,6 +57,7 @@ export function NewTabMenu(props: Props) {
   } = props
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
+  const advanced = useAdvancedMode()
   const [editing, setEditing] = useState(false)
   const keys = useBindings()
   return (
@@ -78,28 +80,31 @@ export function NewTabMenu(props: Props) {
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 10px' }}>
         <span className="lbl">{t('menu.openNew')}</span>
-        <button
-          type="button"
-          style={{ color: 'var(--text3)', padding: 5 }}
-          aria-label={t('settings.editMenu')}
-          aria-expanded={editing}
-          onClick={() => setEditing(!editing)}
-        >
-          <GearIcon size={15} />
-        </button>
+        {advanced && (
+          <button
+            type="button"
+            style={{ color: 'var(--text3)', padding: 5 }}
+            aria-label={t('settings.editMenu')}
+            aria-expanded={editing}
+            onClick={() => setEditing(!editing)}
+          >
+            <GearIcon size={15} />
+          </button>
+        )}
       </div>
-      {editing ? (
+      {advanced && editing ? (
         <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
       ) : (
         <>
+          {advanced && <LaunchLocation {...props} />}
           <CreateRows
             rows={{
-              terminal: (
+              terminal: advanced && (
                 <Item
                   icon={<TerminalIcon size={16} />}
                   label={t('menu.terminal')}
                   hint={displayKeys(keys.newTerm)}
-                  onClick={onTerminal}
+                  {...(props.onSpace && !props.space ? { title: t('menu.pickSpace') } : { onClick: onTerminal })}
                 />
               ),
               browser: (
@@ -146,7 +151,7 @@ export function NewTabMenu(props: Props) {
               <div className="lbl" style={{ padding: '10px 10px 6px' }}>
                 {t('menu.views')}
               </div>
-              {VIEW_NAMES.map((view) => {
+              {VIEW_NAMES.filter((view) => advanced || view !== 'workBoard').map((view) => {
                 const { title, Icon } = VIEWS[view]
                 return (
                   <Item
@@ -161,7 +166,7 @@ export function NewTabMenu(props: Props) {
               })}
             </>
           )}
-          <AgentRows {...props} keys={keys} />
+          {advanced && <AgentRows {...props} keys={keys} />}
         </>
       )}
     </div>
@@ -241,27 +246,15 @@ function Item(p: {
   )
 }
 
-function AgentRows({
-  spaces = [],
-  space,
-  onSpace,
-  available = [],
-  recent = [],
-  onAgentSettings,
-  onStartAgent,
-  keys,
-}: Props & { keys: ReturnType<typeof useBindings> }) {
+function LaunchLocation({ spaces = [], space, onSpace }: Props) {
   const { t } = useI18n()
   const [changing, setChanging] = useState(false)
   const changeButton = useRef<HTMLButtonElement>(null)
   const pickerId = useId()
+
   const picked = space && spaces.find((s) => refKey(s) === refKey(space))
   return (
     <>
-      <Sep />
-      <div className="lbl" style={{ padding: '10px 10px 6px' }}>
-        {t('menu.startAgent')}
-      </div>
       {spaces.length > 0 && onSpace && (
         <div
           style={{ padding: '0 10px 6px', fontSize: 12, color: 'var(--muted)' }}
@@ -323,6 +316,27 @@ function AgentRows({
           )}
         </div>
       )}
+    </>
+  )
+}
+
+function AgentRows({
+  spaces = [],
+  space,
+  available = [],
+  recent = [],
+  onAgentSettings,
+  onStartAgent,
+  keys,
+}: Props & { keys: ReturnType<typeof useBindings> }) {
+  const { t } = useI18n()
+  const picked = space && spaces.find((s) => refKey(s) === refKey(space))
+  return (
+    <>
+      <Sep />
+      <div className="lbl" style={{ padding: '10px 10px 6px' }}>
+        {t('menu.startAgent')}
+      </div>
       <StartAgentRows
         key={space?.hostId}
         available={available}

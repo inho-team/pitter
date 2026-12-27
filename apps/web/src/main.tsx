@@ -7,7 +7,7 @@ import { CheckAlerts } from './git/CheckAlerts.js'
 import { alertTarget, alertText, type WhoAmI } from '@pitter/protocol'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { App } from './App.js'
+import { DesktopApp } from './App.js'
 import { UnlockSheet } from './admin/UnlockSheet.js'
 import {
   claimDevice,
@@ -160,8 +160,9 @@ function Ready(props: { store: PitterStore; who: WhoAmI; lang: Lang; onLang(l: L
   return (
     <SettingsProvider client={props.store.client} hosts={hosts} notify={props.store.notify}>
       <LinkProvider store={props.store}>
-        <Shell {...props} />
-        <ApprovalInbox store={props.store} />
+        <ApprovalInbox store={props.store}>
+          <Shell {...props} />
+        </ApprovalInbox>
         <MaintenanceCards store={props.store} />
         <CheckAlerts store={props.store} lang={props.lang} />
         {/* 창을 좁혀 모바일 화면으로 바뀌어도 닫히지 않게 화면 밖에 둔다. */}
@@ -243,7 +244,7 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
     return <MobileApp store={store} who={who} lang={lang} onLang={onLang} renderTab={renderTab} />
   }
   return (
-    <App
+    <DesktopApp
       store={store}
       version={version}
       who={who}

@@ -1,12 +1,23 @@
-import { expect, test } from '@playwright/test'
+import { pickValue, select } from './pick.js'
+import { expect, test, type Page } from '@playwright/test'
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
+async function setAdvanced(page: Page, on: boolean) {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
+  await dialog.getByRole('button', { name: 'General', exact: true }).click()
+  const toggle = dialog.getByRole('checkbox', { name: 'Advanced mode' })
+  await expect(toggle).toBeChecked({ checked: !on })
+  await toggle.setChecked(on)
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+}
 test('fresh navigation exposes everyday views and remembers an expanded tree', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   const left = page.locator('aside[data-region=left]')
   const tree = left.getByRole('button', { name: 'Shared worktrees' })
-  await expect(tree).toHaveAttribute('aria-expanded', 'false')
+  await expect(left.getByRole('button', { name: 'Tickets' })).toBeVisible()
+  await expect(tree).toHaveCount(0)
   await expect(left.locator('.workspace-tree')).toHaveCount(0)
   await expect(left.locator('.ch-list')).toHaveCSS('max-height', 'none')
   await left.getByRole('button', { name: 'Add device' }).click()
@@ -19,15 +30,23 @@ test('fresh navigation exposes everyday views and remembers an expanded tree', a
     'aria-selected',
     'true',
   )
+  await setAdvanced(page, true)
+  await expect(tree).toHaveAttribute('aria-expanded', 'false')
   await tree.click()
   await page.reload()
   await expect(tree).toHaveAttribute('aria-expanded', 'true')
   await expect(left.locator('.workspace-tree')).toBeVisible()
+  await setAdvanced(page, false)
+  await expect(tree).toHaveCount(0)
+  await page.reload()
+  await expect(left.getByRole('button', { name: 'Activity' })).toBeVisible()
+  await expect(tree).toHaveCount(0)
   await left.getByRole('button', { name: 'Activity' }).click()
   await expect(left.getByText('Recent notifications and activity')).toBeVisible()
 })
 
 test('the short landscape drawer scrolls from chat actions to terminal rows', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pitter.advancedMode', 'true'))
   await page.setViewportSize({ width: 874, height: 300 })
   await page.goto('/?mock=1&lang=en')
   const rail = page.getByRole('navigation', { name: 'App rail' })
@@ -42,4 +61,55 @@ test('the short landscape drawer scrolls from chat actions to terminal rows', as
   await expect(row).toBeInViewport()
   await left.getByRole('button', { name: 'Tickets' }).click()
   await expect(page.locator('aside[data-region=right]')).toBeVisible()
+})
+
+test('switching modes keeps the active chat and restores advanced tools', async ({ page }) => {
+  await page.goto('/?mock=1&lang=en')
+  await setAdvanced(page, true)
+  await page.getByRole('button', { name: 'Shared worktrees' }).click()
+  await page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).click()
+  await page.locator('.ch-feed button').first().click()
+  await page.locator('.ch-top button[title="Git"]').click()
+  const tools = page.locator('.tool-strip')
+  const git = tools.getByRole('tab', { name: /Git/ })
+  await expect(git).toHaveAttribute('aria-selected', 'true')
+  const newTab = page.getByRole('button', { name: 'New tab', exact: true })
+  const menu = page.getByRole('menu')
+  await setAdvanced(page, false)
+  await expect(tools.getByRole('tab', { name: /Tickets/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(tools.getByRole('tab', { name: /Files|Git|Checks|Past sessions/ })).toHaveCount(0)
+  await expect(page.locator('.ch-actions')).toHaveCount(0)
+  await newTab.click()
+  await expect(menu.getByText('Kanban board')).toBeVisible()
+  await expect(menu.getByText(/^(Terminal|Worktree board|Start agent)$/)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await setAdvanced(page, true)
+  await expect(git).toHaveAttribute('aria-selected', 'true')
+  await newTab.click()
+  for (const label of ['Terminal', 'Worktree board', 'Start agent']) {
+    await expect(menu.getByText(label, { exact: true })).toBeVisible()
+  }
+})
+
+test('floating terminals follow advanced mode without losing the saved launcher or the open terminal', async ({
+  page,
+}) => {
+  await page.goto('/?mock=1&lang=en')
+  await setAdvanced(page, true)
+  const settings = page.getByRole('button', { name: 'Settings', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
+  const floating = page.getByRole('button', { name: 'Floating workspace', exact: true })
+  await settings.click()
+  await dialog.getByRole('button', { name: 'Floating workspace', exact: true }).click()
+  await dialog.getByLabel('Enable floating workspace').check()
+  await pickValue(select(dialog, 'Starting workspace'), { index: 1 })
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await floating.click()
+  await expect(page.locator('.float-panel .xterm-rows').first()).toBeVisible()
+  await setAdvanced(page, false)
+  await expect(floating).toHaveCount(0)
+  await expect(page.locator('.float-panel')).toHaveCount(0)
+  await expect(page.locator('.xterm-rows:visible').first()).toBeVisible()
+  await setAdvanced(page, true)
+  await expect(floating).toBeVisible()
 })

@@ -1,4 +1,8 @@
 export const browser = {
+  'browser.preview': 'Preview browser',
+  'browser.hidePreview': 'Hide preview',
+  'browser.previewReadOnly': 'View only',
+  'browser.previewPoint': 'View only · Last agent click marked',
   'browser.via': 'localhost · {host}',
   'browser.viaGone': 'Removed device',
   'browser.viaComputer': 'This computer',

@@ -248,6 +248,9 @@ export const settingsInput = {
   'settings.closeDialog': '대화상자 닫기',
   'settings.breakLine': '채팅 줄바꿈',
   'settings.preview': '터미널 미리 보기',
+  'settings.advancedMode': '고급 모드',
+  'settings.advancedModeDesc':
+    '이 기기에서 공유 워크트리, 파일, Git, 검사, 지난 세션과 에이전트·터미널 시작 메뉴를 표시해요. 열려 있는 탭은 그대로 둬요.',
   'settings.display': '화면 표시',
   'settings.shared': '언어는 이 기기에만 적용돼요. 글꼴은 저장 범위를 선택할 수 있어요.',
   'settings.conversation': '채팅',

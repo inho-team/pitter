@@ -22,6 +22,7 @@ export const pages = {
       'theme.light',
       'theme.system',
       'skin',
+      'advancedMode',
       'fileIconTheme',
       'fileIconTheme.material',
       'fileIconTheme.mono',

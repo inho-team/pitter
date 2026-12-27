@@ -26,7 +26,11 @@ test('the title bar keeps search and workspace actions together above the tabs',
     expect(panel.getByRole('tab', { name: name === 'Git' ? /^Git\b/ : name, selected: true })).toBeTruthy()
   }
   fireEvent.click(top.getByRole('button', { name: 'Terminal' }))
-  expect(fake.sent).toContainEqual(expect.objectContaining({ type: 'terminal.open', worktreeId: 'wt-tabs' }))
+  expect(fake.sent.some((m) => m.type === 'terminal.open')).toBe(false)
+  const menu = within(container).getByRole('menu')
+  fireEvent.change(within(menu).getByRole('combobox'), { target: { value: JSON.stringify(['h1', 'wt-main']) } })
+  fireEvent.click(within(menu).getByRole('menuitem', { name: /Terminal/ }))
+  expect(fake.sent).toContainEqual(expect.objectContaining({ type: 'terminal.open', worktreeId: 'wt-main' }))
 })
 
 test('a stale selector refreshes the tree once, clears the old selection and stays quiet', async () => {
