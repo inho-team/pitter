@@ -10,7 +10,8 @@ import { StatusBar } from './chrome/StatusBar.js'
 import { primaryUsage } from './settings/appearance.js'
 import { UI_FONT } from './theme/fonts.js'
 import { type AppProps } from './chrome/app/shared.js'
-import { useAppModel } from './chrome/app/model.js'
+import { RequestChannels } from './workflow/request-runs.js'
+import { type AppModel, useAppModel } from './chrome/app/model.js'
 import { LeftStage } from './chrome/app/LeftStage.js'
 import { CenterStage } from './chrome/app/CenterStage.js'
 import { RightStage } from './chrome/app/RightStage.js'
@@ -31,6 +32,14 @@ export function DesktopApp(props: AppProps) {
 }
 export function App(props: AppProps) {
   const model = useAppModel(props)
+  return (
+    <RequestChannels.Provider value={model.rooms.data}>
+      <AppBody model={model} />
+    </RequestChannels.Provider>
+  )
+}
+
+function AppBody({ model }: { model: AppModel }) {
   const {
     store,
     who,
