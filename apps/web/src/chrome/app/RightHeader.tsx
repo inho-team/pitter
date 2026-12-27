@@ -41,7 +41,7 @@ export function RightHeader({ model }: { model: AppModel }) {
         onClose={() => hidePanel('right')}
         gitBadge={gitBadge}
         tickets={tickets.filter((k) => k.status !== 'done').length}
-        title={rightTab === 'tickets' ? t('right.tickets') : targetName || t('git.noWorktree')}
+        title={rightTab === 'tickets' ? t('right.tickets') : targetName || t(`right.${rightTab}`)}
       >
         {rightTab === 'tickets' ? (
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>

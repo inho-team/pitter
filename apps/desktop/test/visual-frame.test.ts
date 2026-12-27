@@ -54,7 +54,7 @@ test('a visual frame cannot go to another address, and the visual still shows', 
       Object.assign(window, { pitterMockVisual: { ok: true, html, isolated: false, links: [] } })
     }, visual)
     await win.goto(`${home}/?mock=1&lang=ko&chat=attack`)
-    await win.locator('.rail').getByRole('button', { name: /^Bots/ }).click()
+    await win.locator('.rail').getByRole('button', { name: '봇', exact: true }).click()
     await win.locator('[data-member="m1"] button').first().click()
     await win.waitForSelector('iframe')
     await win.waitForTimeout(1200)

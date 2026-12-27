@@ -58,9 +58,9 @@ export function DefaultBotRow({
     >
       <Avatar m={bot} size={large ? 40 : 30} font={large ? 16 : 13} />
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: large ? 3 : 5 }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '3px 6px' }}>
           <span style={{ ...ellipsis, fontSize: large ? 15 : 13, fontWeight: 600 }}>{assistantName(bot.name, t)}</span>
-          <span style={{ ...tag(large), background: 'var(--taggray)', color: 'var(--text4)' }}>
+          <span style={{ ...tag(large), background: MEMBER_BADGE.idle.bg, color: MEMBER_BADGE.idle.fg }}>
             {t('assistant.default')}
           </span>
           <span style={{ ...tag(large), marginLeft: 'auto', background: badge.bg, color: badge.fg }}>
@@ -71,7 +71,7 @@ export function DefaultBotRow({
           style={{
             ...ellipsis,
             fontSize: large ? 13 : 12,
-            color: status === 'need' ? 'var(--redtext)' : 'var(--text4)',
+            color: status === 'need' ? 'var(--bot-warning, var(--redtext))' : 'var(--text4)',
           }}
         >
           {memberSession(bound, agents)?.lastMessage ?? t('assistant.main')}

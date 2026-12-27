@@ -63,7 +63,7 @@ test('does not open a finished space, and the screen does not change by itself l
   push(space('sp_a'))
   push(space('sp_a'), space('sp_b'))
   expect(screen.queryByText(/본문/)).toBeNull()
-  expect(screen.getByRole('heading', { name: 'Bots' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '봇' })).toBeTruthy()
 })
 
 test('pressing a notification in an open window goes to that space', async () => {
