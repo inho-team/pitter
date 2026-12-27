@@ -9,6 +9,7 @@ import {
   type TicketInput,
   type TicketPatch,
 } from '@pitter/protocol'
+import { TicketRuns } from './TicketRuns.js'
 import { TicketChanges } from './TicketChanges.js'
 import { TicketLinks } from './TicketLinks.js'
 import { useState } from 'react'
@@ -107,15 +108,19 @@ export function TicketEdits({
   )
 }
 
+export function ticketAnchors(ticket: Ticket) {
+  return new Set(
+    [
+      ticket.link,
+      ...(ticket.comments ?? []).map((c) => c.body.slice(c.body.lastIndexOf('\n') + 1)),
+      ...(ticket.thread ? ['#message-' + encodeURIComponent(ticket.thread.threadId)] : []),
+    ].filter((link) => link.startsWith('#message-')),
+  )
+}
 export function messageIndex(tickets: Ticket[]) {
   const links = new Map<string, Ticket[]>()
   for (const ticket of tickets) {
-    const refs = new Set([
-      ticket.link,
-      ...(ticket.comments ?? []).map((c) => c.body.slice(c.body.lastIndexOf('\n') + 1)),
-    ])
-    for (const ref of refs) {
-      if (!ref.startsWith('#message-')) continue
+    for (const ref of ticketAnchors(ticket)) {
       const list = links.get(ref) ?? []
       list.push(ticket)
       links.set(ref, list)
@@ -209,6 +214,7 @@ export function MessageTickets({
             {store.get().members.find((m) => m.id === k.assigneeId)?.name ?? t('ticket.unassigned')}
           </button>
           <TicketLinks ticket={k} includeComments />
+          <TicketRuns store={store} ticketId={k.id} afterSave={(go) => go()} />
           <TicketChanges ticket={k} store={store} />
         </div>
       ))}

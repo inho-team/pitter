@@ -1,4 +1,4 @@
-import { messageAnchor } from '../../ticket/room-tickets.js'
+import { openMessage, RunThreads } from '../../ticket/ThreadLinks.js'
 import { RoomDialog } from '../RoomView.js'
 import { ASSISTANT_ID } from '@pitter/protocol'
 import { AssistantDialog } from '../../team/AssistantDialog.js'
@@ -74,15 +74,7 @@ export function AppDialogs({ model }: { model: AppModel }) {
           store={store}
           key={ticketAt.id ?? 'new'}
           seed={ticketAt.seed}
-          onMessage={(link) => {
-            const msg = rooms.data.messages.find((m) => '#' + messageAnchor(m) === link)
-            if (!msg) return store.notify(new Error(model.t('ticket.sourceGone')))
-            setTicketAt(undefined)
-            model.openRoom(msg.roomId)
-            const tab = store.get().tabs.find((x) => x.kind === 'room' && x.roomId === msg.roomId)
-            if (tab && msg.threadId !== msg.id) store.showThread(tab.id, msg.threadId)
-            requestAnimationFrame(() => document.getElementById(link.slice(1))?.scrollIntoView({ block: 'center' }))
-          }}
+          onMessage={(link) => openMessage(model, link)}
           {...(ticketAt.id && tickets.find((k) => k.id === ticketAt.id)
             ? { ticket: tickets.find((k) => k.id === ticketAt.id)! }
             : {})}
@@ -143,6 +135,7 @@ function FlowDialog({ model }: { model: AppModel }) {
       {flow && (
         <ConnectedWorkflowEditor
           store={store}
+          runLinks={(run, leave) => <RunThreads model={model} run={run} leave={leave} />}
           onTicket={(id) => model.setTicketAt({ id })}
           agents={model.agents}
           open={model.roomProps.openSession}

@@ -77,6 +77,13 @@ export function WorkflowEditor(props: Props) {
           {ticketKey({ number: ticket.number })}
         </button>
       )}
+      {model.shownRun &&
+        p.runLinks?.(model.shownRun, (go) =>
+          model.guard(() => {
+            p.onClose()
+            go()
+          }),
+        )}
       {bar}
     </div>
   )

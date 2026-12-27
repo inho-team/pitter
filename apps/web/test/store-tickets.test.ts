@@ -69,6 +69,25 @@ test('startTicket lets the server select and reserve the worktree instead of sen
   expect(store.get().tabs).toEqual([])
 })
 
+test('desktop pickup selects delegation once and reopens the saved thread even after reassignment', async () => {
+  const { fake, store } = await setup()
+  const thread = { roomId: 'dm:m1', threadId: 'msg' }
+  const saved = ticket({ thread, assigneeId: null })
+  const opened: unknown[] = []
+  const open = (value: unknown) => opened.push(value)
+  const calls: unknown[] = []
+  fake.client.tickets.start = async (id, delegate) => {
+    calls.push([id, delegate])
+    return { tickets: [saved] }
+  }
+  expect(store.startTicket('k1', open)).toBe('started')
+  expect(store.startTicket('k1', open)).toBe('busy')
+  await flush()
+  fake.emit({ v: 1, type: 'tickets.changed', tickets: [saved] })
+  expect(store.startTicket('k1', open)).toBe('started')
+  expect(calls).toEqual([['k1', true]])
+  expect(opened).toEqual([thread, thread])
+})
 test('startTicket without an assignee says so', async () => {
   const { store } = await setup([member()], [ticket({ assigneeId: null })])
   expect(store.startTicket('k1')).toBe('no-assignee')

@@ -23,7 +23,7 @@ type Members = { member(id: string): unknown }
  */
 export class TicketsService extends EventEmitter {
   private tickets: Ticket[]
-  start?: (id: string) => void
+  start?: (id: string, delegate?: boolean) => void
   private next: number
 
   constructor(
@@ -100,7 +100,7 @@ export class TicketsService extends EventEmitter {
     return this.snapshot()
   }
 
-  dispatchState(id: string, state: Pick<Ticket, 'session' | 'dispatch' | 'runId'>) {
+  dispatchState(id: string, state: Pick<Ticket, 'thread' | 'session' | 'dispatch' | 'runId'>) {
     const ticket = this.find(id)
     if (!ticket) return
     const next = { ...ticket, ...state, updatedAt: this.now() }

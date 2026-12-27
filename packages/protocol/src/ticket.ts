@@ -61,6 +61,7 @@ export type TicketComment = z.infer<typeof TicketComment>
 export const TicketComments = z.array(TicketComment).max(100)
 export type Ticket = {
   workspace?: z.infer<typeof Fields.workspace> | undefined
+  thread?: { roomId: string; threadId: string }
   session?: import('./team.js').SessionBinding
   dispatch?: 'waiting' | 'starting' | 'missingSpace' | 'missingMember' | 'blocked' | 'failed'
   runId?: string

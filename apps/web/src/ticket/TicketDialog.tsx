@@ -75,6 +75,34 @@ export function useTicketDraft(ticket: Ticket | undefined, status?: TicketStatus
   const update = (patch: Partial<TicketDraft>) => setFields((prev) => ({ ...prev, ...patch }))
   return { d, clean, update, changed }
 }
+function TicketAction({
+  ticket,
+  assignee,
+  disabled,
+  open,
+  start,
+}: {
+  ticket: Ticket | undefined
+  assignee: Member | undefined
+  disabled: boolean | undefined
+  open(): void
+  start(): void
+}) {
+  const { t } = useI18n()
+  if (!ticket) return null
+  if (ticket.session || ticket.thread)
+    return (
+      <button className="ui-btn" disabled={disabled} onClick={open}>
+        {t('dag.open')}
+      </button>
+    )
+  return assignee ? (
+    <button className="ui-btn" disabled={disabled} onClick={start}>
+      {t('ticket.startWith', { name: assignee.name })}
+    </button>
+  ) : null
+}
+
 /** 티켓 대화상자(시안에 없어 만든 것): 제목·설명·태그·담당·상태·링크, Start with 팀원, 두 번 눌러 삭제. */
 export function TicketDialog({
   store,
@@ -136,23 +164,21 @@ export function TicketDialog({
               </button>
             ))}
           <span style={{ flex: 1 }} />
-          {ticket && assignee && (
-            <button
-              disabled={cannotSave}
-              onClick={() =>
-                run(
-                  () => onSave(clean),
-                  () => {
-                    onStart()
-                    onClose()
-                  },
-                )
-              }
-              className="ui-btn"
-            >
-              {t('ticket.startWith', { name: assignee.name })}
-            </button>
-          )}
+          <TicketAction
+            ticket={ticket}
+            assignee={assignee}
+            disabled={cannotSave}
+            open={() => afterSave(onStart)}
+            start={() =>
+              run(
+                () => onSave(clean),
+                () => {
+                  onStart()
+                  onClose()
+                },
+              )
+            }
+          />
           <button onClick={onClose} className="ui-btn">
             {t('member.cancel')}
           </button>
