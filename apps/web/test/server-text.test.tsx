@@ -122,7 +122,8 @@ describe.each([
       skills: async () => [],
       reader: { files: (_: unknown, x: React.ReactNode) => x, visual: async () => undefined },
     } as unknown as ComponentProps<typeof RoomView>
-    show(want.lang, <RoomView {...props} />)
+    const store = createPitterStore(fakeClient().client)
+    show(want.lang, <RoomView {...props} store={store} />)
     const text = document.querySelector('.room-run')?.textContent
     expect(text).toContain(want.canceled)
     expect(text).toContain(want.phase)
