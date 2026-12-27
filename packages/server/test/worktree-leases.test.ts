@@ -1,3 +1,4 @@
+import { rig, n, e, flush } from './workflow-engine-rig.js'
 import { EventEmitter } from 'node:events'
 import { expect, test, vi } from 'vitest'
 import { WorktreeLease, leased, reserveRemoval } from '../src/storage/team-worktrees.js'
@@ -48,5 +49,27 @@ test('a missing session needs a confirmed list or expiry', () => {
   } finally {
     tickets.close()
     vi.useRealTimers()
+  }
+})
+
+test('a canceled workflow keeps the tree reserved until the dispatched agent is idle', async () => {
+  const session = { hostId: 'h', worktreeId: 'wt', sessionId: 's-m1' }
+  const agent: AgentSummary = { ...session, status: 'working', agent: 'codex', title: 'Review', updatedAt: 1 }
+  const watcher = Object.assign(new EventEmitter(), { find: () => agent, ready: () => true })
+  const owners = new SessionLeases(settings, watcher, [])
+  try {
+    const r = rig({ leases: { store: settings, detached: (lease, place) => owners.track(lease, place) } })
+    const id = r.add([n('a', 'trigger.manual'), n('b', 'agent.assign', { who: 'm1' })], [e('a', 'b')])
+    const run = r.engine.start(id)
+    await flush()
+    expect(r.sent).toHaveLength(1)
+    r.engine.cancel(run)
+    const next = owners.acquire(session)
+    expect(next.held).toBe(false)
+    agent.status = 'idle'
+    watcher.emit('agents')
+    expect(next.held).toBe(true)
+  } finally {
+    owners.close()
   }
 })

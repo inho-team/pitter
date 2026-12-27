@@ -101,7 +101,7 @@ test('manual ticket dispatch waits for the channel lease and rejects duplicate s
   const start = 'tickets/' + ticket.id + '/start'
   const current = async () => (await t.json<TicketsSnapshot>('tickets')).tickets[0]
   try {
-    expect((await t.json<TicketsSnapshot>(start, {})).tickets[0]?.dispatch).toBe('starting')
+    expect((await t.json<TicketsSnapshot>(start, {})).tickets[0]?.dispatch).toBe('waiting')
     expect((await t.request(start, {})).status).toBe(400)
     expect((await current())?.session).toBeUndefined()
   } finally {

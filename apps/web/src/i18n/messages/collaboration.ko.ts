@@ -248,6 +248,7 @@ export const collaboration = {
   'teamDlg.pickUp.label': '{name} 라벨이 붙은 티켓',
   'teamDlg.pickUp.assigned': '팀의 봇에게 배정된 티켓',
   'teamDlg.startTickets': '일치하는 워크플로가 없으면 담당 봇이나 팀장이 자동으로 시작해요.',
+  'ticket.dispatch.waiting': '이 워크트리에서 다른 작업이 진행 중이에요. 차례가 되면 시작할게요.',
   'ticket.dispatch.starting': '봇이 작업을 시작하고 있어요.',
   'ticket.dispatch.missingSpace': '팀의 기본 스페이스나 티켓의 워크트리를 선택하세요.',
   'ticket.dispatch.missingMember': '팀원이나 팀장을 지정하세요.',

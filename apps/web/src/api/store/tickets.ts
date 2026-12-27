@@ -10,6 +10,7 @@ export function ticketsActions(ctx: StoreContext) {
         return 'started'
       }
       if (
+        t?.dispatch === 'waiting' ||
         t?.dispatch === 'starting' ||
         ctx.state.runs.some((r) => r.ticketId === id && (r.status === 'running' || r.status === 'waiting'))
       )

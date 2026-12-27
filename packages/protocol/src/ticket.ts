@@ -58,7 +58,7 @@ export const TicketComments = z.array(TicketComment).max(100)
 export type Ticket = {
   workspace?: z.infer<typeof Fields.workspace> | undefined
   session?: import('./team.js').SessionBinding
-  dispatch?: 'starting' | 'missingSpace' | 'missingMember' | 'blocked' | 'failed'
+  dispatch?: 'waiting' | 'starting' | 'missingSpace' | 'missingMember' | 'blocked' | 'failed'
   runId?: string
   comments?: TicketComment[]
   roomId?: string | undefined

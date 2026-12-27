@@ -199,7 +199,12 @@ export abstract class RunState {
     l.done = true
     delete l.run.followUp
     for (const [id, a] of l.active) {
-      if (a.kind === 'agent') a.lease?.release()
+      if (a.kind === 'agent' && a.lease) {
+        // A direct agent can still be editing after the run is canceled.
+        const session = l.chats.get(a.memberId)
+        if (session && session.sessionId === a.sessionId && this.o.detached) this.o.detached(a.lease, session)
+        else if (!a.sending || !this.o.detached) a.lease.release()
+      }
       if (a.kind === 'agent' || a.kind === 'async') a.abort?.abort()
       if (a.kind === 'wait') clearTimeout(a.timer)
       if (a.kind === 'video') {

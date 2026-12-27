@@ -251,6 +251,7 @@ export const collaboration = {
   'teamDlg.pickUp.label': 'Tickets labelled {name}',
   'teamDlg.pickUp.assigned': 'Tickets assigned to its bots',
   'teamDlg.startTickets': 'Let the assignee or team lead start automatically when no workflow matches.',
+  'ticket.dispatch.waiting': 'Another task is using this worktree. The bot will start when it is free.',
   'ticket.dispatch.starting': 'Starting the bot…',
   'ticket.dispatch.missingSpace': 'Choose a team space or a ticket worktree.',
   'ticket.dispatch.missingMember': 'Choose a team member or lead.',

@@ -244,7 +244,10 @@ export abstract class AgentSteps extends RunState {
   ): void {
     const open = this.chatOf(l, m)
     const here = !fixed || (open?.hostId === ref?.hostId && open?.worktreeId === ref?.worktreeId)
-    const dispatch = () => this.o.agents.dispatch(m, ref, prompt, here ? open : undefined)
+    const dispatch = () => {
+      a.sending = true
+      return this.o.agents.dispatch(m, ref, prompt, here ? open : undefined)
+    }
     const perform = async () => {
       const place = here && open ? open : ref
       if (place && this.o.store) {
@@ -287,6 +290,11 @@ export abstract class AgentSteps extends RunState {
     }
     void perform()
       .then((s) => {
+        a.sending = false
+        if (l.done) {
+          if (a.lease) this.o.detached?.(a.lease, s)
+          return
+        }
         a.hostId = s.hostId
         a.sessionId = s.sessionId
         l.chats.set(m.id, s)
@@ -296,6 +304,8 @@ export abstract class AgentSteps extends RunState {
         if (!l.done) this.save(l)
       })
       .catch((e: Error) => {
+        a.sending = false
+        if (l.done) return a.lease?.release()
         this.fail(l, n.id, e.message)
         this.save(l)
       })

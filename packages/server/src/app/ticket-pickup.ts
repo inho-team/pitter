@@ -31,9 +31,12 @@ function chosen(teams: Team[], t: Ticket) {
 
 export function ticketPickup(o: Options) {
   const { runner, tickets } = o
+  // A queue entry has never been sent. Do not replay a launch with uncertain delivery.
+  for (const t of tickets.snapshot().tickets)
+    if (t.dispatch === 'waiting') tickets.dispatchState(t.id, { dispatch: 'failed' })
   tickets.start = (id) => {
     const t = tickets.find(id)
-    if (!t || t.session || t.dispatch === 'starting' || o.running(id) || !t.assigneeId || t.status === 'done')
+    if (!t || t.session || busy(t) || o.running(id) || !t.assigneeId || t.status === 'done')
       throw new TeamBadInput('Check the ticket and assignee.')
     pickup(o, t, true)
   }
@@ -48,8 +51,7 @@ export function ticketPickup(o: Options) {
     // Insert emits created and then assigned on the same stack.
     if (ev.kind === 'created' && t.assigneeId) return
     const current = tickets.find(t.id)
-    if (!current || current.status !== 'todo' || current.session || current.runId || current.dispatch === 'starting')
-      return
+    if (!current || current.status !== 'todo' || current.session || current.runId || busy(current)) return
     pickup(o, current)
   }
 }
@@ -69,7 +71,6 @@ function pickup(o: Options, current: Ticket, manual = false) {
     tickets.patch(t.id, { status: 'progress' })
     return
   }
-  tickets.dispatchState(t.id, { dispatch: 'starting' })
   void send(o, current, member, ref, manual)
 }
 
@@ -79,6 +80,8 @@ function manualTeam(teams: Team[], t: Ticket) {
   return eligible.length === 1 ? eligible[0] : undefined
 }
 
+const busy = (t: Ticket) => t.dispatch === 'starting' || t.dispatch === 'waiting'
+
 function queuedTicket(o: Options, t: Ticket) {
   const latest = o.tickets.find(t.id)
   if (
@@ -87,7 +90,7 @@ function queuedTicket(o: Options, t: Ticket) {
     latest.assigneeId !== t.assigneeId ||
     latest.runId !== t.runId ||
     latest.session ||
-    latest.dispatch !== 'starting' ||
+    !busy(latest) ||
     o.running(t.id)
   )
     throw new Error('Ticket changed.')
@@ -109,12 +112,14 @@ function recheck(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['d
     !o.allowed(ref.hostId, current.engine)
   )
     throw new Error('Ticket assignment changed.')
+  if (latest.dispatch === 'waiting') o.tickets.dispatchState(t.id, { dispatch: 'starting' })
   return o.port.dispatch(current, ref, ticketPrompt(latest))
 }
 async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['defaultSpace']>, manual: boolean) {
   let lease
   try {
     lease = o.leases.acquire(ref)
+    o.tickets.dispatchState(t.id, { dispatch: lease.held ? 'starting' : 'waiting' })
     if (!lease.held) await lease.ready
     if (!lease.held) return
     const session = await recheck(o, t, member, ref, manual)
@@ -127,6 +132,7 @@ async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team
   } catch {
     lease?.release()
     o.log('Ticket pickup failed for ' + t.id)
-    o.tickets.dispatchState(t.id, { dispatch: 'failed' })
+    const current = o.tickets.find(t.id)
+    if (current && !current.session && current.runId === t.runId) o.tickets.dispatchState(t.id, { dispatch: 'failed' })
   }
 }

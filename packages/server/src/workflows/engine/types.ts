@@ -41,6 +41,7 @@ export type VideoPort = {
 }
 
 export type EngineOptions = {
+  detached?: (lease: import('../../storage/team-worktrees.js').WorktreeLease, session: SessionBinding) => void
   store?: Pick<import('../../storage/store.js').Store, 'getSetting'>
   approvals?: Pick<import('../../shared/approvals.js').Approvals, 'wait'>
   workflows: WorkflowsService
@@ -75,6 +76,7 @@ export type Active =
       saw: boolean
       deadline: number
       waiting: boolean
+      sending?: boolean
       lease?: import('../../storage/team-worktrees.js').WorktreeLease
       resource?: string
       abort?: AbortController
