@@ -1,6 +1,7 @@
 import type { AgentTeamRun } from '@pitter/protocol'
 import type { Store } from './store.js'
 
+export const isolatedKey = (host: string, worktree: string) => 'agent-team.isolated.' + JSON.stringify([host, worktree])
 export const activeKey = 'agent-team.active'
 export const teamRunKey = (id: string) => 'agent-team.run.' + id
 
@@ -29,8 +30,50 @@ export function removalPending(store: Settings, host: string, worktree: string) 
 export function reserveRemoval(store: Settings, host: string, worktree: string) {
   const pending = removing.get(store) ?? new Set<string>()
   const id = key(host, worktree)
-  if (pending.has(id) || teamWorktrees(store, host).has(worktree)) return
+  if (leased(store, host, worktree) || pending.has(id) || teamWorktrees(store, host).has(worktree)) return
   removing.set(store, pending)
   pending.add(id)
   return () => pending.delete(id)
+}
+
+// Each queue belongs to one server. Rebuild it from live sessions, never from stale lock records.
+const queues = new WeakMap<Settings, Map<string, Set<WorktreeLease>>>()
+type Ref = { hostId: string; worktreeId: string }
+export function leased(store: Settings | undefined, host: string, tree: string) {
+  return !!store && !!queues.get(store)?.get(key(host, tree))?.size
+}
+
+export class WorktreeLease {
+  private readonly queue: Set<WorktreeLease>
+  private readonly forget: () => void
+  private readonly wake = Promise.withResolvers<void>()
+  readonly ready = this.wake.promise
+
+  constructor(store: Settings, ref: Ref, signal?: AbortSignal) {
+    const { hostId, worktreeId } = ref
+    signal?.throwIfAborted()
+    if (removalPending(store, hostId, worktreeId)) throw new Error('Worktree removal in progress.')
+    const map = queues.get(store) ?? new Map<string, Set<WorktreeLease>>()
+    queues.set(store, map)
+    const id = key(hostId, worktreeId)
+    this.queue = map.get(id) ?? new Set()
+    map.set(id, this.queue)
+    this.queue.add(this)
+    this.forget = () => {
+      signal?.removeEventListener('abort', this.release)
+      if (!this.queue.size) map.delete(id)
+    }
+    signal?.addEventListener('abort', this.release, { once: true })
+    if (this.held) this.wake.resolve()
+  }
+  get held() {
+    return this.queue.values().next().value === this
+  }
+  release = () => {
+    if (!this.queue.delete(this)) return
+    this.forget()
+    this.wake.resolve()
+    const next = this.queue.values().next().value
+    next?.wake.resolve()
+  }
 }

@@ -41,7 +41,15 @@ const room = z
 export type RoomInput = z.infer<typeof room>
 export type Room = RoomInput & { id: string }
 export const ChannelAction = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('choose'), runId: id, workflowId: id.nullable(), workspace: ref.optional() }).strict(),
+  z
+    .object({
+      kind: z.literal('choose'),
+      runId: id,
+      workflowId: id.nullable(),
+      workspace: ref.optional(),
+      fresh: z.boolean().optional(),
+    })
+    .strict(),
   z.object({ kind: z.literal('room'), id: id.optional(), room }).strict(),
   z
     .object({
@@ -122,6 +130,7 @@ export type ChannelRun = {
   workers?: ChannelWorker[]
   recheck?: boolean
   routing?: boolean
+  creation?: { hostId: string; repoId: string; name: string; baseBranch: string; requestId: string }
   choices?: { id: string; name: string; updatedAt: number; approval: boolean; work?: boolean }[]
   flow?: { id: string; name: string; runId: string; number: number; posted: number; step: string }
   direct?: boolean

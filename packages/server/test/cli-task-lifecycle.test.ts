@@ -363,7 +363,7 @@ test('handing out again does not count the earlier task toward the limit of four
   const t = await stoppable({ state: 'failed' })
   for (const n of [5, 6, 7]) await t.start({ ...q, requestId: uuid(n) })
   expect((await failure(t.start({ ...q, requestId: uuid(8) }))).status).toBe(403)
-  expect((await t.tasks.retry(TASK, again(), t.by)).task.state).toBe('working')
+  expect((await t.tasks.retry(TASK, again(), t.by)).task.state).toBe('waiting')
 })
 
 test('routes: stop, close and hand out again', async () => {

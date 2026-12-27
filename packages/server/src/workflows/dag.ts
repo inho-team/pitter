@@ -1,3 +1,4 @@
+import { ticketProgress } from './ticket-progress.js'
 import {
   DagAction,
   DagPlan,
@@ -17,7 +18,7 @@ import type { EngineOptions } from './engine/types.js'
 
 type DagPorts = Pick<
   EngineOptions,
-  'workflows' | 'teams' | 'now' | 'newId' | 'allowance' | 'work' | 'chat' | 'evidence'
+  'tickets' | 'log' | 'workflows' | 'teams' | 'now' | 'newId' | 'allowance' | 'work' | 'chat' | 'evidence'
 >
 
 const verdict = z.discriminatedUnion('pass', [
@@ -61,7 +62,10 @@ export class DagScheduler {
       member.works?.[0]
     return { member, space: space && { hostId: space.hostId, worktreeId: space.worktreeId } }
   }
-  plan(workflowId: string, brief: string, chatId?: string, ref?: ChannelRef) {
+  plan(workflowId: string, brief: string, chatId?: string, ref?: ChannelRef, ticketKey?: string) {
+    const key = ticketKey ?? brief.match(/^\s*((?:PIT|KRL)-[1-9]\d*)\b/i)?.[1]
+    const ticket = key ? this.o.tickets.findKey?.(key) : undefined
+    if (ticketKey && !ticket) throw new TeamBadInput('Unknown ticket.')
     const { space } = this.owner(workflowId)
     const selected = ref ?? space
     const run: DagRun = {
@@ -71,7 +75,7 @@ export class DagScheduler {
       number: this.o.workflows.nextRunNumber(workflowId),
       startedAt: this.o.now(),
       trigger: 'DAG',
-      ticketId: null,
+      ticketId: ticket?.id ?? null,
       steps: {},
       status: 'running',
       phase: 'planning',
@@ -84,6 +88,7 @@ export class DagScheduler {
     }
     if (!this.o.chat || !this.o.work) throw new TeamBadInput('The workflow agent is unavailable.')
     const live: Live = { run, flights: new Map() }
+    ticketProgress(this.o, run.ticketId, run.id, 'start')
     this.active.set(run.id, live)
     this.pump(live)
     return run.id
@@ -109,6 +114,7 @@ export class DagScheduler {
       if (task.state === 'working' || task.state === 'waiting') Object.assign(task, { state: 'stopped', endedAt })
     Object.assign(run, { status: 'canceled', phase: 'closed', endedAt })
     this.save(run)
+    ticketProgress(this.o, run.ticketId, run.id, 'canceled')
   }
   action(id: string, input: DagAction) {
     const parsed = DagAction.safeParse(input)
@@ -206,6 +212,7 @@ export class DagScheduler {
       if (t.state === 'working') Object.assign(t, { state: 'failed', error: reason(e), endedAt: this.o.now() })
     Object.assign(live.run, { phase: 'paused', status: 'waiting', error: reason(e) })
     this.save(live.run)
+    ticketProgress(this.o, live.run.ticketId, live.run.id, 'failed')
   }
   private dispatchReady(live: Live, member: Member) {
     const { run, flights } = live
@@ -248,7 +255,10 @@ export class DagScheduler {
         (answer) => {
           Object.assign(t, { state: 'done', summary: answer.slice(0, 6000), endedAt: this.o.now() })
         },
-        (e) => Object.assign(t, { state: 'failed', error: reason(e), endedAt: this.o.now() }),
+        (e) => {
+          Object.assign(t, { state: 'failed', error: reason(e), endedAt: this.o.now() })
+          ticketProgress(this.o, run.ticketId, run.id, 'failed')
+        },
       )
     }
     return gated
@@ -295,11 +305,13 @@ export class DagScheduler {
             const task = run.tasks.find((t) => t.id === result.taskId && t.state === 'done')
             if (!task) throw new Error(result.reason)
             task.state = 'failed'
+            ticketProgress(this.o, run.ticketId, run.id, 'failed')
             task.error = result.reason
             run.phase = 'tasks'
             return
           }
           run.replies = [{ memberId: m.id, name: m.name, nodeId: 'verify', text: result.summary }]
+          ticketProgress(this.o, run.ticketId, run.id, 'done')
           run.status = 'done'
           run.phase = 'closed'
           run.endedAt = this.o.now()

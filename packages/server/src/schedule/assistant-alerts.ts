@@ -72,6 +72,7 @@ export function assistantAlerts(
         const current = readRules(store)
         if (
           current.enabled &&
+          sent.length <= current.limit &&
           current[id === 'digest' ? 'digest' : 'evening'] &&
           !isPaused(store, day) &&
           !snoozes(store, delivery.getTime()).digest &&

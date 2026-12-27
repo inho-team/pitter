@@ -37,6 +37,8 @@ test.each([
   ['worktree', 'sweep', '--apply'],
   ['worktree-sweep', '--apply'],
   ['tool', 'run', 'fixture'],
+  ['terminal', 'create', '--worktree', 'w', '--command', 'git merge topic'],
+  ['terminal', 'send', 'shell', '--text', 'git push origin HEAD:main', '--enter'],
   ['session', 'stop', 'other'],
   ['session', 'close', 'other', '--stop'],
   ['task', 'stop', 'tk_fixture'],

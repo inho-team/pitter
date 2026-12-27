@@ -32,7 +32,14 @@ function materialize(db: DatabaseSync, doc: Document) {
   const old = JSON.parse(String(db.prepare(`SELECT value FROM ${kind} WHERE id=?`).get(id)?.value ?? '{}')) as Row
   const fields = visible(doc)
   let row: Row = { ...fields, id }
-  if (kind === 'tickets') row.number = old.number ?? ticketNumber(db)
+  if (kind === 'tickets')
+    Object.assign(row, {
+      number: old.number ?? ticketNumber(db),
+      workspace: old.workspace,
+      session: old.session,
+      runId: old.runId,
+      dispatch: old.dispatch,
+    })
   if (kind === 'members') Object.assign(row, { session: old.session, works: old.works, effort: old.effort })
   if (kind === 'teams') row.defaultSpace = old.defaultSpace ?? null
   if (kind === 'workflows') {

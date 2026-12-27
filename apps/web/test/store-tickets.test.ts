@@ -1,7 +1,7 @@
 import { DEFAULT_PERSONALITY, type Member, type Team, type Ticket } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
-import { connectedHost, fakeClient, summary } from './fake-client.js'
+import { connectedHost, fakeClient } from './fake-client.js'
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 const member = (over: Partial<Member> = {}): Member => ({
@@ -60,34 +60,13 @@ test('loads tickets at start and follows tickets.changed', async () => {
   expect(store.get().tickets).toEqual([])
 })
 
-test('startTicket opens a member draft tab, sends the ticket prompt and moves it to In progress', async () => {
+test('startTicket lets the server select and reserve the worktree instead of sending from a tab', async () => {
   const { fake, store } = await setup()
+  store.selectWorktree({ hostId: 'h1', worktreeId: 'unrelated' })
   expect(store.startTicket('k1')).toBe('started')
-  const tab = store.get().tabs[0]!
-  expect(tab).toMatchObject({ kind: 'agent', memberId: 'm1', worktreeId: 'wt-1' })
-  expect(fake.sent.at(-1)).toMatchObject({
-    type: 'agent.create',
-    memberId: 'm1',
-    text: 'PIT-40 · Record release notes\n\nWrite them.',
-  })
-  await flush()
-  expect(fake.ticketCalls).toEqual([`patchTicket:k1:${JSON.stringify({ status: 'progress' })}`])
-})
-
-test('startTicket sends into a live member session', async () => {
-  const { fake, store } = await setup(
-    [member({ session: { hostId: 'h1', worktreeId: 'wt-1', sessionId: 's1' } })],
-    [ticket({ status: 'progress' })],
-  )
-  fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary({ sessionId: 's1' })], available: [] })
-  expect(store.startTicket('k1')).toBe('started')
-  expect(fake.sent.at(-1)).toMatchObject({
-    type: 'agent.send',
-    sessionId: 's1',
-    text: 'PIT-40 · Record release notes\n\nWrite them.',
-  })
-  // The status does not change if it is already In progress.
-  expect(fake.ticketCalls).toEqual([])
+  expect(store.startTicket('k1')).toBe('busy')
+  expect(fake.ticketCalls).toEqual(['startTicket:k1'])
+  expect(store.get().tabs).toEqual([])
 })
 
 test('startTicket without an assignee says so', async () => {
@@ -107,13 +86,22 @@ test('ticket mutations apply the returned snapshot', async () => {
   expect(fake.ticketCalls).toHaveLength(3)
 })
 
-test('startTicket says busy when the member tab is still creating its session', async () => {
-  const { fake, store } = await setup([member()], [ticket(), ticket({ id: 'k2', number: 41, status: 'todo' })])
-  store.openMember('m1')
-  store.sendAgent(store.get().activeTabId!, 'First message')
-  const sent = fake.sent.length
-  expect(store.startTicket('k2')).toBe('busy')
-  expect(fake.sent.length).toBe(sent)
-  await flush()
-  expect(fake.ticketCalls).toEqual([])
+test('uses the ticket worktree and never repeats a server launch', async () => {
+  const { store, fake } = await setup([member()], [ticket({ workspace: { hostId: 'h1', worktreeId: 'wt-2' } })])
+  store.startTicket('k1')
+  expect(fake.ticketCalls).toEqual(['startTicket:k1'])
+  const before = fake.sent.length
+  fake.emit({ v: 1, type: 'tickets.changed', tickets: [ticket({ dispatch: 'starting' })] })
+  expect(store.startTicket('k1')).toBe('busy')
+  expect(fake.sent).toHaveLength(before)
+})
+
+test('refresh clears a missing selection only on the refreshed host', async () => {
+  const { store } = await setup()
+  const ref = { hostId: 'h1', worktreeId: 'gone' }
+  store.selectWorktree(ref)
+  await store.refreshTree('h2')
+  expect(store.get().selectedWorktree).toEqual(ref)
+  await store.refreshTree('h1')
+  expect(store.get().selectedWorktree).toBeUndefined()
 })

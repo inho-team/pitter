@@ -1,0 +1,240 @@
+import { randomUUID } from 'node:crypto'
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Ticket, CliTask } from '@pitter/protocol'
+import { expect, test, vi, onTestFinished } from 'vitest'
+import { startPitterServer } from '../src/index.js'
+import type { OpenAgent } from '../src/orca/client.js'
+import { fakeOrca } from './fake-orca.js'
+
+async function fixture(failed = false) {
+  const dataDir = mkdtempSync(join(tmpdir(), 'pitter-dispatch-'))
+  const token = randomUUID()
+  const open: OpenAgent[] = []
+  const launches: string[] = []
+  let tick = 0
+  let server: Awaited<ReturnType<typeof startPitterServer>>
+  let fake: ReturnType<typeof fakeOrca>
+  const now = Date.now
+  let offset = 0
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + offset)
+  onTestFinished(async () => {
+    clock.mockRestore()
+    await server?.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  })
+  async function boot() {
+    fake = fakeOrca({
+      waitForAgent: async () => ({ status: 'done', outcome: 'success', shared: false }),
+      readAgent: async () => ({
+        kind: 'chat',
+        limited: false,
+        entries: [
+          {
+            kind: 'message',
+            role: 'assistant',
+            shortened: false,
+            text: 'pitter: ' + (failed ? '\ubabb ' : '') + '\ub05d\ub0c4',
+          },
+        ],
+      }),
+      listOpenAgents: async () => ({ agents: open, truncated: false }),
+      createAgentSession: async (_, q) => {
+        launches.push(q.worktreeId)
+        return { sessionId: 'session-' + launches.length, fence: 1 }
+      },
+    })
+    server = await startPitterServer({ dataDir, sessionToken: token, port: 0, orca: fake.deps, log: () => {} })
+    expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:/)
+  }
+  async function request<T>(path: string, body?: unknown, method = body ? 'POST' : 'GET', cli = false): Promise<T> {
+    const key = cli ? (JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8')) as { token: string }).token : token
+    const res = await fetch(server.url + (cli ? '/cli/v1/' : '/api/v1/') + path, {
+      method,
+      redirect: 'error',
+      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    expect(res.status, path).toBe(200)
+    return (await res.json()) as T
+  }
+  await boot()
+  const { id: hostId } = await request<{ id: string }>('hosts', { name: 'local', pairingCode: 'orca://pair?test' })
+  const workspace = { hostId, worktreeId: 'wt-1' }
+  const member = (await request<{ members: { id: string }[] }>('members', { name: 'Test', engine: 'claude' }))
+    .members[0]!
+  const team = (
+    await request<{ teams: { id: string }[] }>('teams', {
+      name: 'Auto',
+      color: 'purple',
+      memberIds: [member.id],
+      leadId: member.id,
+      pickUp: 'label',
+      autoStartTickets: true,
+      defaultSpace: workspace,
+    })
+  ).teams[0]!
+  const sink = () => fake.statusSubs.at(-1)!.sink
+  const status = (state: OpenAgent['status'], sessionId = 'session-1') => ({
+    ...workspace,
+    sessionId,
+    agent: 'claude',
+    status: state,
+    title: 'Local',
+    updatedAt: ++tick,
+  })
+  const expose = (sessionId?: string) => {
+    const agent = status('working', sessionId)
+    open[0] = { ...agent, kind: 'chat', repo: 'repo', workspace: 'local', lastMessage: null }
+    return agent
+  }
+  const ticket = async (id: string) =>
+    (await request<{ tickets: Ticket[] }>('tickets')).tickets.find((t) => t.id === id)!
+  const make = async (tag = 'manual') =>
+    (
+      await request<{ tickets: Ticket[] }>('tickets', { title: 'test ' + tag, tag, assigneeId: member.id, workspace })
+    ).tickets.at(-1)!.id
+  const start = (id: string) => request('tickets/' + id + '/start', {})
+  const restart = async () => {
+    await server.close()
+    await boot()
+  }
+  function reconnect(empty: boolean) {
+    const agent = expose()
+    const c = fake.conns.at(-1)!,
+      state = c.state,
+      old = sink()
+    fake.disconnect('test connection loss')
+    old.onStatus(status('idle'))
+    offset += 45000
+    c.state = state
+    c.emit('state', state)
+    expect(sink()).not.toBe(old)
+    sink().onSnapshot(empty ? [] : [agent])
+  }
+  return { workspace, team, request, sink, status, expose, ticket, make, start, restart, reconnect, launches, open }
+}
+
+type Fixture = Awaited<ReturnType<typeof fixture>>
+async function workflow({ request, team }: Fixture) {
+  const wf = (await request<{ workflows: { id: string }[] }>('workflows/ensure', { scope: 'team', ownerId: team.id }))
+    .workflows[0]!
+  const node = (id: string, kind: string, config: object) => ({ id, kind, title: id, sub: '', x: 0, y: 0, config })
+  await request(
+    'workflows/' + wf.id,
+    {
+      name: 'Local',
+      nodes: [
+        node('a', 'trigger.ticket', { event: 'created', tag: 'flow', autoTransition: true }),
+        node('b', 'agent.assign', { who: 'assignee', instructions: 'check' }),
+      ],
+      edges: [{ id: 'e', from: 'a', to: 'b' }],
+    },
+    'PUT',
+  )
+  await request('workflows/' + wf.id + '/on', { on: true })
+}
+
+test.each([
+  'reconnect',
+  'flow-reconnect',
+  'flow-cancel',
+  'restart',
+  'flow-cancel-restart',
+  'empty-snapshot',
+  'queued-change',
+  'flow-restart',
+  'restart-queued',
+])('ticket worktree handoff: %s', async (mode) => {
+  const f = await fixture()
+  const { sink, status, ticket, make, start, restart, launches, request } = f
+  const flow = mode.startsWith('flow')
+  if (flow) await workflow(f)
+  const first = await make(flow ? 'flow' : 'Auto')
+  const one = await ticket(first)
+  if (flow) expect(one.runId).toBeTruthy()
+  else expect(one.status).toBe('progress')
+  expect(launches).toEqual(['wt-1'])
+  sink().onSnapshot([status('working')])
+  const next = await make()
+  if (mode === 'restart-queued') {
+    await start(next)
+    expect((await ticket(next)).dispatch).toBe('waiting')
+    await restart()
+    expect((await ticket(next)).dispatch).toBe('failed')
+    sink().onSnapshot([status('working')])
+    expect(launches).toHaveLength(1)
+  }
+  if (mode.startsWith('flow-cancel')) await request('runs/' + one.runId + '/cancel', {})
+  if (mode.endsWith('restart')) {
+    await restart()
+    sink().onSnapshot([status('working')])
+  }
+  await start(next)
+  expect((await ticket(next)).dispatch).toBe('waiting')
+  if (mode.endsWith('reconnect') || mode === 'empty-snapshot') {
+    f.reconnect(mode === 'empty-snapshot')
+    expect((await ticket(next)).dispatch).toBe('waiting')
+    sink().onSnapshot([status('attention')])
+    expect((await ticket(next)).dispatch).toBe('waiting')
+  }
+  if (mode === 'queued-change')
+    await request('tickets/' + next, { workspace: { ...f.workspace, worktreeId: 'different' } }, 'PATCH')
+  expect(launches).toHaveLength(1)
+  sink().onStatus(status('idle'))
+  let target = next
+  if (mode === 'queued-change') {
+    expect((await ticket(next)).dispatch).toBe('failed')
+    expect(launches).toHaveLength(1)
+    target = await make()
+    await start(target)
+  }
+  expect(await ticket(target)).toMatchObject({ session: { sessionId: 'session-2' }, status: 'progress' })
+  expect(launches).toEqual(['wt-1', 'wt-1'])
+})
+
+test.each(['cli-drop', 'cli-drop-restart', 'cli-done', 'cli-failed', 'cli-done-restart'])(
+  'CLI to ticket handoff: %s',
+  async (mode) => {
+    const { request, make, start, ticket, sink, restart, expose, status, open, launches } = await fixture(
+      mode === 'cli-failed',
+    )
+    await make()
+    const requestId = randomUUID()
+    const agent = expose('krill-' + requestId)
+    const { started } = await request<{ started: { task: CliTask } }>(
+      'tasks',
+      {
+        requestId,
+        title: 'local',
+        body: 'local check',
+        ticket: 'PIT-1',
+        worktreeId: 'wt-1',
+        agent: 'claude',
+        from: { here: { cwd: '/p/krill', real: '/p/krill' } },
+      },
+      'POST',
+      true,
+    )
+    expect(started.task).toMatchObject({ state: 'working', ticket: 'PIT-1' })
+    const path = 'tasks/' + started.task.id
+    sink().onSnapshot([agent])
+    if (mode.includes('drop')) await request(path + '/drop', {}, 'POST', true)
+    if (mode.endsWith('restart')) {
+      await restart()
+      sink().onSnapshot([agent])
+    }
+    const next = await make()
+    await start(next)
+    expect((await ticket(next)).dispatch).toBe('waiting')
+    expect(launches).toHaveLength(0)
+    const idle = status('idle', agent.sessionId)
+    Object.assign(open[0]!, idle)
+    sink().onStatus(idle)
+    expect((await ticket(next)).session?.sessionId).toBe('session-1')
+    expect(launches).toEqual(['wt-1'])
+    const { task } = await request<{ task: CliTask }>(path, undefined, 'GET', true)
+    expect(task.state).toBe(mode.includes('drop') ? 'dropped' : mode === 'cli-failed' ? 'not_done' : 'done')
+  },
+)

@@ -1,5 +1,6 @@
 mod args;
 mod cmd;
+mod directing;
 
 use std::process::ExitCode;
 
@@ -14,11 +15,15 @@ use vengine_render::{Failure, check, render};
 /// Runs the command-line request and returns the matching exit code.
 fn main() -> ExitCode {
     let cmd = Cli::parse().cmd;
+    if let Cmd::Direct(ref request) = cmd {
+        return request.run();
+    }
     let json = matches!(
         cmd,
         Cmd::Check { json: true, .. } | Cmd::Frame { json: true, .. }
     );
     let result = match cmd {
+        Cmd::Direct(_) => unreachable!(),
         Cmd::Shorts {
             episode,
             from,

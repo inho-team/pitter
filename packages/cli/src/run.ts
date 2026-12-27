@@ -47,8 +47,9 @@ export const USAGE = `Usage:
   pitter ticket list [--room id] [--team id] [--status ${TICKET_STATUSES.join('|')}] [--json]
   pitter ticket show PIT-12 [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
-  pitter ticket create --title "title" [--body-file file|-] [--json]
-  pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--json]
+  pitter ticket create --title "title" [--body-file file|-] [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id] [--json]
+  pitter ticket comment PIT-12 --body-file file|- [--json]
+  pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--tag tag] [--assignee name|id] [--json]
   pitter host list [--json]
   pitter host forward <host> <port> [--local port] [--minutes 1..120] [--json]   (local only, 15 minutes by default, Ctrl-C stops)
   pitter host forward list [--json]
@@ -218,6 +219,7 @@ const detail = (t: CliTicket) =>
     ...(t.issue ? ['Issue: ' + t.issue] : []),
     ...(t.link ? [`Link: ${flat(t.link)}`] : []),
     ...(t.body ? ['', t.body] : []),
+    ...(t.comments ?? []).map((c) => flat(c.authorName ?? 'Comment') + ': ' + flat(c.body)),
   ].join('\n') + '\n'
 
 function status(s: string | undefined): TicketStatus | undefined {
@@ -228,22 +230,25 @@ function status(s: string | undefined): TicketStatus | undefined {
 }
 
 export { key } from './args.js'
+async function listTickets(argv: string[], io: Io) {
+  const { values } = args(argv, { status: text, room: text, team: text, json }, 0)
+  const only = status(values.status)
+  const query = new URLSearchParams()
+  if (only) query.set('status', only)
+  if (values.room !== undefined) query.set('roomId', values.room)
+  if (values.team !== undefined) query.set('teamId', values.team)
+  const r = await call(io, 'GET', `/tickets${query.size ? '?' + query : ''}`, Many)
+  if (values.json) io.out(`${JSON.stringify(r)}\n`)
+  else io.out(r.tickets.map(line).join('') || 'No tickets.\n')
+  return
+}
+
 async function ticket(command: string | undefined, argv: string[], io: Io): Promise<void> {
   const show = (asJson: boolean | undefined, t: CliTicket, human: (t: CliTicket) => string) =>
     io.out(asJson ? `${JSON.stringify({ ticket: t })}\n` : human(t))
   switch (command) {
-    case 'list': {
-      const { values } = args(argv, { status: text, room: text, team: text, json }, 0)
-      const only = status(values.status)
-      const query = new URLSearchParams()
-      if (only) query.set('status', only)
-      if (values.room !== undefined) query.set('roomId', values.room)
-      if (values.team !== undefined) query.set('teamId', values.team)
-      const r = await call(io, 'GET', `/tickets${query.size ? '?' + query : ''}`, Many)
-      if (values.json) io.out(`${JSON.stringify(r)}\n`)
-      else io.out(r.tickets.map(line).join('') || 'No tickets.\n')
-      return
-    }
+    case 'list':
+      return listTickets(argv, io)
     case 'show': {
       const { values, positionals } = args(argv, { json }, 1)
       const r = await call(io, 'GET', `/tickets/${key(positionals[0]!)}`, One)
@@ -257,12 +262,29 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
         line,
       )
     }
+    case 'comment': {
+      const { values, positionals } = args(argv, { 'body-file': text, json }, 1)
+      const path = values['body-file']
+      if (!path) throw new UsageError('--body-file is required.')
+      const url = '/tickets/' + key(positionals[0]!) + '/comments'
+      const body = await bodyText(path, io, 'The comment is empty.')
+      return show(values.json, (await call(io, 'POST', url, One, { body })).ticket, line)
+    }
     case 'create': {
-      const { values } = args(argv, { title: text, 'body-file': text, json }, 0)
+      const { values } = args(
+        argv,
+        { title: text, tag: text, assignee: text, status: text, room: text, team: text, 'body-file': text, json },
+        0,
+      )
       if (!values.title?.trim()) throw new UsageError('--title is required.')
       const path = values['body-file']
       const input: CliTicketCreate = {
         title: values.title,
+        tag: values.tag,
+        assignee: values.assignee,
+        status: status(values.status),
+        roomId: values.room,
+        teamId: values.team,
         ...(path === undefined
           ? {}
           : { body: await bodyText(path, io, 'The body is empty, so no ticket was created.') }),
@@ -270,10 +292,13 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
       return show(values.json, (await call(io, 'POST', '/tickets', One, input)).ticket, line)
     }
     case 'update': {
-      const { values, positionals } = args(argv, { status: text, link: text, json }, 1)
+      const { values, positionals } = args(argv, { status: text, link: text, tag: text, assignee: text, json }, 1)
       const to = status(values.status)
-      if (to === undefined && values.link === undefined) throw new UsageError('--status or --link is required.')
+      if ([to, values.link, values.tag, values.assignee].every((x) => x === undefined))
+        throw new UsageError('A ticket change is required.')
       const patch: CliTicketUpdate = {
+        tag: values.tag,
+        assignee: values.assignee,
         ...(to === undefined ? {} : { status: to }),
         ...(values.link === undefined ? {} : { link: values.link }),
       }

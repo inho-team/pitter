@@ -236,11 +236,12 @@ export function useRoomView(props: RoomViewProps) {
   }
   const [targets, setTargets] = useState<Record<string, string>>({})
   const target = (id: string) => spaces.find((s) => workspaceKey(s) === targets[id])
-  const chooseFlow = async (runId: string, workflowId: string | null, space?: Space) => {
+  const chooseFlow = async (runId: string, workflowId: string | null, space?: Space, fresh = false) => {
     setError('')
     try {
       await r.act({
         kind: 'choose',
+        ...(fresh ? { fresh: true } : {}),
         runId,
         workflowId,
         workspace: space && { hostId: space.hostId, worktreeId: space.worktreeId },

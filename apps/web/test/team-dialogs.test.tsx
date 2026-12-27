@@ -71,20 +71,23 @@ function member(props: Partial<Parameters<typeof MemberDialog>[0]> = {}) {
 test('new member: save is disabled until named, then sends all fields', async () => {
   const { onSave } = member()
   expect(screen.getByRole('dialog', { name: 'New bot' })).toBeTruthy()
-  const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+  // Avoid recomputing accessible names for every button after each form update.
+  const button = (text: string) => screen.getByText<HTMLButtonElement>(text, { selector: 'button' })
+  const save = button('Save')
   expect(save.disabled).toBe(true)
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: '하린' } })
+  expect(save.disabled).toBe(false)
   fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'QA' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Release' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Casual' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Small commits' }))
-  fireEvent.click(screen.getByRole('button', { name: /Claude Code/ }))
+  fireEvent.click(button('Release'))
+  fireEvent.click(button('Casual'))
+  fireEvent.click(button('Small commits'))
+  fireEvent.click(screen.getByText('Claude Code', { selector: 'button span' }).closest('button')!)
   fireEvent.click(screen.getByRole('option', { name: /Gemini CLI/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Auto-write' }))
+  fireEvent.click(button('Auto-write'))
   expect((screen.getByLabelText('Instructions') as HTMLTextAreaElement).value).toContain(
     'You are 하린, the QA on Release.',
   )
-  expect(screen.getByRole('button', { name: 'Rewrite' })).toBeTruthy()
+  expect(button('Rewrite')).toBeTruthy()
   fireEvent.click(save)
   await Promise.resolve()
   expect(onSave).toHaveBeenCalledWith(
@@ -133,6 +136,9 @@ test('new team: name, colour, members with a lead, space and workflow', async ()
   fireEvent.click(screen.getByRole('button', { name: '도윤 - Release manager' }))
   fireEvent.click(screen.getByRole('button', { name: 'Make 도윤 team lead' }))
   fireEvent.click(screen.getByRole('button', { name: 'More settings' }))
+  const start = screen.getByRole('checkbox', { name: /start automatically/ })
+  expect((start as HTMLInputElement).checked).toBe(false)
+  fireEvent.click(start)
   pick('Default space', 'krill · main')
   fireEvent.click(screen.getByRole('button', { name: /Release pipeline/ }))
   expect((screen.getByRole('button', { name: 'Create and edit workflow' }) as HTMLButtonElement).disabled).toBe(false)
@@ -146,6 +152,7 @@ test('new team: name, colour, members with a lead, space and workflow', async ()
     leadId: 'm2',
     defaultSpace: { hostId: 'h', worktreeId: 'w' },
     pickUp: 'label',
+    autoStartTickets: true,
     workflow: 'release',
   })
 })
