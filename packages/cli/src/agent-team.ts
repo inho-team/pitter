@@ -18,12 +18,18 @@ export const teamHelp = `
 `
 const reply = z.object({ result: z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]) })
 
+function appliesSweep([group, command, ...rest]: string[]) {
+  if (group === 'worktree-sweep') return command === '--apply' || rest.includes('--apply')
+  return group === 'worktree' && command === 'sweep' && rest.includes('--apply')
+}
+
 export async function restrictTeamDelivery(argv: string[], io: Io) {
   const me = io.env.ORCA_AGENT_SESSION_ID
   if (!me) return
   const [group, command] = argv
   const restricted =
     (group === 'plan' && command === 'run') ||
+    appliesSweep(argv) ||
     (group === 'tool' && command === 'run') ||
     (group === 'task' && command === 'gate' && argv.some((arg) => /^--answer(?:=|$)/.test(arg))) ||
     group === 'terminal' ||
