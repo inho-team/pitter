@@ -67,3 +67,36 @@ An optional cast.json maps speaker names to installed voices and shot IDs to edi
 ```
 
 A continuous shot can span several lines without replaying the source. For example, set the first footage entry's through field to n03 to include n01, n02 and n03. Ranges cannot overlap. The optional timing object sets lead_in and outro in seconds on the whole episode. Match the trim range to the measured narration and inspect the result for frozen frames or jumps.
+
+## Korean single-narrator takes
+
+Keep the [Qwen3-TTS CustomVoice model](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice/tree/0c0e3051f131929182e2c023b9537f8b1c68adfe) and its Python environment separate from ComfyUI. Copy speech.py, worker.py and animation.py into the worker folder. On the tested RTX 5060 Ti with Python 3.12 and CUDA 13 wheels, install once from PowerShell. The two model weight files total 4.52 GB. Leave room for the environment and package cache.
+
+```powershell
+Set-Location D:\PitterVideo
+$env:HF_HOME = "$PWD\tts-cache"
+$env:PIP_CACHE_DIR = "$PWD\pip-cache"
+$env:TEMP = "$PWD\temp"
+$env:TMP = $env:TEMP
+.\.venv\Scripts\python.exe -m venv .tts
+.\.tts\Scripts\python.exe -m pip install torch==2.9.1 torchaudio==2.9.1 --index-url https://download.pytorch.org/whl/cu130
+.\.tts\Scripts\python.exe -m pip install qwen-tts==0.1.1
+.\.tts\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -I -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice', revision='0c0e3051f131929182e2c023b9537f8b1c68adfe', local_dir='tts-model', allow_patterns=['*.json','*.txt','*.safetensors'])"
+```
+
+The speech process verifies both weight hashes and uses local files offline. It frees cached models only on the dedicated, idle ComfyUI instance. See jobs/<key>/speech.log for timings, peak allocation and errors. The tested SDPA path does not need FlashAttention. SoX was absent on the test machine and the package logged a warning. This preset synthesis path uses soundfile for FLAC.
+
+Save a preset as style.json on the editing machine.
+
+```json
+{ "kind": "speech", "speaker": "Sohee", "seed": 283, "style": "친근하고 차분한 한국어 과학 해설입니다. 첫 질문을 또렷하게 읽고, 설명은 자연스러운 속도로 이어 주세요." }
+```
+
+```sh
+pitter video remote style.json --episode episode.json --host "$DEVICE_ID" --worktree "$TREE_ID" --out full.wav --json
+```
+
+For a standalone test, include a text field in the request and omit --episode. Use one speaker (Sohee, Ryan or Aiden), up to 500 characters and a style of up to 200 characters. The worker accepts no reference recordings. An episode may use spoken overrides in voices.json. Per-line voice or rate changes are rejected. Change the seed to request another full take. The cache key covers the normalized request. Clear or version the cache before changing providers or model weights.
+
+The CLI checks the returned FLAC digest, then uses local FFmpeg to write a fresh 48 kHz mono PCM16 WAV. The JSON reports both hashes. Run the existing split job in an isolated copy of the episode with its own audio directory. Splitting writes sentence files and may replace existing recordings. Inspect split.json and the speaker check, then render a review. A skipped speaker check is inconclusive. Keep the original take and avoid splicing separate syntheses.

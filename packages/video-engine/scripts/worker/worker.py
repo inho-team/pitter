@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 import time
 
@@ -82,7 +83,31 @@ def run_video(job, spec):
     raise TimeoutError("Check the saved ComfyUI prompt before retrying")
 
 
+def run_speech(job, spec):
+    queue = request("queue")
+    if queue["queue_running"] or queue["queue_pending"]:
+        raise RuntimeError("GPU queue is busy")
+    request("free", {"unload_models": True, "free_memory": True})
+    python = ROOT / ".tts" / "Scripts" / "python.exe"
+    with (job / "speech.log").open("wb") as log:
+        subprocess.run([python, "-I", ROOT / "speech.py"], input=json.dumps(spec).encode(), cwd=job,
+                       stdout=log, stderr=log, check=True, timeout=720)
+    path = job / "voice.flac"
+    if path.is_symlink() or not 0 < path.stat().st_size <= LIMIT:
+        raise ValueError("Invalid speech output")
+    return path.read_bytes()
+
+
 def produce(job, spec):
+    if spec.get("kind") == "speech":
+        if set(spec) != {"kind", "text", "speaker", "style", "seed"} or spec["speaker"] not in ("Sohee", "Ryan", "Aiden"):
+            raise ValueError("Unknown voice")
+        if type(spec["seed"]) is not int or not 0 <= spec["seed"] < 2**32:
+            raise ValueError("Invalid seed")
+        for key, limit in (("text", 500), ("style", 200)):
+            if not isinstance(spec[key], str) or not spec[key].strip() or len(spec[key]) > limit:
+                raise ValueError("Invalid narration")
+        return run_speech(job, spec)
     if spec.get("kind") == "story" and set(spec) == {"kind", "brief", "count"}:
         if not isinstance(spec["brief"], str) or not 0 < len(spec["brief"]) <= 1200 or type(spec["count"]) is not int or not 1 <= spec["count"] <= 8:
             raise ValueError("Invalid shot list")

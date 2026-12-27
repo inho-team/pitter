@@ -55,6 +55,16 @@ class VideoWorkerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 worker.produce(self.job, request)
 
+    def test_speech_is_a_single_take_with_no_file_or_voice_clone_input(self):
+        spec = dict(kind="speech", speaker="Sohee", text="첫째. 둘째.", style="차분하게.", seed=2)
+        with patch.object(worker, "run_speech", return_value=b"fLaC") as generate:
+            self.assertEqual(worker.produce(self.job, spec), b"fLaC")
+            for invalid in (dict(spec, text=" "), dict(spec, speaker="other"), dict(spec, seed=True),
+                            dict(spec, style="a"*201), dict(spec, text="a"*501), dict(spec, ref_audio="some.wav")):
+                with self.assertRaises(ValueError):
+                    worker.produce(self.job, invalid)
+            generate.assert_called_once_with(self.job, spec)
+
     def test_no_resubmission_of_a_cached_job(self):
         payload = json.dumps(self.animate).encode()
         path = self.job.parent / worker.sha(payload)

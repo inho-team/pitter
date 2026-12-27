@@ -8,6 +8,7 @@ import { args, json, required, text, UsageError } from './args.js'
 import { call, CliError } from './client.js'
 import { print, query } from './lookup.js'
 import type { Io } from './io.js'
+import { narrationText, narrationWav } from './video-speech.js'
 import { storyboardData } from './video-storyboard.js'
 
 const chunkSize = 12288
@@ -17,6 +18,13 @@ const field = z.string().trim().min(1).max(1200)
 const hash = z.string().regex(/^[0-9a-f]{64}$/)
 const seed = z.int().min(0).max(4294967295)
 const spec = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('speech'),
+    speaker: z.enum(['Sohee', 'Ryan', 'Aiden']),
+    seed,
+    text: field.max(500),
+    style: field.max(200),
+  }),
   z.strictObject({ kind: z.literal('story'), brief: field, count: z.int().min(1).max(8) }),
   z.strictObject({ kind: z.literal('clip'), visual: field, motion: field, seed }),
   z.strictObject({ kind: z.literal('reference'), visual: field, seed }),
@@ -97,28 +105,39 @@ async function transfer(io: Io, host: string, id: string, key: string) {
   return { bytes, sha256: first.digest, cached: first.cached }
 }
 
-function input(path: string) {
+function input(path: string, episode?: string) {
   try {
     if (statSync(path).size > 20000) throw new Error()
-    const data = spec.parse(JSON.parse(readFileSync(path, 'utf8')))
+    const raw = JSON.parse(readFileSync(path, 'utf8'))
+    if (episode) {
+      if (raw.kind !== 'speech' || 'text' in raw) throw new Error()
+      raw.text = narrationText(episode)
+    }
+    const data = spec.parse(raw)
     const bytes = Buffer.from(JSON.stringify(data))
     if (bytes.length > 5000) throw new Error()
     return { data, bytes }
   } catch {
-    throw new UsageError('Expected a short JSON story or clip request. See the video worker guide.')
+    if (episode)
+      throw new UsageError(
+        'Use a speech request without text, a single narrator, spoken-only overrides and at most 500 characters.',
+      )
+    throw new UsageError('Expected a short JSON story, speech or clip request. See the video worker guide.')
   }
 }
 
 export async function remote(argv: string[], io: Io): Promise<0> {
-  const { values, positionals } = args(argv, { host: text, worktree: text, out: text, json }, 1)
+  const { values, positionals } = args(argv, { host: text, worktree: text, out: text, episode: text, json }, 1)
   const host = required('host', values.host)
   if (!z.uuid().safeParse(host).success) throw new UsageError('Use the exact device ID from pitter host list.')
   const worktreeId = required('worktree', values.worktree)
   const out = resolve(io.cwd, required('out', values.out))
-  const { data, bytes } = input(resolve(io.cwd, positionals[0]!))
-  const extension = { story: '.json', clip: '.mp4', reference: '.png', animate: '.mp4' }[data.kind]
+  const episode = values.episode === undefined ? undefined : resolve(io.cwd, required('episode', values.episode))
+  const path = resolve(io.cwd, positionals[0]!)
+  const { data, bytes } = input(path, episode)
+  const extension = { speech: '.wav', story: '.json', clip: '.mp4', reference: '.png', animate: '.mp4' }[data.kind]
   if (existsSync(out) || !out.endsWith(extension))
-    throw new UsageError('Choose a new .json, .png or .mp4 file matching the request.')
+    throw new UsageError('Choose a new .json, .wav, .png or .mp4 file matching the request.')
   const key = sha(bytes)
   const requestId = io.uuid()
   const { made } = await call(
@@ -139,7 +158,11 @@ export async function remote(argv: string[], io: Io): Promise<0> {
   if (made.hostId !== host || made.requestId !== requestId) throw new CliError('Unexpected GPU terminal response.')
   try {
     const result = await transfer(io, host, made.id, key)
-    if (data.kind === 'story') {
+    if (episode && !input(path, episode).bytes.equals(bytes))
+      throw new CliError('Narration changed during synthesis. Review the new text and try again.')
+    let file: Buffer = result.bytes
+    if (data.kind === 'speech') file = narrationWav(file)
+    else if (data.kind === 'story') {
       let story
       try {
         story = storyboardData.parse(JSON.parse(result.bytes.toString()))
@@ -152,11 +175,22 @@ export async function remote(argv: string[], io: Io): Promise<0> {
         throw new CliError('Expected a PNG reference.')
     } else if (result.bytes.toString('ascii', 4, 8) !== 'ftyp') throw new CliError('Expected an MP4 clip.')
     try {
-      writeFileSync(out, result.bytes, { flag: 'wx', mode: 0o600 })
+      writeFileSync(out, file, { flag: 'wx', mode: 0o600 })
     } catch {
       throw new CliError('Cannot save the verified result. Choose a new writable output path.')
     }
-    print(io, values.json, { out, key, sha256: result.sha256, cached: result.cached }, () => out + '\n')
+    print(
+      io,
+      values.json,
+      {
+        out,
+        key,
+        sha256: sha(file),
+        ...(data.kind === 'speech' ? { flacSha256: result.sha256 } : {}),
+        cached: result.cached,
+      },
+      () => out + '\n',
+    )
     return 0
   } finally {
     try {

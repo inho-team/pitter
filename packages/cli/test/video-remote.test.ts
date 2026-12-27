@@ -11,7 +11,7 @@ const device = { hostId: '268ec15b-7d33-488f-80ed-4420fe542e64', host: 'gpu', id
 const prompt = JSON.stringify({ kind: 'story', brief: "'$(Write-Output injected);\n대사", count: 1 })
 const result = JSON.stringify({ shots: [{ visual: '서울', camera: '와이드', narration: '어디야?' }] })
 const key = digest(prompt)
-function setup(hash = digest(result)) {
+function setup(hash = digest(result), fail = false) {
   const t = rig()
   const input = join(t.dir, 'input.json')
   const out = join(t.dir, 'output.json')
@@ -25,7 +25,7 @@ function setup(hash = digest(result)) {
   ]
   const replies = [
     { made },
-    { output: { ...device, lines, limited: false, screenUnavailable: false } },
+    { output: { ...device, lines: fail ? ['PV1-ERROR ValueError'] : lines, limited: false, screenUnavailable: false } },
     { closed: { ...device, stopped: true } },
   ]
   const calls: { url: string; body?: Record<string, string> }[] = []
@@ -131,4 +131,47 @@ test('one continuous shot can cover several speakers without restarting the clip
   const ep = JSON.parse(readFileSync(join(dir, 'episode.json'), 'utf8'))
   expect(ep.timing).toEqual(timing)
   expect(ep.scenes).toEqual([{ ...clip, in: 0, clip: 'n01.mp4', kind: 'footage', lines: ['n01', 'n02'] }])
+})
+
+test('speech accepts only bounded scripts and preset voices before connecting', async () => {
+  const { t, argv, input, calls } = setup(undefined, true)
+  argv[argv.indexOf('--out') + 1] = join(t.dir, 'take.wav')
+  const spec = { kind: 'speech', speaker: 'Sohee', seed: 1, text: '첫째. 둘째.', style: '차분하게.' }
+  for (const invalid of [{ speaker: 'other' }, { ref_audio: 'file.wav' }, { text: '가'.repeat(501) }, { seed: -1 }]) {
+    writeFileSync(input, JSON.stringify({ ...spec, ...invalid }))
+    expect(await run(argv, t.io)).toBe(2)
+  }
+  expect(calls).toHaveLength(0)
+  writeFileSync(input, JSON.stringify(spec))
+  expect(await run(argv, t.io)).toBe(1)
+  expect(calls[0]?.body?.command).toContain(Buffer.from(JSON.stringify(spec)).toString('base64url'))
+})
+
+test('episode speech uses pronunciation overrides for a single complete take', async () => {
+  const { t, argv, input, calls } = setup(undefined, true)
+  argv[argv.indexOf('--out') + 1] = join(t.dir, 'take.wav')
+  const episode = join(t.dir, 'episode.json')
+  const settings = join(t.dir, 'voices.json')
+  argv.push('--episode', episode)
+  const request = { kind: 'speech', speaker: 'Sohee', seed: 18, style: '차분하게.' }
+  writeFileSync(input, JSON.stringify(request))
+  writeFileSync(
+    episode,
+    JSON.stringify({
+      lines: [
+        { id: 'a', narration: '지름은 8mm입니다.' },
+        { id: 'b', narration: '왜일까요?' },
+      ],
+    }),
+  )
+  writeFileSync(settings, JSON.stringify({ a: { voice: 'Yuna' } }))
+  expect(await run(argv, t.io)).toBe(2)
+  expect(calls).toHaveLength(0)
+  writeFileSync(settings, JSON.stringify({ a: { spoken: '지름은 팔 밀리미터입니다.' } }))
+  expect(await run(argv, t.io)).toBe(1)
+  const encoded = calls[0]?.body?.command?.split(' ').at(-1)
+  expect(JSON.parse(Buffer.from(encoded!, 'base64url').toString())).toEqual({
+    ...request,
+    text: '지름은 팔 밀리미터입니다. 왜일까요?',
+  })
 })
