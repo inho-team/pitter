@@ -2,9 +2,11 @@ import { DEFAULT_PERSONALITY, emptyChannels, type Member, type Team } from '@pit
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState, type ComponentProps } from 'react'
 import { expect, test, vi } from 'vitest'
+import { createPitterStore } from '../src/api/store.js'
 import { useDmLocations } from '../src/chrome/use-room-view.js'
 import { RoomView } from '../src/chrome/RoomView.js'
 import { I18nProvider } from '../src/i18n/index.js'
+import { fakeClient } from './fake-client.js'
 
 const member = (id: string, name: string): Member => ({
   id,
@@ -121,10 +123,11 @@ test('DM은 화면에서 선택한 워크트리를 상속하지 않고 직접 �
     skills: async () => [],
   } as unknown as Props
   function Window({ overrides }: { overrides: Partial<Props> }) {
+    const [store] = useState(() => createPitterStore(fakeClient().client))
     const dmLocations = useDmLocations(overrides.spaces ?? props.spaces)
     return (
       <I18nProvider lang="ko">
-        <RoomView key={overrides.rooms?.roomId} {...props} {...overrides} dmLocations={dmLocations} />
+        <RoomView key={overrides.rooms?.roomId} {...props} {...overrides} store={store} dmLocations={dmLocations} />
       </I18nProvider>
     )
   }
