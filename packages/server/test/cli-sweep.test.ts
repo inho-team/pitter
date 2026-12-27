@@ -1,3 +1,5 @@
+import { tempStore } from './temp-store.js'
+import { TeamRuns } from '../src/tasks/team-runs.js'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -52,19 +54,21 @@ function fixture() {
     atRiskFiles: async () => ({ count: state.localOnly ? 1 : 0, complete: true, samples: [], paths: [] }),
   })
   fake.deps.git.status = async () => status
+  const store = tempStore()
   const service = new WorktreeService(
     hosts,
     fake.deps,
     { close: async () => {} },
     { dropWorktree: () => {} },
     branchRecorder(cwd),
+    store,
   )
   const q = { host: 'h', cwd, repos: [], days: 0, apply: false }
   const scan = async () => [item]
   const run = async (read = scan, approved = true) =>
     (await sweep(hosts, service, q, read, async () => approved)).rows[0]
   const removed = () => fake.agentCalls.filter((c) => c.method === 'removeWorktree')
-  return { q, item, status, state, run, removed, log, wt }
+  return { q, item, status, state, run, removed, log, wt, service, store }
 }
 
 test('preview is read only and apply records the commit and uses no force', async () => {
@@ -160,4 +164,36 @@ test('missing path is reported without deleting anything', async () => {
   f.wt.path += '/missing'
   expect(await f.run()).toMatchObject({ action: 'PRUNE' })
   expect(f.removed()).toEqual([])
+})
+
+test('an idle team member keeps its worktree until shutdown is confirmed, even against force', async () => {
+  const { service, store, removed, q, run } = fixture()
+  let confirmed = false
+  const runs = new TeamRuns(store, async () => {
+    if (!confirmed) throw new Error('Still running')
+  })
+  const { token } = await service.checkRemoval('h', 'w')
+  const { id } = runs.start('h', 'lead', [{ id: 'a', session: 'member', worktree: 'w' }], {})
+  const force = () => service.remove('h', { worktree: 'w', token, deleteBranch: true, force: true, merged: true })
+  await expect(force()).rejects.toThrow(/team run/i)
+  expect(await service.merged('h')).toEqual([])
+  await expect(runs.stop('h', 'lead', id)).rejects.toThrow()
+  q.apply = true
+  expect(await run()).toMatchObject({ action: 'KEEP' })
+  await expect(force()).rejects.toThrow(/team run/i)
+  expect(removed()).toEqual([])
+  confirmed = true
+  await runs.stop('h', 'lead', id)
+  expect(await run()).toMatchObject({ action: 'SWEEP', reason: 'removed' })
+})
+
+test('a worktree being removed cannot join a team and a refused removal releases it', async () => {
+  const { service, store } = fixture()
+  const runs = new TeamRuns(store, async () => {})
+  const start = () => runs.start('h', 'lead', [{ id: 'a', session: 'member', worktree: 'w' }], {})
+  const removal = service.remove('h', { worktree: 'w', token: 'outdated', deleteBranch: false, force: false })
+  const refused = expect(removal).rejects.toThrow(/changed/)
+  expect(start).toThrow(/removal/i)
+  await refused
+  expect(start().status).toBe('running')
 })

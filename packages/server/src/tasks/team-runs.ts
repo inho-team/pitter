@@ -1,3 +1,4 @@
+import { activeKey, teamRunKey as key, removalPending } from '../storage/team-worktrees.js'
 import { randomUUID } from 'node:crypto'
 import { AgentTeamLimits, type AgentTeamRun, type TeamAction, type TeamMember } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
@@ -5,8 +6,6 @@ import { LookupError } from '../shared/errors.js'
 
 type Participant = Pick<TeamMember, 'id' | 'session' | 'worktree'>
 type Action = Exclude<TeamAction, { op: 'start' | 'stop' | 'answer' | 'current' }>
-const activeKey = 'agent-team.active'
-const key = (id: string) => 'agent-team.run.' + id
 const reject = (message: string): never => {
   throw new LookupError(400, message)
 }
@@ -70,6 +69,7 @@ export class TeamRuns {
       status: 'running',
     }
     this.db.transaction(() => {
+      requireTeam(!people.some((m) => removalPending(this.db, host, m.worktree)), 'Worktree removal is in progress.')
       const active = this.active()
       requireTeam(
         active.length < 32 && !sessions.some((s) => this.current(host, s)),

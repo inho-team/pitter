@@ -1,3 +1,4 @@
+import { reserveRemoval, teamWorktrees } from '../storage/team-worktrees.js'
 import {
   needsForce,
   type BaseRefs,
@@ -43,7 +44,7 @@ export class WorktreeService {
     private readonly terminals: Pick<Terminals, 'close'>,
     private readonly notes: Pick<NotesService, 'dropWorktree'>,
     private readonly recordBranch: (b: RemovedBranch) => Promise<void> = async () => undefined,
-    store?: Pick<import('../storage/store.js').Store, 'getSetting' | 'setSetting'>,
+    private readonly store?: Pick<import('../storage/store.js').Store, 'getSetting' | 'setSetting'>,
   ) {
     this.resources = new TidyResources(hosts, deps, recordBranch, Date.now, undefined, store)
   }
@@ -103,7 +104,8 @@ export class WorktreeService {
       this.hosts.tree(hostId),
     ])
     const known = new Set(tree.flatMap((r) => r.worktrees.filter((w) => !w.isMain).map((w) => w.id)))
-    const candidates = found.filter((w) => known.has(w.worktreeId))
+    const held = teamWorktrees(this.store, hostId)
+    const candidates = found.filter((w) => known.has(w.worktreeId) && !held.has(w.worktreeId))
     if (this.hosts.summaries().some((h) => h.id === hostId && h.isLocal)) {
       for (const w of candidates) {
         const repo = tree.find((r) => r.worktrees.some((x) => x.id === w.worktreeId && !x.pinned))
@@ -128,6 +130,17 @@ export class WorktreeService {
 
   /** Deletes only when the reviewed state (token) equals the current one. */
   async remove(hostId: string, a: RemoveWorktree, sweep?: { head?: string }): Promise<RemovedWorktree> {
+    const release = this.store && reserveRemoval(this.store, hostId, a.worktree)
+    if (this.store && !release)
+      throw new WorktreeRefused('bad_request', 'A team run or another removal is using this worktree.')
+    try {
+      return await this.removeReserved(hostId, a, sweep)
+    } finally {
+      release?.()
+    }
+  }
+
+  private async removeReserved(hostId: string, a: RemoveWorktree, sweep?: { head?: string }): Promise<RemovedWorktree> {
     const wt = await this.removable(hostId, a.worktree)
     const { check, head, safe } = await this.check(hostId, wt)
     if (sweep && (!safe || (sweep.head && sweep.head !== head) || a.force || !a.merged))
