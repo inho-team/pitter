@@ -269,20 +269,23 @@ async function mute(port: number, token: string, onFinished: OnFinished) {
   return { ws, state }
 }
 
-test('keeps a connection whose ping reply is late because of backed-up output, and drops one that does not reply', async ({
-  onTestFinished,
-}) => {
-  const pingMs = 1000
-  const { daemon, token } = await start(onTestFinished, { pingMs })
-  const late = await mute(daemon.port, token, onTestFinished)
-  const dead = await mute(daemon.port, token, onTestFinished)
-  // Answers every other time. The reply always goes out after the next ping.
-  let pings = 0
-  late.ws.on('ping', () => ++pings % 2 === 0 && late.ws.pong())
-  await waitFor(() => expect(dead.state.closed).toBe(true))
-  await new Promise((r) => setTimeout(r, pingMs * 4))
-  expect(late.state.closed).toBe(false)
-})
+// A million-line replay in the same event loop can starve both endpoints.
+test(
+  'keeps a connection whose ping reply is late because of backed-up output, and drops one that does not reply',
+  { concurrent: false },
+  async ({ onTestFinished }) => {
+    const pingMs = 1000
+    const { daemon, token } = await start(onTestFinished, { pingMs })
+    const late = await mute(daemon.port, token, onTestFinished)
+    // Answers every other time. The reply always goes out after the next ping.
+    let pings = 0
+    late.ws.on('ping', () => ++pings % 2 === 0 && late.ws.pong())
+    const dead = await mute(daemon.port, token, onTestFinished)
+    await waitFor(() => expect(dead.state.closed).toBe(true))
+    await waitFor(() => expect(pings).toBeGreaterThanOrEqual(6))
+    expect(late.state.closed).toBe(false)
+  },
+)
 
 test('if the registration list cannot be read, refuses only that connection and the daemon keeps running', async ({
   onTestFinished,
