@@ -4,11 +4,13 @@ import type { AgentSummary } from '@pitter/protocol'
 import type { ReactNode } from 'react'
 import { engineOf, EngineMark } from '../agent/EngineMark.js'
 import { useI18n } from '../i18n/index.js'
-import { menuAgents } from '../terminal/NewTabMenu.js'
+import { StartAgentRows } from '../terminal/StartAgentRows.js'
 import { GlobeIcon, MonitorIcon, PhoneIcon, TerminalIcon } from '../theme/icons.js'
 
 type Props = {
   available: string[]
+  recent?: string[]
+  onAgentSettings?(): void
   running: AgentSummary[]
   onTerminal(): void
   onStartAgent(agent: string): void
@@ -25,6 +27,8 @@ type Props = {
 /** The mobile + new tab sheet (section 5.8). Same items as the desktop menu (section 4.5), only without shortcut hints. */
 export function NewTabSheet({
   available,
+  recent = [],
+  onAgentSettings,
   running,
   onTerminal,
   onStartAgent,
@@ -36,7 +40,6 @@ export function NewTabSheet({
   onClose,
 }: Props) {
   const { t } = useI18n()
-  const agents = menuAgents(available)
   return (
     <Sheet title={t('mobile.newTab')} onClose={onClose}>
       <Group label={t('menu.openNew')} />
@@ -77,15 +80,21 @@ export function NewTabSheet({
         }}
       />
       <Group label={t('menu.startAgent')} />
-      {agents.length === 0 && <Empty>{t('menu.noAgents')}</Empty>}
-      {agents.map((a) => (
-        <SheetItem
-          key={a}
-          icon={<EngineMark agent={a} size={20} />}
-          label={engineOf(a).name}
-          onClick={() => onStartAgent(a)}
-        />
-      ))}
+      <StartAgentRows
+        available={available}
+        recent={recent}
+        onSettings={onAgentSettings}
+        empty={<Empty>{t('menu.noAgents')}</Empty>}
+      >
+        {(a) => (
+          <SheetItem
+            key={a}
+            icon={<EngineMark agent={a} size={20} />}
+            label={engineOf(a).name}
+            onClick={() => onStartAgent(a)}
+          />
+        )}
+      </StartAgentRows>
       <Group label={t('menu.attach')} />
       {running.length === 0 && <Empty>{t('menu.noRunning')}</Empty>}
       {running.slice(0, 5).map((s) => (
