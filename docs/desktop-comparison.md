@@ -15,7 +15,11 @@ The public files came from [v0.5.0](https://github.com/inho-team/pitter/releases
 - The existing address in a disposable profile loaded a loopback HTTP fixture in the public app, including after installation. This exercises address selection. It does not establish a trusted device session.
 - The [Windows CI installer](https://github.com/inho-team/pitter/actions/runs/52057416728) from `48d006e5c` had SHA-256 `f6f9fa666b548cb19538bd36ec405f2e3931416de856cd545c5e57b8068c4895` and no Authenticode signature. Installing over v0.5.0 returned zero. The installed app archive matched the CI ZIP and differed from v0.5.0. The bundled video engine and FFmpeg ran.
 - The upgraded app reopened the saved address. Launching with `PITTER_REMOTE=0` started a local server and allowed ticket creation and editing. Removing the override reconnected to the original address. A new profile in a Korean path started locally and preserved its ticket after relaunch. A malformed remote settings file also fell back to local hosting.
-- Both candidate packages predate the follow-up CLI menu listing fix. These hashes identify the tested packages only.
+
+## Final desktop code at `7eeceb15f`
+
+- On the Mac, a new ad hoc build upgraded another copy of the public profile and listed the connection option in the English application menu and Korean tray menu. Three concurrent CLI clients created 12 distinct tickets. All 13 tickets were present on restart and SQLite passed its integrity check. All 367 desktop tests passed on a fresh run with default timeouts.
+- On Windows, the [clean-install candidate](https://github.com/inho-team/pitter/actions/runs/52059626120) had SHA-256 `0c720b079189ffabb9f262d4d64d654a20439f21dcf3c55c943cb04e1cf77b70`. The installed archive matched the corresponding ZIP. Local startup, editing, restart, a previously configured loopback address, reopening a Korean-path profile and recovery from malformed settings passed. This artifact was built before the additional daemon coverage test.
 
 ## Limits
 
