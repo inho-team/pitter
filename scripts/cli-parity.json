@@ -1,5 +1,5 @@
 {
-  "todo": 205,
+  "todo": 206,
   "calls": {
     "DELETE /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
@@ -710,6 +710,9 @@
     "POST /api/v1/hosts/:id/files/create": {
       "todo": "P4"
     },
+    "POST /api/v1/hosts/:id/files/createDir": {
+      "todo": "P4"
+    },
     "POST /api/v1/hosts/:id/files/delete": {
       "todo": "P4",
       "grade": "confirm"
@@ -1221,6 +1224,7 @@
     "App menu › Check for updates": {
       "user": "Replacing and restarting the running app"
     },
+    "General settings › Start agent menu": { "screen": "Controls visibility and order in the new tab menu only" },
     "Settings › File icons": { "screen": "Changes the appearance of file tree icons" },
     "App menu › Settings": {
       "screen": "Opens the settings screen"

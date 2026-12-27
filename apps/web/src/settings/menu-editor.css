@@ -80,3 +80,27 @@
     overflow-wrap: anywhere;
   }
 }
+
+.start-agent-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+}
+.start-agent-actions button {
+  color: var(--text3);
+  font-size: 12px;
+  padding: 0 4px;
+  min-height: 34px;
+  border-radius: 5px;
+}
+.start-agent-actions button:hover {
+  background: var(--active);
+  color: var(--text);
+}
+@media (max-width: 720px), (pointer: coarse) {
+  .start-agent-actions button {
+    min-height: 44px;
+    font-size: 13px;
+  }
+}

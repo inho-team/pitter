@@ -7,7 +7,7 @@ import { useI18n, type Lang } from '../i18n/index.js'
 import { PreferencePanel } from '../settings/PreferencePanel.js'
 import type { PreferencePage } from '../settings/preference-groups.js'
 import './mobile-settings.css'
-import { MenuEditor } from '../settings/MenuEditor.js'
+import { MenuEditor, StartAgentEditor } from '../settings/MenuEditor.js'
 import { FontPanel } from '../settings/FontPanel.js'
 import { Segment } from '../settings/SettingsControls.js'
 import { ScreenSwitch } from '../settings/ScreenSwitch.js'
@@ -22,6 +22,8 @@ import { disablePush, enablePush, pushState, type PushApi, type PushEnv, type Pu
 type PushControl = { env: PushEnv; api: PushApi & { test(): Promise<void> } }
 
 type Props = {
+  store?: import('../api/store.js').PitterStore
+  focusAgentMenu?: boolean
   hosts: HostSummary[]
   lang: Lang
   onLang(l: Lang): void
@@ -39,10 +41,20 @@ const card = {
   border: '1px solid var(--line)',
   background: 'var(--surface)',
 } as const
+const screenStyle = {
+  position: 'absolute',
+  inset: 0,
+  zIndex: layers.overlay,
+  background: 'var(--bg)',
+  display: 'flex',
+  flexDirection: 'column',
+} as const
 const lbl = { fontSize: 11, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' } as const
 
 /** Mobile settings (section 5.13): full screen, with Connected AI and General in sequence instead of section tabs. */
-export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onError, onAdmin }: Props) {
+export function SettingsScreen(props: Props) {
+  const { hosts, lang, onLang, onBack, note, push, onError, onAdmin } = props
+  const { store, focusAgentMenu = false } = props
   const { t } = useI18n()
   const { settings, patch, usage, hasNotificationLevel } = usePitterSettings()
   const keys = sendKeys()
@@ -51,16 +63,7 @@ export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onErro
   const screenHosts = hosts.filter((h) => h.daemon?.screen)
   const remote = live.filter((h) => !h.isLocal).length
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        zIndex: layers.overlay,
-        background: 'var(--bg)',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <div role="dialog" aria-modal="true" aria-label={t('settings.title')} style={screenStyle}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '12px 8px 8px' }}>
         <IconButton label={t('mobile.back')} onClick={onBack}>
           <BackIcon size={20} />
@@ -216,6 +219,7 @@ export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onErro
             ))}
         </details>
         <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
+        {store && <StartAgentEditor store={store} focus={focusAgentMenu} />}
         {screenHosts.length > 0 && (
           <div style={{ ...card, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
             {screenHosts.map((h) => (

@@ -24,3 +24,17 @@ test('reply selects only the requested pending card and never substitutes anothe
   expect(content()).toContain('ask.gone')
   expect(content()).not.toContain('first-card')
 })
+
+test('a handoff marker closes the original reply even if its pending snapshot arrives late', async () => {
+  const { default: Reply } = await import('../app/reply/[host]/[id]')
+  route.params = { host: 'host', id: 'session', askId: 'approval' }
+  const approval = { id: 'approval', kind: 'approval', revision: 1, approval: { state: 'pending', options: [] } }
+  const marker = { kind: 'handoff', handoff: { from: { sessionId: 'source' }, to: { sessionId: 'session' } } }
+  data.talk = { phase: 'live', items: [approval, marker] }
+  await render(<Reply />)
+  expect(content()).toContain('approval')
+  data.talk.items.push({ kind: 'handoff', handoff: { from: { sessionId: 'session' }, to: { sessionId: 'next' } } })
+  await render(<Reply />)
+  expect(content()).toContain('ask.gone')
+  expect(content()).not.toContain('approval')
+})

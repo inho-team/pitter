@@ -1,3 +1,4 @@
+import { Profiler } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
@@ -290,4 +291,70 @@ test('draws only visible rows even with very many files', async () => {
   act(() => document.querySelector<HTMLElement>('[data-file-row]')!.focus())
   fireEvent.keyDown(document.activeElement!, { key: 'End' })
   expect(document.activeElement!.getAttribute('data-file-row')).toBe('f4999.ts')
+})
+
+test('polls only visible folders and leaves unchanged rows alone', async () => {
+  vi.useFakeTimers()
+  const visible = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body)
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  try {
+    const fake = fakeClient()
+    const rendered = vi.fn()
+    const notify = vi.fn()
+    render(
+      <I18nProvider lang="en">
+        <Profiler id="files" onRender={rendered}>
+          <FilesPanel poll client={fake.client} worktree={REF} changes={[]} notify={notify} onOpen={vi.fn()} />
+        </Profiler>
+      </I18nProvider>,
+    )
+    const tick = () =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(5000)
+      })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    fireEvent.click(screen.getByText('docs'))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    rendered.mockClear()
+    await tick()
+    expect(fake.reads).toEqual(['list:', 'list:docs', 'list:', 'list:docs'])
+    expect(rendered).not.toHaveBeenCalled()
+    hidden.mockReturnValue(true)
+    await tick()
+    hidden.mockReturnValue(false)
+    visible.mockReturnValue(null)
+    await tick()
+    expect(fake.reads).toHaveLength(4)
+    visible.mockReturnValue(document.body)
+    const read = fake.client.files.list
+    const list = vi
+      .spyOn(fake.client.files, 'list')
+      .mockImplementation((host, tree, path) =>
+        path === 'docs' ? Promise.reject(new Error('unavailable')) : read(host, tree, path),
+      )
+    await tick()
+    await tick()
+    expect(document.querySelector('[data-file-row="docs/a.md"]')).toBeTruthy()
+    expect(notify).toHaveBeenCalledTimes(1)
+    notify.mockClear()
+    list.mockRejectedValue(new Error('offline'))
+    await tick()
+    await tick()
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('docs')).toBeTruthy()
+    list.mockResolvedValue([])
+    await tick()
+    expect(screen.queryByText('docs')).toBeNull()
+    list.mockClear()
+    await tick()
+    expect(list).toHaveBeenCalledTimes(1)
+  } finally {
+    visible.mockRestore()
+    hidden.mockRestore()
+    vi.useRealTimers()
+  }
 })

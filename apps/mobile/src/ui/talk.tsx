@@ -6,16 +6,15 @@ import { TalkOverlay } from './talk-overlay'
 import { useNow } from './use-now'
 import { MessageContext, MessageActions } from './message-actions'
 import { UsageLimit } from './usage-limit'
-import { TurnCheckpoint } from './checkpoints'
 import { messageCalendar, isPendingAsk, visibleRequest, type AgentItem } from '@pitter/protocol'
 import { memo, useMemo, useState, useRef, useEffect } from 'react'
-import { FlatList, Pressable, View } from 'react-native'
+import { FlatList, Platform, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { lang, t } from '../i18n'
 import type { Talk } from '../state/live'
 import { awayFromLatest, talkGap, talkRows, type TalkRow } from '../state/talk'
 import type { SessionRef } from '../state/views'
-import { AskCard } from './ask'
+import { AskCard, RevealAnswer } from './ask'
 import { Markdown } from './markdown'
 import { SentImage } from './sent-image'
 import { Note, openSession } from './parts'
@@ -60,6 +59,16 @@ export function TalkList({
     }),
     [calendar, quote, rows, reduced],
   )
+  // Android scrolls a focused field in non-inverted coordinates. Keep the end of
+  // its question (including Submit) visible after the keyboard and caret move.
+  const revealAnswer = useMemo(() => {
+    if (Platform.OS !== 'android') return undefined
+    return (id: string) => {
+      const index = rows.findIndex((row) => row.key === id)
+      if (index < 0) return
+      requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0, animated: false }))
+    }
+  }, [rows])
   const target = turnId
     ? rows.findIndex(
         (r) => 'item' in r && (r.item.id === turnId || (r.item.kind === 'assistant' && r.item.turnId === turnId)),
@@ -120,7 +129,9 @@ export function TalkList({
           keyExtractor={(r) => r.key}
           renderItem={({ item, index }) => (
             <View style={{ marginTop: talkGap(rows[index + 1], item) }}>
-              <Row row={item} session={session} live={talk.working && index === 0} />
+              <RevealAnswer.Provider value={revealAnswer}>
+                <Row row={item} session={session} live={talk.working && index === 0} />
+              </RevealAnswer.Provider>
             </View>
           )}
           maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 80 }}
@@ -189,28 +200,33 @@ function UserMessage({ item, session }: { item: AgentItem; session: SessionRef }
       style={{
         alignSelf: 'flex-end',
         ...BUBBLE,
+        maxWidth: '95%',
+        paddingRight: SIZES['space.1'],
+        flexDirection: 'row',
+        alignItems: 'flex-end',
         backgroundColor: colors.control,
       }}
     >
-      {!!item.images && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
-          {(item.files ?? []).slice(0, item.images).map((name, i) => (
-            <SentImage key={`${i}/${name}`} session={session} itemId={item.id} index={i} name={name} />
-          ))}
-        </View>
-      )}
-      {(item.files?.length ?? 0) > (item.images ?? 0) && (
-        <Text kind="location" color="muted">
-          {item.files!.slice(item.images ?? 0).join(', ')}
-        </Text>
-      )}
-      {!!item.text && (
-        <Text selectable color="strong">
-          {visibleRequest(item.text)}
-        </Text>
-      )}
-      <MessageActions item={item} />
-      <TurnCheckpoint session={session} turnId={item.id} />
+      <View style={{ flexShrink: 1 }}>
+        {!!item.images && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
+            {(item.files ?? []).slice(0, item.images).map((name, i) => (
+              <SentImage key={`${i}/${name}`} session={session} itemId={item.id} index={i} name={name} />
+            ))}
+          </View>
+        )}
+        {(item.files?.length ?? 0) > (item.images ?? 0) && (
+          <Text kind="location" color="muted">
+            {item.files!.slice(item.images ?? 0).join(', ')}
+          </Text>
+        )}
+        {!!item.text && (
+          <Text selectable color="strong">
+            {visibleRequest(item.text)}
+          </Text>
+        )}
+      </View>
+      <MessageActions item={item} session={session} />
     </View>
   )
 }
@@ -244,7 +260,7 @@ function Item({ item, session, live }: { item: AgentItem; session: SessionRef; l
             borderRadius: SIZES['radius.card'],
             borderWidth: 1,
             borderColor: colors.lineSubtle,
-            backgroundColor: isPendingAsk(item) ? colors.needBg : colors.card,
+            backgroundColor: item.kind === 'approval' && isPendingAsk(item) ? colors.needBg : colors.card,
           }}
         >
           <AskCard session={session} item={item} />

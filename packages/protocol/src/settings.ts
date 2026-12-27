@@ -112,6 +112,7 @@ const Fields = {
   ),
   emulatorByHost: emulators,
   newTabMenuLayout: NewTabMenuLayout,
+  startAgentLayout: NewTabMenuLayout,
   appRailAutoHide: z.boolean(),
   skin: z.enum(SKINS),
   fileIconTheme: z.enum(['material', 'mono']),
@@ -137,6 +138,7 @@ const SnapshotNotify = Notify.extend({
 })
 export const PitterSettings = z.object({
   ...Fields,
+  startAgentLayout: NewTabMenuLayout.default(() => ({ order: [], hidden: [] })),
   fileIconTheme: Fields.fileIconTheme.default('material'),
   notify: SnapshotNotify,
   usage: Usage,
@@ -161,6 +163,7 @@ export const DEFAULT_SETTINGS: PitterSettings = {
   nativeChatProviders: {},
   emulatorByHost: {},
   newTabMenuLayout: { order: [], hidden: [] },
+  startAgentLayout: { order: [], hidden: [] },
   appRailAutoHide: false,
   skin: DEFAULT_SKIN,
   fileIconTheme: 'material',

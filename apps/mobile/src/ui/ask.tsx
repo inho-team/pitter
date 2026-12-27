@@ -15,8 +15,8 @@ import {
   type AnswerOutcome,
 } from '@pitter/protocol'
 import { router } from 'expo-router'
-import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { createContext, useContext, useEffect, useState } from 'react'
+import { Keyboard, Pressable, View } from 'react-native'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
 import { useDraft } from '../state/device-drafts'
@@ -167,10 +167,28 @@ function readDrafts(questions: AgentQuestion[], saved: string): Record<string, A
   return Object.fromEntries(questions.map((q) => [q.id, old[q.id] ?? emptyDraft(q)]))
 }
 
+export const RevealAnswer = createContext<((id: string) => void) | undefined>(undefined)
+
+function useAnswerFocus(id: string) {
+  const reveal = useContext(RevealAnswer)
+  const [editing, setEditing] = useState(false)
+  useEffect(() => {
+    if (!editing || !reveal) return
+    const listener = Keyboard.addListener('keyboardDidShow', () => reveal(id))
+    return () => listener.remove()
+  }, [editing, id, reveal])
+  return {
+    onFocus: () => setEditing(true),
+    onBlur: () => setEditing(false),
+    onChange: () => reveal?.(id),
+  }
+}
+
 function Questions({ session, item, ask, reply, inline = false }: Props & { ask: NonNullable<AgentItem['ask']> }) {
   const { live } = useConnection()
   const a = useAnswer(item)
   const [saved, save] = useDraft(`ask/${session.hostId}/${session.sessionId}/${item.id}/${item.revision}`)
+  const focus = useAnswerFocus(item.id)
   const drafts = readDrafts(ask.questions, saved)
   const put = (q: AgentQuestion, d: AnswerDraft) => save(JSON.stringify({ ...drafts, [q.id]: d }))
   const instant = isInstant(ask.questions)
@@ -214,9 +232,9 @@ function Questions({ session, item, ask, reply, inline = false }: Props & { ask:
           </Text>
           {a.pending ? (
             <>
-              {q.multi && (
+              {(q.multi || (instant && !inline)) && (
                 <Text kind="support" color="muted">
-                  {t('ask.multi')}
+                  {t(q.multi ? 'ask.multi' : 'ask.instant')}
                 </Text>
               )}
               <View
@@ -239,6 +257,7 @@ function Questions({ session, item, ask, reply, inline = false }: Props & { ask:
               </View>
               {q.free && (
                 <Field
+                  {...(q === ask.questions.at(-1) ? focus : {})}
                   label={t('ask.other')}
                   placeholder={q.free.placeholder}
                   value={drafts[q.id]!.typed}
@@ -304,18 +323,19 @@ function Option({
         minHeight: SIZES['size.touch'],
         flexDirection: 'row',
         gap: SIZES['space.3'],
-        paddingVertical: SIZES['space.3'],
+        paddingVertical: SIZES['space.2'],
         paddingHorizontal: SIZES['space.3'],
         borderRadius: SIZES['radius.control'],
         borderWidth: 1,
+        alignItems: option.description || option.preview ? 'flex-start' : 'center',
         borderColor: on ? colors.accentText : colors.lineControl,
-        backgroundColor: pressed ? colors.control : colors.card,
+        backgroundColor: pressed || on ? colors.control : colors.card,
         opacity: disabled && !on ? 0.45 : 1,
       })}
     >
       {!chip && <Mark on={on} square={multi} />}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text kind={chip ? 'section' : 'body'} color="strong">
+        <Text kind={chip ? 'section' : 'body'} color={on ? 'accentText' : 'strong'}>
           {option.label}
         </Text>
         {option.description && (

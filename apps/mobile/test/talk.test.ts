@@ -5,9 +5,18 @@ import { Drafts } from '../src/state/drafts'
 import { applyMessage, applyTree, EMPTY, type Lists } from '../src/state/lists'
 import { parseMarkdown, canOpen } from '../src/state/markdown'
 import { PressGate, SETTLE_MS } from '../src/state/press'
-import { answersInline, askKey, modelNow, moveAction, nextAsk, talkGap, talkRows } from '../src/state/talk'
+import {
+  handoffBlockedByAsk,
+  answersInline,
+  askKey,
+  modelNow,
+  moveAction,
+  nextAsk,
+  talkGap,
+  talkRows,
+} from '../src/state/talk'
 import { homeOf, whoIs } from '../src/state/views'
-import { approvalItem, greeting, trees } from './fixture'
+import { approvalItem, talks, greeting, trees } from './fixture'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
@@ -297,4 +306,20 @@ test('elapsed time and settlement count only the latest turn and distinct edited
     },
   ])
   expect(turnSummary(summary, t)).toBe('Worked for 12s · Files: 1')
+})
+
+test('handoff waits for every current question and approval, ignoring historical prompts', () => {
+  const [first, second] = talks().upload!.slice(1)
+  const approval = approvalItem('approval', 'Review', '')
+  const resolved = (item: AgentItem): AgentItem => ({ ...item, ask: { ...item.ask!, state: 'resolved', answers: [] } })
+  expect(handoffBlockedByAsk([first!, second!])).toBe(true)
+  expect(handoffBlockedByAsk([resolved(first!), second!])).toBe(true)
+  expect(handoffBlockedByAsk([resolved(first!), resolved(second!)])).toBe(false)
+  expect(handoffBlockedByAsk([approval])).toBe(true)
+  expect(
+    handoffBlockedByAsk([
+      { ...approval, historical: true },
+      { ...first!, historical: true },
+    ]),
+  ).toBe(false)
 })

@@ -6398,6 +6398,13 @@
     "required": ["worktree", "path"],
     "additionalProperties": false
   },
+  "CreateFolderRequest": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": { "worktree": { "type": "string", "minLength": 1 }, "path": { "type": "string", "maxLength": 4096 } },
+    "required": ["worktree", "path"],
+    "additionalProperties": false
+  },
   "CreateReview": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -11211,6 +11218,24 @@
         "required": ["order", "hidden"],
         "additionalProperties": false
       },
+      "startAgentLayout": {
+        "default": { "order": [], "hidden": [] },
+        "type": "object",
+        "properties": {
+          "order": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          },
+          "hidden": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        },
+        "required": ["order", "hidden"],
+        "additionalProperties": false
+      },
       "appRailAutoHide": { "type": "boolean" },
       "skin": { "type": "string", "enum": ["pitter", "navy", "purple", "white", "black", "blue"] },
       "fileIconTheme": { "default": "material", "type": "string", "enum": ["material", "mono"] },
@@ -13314,6 +13339,23 @@
         }
       },
       "newTabMenuLayout": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          },
+          "hidden": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        },
+        "required": ["order", "hidden"],
+        "additionalProperties": false
+      },
+      "startAgentLayout": {
         "type": "object",
         "properties": {
           "order": {

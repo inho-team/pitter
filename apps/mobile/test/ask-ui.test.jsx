@@ -19,7 +19,7 @@ import {
   openURL,
   scrollToIndex,
 } from './native'
-import { data, live, connection, session, image } from './chat-native'
+import { data, live, connection, session, image, messageAction } from './chat-native'
 import { showPush } from '../src/state/push'
 import { SETTLE_MS } from '../src/state/press'
 
@@ -459,27 +459,27 @@ test('chat shows observed times, copies the visible user request and files, and 
   expect(content()).not.toContain('secret context')
   expect(content()).toContain('3:04 PM')
   expect(content()).toContain('Yesterday 2:05 PM')
-  await click('talk.toTop')
+  await messageAction('talk.toTop')
   expect(scrollToIndex).toHaveBeenCalledWith({ index: 0, viewPosition: 1, animated: false })
   const user = document.querySelector('[data-row="1"]')
   setStringAsync.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('denied'))
-  await click('talk.copy', user)
+  await messageAction('talk.copy', user)
   expect(setStringAsync).toHaveBeenCalledWith('Example\nunit.png')
   expect(content()).toContain('talk.copied')
-  await click('talk.copy', user)
+  await messageAction('talk.copy', user)
   expect(content()).toContain('talk.copyFailed')
   expect(haptics.success).toHaveBeenCalledOnce()
   expect(haptics.error).toHaveBeenCalledOnce()
-  await click('talk.quote', user)
+  await messageAction('talk.quote', user)
   expect(content()).toContain('> Example')
   expect(content()).not.toContain('secret context')
   await type('talk.placeholder', 'draft')
-  await click('talk.quote')
+  await messageAction('talk.quote')
   expect(content()).toContain('> One')
   await click('talk.removeQuote')
   expect(input('talk.placeholder').value).toBe('draft')
   expect(findButton('talk.removeQuote')).toBeUndefined()
-  await click('talk.quote')
+  await messageAction('talk.quote')
   await advance(SETTLE_MS)
   await click('talk.send')
   expect(live.say).toHaveBeenCalledWith(session, '> One\n> Two\n\ndraft', [], expect.any(String))
@@ -498,6 +498,8 @@ test('response start and latest use distinct targets on the same inverted list',
     el.scrollTop = 240
     el.dispatchEvent(new Event('scroll'))
   })
+  await click('talk.messageActions', earlier)
+  expect(findButton('talk.quote')).toBeUndefined()
   await click('talk.toTop', earlier)
   expect(scrollToIndex).toHaveBeenCalledExactlyOnceWith({ index: 1, viewPosition: 1, animated: false })
   expect(scrollToOffset).not.toHaveBeenCalled()

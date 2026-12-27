@@ -72,6 +72,7 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
     filter,
     setFilter,
     targetName,
+    rootPath: target?.rootPath,
     supportsGit,
     rightTab,
     offline,

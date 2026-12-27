@@ -322,6 +322,9 @@ test('a phone has no device settings route and cannot change settings meant only
     expect((await phone(`/api/v1/hosts/${id}/${path}`)).status, path).toBe(404)
   for (const path of ['preferences', 'speech/settings', 'device-tools'])
     expect((await phone(`/api/v1/hosts/${id}/${path}`, 'PATCH', {})).status, path).toBe(404)
+  const startAgentLayout = { order: ['codex', 'claude'], hidden: ['gemini'] }
+  expect((await phone('/api/v1/settings', 'PATCH', { startAgentLayout })).status).toBe(200)
+  expect(await (await t.local('/api/v1/settings')).json()).toMatchObject({ startAgentLayout })
   for (const key of LOCAL_PREFERENCES) {
     const before = await (await t.local('/api/v1/settings')).json()
     const next = { [key]: !before[key], theme: 'light' }

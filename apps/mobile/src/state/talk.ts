@@ -1,3 +1,4 @@
+import { isPendingAsk } from '@pitter/protocol'
 import type { AgentItem, AgentModel, PendingAsk, QueueAction, QueuedMessage } from '@pitter/protocol'
 
 export type TalkRow = { key: string; item: AgentItem } | { key: string; run: AgentItem[] }
@@ -121,3 +122,6 @@ export function turnSummary(turn: ReturnType<typeof lastTurn>, t: import('../i18
       .join(' · ') || t(turn.failed ? 'talk.turnFailed' : 'talk.turnComplete')
   )
 }
+
+/** Mirrors AgentRelay.checkHandoff. Only live prompts can block the transfer. */
+export const handoffBlockedByAsk = (items: AgentItem[]) => items.some((item) => !item.historical && isPendingAsk(item))
