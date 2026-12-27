@@ -34,10 +34,10 @@ export const calendar = {
   'cal.google': 'Google 캘린더',
   'cal.connect': 'Google 계정 연결',
   'cal.disconnect': '연결 해제',
-  'cal.disconnectConfirm': '이 Mac에서 연결 정보를 지울까요? Google 일정은 그대로 유지됩니다.',
+  'cal.disconnectConfirm': '이 컴퓨터에서 연결 정보를 지울까요? Google 일정은 그대로 유지됩니다.',
   'cal.googleHelp':
     'Google 데스크톱 OAuth 클라이언트 JSON 파일을 선택한 뒤 브라우저에서 승인하세요. 기본 캘린더는 이 서버에 연결된 기기에서도 보고 편집할 수 있습니다.',
-  'cal.googleRemote': '서버가 실행 중인 Mac에서 Google 계정을 연결하세요.',
+  'cal.googleRemote': '서버가 실행 중인 컴퓨터에서 Google 계정을 연결하세요.',
   'cal.temporary': '개발 버전에서는 앱을 닫으면 연결이 해제됩니다.',
   'cal.sync': '새로고침',
   'cal.googleReady': '기본 캘린더가 연결되었습니다.',

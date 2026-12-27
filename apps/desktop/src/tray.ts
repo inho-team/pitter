@@ -20,6 +20,7 @@ type TrayOptions = {
   /** If absent, the device list is not shown (remote desktop). */
   hosts?: () => Promise<TrayHost[]>
   update?: (() => void) | undefined
+  modeItems?: MenuItemConstructorOptions[]
   changeServer?: () => void
 }
 
@@ -47,6 +48,7 @@ export function trayTemplate(opts: Omit<TrayOptions, 'iconPath'>, hosts: TrayHos
         ]
       : []),
     ...(opts.update ? [{ label: L('업데이트 확인…', 'Check for Updates…'), click: opts.update }] : []),
+    ...(opts.modeItems ?? []),
     ...(opts.changeServer
       ? [{ label: L('Pitter 서버 바꾸기…', 'Change Pitter Server…'), click: opts.changeServer }]
       : []),

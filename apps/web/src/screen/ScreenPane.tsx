@@ -5,7 +5,7 @@ import { browserDeps, type DeviceStreamDeps } from '../device/device-stream.js'
 import { useI18n } from '../i18n/index.js'
 import type { MessageKey } from '../i18n/en.js'
 import { MonitorIcon } from '../theme/icons.js'
-import { SHORTCUTS } from './screen-input.js'
+import { SHORTCUTS, WINDOWS_SHORTCUTS } from './screen-input.js'
 import { useScreen, type ScreenState } from './use-screen.js'
 
 /** The guidance that covers the screen. Absent when live. */
@@ -20,6 +20,13 @@ const NOTES: Record<Exclude<ScreenState, 'live'>, MessageKey> = {
   no_screen_permission: 'screen.no_screen_permission',
   helper_failed: 'screen.helper_failed',
 }
+function screenLabels(windows: boolean) {
+  return {
+    shortcuts: windows ? WINDOWS_SHORTCUTS : SHORTCUTS,
+    viewOnlyKey: windows ? 'screen.windowsView' : 'screen.viewOnly',
+    notes: windows ? { ...NOTES, starting: 'screen.windowsWait' as const } : NOTES,
+  } as const
+}
 const REOPENABLE = new Set<ScreenState>([
   'no_screen_permission',
   'helper_failed',
@@ -31,34 +38,31 @@ const REOPENABLE = new Set<ScreenState>([
 /** The monitor ratio used when the size is unknown. */
 const DEFAULT_SCREEN: Size = { width: 16, height: 9 }
 
-/**
- * Screen tab body: views and operates another computer's screen. While the pane has focus and control is possible, every key goes to that computer.
- * With mobile, only viewing and one-finger press and drag work. deps is where tests and the fake API replace the decoder.
- */
-export function ScreenPane({
-  store,
-  tab,
-  active,
-  mobile = false,
-  deps,
-}: {
+type ScreenPaneProps = {
   store: PitterStore
   tab: ScreenTab
   active: boolean
   mobile?: boolean
   deps?: DeviceStreamDeps
-}) {
+}
+
+/**
+ * Screen tab body: views and operates another computer's screen. While the pane has focus and control is possible, every key goes to that computer.
+ * With mobile, only viewing and one-finger press and drag work. deps is where tests and the fake API replace the decoder.
+ */
+export function ScreenPane({ store, tab, active, mobile = false, deps }: ScreenPaneProps) {
   const { t } = useI18n()
   const resolved = useMemo(() => deps ?? browserDeps(), [deps])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
-  const { state, viewOnly, size, keys, pointer, reopen } = useScreen({
+  const { windows, state, viewOnly, size, keys, pointer, reopen } = useScreen({
     store,
     hostId: tab.hostId,
     active,
     deps: resolved,
     canvas: canvasRef,
   })
+  const labels = screenLabels(windows)
   const [focused, setFocused] = useState(false)
   const [stageSize, setStageSize] = useState<Size>()
   // A hidden pane may lose focus without a blur event.
@@ -181,14 +185,14 @@ export function ScreenPane({
             <span style={{ fontSize: 11.5, color: 'var(--muted)', ...ellipsis }}>{t('screen.inputOn')}</span>
           )}
           <div style={{ flex: 1 }} />
-          {SHORTCUTS.map(({ id, codes }) => (
+          {labels.shortcuts.map(({ id, codes }) => (
             <button
               key={id}
               disabled={!control}
               // Keeps focus on the screen even during a press.
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
-                keys.press(codes, id === 'hangul')
+                keys.press([...codes], !windows && id === 'hangul')
                 stageRef.current?.focus({ preventScroll: true })
               }}
               style={buttonStyle}
@@ -211,7 +215,7 @@ export function ScreenPane({
             borderBottom: '1px solid var(--line)',
           }}
         >
-          {t('screen.viewOnly')}
+          {t(labels.viewOnlyKey)}
         </div>
       )}
       <div
@@ -286,7 +290,7 @@ export function ScreenPane({
             }}
           >
             <span role="status" style={{ maxWidth: 440 }}>
-              {t(NOTES[state])}
+              {t(labels.notes[state])}
             </span>
             {REOPENABLE.has(state) && (
               <button

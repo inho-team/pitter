@@ -69,6 +69,7 @@ export class HostsService extends EventEmitter {
                 ...(daemon.reason ? { reason: daemon.reason } : {}),
                 ...(update ? { update } : {}),
                 ...(daemon.terminals ? {} : { terminals: false as const }),
+                ...(daemon.screen && daemon.platform === 'win32' ? { windows: true as const } : {}),
                 ...(daemon.screen ? { screen: daemon.screen } : {}),
               },
             }

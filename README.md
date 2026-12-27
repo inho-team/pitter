@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  맥북, 맥미니, Windows PC에서 일하는 Claude Code와 Codex를 한 창에 모으는 개발 환경(ADE).<br>
+  맥북, 맥미니, Windows PC에서 일하는 Claude Code와 Codex를 한 창에 모으는 개발 환경(ADE)입니다.<br>
   티켓으로 일을 맡기고, 에이전트가 물어보면 어디에 있든 폰에서 답하세요.
 </p>
 
@@ -39,8 +39,21 @@
 Pitter(피터)는 여러 컴퓨터에서 돌아가는 AI 코딩 에이전트를 한 화면에 모으고, 에이전트가 멈춰 물어볼 때 어디서든 폰으로 답하게 해 주는 개인용 **ADE(Agent Development Environment)** 입니다.
 
 - 터미널·에이전트·워크트리를 실제로 실행하는 일은 각 컴퓨터에서 켜 둔 [Orca](https://github.com/stablyai/orca) 앱이 맡고, Pitter는 페어링으로 그 Orca들을 한 목록에 모읍니다. Windows 터미널은 Pitter 데몬이 직접 쥡니다.
-- Pitter 앱과 서버는 Apple Silicon Mac 한 대에서 돌고, 다른 Mac·Windows PC·폰·태블릿은 그 Mac에 접속합니다.
-- 회사 서버가 없습니다. 대화·파일·설정은 내 Mac에만 남습니다.
+
+### 메인 컴퓨터가 필요한가요?
+
+네. 같은 티켓과 워크플로를 볼 기기들은 **한 대의 메인 컴퓨터에서 실행하는 Pitter 서버**에 연결합니다. 평소 쓰는 컴퓨터에서 Pitter와 Orca를 함께 실행해도 됩니다. 별도의 서버용 컴퓨터를 마련할 필요는 없습니다.
+
+| 설치한 앱 | 메인 컴퓨터로 쓸 수 있는 기기 | Windows 앱의 역할 |
+| --- | --- | --- |
+| [공개판 v0.5.0](#다운로드와-설치) | Apple Silicon Mac(macOS 13 이상) | Mac에 연결하는 원격 앱입니다. |
+| [현재 소스로 빌드한 개발판](#windows에서-로컬-기능을-사용하려면) | Mac 또는 Windows x64 PC | 직접 서버를 실행하거나 다른 서버에 연결합니다. |
+
+버전 번호가 같아도 설치 파일을 받은 곳에 따라 기능이 다를 수 있습니다. 예를 들어 Windows PC 한 대만 쓴다면 현재 소스로 빌드한 개발판이 필요합니다.
+
+- **연결 방법**은 기기의 역할에 따라 다릅니다. 작업할 컴퓨터의 Orca를 메인 컴퓨터의 Pitter와 페어링합니다. 폰은 메인 컴퓨터에 표시되는 QR 코드를 스캔하고, 원격 앱은 같은 서버에 연결합니다.
+- **저장 위치**도 역할에 따라 다릅니다. 티켓과 워크플로는 메인 컴퓨터에 저장하고, 코드와 작업 파일은 작업을 실행한 컴퓨터에 둡니다. 두 컴퓨터에서 서버를 각각 실행하면 데이터가 따로 저장됩니다. 서버를 바꿔도 기존 데이터는 자동으로 옮겨지지 않습니다.
+- **메인 컴퓨터가 꺼지거나 잠들면** 폰과 원격 앱에서 접속할 수 없습니다. 다른 컴퓨터에서 시작한 작업은 계속될 수 있지만, 그 컴퓨터가 서버 역할을 자동으로 이어받지는 않습니다. 메인 컴퓨터를 깨우고 Pitter가 실행 중인지 확인하세요.
 
 ## 홈페이지 바로가기
 
@@ -51,7 +64,7 @@ Pitter(피터)는 여러 컴퓨터에서 돌아가는 AI 코딩 에이전트를 
 | [폰에서 답하기](https://pitter.iknow.run/#answer) | 에이전트가 멈춰 물으면 폰에서 보고 답하는 흐름 |
 | [일 맡기기](https://pitter.iknow.run/#work) | Bot과 티켓으로 할 일을 맡기는 방법 |
 | [워크플로](https://pitter.iknow.run/#flow) | 티켓 상태나 정한 시각으로 시작하는 되풀이 순서 |
-| [연결 방식](https://pitter.iknow.run/#connect) | Mac 한 대, 다른 컴퓨터, 폰·태블릿의 연결 |
+| [연결 방식](https://pitter.iknow.run/#connect) | 서버 컴퓨터, 다른 컴퓨터, 폰·태블릿의 연결 |
 | [스킨](https://pitter.iknow.run/#skins) | 스킨 5종과 밝은·어두운 테마 |
 | [명령](https://pitter.iknow.run/#agents) | 에이전트가 쓰는 `pitter` 명령 |
 | [받기](https://pitter.iknow.run/#get) | 다운로드와 설치 전 준비물 |
@@ -75,10 +88,10 @@ Pitter(피터)는 여러 컴퓨터에서 돌아가는 AI 코딩 에이전트를 
 
 ### 여러 컴퓨터를 한 화면으로
 
-- **Mac 한 대가 나머지를 잇습니다.** Pitter 앱과 서버는 Mac 한 대에서 돌고, 다른 Mac과 Windows PC는 각자 켜 둔 Orca와 페어링해 저장소와 워크트리를 한 목록에 모읍니다.
+- **서버로 쓸 컴퓨터를 선택합니다.** 각 컴퓨터에서 실행 중인 Orca와 페어링해 저장소와 워크트리를 한 목록에 모읍니다.
 - **병렬 워크트리** — 워크트리를 화면에서 바로 만들고, 워크트리마다 터미널·에이전트·변경·파일을 오갑니다. 지우기 전에 커밋하지 않은 파일, 푸시하지 않은 커밋, 함께 닫힐 세션을 보여 주고, 잃을 것이 있으면 이름을 입력해야 지웁니다. 병합된 워크트리의 정리 후보는 카드로 알려 주고 고른 것만 지웁니다.
 - **영속 터미널** — Windows 터미널은 Pitter 데몬이 쥐어, Pitter를 끄거나 데몬을 업데이트해도 안의 프로그램이 계속 돕니다. 다시 붙으면 화면과 스크롤백이 이어지고, 데스크톱과 폰이 같은 터미널을 함께 봅니다. 데몬 터미널에서 도는 에이전트도 상태(작업 중·확인 필요·끝남)를 표시합니다.
-- **폰과 태블릿** — Mac에 뜬 QR 코드로 한 번 등록하고, 등록은 Mac에서 언제든 해제합니다. 폰 앱과 Windows 앱은 Tailscale 주소로 Mac에 접속합니다.
+- **폰과 태블릿**은 서버 컴퓨터의 Pitter에 표시되는 QR 코드로 등록합니다. 같은 컴퓨터에서 등록을 해제할 수 있습니다.
 - **검토와 PR** — 바뀐 코드를 보고 줄에 메모를 달아 다시 고치게 하거나, 직접 편집하고, 커밋·충돌 해결·PR 만들기까지 Pitter 안에서 합니다.
 - **연결** — Orca가 없는 서버는 SSH 터미널로 붙고, SFTP로 파일을 옮기고 고칩니다.
 
@@ -107,7 +120,7 @@ pitter task start --agent codex \
 - **3D 장면** — 에이전트가 만든 Three.js 장면을 탭에서 돌아다니며 보고, 이어지는 말로 고칩니다. 장면 코드는 격리된 틀(`sandbox="allow-scripts"`)에서 돕니다.
 - **영상** — [`packages/video-engine`](packages/video-engine/README.md)(Rust, `vengine`)이 장면 JSON과 문장별 내레이션 WAV로 MP4와 자막(SRT)을 렌더링합니다. GLB 3D 모델 장면과 지도 장면을 지원합니다.
 - **지식** — 자료를 넣고 물으면 근거가 된 원문과 함께 답합니다.
-- **Google 캘린더** — Mac에서 Google 계정을 연결하면 기본 캘린더 일정을 Pitter에서 보고 수정합니다. → [docs/google-calendar.md](docs/google-calendar.md)
+- **Google 캘린더** — 서버 컴퓨터에서 Google 계정을 연결하면 기본 캘린더 일정을 Pitter에서 보고 수정합니다. → [docs/google-calendar.md](docs/google-calendar.md)
 - **스킨 5종** — Pitter, 그래파이트, 자두, 바다, 숲. 스킨마다 밝은 테마와 어두운 테마가 있고, 컴퓨터와 폰에서 따로 고릅니다.
 
 ## 다운로드와 설치
@@ -122,17 +135,29 @@ pitter task start --agent codex \
 | **iPhone · iPad** | iOS·iPadOS 16.4 이상 | — | 준비 중 — TestFlight 초대 링크 |
 
 - **macOS**: DMG를 열고 Pitter를 응용 프로그램 폴더로 옮깁니다.
-- **Windows**: 설치 파일을 실행한 뒤 서버로 쓰는 Mac에 연결합니다.
+- **Windows v0.5.0** 설치본은 Mac에 연결하는 원격 앱입니다. Windows에서 서버를 실행하려면 아래 방법으로 현재 소스를 빌드합니다.
 - 파일별 SHA-256은 릴리스에 첨부된 [SHA256SUMS](https://github.com/inho-team/pitter/releases/download/v0.5.0/SHA256SUMS)에 있습니다.
 - If Pitter fails to start after an update, follow the [recovery instructions](docs/desktop-release.md#recover-a-previous-version).
 
 ### 설치하기 전에 준비할 것
 
-- **Apple Silicon Mac 한 대 (macOS 13 이상)** — Pitter 앱과 서버가 여기서 돕니다. Windows나 폰만으로는 쓸 수 없습니다.
+- 공개판 v0.5.0은 Mac에서 서버를 실행합니다. 개발판을 새로 설치하면 Windows x64 PC와 Mac 모두 처음 실행한 컴퓨터에서 서버가 시작됩니다.
+- 개발판으로 업데이트해도 기존 Windows 앱에 서버 주소가 저장돼 있으면 원격 연결을 유지합니다. 작업 표시줄의 Pitter 아이콘을 우클릭한 뒤 **이 컴퓨터에서 서버 실행**을 선택하고 앱을 완전히 종료한 다음 다시 엽니다. Mac에서는 Pitter 메뉴를 사용합니다.
+- **다른 컴퓨터에 연결**을 선택하면 다음 실행부터 원격 모드로 열립니다. 서버별 데이터는 따로 보관되며 자동으로 복사되지 않습니다. 환경 변수 `PITTER_REMOTE=1`은 원격 모드를, `PITTER_REMOTE=0`은 로컬 모드를 우선합니다.
 - **컴퓨터마다 [Orca](https://github.com/stablyai/orca) 앱** — 에이전트가 일할 컴퓨터에 Orca를 설치하고 켜 둡니다.
-- **[Tailscale](https://tailscale.com)** — 폰 앱과 Windows 앱은 Tailscale 주소로 Mac에 접속합니다. Mac과 접속할 기기에 모두 설치하고 로그인합니다.
-- **폰 알림 키(선택)** — 알림은 Mac의 Pitter가 Apple(APNs)·Google(FCM)에 직접 보냅니다. 쓰는 폰의 키를 Mac에 직접 넣어야 합니다 → [docs/phone-notifications.md](docs/phone-notifications.md)
-- **FFmpeg(영상 렌더)** — Mac에 Homebrew FFmpeg가 있어야 합니다 → `brew install ffmpeg`
+- 원격 접속에 [Tailscale](https://tailscale.com)을 쓰려면 서버와 접속할 기기에 모두 설치하고 로그인합니다. Windows에서는 Orca CLI와 Tailscale을 기본 경로에 설치하거나 실행 파일이 있는 폴더를 `PATH`에 추가합니다.
+- **폰 알림 키(선택)** — 알림은 서버 컴퓨터의 Pitter가 Apple(APNs)·Google(FCM)에 직접 보냅니다. 쓰는 폰의 키를 서버 컴퓨터에 직접 넣어야 합니다 → [docs/phone-notifications.md](docs/phone-notifications.md)
+- 영상 렌더링에 필요한 FFmpeg는 Mac에서 `brew install ffmpeg`로 설치합니다. Windows 개발판 설치 파일에는 FFmpeg가 포함됩니다.
+
+### Windows에서 로컬 기능을 사용하려면
+
+Windows x64 설치본은 아래의 저장소와 Orca 소스를 준비한 뒤 Rust와 Visual Studio C++ 빌드 도구가 있는 환경에서 `pnpm --filter @pitter/desktop dist:win`으로 빌드합니다. 결과물은 `apps/desktop/dist/pitter-win-x64.exe`입니다. 설치 폴더의 `resources\cli\pitter.cmd`를 실행하면 앱에 포함된 Node.js를 사용합니다.
+
+- 로컬 앱을 조작하는 에이전트는 `Ctrl+Alt+Shift+F10`으로 긴급 정지합니다. 단축키를 등록할 수 없으면 조작을 시작하지 않습니다.
+- Windows PC의 데몬을 새 버전으로 업데이트하고 설정에서 화면 공유를 켭니다. 연결 요청이 오면 해당 PC에서 **View only**를 선택해 기본 화면만 보여 주거나 **Allow control**을 선택해 마우스와 키보드 조작까지 허용합니다. 공유 창에서 중지할 수 있습니다.
+- Windows 11에서 저장된 비밀번호를 확인하려면 Windows Hello를 설정합니다. Chromium 브라우저가 보호하는 쿠키와 비밀번호는 직접 가져오지 않습니다.
+- 영상 엔진과 FFmpeg, FFprobe는 설치본에 들어 있습니다. 내레이션 작업에 필요한 `whisper-cli`와 `uv`, 3D 생성에 필요한 `sculta`는 별도로 설치하고 PATH에 추가합니다.
+- Android 기기는 Windows에서 연결할 수 있습니다. iOS 시뮬레이터는 Xcode가 설치된 Mac을 연결하고 기기 목록에서 선택합니다.
 
 ## 저장소 구조
 
@@ -140,14 +165,14 @@ pnpm 워크스페이스 모노레포입니다.
 
 | 경로 | 역할 |
 | --- | --- |
-| [`apps/desktop`](apps/desktop) | Electron 데스크톱 앱. main 프로세스에서 Pitter 서버를 띄우고 창·트레이·업데이트를 맡습니다. |
+| [`apps/desktop`](apps/desktop) | Electron 데스크톱 앱은 로컬 서버를 실행하거나 원격 서버에 연결하고 창과 트레이, 업데이트를 관리합니다. |
 | [`apps/web`](apps/web) | React + Vite 웹 UI. 데스크톱 창과 폰 브라우저(PWA)에서 같은 화면을 씁니다. |
 | [`apps/mobile`](apps/mobile) | Expo(React Native) 폰 앱(iOS·Android). |
 | [`packages/server`](packages/server) | Pitter 서버. HTTP·WebSocket API, SQLite 저장소, 에이전트·티켓·워크플로·지식·영상·화면·브라우저·컴퓨터 기능. |
 | [`packages/protocol`](packages/protocol) | 서버와 화면이 함께 쓰는 API 타입(zod). |
 | [`packages/orca-client`](packages/orca-client) | 켜 둔 Orca 앱에 페어링하는 클라이언트. 고정 커밋의 Orca 코드를 번들합니다(MIT, [NOTICE.md](packages/orca-client/NOTICE.md)). |
 | [`packages/cli`](packages/cli) | `pitter` 명령과 에이전트용 스킬. |
-| [`packages/daemon`](packages/daemon) | Windows 터미널 데몬과 macOS 화면 모듈, 에이전트 상태 신호(OSC 7501) 해석. |
+| [`packages/daemon`](packages/daemon) | Windows 터미널을 관리하고 Windows와 macOS에서 화면 공유를 지원하며 에이전트 상태 신호(OSC 7501)를 해석합니다. |
 | [`packages/screen-mac`](packages/screen-mac) | macOS 화면 캡처·입력 앱(Swift). 데몬이 띄웁니다. |
 | [`packages/browser`](packages/browser) | Pitter 브라우저 페이지 제어(CDP). |
 | [`packages/connections`](packages/connections) | SSH·SFTP 연결. |
@@ -163,7 +188,7 @@ pnpm 워크스페이스 모노레포입니다.
 ### 준비물
 
 - **Node.js 24 이상** (CI는 26)과 **pnpm 10.32.1** (`packageManager`)
-- **macOS** — 데스크톱 시험이 Electron 창을 띄우므로 CI는 macOS에서 돕니다
+- Windows와 macOS에서 데스크톱을 빌드합니다. 전체 검사에는 macOS가 필요합니다.
 - **Rust 1.88.0** — `engine/`과 `packages/video-engine` 빌드·시험 (`rust-toolchain.toml`)
 - **FFmpeg** — 영상 엔진 시험 (`brew install ffmpeg`)
 
@@ -199,12 +224,12 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 
 ## 프라이버시와 로컬 우선
 
-Pitter에는 회사 서버가 없습니다. 모든 것이 사용자의 기기에서 돌고, 기기끼리 직접 연결합니다.
+사용자가 선택한 메인 컴퓨터가 Pitter 서버를 실행합니다. 원격 앱과 폰은 이 서버에 연결합니다.
 
-- **내 Mac이 서버입니다.** 서버는 기본으로 `127.0.0.1:47800`에만 열고, 원격 접속은 사용자가 켠 Tailscale·Cloudflare Tunnel 경로로만 허용합니다. 대화·티켓·설정·등록한 기기는 Mac의 로컬 SQLite(`pitter.db`)와 데이터 폴더(macOS는 `~/Library/Application Support/Pitter`)에 저장됩니다.
+- Pitter는 기본적으로 `127.0.0.1:47800`에서만 요청을 받습니다. 데이터베이스와 설정은 Windows에서는 `%APPDATA%\Pitter`에, macOS에서는 `~/Library/Application Support/Pitter`에 저장합니다.
 - **진단 정보를 외부로 보내지 않습니다.** 설정의 개인정보와 진단 화면은 “이 화면에서는 진단 정보를 외부에 전송하지 않습니다”라고 밝히고, 진단 파일은 사용자가 직접 만들어 저장합니다. 연결한 Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 관리합니다.
-- **접속은 내 사설망으로.** 폰 앱과 Windows 앱은 Tailscale 주소로 내 Mac에 붙습니다(원하면 Cloudflare Tunnel). 등록은 Mac에 뜬 일회용 코드로 한 번만 하고, 기기 토큰은 SHA-256 해시만 저장하며, 등록은 Mac에서 언제든 해제합니다. 원격에서 기기·접속을 관리하거나 잃을 것이 있는 작업을 할 때는 PIN·패스키(Face ID·지문) 잠금을 요구합니다.
-- **푸시는 Apple·Google로 직접.** 알림은 Mac의 Pitter가 사용자가 넣은 키로 APNs·FCM에 직접 보냅니다. 알림에는 종류와 Bot 이름, 화면을 가리키는 내부 ID만 싣고 대화 제목·질문·명령·파일 이름·사이트 주소는 보내지 않습니다 → [docs/phone-notifications.md](docs/phone-notifications.md)
+- **접속은 내 사설망으로.** 폰과 원격 모드의 데스크톱 앱은 Tailscale 주소로 서버에 접속합니다(원하면 Cloudflare Tunnel). 등록은 서버에 뜬 일회용 코드로 한 번만 하고, 기기 토큰은 SHA-256 해시만 저장하며, 등록은 서버에서 언제든 해제합니다. 원격에서 기기·접속을 관리하거나 잃을 것이 있는 작업을 할 때는 PIN·패스키(Face ID·지문) 잠금을 요구합니다.
+- **푸시는 Apple·Google로 직접.** 알림은 서버 컴퓨터의 Pitter가 사용자가 넣은 키로 APNs·FCM에 직접 보냅니다. 알림에는 종류와 Bot 이름, 화면을 가리키는 내부 ID만 싣고 대화 제목·질문·명령·파일 이름·사이트 주소는 보내지 않습니다 → [docs/phone-notifications.md](docs/phone-notifications.md)
 - **Google 캘린더도 내 OAuth 클라이언트로.** 사용자가 만든 데스크톱 OAuth 클라이언트로 연결하고, 연결 정보는 Electron의 `safeStorage`로 암호화합니다 → [docs/google-calendar.md](docs/google-calendar.md)
 - **장면 코드는 격리.** 에이전트가 만든 3D 장면은 Pitter의 화면·로그인·파일·네트워크에 닿지 못하는 틀에서 돕니다.
 
@@ -230,7 +255,7 @@ Pitter에는 회사 서버가 없습니다. 모든 것이 사용자의 기기에
 
 ## English
 
-Pitter is a personal, local-first Agent Development Environment (ADE) that brings the AI coding agents running on your Macs and Windows PCs into one window and lets you answer them from your phone. It pairs with the Orca app on each machine instead of replacing it, runs its server on one Apple Silicon Mac (macOS 13+), and has no vendor cloud. Tickets, Bots, workflows, a `pitter` CLI for agent-to-agent delegation, browser and computer control, 3D scenes, and a Rust video engine (`vengine`) are built in.
+Pitter is a personal, local-first Agent Development Environment (ADE) that brings the AI coding agents running on your Macs and Windows PCs into one window and lets you answer them from your phone. It pairs with the Orca app on each machine instead of replacing it, can host its server on Windows x64 or macOS in builds from this source tree, and has no vendor cloud. The public v0.5.0 Windows installer connects to a Mac server. Devices sharing tickets must connect to the same server. Independent servers do not synchronize or take over when one goes offline. Tickets, Bots, workflows, a `pitter` CLI for agent-to-agent delegation, browser and computer control, 3D scenes, and a Rust video engine (`vengine`) are built in.
 
 - Website: [pitter.iknow.run](https://pitter.iknow.run)
 - Downloads: [latest release](https://github.com/inho-team/pitter/releases/latest) (macOS Apple Silicon, Windows x64; iOS and Android coming soon)

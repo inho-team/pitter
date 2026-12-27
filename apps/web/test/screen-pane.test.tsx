@@ -253,7 +253,7 @@ test('stops and shows Reopen after the decoder breaks three times without a pict
 })
 
 test.each([
-  [SCREEN_CLOSE.disabled, '이 컴퓨터의 화면이 꺼져 있어요. 맥북 Pitter의 설정 > 데몬 · 원격에서 켜세요.'],
+  [SCREEN_CLOSE.disabled, '이 컴퓨터의 화면이 꺼져 있어요. 서버 컴퓨터에서 Pitter 설정 > 데몬 · 원격에서 켜세요.'],
   [SCREEN_CLOSE.unavailable, '이 컴퓨터의 화면을 볼 수 없어요. 설정 > 데몬 · 원격에서 Pitter 데몬 연결을 확인하세요.'],
   [4401, '연결이 끊겼어요'],
 ])('close code %i is not retried and shows the reason', async (code, text) => {

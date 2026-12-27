@@ -1,5 +1,5 @@
 # Pitter desktop builds. macOS signing is done by scripts/sign-local.sh after packaging (dist in package.json).
-# Windows is a remote window that connects to Pitter on the local Mac (unsigned, dist:win).
+# Windows x64 builds are unsigned (dist:win).
 appId: dev.pitter.desktop
 productName: Pitter
 directories:
@@ -12,8 +12,8 @@ files:
   - '!out/daemon/**'
   - '!out/native/**'
   - '!out/node/**'
-  - '!out/knowledge/**'
-  - '!out/mail/**'
+  - '!out/knowledge/NOTICE.md'
+  - '!out/mail/NOTICE.md'
   - package.json
 extraResources:
   - from: ../web/dist
@@ -25,29 +25,22 @@ extraResources:
     to: scrcpy/scrcpy-server-v2.4
   - from: ../../packages/orca-client/NOTICE.md
     to: scrcpy/NOTICE.md
+  - from: out/cli
+    to: cli
+  - from: out/daemon/daemon.mjs
+    to: daemon/daemon.mjs
+  - from: out/knowledge/NOTICE.md
+    to: knowledge/NOTICE.md
+  - from: out/mail/NOTICE.md
+    to: mail/NOTICE.md
 mac:
   target: dir
-  # Knowledge reader and index. Windows is a remote window and does not use them. Kept inside the asar so their integrity is checked.
-  files:
-    - out/knowledge/**
-    # Cleans untrusted mail. Kept inside the asar for the same integrity check.
-    - out/mail/clean-worker.mjs
-  # The pitter command and daemon files go only into the Mac app, which has the server (Windows is a remote window).
   extraResources:
-    - from: out/cli
-      to: cli
     # Official Node that runs the pitter command, and its license (downloaded by scripts/node.mjs). The app's executable does not run as Node.
     - from: out/node
       to: node
-    - from: out/daemon/daemon.mjs
-      to: daemon/daemon.mjs
     - from: out/native/trackpad.node
       to: trackpad.node
-    # Licenses of the packages in the knowledge bundles (inside the asar).
-    - from: out/knowledge/NOTICE.md
-      to: knowledge/NOTICE.md
-    - from: out/mail/NOTICE.md
-      to: mail/NOTICE.md
     # Video engine (packages/video-engine). dist builds it first. It reads the Homebrew FFmpeg libraries of this Mac.
     - from: ../../packages/video-engine/out/bin/vengine
       to: video/vengine
@@ -70,6 +63,13 @@ mac:
     NSMicrophoneUsageDescription: Needed for voice input in chat, or when a site you allowed in the browser uses the microphone.
     NSCameraUsageDescription: Needed when a site you allowed in the browser uses the camera.
 win:
+  extraResources:
+    - from: out/native/windows
+      to: node
+    - from: ../../packages/video-engine/out/windows
+      to: video
+    - from: ../../packages/video-engine/crates/scenes/vengine-cinematic/LICENSE-Cinematic-City
+      to: video/LICENSE-Cinematic-City
   target:
     - target: zip
       arch: [x64]

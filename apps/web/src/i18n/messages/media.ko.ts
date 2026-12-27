@@ -97,8 +97,9 @@ export const media = {
   'video.kind.split': '녹음 나누기',
   'video.loading': '영상 엔진을 확인하고 있어요…',
   'video.noEngine': '이 Pitter 앱에는 영상 엔진이 없어요.',
-  'video.noFfmpeg': '이 Mac에 ffmpeg가 없어요. brew install ffmpeg로 설치해 주세요.',
-  'video.newHint': 'Pitter가 켜진 Mac에서 episode.json과 문장별 음성으로 영상을 만들어요.',
+  'video.noFfmpeg':
+    'FFmpeg가 없습니다. Windows에서는 Pitter를 다시 설치하고 Mac에서는 brew install ffmpeg를 실행하세요.',
+  'video.newHint': 'Pitter가 켜진 컴퓨터에서 episode.json과 문장별 음성으로 영상을 만들어요.',
   'video.episode': '회차 파일',
   'video.final': '게시본',
   'video.finalHint': '장면 번호 없이 out.publish.mp4로 저장해요.',

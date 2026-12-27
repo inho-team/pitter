@@ -84,6 +84,10 @@ const PROCESS_HOST = { '@orca/process-host': 'run-process' }
 const KIND = [/\b(\w+)\.getType\(\)/g, 'kindOf($1)']
 const HOST = [/\b(\w+)\.hostWebContents\b/g, 'hostOf($1)']
 const PATCHES = {
+  'native-messaging/browser-extension-native-host-process': [
+    [/program: process\.execPath/g, 'program: windowsNode()', 1],
+    [/ELECTRON_RUN_AS_NODE: '1'/g, "NODE_OPTIONS: '', NODE_PATH: '', ELECTRON_RUN_AS_NODE: ''", 1],
+  ],
   'tabs-and-windows/browser-extension-tab-lifecycle': [[...KIND, 1]],
   'tabs-and-windows/browser-extension-tab-model': [
     [...KIND, 1],
@@ -120,6 +124,7 @@ export async function bundleExtensions(out) {
   const orca = {
     name: 'orca',
     setup(b) {
+      b.onResolve({ filter: /\/windows-pty-job$/ }, () => ({ path: join(here, 'native/windows/job.cjs') }))
       b.onResolve({ filter: /^orca\// }, (a) => ({ path: join(src, `${a.path.slice(5)}.ts`) }))
       b.onResolve({ filter: /^@orca\// }, (a) => {
         const file = PROCESS_HOST[a.path] ?? /^@orca\/process-host\/([\w-]+)$/.exec(a.path)?.[1]
@@ -153,7 +158,7 @@ export async function bundleExtensions(out) {
           contents = contents.replace(from, to)
         }
         patched.add(name.slice(EXT.length))
-        const helpers = ['kindOf', 'hostOf'].filter((f) => contents.includes(`${f}(`))
+        const helpers = ['kindOf', 'hostOf', 'windowsNode'].filter((f) => contents.includes(`${f}(`))
         const add = helpers.length ? `import { ${helpers.join(', ')} } from ${JSON.stringify(shims)}\n` : ''
         return { contents: add + contents, loader: 'ts' }
       })
@@ -171,6 +176,15 @@ export async function bundleExtensions(out) {
     banner: {
       js: "import { createRequire as __pitterRequire } from 'node:module'; const require = __pitterRequire(import.meta.url);",
     },
+  })
+  await build({
+    ...common,
+    external: ['*.node'],
+    entryPoints: [join(src, EXT, 'native-messaging/browser-extension-native-host-supervisor-entry.ts')],
+    outfile: join(out, 'native/windows/extension-supervisor.cjs'),
+    platform: 'node',
+    format: 'cjs',
+    target: 'node24',
   })
   if (unknown.size)
     throw new Error(`The extension bundle imports unknown orca modules:\n${[...unknown].sort().join('\n')}`)

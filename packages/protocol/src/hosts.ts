@@ -25,6 +25,7 @@ export const HostSummary = z.object({
       update: z.enum(['available', 'updating', 'manual', 'app_older']).optional(),
       /** `false` for a screen-only daemon that does not handle terminals. orca creates new terminals on that device. */
       terminals: z.literal(false).optional(),
+      windows: z.literal(true).optional(),
       /** State of a daemon that has the screen module. Whether it is on is shown only from the value the daemon reported. */
       screen: z
         .object({

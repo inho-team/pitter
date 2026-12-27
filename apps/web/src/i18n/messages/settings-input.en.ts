@@ -7,7 +7,7 @@ export const settingsInput = {
   'settings.globalDraftHint':
     'Review the text and press the shortcut again to append it to the assistant draft. You choose when to send it.',
   'settings.globalVoice': 'Global dictation',
-  'settings.globalRemote': 'Audio goes to the connected Mac. Reconnecting turns global dictation off.',
+  'settings.globalRemote': 'Audio goes to the connected server. Reconnecting turns global dictation off.',
   'settings.globalLocal':
     'With a downloaded local model, audio stays on this computer. Choose the microphone and silence timeout below.',
   'settings.globalEnable': 'Dictate in other apps. Press Esc to cancel.',

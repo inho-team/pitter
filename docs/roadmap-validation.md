@@ -8,9 +8,15 @@ The active ruleset for `refs/heads/main` requires the `smoke` check from GitHub 
 
 Run `pnpm smoke:e2e` without device credentials. Expect five passes and no skips for streaming, dictation, mail, pairing and approvals. On failure, inspect the `smoke-failures` artifact for the trace and screenshot. The live [mobile privacy check](mobile-store/README.md) runs separately.
 
+## Main computer and remote clients
+
+- On a clean Windows x64 development build and on macOS, launch twice and check that only one server owns the configured port. Repeat with a port already in use by a disposable fixture. Verify the fixture remains untouched.
+- Upgrade a paired v0.5.0 Windows client. Confirm the remote address survives. Switch to local hosting, fully quit and reopen. Create a test ticket, switch back and verify the independent servers keep separate records.
+- Connect a phone and a second desktop to one server. Sleep the server, then wake it. Check loss of access, reconnection, ticket consistency and the state of an independent worker. Verify no other device silently starts hosting the shared data.
+
 ## Review and delegation (#184, #185, #186)
 
-- Use a paired phone and an authorized disposable repository. With the Orca window closed, start on the Mac, receive a notification on the locked phone, unlock and approve. Repeat with a request resolved elsewhere. Expect a refresh and no second decision. Relock during the preview fetch and verify that no decision leaves the phone.
+- Use a paired phone and an authorized disposable repository. With the Orca window closed, start on the server computer, receive a notification on the locked phone, unlock and approve. Repeat with a request resolved elsewhere. Expect a refresh and no second decision. Relock during the preview fetch and verify that no decision leaves the phone.
 - Hand the session to a second agent. Edit the handoff, add a line note to the diff, commit and open a PR. Use an intentionally failing check. Delegate the repair, decline the push once, and confirm that the remote head stays unchanged. Approve the exact new head and verify green checks.
 - Import a test issue as a ticket. Queue implementation, review and repair with dependencies. Verify ordering, then follow the ticket to the approved PR and merge. Inspect cleanup candidates for the merged worktree and a merged branch without a worktree. Verify an orphan test server by listener, owner and command before stopping that server. Confirm active work remains untouched.
 

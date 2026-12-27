@@ -1,6 +1,6 @@
 # Pitter browser
 
-These commands drive the browser inside the Pitter app on the user's Mac. You work in your own space: an isolated browser with its own cookies, separate from the user's tabs and from other agents. The user can watch your pages in Pitter and take the space over at any time. For the window of another app, use `pitter skills get pitter-computer`.
+These commands drive the browser inside the Pitter app on the computer running the server. You work in your own space: an isolated browser with its own cookies, separate from the user's tabs and from other agents. The user can watch your pages in Pitter and take the space over at any time. For the window of another app, use `pitter skills get pitter-computer`.
 
 ## Use it
 

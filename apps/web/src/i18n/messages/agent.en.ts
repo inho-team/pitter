@@ -38,7 +38,7 @@ export const agent = {
   'assistant.renew': 'Start a new conversation',
   'assistant.renewConfirm': 'Leave this one and start fresh?',
   'assistant.renewHint': 'The current conversation stays open',
-  'assistant.noLocal': 'Connect this Mac in Spaces to use the assistant.',
+  'assistant.noLocal': 'Connect this computer in Spaces to use the assistant.',
   'assistant.welcome': 'Ask a question or hand over a task. Naming the space helps.',
   'tool.title': 'Tools it made',
   'tool.empty': 'No tools yet. Tools this bot makes in a worktree chat show up here.',

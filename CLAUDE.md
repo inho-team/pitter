@@ -2,6 +2,8 @@
 
 Pitter (formerly krill) is an ADE that brings the orca apps running on each of your devices into one screen and opens them in a phone browser too. The design is in `docs/superpowers/specs/2026-12-18-krill-design.md`, analysis is in `docs/analysis/`, and plans are in `docs/superpowers/plans/`.
 
+Each group of clients connects to one Pitter server. Source builds can host on macOS or Windows x64. The published v0.5.0 Windows installer is a remote client. Separate servers do not synchronize their databases.
+
 ## Language
 
 - Write everything in the repository in English: code, comments, tests, error messages, docs, commit messages, and pull requests.
@@ -35,7 +37,7 @@ This repository is public. Treat every pushed commit as permanently published.
 | `packages/protocol` | krill API types (shared by server and UI, zod) |
 | `packages/orca-client` | orca connector (orca MIT code plus conformance tests, attribution in `NOTICE.md`) |
 | `packages/cli` | `pitter` command, agent skill bodies, and installable stubs |
-| `packages/daemon` | Windows terminal daemon and macOS screen module (orca Rust host plus sessions and history, attribution in `NOTICE.md`) |
+| `packages/daemon` | Windows terminal daemon and screen sharing on Windows and macOS (orca Rust host plus sessions and history, attribution in `NOTICE.md`) |
 | `packages/screen-mac` | `krill Screen` Mac app (Swift, screen capture and input, started by the daemon) |
 | `packages/video-engine` | `vengine` video engine (Rust, makes an MP4 from scene JSON and sentence WAVs, attribution in `NOTICE.md`) |
 | `packages/scene` | 3D scene kit (Three.js, documents and messages for the isolated frame, built-in places) |
