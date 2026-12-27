@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "build": "pnpm --filter @pitter/web build && pnpm --filter @pitter/desktop build",
     "api:schema": "tsx packages/protocol/scripts/api-schema.ts",
     "smoke:e2e": "pnpm --filter @pitter/web smoke:e2e",
     "typecheck": "pnpm -r typecheck",
@@ -21,6 +22,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "oxlint": "^1.98.0",
     "prettier": "^3.6.0",
+    "tar": "8.1.10",
     "tsx": "^4.23.16",
     "typescript": "^5.9.0",
     "vitest": "5.1.2"

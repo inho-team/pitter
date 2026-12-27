@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OrcaRpcError } from '@pitter/orca-client'
+import { OrcaRpcError } from '../src/orca/client.js'
 import type { RemoteStatus } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { startPitterServer } from '../src/index.js'

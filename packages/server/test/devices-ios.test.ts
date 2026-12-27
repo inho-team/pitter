@@ -1,4 +1,4 @@
-import { OrcaRpcError, TunnelOpenError } from '@pitter/orca-client'
+import { OrcaRpcError, TunnelOpenError } from '../src/orca/client.js'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, vi } from 'vitest'

@@ -170,12 +170,21 @@ test('adopts a terminal from the legacy native listener and retires it only afte
   const old = await SessionManager.open(options)
   onTestFinished(() => old.destroy())
   const first = await old.create({ cwd: dir, cols: 80, rows: 24, shell: testShell() })
+  const second = await old.create({ cwd: dir, cols: 80, rows: 24, shell: testShell() })
   await old.detach()
   const next = await SessionManager.open({ ...options, build: 'new' })
   onTestFinished(() => next.destroy())
-  expect(next.list()[0]).toMatchObject({ id: first.id, pid: first.pid, alive: true, gap: false })
+  expect(next.list().find((s) => s.id === first.id)).toMatchObject({
+    id: first.id,
+    pid: first.pid,
+    alive: true,
+    gap: false,
+  })
+  next.write(second.id, 'exit 8' + ENTER)
+  await waitFor(() => expect(next.list().find((s) => s.id === second.id)).toMatchObject({ alive: false, exitCode: 8 }))
+  expect(legacy.exitCode).toBeNull()
   next.write(first.id, 'exit 7' + ENTER)
   await waitFor(() => expect(legacy.exitCode).toBe(0))
-  expect(next.list()[0]).toMatchObject({ alive: false, exitCode: 7 })
+  expect(next.list().find((s) => s.id === first.id)).toMatchObject({ alive: false, exitCode: 7 })
   expect(lost).toEqual([])
 })

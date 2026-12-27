@@ -1,6 +1,6 @@
 import type { terminalImages } from './terminal-images.js'
 import { isDeepStrictEqual } from 'node:util'
-import { resolveTerminalChat, type OrcaConnection } from '@pitter/orca-client'
+import { resolveTerminalChat, type OrcaConnection } from '../orca/client.js'
 import type { ClientMessage, ServerMessage, TerminalConversation } from '@pitter/protocol'
 import { isPitterTerminal } from '../shared/terminal-id.js'
 

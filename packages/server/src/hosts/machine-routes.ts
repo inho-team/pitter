@@ -1,4 +1,4 @@
-import { CLI_UPDATE_CAPABILITY } from '@pitter/orca-client'
+import { CLI_UPDATE_CAPABILITY } from '../orca/client.js'
 import { RunCliUpdateRequest, StopPortRequest, type ApiError, type CliUpdates } from '@pitter/protocol'
 import type { Context, Hono } from 'hono'
 import type { HostsService } from './hosts-service.js'

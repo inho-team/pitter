@@ -1,4 +1,4 @@
-import { OrcaRpcError, TunnelOpenError } from '@pitter/orca-client'
+import { OrcaRpcError, TunnelOpenError } from '../src/orca/client.js'
 import { expect, test, vi } from 'vitest'
 import { deviceFakes, fakeViewer, until } from './device-fakes.js'
 import { BOOT_MESSAGE, service, bootedAndroid, lastStatus } from './device-service-fixture.js'

@@ -27,6 +27,7 @@ export type PitterServerOptions = {
   /** To allow another origin during development, such as Vite. */
   extraOrigins?: string[]
   orca?: OrcaDeps
+  orcaEnabled?: boolean
   log?: (line: string) => void
   /** Local port for external access only (default 47801, 0 for a free port). */
   externalPort?: number

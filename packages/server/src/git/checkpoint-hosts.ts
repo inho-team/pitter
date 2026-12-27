@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
-import { prepareTurn, type OrcaConnection } from '@pitter/orca-client'
+import { prepareTurn, type OrcaConnection } from '../orca/client.js'
 import { CheckpointRequest } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import { HostsService } from '../hosts/hosts-service.js'

@@ -6,7 +6,7 @@ import {
   sendTerminalChat,
   stopTerminalChat,
   type OrcaConnection,
-} from '@pitter/orca-client'
+} from '../orca/client.js'
 import type { AgentItem, TerminalChatAction, TerminalConversation } from '@pitter/protocol'
 
 function supportsTerminalChat(capabilities: readonly string[]) {

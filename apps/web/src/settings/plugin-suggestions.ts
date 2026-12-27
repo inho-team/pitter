@@ -1,4 +1,4 @@
-import { suggestionRules, type PluginListing, type SuggestionOptions } from '@pitter/orca-client/plugin-catalog'
+import { suggestionRules, type PluginListing, type SuggestionOptions } from '../orca/plugin-catalog.js'
 import type { PluginPage } from '@pitter/protocol'
 import { createContext, useSyncExternalStore } from 'react'
 import { fetchListings, fetchRevocations, type CatalogSource } from './plugin-catalog.js'

@@ -1,4 +1,4 @@
-import type { AgentBatch, AgentPage, QueueState } from '@pitter/orca-client'
+import type { AgentBatch, AgentPage, QueueState } from '../orca/client.js'
 import { isPendingAsk, type AgentItem } from '@pitter/protocol'
 import type { Viewer } from '../terminals/terminal-relay.js'
 import type { SessionControl } from './session-control.js'

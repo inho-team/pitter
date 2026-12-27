@@ -1,5 +1,5 @@
 import { ChannelError } from '@pitter/protocol'
-import type { OrcaConnection } from '@pitter/orca-client'
+import type { OrcaConnection } from '../orca/client.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { tailOf } from '../tasks/task-text.js'
 

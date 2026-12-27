@@ -1,4 +1,4 @@
-import type { OrcaConnection, OrcaEmuDevice } from '@pitter/orca-client'
+import type { OrcaConnection, OrcaEmuDevice } from '../orca/client.js'
 import type { DeviceListResponse, EmulatorDeviceSummary } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { DeviceTunnels } from './device-tunnels.js'

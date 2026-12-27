@@ -1,4 +1,4 @@
-import type { OrcaConnection } from '@pitter/orca-client'
+import type { OrcaConnection } from '../orca/client.js'
 import type { DiscardableChange, DiscardRequest, GitChange } from '@pitter/protocol'
 import { settled } from '../shared/errors.js'
 import { hashContents, sha256 } from './git-contents.js'
