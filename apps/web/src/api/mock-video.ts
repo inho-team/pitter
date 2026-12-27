@@ -114,6 +114,17 @@ export function createMockVideo(emit: (m: ServerMessage) => void, now = Date.now
         ? put({ ...job, status: 'canceled', endedAt: Date.now() })
         : job
     },
+    timeline: async () => ({
+      revision: 'a'.repeat(64),
+      duration: 3,
+      fps: 30,
+      scenes: [
+        { kind: 'card', start: 0, end: 2, text: 'Rain', selectable: true },
+        { kind: 'card', start: 2, end: 6, text: 'Umbrella', selectable: true },
+      ],
+    }),
+    place: async () => ({ episode: '/v/edit/episode.json', audio: '/v/edit/audio' }),
+    cues: async () => [],
     link: async (id, name) => {
       find(id)
       // There is no file to play. Only the address shape matches the server's.

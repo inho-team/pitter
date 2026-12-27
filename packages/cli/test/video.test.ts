@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { VideoJob } from '@pitter/protocol'
 import { expect, test } from 'vitest'
@@ -223,5 +223,88 @@ test('shorts resolves paths and keeps the inclusive sentence range', async () =>
       audio: '/p/krill/src/draft/audio',
       out: '/p/krill/src/short/episode.json',
     },
+  })
+})
+
+test('synthesize queues a voice job with an absolute episode path', async () => {
+  const t = rig({ reply: { job: { ...running, kind: 'synthesize' } } })
+  expect(await run(['video', 'synthesize', 'ep.json', '--voice', 'Yuna', '--rate', '145'], t.io)).toBe(0)
+  expect(t.calls[0]?.body).toMatchObject({
+    episode: '/p/krill/src/ep.json',
+    kind: 'synthesize',
+    voice: 'Yuna',
+    rate: 145,
+  })
+})
+
+test('storyboard imports only text, strips the speaker from speech and never replaces a project', async () => {
+  const t = rig()
+  const source = join(t.dir, 'story.json')
+  const folder = join(t.dir, 'boards')
+  const shots = [
+    {
+      narration: '민지: 같이 갈까?',
+      camera: '와이드 샷',
+      visual: '두 사람이 길을 걷는다.',
+      file: '../escape.mp4',
+      kind: 'footage',
+    },
+  ]
+  writeFileSync(source, JSON.stringify({ shots }))
+  const command = ['video', 'storyboard', source, '--out', folder]
+  expect(await run(command, t.io)).toBe(0)
+  const ep = JSON.parse(readFileSync(join(folder, 'episode.json'), 'utf8'))
+  expect(ep.lines).toEqual([{ id: 'n01', narration: '같이 갈까?' }])
+  expect(ep.scenes[0]).toEqual({
+    kind: 'card',
+    lines: ['n01'],
+    heading: '와이드 샷',
+    quote: { text: '두 사람이 길을 걷는다.', by: '민지' },
+  })
+  expect(await run(command, t.io)).not.toBe(0)
+  expect(t.calls).toHaveLength(0)
+})
+
+test('render forwards the explicitly approved review', async () => {
+  const r = rig({ reply: { job: running } })
+  expect(await run(['video', 'render', '/v/episode.json', '--final', '--approve-review', 'review-1'], r.io)).toBe(0)
+  expect(r.calls[0]!.body).toMatchObject({ final: true, reviewId: 'review-1' })
+})
+
+test('split selects an episode speaker independently of the TTS voice', async () => {
+  const r = rig({ reply: { job: running } })
+  expect(await run(['video', 'split', '/p/episode.json', '--take', '/p/take.wav', '--speaker', 'sp01'], r.io)).toBe(0)
+  expect(r.calls[0]!.body).toMatchObject({ kind: 'split', speaker: 'sp01' })
+})
+
+test('review cues and retakes use the reviewed job, line ID and spoken text', async () => {
+  const c = rig({ reply: [{ start: 1.5, end: 3.2, text: '8mm', id: 'radius', spoken: '팔 밀리미터' }] })
+  expect(await run(['video', 'cues', 'r123', '--json'], c.io)).toBe(0)
+  expect(c.calls[0]?.url).toContain('/video/jobs/r123/cues')
+  const t = rig({ reply: { job: { ...running, kind: 'synthesize' } } })
+  expect(
+    await run(['video', 'retake', 'ep.json', '--review', 'r123', '--line', 'radius', '--spoken', '팔, 밀리미터'], t.io),
+  ).toBe(0)
+  expect(t.calls[0]?.body).toMatchObject({
+    episode: '/p/krill/src/ep.json',
+    kind: 'synthesize',
+    retake: { reviewId: 'r123', line: 'radius', spoken: '팔, 밀리미터' },
+  })
+})
+
+test('patch sends one line and an optional previous audio folder to the recording queue', async () => {
+  const t = rig({ reply: { job: { ...running, kind: 'split' } } })
+  expect(
+    await run(
+      ['video', 'patch', 'episode.json', '--speaker', 'sp02', '--line', 'n04', '--take', 'n04.wav', '--audio', 'mix'],
+      t.io,
+    ),
+  ).toBe(0)
+  expect(t.calls[0]?.body).toMatchObject({
+    kind: 'split',
+    line: 'n04',
+    speaker: 'sp02',
+    audio: '/p/krill/src/mix',
+    take: '/p/krill/src/n04.wav',
   })
 })

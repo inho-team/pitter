@@ -74,7 +74,7 @@ fn run(cmd: &mut Command, what: &str) -> Result<()> {
     Ok(())
 }
 
-fn write_wav(samples: &[f32], path: &Path) -> Result<()> {
+pub(crate) fn write_wav(samples: &[f32], path: &Path) -> Result<()> {
     let spec = hound::WavSpec {
         channels: 1,
         sample_rate: RATE,
@@ -233,6 +233,11 @@ pub fn split_speaker(
             patched: false,
         });
     }
+    let ids: Vec<String> = lines.iter().map(|l| l.id.clone()).collect();
+    write_words(episode, Some(&ids), Some(&model))?;
+    crate::recut::repair(&samples, &mut entries, &scripts, &dir, |path, id| {
+        line_words(path, id, &model)
+    })?;
     if speaker.is_some() {
         let path = dir.join("split.json");
         let mut all: Vec<SplitEntry> = if path.exists() {
@@ -255,8 +260,6 @@ pub fn split_speaker(
         dir.join("split.json"),
         serde_json::to_string_pretty(&entries)?,
     )?;
-    let ids: Vec<String> = lines.iter().map(|l| l.id.clone()).collect();
-    write_words(episode, Some(&ids), Some(&model))?;
     Ok(low)
 }
 
@@ -316,6 +319,21 @@ pub fn slice_words(id: &str, all: &[Word], a: f32, b: f32) -> LineWords {
     }
 }
 
+pub(crate) fn line_words(path: &Path, id: &str, model: &Path) -> Result<LineWords> {
+    let words = transcribe(path, model)?
+        .into_iter()
+        .map(|w| words::Word {
+            text: w.text,
+            start: w.start,
+            end: w.end,
+        })
+        .collect();
+    Ok(LineWords {
+        id: id.to_string(),
+        words,
+    })
+}
+
 /// Measures word times with whisper for each sentence WAV (`<audio_dir>/<id>.wav`) and writes `<audio_dir>/<id>.words.json`.
 /// With `ids` None, all sentences. Returns the paths of the written files.
 pub fn write_words(
@@ -357,18 +375,7 @@ pub fn write_words(
     }
     let mut out = Vec::new();
     for id in &picked {
-        let ws = transcribe(&dir.join(format!("{id}.wav")), &model)?;
-        let lw = LineWords {
-            id: id.clone(),
-            words: ws
-                .into_iter()
-                .map(|w| words::Word {
-                    text: w.text,
-                    start: w.start,
-                    end: w.end,
-                })
-                .collect(),
-        };
+        let lw = line_words(&dir.join(format!("{id}.wav")), id, &model)?;
         out.push(words::save(&dir, &lw)?);
     }
     Ok(out)

@@ -280,6 +280,13 @@ pub fn targets() -> (f64, f64) {
     let a = vengine_policy::audio();
     (a.target_lufs, a.true_peak_db)
 }
+// Leave headroom for reconstructed peaks introduced by lossy AAC encoding.
+// Keep the public targets as the limits checked on the decoded movie.
+fn aac_targets() -> (f64, f64) {
+    let (lufs, peak) = targets();
+    (lufs, peak - 0.5)
+}
+
 /// Sample peak ceiling of the pre-limiter (dBFS). Leaves room for inter-sample peaks below the true peak (-1.5 dBTP).
 const LIMIT_DB: f64 = -3.0;
 
@@ -293,7 +300,7 @@ struct Loudness {
 
 /// First-pass loudnorm measurement of the signal after `pre` (the pre-filter chain). None for silence.
 fn loudnorm_measure(audio_wav: &Path, pre: Option<&str>) -> Result<Option<Loudness>> {
-    let (target_i, target_tp) = targets();
+    let (target_i, target_tp) = aac_targets();
     let measure = format!("loudnorm=I={target_i}:TP={target_tp}:LRA=11:print_format=json");
     let af = match pre {
         Some(p) => format!("{p},{measure}"),
@@ -339,13 +346,13 @@ fn loudnorm_measure(audio_wav: &Path, pre: Option<&str>) -> Result<Option<Loudne
     }))
 }
 
-/// Final audio filter. The default is two-pass linear loudnorm (I=-14, TP=-1.5, LRA=11).
+/// Final audio filter. Both loudnorm passes use the same pre-encoding targets.
 /// A signal whose peak would exceed the TP ceiling at the target (TTS speech with a low average and high momentary peaks) cannot reach the target in linear mode, so it is first amplified as needed, only its peaks are pressed down with a limiter, and the result is measured again for linear loudnorm.
 fn loudness_filter(audio_wav: &Path) -> Result<Option<String>> {
     let Some(m) = loudnorm_measure(audio_wav, None)? else {
         return Ok(None);
     };
-    let (target_i, target_tp) = targets();
+    let (target_i, target_tp) = aac_targets();
     let (i, tp): (f64, f64) = (
         m.i.parse().unwrap_or(target_i),
         m.tp.parse().unwrap_or(target_tp),
@@ -430,6 +437,13 @@ const AAC_CODEC: &[&str] = &["-c:a", "aac_at"];
 #[cfg(not(target_os = "macos"))]
 const AAC_CODEC: &[&str] = &["-c:a", "aac", "-aac_coder", "fast"];
 
+fn contiguous_audio(filter: &str) -> String {
+    // Dynamic loudnorm can advance the flush PTS to the next 100 ms boundary.
+    // Keep every sample and timestamp the continuous mix at the encoder rate.
+    let rate = vengine_audio::wav::SAMPLE_RATE_HZ;
+    format!("{filter},aresample={rate},asettb=1/{rate},asetpts=N")
+}
+
 /// Applies the loudness correction for audio and the shared output options to the FFmpeg command.
 fn audio_args(command: &mut Command, audio: AudioInput<'_>) -> Result<()> {
     let AudioInput::Wav(audio_wav) = audio else {
@@ -437,7 +451,7 @@ fn audio_args(command: &mut Command, audio: AudioInput<'_>) -> Result<()> {
         return Ok(());
     };
     if let Some(filter) = loudness_filter(audio_wav)? {
-        command.arg("-af").arg(filter);
+        command.arg("-af").arg(contiguous_audio(&filter));
     }
     command.args(AAC_CODEC);
     command.args([
@@ -702,6 +716,44 @@ pub fn measure_mix(wav: &Path) -> Result<Option<(f64, f64, f64)>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loudnorm_flush_does_not_insert_an_audio_timestamp_gap() {
+        let filter = contiguous_audio("loudnorm=I=-14:TP=-1.5:LRA=11");
+        let result = Command::new("ffmpeg")
+            .args([
+                "-nostdin",
+                "-nostats",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:sample_rate=48000:duration=7.43",
+                "-af",
+                &format!("{filter},aresample=48000,ashowinfo"),
+                "-f",
+                "null",
+                "-",
+            ])
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        let mut samples = 0i64;
+        for line in String::from_utf8_lossy(&result.stderr)
+            .lines()
+            .filter(|s| s.contains("ashowinfo") && s.contains("nb_samples:"))
+        {
+            let number = |field: &str| {
+                line.split_whitespace()
+                    .find_map(|part| part.strip_prefix(field))
+                    .unwrap()
+                    .parse::<i64>()
+                    .unwrap()
+            };
+            assert_eq!(number("pts:"), samples, "{line}");
+            samples += number("nb_samples:");
+        }
+        assert_eq!(samples, 356640);
+    }
 
     /// A sender that reproduces a full buffer after receiving some bytes.
     #[cfg(target_os = "macos")]

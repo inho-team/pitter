@@ -1,4 +1,5 @@
-import type { VideoCheck, VideoJob, VideoSnapshot } from '@pitter/protocol'
+import { fakeVideo } from './fake-video.js'
+import type { VideoCheck, VideoSnapshot } from '@pitter/protocol'
 import { type PitterClient } from '../src/api/client.js'
 
 export function fakeMedia() {
@@ -37,42 +38,7 @@ export function fakeMedia() {
         return { available: true, scenes: [] }
       },
     },
-    video: {
-      studio: async () => { throw new Error('No engine') },
-      snapshot: async () => {
-        if (video.fail) throw video.fail
-        return { status: video.snapshot.status, jobs: [...video.snapshot.jobs] }
-      },
-      check: async (q) => {
-        videoCalls.push(`check:${JSON.stringify(q)}`)
-        if (video.fail) throw video.fail
-        return video.check
-      },
-      create: async (q) => {
-        videoCalls.push(`create:${JSON.stringify(q)}`)
-        if (video.fail) throw video.fail
-        const job: VideoJob = {
-          id: `v${video.snapshot.jobs.length + 1}`,
-          kind: q.kind,
-          episode: q.episode,
-          ...(q.kind === 'render' && q.final ? { final: true } : {}),
-          status: 'running',
-          createdAt: 100 + video.snapshot.jobs.length,
-        }
-        video.snapshot.jobs.push(job)
-        return job
-      },
-      cancel: async (id) => {
-        videoCalls.push(`cancel:${id}`)
-        const job = { ...video.snapshot.jobs.find((j) => j.id === id)!, status: 'canceled' as const }
-        video.snapshot.jobs = video.snapshot.jobs.map((j) => (j.id === id ? job : j))
-        return job
-      },
-      link: async (id, name) => {
-        videoCalls.push(`link:${id}:${name}`)
-        return { url: `http://mac.test/video-file/${id}-${name}`, expiresAt: 9e12 }
-      },
-    },
+    video: fakeVideo(video, videoCalls),
   } satisfies Partial<PitterClient>
   return { api, controls: { speech, speechCalls, video, videoCalls, sceneCalls } }
 }

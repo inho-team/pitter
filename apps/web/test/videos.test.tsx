@@ -1,4 +1,4 @@
-import type { VideoJob } from '@pitter/protocol'
+import type { VideoJob, VideoStatus } from '@pitter/protocol'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
@@ -22,7 +22,7 @@ const job = (over: Partial<VideoJob> = {}): VideoJob => ({
   ...over,
 })
 
-async function open(jobs: VideoJob[] = [], over: Partial<typeof status> = {}) {
+async function open(jobs: VideoJob[] = [], over: Partial<VideoStatus> = {}) {
   const fake = fakeClient()
   fake.video.snapshot = { status: { ...status, ...over }, jobs }
   const store = createPitterStore(fake.client)
@@ -233,4 +233,193 @@ test('다른 탭으로 가면 재생을 멈춘다', async () => {
   show({ active: false })
   expect(pause).toHaveBeenCalledOnce()
   pause.mockRestore()
+})
+
+test('synthesized takes are playable and render with their own audio folder', async () => {
+  const { fake, dialog } = await open([
+    job({ kind: 'synthesize', out: undefined, audioDir: '/v/take', outputs: [{ name: 'a.wav', bytes: 100 }] }),
+  ])
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Listen a.wav' }))
+  await flush()
+  expect(dialog.querySelector('audio')).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Render review with this take' }))
+  await flush()
+  expect(fake.videoCalls.at(-1)).toBe('create:{"kind":"render","episode":"/v/hello/episode.json","audio":"/v/take"}')
+})
+
+test('approving the displayed review pins its job and audio', async () => {
+  const { fake, dialog } = await open([
+    job({ review: { inputs: 'a'.repeat(64), movie: 'b'.repeat(64), audio: '/v/take' } }),
+  ])
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Approve this review and render final' }))
+  await flush()
+  expect(fake.videoCalls.at(-1)).toBe(
+    'create:{"kind":"render","episode":"/v/hello/episode.json","audio":"/v/take","final":true,"reviewId":"a"}',
+  )
+})
+
+test('flags the speaker and word to check even when alignment succeeds', async () => {
+  const { dialog } = await open([
+    job({
+      kind: 'split',
+      speaker: 'sp02',
+      out: undefined,
+      outputs: undefined,
+      warning: 'n02: Check the recording. Script “손잡이에”, transcript “돈잡이에”.',
+    }),
+  ])
+  expect(dialog.textContent).toContain('Narration split · sp02')
+  expect(dialog.textContent).toContain('n02: Check the recording.')
+})
+
+test('a review plays only the selected sentence and sends its pronunciation without changing captions', async () => {
+  const { fake, dialog } = await open([
+    job({ cueHash: 'a'.repeat(64), takeHash: 'b'.repeat(64), review: { inputs: 'a', movie: 'b', audio: '/v/take' } }),
+  ])
+  const player = dialog.querySelector('video')!
+  const play = vi.spyOn(player, 'play').mockResolvedValue(undefined)
+  const pause = vi.spyOn(player, 'pause').mockImplementation(() => {})
+  fireEvent.click(within(dialog).getByRole('button', { name: /8mm/ }))
+  expect(player.currentTime).toBe(2.3)
+  expect(play).toHaveBeenCalledOnce()
+  player.currentTime = 4.61
+  fireEvent.timeUpdate(player)
+  expect(pause).toHaveBeenCalled()
+  const edit = within(dialog).getByLabelText('Pronunciation')
+  expect(edit).toHaveProperty('value', '8mm')
+  fireEvent.change(edit, { target: { value: '팔 밀리미터' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Synthesize this sentence again' }))
+  await flush()
+  expect(fake.videoCalls.at(-1)).toBe(
+    'create:{"kind":"synthesize","episode":"/v/hello/episode.json","retake":{"reviewId":"a","line":"n02","spoken":"팔 밀리미터"}}',
+  )
+})
+
+test('switches between original and revised takes in one audio player', async () => {
+  const { dialog, fake } = await open([
+    job({
+      kind: 'synthesize',
+      out: undefined,
+      changedLine: 'n02',
+      audioDir: '/v/take',
+      outputs: [
+        { name: 'n02.wav', bytes: 80 },
+        { name: 'previous.n02.wav', bytes: 80 },
+      ],
+    }),
+  ])
+  for (const [name, file] of [
+    ['Original recording', 'previous.n02.wav'],
+    ['New recording', 'n02.wav'],
+  ] as const) {
+    const btn = within(dialog).getByRole('button', { name })
+    fireEvent.click(btn)
+    await flush()
+    expect(btn.getAttribute('aria-pressed')).toBe('true')
+    expect(fake.videoCalls.at(-1)).toBe('link:a:' + file)
+    expect(dialog.querySelectorAll('audio')).toHaveLength(1)
+    expect(dialog.querySelector('audio')?.src).toContain(file)
+  }
+})
+
+const gpu = { name: 'Home RTX', host: '11111111-1111-4111-8111-111111111111' }
+test('the desktop speech action targets only the configured GPU', async () => {
+  const { dialog, fake } = await open([], { gpu })
+  const ui = within(dialog)
+  fireEvent.change(ui.getByLabelText('Episode file'), { target: { value: '/v/episode.json' } })
+  fireEvent.click(ui.getByText(/Home RTX/))
+  fireEvent.change(ui.getByLabelText('Qwen voice'), { target: { value: 'Ryan' } })
+  fireEvent.click(ui.getByRole('button', { name: 'Generate speech' }))
+  await flush()
+  expect(JSON.parse(fake.videoCalls.at(-1)!.slice(7))).toEqual({
+    kind: 'synthesize',
+    episode: '/v/episode.json',
+    gpuHost: gpu.host,
+    voice: 'Ryan',
+  })
+})
+test('a clip requires both prompts, preserves the seed and does not submit a render', async () => {
+  const { dialog, fake } = await open([], { gpu })
+  const ui = within(dialog)
+  fireEvent.change(ui.getByLabelText('Episode file'), { target: { value: '/v/episode.json' } })
+  fireEvent.click(ui.getByText(/Home RTX/))
+  fireEvent.change(ui.getByLabelText('Task'), { target: { value: 'clip' } })
+  const button = ui.getByRole('button', { name: 'Generate clip' })
+  expect(button.hasAttribute('disabled')).toBe(true)
+  for (const [name, value] of [
+    ['Scene', 'Rain'],
+    ['Motion', 'Pan'],
+    ['Seed', '0'],
+  ] as const)
+    fireEvent.change(ui.getByLabelText(name), { target: { value } })
+  fireEvent.click(button)
+  await flush()
+  expect(fake.videoCalls).toHaveLength(1)
+  expect(JSON.parse(fake.videoCalls[0]!.slice(7))).toEqual({
+    kind: 'clip',
+    episode: '/v/episode.json',
+    gpuHost: gpu.host,
+    visual: 'Rain',
+    motion: 'Pan',
+    seed: 0,
+    character: false,
+  })
+})
+
+test('a late create response cannot hide a completed cached GPU take', async () => {
+  const { store, fake } = await open([], { gpu })
+  const complete = job({ kind: 'synthesize', gpuHost: gpu.host, audioDir: '/v/take', out: undefined })
+  fake.client.video.create = async () => {
+    fake.emit({ v: 1, type: 'video.changed', status: { ...status, gpu }, jobs: [complete] })
+    return { ...complete, status: 'running', audioDir: undefined }
+  }
+  await act(async () => {
+    await store.startVideo({ kind: 'synthesize', episode: complete.episode, gpuHost: gpu.host, voice: 'Sohee' })
+  })
+  expect(store.get().videoJobs[0]).toEqual(complete)
+})
+
+test('places a clip only after selecting a scene and accepting the exact hold', async () => {
+  const { dialog, fake } = await open([job({ kind: 'clip', clipHash: 'a'.repeat(64) })])
+  const ui = within(dialog)
+  const place = vi.spyOn(fake.client.video, 'place')
+  fireEvent.click(ui.getByText('Place clip in scene'))
+  const submit = await ui.findByText('Create edited review')
+  expect(submit.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(ui.getByText(/Umbrella/))
+  expect(submit.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(ui.getByLabelText(/Hold the last frame for 1.00s/))
+  const field = ui.getByLabelText('Clip start (seconds)')
+  fireEvent.change(field, { target: { value: '3' } })
+  expect(submit.hasAttribute('disabled')).toBe(true)
+  fireEvent.change(field, { target: { value: '0.5' } })
+  expect(submit.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(ui.getByLabelText(/Hold the last frame for 1.50s/))
+  fireEvent.click(submit)
+  await flush()
+  expect(place).toHaveBeenCalledWith('a', expect.objectContaining({ scene: 1, from: 0.5, hold: true, fit: 'cover' }))
+  expect(fake.videoCalls.join(' ')).toContain('/v/edit/episode.json')
+})
+
+test('a late response for a previous narration cannot replace the selected timeline', async () => {
+  const { dialog, fake } = await open([
+    job({ kind: 'clip', clipHash: 'a'.repeat(64), createdAt: 2 }),
+    job({ id: 'take', kind: 'synthesize', audioDir: '/v/take' }),
+  ])
+  const ui = within(dialog)
+  const source = await fake.client.video.timeline('a', {})
+  let release = () => {}
+  const delayed = new Promise<typeof source>((resolve) => {
+    release = () => resolve({ ...source, scenes: [] })
+  })
+  fake.client.video.timeline = async (_, q) => (q.audioJob ? delayed : source)
+  fireEvent.click(ui.getByText('Place clip in scene'))
+  const audio = await ui.findByLabelText('Narration take')
+  fireEvent.change(audio, { target: { value: '' } })
+  await ui.findByText(/Umbrella/)
+  await act(async () => {
+    release()
+    await delayed
+  })
+  expect(ui.getByText(/Umbrella/)).toBeTruthy()
 })

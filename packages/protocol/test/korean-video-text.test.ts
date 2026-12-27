@@ -79,3 +79,15 @@ describe('Korean for the video engine', () => {
     )
   })
 })
+
+it('keeps the sentence ID and the two words in a transcript review', () => {
+  expect(koreanVideoText('n02: Check the recording. Script “손잡이에”, transcript “돈잡이에”.')).toBe(
+    'n02: 대본은 “손잡이에”입니다. “돈잡이에” 부분을 다시 들어 보세요.',
+  )
+})
+
+it('asks the reviewer to compare the replacement with nearby dialogue', () => {
+  expect(koreanVideoText('PATCH_REVIEW n04: speaker consistency requires a listening check.')).toBe(
+    'n04 문장을 앞뒤 대사와 비교해 같은 목소리로 들리는지 확인해 주세요.',
+  )
+})

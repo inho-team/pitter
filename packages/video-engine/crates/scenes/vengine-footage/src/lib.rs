@@ -1,3 +1,5 @@
+mod sync;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, LazyLock, Mutex};
 
@@ -69,6 +71,8 @@ struct Body {
     #[serde(rename = "in", default)]
     from: f64,
     out: f64,
+    #[serde(default)]
+    sync_points: Vec<[f64; 2]>,
     #[serde(default)]
     clip_audio: ClipAudioSpec,
     #[serde(default)]
@@ -176,7 +180,11 @@ fn who(s: &Scene) -> String {
 }
 
 fn parse(s: &Scene) -> Result<Body> {
-    serde_json::from_value(s.body.clone()).map_err(|e| Error::Scene(format!("{}: {e}", who(s))))
+    let b: Body = serde_json::from_value(s.body.clone())
+        .map_err(|e| Error::Scene(format!("{}: {e}", who(s))))?;
+    sync::validate(&b.sync_points, b.out - b.from, b.clip_audio.on)
+        .map_err(|e| Error::Scene(format!("{}: {e}", who(s))))?;
+    Ok(b)
 }
 
 /// Finds the clip in the body of scene s relative to dir and compares it with the file recorded when it was composited.
@@ -240,6 +248,9 @@ pub fn validate_body(kind: &str, body: &Value) -> Vec<ValidationError> {
             "in ({}) must be at least 0 and less than out ({})",
             b.from, b.out
         ));
+    }
+    if let Err(msg) = sync::validate(&b.sync_points, b.out - b.from, b.clip_audio.on) {
+        return err(msg.into());
     }
     if let Some(msg) = frame_error(b.frame.as_ref(), body) {
         return err(msg.into());
@@ -402,6 +413,7 @@ struct Ready {
     screen: (u32, u32),
     from: f64,
     out: f64,
+    sync_points: Vec<[f64; 2]>,
     grade: Option<vengine_core::grade::Grade>,
     zoom: Option<[f32; 2]>,
     focus: Option<[f32; 2]>,
@@ -492,6 +504,7 @@ impl SceneRenderer for FootageScene {
             screen: ctx.size,
             from: body.from,
             out: body.out,
+            sync_points: body.sync_points,
             grade,
             zoom,
             focus: body.focus,
@@ -530,7 +543,8 @@ impl SceneRenderer for FootageScene {
 impl Ready {
     fn draw_frame(&self, pm: &mut Pixmap, ctx: &DrawCtx) {
         let r = self;
-        let t = (r.from + (ctx.t - ctx.span.0).max(0.0) as f64)
+        let elapsed = f64::from((ctx.t - ctx.span.0).max(0.0));
+        let t = (r.from + sync::source_time(&r.sync_points, r.out - r.from, elapsed))
             .min(r.out - OUT_EPS)
             .max(r.from);
         let scale = r.screen.0.min(r.screen.1) as f32 / 1080.0;
@@ -627,6 +641,18 @@ pub const KIND: vengine_core::kind::KindDef = vengine_core::kind::KindDef {
             "string",
             false,
             "SHA-256 of the clip output by compose",
+        ),
+        vengine_core::kind::field(
+            "dialogue_audio_sha256",
+            "string",
+            false,
+            "SHA-256 of the single narration WAV used to generate this talking shot",
+        ),
+        vengine_core::kind::field(
+            "sync_points",
+            "[[seconds, seconds]]",
+            false,
+            "Interior [scene time, clip time from in] anchors for narration; max 125 ms shift",
         ),
         vengine_core::kind::field(
             "clip_audio",

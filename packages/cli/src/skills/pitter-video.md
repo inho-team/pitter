@@ -108,6 +108,7 @@ pitter video render /path/to/episode.json --final --wait
 
 - The default is a review copy with the scene number in the corner, written to `out.mp4` next to the episode. The user names scenes by that number when they ask for changes.
 - `--final` renders the copy to publish, without scene numbers, to `out.publish.mp4`. Use it only after the user approved the review copy.
+- For projects with production.json or synthesized takes, wait for explicit user approval of a specific completed review. Pass `--final --approve-review <review-job-id>` and the same audio folder as the review. Changed local inputs or a replaced review movie require another review. Do not approve draft audio.
 - Next to the MP4 you get the subtitles (`.srt`), the narration track, the mix and a render log.
 - `wait` exits with 0 only when the job ended well. `Timed out` means that it is still running: wait again with the same job ID, and do not start the same episode again.
 - `failed` comes with the engine's message. Fix the episode and render again; do not retry unchanged.
@@ -150,3 +151,27 @@ Exit code 1 means that the command or the job failed, and 2 means it was used in
 - `The sandbox blocked the connection to Pitter`: your sandbox blocked the connection. Run the same command again with escalated permissions.
 - A message that the job did not finish because the app closed: Pitter closed during the job. Start it again.
 - Any other error: report it as it is.
+
+## Plan a review and synthesize local speech
+
+Run `pitter video production /path/to/episode.json --json` to create or refresh the adjacent production.json from the offline pipeline. Keep one episode per folder. Record evidence and set each checked status to pass, fail or na. Unchecked items stay unknown. A script change resets the checks and archives the previous report. This is not publication approval.
+
+On a Mac with speech support, try `pitter video synthesize /path/to/episode.json --voice Yuna --rate 145 --wait --json`. Use an installed voice. The optional voices.json beside the episode maps line IDs to overrides, for example `{"n03":{"spoken":"팔 밀리미터","voice":"Yuna","rate":145}}`. This leaves the subtitle text unchanged. Re-run after edits. Each completed take has its own folder. Pass the returned job.audioDir as --audio to check --deep, frame and review render. Listen to each changed sentence in Videos. Existing recordings are not overwritten.
+
+Use `pitter video cues <job-id> --json` for the start and end times in the rendered subtitles. When a review has a verified Mac take, each cue also has an ID and spoken text. To revise one line, use `pitter video retake /path/to/episode.json --review <job-id> --line n03 --spoken "팔 밀리미터" --wait --json`. Compare the two recordings in Videos. Render the returned audio folder and use that new review for further edits. The correction belongs to the take. Starting a fresh synthesis uses voices.json again.
+
+For an offline storyboard JSON containing a shots array with visual, camera and narration strings, run `pitter video storyboard story.json --out new-folder`. The folder must not already exist. This creates editable text cards and a shot list, without calling a model. Review the generated sentences and speaker labels in shots.json before selecting voices. The cards are placeholders until footage is available.
+
+## Local GPU worker
+
+Use `pitter video remote request.json --host DEVICE_ID --worktree TREE_ID --out new-file --json` only with an explicitly selected Windows worker. See packages/video-engine/scripts/worker/README.md for request shapes and retry behavior. Prompts are visible in encoded form in the terminal. Use story for dialogue, reference for a PNG, then animate with the selected key and checksum. Check the generated content and rights before use. Use `pitter video storyboard story.json --out new-folder --cast cast.json` for explicit voice and clip assignments.
+
+For a complete Korean narration on the configured Windows GPU, use `pitter video remote style.json --episode episode.json --host DEVICE_ID --worktree TREE_ID --out full.wav --json`. Use a speech preset from the worker guide and a single narrator up to 500 characters. The generated WAV is a candidate take. Use the existing split workflow in a separate episode copy to protect previous recordings. Check the actual split scores, voice consistency and rendered review before approval.
+
+In conversations, inspect the generated speakers map. Pass the same episode speaker ID to `video remote … --episode episode.json --speaker sp01` and `video split episode.json --take first.wav --speaker sp01`. Use a separate whole take for each speaker. Review transcript differences even if the split score is high. Check the scene lengths after a retake. A footage_hold warning reports the extra time a selected clip would sit on its last frame.
+
+To replace a single recorded sentence, add `--line n04` to the speech request, with `--episode episode.json --speaker sp02` for a conversation. Then use `pitter video patch episode.json --line n04 --speaker sp02 --take n04.wav --wait --json`. Use the same speaker preset as the original take. Pass `--audio <previous-audio-folder>` to build on an earlier patch. The engine requires a full split folder with word timings. It creates a new folder, compares the speaker with the existing recordings and remeasures the replaced words. Compare both WAVs in Videos and render a review with the new job.audioDir. If a voice fails comparison, keep the existing take or re-record that role in context in a separate project.
+
+After a lost ComfyUI response, repeat the same request to follow its saved prompt. To cancel, replace `--out new-file` with `--cancel` and keep the host, worktree, request, episode and narration inputs identical. Check the returned status. Only `cancelled` prevents publication. A `completed` job stays available and `missing` does not cancel any job. Speech and story inference can continue after cancellation.
+
+For a speech-driven close-up, use the dialogue request in the worker guide. Use the approved portrait hash, the remote speech job key and its flacSha256. Keep the corresponding WAV as the only dialogue track. Verify mouth timing and matching voices before approval. The rain-dialogue example has a three-shot assembly and retake check.
