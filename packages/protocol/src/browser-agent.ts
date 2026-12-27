@@ -74,6 +74,7 @@ export const BROWSER_WAIT_MAX = 280
 const pageName = z.string().regex(/^p[1-9]\d*$/)
 /** What a running script tells it to do: open a page, close one, or act on a page. */
 export const CliBrowserAct = z.union([
+  z.object({ read: z.string().min(1).max(8192), max: z.int().min(500).max(100_000).optional() }).strict(),
   z.object({ open: z.string().min(1).max(8192), timeout }).strict(),
   z.object({ close: pageName }).strict(),
   z.object({ page: pageName, action: BrowserPageAction }).strict(),
