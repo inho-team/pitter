@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "check:mobile-policy": "tsx scripts/check-mobile-policy.ts",
     "smoke:e2e": "pnpm build && playwright test -c playwright.smoke.config.ts",
     "dev": "pnpm --filter @pitter/orca-client bundle && vite",
     "build": "pnpm --filter @pitter/orca-client bundle && vite build",

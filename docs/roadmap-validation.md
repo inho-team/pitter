@@ -2,6 +2,12 @@
 
 Run `pnpm check` first. Run `pnpm smoke:e2e` for the browser fixture and `swift test --package-path packages/screen-mac` on macOS. Record the commit, OS, device type and outcome for each exercise. Keep credentials, notification contents, audio and private repository data out of the report.
 
+## Required smoke check (#299)
+
+The active ruleset for `refs/heads/main` requires the `smoke` check from GitHub Actions. Keep the job name stable in `.github/workflows/ci.yml`. If it changes, update the ruleset before merging. Verify the effective rules with `gh api repos/inho-team/pitter/rules/branches/main`.
+
+Run `pnpm smoke:e2e` without device credentials. Expect five passes and no skips for streaming, dictation, mail, pairing and approvals. On failure, inspect the `smoke-failures` artifact for the trace and screenshot. The live [mobile privacy check](mobile-store/README.md) runs separately.
+
 ## Review and delegation (#184, #185, #186)
 
 - Use a paired phone and an authorized disposable repository. With the Orca window closed, start on the Mac, receive a notification on the locked phone, unlock and approve. Repeat with a request resolved elsewhere. Expect a refresh and no second decision. Relock during the preview fetch and verify that no decision leaves the phone.
