@@ -1,0 +1,44 @@
+name: Check mobile release metadata
+on:
+  push:
+    branches: [dev-inho/ota-readiness-580]
+permissions: {}
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify production metadata
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PROJECT: ${{ vars.PITTER_EXPO_PROJECT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          const {EXPO_TOKEN,PROJECT}=process.env
+          if(!EXPO_TOKEN || PROJECT!=='e0a461df-23ca-4301-8358-31965b1d2174') process.exit(1)
+          const query = `query PitterReadiness($appId: String!) {
+            app { byId(appId:$appId) {
+              id
+              builds(offset:0,limit:15) {
+                platform status appVersion appBuildVersion gitCommitHash runtime { version } updateChannel { name }
+              }
+              updateChannelByName(name:"production") {
+                isPaused updateBranches(offset:0,limit:5) {
+                  name updateGroups(offset:0,limit:1) { platform gitCommitHash runtime { version } }
+                }
+              }
+            } }
+          }`
+          const res=await fetch('https://api.expo.dev/graphql',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+EXPO_TOKEN,'content-type':'application/json'},body:JSON.stringify({query,variables:{appId:PROJECT}})})
+          const {data,errors}=await res.json()
+          if(errors) for(const e of errors) console.log('Query issue',e.extensions?.code,e.locations,e.path)
+          const app=data?.app?.byId
+          if(app?.id!==PROJECT) process.exit(1)
+          console.log('Project verified')
+          const builds=app.builds?.filter(b=>b.platform==='ANDROID' && b.status==='FINISHED')
+          console.log('Completed Android builds',builds?.length)
+          for(const b of builds??[]) console.log('Android',b.appVersion,b.appBuildVersion,b.gitCommitHash,b.runtime?.version,'production',b.updateChannel?.name==='production')
+          const c=app.updateChannelByName
+          console.log('Production channel',!!c,'paused',c?.isPaused,'branch count',c?.updateBranches.length)
+          for(const b of c?.updateBranches??[]) console.log('Maps to production',b.name==='production','latest',JSON.stringify(b.updateGroups))
+          JS
