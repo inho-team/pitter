@@ -23,6 +23,7 @@ vi.mock('../src/ui/awake', () => ({ AwakeCard: () => null }))
 vi.mock('../src/ui/privacy-link', () => ({ PrivacyLink: () => null }))
 vi.mock('../src/ui/push', () => ({ PushCard: () => null }))
 vi.mock('../src/ui/haptics-card', () => ({ HapticsCard: () => null }))
+vi.mock('../src/ui/home-worktrees-card', () => ({ HomeWorktreesCard: () => null }))
 vi.mock('../src/ui/skin', () => ({ SkinCard: () => null }))
 vi.mock('../src/ui/update', () => ({ UpdateCheck: () => null, UpdateFact: () => null }))
 

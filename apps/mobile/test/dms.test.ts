@@ -1,6 +1,6 @@
 import { emptyChannels, applyChannelAction, type ChannelRun, type ChannelSnapshot } from '@pitter/protocol'
 import { expect, test } from 'vitest'
-import { besideDm, dmChoices, dmPlace, dmRoom, dmSections, threadPlace, withDm } from '../src/state/dms'
+import { besideDm, dmChoices, dmPlace, dmRoom, dmSections, withDm } from '../src/state/dms'
 import { jumpItems } from '../src/state/jump'
 import type { Lists } from '../src/state/lists'
 import { roomLines } from '../src/state/rooms'
@@ -54,16 +54,20 @@ test('DM에는 첫 말과 바로 온 답을 이어 보이고, 스레드로 가�
   expect(roomLines(s, dmRoom('harin'), 'm1', members, true).map((l) => l.message.id)).toEqual(['m1', 'a1', 'm2', 'a2'])
 })
 
-test('새 말은 마지막 스레드가 일한 곳, 처음이면 Bot이 일하던 곳으로 간다', () => {
+test('new DMs use only an unambiguous connected team default, never a previous session or thread', () => {
   const s = emptyChannels()
-  expect(dmPlace(lists(), s, 'seoha')).toMatchObject(RELEASE)
-  expect(dmPlace(lists(), s, 'harin')).toBeUndefined()
   say(s, 'seoha', 'm1', '이 곳에서', { dmRef: UPLOAD })
-  expect(dmPlace(lists(), s, 'seoha')).toEqual(UPLOAD)
-  // 워크트리 없이 한 말 다음에는 Bot이 일하던 곳으로 돌아가지 않는다.
-  say(s, 'seoha', 'm2', '대화만')
-  expect(dmPlace(lists(), s, 'seoha')).toBeUndefined()
-  expect([threadPlace(s, 'm1'), threadPlace(s, 'm2')]).toEqual([UPLOAD, undefined])
+  const l = lists()
+  expect(dmPlace(l, s, 'seoha')).toBeUndefined()
+  const team = { ...teams[0]!, defaultSpace: RELEASE }
+  const withTeams = (values: typeof teams) => ({ ...l, teams: { ...l.teams!, teams: values } })
+  const other = { ...team, id: 'second' }
+  expect(dmPlace(withTeams([team, other]), s, 'seoha')).toEqual(RELEASE)
+  expect(dmPlace(withTeams([team, { ...other, defaultSpace: UPLOAD }]), s, 'seoha')).toBeUndefined()
+  expect(dmPlace(withTeams([team]), s, 'seoha', 'm1')).toEqual(UPLOAD)
+  expect(dmPlace(withTeams([team]), s, 'seoha', 'missing')).toBeUndefined()
+  expect(dmPlace({ ...withTeams([team]), trees: {} }, s, 'seoha')).toBeUndefined()
+  expect(dmPlace({ ...l, trees: {} }, s, 'seoha', 'm1')).toBeUndefined()
 })
 
 test('DM 줄에는 DM의 마지막 말이 보이고, 답을 기다리는 다른 대화는 가리지 않는다', () => {
