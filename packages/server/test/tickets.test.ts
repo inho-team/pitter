@@ -162,3 +162,35 @@ test('ticket origin survives edits and combined filters never narrow the stored 
   expect((await req('GET', base + '?status=bad')).status).toBe(400)
   expect(await list('')).toHaveLength(2)
 })
+
+test.each(['assigned', 'label'] as const)('an opted-in team picks up a %s ticket once', async (pickUp) => {
+  const t = await rig()
+  const { id: hostId } = (await (
+    await fetch(t.server.url + '/api/v1/hosts', {
+      method: 'POST',
+      headers: { ...t.auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
+    })
+  ).json()) as { id: string }
+  const member = (await t.req('POST', '/api/v1/members', { name: 'Min', engine: 'claude' })).body.members[0]!
+  const team = (
+    await t.req('POST', '/api/v1/teams', {
+      name: 'Rel',
+      color: 'purple',
+      memberIds: [member.id],
+      leadId: member.id,
+      pickUp,
+      autoStartTickets: true,
+      defaultSpace: { hostId, worktreeId: 'wt-1' },
+    })
+  ).body.teams[0]!
+  expect(team.autoStartTickets).toBe(true)
+  const input = pickUp === 'label' ? { tag: 'Rel' } : { assigneeId: member.id }
+  await t.req('POST', '/api/v1/tickets', { title: 'Fix login', ...input })
+  await expect
+    .poll(async () => (await t.req('GET', '/api/v1/tickets')).body.tickets[0])
+    .toMatchObject({ status: 'progress', session: { hostId, worktreeId: 'wt-1' } })
+  const calls = t.fake.agentCalls.filter((c) => c.method === 'create')
+  expect(calls).toHaveLength(1)
+  expect(calls[0]?.args[0]).toMatchObject({ permissionMode: 'ask', text: expect.stringContaining('PIT-1 · Fix login') })
+})

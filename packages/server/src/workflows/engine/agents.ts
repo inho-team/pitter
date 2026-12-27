@@ -86,7 +86,10 @@ export abstract class AgentSteps extends RunState {
     const m = isolated || textOnly || team ? selected : this.withinLimit(l, selected)
     const pinned = n.config.workspace as { hostId: string; worktreeId: string } | undefined
     const owner = this.o.teams.snapshot().teams.find((t) => l.wf.scope === 'team' && t.id === l.wf.ownerId)
-    const ref = isolated ? (pinned ?? (team ?? owner)?.defaultSpace) : team ? team.defaultSpace : this.spaceFor(l, m)
+    const ref =
+      pinned ??
+      this.ticket(l)?.workspace ??
+      (isolated ? (team ?? owner)?.defaultSpace : team ? team.defaultSpace : this.spaceFor(l, m))
 
     return { m, ref, team, textOnly, isolated }
   }

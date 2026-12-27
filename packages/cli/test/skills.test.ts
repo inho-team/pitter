@@ -443,3 +443,12 @@ test('the reference index and review guides point to each other', () => {
     expect(read(`../src/skills/pitter-${name}.md`)).toContain('pitter-knowledge')
   }
 })
+
+test('local directing keeps listening and approval ahead of publishing', () => {
+  const guide = read('../src/skills/pitter-video.md')
+  for (const command of ['audio-qa', 'tempo', 'brand-scan', 'storyboard']) expect(guide).toContain('vengine ' + command)
+  expect(guide).toContain('review/notes.json')
+  expect(guide).toContain('even with zero warnings')
+  const production = read('../src/skills/pitter-video-production.md')
+  expect(production.split('Color & Sound Finishing')[1]?.split('###')[0]).toContain('requires human listening')
+})
