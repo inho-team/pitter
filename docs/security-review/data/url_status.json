@@ -1,0 +1,1997 @@
+{
+"https://owasp.org/Top10/2025/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/Top10/2025/A01_2025-Broken_Access_Control/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/Top10/2025/A02_2025-Security_Misconfiguration/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/Top10/2025/A03_2025-Software_Supply_Chain_Failures/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/Top10/2025/A04_2025-Cryptographic_Failures/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/A04_2025-Cryptographic_Failures/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/Top10/2025/A05_2025-Injection/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/A05_2025-Injection/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/Top10/2025/A06_2025-Insecure_Design/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/A06_2025-Insecure_Design/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/Top10/2025/A07_2025-Authentication_Failures/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/A07_2025-Authentication_Failures/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/Top10/2025/A08_2025-Software_or_Data_Integrity_Failures/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/A08_2025-Software_or_Data_Integrity_Failures/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/Top10/2025/A09_2025-Security_Logging_and_Alerting_Failures/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/Top10/2025/A10_2025-Mishandling_of_Exceptional_Conditions/": {
+"st": "200",
+"code": 200,
+"final": "https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Query_Parameterization_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Query_Parameterization_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Software_Supply_Chain_Security_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Software_Supply_Chain_Security_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Vulnerable_Dependency_Management_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Vulnerable_Dependency_Management_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Prototype_Pollution_Prevention_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Prototype_Pollution_Prevention_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Javascript_Management_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Javascript_Management_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/User_Privacy_Protection_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/User_Privacy_Protection_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cheatsheetseries.owasp.org/cheatsheets/Nodejs_Security_Cheat_Sheet.html": {
+"st": "200",
+"code": 200,
+"final": "https://cheatsheetseries.owasp.org/cheatsheets/Nodejs_Security_Cheat_Sheet.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-application-security-verification-standard/": {
+"st": "200",
+"code": 200,
+"final": "https://asvs.owasp.org/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/OWASP/ASVS/releases/tag/v5.0.0_release": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/OWASP/ASVS/releases/tag/v5.0.0_release",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://asvs.owasp.org/": {
+"st": "200",
+"code": 200,
+"final": "https://asvs.owasp.org/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x10-V1-Encoding-and-Sanitization.md": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x10-V1-Encoding-and-Sanitization.md",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-web-security-testing-guide/": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.org/projects/web-security-testing-guide",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-mobile-top-10/": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.org/projects/mobile-top-10",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-mobile-top-10/2023-risks/m1-improper-credential-usage": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.github.io/www-project-mobile-top-10/2023-risks/m1-improper-credential-usage",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-mobile-top-10/2023-risks/m2-inadequate-supply-chain-security": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.github.io/www-project-mobile-top-10/2023-risks/m2-inadequate-supply-chain-security",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-mobile-top-10/2023-risks/m3-insecure-authentication-authorization": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.github.io/www-project-mobile-top-10/2023-risks/m3-insecure-authentication-authorization",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-mobile-top-10/2023-risks/m4-insufficient-input-output-validation": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.github.io/www-project-mobile-top-10/2023-risks/m4-insufficient-input-output-validation",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-mobile-top-10/2023-risks/m5-insecure-communication": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.github.io/www-project-mobile-top-10/2023-risks/m5-insecure-communication",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-mobile-top-10/2023-risks/m6-inadequate-privacy-controls": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.github.io/www-project-mobile-top-10/2023-risks/m6-inadequate-privacy-controls",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-mobile-top-10/2023-risks/m8-security-misconfiguration": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.github.io/www-project-mobile-top-10/2023-risks/m8-security-misconfiguration",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-mobile-top-10/2023-risks/m9-insecure-data-storage": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.github.io/www-project-mobile-top-10/2023-risks/m9-insecure-data-storage",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-mobile-top-10/2023-risks/m10-insufficient-cryptography": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.github.io/www-project-mobile-top-10/2023-risks/m10-insufficient-cryptography",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://mas.owasp.org/MASVS/": {
+"st": "200",
+"code": 200,
+"final": "https://mas.owasp.org/MASVS/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://mas.owasp.org/MASTG/": {
+"st": "200",
+"code": 200,
+"final": "https://mas.owasp.org/MASTG/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://mas.owasp.org/MASVS/05-MASVS-STORAGE/": {
+"st": "200",
+"code": 200,
+"final": "https://mas.owasp.org/MASVS/05-MASVS-STORAGE/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://mas.owasp.org/MASVS/09-MASVS-PLATFORM/": {
+"st": "200",
+"code": 200,
+"final": "https://mas.owasp.org/MASVS/09-MASVS-PLATFORM/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://mas.owasp.org/MASTG/0x05d-Testing-Data-Storage/": {
+"st": "200",
+"code": 200,
+"final": "https://mas.owasp.org/MASTG/0x05d-Testing-Data-Storage/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/www-project-proactive-controls/": {
+"st": "200",
+"code": 200,
+"final": "https://owasp.org/projects/proactive-controls",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://owasp.org/API-Security/editions/2023/en/0x11-t10/": {
+"st": "200",
+"code": 200,
+"final": "https://api-security.owasp.org/editions/2023/en/0x11-t10/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://devguide.owasp.org/": {
+"st": "200",
+"code": 200,
+"final": "https://devguide.owasp.org/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/top25/archive/2026/2026_cwe_top25.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/top25/archive/2026/2026_cwe_top25.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/top25/archive/2026/2026_methodology.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/top25/archive/2026/2026_methodology.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/top25/archive/2025/2025_cwe_top25.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/top25/archive/2025/2025_cwe_top25.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/about/termsofuse.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/about/termsofuse.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/79.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/79.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/78.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/78.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/89.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/89.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/306.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/306.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/284.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/284.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/94.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/94.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/22.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/22.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/502.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/502.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/416.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/416.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/862.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/862.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/20.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/20.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/787.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/787.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/918.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/918.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/287.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/287.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/434.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/434.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/122.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/122.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/288.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/288.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/269.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/269.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/121.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/121.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/125.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/125.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/200.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/200.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/863.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/863.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/693.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/693.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/77.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/77.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/98.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/98.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/1321.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/1321.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/1333.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/1333.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/915.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/915.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/208.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/208.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/88.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/88.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/209.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/209.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/117.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/117.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/532.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/532.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/829.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/829.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/506.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/506.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/400.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/400.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/770.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/770.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/409.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/409.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/789.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/789.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/190.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/190.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/362.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/362.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/367.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/367.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/59.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/59.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/248.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/248.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/252.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/252.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/390.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/390.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/755.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/755.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/703.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/703.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/942.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/942.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/352.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/352.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/1004.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/1004.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/614.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/614.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/1275.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/1275.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/1021.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/1021.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/346.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/346.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/601.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/601.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/295.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/295.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/312.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/312.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/522.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/522.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/359.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/359.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/598.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/598.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/939.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/939.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/73.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/73.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/427.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/427.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/347.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/347.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/494.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/494.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/1104.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/1104.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/916.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/916.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/338.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/338.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/330.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/330.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/327.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/327.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/611.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/611.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/776.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/776.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/840.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/840.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/307.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/307.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/369.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/369.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/662.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/662.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/276.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/276.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/377.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/377.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/778.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/778.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/16.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/16.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/526.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/526.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/674.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/674.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://cwe.mitre.org/data/definitions/749.html": {
+"st": "200",
+"code": 200,
+"final": "https://cwe.mitre.org/data/definitions/749.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/security": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/security",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/context-isolation": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/context-isolation",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/sandbox": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/sandbox",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/process-model": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/process-model",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/ipc": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/ipc",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/api/context-bridge": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/api/context-bridge",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/api/structures/web-preferences": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/api/structures/web-preferences",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/api/web-contents": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/api/web-contents",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/api/shell": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/api/shell",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/fuses": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/fuses",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/asar-integrity": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/asar-integrity",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/code-signing": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/code-signing",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/api/session": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/api/session",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/api/protocol": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/api/protocol",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/api/web-utils": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/api/web-utils",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/launch-app-from-url-in-another-app": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/launch-app-from-url-in-another-app",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/api/app": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/api/app",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/api/structures/custom-scheme": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/api/structures/custom-scheme",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/updates": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/updates",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.electronjs.org/docs/latest/tutorial/web-embeds": {
+"st": "200",
+"code": 200,
+"final": "https://www.electronjs.org/docs/latest/tutorial/web-embeds",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/electron/electron/blob/main/docs/tutorial/security.md": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/electron/electron/blob/main/docs/tutorial/security.md",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/electron/electron/blob/main/LICENSE": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/electron/electron/blob/main/LICENSE",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://nodejs.org/en/learn/getting-started/security-best-practices": {
+"st": "200",
+"code": 200,
+"final": "https://nodejs.org/learn/getting-started/security-best-practices",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://nodejs.org/api/sqlite.html": {
+"st": "200",
+"code": 200,
+"final": "https://nodejs.org/api/sqlite.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://nodejs.org/api/child_process.html": {
+"st": "200",
+"code": 200,
+"final": "https://nodejs.org/api/child_process.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://nodejs.org/api/permissions.html": {
+"st": "200",
+"code": 200,
+"final": "https://nodejs.org/api/permissions.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://nodejs.org/api/crypto.html": {
+"st": "200",
+"code": 200,
+"final": "https://nodejs.org/api/crypto.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://nodejs.org/api/fs.html": {
+"st": "200",
+"code": 200,
+"final": "https://nodejs.org/api/fs.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://nodejs.org/api/url.html": {
+"st": "200",
+"code": 200,
+"final": "https://nodejs.org/api/url.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://nodejs.org/api/vm.html": {
+"st": "200",
+"code": 200,
+"final": "https://nodejs.org/api/vm.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://nodejs.org/api/path.html": {
+"st": "200",
+"code": 200,
+"final": "https://nodejs.org/api/path.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/nodejs/node/blob/main/LICENSE": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/nodejs/node/blob/main/LICENSE",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/hasOwn": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/hasOwn",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/parse": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/parse",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RegExp": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RegExp",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Subresource_Integrity",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/Security/Same-origin_policy": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/API/URL/URL": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/API/URL/URL",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/noopener": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/noopener",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto": {
+"st": "200",
+"code": 200,
+"final": "https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/wal.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/wal.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/pragma.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/pragma.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/foreignkeys.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/foreignkeys.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/lang_transaction.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/lang_transaction.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/lang_savepoint.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/lang_savepoint.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/isolation.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/isolation.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/lang_expr.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/lang_expr.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/howtocorrupt.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/howtocorrupt.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/backup.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/backup.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/limits.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/limits.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/rescode.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/rescode.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/whentouse.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/whentouse.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/fts5.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/fts5.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/security.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/security.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/c3ref/busy_timeout.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/c3ref/busy_timeout.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/lang_vacuum.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/lang_vacuum.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.sqlite.org/copyright.html": {
+"st": "200",
+"code": 200,
+"final": "https://www.sqlite.org/copyright.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/nomicon/what-unsafe-does.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/nomicon/what-unsafe-does.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/nomicon/intro.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/nomicon/intro.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/nomicon/working-with-unsafe.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/nomicon/working-with-unsafe.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/nomicon/send-and-sync.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/nomicon/send-and-sync.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/reference/expressions/operator-expr.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/reference/expressions/operator-expr.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/book/ch03-02-data-types.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/book/ch03-02-data-types.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/cargo/reference/profiles.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/cargo/reference/profiles.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/reference/panic.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/reference/panic.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/reference/behavior-considered-undefined.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/reference/behavior-considered-undefined.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/panic/index.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/panic/index.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/panic/fn.catch_unwind.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/panic/fn.catch_unwind.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/convert/trait.TryFrom.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/convert/trait.TryFrom.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/primitive.str.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/primitive.str.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/primitive.slice.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/primitive.slice.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/process/struct.Command.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/process/struct.Command.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/process/index.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/process/index.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/time/struct.Duration.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/time/struct.Duration.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/fs/fn.canonicalize.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/fs/fn.canonicalize.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/fs/struct.OpenOptions.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/fs/struct.OpenOptions.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/fs/struct.File.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/fs/struct.File.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/path/struct.Path.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/path/struct.Path.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/std/result/": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/std/result/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-op-in-unsafe-fn.html": {
+"st": "200",
+"code": 200,
+"final": "https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-op-in-unsafe-fn.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://rust-lang.github.io/rust-clippy/master/index.html": {
+"st": "200",
+"code": 200,
+"final": "https://clippy.rust-lang.org/master/index.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://rustsec.org/": {
+"st": "200",
+"code": 200,
+"final": "https://rustsec.org/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://rustsec.org/advisories/": {
+"st": "200",
+"code": 200,
+"final": "https://rustsec.org/advisories/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/rustsec/advisory-db": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/rustsec/advisory-db",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/rustsec/rustsec/tree/main/cargo-audit": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/rustsec/rustsec/tree/main/cargo-audit",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://embarkstudios.github.io/cargo-deny/": {
+"st": "200",
+"code": 200,
+"final": "https://embarkstudios.github.io/cargo-deny/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://www.rust-lang.org/policies/licenses": {
+"st": "200",
+"code": 200,
+"final": "https://rust-lang.org/policies/licenses/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://docs.rs/image/latest/image/struct.Limits.html": {
+"st": "200",
+"code": 200,
+"final": "https://docs.rs/image/latest/image/struct.Limits.html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://react.dev/reference/react-dom/components/common": {
+"st": "200",
+"code": 200,
+"final": "https://react.dev/reference/react-dom/components/common",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/facebook/react/blob/main/LICENSE": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/react/react/blob/main/LICENSE",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/cure53/DOMPurify": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/cure53/DOMPurify",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/apostrophecms/sanitize-html": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/apostrophecms/sanitize-html",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/websockets/ws": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/websockets/ws",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://hono.dev/docs/middleware/builtin/secure-headers": {
+"st": "200",
+"code": 200,
+"final": "https://hono.dev/docs/middleware/builtin/secure-headers",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://hono.dev/docs/middleware/builtin/csrf": {
+"st": "200",
+"code": 200,
+"final": "https://hono.dev/docs/middleware/builtin/csrf",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://hono.dev/docs/middleware/builtin/cors": {
+"st": "200",
+"code": 200,
+"final": "https://hono.dev/docs/middleware/builtin/cors",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://hono.dev/docs/middleware/builtin/body-limit": {
+"st": "200",
+"code": 200,
+"final": "https://hono.dev/docs/middleware/builtin/body-limit",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://hono.dev/docs/middleware/builtin/timeout": {
+"st": "200",
+"code": 200,
+"final": "https://hono.dev/docs/middleware/builtin/timeout",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://zod.dev/": {
+"st": "200",
+"code": 200,
+"final": "https://zod.dev/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://docs.npmjs.com/cli/v10/commands/npm-audit": {
+"st": "200",
+"code": 200,
+"final": "https://docs.npmjs.com/cli/v10/commands/npm-audit/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://pnpm.io/cli/audit": {
+"st": "200",
+"code": 200,
+"final": "https://pnpm.io/cli/audit",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://pnpm.io/settings": {
+"st": "200",
+"code": 200,
+"final": "https://pnpm.io/settings",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://pnpm.io/supply-chain-security": {
+"st": "200",
+"code": 200,
+"final": "https://pnpm.io/supply-chain-security",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions": {
+"st": "200",
+"code": 200,
+"final": "https://docs.github.com/en/actions/reference/security/secure-use",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://docs.github.com/en/actions/reference/security/secure-use": {
+"st": "200",
+"code": 200,
+"final": "https://docs.github.com/en/actions/reference/security/secure-use",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/gitleaks/gitleaks": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/gitleaks/gitleaks",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://reactnative.dev/docs/security": {
+"st": "200",
+"code": 200,
+"final": "https://reactnative.dev/docs/security",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://docs.expo.dev/versions/latest/sdk/securestore/": {
+"st": "200",
+"code": 200,
+"final": "https://docs.expo.dev/versions/latest/sdk/securestore/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://docs.expo.dev/versions/latest/sdk/linking/": {
+"st": "200",
+"code": 200,
+"final": "https://docs.expo.dev/versions/latest/sdk/linking/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://docs.expo.dev/guides/deep-linking": {
+"st": "200",
+"code": 200,
+"final": "https://docs.expo.dev/linking/into-your-app/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://docs.expo.dev/versions/latest/sdk/clipboard/": {
+"st": "200",
+"code": 200,
+"final": "https://docs.expo.dev/versions/latest/sdk/clipboard/",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.android.com/training/app-links/verify-android-applinks": {
+"st": "200",
+"code": 200,
+"final": "https://developer.android.com/training/app-links/verify-applinks?auto_signin=false",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.android.com/privacy-and-security/security-config": {
+"st": "200",
+"code": 200,
+"final": "https://developer.android.com/privacy-and-security/security-config?auto_signin=false",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.android.com/privacy-and-security/risks/webview-unsafe-file-inclusion": {
+"st": "200",
+"code": 200,
+"final": "https://developer.android.com/privacy-and-security/risks/webview-unsafe-file-inclusion?auto_signin=false",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.apple.com/documentation/xcode/allowing-apps-and-websites-to-link-to-your-content": {
+"st": "200",
+"code": 200,
+"final": "https://developer.apple.com/documentation/xcode/allowing-apps-and-websites-to-link-to-your-content",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://developer.apple.com/documentation/security/keychain-services": {
+"st": "200",
+"code": 200,
+"final": "https://developer.apple.com/documentation/security/keychain-services",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/react-native-webview/react-native-webview/blob/master/docs/Guide.md": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/react-native-webview/react-native-webview/blob/master/docs/Guide.md",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://support.google.com/mail/answer/7436150": {
+"st": "200",
+"code": 200,
+"final": "https://support.google.com/mail/answer/7436150",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+},
+"https://github.com/OWASP/Top10/blob/master/LICENSE": {
+"st": "200",
+"code": 200,
+"final": "https://github.com/OWASP/Top10/blob/master/LICENSE",
+"checkedAt": "2026-12-27T12:00:28+09:00",
+"error": null
+}
+}

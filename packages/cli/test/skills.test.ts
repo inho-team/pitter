@@ -11,7 +11,7 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const list = rig({ noFile: true })
   expect(await run(['skills', 'list'], list.io)).toBe(0)
   expect(list.out()).toBe(
-    'pitter-3d\npitter-agents\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-script-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
+    'pitter-3d\npitter-agents\npitter-arch-review\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
@@ -42,6 +42,44 @@ test('the offline UX review includes the full rubric and an optional report draf
   expect(guide).toContain('Do not fix')
   expect(guide).toContain('not checked')
   expect(guide).toContain('empty draft')
+})
+
+const reviewGuides = ['pitter-arch-review', 'pitter-security-review']
+
+test.each(reviewGuides)('%s returns the offline review guide without the app', async (name) => {
+  const r = rig({ noFile: true })
+  expect(await run(['skills', 'get', name], r.io)).toBe(0)
+  const guide = r.out()
+  expect(guide).toBe(read(`../src/skills/${name}.md`))
+  const architecture = name === 'pitter-arch-review'
+  const folder = architecture ? 'architecture' : 'security-review'
+  expect(guide).toContain(`docs/${folder}/index.html`)
+  expect(guide).toContain(`docs/${folder}/data/`)
+  expect(guide).toContain('Report only')
+  expect(guide).toContain('encyclopedia data unavailable')
+  expect(guide).toContain('file:line')
+  expect(guide.match(/^### \d+\. /gm)).toHaveLength(architecture ? 8 : 7)
+})
+
+test('architecture review uses the editable ADR templates and explains when to draft one', () => {
+  const guide = read('../src/skills/pitter-arch-review.md')
+  const adr: { templates: { id: string }[] } = JSON.parse(read('../../../docs/architecture/data/adr.json'))
+  for (const { id } of adr.templates) expect(guide).toContain('`' + id + '`')
+  expect(guide).toContain('reversal cost of 3 or higher')
+  expect(guide).toContain('new dependency')
+})
+
+test('security review separates responsibilities and limits evidence collection', () => {
+  const guide = read('../src/skills/pitter-security-review.md')
+  for (const skill of ['pitter-design', 'pitter-ux-review', 'pitter-browser', 'pitter-video', 'pitter-arch-review'])
+    expect(guide.split('## ')[0]).toContain(skill)
+  for (const rule of [
+    'Mask secrets',
+    'No external requests',
+    'Never mark an unrun dynamic test as passed',
+    'checklists.json',
+  ])
+    expect(guide).toContain(rule)
 })
 
 const videoGuides = ['pitter-video-production', 'pitter-script-review']
@@ -207,7 +245,7 @@ test.each(['pitter-agents', 'pitter-computer', 'pitter-team', 'pitter-terminals'
   },
 )
 
-test.each([...SKILLS, 'pitter-work', 'pitter-ux-review', ...videoGuides])(
+test.each([...SKILLS, 'pitter-work', 'pitter-ux-review', ...videoGuides, ...reviewGuides])(
   'the %s install stub loads the body',
   (name) => {
     const stub = read(`../stubs/${name}/SKILL.md`)
