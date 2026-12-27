@@ -1,4 +1,4 @@
-import { computerNotSent, OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse } from '@pitter/orca-client'
+import { computerNotSent, OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse } from '../orca/client.js'
 import { type At } from '../callers/cli-caller.js'
 import { LookupError, reason } from '../shared/errors.js'
 import { NotYet, plain, READ_AGAIN } from './computer-target.js'

@@ -1,5 +1,5 @@
 import type { AgentSummary } from '@pitter/protocol'
-import type { OpenAgent } from '@pitter/orca-client'
+import type { OpenAgent } from '../orca/client.js'
 import type { AgentStatusWatcher } from '../agents/agent-status.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'

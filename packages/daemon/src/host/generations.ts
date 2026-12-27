@@ -38,6 +38,7 @@ type Options = { binary: string; dir: string; build?: string; onHostLost(reason:
 
 export class Generations {
   readonly hosts = new Map<number, HostClient>()
+  private readonly legacy = new WeakMap<HostClient, Set<number>>()
   private current?: HostClient
   private starting?: Promise<HostClient>
   private closed = false
@@ -86,6 +87,12 @@ export class Generations {
     const pid = host.hello.pid
     this.hosts.set(pid, host)
     this.watch(host)
+    if (!host.hello.holder && host !== this.current && process.platform === 'win32') {
+      // Resume can replay exits before drain installs its listener.
+      const live = new Set(host.hello.sessions.filter((s) => s.isAlive).map((s) => s.ptyId))
+      this.legacy.set(host, live)
+      host.on('exit', (id) => live.delete(id))
+    }
     host.on('close', (reason) => {
       this.hosts.delete(pid)
       if (host === this.current) this.current = undefined
@@ -99,6 +106,11 @@ export class Generations {
       const enabled = host !== this.current
       if (host.hello.holder && enabled !== !!host.hello.draining) await host.call({ op: 'drain', enabled })
       if (enabled && !host.hello.holder) {
+        const live = this.legacy.get(host)
+        if (live) {
+          retireAfterExit(host, live)
+          continue
+        }
         // A legacy native host doesn't reap idle sessions while attached. Let it check its own spawn queue.
         const retire = () =>
           host
@@ -122,4 +134,24 @@ export class Generations {
     for (const host of this.hosts.values()) host.destroy()
     this.hosts.clear()
   }
+}
+
+// Windows can close a named pipe before the last shutdown reply reaches the reader.
+// Once every adopted shell has exited, verify the same controller is still answering,
+// then release it locally. The native idle reaper checks pending spawns before exiting.
+export function retireAfterExit(host: HostClient, live: ReadonlySet<number>) {
+  let pending = false
+  const retire = () => {
+    if (live.size || pending) return
+    pending = true
+    void host.call<{ pong: boolean; pid: number }>({ op: 'ping' }).then(
+      (reply) => {
+        if (reply.pong && reply.pid === host.hello.pid) host.idle = true
+        host.destroy()
+      },
+      () => host.destroy(),
+    )
+  }
+  host.on('exit', retire)
+  retire()
 }

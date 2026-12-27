@@ -1,18 +1,3 @@
-import { orca } from './orca-runtime.js'
-
-/** One piece of H.264 video from serve-sim. Everything is Annex-B, so the same player as for scrcpy video decodes it. */
-export type ServeSimVideoPacket = {
-  kind: 'config' | 'key' | 'delta'
-  data: Uint8Array
-  /** Picture size for config. Absent if it cannot be read. */
-  size?: { width: number; height: number }
-}
-
-/** The H.264 path at the same place as the MJPEG path. Absent for an unknown path. */
-export function serveSimVideoPath(streamPath: string): string | undefined {
-  return streamPath.endsWith('/stream.mjpeg') ? streamPath.replace(/\.mjpeg$/, '.avcc') : undefined
-}
-
 const START_CODE = [0, 0, 0, 1]
 
 /** Converts the SPS and PPS of an avcC configuration (ISO 14496-15) to Annex-B. */
@@ -48,15 +33,35 @@ function annexB(data: Uint8Array, lengthSize: number): Uint8Array {
   return Buffer.concat(parts)
 }
 
+/** One piece of H.264 video from serve-sim. Everything is Annex-B, so the same player as for scrcpy video decodes it. */
+export type ServeSimVideoPacket = {
+  kind: 'config' | 'key' | 'delta'
+  data: Uint8Array
+  /** Picture size for config. Absent if it cannot be read. */
+  size?: { width: number; height: number }
+}
+
+/** The H.264 path at the same place as the MJPEG path. Absent for an unknown path. */
+export function serveSimVideoPath(streamPath: string): string | undefined {
+  return streamPath.endsWith('/stream.mjpeg') ? streamPath.replace(/\.mjpeg$/, '.avcc') : undefined
+}
+
+type VideoCodecs = {
+  AvccFrameParser: new (onFrame: (f: { config: boolean; keyFrame: boolean; bytes: ArrayBuffer }) => void) => {
+    push(chunk: Uint8Array): void
+  }
+  parseH264SpsPictureSize(config: Uint8Array): { width: number; height: number } | null
+}
+
 /** Reads the body of `/stream.avcc`. Throws if the format is off. */
-export function serveSimVideoReader(onPacket: (p: ServeSimVideoPacket) => void): (chunk: Uint8Array) => void {
+export function readAvcc(codecs: VideoCodecs, onPacket: (p: ServeSimVideoPacket) => void): (chunk: Uint8Array) => void {
   let lengthSize = 4
-  const parser = new orca.AvccFrameParser((f) => {
+  const parser = new codecs.AvccFrameParser((f) => {
     const bytes = new Uint8Array(f.bytes)
     if (!f.config) return onPacket({ kind: f.keyFrame ? 'key' : 'delta', data: annexB(bytes, lengthSize) })
     const config = describe(bytes)
     lengthSize = config.lengthSize
-    const size = orca.parseH264SpsPictureSize(config.data)
+    const size = codecs.parseH264SpsPictureSize(config.data)
     onPacket({ kind: 'config', data: config.data, ...(size ? { size } : {}) })
   })
   return (chunk) => parser.push(chunk)

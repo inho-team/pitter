@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   sendTerminalChat: vi.fn(),
   stopTerminalChat: vi.fn(),
 }))
-vi.mock('@pitter/orca-client', () => mocks)
+vi.mock('../src/orca/client.js', () => mocks)
 const caps = ['terminal.agent-id.v1', 'terminal.send-approval-guard.v1']
 const binding = { sessionId: 's', incarnation: 'i' }
 const read = { kind: 'read' as const, binding }

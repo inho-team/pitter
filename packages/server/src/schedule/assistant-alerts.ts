@@ -63,15 +63,19 @@ export function assistantAlerts(
     store.setSetting(key, { day, sent, last: now.getTime(), upcoming: slots })
     if (kind === 'digest' && sources) {
       const total = items.filter((x) => occurs(x, day)).length
+      const started = Date.now()
       void briefingCounts(day, total, sources).then((counts) => {
         if (sources.signal?.aborted) return
+        // Advance the scheduler's clock by the time spent waiting for mail and calendar.
+        const delivery = new Date(now.getTime() + (Date.now() - started))
+        if (dayOf(delivery) !== day) return
         const current = readRules(store)
         if (
           current.enabled &&
           current[id === 'digest' ? 'digest' : 'evening'] &&
           !isPaused(store, day) &&
-          !snoozes(store, now.getTime()).digest &&
-          !quietTime(sharedSettings(store).notify.quiet ?? defaultQuiet, now)
+          !snoozes(store, delivery.getTime()).digest &&
+          !quietTime(sharedSettings(store).notify.quiet ?? defaultQuiet, delivery)
         )
           notify(String(total), kind, counts)
       })

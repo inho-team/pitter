@@ -1,5 +1,5 @@
 import type { WsOptions } from './ws-options.js'
-import type { OrcaConnection } from '@pitter/orca-client'
+import type { OrcaConnection } from '../orca/client.js'
 type AgentWsOptions = Pick<WsOptions, 'teams' | 'watcher' | 'deps'>
 
 type Choice = { agent: string; model?: string | undefined }

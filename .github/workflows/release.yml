@@ -84,11 +84,6 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           set -euo pipefail
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca fetch -q --depth 1 https://github.com/stablyai/orca "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
           pnpm install --frozen-lockfile
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             node -e "const f='./apps/desktop/package.json';require('fs').writeFileSync(f,JSON.stringify({...require(f),version:process.env.TAG.slice(1)}))"

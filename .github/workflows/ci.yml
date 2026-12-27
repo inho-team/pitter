@@ -76,16 +76,6 @@ jobs:
         with:
           fetch-depth: 2
 
-      # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
-      - name: orca 클론 준비
-        run: |
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
-          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
-
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -118,7 +108,7 @@ jobs:
         with:
           workspaces: engine
 
-      - run: node --test scripts/coverage.test.mjs scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
+      - run: node --test scripts/orca-boundary.test.mjs scripts/coverage.test.mjs scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
       - run: pnpm check
         # Keep overlapping suites from starving the child processes used by CLI and Electron tests.
         env:
@@ -171,15 +161,6 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: orca 클론 준비
-        run: |
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
-          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -258,16 +239,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # orca 클라이언트 코드는 고정 커밋의 클론에서 묶는다(packages/orca-client/NOTICE.md).
-      - name: orca 클론 준비
-        run: |
-          commit=$(sed -n "s/^export const PINNED_ORCA_COMMIT = '\([0-9a-f]*\)'.*/\1/p" packages/orca-client/scripts/bundle.mjs)
-          test -n "$commit"
-          git init -q docs/references/orca
-          git -C docs/references/orca remote add origin https://github.com/stablyai/orca
-          git -C docs/references/orca fetch -q --depth 1 origin "$commit"
-          git -C docs/references/orca checkout -q FETCH_HEAD
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
