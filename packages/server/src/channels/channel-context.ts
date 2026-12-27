@@ -1,6 +1,6 @@
 import type { WorkflowEngine } from '../workflows/workflow-engine.js'
 import type { WorkflowsService } from '../workflows/workflows.js'
-import type { Team } from '@pitter/protocol'
+import type { Team, SessionBinding } from '@pitter/protocol'
 import { type ChannelRun, type Member } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { HostsService } from '../hosts/hosts-service.js'
@@ -9,6 +9,7 @@ import type { SavedTask } from '../storage/records.js'
 import type { BotHomes } from './bot-home.js'
 
 export type Options = {
+  detached?: (lease: import('../storage/team-worktrees.js').WorktreeLease, session: SessionBinding) => void
   inventory?: import('./worktree-resolver.js').Inventory
   teams: () => Team[]
   runner: WorkflowEngine

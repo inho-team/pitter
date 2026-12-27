@@ -1,4 +1,4 @@
-import { preferred } from './worktree-resolver.js'
+import { preferences } from './worktree-resolver.js'
 import { WorktreeLease } from '../storage/team-worktrees.js'
 import { Personal } from '../teams/personal.js'
 import { botChat, openBot, withNotice } from './usage.js'
@@ -192,7 +192,7 @@ export class ChannelService {
     return at
   }
   private defaultRef(run: ChannelRun) {
-    if (!run.ref && this.o.homes) run.ref = preferred(this.o, this.data, run) ?? null
+    if (!run.ref && this.o.homes) run.ref = preferences(this.o, this.data, run)[0] ?? null
   }
   private async acquire(run: ChannelRun, home: boolean) {
     if (home || !run.ref) return
