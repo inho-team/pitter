@@ -26,10 +26,14 @@ function readWords(file: string) {
 }
 
 function words(s: string) {
-  return s
-    .normalize('NFC')
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
+  // ASR may split punctuation into separate tokens. Preserve numerical meaning.
+  return (
+    s
+      .normalize('NFC')
+      .replace(/−/gu, '-')
+      .replace(/(?<=\d)\s*\.\s*(?=\d)/gu, '.')
+      .match(/[+-](?=\s*\d)|\d+(?:\.\d+)?|%|\p{L}+|\p{N}/gu) ?? []
+  )
 }
 function near(parts: string[], offset: number) {
   for (const word of parts) {

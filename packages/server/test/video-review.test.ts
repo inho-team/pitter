@@ -112,3 +112,32 @@ test('single recorded line uses a separate folder and exposes only the compariso
   expect(video.link(job.id, 'previous.n04.wav').url).toMatch(/^\/video-file\//)
   expect(() => video.link(job.id, 'n01.wav')).toThrow()
 })
+
+test('spoken numbers keep decimal points, percentages and negative signs in transcript checks', async () => {
+  const { video, episode, children, dir } = setup()
+  const audio = join(dir, 'amounts')
+  mkdirSync(audio)
+  const cases = [
+    ['매출은 7.2% 늘었습니다.', '매출은 72% 늘었습니다.'],
+    ['목표는 8%입니다.', '목표는 8입니다.'],
+    ['기온은 -3.5도입니다.', '기온은 3.5도입니다.'],
+    ['기온은 −3.5도입니다.', '기온은 -3.5도입니다.'],
+    ['12,900원입니다.', '12900원입니다'],
+    ['매출은 7.2% 늘었습니다.', '매출은 7 . 2 % 늘었습니다!'],
+    ['구독료는 한 달에 12,900원입니다.', '구독료는 한 달에만 2,900원입니다.'],
+    ['연7.2%', '연72%'],
+  ] as const
+  const lines = cases.map(([narration], i) => ({ id: 'n' + i, narration }))
+  writeFileSync(episode, JSON.stringify({ lines, audio_dir: audio }))
+  writeFileSync(join(audio, 'split.json'), JSON.stringify(lines.map(({ id }) => ({ id, score: 1 }))))
+  for (const [i, { id }] of lines.entries())
+    writeFileSync(
+      join(audio, id + '.words.json'),
+      JSON.stringify({ id, words: cases[i]![1].split(' ').map((text) => ({ text })) }),
+    )
+  const take = join(dir, 'money.wav')
+  writeFileSync(take, 'audio')
+  const job = video.create({ kind: 'split', episode, take })
+  await children[0]!.exit(0)
+  expect(job.warning?.split('\n').map((s) => s.split(':')[0])).toEqual(['n0', 'n1', 'n2', 'n6', 'n7'])
+})
