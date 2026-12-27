@@ -59,12 +59,19 @@ export function transcriptIssues(episode: string, audio?: string, speaker?: stri
     const dir = audio ?? resolve(base, ep.audio_dir ?? 'audio')
     const split = read(join(dir, 'split.json'))
     if (!Array.isArray(split)) return []
-    const ids = new Set(split.map((row) => row?.id))
+    // Give low alignment scores priority before the 20-issue cap, even late in a long take.
+    const priority = new Map<string, number>()
+    for (const row of split) {
+      const score = row?.score
+      priority.set(row?.id, typeof score === 'number' && score >= 0 && score < 0.8 ? score : 1)
+    }
     const edits = z
       .record(z.string(), z.object({ spoken: z.string().optional() }))
       .parse(read(join(base, 'voices.json')) ?? {})
-    for (const line of ep.lines) {
-      if ((speaker && speaker !== line.speaker) || !ids.has(line.id)) continue
+    const lines = ep.lines
+      .filter((line) => (!speaker || speaker === line.speaker) && priority.has(line.id))
+      .sort((a, b) => (priority.get(a.id) ?? 1) - (priority.get(b.id) ?? 1))
+    for (const line of lines) {
       const entry = transcription.safeParse(readWords(join(dir, line.id + '.words.json')))
       if (!entry.success || entry.data.id !== line.id) continue
       const heard = entry.data.words.map((w) => w.text).join(' ')

@@ -70,3 +70,25 @@ test('high alignment still flags a different word only for the selected speaker'
   expect(job.status).toBe('done')
   expect(job.warning).toBe('n02: Check the recording. Script “손잡이에”, transcript “돈잡이에”.')
 })
+
+test('late low-confidence words stay visible when the review limit is reached', async () => {
+  const { video, episode, children, dir } = setup()
+  const audio = join(dir, 'long-take')
+  mkdirSync(audio)
+  const lines = Array.from({ length: 22 }, (_, i) => ({ id: 'n' + (i + 1), narration: '네 칸입니다.' }))
+  writeFileSync(episode, JSON.stringify({ lines, audio_dir: audio }))
+  writeFileSync(
+    join(audio, 'split.json'),
+    JSON.stringify(lines.map(({ id }, i) => ({ id, score: i === 21 ? 0.6 : 0.95 }))),
+  )
+  for (const { id } of lines) {
+    writeFileSync(join(audio, id + '.words.json'), JSON.stringify({ id, words: [{ text: '세 칸입니다.' }] }))
+  }
+  const take = join(dir, 'long.wav')
+  writeFileSync(take, 'audio')
+  const job = video.create({ kind: 'split', episode, take })
+  await children[0]!.exit(0)
+  expect(job.warning?.split('\n')).toHaveLength(20)
+  expect(job.warning).toMatch(/^n22: /)
+  expect(job.warning).toContain('n1: ')
+})
