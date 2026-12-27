@@ -12,6 +12,7 @@ type Prefs = {
   codeWrap?: unknown
   appLock?: unknown
   push?: unknown
+  homeWorktrees?: unknown
   haptics?: unknown
   skin?: unknown
   knowledgeTold?: unknown
@@ -86,3 +87,6 @@ export function updateSnooze(): UpdateSnooze | undefined {
 }
 
 export const saveUpdateSnooze = (updateSnooze: UpdateSnooze) => save({ updateSnooze })
+
+export const showHomeWorktrees = () => read().prefs.homeWorktrees === true
+export const saveHomeWorktrees = (on: boolean) => save({ homeWorktrees: on })
