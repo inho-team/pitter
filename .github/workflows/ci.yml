@@ -99,6 +99,9 @@ jobs:
       # 폰 화면 시험이 폰 크기의 Chromium을 쓴다.
       - run: pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell
 
+      # Electron downloads on first require. Finish extraction before parallel test workers launch it.
+      - run: pnpm --filter @pitter/desktop exec node -e "require('electron')"
+
       # 매매 엔진(engine/)의 Rust 빌드를 캐시한다. 버전은 engine/rust-toolchain.toml이 정한다.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -106,6 +109,10 @@ jobs:
 
       - run: node --test scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
       - run: pnpm check
+        # Keep overlapping suites from starving the child processes used by CLI and Electron tests.
+        env:
+          VITEST_MAX_WORKERS: '2'
+          npm_config_workspace_concurrency: '2'
       - run: node scripts/coverage.mjs
 
       - name: 맥 화면 앱 시험
@@ -190,6 +197,8 @@ jobs:
 
       - name: 터미널 데몬 시험(호스트를 빌드한다)
         run: pnpm --filter @pitter/daemon test
+        env:
+          VITEST_MAX_WORKERS: '1'
 
       - name: 다른 기기용 명령 설치 시험(cmd·PowerShell)
         working-directory: packages/cli
