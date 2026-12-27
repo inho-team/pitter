@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useAdvancedMode } from '../settings/WorkspaceMode.js'
 import { ContextMenu } from './ContextMenu.js'
 import { ThreadPrompts } from './ThreadPrompts.js'
 import { RoomTeam } from './RoomTeam.js'
@@ -11,7 +12,7 @@ import { memberLabel, defaultRecipient, mentions } from '@pitter/protocol'
 import type { ChannelMessage } from '@pitter/protocol'
 import { Avatar } from './AgentsPanel.js'
 import { workspaceKey } from './panel-routing.js'
-import { ArrowUpIcon, BackIcon, GearIcon } from '../theme/icons.js'
+import { ArrowUpIcon, BackIcon, GearIcon, MoreIcon } from '../theme/icons.js'
 import './rooms.css'
 
 export function RoomView(props: RoomViewProps) {
@@ -91,12 +92,18 @@ function roomHeader(model: RoomViewModel, title: string) {
 
 function DmLocation({ model }: { model: RoomViewModel }) {
   const { spaces, t, at, chooseLocation, thread } = model
+  const advanced = useAdvancedMode()
+  const trigger = useRef<HTMLButtonElement>(null)
   const [anchor, setAnchor] = useState<{ x: number; y: number; keyboard: boolean }>()
   const close = () => setAnchor(undefined)
+  const current = (selected: boolean) => (!advanced && selected ? { shortcut: '✓' } : {})
+  if (thread && !advanced) return null
+  const location = t('room.changeLocation') + (at ? ' · ' + at.label : '')
   return (
     <>
       <button
         type="button"
+        ref={trigger}
         disabled={!!thread}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
@@ -105,17 +112,26 @@ function DmLocation({ model }: { model: RoomViewModel }) {
           setAnchor({ x: rect.left, y: rect.bottom, keyboard: e.detail === 0 })
         }}
       >
-        {t('room.changeLocation')}
-        {at && ' · ' + at.label}
+        {advanced ? (
+          location
+        ) : (
+          <>
+            <MoreIcon size={14} /> {t('room.dmMore')}
+          </>
+        )}
       </button>
-      {anchor && (
+      {anchor && !thread && (
         <ContextMenu
           {...anchor}
-          onPicked={close}
+          {...(!advanced && { heading: location })}
+          onPicked={() => {
+            close()
+            if (anchor.keyboard) trigger.current?.focus()
+          }}
           onDismiss={close}
           items={[
-            { label: t('room.unassigned'), run: () => chooseLocation() },
-            ...spaces.map((s) => ({ label: s.label, run: () => chooseLocation(s) })),
+            { label: t('room.unassigned'), ...current(!at), run: () => chooseLocation() },
+            ...spaces.map((s) => ({ label: s.label, ...current(at === s), run: () => chooseLocation(s) })),
           ]}
         />
       )}

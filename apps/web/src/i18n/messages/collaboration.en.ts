@@ -34,6 +34,7 @@ export const collaboration = {
   'room.configure': 'Channel settings',
   'room.leadFirst': 'Choose a team or bot first',
   'room.lead': 'Lead',
+  'room.dmMore': 'More DM options',
   'room.changeLocation': 'Change location',
   'room.space': 'Worktree',
   'room.worker': 'Worker',
