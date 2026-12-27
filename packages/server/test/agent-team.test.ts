@@ -122,3 +122,43 @@ test('separate SQLite connections racing a claim observe one winner and one conf
     for (const child of children) if (child.exitCode === null) child.kill()
   }
 }, 20000)
+
+test('run options cannot raise any hard ceiling or attach five workers at once', () => {
+  const { runs, start } = setup()
+  const ceilings = {
+    maxMembers: 8,
+    maxParallelMembers: 4,
+    maxMessagesPerRun: 200,
+    messagePayloadMaxBytes: 32768,
+    recipientUnreadMaxBytes: 262144,
+    maxWallClockMinutes: 60,
+    maxMemberTurns: 100,
+  }
+  for (const [field, cap] of Object.entries(ceilings)) {
+    expect(() => start({ [field]: cap + 1 })).toThrow(field)
+    expect(runs.hasActive()).toBe(false)
+  }
+  const workers = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, session: id, worktree: id }))
+  expect(() => runs.start('h', 'lead', workers, ceilings)).toThrow('Too many active members')
+  expect(start().limits).toEqual({ ...ceilings, maxMembers: 4 })
+})
+
+test('a declined wrap clears prior votes before the next shutdown', async () => {
+  const { runs, start, halt } = setup()
+  const { id } = start()
+  const wrap = () => runs.apply('h', 'lead', { op: 'wrap', id })
+  wrap()
+  await runs.answer('h', 'a', id, true)
+  expect(await runs.answer('h', 'b', id, false)).toMatchObject({
+    status: 'running',
+    members: [{ accepted: false }, { accepted: false }],
+  })
+  wrap()
+  await runs.answer('h', 'b', id, true)
+  expect(halt).not.toHaveBeenCalled()
+  expect(await runs.answer('h', 'a', id, true)).toMatchObject({ status: 'stopped' })
+  expect(halt.mock.calls).toEqual([
+    ['h', 'a', 'a'],
+    ['h', 'b', 'b'],
+  ])
+})

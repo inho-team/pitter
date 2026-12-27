@@ -194,15 +194,13 @@ export class ComputerControl extends EventEmitter {
     if (guard !== 'armed') throw refuse('Emergency stop is not armed on this device. Input is disabled.')
   }
 
-  async status(
-    q: { me?: string | undefined; host?: string | undefined },
-    caller: CliCaller,
-  ): Promise<CliComputerStatus> {
+  async status(q: Partial<Omit<CliComputerTarget, 'app'>>, caller: CliCaller): Promise<CliComputerStatus> {
     const h = this.o.lookup.pick(q.host ?? caller.hostId)[0]!
     const at = { hostId: h.id, host: h.name }
     allow(caller, at)
     const chat = q.me ? await this.chat(q.me, caller) : undefined
     const info = await this.o.links.inspect(h.id)
+    this.sweep()
     const grants = [...this.grants.values()]
       .filter((g) => chat && chatKey(g.chat) === chatKey(chat) && g.at.hostId === h.id)
       .map((g) => ({ app: g.app.id, access: g.access }))
@@ -423,6 +421,7 @@ export class ComputerControl extends EventEmitter {
   }
 
   answer(id: string, ok: boolean): void {
+    this.sweep()
     const p = this.asks.get(id)
     if (!p) throw new LookupError(404, 'This request has already ended.')
     const { ask, key, front } = p
@@ -615,6 +614,7 @@ export class ComputerControl extends EventEmitter {
       ),
     )
     if (generation !== this.generation || this.paused) throw refuse(STOPPED)
+    this.sweep()
     const why = blockedApp(found.app.id, platform)
     if (why) throw refuse(`${found.app.name} cannot be controlled. ${why}.`)
     const key = `${chatKey(chat)}\0${at.hostId}\0${found.app.id.toLowerCase()}`
