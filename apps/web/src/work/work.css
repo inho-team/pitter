@@ -255,3 +255,12 @@
     min-height: 44px;
   }
 }
+
+.kr .work-who button.work-source {
+  max-width: 100%;
+  padding: 0;
+  min-height: 22px;
+  border: none;
+  color: var(--purple);
+  text-align: left;
+}

@@ -15,6 +15,7 @@ import { tabRowMenu } from '../tab-row-menu.js'
 import { ViewPane } from '../../views/ViewPane.js'
 import { TabRow } from '../TabRow.js'
 import { NewTabMenu } from '../../terminal/NewTabMenu.js'
+import { workSource } from './work-source.js'
 import { type AppModel } from './model.js'
 
 export function WorkspaceTabs({ model }: { model: AppModel }) {
@@ -226,6 +227,7 @@ function renderPanel(model: AppModel) {
             tab={tab}
             active={visible}
             owners={roomOwners}
+            source={(at) => workSource(model, at)}
             onTicket={setTicketAt}
             onChat={openWorkChat}
             onAutomations={who?.kind !== 'device' ? () => openSettings('automations') : undefined}

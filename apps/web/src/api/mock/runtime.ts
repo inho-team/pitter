@@ -5,7 +5,7 @@ import { ApiFailure } from '../client.js'
 import { createUnlockGate, sendAdmin } from '../../admin/unlock.js'
 import { createMockGit } from '../mock-git.js'
 import { mockScenes } from '../mock-scenes.js'
-import { createMockWork } from '../mock-work.js'
+import { createMockWork, seedWorkThread } from '../mock-work.js'
 import { demoSettings } from '../demo-settings.js'
 import { createMockConnections } from '../mock-connections.js'
 import { type PitterSettings, type ReviewNote, type WorkflowRun, type WorkflowsSnapshot } from '@pitter/protocol'
@@ -40,6 +40,7 @@ export function createRuntime(
     },
     teams.members,
   )
+  seedWorkThread(channels)
   let tickets = mockTickets()
   let ticketNo = 47
   let notes: ReviewNote[] = []
