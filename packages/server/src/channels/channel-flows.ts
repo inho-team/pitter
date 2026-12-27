@@ -124,21 +124,33 @@ export class ChannelFlows {
     let sessionId: string | undefined
     let detached = false
     // A stop request does not confirm that the agent stopped writing.
-    const cancelWork = () => {
+    const detach = () => {
       if (!sessionId || this.signal.aborted || !this.o.detached) return lease.release()
       detached = true
       this.o.detached(lease, { ...ref, sessionId })
     }
-    signal.addEventListener('abort', cancelWork, { once: true })
+    signal.addEventListener('abort', detach, { once: true })
     try {
       if (!lease.held) await lease.ready
       signal.throwIfAborted()
-      return await this.runWork(m, ref, text, signal, (id, waiting) => {
-        sessionId = id
-        update(id, waiting)
-      })
+      return await this.runWork(
+        m,
+        ref,
+        text,
+        signal,
+        (id, waiting) => {
+          sessionId = id
+          update(id, waiting)
+        },
+        () => {
+          sessionId = undefined
+        },
+      )
+    } catch (error) {
+      if (!detached && sessionId) detach()
+      throw error
     } finally {
-      signal.removeEventListener('abort', cancelWork)
+      signal.removeEventListener('abort', detach)
       if (!detached) lease.release()
     }
   }
@@ -148,6 +160,7 @@ export class ChannelFlows {
     text: string,
     signal: AbortSignal,
     update: (id: string, waiting: boolean) => void,
+    settled: () => void,
   ) {
     const { hostId, worktreeId } = ref
     const { deps } = this.o
@@ -189,7 +202,7 @@ export class ChannelFlows {
         ),
       })
       if (delivery.sessionId !== sessionId) throw new ChannelError("The run's session changed.")
-      return await waitForWorkflowReport(deps, conn, sessionId, requestId, marker, signal, update)
+      return await waitForWorkflowReport(deps, conn, sessionId, requestId, marker, signal, update, settled)
     } finally {
       signal.removeEventListener('abort', stop)
     }
