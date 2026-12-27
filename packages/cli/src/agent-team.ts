@@ -33,8 +33,8 @@ export async function restrictTeamDelivery(argv: string[], io: Io) {
     (group === 'tool' && command === 'run') ||
     (group === 'task' && command === 'gate' && argv.some((arg) => /^--answer(?:=|$)/.test(arg))) ||
     group === 'terminal' ||
-    (group === 'session' && ['send', 'start'].includes(command ?? '')) ||
-    (group === 'task' && ['send', 'start', 'retry', 'group', 'drop', 'close'].includes(command ?? ''))
+    (group === 'session' && ['send', 'start', 'stop', 'close'].includes(command ?? '')) ||
+    (group === 'task' && ['send', 'start', 'retry', 'group', 'drop', 'stop', 'close'].includes(command ?? ''))
   if (!restricted) return
   const res = await call(io, 'POST', '/agent-team', z.object({ result: z.object({ id: z.uuid().nullable() }) }), {
     me,
