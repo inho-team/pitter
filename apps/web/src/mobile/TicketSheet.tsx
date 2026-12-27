@@ -12,7 +12,7 @@ import {
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { fieldLabel } from '../team/DialogFrame.js'
-import { draftOf, editsOver, type TicketDraft } from '../ticket/TicketDialog.js'
+import { useTicketDraft, type TicketDraft } from '../ticket/TicketDialog.js'
 import { TicketSpaces } from '../ticket/TicketSpaces.js'
 import { Sheet } from './NewTabSheet.js'
 
@@ -56,11 +56,9 @@ export function TicketSheet(p: {
   onSpace?(id: string): void
 }) {
   const { t } = useI18n()
-  const [opened] = useState(() => draftOf(p.ticket, p.status))
-  const [d, setD] = useState<TicketDraft>(opened)
+  const { d, clean, update, changed } = useTicketDraft(p.ticket, p.status)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const clean = { ...d, title: d.title.trim(), tag: d.tag.trim(), link: d.link.trim() }
   const assignee = p.members.find((m) => m.id === d.assigneeId)
   const run = (fn: () => Promise<void>, after: () => void) => {
     setBusy(true)
@@ -72,9 +70,8 @@ export function TicketSheet(p: {
       p.onSpace?.(id)
       p.onClose()
     }
-    const next = editsOver(draftOf(p.ticket), opened, clean)
-    if (!next) return go()
-    if (!busy && clean.title && !p.gone) run(() => p.onSave(next), go)
+    if (!changed) return go()
+    if (!busy && clean.title && !p.gone) run(() => p.onSave(clean), go)
   }
   const row = (label: string, el: ReactNode) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -92,12 +89,7 @@ export function TicketSheet(p: {
         {p.gone && <p style={{ margin: 0, fontSize: 14, color: 'var(--redtext)' }}>{t('ticket.gone')}</p>}
         {row(
           t('ticket.title'),
-          <input
-            maxLength={200}
-            value={d.title}
-            onChange={(e) => setD({ ...d, title: e.target.value })}
-            style={field}
-          />,
+          <input maxLength={200} value={d.title} onChange={(e) => update({ title: e.target.value })} style={field} />,
         )}
         {row(
           t('ticket.body'),
@@ -105,7 +97,7 @@ export function TicketSheet(p: {
             maxLength={8000}
             rows={4}
             value={d.body}
-            onChange={(e) => setD({ ...d, body: e.target.value })}
+            onChange={(e) => update({ body: e.target.value })}
             style={{ ...field, height: 'auto', padding: '10px 12px', lineHeight: 1.5 }}
           />,
         )}
@@ -127,7 +119,7 @@ export function TicketSheet(p: {
               <button
                 key={s}
                 aria-pressed={d.status === s}
-                onClick={() => setD({ ...d, status: s })}
+                onClick={() => update({ status: s })}
                 style={{
                   flex: 1,
                   height: 38,
@@ -145,13 +137,13 @@ export function TicketSheet(p: {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           {row(
             t('ticket.tag'),
-            <input maxLength={24} value={d.tag} onChange={(e) => setD({ ...d, tag: e.target.value })} style={field} />,
+            <input maxLength={24} value={d.tag} onChange={(e) => update({ tag: e.target.value })} style={field} />,
           )}
           {row(
             t('ticket.assignee'),
             <select
               value={d.assigneeId ?? ''}
-              onChange={(e) => setD({ ...d, assigneeId: e.target.value || null })}
+              onChange={(e) => update({ assigneeId: e.target.value || null })}
               style={field}
             >
               <option value="">{t('ticket.unassigned')}</option>
