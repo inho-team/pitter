@@ -286,3 +286,12 @@ test('does not run the script when the run cannot be opened', async () => {
   expect(r.out()).toBe('')
   expect(r.err()).toContain('Another script is running.')
 })
+
+test('reads public text without creating a persistent script page', async () => {
+  const r = await script("console.log(await space.read('https://example.org/', {max: 1500}))", () => ({
+    value: 'Article text',
+  }))
+  expect(r.acts).toEqual([{ read: 'https://example.org/', max: 1500 }])
+  expect(r.out).toContain('Article text')
+  expect(r.exit).toBe(0)
+})

@@ -5,11 +5,9 @@ import {
   type ActionResult,
   type AttachOptions,
   type Cdp,
-  type Operator,
   type PageInput,
   type Mouse,
   type Picked,
-  type PickedAt,
 } from '@pitter/browser'
 import {
   parseTicketKey,
@@ -18,7 +16,6 @@ import {
   type BrowserMark,
   type BrowserPage,
   type BrowserPageAction,
-  type BrowserPickAt,
   type BrowserPickStep,
   type BrowserPrompt,
   type BrowserReceipt,
@@ -36,59 +33,10 @@ import { parseSite, siteOf } from './browser-site.js'
 import { BrowserError } from './browser-url.js'
 import type { BrowserService } from './browser.js'
 
-export type Driver = {
-  run(action: BrowserPageAction, signal: AbortSignal): Promise<ActionResult>
-  /** Measures the current screen. */
-  measure(size: DesignSize, focus: boolean, signal: AbortSignal): Promise<Measured>
-  /** Changes who is in control. */
-  control(who: Operator): Promise<void>
-  /** Input from a remote screen. */
-  input(m: PageInput): void
-  /** Lets the user pick one element. */
-  pickOne(signal: AbortSignal, mouse?: Mouse): Promise<Picked | undefined>
-  stepOne(step: BrowserPickStep): Promise<Picked | undefined>
-  mark(marks: BrowserMark[]): Promise<void>
-  /** The element at the pressed spot on a remote screen, and the elements outside or inside it. */
-  pickAt(at: BrowserPickAt): Promise<PickedAt | undefined>
-  stepAt(step: BrowserPickStep): Promise<PickedAt | undefined>
-  dispose(): void
-  /** A dialog waiting for an answer. */
-  readonly waitingDialog?: { type: string; message: string } | undefined
-}
-export type Run = { id: string; spaceId: string; end(): void }
-
-type Meta = { id: string; name: string; ticket?: string; me?: string }
-/** A space where the user answered but no command is listening. handoff: finished controlling and gave it back, answer: answered a request. */
-export type Resumed = Meta & { why: 'handoff' | 'answer' }
-type Space = Meta & {
-  /** sized: the space or pages whose size this run changed. */
-  run?: { id: string; stop: AbortController; sized?: string }
-  /** Number of unfinished actions and the time of the last work. Used to tell which spaces are idle. */
-  busy: number
-  used: number
-  /** New windows opened in this space so far. Included in the action result, then cleared. */
-  popups: { opener: string; page: string }[]
-  log: BrowserActivity[]
-  state: 'agent' | 'waiting' | 'user'
-  ask?: Ask
-  /** The user's answer. Cleared once the agent has heard it. */
-  answer?: CliBrowserWait['answer']
-  denied?: BrowserAsk
-  /** A space the agent left to the user when finishing. */
-  kept?: true
-  /** Who the pages are fitted for. When giving back, this changes before state. */
-  operator: Operator
-  /** Taken over from a remote screen. */
-  remote?: true
-  /** A request that was allowed and whose sign-in is being copied. */
-  copying?: Ask
-  /** Commands waiting for the state to change. */
-  waiters: Set<() => void>
-}
-/** answer: gives the answer to the page that asked for permission. undefined if it ends without one. */
-type Ask = BrowserAsk & { answer?: (allow: boolean | undefined) => void }
-type Request<T = BrowserAsk> = T extends BrowserAsk ? Omit<T, 'id'> : never
-
+import { readArticle, type ArticleReader } from './browser-read.js'
+import { BrowserMemory } from './browser-memory.js'
+import type { Driver, Space, Run, Meta, Ask, Request, Resumed } from './browser-agent-model.js'
+export type { Driver, Run, Resumed } from './browser-agent-model.js'
 /** Asks the remote screen for files and gives the paths where the chosen files were placed on this computer. */
 export type AskFile = (pageId: string, f: { multiple?: boolean }) => Promise<string[] | undefined>
 export type Answer = Extract<BrowserScreenInput, { type: 'answer' }>['value']
@@ -100,7 +48,6 @@ export const pickedOf = (v: Answer | undefined) =>
 export type Prompt<T = BrowserPrompt> = T extends BrowserPrompt ? Omit<T, 'id'> : never
 
 const SPACES_KEY = 'browser.spaces'
-const IDLE_MS = 30 * 60_000
 const SWEEP_MS = 60_000
 const LOG_MAX = 500
 /** Limit for waiting on a page that does not respond. */
@@ -119,6 +66,7 @@ export class BrowserAgents {
   private readonly spaces = new Map<string, Space>()
   private readonly interrupted = new Map<string, Meta>()
   private readonly drivers = new Map<string, Promise<Driver>>()
+  private readonly memory: BrowserMemory
   private readonly timer: NodeJS.Timeout
   private readonly attach: (cdp: Cdp, opts: AttachOptions) => Promise<Driver>
   private readonly now: () => number
@@ -135,6 +83,7 @@ export class BrowserAgents {
       store: { getSetting<T>(key: string, fallback: T): T; setSetting(key: string, value: unknown): void }
       attach?: (cdp: Cdp, opts: AttachOptions) => Promise<Driver>
       now?: () => number
+      article?: ArticleReader
       /** Member name shown on the space. */
       who?: (s: { me?: string; ticket?: string }) => string | undefined
       /** The session that created the space. */
@@ -145,6 +94,7 @@ export class BrowserAgents {
   ) {
     this.attach = opts.attach ?? ((cdp, o) => PageDriver.attach(cdp, o))
     this.now = opts.now ?? Date.now
+    this.memory = new BrowserMemory(opts.browser, this.now)
     opts.browser.kept = (id) => this.spaces.get(id)?.kept === true
     opts.browser.views = () => this.views()
     opts.browser.permission = (pageId, site, what) => this.permission(pageId, site, what)
@@ -158,7 +108,7 @@ export class BrowserAgents {
     for (const m of Array.isArray(saved) ? (saved as Meta[]) : [])
       if (typeof m?.id === 'string' && typeof m.name === 'string') this.interrupted.set(m.id, m)
     if (this.interrupted.size) this.save()
-    this.timer = setInterval(() => this.sweep(), SWEEP_MS)
+    this.timer = setInterval(() => void this.sweep(), SWEEP_MS)
     this.timer.unref()
   }
 
@@ -229,6 +179,7 @@ export class BrowserAgents {
       id: `run_${randomBytes(12).toString('base64url')}`,
       stop: new AbortController(),
     }
+    for (const p of this.opts.browser.pagesOf(id)) if (!p.sleeping) this.memory.active(p.id)
     s.run = run
     s.popups = []
     s.used = this.now()
@@ -501,15 +452,8 @@ export class BrowserAgents {
     await this.opts.browser.closeSpace(id)
   }
 
-  /** Unloads the pages of spaces that had no command for 30 minutes. */
-  sweep(): void {
-    for (const s of this.spaces.values()) {
-      if (s.state !== 'agent' || s.busy > 0 || this.now() - s.used < IDLE_MS) continue
-      const awake = this.opts.browser.pagesOf(s.id).filter((p) => !p.sleeping)
-      if (!awake.length) continue
-      for (const p of awake) this.drop(p.id)
-      this.opts.browser.sleepSpace(s.id)
-    }
+  sweep() {
+    return this.memory.sweep(this.spaces, (id) => this.drop(id))
   }
 
   /** When the app quits. Spaces that were open show as "interrupted" next time. */
@@ -523,6 +467,7 @@ export class BrowserAgents {
   private change(s: Space, state: Space['state'], ask?: Ask): void {
     const old = s.ask
     delete s.ask
+    this.memory.reset(s)
     s.state = state
     if (ask) s.ask = ask
     s.used = this.now()
@@ -592,7 +537,39 @@ export class BrowserAgents {
     throw new BrowserError('denied', `The user refused ${what}. Do not ask again. You can keep using the space.`)
   }
 
+  private async read(
+    s: Space,
+    url: string,
+    max: number,
+    signal: AbortSignal,
+  ): Promise<{ receipt: BrowserReceipt; page?: string }> {
+    const value = await readArticle(this.opts.article, url, signal, max)
+    if (value) return { receipt: { value } }
+    const { id } = this.opts.browser.openPage(s.id, url)
+    try {
+      await this.drive(s, id, { do: 'goto', url }, signal)
+      signal.throwIfAborted()
+      const result = await this.drive(s, id, { do: 'snapshot', full: true, max }, signal)
+      signal.throwIfAborted()
+      return {
+        receipt: {
+          ...result.receipt,
+          notes: ['Read with Chromium because the public document had no usable article text.'],
+        },
+      }
+    } finally {
+      if (this.find(s, id) && s.state === 'agent' && s.operator === 'agent') {
+        this.drop(id)
+        this.opts.browser.closeAgentPage(s.id, id)
+      }
+    }
+  }
+
   private async perform(s: Space, input: CliBrowserAct, signal: AbortSignal) {
+    if ('read' in input) {
+      const url = this.opts.browser.checkAddress(input.read)
+      return this.memory.research(() => this.read(s, url, input.max ?? 12000, signal))
+    }
     if ('close' in input) {
       const { id } = this.page(s, input.close)
       this.drop(id)
@@ -646,6 +623,7 @@ export class BrowserAgents {
           ? signal.reason
           : new ActionError('run_ended', 'The run ended, so the remaining actions were not done.')
       const r = await driver.run(action, signal)
+      if (this.find(s, pageId)) this.memory.touch(pageId, action.do)
       this.record(s, action.do, pageId, r.point ? { point: r.point } : {})
       return r
     } catch (cause) {
@@ -706,6 +684,7 @@ export class BrowserAgents {
 
   private drop(pageId: string): void {
     const d = this.drivers.get(pageId)
+    this.memory.forget(pageId)
     this.drivers.delete(pageId)
     void d?.then(
       (x) => x.dispose(),

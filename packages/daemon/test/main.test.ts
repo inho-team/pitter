@@ -76,7 +76,7 @@ test('the screen on, status and off commands reach the running daemon', async ({
   const before = await screen('status')
   expect(before).toContain('Screen: off')
   expect(before).toContain('not checked yet')
-  if (process.platform === 'darwin') expect(await screen('on')).toContain('turned on')
+  if (process.platform === 'darwin' || process.platform === 'win32') expect(await screen('on')).toContain('turned on')
   else {
     await expect(screen('on')).rejects.toThrow('does not support')
     new ScreenSetting(dir).set(true)
@@ -84,20 +84,22 @@ test('the screen on, status and off commands reach the running daemon', async ({
   await waitFor(() => expect(launcher.helpers[0]?.count('request')).toBe(1))
   const missing = await screen('status')
   expect(missing).toContain('Screen: on')
-  expect(missing).toContain('Screen & System Audio Recording: allowed')
-  expect(missing).toMatch(/Accessibility: not allowed.*System Settings > Privacy & Security > Accessibility/)
+  if (process.platform === 'win32') expect(missing).toContain('local Pitter Screen')
+  else {
+    expect(missing).toContain('Screen & System Audio Recording: allowed')
+    expect(missing).toMatch(/Accessibility: not allowed.*System Settings > Privacy & Security > Accessibility/)
 
-  new ScreenSetting(dir).setPermission({ screen: false, input: true })
-  const denied = await screen('status')
-  expect(denied).toMatch(
-    /Screen & System Audio Recording: not allowed.*Security > Screen & System Audio Recording \(Screen Recording on older macOS\)/,
-  )
-  expect(denied).toContain('Accessibility: allowed')
-  for (const service of ['ScreenCapture', 'Accessibility'])
-    expect(denied).toContain(`tccutil reset ${service} dev.krill.screen\n`)
-  new ScreenSetting(dir).setPermission({ screen: true, input: true })
-  expect(await screen('status')).not.toContain('tccutil')
-
+    new ScreenSetting(dir).setPermission({ screen: false, input: true })
+    const denied = await screen('status')
+    expect(denied).toMatch(
+      /Screen & System Audio Recording: not allowed.*Security > Screen & System Audio Recording \(Screen Recording on older macOS\)/,
+    )
+    expect(denied).toContain('Accessibility: allowed')
+    for (const service of ['ScreenCapture', 'Accessibility'])
+      expect(denied).toContain(`tccutil reset ${service} dev.krill.screen\n`)
+    new ScreenSetting(dir).setPermission({ screen: true, input: true })
+    expect(await screen('status')).not.toContain('tccutil')
+  }
   const clients = new Clients(dir)
   const { token } = clients.claim(clients.createCode())!
   const ws = new WebSocket(`ws://127.0.0.1:${daemon.port}/v1/screen`, { headers: { authorization: `Bearer ${token}` } })
@@ -115,9 +117,11 @@ test('on a device without screen support, screen on fails without changing the s
   mkdirSync(dir, { mode: 0o700 })
   onTestFinished(() => cleanup(dir))
   const setting = new ScreenSetting(dir)
-  for (const platform of ['win32', 'linux'] as const)
+  for (const platform of ['linux'] as const)
     expect(() => screenCommand(setting, 'on', platform)).toThrow('does not support')
   expect(setting.get()).toBe(false)
+  expect(screenCommand(setting, 'on', 'win32')).toContain('turned on')
+  setting.set(false)
   expect(screenCommand(setting, 'on', 'darwin')).toContain('turned on')
   expect(setting.get()).toBe(true)
 })

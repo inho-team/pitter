@@ -3,11 +3,13 @@ import type { BrowserPageAction, BrowserSnapshot } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { BrowserAgents, type Driver } from '../src/browser/browser-agent.js'
 import { BrowserService } from '../src/browser/browser.js'
+import type { ArticleReader } from '../src/browser/browser-read.js'
+import { researchLimit } from '../src/browser/browser-memory.js'
 import { fakeBrowser } from './fake-browser.js'
 
 const cdp: Cdp = { send: async () => ({}), on: () => () => {} }
 
-function rig(settings = new Map<string, unknown>()) {
+function rig(settings = new Map<string, unknown>(), article?: ArticleReader) {
   const fake = fakeBrowser()
   const store = {
     getSetting: <T>(k: string, f: T) => (settings.get(k) as T) ?? f,
@@ -34,7 +36,13 @@ function rig(settings = new Map<string, unknown>()) {
   }
   fake.host.cdp = async () => cdp
   const service = new BrowserService({ store, host: fake.host, pitterPorts: () => [47800] })
-  const agents = new BrowserAgents({ browser: service, store, attach: async () => driver, now: () => now })
+  const agents = new BrowserAgents({
+    ...(article ? { article } : {}),
+    browser: service,
+    store,
+    attach: async () => driver,
+    now: () => now,
+  })
   return { fake, service, agents, driver, settings, acts, next, pass: (ms: number) => (now += ms) }
 }
 const code = (c: string) => expect.objectContaining({ code: c })
@@ -131,10 +139,10 @@ test('unloads pages after 30 idle minutes and says so when the next action reope
   fake.events.state(`${id}-p1`, { url: 'https://example.com/b', title: 'B' })
   run.end()
   pass(29 * MIN)
-  agents.sweep()
+  await agents.sweep()
   expect(agents.space(id).pages[0]!.sleeping).toBeUndefined()
   pass(2 * MIN)
-  agents.sweep()
+  await agents.sweep()
   expect(agents.space(id).pages).toEqual([{ page: 'p1', url: 'https://example.com/b', title: 'B', sleeping: true }])
   expect(fake.calls.at(-1)).toBe(`close ${id}-p1`)
   run = agents.start(id)
@@ -158,7 +166,7 @@ test('does not unload during an action, however long it takes', async () => {
   const pending = agents.act(run.id, { page: 'p1', action: { do: 'waitForText', text: 'x' } })
   await new Promise((r) => setTimeout(r, 5))
   pass(31 * MIN)
-  agents.sweep()
+  await agents.sweep()
   expect(agents.space(run.spaceId).pages[0]!.sleeping).toBeUndefined()
   done({ receipt: {} })
   await pending
@@ -173,7 +181,7 @@ test('an unloaded space does not count toward the limit', async () => {
   for (let i = 0; i < 4; i++) await open()
   await expect(open()).rejects.toThrow(code('limit_reached'))
   pass(31 * MIN)
-  agents.sweep()
+  await agents.sweep()
   await open()
 })
 
@@ -269,4 +277,106 @@ test('measures only a running space, and stops when the user takes it', async ()
   await expect(agents.measure(run.id, 'p1', size, true)).rejects.toEqual(code('user_in_control'))
   run.end()
   await expect(agents.measure(run.id, 'p1', size, true)).rejects.toEqual(code('run_ended'))
+})
+
+test('rests individual research pages while preserving recent and edited pages', async () => {
+  const { agents, fake, pass } = rig()
+  const run = agents.start(agents.create({ name: 'research' }).id)
+  for (const name of ['a', 'b', 'c']) {
+    const { page } = await agents.act(run.id, { open: 'example.com/' + name })
+    await agents.act(run.id, { page: page!, action: { do: 'snapshot' } })
+  }
+  await agents.act(run.id, { page: 'p2', action: { do: 'fill', target: '@1', text: 'draft' } })
+  pass(2 * MIN)
+  await agents.act(run.id, { page: 'p3', action: { do: 'snapshot' } })
+  run.end()
+  pass(MIN)
+  await agents.sweep()
+  expect(agents.space(run.spaceId).pages.map((p) => !!p.sleeping)).toEqual([true, false, false])
+  expect(fake.calls).toContain('close ' + run.spaceId + '-p1')
+})
+
+test('protects a busy page and rechecks ownership after an asynchronous sleep check', async () => {
+  const { agents, fake, pass } = rig()
+  const run = agents.start(agents.create({ name: 'research' }).id)
+  await agents.act(run.id, { open: 'example.com' })
+  run.end()
+  pass(31 * MIN)
+  fake.host.canSleepAgent = async () => false
+  await agents.sweep()
+  expect(agents.space(run.spaceId).pages[0]?.sleeping).toBeUndefined()
+  fake.host.canSleepAgent = async () => {
+    await agents.take(run.spaceId)
+    return true
+  }
+  await agents.sweep()
+  expect(agents.space(run.spaceId).pages[0]?.sleeping).toBeUndefined()
+})
+
+test('public reads skip Chromium and reject unsafe requests before fallback', async () => {
+  const { agents, fake } = rig(undefined, async (url, signal, max) => {
+    signal.throwIfAborted()
+    if (url.includes('private')) throw new Error('blocked')
+    return 'Article ' + max
+  })
+  const run = agents.start(agents.create({ name: 'research' }).id)
+  const result = await agents.act(run.id, { read: 'example.org', max: 500 })
+  expect(result.receipt.value).toBe('Article 500')
+  await expect(agents.act(run.id, { read: 'example.org/private' })).rejects.toThrow('blocked')
+  await expect(agents.act(run.id, { read: 'localhost:47800' })).rejects.toThrow(code('blocked_url'))
+  expect(fake.calls).toEqual([])
+})
+
+test('releases only the temporary fallback page after success or navigation failure', async () => {
+  const { agents, acts, next } = rig(undefined, async () => undefined)
+  const run = agents.start(agents.create({ name: 'research' }).id)
+  await agents.act(run.id, { open: 'example.org' })
+  next.push(
+    async () => ({ receipt: {} }),
+    async (a) => {
+      expect(a).toEqual({ do: 'snapshot', full: true, max: 12000 })
+      return { receipt: { value: 'Rendered' } }
+    },
+  )
+  expect((await agents.act(run.id, { read: 'example.org/spa' })).receipt.value).toBe('Rendered')
+  next.push(async () => {
+    throw new ActionError('navigation_failed', 'failed')
+  })
+  await expect(agents.act(run.id, { read: 'example.org/spa' })).rejects.toThrow(code('navigation_failed'))
+  expect(agents.space(run.spaceId).pages.map((p) => p.page)).toEqual(['p1'])
+  expect(acts).toEqual(['goto', 'goto', 'snapshot', 'dispose', 'goto', 'dispose'])
+})
+
+test('memory pressure limits public reads across spaces, returning capacity on cancellation', async () => {
+  expect([8, 16, 32, 64].map((n) => researchLimit(n * 2 ** 30, false))).toEqual([2, 4, 6, 8])
+  const pending = Promise.withResolvers<string | undefined>()
+  const { agents, fake } = rig(undefined, () => pending.promise)
+  fake.host.memoryCritical = () => true
+  const a = agents.start(agents.create({ name: 'first' }).id)
+  const b = agents.start(agents.create({ name: 'second' }).id)
+  const first = agents.act(a.id, { read: 'example.org' })
+  await expect(agents.act(b.id, { read: 'example.org' })).rejects.toThrow(code('busy'))
+  a.end()
+  pending.resolve('late')
+  await expect(first).rejects.toThrow()
+  expect((await agents.act(b.id, { read: 'example.org' })).receipt.value).toBe('late')
+  expect(fake.calls).toEqual([])
+})
+
+test('throttles idle research, resumes on use, and sleeps early on memory pressure', async () => {
+  const { agents, fake, pass } = rig()
+  const throttled: boolean[] = []
+  fake.host.throttleAgent = (_, on) => throttled.push(on)
+  const run = agents.start(agents.create({ name: 'research' }).id)
+  await agents.act(run.id, { open: 'example.org' })
+  await agents.act(run.id, { page: 'p1', action: { do: 'snapshot' } })
+  run.end()
+  pass(MIN)
+  await agents.sweep()
+  expect(throttled).toEqual([true])
+  agents.start(run.spaceId).end()
+  expect(throttled).toEqual([true, false])
+  fake.host.memoryCritical = () => true
+  await agents.sweep()
+  expect(agents.space(run.spaceId).pages[0]?.sleeping).toBe(true)
 })

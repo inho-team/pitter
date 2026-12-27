@@ -16,8 +16,15 @@ const folders = {
 }
 export async function cache(input: unknown, home = homedir(), platform = process.platform): Promise<CacheSize> {
   const q = CacheRequest.parse(input)
-  const removable = platform === 'darwin' && q.item !== 'codex' && q.item !== 'claude'
-  const root = join(await realpath(home), folders[q.item])
+  const win: Partial<typeof folders> = {
+    npm: 'AppData/Local/npm-cache/_cacache',
+    playwright: 'AppData/Local/ms-playwright',
+    pnpm: 'AppData/Local/pnpm-cache',
+    gradle: folders.gradle,
+  }
+  const removable =
+    (platform === 'darwin' || (platform === 'win32' && !!win[q.item])) && q.item !== 'codex' && q.item !== 'claude'
+  const root = join(await realpath(home), (platform === 'win32' && win[q.item]) || folders[q.item])
   const hash = createHash('sha256').update(q.item)
   let bytes = 0
   async function visit(path: string): Promise<void> {

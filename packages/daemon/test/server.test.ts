@@ -153,23 +153,29 @@ test('two connections share one terminal, and it continues when one of them drop
   await waitFor(async () => expect(await b.text(s.id)).toContain('still-2'))
 })
 
-test('even with a connection that is not reading, the others receive everything, and it catches up once it reads again', async ({
-  onTestFinished,
-}) => {
-  const { dir, connect } = await start(onTestFinished)
-  const [slow, fast] = [await connect(), await connect()]
-  const s = await fast.create(dir)
-  for (const c of [slow, fast]) c.send({ type: 'attach', id: s.id })
-  for (const c of [slow, fast]) await waitFor(() => expect(c.ofType('snapshot')).toHaveLength(1))
-  slow.ws.pause()
-  const lines = 1_000_000
-  fast.send({ type: 'input', id: s.id, data: `${flood(lines)}${ENTER}${printLine('flood', '-end')}` })
-  await waitFor(async () => expect(await fast.text(s.id)).toContain('flood-end'), 50_000)
-  slow.ws.resume()
-  await waitFor(() => expect(slow.ofType('snapshot').length).toBeGreaterThan(1), 30_000)
-  await waitFor(async () => expect(await slow.text(s.id)).toBe(await fast.text(s.id)), 30_000)
-  expect(slow.closed()).toBeUndefined()
-})
+test(
+  'even with a connection that is not reading, the others receive everything, and it catches up once it reads again',
+  async ({ onTestFinished }) => {
+    // A paused socket cannot answer pings. Keep the heartbeat outside this replay.
+    // The silent-client test below exercises heartbeat eviction separately.
+    const { dir, connect } = await start(onTestFinished, { pingMs: 200_000 })
+    const [slow, fast] = [await connect(), await connect()]
+    const s = await fast.create(dir)
+    for (const c of [slow, fast]) c.send({ type: 'attach', id: s.id })
+    for (const c of [slow, fast]) await waitFor(() => expect(c.ofType('snapshot')).toHaveLength(1))
+    slow.ws.pause()
+    const lines = 1_000_000
+    fast.send({ type: 'input', id: s.id, data: `${flood(lines)}${ENTER}${printLine('flood', '-end')}` })
+    // V8 instrumentation slows the million-line replay. Keep the same load and assertions.
+    const replayTimeout = process.env.PITTER_COVERAGE === '1' ? 120_000 : 50_000
+    await waitFor(async () => expect(await fast.text(s.id)).toContain('flood-end'), replayTimeout)
+    slow.ws.resume()
+    await waitFor(() => expect(slow.ofType('snapshot').length).toBeGreaterThan(1), 30_000)
+    await waitFor(async () => expect(await slow.text(s.id)).toBe(await fast.text(s.id)), 30_000)
+    expect(slow.closed()).toBeUndefined()
+  },
+  process.env.PITTER_COVERAGE === '1' ? 190_000 : undefined,
+)
 
 test('an ended terminal gives its last screen and the exit, and a missing terminal is reported as gone', async ({
   onTestFinished,

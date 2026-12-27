@@ -91,6 +91,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ port: number; 
     screenOn = on
     tellScreen()
     opts.log(on ? 'Screen turned on' : 'Screen turned off')
+    if (on && opts.screen?.localConsent) return
     if (on) hub.askPermission().catch((e) => opts.log(`Could not check the screen permission: ${errorCode(e)}`))
     else void hub.stop(SCREEN_CLOSE.disabled)
   }

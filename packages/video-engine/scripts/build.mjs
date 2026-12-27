@@ -5,8 +5,12 @@ import { copyFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-if (process.platform !== 'darwin') throw new Error('The video engine builds only on macOS for now')
+import { windowsBuild } from './windows.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+if (process.platform === 'win32' || process.argv.includes('--windows')) {
+  await windowsBuild(root)
+  process.exit(0)
+}
 try {
   execFileSync('cargo', ['--version'], { stdio: 'ignore' })
 } catch {

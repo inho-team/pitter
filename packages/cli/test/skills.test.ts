@@ -228,9 +228,9 @@ const REMOTE = SKILLS.filter((s) => !LOCAL.includes(s))
 test.each(REMOTE)('the %s body says what to do when another device cannot connect', (name) => {
   const guide = read(`../src/skills/${name}.md`)
   for (const said of [
-    "Cannot connect to Pitter on the user's Mac",
+    'Cannot connect to the Pitter server',
     'This device was revoked',
-    "The command on this device has a different version than Pitter on the user's Mac",
+    'The CLI version on this device differs from the Pitter server version',
   ])
     expect(guide).toContain(`\`${said}`)
 })

@@ -39,6 +39,8 @@ export function createScreenStream(opts: {
   let acked = 0
   /** How many of the coming images are stale. The decoder outputs in input order. */
   let stale = 0
+  let jpegPending = false
+  let generation = 0
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const player = createH264Player({
@@ -53,7 +55,7 @@ export function createScreenStream(opts: {
 
   /** Received frames minus those still inside the decoder. Sent only when it has grown. */
   const ack = () => {
-    const frames = received - player.decoding
+    const frames = received - player.decoding - Number(jpegPending)
     if (closed || frames <= acked) return
     acked = frames
     conn.send({ type: 'ack', frames })
@@ -89,7 +91,29 @@ export function createScreenStream(opts: {
       } catch {
         return
       }
-      if (f.kind === 2) {
+      if (f.kind === 1 && deps.createImageBitmap) {
+        received++
+        if (!jpegPending) {
+          jpegPending = true
+          const current = generation
+          deps
+            .createImageBitmap(new Blob([f.data as BlobPart], { type: 'image/jpeg' }))
+            .then(
+              (image) => {
+                try {
+                  if (!closed && current === generation) sink.draw(image, f.width, f.height)
+                } finally {
+                  image.close()
+                }
+              },
+              () => lose('decode_failed'),
+            )
+            .finally(() => {
+              jpegPending = false
+              ack()
+            })
+        }
+      } else if (f.kind === 2) {
         player.config(f.data)
         // If a config change flushed the decoder, the images inside do not come out.
         stale = Math.min(stale, player.decoding)
@@ -108,6 +132,7 @@ export function createScreenStream(opts: {
       if (!closed) conn.send(input)
     },
     markStale: () => {
+      generation++
       stale = player.decoding
     },
     close: () => {

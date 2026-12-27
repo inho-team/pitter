@@ -78,6 +78,12 @@ export class TeamsService extends EventEmitter {
     return new Set(this.members.flatMap((m) => (m.iconId === undefined ? [] : [m.iconId])))
   }
 
+  reload() {
+    this.teams = this.store.teams.list()
+    this.members = this.store.members.list()
+    this.changed()
+  }
+
   snapshot(): TeamsSnapshot {
     return {
       ...(this.assistant.session ? { assistant: this.assistant.session } : {}),

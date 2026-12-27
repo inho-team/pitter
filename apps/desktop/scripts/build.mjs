@@ -48,6 +48,7 @@ for (const name of ['pitter', 'krill']) {
   cpSync('cli/pitter', `out/cli/${name}`)
   chmodSync(`out/cli/${name}`, 0o755)
 }
+cpSync('cli/pitter.cmd', 'out/cli/pitter.cmd')
 cpSync(`${cli}/src/skills`, 'out/cli/skills', { recursive: true })
 cpSync(`${cli}/stubs`, 'out/cli/stubs', { recursive: true })
 // Install script that other devices download and run. The server fills in the address.

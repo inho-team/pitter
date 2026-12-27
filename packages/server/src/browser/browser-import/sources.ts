@@ -51,7 +51,12 @@ const isSegment = (s: string) => !!s && s !== '.' && !s.includes('..') && !/[/\\
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
 async function findChromium(home: string, b: Chromium): Promise<Source | undefined> {
-  const root = join(home, 'Library', 'Application Support', b.root)
+  const win = process.platform === 'win32'
+  if (win && (b.id === 'arc' || b.id === 'helium')) return
+  const product = b.id === 'edge' ? 'Microsoft/Edge' : b.id === 'comet' ? 'Perplexity/Comet' : b.root
+  const root = win
+    ? join(home, 'AppData/Local', product, 'User Data')
+    : join(home, 'Library', 'Application Support', b.root)
   const state = record(
     await readFile(join(root, 'Local State'), 'utf8')
       .then((t) => JSON.parse(t) as unknown)
@@ -95,7 +100,7 @@ export function readProfilesIni(ini: string, base: string): { name: string; dir:
     if (now && at > 0) now[line.slice(0, at).trim().toLowerCase()] = line.slice(at + 1).trim()
   }
   return all.flatMap(({ path = '', isrelative, name }) => {
-    if (!path || path.includes('\0') || path.split('/').includes('..')) return []
+    if (!path || path.includes('\0') || path.split(/[\\/]/).includes('..')) return []
     if ((isrelative === '1') === isAbsolute(path)) return []
     const dir = resolve(base, path)
     if (isrelative === '1' && !dir.startsWith(resolve(base) + sep)) return []
@@ -104,7 +109,10 @@ export function readProfilesIni(ini: string, base: string): { name: string; dir:
 }
 
 async function findFirefox(home: string): Promise<Source | undefined> {
-  const base = join(home, 'Library', 'Application Support', 'Firefox')
+  const base =
+    process.platform === 'win32'
+      ? join(home, 'AppData/Roaming/Mozilla/Firefox')
+      : join(home, 'Library', 'Application Support', 'Firefox')
   const listed = readProfilesIni(await readFile(join(base, 'profiles.ini'), 'utf8').catch(() => ''), base)
   const folders = await readdir(join(base, 'Profiles'), { withFileTypes: true }).catch(() => [])
   for (const f of folders) {

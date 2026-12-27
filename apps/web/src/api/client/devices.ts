@@ -17,6 +17,13 @@ export function devices(
         ctx.admin(`${ctx.host(h)}/cli-updates`, { method: 'POST', body: JSON.stringify({ agent }) }),
     },
     remote: {
+      peers: {
+        status: () => ctx.call('/api/v1/peers'),
+        group: (enabled) => ctx.call('/api/v1/peers/group', { method: 'POST', body: JSON.stringify({ enabled }) }),
+        invite: () => ctx.call('/api/v1/peers/invite', { method: 'POST' }),
+        join: (offer) => ctx.call('/api/v1/peers/join', { method: 'POST', body: JSON.stringify(offer) }),
+        remove: (id) => ctx.call('/api/v1/peers/' + encodeURIComponent(id), { method: 'DELETE' }),
+      },
       status: () => ctx.admin('/api/v1/remote'),
       patch: (p) => ctx.admin('/api/v1/remote', { method: 'PATCH', body: JSON.stringify(p) }),
       code: (route) => ctx.admin('/api/v1/remote/code' + (route ? '?route=' + route : ''), { method: 'POST' }),

@@ -8,6 +8,9 @@ export function fakeBrowser() {
   let events: BrowserHostEvents | undefined
   let inspected: Cdp = { send: async () => ({}), on: () => () => {} }
   const host: BrowserHost = {
+    canSleepAgent: async () => true,
+    throttleAgent: () => {},
+    memoryCritical: () => false,
     bind: (e) => {
       events = e
     },

@@ -14,7 +14,10 @@ import {
 import type { Store } from '../storage/store.js'
 import { TeamBadInput, TeamNotFound } from '../teams/teams.js'
 
-type DocStore = Pick<Store, 'workflows' | 'workflowRuns' | 'transaction' | 'afterCommit'>
+type DocStore = Pick<
+  Store,
+  'replica' | 'setSetting' | 'getSetting' | 'workflows' | 'workflowRuns' | 'transaction' | 'afterCommit'
+>
 
 /** Checks the owner and fills in the template. Throws TeamNotFound if there is no such owner. */
 export type WorkflowOwners = {
@@ -47,6 +50,11 @@ export class WorkflowsService extends EventEmitter {
     super()
     this.workflows = store.workflows.list()
     this.runs = store.workflowRuns.list().sort((a, b) => a.startedAt - b.startedAt)
+  }
+
+  reload() {
+    this.workflows = this.store.workflows.list()
+    this.changed()
   }
 
   snapshot(): WorkflowsSnapshot {
@@ -121,8 +129,18 @@ export class WorkflowsService extends EventEmitter {
     return this.changed()
   }
 
+  claimDaily(id: string, node: string, minute: string) {
+    if (!this.store.replica.ownsWorkflow(id)) return false
+    const key = 'workflow.daily.' + JSON.stringify([id, node])
+    if (this.store.getSetting<string>(key, '') === minute) return false
+    this.store.setSetting(key, minute)
+    return true
+  }
+
   setOn(id: string, on: boolean): WorkflowsSnapshot {
     const w = this.workflow(id)
+    if (on && !this.store.replica.ownsWorkflow(id))
+      throw new TeamBadInput('Enable automatic runs on the computer that created this workflow.')
     const bad = unrunnable(w)
     if (on && bad.length > 0)
       throw new TeamBadInput(`Some nodes cannot run yet: ${bad.map((n) => `${n.id}(${n.kind})`).join(', ')}`)

@@ -13,6 +13,7 @@ export async function start(
   tailscale: 'ok' | 'missing' = 'ok',
   webRoot?: string,
   more: Partial<Parameters<typeof startPitterServer>[0]> = {},
+  dnsName = 'mac.tail1.ts.net.',
 ) {
   const runs: string[][] = []
   const fake = fakeOrca()
@@ -34,7 +35,7 @@ export async function start(
         ? null
         : async (args) => {
             runs.push(args)
-            return args[0] === 'status' ? JSON.stringify({ Self: { DNSName: 'mac.tail1.ts.net.' } }) : ''
+            return args[0] === 'status' ? JSON.stringify({ Self: { DNSName: dnsName } }) : ''
           },
   })
   /** Turns it off during a test. Called several times, it turns off only once. */

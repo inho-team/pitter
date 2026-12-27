@@ -1,3 +1,4 @@
+import { replica } from './replica.js'
 import { hosts } from './hosts.js'
 import { devices } from './devices.js'
 import { settings } from './settings.js'
@@ -43,12 +44,14 @@ export function openStore(dataDir: string): Store {
     tx.transaction(() => {
       migrate(db, version)
     })
-    const tables = repositories(db)
+    const sync = replica(db, tx)
+    const tables = repositories(db, sync)
     return {
       ...hosts(db),
       ...devices(db, tables, tx),
-      ...settings(db),
+      ...settings(db, sync),
       ...tables,
+      replica: sync,
       ...tx,
       close: () => db.close(),
     }

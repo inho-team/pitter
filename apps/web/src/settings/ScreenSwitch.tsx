@@ -14,6 +14,16 @@ const btn = {
 } as const
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
 
+function missingPermissions(daemon: NonNullable<HostSummary['daemon']>, t: ReturnType<typeof useI18n>['t']) {
+  const screenState = daemon.screen
+  if (!screenState) return []
+  return daemon.windows
+    ? []
+    : [
+        ...(screenState.permission?.screen === false ? [t('screenSwitch.perm.screen')] : []),
+        ...(screenState.permission?.input === false ? [t('screenSwitch.perm.input')] : []),
+      ]
+}
 /** The longest wait for the notice that the state changed. */
 export const SCREEN_SWITCH_WAIT_MS = 10_000
 
@@ -50,11 +60,7 @@ export function ScreenSwitch({ host, api }: { host: HostSummary; api?: Pick<Pitt
 
   if (!host.daemon || !screenState) return null
   const waiting = waitingFor !== undefined
-  const missing = [
-    ...(screenState.permission?.screen === false ? [t('screenSwitch.perm.screen')] : []),
-    ...(screenState.permission?.input === false ? [t('screenSwitch.perm.input')] : []),
-  ]
-
+  const missing = missingPermissions(host.daemon, t)
   const change = async (target: boolean) => {
     if (!api) return
     setConfirming(false)
@@ -100,7 +106,7 @@ export function ScreenSwitch({ host, api }: { host: HostSummary; api?: Pick<Pitt
       </div>
       {api && showConfirm && (
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <span style={note}>{t('screenSwitch.warn')}</span>
+          <span style={note}>{t(host.daemon.windows ? 'screen.windowsWait' : 'screenSwitch.warn')}</span>
           <button style={btn} disabled={!usable} onClick={() => void change(true)}>
             {t('screenSwitch.confirmYes')}
           </button>

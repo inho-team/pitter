@@ -13,6 +13,10 @@ export class Drafts {
     this.all = new Map(load(store))
   }
 
+  get pending() {
+    return this.all.size > 0
+  }
+
   get(key: string): string {
     return this.all.get(key) ?? ''
   }

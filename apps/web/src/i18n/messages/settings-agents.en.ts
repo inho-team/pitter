@@ -214,5 +214,5 @@ export const settingsAgents = {
   'settings.notify.dnd': 'Do not disturb from 11 PM to 8 AM',
   'settings.saveFailed': 'Could not save the setting: {message}',
   'settings.notify.where':
-    'On this Mac, alerts appear as system notifications when the Pitter window is in the background. On your phone, add Pitter to the Home Screen and turn on Phone notifications in its settings.',
+    'On this computer, alerts appear as system notifications when the Pitter window is in the background. On your phone, add Pitter to the Home Screen and turn on Phone notifications in its settings.',
 } as const

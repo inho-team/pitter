@@ -272,7 +272,7 @@ function SavedLogins({
         <input
           type="checkbox"
           checked={all.prefs.confirmFill && all.check !== 'none'}
-          disabled={all.check !== 'touch-id'}
+          disabled={all.check !== 'touch-id' && all.check !== 'windows-hello'}
           onChange={(e) => run({ do: 'prefs', confirmFill: e.target.checked })}
         />
       </label>

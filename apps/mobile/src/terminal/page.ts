@@ -49,6 +49,17 @@ function start() {
   muteReplies(term, () => answered)
   const fit = new FitAddon()
   term.loadAddon(fit)
+  // Android sends a placeholder before the actual input event. Let xterm read the
+  // event directly. Its delayed 229 fallback can lose text or emit DEL after Enter.
+  if (/Android/.test(navigator.userAgent)) {
+    root.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.keyCode === 229) event.stopPropagation()
+      },
+      true,
+    )
+  }
   term.open(root)
   fit.fit()
 

@@ -27,7 +27,7 @@ import type {
 
 // Table names come only from the fixed list below.
 // Items created in the same millisecond are returned in insertion order. ids are random, so they cannot be used for ordering.
-function records<T>(db: DatabaseSync, table: string) {
+function records<T>(db: DatabaseSync, table: string, sync?: import('./replica.js').Replica) {
   const list = db.prepare(`SELECT value FROM ${table} ORDER BY created_at, rowid`)
   const save = db.prepare(`INSERT INTO ${table}(id,value,created_at) VALUES (?,?,?)
     ON CONFLICT(id) DO UPDATE SET value=excluded.value, created_at=excluded.created_at`)
@@ -35,21 +35,30 @@ function records<T>(db: DatabaseSync, table: string) {
   return {
     list: (): T[] => list.all().map((row) => JSON.parse(row.value as string) as T),
     save(id: string, value: T, at: number) {
-      save.run(id, JSON.stringify(value), at)
+      const json = JSON.stringify(value)
+      if (sync)
+        sync.local(table as import('./replica-state.js').Kind, id, json, () => {
+          save.run(id, json, at)
+        })
+      else save.run(id, json, at)
     },
     delete(id: string) {
-      remove.run(id)
+      if (sync)
+        sync.local(table as import('./replica-state.js').Kind, id, undefined, () => {
+          remove.run(id)
+        })
+      else remove.run(id)
     },
   }
 }
 
-export function repositories(db: DatabaseSync) {
+export function repositories(db: DatabaseSync, sync: import('./replica.js').Replica) {
   return {
-    teams: records<Team>(db, 'teams'),
-    members: records<Member>(db, 'members'),
-    tickets: records<Ticket>(db, 'tickets'),
+    teams: records<Team>(db, 'teams', sync),
+    members: records<Member>(db, 'members', sync),
+    tickets: records<Ticket>(db, 'tickets', sync),
     counters: records<{ id: string; next: number }>(db, 'counters'),
-    workflows: records<Workflow>(db, 'workflows'),
+    workflows: records<Workflow>(db, 'workflows', sync),
     workflowRuns: records<WorkflowRun>(db, 'workflow_runs'),
     notes: records<ReviewNote>(db, 'notes'),
     tasks: records<SavedTask>(db, 'tasks'),
@@ -73,6 +82,6 @@ export function repositories(db: DatabaseSync) {
     transferPlans: records<SavedTransferPlan>(db, 'transfer_plans'),
     mailAccounts: records<SavedMailAccount>(db, 'mail_accounts'),
     mailSecrets: records<SavedMailSecret>(db, 'mail_secrets'),
-    knowledgeAnswers: records<SavedAnswer>(db, 'knowledge_answers'),
+    knowledgeAnswers: records<SavedAnswer>(db, 'knowledge_answers', sync),
   }
 }

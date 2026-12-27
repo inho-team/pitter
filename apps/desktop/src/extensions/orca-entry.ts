@@ -113,7 +113,11 @@ const savedTabs = (host: ExtensionHost) => {
 const importFrom = (host: ExtensionHost, source: string, from: string) => {
   const def = CHROMIUM_BROWSERS.find((b: { family: string }) => b.family === source)
   if (!def || !isSafeBrowserProfileDirectory(from)) return undefined
-  const rootPath = join(host.home, 'Library', 'Application Support', def.macRoot)
+  if (process.platform === 'win32' && !def.winRoot) return undefined
+  const rootPath =
+    process.platform === 'win32'
+      ? join(host.home, 'AppData/Local', def.winRoot)
+      : join(host.home, 'Library', 'Application Support', def.macRoot)
   return { family: def.family, label: def.label, rootPath, selectedProfile: from, cookiesPath: '', profiles: [] }
 }
 
