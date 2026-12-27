@@ -1,3 +1,4 @@
+import { address, PeerSetup, setupCode, type Introduction } from './peer-setup.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { hostname } from 'node:os'
 import type { Hono } from 'hono'
@@ -12,12 +13,8 @@ import { sameToken } from '../shared/http.js'
 const name = z.string().trim().min(1).max(128)
 const id = z.uuid()
 const code = z.string().regex(/^[A-HJ-NP-Z2-9]{8}$/)
-const address = z
-  .string()
-  .max(256)
-  .regex(/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+\.ts\.net(?::[0-9]{1,5})?$/i)
 const invite = z.strictObject({ address, code, id })
-const claim = z.strictObject({ code, id, name, target: id })
+const claim = z.strictObject({ code: z.union([code, setupCode]), id, name, target: id })
 const accepted = z.strictObject({ id, name, token: z.string().length(43) })
 const packet = z.strictObject({ cursor: z.int().nonnegative(), items: z.array(z.unknown()).max(32) })
 const exchange = z.strictObject({
@@ -60,6 +57,7 @@ async function post(url: string, body: unknown, signal: AbortSignal, token?: str
 }
 
 export class Peers {
+  private setup: PeerSetup | undefined
   private codes = new OneTimeCodes<true>()
   private links: Link[]
   private failed = new Set<string>()
@@ -79,7 +77,14 @@ export class Peers {
     this.timer.unref()
     this.tick()
   }
+  setSetup(url?: string) {
+    this.setup = url
+      ? new PeerSetup(this.store.replica.enable(), address.parse(url), (id) => this.links.some((l) => l.id === id))
+      : undefined
+    this.tick()
+  }
   close() {
+    this.setup = undefined
     clearInterval(this.timer)
     this.stop.abort()
     for (const c of this.active.values()) c.abort()
@@ -105,6 +110,7 @@ export class Peers {
     }
   }
   private forget(id: string) {
+    this.setup = undefined
     this.failed.delete(id)
     this.active.get(id)?.abort()
     this.save(this.links.filter((x) => x.id !== id))
@@ -133,6 +139,7 @@ export class Peers {
   }
   status() {
     return {
+      ...(this.setup?.live ? { setupUntil: this.setup.until } : {}),
       peers: this.links.map(({ id, name, last }) => ({
         id,
         name,
@@ -154,7 +161,8 @@ export class Peers {
   }
   accept(input: unknown) {
     const body = claim.parse(input)
-    if (!this.codes.take(body.code)) throw Error('Invalid code')
+    if (!(body.code.length === 8 ? this.codes.take(body.code) : this.setup?.take(body.code, body.id)))
+      throw Error('Invalid code')
     const mine = this.store.replica.enable()
     if (body.target !== mine || body.id === mine) throw Error('Wrong device')
     const token = randomBytes(32).toString('base64url')
@@ -162,7 +170,9 @@ export class Peers {
     return { id: mine, name: this.label, token }
   }
   async join(input: unknown) {
-    const offer = invite.parse(input)
+    return this.connect(invite.parse(input))
+  }
+  private async connect(offer: z.infer<typeof invite> | Introduction, setup?: PeerSetup) {
     if (!this.box || this.links.length >= 64 || this.links.some((x) => x.id === offer.id)) throw Error('Cannot join')
     const mine = this.store.replica.enable()
     if (mine === offer.id) throw Error('Cannot pair with self')
@@ -176,6 +186,7 @@ export class Peers {
     if (result.id !== offer.id) throw Error('Wrong computer')
     try {
       const sealed = (await this.box.seal(result.token)).toString('base64')
+      if (setup && (this.setup !== setup || !setup.live)) throw Error('Setup ended')
       this.add({
         role: 'caller',
         id: result.id,
@@ -191,6 +202,15 @@ export class Peers {
     }
     this.tick()
   }
+  receiveSetup(input: unknown, token: string) {
+    const { id: sender } = z.object({ id }).parse(input)
+    const link = this.links.find((l) => l.id === sender)
+    const setup = this.setup
+    if (link?.role !== 'listener' || !sameToken(hash(token), link.hash) || !setup?.live)
+      throw Error('Setup unavailable')
+    setup.receive(sender, input, (intro) => this.connect(intro, setup))
+    return setup.send(sender)
+  }
   receive(input: unknown, token: string) {
     const body = exchange.parse(input)
     const link = this.links.find((x) => x.id === body.id)
@@ -204,6 +224,7 @@ export class Peers {
     return this.store.replica.page(body.cursor)
   }
   private tick() {
+    if (!this.setup?.live) this.setup = undefined
     for (const link of this.links) {
       if (link.role !== 'caller' || this.active.has(link.id)) continue
       const ctl = new AbortController()
@@ -247,12 +268,22 @@ export class Peers {
       link.received = data.cursor
       this.save(this.links)
     }
+    const setup = this.setup
+    if (setup?.live) {
+      try {
+        const reply = await this.request(link.address + '/api/v1/peers/setup', setup.send(link.id), signal, token)
+        if (this.setup === setup && !signal.aborted)
+          setup.receive(link.id, reply, (intro) => this.connect(intro, setup))
+      } catch {
+        // Ordinary sync stays available when another computer has group setup turned off.
+      }
+    }
   }
 }
 
 export function mountPeerTransport(app: Hono, peers: Peers) {
   app.use('/api/v1/peers/*', bodyLimit({ maxSize: maxBytes }))
-  for (const path of ['claim', 'exchange']) {
+  for (const path of ['claim', 'exchange', 'setup']) {
     app.post('/api/v1/peers/' + path, async (c) => {
       c.header('cache-control', 'no-store')
       if (c.req.header('origin') !== undefined) return c.json({ code: 'forbidden' }, 403)
@@ -260,6 +291,7 @@ export function mountPeerTransport(app: Hono, peers: Peers) {
         const body: unknown = await c.req.json()
         if (path === 'claim') return c.json(peers.accept(body))
         const token = /^Bearer (\S+)$/.exec(c.req.header('authorization') ?? '')?.[1]
+        if (token && path === 'setup') return c.json(peers.receiveSetup(body, token))
         if (token) return c.json(peers.receive(body, token))
       } catch {}
       return c.json({ code: 'forbidden' }, 403)
@@ -268,6 +300,14 @@ export function mountPeerTransport(app: Hono, peers: Peers) {
 }
 export function mountPeerAdmin(app: Hono, peers: Peers, url: () => Promise<string | undefined>) {
   app.get('/api/v1/peers', (c) => c.json(peers.status()))
+  app.post('/api/v1/peers/group', async (c) => {
+    const input = z.strictObject({ enabled: z.boolean() }).safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ code: 'invalid' }, 400)
+    const base = input.data.enabled ? await url() : undefined
+    if (input.data.enabled && (!base || !address.safeParse(base).success)) return c.json({ code: 'unavailable' }, 409)
+    peers.setSetup(base)
+    return c.json(peers.status())
+  })
   app.post('/api/v1/peers/invite', async (c) => {
     c.header('cache-control', 'no-store')
     const base = await url()

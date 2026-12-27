@@ -9,7 +9,16 @@ The v0.5.0 download still uses a Mac server. In this branch, each Mac or Windows
 3. On the other computer, scan the QR code or paste the invitation. Verify the computer address before choosing **Connect and sync**. Either computer can originate changes. The joining computer contacts the inviting one every five seconds over Tailscale HTTPS.
 4. Check the last contact time and create a test ticket on each computer. Match tickets by ID. Display numbers are local and can differ.
 
-Each link connects two computers. If A connects to B and B connects to C, changes can travel through B, including data from before pairing. For A and C to exchange changes while B sleeps, connect A to C directly. Pair every pair for full connectivity. No computer needs to stay on for another to work locally.
+Each link connects two computers. If A connects to B and B connects to C, changes can travel through B, including data from before pairing. For A and C to exchange changes while B sleeps, connect A to C directly or use group setup. No computer needs to stay on for another to work locally.
+
+## Set up three or more computers
+
+1. Connect the computers into one group using ordinary invitations. For example, pair A with B and C with B. Turn on Tailscale access on each computer.
+2. While they are all online, choose **Allow group setup for 5 minutes** on each participating computer. This trusts every participating intermediary to introduce other computers. Use it only for a group you control.
+3. Check the list on each computer. For three computers, each should list two others with recent contact times. For N computers, expect N minus one direct connections per computer, up to 64. If a link is missing, repeat setup with the devices online or pair them directly.
+4. Choose **Stop group setup** or let the five-minute window expire. Existing connections remain active. Removing a link also ends setup on that device. Keep group setup off after excluding a computer.
+
+During setup, authenticated neighbors exchange temporary identifiers and Tailscale addresses and relay single-use invitations bound to the destination device ID. Setup state lives in memory. Each new connection obtains its own credential directly from its peer.
 
 ## Data and execution
 
@@ -39,6 +48,8 @@ Register each computer separately with its own **Add phone** QR code in the deve
 
 The macOS and Windows 11 hardware check ran the server's peer transport and ticket services with independent temporary SQLite profiles. A test HTTPS listener restricted to the Windows peer on Tailscale used a temporary certificate. A test secret store held the link token in memory. Each computer received the other's ticket. A tag edit on the Mac and a body edit on Windows survived a round trip on both machines.
 
-The automated tests cover a three-database partition with each computer offline in turn, reconnection, concurrent edits and deletion, invalid batch rollback, migration from v9, disabled remote execution, local field exclusion and revoking a link with pending data. Chromium read the generated invitation through a simulated camera. Mobile tests simulated separate server registrations, disconnection, secure storage failure and reconnection during a switch.
+Three running servers also formed a triangle from two links through a simulated Tailscale proxy. With the original intermediary shut down, a new ticket reached the other server directly. The automated tests cover a three-database partition with each computer offline in turn, reconnection, concurrent edits and deletion, invalid batch rollback, migration from v9, disabled remote execution, local field exclusion and revoking a link with pending data. Chromium read the generated invitation through a simulated camera. Mobile tests simulated separate server registrations, disconnection, secure storage failure and reconnection during a switch.
 
-Physical camera scanning, OS keychain persistence across installed builds, production Tailscale Serve routing and failover on a physical phone remain unverified together.
+An isolated iOS 27.2 simulator ran the current connection provider with two real Pitter servers, test Orca services and loopback HTTPS proxies. After the first proxy disconnected, the app opened the second server's WebSocket. On relaunch, the second server was still active and the first registration was retained in Expo SecureStore. This was an integration harness using an older native simulator shell. Its missing DeviceStorage module was replaced only in the test bundle with a stub that rejects file writes. It did not exercise drafts, attachments or the full navigation UI.
+
+Physical camera scanning, desktop keychain persistence across installed builds, production Tailscale Serve routing and failover on a physical phone remain unverified together.

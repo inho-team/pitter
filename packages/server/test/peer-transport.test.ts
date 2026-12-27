@@ -77,3 +77,56 @@ test('a revoked caller never sends its offline edits, and an online unlink remov
   })
   expect(exposed).toBe(false)
 }, 15000)
+
+test('three authorized servers form a direct mesh and continue exchanging data without the intermediary', async () => {
+  const a = await start('ok', undefined, { secrets }, 'alpha.tail1.ts.net.')
+  const b = await start('ok', undefined, { secrets }, 'bridge.tail1.ts.net.')
+  const c = await start('ok', undefined, { secrets }, 'charlie.tail1.ts.net.')
+  const all = [a, b, c]
+  const proxy = new Map<string, string>()
+  for (const peer of all) {
+    const status = await peer.enable()
+    proxy.set(status.url!, 'http://127.0.0.1:' + status.port)
+  }
+  const request = fetch
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    const origin = new URL(url).origin
+    return request(url.replace(origin, proxy.get(origin) ?? origin), init)
+  })
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  const status = async (peer: typeof a) => (await peer.local('/api/v1/peers')).json()
+  const group = async (peer: typeof a, enabled: boolean) =>
+    expect((await peer.local('/api/v1/peers/group', send({ enabled }))).ok).toBe(true)
+  for (const peer of [a, c]) {
+    const { invite } = await (await b.local('/api/v1/peers/invite', send({}))).json()
+    expect((await peer.local('/api/v1/peers/join', send(invite))).ok).toBe(true)
+  }
+  await group(a, true)
+  await group(b, true)
+  expect((await status(c)).setupUntil).toBeUndefined()
+  expect((await status(c)).peers).toHaveLength(1)
+  await group(c, true)
+  await vi.waitFor(
+    async () => {
+      for (const peer of all) {
+        const s = await status(peer)
+        expect(s.peers).toHaveLength(2)
+        expect(s.peers.every((p: { last?: number }) => !!p.last)).toBe(true)
+        expect(JSON.stringify(s)).not.toMatch(/"code"|"token"|"session"/)
+      }
+    },
+    { timeout: 32000, interval: 300 },
+  )
+  for (const peer of all) await group(peer, false)
+  await b.stop()
+  await a.local('/api/v1/tickets', send({ title: 'after bridge shut down' }))
+  await vi.waitFor(
+    async () => {
+      const snapshot = await (await c.local('/api/v1/tickets')).json()
+      expect(snapshot.tickets[0]?.title).toBe('after bridge shut down')
+    },
+    { timeout: 8500, interval: 250 },
+  )
+}, 48000)

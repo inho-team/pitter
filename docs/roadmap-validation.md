@@ -16,7 +16,7 @@ See the [Windows verification record](windows-verification.md) for measured resu
 - Upgrade a paired v0.5.0 Windows client. Confirm the remote address survives. Switch to local hosting, fully quit and reopen. Create a test ticket, switch back and verify the independent servers keep separate records.
 - Connect a phone and a second desktop to one server. Sleep the server, then wake it. Check loss of access, reconnection, ticket consistency and the state of an independent worker. Verify no other device silently starts hosting the shared data.
 
-For [peer sync](peer-sync.md), use disposable profiles. Pair three computers in a triangle, turn off each in turn and edit the same ticket independently. Verify both surviving peers exchange edits, all three converge on reconnect and a deletion does not resurrect. Verify remote imports produce no job launches. Disconnect a link while changes are pending and verify no backlog reaches that endpoint. Test removal from every directly connected machine.
+For [peer sync](peer-sync.md), use disposable profiles. Pair A and C with B. Enable group setup on all three, wait for A and C to connect directly and end setup. Turn off each in turn and edit the same ticket independently. Verify both surviving peers exchange edits, all three converge on reconnect and a deletion does not resurrect. Verify remote imports produce no job launches. Disconnect a link while changes are pending and verify no backlog reaches that endpoint. Test removal from every directly connected machine.
 
 On a phone, register each server separately. Suspend the active one, check the new address and restart the phone app. Repeat with a draft, an unsent message, a pending upload and a revoked token. Confirm that none transfers to another computer.
 

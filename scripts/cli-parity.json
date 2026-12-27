@@ -645,11 +645,17 @@
     "POST /api/v1/peers/exchange": {
       "user": "Pairing trusted computers and exchanging private workspace data"
     },
+    "POST /api/v1/peers/group": {
+      "user": "Establish direct links among trusted computers"
+    },
     "POST /api/v1/peers/invite": {
       "user": "Pairing trusted computers and exchanging private workspace data"
     },
     "POST /api/v1/peers/join": {
       "user": "Pairing trusted computers and exchanging private workspace data"
+    },
+    "POST /api/v1/peers/setup": {
+      "user": "Establish direct links among trusted computers"
     },
     "POST /api/v1/templates": { "command": "template show" },
     "POST /api/v1/hosts": {

@@ -19,6 +19,7 @@ export function devices(
     remote: {
       peers: {
         status: () => ctx.call('/api/v1/peers'),
+        group: (enabled) => ctx.call('/api/v1/peers/group', { method: 'POST', body: JSON.stringify({ enabled }) }),
         invite: () => ctx.call('/api/v1/peers/invite', { method: 'POST' }),
         join: (offer) => ctx.call('/api/v1/peers/join', { method: 'POST', body: JSON.stringify(offer) }),
         remove: (id) => ctx.call('/api/v1/peers/' + encodeURIComponent(id), { method: 'DELETE' }),

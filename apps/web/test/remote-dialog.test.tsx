@@ -252,7 +252,13 @@ test('only the local window can create a computer invitation or connect to anoth
   const invite = { id: 'desk', address: fake.remote.status.url!, code: 'ABCD2345' }
   const join = vi.fn(async () => ({ peers: [{ id: 'desk', name: 'Office PC' }], conflicts: [] }))
   const remove = vi.fn(async () => ({ peers: [], conflicts: [] }))
+  const group = vi.fn(async (enabled: boolean) => ({
+    peers: [{ id: 'desk', name: 'Office PC' }],
+    conflicts: [],
+    ...(enabled ? { setupUntil: Date.now() + 300000 } : {}),
+  }))
   fake.client.remote.peers = {
+    group,
     status: async () => ({ peers: [], conflicts: [] }),
     invite: async () => ({ invite, expiresAt: Date.now() + 10000 }),
     join,
@@ -276,6 +282,13 @@ test('only the local window can create a computer invitation or connect to anoth
   await flush()
   expect(join).toHaveBeenCalledWith(invite)
   expect(screen.getByText('Office PC')).toBeTruthy()
+  expect(group).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Allow group setup for 5 minutes'))
+  await flush()
+  expect(group).toHaveBeenCalledWith(true)
+  fireEvent.click(screen.getByText('Stop group setup'))
+  await flush()
+  expect(group).toHaveBeenLastCalledWith(false)
   fireEvent.click(screen.getByText('Disconnect'))
   await flush()
   expect(remove).toHaveBeenCalledWith('desk')

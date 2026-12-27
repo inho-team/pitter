@@ -5,6 +5,11 @@ export const remote = {
     'Disconnected locally. The other computer could not be reached. Remove the connection there too.',
   'peers.target': 'Share data with {target}',
   'peers.offline': 'Offline, retrying',
+  'peers.group': 'Allow group setup for 5 minutes',
+  'peers.groupStop': 'Stop group setup',
+  'peers.groupActive': 'Group setup is on until {time}.',
+  'peers.groupHelp':
+    'Enable this on each trusted computer. Computers with setup on can introduce each other and create direct links that stay active when an intermediary sleeps. Only use this if you trust the entire group.',
   'peers.help':
     'All linked computers, including indirect connections, share project names, tickets, teams, bot settings, channel messages, workflow definitions, extracted knowledge text and answers. Credentials and original files stay local. Ticket numbers can differ. Disconnecting leaves existing copies in place.',
   'peers.last': 'Last contact {time}',

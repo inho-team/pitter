@@ -160,6 +160,9 @@ export function PeerPanel({ api, canInvite }: { api: PeerApi; canInvite: boolean
           </button>
         </div>
       ))}
+      {status && (status.peers.length > 0 || status.setupUntil) && (
+        <GroupSetup api={api} status={status} set={set} busy={busy} canInvite={canInvite} run={run} />
+      )}
       {status?.projects?.map((project) => (
         <details key={project.id}>
           <summary>
@@ -223,5 +226,40 @@ export function PeerPanel({ api, canInvite }: { api: PeerApi; canInvite: boolean
       {unconfirmed && <span role="alert">{t('peers.unconfirmed')}</span>}
       {error && <span role="alert">{t('peers.error')}</span>}
     </section>
+  )
+}
+
+function GroupSetup({
+  api,
+  status,
+  set,
+  busy,
+  canInvite,
+  run,
+}: {
+  api: PeerApi
+  status: PeerStatus
+  set: (s: PeerStatus) => void
+  busy: boolean
+  canInvite: boolean
+  run: (operation: () => Promise<void>) => Promise<void>
+}) {
+  const { t, lang } = useI18n()
+  const until = status.setupUntil
+  return (
+    <div style={{ display: 'grid', gap: 6 }}>
+      <small>{t('peers.groupHelp')}</small>
+      {until && (
+        <strong role="status">{t('peers.groupActive', { time: new Date(until).toLocaleTimeString(lang) })}</strong>
+      )}
+      <div className="cleanup-actions">
+        <button
+          disabled={busy || (!until && !canInvite)}
+          onClick={() => void run(async () => set(await api.group(!until)))}
+        >
+          {t(until ? 'peers.groupStop' : 'peers.group')}
+        </button>
+      </div>
+    </div>
   )
 }
