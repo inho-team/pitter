@@ -1,3 +1,4 @@
+import { TicketComments } from '../ticket/TicketComments.js'
 import { TicketLinks } from '../ticket/TicketLinks.js'
 import { layers } from '../theme/layers.js'
 import {
@@ -38,7 +39,9 @@ const btn = (primary: boolean): CSSProperties => ({
 })
 
 /** The mobile ticket sheet (not in the mockup, so designed here). Same fields as the desktop dialog; status is a four-part segment. */
+import type { PitterStore } from '../api/store.js'
 export function TicketSheet(p: {
+  store?: PitterStore
   ticket?: Ticket
   status?: TicketStatus
   members: Member[]
@@ -161,6 +164,7 @@ export function TicketSheet(p: {
           )}
         </div>
         <TicketLinks ticket={p.ticket} />
+        <TicketComments store={p.store} ticket={p.ticket} />
         {p.ticket && <TicketSpaces ticket={p.ticket} spaces={p.spaces ?? []} onOpen={openSpace} />}
         {p.ticket && assignee && (
           <button

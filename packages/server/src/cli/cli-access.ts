@@ -1,3 +1,4 @@
+import { mountTickets } from './cli-tickets.js'
 import { mountGoals } from './cli-goals.js'
 import { runBatch, type Templates } from './cli-batch.js'
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -24,18 +25,12 @@ import {
   CliTerminalCreate,
   CliTerminalSend,
   CliTerminalWait,
-  CliTicketCreate,
-  CliTicketUpdate,
-  parseTicketKey,
-  TicketFilter,
   ticketKey,
   type ApiError,
-  type CliTicket,
-  type Ticket,
 } from '@pitter/protocol'
-import { Hono, type Context } from 'hono'
+import { Hono } from 'hono'
 import * as z from 'zod'
-import { en } from 'zod/locales'
+import { fail, body, why } from './cli-validation.js'
 import { mountToolCliRoutes, type BotOf, type BotTools } from '../channels/bot-tools.js'
 import type { BrowserAgents } from '../browser/browser-agent.js'
 import { mountBrowserCliRoutes } from '../browser/browser-cli-routes.js'
@@ -62,14 +57,6 @@ import { mountCaptureCliRoutes } from '../capture/capture-routes.js'
 import { mountSceneCliRoutes, type SceneCli } from '../scenes/scene-routes.js'
 
 export const CLI_FILE = 'cli.json'
-
-const fail = (c: Context, status: 400 | 401 | 403 | 404, code: ApiError['code'], message: string) =>
-  c.json({ code, message } satisfies ApiError, status)
-// The command shows the reason as is, so write it in English.
-const error = en().localeError
-const body = async <T>(c: Context, schema: z.ZodType<T>) =>
-  schema.safeParse(await c.req.json().catch(() => null), { error })
-const why = (e: z.ZodError) => e.issues.map((i) => [i.path.join('.'), i.message].filter(Boolean).join(' ')).join('; ')
 
 /** Writes the connection details the command reads (0600). Swaps in a temporary file so a half-written file is never visible. */
 export function writeCliConnection(dataDir: string, c: CliConnection): void {
@@ -147,7 +134,7 @@ function authenticate(
 
 /**
  * Routes only for the pitter command. Uses a token separate from the screen API. auth decides the calling device from the token.
- * Only these are possible: reading and creating tickets and changing their status and links (no deleting), looking up devices, worktrees and sessions, starting chats and messaging, stopping and closing, handing out work,
+ * Only these are possible: reading and creating tickets and commenting and changing status, links, tags and assignees (no deleting), looking up devices, worktrees and sessions, starting chats and messaging, stopping and closing, handing out work,
  * terminals, agent browser spaces, and permitted app control. Other devices follow the permission table in the design (krill-cli-remote).
  */
 export function createCliRoutes(
@@ -422,51 +409,5 @@ function mountDoctor(cli: Hono<{ Variables: { caller: CliCaller } }>, teams: Tea
       if (!teams.maintenance.mark(q.data.name, q.data.model)) return fail(c, 400, 'bad_request', 'Unknown model.')
     }
     return c.json(teams.maintenance.doctor())
-  })
-}
-function mountTickets(cli: Hono<{ Variables: { caller: CliCaller } }>, tickets: TicketsService, teams: TeamsService) {
-  const view = (t: Ticket): CliTicket => ({
-    roomId: t.roomId,
-    teamId: t.teamId,
-    source: t.source ?? 'manual',
-    issue: t.issue,
-    key: ticketKey(t),
-    title: t.title,
-    body: t.body,
-    tag: t.tag,
-    status: t.status,
-    assignee: teams.snapshot().members.find((m) => m.id === t.assigneeId)?.name ?? null,
-    link: t.link,
-    updatedAt: t.updatedAt,
-  })
-  const all = () => tickets.snapshot().tickets.sort((a, b) => a.number - b.number)
-  cli.get('/tickets', (c) => {
-    const filter = TicketFilter.safeParse(c.req.query())
-    if (!filter.success) return fail(c, 400, 'bad_request', why(filter.error))
-    return c.json({
-      tickets: tickets
-        .snapshot(filter.data)
-        .tickets.sort((a, b) => a.number - b.number)
-        .map(view),
-    })
-  })
-  cli.post('/tickets', async (c) => {
-    const input = await body(c, CliTicketCreate)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    const rows = tickets.create({ ...input.data, source: input.data.issue ? 'external' : 'cli' }).tickets
-    const issue = input.data.issue?.toLowerCase()
-    return c.json({ ticket: view(issue ? rows.find((t) => t.issue?.toLowerCase() === issue)! : rows.at(-1)!) })
-  })
-  cli.on(['GET', 'PATCH'], '/tickets/:key', async (c) => {
-    const n = parseTicketKey(c.req.param('key'))
-    if (n === undefined) return fail(c, 400, 'bad_request', 'That is not a ticket key.')
-    const find = () => all().find((t) => t.number === n)
-    const found = find()
-    if (!found) return fail(c, 404, 'not_found', `No such ticket: ${ticketKey({ number: n })}.`)
-    if (c.req.method === 'GET') return c.json({ ticket: view(found) })
-    const patch = await body(c, CliTicketUpdate)
-    if (!patch.success) return fail(c, 400, 'bad_request', why(patch.error))
-    tickets.patch(found.id, patch.data)
-    return c.json({ ticket: view(find()!) })
   })
 }

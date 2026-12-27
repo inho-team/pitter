@@ -119,6 +119,11 @@ export function services(
       create: (input) => ctx.call('/api/v1/tickets', { method: 'POST', body: JSON.stringify(input) }),
       patch: (id, p) =>
         ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(p) }),
+      comment: (id, body) =>
+        ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}/comments`, {
+          method: 'POST',
+          body: JSON.stringify({ body }),
+        }),
       delete: (id) => ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     },
     workflows: {

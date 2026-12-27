@@ -1,5 +1,6 @@
 import { PromptStarter } from '../agent/PromptStarter.js'
 import type { PitterStore } from '../api/store.js'
+import { TicketComments } from '../ticket/TicketComments.js'
 import { TicketLinks } from '../ticket/TicketLinks.js'
 import { layers } from '../theme/layers.js'
 import {
@@ -213,6 +214,7 @@ export function TicketDialog({
             onChange={(link) => setD({ ...d, link })}
           />
         </div>
+        <TicketComments store={store} ticket={ticket} />
         {ticket && <TicketSpaces ticket={ticket} spaces={spaces ?? []} onOpen={openSpace} />}
       </div>
     </DialogFrame>

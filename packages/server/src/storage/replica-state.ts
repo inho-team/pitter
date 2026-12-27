@@ -7,6 +7,7 @@ import {
   KnowledgeAnswer,
   MemberInput,
   TeamInput,
+  TicketComments,
   TicketInput,
   WorkflowInput,
   WorkflowScope,
@@ -36,6 +37,7 @@ const schemas = {
     assigneeId: true,
     link: true,
   }).extend({
+    comments: TicketComments.optional(),
     order: z.number(),
     createdAt: timestamp,
     updatedAt: timestamp,
