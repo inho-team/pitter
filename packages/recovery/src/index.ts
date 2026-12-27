@@ -18,6 +18,7 @@ const areas = [
   'space',
   'files',
   'remote-file',
+  'db-query',
   'global',
   'rejection',
   'recoverable',

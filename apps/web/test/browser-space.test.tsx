@@ -378,12 +378,14 @@ test('when a notice overlaps the page, shrinks the page by that much', async () 
   expect(bridge.at(-1)).toBe('place sp_a-1-p1 10,100 600x342')
 })
 
-test('the header count includes spaces that need an answer, and pressing it opens that space', async () => {
+test('waiting spaces can be selected from the notification panel', async () => {
   const { store } = await rig([
     space(),
     space({ id: 'sp_d-1', name: 'Login', state: 'waiting', ask: { id: 'a', kind: 'handoff', reason: 'x' } }),
   ])
   fireEvent.click(screen.getByRole('button', { name: '확인 필요 1' }))
+  expect(store.get().tabs).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: /Login/ }))
   await wait()
   expect(store.get().tabs).toMatchObject([{ kind: 'space', spaceId: 'sp_d-1' }])
 })

@@ -40,7 +40,7 @@ export function ChangeList<T extends { path: string }>({
   const root = useMemo(() => (tree ? indexPaths(files) : undefined), [tree, files])
   if (!root) return <>{files.map((file) => children(file, false))}</>
   function rows(dir: Folder<T>, prefix: string, depth: number): ReactNode {
-    const paddingLeft = Math.min(depth, 6) * (touch ? 10 : 12)
+    const paddingLeft = Math.min(depth, 4) * (touch ? 6 : 9)
     return (
       <>
         {[...dir.dirs.entries()]
@@ -104,6 +104,7 @@ export function ChangeGroups({
   children: (file: GitChange, tree: boolean) => ReactNode
 }) {
   const { t } = useI18n()
+  const [closed, setClosed] = useState({ staged: false, unstaged: false })
   const first = usePitterSettings().settings.sourceControlGroupOrder === 'staged-first'
   return (
     <>
@@ -113,15 +114,63 @@ export function ChangeGroups({
         const area = staged ? 'staged' : 'unstaged'
         return (
           <section key={area} data-area={area}>
-            <h4 style={{ fontSize: 11, color: 'var(--muted)', margin: '6px 0' }}>
-              {t(staged ? 'panel.staged' : 'panel.unstaged')} · {files.length}
+            <h4 style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>
+              <button
+                aria-expanded={!closed[area]}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  width: '100%',
+                  minHeight: touch ? 44 : 26,
+                  font: 'inherit',
+                  color: 'inherit',
+                }}
+                onClick={() => setClosed((old) => ({ ...old, [area]: !old[area] }))}
+              >
+                <ChevronDown size={13} style={{ transform: closed[area] ? 'rotate(-90deg)' : undefined }} />
+                {t(staged ? 'panel.staged' : 'panel.unstaged')} · {files.length}
+              </button>
             </h4>
-            <ChangeList files={files} touch={touch}>
-              {children}
-            </ChangeList>
+            {!closed[area] && (
+              <ChangeList files={files} touch={touch}>
+                {children}
+              </ChangeList>
+            )}
           </section>
         )
       })}
     </>
+  )
+}
+
+export function ChangeViewMode({ touch }: { touch?: boolean | undefined }) {
+  const { t } = useI18n()
+  const { settings, patch } = usePitterSettings()
+  return (
+    <div style={{ display: 'flex', border: '1px solid var(--line2)', borderRadius: 6 }}>
+      {(['tree', 'list'] as const).map((mode) => {
+        const active = settings.sourceControlViewMode === mode
+        return (
+          <button
+            key={mode}
+            aria-pressed={active}
+            onClick={() => {
+              if (!active) void patch({ sourceControlViewMode: mode })
+            }}
+            style={{
+              fontSize: 11,
+              minWidth: touch ? 44 : 34,
+              height: touch ? 44 : 28,
+              borderRadius: 5,
+              background: active ? 'var(--active)' : undefined,
+              color: active ? 'var(--text)' : 'var(--muted)',
+            }}
+          >
+            {t(mode === 'tree' ? 'git.tree' : 'git.list')}
+          </button>
+        )
+      })}
+    </div>
   )
 }

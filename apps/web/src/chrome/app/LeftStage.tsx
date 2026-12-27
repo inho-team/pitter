@@ -1,8 +1,10 @@
+import { RowMenus } from '../RowMenu.js'
 import { SessionMenu, muteItems } from '../Attention.js'
 import { Channels } from '../Channels.js'
 import { ASSISTANT_ID } from '@pitter/protocol'
 import { type WorktreeRef } from '../../api/store.js'
 import { DefaultBotRow } from '../../agent/Assistant.js'
+import { NotificationsPanel } from '../NotificationsPanel.js'
 import { AgentsPanel } from '../AgentsPanel.js'
 import { PersonPlusIcon } from '../../theme/icons.js'
 import { NoHosts } from '../EmptyState.js'
@@ -62,7 +64,7 @@ export function LeftStage({ model }: { model: AppModel }) {
     connectLocal,
   } = model
   return (
-    <>
+    <RowMenus.Provider value={setCtx}>
       {(docked('left') || drawer === 'left') && (
         <SidePanel
           side="left"
@@ -93,7 +95,7 @@ export function LeftStage({ model }: { model: AppModel }) {
               rooms={roomProps.rooms}
               talking={!!activeRoom}
               openRoom={openRoom}
-              onRoomMenu={roomMenu}
+              roomMenu={roomMenu}
               addHost={() => setAdding(true)}
             >
               <SessionMenu.Provider
@@ -144,6 +146,8 @@ export function LeftStage({ model }: { model: AppModel }) {
                 />
               </SessionMenu.Provider>
             </Channels>
+          ) : leftTab === 'notifications' ? (
+            <NotificationsPanel model={model} />
           ) : leftTab === 'connections' ? (
             <ConnectionsPanel
               store={store}
@@ -192,6 +196,9 @@ export function LeftStage({ model }: { model: AppModel }) {
                 onSpace={opening(store.openSpace)}
                 onMember={opening(openMember)}
                 onEditMember={setEditing}
+                onChat={(id) => (roomProps.rooms.loaded ? openRoom('dm:' + id) : opening(openMember)(id))}
+                onDeleteMember={(id) => setEditing(id, true)}
+                onDeleteTeam={(id) => setTeamAt(id, true)}
                 onEditTeam={setTeamAt}
                 onTeamWorkflow={(id) => void store.openWorkflow('team', id).catch(() => {})}
                 onMemberWorkflow={(id) => void store.openWorkflow('member', id).catch(() => {})}
@@ -203,7 +210,7 @@ export function LeftStage({ model }: { model: AppModel }) {
         </SidePanel>
       )}
       {grip('left')}
-    </>
+    </RowMenus.Provider>
   )
 }
 

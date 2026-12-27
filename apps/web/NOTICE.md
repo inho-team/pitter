@@ -28,6 +28,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Orca engine logos
+
+The additional engine logos in `src/agent/engine-icons/` are from [Orca](https://github.com/stablyai/orca/tree/2bff2a6317e7cfbd7edc011fe96d4649975b696e) commit `2bff2a6317e7cfbd7edc011fe96d4649975b696e`, the local reference used for the catalog described against `b052ccd`. The Orca MIT license below applies.
+
+- `src/shared/agent-icons/` supplied the unmodified PNG files for aug, cline, codebuddy, cursor, devin, dsh, goose, hermes, kimi, kiro, mimo-code, muse, qoder-cn and qwen-code.
+- `src/renderer/src/components/agent/icons/agent-icon-glyphs.tsx` supplied the Grok, OpenCode, OMP, GitHub Copilot and Kilocode glyphs. They were adapted to a 24 × 24 viewBox in `glyphs.tsx` and `kilo.svg`. The Copilot glyph is from Primer Octicons via Orca.
+- `src/renderer/src/components/status-bar/accounts/provider-icons.tsx` supplied the Factory Droid glyph, scaled to a 24 × 24 viewBox in `droid.svg`.
+
 ## Orca terminal and chat navigation
 
 The queue frame and the button layout of each row follow `native-chat/composer/tray/NativeChatComposerTrayStack.tsx`, `native-chat/appearance/native-chat-appearance.css` and `native-chat/queue/NativeChatQueuedMessageRowTools.tsx` from Orca commit `791edad3a279877609a19a0681a81b624ac031ad`. The send shortcut for the first message and the conditions for the send button on each row follow `shared/agent-session/view/structured-agent-session-queued-cards.ts` from the same commit.

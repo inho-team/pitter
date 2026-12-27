@@ -25,6 +25,7 @@ import { createMockClient } from './api/mock.js'
 import { mockChat } from './api/mock-chat.js'
 import { createPitterStore, shownPane, usePitter, type PitterStore, type PaneTab } from './api/store.js'
 import { I18nProvider, loadLanguage, pickDefaultLanguage, useI18n, type Lang } from './i18n/index.js'
+import { ConnectionWorkspace } from './connections/ConnectionWorkspace.js'
 import { EndTerminalGuard } from './terminal/EndTerminalGuard.js'
 import { UnsavedGuard } from './git/UnsavedGuard.js'
 import { MobileApp } from './mobile/MobileApp.js'
@@ -50,6 +51,7 @@ const DevicePane = lazyPanel(() => import('./device/DevicePane.js').then((m) => 
 const ScreenPane = lazyPanel(() => import('./screen/ScreenPane.js').then((m) => m.ScreenPane))
 const ScenePane = lazyPanel(() => import('./scene/ScenePane.js').then((m) => m.ScenePane))
 const LogPane = lazyPanel(() => import('./logs/LogPane.js').then((m) => m.LogPane))
+const DbPane = lazyPanel(() => import('./connections/DbPane.js').then((m) => m.DbPane))
 const FilesPane = lazyPanel(() => import('./files/FilesPane.js').then((m) => m.FilesPane))
 const FileView = lazyPanel(() => import('./git/FileView.js').then((m) => m.FileView))
 const RemoteFileView = lazyPanel(() => import('./files/RemoteFileView.js').then((m) => m.RemoteFileView))
@@ -209,6 +211,7 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
       if (tab.kind === 'file') return <FileView store={store} tab={tab} readOnly={who.kind === 'device'} />
       if (tab.kind === 'device') return <DevicePane store={store} tab={tab} active={active} mobile />
       if (tab.kind === 'log') return <LogPane store={store} tab={tab} active={active} />
+      if (tab.kind === 'db-query') return <DbPane store={store} tab={tab} />
       if (tab.kind === 'files') return <FilesPane store={store} tab={tab} />
       if (tab.kind === 'remote-file') return <RemoteFileView store={store} tab={tab} />
       if (tab.kind === 'view') return <MobileView store={store} tab={tab} active={active} />
@@ -255,8 +258,12 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
           <DevicePane store={store} tab={tab} active={active} />
         ) : tab.kind === 'log' ? (
           <LogPane store={store} tab={tab} active={active} />
+        ) : tab.kind === 'db-query' ? (
+          <DbPane store={store} tab={tab} />
         ) : tab.kind === 'files' ? (
-          <FilesPane store={store} tab={tab} />
+          <ConnectionWorkspace store={store} tab={tab}>
+            <FilesPane store={store} tab={tab} />
+          </ConnectionWorkspace>
         ) : tab.kind === 'remote-file' ? (
           <RemoteFileView store={store} tab={tab} />
         ) : tab.kind === 'scene' ? (
@@ -268,32 +275,34 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
         ) : tab.kind === 'space' ? (
           <SpacePane store={store} tab={tab} active={active} />
         ) : tab.kind === 'view' ? null : ( // 작업 화면은 App이 그린다.
-          <SplitView
-            tab={tab}
-            onSelect={(pane) => store.showPane(tab.id, pane)}
-            onSplit={(pane, direction) => void store.splitPane(tab.id, direction, pane).catch(store.notify)}
-            onZoom={() => store.togglePaneZoom(tab.id)}
-            onSwitch={(pane) => {
-              const action = store.terminalMemory(pane).switchView
-              if (!action) return false
-              if (!action.disabled) action.run()
-              return true
-            }}
-            onTabDrop={store.dropPane}
-            onResize={(sizes, layout) => store.resizePanes(tab.id, sizes, layout)}
-            renderPane={(pane, selected) => (
-              // 서버는 등록한 기기를 폭과 상관없이 폰으로 붙인다. 화면도 같게 보아야 회전 뒤 크기가 맞는다.
-              <TerminalPane
-                store={store}
-                pane={pane}
-                active={active}
-                tab={tab}
-                focus={focused && selected}
-                phone={who.kind === 'device'}
-                keys={keys}
-              />
-            )}
-          />
+          <ConnectionWorkspace store={store} tab={tab}>
+            <SplitView
+              tab={tab}
+              onSelect={(pane) => store.showPane(tab.id, pane)}
+              onSplit={(pane, direction) => void store.splitPane(tab.id, direction, pane).catch(store.notify)}
+              onZoom={() => store.togglePaneZoom(tab.id)}
+              onSwitch={(pane) => {
+                const action = store.terminalMemory(pane).switchView
+                if (!action) return false
+                if (!action.disabled) action.run()
+                return true
+              }}
+              onTabDrop={store.dropPane}
+              onResize={(sizes, layout) => store.resizePanes(tab.id, sizes, layout)}
+              renderPane={(pane, selected) => (
+                // 서버는 등록한 기기를 폭과 상관없이 폰으로 붙인다. 화면도 같게 보아야 회전 뒤 크기가 맞는다.
+                <TerminalPane
+                  store={store}
+                  pane={pane}
+                  active={active}
+                  tab={tab}
+                  focus={focused && selected}
+                  phone={who.kind === 'device'}
+                  keys={keys}
+                />
+              )}
+            />
+          </ConnectionWorkspace>
         )
       }
     />

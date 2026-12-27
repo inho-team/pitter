@@ -29,16 +29,17 @@ export function useActivity(model: ShortcutsModel) {
   const browserPages = usePitter(store, (s) => s.browserPages)
   const browserSpaces = usePitter(store, (s) => s.browserSpaces)
   const waiting = browserSpaces.filter((s) => s.state === 'waiting')
-  const needsYou = allSessions.filter((s) => s.status === 'attention' && !s.hidden).length + waiting.length
+  const pendingSessions = allSessions.filter((s) => s.status === 'attention' && !s.hidden)
+  const needsYou = pendingSessions.length + waiting.length
   useOpenSpace(store, closeDrawer)
   const teams = usePitter(store, (s) => s.teams)
   const members = usePitter(store, (s) => s.members)
   // 비서는 목록 맨 위에 따로 보인다. 고르는 곳에는 members를 그대로 쓴다.
   const bots = useMemo(() => exceptAssistant(members), [members])
   /** 팀원 설정 대화상자: 팀원 id, 새 팀원이면 'new'. */
-  const [bot, setBot] = useState<string>()
+  const [bot, setBot, confirmBot] = useEditTarget()
   /** 팀 대화상자: 'new' 또는 팀 id. */
-  const [teamAt, setTeamAt] = useState<string>()
+  const [teamAt, setTeamAt, confirmTeam] = useEditTarget()
   const tickets = usePitter(store, (s) => s.tickets)
   const workflows = usePitter(store, (s) => s.workflows)
   const runs = usePitter(store, (s) => s.runs)
@@ -67,6 +68,7 @@ export function useActivity(model: ShortcutsModel) {
     allSessions,
     browserPages,
     browserSpaces,
+    pendingSessions,
     waiting,
     needsYou,
     teams,
@@ -74,6 +76,8 @@ export function useActivity(model: ShortcutsModel) {
     bots,
     bot,
     setBot,
+    confirmBot,
+    confirmTeam,
     teamAt,
     setTeamAt,
     tickets,
@@ -87,3 +91,9 @@ export function useActivity(model: ShortcutsModel) {
   }
 }
 export type ActivityModel = ReturnType<typeof useActivity>
+
+function useEditTarget() {
+  const [target, set] = useState<{ id: string; confirm: boolean }>()
+  const edit = (id: string | undefined, confirm = false) => set(id ? { id, confirm } : undefined)
+  return [target?.id, edit, target?.confirm ?? false] as const
+}

@@ -82,7 +82,7 @@ function terminalAction(store: PitterStore, hostId: string, terminalId: string) 
     }
 }
 
-function resolve(store: PitterStore, w: Want): (() => void | boolean) | undefined {
+export function resolveNotification(store: PitterStore, w: Want): (() => void | boolean) | undefined {
   const s = store.get()
   if ('assistant' in w) return () => store.openAssistant()
   if ('approvalId' in w) {
@@ -112,7 +112,7 @@ export function useOpenSpace(store: PitterStore, onOpened: Opened): void {
     function check() {
       if (!pending.current) return
       const { target, seen } = pending.current
-      const open = resolve(store, target)
+      const open = resolveNotification(store, target)
       if (!open && list(store.get(), target) === seen) return
       pending.current = undefined
       if (!open) return

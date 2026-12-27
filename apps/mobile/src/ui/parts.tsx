@@ -258,6 +258,8 @@ export function Card({ children, style, onPress, ...props }: ViewProps & { onPre
 
 /** 카드 안의 줄. onPress가 없으면 누르는 부품이 아니다. */
 export function Row({
+  onLongPress,
+  delayLongPress,
   first = false,
   onPress,
   label,
@@ -265,6 +267,8 @@ export function Row({
   children,
 }: {
   first?: boolean
+  onLongPress?: () => void
+  delayLongPress?: number
   /** 이 줄의 화면이 옆 칸에 열려 있다. */
   on?: boolean
   onPress?(): void
@@ -291,6 +295,8 @@ export function Row({
     )
   return (
     <RowPress
+      onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
       fill={colors.control}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -299,7 +305,7 @@ export function Row({
       style={style}
     >
       {children}
-      <Icon name="next" size={20} color={colors.muted} />
+      {!onLongPress && <Icon name="next" size={20} color={colors.muted} />}
     </RowPress>
   )
 }

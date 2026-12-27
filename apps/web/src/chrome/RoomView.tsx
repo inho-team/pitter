@@ -1,4 +1,5 @@
-import { messageLine, labelFor } from './RoomMessage.js'
+import { RoomTeam } from './RoomTeam.js'
+import { messageLine } from './RoomMessage.js'
 import { type Props, type RoomViewProps, useRoomView, type RoomViewModel } from './use-room-view.js'
 import { DagStarter } from './RoomWorkflows.js'
 import { EmptyState } from './EmptyState.js'
@@ -48,7 +49,7 @@ export function RoomView(props: RoomViewProps) {
     <>
       {roomHeader(model, title)}
       {roomDetails(model)}
-      {roomSessions(model)}
+      {model.settingsTab && <RoomTeam model={model} initial={model.settingsTab} />}
       {r.error && <div role="alert">{t('room.offline')}</div>}
       {roomLog(model, title)}
       {roomComposer(model, title)}
@@ -66,7 +67,7 @@ function roomHeader(model: RoomViewModel, title: string) {
           <BackIcon size={18} />
         </button>
       )}
-      <button className="ch-title" onClick={() => r.edit(dm ? { person: dm.id } : { room: room!.id })}>
+      <button className="ch-title" onClick={() => (dm ? r.edit({ person: dm.id }) : p.configureRoom(room!.id))}>
         {title}
         {thread ? ' / ' + t('room.thread') : ''}
       </button>
@@ -77,7 +78,7 @@ function roomHeader(model: RoomViewModel, title: string) {
           </button>
         ))}
       </div>
-      <button title={t('room.configure')} onClick={() => r.edit(dm ? { person: dm.id } : { room: room!.id })}>
+      <button title={t('room.configure')} onClick={() => (dm ? r.edit({ person: dm.id }) : p.configureRoom(room!.id))}>
         <GearIcon size={17} />
       </button>
       {p.end}
@@ -86,8 +87,21 @@ function roomHeader(model: RoomViewModel, title: string) {
 }
 
 function roomDetails(model: RoomViewModel) {
-  const { p, r, spaces, room, thread, t, dm, lead, showRuns, setShowRuns, invited, direct, workers, setChatOnly, at } =
+  const { p, spaces, room, thread, t, dm, lead, setSettingsTab, settingsTeams, direct, workers, setChatOnly, at } =
     model
+  const count = new Set(room?.participants.flatMap((x) => (x.ref ? [workspaceKey(x.ref)] : []))).size
+  const teamDefault =
+    count === 1 &&
+    room?.participants.every(
+      ({ memberId, ref }) =>
+        ref &&
+        settingsTeams.some(
+          (team) =>
+            team.defaultSpace &&
+            team.memberIds.includes(memberId) &&
+            workspaceKey(team.defaultSpace) === workspaceKey(ref),
+        ),
+    )
   return (
     <div className="room-meta">
       {lead && (
@@ -95,14 +109,11 @@ function roomDetails(model: RoomViewModel) {
           {t('room.lead')} · {lead.name}
         </span>
       )}
-      {(room?.teamIds ? invited : p.teams.filter((team) => lead && team.memberIds.includes(lead.id))).map((team) => (
-        <span key={team.id} style={{ display: 'inline-flex', gap: 16 }}>
-          <button onClick={() => p.editTeam(team.id)}>
-            <GearIcon size={14} /> {team.name} · {t('room.teamSettings')}
-          </button>
-          <button onClick={() => p.openTeamFlow(team.id)}>{t('wf.center')}</button>
-        </span>
-      ))}
+      {!!settingsTeams.length && (
+        <button onClick={() => setSettingsTab('team')}>
+          <GearIcon size={14} /> {t('room.teamSettings')}
+        </button>
+      )}
       {dm && spaces.length ? (
         <details>
           <summary>
@@ -131,65 +142,18 @@ function roomDetails(model: RoomViewModel) {
           </select>
         </details>
       ) : (
-        room && (
-          <button onClick={() => r.edit({ room: room.id })}>
-            {t('room.space')} · {new Set(room.participants.flatMap((x) => (x.ref ? [workspaceKey(x.ref)] : []))).size}
+        room &&
+        count > 0 &&
+        !teamDefault && (
+          <button className="room-space" onClick={() => p.configureRoom(room.id, true)}>
+            {t('room.space')} · {count}
           </button>
         )
       )}
-      <button aria-expanded={showRuns} onClick={() => setShowRuns(!showRuns)}>
+      <button onClick={() => setSettingsTab('workers')}>
         {t('room.sessions')} · {direct.length + workers.length}
       </button>
     </div>
-  )
-}
-
-function roomSessions(model: RoomViewModel) {
-  const { p, members, spaces, data, t, showRuns, direct, workers } = model
-  return (
-    <>
-      {showRuns && (
-        <div className="room-sessions">
-          {!direct.length && !workers.length && <p>{t('room.noSessions')}</p>}
-          {workers.toReversed().map(({ hostId, worktreeId, sessionId, ...w }) => (
-            <button
-              key={w.id}
-              disabled={!worktreeId}
-              onClick={() => worktreeId && p.openSession({ hostId, worktreeId, sessionId })}
-            >
-              <b>{members.find((m) => m.id === w.memberId)?.name ?? w.agent}</b>
-              <span>{w.title}</span>
-              <small>
-                {[
-                  w.agent,
-                  worktreeId && labelFor(spaces, { hostId, worktreeId }),
-                  t(w.asks ? 'room.workerAsks' : `room.task.${w.state}`),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </small>
-            </button>
-          ))}
-          {direct
-            .slice()
-            .reverse()
-            .map((s) => {
-              const run = data.runs.findLast((x) => x.sessionId === s.sessionId)
-              return (
-                <button key={s.sessionId} onClick={() => p.openSession(s)}>
-                  <b>{members.find((m) => m.id === s.memberId)?.name ?? s.agent}</b>
-                  <span>{data.messages.find((m) => m.id === s.threadId)?.text.slice(0, 60)}</span>
-                  <small>
-                    {[s.model ?? s.agent, s.effort, labelFor(spaces, s), run && t(`room.${run.state}`)]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
-                </button>
-              )
-            })}
-        </div>
-      )}
-    </>
   )
 }
 
@@ -287,7 +251,6 @@ function roomComposer(model: RoomViewModel, title: string) {
           {t('room.recordOnly', { names: missing.map((id) => members.find((m) => m.id === id)?.name).join(', ') })}
         </small>
       )}
-      <DagStarter room={r} input={input} />
       {menu.menu}
       <textarea
         ref={input}
@@ -315,7 +278,7 @@ function roomComposer(model: RoomViewModel, title: string) {
           }
         }}
       />
-      <div>
+      <div className="room-compose-tools">
         {!dm && (
           <button
             type="button"
@@ -337,6 +300,7 @@ function roomComposer(model: RoomViewModel, title: string) {
             @
           </button>
         )}
+        <DagStarter room={r} input={input} />
         <small>
           {recipients.map((id) => members.find((m) => m.id === id)?.name).join(', ')} ·{' '}
           {t(thread ? 'room.thread' : 'room.newThread')}
@@ -350,6 +314,5 @@ function roomComposer(model: RoomViewModel, title: string) {
 }
 
 export function RoomDialog(p: Props) {
-  const d = p.rooms.dialog!
-  return <Configure {...p} room={p.rooms.data.rooms.find((r) => r.id === d.room)} />
+  return <Configure {...p} room={undefined} />
 }

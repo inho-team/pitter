@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import type { OpenAgent, OrcaConnection, OrcaTerminal } from '../orca/client.js'
-import type { AgentSummary, HostSummary } from '@pitter/protocol'
+import { cleanChatTitle, type AgentSummary, type HostSummary } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 
 type ScreenListener = (hostId: string, sessions: AgentSummary[], available: string[]) => void
@@ -92,7 +92,7 @@ export class AgentStatusWatcher extends EventEmitter {
           sessionId: a.sessionId,
           agent: a.agent,
           worktreeId: a.worktreeId,
-          title: (a.title || a.agent).slice(0, 120),
+          title: cleanChatTitle(a.title) ?? a.agent,
           status: a.status,
           updatedAt: a.updatedAt,
           ...(a.lastMessage ? { lastMessage: a.lastMessage.slice(0, 200) } : {}),
@@ -277,7 +277,13 @@ function matchTerminals(hostId: string, panes: OpenAgent[], terminals: OrcaTermi
       terminalId: t.handle,
       worktreeId: t.worktreeId,
       agent: a.agent ?? 'agent',
-      title: (a.title || t.paneTitle || a.workspace || t.title || a.agent || 'Terminal').slice(0, 120),
+      title:
+        cleanChatTitle(a.title) ??
+        cleanChatTitle(t.paneTitle) ??
+        cleanChatTitle(a.workspace) ??
+        cleanChatTitle(t.title) ??
+        a.agent ??
+        'Terminal',
       status: a.status,
       updatedAt: a.updatedAt,
       ...(a.lastMessage ? { lastMessage: a.lastMessage.slice(0, 200) } : {}),

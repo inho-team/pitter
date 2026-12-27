@@ -63,7 +63,6 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
     setSettings,
     push,
     inset,
-    running,
     done,
   } = navigation
   return (
@@ -96,7 +95,6 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
               setSheetFor(undefined)
               setSettings('agentMenu')
             }}
-            running={running}
             onClose={() => setSheetFor(undefined)}
             onTerminal={() => {
               void store.openTerminal(sheetFor, worktreeTitle(store, sheetFor)).then(done, store.notify)
@@ -104,10 +102,6 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
             onStartAgent={(agent) => {
               setSheetFor(undefined)
               void store.launchAgent(sheetFor, agent, preferences).then(done, store.notify)
-            }}
-            onAttach={(s) => {
-              store.attachAgent(s.hostId, s.sessionId)
-              done()
             }}
             screens={screenHosts(hosts)}
             onScreen={(hostId) => {
@@ -185,8 +179,8 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
   const tabs = useSessionTabs(store)
   const notices = usePitter(store, (s) => s.notices)
   const hosts = usePitter(store, (s) => s.hosts)
-  const agents = usePitter(store, (s) => s.agents)
   const available = usePitter(store, (s) => s.agentsAvailable)
+  const agents = usePitter(store, (s) => s.agents)
   const [screen, setScreen] = useState<'teams' | 'tickets' | 'spaces' | 'session' | 'changes' | 'files' | 'git'>(
     'teams',
   )
@@ -231,14 +225,6 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
     setScreen(screen)
   })
 
-  const running = useMemo(
-    () =>
-      Object.values(agents)
-        .flat()
-        .filter((s) => !s.hidden && (s.status === 'attention' || s.status === 'working'))
-        .sort((a, b) => Number(b.status === 'attention') - Number(a.status === 'attention')),
-    [agents],
-  )
   const inSession = screen === 'session' && tabs.length > 0
   const openSheet = () => {
     const ref = store.get().selectedWorktree
@@ -278,7 +264,6 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
     setSettings,
     push,
     inset,
-    running,
     inSession,
     openSheet,
     done,

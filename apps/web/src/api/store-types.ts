@@ -138,6 +138,14 @@ export type Tab = (
   | LogTab
   | SceneTab
   | ViewTab
+  | {
+      id: string
+      kind: 'db-query'
+      dbId: string
+      title: string
+      status: 'connecting' | 'closed' | 'open' | 'failed'
+      production: boolean
+    }
   | FilesTab
   | RemoteFileTab
   | RoomTab
@@ -254,6 +262,7 @@ export type PitterState = {
   /** 워크플로우와 실행 기록(workflows.changed). */
   workflows: Workflow[]
   runs: WorkflowRun[]
+  activity: import('@pitter/protocol').ActivityEvent[]
   /** 3D 장면(scenes.changed). 폰에는 아직 오지 않는다. */
   scenes: Scene[]
   /** 이 앱에 장면 키트가 있다. */
@@ -274,6 +283,7 @@ export type PitterState = {
   /** 고정해서 닫을지 묻는 탭. end가 있으면 그 터미널까지 끝낸다. */
   closingPinned?: { tabId: string; end?: Pane } | undefined
   /** 저장한 서버와 열린 SSH 터미널(connections.changed). */
+  databases: import('@pitter/protocol').DbConnection[]
   ssh: SshState
   /** 서버와 주고받는 파일(transfers.changed). 파일 탭을 열기 전에는 읽지 않는다. */
   transfers: Transfer[]

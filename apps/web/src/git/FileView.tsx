@@ -1,7 +1,8 @@
 import { FileSuggestion } from '../settings/PluginSuggestions.js'
 import { diffEncodingOptions } from '@pitter/protocol'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
-import { canPreview, type FileContent, type GitDiff } from '@pitter/protocol'
+import { FilePreview } from '../preview/FilePreview.js'
+import { canPreview, viewerKind, type FileContent, type GitDiff } from '@pitter/protocol'
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Markdown } from '../agent/LazyMarkdown.js'
 import { MarkdownSwitch } from './MarkdownSwitch.js'
@@ -85,6 +86,7 @@ function useFileContent({ store, tab, readOnly }: FileViewProps) {
     const read = async () => {
       try {
         if (!source) {
+          if (viewerKind(path) && !/\.(csv|svg)$/i.test(path)) return
           const f = await client.files.read(hostId, worktreeId, path)
           if (live) setOpened({ key: fileKey, file: f })
           return
@@ -242,7 +244,7 @@ export function FileView(props: FileViewProps) {
           </Suspense>
         </>
       )}
-      {fileViewer(model)}
+      {fileBody(model)}
     </div>
   )
 }
@@ -252,7 +254,7 @@ function fileStatus(model: FileViewModel) {
   const state = draft
     ? t(unsaved(draft) ? 'file.unsaved' : 'file.editing')
     : !source
-      ? file && (readOnly || file.version === undefined) && t('file.readOnly')
+      ? (file || viewerKind(model.path)) && (readOnly || file?.version === undefined) && t('file.readOnly')
       : 'staged' in source
         ? t(source.staged ? 'file.staged' : 'file.working')
         : t('file.compared', { base: source.base })
@@ -301,11 +303,11 @@ function fileToolbar(model: FileViewModel) {
       {!source && window.pitter?.browser && canPreview(path) && (
         <button
           // 저장하지 않은 글은 미리보기에 나오지 않는다.
-          title={t(draft && unsaved(draft) ? 'file.previewSaved' : 'file.preview')}
+          title={t(draft && unsaved(draft) ? 'file.previewSaved' : 'files.preview')}
           onClick={() => void store.openDoc({ hostId, worktreeId }, path).catch(notify)}
           style={quiet}
         >
-          {t('file.preview')}
+          {t('files.preview')}
         </button>
       )}
       {canSwitch && <MarkdownSwitch mode={mode} allowDefault={!readOnly} onChange={setMode} />}
@@ -342,7 +344,7 @@ function fileToolbar(model: FileViewModel) {
 }
 
 function fileNotices(model: FileViewModel) {
-  const { store, readOnly, t, hostId, worktreeId, path, source, draft, file, diff } = model
+  const { store, readOnly, t, hostId, worktreeId, path, source, draft, file } = model
   return (
     <>
       {source && (
@@ -355,9 +357,25 @@ function fileNotices(model: FileViewModel) {
       {!source && !readOnly && (file || draft) && (
         <FileSuggestion key={path} host={hostId} path={path} binary={!!file?.binary} />
       )}
-      {file?.binary && note(t('file.binary'))}
-      {diff?.kind === 'binary' && note(diff.tooLarge ? t('file.tooLarge') : t('file.binary'))}
     </>
+  )
+}
+
+function fileBody(model: FileViewModel) {
+  const { draft, file, diff, path, source, tab, store, fileKey, t, at } = model
+  if (draft || !(viewerKind(path) || file?.binary || diff?.kind === 'binary')) return fileViewer(model)
+  const binary =
+    file?.binary || diff?.kind === 'binary' || (!source && !/\.(csv|svg)$/i.test(path) && !!viewerKind(path))
+  return (
+    <FilePreview
+      key={fileKey + JSON.stringify(source)}
+      store={store}
+      tab={tab}
+      sourceFirst={!!at && !binary}
+      alternate={!!source || !!file || binary}
+    >
+      {binary ? note(t(diff?.kind === 'binary' && diff.tooLarge ? 'file.tooLarge' : 'file.binary')) : fileViewer(model)}
+    </FilePreview>
   )
 }
 

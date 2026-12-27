@@ -1,3 +1,4 @@
+import { MenuHost, RowMenu, teamItems, botItems } from './RowMenu.js'
 import { Unread } from './Attention.js'
 import { botIcon, memberLabel } from '@pitter/protocol'
 import { PromptCacheTimer } from './PromptCacheTimer.js'
@@ -25,6 +26,9 @@ type Props = {
   spaces?: BrowserSpaceView[]
   onSpace?(spaceId: string): void
   onMember(memberId: string): void
+  onChat?(id: string): void
+  onDeleteMember?(id: string): void
+  onDeleteTeam?(id: string): void
   onEditMember(memberId: string): void
   onEditTeam?(teamId: string): void
   onTeamWorkflow?(teamId: string): void
@@ -111,6 +115,9 @@ export function AgentsPanel({
   onSpace,
   onMember,
   onEditMember,
+  onChat,
+  onDeleteMember,
+  onDeleteTeam,
   onEditTeam,
   onTeamWorkflow,
   onMemberWorkflow,
@@ -124,114 +131,114 @@ export function AgentsPanel({
   const noTeam = members.filter((m) => !teams.some((x) => x.memberIds.includes(m.id)))
   const openSpaceOf = (m: Member) => spaceOpener(spaces, m.session ?? m.works?.[0], onSpace)
   const fold = (id: string, isFolded: boolean) => setFolded((f) => ({ ...f, [id]: !isFolded }))
+  const memberRow = (m: Member, lead = false) => (
+    <MemberRow
+      key={m.id}
+      m={m}
+      lead={lead}
+      agents={agents}
+      onOpen={() => onMember(m.id)}
+      onEdit={() => onEditMember(m.id)}
+      onChat={() => (onChat ?? onMember)(m.id)}
+      {...openSpaceOf(m)}
+      {...(onDeleteMember ? { onDelete: () => onDeleteMember(m.id) } : {})}
+      {...(onMemberWorkflow ? { onWorkflow: () => onMemberWorkflow(m.id) } : {})}
+    />
+  )
   return (
-    <div style={{ padding: '6px 12px 20px', overflowY: 'auto' }}>
-      {defaultBot}
-      {teams.length === 0 && noTeam.length === 0 && (
-        <div
-          style={{
-            padding: '32px 20px',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 16,
-            textAlign: 'center',
-          }}
-        >
-          <span
-            style={{ fontSize: 'var(--app-size, 13px)', lineHeight: 1.6, wordBreak: 'keep-all', color: 'var(--muted)' }}
+    <MenuHost>
+      <div className="bot-list" style={{ padding: '6px 12px 20px', overflowY: 'auto' }}>
+        {defaultBot}
+        {teams.length === 0 && noTeam.length === 0 && (
+          <div
+            style={{
+              padding: '32px 20px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 16,
+              textAlign: 'center',
+            }}
           >
-            {t('team.empty')}
-          </span>
-          <span style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-            <button
-              onClick={onNewTeam}
-              style={{ ...emptyBtn, background: 'var(--accent-fill)', color: 'var(--accent-on)' }}
+            <span
+              style={{
+                fontSize: 'var(--app-size, 13px)',
+                lineHeight: 1.6,
+                wordBreak: 'keep-all',
+                color: 'var(--muted)',
+              }}
             >
-              {t('team.createFirst')}
-            </button>
-            <button onClick={onNewMember} style={{ ...emptyBtn, border: '1px solid var(--line3)' }}>
-              {t('team.createMember')}
-            </button>
-          </span>
-        </div>
-      )}
-      {teams.map((team) => {
-        const list = team.memberIds.flatMap((id) => byId.get(id) ?? [])
-        const isFolded = folded[team.id] ?? false
-        return (
-          <div key={team.id} role="group" aria-label={team.name}>
-            <div style={{ display: 'flex', alignItems: 'flex-start' }}>
-              <FoldButton
-                folded={isFolded}
-                onClick={() => fold(team.id, isFolded)}
-                label={team.name}
-                count={team.memberIds.length}
-              />
+              {t('team.empty')}
+            </span>
+            <span style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
               <button
-                disabled={!onTeamWorkflow}
-                aria-label={t('team.workflowOf', { team: team.name })}
-                title={t('team.workflow')}
-                onClick={() => onTeamWorkflow?.(team.id)}
-                style={iconBtn({ marginTop: 9 })}
+                onClick={onNewTeam}
+                style={{ ...emptyBtn, background: 'var(--accent-fill)', color: 'var(--accent-on)' }}
               >
-                <WorkflowIcon size={14} />
+                {t('team.createFirst')}
               </button>
-              <button
-                aria-label={`${team.name} · ${t('team.editTeam')}`}
-                title={t('team.editTeam')}
-                onClick={() => onEditTeam?.(team.id)}
-                style={iconBtn({ margin: '9px 4px 0 0' })}
-              >
-                <PencilIcon size={13} />
+              <button onClick={onNewMember} style={{ ...emptyBtn, border: '1px solid var(--line3)' }}>
+                {t('team.createMember')}
               </button>
-            </div>
-            {!isFolded && (
-              <div style={memberList}>
-                {list.map((m) => (
-                  <MemberRow
-                    key={m.id}
-                    m={m}
-                    lead={team.leadId === m.id}
-                    agents={agents}
-                    onOpen={() => onMember(m.id)}
-                    onEdit={() => onEditMember(m.id)}
-                    {...openSpaceOf(m)}
-                    {...(onMemberWorkflow ? { onWorkflow: () => onMemberWorkflow(m.id) } : {})}
-                  />
-                ))}
-              </div>
-            )}
+            </span>
           </div>
-        )
-      })}
-      {noTeam.length > 0 && (
-        <div role="group" aria-label={t('team.noTeam')}>
-          <FoldButton
-            folded={folded['\u0000noTeam'] ?? false}
-            onClick={() => fold('\u0000noTeam', folded['\u0000noTeam'] ?? false)}
-            label={t('team.noTeam')}
-            count={noTeam.length}
-          />
-          {!(folded['\u0000noTeam'] ?? false) && (
-            <div style={memberList}>
-              {noTeam.map((m) => (
-                <MemberRow
-                  key={m.id}
-                  m={m}
-                  lead={false}
-                  agents={agents}
-                  onOpen={() => onMember(m.id)}
-                  onEdit={() => onEditMember(m.id)}
-                  {...openSpaceOf(m)}
-                  {...(onMemberWorkflow ? { onWorkflow: () => onMemberWorkflow(m.id) } : {})}
+        )}
+        {teams.map((team) => {
+          const list = team.memberIds.flatMap((id) => byId.get(id) ?? [])
+          const isFolded = folded[team.id] ?? false
+          return (
+            <div key={team.id} role="group" aria-label={team.name}>
+              <RowMenu
+                name={team.name}
+                items={teamItems(
+                  t,
+                  onEditTeam && (() => onEditTeam(team.id)),
+                  onTeamWorkflow && (() => onTeamWorkflow(team.id)),
+                  onDeleteTeam && (() => onDeleteTeam(team.id)),
+                )}
+                style={{ display: 'flex', alignItems: 'flex-start' }}
+              >
+                <FoldButton
+                  folded={isFolded}
+                  onClick={() => fold(team.id, isFolded)}
+                  label={team.name}
+                  count={team.memberIds.length}
                 />
-              ))}
+                <button
+                  disabled={!onTeamWorkflow}
+                  aria-label={t('team.workflowOf', { team: team.name })}
+                  title={t('team.workflow')}
+                  onClick={() => onTeamWorkflow?.(team.id)}
+                  style={iconBtn({ marginTop: 9 })}
+                >
+                  <WorkflowIcon size={14} />
+                </button>
+                <button
+                  aria-label={`${team.name} · ${t('team.editTeam')}`}
+                  title={t('team.editTeam')}
+                  onClick={() => onEditTeam?.(team.id)}
+                  style={iconBtn({ margin: '9px 4px 0 0' })}
+                >
+                  <PencilIcon size={13} />
+                </button>
+              </RowMenu>
+              {!isFolded && <div style={memberList}>{list.map((m) => memberRow(m, team.leadId === m.id))}</div>}
             </div>
-          )}
-        </div>
-      )}
-    </div>
+          )
+        })}
+        {noTeam.length > 0 && (
+          <div role="group" aria-label={t('team.noTeam')}>
+            <FoldButton
+              folded={folded['\u0000noTeam'] ?? false}
+              onClick={() => fold('\u0000noTeam', folded['\u0000noTeam'] ?? false)}
+              label={t('team.noTeam')}
+              count={noTeam.length}
+            />
+            {!(folded['\u0000noTeam'] ?? false) && <div style={memberList}>{noTeam.map((m) => memberRow(m))}</div>}
+          </div>
+        )}
+      </div>
+    </MenuHost>
   )
 }
 
@@ -310,6 +317,8 @@ function MemberRow(p: {
   agents: Record<string, AgentSummary[]>
   onOpen(): void
   onEdit(): void
+  onChat(): void
+  onDelete?: () => void
   onWorkflow?: () => void
   onSpace?: () => void
 }) {
@@ -320,7 +329,13 @@ function MemberRow(p: {
   const status = memberStatus(m, p.agents)
   const badge = MEMBER_BADGE[status]
   return (
-    <div className="row" data-member={m.id} style={{ display: 'flex', alignItems: 'flex-start', borderRadius: 8 }}>
+    <RowMenu
+      name={m.name}
+      items={botItems(t, { edit: p.onEdit, chat: p.onChat, remove: p.onDelete, workflow: p.onWorkflow })}
+      className="row"
+      data-member={m.id}
+      style={{ alignItems: 'flex-start', borderRadius: 8 }}
+    >
       <button
         onClick={p.onOpen}
         style={{
@@ -407,7 +422,7 @@ function MemberRow(p: {
       >
         <PencilIcon size={13} />
       </button>
-    </div>
+    </RowMenu>
   )
 }
 

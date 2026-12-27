@@ -1,6 +1,8 @@
 import { EmptyState } from '../chrome/EmptyState.js'
 import type { Connection, ConnectionTerminal } from '@pitter/protocol'
-import { useState } from 'react'
+import { DbPanel } from './DbPanel.js'
+import { PanelTabs } from '../chrome/PanelTabs.js'
+import { useState, useEffect } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import type { SshState } from '../api/connection-tools.js'
 import { usePitter, type PitterStore } from '../api/store.js'
@@ -29,7 +31,33 @@ const stateOf = (ssh: SshState, id: string) =>
         : 'closed'
 
 /** Shows saved servers by group. Pressing one goes to its open terminal, or opens a new one. */
-export function ConnectionsPanel({ store, onOpened, onMenu }: Props) {
+export function ConnectionsPanel(props: Props) {
+  const { store } = props
+  const ssh = usePitter(store, (s) => s.ssh.connections.length)
+  const db = usePitter(store, (s) => s.databases.length)
+  const key = 'pitter.connection-tab'
+  const [active, pick] = useState<'ssh' | 'db'>(() => (localStorage.getItem(key) === 'db' ? 'db' : 'ssh'))
+  useEffect(() => {
+    void store.loadDatabases().catch(store.notify)
+  }, [store])
+  return (
+    <>
+      <PanelTabs<'ssh' | 'db'>
+        tabs={[
+          { id: 'ssh', label: 'SSH · SFTP', count: ssh },
+          { id: 'db', label: 'DB', count: db },
+        ]}
+        active={active}
+        onPick={(id) => {
+          pick(id)
+          localStorage.setItem(key, id)
+        }}
+      />
+      {active === 'db' ? <DbPanel {...props} /> : <SshPanel {...props} />}
+    </>
+  )
+}
+function SshPanel({ store, onOpened, onMenu }: Props) {
   const { t } = useI18n()
   const ssh = usePitter(store, (s) => s.ssh)
   const [removing, setRemoving] = useState<Connection>()

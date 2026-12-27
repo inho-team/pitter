@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
+import { SettingsProvider } from '../src/settings/SettingsProvider.js'
 import { GitPanel } from '../src/git/GitPanel.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { C1, fakeClient, sampleStatus } from './fake-client.js'
@@ -24,10 +25,18 @@ async function setup(over: { status?: ReturnType<typeof sampleStatus> } = {}) {
 test('summary, file rows and graph come from the worktree', async () => {
   await setup()
   expect(screen.getByText('2 changes · 2 staged')).toBeTruthy()
-  expect(screen.getByText('docs/a.md')).toBeTruthy()
+  const file = screen.getByText('a.md')
+  expect(file.tagName).toBe('STRONG')
+  expect(file.closest('button')?.title).toBe('docs/a.md')
+  expect(screen.getAllByText('docs')).toHaveLength(2)
+  expect(document.querySelector('[data-file-kind="doc"]')).toBeTruthy()
+  expect(
+    screen.getByLabelText('Commit message').compareDocumentPosition(file) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(screen.queryByText('Fetch')).toBeNull()
   expect(screen.getByRole('button', { name: /Check out branch/ }).textContent).toContain('main')
   expect(screen.getByText('↑ Push 1')).toBeTruthy()
-  expect(screen.getByText('↓ Pull 0')).toBeTruthy()
+  expect(screen.queryByText('↓ Pull 0')).toBeNull()
   expect(document.querySelector('[data-commit="1111111"]')).toBeTruthy()
   expect(document.querySelector('[data-ref="unpushed"]')).toBeTruthy()
 })
@@ -63,6 +72,7 @@ test('commit needs a message and joins the description', async () => {
   const commit = screen.getByRole('button', { name: 'Commit' }) as HTMLButtonElement
   expect(commit.disabled).toBe(true)
   fireEvent.change(screen.getByLabelText('Commit message'), { target: { value: 'docs: x' } })
+  fireEvent.click(screen.getByRole('button', { name: /Commit details/ }))
   fireEvent.change(screen.getByPlaceholderText('Description (optional)'), { target: { value: 'why' } })
   fireEvent.click(commit)
   await flush()
@@ -98,6 +108,7 @@ test('branch menu marks current, shows remote and creates a branch', async () =>
 
 test('fetch shows a result line', async () => {
   const { fake } = await setup()
+  fireEvent.click(screen.getByRole('button', { name: 'More Git actions' }))
   fireEvent.click(screen.getByRole('button', { name: 'Fetch' }))
   await flush()
   expect(fake.gitCalls[0]!.action).toEqual({ op: 'fetch' })
@@ -106,6 +117,7 @@ test('fetch shows a result line', async () => {
 
 test('chips orca cannot do are disabled with a reason', async () => {
   await setup()
+  fireEvent.click(screen.getByRole('button', { name: 'More Git actions' }))
   for (const name of ['Stash', 'Pop stash', 'Merge…', 'Rebase…']) {
     const b = screen.getByRole('button', { name }) as HTMLButtonElement
     expect(b.disabled).toBe(true)
@@ -142,7 +154,7 @@ test('clean worktree says no changes', async () => {
 
 test('clicking a file path opens its diff', async () => {
   const { onOpenDiff } = await setup()
-  fireEvent.click(screen.getByText('docs/a.md'))
+  fireEvent.click(screen.getByText('a.md'))
   expect(onOpenDiff).toHaveBeenCalledWith('docs/a.md', { staged: true })
 })
 
@@ -166,6 +178,7 @@ test('switching worktree clears the commit message and result line', async () =>
   )
   await flush()
   fireEvent.change(screen.getByLabelText('Commit message'), { target: { value: 'for A' } })
+  fireEvent.click(screen.getByRole('button', { name: 'More Git actions' }))
   fireEvent.click(screen.getByRole('button', { name: 'Fetch' }))
   await flush()
   expect(screen.getByText('✓ Fetched from origin')).toBeTruthy()
@@ -213,6 +226,7 @@ test('commit draft survives closing the panel and stays with its worktree', asyn
   const first = render(panel('wt-1'))
   await flush()
   fireEvent.change(title(), { target: { value: 'feat: my message' } })
+  fireEvent.click(screen.getByRole('button', { name: /Commit details/ }))
   fireEvent.change(body(), { target: { value: 'why' } })
   // The panel disappears when the drawer closes, the device rotates or a diff opens on a phone.
   first.unmount()
@@ -240,6 +254,7 @@ test('a commit draft is requested after user confirmation, and a failure keeps t
   const generate = vi.spyOn(fake.client.git, 'commitDraft')
   const title = screen.getByLabelText<HTMLInputElement>('Commit message')
   fireEvent.change(title, { target: { value: 'draft' } })
+  fireEvent.click(screen.getByRole('button', { name: /Commit details/ }))
   fireEvent.click(screen.getByRole('button', { name: 'AI draft' }))
   expect(generate).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Generate draft' }))
@@ -248,4 +263,52 @@ test('a commit draft is requested after user confirmation, and a failure keeps t
   expect(screen.getByRole('alert').textContent).toContain('Source control AI is off')
   expect(title.value).toBe('draft')
   expect(fake.gitCalls).toHaveLength(0)
+})
+
+test('only a behind branch offers pull and the change group can collapse', async () => {
+  await setup({ status: sampleStatus({ ahead: 0, behind: 2 }) })
+  expect(screen.queryByText('↑ Push 0')).toBeNull()
+  expect(screen.getByText('↓ Pull 2')).toBeTruthy()
+  const group = screen.getByRole('button', { name: /Staged changes · 2/ })
+  fireEvent.click(group)
+  expect(screen.queryByText('a.md')).toBeNull()
+  fireEvent.click(group)
+  expect(screen.getByText('a.md')).toBeTruthy()
+})
+test('stage all is available beside a disabled commit when nothing is staged', async () => {
+  const { fake } = await setup({
+    status: sampleStatus({ changes: [{ area: 'unstaged', status: 'M', path: 'src/app.ts' }] }),
+  })
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Commit' }).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Stage all' }))
+  await flush()
+  expect(fake.gitCalls[0]?.action).toEqual({ op: 'stage', paths: ['src/app.ts'] })
+})
+
+test('tree and list use the shared source control preference', async () => {
+  const fake = fakeClient()
+  render(
+    <I18nProvider lang="en">
+      <SettingsProvider client={fake.client} hosts={[]} notify={() => {}}>
+        <GitPanel client={fake.client} worktree={REF} notify={() => {}} onOpenDiff={() => {}} />
+      </SettingsProvider>
+    </I18nProvider>,
+  )
+  await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'Tree' }))
+  await flush()
+  expect(screen.getByRole('button', { name: 'docs' }).getAttribute('aria-expanded')).toBe('true')
+  expect(screen.getByText('a.md')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'List' }))
+  await flush()
+  expect(screen.getAllByText('docs')).toHaveLength(2)
+  expect(fake.settingsCalls).toEqual([{ sourceControlViewMode: 'tree' }, { sourceControlViewMode: 'list' }])
+})
+test('row actions open the diff and unstage the selected file', async () => {
+  const { fake, onOpenDiff } = await setup()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open diff' })[0]!)
+  expect(onOpenDiff).toHaveBeenCalledWith('docs/a.md', { staged: true })
+  fireEvent.click(screen.getAllByRole('button', { name: 'Unstage file' })[0]!)
+  await flush()
+  expect(fake.gitCalls[0]?.action).toEqual({ op: 'unstage', paths: ['docs/a.md'] })
 })

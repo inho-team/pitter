@@ -40,8 +40,13 @@ test('채널에서 스레드를 열고 파일 패널을 확인한다', async ({ 
   await page.locator('.ch-feed button').first().click()
   await expect(page.locator('[data-item="answer"]').first()).toBeVisible()
   await page.evaluate(() => document.documentElement.classList.add('light'))
-  await page.locator('.ch-head button[title="파일"]').click()
-  await expect(page.locator('[data-region=right]')).toBeVisible()
+  const top = page.locator('.ch-top')
+  const right = page.locator('[data-region=right]')
+  for (const name of ['파일', 'Git']) {
+    await right.getByRole('button', { name: '오른쪽 패널 접기' }).click()
+    await top.getByRole('button', { name, exact: true }).click()
+    await expect(right.getByRole('tab', { name: name === 'Git' ? /^Git\b/ : name, selected: true })).toBeVisible()
+  }
   await page.locator('.ch-title:visible').click()
   await expect(page.locator('.ch-feed')).toBeVisible()
   await page.locator('.ch-feed button').first().click()
@@ -93,8 +98,10 @@ test('채널을 만들고 다른 채널과 DM을 오가도 초안이 섞이지 �
   await page.locator('.ch-list').getByRole('button', { name: '채널 만들기' }).click()
   const d = page.getByRole('dialog')
   await d.getByLabel('채널 이름').fill('검수')
-  await d.getByRole('checkbox', { name: '서하' }).check()
-  await d.getByRole('checkbox', { name: '하린' }).check()
+  await d.getByRole('checkbox', { name: '서하' }).click()
+  await expect(d.getByRole('checkbox', { name: '서하' })).toBeChecked()
+  await d.getByRole('checkbox', { name: '하린' }).click()
+  await expect(d.getByRole('checkbox', { name: '하린' })).toBeChecked()
   await d.getByRole('button', { name: '저장' }).click()
   await expect(page.locator('.ch-title')).toHaveText('# 검수')
   const input = page.locator('.room-compose textarea')
@@ -132,7 +139,11 @@ test('프로필 설정을 저장하고 실행 기록에서 채널로 돌아온�
   await page.keyboard.press('Escape')
   await page.locator('.room-compose textarea').fill('진행 상황을 확인해 주세요.')
   await page.locator('.room-send').click()
-  await page.locator('.room-meta button').last().click()
+  await page
+    .locator('.room-meta')
+    .getByRole('button', { name: /^워커 ·/ })
+    .click()
+  await expect(page.getByRole('dialog').locator('.room-sessions')).toBeVisible()
   await page.locator('.room-sessions button').first().click()
   await page.getByTitle('대화로 돌아가기').click()
   await expect(page.locator('.room-compose')).toBeVisible()
@@ -148,7 +159,8 @@ test('팀과 봇으로 채널을 만들고 새 대화와 전체 호출 답글을
   await check('Release').check()
   await expect(check('태오')).toBeChecked()
   await expect(check('태오')).toBeDisabled()
-  await check('민재').check()
+  await check('민재').click()
+  await expect(check('민재')).toBeChecked()
   await expect(d.getByRole('button', { name: /^서하.*담당자$/ })).toBeVisible()
   await d.locator('.ui-more summary').click()
   await expect(d.locator('.ui-more .ui-pick')).toHaveCount(4)
@@ -172,8 +184,19 @@ test('팀과 봇으로 채널을 만들고 새 대화와 전체 호출 답글을
   await input.press('Enter')
   await expect(page.locator('.room-line')).toHaveCount(7)
   await page.getByTitle('채널 설정').click()
-  await expect(check('Release')).toBeChecked()
-  await expect(check('민재')).toBeChecked()
+  const panel = page.getByRole('region', { name: '채널 설정' })
+  await expect(panel.getByRole('checkbox', { name: 'Release' })).toBeChecked()
+  await expect(panel.getByRole('checkbox', { name: '민재' })).toBeChecked()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  const bar = page.locator('.room-meta:visible')
+  await bar.getByRole('button', { name: '팀 설정' }).click()
+  await expect(d.getByRole('tab', { name: '팀', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await d.getByRole('tab', { name: '워크플로' }).click()
+  await expect(d.getByRole('button', { name: '캔버스에서 편집' })).toBeVisible()
+  await d.getByRole('tab', { name: /워커/ }).click()
+  await expect(d.locator('.room-sessions')).toBeVisible()
 })
 
 test('봇의 답을 꾸며 보이고 중간의 그림을 그 자리에 띄운다', async ({ page }) => {
@@ -234,4 +257,44 @@ test('이미 펼친 답은 답글로 세지 않고, 스레드는 처음 요청�
   await expect(open).toHaveText('답글 2개 보기')
   await open.click()
   await expect(page.locator('.room-line').last()).toBeInViewport()
+})
+
+test('채널을 우클릭하면 해당 채널의 설정을 열 수 있다', async ({ page }) => {
+  await page.goto('/?mock=1&lang=ko')
+  const row = page.locator('.ch-row[aria-pressed]').first()
+  const name = await row.locator('span').first().innerText()
+  await row.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: '채널 설정' }).click()
+  await expect(page.getByRole('region', { name: '채널 설정' }).getByLabel('채널 이름')).toHaveValue(name)
+})
+
+test('워크스페이스 제목과 검색, 도구가 한 줄에 있고 좁은 창에서는 도구 이름만 숨긴다', async ({ page }) => {
+  await page.goto('/?mock=1&lang=ko')
+  await page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).click()
+  const top = page.locator('.ch-top')
+  const title = top.locator('.ch-title')
+  await expect(title).toContainText('docs/release')
+  await expect(page.locator('.ch-head:visible')).toHaveCount(0)
+  for (const width of [1000, 999, 641]) {
+    await page.setViewportSize({ width, height: 850 })
+    const controls = [title, top.getByRole('searchbox')]
+    for (const name of ['파일', 'Git', '터미널']) {
+      const action = top.getByRole('button', { name, exact: true })
+      await expect(action).toHaveAttribute('title', name)
+      await expect(action.locator('svg')).toBeVisible()
+      await expect(action.locator('span')).toBeVisible({ visible: width >= 1000 })
+      controls.push(action)
+    }
+    let end = 0
+    for (const control of controls) {
+      const box = (await control.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(end)
+      expect(box.y + box.height / 2).toBeCloseTo(22, 0)
+      end = box.x + box.width
+    }
+    expect(end).toBeLessThanOrEqual(width)
+  }
+  await page.setViewportSize({ width: 640, height: 850 })
+  await expect(top).toHaveCount(0)
+  await expect(page.getByRole('navigation').getByRole('button', { name: '봇', exact: true })).toBeVisible()
 })

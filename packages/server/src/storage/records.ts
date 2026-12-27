@@ -5,6 +5,7 @@ import type {
   CliSessionMark,
   CliTaskState,
   Connection,
+  DbConnection,
   HostKey,
   KnowledgeAnswer,
   ToolFiles,
@@ -82,6 +83,7 @@ export type SavedTool = BotTool
 /** The files of one version. id is `tool:number`. */
 export type SavedToolFiles = { toolId: string; n: number; files: ToolFiles }
 
+export type SavedDatabase = Omit<DbConnection, 'saved'>
 export type SavedConnection = Omit<Connection, 'saved'>
 export type SecretName = 'password' | 'privateKey' | 'passphrase'
 /** Locked value (base64). Plain text is never stored. */

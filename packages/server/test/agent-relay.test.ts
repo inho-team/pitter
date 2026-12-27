@@ -339,6 +339,8 @@ test('approval requires the cached pending revision and delegates unknown histor
 
 test('rejects stale questions locally and removes only the refused revision on every screen', async () => {
   const { fake, relay } = setup()
+  const response = vi.fn()
+  relay.onResponse = response
   const phone = viewer()
   const desktop = viewer()
   await relay.attach(phone, 'h', 's')
@@ -371,6 +373,10 @@ test('rejects stale questions locally and removes only the refused revision on e
   }
   await expect(respond(3)).rejects.toThrow(QuestionGone)
   expect(phone.got.at(-1)).toMatchObject({ items: [{ revision: 4 }] })
+  expect(response).not.toHaveBeenCalled()
+  fake.deps.respondQuestion = async () => {}
+  await respond(4)
+  expect(response.mock.calls).toEqual([['answered', { hostId: 'h', sessionId: 's' }]])
 })
 
 test('an HTTP approval needs a matching live option and races with at most one desktop write', async () => {
@@ -394,11 +400,14 @@ test('an HTTP approval needs a matching live option and races with at most one d
   }
   fake.agentStreams[0]!.sink.onPage({ items: [item], fence: 4, working: true })
   await expect(relay.respond({ ...a, optionId: 'other' }, true)).rejects.toThrow(QuestionGone)
+  const response = vi.fn()
+  relay.onResponse = response
   const first = relay.respond(a, true)
   await expect(relay.respond(a)).rejects.toThrow(QuestionGone)
   await first
   await expect(relay.respond(a, true)).rejects.toThrow(QuestionGone)
   expect(fake.agentCalls.filter((c) => c.method === 'approve')).toHaveLength(1)
+  expect(response.mock.calls).toEqual([['approved', { hostId: 'h', sessionId: 's' }]])
 })
 
 test('stop bypasses a stalled send, binds once and cannot close a later turn', async () => {

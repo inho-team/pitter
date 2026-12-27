@@ -49,6 +49,7 @@ export function AppDialogs({ model }: { model: AppModel }) {
       )}
       {editing && editing !== ASSISTANT_ID && (
         <MemberDialog
+          confirmDelete={model.confirmBot}
           key={editing}
           {...(editing !== 'new' && members.find((m) => m.id === editing)
             ? { member: members.find((m) => m.id === editing)! }
@@ -103,6 +104,7 @@ export function AppDialogs({ model }: { model: AppModel }) {
       )}
       {teamAt && (
         <TeamDialog
+          confirmDelete={model.confirmTeam}
           {...(teamAt !== 'new' && teams.find((x) => x.id === teamAt)
             ? { team: teams.find((x) => x.id === teamAt)! }
             : {})}

@@ -9,8 +9,11 @@
   src: url('./fonts/Geist-Variable.woff2') format('woff2');
 }
 
-/* Shared stacking order, low to high. */
 :root {
+  --status-pop-radius: 10px;
+  --status-pop-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+
+  /* Shared stacking order, low to high. */
   --z-raised: 10;
   --z-control: 20;
   --z-dropdown: 30;

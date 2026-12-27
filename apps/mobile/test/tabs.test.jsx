@@ -175,3 +175,17 @@ test('home and activity expose separate virtual rows for their dynamic items', a
   await render(<Activity />)
   expect(document.querySelectorAll('[data-row]').length).toBeGreaterThan(1)
 })
+test('Home rows open settings and DM actions on long press, leaving taps for navigation', async () => {
+  await render(<Home />)
+  for (const [prefix, action] of [
+    ['Review room', 'Review room room.settings'],
+    ['서하', '서하 menu.chat'],
+  ]) {
+    const row = button(rows(prefix)[0])
+    await act(async () => row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })))
+    expect(go).not.toHaveBeenCalled()
+    await click(action)
+  }
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/new-room', params: { id: 'a' } })
+  expect(go).toHaveBeenCalledWith({ pathname: '/room/[id]', params: { id: 'dm:seoha' } })
+})

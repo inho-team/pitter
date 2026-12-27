@@ -64,15 +64,14 @@ test('new tab sheet lists devices of worktree host', async () => {
     <I18nProvider lang="en">
       <NewTabSheet
         available={[]}
-        running={[]}
         onTerminal={() => {}}
         onStartAgent={() => {}}
-        onAttach={() => {}}
         onSimulator={onSimulator}
         onClose={() => {}}
       />
     </I18nProvider>,
   )
+  expect(screen.queryByText('Attach to a running agent')).toBeNull()
   fireEvent.click(screen.getByRole('menuitem', { name: /New simulator/ }))
   expect(onSimulator).toHaveBeenCalled()
   unmount()

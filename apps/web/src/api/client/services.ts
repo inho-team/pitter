@@ -1,3 +1,4 @@
+import { databaseClient } from '../database.js'
 import { memoryCommand } from '@pitter/protocol'
 import { deviceFetch } from './proof.js'
 import { MAIL_MS } from '../request-timeout.js'
@@ -30,6 +31,7 @@ export function services(
   | 'scenes'
   | 'video'
   | 'knowledge'
+  | 'database'
   | 'connections'
   | 'remoteFiles'
   | 'mail'
@@ -191,6 +193,7 @@ export function services(
       },
     },
     knowledge: createKnowledgeClient(ctx.call, ctx.admin, ctx.base),
+    database: databaseClient(ctx.admin),
     connections: createConnectionsClient(ctx.admin),
     remoteFiles: createRemoteFilesClient(ctx.admin),
     mail: createMailClient(ctx.call, async (path) => {

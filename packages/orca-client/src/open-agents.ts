@@ -1,3 +1,4 @@
+import { cleanChatTitle } from '@pitter/protocol'
 import * as z from 'zod'
 import { OrcaRpcError } from './errors.js'
 import { expectShape } from './expect-shape.js'
@@ -59,7 +60,7 @@ export function parseOpenAgents(result: unknown): { agents: OpenAgent[]; truncat
       worktreeId: a.worktreeId,
       workspace: a.workspace,
       repo: a.repo ?? null,
-      title: a.title,
+      title: cleanChatTitle(a.title) ?? null,
       lastMessage: a.lastAssistantMessage,
       updatedAt: a.updatedAt,
     })),

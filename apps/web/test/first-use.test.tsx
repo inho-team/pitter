@@ -30,7 +30,11 @@ test('첫 화면에서 폰 접속을 열고 유일한 담당자와 워크트리 
   expect(save.hasAttribute('disabled')).toBe(false)
   fireEvent.click(member)
   expect(save.hasAttribute('disabled')).toBe(true)
-  fireEvent.click(member)
+  // Removing a selected Bot moves it back into the available list.
+  const available = dialog.getByRole('checkbox', { name: 'Pitter' })
+  expect(available).toHaveProperty('checked', false)
+  fireEvent.click(available)
+  expect(save.hasAttribute('disabled')).toBe(false)
   fireEvent.click(save)
   expect(await screen.findByRole('button', { name: '# 검수' })).toBeTruthy()
   expect(heading.isConnected).toBe(false)

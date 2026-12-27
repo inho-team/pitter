@@ -48,10 +48,10 @@ function useTeamActions(id: string) {
 
 /** Edits one team (id) or creates one (new). */
 export default function Team() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, remove } = useLocalSearchParams<{ id: string; remove?: string }>()
   const { all, team, api, busy, problem, off, run } = useTeamActions(id)
   const [edited, setEdited] = useState<TeamForm>()
-  const [removing, setRemoving] = useState(false)
+  const [removing, setRemoving] = useState(remove === '1')
 
   const head = { back: true, linked: true, title: t(id === NEW ? 'team.new' : 'team.edit') }
   if (!all)

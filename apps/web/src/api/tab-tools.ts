@@ -36,7 +36,9 @@ function filesAgain(tab: Extract<Tab, { kind: 'files' | 'remote-file' }>, s: Pit
     : undefined
 }
 
-function viewAgain(tab: Extract<Tab, { kind: 'scene' | 'log' }>, s: PitterState): Tab | undefined {
+function viewAgain(tab: Extract<Tab, { kind: 'scene' | 'log' | 'db-query' }>, s: PitterState): Tab | undefined {
+  if (tab.kind === 'db-query')
+    return s.databases.some((c) => c.id === tab.dbId) ? { ...tab, status: 'closed' } : undefined
   if (tab.kind === 'scene') return sceneAgain(tab, s.scenes)
   return s.tabs.some((t) => t.kind === 'log') ? undefined : tab
 }
@@ -139,7 +141,7 @@ export function createTabTools(d: Deps) {
     if (tab.kind === 'view') return tab
     if (tab.kind === 'room') return roomAgain(tab)
     if ('connectionId' in tab) return filesAgain(tab, s)
-    if (tab.kind === 'log' || tab.kind === 'scene') return viewAgain(tab, s)
+    if (tab.kind === 'log' || tab.kind === 'scene' || tab.kind === 'db-query') return viewAgain(tab, s)
     return s.hosts.some((h) => h.id === tab.hostId) ? tab : undefined
   }
 

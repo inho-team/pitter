@@ -125,6 +125,12 @@ export interface FilesClient {
   }
   /** Worktree files. */
   files: {
+    preview?(
+      hostId: string,
+      worktree: string,
+      path: string,
+    ): Promise<import('@pitter/protocol').FileGrant & { url: string }>
+    lease?(hostId: string, token: string, close: boolean): Promise<void>
     list(hostId: string, worktreeId: string, path: string): Promise<FileEntry[]>
     read(hostId: string, worktreeId: string, path: string): Promise<FileContent>
     /** Saves only if the file has not changed since it was read. */

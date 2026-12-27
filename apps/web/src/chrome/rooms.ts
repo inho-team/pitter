@@ -12,7 +12,7 @@ export function useRooms(store: PitterStore) {
   const revision = useRef(-1)
   const [error, setError] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [dialog, edit] = useState<{ room?: string; person?: string }>()
+  const [dialog, edit] = useState<{ person?: string }>()
   const accept = useCallback(
     (next: ChannelSnapshot) => {
       if (next.revision < revision.current) return
