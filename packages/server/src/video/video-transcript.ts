@@ -32,6 +32,11 @@ function words(s: string) {
       .normalize('NFC')
       .replace(/−/gu, '-')
       .replace(/(?<=\d)\s*\.\s*(?=\d)/gu, '.')
+      // Whisper alternates between 12,900원 and 1만 2,900원. Require an explicit
+      // multiplier so a particle such as 달에만 cannot turn 2,900 into 12,900.
+      .replace(/(?<![\d.,])([1-9]\d{0,3})만\s*([1-9],\d{3}|[1-9]\d{0,3})(?=\s*원)/gu, (_, high: string, low: string) =>
+        String(Number(high) * 10000 + Number(low.replace(',', ''))),
+      )
       .match(/[+-](?=\s*\d)|\d+(?:\.\d+)?|%|\p{L}+|\p{N}/gu) ?? []
   )
 }

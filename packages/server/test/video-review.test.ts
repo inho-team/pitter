@@ -126,6 +126,11 @@ test('spoken numbers keep decimal points, percentages and negative signs in tran
     ['매출은 7.2% 늘었습니다.', '매출은 7 . 2 % 늘었습니다!'],
     ['구독료는 한 달에 12,900원입니다.', '구독료는 한 달에만 2,900원입니다.'],
     ['연7.2%', '연72%'],
+    ['구독료는 한 달에 12,900원입니다.', '구독료는 한 달에 1만 2,900원입니다.'],
+    ['12,900원', '1만 9,200원'],
+    ['12,900원', '1.2만 900원'],
+    ['12,900원', '1만 2900원'],
+    ['-12,900원', '1만 2,900원'],
   ] as const
   const lines = cases.map(([narration], i) => ({ id: 'n' + i, narration }))
   writeFileSync(episode, JSON.stringify({ lines, audio_dir: audio }))
@@ -139,5 +144,14 @@ test('spoken numbers keep decimal points, percentages and negative signs in tran
   writeFileSync(take, 'audio')
   const job = video.create({ kind: 'split', episode, take })
   await children[0]!.exit(0)
-  expect(job.warning?.split('\n').map((s) => s.split(':')[0])).toEqual(['n0', 'n1', 'n2', 'n6', 'n7'])
+  expect(job.warning?.split('\n').map((s) => s.split(':')[0])).toEqual([
+    'n0',
+    'n1',
+    'n2',
+    'n6',
+    'n7',
+    'n9',
+    'n10',
+    'n12',
+  ])
 })
