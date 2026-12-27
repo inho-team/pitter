@@ -7,6 +7,7 @@ const KEEP = 50
 /** Unsent text. It stays after leaving the screen or quitting the app. Deleted when sent. */
 export class Drafts {
   private readonly all: Map<string, string>
+  private readonly forms = new Set<symbol>()
   private timer: ReturnType<typeof setTimeout> | undefined
 
   constructor(private readonly store: DraftStore) {
@@ -14,7 +15,16 @@ export class Drafts {
   }
 
   get pending() {
-    return this.all.size > 0
+    return this.forms.size > 0 || this.all.size > 0
+  }
+
+  /** Keep the current server while a screen owns unsaved state outside the text store. */
+  holdForm(): () => void {
+    const id = Symbol()
+    this.forms.add(id)
+    return () => {
+      this.forms.delete(id)
+    }
   }
 
   get(key: string): string {
