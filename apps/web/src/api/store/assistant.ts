@@ -7,6 +7,8 @@ import { newId } from './helpers.js'
 import type { StoreContext } from './context.js'
 
 export function assistantActions(ctx: StoreContext) {
+  const assistantTab = () => ctx.state.tabs.find((t): t is AgentTab => t.kind === 'agent' && !!t.assistant)
+  const assistantHost = () => ctx.state.assistant?.hostId ?? ctx.state.hosts.find((h) => h.isLocal)?.id
   return {
     maintenance: async (id: string, action: import('@pitter/protocol').MaintenanceAction['action']) => {
       const reqId = newId('req')
@@ -15,13 +17,12 @@ export function assistantActions(ctx: StoreContext) {
       await done
     },
     openAssistant: (): boolean => {
-      const existing = ctx.state.tabs.find((t) => t.kind === 'agent' && t.assistant)
+      const existing = assistantTab()
       if (existing) {
         ctx.actions().activate(existing.id)
         return true
       }
-      const main = ctx.state.assistant
-      const hostId = main?.hostId ?? ctx.state.hosts.find((h) => h.isLocal)?.id
+      const hostId = assistantHost()
       if (!hostId || !ctx.state.hosts.some((h) => h.id === hostId && h.isLocal)) return false
       ctx.openTab({
         kind: 'agent',
@@ -33,7 +34,11 @@ export function assistantActions(ctx: StoreContext) {
     },
     draftAssistant: (text: string) => {
       const draft = text.trim()
-      if (!draft || ctx.state.disconnected || !ctx.actions().openAssistant()) return false
+      if (!draft || ctx.state.disconnected) return false
+      // The host can disconnect while the transcript is awaiting review.
+      const hostId = assistantTab()?.hostId ?? assistantHost()
+      if (!ctx.state.hosts.some((h) => h.id === hostId && h.isLocal && h.state === 'connected')) return false
+      if (!ctx.actions().openAssistant()) return false
       const tab = ctx.agentTab(ctx.state.activeTabId ?? '')
       if (!tab?.assistant || tab.pendingText !== undefined) return false
       const prior = ctx.agentQuotes.get(tab.id)?.quote
