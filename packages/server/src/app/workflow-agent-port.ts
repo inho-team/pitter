@@ -44,6 +44,7 @@ export function workflowAgentPort(
       teams.addWork(member.id, made)
       return made
     },
+    worktree: (hostId, sessionId) => watcher.find(hostId, sessionId)?.worktreeId,
     status: (hostId, sessionId) => watcher.find(hostId, sessionId)?.status,
   }
 }

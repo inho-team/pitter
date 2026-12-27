@@ -11,12 +11,14 @@ export function FixChecks({
   worktree,
   pr,
   checks,
+  touch = false,
   onOpened,
 }: {
   store: PitterStore
   worktree: WorktreeRef
   pr: PullRequest
   checks: ReviewCheck[]
+  touch?: boolean
   onOpened?: (() => void) | undefined
 }) {
   const { t } = useI18n()
@@ -28,7 +30,7 @@ export function FixChecks({
     <>
       <button
         aria-label={t('ci.fix')}
-        style={{ color: 'var(--redtext)', minHeight: 32, fontWeight: 600 }}
+        style={{ color: 'var(--redtext)', minHeight: touch ? 44 : 32, fontWeight: 600 }}
         onClick={() => setDraft({ signature, text: failed.map((c) => checkMessage(t, pr, c, null)).join('\n\n') })}
       >
         {t('ci.fail', { n: failed.length, total: current(checks).length })} · {t('ci.fix')}

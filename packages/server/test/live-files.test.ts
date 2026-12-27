@@ -143,3 +143,29 @@ test('a real skill replacement reports only the final name', async () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('reconciles a replacement missed while the native watcher starts', () => {
+  vi.useFakeTimers()
+  const root = mkdtempSync(join(tmpdir(), 'watch-start-'))
+  const folder = join(root, '.agents', 'skills', 'sample')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'SKILL.md'), 'before')
+  const changed = vi.fn()
+  const live = new LiveFiles({
+    dataDir: root,
+    home: root,
+    changed,
+    listen: () => Object.assign(new EventEmitter(), { close: vi.fn() }),
+  })
+  try {
+    live.start()
+    writeFileSync(join(folder, '.draft'), 'after')
+    renameSync(join(folder, '.draft'), join(folder, 'SKILL.md'))
+    vi.advanceTimersByTime(500)
+    expect(changed).toHaveBeenCalledExactlyOnceWith({ kind: 'skill', name: 'sample' })
+  } finally {
+    live.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+  expect(vi.getTimerCount()).toBe(0)
+})

@@ -247,7 +247,12 @@ export abstract class AgentSteps extends RunState {
       a.abort = new AbortController()
       a.waiting = true
       l.run.steps[n.id] = 'waiting'
+      const inspect = () => {
+        if (here && open && this.o.agents.worktree?.(open.hostId, open.sessionId) !== open.worktreeId)
+          throw new StepError('Approval: stale')
+      }
       const state = await this.o.approvals.wait({
+        inspect,
         operation: n.kind,
         workspace,
         signal: a.abort.signal,
@@ -257,6 +262,7 @@ export abstract class AgentSteps extends RunState {
         impact: prompt,
       })
       if (l.done || l.active.get(n.id) !== a || state !== 'approved') throw new StepError('Approval: ' + state)
+      inspect()
       a.waiting = false
       l.run.steps[n.id] = 'running'
       return dispatch()

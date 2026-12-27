@@ -32,6 +32,7 @@ afterEach(() => {
 async function load(protocol: string, ...flags: string[]) {
   vi.resetModules()
   vi.stubGlobal('location', { protocol })
+  vi.stubGlobal('window', new EventTarget())
   const argv = process.argv
   try {
     process.argv = flags
@@ -59,6 +60,10 @@ test('remote windows cannot retrieve the session token or control local browser 
   for (const key of ['browser', 'passwords', 'extensions', 'filePath', 'caffeinate', 'network'])
     expect(pitter).not.toHaveProperty(key)
   expect(ipcRenderer.sendSync).not.toHaveBeenCalled()
+  window.dispatchEvent(new Event('click'))
+  await expect(pitter.updates.check()).resolves.toBe(false)
+  await expect(pitter.updates.act('install', '2.0')).resolves.toBe(false)
+  expect(ipcRenderer.invoke).not.toHaveBeenCalled()
   pitter.notify('Update', 'Ready', 'news')
   expect(ipcRenderer.send).toHaveBeenCalledWith(NOTIFY_CHANNEL, {
     title: 'Update',

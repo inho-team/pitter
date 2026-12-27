@@ -1,3 +1,4 @@
+import { localGame } from './local-game.js'
 import { draftRoute } from '../hosts/templates.js'
 import { WorktreeMove, CreateReview, ReviewChecksRequest } from '@pitter/protocol'
 import { Hono } from 'hono'
@@ -18,8 +19,10 @@ export function localCli(
   token: string,
   { hosts, deps, prWatch }: ReviewDeps,
   worktrees: WorktreeService,
+  log: (line: string) => void = () => {},
 ) {
   const app = new Hono()
+  localGame(app, token, cli.approvals, log)
   const reviews = new ReviewService(hosts, deps)
   for (const path of ['/git/*', '/templates'])
     app.use(path, async (c, next) => {

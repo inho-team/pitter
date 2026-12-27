@@ -112,8 +112,13 @@ export class LiveFiles {
     } catch {
       fallback()
     }
+    // A recursive watcher can miss a rename between the snapshot and native registration.
+    // Rescan once inside the coalescing window, leaving polling to unsupported hosts.
+    const startup = handle ? setTimeout(scan, 100) : undefined
+    startup?.unref?.()
     this.stops.push(() => {
       closed = true
+      clearTimeout(startup)
       handle?.close()
       if (poll) clearInterval(poll)
     })

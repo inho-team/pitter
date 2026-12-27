@@ -43,7 +43,7 @@ export class Approvals {
     const risk = approvalRisk(operation)
     if (!details.target.trim() || !details.impact.trim() || signal.aborted) return 'stale'
     const snapshot = async () =>
-      hash([operation, details, inspect?.(), workspace, workspace ? await this.workspace(workspace) : null])
+      hash([operation, details, workspace, workspace ? await this.workspace(workspace) : null, inspect?.()])
     const digest = await snapshot().catch(() => null)
     if (!digest || signal.aborted) return 'stale'
     const id = randomUUID()
