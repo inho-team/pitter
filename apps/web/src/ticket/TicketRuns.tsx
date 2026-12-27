@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { RequestChannels, ticketRuns } from '../workflow/request-runs.js'
 import type { PitterStore } from '../api/store.js'
 import type { MessageKey } from '../i18n/en.js'
 import { useI18n } from '../i18n/index.js'
@@ -8,9 +10,9 @@ type Props = { store: PitterStore; ticketId: string; afterSave(go: () => void): 
 
 export function TicketRuns({ store, ticketId, afterSave }: Props) {
   const { t, lang } = useI18n()
-  const { runs, workflows, members } = store.get()
-  const linked = (runs ?? [])
-    .filter((r) => r.ticketId === ticketId)
+  const data = useContext(RequestChannels)
+  const { runs, workflows, members, tickets } = store.get()
+  const linked = ticketRuns(data, runs ?? [], tickets, ticketId)
     .sort((a, b) => b.startedAt - a.startedAt)
     .flatMap((run) => {
       const flow = workflows.find((w) => w.id === run.workflowId)

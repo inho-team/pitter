@@ -1,3 +1,4 @@
+import { channelStatus } from '../workflow/request-runs.js'
 import { ArchiveLink } from '../worktree/ArchiveReview.js'
 import { RoomText } from './RoomText.js'
 import { isPending, messagePlace, messageSession } from '@pitter/protocol'
@@ -80,17 +81,19 @@ function choiceLocation(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun
 
 function runDetails(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
   const { p, members, spaces, t, bindings, targets, setTargets, chooseFlow } = model
+  const status = x.flow ? channelStatus(x, p.store.get().runs) : x.state
   const s = bindings.find((b) => b.sessionId === x.sessionId)
   const { workChoice, hint, selectedTree, lost } = choiceLocation(model, msg, x)
   return (
-    <div className="room-run" key={x.id} data-state={x.state}>
+    <div className="room-run" key={x.id} data-state={status}>
       {x.flow ? (
         <button
           className="room-link"
           disabled={!p.workflows.some((w) => w.id === x.flow?.id)}
           onClick={() => p.openProcess(x.flow!.id, x.flow!.runId)}
         >
-          {x.flow.name} #{x.flow.number} · {t(`room.${x.state}`)} {serverText(x.flow.step)}
+          {x.flow.name} #{x.flow.number} · {status === 'canceled' ? t('wf.run.canceled') : t(`room.${status}`)}{' '}
+          {serverText(x.flow.step)}
         </button>
       ) : x.routing ? (
         t('room.route')

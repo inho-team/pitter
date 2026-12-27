@@ -1,3 +1,4 @@
+import { RequestChannels, workOutcome } from '../workflow/request-runs.js'
 import { EmptyState } from '../chrome/EmptyState.js'
 import { workToolKind, type VideoJob, type WorkFile } from '@pitter/protocol'
 import { WorkSourceContext, type WorkSource } from './work-source-context.js'
@@ -24,6 +25,8 @@ type Props = {
 /** 작업 현장: 지금 일하는 에이전트를 카드로 모아 본다. 보는 동안만 그린다. */
 export function WorkPane({ store, owners, onChat, onVideo }: Props) {
   const source = useContext(WorkSourceContext)
+  const data = useContext(RequestChannels)
+  const runs = usePitter(store, (s) => s.runs)
   const { t } = useI18n()
   const [filter, setFilter] = useState<Filter>('all')
   const disconnected = usePitter(store, (s) => s.disconnected)
@@ -82,6 +85,11 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
                   <ul className="work-grid">
                     {rows.map((v) => (
                       <Card
+                        result={
+                          v.state === 'done' && 'sessionId' in v.target
+                            ? workOutcome(data, runs, v.target, v.startedAt, v.endedAt)
+                            : undefined
+                        }
                         source={'sessionId' in v.target ? source?.(v.target) : undefined}
                         key={v.key}
                         view={v}
@@ -114,7 +122,13 @@ function activity(t: Translate, now: WorkView['now']) {
   return now.target ? `${label} ${now.target}` : label
 }
 
-function Card(p: { source: ReturnType<WorkSource>; view: WorkView; now: number; onOpen(): void }) {
+function Card(p: {
+  result: ReturnType<typeof workOutcome>
+  source: ReturnType<WorkSource>
+  view: WorkView
+  now: number
+  onOpen(): void
+}) {
   const { t } = useI18n()
   const { view: v } = p
   const name = v.name ?? t('video.title')
@@ -137,7 +151,7 @@ function Card(p: { source: ReturnType<WorkSource>; view: WorkView; now: number; 
             ))}
           {v.task && <span title={v.task}>{v.task}</span>}
         </div>
-        <Status view={v} now={p.now} />
+        <Status result={p.result} view={v} now={p.now} />
       </div>
       <div className="work-body">
         <Body body={v.body} />
@@ -171,11 +185,17 @@ function Mark({ view: v }: { view: WorkView }) {
   )
 }
 
-function Status({ view: v, now }: { view: WorkView; now: number }) {
+function Status({ view: v, now, result }: { view: WorkView; now: number; result: ReturnType<typeof workOutcome> }) {
   const { t } = useI18n()
   if (v.state === 'done') {
+    if (result)
+      return (
+        <span className="work-state" data-result={result}>
+          {result === 'canceled' ? t('wf.run.canceled') : t(`room.${result}`)}
+        </span>
+      )
     const minutes = Math.max(0, Math.floor((now - (v.endedAt ?? now)) / 60_000))
-    return <span className="work-state">✓ {minutes ? t('work.doneAgo', { minutes }) : t('work.doneNow')}</span>
+    return <span className="work-state">{minutes ? t('work.doneAgo', { minutes }) : t('work.doneNow')}</span>
   }
   return (
     <span className="work-state">
