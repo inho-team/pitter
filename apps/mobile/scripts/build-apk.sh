@@ -2,7 +2,9 @@
 # Builds the release APK with the official key. The locations of the key and password file come from environment variables and are not kept in the repository.
 #   PITTER_ANDROID_KEYSTORE=<key file> PITTER_ANDROID_KEYSTORE_PASSWORD_FILE=<password file> \
 #   PITTER_ANDROID_KEY_ALIAS=<alias> ANDROID_HOME=<SDK> pnpm --filter @pitter/mobile build:apk
-# If only screens and logic changed, ship with `pnpm --filter @pitter/mobile release:update` instead of an APK.
+# For JS-only changes use the Mobile update workflow (EAS Update, GitHub secret EXPO_TOKEN).
+# An authenticated maintainer can alternatively publish with `pnpm --filter @pitter/mobile release:update`.
+# Check the installed runtime and production project first. See apps/mobile/UPDATES.md.
 # When native dependencies, permissions or app.json change, the runtime version (fingerprint) differs, and a new APK is needed to receive updates.
 set -eu
 : "${PITTER_ANDROID_KEYSTORE:?}" "${PITTER_ANDROID_KEYSTORE_PASSWORD_FILE:?}" "${PITTER_ANDROID_KEY_ALIAS:?}" "${ANDROID_HOME:?}"
