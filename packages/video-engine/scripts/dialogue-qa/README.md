@@ -148,3 +148,18 @@ python3 -B stability.py /tmp/pitter-mouth "$take/restored" "$take/motion" --wind
 The reviewed sync_points in episode.json set playback timing. The target report supplies the speech events and original media hashes. The converter uses the global 48 kHz sample clock to identify which 30 fps frames fall in each shot. It preserves the visible 16 fps source frame at a lip contact and any vowel target within one output frame. Other timestamps move toward the centers of the original presentation intervals, with a four-frame transition around anchors. The model receives two neighboring frames from the same shot and their fractional time. Interpolation never crosses a cut. The output omits sync_points because the new frames already include the timing correction. Rebuild from the restored edit if any timing changes.
 
 Read interpolation.json for the exact fractional source indices and generated count. A final duplicated frame may cover a fractional clip duration outside the visible timeline. Check for double teeth, premature mouth opening and moving backgrounds. In cut.py, cadence counts adjacent voiced frames with an aperture change of at most 0.0005 and reports the 95th percentile of absolute first and second differences. These values depend on tracking noise and natural articulation. Compare against the same audio and inspect contact frames. A motionless mouth also has low acceleration.
+
+### Recover lip and tooth detail after interpolation
+
+Use the same short, single-speaker shots as above. Install opencv-python-headless==4.11.0.86 in the Python environment with NumPy and SciPy. Keep the original 16 fps edit and the matching 30 fps interpolation.json together. Decoding holds both uncompressed shots in memory.
+
+```sh
+python3 -B definition.py /tmp/pitter-mouth "$take/motion" --source "$take/restored" --out "$take/defined"
+../../out/bin/vengine check "$take/defined/episode.json" --deep
+../../out/bin/vengine render "$take/defined/episode.json"
+python3 -B "$example/verify.py" "$take/defined/out.mp4" --dialogue
+python3 -B cut.py /tmp/pitter-mouth "$take/defined/out.mp4" --targets "$take/fit.json" > "$take/defined/qa.json"
+python3 -B stability.py /tmp/pitter-mouth "$take/motion" "$take/defined" --window 6.1 6.5 > "$take/defined/comparison.json"
+```
+
+The pass aligns each neighboring source crop to the interpolated mouth with bidirectional optical flow. It limits luma correction to existing edges and reduces the contribution of misaligned texture. A seven-frame median of edge strength controls gain within a shot. Exact source frames and quiet intervals below −42 dBFS receive zero gain before re-encoding. Inspect definition.json for per-frame gains and media hashes. Lower --strength if tooth gaps darken or lip texture flickers. Compare voiced cadence and check the teeth in motion as well as on stills. Missing tooth shapes cannot be recovered reliably.
