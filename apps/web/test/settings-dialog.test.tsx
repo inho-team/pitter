@@ -77,12 +77,14 @@ function rig(opts: { section?: SettingsSection; monthly?: number; device?: boole
   return { fake, calls, ui }
 }
 
+const settingsRow = (title: string) => screen.getByText(title).closest<HTMLElement>('.settings-row')!
+
 test('general: theme, skin, and language go to settings', async () => {
   const { fake, calls } = rig()
   await flush()
   fireEvent.click(screen.getByText('Light', { selector: 'button' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Blue' }))
-  pick('Language', '한국어')
+  fireEvent.click(screen.getByText('Blue', { selector: 'button[data-skin-option]' }))
+  pick('Language', '한국어', settingsRow('Language'))
   fireEvent.click(screen.getByText(/^(Ctrl\+|⌘ )Enter$/, { selector: 'button' }))
   await flush()
   expect(fake.settingsCalls).toEqual([{ theme: 'light' }, { skin: 'blue' }, { chatSendShortcut: 'mod-enter' }])
@@ -248,15 +250,13 @@ test('화면 보기: 로컬 창에서는 켜기 단추가 있고, 폰 창에서�
   expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy()
 })
 
-const terminalRow = (title: string) => screen.getByText(title).closest<HTMLElement>('.settings-row')!
-
 test.each([
   ['Terminal font', 'D2Coding · 14', { terminalFont: 'd2coding', terminalSize: 14 }],
   ['Scrollback', '10,000 lines', { scrollback: 10000 }],
 ] as const)('saves the terminal setting %s', async (title, option, expected) => {
   const { fake } = rig({ section: 'terminal' })
   await flush()
-  fireEvent.click(picker(title, terminalRow(title)))
+  fireEvent.click(picker(title, settingsRow(title)))
   // The font list has 25 sizes per family. Avoid computing every option name in jsdom.
   const label = within(screen.getByRole('listbox')).getByText(option)
   const item = label.closest<HTMLElement>('[role="option"]')!
@@ -268,9 +268,9 @@ test.each([
 test('saves both cursor settings', async () => {
   const { fake } = rig({ section: 'terminal' })
   await flush()
-  fireEvent.click(within(terminalRow('Cursor shape')).getByRole('button', { name: 'Bar' }))
+  fireEvent.click(within(settingsRow('Cursor shape')).getByRole('button', { name: 'Bar' }))
   fireEvent.click(
-    within(terminalRow('Blink the active cursor')).getByRole('checkbox', { name: 'Blink the active cursor' }),
+    within(settingsRow('Blink the active cursor')).getByRole('checkbox', { name: 'Blink the active cursor' }),
   )
   await flush()
   expect(fake.settings).toMatchObject({ cursorStyle: 'bar', cursorBlink: false })
