@@ -16,7 +16,7 @@ function Pointer() {
     </svg>
   )
 }
-function label(e: StudioEdit, ko: boolean) {
+export function editLabel(e: StudioEdit, ko: boolean) {
   const names = ko
     ? {
         gain_db: '녹음 음량',
@@ -38,7 +38,7 @@ function label(e: StudioEdit, ko: boolean) {
       }
   return names[e.field] + ' ' + (e.index + 1)
 }
-function summary(e: StudioEdit, p: StudioProject, ko: boolean) {
+export function editSummary(e: StudioEdit, p: StudioProject, ko: boolean) {
   if (e.field === 'gain_db') return (p.lines[e.index]?.gainDb ?? 0) + ' → ' + e.value + ' dB'
   if (e.field === 'order') return e.index + 1 + ' → ' + (Number(e.value) + 1)
   if (e.field !== 'camera_path') return e.value
@@ -98,7 +98,7 @@ export function AgentBar({
                 ? '편집 중'
                 : 'Editing'
               : clock(c.at)
-        const detail = c.edit ? label(c.edit, ko) + ' · ' + summary(c.edit, p, ko) : clock(c.at)
+        const detail = c.edit ? editLabel(c.edit, ko) + ' · ' + editSummary(c.edit, p, ko) : clock(c.at)
         return (
           <button
             key={c.actor}
@@ -187,13 +187,13 @@ export function Watching({ p, c, stop }: { p: StudioProject; c: Presence; stop: 
       <Pointer />
       <div>
         <strong>
-          {c.actor} · {edit ? label(edit, ko) : ko ? '따라보는 중' : 'Following'}{' '}
+          {c.actor} · {edit ? editLabel(edit, ko) : ko ? '따라보는 중' : 'Following'}{' '}
           {c.proposalId ? (ko ? '· 검토 대기' : '· Proposed') : c.draftId ? (ko ? '· 초안' : '· Draft') : ''}
         </strong>
         {edit && (
           <div aria-live="polite">
             {edit.field === 'background' && <i style={{ background: edit.value }} />}
-            {summary(edit, p, ko)}
+            {editSummary(edit, p, ko)}
           </div>
         )}
       </div>
@@ -212,7 +212,7 @@ export function FieldDrafts({ p, edit }: { p: StudioProject; edit: StudioEdit })
             <div className="st-field-draft" key={c.actor} style={color(c.actor)}>
               <Pointer />
               <bdi>{c.actor}</bdi> · {c.proposalId ? (ko ? '검토 대기' : 'Proposed') : ko ? '편집 중' : 'Editing'}
-              <div key={c.draftId ?? c.proposalId}>{summary(c.edit, p, ko)}</div>
+              <div key={c.draftId ?? c.proposalId}>{editSummary(c.edit, p, ko)}</div>
             </div>
           ),
       )}

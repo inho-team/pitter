@@ -1,7 +1,7 @@
 import type { StudioEdit, StudioRequest, StudioProject } from '@pitter/protocol'
 import { useI18n } from '../i18n/index.js'
 import { Camera } from './Camera.js'
-import { FieldDrafts } from './LiveEdits.js'
+import { FieldDrafts, editLabel, editSummary } from './LiveEdits.js'
 import { Fragment, useState } from 'react'
 
 type Props = {
@@ -93,7 +93,7 @@ export function Inspector({ project: p, scene, line, busy, run, seek, preview, p
         return (
           <article key={id}>
             <button onClick={() => seek(target.start)}>
-              {actor} · {ko ? names[e.field] : e.field} {e.index + 1}
+              {actor} · {editLabel(e, ko)}
             </button>
             <button
               aria-pressed={proposal === id}
@@ -104,8 +104,14 @@ export function Inspector({ project: p, scene, line, busy, run, seek, preview, p
             >
               {proposal === id ? (ko ? '원본 보기' : 'Original') : ko ? '미리보기' : 'Preview'}
             </button>
-            <del>{current}</del>
-            <ins>{e.field === 'order' ? Number(e.value) + 1 : e.value + (e.field === 'gain_db' ? ' dB' : '')}</ins>
+            {e.field === 'camera_path' ? (
+              <ins>{editSummary(e, p, ko)}</ins>
+            ) : (
+              <>
+                <del>{current}</del>
+                <ins>{e.field === 'order' ? Number(e.value) + 1 : e.value + (e.field === 'gain_db' ? ' dB' : '')}</ins>
+              </>
+            )}
             <button disabled={busy} onClick={() => run({ action: 'review', ...base, id, accept: false })}>
               {ko ? '거절' : 'Reject'}
             </button>
@@ -152,7 +158,7 @@ export function Inspector({ project: p, scene, line, busy, run, seek, preview, p
       {!!p.history.length && <h3>{ko ? '작업 이력' : 'History'}</h3>}
       {p.history.map((h) => (
         <small key={h.id + h.time}>
-          {h.actor || (ko ? '직접 편집' : 'Manual')} · {ko ? names[h.edit.field] : h.edit.field} {h.edit.index + 1}
+          {h.actor || (ko ? '직접 편집' : 'Manual')} · {editLabel(h.edit, ko)}
           {h.edit.field === 'order' && ' → ' + (Number(h.edit.value) + 1)} · {ko ? statuses[h.status] : h.status}
         </small>
       ))}

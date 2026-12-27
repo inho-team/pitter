@@ -41,8 +41,8 @@ export function DesktopTools({ gpu, episode, disabled, start }: Props) {
         <label className="video-label">
           {t('video.task')}
           <select className="video-input" value={task} onChange={(e) => setTask(e.target.value)}>
-            <option value="speech">Qwen3-TTS</option>
-            <option value="clip">Wan 2.2</option>
+            <option value="speech">{t('video.kind.synthesize')}</option>
+            <option value="clip">{t('video.kind.clip')}</option>
           </select>
         </label>
         {clip ? (

@@ -302,7 +302,8 @@ function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
   const [state, set] = useState<UnityStudioResult>()
   const [scene, setScene] = useState<Scene>()
   const [pending, setPending] = useState(false)
-  const [error, fail] = useState('')
+  const { t } = useI18n()
+  const [error, fail] = useState(false)
   useEffect(() => {
     const snapshot = window.pitter?.unitySnapshot
     if (!snapshot) return
@@ -314,9 +315,9 @@ function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
         if (version !== request || !result) return
         set(result)
         setScene(result.nodes ? readScene(JSON.stringify(result.nodes)) : undefined)
-        fail('')
-      } catch (e) {
-        if (version === request) fail(e instanceof Error ? e.message : String(e))
+        fail(false)
+      } catch {
+        if (version === request) fail(true)
       }
     }
     const unsubscribe = window.pitter?.onUnityChange?.(refresh)
@@ -347,7 +348,7 @@ function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
   }
   async function request(action: UnityAction) {
     setPending(true)
-    fail('')
+    fail(false)
     try {
       const reply = await invoke(action)
       if (!reply) return
@@ -363,8 +364,8 @@ function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
         ...reply,
         ...(reply.playing !== undefined || reply.connected === false ? { image: undefined, logs: undefined } : {}),
       })
-    } catch (e) {
-      fail(e instanceof Error ? e.message : String(e))
+    } catch {
+      fail(true)
     } finally {
       setPending(false)
     }
@@ -413,7 +414,7 @@ function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
           'For live actions, choose Pitter › Bridge › Start in Unity. Close the editor before running batch tests.',
         )}
       </p>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t('studio.unityFailed')}</p>}
       {pending && <p role="status">{label('Unity 응답을 기다리고 있습니다.', 'Waiting for Unity…')}</p>}
       {state && <LiveResult state={state} scene={scene} />}
     </section>

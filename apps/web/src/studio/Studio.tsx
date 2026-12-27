@@ -13,7 +13,6 @@ import './studio.css'
 
 type Props = { store: PitterStore; active: boolean; pick?: { id: string } | undefined }
 const folder = (path: string) => path.split(/[\\/]/).at(-2) || path
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const expandLabel = (wide: boolean, ko: boolean) => (wide ? (ko ? '축소' : 'Restore') : ko ? '넓게 보기' : 'Expand')
 export function Studio({ store, active, pick }: Props) {
   const { lang, t } = useI18n()
@@ -66,8 +65,8 @@ export function Studio({ store, active, pick }: Props) {
             setRender(undefined)
           }
         },
-        (e) => {
-          if (live) setError(message(e))
+        () => {
+          if (live) setError(t('studio.openFailed'))
         },
       )
       .finally(() => {
@@ -76,7 +75,7 @@ export function Studio({ store, active, pick }: Props) {
     return () => {
       live = false
     }
-  }, [chosen, pick, api])
+  }, [chosen, pick, api, t])
   async function run(q: StudioRequest) {
     setBusy(true)
     setError('')
@@ -91,8 +90,8 @@ export function Studio({ store, active, pick }: Props) {
         } else setAt((v) => afterEdit(p, q, v))
         setProject(p)
       }
-    } catch (e) {
-      setError(message(e))
+    } catch {
+      setError(t(q.action === 'open' ? 'studio.openFailed' : 'studio.editFailed'))
     } finally {
       setBusy(false)
     }
@@ -110,8 +109,8 @@ export function Studio({ store, active, pick }: Props) {
           setProject(r.project)
           setAt((v) => Math.min(v, r.project!.totalSecs))
         }
-      } catch (e) {
-        if (!cancelled) setError(message(e))
+      } catch {
+        if (!cancelled) setError(t('studio.syncFailed'))
       } finally {
         waiting = false
       }
@@ -120,15 +119,15 @@ export function Studio({ store, active, pick }: Props) {
       cancelled = true
       clearInterval(timer)
     }
-  }, [visible, api, project, busy])
+  }, [visible, api, project, busy, t])
   async function start(p: StudioProject) {
     setBusy(true)
     setError('')
     try {
       const j = await store.startVideo({ kind: 'render', episode: p.episode, draft: p.draft })
       setRender({ id: j.id, revision: p.revision })
-    } catch (e) {
-      setError(message(e))
+    } catch {
+      setError(t('studio.renderFailed'))
     } finally {
       setBusy(false)
     }
@@ -430,7 +429,7 @@ function ProjectBar({ pathOpen, togglePath, p, job, run, busy, start }: EditProp
       </div>
       {job?.error && (
         <div role="alert" className="st-error">
-          {job.error.message}
+          {t('studio.renderFailed')}
         </div>
       )}
     </>

@@ -45,7 +45,6 @@ function stateText(t: Translate, j: VideoJob) {
 
 function kindOf(t: Translate, j: VideoJob): string {
   if (j.kind === 'clip') return t('video.kind.clip')
-  if (j.kind === 'synthesize' && j.gpuHost) return 'Qwen3-TTS'
   if (j.kind === 'synthesize') return t('video.kind.synthesize')
   if (j.kind === 'split') return t('video.kind.split') + (j.speaker ? ' · ' + j.speaker : '')
   return j.final ? t('video.kind.final') : t('video.kind.review')

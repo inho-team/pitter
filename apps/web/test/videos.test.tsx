@@ -328,7 +328,7 @@ test('the desktop speech action targets only the configured GPU', async () => {
   const ui = within(dialog)
   fireEvent.change(ui.getByLabelText('Episode file'), { target: { value: '/v/episode.json' } })
   fireEvent.click(ui.getByText(/Home RTX/))
-  fireEvent.change(ui.getByLabelText('Qwen voice'), { target: { value: 'Ryan' } })
+  fireEvent.change(ui.getByLabelText('Narration voice'), { target: { value: 'Ryan' } })
   fireEvent.click(ui.getByRole('button', { name: 'Generate speech' }))
   await flush()
   expect(JSON.parse(fake.videoCalls.at(-1)!.slice(7))).toEqual({

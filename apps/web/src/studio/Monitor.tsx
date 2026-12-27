@@ -4,7 +4,6 @@ import type { PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { Watching, type Presence } from './LiveEdits.js'
 import { clock } from './Timeline.js'
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 export function Monitor({
   store,
   active,
@@ -86,6 +85,7 @@ function useMonitor(
   proposal: string | undefined,
   draftId?: string,
 ) {
+  const { t } = useI18n()
   const [picture, setPicture] = useState<{ key: string; src: string }>()
   const [error, setError] = useState('')
   const [link, setLink] = useState<{ id: string; url: string }>()
@@ -100,14 +100,14 @@ function useMonitor(
         (l) => {
           if (live) setLink({ id: output.id, url: l.url })
         },
-        (e) => {
-          if (live) setError(message(e))
+        () => {
+          if (live) setError(t('studio.previewFailed'))
         },
       )
     return () => {
       live = false
     }
-  }, [api, output?.id, output?.out])
+  }, [api, output?.id, output?.out, t])
   useEffect(() => {
     if (!active) {
       video.current?.pause()
@@ -129,8 +129,8 @@ function useMonitor(
               setPicture({ key, src: r.image })
             }
           },
-          (e) => {
-            if (live) setError(message(e))
+          () => {
+            if (live) setError(t('studio.previewFailed'))
           },
         ),
       150,
@@ -139,6 +139,6 @@ function useMonitor(
       live = false
       clearTimeout(timer)
     }
-  }, [api, key, active, url, p.episode, p.revision, at, picture?.key, proposal, draftId])
+  }, [api, key, active, url, p.episode, p.revision, at, picture?.key, proposal, draftId, t])
   return { url, video, picture, key, error, setError }
 }
