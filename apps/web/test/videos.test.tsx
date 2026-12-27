@@ -1,4 +1,4 @@
-import type { VideoJob } from '@pitter/protocol'
+import type { VideoJob, VideoStatus } from '@pitter/protocol'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
@@ -22,7 +22,7 @@ const job = (over: Partial<VideoJob> = {}): VideoJob => ({
   ...over,
 })
 
-async function open(jobs: VideoJob[] = [], over: Partial<typeof status> = {}) {
+async function open(jobs: VideoJob[] = [], over: Partial<VideoStatus> = {}) {
   const fake = fakeClient()
   fake.video.snapshot = { status: { ...status, ...over }, jobs }
   const store = createPitterStore(fake.client)
@@ -320,4 +320,61 @@ test('switches between original and revised takes in one audio player', async ()
     expect(dialog.querySelectorAll('audio')).toHaveLength(1)
     expect(dialog.querySelector('audio')?.src).toContain(file)
   }
+})
+
+const gpu = { name: 'Home RTX', host: '11111111-1111-4111-8111-111111111111' }
+test('the desktop speech action targets only the configured GPU', async () => {
+  const { dialog, fake } = await open([], { gpu })
+  const ui = within(dialog)
+  fireEvent.change(ui.getByLabelText('Episode file'), { target: { value: '/v/episode.json' } })
+  fireEvent.click(ui.getByText(/Home RTX/))
+  fireEvent.change(ui.getByLabelText('Qwen voice'), { target: { value: 'Ryan' } })
+  fireEvent.click(ui.getByRole('button', { name: 'Generate speech' }))
+  await flush()
+  expect(JSON.parse(fake.videoCalls.at(-1)!.slice(7))).toEqual({
+    kind: 'synthesize',
+    episode: '/v/episode.json',
+    gpuHost: gpu.host,
+    voice: 'Ryan',
+  })
+})
+test('a clip requires both prompts, preserves the seed and does not submit a render', async () => {
+  const { dialog, fake } = await open([], { gpu })
+  const ui = within(dialog)
+  fireEvent.change(ui.getByLabelText('Episode file'), { target: { value: '/v/episode.json' } })
+  fireEvent.click(ui.getByText(/Home RTX/))
+  fireEvent.change(ui.getByLabelText('Task'), { target: { value: 'clip' } })
+  const button = ui.getByRole('button', { name: 'Generate clip' })
+  expect(button.hasAttribute('disabled')).toBe(true)
+  for (const [name, value] of [
+    ['Scene', 'Rain'],
+    ['Motion', 'Pan'],
+    ['Seed', '0'],
+  ] as const)
+    fireEvent.change(ui.getByLabelText(name), { target: { value } })
+  fireEvent.click(button)
+  await flush()
+  expect(fake.videoCalls).toHaveLength(1)
+  expect(JSON.parse(fake.videoCalls[0]!.slice(7))).toEqual({
+    kind: 'clip',
+    episode: '/v/episode.json',
+    gpuHost: gpu.host,
+    visual: 'Rain',
+    motion: 'Pan',
+    seed: 0,
+    character: false,
+  })
+})
+
+test('a late create response cannot hide a completed cached GPU take', async () => {
+  const { store, fake } = await open([], { gpu })
+  const complete = job({ kind: 'synthesize', gpuHost: gpu.host, audioDir: '/v/take', out: undefined })
+  fake.client.video.create = async () => {
+    fake.emit({ v: 1, type: 'video.changed', status: { ...status, gpu }, jobs: [complete] })
+    return { ...complete, status: 'running', audioDir: undefined }
+  }
+  await act(async () => {
+    await store.startVideo({ kind: 'synthesize', episode: complete.episode, gpuHost: gpu.host, voice: 'Sohee' })
+  })
+  expect(store.get().videoJobs[0]).toEqual(complete)
 })

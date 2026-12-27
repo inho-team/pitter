@@ -74,7 +74,9 @@ function detail(j: VideoJob): string {
             : 'render (review)'
           : j.kind === 'synthesize'
             ? 'speech synthesis'
-            : 'split recording',
+            : j.kind === 'clip'
+              ? 'GPU clip'
+              : 'split recording',
       ],
       ['State', stateOf(j)],
       ['Episode', j.episode],

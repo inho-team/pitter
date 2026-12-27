@@ -191,3 +191,39 @@ test('retake uses the reviewed voice and timings, preserves other WAVs, and reje
   writeFileSync(srt, '1\n00:00:01,100 --> 00:00:02,000\nother\n')
   expect(() => video.create(request)).toThrow()
 })
+
+test('Qwen reads the approved spoken form, separates the local cache, and rejects incompatible settings before dispatch', async () => {
+  const host = '11111111-1111-4111-8111-111111111111'
+  const calls: unknown[] = []
+  const { video, episode } = setup({
+    gpu: {
+      host,
+      name: 'Home PC',
+      run: async (spec, out) => {
+        calls.push(spec)
+        writeFileSync(out, pcm())
+      },
+    },
+    speak: async (_, out) => {
+      writeFileSync(out, pcm())
+    },
+  })
+  const settings = join(dirname(episode), 'voices.json')
+  const lines = [
+    { id: 'a', narration: '12,900원' },
+    { id: 'b', narration: '안녕하세요.' },
+  ]
+  writeFileSync(episode, JSON.stringify({ lines }))
+  writeFileSync(settings, JSON.stringify({ a: { spoken: '일만 이천구백 원' } }))
+  const q = { kind: 'synthesize' as const, episode, voice: 'Sohee' }
+  await video.wait(video.create(q).id, 3)
+  const gpu = { ...q, gpuHost: host }
+  expect(() => video.create({ ...gpu, voice: 'Yuna' })).toThrow(/Sohee/)
+  const job = await video.wait(video.create(gpu).id, 3)
+  expect(job.status).toBe('done')
+  expect(calls).toMatchObject([{ kind: 'speech', speaker: 'Sohee', text: '일만 이천구백 원' }, { text: '안녕하세요.' }])
+  expect((await video.wait(video.create(gpu).id, 3)).sentences?.reused).toBe(2)
+  writeFileSync(settings, JSON.stringify({ a: { spoken: '첫 문장' }, b: { spoken: '나'.repeat(501) } }))
+  expect((await video.wait(video.create(gpu).id, 3)).status).toBe('failed')
+  expect(calls).toHaveLength(2)
+})

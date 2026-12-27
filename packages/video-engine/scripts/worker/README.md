@@ -142,3 +142,24 @@ $hash
 Use `kind: "dialogue"` with `portrait` set to that lowercase digest, `speech` set to the speech receipt's key, `flacSha256` copied from the same receipt, a short motion direction, a seed and a frame count of 17, 21, …, 81. The silent 512×288 output runs at 16 fps. This limits a single take to just over five seconds. The [bus stop example](../../examples/rain-dialogue/README.md#speech-driven-dialogue) derives the frame count from the WAV and checks the file bindings before editing. Review lip movement and voice identity separately. These hashes ensure the intended inputs were used. They do not measure lip sync.
 
 For an A/B test, keep the original request and output intact. Copy the request, add `"decode": "preroll"` and choose a fresh output file. The worker prepends the first temporal latent, discards three decoded frames as in the local S2V template and limits the output to the requested number of frames. This can affect mouth timing. Compare against the original at full speed. Optionally add `"steps": 20` to the copy for a separate sampling trial. Omit these fields for the original 10-step direct decode. Both settings are included in the job key. Use the [Mac timing check](../dialogue-qa/README.md) to identify passages for inspection.
+
+## Generate speech and clips in Videos
+
+Use the Pitter build that includes both the GPU job API and the bundled `video remote` command. On the editing computer, create `video/worker.json` under Pitter's user data directory (normally `~/Library/Application Support/Pitter` on macOS). Replace the two IDs below with the exact values listed by the host and worktree commands above. Use a Windows PowerShell worktree on the GPU computer. Keep this file local. The app reads it on startup. Delete it and restart to hide the controls.
+
+```json
+{
+  "host": "<paired GPU device UUID>",
+  "name": "Editing desktop",
+  "worktreeId": "<full worktree ID on that device>"
+}
+```
+
+The name shows which desktop is configured. It does not guarantee that the computer is online. The screen sends the pinned host ID. The server rejects a different ID and obtains the worktree from the local file. The CLI continues to require explicit host and worktree arguments for remote generation.
+
+1. Open Videos, choose New render, and enter an absolute episode path on the editing computer. Expand GPU generation.
+2. For Qwen3-TTS, choose Sohee, Ryan or Aiden. Each sentence is a separate job on the desktop, up to 500 characters. Only spoken overrides in voices.json are supported. Check takes in the player and choose Render review with this take. A pronunciation edit in the review uses the same provider and voice.
+3. For Wan 2.2, enter the scene, motion and seed. Character mode changes the negative prompts. Play the returned MP4 or download it. Its folder is next to the episode. Insert it in the timeline separately.
+4. Cancel stops local transfer and requests cancellation of the matching ComfyUI job. Speech inference on the PC may finish after cancellation. If the terminal disconnects, retry identical inputs to retrieve the cached result. A confirmed cancellation requires a new seed. Prompts and narration can appear in encoded form in terminal history.
+
+The server uses the app's bundled CLI with its own local connection file. Generated clips and takes are separate from final render approvals. A completed clip never approves a final render.

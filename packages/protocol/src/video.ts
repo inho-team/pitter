@@ -4,7 +4,7 @@ import * as z from 'zod'
 const FilePath = z.string().trim().min(1).max(1024)
 
 /** Kinds of long-running jobs. render makes an MP4, and split divides one long recording into a WAV per sentence. */
-export const VIDEO_JOB_KINDS = ['render', 'split', 'synthesize'] as const
+export const VIDEO_JOB_KINDS = ['render', 'split', 'synthesize', 'clip'] as const
 export type VideoJobKind = (typeof VIDEO_JOB_KINDS)[number]
 
 export const VideoJobStatus = z.enum(['queued', 'running', 'done', 'failed', 'canceled'])
@@ -25,6 +25,7 @@ export type VideoCue = z.infer<typeof VideoCue>
 export const VideoJob = z.object({
   id: z.string(),
   kind: z.enum(VIDEO_JOB_KINDS),
+  gpuHost: z.uuid().optional(),
   /** Absolute path of episode.json. */
   episode: z.string(),
   /** Whether it is the publish version (without scene numbers). Only for render. */
@@ -59,9 +60,20 @@ export type VideoJob = z.infer<typeof VideoJob>
 export const isVideoJobOver = (s: VideoJobStatus) => s === 'done' || s === 'failed' || s === 'canceled'
 
 export const VideoJobCreate = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('clip'),
+    episode: FilePath,
+    gpuHost: z.uuid(),
+    me,
+    visual: z.string().trim().min(1).max(1200),
+    motion: z.string().trim().min(1).max(1200),
+    seed: z.int().min(0).max(4294967295),
+    character: z.boolean(),
+  }),
   z
     .object({
       kind: z.literal('synthesize'),
+      gpuHost: z.uuid().optional(),
       retake: z
         .object({
           reviewId: z.string().min(1).max(128),
@@ -196,6 +208,7 @@ export type VideoModel = z.infer<typeof VideoModel>
 
 /** Whether this computer has the engine and what it needs. whisper and uv are only needed for split, and sculta (with node) only for model. */
 export const VideoStatus = z.object({
+  gpu: z.object({ host: z.uuid(), name: z.string() }).optional(),
   speech: z.boolean().optional(),
   engine: z.boolean(),
   ffmpeg: z.boolean(),

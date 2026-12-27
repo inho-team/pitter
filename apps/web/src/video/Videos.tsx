@@ -1,3 +1,4 @@
+import { DesktopTools, VoiceControls } from './DesktopTools.js'
 import { SentenceReview, TakePlayer } from './SentenceReview.js'
 import { EmptyState } from '../chrome/EmptyState.js'
 import { isVideoJobOver, type VideoCheck, type VideoJob, type VideoStatus } from '@pitter/protocol'
@@ -29,7 +30,19 @@ const size = (bytes: number) =>
   bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
 const message = (e: unknown) => videoText(e instanceof Error ? e.message : String(e))
 
+function cancelText(t: Translate, j: VideoJob) {
+  return t(j.gpuHost && j.kind !== 'render' ? 'video.cancelGpu' : 'video.cancel')
+}
+
+function stateText(t: Translate, j: VideoJob) {
+  return j.gpuHost && j.kind !== 'render' && j.status === 'running'
+    ? t('video.gpuRunning')
+    : t(`video.status.${j.status}`)
+}
+
 function kindOf(t: Translate, j: VideoJob): string {
+  if (j.kind === 'clip') return t('video.kind.clip')
+  if (j.kind === 'synthesize' && j.gpuHost) return 'Qwen3-TTS'
   if (j.kind === 'synthesize') return t('video.kind.synthesize')
   if (j.kind === 'split') return t('video.kind.split') + (j.speaker ? ' · ' + j.speaker : '')
   return j.final ? t('video.kind.final') : t('video.kind.review')
@@ -86,7 +99,7 @@ export function Videos({ store, active = true, pick }: Props) {
             >
               <span className="video-row-title">{folder(j.out ?? j.episode)}</span>
               <span className="video-row-meta">
-                <span aria-hidden="true">{MARK[j.status]}</span> {t(`video.status.${j.status}`)}
+                <span aria-hidden="true">{MARK[j.status]}</span> {stateText(t, j)}
                 {progressText(j)} · {kindOf(t, j)}
               </span>
               {j.status === 'running' && <Bar job={j} label={t('video.progress')} />}
@@ -179,6 +192,14 @@ function NewRender(p: { store: PitterStore; status: VideoStatus | null; onStarte
         autoComplete="off"
         onChange={(e) => setEpisode(e.target.value)}
       />
+      {p.status?.gpu && (
+        <DesktopTools
+          gpu={p.status.gpu}
+          episode={path}
+          disabled={disabled}
+          start={(input) => void run('start', async () => p.onStarted((await p.store.startVideo(input)).id))}
+        />
+      )}
       {p.status?.speech && (
         <VoiceControls
           disabled={disabled}
@@ -315,7 +336,7 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
     <div className="video-detail">
       <h2 className="video-h">{folder(job.out ?? job.episode)}</h2>
       <p className="video-state" data-status={job.status}>
-        <span aria-hidden="true">{MARK[job.status]}</span> {t(`video.status.${job.status}`)}
+        <span aria-hidden="true">{MARK[job.status]}</span> {stateText(t, job)}
         {progressText(job)} · {kindOf(t, job)}
       </p>
       {job.status === 'running' && <Bar job={job} label={t('video.progress')} />}
@@ -389,35 +410,11 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
       {!isVideoJobOver(job.status) && (
         <div className="video-actions">
           <button className="video-ghost" disabled={busy} onClick={() => void cancel()}>
-            {t('video.cancel')}
+            {cancelText(t, job)}
           </button>
         </div>
       )}
     </div>
-  )
-}
-
-function VoiceControls({ disabled, onStart }: { disabled: boolean; onStart: (voice: string) => void }) {
-  const { t } = useI18n()
-  const id = useId()
-  const [voice, setVoice] = useState('Yuna')
-  return (
-    <>
-      <label className="video-label" htmlFor={id + '-voice'}>
-        {t('video.voice')}
-      </label>
-      <input id={id + '-voice'} className="video-input" value={voice} onChange={(e) => setVoice(e.target.value)} />
-      <div className="video-actions">
-        <button
-          type="button"
-          className="video-ghost"
-          disabled={disabled || !voice.trim()}
-          onClick={() => onStart(voice.trim())}
-        >
-          {t('video.synthesize')}
-        </button>
-      </div>
-    </>
   )
 }
 

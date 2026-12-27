@@ -88,6 +88,7 @@ export function SentenceReview({ store, job, player, onStarted }: Props) {
       const next = await store.startVideo({
         kind: 'synthesize',
         episode: job.episode,
+        ...(job.gpuHost ? { gpuHost: job.gpuHost } : {}),
         retake: { reviewId: job.id, line: cue.id, spoken: spoken.trim() },
       })
       onStarted(next.id)

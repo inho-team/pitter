@@ -50,6 +50,7 @@ function previousTake(q: Synthesis) {
   const raw = readFileSync(join(q.base.audio, 'takes.json'), 'utf8')
   if (digest(raw) !== q.base.hash) throw new Error('The original take changed.')
   const rows = takeRows.parse(JSON.parse(raw).takes)
+  if (JSON.parse(raw).gpuHost !== q.gpuHost) throw new Error('Use the original speech provider for retakes.')
   const next = text.parse(q.retake.spoken)
   const selected = rows.find((row) => row.id === q.retake?.line)
   if (!selected || selected.spoken === next) throw new Error('Choose a sentence and change its pronunciation.')
@@ -123,6 +124,7 @@ export async function synthesize(
   const ids = new Set(lines.map((l) => l.id.toLowerCase()))
   if (ids.size !== lines.length || Object.keys(edits).some((id) => !lines.some((l) => l.id === id)))
     throw new Error('Duplicate or unknown sentence ID')
+  preflightSpeech(q, lines, edits)
   const root = join(dir, '.pitter-voice')
   if (!lstatSync(root, { throwIfNoEntry: false })) mkdirSync(root, { mode: 0o700 })
   if (!lstatSync(root).isDirectory()) throw new Error('Invalid voice directory')
@@ -144,7 +146,9 @@ export async function synthesize(
       const input = prior
         ? { spoken: prior.next, voice: prior.selected.voice, rate: prior.selected.rate }
         : sentenceInput(q, line, edits)
-      const key = digest(JSON.stringify(['mac-say-v1', release(), input]))
+      const key = digest(
+        JSON.stringify(q.gpuHost ? ['qwen3-tts-v1', q.gpuHost, input] : ['mac-say-v1', release(), input]),
+      )
       const cache = join(root, key + '.wav')
 
       let cached = false
@@ -174,7 +178,7 @@ export async function synthesize(
       throw new Error('The script or voices changed. Synthesize again.')
     writeFileSync(
       join(temp, 'takes.json'),
-      JSON.stringify({ revision: digest(original), settings: digest(settings), takes }, null, 2),
+      JSON.stringify({ gpuHost: q.gpuHost, revision: digest(original), settings: digest(settings), takes }, null, 2),
     )
     const outputs = takes.map((t) => ({ name: t.id + '.wav', bytes: t.samples * 2 + 44 }))
     if (prior) {
@@ -190,8 +194,16 @@ export async function synthesize(
   }
 }
 
+function preflightSpeech(q: Synthesis, lines: { id: string; narration: string }[], edits: z.infer<typeof overrides>) {
+  if (!q.gpuHost) return
+  const phrases = q.retake ? [q.retake.spoken] : lines.map((line) => sentenceInput(q, line, edits).spoken)
+  if (phrases.some((s) => s.length > 500)) throw new Error('GPU speech supports up to 500 characters per sentence.')
+}
+
 function sentenceInput(q: Synthesis, line: { id: string; narration: string }, edits: z.infer<typeof overrides>) {
   const edit = Object.hasOwn(edits, line.id) ? edits[line.id] : undefined
+  if (q.gpuHost && (edit?.rate !== undefined || edit?.voice !== undefined))
+    throw new Error('Use spoken-only overrides for GPU speech.')
   return {
     voice: voice.parse(edit?.voice ?? q.voice ?? 'Yuna'),
     rate: rate.parse(edit?.rate ?? q.rate ?? 175),

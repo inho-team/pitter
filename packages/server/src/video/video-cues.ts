@@ -1,3 +1,4 @@
+import * as z from 'zod'
 import { lstatSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { VideoJob, VideoCue } from '@pitter/protocol'
@@ -20,7 +21,11 @@ export function recordCues(job: VideoJob, out: string) {
     const audio = job.review?.audio
     if (!audio || basename(dirname(resolve(audio))) !== '.pitter-voice') return
     const meta = read(manifest(audio))
-    if (meta) job.takeHash = digest(meta)
+    if (meta) {
+      job.takeHash = digest(meta)
+      const host = z.uuid().safeParse(JSON.parse(meta).gpuHost)
+      if (host.success) job.gpuHost = host.data
+    }
   } catch {
     /* Optional playback metadata must not invalidate the movie. */
   }

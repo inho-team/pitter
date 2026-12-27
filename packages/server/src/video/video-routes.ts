@@ -50,7 +50,11 @@ function mount(app: Hono, prefix: string, video: VideoService): void {
   post('/draft', VideoDraftRequest, (q) => video.draft(q.episode))
   post('/model', VideoModelRequest, (q) => video.model(q))
   app.get(`${prefix}/jobs`, (c) => reply(c, () => ({ jobs: video.list() })))
-  post('/jobs', VideoJobCreate, (q) => ({ job: video.create(q) }))
+  post('/jobs', VideoJobCreate, (q) => {
+    if (prefix === '/video' && 'gpuHost' in q && q.gpuHost)
+      throw new VideoError('bad_request', 'Use video remote with an explicit host.')
+    return { job: video.create(q) }
+  })
   app.get(`${prefix}/jobs/:id`, (c) => reply(c, () => ({ job: video.get(c.req.param('id')) })))
   app.get(`${prefix}/jobs/:id/cues`, (c) => reply(c, () => reviewCues(video.get(c.req.param('id')))))
   app.post(`${prefix}/jobs/:id/cancel`, (c) => reply(c, () => ({ job: video.cancel(c.req.param('id')) })))

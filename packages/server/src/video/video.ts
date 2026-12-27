@@ -26,11 +26,11 @@ import {
   type VideoStatus,
 } from '@pitter/protocol'
 import { reviewRun, renderEnv, captureProof, collectRender, discardStage, type ReviewRun } from './video-review.js'
-import { retakeSource } from './video-cues.js'
 import { recordingArgs, collectRecording } from './video-patch.js'
 import { VideoLinks } from './video-links.js'
 import { production } from './production.js'
-import { staleTake, synthesize, macVoice, type Synthesis } from './synthesis.js'
+import { staleTake } from './synthesis.js'
+import { createMedia, prepareMedia, type Media } from './video-gpu.js'
 import { failure, checkResult, parseJson } from './video-response.js'
 import { missingSentenceAudio } from './video-audio.js'
 import { defaultOutput } from './video-output.js'
@@ -50,10 +50,10 @@ type Running = { review?: ReviewRun; id: string; child: EngineChild; canceled: b
 
 export class VideoService extends EventEmitter {
   private readonly jobs = new Map<string, VideoJob>()
-  private readonly queue: { id: string; args: string[]; review?: ReviewRun; out?: string; synthesis?: Synthesis }[] = []
+  private readonly queue: { id: string; args: string[]; review?: ReviewRun; out?: string; media?: Media }[] = []
   private readonly links: VideoLinks
   private running: Running | undefined
-  private speech?: { id: string; controller: AbortController }
+  private media?: { id: string; controller: AbortController }
   private closed = false
   private readonly now: () => number
   private readonly newId: () => string
@@ -89,6 +89,7 @@ export class VideoService extends EventEmitter {
   status(): VideoStatus {
     const has = (name: string) => this.tool(name) !== undefined
     return {
+      ...(this.opts.gpu ? { gpu: { host: this.opts.gpu.host, name: this.opts.gpu.name } } : {}),
       ...(this.opts.speak || (process.platform === 'darwin' && existsSync('/usr/bin/say') && has('say'))
         ? { speech: true }
         : {}),
@@ -153,17 +154,16 @@ export class VideoService extends EventEmitter {
       if (missing) throw new VideoError('bad_request', missing)
       review = reviewRun(input, episode, this.jobs)
       if (final) args.push('--no-page-numbers')
-    } else if (input.kind === 'synthesize') {
-      if (!this.opts.speak && process.platform !== 'darwin')
-        throw new VideoError('video_unavailable', 'Local speech requires macOS.')
+    } else if (input.kind === 'clip' || input.kind === 'synthesize') {
       args = []
     } else {
       args = recordingArgs(input, this.file(input.take, 'recording WAV'), episode, id)
     }
-    const synthesis = input.kind === 'synthesize' ? retakeSource(input, this.jobs) : undefined
+    const media = prepareMedia(input, this.opts, this.jobs)
     const job: VideoJob = {
       id,
       kind: input.kind,
+      ...(media?.gpuHost ? { gpuHost: media.gpuHost } : {}),
       episode,
       ...(input.kind === 'render' ? { final: input.final === true, reviewId: input.reviewId } : {}),
       ...(input.kind === 'split' ? { speaker: input.speaker, changedLine: input.line } : {}),
@@ -176,7 +176,7 @@ export class VideoService extends EventEmitter {
       id: job.id,
       args,
       review,
-      synthesis,
+      media,
       ...(out ? { out } : {}),
     })
     this.save(job)
@@ -194,7 +194,7 @@ export class VideoService extends EventEmitter {
       this.finish(job, 'canceled')
       return job
     }
-    if (this.speech?.id === id) this.speech.controller.abort()
+    if (this.media?.id === id) this.media.controller.abort()
     if (this.running?.id === id && !this.running.canceled) {
       this.running.canceled = true
       this.kill(this.running.child)
@@ -361,7 +361,7 @@ export class VideoService extends EventEmitter {
   /** When the server shuts down: ends the running engine. Jobs are closed as failed at the next start. */
   close(): void {
     this.closed = true
-    this.speech?.controller.abort()
+    this.media?.controller.abort()
     this.queue.length = 0
     if (this.running) this.kill(this.running.child)
   }
@@ -416,20 +416,22 @@ export class VideoService extends EventEmitter {
   }
 
   private pump(): void {
-    if (this.running || this.speech || this.closed) return
+    if (this.running || this.media || this.closed) return
     const next = this.queue.shift()
     if (!next) return
     const job = this.jobs.get(next.id)
     if (!job) return this.pump()
-    if (next.synthesis) {
+    if (next.media) {
       const controller = new AbortController()
-      this.speech = { id: job.id, controller }
+      this.media = { id: job.id, controller }
       job.status = 'running'
       job.startedAt = this.now()
       this.save(job)
-      void synthesize(
-        next.synthesis,
-        this.opts.speak ?? macVoice(this.tool('ffmpeg')!),
+      void createMedia(
+        next.media,
+        this.opts.gpu,
+        this.opts.speak,
+        this.tool('ffmpeg')!,
         controller.signal,
         (completed, total, reused) => {
           job.sentences = { completed, total, reused }
@@ -451,7 +453,7 @@ export class VideoService extends EventEmitter {
           },
         )
         .finally(() => {
-          this.speech = undefined
+          this.media = undefined
           this.pump()
         })
       return

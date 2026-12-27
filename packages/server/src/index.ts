@@ -48,6 +48,7 @@ import { AgentRelay } from './agents/agent-relay.js'
 import { AgentStatusWatcher } from './agents/agent-status.js'
 import { terminalAgents } from './terminals/terminal-agents.js'
 import { DeviceService } from './devices/devices.js'
+import { gpuDesktop } from './video/gpu-desktop.js'
 import { removeCliConnection, writeCliConnection } from './cli/cli-access.js'
 import { CliDevices } from './cli/cli-devices.js'
 import { CliLookup } from './callers/cli-lookup.js'
@@ -561,6 +562,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     }),
   )
   const video = new VideoService({
+    gpu: gpuDesktop(opts.dataDir, opts.cliBundle, opts.videoEngine, log),
     pipeline: videoPipeline,
     store,
     engine: opts.videoEngine,

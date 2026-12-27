@@ -329,3 +329,42 @@
   background: var(--active);
   font-weight: 600;
 }
+
+.kr .video-desktop {
+  border-block: 1px solid var(--line2);
+  padding-block: 12px;
+}
+.kr .video-desktop summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.kr .video-desktop-fields {
+  margin-top: 12px;
+  display: grid;
+  gap: 12px;
+}
+.kr .video-desktop .video-input {
+  display: block;
+  margin-top: 6px;
+  font-family: inherit;
+}
+.kr .video-desktop textarea.video-input {
+  height: 72px;
+  padding: 8px 12px;
+  resize: vertical;
+}
+
+@media (pointer: coarse) {
+  .kr .video-pane .video-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .kr .video-desktop summary {
+    padding-block: 10px;
+  }
+  .kr .video-desktop button {
+    min-height: 44px;
+  }
+}

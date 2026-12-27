@@ -104,6 +104,7 @@ async function receive(io: Io, host: string, id: string, key: string, index: num
     )
   const deadline = io.now() + (index ? 30000 : 780000)
   do {
+    if (io.env.PITTER_VIDEO_STOP && existsSync(io.env.PITTER_VIDEO_STOP)) throw new CliError('Transfer canceled.')
     const { output } = await call(
       io,
       'GET',

@@ -40,6 +40,7 @@ export class FakeChild extends EventEmitter {
 
 export function setup(
   over: {
+    gpu?: import('../src/video/gpu-desktop.js').GpuDesktop
     speak?: import('../src/video/synthesis.js').Speak
     store?: ReturnType<typeof tempStore>
     tools?: string[]
@@ -62,6 +63,7 @@ export function setup(
   let clock = 1000
   const video = new VideoService({
     pipeline: videoPipeline,
+    gpu: over.gpu,
     speak: over.speak,
     store,
     engine,

@@ -32,6 +32,7 @@ export type VideoOptions = {
   /** Finds the session that called the command. undefined if not known yet; once known, the caller calls refresh. */
   session?: (me: string) => VideoJob['session']
   pipeline?: import('./production.js').Pipeline
+  gpu?: import('./gpu-desktop.js').GpuDesktop
   speak?: Speak
   spawn?: EngineSpawn
   /** PATH folders searched for required tools (for tests). */
