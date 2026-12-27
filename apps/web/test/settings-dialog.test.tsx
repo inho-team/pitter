@@ -37,13 +37,19 @@ const macUsage: HostUsage = {
   ],
 }
 
-function rig(opts: { section?: SettingsSection; device?: boolean; hosts?: HostSummary[] } = {}) {
+function rig(opts: { section?: SettingsSection; monthly?: number; device?: boolean; hosts?: HostSummary[] } = {}) {
   const hosts = opts.hosts ?? baseHosts
   const fake = fakeClient({ hosts })
   fake.usage.mac = {
     ...macUsage,
     engines: macUsage.engines.map((e) =>
-      e.engine === 'claude' ? { ...e, windows: [...e.windows, { kind: 'monthly', usedPercent: 4 }] } : e,
+      e.engine === 'claude'
+        ? {
+            ...e,
+            updatedAt: opts.monthly === undefined ? undefined : Date.now(),
+            windows: [...e.windows, { kind: 'monthly', usedPercent: opts.monthly ?? 4 }],
+          }
+        : e,
     ),
   }
   fake.usage.mini = new Error('accounts.list: 모름')
@@ -109,6 +115,7 @@ test('menu switches sections', async () => {
 test('connected AI: cards per host, failing host shows its error only', async () => {
   rig({ section: 'ai' })
   await flush()
+  expect(screen.getByText('Unknown 8')).toBeTruthy()
   const mac = screen.getByRole('region', { name: 'MacBook' })
   expect(within(mac).getByText('Claude Code')).toBeTruthy()
   expect(within(mac).getByText('5-hour limit')).toBeTruthy()
@@ -340,4 +347,13 @@ test('the dashboard requires renewed consent after reordering providers', async 
       },
     },
   })
+})
+
+test.each([
+  [95, 'Ready 1'],
+  [100, 'Exhausted 1'],
+] as const)('monthly usage at %i follows the server limit', async (monthly, label) => {
+  rig({ section: 'ai', monthly })
+  await flush()
+  expect(screen.getByText(label)).toBeTruthy()
 })

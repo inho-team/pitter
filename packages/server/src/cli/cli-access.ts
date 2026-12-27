@@ -1,6 +1,7 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  TeamRequest,
   CLI_READ_MAX,
   CLI_SESSION_STATUSES,
   CLI_TERMINAL_READ_MAX,
@@ -84,6 +85,7 @@ export function removeCliConnection(dataDir: string, token: string): void {
 
 /** Services the command routes use. */
 export type CliServices = {
+  teamRun?: ReturnType<typeof import('../tasks/team-service.js').teamService>['request']
   approvals?: Pick<import('../shared/approvals.js').Approvals, 'wait'>
   tickets: TicketsService
   teams: TeamsService
@@ -109,6 +111,7 @@ export type CliServices = {
  */
 export function createCliRoutes(
   {
+    teamRun,
     tickets,
     teams,
     lookup,
@@ -162,6 +165,12 @@ export function createCliRoutes(
       if (!c.get('caller').local)
         return fail(c, 403, 'forbidden', '3D scene commands work only on the computer that has the Pitter app.')
       await next()
+    })
+  if (teamRun)
+    cli.post('/agent-team', async (c) => {
+      const q = await body(c, TeamRequest)
+      if (!q.success) return fail(c, 400, 'bad_request', why(q.error))
+      return c.json({ result: await teamRun(c.get('caller'), q.data.me, q.data.action) })
     })
   mountTickets(cli, tickets, teams)
   cli.get('/hosts', (c) => c.json({ hosts: lookup.hosts(c.get('caller')) }))

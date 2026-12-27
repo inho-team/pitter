@@ -1,6 +1,8 @@
 import { EngineRouter } from '../src/hosts/engine-router.js'
 import { randomUUID } from 'node:crypto'
-import { expect, test } from 'vitest'
+import { teamService } from '../src/tasks/team-service.js'
+import { AgentTeamLimits } from '@pitter/protocol'
+import { expect, test, vi } from 'vitest'
 import { CliMessages } from '../src/callers/cli-messages.js'
 import { CliTasks } from '../src/tasks/cli-tasks.js'
 import { TaskStore, taskView } from '../src/tasks/task-store.js'
@@ -51,7 +53,7 @@ async function setup() {
       ).task
     return { tasks, saved, start }
   }
-  return { ...build(), build, sent, lookup: t.lookup, hosts: t.hosts, host: t.ids[0]! }
+  return { ...build(), store: t.store, build, sent, lookup: t.lookup, hosts: t.hosts, host: t.ids[0]! }
 }
 test('queues review and repair until successful predecessors, even across restart', async () => {
   const t = await setup()
@@ -202,4 +204,34 @@ test('competing retries create only one replacement', async () => {
   const results = await Promise.allSettled([retry(), retry()])
   expect(results.filter((x) => x.status === 'fulfilled')).toHaveLength(1)
   expect(t.sent).toHaveLength(2)
+})
+
+test('a local lead connects two real task records, exchanges messages and retries an unconfirmed stop', async () => {
+  const t = await setup()
+  const a = await t.start('implement')
+  const b = await t.start('review')
+  const caller = t.lookup.local()
+  vi.stubEnv('PITTER_AGENT_TEAM', '1')
+  const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts)
+  vi.unstubAllEnvs()
+  const act = service.request!
+  const start = { op: 'start' as const, members: [a.id, b.id], limits: AgentTeamLimits.parse({}) }
+  await expect(act(caller, 'not-owner', start)).rejects.toThrow()
+  await expect(act({ ...caller, local: false }, 's1', start)).rejects.toThrow()
+  await act(caller, 's1', start)
+  const current = await act(caller, a.sessionId, { op: 'current' })
+  const id = String(current && 'id' in current ? current.id : '')
+  await act(caller, 's1', { op: 'create', id, title: 'test', body: 'check' })
+  await act(caller, a.sessionId, { op: 'claim', id, task: 1 })
+  await act(caller, a.sessionId, { op: 'send', id, to: b.id, body: 'ready' })
+  expect(await act(caller, b.sessionId, { op: 'inbox', id })).toMatchObject([{ from: a.id, body: 'ready' }])
+  await expect(act(caller, b.sessionId, { op: 'stop', id })).rejects.toThrow()
+  const halt = vi
+    .spyOn(t.tasks, 'stop')
+    .mockImplementation(async (task) => ({ outcome: 'unconfirmed', queued: false, task: t.tasks.show(task) }))
+  await expect(act(caller, 's1', { op: 'stop', id })).rejects.toThrow()
+  expect(halt).toHaveBeenCalledTimes(2)
+  halt.mockImplementation(async (task) => ({ outcome: 'halted', queued: false, task: t.tasks.show(task) }))
+  await expect(act(caller, undefined, { op: 'stop', id })).resolves.toMatchObject({ status: 'stopped' })
+  expect(halt).toHaveBeenCalledTimes(4)
 })

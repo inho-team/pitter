@@ -145,3 +145,21 @@ test('rejects a logged-out, stale or weekly-paused destination and can downshift
   g.set('a', claude(5, 100))
   expect(() => g.route('a', 'claude', ['claude'], false, 'large')).toThrow()
 })
+
+test('discard upstream forecasts when a window has insufficient local samples', () => {
+  const g = new UsageGate(
+    () => ({ alert80: true, handoff: true, stopAt50: false }),
+    () => 2000000,
+  )
+  for (const updatedAt of [1, 2000000]) {
+    const rows = g.set('h', [
+      {
+        engine: 'codex',
+        status: 'ok',
+        updatedAt,
+        windows: [{ kind: 'weekly', usedPercent: 40, forecastAt: 3000000 }],
+      },
+    ])
+    expect(rows[0]?.windows[0]?.forecastAt).toBeUndefined()
+  }
+})

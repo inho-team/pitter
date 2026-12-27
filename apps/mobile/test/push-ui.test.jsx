@@ -288,7 +288,18 @@ test('an iOS approval action cannot replay on unlock or reconnect, and question 
     approve('fresh')
     await render(<Listener />)
     await render(<Listener locked={() => false} />)
-    expect(decision).toHaveBeenCalledExactlyOnceWith(fetch, connection.session.credentials, id, 'approve')
+    expect(decision).toHaveBeenCalledExactlyOnceWith(
+      fetch,
+      connection.session.credentials,
+      id,
+      'approve',
+      expect.any(Function),
+    )
+    const stillActive = decision.mock.calls[0][4]
+    expect(stillActive()).toBe(true)
+    connection.phase = { kind: 'disconnected' }
+    await render(<Listener />)
+    expect(stillActive()).toBe(false)
   } finally {
     Platform.OS = os
     vi.doUnmock('../src/connection/approvals')

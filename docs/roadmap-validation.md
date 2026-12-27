@@ -1,0 +1,26 @@
+# Roadmap acceptance checks
+
+Run `pnpm check` first. Run `pnpm smoke:e2e` for the browser fixture and `swift test --package-path packages/screen-mac` on macOS. Record the commit, OS, device type and outcome for each exercise. Keep credentials, notification contents, audio and private repository data out of the report.
+
+## Review and delegation (#184, #185, #186)
+
+- Use a paired phone and an authorized disposable repository. With the Orca window closed, start on the Mac, receive a notification on the locked phone, unlock and approve. Repeat with a request resolved elsewhere. Expect a refresh and no second decision. Relock during the preview fetch and verify that no decision leaves the phone.
+- Hand the session to a second agent. Edit the handoff, add a line note to the diff, commit and open a PR. Use an intentionally failing check. Delegate the repair, decline the push once, and confirm that the remote head stays unchanged. Approve the exact new head and verify green checks.
+- Import a test issue as a ticket. Queue implementation, review and repair with dependencies. Verify ordering, then follow the ticket to the approved PR and merge. Inspect cleanup candidates for the merged worktree and a merged branch without a worktree. Verify an orphan test server by listener, owner and command before stopping that server. Confirm active work remains untouched.
+
+The browser fixture covers only part of these flows. Keep the parent roadmap open until the device and repository exercises pass.
+
+## Team runs and computer input (#213, #214)
+
+- Follow [Team runs](team-runs.md) with two working chats. Race both claims, check delivery and separate acknowledgments, then decline a wrap request and stop the run. Verify both sessions stop and worktrees remain. Restart with the switch unset and check that help and the route are absent.
+- In a disposable desktop session, grant read access alone. Inspect a window and verify that input fails. With execution approved, hold a key and mouse button, trigger the global stop and verify release across chats. Check that only a local user can resume. Repeat with the stop shortcut unavailable and verify input stays disabled.
+
+## Dictation and the assistant (#267, #268)
+
+- On macOS and Windows, dictate into a scratch editor, cancel a second recording and change focus during a third. Check the target and clipboard after each attempt. Revoke accessibility access on macOS and confirm insertion fails with guidance. Check shortcut modes, model removal and the cloud opt-in notice.
+- Dictate an assistant draft. Review before sending. Explicitly save a harmless preference, start a new conversation, edit the preference and then delete it. Check provenance and the next conversation after each change. Verify quiet hours, daily limits and pause with a test rule.
+
+## Approvals and routing (#301, #302)
+
+- Replay the fake push and agent flow in `packages/server/test/approval-phone.test.ts`. Check generic notification text, expired requests and a changed digest. Verify delivery requires fresh approval after a repair changes the commit.
+- Exercise two hosts with one unavailable. Compare the dashboard and phone with the usage history. Missing, stale and failed samples must not produce a forecast. Approach the threshold in chat, assistant, workflow and CLI sessions. Check the next turn uses a signed-in fallback, reports the reason and pauses when all eligible engines are full.

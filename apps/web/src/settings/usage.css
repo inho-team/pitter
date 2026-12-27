@@ -21,9 +21,13 @@
   color: var(--muted);
 }
 .kr .usage-slots > * {
-  min-height: 56px;
+  min-height: 88px;
 }
 .kr .usage-slot {
   font-size: 12px;
   color: var(--muted);
+}
+/* The last update and read error can wrap to two lines on a narrow card. */
+.kr .usage-card:has(> .usage-slots) > small {
+  min-height: 2lh;
 }

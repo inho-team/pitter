@@ -38,7 +38,12 @@ export class UsageGate {
     return engines.map((e) => ({ ...e, windows: e.windows.map((w) => this.predict(hostId, e, w, at)) }))
   }
 
-  private predict(host: string, e: EngineUsage, w: UsageWindow, now: number) {
+  private predict(
+    host: string,
+    e: EngineUsage,
+    { forecastAt: _forecast, ...w }: UsageWindow,
+    now: number,
+  ): UsageWindow {
     const at = e.updatedAt
     const key = JSON.stringify([host, e.engine, w.kind])
     if (

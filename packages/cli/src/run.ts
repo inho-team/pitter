@@ -1,3 +1,4 @@
+import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
 import {
   CLI_SESSION_STATUSES,
   CliTicket,
@@ -9,7 +10,7 @@ import {
 import * as z from 'zod'
 import { args, key, bodyText, flat, HelpAsked, json, text, UsageError } from './args.js'
 import { browser } from './browser.js'
-import { call, CliError, connectionFile, isWaiting } from './client.js'
+import { call, CliError, teamEnabled, connectionFile, isWaiting } from './client.js'
 import { capture } from './capture.js'
 import { computer } from './computer.js'
 import { design } from './design.js'
@@ -271,6 +272,10 @@ export async function run(argv: string[], io: Io): Promise<number> {
   const [group, command, ...rest] = argv
   try {
     if (isHelp(group) || isHelp(command)) throw new HelpAsked()
+    if (teamEnabled(io)) {
+      if (group === 'agent-team') return await agentTeam(argv.slice(1), io)
+      await restrictTeamDelivery(argv, io)
+    }
     if (group === 'install') return await install(argv.slice(1), io)
     if (group === 'update') return await update(argv.slice(1), io)
     const message = group === 'session' ? MESSAGES.get(command ?? '') : undefined
@@ -291,7 +296,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     return 0
   } catch (e) {
     if (e instanceof HelpAsked) {
-      io.out(USAGE)
+      io.out(USAGE + (teamEnabled(io) ? teamHelp : ''))
       return 0
     }
     if (e instanceof UsageError) {

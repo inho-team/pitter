@@ -59,11 +59,19 @@ function usePushApi() {
 /** Renews the registration on every connection and opens the screen of a tapped notification. Rendered only on a connected phone. */
 export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   const { phase, session } = useConnection()
+  const generation = useRef(0)
+  const credentials = session.kind === 'paired' ? session.credentials : undefined
   const handled = useRef<string>('')
   const api = usePushApi()
   const path = usePathname()
   const tapped = Notifications.useLastNotificationResponse()
   const connected = phase.kind === 'connected'
+  useEffect(
+    () => () => {
+      generation.current++
+    },
+    [credentials, connected],
+  )
   useEffect(() => {
     watching = path
   }, [path])
@@ -95,7 +103,14 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
       session.kind === 'paired' &&
       (action === 'approve' || action === 'deny')
     ) {
-      void notificationDecision(fetch, session.credentials, path.slice('/approval/'.length), action).catch(() => {})
+      const at = generation.current
+      void notificationDecision(
+        fetch,
+        session.credentials,
+        path.slice('/approval/'.length),
+        action,
+        () => generation.current === at && !locked?.(),
+      ).catch(() => {})
     }
     const data = tapped.notification.request.content.data
     router.navigate((data?.kind === 'needsYou' ? path.replace(/^\/session\//, '/reply/') : path) as Href)

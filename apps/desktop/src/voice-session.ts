@@ -48,15 +48,16 @@ export function voiceSession(options: GlobalVoiceOptions, p: Ports) {
     const turn = current
     if (!turn || !turn.text) return
     if (p.focused()) return end()
+    if (!p.allowed()) return end('permissions')
     p.escape()
     const text = turn.text
     current = undefined
     clearTimeout(timeout)
     p.display()
-    const ok = p.allowed() && (await p.native.insert(text).catch(() => false))
+    const ok = await p.native.insert(text).catch(() => false)
     if (disposed) return
     p.send({ op: ok ? 'inserted' : 'cancel', id: turn.id })
-    const state = ok ? 'inserted' : (await p.copy(text)) ? 'copied' : 'failed'
+    const state = ok ? 'inserted' : !p.allowed() ? 'permissions' : (await p.copy(text)) ? 'copied' : 'failed'
     if (!disposed && !current) p.display(state)
   }
   let inserting = false

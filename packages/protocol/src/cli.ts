@@ -5,7 +5,12 @@ import { HostSummary } from './hosts.js'
 import { OLD_TICKET_KEY_PREFIX, TICKET_KEY_PREFIX, TICKET_STATUSES, TicketInput } from './ticket.js'
 
 /** Connection info for the CLI, which the server writes to cli.json in the data folder. Created anew every time the app starts. */
-export const CliConnection = z.object({ v: z.literal(1), url: z.url(), token: z.string().min(1) })
+export const CliConnection = z.object({
+  v: z.literal(1),
+  url: z.url(),
+  token: z.string().min(1),
+  agentTeam: z.literal(true).optional(),
+})
 export type CliConnection = z.infer<typeof CliConnection>
 
 /** Another device registered to use the pitter command. With everywhere, it can also start agents and use terminals on other devices. */

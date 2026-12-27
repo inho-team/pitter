@@ -8,10 +8,10 @@ for (const width of [820, 1440])
     await page.getByRole('button', { name: /^Claude Code · / }).click()
     await page.setViewportSize({ width, height: 1000 })
     if (process.env.PITTER_E2E_SHOTS) {
-      await expect(page.locator('.usage-card')).toHaveCount(8)
+      await expect(page.locator('.usage-card:has(> .usage-slots)')).toHaveCount(8)
       await page.screenshot({ path: `${process.env.PITTER_E2E_SHOTS}/usage-${width}.png` })
     }
-    const cards = page.locator('.usage-card')
+    const cards = page.locator('.usage-card:has(> .usage-slots)')
     await expect(cards).toHaveCount(8)
     const at = await cards.evaluateAll((list) =>
       list.map((c) => {
@@ -28,7 +28,7 @@ for (const width of [820, 1440])
       }),
     )
     // Heights stay equal even when a narrow pane stacks the two limits.
-    await page.addStyleTag({ content: '.usage-card { width: 300px }' })
+    await page.addStyleTag({ content: '.usage-card:has(> .usage-slots) { width: 300px }' })
     const narrow = await cards.evaluateAll((list) => list.map((c) => Math.round(c.getBoundingClientRect().height)))
     expect(new Set(narrow).size).toBe(1)
     expect(narrow[0]).toBeGreaterThan(at[0]!.height)
