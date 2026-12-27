@@ -13,6 +13,7 @@ const ITEMS: {
     | 'tab.spaces'
     | 'tab.computers'
     | 'browser.title'
+    | 'floor.title'
     | 'tab.tickets'
     | 'flow.title'
     | 'cal.title'
@@ -23,6 +24,7 @@ const ITEMS: {
     | 'more.spaces'
     | 'more.computers'
     | 'more.browser'
+    | 'floor.help'
     | 'more.tickets'
     | 'more.workflows'
     | 'more.schedule'
@@ -34,12 +36,14 @@ const ITEMS: {
     | '/computers'
     | '/connections'
     | '/browsers'
+    | '/floor'
     | '/tickets'
     | '/workflows'
     | '/schedule'
     | '/knowledge'
     | '/settings'
 }[] = [
+  { icon: 'bots', title: 'floor.title', help: 'floor.help', path: '/floor' },
   { icon: 'branch', title: 'tab.spaces', help: 'more.spaces', path: '/spaces' },
   { icon: 'computer', title: 'tab.computers', help: 'more.computers', path: '/computers' },
   { icon: 'server', title: 'ssh.title', help: 'more.connections', path: '/connections' },

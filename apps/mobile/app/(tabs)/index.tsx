@@ -188,6 +188,7 @@ function Tiles({ working, onWorking }: { working: boolean; onWorking(): void }) 
         on={working}
         onPress={onWorking}
       />
+      <Tile icon="bots" title={t('floor.title')} note={t('floor.open')} onPress={() => go('/floor')} />
       <Tile
         icon="ticket"
         title={t('tab.tickets')}
