@@ -3,6 +3,7 @@ import serialize from '@xterm/addon-serialize'
 import unicode11 from '@xterm/addon-unicode11'
 import xterm from '@xterm/headless'
 import { AgentStatus, parseStatus, STATUS_REPLY, type SavedStatus } from './program-status.js'
+import { ScreenHistory } from './screen-history.js'
 import { SequenceGate } from './sequence-gate.js'
 import type { Checkpoint, LogRecord } from './session-log.js'
 
@@ -12,7 +13,9 @@ const SCROLLBACK = 5000
 export class Screen {
   private readonly terminal: InstanceType<typeof xterm.Terminal>
   private readonly serializer = new serialize.SerializeAddon()
+  private readonly pages: ScreenHistory
   private readonly gate = new SequenceGate()
+  private prompt?: () => void
   private reply: ((data: string) => void) | undefined
   private agentListener: ((agent: AgentState | undefined) => void) | undefined
 
@@ -25,6 +28,7 @@ export class Screen {
     this.terminal.loadAddon(this.serializer)
     this.terminal.loadAddon(new unicode11.Unicode11Addon())
     measureWideEmoji(this.terminal)
+    this.pages = new ScreenHistory(this.terminal)
     const { parser } = this.terminal
     parser.registerOscHandler(7501, (body) => {
       const report = parseStatus(body)
@@ -35,6 +39,7 @@ export class Screen {
     })
     // If the shell prompt appears again or the terminal is reset, the program has ended.
     const ended = () => {
+      this.prompt?.()
       this.changeStatus(() => this.status.reset())
       return false
     }
@@ -82,6 +87,9 @@ export class Screen {
     if (JSON.stringify(this.status.saved) !== before) this.agentListener?.(this.status.current)
   }
 
+  onPrompt(listener: () => void) {
+    this.prompt = listener
+  }
   /** The window title set by the program. */
   onTitle(listener: (title: string) => void): void {
     this.terminal.onTitleChange(listener)
@@ -101,7 +109,27 @@ export class Screen {
 
   /** write is processed later, so resizes join the same queue. */
   resize(cols: number, rows: number): void {
-    this.terminal.write('', () => this.terminal.resize(cols, rows))
+    this.terminal.write('', () => {
+      this.pages.beforeChange()
+      this.terminal.resize(cols, rows)
+    })
+  }
+
+  history(limit: number): Promise<import('./protocol.js').History> {
+    return new Promise((resolve) => this.terminal.write('', () => resolve(this.pages.read(limit))))
+  }
+
+  /** Copy only printable cells from a lost full-screen program, never its raw escape sequences. */
+  alternatePage(): Promise<string> {
+    return new Promise((resolve) =>
+      this.terminal.write('', () => {
+        const buffer = this.terminal.buffer.active
+        if (buffer.type !== 'alternate') return resolve('')
+        const lines = Array.from({ length: buffer.length }, (_, i) => buffer.getLine(i)?.translateToString(true) ?? '')
+        while (lines.at(-1) === '') lines.pop()
+        resolve(lines.map((line) => line.replace(/\p{Cc}/gu, '') + '\r\n').join(''))
+      }),
+    )
   }
 
   /** A screen containing only what was written before this call. */

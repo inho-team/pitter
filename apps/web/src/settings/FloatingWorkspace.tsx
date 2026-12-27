@@ -44,7 +44,7 @@ function sameRef(a: WorktreeRef, b: WorktreeRef) {
   return a.hostId === b.hostId && a.worktreeId === b.worktreeId
 }
 
-export function useFloatingWorkspace(
+function useFloatingPanel(
   store: PitterStore,
   spaces: Space[],
   tabs: Tab[],
@@ -127,6 +127,54 @@ export function useFloatingWorkspace(
     else if (last && tabs.some((tab) => tab.id === last)) show(last)
     else void create()
   }
+  return {
+    t,
+    options,
+    menu,
+    setMenu,
+    setPanel,
+    show,
+    pending,
+    error,
+    enabled,
+    position,
+    folder,
+    space,
+    shown,
+    openExtra,
+    update,
+    hide,
+    create,
+    toggle,
+  }
+}
+
+export function useFloatingWorkspace(
+  store: PitterStore,
+  spaces: Space[],
+  tabs: Tab[],
+  active: string | undefined,
+  selected: WorktreeRef | undefined,
+  configure: () => void,
+) {
+  const panel = useFloatingPanel(store, spaces, tabs, active, selected, configure)
+  const {
+    t,
+    options,
+    menu,
+    setMenu,
+    setPanel,
+    show,
+    pending,
+    enabled,
+    position,
+    space,
+    shown,
+    openExtra,
+    hide,
+    create,
+    toggle,
+  } = panel
   const button = enabled ? (
     <button
       type="button"
@@ -236,6 +284,17 @@ export function useFloatingWorkspace(
       </button>
     </div>
   ) : null
+  return {
+    settings: floatingSettings(panel, spaces),
+    shown,
+    header,
+    corner: position === 'floating-button' ? button : null,
+    status: position === 'status-bar' ? button : null,
+  }
+}
+
+function floatingSettings(panel: ReturnType<typeof useFloatingPanel>, spaces: Space[]) {
+  const { t, enabled, position, folder, space, options, update, error } = panel
   const floatingOptions = () => (
     <>
       <label>
@@ -286,7 +345,7 @@ export function useFloatingWorkspace(
       </label>
     </>
   )
-  const settings = (
+  return (
     <section className="prefs-group">
       <div className="prefs-title">
         <h3 className="settings-caption">{t('settings.floating')}</h3>
@@ -301,11 +360,4 @@ export function useFloatingWorkspace(
       {error && <p role="alert">{t('settings.floatError')}</p>}
     </section>
   )
-  return {
-    settings,
-    shown,
-    header,
-    corner: position === 'floating-button' ? button : null,
-    status: position === 'status-bar' ? button : null,
-  }
 }

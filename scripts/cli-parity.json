@@ -1126,6 +1126,7 @@
     "WS screen.viewing": {
       "screen": "Report only the session visible on this device"
     },
+    "WS terminal.focus": { "screen": "Gives a focused viewer control of the grid" },
     "WS terminal.input": {
       "todo": "P5",
       "grade": "ask"
@@ -1137,12 +1138,14 @@
       "todo": "P5",
       "grade": "ask"
     },
+    "WS terminal.parent": { "user": "Only a local user can consent to typing status notes in an agent terminal" },
     "WS terminal.resize": {
       "screen": "Fits the size of the visible screen"
     },
     "WS terminal.restore": {
       "screen": "Restores the size changed for a phone"
     },
+    "WS terminal.preference": { "user": "Only a local user can enable automatic shell recovery or title detection" },
     "WS terminal.resume": {
       "user": "Explicit user action on an ended agent session"
     },

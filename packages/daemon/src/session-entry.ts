@@ -1,0 +1,98 @@
+import type { AgentState } from '@pitter/protocol'
+import type { Screen } from './screen.js'
+import type { StartupDa1 } from './host/startup-da1.js'
+import type { SessionLog, Checkpoint } from './session-log.js'
+import type { SavedSession, SessionInfo } from './session-types.js'
+import type { TitleStatus } from './title-status.js'
+import type { Meta } from './restore.js'
+import { sessionInfo } from './resume.js'
+import type { HostClient } from './host/client.js'
+import { shellEnv, type Shell } from './shells.js'
+export type SessionSink = {
+  snapshot(s: Checkpoint): void
+  data(text: string): void
+  resize(cols: number, rows: number): void
+  exit(code: number | undefined): void
+}
+/** Whatever arrives before the snapshot is ready is collected in waiting. */
+type Viewer = { sink: SessionSink; waiting?: ((sink: SessionSink) => void)[] }
+export type Entry = {
+  hint: TitleStatus
+  recovery?: { stop(): void }
+  screenReady?: boolean
+  saved: SavedSession
+  /** Absent if the records cannot be opened. The terminal keeps working without records. */
+  log?: SessionLog
+  screen: Screen
+  title?: string
+  agent?: AgentState | undefined
+  /** The status changed and will be saved and reported soon. */
+  statusTimer?: NodeJS.Timeout | undefined
+  /** Some content could not be written to session.json, waiting to write again. */
+  retry?: NodeJS.Timeout
+  viewers: Set<Viewer>
+  startupDa1?: StartupDa1
+  /** Output received in this turn. The host sends a few dozen bytes at a time, so it is handled in batches. */
+  batch?: Buffer[]
+  /** Output and exits that arrive while reattaching. Handled after being joined to the records. */
+  held?: { data: Buffer[]; exitCode?: number }
+}
+
+export async function attachViewer(entry: Entry, sink: SessionSink) {
+  const viewer: Viewer = { sink, waiting: [] }
+  // If the shell already ended, the exit notice will not come again.
+  const { alive, exitCode } = entry.saved
+  if (!alive) viewer.waiting!.push((s) => s.exit(exitCode))
+  entry.viewers.add(viewer)
+  const snapshot = await entry.screen.snapshot()
+  const detach = () => void entry.viewers.delete(viewer)
+  const missed = viewer.waiting!
+  delete viewer.waiting
+  // Report the end even if the session was closed while waiting. A screen that threw an error gets nothing more.
+  const events = [(s: SessionSink) => s.snapshot(snapshot), ...missed]
+  events.every((event) => deliver(entry, viewer, event))
+  return detach
+}
+export function notify(entry: Entry, event: (sink: SessionSink) => void): void {
+  for (const viewer of entry.viewers) {
+    if (viewer.waiting) viewer.waiting.push(event)
+    else deliver(entry, viewer, event)
+  }
+}
+
+/** Detaches a screen that threw an error. Other screens and the caller continue. */
+function deliver(entry: Entry, viewer: Viewer, event: (sink: SessionSink) => void): boolean {
+  try {
+    event(viewer.sink)
+    return true
+  } catch (e) {
+    console.error(`Detached a screen: ${(e as Error).name}`)
+    entry.viewers.delete(viewer)
+    return false
+  }
+}
+
+export function meta({ id, cwd, worktreeId, shell, createdAt }: SavedSession): Meta {
+  return { sessionId: id, cwd, ...(worktreeId ? { worktreeId } : {}), shell, createdAt }
+}
+
+export function info({ saved, title, hint, agent = hint.current }: Entry): SessionInfo {
+  const rest = sessionInfo(saved)
+  return { ...rest, title: title || saved.shell, ...(saved.alive && agent ? { agent } : {}) }
+}
+
+export async function spawnShell(host: HostClient, saved: SavedSession, shell: Shell, conptyDllPath?: string) {
+  const { pid } = await host.call<{ pid: number }>({
+    op: 'spawn',
+    ptyId: saved.ptyId,
+    file: shell.file,
+    args: shell.args,
+    cwd: saved.cwd,
+    env: Object.entries({ ...shellEnv(), PITTER_RESUME_KEY: saved.resumeKey }),
+    cols: saved.cols,
+    rows: saved.rows,
+    meta: JSON.stringify(meta(saved)),
+    ...(conptyDllPath ? { conptyDllPath } : {}),
+  })
+  saved.pid = pid
+}

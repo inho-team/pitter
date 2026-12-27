@@ -1,3 +1,5 @@
+import { isAscii } from 'node:buffer'
+
 const ESC = 0x1b
 const BEL = 0x07
 const CAN = 0x18
@@ -17,6 +19,8 @@ export class SequenceGate {
   private more = 0
 
   push(data: Buffer): Buffer {
+    // Plain ASCII output cannot start a partial UTF-8 character or control sequence without ESC.
+    if (this.state === 'ground' && !data.includes(ESC) && isAscii(data)) return data
     let safe = -1
     for (let i = 0; i < data.length; i++) {
       this.step(data[i]!)

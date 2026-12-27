@@ -57,36 +57,23 @@ type Props = {
 }
 
 /** + 새 탭 메뉴(4.5절). New simulator는 기기 고르기를 연다. */
-export function NewTabMenu({
-  onTerminal,
-  onBrowser,
-  chooseSimulator,
-  onSimulator,
-  screens = [],
-  onScreen,
-  onLogs,
-  onScenes,
-  onView,
-  spaces = [],
-  space,
-  onSpace,
-  available = [],
-  onStartAgent,
-  chats = [],
-  onAttach,
-}: Props) {
+export function NewTabMenu(props: Props) {
+  const {
+    onTerminal,
+    onBrowser,
+    chooseSimulator,
+    onSimulator,
+    screens = [],
+    onScreen,
+    onLogs,
+    onScenes,
+    onView,
+  } = props
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
   const [editing, setEditing] = useState(false)
   const keys = useBindings()
   const [query, setQuery] = useState('')
-  const agents = menuAgents(available)
-  const picked = space && spaces.find((s) => refKey(s) === refKey(space))
-  const where = new Map(spaces.map((s) => [refKey(s), s.label]))
-  const wanted = query.trim().toLowerCase()
-  const found = wanted
-    ? chats.filter((s) => `${s.title} ${where.get(refKey(s)) ?? ''}`.toLowerCase().includes(wanted))
-    : chats
   return (
     <div
       role="menu"
@@ -190,82 +177,7 @@ export function NewTabMenu({
               })}
             </>
           )}
-          <Sep />
-          <div className="lbl" style={{ padding: '10px 10px 6px' }}>
-            {t('menu.startAgent')}
-          </div>
-          {spaces.length > 0 && onSpace && (
-            <div style={{ padding: '0 10px 6px' }}>
-              <select
-                aria-label={t('menu.space')}
-                value={picked ? refKey(picked) : ''}
-                onChange={(e) => {
-                  const s = spaces.find((x) => refKey(x) === e.target.value)
-                  if (s) onSpace({ hostId: s.hostId, worktreeId: s.worktreeId })
-                }}
-                style={field}
-              >
-                {!picked && (
-                  <option value="" disabled>
-                    {t('menu.pickSpace')}
-                  </option>
-                )}
-                {spaces.map((s) => (
-                  <option key={refKey(s)} value={refKey(s)}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          {agents.length === 0 && (picked || spaces.length === 0) && (
-            <Empty>{t(picked ? 'menu.noAgents' : 'menu.noSpaces')}</Empty>
-          )}
-          {agents.map((a) => (
-            <Item
-              key={a}
-              icon={<EngineMark agent={a} size={18} />}
-              hint={displayKeys(keys[agentKey(a)] ?? '')}
-              label={engineOf(a).name}
-              {...(onStartAgent ? { onClick: () => onStartAgent(a) } : {})}
-            />
-          ))}
-          <Sep />
-          <div className="lbl" style={{ padding: '10px 10px 6px' }}>
-            {t('menu.chats')}
-          </div>
-          {chats.length > SHOWN && (
-            <div style={{ padding: '0 10px 6px' }}>
-              <input
-                type="search"
-                aria-label={t('menu.findChat')}
-                placeholder={t('menu.findChat')}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                style={field}
-              />
-            </div>
-          )}
-          {found.length === 0 && <Empty>{t(chats.length ? 'menu.noFound' : 'menu.noChats')}</Empty>}
-          {found.slice(0, SHOWN).map((s) => (
-            <Item
-              key={`${s.hostId}/${s.sessionId}`}
-              icon={
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    background: dotColor(s.status) ?? 'var(--idle-dot)',
-                  }}
-                />
-              }
-              label={s.title}
-              title={where.get(refKey(s))}
-              hint={t(`agent.status.${s.status}`)}
-              {...(onAttach ? { onClick: () => onAttach(s) } : {})}
-            />
-          ))}
+          <AgentRows {...props} query={query} setQuery={setQuery} keys={keys} />
         </>
       )}
     </div>
@@ -342,5 +254,107 @@ function Item(p: {
         </span>
       )}
     </button>
+  )
+}
+
+function AgentRows({
+  spaces = [],
+  space,
+  onSpace,
+  available = [],
+  onStartAgent,
+  chats = [],
+  onAttach,
+  query,
+  setQuery,
+  keys,
+}: Props & { query: string; setQuery: (value: string) => void; keys: ReturnType<typeof useBindings> }) {
+  const { t } = useI18n()
+  const agents = menuAgents(available)
+  const picked = space && spaces.find((s) => refKey(s) === refKey(space))
+  const where = new Map(spaces.map((s) => [refKey(s), s.label]))
+  const wanted = query.trim().toLowerCase()
+  const found = wanted
+    ? chats.filter((s) => `${s.title} ${where.get(refKey(s)) ?? ''}`.toLowerCase().includes(wanted))
+    : chats
+  return (
+    <>
+      <Sep />
+      <div className="lbl" style={{ padding: '10px 10px 6px' }}>
+        {t('menu.startAgent')}
+      </div>
+      {spaces.length > 0 && onSpace && (
+        <div style={{ padding: '0 10px 6px' }}>
+          <select
+            aria-label={t('menu.space')}
+            value={picked ? refKey(picked) : ''}
+            onChange={(e) => {
+              const s = spaces.find((x) => refKey(x) === e.target.value)
+              if (s) onSpace({ hostId: s.hostId, worktreeId: s.worktreeId })
+            }}
+            style={field}
+          >
+            {!picked && (
+              <option value="" disabled>
+                {t('menu.pickSpace')}
+              </option>
+            )}
+            {spaces.map((s) => (
+              <option key={refKey(s)} value={refKey(s)}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {agents.length === 0 && (picked || spaces.length === 0) && (
+        <Empty>{t(picked ? 'menu.noAgents' : 'menu.noSpaces')}</Empty>
+      )}
+      {agents.map((a) => (
+        <Item
+          key={a}
+          icon={<EngineMark agent={a} size={18} />}
+          hint={displayKeys(keys[agentKey(a)] ?? '')}
+          label={engineOf(a).name}
+          {...(onStartAgent ? { onClick: () => onStartAgent(a) } : {})}
+        />
+      ))}
+      <Sep />
+      <div className="lbl" style={{ padding: '10px 10px 6px' }}>
+        {t('menu.chats')}
+      </div>
+      {chats.length > SHOWN && (
+        <div style={{ padding: '0 10px 6px' }}>
+          <input
+            type="search"
+            aria-label={t('menu.findChat')}
+            placeholder={t('menu.findChat')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            style={field}
+          />
+        </div>
+      )}
+      {found.length === 0 && <Empty>{t(chats.length ? 'menu.noFound' : 'menu.noChats')}</Empty>}
+      {found.slice(0, SHOWN).map((s) => (
+        <Item
+          key={`${s.hostId}/${s.sessionId}`}
+          icon={
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: dotColor(s.status) ?? 'var(--idle-dot)',
+              }}
+            />
+          }
+          label={s.title}
+          title={where.get(refKey(s))}
+          hint={t(`agent.status.${s.status}`)}
+          {...(onAttach ? { onClick: () => onAttach(s) } : {})}
+        />
+      ))}
+    </>
   )
 }

@@ -22,9 +22,10 @@ pitter terminal create --worktree "r1::/path/to/worktree" --title "dev server" -
 pitter terminal read term_4f9d922d5c9afdc8
 pitter terminal read term_4f9d922d5c9afdc8 --limit 200
 pitter terminal read term_4f9d922d5c9afdc8 --screen
+pitter terminal read krill:s1 --history --limit 200
 ```
 
-`Created` means that the terminal opened. It does not mean that the command worked. Read the terminal to check. `read` prints the newest 50 lines, and `--limit` goes up to 2000. Use `--screen` for programs that redraw the whole screen. `The beginning is missing` means that older lines are missing, so do not treat the output as complete.
+`Created` means that the terminal opened. It does not mean that the command worked. Read the terminal to check. `read` prints the newest 50 lines, and `--limit` goes up to 2000. Use `--screen` for the current view. Use `--history` to include earlier full-screen pages on a Pitter daemon. On Orca terminals it reads the Orca tail. SSH history is unavailable. `The beginning is missing` means that older lines are missing, so do not treat the output as complete.
 
 ## Wait for output, a status or the terminal to end
 

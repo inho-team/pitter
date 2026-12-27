@@ -1,153 +1,15 @@
-import type { McpMode, McpPage as Page } from './mcp-mode.js'
 export type { McpMode } from './mcp-mode.js'
 import { Select } from '../theme/pick.js'
 import { McpMaintenance } from './McpMaintenance.js'
-import { McpFileAgent, McpOperation, mcpReturnQuery } from '@pitter/protocol'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { useI18n } from '../i18n/index.js'
-type Secret = { key: string; value: string; keep: boolean; saved?: boolean }
-export function McpManager({
-  localHost,
-  mode,
-  page,
-  close,
-  submit,
-}: {
-  localHost?: boolean
-  mode: McpMode
-  page: Page
-  close: (next?: Page) => void
-  submit: (action: McpOperation) => Promise<Page>
-}) {
-  const { t } = useI18n()
-  const [view, set] = useState(page)
-  const [checking, setChecking] = useState<string>()
-  const [busy, wait] = useState(false)
-  const [error, fail] = useState('')
-  const [source, paste] = useState('')
-  const [workspace, pick] = useState('')
-  const item = 'item' in mode ? mode.item : undefined
-  const [name, rename] = useState(item?.name ?? '')
-  const [routed, route] = useState(false)
-  const [address, write] = useState('')
-  const [args, argumentsText] = useState('')
-  const [replace, swap] = useState(false)
-  const [secrets, rows] = useState<Secret[]>([])
-  const [agent, select] = useState<(typeof McpFileAgent.options)[number]>()
-  const { preview, login, details } = view
-  const http = item?.transport === 'http'
-  const target = { id: item?.id ?? '', name: item?.name ?? '' }
-  async function run(action: McpOperation) {
-    if (busy) return
-    const input = McpOperation.safeParse(action)
-    if (!input.success) {
-      fail(t('settings.mcpInvalid'))
-      return
-    }
-    fail('')
-    if (action.op === 'check') {
-      setChecking(action.token)
-      set(page)
-    }
-    wait(true)
-    try {
-      const result = await submit(input.data)
-      if (result.loginFailed) {
-        write('')
-        set(result)
-        fail(t('settings.mcpExpired'))
-        return
-      }
-      if (result.details) {
-        rows(result.details.keys.map((k) => ({ key: k.key, keep: k.configured, saved: k.configured, value: '' })))
-      }
-      if (result.preview) rename(result.preview.servers.length === 1 ? result.preview.servers[0]!.name : '')
-      if (
-        result.found ||
-        result.sessions ||
-        result.restarted ||
-        result.health ||
-        result.details ||
-        result.preview ||
-        result.login
-      ) {
-        set(result)
-        return
-      }
-      close(result)
-    } catch {
-      if (action.op === 'finish' || action.op === 'cancel') {
-        write('')
-        set(page)
-      }
-      fail(t('settings.mcpError'))
-    } finally {
-      setChecking(undefined)
-      wait(false)
-    }
-  }
-  const requested = useRef(false)
-  const loadInitial = useEffectEvent(() => {
-    if ((mode.op === 'sessions' || mode.op === 'discover') && !requested.current) {
-      requested.current = true
-      void run({ op: mode.op })
-    } else if (mode.op === 'details' && !requested.current) {
-      requested.current = true
-      void run({ ...target, op: 'details' })
-    }
-  })
-  useEffect(() => {
-    loadInitial()
-  }, [mode])
-  const poll = useEffectEvent(submit)
-  const finishLogin = useEffectEvent((next?: Page) => {
-    if (!next || next.loginFailed) {
-      set(next ?? page)
-      fail(t(next ? 'settings.mcpExpired' : 'settings.mcpError'))
-    } else close(next)
-  })
-  const autoToken = login?.routed ? login.token : undefined
-  const activeLogin = useRef<string | undefined>(undefined)
-  useEffect(() => {
-    if (!autoToken) return
-    let live = true
-    activeLogin.current = autoToken
-    const next = async () => {
-      try {
-        const result = await poll({ op: 'waitLogin', token: autoToken })
-        if (!live || activeLogin.current !== autoToken) return
-        if (result.login?.token === autoToken) {
-          timer = setTimeout(next, 500)
-          return
-        }
-        activeLogin.current = undefined
-        finishLogin(result)
-      } catch {
-        if (live && activeLogin.current === autoToken) finishLogin()
-      }
-    }
-    let timer = setTimeout(next, 700)
-    return () => {
-      live = false
-      clearTimeout(timer)
-      if (activeLogin.current === autoToken) {
-        activeLogin.current = undefined
-        void poll({ op: 'cancel', token: autoToken }).catch(() => undefined)
-      }
-    }
-  }, [autoToken])
-  const back = (
-    <button
-      onClick={() => {
-        if (login) {
-          activeLogin.current = undefined
-          void run({ op: 'cancel', token: login.token })
-        } else close()
-      }}
-    >
-      {t('settings.quickCancel')}
-    </button>
-  )
+import { McpFileAgent, type McpOperation, mcpReturnQuery } from '@pitter/protocol'
+import { useMcpManager, type ManagerProps } from './use-mcp-manager.js'
+import type { ReactNode } from 'react'
+
+export function McpManager(props: ManagerProps) {
+  const { mode, submit, close } = props
+  const manager = useMcpManager(props)
+  const { t, cancel, run, name, rename, item, busy, error, view, checking, setChecking, fail } = manager
+  const back = <button onClick={cancel}>{t('settings.quickCancel')}</button>
   const go = (action: McpOperation, label = t('settings.toolApply')) => (
     <button onClick={() => void run(action)}>{label}</button>
   )
@@ -157,9 +19,6 @@ export function McpManager({
       <input value={name} maxLength={64} onChange={(e) => rename(e.target.value)} />
     </label>
   )
-  function patch(index: number, change: Partial<Secret>) {
-    rows(secrets.map((s, i) => (index === i ? { ...s, ...change } : s)))
-  }
   const title = (
     {
       discover: 'settings.mcpDiscover',
@@ -173,6 +32,48 @@ export function McpManager({
       remove: 'settings.quickDelete',
     } as const
   )[mode.op]
+  const controls = { manager, back, go, nameField }
+  return (
+    <section className="quick-editor mcp-manager">
+      <fieldset disabled={busy}>
+        <strong>
+          {t(title)}
+          {item && ' · ' + item.name}
+        </strong>
+        <McpMaintenance view={view} mode={mode} checking={checking} back={back} go={go} run={run} />
+        <McpSetup {...controls} />
+        <McpLogin {...controls} />
+        <McpDetails {...controls} />
+        {busy && <small role="status">{t('settings.toolWait')}</small>}
+        {error && <div role="alert">{error}</div>}
+      </fieldset>
+      {checking && (
+        <div className="cleanup-actions">
+          <button
+            onClick={() => {
+              setChecking(undefined)
+              void submit({ op: 'cancelCheck', token: checking }).then(
+                (next) => close(next),
+                () => fail(t('settings.mcpError')),
+              )
+            }}
+          >
+            {t('settings.quickCancel')}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+type Controls = {
+  manager: ReturnType<typeof useMcpManager>
+  back: ReactNode
+  go: (action: McpOperation, label?: string) => ReactNode
+  nameField: ReactNode
+}
+function McpSetup({ manager, back, go, nameField }: Controls) {
+  const { mode, t, source, paste, preview, workspace, pick, set, page, fail, name, agent, select, target } = manager
   const addServer = () => (
     <>
       {mode.op === 'add' && (
@@ -285,7 +186,16 @@ export function McpManager({
       )}
     </>
   )
-  const signIn = () => (
+  return (
+    <>
+      {addServer()}
+      {fileAccess()}
+    </>
+  )
+}
+function McpLogin({ manager, back, go }: Controls) {
+  const { mode, t, login, address, write, fail, run, localHost, routed, route, target } = manager
+  return (
     <>
       {mode.op === 'login' &&
         (login ? (
@@ -342,7 +252,27 @@ export function McpManager({
         ))}
     </>
   )
-  const editServer = () => (
+}
+function McpDetails({ manager, back, go, nameField }: Controls) {
+  const {
+    mode,
+    t,
+    details,
+    replace,
+    swap,
+    rows,
+    secrets,
+    http,
+    address,
+    write,
+    args,
+    argumentsText,
+    target,
+    name,
+    busy,
+    patch,
+  } = manager
+  return (
     <>
       {mode.op === 'details' &&
         (details ? (
@@ -444,37 +374,5 @@ export function McpManager({
           </>
         ))}
     </>
-  )
-  return (
-    <section className="quick-editor mcp-manager">
-      <fieldset disabled={busy}>
-        <strong>
-          {t(title)}
-          {item && ' · ' + item.name}
-        </strong>
-        <McpMaintenance view={view} mode={mode} checking={checking} back={back} go={go} run={run} />
-        {addServer()}
-        {fileAccess()}
-        {signIn()}
-        {editServer()}
-        {busy && <small role="status">{t('settings.toolWait')}</small>}
-        {error && <div role="alert">{error}</div>}
-      </fieldset>
-      {checking && (
-        <div className="cleanup-actions">
-          <button
-            onClick={() => {
-              setChecking(undefined)
-              void submit({ op: 'cancelCheck', token: checking }).then(
-                (next) => close(next),
-                () => fail(t('settings.mcpError')),
-              )
-            }}
-          >
-            {t('settings.quickCancel')}
-          </button>
-        </div>
-      )}
-    </section>
   )
 }

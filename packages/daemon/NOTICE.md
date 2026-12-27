@@ -1,6 +1,6 @@
 # Attribution notices
 
-The terminal host is orca's `native/orca-terminal-host`, used unmodified.
+Pitter's [terminal holder](../../docs/terminal-holder.md) uses orca's unmodified `native/orca-terminal-host` as its native PTY driver over private standard input and output.
 
 - Repository: https://github.com/stablyai/orca
 - Pinned commit: `2bff2a6317e7cfbd7edc011fe96d4649975b696e`
@@ -10,7 +10,7 @@ The tests build and use the pinned commit (`scripts/build-host.mjs`). On Windows
 
 The Windows tests use Microsoft ConPTY (`conpty.dll`, `OpenConsole.exe`, MIT) from npm `node-pty` 1.2.0-beta.19.
 
-The parsing of the agent status signal (OSC 7501) (`packages/protocol/src/program-status.ts` and `src/program-status.ts`) is based on `src/shared/program-status/protocol.ts` and `records.ts` from the same pinned orca commit. Subagent progress states and progress percentages were left out.
+The parsing of the agent status signal (OSC 7501) (`packages/protocol/src/program-status.ts` and `src/program-status.ts`) is based on `src/shared/program-status/protocol.ts` and `records.ts` from the same pinned orca commit. Pitter aggregates active subagent states and progress percentages for each terminal.
 
 The scheduled task that starts at login (`src/install/task-xml.ts`) follows the setup of t3code (https://github.com/pingdotgg/t3code, commit `c567c1a`, MIT, Copyright (c) 2026 T3 Tools Inc.).
 

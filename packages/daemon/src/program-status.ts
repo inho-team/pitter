@@ -8,7 +8,7 @@ export {
   type ProgramStatusReport as StatusReport,
 } from '@pitter/protocol'
 
-/** The shape stored in session.json. asks are requests with an id (blocked). */
+/** The shape stored in session.json. asks are active child reports, including requests from older daemons. */
 const SavedStatus = z.object({ root: AgentState.optional(), asks: z.record(z.string(), AgentState).optional() })
 export type SavedStatus = z.infer<typeof SavedStatus>
 
@@ -32,8 +32,9 @@ export class AgentStatus {
       else this.root = { state, ...text, at: this.root?.state === state ? this.root.at : now }
       return
     }
-    if (state === 'blocked') {
-      const at = this.asks.get(id)?.at ?? now
+    if (state === 'blocked' || state === 'error' || state === 'working') {
+      const previous = this.asks.get(id)
+      const at = previous?.state === state ? previous.at : now
       if (!this.asks.has(id) && this.asks.size >= MAX_ASKS) this.asks.delete(this.asks.keys().next().value!)
       this.asks.set(id, { state, ...text, at })
       return
@@ -52,7 +53,18 @@ export class AgentStatus {
   /** The state to show. The program's own request or error comes first, then the oldest request. */
   get current(): AgentState | undefined {
     if (this.root?.state === 'blocked' || this.root?.state === 'error') return this.root
-    return this.asks.values().next().value ?? this.root
+    const children = [...this.asks.values()]
+    if (!children.length) return this.root
+    const attention = children
+      .filter((c) => c.state === 'blocked' || c.state === 'error')
+      .sort((a, b) => a.at - b.at)[0]
+    const parent = this.root
+    const display = attention ?? (parent?.state === 'working' ? parent : children[0]!)
+    const scores = children.flatMap((c) => (c.progress === undefined ? [] : [c.progress]))
+    const progress =
+      (parent?.state === 'working' ? parent.progress : undefined) ??
+      (scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : undefined)
+    return { ...(parent?.app ? { app: parent.app } : {}), ...display, ...(progress === undefined ? {} : { progress }) }
   }
 
   get saved(): SavedStatus | undefined {

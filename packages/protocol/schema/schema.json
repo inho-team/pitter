@@ -85,6 +85,7 @@
     "type": "object",
     "properties": {
       "state": { "type": "string", "enum": ["idle", "working", "done", "blocked", "error"] },
+      "progress": { "type": "integer", "minimum": 0, "maximum": 100 },
       "app": { "type": "string" },
       "title": { "type": "string" },
       "msg": { "type": "string" },
@@ -5001,6 +5002,19 @@
         "type": "object",
         "properties": {
           "v": { "type": "number", "const": 1 },
+          "type": { "type": "string", "const": "terminal.preference" },
+          "hostId": { "type": "string" },
+          "terminalId": { "type": "string" },
+          "setting": { "type": "string", "enum": ["keep", "detectTitle"] },
+          "enabled": { "type": "boolean" }
+        },
+        "required": ["v", "type", "hostId", "terminalId", "setting", "enabled"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "v": { "type": "number", "const": 1 },
           "type": { "type": "string", "const": "terminal.resume" },
           "reqId": { "type": "string" },
           "hostId": { "type": "string" },
@@ -5250,7 +5264,9 @@
           "terminalId": { "type": "string" },
           "cols": { "type": "integer", "minimum": 2, "maximum": 1000 },
           "rows": { "type": "integer", "minimum": 1, "maximum": 500 },
-          "phone": { "type": "boolean", "const": true }
+          "phone": { "type": "boolean", "const": true },
+          "observer": { "type": "boolean" },
+          "resumed": { "type": "boolean" }
         },
         "required": ["v", "type", "reqId", "hostId", "terminalId", "cols", "rows"]
       },
@@ -5283,11 +5299,33 @@
         "properties": {
           "v": { "type": "number", "const": 1 },
           "type": { "type": "string", "const": "terminal.input" },
+          "automatic": { "type": "boolean", "const": true },
           "hostId": { "type": "string" },
           "terminalId": { "type": "string" },
           "data": { "type": "string", "maxLength": 1000000 }
         },
         "required": ["v", "type", "hostId", "terminalId", "data"]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "v": { "type": "number", "const": 1 },
+          "type": { "type": "string", "const": "terminal.parent" },
+          "hostId": { "type": "string" },
+          "terminalId": { "type": "string" },
+          "parentId": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 128 }, { "type": "null" }] }
+        },
+        "required": ["v", "type", "hostId", "terminalId", "parentId"]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "v": { "type": "number", "const": 1 },
+          "type": { "type": "string", "const": "terminal.focus" },
+          "hostId": { "type": "string" },
+          "terminalId": { "type": "string" }
+        },
+        "required": ["v", "type", "hostId", "terminalId"]
       },
       {
         "type": "object",
@@ -15466,6 +15504,10 @@
                   "id": { "type": "string" },
                   "title": { "type": "string" },
                   "paneTitle": { "type": "string" },
+                  "parentTerminalId": { "type": "string" },
+                  "keep": { "type": "boolean" },
+                  "detectTitle": { "type": "boolean" },
+                  "recoveryError": { "type": "string" },
                   "ended": { "type": "boolean", "const": true }
                 },
                 "required": ["id", "title"]
@@ -15485,6 +15527,10 @@
       "id": { "type": "string" },
       "title": { "type": "string" },
       "paneTitle": { "type": "string" },
+      "parentTerminalId": { "type": "string" },
+      "keep": { "type": "boolean" },
+      "detectTitle": { "type": "boolean" },
+      "recoveryError": { "type": "string" },
       "ended": { "type": "boolean", "const": true }
     },
     "required": ["id", "title"]
@@ -15531,6 +15577,10 @@
             "id": { "type": "string" },
             "title": { "type": "string" },
             "paneTitle": { "type": "string" },
+            "parentTerminalId": { "type": "string" },
+            "keep": { "type": "boolean" },
+            "detectTitle": { "type": "boolean" },
+            "recoveryError": { "type": "string" },
             "ended": { "type": "boolean", "const": true }
           },
           "required": ["id", "title"]

@@ -42,6 +42,7 @@ const examples = {
   'terminal.paneTitle': { ...terminal, type: 'terminal.paneTitle', reqId, title: null },
   'terminal.closed': { v: 1, type: 'terminal.closed', reqId },
   'terminal.snapshot': { ...terminal, type: 'terminal.snapshot', serialized: 'hello', cols: 80, rows: 24, gap: true },
+  'terminal.size': { ...terminal, type: 'terminal.size', cols: 40, rows: 20, offset: 7 },
   'terminal.data': { ...terminal, type: 'terminal.data', data: 'hello\r\n' },
   'terminal.ended': { ...terminal, type: 'terminal.ended', reason: 'exit' },
   'terminal.fit': { ...terminal, type: 'terminal.fit', mode: 'phone', cols: 40, rows: 15 },

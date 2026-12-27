@@ -14,6 +14,7 @@ export type ProgramStatusKind = (typeof PROGRAM_STATUS_KINDS)[number]
 /** Status that an agent running in a terminal reported by itself. */
 export const AgentState = z.object({
   state: z.enum(PROGRAM_STATES),
+  progress: z.int().min(0).max(100).optional(),
   app: z.string().optional(),
   title: z.string().optional(),
   msg: z.string().optional(),
@@ -26,6 +27,7 @@ export type ProgramStatusReport = {
   state: ProgramState | 'clear'
   /** If absent, the program itself; otherwise a pane or subagent under it. */
   id?: string
+  progress?: number
   app?: string
   title?: string
   msg?: string
@@ -81,10 +83,11 @@ function breaksLimit(key: string, value: string): boolean {
   return (key === 'msg' || key === 'title') && value.length > TEXT[key].encoded
 }
 
-function report({ state, id, app, title, msg }: Record<string, string>): ProgramStatusReport | undefined {
+function report({ state, id, progress, app, title, msg }: Record<string, string>): ProgramStatusReport | undefined {
   if (state !== 'clear' && !isState(state)) return undefined
   return {
     state,
+    ...(progress && /^(?:100|[1-9]?\d)$/.test(progress) ? { progress: Number(progress) } : {}),
     ...(id ? { id } : {}),
     ...(app && APP.test(app) ? { app } : {}),
     ...(title ? { title } : {}),
@@ -118,7 +121,7 @@ function encode(text: string, max: number): string {
   return btoa(binary)
 }
 
-export type ProgramStatus = {
+export type ProgramStatus = Pick<ProgramStatusReport, 'progress' | 'id'> & {
   state: ProgramState | 'clear'
   /** Only carried when blocked. */
   kind?: ProgramStatusKind
@@ -128,10 +131,15 @@ export type ProgramStatus = {
 }
 
 /** Builds a signal that can be written to the terminal as is. */
-export function formatProgramStatus({ state, kind, app, title, msg }: ProgramStatus): string {
+export function formatProgramStatus({ state, id, progress, kind, app, title, msg }: ProgramStatus): string {
   if (app !== undefined && (app.length > MAX_APP || !APP.test(app)))
     throw new RangeError(`app not allowed in a status signal: ${JSON.stringify(app)}`)
+  if (id !== undefined && breaksLimit('id', id)) throw new RangeError('Invalid status id')
+  if (progress !== undefined && (!Number.isInteger(progress) || progress < 0 || progress > 100))
+    throw new RangeError('Invalid progress')
   const pairs = [
+    ...(id ? [`id=${id}`] : []),
+    ...(progress === undefined ? [] : [`progress=${progress}`]),
     `state=${state}`,
     ...(app === undefined ? [] : [`app=${app}`]),
     ...(state === 'blocked' && kind ? [`kind=${kind}`] : []),
@@ -139,4 +147,12 @@ export function formatProgramStatus({ state, kind, app, title, msg }: ProgramSta
     ...(msg ? [`msg=${encode(msg, TEXT.msg.decoded)}`] : []),
   ]
   return `${PREFIX}${pairs.join(':')}${END}`
+}
+
+/** Only complete reports can bypass draft accounting. Never trust a client flag alone. */
+export function terminalReply(data: string): boolean {
+  return (
+    data === PROGRAM_STATUS_REPLY ||
+    (data.startsWith('\x1b[') && /^(?:[?>][\d;]*c|\??\d+;\d+R|0n|[IO])$/.test(data.slice(2)))
+  )
 }

@@ -355,6 +355,7 @@ function ChatInput(data: PaneModel) {
       {tab.usageNotice && <div role="status">{tab.usageNotice}</div>}
       <Composer
         key={tab.id}
+        handoff={!mobile && <ChatHandoff data={data} />}
         memory={store.draftMemory(tab.id)}
         compareStore={tab.assistant || tab.memberId ? undefined : store}
         {...composerDetails(data)}
@@ -447,30 +448,7 @@ export function AgentPane(props: PaneProps) {
             </details>
           ),
       )}
-      {sessionId &&
-        !props.tab.assistant &&
-        !data.view.items.some((i) => i.handoff?.from.sessionId === sessionId) &&
-        data.worktreeId &&
-        !data.ended &&
-        data.view.items.some((i) => i.text && (i.kind === 'user' || i.kind === 'assistant')) && (
-          <ChatHandoff
-            key={JSON.stringify([hostId, sessionId])}
-            sessionId={sessionId}
-            store={store}
-            hostId={hostId}
-            worktreeId={data.worktreeId}
-            items={data.view.items}
-            agent={props.tab.agent}
-            offline={
-              offline ||
-              data.view.working ||
-              !!data.view.sending ||
-              !!data.view.queue?.messages.length ||
-              !!data.view.forced
-            }
-            history={data.view.history}
-          />
-        )}
+      {(mobile || data.tab.comparison) && <ChatHandoff data={data} />}
       {canFork && (
         <button
           type="button"

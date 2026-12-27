@@ -1,7 +1,8 @@
+import { PROGRAM_STATUS_REPLY } from '@pitter/protocol'
 import { ticketUrl } from './socket-ticket.js'
 import { OrcaRpcError } from '@pitter/orca-client'
 import type { ServerMessage } from '@pitter/protocol'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import WebSocket from 'ws'
 import type { OrcaDeps } from '../src/orca/orca-deps.js'
 import { startTestServer } from './helpers.js'
@@ -204,4 +205,68 @@ test('a wake probe answers on the same connection without touching the agent', a
   expect(await phone.until((m) => m.type === 'connection.alive')).toEqual({ v: 1, type: 'connection.alive' })
   expect(t.fake.agentCalls).toEqual([])
   phone.ws.close()
+})
+
+test('observers cannot write or fit, and passive joins and replies do not take the input floor', async () => {
+  const sent: string[] = []
+  const t = await open({
+    sendInput: async (_c, _h, data) => {
+      sent.push(data)
+    },
+  })
+  const desk = await t.screen(),
+    other = await t.screen()
+  const ref = { hostId: t.hostId, terminalId: 'term-1' }
+  const attach = { type: 'terminal.attach', reqId: 'a', ...ref, cols: 80, rows: 24 }
+  const input = (data: string) => ({ type: 'terminal.input', ...ref, data })
+  desk.send({ ...attach, phone: true })
+  await desk.until((m) => m.type === 'terminal.fit')
+  other.send({ ...attach, observer: true, phone: true, cols: 40 })
+  await other.until((m) => m.type === 'terminal.fit')
+  other.send(input('forbidden'))
+  other.send({ ...ref, type: 'terminal.resize', cols: 50, rows: 30 })
+  other.send({ ...ref, type: 'terminal.restore' })
+  other.send({ ...attach, resumed: true })
+  other.send(input('\x1b[?61;4c'))
+  other.send(input(PROGRAM_STATUS_REPLY))
+  other.send({ type: 'connection.probe' })
+  await other.until((m) => m.type === 'connection.alive')
+  expect(sent).toEqual([])
+  expect(resizes(t)).toHaveLength(1)
+  desk.send(input('\x1b[?61;4c'))
+  desk.send(input(PROGRAM_STATUS_REPLY))
+  await vi.waitFor(() => expect(sent).toEqual(['\x1b[?61;4c', PROGRAM_STATUS_REPLY]))
+  other.send({ ...ref, type: 'terminal.focus' })
+  await desk.until((m) => m.type === 'terminal.fit' && m.mode === 'desktop')
+  expect(resizes(t).at(-1)).toEqual(['term-1', 'restore'])
+  desk.ws.close()
+  other.ws.close()
+})
+
+test('a desktop joining a passive Orca subscription supplies the first viewport', async () => {
+  const observed: boolean[] = []
+  const viewports: number[] = []
+  const t = await open({
+    openTerminalStream: async (_conn, _id, options, sink) => {
+      observed.push(!!options.observe)
+      sink.onSnapshot({ serialized: 'old', cols: 90, rows: 30 })
+      return { close: () => {} }
+    },
+    updateViewport: async (_conn, _id, cols) => {
+      viewports.push(cols)
+      return {}
+    },
+  })
+  const passive = await t.screen(),
+    desktop = await t.screen()
+  const attach = { type: 'terminal.attach', reqId: 'x', hostId: t.hostId, terminalId: 'term-1', cols: 112, rows: 41 }
+  passive.send({ ...attach, observer: true })
+  await passive.until((m) => m.type === 'terminal.snapshot')
+  desktop.send(attach)
+  for (const s of [passive, desktop])
+    expect(await s.until((m) => m.type === 'terminal.size')).toMatchObject({ offset: 0, cols: 112, rows: 41 })
+  expect(observed).toEqual([true])
+  expect(viewports).toEqual([112])
+  desktop.ws.close()
+  passive.ws.close()
 })

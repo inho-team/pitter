@@ -84,13 +84,18 @@ export const navRow = (level: number, fold?: { key: string; open: boolean }) => 
   ...(fold && { 'data-tree-fold': fold.key, 'data-open': fold.open }),
 })
 
+function navigationRow(target: HTMLElement) {
+  return (
+    target.closest<HTMLElement>('[data-nav]') ??
+    target.closest('.row')?.querySelector<HTMLElement>('[data-nav]') ??
+    undefined
+  )
+}
+
 /** Arrow keys: up and down move, right expands or goes in, left collapses or goes to the parent. */
 export function treeKeyDown(e: KeyboardEvent<HTMLElement>, toggle: (key: string) => void) {
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !(e.target instanceof HTMLElement)) return
-  const at =
-    e.target.closest<HTMLElement>('[data-nav]') ??
-    e.target.closest('.row')?.querySelector<HTMLElement>('[data-nav]') ??
-    undefined
+  const at = navigationRow(e.target)
   if (!at) return
   const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-nav]')]
   const i = rows.indexOf(at)

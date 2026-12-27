@@ -205,3 +205,11 @@ test('send reports draft wait time and forwards an explicit bypass', async () =>
   expect(r.calls[0]?.body).toEqual({ enter: true, interrupt: false, wait: false })
   expect(JSON.parse(r.out())).toEqual({ ok: true, waitedMs: 0 })
 })
+
+test('history selects the daemon page reader and excludes screen mode', async () => {
+  const t = rig()
+  expect(await run(['terminal', 'read', 'krill:s1', '--history'], t.io)).toBe(0)
+  expect(path(t.calls[0]!.url)).toBe('/terminals/krill%3As1/output?limit=50&history=1')
+  expect(await run(['terminal', 'read', 'krill:s1', '--screen', '--history'], t.io)).not.toBe(0)
+  expect(t.calls).toHaveLength(1)
+})

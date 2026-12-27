@@ -9,6 +9,16 @@ import { Button, CloseButton, fieldOf, Frame } from '../worktree/Frame.js'
 /** The action. For new, path is the folder to create in ('' at the top); otherwise it is the selected item. */
 export type FileTask = { op: 'new' | 'rename' | 'delete'; path: string; folder: boolean }
 
+function validDestination(
+  { op, folder, path }: FileTask,
+  typed: string,
+  name: string,
+  to: ReturnType<typeof FilePath.safeParse>,
+) {
+  if (op === 'delete') return !folder || typed.trim() === name
+  return to.success && (op === 'new' || to.data !== path)
+}
+
 /** Creates, renames or deletes a file. Never overwrites an existing name. */
 export function FileDialog(p: {
   store: PitterStore
@@ -40,8 +50,7 @@ export function FileDialog(p: {
       ).length,
   )
   const to = FilePath.safeParse(typed.trim())
-  const ready =
-    !busy && (op === 'delete' ? !folder || typed.trim() === name : to.success && (op === 'new' || to.data !== path))
+  const ready = !busy && validDestination(p.task, typed, name, to)
 
   const run = async () => {
     if (!ready) return

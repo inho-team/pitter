@@ -75,7 +75,9 @@ export function useTextPaste(
     setNote()
     p.onDraftInput?.()
   }
-  const notice = (budget.bytes > 0 || files.some((file) => pastes.has(file))) && (
+  const hasPastes = files.some((file) => pastes.has(file))
+  const inline = !p.compact && !budget.warning && !budget.over && !hasPastes
+  const notice = (budget.bytes > 0 || hasPastes) && (
     <div style={{ fontSize: 12, color: 'var(--muted)', maxHeight: '22vh', overflowY: 'auto' }}>
       {files.map((file, i) => {
         const saved = pastes.get(file)
@@ -124,5 +126,5 @@ export function useTextPaste(
       )}
     </div>
   )
-  return { body, target, over: budget.over, paste, remove, notice }
+  return { body, target, over: budget.over, paste, remove, notice: !inline && notice, usage: inline && notice }
 }

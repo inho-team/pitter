@@ -177,52 +177,7 @@ function Editor({
   function patch(p: Partial<SshFields>) {
     set((prev) => ({ ...prev, ...p }))
   }
-  function text(
-    key: 'host' | 'configHost' | 'username' | 'label' | 'identityFile' | 'identityAgent' | 'jumpHost' | 'proxyCommand',
-    label: string,
-    placeholder = '',
-  ) {
-    return (
-      <label>
-        {label}
-        <input
-          autoComplete="off"
-          data-private-input=""
-          spellCheck={false}
-          placeholder={placeholder}
-          disabled={key === 'proxyCommand' && clearProxy}
-          onBlur={() => {
-            if (key === 'host' && target) patch({ host: target.host, username: target.username, port: target.port })
-          }}
-          value={fields[key] ?? ''}
-          onChange={(e) =>
-            patch({ [key]: e.target.value || (['label', 'host', 'username'].includes(key) ? '' : undefined) })
-          }
-        />
-      </label>
-    )
-  }
-  function toggle(
-    key:
-      | 'allowRemoteCliControl'
-      | 'identitiesOnly'
-      | 'gssapiAuthentication'
-      | 'systemSshConnectionReuse'
-      | 'systemSshProxyConnectionReuse',
-    label: string,
-  ) {
-    return (
-      <label className="quick-check">
-        <input
-          type="checkbox"
-          disabled={key === 'systemSshProxyConnectionReuse' && fields.systemSshConnectionReuse === false}
-          checked={fields[key] ?? key === 'systemSshConnectionReuse'}
-          onChange={(e) => patch({ [key]: e.target.checked })}
-        />
-        {label}
-      </label>
-    )
-  }
+  const { text, toggle } = sshInputs(fields, clearProxy, target, patch)
   function apply() {
     if (detail) {
       const { id, generation, revision } = detail
@@ -374,4 +329,59 @@ function Editor({
       )}
     </section>
   )
+}
+
+function sshInputs(
+  fields: SshFields,
+  clearProxy: boolean,
+  target: ReturnType<typeof sshPayload>,
+  patch: (p: Partial<SshFields>) => void,
+) {
+  function text(
+    key: 'host' | 'configHost' | 'username' | 'label' | 'identityFile' | 'identityAgent' | 'jumpHost' | 'proxyCommand',
+    label: string,
+    placeholder = '',
+  ) {
+    return (
+      <label>
+        {label}
+        <input
+          autoComplete="off"
+          data-private-input=""
+          spellCheck={false}
+          placeholder={placeholder}
+          disabled={key === 'proxyCommand' && clearProxy}
+          onBlur={() => {
+            if (key === 'host' && target) patch({ host: target.host, username: target.username, port: target.port })
+          }}
+          value={fields[key] ?? ''}
+          onChange={(e) =>
+            patch({ [key]: e.target.value || (['label', 'host', 'username'].includes(key) ? '' : undefined) })
+          }
+        />
+      </label>
+    )
+  }
+  function toggle(
+    key:
+      | 'allowRemoteCliControl'
+      | 'identitiesOnly'
+      | 'gssapiAuthentication'
+      | 'systemSshConnectionReuse'
+      | 'systemSshProxyConnectionReuse',
+    label: string,
+  ) {
+    return (
+      <label className="quick-check">
+        <input
+          type="checkbox"
+          disabled={key === 'systemSshProxyConnectionReuse' && fields.systemSshConnectionReuse === false}
+          checked={fields[key] ?? key === 'systemSshConnectionReuse'}
+          onChange={(e) => patch({ [key]: e.target.checked })}
+        />
+        {label}
+      </label>
+    )
+  }
+  return { text, toggle }
 }

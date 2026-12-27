@@ -57,7 +57,7 @@ function useInitial(
   return { initial, error, setError }
 }
 
-export function HandoffDialog(props: Props) {
+function useHandoff(props: Props) {
   const { store, pane, target, done } = props
   const { t } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -157,6 +157,59 @@ export function HandoffDialog(props: Props) {
       agents.some((a) => a === agent)
     )
   }
+  return {
+    dialog,
+    launching,
+    recovery,
+    agent,
+    worktreeId,
+    terminal,
+    canLaunch,
+    setTerminal,
+    agents,
+    selected,
+    setPick,
+    pending,
+    initial,
+    full,
+    setPreview,
+    setFull,
+    setError,
+    preview,
+    error,
+    start,
+    ready,
+    slow,
+  }
+}
+export function HandoffDialog(props: Props) {
+  const { store, pane, target, done } = props
+  const { t } = useI18n()
+  const { hostId } = pane
+  const {
+    dialog,
+    launching,
+    recovery,
+    agent,
+    worktreeId,
+    terminal,
+    canLaunch,
+    setTerminal,
+    agents,
+    selected,
+    setPick,
+    pending,
+    initial,
+    full,
+    setPreview,
+    setFull,
+    setError,
+    preview,
+    error,
+    start,
+    ready,
+    slow,
+  } = useHandoff(props)
   return (
     <dialog
       ref={dialog}
