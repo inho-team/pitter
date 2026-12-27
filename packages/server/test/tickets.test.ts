@@ -103,3 +103,21 @@ test('preserves issue identity across duplicate imports and PR updates', async (
   expect((await post(issue)).body.tickets).toMatchObject([{ issue, link: 'PR #8', status: 'review' }])
   expect((await t.req('PATCH', path, { issue: issue + '1' })).status).toBe(400)
 })
+
+test('ticket origin survives edits and combined filters never narrow the stored snapshot', async () => {
+  const { req } = await rig()
+  const base = '/api/v1/tickets'
+  await req('POST', base, { title: 'Legacy' })
+  const context = { roomId: 'dm:bot', teamId: 'team', source: 'channel' }
+  const created = await req('POST', base, { title: 'Message', ...context })
+  expect(created.status).toBe(200)
+  const id = created.body.tickets[1]!.id
+  await req('PATCH', base + '/' + id, { status: 'review' })
+  const list = async (query: string) => (await req('GET', base + query)).body.tickets
+  expect(await list('?roomId=dm%3Abot&teamId=team&status=review')).toEqual([
+    expect.objectContaining({ id, ...context }),
+  ])
+  for (const filter of ['?roomId=other', '?teamId=other', '?status=done']) expect(await list(filter)).toEqual([])
+  expect((await req('GET', base + '?status=bad')).status).toBe(400)
+  expect(await list('')).toHaveLength(2)
+})

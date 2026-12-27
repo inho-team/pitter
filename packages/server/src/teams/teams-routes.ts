@@ -8,6 +8,7 @@ import {
   MemberPatch,
   TeamInput,
   TeamPatch,
+  TicketFilter,
   TicketInput,
   TicketPatch,
   type ApiError,
@@ -76,7 +77,13 @@ export function mountTeamsRoutes(
       return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
     return run(c, () => teams.renewAssistant(input.data.summary))
   })
-  app.get('/api/v1/tickets', (c) => run(c, () => tickets.snapshot()))
+  app.get('/api/v1/tickets', (c) =>
+    run(c, () => {
+      const filter = TicketFilter.safeParse(c.req.query())
+      if (!filter.success) throw new TeamBadInput('Invalid ticket filter.')
+      return tickets.snapshot(filter.data)
+    }),
+  )
   app.post('/api/v1/tickets', (c) => run(c, async () => tickets.create(await body(c, TicketInput))))
   app.patch('/api/v1/tickets/:id', (c) => run(c, async () => tickets.patch(id(c), await body(c, TicketPatch))))
   app.delete('/api/v1/tickets/:id', (c) => run(c, () => tickets.delete(id(c))))

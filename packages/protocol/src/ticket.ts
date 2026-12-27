@@ -10,7 +10,18 @@ export const TICKET_KEY_PREFIX = 'PIT'
 /** Prefix from when the name was krill. Accepted only when reading, so that links and commands written earlier still work. */
 export const OLD_TICKET_KEY_PREFIX = 'KRL'
 
+const contextId = z.string().trim().min(1).max(256)
+const source = z.enum(['manual', 'channel', 'workflow', 'external', 'cli'])
+export const TicketFilter = z.object({
+  roomId: contextId.optional(),
+  teamId: contextId.optional(),
+  status: z.enum(TICKET_STATUSES).optional(),
+})
+export type TicketFilter = z.infer<typeof TicketFilter>
+
 const Fields = {
+  roomId: contextId,
+  teamId: contextId,
   title: z.string().trim().min(1).max(200),
   body: z.string().max(8000),
   tag: z.string().trim().max(24),
@@ -24,7 +35,7 @@ export const GitHubIssueUrl = z
   .max(200)
   .regex(/^https:\/\/github\.com\/[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/issues\/[1-9]\d*$/)
 export const TicketInput = z
-  .object({ ...Fields, issue: GitHubIssueUrl })
+  .object({ ...Fields, source, issue: GitHubIssueUrl })
   .partial()
   .extend({ title: Fields.title })
   .strict()
@@ -36,6 +47,9 @@ export const TicketPatch = z
 export type TicketPatch = z.infer<typeof TicketPatch>
 
 export type Ticket = {
+  roomId?: string | undefined
+  teamId?: string | undefined
+  source?: z.infer<typeof source> | undefined
   id: string
   /** Key number. Goes up from 1 and is not reused after deletion. */
   issue?: string
@@ -51,6 +65,14 @@ export type Ticket = {
   order: number
   createdAt: number
   updatedAt: number
+}
+
+export function matchesTicket(ticket: Ticket, filter: TicketFilter) {
+  return (
+    (filter.roomId === undefined || ticket.roomId === filter.roomId) &&
+    (filter.teamId === undefined || ticket.teamId === filter.teamId) &&
+    (filter.status === undefined || ticket.status === filter.status)
+  )
 }
 
 export type TicketsSnapshot = { tickets: Ticket[] }

@@ -44,7 +44,7 @@ const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 export const USAGE = `Usage:
   Use --error json or PITTER_ERROR_JSON=1 for structured usage errors.
   pitter batch --json [--file plan.json|-]
-  pitter ticket list [--status ${TICKET_STATUSES.join('|')}] [--json]
+  pitter ticket list [--room id] [--team id] [--status ${TICKET_STATUSES.join('|')}] [--json]
   pitter ticket show PIT-12 [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
   pitter ticket create --title "title" [--body-file file|-] [--json]
@@ -233,9 +233,13 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
     io.out(asJson ? `${JSON.stringify({ ticket: t })}\n` : human(t))
   switch (command) {
     case 'list': {
-      const { values } = args(argv, { status: text, json }, 0)
+      const { values } = args(argv, { status: text, room: text, team: text, json }, 0)
       const only = status(values.status)
-      const r = await call(io, 'GET', `/tickets${only ? `?status=${only}` : ''}`, Many)
+      const query = new URLSearchParams()
+      if (only) query.set('status', only)
+      if (values.room !== undefined) query.set('roomId', values.room)
+      if (values.team !== undefined) query.set('teamId', values.team)
+      const r = await call(io, 'GET', `/tickets${query.size ? '?' + query : ''}`, Many)
       if (values.json) io.out(`${JSON.stringify(r)}\n`)
       else io.out(r.tickets.map(line).join('') || 'No tickets.\n')
       return

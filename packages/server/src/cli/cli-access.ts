@@ -27,7 +27,7 @@ import {
   CliTicketCreate,
   CliTicketUpdate,
   parseTicketKey,
-  TICKET_STATUSES,
+  TicketFilter,
   ticketKey,
   type ApiError,
   type CliTicket,
@@ -447,6 +447,9 @@ function mountDoctor(cli: Hono<{ Variables: { caller: CliCaller } }>, teams: Tea
 }
 function mountTickets(cli: Hono<{ Variables: { caller: CliCaller } }>, tickets: TicketsService, teams: TeamsService) {
   const view = (t: Ticket): CliTicket => ({
+    roomId: t.roomId,
+    teamId: t.teamId,
+    source: t.source ?? 'manual',
     issue: t.issue,
     key: ticketKey(t),
     title: t.title,
@@ -459,19 +462,19 @@ function mountTickets(cli: Hono<{ Variables: { caller: CliCaller } }>, tickets: 
   })
   const all = () => tickets.snapshot().tickets.sort((a, b) => a.number - b.number)
   cli.get('/tickets', (c) => {
-    const status = c.req.query('status')
-    if (status !== undefined && !TICKET_STATUSES.some((s) => s === status))
-      return fail(c, 400, 'bad_request', `Unknown status: ${status}`)
+    const filter = TicketFilter.safeParse(c.req.query())
+    if (!filter.success) return fail(c, 400, 'bad_request', why(filter.error))
     return c.json({
-      tickets: all()
-        .filter((t) => !status || t.status === status)
+      tickets: tickets
+        .snapshot(filter.data)
+        .tickets.sort((a, b) => a.number - b.number)
         .map(view),
     })
   })
   cli.post('/tickets', async (c) => {
     const input = await body(c, CliTicketCreate)
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    const rows = tickets.create(input.data).tickets
+    const rows = tickets.create({ ...input.data, source: input.data.issue ? 'external' : 'cli' }).tickets
     const issue = input.data.issue?.toLowerCase()
     return c.json({ ticket: view(issue ? rows.find((t) => t.issue?.toLowerCase() === issue)! : rows.at(-1)!) })
   })
