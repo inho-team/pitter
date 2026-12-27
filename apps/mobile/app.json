@@ -92,9 +92,16 @@
       "policy": "fingerprint"
     },
     "updates": {
+      "url": "https://u.expo.dev/e0a461df-23ca-4301-8358-31965b1d2174",
       "requestHeaders": {
         "expo-channel-name": "production"
       }
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "e0a461df-23ca-4301-8358-31965b1d2174"
+      }
+    },
+    "owner": "iknow-dev"
   }
 }
