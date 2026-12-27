@@ -31,7 +31,16 @@ export function watchAssistant(
 ) {
   const active = new Map<string, AbortController>()
   const assistant = teams.assistant
-  const include = ({ hostId, sessionId }: { hostId: string; sessionId: string }) => assistant.owns(hostId, sessionId)
+  const include = ({ hostId, sessionId }: { hostId: string; sessionId: string }) => {
+    const current = watcher.find(hostId, sessionId)
+    return (
+      !!current &&
+      [assistant.session, ...assistant.past].some(
+        (binding) =>
+          binding?.hostId === hostId && binding.sessionId === sessionId && binding.worktreeId === current.worktreeId,
+      )
+    )
+  }
   const asks = new AskWatcher({ watcher, relay: agents, log, include })
   const request = async ({ hostId, sessionId, item }: PendingAsk, signal: AbortSignal) => {
     const card = item.approval!

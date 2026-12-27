@@ -7,7 +7,7 @@ import { expect, test, vi } from 'vitest'
 import { pair, start } from './external-fixture.js'
 import { screen } from './helpers.js'
 
-test('reviewed assistant text, plan, private push, paired decision, original session and completion', async () => {
+test.each(['approve', 'move'])('assistant plan, private push, paired decision and completion: %s', async (scenario) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-approval-'))
   const keyDir = join(dataDir, 'push-keys')
   mkdirSync(keyDir)
@@ -108,6 +108,14 @@ test('reviewed assistant text, plan, private push, paired decision, original ses
     const { token, digest, impact } = (await (await phone(path)).json()) as ApprovalPreview
     expect(impact).toContain('git merge')
     const decision = { token, digest, decision: 'approve' }
+    if (scenario === 'move') {
+      status.onSnapshot([{ ...s, status: 'attention', worktreeId: 'different' }])
+      expect((await phone(path + '/decision', decision)).status).toBe(409)
+      expect(await (await phone(path)).json()).toMatchObject({ state: 'stale' })
+      await vi.waitFor(() => expect(client.ofType('approvals.changed').at(-1)?.requests[0]?.state).toBe('stale'))
+      expect(calls()).toEqual([])
+      return
+    }
     expect((await phone(path + '/decision', decision)).ok).toBe(true)
     expect((await phone(path + '/decision', decision)).status).toBe(409)
     expect(calls()).toHaveLength(1)

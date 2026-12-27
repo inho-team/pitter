@@ -156,6 +156,6 @@ export async function routedStart(
       }
     : first
   const result = await startSession(opts.deps, target, args, files())
-  router?.announce(target.hostId, pick)
+  router?.recordStart(target.hostId, result.sessionId, first.agent, pick)
   return { ...result, pick }
 }
