@@ -213,5 +213,5 @@ export const settingsAgents = {
   'settings.notify.dnd': '밤 11시부터 아침 8시까지 방해 금지',
   'settings.saveFailed': '설정을 저장하지 못했습니다: {message}',
   'settings.notify.where':
-    '이 맥에서는 Pitter 창이 뒤에 있을 때 시스템 알림으로 띄워요. 폰에서는 Pitter를 홈 화면에 추가한 뒤 설정에서 폰 알림을 켜세요.',
+    '이 컴퓨터에서는 Pitter 창이 뒤에 있을 때 시스템 알림으로 띄워요. 폰에서는 Pitter를 홈 화면에 추가한 뒤 설정에서 폰 알림을 켜세요.',
 } as const

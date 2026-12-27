@@ -25,6 +25,12 @@ describe('Korean for the video engine', () => {
     expect(wrong).toEqual([])
   })
 
+  it.each(['Malgun Gothic', 'Apple SD Gothic Neo'])('keeps the fallback font name %s', (family) => {
+    expect(koreanVideoText(`warning: Pretendard not found, using ${family} instead`)).toBe(
+      `경고: Pretendard를 찾지 못해 대체 글꼴을 사용합니다. ${family}`,
+    )
+  })
+
   it('has no Korean for a message that the engine no longer says', () => {
     const root = fileURLToPath(new URL('../../video-engine/crates', import.meta.url))
     const code = globSync('**/*.rs', { cwd: root })

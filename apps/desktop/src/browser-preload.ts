@@ -6,7 +6,7 @@ import { watchPasswords } from './passwords/page.js'
 import { drawSwipeArrow } from './swipe/arrow.js'
 import { watchSwipeWheel } from './swipe/wheel.js'
 
-if (process.platform === 'darwin' && process.isMainFrame) {
+if (['darwin', 'win32'].includes(process.platform) && process.isMainFrame) {
   watchSwipeWheel(ipcRenderer)
   drawSwipeArrow(ipcRenderer)
 }

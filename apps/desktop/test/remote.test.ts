@@ -12,10 +12,20 @@ import {
   saveRemote,
 } from '../src/remote.js'
 
-test('remote mode on Windows or with PITTER_REMOTE=1', () => {
-  expect(isRemoteMode('win32', {})).toBe(true)
-  expect(isRemoteMode('darwin', {})).toBe(false)
-  expect(isRemoteMode('darwin', { PITTER_REMOTE: '1' })).toBe(true)
+test.each(['win32', 'darwin'])('%s starts locally unless remote mode is selected', (platform) => {
+  const file = join(mkdtempSync(join(tmpdir(), 'pitter-mode-')), 'remote.json')
+  expect(isRemoteMode(platform, {}, file)).toBe(false)
+  expect(isRemoteMode(platform, { PITTER_REMOTE: '1' }, file)).toBe(true)
+  expect(isRemoteMode(platform, { PITTER_REMOTE_URL: 'https://host.test' }, file)).toBe(true)
+  saveRemote(file, 'https://host.test')
+  expect(isRemoteMode(platform, {}, file)).toBe(platform === 'win32')
+  expect(isRemoteMode(platform, { PITTER_REMOTE: '0' }, file)).toBe(false)
+  saveRemote(file, loadRemote(file), false)
+  expect(isRemoteMode(platform, {}, file)).toBe(false)
+  saveRemote(file, loadRemote(file), true)
+  saveRemote(file, 'https://new.test')
+  expect(isRemoteMode(platform, {}, file)).toBe(true)
+  expect(loadRemote(file)).toBe('https://new.test')
 })
 
 test('accepts only https addresses, and http only for localhost in tests', () => {

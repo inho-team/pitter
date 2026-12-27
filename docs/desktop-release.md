@@ -8,6 +8,16 @@
 4. After approval, create and push the new tag at the reviewed commit. Never move a published tag or replace its installers. The release workflow checks the tag before building installers for Apple Silicon, Intel Mac and Windows x64. Configure the repository secrets `MAC_CERTIFICATE_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for macOS signing and notarization.
 5. Check the release notes and the four assets on GitHub Releases. Verify the SHA-256 of each installer against both `SHA256SUMS` and the GitHub asset digest. The expected filenames are `pitter-mac-arm64.dmg`, `pitter-mac-x64.dmg` and `pitter-win-x64.exe`.
 
+## Verify the Windows hosting transition
+
+See the separate [v0.5.0 and candidate comparison](desktop-comparison.md) for packaged upgrade results.
+
+Public v0.5.0 uses a Mac server. Before advertising Windows hosting, test both a clean Windows x64 installation and an upgrade from a paired v0.5.0 client using the release candidate. Follow the [independent computer checks](roadmap-validation.md#independent-computers-and-remote-clients). Changing server mode does not migrate data.
+
+Record the package digest and source commit for each candidate. Use separate profiles even when the version strings match. Fully quit v0.5.0, back up its data directory and test the upgrade on a disposable copy. Check ticket IDs and status after restarting the candidate. For rollback, restore the untouched backup with the matching old binary. Never open an upgraded database with the older app. Use fresh identities for [computer sync](peer-sync.md) tests.
+
+Once the stable installers are available, verify their roles against the release notes. Update the README, mobile pairing and notification guides, and the homepage connection and download sections together. Check both download buttons against the published assets. A local build can have the same version number as a public installer.
+
 ## Nightly and workflow access
 
 Scheduled Nightly releases are off by default. After signing, notarization and publication have been approved, set the repository Actions variable `PITTER_NIGHTLY_ENABLED` to `true`. Removing the variable disables subsequent scheduled runs.

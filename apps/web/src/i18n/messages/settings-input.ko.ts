@@ -6,7 +6,7 @@ export const settingsInput = {
     '검토한 글을 비서 초안에 추가할까요? 다른 앱에 입력하거나 클립보드로 복사하지 않으며 메시지를 전송하지 않습니다.',
   'settings.globalDraftHint': '글을 확인한 뒤 단축키를 다시 누르면 비서 초안에 추가합니다. 전송은 직접 하세요.',
   'settings.globalVoice': '전역 받아쓰기',
-  'settings.globalRemote': '오디오를 연결된 Mac으로 보냅니다. 다시 연결하면 전역 받아쓰기가 꺼집니다.',
+  'settings.globalRemote': '오디오를 연결된 서버으로 보냅니다. 다시 연결하면 전역 받아쓰기가 꺼집니다.',
   'settings.globalLocal':
     '로컬 모델을 다운로드해 사용하면 오디오가 이 컴퓨터에만 남습니다. 아래에서 마이크와 무음 종료 시간을 선택하세요.',
   'settings.globalEnable': '다른 앱에서 받아쓰기를 사용합니다. Esc를 누르면 취소합니다.',

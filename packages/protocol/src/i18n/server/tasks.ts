@@ -247,12 +247,18 @@ export const tasks: Row[] = [
   ['This job has no such file: {0}', '이 작업에 없는 파일: {0}'],
   ['The file was deleted: {0}', '파일이 지워졌다: {0}'],
   ['This app has no video engine.', '영상 엔진이 이 앱에 들어 있지 않다.'],
-  ['ffmpeg is missing. Install: `brew install ffmpeg`.', 'ffmpeg가 없다. `brew install ffmpeg`로 설치한다.'],
   [
-    'whisper-cli is missing. Install it with `brew install whisper-cpp`.',
-    'whisper-cli가 없다. `brew install whisper-cpp`로 설치한다.',
+    'ffmpeg is missing. Install FFmpeg and add it to PATH.',
+    'ffmpeg 실행 파일을 찾을 수 없습니다. FFmpeg 패키지를 설치하고 실행 파일이 있는 폴더를 PATH에 추가하세요.',
   ],
-  ['uv is missing. Install it with `brew install uv`.', 'uv가 없다. `brew install uv`로 설치한다.'],
+  [
+    'whisper-cli is missing. Install whisper.cpp and add it to PATH.',
+    'whisper-cli 실행 파일을 찾을 수 없습니다. whisper.cpp 패키지를 설치하고 실행 파일이 있는 폴더를 PATH에 추가하세요.',
+  ],
+  [
+    'uv is missing. Install uv and add it to PATH.',
+    'uv 실행 파일을 찾을 수 없습니다. uv 패키지를 설치하고 실행 파일이 있는 폴더를 PATH에 추가하세요.',
+  ],
   ['The {0*} path must be absolute: {1}', '{0} 경로는 절대 경로여야 한다: {1}'],
   ['The {0*} file does not exist: {1}', '{0} 파일이 없다: {1}'],
   ['The engine ended (exit code {0})', '엔진이 끝났다(종료 코드 {0})'],

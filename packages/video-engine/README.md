@@ -11,7 +11,9 @@ node packages/video-engine/scripts/build.mjs   # out/bin/vengine
 cd packages/video-engine && CARGO_TARGET_DIR=out/target cargo test --release --locked
 ```
 
-`pnpm check` does not build this folder. CI tests it in a Mac-only job.
+`pnpm check` does not build this folder. CI runs the Rust tests on macOS and renders the hello example with the packaged engine on Windows.
+
+On Windows x64, install Rust and the Visual Studio C++ build tools. Run `node packages/video-engine/scripts/build.mjs` from the repo root. The build checks the SHA-256 hashes of both FFmpeg archives and puts the engine, replaceable LGPL libraries, ffprobe, standalone GPL ffmpeg and license files in `out/windows`. For a cross-build on macOS, install MinGW-w64, run `rustup target add x86_64-pc-windows-gnu` inside this package and pass `--windows` to the build script.
 
 ## Commands
 

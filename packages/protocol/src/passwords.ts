@@ -14,7 +14,7 @@ export type SavedLogin = {
 /** locked: waiting for an answer in the macOS dialog. off: this app does not save them. broken: the file could not be opened. */
 export type PasswordState = 'ready' | 'locked' | 'off' | 'broken'
 /** none: the Mac has no fingerprint sensor, so it passes without asking. */
-export type PasswordCheck = 'touch-id' | 'touch-id-unavailable' | 'none'
+export type PasswordCheck = 'windows-hello' | 'windows-hello-unavailable' | 'touch-id' | 'touch-id-unavailable' | 'none'
 /** offer: asks whether to save after a login. confirmFill: asks for the fingerprint when filling too. */
 export type PasswordPrefs = { offer: boolean; confirmFill: boolean }
 export type PasswordList = {

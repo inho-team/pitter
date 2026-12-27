@@ -71,7 +71,7 @@ function Pages() {
   const columns = paired ? columnsOf(width) : 'one'
   const wide = columns !== 'one'
   return (
-    <WindowInsetsProvider value={insets}>
+    <WindowInsetsProvider key={session.kind === 'paired' ? session.credentials.origin : 'unpaired'} value={insets}>
       {paired && <PushListener locked={appLock.locked} />}
       <ColumnsProvider value={columns}>
         {/* 넓으면 위쪽 안전 영역이 레일과 이어진 띠다. */}
@@ -135,6 +135,7 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
       <Stack.Protected guard={paired}>
         <Stack.Screen name="(tabs)" options={{ statusBarStyle }} />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="add-computer" options={{ presentation: 'modal' }} />
         <Stack.Screen name="admin" />
         <Stack.Screen name="logs" />
         <Stack.Screen name="bots" />

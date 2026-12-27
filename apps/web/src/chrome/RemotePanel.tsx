@@ -1,3 +1,4 @@
+import { PeerPanel } from './PeerPanel.js'
 import { Select } from '../theme/pick.js'
 import type { CloudflareStatus, DeviceSummary, PairCode, RemoteSettingsPatch, RemoteStatus } from '@pitter/protocol'
 import QRCode from 'qrcode'
@@ -379,9 +380,7 @@ export function RemotePanel({ client, local, cloudflarePollMs, settingsPage }: R
           </div>
         ))}
       </div>
-      {local && (
-        <AdminLockSection api={client.adminLock} names={Object.fromEntries(devices.map((d) => [d.id, d.name]))} />
-      )}
+      {local && <LocalSettings client={client} status={status} devices={devices} />}
       {!settingsPage && (
         <>
           <label style={row}>
@@ -473,4 +472,21 @@ function useNow(expiresAt?: number) {
     return () => clearInterval(id)
   }, [expiresAt])
   return now
+}
+
+function LocalSettings({
+  client,
+  status,
+  devices,
+}: {
+  client: RemotePanelProps['client']
+  status: RemoteStatus | undefined
+  devices: DeviceSummary[]
+}) {
+  return (
+    <>
+      {client.remote.peers && <PeerPanel api={client.remote.peers} canInvite={!!status?.url} />}
+      <AdminLockSection api={client.adminLock} names={Object.fromEntries(devices.map((d) => [d.id, d.name]))} />
+    </>
+  )
 }

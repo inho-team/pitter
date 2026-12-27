@@ -81,3 +81,9 @@ test('context menu depends on the clicked place', () => {
     'Selected text': ['Copy', 'Search Google for “selected text”', 'Inspect'],
   })
 })
+
+test('capture includes the startup choice in the requested language for both menus', () => {
+  const capture = captureMenus(false, (ko) => [{ label: ko ? '다른 컴퓨터에 연결…' : 'Connect to Another Computer…' }])
+  expect(capture('app', 'en')[0]!.items!.map((item) => item.label)).toContain('Connect to Another Computer…')
+  expect(capture('tray', 'ko').map((item) => item.label)).toContain('다른 컴퓨터에 연결…')
+})

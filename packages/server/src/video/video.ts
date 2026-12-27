@@ -1,3 +1,4 @@
+import { findTool, videoPath } from './video-tools.js'
 // Runs the video engine (vengine). Renders and splits are queued as jobs and run one at a time;
 // checks, previews, field lists and draft audio finish within the request. The engine is started with an argument array, without a shell.
 import { spawn } from 'node:child_process'
@@ -44,8 +45,6 @@ import {
   type VideoOptions,
 } from './engine-process.js'
 export { VideoError, type EngineChild, type EngineSpawn, type VideoOptions } from './engine-process.js'
-/** When started from Finder, the app has a short PATH. Puts the places with ffmpeg, whisper-cli and uv in front. */
-const TOOL_DIRS = ['/opt/homebrew/bin', '/usr/local/bin']
 
 type Running = { review?: ReviewRun; id: string; child: EngineChild; canceled: boolean; tail: string[] }
 
@@ -68,9 +67,10 @@ export class VideoService extends EventEmitter {
     this.links = new VideoLinks(this.now, opts.linkMs)
     this.newId = opts.newId ?? (() => randomBytes(6).toString('hex'))
     this.spawnEngine =
-      opts.spawn ?? ((bin, args, env) => spawn(bin, args, { env, stdio: ['ignore', 'pipe', 'pipe'] }) as EngineChild)
-    const path = (process.env.PATH ?? '').split(delimiter).filter(Boolean)
-    this.dirs = opts.searchPath ?? [...TOOL_DIRS.filter((d) => !path.includes(d)), ...path]
+      opts.spawn ??
+      ((bin, args, env) =>
+        spawn(bin, args, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }) as EngineChild)
+    this.dirs = opts.searchPath ?? videoPath(opts.engine)
     this.env = { ...process.env, PATH: this.dirs.join(delimiter) }
     for (const j of opts.store.videoJobs.list()) {
       // When the app quits, the engine ends too. Close running and queued jobs as failed.
@@ -322,8 +322,20 @@ export class VideoService extends EventEmitter {
     const temp = join(dirname(out), `.${basename(out, '.glb')}.${randomBytes(6).toString('hex')}.glb`)
     try {
       const r = await this.quick(
-        ['eval', model, '--unit', 'mm', '--scene', '--strict', '--critique', '--json', '--out', temp],
-        sculta,
+        [
+          ...(sculta.endsWith('.mjs') ? [sculta] : []),
+          'eval',
+          model,
+          '--unit',
+          'mm',
+          '--scene',
+          '--strict',
+          '--critique',
+          '--json',
+          '--out',
+          temp,
+        ],
+        sculta.endsWith('.mjs') ? this.tool('node') : sculta,
         'The model was not built within the time limit. Split the parts, or reduce the segments of circles and curved surfaces.',
       )
       const made = readSculta(
@@ -355,7 +367,7 @@ export class VideoService extends EventEmitter {
   }
 
   private tool(name: string): string | undefined {
-    return this.dirs.map((d) => join(d, name)).find((p) => existsSync(p))
+    return findTool(this.dirs, name)
   }
 
   private ready(split = false): void {

@@ -1,7 +1,8 @@
 // Verifies the owner before showing or copying a password. Ported from orca's browser-password-reauth.ts.
 // Electron's fingerprint check does not unlock a key. It hides the screen; it is not encryption.
 import type { PasswordCheck } from '@pitter/protocol'
-import { systemPreferences } from 'electron'
+import { join } from 'node:path'
+import { app, BrowserWindow, systemPreferences } from 'electron'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
@@ -13,7 +14,41 @@ export type Owner = {
   confirm(reason: string, always?: boolean): Promise<boolean>
 }
 
-export function touchId(): Owner {
+export function desktopOwner(here: string): Owner {
+  if (process.platform === 'win32') {
+    const exe = join(
+      app.isPackaged ? join(process.resourcesPath, 'node') : join(here, 'native/windows'),
+      'pitter-consent.exe',
+    )
+    return windowsOwner(
+      async (args) => (await promisify(execFile)(exe, args, { windowsHide: true, timeout: 90000 })).stdout.trim(),
+      () => BrowserWindow.getFocusedWindow()?.getNativeWindowHandle().readBigUInt64LE(),
+    )
+  }
+  return touchId()
+}
+
+export function windowsOwner(run: (args: string[]) => Promise<string>, handle: () => bigint | undefined): Owner {
+  let last = 0
+  return {
+    check: async () =>
+      (await run([]).catch(() => '')) === 'available' ? 'windows-hello' : 'windows-hello-unavailable',
+    confirm: async (_reason, always = false) => {
+      if (!always && last && Date.now() - last < KEEP_MS) return true
+      const hwnd = handle()
+      if (!hwnd) return false
+      try {
+        await run([String(hwnd)])
+        last = Date.now()
+        return true
+      } catch {
+        return false
+      }
+    },
+  }
+}
+
+function touchId(): Owner {
   let last = 0
   let enrolled: Promise<boolean> | undefined
   // Keeps a Mac with the lid closed, or locked after several failures, from passing as a Mac without a fingerprint sensor.

@@ -104,8 +104,8 @@ export function installVoice(
         message:
           next.destination === 'assistant'
             ? ko
-              ? '연결된 Mac에 오디오를 보내고 확인한 글을 비서 초안에 추가할까요?'
-              : 'Send audio to the connected Mac and add reviewed text to the assistant draft?'
+              ? '연결된 서버에 오디오를 보내고 확인한 글을 비서 초안에 추가할까요?'
+              : 'Send audio to the connected server and add reviewed text to the assistant draft?'
             : ko
               ? '이 서버에 마이크 오디오를 보내고 다른 앱에 글을 입력하도록 허용할까요?'
               : 'Allow this server to receive microphone audio and insert text in other apps?',

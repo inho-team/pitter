@@ -86,8 +86,8 @@ export function runQuick(
 
 export function requireTools(s: import('@pitter/protocol').VideoStatus, split: boolean) {
   if (!s.engine) throw new VideoError('video_unavailable', 'This app has no video engine.')
-  if (!s.ffmpeg) throw new VideoError('video_unavailable', 'ffmpeg is missing. Install: `brew install ffmpeg`.')
+  if (!s.ffmpeg) throw new VideoError('video_unavailable', 'ffmpeg is missing. Install FFmpeg and add it to PATH.')
   if (split && !s.whisper)
-    throw new VideoError('video_unavailable', 'whisper-cli is missing. Install it with `brew install whisper-cpp`.')
-  if (split && !s.uv) throw new VideoError('video_unavailable', 'uv is missing. Install it with `brew install uv`.')
+    throw new VideoError('video_unavailable', 'whisper-cli is missing. Install whisper.cpp and add it to PATH.')
+  if (split && !s.uv) throw new VideoError('video_unavailable', 'uv is missing. Install uv and add it to PATH.')
 }

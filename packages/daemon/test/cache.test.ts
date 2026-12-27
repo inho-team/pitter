@@ -28,3 +28,13 @@ test('agent sessions remain read-only with a valid token', async () => {
   await expect(cache({ item: 'codex', remove: true, token }, home, 'darwin')).rejects.toThrow()
   expect(await readFile(join(root, 'x'), 'utf8')).toBe('keep')
 })
+
+test('Windows scopes cleanup to the reviewed user cache', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'cache-win-'))
+  const dir = join(home, 'AppData/Local/npm-cache/_cacache')
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, 'example'), 'abc')
+  const scan = await cache({ item: 'npm', remove: false }, home, 'win32')
+  expect(scan).toMatchObject({ bytes: 3, removable: true })
+  expect((await cache({ item: 'npm', remove: true, token: scan.token }, home, 'win32')).bytes).toBe(0)
+})
