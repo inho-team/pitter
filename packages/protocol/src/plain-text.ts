@@ -35,13 +35,13 @@ export function plainPreview(text: string, max: number, firstOnly = false): stri
   let length = 0
   for (const raw of text.replace(ansi, '').split(/\r\n?|\n/)) {
     const line = raw.trim()
-    if (!line || divider.test(line)) {
-      header = false
-      continue
-    }
-    if (/^(```|~~~)/.test(line)) {
+    if (!header && /^(```|~~~)/.test(line)) {
       fenced = !fenced
       codeShown = false
+      continue
+    }
+    if (!line || divider.test(line)) {
+      header = false
       continue
     }
     if (header || (fenced && codeShown)) continue
