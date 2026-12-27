@@ -692,6 +692,13 @@ impl Encoder {
     }
 }
 
+/// First-pass integrated LUFS, true peak in dBTP and loudness range in LU.
+/// Silence has no finite integrated measurement.
+pub fn measure_mix(wav: &Path) -> Result<Option<(f64, f64, f64)>> {
+    Ok(loudnorm_measure(wav, None)?
+        .and_then(|m| Some((m.i.parse().ok()?, m.tp.parse().ok()?, m.lra.parse().ok()?))))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -816,11 +823,4 @@ mod tests {
         });
         assert_eq!(CHOICE.get(), EncoderChoice::X264);
     }
-}
-
-/// First-pass integrated LUFS, true peak in dBTP and loudness range in LU.
-/// Silence has no finite integrated measurement.
-pub fn measure_mix(wav: &Path) -> Result<Option<(f64, f64, f64)>> {
-    Ok(loudnorm_measure(wav, None)?
-        .and_then(|m| Some((m.i.parse().ok()?, m.tp.parse().ok()?, m.lra.parse().ok()?))))
 }
