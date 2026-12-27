@@ -46,6 +46,8 @@ Register each computer separately with its own **Add phone** QR code in the deve
 
 ## Verification on 2026-12-27
 
+See the separate [v0.5.0 and candidate comparison](desktop-comparison.md) for packaged upgrade results.
+
 The macOS and Windows 11 hardware check ran the server's peer transport and ticket services with independent temporary SQLite profiles. A test HTTPS listener restricted to the Windows peer on Tailscale used a temporary certificate. A test secret store held the link token in memory. Each computer received the other's ticket. A tag edit on the Mac and a body edit on Windows survived a round trip on both machines.
 
 Three running servers also formed a triangle from two links through a simulated Tailscale proxy. With the original intermediary shut down, a new ticket reached the other server directly. The automated tests cover a three-database partition with each computer offline in turn, reconnection, concurrent edits and deletion, invalid batch rollback, migration from v9, disabled remote execution, local field exclusion and revoking a link with pending data. Chromium read the generated invitation through a simulated camera. Mobile tests simulated separate server registrations, disconnection, secure storage failure and reconnection during a switch.

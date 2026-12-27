@@ -444,7 +444,7 @@ async function startDesktop() {
     onLocalWork: (n) => caffeinate.working(n),
     // Sleep prevention can be viewed and changed from the phone too.
     awake: { get: () => caffeinate.get(), set: (s) => caffeinate.set(s) },
-    menus: captureMenus(!!update),
+    menus: captureMenus(!!update, (korean) => startupModeItems(remote, remoteFile, () => korean)),
     ...(browser ? { browser } : {}),
   })
   // Not awaited, because it lasts until the user answers if macOS asks for confirmation.

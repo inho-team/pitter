@@ -1,5 +1,7 @@
 # Windows desktop verification
 
+See the separate [v0.5.0 and candidate comparison](desktop-comparison.md) for packaged upgrade results.
+
 These results cover the local x64 development package on Windows 11 Pro build 26300. The public v0.5.0 installer is still a remote client. Both files report the same version. Use the installer SHA-256 to distinguish them.
 
 | Installer | SHA-256 |
