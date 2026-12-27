@@ -92,6 +92,7 @@ test('remembering the Codex model is opt-in, and a new model does not show the o
   await page.keyboard.press('Escape')
   await page.locator('[data-terminal-id="t1"]').click()
   await page.getByRole('button', { name: '새 탭', exact: true }).click()
+  await page.getByRole('menu').getByRole('combobox').selectOption({ index: 1 })
   await page.getByRole('menuitem', { name: /Codex/ }).first().click()
   const model = page.getByRole('button', { name: /^모델( |$)/ })
   await model.click()

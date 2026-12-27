@@ -9,6 +9,7 @@ const shot = async (page: Page, name: string) => {
 test.beforeEach(async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await closeChannelTab(page)
+  await page.locator('[data-kind=worktree] [data-nav]').first().click()
   for (const id of ['t1', 't2']) await page.locator(`[data-terminal-id="${id}"]`).click()
 })
 
@@ -85,9 +86,13 @@ test('keeps the whole new tab menu inside short windows, by wheel and by keyboar
   const menu = page.getByRole('menu')
   const last = menu.getByRole('menuitem').last()
   const gap = (height: number) => menu.evaluate((el, h) => h - el.getBoundingClientRect().bottom, height)
+  await expect(page.locator('.xterm-helper-textarea:focus')).toHaveCount(1)
   await add.click()
   // Resize while the menu stays open, both shorter and taller. The width stays the same.
-  for (const height of [820, 600, 420, 700]) {
+  await page.setViewportSize({ width: 1440, height: 820 })
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  // A chosen location uses a one-line caption. Check the exact bottom gap when the menu overflows.
+  for (const height of [760, 600, 420, 700]) {
     await page.setViewportSize({ width: 1440, height })
     await expect.poll(() => gap(height)).toBe(8)
     await expect(menu).toBeInViewport({ ratio: 1 })

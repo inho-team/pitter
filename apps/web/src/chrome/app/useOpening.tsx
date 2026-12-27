@@ -1,3 +1,4 @@
+import { useLaunchSpace } from './useLaunchSpace.js'
 import { useCallback, useEffect, useMemo } from 'react'
 import type { AgentSummary } from '@pitter/protocol'
 import { shownPane, worktreeOptions, type ViewName, type WorktreeRef } from '../../api/store.js'
@@ -16,7 +17,6 @@ export function useOpening(model: PanelsModel) {
     setView,
     setOverview,
     setFilter,
-    offline,
     usage,
     openSettings,
     setMenuOpen,
@@ -25,6 +25,7 @@ export function useOpening(model: PanelsModel) {
     leaveOverview,
     closeDrawer,
   } = model
+  const launch = useLaunchSpace(store, model.advanced)
   /** 패널에서 탭을 여는 동작. 서랍이면 가운데가 보이게 닫는다(이미 보던 탭을 다시 골라도). */
   const opening =
     <A extends unknown[]>(open: (...args: A) => void) =>
@@ -45,7 +46,8 @@ export function useOpening(model: PanelsModel) {
 
   /** 공유 워크트리를 골라 그 스레드 목록이나 채팅을 보인다. */
   const chooseChannel = (at: WorktreeRef, a?: AgentSummary) => {
-    store.selectWorktree({ hostId: at.hostId, worktreeId: at.worktreeId })
+    if (a) store.selectWorktree({ hostId: at.hostId, worktreeId: at.worktreeId })
+    else launch.chooseLaunchSpace(at)
     setView('threads')
     setOverview(!a)
     if (a) store.attachAgent(a.hostId, a.sessionId)
@@ -53,12 +55,12 @@ export function useOpening(model: PanelsModel) {
     closeDrawer()
   }
 
-  /** 고른 워크트리(없으면 마지막으로 고른 워크트리)에 새 터미널 탭을 연다. */
+  /** Open the location picker if the user has not chosen a launch target. */
   const newTerminal = () => {
     if (!model.advanced) return openSettings('general')
+    const ref = launch.launchTarget()
+    if (!ref) return showMenu()
     setMenuOpen(false)
-    const ref = store.get().selectedWorktree
-    if (!ref) return store.notify(new Error(t('menu.noWorktree')))
     void store.openTerminal(ref, worktreeTitle(store, ref)).catch(store.notify)
   }
 
@@ -91,18 +93,11 @@ export function useOpening(model: PanelsModel) {
 
   const launchShortcut = async (requested?: string) => {
     if (!model.advanced) return openSettings('general')
-    const ref = store.get().selectedWorktree
-    if (!ref) return store.notify(new Error(t('menu.noWorktree')))
-    if (offline) return store.notify(new Error(t('panel.offline')))
+    const ref = launch.launchTarget()
+    if (!ref) return showMenu()
     const choices = await store.client.settings.launch(ref.hostId)
     const state = store.get()
-    if (
-      workspaceKey(state.selectedWorktree) !== workspaceKey(ref) ||
-      !store.hasWorktree(ref) ||
-      state.disconnected ||
-      document.querySelector('[role="dialog"]:not(aside[data-region])')
-    )
-      return
+    if (launch.launchTarget() !== ref || document.querySelector('[role="dialog"]:not(aside[data-region])')) return
     const agent = requested ?? choices.defaultAgent
     if (!agent || agent === 'blank') return showMenu()
     const row = choices.agents.find((a) => a.id === agent)
@@ -129,6 +124,17 @@ export function useOpening(model: PanelsModel) {
     store.openView(view, t(VIEWS[view].title))
   })
 
-  return { ...model, opening, activateTab, chooseChannel, newTerminal, newBrowser, launchShortcut, spaces, openView }
+  return {
+    ...model,
+    ...launch,
+    opening,
+    activateTab,
+    chooseChannel,
+    newTerminal,
+    newBrowser,
+    launchShortcut,
+    spaces,
+    openView,
+  }
 }
 export type OpeningModel = ReturnType<typeof useOpening>
