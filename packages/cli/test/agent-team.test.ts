@@ -34,6 +34,8 @@ test('team commands pass only session-bound messages and block plan delivery for
 })
 
 test.each([
+  ['worktree', 'sweep', '--apply'],
+  ['worktree-sweep', '--apply'],
   ['tool', 'run', 'fixture'],
   ['task', 'gate', 'tk_fixture', '--answer', 'continue'],
 ])('team participants cannot dispatch through %s %s', async (...argv) => {

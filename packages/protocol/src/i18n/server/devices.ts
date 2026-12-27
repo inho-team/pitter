@@ -95,6 +95,10 @@ export const devices: Row[] = [
     '커밋하지 않은 변경이 있거나 상태를 확인하지 못해 정리하지 않는다.',
   ],
   ['Something would be lost, so confirmation is required.', '사라지는 것이 있어 확인이 필요하다.'],
+  [
+    'A team run or another removal is using this worktree.',
+    '팀이 이 워크트리를 사용 중이거나 다른 삭제 요청을 처리하고 있습니다.',
+  ],
   ["The repository's main worktree cannot be deleted.", '저장소의 본 워크트리는 지울 수 없다.'],
   // hosts/daemon-connection.ts
   ['Could not connect to the Pitter daemon', 'Pitter 데몬에 연결할 수 없다'],
