@@ -85,6 +85,7 @@ export function Storyboard({ active, readOnly = false }: { active: boolean; read
       <div className="story-cards">
         {board?.notes.map((entry, i) => {
           const card = board.manifest.cards[i]!
+          const media = !readOnly && board.media[i]
           function change(patch: Partial<typeof entry>) {
             setBoard(
               (current) =>
@@ -97,14 +98,12 @@ export function Storyboard({ active, readOnly = false }: { active: boolean; read
               <strong>
                 {i + 1} · {card.kind} · {card.start.toFixed(2)}–{card.end.toFixed(2)} s
               </strong>
-              {!readOnly && board.directory && (
-                <img loading="lazy" alt={card.kind} src={entry.candidate ? card.candidate : card.still} />
-              )}
+              {media && <img loading="lazy" alt={card.kind} src={entry.candidate ? media.candidate : media.still} />}
               <div>{card.captions.join(' ')}</div>
-              {!readOnly && board.directory && (
+              {media && (
                 <>
-                  <audio controls preload="none" src={card.audio_slice} />
-                  {card.candidate && (
+                  <audio controls preload="none" src={media.audio} />
+                  {media.candidate && (
                     <label>
                       <input
                         type="checkbox"

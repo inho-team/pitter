@@ -17,6 +17,7 @@ export type Review = {
   notes: Note[]
   signature: string
   directory?: FileSystemDirectoryHandle
+  media: { still: string; audio: string; candidate: string | undefined }[]
   urls: string[]
 }
 
@@ -77,6 +78,7 @@ export async function loadBoard(input: FileSystemDirectoryHandle | File): Promis
     throw Error('Invalid storyboard')
   const signature = JSON.stringify([manifest.episode_sha256, manifest.cards.map((c) => c.hashes)])
   const notes = await prior(read, signature, manifest.cards)
+  const media: Review['media'] = []
   const urls: string[] = []
   async function url(name: string) {
     const value = URL.createObjectURL(await read(name))
@@ -85,12 +87,14 @@ export async function loadBoard(input: FileSystemDirectoryHandle | File): Promis
   }
   try {
     if (directory)
-      for (const c of manifest.cards) {
-        c.still = await url(c.still)
-        c.audio_slice = await url(c.audio_slice)
-        if (c.candidate) c.candidate = await url(c.candidate)
+      for (const [i, card] of manifest.cards.entries()) {
+        media.push({
+          still: await url(`scene-${i}.png`),
+          audio: await url(`scene-${i}.wav`),
+          candidate: card.candidate ? await url(`candidate-${i}.png`) : undefined,
+        })
       }
-    return { manifest, signature, notes, directory, urls }
+    return { manifest, signature, notes, directory, media, urls }
   } catch (e) {
     urls.forEach((u) => URL.revokeObjectURL(u))
     throw e

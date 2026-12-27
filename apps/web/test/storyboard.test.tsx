@@ -79,3 +79,22 @@ test('mobile only reads the summary even with a directory picker', async () => {
   expect(screen.queryByRole('checkbox')).toBeNull()
   expect(screen.queryByText('Save notes')).toBeNull()
 })
+
+test.each(['still', 'audio_slice', 'candidate'])('rejects external %s paths', async (field) => {
+  const card = {
+    index: 0,
+    kind: 'card',
+    captions: [],
+    start: 0,
+    end: 1,
+    hashes: ['a'],
+    still: 'scene-0.png',
+    audio_slice: 'scene-0.wav',
+    [field]: 'https://example.invalid/asset',
+  }
+  const text = async () => JSON.stringify({ episode_sha256: 'v1', cards: [card] })
+  render(<Storyboard active readOnly />)
+  fireEvent.change(screen.getByLabelText(/Open storyboard.json/), { target: { files: [{ text }] } })
+  await screen.findByRole('alert')
+  expect(screen.queryByRole('img')).toBeNull()
+})
