@@ -50,6 +50,15 @@ const SELF_FRONT =
  */
 export class ComputerControl extends ComputerPermissions {
   private foreground = false
+  private async checkDevice(g: Grant) {
+    const info = await this.o.links.inspect(g.at.hostId)
+    if (!g.live) throw this.missing(g.key)
+    this.execute(g)
+    if (info.locked === true) throw refuse('The screen is locked.')
+    if (info.locked !== false || info.accessibility !== true)
+      throw refuse('Cannot confirm accessibility permission and an unlocked screen.')
+  }
+
   // Commands
 
   async apps(q: { me: string; host?: string | undefined }, caller: CliCaller): Promise<CliComputerApps> {
@@ -79,6 +88,7 @@ export class ComputerControl extends ComputerPermissions {
         400,
         'This app is not running, and its executable was not permitted. Ask the user to start it.',
       )
+    await this.checkDevice(g)
     const r = await this.run(w, g, 'open', () => this.o.computer.launch(w.conn, launch))
     return { ...w.at, app: g.app, opened: r.launched, front: r.front }
   }
@@ -161,6 +171,7 @@ export class ComputerControl extends ComputerPermissions {
       if (describe(g, q.action, window).print !== print) throw new LookupError(400, READ_AGAIN)
     } else if (g.mustFront.has(kind)) throw refuse(SELF_FRONT)
     await reviewAction(this.o.approvals, g, q, window, signal)
+    await this.checkDevice(g)
     const t = { ...target(w, window), ...(q.front ? { front: true } : {}) }
     const ready = () => {
       signal.throwIfAborted()

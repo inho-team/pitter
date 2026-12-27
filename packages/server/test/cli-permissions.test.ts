@@ -104,6 +104,7 @@ beforeEach(async () => {
   })
   const app = createCliRoutes(
     {
+      teamRun: async (_, me) => ({ id: me === 'participant' ? ID : null }),
       tickets: new TicketsService(t.store, teams),
       teams,
       lookup: t.lookup,
@@ -269,4 +270,19 @@ test('accepts capture commands only on the computer with the app', async () => {
         status: 403,
         message: 'Capture commands work only on the computer that runs the Pitter app.',
       })
+})
+
+test('team participants must use the run shutdown path', async () => {
+  const me = 'participant'
+  for (const action of ['stop', 'close']) {
+    const input = { from: { here, me }, ...(action === 'close' ? { stop: true } : {}) }
+    for (const reply of [
+      await call('local', 'POST', '/sessions/s-mac/' + action, input),
+      await call('local', 'POST', '/tasks/tk_fixture/' + action, { me }),
+    ]) {
+      expect(reply.status).toBe(403)
+      expect(reply.message).toMatch(/team run/)
+    }
+  }
+  expect(touched).toEqual([])
 })
