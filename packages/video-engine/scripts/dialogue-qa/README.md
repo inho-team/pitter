@@ -131,3 +131,20 @@ A line with just two hashes receives contour-limited edge enhancement. Energy in
 The optional reference is a reviewed open-mouth frame from the same character. Verify that teeth are visible and that the head angles match. Both the reference index and the coverage keys are zero-based 16 fps source frames. Coverage sets a maximum blend fraction of 0.9. Use only on frames already showing teeth. The two inner lip contours constrain the transferred area. The tool scales texture by eye spacing, adjusts local color and softens fine seams. It cannot infer true dental anatomy. A matching speaker ID alone cannot establish visual continuity.
 
 Check restoration.json for the plan and per-frame audio gain. Compare both sides of the consonant closure, the release and adjacent frames at full size. Inspect for a sudden change in tooth spacing or color, dark vertical lines and edge halos. Compare the original mix, captions and clip timing, and run stability.py over the same interval in both exports.
+
+## Generate in-between frames on the voice clock
+
+Use the restored, silent 1080p 16 fps clips, restoration.json and the reviewed episode from the previous step. Run this optional stage before rendering captions. Install onnxruntime in the local Python environment. Place the [RIFE 4.25 lite ONNX export](https://huggingface.co/t9749/rife-4.25-lite-onnx/tree/8d1488a82e19fd2f2ca5b3ee1d1bfacd6787b9df) in `~/.cache/video-engine/rife/rife_v425lite.onnx`. The loader verifies its digest and runs inference locally on the CPU.
+
+```sh
+python3 -B inbetween.py "$take/restored" --targets "$take/fit.json" --out "$take/motion"
+../../out/bin/vengine check "$take/motion/episode.json" --deep
+../../out/bin/vengine render "$take/motion/episode.json"
+python3 -B "$example/verify.py" "$take/motion/out.mp4" --dialogue
+python3 -B cut.py /tmp/pitter-mouth "$take/motion/out.mp4" --targets "$take/fit.json" > "$take/motion/qa.json"
+python3 -B stability.py /tmp/pitter-mouth "$take/restored" "$take/motion" --window 6.1 6.5 > "$take/motion/comparison.json"
+```
+
+The reviewed sync_points in episode.json set playback timing. The target report supplies the speech events and original media hashes. The converter uses the global 48 kHz sample clock to identify which 30 fps frames fall in each shot. It preserves the visible 16 fps source frame at a lip contact and any vowel target within one output frame. Other timestamps move toward the centers of the original presentation intervals, with a four-frame transition around anchors. The model receives two neighboring frames from the same shot and their fractional time. Interpolation never crosses a cut. The output omits sync_points because the new frames already include the timing correction. Rebuild from the restored edit if any timing changes.
+
+Read interpolation.json for the exact fractional source indices and generated count. A final duplicated frame may cover a fractional clip duration outside the visible timeline. Check for double teeth, premature mouth opening and moving backgrounds. In cut.py, cadence counts adjacent voiced frames with an aperture change of at most 0.0005 and reports the 95th percentile of absolute first and second differences. These values depend on tracking noise and natural articulation. Compare against the same audio and inspect contact frames. A motionless mouth also has low acceleration.

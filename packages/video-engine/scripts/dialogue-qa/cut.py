@@ -9,6 +9,30 @@ import numpy as np
 from performance import decode, percentile, similarity, sha
 
 
+def cadence(trace):
+    """Adjacent changes within a shot. Never bridge a missing or quiet frame."""
+    steps, acceleration = [], []
+    prev = delta = None
+    for frame in trace:
+        value = frame["opening"]
+        if value is None or frame["dbfs"] < -32:
+            prev = delta = None
+            continue
+        if prev is not None:
+            step = value - prev
+            steps.append(abs(step))
+            if delta is not None:
+                acceleration.append(abs(step - delta))
+            delta = step
+        prev = value
+    return {
+        "voiced_pairs": len(steps),
+        "near_holds": sum(v <= 0.0005 for v in steps),
+        "step_p95": percentile(steps, 95),
+        "acceleration_p95": percentile(acceleration, 95),
+    }
+
+
 def analyze(rows, crops, signal, spans):
     if len(rows) != len(crops) or len(rows) != (len(signal)+1599)//1600:
         raise ValueError("Expected a complete 30 fps render")
@@ -44,7 +68,7 @@ def analyze(rows, crops, signal, spans):
                       opening=round(value, 5) if value is not None else None,
                       dbfs=round(20*np.log10(max(levels[j], 1e-5)), 1))
                  for j, (i, value) in enumerate(zip(indices, openings))]
-        results[uid] = dict(frames=len(indices), trace=trace, missing=openings.count(None),
+        results[uid] = dict(frames=len(indices), trace=trace, cadence=cadence(trace), missing=openings.count(None),
                             unaligned=len(indices)-len(shots[uid]), quiet_ms=quiet_ms,
                             quiet_median=percentile(silent, 50), voiced_median=percentile(active, 50),
                             change_p95=percentile([1-v for v in changes if v is not None], 95))
