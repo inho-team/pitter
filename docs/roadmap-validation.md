@@ -10,6 +10,8 @@ Run `pnpm smoke:e2e` without device credentials. Expect five passes and no skips
 
 ## Main computer and remote clients
 
+See the [Windows verification record](windows-verification.md) for measured results and remaining coverage.
+
 - On a clean Windows x64 development build and on macOS, launch twice and check that only one server owns the configured port. Repeat with a port already in use by a disposable fixture. Verify the fixture remains untouched.
 - Upgrade a paired v0.5.0 Windows client. Confirm the remote address survives. Switch to local hosting, fully quit and reopen. Create a test ticket, switch back and verify the independent servers keep separate records.
 - Connect a phone and a second desktop to one server. Sleep the server, then wake it. Check loss of access, reconnection, ticket consistency and the state of an independent worker. Verify no other device silently starts hosting the shared data.
