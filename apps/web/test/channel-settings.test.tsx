@@ -56,6 +56,23 @@ async function setup() {
   return { fake, store, save, ref, id: data.rooms[0]!.id }
 }
 
+test('selected bots stay above the team list during search and team selection', async () => {
+  await setup()
+  const panel = within(document.querySelector<HTMLElement>('[data-region="right"]')!)
+  const expectPinned = (names: string[]) => {
+    const selected = panel.getByText(`Selected bots (${names.length})`).closest('details')!
+    const team = panel.getByRole('checkbox', { name: 'Docs' })
+    expect(selected.compareDocumentPosition(team) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const name of names) expect(within(selected).getByRole('checkbox', { name, checked: true })).toBeTruthy()
+  }
+
+  expectPinned(['Ann'])
+  fireEvent.change(panel.getByRole('searchbox'), { target: { value: 'developer' } })
+  expectPinned(['Ann'])
+  fireEvent.click(panel.getByRole('checkbox', { name: 'Docs' }))
+  expectPinned(['Ann', 'Kim'])
+})
+
 test('channel settings keep selection during search and save team locations from the right panel', async () => {
   const { save, ref, id } = await setup()
   const panel = within(document.querySelector<HTMLElement>('[data-region="right"]')!)
