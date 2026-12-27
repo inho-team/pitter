@@ -24,14 +24,16 @@ import {
   type VideoSnapshot,
   type VideoStatus,
 } from '@pitter/protocol'
+import { reviewRun, renderEnv, captureProof, collectRender, discardStage, type ReviewRun } from './video-review.js'
 import { VideoLinks } from './video-links.js'
 import { production } from './production.js'
 import { staleTake, synthesize, macVoice, type Synthesis } from './synthesis.js'
 import { failure, issues, parseJson } from './video-response.js'
 import { missingSentenceAudio } from './video-audio.js'
-import { defaultOutput, outputPaths } from './video-output.js'
+import { defaultOutput } from './video-output.js'
 import { readSculta, SCULTA } from './sculta.js'
 import {
+  requireTools,
   runQuick,
   VideoError,
   MESSAGE_MAX,
@@ -43,11 +45,11 @@ export { VideoError, type EngineChild, type EngineSpawn, type VideoOptions } fro
 /** When started from Finder, the app has a short PATH. Puts the places with ffmpeg, whisper-cli and uv in front. */
 const TOOL_DIRS = ['/opt/homebrew/bin', '/usr/local/bin']
 
-type Running = { id: string; child: EngineChild; canceled: boolean; tail: string[] }
+type Running = { review?: ReviewRun; id: string; child: EngineChild; canceled: boolean; tail: string[] }
 
 export class VideoService extends EventEmitter {
   private readonly jobs = new Map<string, VideoJob>()
-  private readonly queue: { id: string; args: string[]; out?: string; synthesis?: Synthesis }[] = []
+  private readonly queue: { id: string; args: string[]; review?: ReviewRun; out?: string; synthesis?: Synthesis }[] = []
   private readonly links: VideoLinks
   private running: Running | undefined
   private speech?: { id: string; controller: AbortController }
@@ -135,6 +137,7 @@ export class VideoService extends EventEmitter {
   create(input: VideoJobCreate): VideoJob {
     this.ready(input.kind === 'split')
     const episode = this.file(input.episode, 'episode.json')
+    let review: ReviewRun | undefined
     let args: string[]
     let out: string | undefined
     if (input.kind === 'render') {
@@ -145,6 +148,7 @@ export class VideoService extends EventEmitter {
       if (input.audio) args.push('--audio', this.path(input.audio, 'audio folder'))
       const missing = staleTake(episode, input.audio) ?? missingSentenceAudio(episode, input.audio)
       if (missing) throw new VideoError('bad_request', missing)
+      review = reviewRun(input, episode, this.jobs)
       if (final) args.push('--no-page-numbers')
     } else if (input.kind === 'synthesize') {
       if (!this.opts.speak && process.platform !== 'darwin')
@@ -157,7 +161,7 @@ export class VideoService extends EventEmitter {
       id: this.newId(),
       kind: input.kind,
       episode,
-      ...(input.kind === 'render' ? { final: input.final === true } : {}),
+      ...(input.kind === 'render' ? { final: input.final === true, reviewId: input.reviewId } : {}),
       status: 'queued',
       ...(input.me ? { me: input.me } : {}),
       createdAt: this.now(),
@@ -166,6 +170,7 @@ export class VideoService extends EventEmitter {
     this.queue.push({
       id: job.id,
       args,
+      review,
       ...(input.kind === 'synthesize' ? { synthesis: input } : {}),
       ...(out ? { out } : {}),
     })
@@ -371,12 +376,7 @@ export class VideoService extends EventEmitter {
   }
 
   private ready(split = false): void {
-    const s = this.status()
-    if (!s.engine) throw new VideoError('video_unavailable', 'This app has no video engine.')
-    if (!s.ffmpeg) throw new VideoError('video_unavailable', 'ffmpeg is missing. Install: `brew install ffmpeg`.')
-    if (split && !s.whisper)
-      throw new VideoError('video_unavailable', 'whisper-cli is missing. Install it with `brew install whisper-cpp`.')
-    if (split && !s.uv) throw new VideoError('video_unavailable', 'uv is missing. Install it with `brew install uv`.')
+    requireTools(this.status(), split)
   }
 
   private path(p: string, what: string): string {
@@ -472,8 +472,8 @@ export class VideoService extends EventEmitter {
       next.out ??= defaultOutput(job, this.jobs.values())
       next.args.splice(3, 0, '--out', next.out)
     }
-    const child = this.spawnEngine(this.opts.engine!, next.args, this.env)
-    const run: Running = { id: job.id, child, canceled: false, tail: [] }
+    const child = this.spawnEngine(this.opts.engine!, next.args, renderEnv(this.env, next.review, next.args, next.out))
+    const run: Running = { review: next.review, id: job.id, child, canceled: false, tail: [] }
     this.running = run
     job.status = 'running'
     job.startedAt = this.now()
@@ -493,16 +493,20 @@ export class VideoService extends EventEmitter {
       ended = true
       if (rest) this.onLine(job, run, rest)
       if (this.running === run) this.running = undefined
-      this.ended(job, run, next.out, code, why)
+      try {
+        this.ended(job, run, next.out, code, why)
+      } finally {
+        discardStage(run.review)
+      }
       this.pump()
     }
     child.once('error', (e: Error) => end(null, e.message))
-    child.once('exit', (code: number | null) => end(code))
+    child.once('close', (code: number | null) => end(code))
   }
 
   private onLine(job: VideoJob, run: Running, line: string): void {
     const text = line.trim()
-    if (!text) return
+    if (!text || captureProof(run.review, text)) return
     if (text.startsWith('{"type":"progress"')) {
       const p = parseJson(text)
       if (p && typeof p.frame === 'number' && typeof p.total === 'number') {
@@ -527,11 +531,11 @@ export class VideoService extends EventEmitter {
     // Exit code 3: the split finished, and some sentences have a low match.
     if (code === 0 || (code === 3 && job.kind === 'split')) {
       if (code === 3) job.warning = message
-      if (out) {
-        job.out = out
-        job.outputs = outputPaths(out)
-          .filter((p) => existsSync(p))
-          .map((p) => ({ name: p.slice(dirname(p).length + 1), bytes: statSync(p).size }))
+      try {
+        if (out) collectRender(job, out, run.review)
+      } catch (e) {
+        job.error = { code: null, message: String(e) }
+        return this.finish(job, 'failed')
       }
       return this.finish(job, 'done')
     }

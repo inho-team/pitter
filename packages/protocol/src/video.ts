@@ -20,6 +20,8 @@ export const VideoJob = z.object({
   episode: z.string(),
   /** Whether it is the publish version (without scene numbers). Only for render. */
   final: z.boolean().optional(),
+  review: z.object({ inputs: z.string(), movie: z.string(), audio: z.string().optional() }).optional(),
+  reviewId: z.string().optional(),
   status: VideoJobStatus,
   audioDir: z.string().optional(),
   sentences: z.object({ completed: z.number(), total: z.number(), reused: z.number() }).optional(),
@@ -62,6 +64,7 @@ export const VideoJobCreate = z.discriminatedUnion('kind', [
       /** Output MP4. If absent, out.mp4 next to the episode, or out.publish.mp4 for the publish version. */
       out: FilePath.optional(),
       final: z.boolean().optional(),
+      reviewId: z.string().min(1).max(128).optional(),
       me,
     })
     .strict(),

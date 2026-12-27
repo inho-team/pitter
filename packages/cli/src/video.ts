@@ -287,7 +287,7 @@ async function begin(io: Io, input: VideoJobCreate, v: { wait?: boolean; timeout
 async function render(argv: string[], io: Io): Promise<0 | 1> {
   const { values, positionals } = args(
     argv,
-    { out: text, audio: text, final: flag, wait: flag, timeout: text, json },
+    { out: text, audio: text, final: flag, 'approve-review': text, wait: flag, timeout: text, json },
     1,
   )
   return begin(
@@ -297,6 +297,7 @@ async function render(argv: string[], io: Io): Promise<0 | 1> {
       episode: at(io, positionals[0]!),
       ...optional(io, 'audio', values.audio),
       ...optional(io, 'out', values.out),
+      ...(values['approve-review'] ? { reviewId: values['approve-review'] } : {}),
       ...(values.final ? { final: true } : {}),
     },
     values,

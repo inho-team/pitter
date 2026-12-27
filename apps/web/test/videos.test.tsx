@@ -246,3 +246,14 @@ test('synthesized takes are playable and render with their own audio folder', as
   await flush()
   expect(fake.videoCalls.at(-1)).toBe('create:{"kind":"render","episode":"/v/hello/episode.json","audio":"/v/take"}')
 })
+
+test('approving the displayed review pins its job and audio', async () => {
+  const { fake, dialog } = await open([
+    job({ review: { inputs: 'a'.repeat(64), movie: 'b'.repeat(64), audio: '/v/take' } }),
+  ])
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Approve this review and render final' }))
+  await flush()
+  expect(fake.videoCalls.at(-1)).toBe(
+    'create:{"kind":"render","episode":"/v/hello/episode.json","audio":"/v/take","final":true,"reviewId":"a"}',
+  )
+})

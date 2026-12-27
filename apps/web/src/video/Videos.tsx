@@ -319,6 +319,7 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
           }}
         />
       )}
+      <ReviewExport job={job} store={store} onStarted={onStarted} />
       {job.audioDir && <TakeReview store={store} job={job} src={src} onStarted={onStarted} />}
       {job.warning && <p className="video-warning">{videoText(job.warning)}</p>}
       {job.error && (
@@ -457,4 +458,49 @@ function TakeReview({
 
 function progressText(job: VideoJob) {
   return job.status === 'running' && (job.progress || job.sentences) ? ' ' + percent(job) + '%' : ''
+}
+
+function ReviewExport({
+  store,
+  job,
+  onStarted,
+}: {
+  store: PitterStore
+  job: VideoJob
+  onStarted: (id: string) => void
+}) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  if (!job.review || job.status !== 'done') return null
+  const approve = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const next = await store.startVideo({
+        kind: 'render',
+        episode: job.episode,
+        audio: job.review?.audio,
+        final: true,
+        reviewId: job.id,
+      })
+      onStarted(next.id)
+    } catch (e) {
+      setError(message(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="video-actions">
+      <button className="video-ghost" disabled={busy} onClick={() => void approve()}>
+        {t('video.approveReview')}
+      </button>
+      {error && (
+        <p role="alert" className="video-error">
+          {error}
+        </p>
+      )}
+    </div>
+  )
 }

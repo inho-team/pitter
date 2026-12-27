@@ -264,3 +264,9 @@ test('storyboard imports only text, strips the speaker from speech and never rep
   expect(await run(command, t.io)).not.toBe(0)
   expect(t.calls).toHaveLength(0)
 })
+
+test('render forwards the explicitly approved review', async () => {
+  const r = rig({ reply: { job: running } })
+  expect(await run(['video', 'render', '/v/episode.json', '--final', '--approve-review', 'review-1'], r.io)).toBe(0)
+  expect(r.calls[0]!.body).toMatchObject({ final: true, reviewId: 'review-1' })
+})

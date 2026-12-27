@@ -98,6 +98,7 @@ export const media = {
   'video.voice': 'macOS 음성 이름',
   'video.synthesize': '문장별 음성 만들기',
   'video.listen': '들어보기',
+  'video.approveReview': '이 검토본을 승인하고 최종본 만들기',
   'video.reviewTake': '이 음성으로 검토본 만들기',
   'video.kind.split': '녹음 나누기',
   'video.loading': '영상 엔진을 확인하고 있어요…',

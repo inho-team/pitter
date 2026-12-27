@@ -99,6 +99,7 @@ export const media = {
   'video.voice': 'macOS voice name',
   'video.synthesize': 'Synthesize sentences',
   'video.listen': 'Listen',
+  'video.approveReview': 'Approve this review and render final',
   'video.reviewTake': 'Render review with this take',
   'video.kind.split': 'Narration split',
   'video.loading': 'Checking the video engine…',

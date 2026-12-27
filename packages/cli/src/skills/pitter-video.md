@@ -88,6 +88,7 @@ pitter video render /path/to/episode.json --final --wait
 
 - The default is a review copy with the scene number in the corner, written to `out.mp4` next to the episode. The user names scenes by that number when they ask for changes.
 - `--final` renders the copy to publish, without scene numbers, to `out.publish.mp4`. Use it only after the user approved the review copy.
+- For projects with production.json or synthesized takes, wait for explicit user approval of a specific completed review. Pass `--final --approve-review <review-job-id>` and the same audio folder as the review. Changed local inputs or a replaced review movie require another review. Do not approve draft audio.
 - Next to the MP4 you get the subtitles (`.srt`), the narration track, the mix and a render log.
 - `wait` exits with 0 only when the job ended well. `Timed out` means that it is still running: wait again with the same job ID, and do not start the same episode again.
 - `failed` comes with the engine's message. Fix the episode and render again; do not retry unchanged.

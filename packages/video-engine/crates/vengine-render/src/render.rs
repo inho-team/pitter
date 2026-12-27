@@ -1,4 +1,5 @@
 mod cache;
+mod review;
 type Result<T> = std::result::Result<T, vengine_core::Error>;
 
 use std::path::{Path, PathBuf};
@@ -114,7 +115,9 @@ pub fn render(
     } else {
         RenderScope::Movie
     };
-    let p = prepare_render(scope, episode, audio, themes, page_numbers)?;
+    let fingerprint = || review::inputs(episode, audio.as_deref(), themes.as_deref());
+    let reviewed = fingerprint()?;
+    let p = prepare_render(scope, episode, audio.clone(), themes.clone(), page_numbers)?;
 
     if let Some(sd) = &stills {
         let n = save_stills(
@@ -171,12 +174,23 @@ pub fn render(
             "the episode or audio input changed during the render".into(),
         ));
     }
+    if let Some(hash) = reviewed {
+        if fingerprint()?.as_ref() != Some(&hash) {
+            return Err(Failure::Other(
+                "Production inputs changed while rendering.".into(),
+            ));
+        }
+        record["proof"]["review_inputs_sha256"] = hash.into();
+    }
     proof::add_audio(&mut record["proof"], &inputs, &out).map_err(Error::from)?;
     std::fs::write(
         out.with_extension("render-log.json"),
         serde_json::to_string_pretty(&record).map_err(Error::from)?,
     )
     .map_err(Error::from)?;
+    if record["proof"]["review_inputs_sha256"].is_string() {
+        eprintln!("PITTER_REVIEW {}", record["proof"]);
+    }
     Ok(())
 }
 
