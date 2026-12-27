@@ -40,7 +40,8 @@ export type Props = {
   workflow: Workflow
   runs: WorkflowRun[]
   teams: Team[]
-  tickets?: Pick<import('@pitter/protocol').Ticket, 'id' | 'assigneeId'>[]
+  onTicket?(id: string): void
+  tickets?: (Pick<import('@pitter/protocol').Ticket, 'id' | 'assigneeId'> & { number?: number })[]
   members: Member[]
   onSave(input: WorkflowInput): Promise<void>
   onOn(on: boolean): Promise<void>

@@ -141,6 +141,7 @@ function FlowDialog({ model }: { model: AppModel }) {
       {flow && (
         <ConnectedWorkflowEditor
           store={store}
+          onTicket={(id) => model.setTicketAt({ id })}
           agents={model.agents}
           open={model.roomProps.openSession}
           key={flow.id}
