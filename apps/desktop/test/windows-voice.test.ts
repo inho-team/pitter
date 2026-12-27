@@ -34,7 +34,7 @@ test('Windows voice keeps transcripts off the command line and pairs replies in 
   expect(await inserted).toBe(true)
   const lost = voice.insert(text)
   child.emit('exit')
-  expect(await lost).toBe(false)
+  expect(await lost).toBe('changed')
   await expect(voice.release('B')).rejects.toThrow('Key unavailable')
   voice.close()
   expect(child.kill).toHaveBeenCalledOnce()
@@ -54,14 +54,40 @@ test('Windows rejects control characters before sending text to the input helper
   stdout.write('ready\r\n')
   const voice = await pending
   const write = vi.spyOn(stdin, 'write')
-  stdin.on('data', () => stdout.write('True\r\n'))
+  stdin.on('data', (line) => stdout.write(line.toString() === 'check\n' ? 'False\r\n' : 'True\r\n'))
   try {
     for (const control of ['\b', '\u001b', '\u007f', '\u0085', '\r', '\n', '\t', '\0']) {
       expect(await voice.insert('a' + control + 'b')).toBe(false)
     }
-    expect(write).not.toHaveBeenCalled()
+    expect(write.mock.calls.map(([line]) => line)).toEqual(Array(8).fill('check\n'))
+    write.mockClear()
     expect(await voice.insert('한글 👩‍💻')).toBe(true)
     expect(write).toHaveBeenCalledOnce()
+  } finally {
+    voice.close()
+  }
+})
+
+test('Windows checks the original target before insertion or clipboard fallback', async () => {
+  const { pending, stdin, stdout } = helper()
+  stdout.write('ready\n')
+  const voice = await pending
+  const write = vi.spyOn(stdin, 'write')
+  try {
+    voice.capture?.()
+    const release = voice.release('E')
+    const insert = voice.insert('fixture')
+    const fallback = voice.insert('a\nb')
+    expect(write.mock.calls.map(([line]) => line)).toEqual([
+      'capture\n',
+      'k69\n',
+      't' + Buffer.from('fixture', 'utf16le').toString('base64') + '\n',
+      'check\n',
+    ])
+    stdout.write('captured\nup\nchanged\nchanged\n')
+    await release
+    expect(await insert).toBe('changed')
+    expect(await fallback).toBe('changed')
   } finally {
     voice.close()
   }
