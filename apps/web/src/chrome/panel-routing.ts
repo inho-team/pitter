@@ -34,6 +34,7 @@ export function panelWorkspace(trees: PitterState['trees'], at?: WorktreeRef) {
   const target = repo?.worktrees.find((w) => w.id === at?.worktreeId)
   return {
     panelRef: target ? at : undefined,
+    rootPath: target?.rootPath,
     targetName: repo && target ? repo.name + ' / ' + target.displayName : '',
     supportsGit: !!repo && !repo.folderOnly && repo.kind !== 'krill',
   }
