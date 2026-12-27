@@ -2,6 +2,7 @@ import { DEFAULT_PERSONALITY, emptyChannels, type Member, type Team } from '@pit
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState, type ComponentProps } from 'react'
 import { expect, test, vi } from 'vitest'
+import { useDmLocations } from '../src/chrome/use-room-view.js'
 import { RoomView } from '../src/chrome/RoomView.js'
 import { I18nProvider } from '../src/i18n/index.js'
 
@@ -119,11 +120,15 @@ test('DM은 화면에서 선택한 워크트리를 상속하지 않고 직접 �
     workflows: [],
     skills: async () => [],
   } as unknown as Props
-  const view = (overrides: Partial<Props>) => (
-    <I18nProvider lang="ko">
-      <RoomView {...props} {...overrides} />
-    </I18nProvider>
-  )
+  function Window({ overrides }: { overrides: Partial<Props> }) {
+    const dmLocations = useDmLocations(overrides.spaces ?? props.spaces)
+    return (
+      <I18nProvider lang="ko">
+        <RoomView key={overrides.rooms?.roomId} {...props} {...overrides} dmLocations={dmLocations} />
+      </I18nProvider>
+    )
+  }
+  const view = (overrides: Partial<Props>) => <Window overrides={overrides} />
   const { rerender } = render(view({}))
   const send = async () => {
     await act(async () => {
@@ -137,21 +142,51 @@ test('DM은 화면에서 선택한 워크트리를 상속하지 않고 직접 �
   fireEvent.click(screen.getByText(space.label))
   await send()
   expect(sent[1]).toMatchObject({ dmRef: { hostId: 'h', worktreeId: 'w' } })
+  const other = { ...rooms, roomId: 'dm:b', dmId: 'b' } as unknown as Props['rooms']
+  const remote = { ...space, hostId: 'remote', label: 'remote / main' }
+  const both = [space, remote]
+  rerender(view({ rooms: other, spaces: both }))
+  await send()
+  expect(sent.at(-1)).toMatchObject({ roomId: 'dm:b', dmRef: undefined })
+  rerender(view({ spaces: both, members: [{ ...members[0]!, session: { ...remote, sessionId: 's' } }] }))
+  await send()
+  expect(sent.at(-1)).toMatchObject({ dmRef: undefined })
+  const thread = { ...props.rooms, thread: 'root', data: emptyChannels() }
+  thread.data.runs.push({ id: 'run', origin: 'root', messageId: 'root', memberId: 'a', state: 'done', ref: remote })
+  rerender(view({ spaces: both, rooms: thread }))
+  await send()
+  expect(sent.at(-1)).toMatchObject({ threadId: 'root', dmRef: { hostId: 'remote', worktreeId: 'w' } })
+  rerender(view({ spaces: both }))
+  await send()
+  expect(sent.at(-1)).toMatchObject({ dmRef: { hostId: 'h', worktreeId: 'w' } })
+  rerender(view({ rooms: other, spaces: [remote] }))
+  rerender(view({ spaces: both, teams: [{ ...team, memberIds: ['a'], defaultSpace: remote }] }))
+  await send()
+  expect(sent.at(-1)).toMatchObject({ dmRef: undefined })
   rerender(view({ spaces: [] }))
   await send()
-  expect(sent[2]).toMatchObject({ dmRef: undefined })
-  const other = { ...rooms, roomId: 'dm:b', dmId: 'b' } as unknown as Props['rooms']
+  expect(sent.at(-1)).toMatchObject({ dmRef: undefined })
   rerender(view({ rooms: other }))
   await send()
-  expect(sent[3]).toMatchObject({ roomId: 'dm:b', dmRef: undefined })
+  expect(sent.at(-1)).toMatchObject({ roomId: 'dm:b', dmRef: undefined })
   const home = { ...team, defaultSpace: space }
   rerender(view({ rooms: other, teams: [home] }))
   await send()
-  expect(sent[4]).toMatchObject({ dmRef: { hostId: 'h', worktreeId: 'w' } })
+  expect(sent.at(-1)).toMatchObject({ dmRef: { hostId: 'h', worktreeId: 'w' } })
   const second = { ...space, worktreeId: 'other', label: 'app / other' }
   rerender(view({ rooms: other, spaces: [space, second], teams: [home, { ...team, id: 'u', defaultSpace: second }] }))
   await send()
-  expect(sent[5]).toMatchObject({ dmRef: undefined })
+  expect(sent.at(-1)).toMatchObject({ dmRef: undefined })
+  rerender(view({ rooms: other, teams: [home] }))
+  fireEvent.click(screen.getByRole('button', { name: /위치 변경/ }))
+  fireEvent.click(screen.getByText('워크트리 없음'))
+  rerender(view({}))
+  rerender(view({ rooms: other, teams: [home] }))
+  await send()
+  expect(sent.at(-1)).toMatchObject({ dmRef: undefined })
+  rerender(<Window key="another-window" overrides={{ rooms: other, teams: [home] }} />)
+  await send()
+  expect(sent.at(-1)).toMatchObject({ dmRef: { hostId: 'h', worktreeId: 'w' } })
 })
 
 test('a procedure needs no explicit selection and can request a new tree', async () => {
