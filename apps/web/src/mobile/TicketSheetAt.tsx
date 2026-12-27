@@ -25,6 +25,7 @@ export function TicketSheetAt(p: {
   }
   return (
     <TicketSheet
+      store={store}
       key={id ?? 'new'}
       {...(ticket ? { ticket } : {})}
       {...(status ? { status } : {})}

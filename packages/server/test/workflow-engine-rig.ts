@@ -68,10 +68,12 @@ const e = (from: string, to: string, label?: string): WorkflowEdge => ({
 
 function rig(
   opts: {
+    leases?: Pick<ConstructorParameters<typeof WorkflowEngine>[0], 'store' | 'detached'>
     teams?: Team[]
     members?: Member[]
     work?: ConstructorParameters<typeof WorkflowEngine>[0]['work']
     allowance?: ConstructorParameters<typeof WorkflowEngine>[0]['allowance']
+    comment?: (id: string, body: string, author: string) => unknown
     video?: VideoPort
   } = {},
 ) {
@@ -112,9 +114,11 @@ function rig(
     await flush()
   }
   const engine = new WorkflowEngine({
+    ...opts.leases,
     approvals,
     workflows,
     tickets: {
+      ...(opts.comment ? { comment: opts.comment } : {}),
       find: (id) => tickets.get(id),
       patch: (id, p, by) => {
         patches.push([id, p, by])

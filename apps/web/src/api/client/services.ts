@@ -107,6 +107,7 @@ export function services(
     },
     sendToAgent: (h, a) => ctx.call(`${ctx.host(h)}/agent-message`, { method: 'POST', body: JSON.stringify(a) }),
     tickets: {
+      start: (id) => ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}/start`, { method: 'POST' }),
       delegation: (hostId, sessionId, setting, quiet = false) =>
         ctx.admin(
           '/api/v1/task-board/delegation?' + ctx.q({ hostId, sessionId }),
@@ -121,6 +122,11 @@ export function services(
       create: (input) => ctx.call('/api/v1/tickets', { method: 'POST', body: JSON.stringify(input) }),
       patch: (id, p) =>
         ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(p) }),
+      comment: (id, body) =>
+        ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}/comments`, {
+          method: 'POST',
+          body: JSON.stringify({ body }),
+        }),
       delete: (id) => ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     },
     workflows: {

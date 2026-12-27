@@ -67,31 +67,32 @@ function runDetails(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
       {x.choices && (
         <div className="room-choices">
           {x.recheck && <span>{selectedTree?.label ?? t('wf.reconnectTree')}</span>}
-          {!x.recheck &&
-            x.choices.some((w) => w.work) &&
-            (spaces.length ? (
-              <label>
-                {t('wf.allStepsTree')}{' '}
-                <select
-                  value={targets[x.id] ?? ''}
-                  onChange={(e) => setTargets({ ...targets, [x.id]: e.target.value })}
-                >
-                  <option value="">{t('wf.chooseTree')}</option>
+          {!x.recheck && x.choices.some((w) => w.work) && (
+            <label>
+              {t('wf.location')}{' '}
+              <select value={targets[x.id] ?? ''} onChange={(e) => setTargets({ ...targets, [x.id]: e.target.value })}>
+                <option value="">
+                  {t('wf.automatic')}
+                  {x.ref ? ' · ' + labelFor(spaces, x.ref) : ''}
+                </option>
+                <option value="new">{t('wf.newTree')}</option>
+                <optgroup label={t('wf.otherTree')}>
                   {spaces.map((s) => (
                     <option key={workspaceKey(s)} value={workspaceKey(s)}>
                       {s.label}
                     </option>
                   ))}
-                </select>
-              </label>
-            ) : (
-              <span>{t('wf.linkWork')}</span>
-            ))}
+                </optgroup>
+              </select>
+            </label>
+          )}
           {x.choices.map((w) => (
             <button
               key={w.id}
-              disabled={w.work && !selectedTree}
-              onClick={() => void chooseFlow(x.id, w.id, w.work ? selectedTree : undefined)}
+              disabled={!!x.recheck && !selectedTree}
+              onClick={() =>
+                void chooseFlow(x.id, w.id, w.work ? selectedTree : undefined, !!w.work && targets[x.id] === 'new')
+              }
             >
               {x.recheck ? serverText(w.name) : w.name}
               {w.approval ? ' · ' + t('room.approval') : ''}
