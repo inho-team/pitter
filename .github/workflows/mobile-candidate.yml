@@ -1,0 +1,74 @@
+name: Pitter Android 0.6.0 candidate
+on:
+  push:
+    branches: [release/mobile-0.6.0]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      SOURCE: d3968957c75017342616f127612556cb4349d0f4
+      CI: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pitter/orca-client bundle
+      - run: node apps/mobile/scripts/update-config.cjs && node --test apps/mobile/scripts/update-config.test.cjs
+      - run: pnpm --filter @pitter/mobile typecheck
+      - run: pnpm --filter @pitter/mobile test
+      - name: Configure production Android
+        working-directory: apps/mobile
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          node <<'JS'
+          const s=process.env.GOOGLE_SERVICES_JSON.trim()
+          const j=JSON.parse(s.startsWith('{')?s:Buffer.from(s,'base64').toString())
+          if(!j.client.some(c=>c.client_info.android_client_info.package_name==='dev.pitter.mobile')) process.exit(1)
+          require('fs').writeFileSync('google-services.json',JSON.stringify(j))
+          JS
+      - name: Compile production app bundle
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export NODE_ENV=production
+          pnpm exec expo prebuild --platform android --no-install --clean
+          cd android
+          ./gradlew :app:bundleRelease -x lintVitalAnalyzeRelease --max-workers=2 --no-daemon --console=plain
+      - name: Sign and verify release candidate
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$STORE" | base64 -d > "$key"
+          mkdir candidate
+          file=candidate/pitter-0.6.0-5.aab
+          jarsigner -keystore "$key" -storepass:env PASSWORD -keypass:env PASSWORD -signedjar "$file" apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify "$file" | grep 'jar verified'
+          echo "$SOURCE" > candidate/source.txt
+          unzip -p "$file" base/assets/fingerprint > candidate/runtime.txt
+          test -s candidate/runtime.txt
+          sha256sum "$file" > candidate/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pitter-android-0.6.0-5
+          path: candidate/
+          retention-days: 3
+          if-no-files-found: error
