@@ -324,3 +324,18 @@ test('삭제된 워크트리의 Git 오류는 패널에서만 안내한다', asy
   await expect(page.locator('.notice')).toHaveCount(0)
   await expect(page.getByText(/selector_not_found/)).toHaveCount(0)
 })
+
+test('DM에서 위치를 명시적으로 바꾸고 연결을 해제한다', async ({ page }) => {
+  await page.goto('/?mock=1&lang=ko')
+  await page.locator('.ch-row').filter({ hasText: '하린' }).click()
+  const change = page.getByRole('button', { name: /^위치 변경/ })
+  await change.click()
+  await page
+    .getByRole('menuitem', { name: /docs\/release/ })
+    .first()
+    .click()
+  await expect(change).toContainText('docs/release')
+  await change.click()
+  await page.getByRole('menuitem', { name: '워크트리 없음' }).click()
+  await expect(change).toHaveText('위치 변경')
+})
