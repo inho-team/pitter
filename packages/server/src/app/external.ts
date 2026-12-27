@@ -46,15 +46,7 @@ import { mountApprovals, type Approvals } from '../shared/approvals.js'
 import { mountPushRoutes, type PushService } from '../remote/push.js'
 import type { HeldFiles } from '../agents/agent-files.js'
 import type { AdminLock } from '../remote/admin-lock.js'
-import {
-  guardCut,
-  mountLocked,
-  mountUnlockRoutes,
-  originOf,
-  unlockedOnly,
-  type Via,
-} from '../remote/admin-lock-routes.js'
-import type { CloudflareAccess, Listener, ListenerGate } from '../remote/cloudflare.js'
+import { guardCut, mountLocked, mountUnlockRoutes, originOf, unlockedOnly } from '../remote/admin-lock-routes.js'
 import { mountReplyRoute } from '../agents/reply-route.js'
 import { mountReviewRoutes, type ReviewDeps } from '../git/review-routes.js'
 import { mountMachineRoutes } from '../hosts/machine-routes.js'
@@ -67,6 +59,8 @@ import type { WorktreeService } from '../git/worktree-service.js'
 import { mountAwakeRoutes, type Awake } from '../agents/awake-routes.js'
 import { mountLogRoutes } from '../devices/log-routes.js'
 import type { LogService } from '../devices/logs.js'
+
+type Listener = { port: number; close(): Promise<void> }
 
 const COOKIE = 'pitter_device'
 /** Cookie of phones registered before the rename. Still accepted so they do not have to register again. */
@@ -168,8 +162,7 @@ export class ExternalAccess {
   private url: string | undefined
   private tailscaleState: Pick<RemoteStatus, 'tailscale' | 'error'> = { tailscale: 'missing' }
   private readonly handlers = new Set<WsHandler>()
-  private altUrl: (() => string | undefined) | undefined
-  private admin: { mount(app: Hono): void; cloudflare: CloudflareAccess } | undefined
+  private admin: ((app: Hono) => void) | undefined
 
   constructor(private readonly opts: ExternalOptions) {
     opts.remote.on('revoked', (id: string) => {
@@ -177,14 +170,9 @@ export class ExternalAccess {
     })
   }
 
-  /** Another external address (Cloudflare) to use in registration codes when there is no Tailscale address. */
-  setAltUrl(f: () => string | undefined): void {
-    this.altUrl = f
-  }
-
   /** Admin API shared with the Mac window. Every route attached here sits behind the lock. Called before the port opens. */
-  setAdmin(mount: (app: Hono) => void, cloudflare: CloudflareAccess): void {
-    this.admin = { mount, cloudflare }
+  setAdmin(mount: (app: Hono) => void): void {
+    this.admin = mount
   }
 
   /** Opens again if the setting is on at startup. */
@@ -219,9 +207,8 @@ export class ExternalAccess {
   }
 
   pairCode(route?: string): PairCode | undefined {
-    const base =
-      route === 'tailscale' ? this.url : route === 'cloudflare' ? this.altUrl?.() : (this.url ?? this.altUrl?.())
-    if (route !== undefined && (!base || !['tailscale', 'cloudflare'].includes(route))) return undefined
+    const base = this.url
+    if (route !== undefined && (route !== 'tailscale' || !base)) return undefined
     const c = this.opts.remote.createCode()
     return { ...c, ...(base ? { url: `${base}/pair?code=${c.code}` } : {}) }
   }
@@ -282,11 +269,7 @@ export class ExternalAccess {
     this.port = this.main.port
   }
 
-  /**
-   * Opens an external listener on 127.0.0.1 that authenticates with device tokens. With gate, every request and
-   * WebSocket upgrade must first pass the Access JWT check (Cloudflare port).
-   */
-  async listen(port: number, origins: (port: number) => string[], gate?: ListenerGate): Promise<Listener> {
+  private async listen(port: number, origins: (port: number) => string[]): Promise<Listener> {
     const deviceOf = (c: Context) => this.device(c)!.id
     const guard = unlockedOnly(this.opts.lock, deviceOf)
     const app = createApi(this.opts.hosts, {
@@ -308,15 +291,7 @@ export class ExternalAccess {
       ...(this.opts.devices ? { devices: this.opts.devices } : {}),
       ...(this.opts.video ? { video: this.opts.video } : {}),
       before: (a: Hono) => {
-        if (gate)
-          a.use('*', async (c, next) => {
-            if (await gate(c.req.header('cf-access-jwt-assertion'))) return next()
-            return c.json(
-              { code: 'forbidden', message: 'Cloudflare Access authentication is required.' } satisfies ApiError,
-              403,
-            )
-          })
-        if (!gate) this.opts.mountPeers?.(a)
+        this.opts.mountPeers?.(a)
         a.post('/api/v1/pair', async (c) => {
           const body = ClaimRequest.safeParse(await c.req.json().catch(() => null))
           if (!body.success)
@@ -363,7 +338,7 @@ export class ExternalAccess {
       deviceOf,
       originOf(() => origins(bound)),
     )
-    this.mountAdmin(app, gate ? 'cloudflare' : 'tailscale', deviceOf, guard)
+    this.mountAdmin(app, deviceOf, guard)
     if (this.opts.approvals) mountApprovals(app, this.opts.approvals, (c) => this.device(c)?.id ?? '')
     if (this.opts.push) mountPushRoutes(app, this.opts.push, (c) => this.device(c)!.id)
     mountReplyRoute(app, this.opts.review.agents)
@@ -410,21 +385,7 @@ export class ExternalAccess {
       () => origins(bound),
     )
     const server = createServer(httpTimeouts, getRequestListener(app.fetch))
-    server.on(
-      'upgrade',
-      gate
-        ? (req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) => {
-            const h = req.headers['cf-access-jwt-assertion']
-            void gate(Array.isArray(h) ? h[0] : h)
-              .catch(() => false)
-              .then((ok) => {
-                if (ok) return ws.handleUpgrade(req, socket, head)
-                socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
-              })
-              .catch(() => socket.destroy())
-          }
-        : ws.handleUpgrade,
-    )
+    server.on('upgrade', ws.handleUpgrade)
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject)
       server.listen(port, '127.0.0.1', () => {
@@ -449,20 +410,16 @@ export class ExternalAccess {
     }
   }
 
-  private mountAdmin(app: Hono, via: Via, deviceOf: (c: Context) => string, guard: MiddlewareHandler): void {
+  private mountAdmin(app: Hono, deviceOf: (c: Context) => string, guard: MiddlewareHandler): void {
     if (!this.admin) return
-    const { mount, cloudflare } = this.admin
+    const mount = this.admin
     mountLocked(
       app,
       (a) => {
         guardCut(a, {
-          via,
           deviceOf,
-          cloudflare: () => cloudflare.status(),
           patchRemote: (p) => this.patch(p),
-          patchCloudflare: (p) => cloudflare.patch(p),
           remoteStatus: () => this.status(),
-          cloudflareStatus: () => cloudflare.status(),
           log: this.opts.log,
         })
         mount(a)

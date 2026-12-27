@@ -31,7 +31,6 @@ import type {
   HostSummary,
   HostUsage,
   PitterSettings,
-  CloudflareStatus,
   RemoteStatus,
   ScreenInput,
   ServerMessage,
@@ -114,11 +113,8 @@ export function fakeClient(
   const remote: {
     status: RemoteStatus
     devices: DeviceSummary[]
-    cloudflare: CloudflareStatus
-    cloudflareFail?: string
   } = {
     status: { enabled: false, tailscale: 'ok', keepPhoneSize: false, restoreMinutes: 5 },
-    cloudflare: { enabled: false, tokenSet: false, state: 'off' },
     devices: [{ id: 'd1', name: 'iPhone', createdAt: 1 }],
   }
   /** 원격 관리 잠금. 맞는 PIN은 482913이다. */
@@ -429,17 +425,6 @@ export function fakeClient(
       code: async () => {
         remoteCalls.push('code')
         return { code: 'ABCD2345', expiresAt: Date.now() + 300_000, url: 'https://mac.ts.net:47843/pair?code=ABCD2345' }
-      },
-      cloudflare: async () => remote.cloudflare,
-      patchCloudflare: async (p) => {
-        remoteCalls.push(`cf:${JSON.stringify(p)}`)
-        if (remote.cloudflareFail) throw new Error(remote.cloudflareFail)
-        const { token, ...rest } = p
-        const c = { ...remote.cloudflare, ...rest, ...(token ? { tokenSet: true } : {}) }
-        remote.cloudflare = c.enabled
-          ? { ...c, state: 'ok', url: `https://${c.hostname}`, port: 47802 }
-          : { ...c, state: 'off' }
-        return remote.cloudflare
       },
       devices: async () => remote.devices,
       revoke: async (id) => {

@@ -29,7 +29,6 @@ export const common = {
   'common.loading': 'Loading.',
   'common.settings': 'Settings',
   'fail.unreachable': 'Could not reach your computer. Check the address and Phone access settings on your computer.',
-  'fail.cloudflare': 'Cloudflare blocked access. Check Phone access in Pitter on your computer.',
   'fail.outdated_server': 'Update Pitter on your computer.',
   'fail.outdated_app': 'Update this app.',
   'fail.refused': 'Could not connect. The code is wrong or expired. Show a new code on your computer.',

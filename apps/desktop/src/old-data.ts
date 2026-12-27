@@ -15,7 +15,6 @@ import { basename, dirname, join } from 'node:path'
 
 /**
  * Not copied: locks and connection info of a running app, caches that are rebuilt, and daemons still running from the old folder.
- * cloudflared.pid is copied. If a tunnel is left, the new app cleans it up.
  */
 const SKIP =
   /^(Singleton.*|lockfile|DevToolsActivePort|cli\.json|daemon|daemon-data|cli|Cache|Code Cache|GPUCache|GPUPersistentCache|Dawn.*|Graphite.*|ShaderCache|GrShaderCache)$/

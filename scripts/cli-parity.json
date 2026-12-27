@@ -1,5 +1,5 @@
 {
-  "todo": 210,
+  "todo": 209,
   "calls": {
     "DELETE /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
@@ -344,9 +344,6 @@
     "GET /api/v1/remote": {
       "todo": "P5"
     },
-    "GET /api/v1/remote/cloudflare": {
-      "todo": "P5"
-    },
     "GET /api/v1/scenes": {
       "command": "scene list"
     },
@@ -468,9 +465,6 @@
       "todo": "P4"
     },
     "PATCH /api/v1/remote": {
-      "user": "Opening and closing external access"
-    },
-    "PATCH /api/v1/remote/cloudflare": {
       "user": "Opening and closing external access"
     },
     "PATCH /api/v1/templates": { "command": "template edit" },

@@ -1,5 +1,5 @@
 import { applyChannelAction, emptyChannels } from '@pitter/protocol'
-import type { AdminLockStatus, DeviceSummary, CloudflareStatus, RemoteStatus, ServerMessage } from '@pitter/protocol'
+import type { AdminLockStatus, DeviceSummary, RemoteStatus, ServerMessage } from '@pitter/protocol'
 import { type MockChat } from '../mock-chat.js'
 import { ApiFailure } from '../client.js'
 import { createUnlockGate, sendAdmin } from '../../admin/unlock.js'
@@ -68,7 +68,6 @@ export function createRuntime(
     keepPhoneSize: false,
     restoreMinutes: 5,
   }
-  let cloudflare: CloudflareStatus = { enabled: false, tokenSet: false, state: 'off' }
   let devices: DeviceSummary[] = [
     { id: 'd1', name: 'iPhone', createdAt: Date.now() - 86400000, lastSeenAt: Date.now() - 60000 },
   ]
@@ -151,12 +150,6 @@ export function createRuntime(
     },
     set remote(value) {
       remote = value
-    },
-    get cloudflare() {
-      return cloudflare
-    },
-    set cloudflare(value) {
-      cloudflare = value
     },
     get devices() {
       return devices

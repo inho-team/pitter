@@ -96,9 +96,7 @@ export function SettingsNav({
     if (q && (id === 'mobileAccess' || id === 'emulator')) {
       for (const key of pages[id].items) {
         const label = t(`settings.${key}`)
-        if (
-          fold(label + other(`settings.${key}`) + (key === 'phonePairing' ? 'Tailscale Cloudflare QR' : '')).includes(q)
-        ) {
+        if (fold(label + other(`settings.${key}`) + (key === 'phonePairing' ? 'Tailscale QR' : '')).includes(q)) {
           if (entries[0]?.match === label) entries.shift()
           entries.push({ id, match: label, target: key })
         }

@@ -124,8 +124,6 @@ import type { Post } from './remote/native-push.js'
 import { PushService } from './remote/push.js'
 import { Alerter, type DesktopAlert } from './remote/alerts.js'
 import { readSettings } from './hosts/settings-routes.js'
-import { CloudflareAccess, mountCloudflareRoutes } from './remote/cloudflare.js'
-import { createCloudflared, systemCloudflaredBin, type Cloudflared } from './remote/cloudflared.js'
 
 export { QuarantinedDatabase } from './storage/recovery.js'
 /** Used to check the scrcpy jar that the desktop app ships with. */
@@ -160,12 +158,6 @@ export type PitterServerOptions = {
   cliBundle?: string
   /** Runs the tailscale CLI. Defaults to this computer's CLI; null means none. */
   tailscale?: TailscaleExec | null
-  /** Local port the Cloudflare tunnel service points to (default 47802, 0 for a free port). */
-  cloudflarePort?: number
-  /** Runs cloudflared (for tests). Defaults to this computer's cloudflared. */
-  cloudflared?: Cloudflared
-  /** fetch that gets the Access public keys (certs) (for tests). */
-  accessFetch?: typeof fetch
   /** Length of one minute (ms) in the phone-size restore delay. e2e shortens it. */
   phoneMinuteMs?: number
   /** Path of the scrcpy-server jar. The bundled app (desktop) has no vendor folder, so it passes a path in its resources folder. */
@@ -471,8 +463,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       return h.files.docChunk(h.conn, doc.worktreeId, a, signal)
     },
     routes: browserRoutes,
-    pitterPorts: () =>
-      [port, opts.externalPort ?? 47801, opts.cloudflarePort ?? 47802, opts.cliPort ?? 47803].filter((p) => p > 0),
+    pitterPorts: () => [port, opts.externalPort ?? 47801, opts.cliPort ?? 47803].filter((p) => p > 0),
   })
   browser.on('pages', (snap: BrowserSnapshot) => alerter.onSpaces(snap.spaces))
   browser.on('pages', (snap: BrowserSnapshot) => logs.keepPages(snap.pages.map((p) => p.id)))
@@ -758,16 +749,6 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     retryMs: opts.cliRetryMs ?? 30_000,
     log,
   })
-  const cloudflare = new CloudflareAccess({
-    store,
-    ext: external,
-    cloudflared:
-      opts.cloudflared ??
-      createCloudflared({ bin: systemCloudflaredBin(), log, pidFile: join(opts.dataDir, 'cloudflared.pid') }),
-    port: opts.cloudflarePort ?? 47802,
-    ...(opts.accessFetch ? { fetch: opts.accessFetch } : {}),
-    log,
-  })
   // The Mac window and phones use the same admin API. On phones it sits behind the extra lock.
   const mountAdmin = (a: Hono) => {
     mountTaskBoard(a, tasks, saved)
@@ -776,11 +757,10 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     mountRemoteRoutes(a, external, remote)
     mountDaemonRoutes(a, hosts, daemons)
     mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
-    mountCloudflareRoutes(a, cloudflare)
   }
   mountAdmin(app)
   opts.onRoutes?.('local', app.routes)
-  external.setAdmin(mountAdmin, cloudflare)
+  external.setAdmin(mountAdmin)
   if (opts.webRoot) {
     app.use('/*', serveStatic({ root: opts.webRoot }))
     app.get('*', serveStatic({ root: opts.webRoot, path: 'index.html' }))
@@ -815,7 +795,6 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   daemons.start()
   await external.resume()
   peers.start()
-  await cloudflare.resume()
   await cliRemote.sync()
   log(`server started: http://127.0.0.1:${port}`)
   return {
@@ -853,7 +832,6 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       logs.close()
       clearInterval(usagePoll)
       await phoneFit.closeAll()
-      await cloudflare.close()
       await cliRemote.close()
       await external.close()
       watcher.stopAll()

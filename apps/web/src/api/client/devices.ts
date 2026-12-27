@@ -26,9 +26,7 @@ export function devices(
       },
       status: () => ctx.admin('/api/v1/remote'),
       patch: (p) => ctx.admin('/api/v1/remote', { method: 'PATCH', body: JSON.stringify(p) }),
-      code: (route) => ctx.admin('/api/v1/remote/code' + (route ? '?route=' + route : ''), { method: 'POST' }),
-      cloudflare: (o) => ctx.admin('/api/v1/remote/cloudflare', {}, o),
-      patchCloudflare: (p) => ctx.admin('/api/v1/remote/cloudflare', { method: 'PATCH', body: JSON.stringify(p) }),
+      code: () => ctx.admin('/api/v1/remote/code', { method: 'POST' }),
       devices: () => ctx.admin('/api/v1/devices'),
       revoke: async (id) => {
         await ctx.admin(`/api/v1/devices/${encodeURIComponent(id)}`, { method: 'DELETE' })

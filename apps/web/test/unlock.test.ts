@@ -69,7 +69,6 @@ test('cancelling ends with a locked error and does not ask again', async () => {
 
 test('requests repeated in the background do not ask even when locked', async () => {
   await expect(client.cliDevices.list({ quiet: true })).rejects.toThrow(ApiFailure)
-  await expect(client.remote.cloudflare({ quiet: true })).rejects.toThrow(ApiFailure)
   expect(gate.question()).toBeUndefined()
 })
 

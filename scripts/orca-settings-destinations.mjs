@@ -141,7 +141,7 @@ export const destinations = {
   servers: ['Daemons · remote', 'Uses the per-device pairing and connection management in Pitter.'],
   mobile: [
     'Mobile access',
-    'Supports the phone access button, copying the QR code and the code, viewing and removing registered devices, and keeping the phone size and restoring it immediately or after 1, 5 or 30 minutes. The connection address is chosen between Tailscale and Cloudflare in Pitter. The Orca relay and entering an arbitrary address are not supported.',
+    'Supports the phone access button, copying the QR code and the code, viewing and removing registered devices, and keeping the phone size and restoring it immediately or after 1, 5 or 30 minutes. Pitter uses the Tailscale address. The Orca relay and entering an arbitrary address are not supported.',
   ],
   'mobile-emulator': [
     'Mobile emulator',

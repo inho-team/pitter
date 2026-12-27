@@ -425,7 +425,7 @@ async function startDesktop() {
     webRoot: webRoot(),
     daemonFile: daemonFile(),
     // Keeps test runs from touching this Mac's tailscale settings or the installed app's external port.
-    ...(hidden ? { tailscale: null, externalPort: 0, cloudflarePort: 0, browsersHome } : {}),
+    ...(hidden ? { tailscale: null, externalPort: 0, browsersHome } : {}),
     scrcpyJarPath: scrcpyJarPath({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, here }),
     cliBundle: app.isPackaged ? join(process.resourcesPath, 'cli') : join(here, 'cli'),
     // build.mjs puts it next to main.mjs.

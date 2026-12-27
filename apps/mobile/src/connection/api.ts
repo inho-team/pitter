@@ -64,7 +64,7 @@ export type Credentials = { origin: string; token: string; deviceName: string }
  * Why a request failed. The saved token is deleted only for revoked.
  * outdated_* means the API versions of the app and server do not match.
  */
-export type Failure = 'unreachable' | 'revoked' | 'cloudflare' | 'outdated_server' | 'outdated_app' | 'refused'
+export type Failure = 'unreachable' | 'revoked' | 'outdated_server' | 'outdated_app' | 'refused'
 
 export class RequestFailed extends Error {
   /** The server's description, in the app's language. It contains no token or code. */
@@ -131,14 +131,11 @@ export async function call(
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
       ...(init.text === undefined ? {} : { body: init.text }),
     })
-    // It went to the Access sign-in screen. The app does not support this sign-in yet.
-    if (/^https:\/\/[^/]+\.cloudflareaccess\.com\//.test(r.url)) throw new RequestFailed('cloudflare')
     const body: unknown = await r.json().catch(() => undefined)
     if (r.ok && body !== undefined) return body
     const error = body as Partial<ApiError> | undefined
     // Do not delete the token for a 401 from another server or something in between.
     if (r.status === 401 && error?.code === 'unauthorized') throw new RequestFailed('revoked')
-    if (r.status === 403 && error?.code === 'forbidden') throw new RequestFailed('cloudflare', error.message)
     if (typeof error?.code === 'string')
       throw new RequestFailed('refused', error.message, error.code, r.status, failureIn(body), daemonFailureIn(body))
     throw new RequestFailed('unreachable', undefined, undefined, r.status)

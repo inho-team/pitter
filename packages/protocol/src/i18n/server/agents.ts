@@ -54,7 +54,6 @@ export const agents: Row[] = [
     '비서 메인 세션은 닫을 수 없습니다. 탭만 닫으세요.',
   ],
   // app/external.ts
-  ['Cloudflare Access authentication is required.', 'Cloudflare Access 인증이 필요하다.'],
   ['A code and a device name are required.', '코드와 기기 이름이 필요하다.'],
   ['This registration is available only in the app.', '앱에서만 쓸 수 있는 등록이다.'],
   ['The setting value is not valid.', '설정 값이 맞지 않다.'],

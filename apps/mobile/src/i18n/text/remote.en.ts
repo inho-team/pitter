@@ -1,7 +1,7 @@
 export const remote = {
   'pair.title': 'Connect a computer',
   'pair.help':
-    'In Pitter on your computer, click the phone icon at the bottom left. Set up Tailscale or Cloudflare, then click Add phone to see the QR code.',
+    'In Pitter on your computer, click the phone icon at the bottom left. Set up Tailscale, then click Add phone to see the QR code.',
   'pair.typeHelp': 'In Pitter on your computer, open Phone access → Add phone. Enter the address and code shown there.',
   'pair.settings': 'Open settings',
   'pair.settingsFailed': 'Allow camera access for Pitter in your phone settings.',

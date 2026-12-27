@@ -23,8 +23,6 @@ import type {
   PasskeyCreated,
   PasskeyOptions,
   RemoteSettingsPatch,
-  CloudflarePatch,
-  CloudflareStatus,
   RemoteStatus,
   ServerMessage,
   TreeRepo,
@@ -116,12 +114,9 @@ export interface HostsClient {
     peers?: PeerApi
     status(): Promise<RemoteStatus>
     patch(p: RemoteSettingsPatch): Promise<RemoteStatus>
-    code(route?: 'tailscale' | 'cloudflare'): Promise<PairCode>
+    code(): Promise<PairCode>
     devices(): Promise<DeviceSummary[]>
     revoke(id: string): Promise<void>
-    /** Publishing through Cloudflare Tunnel + Access. */
-    cloudflare(opts?: { quiet?: boolean }): Promise<CloudflareStatus>
-    patchCloudflare(p: CloudflarePatch): Promise<CloudflareStatus>
   }
   /** Simulators and emulators (device pane). The device id is `<platform>:<orca device id>`. */
   devices: {

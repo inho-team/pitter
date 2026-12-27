@@ -8,7 +8,7 @@ import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const FOLDERS = {
-  shared: 'access-jwt one-time-codes',
+  shared: 'one-time-codes',
   storage: 'store',
   orca: 'local-pairing orca-deps',
   hosts: 'daemon-connection daemon-links daemon-routes hosts-service machine-routes settings-routes',
@@ -28,8 +28,7 @@ const FOLDERS = {
   tasks: 'cli-tasks task-store task-text task-watch',
   channels: 'bot-skills bot-tools channel-chat channels chat-routing',
   schedule: 'calendar google-calendar schedule',
-  remote:
-    'admin-lock admin-lock-routes alerts cloudflare cloudflared native-push passkey push remote tailscale web-push',
+  remote: 'admin-lock admin-lock-routes alerts native-push passkey push remote tailscale web-push',
   cli: 'cli-access cli-bundle cli-devices cli-remote cli-terminals',
   app: 'agent-ws calls external http ws',
 }

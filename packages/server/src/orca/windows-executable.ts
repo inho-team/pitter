@@ -3,7 +3,7 @@ import { win32 } from 'node:path'
 
 // Only use fully qualified paths. Never search the current working directory.
 export function windowsExecutable(
-  tool: 'orca' | 'tailscale' | 'cloudflared',
+  tool: 'orca' | 'tailscale',
   env = process.env,
   exists = existsSync,
 ): string | undefined {

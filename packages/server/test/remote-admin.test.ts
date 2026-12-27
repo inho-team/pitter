@@ -2,12 +2,11 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CUT_HEADER, UNLOCK_HEADER, type CloudflareStatus, type HostSummary, type Unlocked } from '@pitter/protocol'
+import { CUT_HEADER, UNLOCK_HEADER, type HostSummary, type Unlocked } from '@pitter/protocol'
 import { Hono } from 'hono'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { mountLocked } from '../src/remote/admin-lock-routes.js'
 import { createApi, mountHostAdminRoutes } from '../src/app/http.js'
-import { accessJwt, accessKey } from './access-fixture.js'
 import { pair, start } from './external-fixture.js'
 import { fakeOrca } from './fake-orca.js'
 import { fakeDaemon } from './fake-daemon.js'
@@ -85,8 +84,6 @@ test('every admin route needs the lock to be opened', async () => {
     ['POST', '/remote/code'],
     ['GET', '/devices'],
     ['DELETE', '/devices/x'],
-    ['GET', '/remote/cloudflare'],
-    ['PATCH', '/remote/cloudflare'],
     ['PUT', '/hosts/h1/daemon'],
     ['GET', '/task-board'],
     ['POST', '/task-board'],
@@ -245,50 +242,6 @@ test('confirms only when a device revokes itself', async () => {
   expect((await admin(`/devices/${me!.id}`, { method: 'DELETE' })).status).toBe(409)
   expect((await admin(`/devices/${me!.id}`, sure({ method: 'DELETE' }))).status).toBe(200)
   expect((await admin('/hosts')).status).toBe(401)
-})
-
-test('confirms when a phone attached over Cloudflare changes that access, and does not ask when it came another way', async () => {
-  const TEAM = 'myteam'
-  const AUD = 'f'.repeat(64)
-  const key = accessKey('k1')
-  const calls: string[] = []
-  const { t } = await setup({
-    cloudflarePort: 0,
-    cloudflared: {
-      start: () => void calls.push('start'),
-      stop: async () => void calls.push('stop'),
-      status: () => ({ state: 'ok' }),
-    },
-    accessFetch: (async () => Response.json({ keys: [key.jwk] })) as unknown as typeof fetch,
-  })
-  const saved = {
-    hostname: 'krill.example.com',
-    team: TEAM,
-    aud: AUD,
-    token: 'eyJhIjoiMTIzNDU2Nzg5MCIsInQiOiJhYmMiLCJzIjoieHl6In0=',
-  }
-  const on = { method: 'PATCH', body: JSON.stringify({ ...saved, enabled: true }) }
-  const { port } = (await (await t.local('/api/v1/remote/cloudflare', on)).json()) as CloudflareStatus
-  const sec = Math.floor(Date.now() / 1000)
-  const jwt = accessJwt(key, { iss: `https://${TEAM}.cloudflareaccess.com`, aud: [AUD], exp: sec + 600, nbf: sec - 5 })
-  const viaCf = await phoneOf(t, `http://127.0.0.1:${port}`, { 'cf-access-jwt-assertion': jwt })
-  const admin = await viaCf.unlock()
-  const change = (b: object) => ({ method: 'PATCH', body: JSON.stringify(b) })
-  for (const b of [{ enabled: false }, { hostname: 'b.example.com' }, { team: 'other' }, { token: saved.token }])
-    expect((await admin('/remote/cloudflare', change(b))).status).toBe(409)
-  // The same value does not disconnect, so it does not ask. Turning Tailscale off has nothing to do with this access either.
-  expect((await admin('/remote/cloudflare', change({ hostname: saved.hostname }))).status).toBe(200)
-  expect((await admin('/remote', off)).status).toBe(200)
-  const r = await admin('/remote/cloudflare', sure(change({ enabled: false })))
-  expect([r.status, await r.json()]).toEqual([200, expect.objectContaining({ enabled: false })])
-  await vi.waitFor(() => expect(calls.at(-1)).toBe('stop'), 5000)
-  await t.enable()
-  // A phone attached over Tailscale changes Cloudflare without confirming.
-  const viaTs = await phoneOf(
-    t,
-    `http://127.0.0.1:${((await (await t.local('/api/v1/remote')).json()) as { port: number }).port}`,
-  )
-  expect((await (await viaTs.unlock())('/remote/cloudflare', change({ enabled: false }))).status).toBe(200)
 })
 
 test('the PIN and the unlock token are not left in the logs', async () => {

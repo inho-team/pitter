@@ -12,6 +12,6 @@ test('finds Windows tools in installation folders and absolute PATH entries', ()
     'D:\\Users\\테스트\\AppData\\Local\\Programs\\orca\\resources\\bin\\orca.exe',
   )
   expect(windowsExecutable('tailscale', env, found)).toBe('D:\\Program Files\\tailscale\\tailscale.exe')
-  expect(windowsExecutable('cloudflared', { PATH: env.PATH }, found)).toBe('E:\\My Tools\\cloudflared.exe')
-  expect(windowsExecutable('cloudflared', { PATH: ';.;tools' }, found)).toBeUndefined()
+  expect(windowsExecutable('tailscale', { PATH: env.PATH }, found)).toBe('E:\\My Tools\\tailscale.exe')
+  expect(windowsExecutable('tailscale', { PATH: ';.;tools' }, found)).toBeUndefined()
 })

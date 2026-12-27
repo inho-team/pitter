@@ -29,7 +29,6 @@ export const common = {
   'common.loading': '불러오는 중이에요.',
   'common.settings': '설정',
   'fail.unreachable': '컴퓨터에 연결할 수 없어요. 주소와 컴퓨터의 폰 접속 설정을 확인하세요.',
-  'fail.cloudflare': 'Cloudflare에서 접근을 허용하지 않았어요. 컴퓨터의 폰 접속 설정을 확인하세요.',
   'fail.outdated_server': '컴퓨터의 Pitter를 업데이트하세요.',
   'fail.outdated_app': '이 앱을 업데이트하세요.',
   'fail.refused': '연결하지 못했어요. 코드가 맞지 않거나 만료됐어요. 컴퓨터에서 새 코드를 띄우세요.',

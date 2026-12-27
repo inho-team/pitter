@@ -34,25 +34,17 @@ export function remoteApi(ctx: MockContext): Pick<PitterClient, 'onMessage' | 'o
     remote: {
       status: () => ctx.admin(() => ctx.remote),
       patch: (p) => ctx.admin(() => (ctx.remote = { ...ctx.remote, ...p })),
-      code: (route) =>
+      code: () =>
         ctx.admin(() => ({
           code: 'ABCD2345',
           expiresAt: Date.now() + 300_000,
-          url: `${route === 'cloudflare' ? ctx.cloudflare.url : ctx.remote.enabled ? ctx.remote.url : ctx.cloudflare.url}/pair?code=ABCD2345`,
+          ...(ctx.remote.enabled && ctx.remote.url ? { url: `${ctx.remote.url}/pair?code=ABCD2345` } : {}),
         })),
       devices: () => ctx.admin(() => ctx.devices),
       revoke: (id) =>
         ctx.admin(() => {
           ctx.devices = ctx.devices.filter((d) => d.id !== id)
         }),
-      cloudflare: () => ctx.admin(() => ctx.cloudflare),
-      patchCloudflare: async ({ token, ...p }) => {
-        const c = { ...ctx.cloudflare, ...p, ...(token ? { tokenSet: true } : {}) }
-        ctx.cloudflare = c.enabled
-          ? { ...c, state: 'ok', url: `https://${c.hostname}`, port: 47802 }
-          : { ...c, state: 'off' }
-        return ctx.cloudflare
-      },
     },
   }
 }

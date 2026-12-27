@@ -1,6 +1,6 @@
 import { PeerPanel } from './PeerPanel.js'
 import { Select } from '../theme/pick.js'
-import type { CloudflareStatus, DeviceSummary, PairCode, RemoteSettingsPatch, RemoteStatus } from '@pitter/protocol'
+import type { DeviceSummary, PairCode, RemoteSettingsPatch, RemoteStatus } from '@pitter/protocol'
 import QRCode from 'qrcode'
 import { useEffect, useState, useRef, useCallback, useId } from 'react'
 import { AdminLockSection } from '../admin/AdminLockSection.js'
@@ -9,14 +9,12 @@ import type { PitterClient } from '../api/client.js'
 import { ApiFailure } from '../api/client.js'
 import { useI18n, serverText } from '../i18n/index.js'
 import { CloseIcon } from '../theme/icons.js'
-import { CloudflareSection } from './CloudflareSection.js'
 
 export type RemotePanelProps = {
   client: Pick<PitterClient, 'remote' | 'adminLock'>
   /** 맥 창. PIN을 정하는 칸은 여기에만 있다. */
   local: boolean
   settingsPage?: boolean
-  cloudflarePollMs?: number
 }
 
 /** 화면에 보일 오류. 사용자가 취소한 것은 보이지 않는다. */
@@ -24,17 +22,15 @@ const msg = (e: unknown) =>
   isDeclined(e) ? undefined : e instanceof ApiFailure ? e.error.message : (e as Error).message
 
 /** 폰 접속 관리: 외부 접속 켜기, 주소, 폰 추가(QR·코드), 등록 폰, 폰 크기. 맥의 대화 상자와 폰 화면이 함께 쓴다. */
-export function RemotePanel({ client, local, cloudflarePollMs, settingsPage }: RemotePanelProps) {
+export function RemotePanel({ client, local, settingsPage }: RemotePanelProps) {
   const setupHint = useId()
   const { remote } = client
   const { t, lang } = useI18n()
   const [status, setStatus] = useState<RemoteStatus>()
-  const [cf, setCf] = useState<CloudflareStatus>()
   const [devices, setDevices] = useState<DeviceSummary[]>([])
   const [code, setCode] = useState<PairCode & { qr?: string; shownAt: number }>()
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
-  const [route, setRoute] = useState<'tailscale' | 'cloudflare'>()
   const [copy, feedback] = useState<'remote.copied' | 'remote.copyFailed'>()
   const [paired, setPaired] = useState(false)
   const [creating, create] = useState(false)
@@ -63,10 +59,6 @@ export function RemotePanel({ client, local, cloudflarePollMs, settingsPage }: R
     remote.devices().then((list) => {
       if (live && request === revision.current) setDevices(list)
     }, failed)
-    remote
-      .cloudflare()
-      .then((c) => live && setCf(c))
-      .catch((e: unknown) => live && setError(msg(e)))
     return () => {
       live = false
     }
@@ -76,16 +68,8 @@ export function RemotePanel({ client, local, cloudflarePollMs, settingsPage }: R
     issuance.current++
     setCode(undefined)
     feedback(undefined)
-    setRoute(undefined)
     setPaired(false)
   }, [])
-  const updateCloudflare = useCallback(
-    (next: CloudflareStatus) => {
-      if (next.url !== cf?.url || next.enabled !== cf?.enabled) resetPairing()
-      setCf(next)
-    },
-    [cf?.url, cf?.enabled, resetPairing],
-  )
   const patch = (p: RemoteSettingsPatch) => {
     setBusy(true)
     setError(undefined)
@@ -98,12 +82,6 @@ export function RemotePanel({ client, local, cloudflarePollMs, settingsPage }: R
       .catch((e: unknown) => setError(msg(e)))
       .finally(() => setBusy(false))
   }
-  const selected =
-    route === 'tailscale' && status?.enabled && status.url
-      ? route
-      : route === 'cloudflare' && cf?.enabled && cf.url
-        ? route
-        : undefined
   const addPhone = () => {
     feedback(undefined)
     setPaired(false)
@@ -112,7 +90,7 @@ export function RemotePanel({ client, local, cloudflarePollMs, settingsPage }: R
     create(true)
     setError(undefined)
     remote
-      .code(selected)
+      .code()
       .then(async (c) => {
         const target = c.url ?? c.code
         const svg = await QRCode.toString(target, { type: 'svg', margin: 1, width: 168 })
@@ -148,8 +126,7 @@ export function RemotePanel({ client, local, cloudflarePollMs, settingsPage }: R
         if (request === revision.current) refresh(false)
       })
   }
-  // 폰은 Tailscale이나 Cloudflare 중 하나가 켜져 있으면 더할 수 있다.
-  const canAdd = !!status?.enabled || !!cf?.enabled
+  const canAdd = !!status?.enabled && !!status.url
   const left = code ? Math.max(0, Math.floor((code.expiresAt - Math.max(now, code.shownAt)) / 1000)) : 0
   const watching = local && !!code && left > 0
   useEffect(() => {
@@ -237,40 +214,8 @@ export function RemotePanel({ client, local, cloudflarePollMs, settingsPage }: R
             )}
           </div>
         )}
-        <details open={!!cf?.enabled}>
-          <summary style={{ cursor: 'pointer', fontSize: 13, marginBottom: 8 }}>Cloudflare</summary>
-          <CloudflareSection
-            remote={remote}
-            status={cf}
-            onStatus={updateCloudflare}
-            onError={setError}
-            errorText={msg}
-            {...(cloudflarePollMs ? { pollMs: cloudflarePollMs } : {})}
-          />
-        </details>
         <div style={{ ...row, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          {status?.enabled && cf?.enabled && status.url && cf.url ? (
-            <label style={row}>
-              <span style={label}>{t('remote.route')}</span>
-              <Select
-                compact
-                aria-label={t('remote.route')}
-                disabled={creating}
-                value={selected ?? ''}
-                onChange={(v) => {
-                  setRoute(v || undefined)
-                  setCode(undefined)
-                }}
-                options={[
-                  { value: '', label: t('remote.autoRoute') },
-                  { value: 'tailscale', label: 'Tailscale' },
-                  { value: 'cloudflare', label: 'Cloudflare' },
-                ]}
-              />
-            </label>
-          ) : (
-            <span style={label}>{t('remote.qr')}</span>
-          )}
+          <span style={label}>{t('remote.qr')}</span>
           <button
             aria-describedby={canAdd ? undefined : setupHint}
             onClick={addPhone}
@@ -289,7 +234,7 @@ export function RemotePanel({ client, local, cloudflarePollMs, settingsPage }: R
         </div>
         {!canAdd && (
           <span id={setupHint} role="status" style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text3)' }}>
-            {t('remote.setupFirst')}
+            {t(status?.enabled ? 'remote.retryTailscale' : 'remote.setupFirst')}
           </span>
         )}
         {paired && <span role="status">{t('remote.paired')}</span>}

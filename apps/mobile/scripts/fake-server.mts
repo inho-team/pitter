@@ -535,7 +535,6 @@ const server = await startPitterServer({
   sessionToken: TOKEN,
   port: 0,
   externalPort: INNER_PORT,
-  cloudflarePort: 0,
   cliPort: 0,
   tailscale: null,
   orca: fake.deps,

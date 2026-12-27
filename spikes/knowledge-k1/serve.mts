@@ -22,7 +22,6 @@ async function open(ai?: AiRun) {
     sessionToken: 'spike',
     port: 0,
     externalPort: 0,
-    cloudflarePort: 0,
     cliPort: 0,
     tailscale: null,
     orca: fakeOrca().deps,

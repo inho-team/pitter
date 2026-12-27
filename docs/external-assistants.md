@@ -22,7 +22,7 @@ An ID owns its task history. Give every integration and trust domain a distinct 
 
 ## Requests
 
-Use HTTPS on the paired external listener, including any configured Cloudflare Access headers. The desktop session token does not work here. Send `Authorization: Bearer <paired device token>`, `X-Pitter-Timestamp` (Unix milliseconds within five minutes), and `X-Pitter-Signature` (lowercase hex). Sign every request, including reads. This Node snippet signs the exact UTF-8 request, with an empty body for GET.
+Use the paired computer’s Tailscale HTTPS address. The desktop session token does not work here. Send `Authorization: Bearer <paired device token>`, `X-Pitter-Timestamp` (Unix milliseconds within five minutes), and `X-Pitter-Signature` (lowercase hex). Sign every request, including reads. This Node snippet signs the exact UTF-8 request, with an empty body for GET.
 
 ```js
 import { createHmac } from 'node:crypto'

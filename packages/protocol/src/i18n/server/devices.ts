@@ -262,15 +262,6 @@ export const devices: Row[] = [
   ['This passkey is not registered on this device.', '이 기기에 등록하지 않은 패스키다.'],
   ['The time to verify has passed. Try again.', '확인할 시간이 지났다. 다시 시도한다.'],
   ['Set the remote admin PIN in Pitter on the Mac first.', '맥북 Pitter에서 원격 관리 PIN을 먼저 정한다.'],
-  // remote/cloudflare.ts
-  [
-    'The host name, team name, AUD tag and tunnel token are all required to turn it on.',
-    '호스트 이름, 팀 이름, AUD 태그, 터널 토큰을 모두 넣어야 켤 수 있다.',
-  ],
-  ['Cloudflare setting is not valid: {0}', 'Cloudflare 설정 값이 맞지 않다: {0}'],
-  ['The Cloudflare settings are not valid.', 'Cloudflare 설정 값이 맞지 않다.'],
-  // remote/cloudflared.ts
-  ['cloudflared ended ({0*})', 'cloudflared가 끝났다({0})'],
   // remote/native-push.ts
   ['apple-team.txt has no 10-character team ID', 'apple-team.txt에 10자리 팀 ID가 없다'],
   ['firebase.json is not a service account key', 'firebase.json이 서비스 계정 키가 아니다'],

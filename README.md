@@ -228,7 +228,7 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 
 - Pitter는 기본적으로 `127.0.0.1:47800`에서만 요청을 받습니다. 데이터베이스와 설정은 Windows에서는 `%APPDATA%\Pitter`에, macOS에서는 `~/Library/Application Support/Pitter`에 저장합니다.
 - **진단 정보를 외부로 보내지 않습니다.** 설정의 개인정보와 진단 화면은 “이 화면에서는 진단 정보를 외부에 전송하지 않습니다”라고 밝히고, 진단 파일은 사용자가 직접 만들어 저장합니다. 연결한 Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 관리합니다.
-- **접속은 내 사설망으로.** 폰과 원격 모드의 데스크톱 앱은 Tailscale 주소로 서버에 접속합니다(원하면 Cloudflare Tunnel). 등록은 서버에 뜬 일회용 코드로 한 번만 하고, 기기 토큰은 SHA-256 해시만 저장하며, 등록은 서버에서 언제든 해제합니다. 원격에서 기기·접속을 관리하거나 잃을 것이 있는 작업을 할 때는 PIN·패스키(Face ID·지문) 잠금을 요구합니다.
+- **접속은 내 사설망으로.** 폰과 원격 모드의 데스크톱 앱은 같은 Wi-Fi에 연결되어 있어도 Tailscale 주소로 서버에 접속합니다. 등록은 서버에 뜬 일회용 코드로 한 번만 하고, 기기 토큰은 SHA-256 해시만 저장하며, 등록은 서버에서 언제든 해제합니다. 원격에서 기기·접속을 관리하거나 잃을 것이 있는 작업을 할 때는 PIN·패스키(Face ID·지문) 잠금을 요구합니다.
 - **푸시는 Apple·Google로 직접.** 알림은 서버 컴퓨터의 Pitter가 사용자가 넣은 키로 APNs·FCM에 직접 보냅니다. 알림에는 종류와 Bot 이름, 화면을 가리키는 내부 ID만 싣고 대화 제목·질문·명령·파일 이름·사이트 주소는 보내지 않습니다 → [docs/phone-notifications.md](docs/phone-notifications.md)
 - **Google 캘린더도 내 OAuth 클라이언트로.** 사용자가 만든 데스크톱 OAuth 클라이언트로 연결하고, 연결 정보는 Electron의 `safeStorage`로 암호화합니다 → [docs/google-calendar.md](docs/google-calendar.md)
 - **장면 코드는 격리.** 에이전트가 만든 3D 장면은 Pitter의 화면·로그인·파일·네트워크에 닿지 못하는 틀에서 돕니다.

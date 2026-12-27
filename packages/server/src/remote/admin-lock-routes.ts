@@ -1,6 +1,5 @@
 import {
   AdminPin,
-  CloudflarePatch,
   CUT_HEADER,
   PasskeyAssertion,
   PasskeyCreated,
@@ -129,18 +128,11 @@ export function mountLocked(app: Hono, mount: (app: Hono) => void, guard: Middle
   mount(app)
 }
 
-/** The way the phone came in. */
-export type Via = 'tailscale' | 'cloudflare'
 export type CutOptions = {
-  via: Via
   deviceOf: DeviceOf
-  /** Saved Cloudflare settings (without the token). */
-  cloudflare(): { hostname?: string; team?: string; aud?: string }
   /** Applies a change that disconnects. The answer has already gone out. */
   patchRemote(p: RemoteSettingsPatch): Promise<unknown>
-  patchCloudflare(p: CloudflarePatch): Promise<unknown>
   remoteStatus(): Promise<object>
-  cloudflareStatus(): object
   log(line: string): void
 }
 
@@ -156,7 +148,7 @@ export function guardCut(app: Hono, o: CutOptions): void {
     )
   const later = (c: Context, run: () => Promise<unknown>) => {
     const { outgoing } = c.env as { outgoing: NodeJS.EventEmitter }
-    // Leave time for the front end (tailscale, cloudflared) to pass the answer to the phone.
+    // Leave time for Tailscale Serve to pass the answer to the phone.
     outgoing.once('close', () =>
       setTimeout(
         () => void run().catch((e: unknown) => o.log(`could not change access settings: ${(e as Error).message}`)),
@@ -168,27 +160,11 @@ export function guardCut(app: Hono, o: CutOptions): void {
     if (c.req.param('id') === o.deviceOf(c) && !confirmed(c)) return ask(c)
     await next()
   })
-  if (o.via === 'tailscale')
-    app.patch('/api/v1/remote', async (c, next) => {
-      const p = RemoteSettingsPatch.safeParse(await json(c)).data
-      if (p?.enabled !== false) return next()
-      if (!confirmed(c)) return ask(c)
-      later(c, () => o.patchRemote(p))
-      return c.json({ ...(await o.remoteStatus()), enabled: false })
-    })
-  else
-    app.patch('/api/v1/remote/cloudflare', async (c, next) => {
-      const p = CloudflarePatch.safeParse(await json(c)).data
-      const now = o.cloudflare()
-      const cuts =
-        p &&
-        (p.enabled === false ||
-          p.token !== undefined ||
-          (['hostname', 'team', 'aud'] as const).some((k) => p[k] !== undefined && p[k] !== now[k]))
-      if (!cuts) return next()
-      if (!confirmed(c)) return ask(c)
-      const { token: _token, ...shown } = p
-      later(c, () => o.patchCloudflare(p))
-      return c.json({ ...o.cloudflareStatus(), ...shown })
-    })
+  app.patch('/api/v1/remote', async (c, next) => {
+    const p = RemoteSettingsPatch.safeParse(await json(c)).data
+    if (p?.enabled !== false) return next()
+    if (!confirmed(c)) return ask(c)
+    later(c, () => o.patchRemote(p))
+    return c.json({ ...(await o.remoteStatus()), enabled: false })
+  })
 }

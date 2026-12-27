@@ -391,3 +391,15 @@ test('a phone subscribes to push and gets a test alert, and revoking the device 
   const s2 = (await (await fetch(`${ext}/api/v1/push`, { headers: { cookie: c2 } })).json()) as { subscribed: boolean }
   expect(s2.subscribed).toBe(false)
 })
+
+test('pairing uses the Tailscale address and rejects other requested routes', async () => {
+  const t = await start()
+  const issue = (query = '') => t.local('/api/v1/remote/code' + query, { method: 'POST' })
+  expect((await issue('?route=tailscale')).status).toBe(400)
+  const { url } = await t.enable()
+  expect((await issue('?route=other')).status).toBe(400)
+  for (const query of ['', '?route=tailscale']) {
+    const code = (await (await issue(query)).json()) as { code: string; url: string }
+    expect(code.url).toBe(`${url}/pair?code=${code.code}`)
+  }
+})

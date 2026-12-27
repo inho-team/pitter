@@ -78,8 +78,7 @@ test('sorts out failures, and treats only a 401 from Pitter as a removed registr
   expect(await at(401, { error: 'login' })).toBe('unreachable')
   expect(await at(502, 'bad gateway')).toBe('unreachable')
   expect(await at(200, '<html>another server</html>')).toBe('unreachable')
-  expect(await at(403, { code: 'forbidden', message: '' })).toBe('cloudflare')
-  expect(await at(200, '<html/>', 'https://team.cloudflareaccess.com/cdn-cgi/access/login')).toBe('cloudflare')
+  expect(await at(403, { code: 'forbidden', message: '' })).toBe('refused')
   expect(await at(200, { ...who, appApi: undefined })).toBe('outdated_server')
   expect(await at(200, { ...who, appApi: 2 })).toBe('outdated_app')
   const down = (async () => {
