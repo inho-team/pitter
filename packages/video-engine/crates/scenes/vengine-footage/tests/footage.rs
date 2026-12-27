@@ -588,3 +588,34 @@ fn zoom_anchor_changes_crop_and_rejects_outside() {
         );
     }
 }
+
+#[test]
+fn sync_points_change_the_decoded_frame_relative_to_trim() {
+    let mut f = fx(
+        r#""clip":"clip.mp4","in":0.25,"out":1.75,"rights":"자체""#,
+        1.5,
+    );
+    let plain = f.prepare().unwrap();
+    let start = f.tl.scene_span(&f.ep.scenes[0]).0;
+    f.ep.scenes[0].body["sync_points"] = serde_json::json!([[0.5, 0.375], [1.0, 1.0]]);
+    let adjusted = f.prepare().unwrap();
+    let corrected = f.at(&adjusted, start + 0.5);
+    assert!(corrected.data() == f.at(&plain, start + 0.375).data());
+    assert!(corrected.data() != f.at(&plain, start + 0.5).data());
+    assert!(f.at(&adjusted, start + 1.0).data() == f.at(&plain, start + 1.0).data());
+}
+
+#[test]
+fn changed_voice_invalidates_the_dialogue_even_at_equal_duration() {
+    use sha2::{Digest, Sha256};
+    let mut f = fx(r#""clip":"clip.mp4","in":0,"out":1,"rights":"자체""#, 1.);
+    let dir = f.dir.path().join("audio");
+    let path = dir.join("n01.wav");
+    let mut data = std::fs::read(&path).unwrap();
+    f.ep.scenes[0].body["dialogue_audio_sha256"] = format!("{:x}", Sha256::digest(&data)).into();
+    Timeline::build(&f.ep, &dir).unwrap();
+    *data.last_mut().unwrap() = 1;
+    std::fs::write(path, data).unwrap();
+    let err = Timeline::build(&f.ep, &dir).unwrap_err();
+    assert!(err.to_string().contains("n01"));
+}
