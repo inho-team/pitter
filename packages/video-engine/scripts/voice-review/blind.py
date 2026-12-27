@@ -58,10 +58,16 @@ def build(root):
             file = uid + "-" + label
             key[file] = dict(voice=name, **render(path, out / (file + ".wav"), sha))
     write(root / "key.json", dict(session=session, clips=key))
+    (out / "index.html").write_text(page(session), encoding="utf8")
+
+
+def page(session, focus=None):
     import json
+    if not re.fullmatch(r"[a-f0-9]{24}", session):
+        raise ValueError("Invalid listening session")
     rows = [[l["id"], l["narration"]] for l in read(CORPUS)]
     html = (HERE / "review.html").read_text(encoding="utf8").replace("SESSION_ID", session)
-    (out / "index.html").write_text(html.replace("CORPUS_ROWS", json.dumps(rows).replace("<", r"\u003c")), encoding="utf8")
+    return html.replace("FOCUS_IDS", json.dumps(focus or [])).replace("CORPUS_ROWS", json.dumps(rows).replace("<", r"\u003c"))
 
 
 if __name__ == "__main__":
