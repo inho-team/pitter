@@ -71,6 +71,7 @@ import { localCli } from './app/cli-git.js'
 import { realOrcaDeps, type OrcaDeps } from './orca/orca-deps.js'
 import { PhoneFit, type FitEvent } from './terminals/phone-fit.js'
 import { openStore } from './storage/store.js'
+import { teamService } from './tasks/team-service.js'
 import { TaskStore } from './tasks/task-store.js'
 import { TeamsService } from './teams/teams.js'
 import { VideoService, type EngineSpawn } from './video/video.js'
@@ -712,7 +713,9 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const { messages, sessions, tasks, taskWatch, botOf } = createCliWork(workOptions)
   const cliTerminals = createCliTerminals(hosts, lookup, deps, store, log, { relay, daemons, ssh, terminals })
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
+  const agentTeams = teamService(store, saved, tasks, lookup, hosts)
   const cli = {
+    teamRun: agentTeams.request,
     approvals,
     tickets,
     teams,
@@ -779,7 +782,12 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   server.on('upgrade', ws.handleUpgrade)
   port = await listen(server, opts.port ?? 47800)
   try {
-    writeCliConnection(opts.dataDir, { v: 1, url: `http://127.0.0.1:${port}`, token: cliToken })
+    writeCliConnection(opts.dataDir, {
+      v: 1,
+      url: `http://127.0.0.1:${port}`,
+      token: cliToken,
+      ...(agentTeams.request ? { agentTeam: true as const } : {}),
+    })
   } catch (e) {
     // Only the command is unavailable; the app still starts.
     log(
@@ -789,6 +797,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   hosts.start()
   mail?.start()
   taskWatch.start()
+  agentTeams.start()
   daemons.start()
   await external.resume()
   await cloudflare.resume()
@@ -809,6 +818,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       await transfers.close()
       remoteFiles.close()
       ssh.close()
+      await agentTeams.close()
       taskWatch.stop()
       video.close()
       await knowledge?.close()

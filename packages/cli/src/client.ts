@@ -53,6 +53,7 @@ const codeOf = (e: unknown): string | undefined => (e as NodeJS.ErrnoException |
 const blocked = (code: string | undefined) => code === 'EPERM' || code === 'EACCES'
 
 type Target = {
+  agentTeam?: true | undefined
   url: string
   token?: string
   /** Connects from another device to the local Mac. */ away: boolean
@@ -104,6 +105,15 @@ function connection(io: Io): Target {
   const parsed = CliConnection.safeParse(json(text))
   if (!parsed.success) throw new CliError('The Pitter connection info is damaged. Restart the Pitter app.')
   return { ...parsed.data, away: false }
+}
+
+export function teamEnabled(io: Io) {
+  if (connectionFile(io)) return false
+  try {
+    return connection(io).agentTeam === true
+  } catch {
+    return false
+  }
 }
 
 /** Commands that already reported a version difference. A command that waits in slices asks several times. */

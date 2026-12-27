@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CliTicket, RemoteStatus, ServerMessage, TeamsSnapshot, TicketsSnapshot } from '@pitter/protocol'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import WebSocket from 'ws'
 import { startPitterServer } from '../src/index.js'
 import { fakeOrca } from './fake-orca.js'
@@ -173,4 +173,19 @@ test('importing an issue twice returns the linked ticket even when a newer one e
   const again = await t.cli('POST', path, data)
   expect(again.body.ticket).toMatchObject({ ...data, key: 'PIT-1', link: 'PR #18' })
   expect((await t.cli('GET', path)).body.tickets).toHaveLength(2)
+})
+
+test.each([
+  ['0', 404],
+  ['1', 403],
+] as const)('team API is opt-in and requires a connected local chat (%s)', async (flag, status) => {
+  vi.stubEnv('PITTER_AGENT_TEAM', flag)
+  try {
+    const t = await rig()
+    const path = '/cli/v1/agent-team'
+    expect((await t.cli('POST', path, { action: { op: 'current' } })).status).toBe(status)
+    expect((await t.send(t.server.url, TOKEN, 'POST', path, {})).status).toBe(401)
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })
