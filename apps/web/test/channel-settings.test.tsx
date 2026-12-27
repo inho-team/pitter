@@ -52,7 +52,11 @@ async function setup() {
       <App store={store} version="0" renderTab={() => null} />
     </I18nProvider>,
   )
-  fireEvent.click(await screen.findByTitle('Channel settings'))
+  const settings = await screen.findByTitle('Channel settings')
+  const bar = document.querySelector('.room-meta')
+  expect(bar).toBeTruthy()
+  expect(bar?.textContent).not.toContain('Worktree · 0')
+  fireEvent.click(settings)
   return { fake, store, save, ref, id: data.rooms[0]!.id }
 }
 
@@ -85,7 +89,7 @@ test('channel settings keep selection during search and save team locations from
   )
   await waitFor(() => expect(panel.queryByRole('searchbox')).toBeNull())
   fireEvent.click(screen.getByRole('button', { name: 'Worktree · 1' }))
-  expect(panel.getByText('Workspaces and devices').closest('details')?.open).toBe(true)
+  expect(panel.getByText('Worktrees and devices').closest('details')?.open).toBe(true)
   fireEvent.click(panel.getByRole('button', { name: 'Cancel' }))
   fireEvent.click(screen.getByRole('button', { name: 'Workers · 0' }))
   expect(screen.getByRole('tab', { name: 'Workers', selected: true })).toBeTruthy()
