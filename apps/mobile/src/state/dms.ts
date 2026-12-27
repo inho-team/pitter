@@ -1,5 +1,6 @@
 import {
   isPending,
+  sameResource,
   mainSession,
   memberSession,
   statusOf,
@@ -9,9 +10,10 @@ import {
   type ChannelSnapshot,
   type Member,
 } from '@pitter/protocol'
+import { places } from './delegate'
 import type { Lists } from './lists'
 import { plainText } from './markdown'
-import { homeOf, mostUrgent, needsFirst, type BotRow, type BotSection, type SessionRef, type SpaceRef } from './views'
+import { mostUrgent, needsFirst, type BotRow, type BotSection, type SessionRef, type SpaceRef } from './views'
 
 // Bot과의 개인 대화(DM). 서버의 채널과 같은 곳에 `dm:<Bot id>` 방으로 쌓여 컴퓨터와 폰이 같은 기록을 본다.
 
@@ -86,14 +88,20 @@ export function dmSections(sections: BotSection[], s: ChannelSnapshot): BotSecti
 export const dmChoices = (s: ChannelSnapshot, members: Member[]): Member[] =>
   members.filter((m) => dmState(s, m.id).waiting?.choices)
 
-/**
- * 새로 쓰는 말이 갈 곳. 마지막으로 시작한 스레드를 따르고, 처음이면 Bot이 일하던 곳이다.
- * 없으면 워크트리 없이 대화만 한다.
- */
-export function dmPlace(l: Lists, s: ChannelSnapshot, memberId: string): SpaceRef | undefined {
-  const mine = new Set(s.messages.filter((m) => m.roomId === dmRoom(memberId) && m.id === m.threadId).map((m) => m.id))
-  const last = s.runs.filter((r) => mine.has(r.messageId)).at(-1)
-  return last ? (last.ref ?? undefined) : homeOf(l, memberId)
+/** Replies keep their original location. A new DM never inherits a previous conversation. */
+export function dmPlace(l: Lists, s: ChannelSnapshot, memberId: string, thread?: string): SpaceRef | undefined {
+  let ref: SpaceRef | undefined
+  if (thread) {
+    ref = threadPlace(s, thread)
+  } else {
+    for (const team of l.teams?.teams ?? []) {
+      if (!team.memberIds.includes(memberId) || !team.defaultSpace) continue
+      if (ref && !sameResource(ref, team.defaultSpace)) return
+      ref = team.defaultSpace
+    }
+  }
+  const target = ref
+  return target && places(l).some((p) => sameResource(p, target)) ? target : undefined
 }
 
 /** 이 스레드가 일하는 곳. 처음 정한 곳에서 바뀌지 않는다. */

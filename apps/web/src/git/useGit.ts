@@ -48,6 +48,7 @@ function createGitWatcher(client: PitterClient, ref: WorktreeRef | undefined, op
   const listeners = new Set<() => void>()
   const fail = (e: unknown, ref: WorktreeRef) => {
     if (isMissing(e)) {
+      if (gone) return
       gone = true
       applied = ++seq
       clearInterval(timer)

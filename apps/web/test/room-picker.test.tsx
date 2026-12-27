@@ -1,7 +1,7 @@
 import { DEFAULT_PERSONALITY, emptyChannels, type Member, type Team } from '@pitter/protocol'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState, type ComponentProps } from 'react'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { RoomView } from '../src/chrome/RoomView.js'
 import { I18nProvider } from '../src/i18n/index.js'
 
@@ -20,15 +20,39 @@ const room = { id: 'r', name: '개발', leadId: 'a', participants: members.map((
 const team = { id: 't', name: '백엔드', memberIds: ['b'], leadId: null } as unknown as Team
 type Props = ComponentProps<typeof RoomView>
 
-function Room() {
+function Room({ act: submit }: { act?: (a: unknown) => void }) {
   const [draft, write] = useState('')
-  const rooms = { data: { ...emptyChannels(), rooms: [room] }, room, roomId: 'r', draft, write } as unknown
+  const data = emptyChannels()
+  data.rooms.push(room)
+  if (submit) {
+    data.messages.push({
+      id: 'q',
+      threadId: 'q',
+      roomId: 'r',
+      name: 'User',
+      author: null,
+      text: 'Update',
+      at: 1,
+      targets: ['a'],
+    })
+    data.runs.push({
+      id: 'run',
+      origin: 'q',
+      messageId: 'q',
+      memberId: 'a',
+      state: 'waiting',
+      ref: null,
+      choices: [{ id: 'procedure', name: 'Implement', approval: true, work: true, updatedAt: 1 }],
+    })
+  }
+  const rooms = { data, room, roomId: 'r', draft, write, act: submit } as unknown
   const props = {
     rooms: rooms as Props['rooms'],
     members,
     teams: [team],
-    spaces: [],
+    spaces: submit ? [{ hostId: 'h', worktreeId: 'tree', label: 'Project' }] : [],
     workflows: [],
+    reader: {},
     skills: async () => [
       { name: 'my-test', description: '시험' },
       { name: 'deploy', description: '배포' },
@@ -71,4 +95,23 @@ test('워크트리가 없으면 팀 설정과 워커만 표시한다', () => {
   render(<Room />)
   const bar = document.querySelector('.room-meta')!
   expect([...bar.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['팀 설정', '워커 · 0'])
+})
+
+test('a procedure needs no explicit selection and can request a new tree', async () => {
+  const submit = vi.fn()
+  render(<Room act={submit} />)
+  const button = screen.getByRole('button', { name: /Implement/ })
+  fireEvent.click(button)
+  expect(submit).toHaveBeenCalledWith({ kind: 'choose', runId: 'run', workflowId: 'procedure', workspace: undefined })
+  const select = screen.getByRole('combobox')
+  expect(select.querySelector('optgroup option')?.textContent).toBe('Project')
+  fireEvent.change(select, { target: { value: 'new' } })
+  fireEvent.click(button)
+  expect(submit).toHaveBeenLastCalledWith({
+    kind: 'choose',
+    runId: 'run',
+    workflowId: 'procedure',
+    workspace: undefined,
+    fresh: true,
+  })
 })

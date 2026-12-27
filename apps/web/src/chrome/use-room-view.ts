@@ -12,6 +12,7 @@ import type { Rooms } from './rooms.js'
 
 export type Space = ChannelRef & { label: string }
 export type Props = {
+  ticketActions?: import('../ticket/room-tickets.js').MessageActions
   workflows: Workflow[]
   requestEdit?: (id: string, text: string) => void
   openProcess: (id: string, runId?: string) => void
@@ -194,13 +195,12 @@ export function useRoomView(props: RoomViewProps) {
   const base = useRoomMessages(props)
   const { p, r, spaces, data, roomId, thread, dm, busy, setBusy, setError, input, stickRef } = base
   const prior = data.runs.find((run) => run.messageId === thread)
-  const [chatOnly, setChatOnly] = useState(false)
+  const [choice, setChoice] = useState<{ room: string | undefined; key: string }>()
+  const setChatOnly = (key: string) => setChoice({ room: roomId, key })
   const at = dm
     ? prior
       ? (prior.ref ?? undefined)
-      : chatOnly
-        ? undefined
-        : (p.selected ?? spaces.find((s) => workspaceKey(s) === workspaceKey(dm.session ?? dm.works?.[0])) ?? spaces[0])
+      : spaces.find((s) => choice?.room === roomId && workspaceKey(s) === choice?.key)
     : undefined
   const send = async () => {
     if (!roomId || !r.draft.trim() || busy) return
@@ -230,11 +230,12 @@ export function useRoomView(props: RoomViewProps) {
   }
   const [targets, setTargets] = useState<Record<string, string>>({})
   const target = (id: string) => spaces.find((s) => workspaceKey(s) === targets[id])
-  const chooseFlow = async (runId: string, workflowId: string | null, space?: Space) => {
+  const chooseFlow = async (runId: string, workflowId: string | null, space?: Space, fresh = false) => {
     setError('')
     try {
       await r.act({
         kind: 'choose',
+        ...(fresh ? { fresh: true } : {}),
         runId,
         workflowId,
         workspace: space && { hostId: space.hostId, worktreeId: space.worktreeId },

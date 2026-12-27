@@ -1,13 +1,12 @@
 import type { Member } from '@pitter/protocol'
 import { router, type Href } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Pressable, View } from 'react-native'
 import { useConnection, useRooms } from '../connection/provider'
 import { t } from '../i18n'
-import { places } from '../state/delegate'
-import { besideDm, dmPlace, dmRoom, threadPlace } from '../state/dms'
+import { besideDm, dmRoom } from '../state/dms'
 import { isOpen } from '../state/layout'
-import type { BotRow, SpaceRef } from '../state/views'
+import type { BotRow } from '../state/views'
 import { useGo, useOpened } from './columns'
 import { openSession, sessionHref, StatusLabel, useSessionOpen } from './parts'
 import { Text, useColors } from './theme'
@@ -42,21 +41,6 @@ export function useBotDoor(row: BotRow): { open: (() => void) | undefined; on: b
       ? () => router.push({ pathname: '/new', params: { member: memberId } })
       : undefined
   return { open, on: dm ? dmOn : sessionOn }
-}
-
-/** DM에 쓰는 말이 일할 곳. 스레드는 처음 정한 곳에서 하고, 새 말은 고를 수 있다. */
-export function useDmPlace(dm: string | undefined, thread: string | undefined) {
-  const { lists } = useConnection()
-  const { data } = useRooms()
-  // 고르지 않았으면 undefined, 워크트리 없이 하기로 골랐으면 null이다.
-  const [picked, setPicked] = useState<SpaceRef | null>()
-  const pick = (ref: SpaceRef | undefined) => setPicked(ref ?? null)
-  if (!dm) return { at: undefined, all: [], place: undefined, pick }
-  const all = places(lists)
-  if (thread) return { at: threadPlace(data, thread), all, place: undefined, pick }
-  const ref = picked === undefined ? dmPlace(lists, data, dm) : picked
-  const place = ref ? all.find((p) => p.hostId === ref.hostId && p.worktreeId === ref.worktreeId) : undefined
-  return { at: place, all, place, pick }
 }
 
 /** DM 위의 한 줄. DM과 따로 이어 가는 메인 대화나 답을 기다리는 대화로 간다. */

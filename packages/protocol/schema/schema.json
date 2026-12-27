@@ -1730,7 +1730,8 @@
             },
             "required": ["hostId", "worktreeId"],
             "additionalProperties": false
-          }
+          },
+          "fresh": { "type": "boolean" }
         },
         "required": ["kind", "runId", "workflowId"],
         "additionalProperties": false
@@ -4809,6 +4810,21 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "comments": {
+        "maxItems": 100,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "id": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "createdAt": { "type": "number" },
+            "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
+          },
+          "required": ["body", "id", "createdAt"],
+          "additionalProperties": false
+        }
+      },
       "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "source": { "type": "string", "enum": ["manual", "channel", "workflow", "external", "cli"] },
@@ -4838,7 +4854,12 @@
         "type": "string",
         "maxLength": 200,
         "pattern": "^https:\\/\\/github\\.com\\/[a-zA-Z0-9][a-zA-Z0-9-]*\\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\\/issues\\/[1-9]\\d*$"
-      }
+      },
+      "tag": { "type": "string", "maxLength": 24 },
+      "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
+      "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 }
     },
     "required": ["title"],
     "additionalProperties": false
@@ -4848,7 +4869,9 @@
     "type": "object",
     "properties": {
       "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
-      "link": { "type": "string", "maxLength": 200 }
+      "link": { "type": "string", "maxLength": 200 },
+      "tag": { "type": "string", "maxLength": 24 },
+      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 }
     },
     "additionalProperties": false
   },
@@ -8783,6 +8806,12 @@
     "type": "string",
     "maxLength": 200,
     "pattern": "^https:\\/\\/github\\.com\\/[a-zA-Z0-9][a-zA-Z0-9-]*\\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\\/issues\\/[1-9]\\d*$"
+  },
+  "GitHubPullRequestUrl": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "maxLength": 200,
+    "pattern": "^https:\\/\\/github\\.com\\/[a-zA-Z0-9][a-zA-Z0-9-]*\\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\\/pull\\/[1-9]\\d*$"
   },
   "GitHubRepo": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14195,6 +14224,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "autoStartTickets": { "type": "boolean" },
       "name": { "type": "string", "minLength": 1, "maxLength": 64 },
       "color": { "type": "string", "enum": ["purple", "blue", "green", "orange"] },
       "owns": { "type": "string", "maxLength": 2000 },
@@ -14224,6 +14254,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "autoStartTickets": { "type": "boolean" },
       "name": { "type": "string", "minLength": 1, "maxLength": 64 },
       "color": { "type": "string", "enum": ["purple", "blue", "green", "orange"] },
       "owns": { "type": "string", "maxLength": 2000 },
@@ -14537,6 +14568,41 @@
     },
     "additionalProperties": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
   },
+  "TicketComment": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+      "id": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "createdAt": { "type": "number" },
+      "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
+    },
+    "required": ["body", "id", "createdAt"],
+    "additionalProperties": false
+  },
+  "TicketCommentInput": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": { "body": { "type": "string", "minLength": 1, "maxLength": 2000 } },
+    "required": ["body"],
+    "additionalProperties": false
+  },
+  "TicketComments": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "maxItems": 100,
+    "type": "array",
+    "items": {
+      "type": "object",
+      "properties": {
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "createdAt": { "type": "number" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["body", "id", "createdAt"],
+      "additionalProperties": false
+    }
+  },
   "TicketFilter": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -14550,6 +14616,20 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "workspace": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "hostId": { "type": "string", "minLength": 1, "maxLength": 256 },
+              "worktreeId": { "type": "string", "minLength": 1, "maxLength": 256 }
+            },
+            "required": ["hostId", "worktreeId"],
+            "additionalProperties": false
+          },
+          { "type": "null" }
+        ]
+      },
       "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "title": { "type": "string", "minLength": 1, "maxLength": 200 },
@@ -14572,6 +14652,20 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "workspace": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "hostId": { "type": "string", "minLength": 1, "maxLength": 256 },
+              "worktreeId": { "type": "string", "minLength": 1, "maxLength": 256 }
+            },
+            "required": ["hostId", "worktreeId"],
+            "additionalProperties": false
+          },
+          { "type": "null" }
+        ]
+      },
       "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "title": { "type": "string", "minLength": 1, "maxLength": 200 },

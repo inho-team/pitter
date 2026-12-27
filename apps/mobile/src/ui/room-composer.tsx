@@ -9,9 +9,8 @@ import { useDraft } from '../state/device-drafts'
 import { gate } from '../state/press'
 import { newId, originalRecipient, roomTargets } from '../state/rooms'
 import { haptics } from './haptics'
-import { useDmPlace } from './dm'
+import { dmPlace } from '../state/dms'
 import { Icon, type IconName } from './icons'
-import { PlacePicker } from './place-picker'
 import { why } from './room'
 import { useSuggest } from './suggest'
 import { Text, useColors } from './theme'
@@ -39,7 +38,7 @@ export function RoomComposer({
   roomId: string
   name: string
   thread: string | undefined
-  /** Bot id for a DM. The place to work is picked here. */
+  /** Bot id for a DM. */
   dm?: string | undefined
 }) {
   const colors = useColors()
@@ -47,7 +46,6 @@ export function RoomComposer({
   const edge = useEdge()
   const { rooms, lists, phase } = useConnection()
   const { data } = useRooms()
-  const { at, all, place, pick } = useDmPlace(dm, thread)
   const room = data.rooms.find((r) => r.id === roomId)
   const root = thread ? data.messages.find((m) => m.roomId === roomId && m.id === thread) : undefined
   const [text, setText] = useDraft(`room/${roomId}/${thread ?? ''}`)
@@ -85,6 +83,7 @@ export function RoomComposer({
   const send = () => {
     const said = text.trim()
     if (!said || !ready || sending || !gate.tap()) return
+    const at = dm ? dmPlace(lists, data, dm, thread) : undefined
     setSending(true)
     haptics.select()
     setProblem(undefined)
@@ -150,20 +149,6 @@ export function RoomComposer({
           </Text>
         )}
         {suggest.list}
-        {dm && !thread && (
-          <PlacePicker
-            label={t('room.where')}
-            all={all}
-            place={place}
-            none={t('dm.noPlace')}
-            disabled={sending}
-            onPick={(ref) => {
-              // A new place makes a new message. Keeps it apart from an earlier request that may have arrived.
-              if (problem) setId(newId())
-              pick(ref)
-            }}
-          />
-        )}
         <TextInput
           ref={input}
           accessibilityLabel={hint}

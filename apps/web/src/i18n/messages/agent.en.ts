@@ -162,6 +162,11 @@ export const agent = {
   'profiles.save': 'Save shared guidance',
   'profiles.reset': 'Restore default',
   'profiles.error': 'Could not load or save this profile. Check the guidance and try again.',
+  'assistant.voiceSend': 'Auto-send reviewed voice drafts in this conversation',
+  'assistant.voiceHint':
+    'Press the shortcut again only if the transcript is correct. Return within a minute to send just that text after 5 seconds. Leaving this chat turns this off. Actions still require approval.',
+  'assistant.voiceCancel': 'Cancel send (Esc)',
+  'assistant.voiceSeconds': 'Sending in {count}s',
   'assistant.rules': 'Base instructions (read only)',
   'assistant.past': 'Earlier conversations',
   'assistant.renew': 'Start a new conversation',
