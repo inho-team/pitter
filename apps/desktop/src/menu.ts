@@ -16,6 +16,7 @@ export function menuTemplate(
     update?: ((() => void) & { rollback?: () => void }) | undefined
     track?: { current: 'stable' | 'nightly'; set(track: 'stable' | 'nightly'): void }
     trayOnClose?: { checked: boolean; set(checked: boolean): void }
+    modeItems?: MenuItemConstructorOptions[]
     changeServer?: () => void
     /** Whether this app has browser tabs (Mac). */
     browser?: boolean
@@ -54,6 +55,7 @@ export function menuTemplate(
         { type: 'separator' },
         { label: L('설정…', 'Settings…'), accelerator: 'CmdOrCtrl+,', click: () => send('settings') },
         // Remote desktop: changes the address of the Pitter to connect to on the local Mac.
+        ...(opts.modeItems ?? []),
         ...(changeServer ? [{ label: L('Pitter 서버 바꾸기…', 'Change Pitter Server…'), click: changeServer }] : []),
         { type: 'separator' },
         ...(opts.trayOnClose

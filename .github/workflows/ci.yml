@@ -151,7 +151,7 @@ jobs:
         working-directory: packages/video-engine
         run: cargo test --release --locked --target-dir out/target
 
-  # Windows 데스크톱(맥북 Pitter에 붙는 원격 창): 빌드하고 원격 모드 시험을 돌린 뒤 설치본을 만든다.
+  # Windows에서 로컬 서버와 원격 연결을 시험하고 설치본을 만든다.
   windows:
     runs-on: windows-latest
     timeout-minutes: 40
@@ -184,6 +184,16 @@ jobs:
       - name: 웹·데스크톱 빌드
         run: pnpm --filter @pitter/web build && pnpm --filter @pitter/desktop build
 
+      - name: Windows 화면 공유 도우미와 영상 도구 시험
+        run: |
+          pnpm --filter @pitter/daemon exec vitest run test/windows-screen.test.ts
+          pnpm --filter @pitter/server exec vitest run test/video-tools.test.ts
+          pnpm --filter @pitter/desktop exec vitest run test/windows-features.test.ts
+
+      - name: Windows 로컬 서버와 CLI 시험
+        working-directory: apps/desktop
+        run: pnpm exec vitest run test/main-smoke.test.ts -t 'app starts server|a second launch|bundled pitter command|local window saves|local menu saves'
+
       - name: 원격 모드 시험
         working-directory: apps/desktop
         run: pnpm exec vitest run test/remote.test.ts test/remote-smoke.test.ts test/notify.test.ts
@@ -207,7 +217,12 @@ jobs:
 
       - name: 설치본
         working-directory: apps/desktop
-        run: pnpm pack:win
+        run: |
+          node ../../packages/video-engine/scripts/build.mjs --windows
+          ../../packages/video-engine/out/windows/vengine.exe --help
+          pnpm exec vitest run test/video-engine.test.ts
+          pnpm pack:win
+          node scripts/check-windows.mjs
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

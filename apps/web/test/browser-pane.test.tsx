@@ -222,7 +222,7 @@ test('a tab opened on a device shows the device name and can be moved to this Ma
   expect(screen.queryByRole('note')).toBeNull()
   expect(screen.getByText('Studio', { selector: '.browser-chip' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Browser menu' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Open localhost on This Mac' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Open localhost on this computer' }))
   expect(t.fake.browserCalls).toEqual(['act me-p1 {"do":"via","host":null}'])
   t.push({ url: 'http://localhost:5173/', via: 'h2', error: { code: -130, text: 'ERR_PROXY_CONNECTION_FAILED' } })
   expect(screen.getByText('Couldn’t connect to Studio.')).toBeTruthy()

@@ -464,9 +464,9 @@ const fails = (e: Error) => () => Promise.reject(e)
 
 test.each<[string, Reply, string]>([
   ...['ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'ECONNREFUSED', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'].map(
-    (c): [string, Reply, string] => [c, fails(netError(c)), "Cannot connect to Pitter on the user's Mac"],
+    (c): [string, Reply, string] => [c, fails(netError(c)), 'Cannot connect to the Pitter server'],
   ),
-  ['502', () => reply('<html>Bad Gateway', 502), "Cannot connect to Pitter on the user's Mac"],
+  ['502', () => reply('<html>Bad Gateway', 502), 'Cannot connect to the Pitter server'],
   ['401', () => reply({ code: 'unauthorized', message: 'x' }, 401), 'was revoked'],
   ['403', () => reply({ code: 'forbidden', message: 'Server text as is.' }, 403), 'Server text as is.\n'],
 ])('from another device: %s', async (_name, answer, text) => {
@@ -533,7 +533,7 @@ test('when the local Mac does not answer, says that it may be asleep', async () 
   expect(limit.mock.calls[0]![0]).toBeGreaterThanOrEqual(15_000)
   limit.mockRestore()
   expect(r.code).toBe(1)
-  expect(r.err).toContain("Cannot connect to Pitter on the user's Mac")
+  expect(r.err).toContain('Cannot connect to the Pitter server')
 })
 
 test('update does not rewrite a launcher with the same content', async () => {

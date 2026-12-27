@@ -32,8 +32,7 @@ fn main() {
     cxx_build::bridge("src/lib.rs")
         .file("cpp/decoder.cpp")
         .std("c++17")
-        .flag("-isystem")
-        .flag(&include)
+        .include(&include)
         .flag_if_supported("-Wall")
         .flag_if_supported("-Wextra")
         .compile("vengine-footage-cpp");

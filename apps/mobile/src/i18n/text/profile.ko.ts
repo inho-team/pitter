@@ -141,10 +141,14 @@ export const profile = {
   'admin.codeFailed': '코드를 만들지 못했어요.',
   'admin.lock': '다시 잠그기',
   'settings.server': '연결된 주소',
+  'settings.addServer': '다른 컴퓨터 등록',
+  'settings.removeServer': '이 컴퓨터 등록 해제',
+  'settings.failover':
+    '같은 데이터를 동기화하는 컴퓨터의 폰 등록 QR 코드를 스캔하세요. 접속이 끊기면 등록한 다른 컴퓨터로 연결합니다. 초안이나 전송 대기 항목이 있으면 원래 컴퓨터에 다시 연결합니다.',
   'settings.device': '이 폰의 이름',
   'settings.version': '앱 버전',
   'settings.unpair': '연결 끊기',
-  'settings.unpairTitle': '연결을 끊을까요?',
+  'settings.unpairTitle': '등록된 모든 컴퓨터에서 이 폰의 연결을 끊을까요?',
   'settings.unpairHelp': '이 폰의 등록을 해제해요. 다시 쓰려면 새 QR 코드가 필요해요.',
   'settings.cancel': '취소',
   'settings.unpairOffline':

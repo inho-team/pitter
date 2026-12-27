@@ -1,13 +1,13 @@
 # Connect Google Calendar to Pitter
 
-On the Mac that runs the Pitter server, you can connect the primary calendar of one Google account. Once connected, devices paired with this server can also see that calendar and edit its events. Check your registered devices before you connect.
+On the computer running the Pitter server, you can connect the primary calendar of one Google account. Once connected, devices paired with this server can also see that calendar and edit its events. Check your registered devices before you connect.
 
 ## First connection
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), choose the project to use and enable the Google Calendar API.
 2. In Google Auth Platform, set up the app's consent screen and audience. If you are testing an external app, add the account you will connect as a test user.
 3. Create a [desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app) and download its JSON file. A web application client or a service account key file does not work. Do not commit the JSON file to a repository or send it to anyone.
-4. In Pitter on the Mac, choose **Tickets → Schedule → Google Calendar → Connect Google account**. Select the downloaded file and approve access in your default browser. Finish the approval within 3 minutes, in a browser on the Mac that runs the app.
+4. In Pitter on the server computer, choose **Tickets → Schedule → Google Calendar → Connect Google account**. Select the downloaded file and approve access in your default browser. Finish the approval within 3 minutes, in a browser on the computer running the Pitter server. Connect each server separately. Computer sync does not transfer OAuth credentials.
 5. Go back to Pitter and check that the events in your primary calendar appear. If another device already had the schedule open, return to that window or reopen the screen.
 
 Of the [Google Calendar scopes](https://developers.google.com/workspace/calendar/api/auth), Pitter requests `calendar.events.owned`, which reads and writes events on calendars you own. It only reads from and saves to the primary calendar. The installed app encrypts the connection details with Electron's safeStorage. In a development build you must reconnect after closing the app. In a development environment, set `PITTER_GOOGLE_CLIENT_FILE` to the path of the desktop client JSON to skip choosing the file.
@@ -22,4 +22,4 @@ Of the [Google Calendar scopes](https://developers.google.com/workspace/calendar
 
 ## Disconnect
 
-On the Mac, choose **Google Calendar → Disconnect** to delete the connection details Pitter saved. The original events in Google and Pitter's own events stay. To also revoke the access you granted, remove the app under [Google Account connections](https://myaccount.google.com/connections).
+On the server computer, choose **Google Calendar → Disconnect** to delete the connection details Pitter saved. The original events in Google and Pitter's own events stay. To also revoke the access you granted, remove the app under [Google Account connections](https://myaccount.google.com/connections).

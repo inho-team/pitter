@@ -1,3 +1,4 @@
+import { windowsExecutable } from '../orca/windows-executable.js'
 // Runs Cloudflare Tunnel. Starts a remotely managed tunnel (token method) with `cloudflared tunnel run`.
 // The token is passed only in the TUNNEL_TOKEN environment variable so it does not show in the process list (Cloudflare docs).
 // The connection state comes from /ready on the --metrics server (200 only while there is an active connection).
@@ -16,6 +17,7 @@ export type Cloudflared = {
 const CANDIDATES = ['/opt/homebrew/bin/cloudflared', '/usr/local/bin/cloudflared']
 
 export function systemCloudflaredBin(): string | null {
+  if (process.platform === 'win32') return windowsExecutable('cloudflared') ?? null
   return CANDIDATES.find((p) => existsSync(p)) ?? null
 }
 
@@ -106,6 +108,7 @@ export function createCloudflared(opts: {
     const port = await freePort()
     if (my !== gen || !token) return
     const c = spawn(opts.bin!, ['tunnel', '--no-autoupdate', '--metrics', `127.0.0.1:${port}`, 'run'], {
+      windowsHide: true,
       env: { ...(opts.env ?? process.env), TUNNEL_TOKEN: token },
       stdio: ['ignore', 'ignore', 'pipe'],
     })

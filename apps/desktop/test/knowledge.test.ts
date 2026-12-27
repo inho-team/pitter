@@ -133,8 +133,14 @@ test('the app bundle does not include PDFium or the HTML reader', async () => {
 
 test('the installed build has the reader and index in the verified asar, and licenses outside it', () => {
   const yml = readFileSync(join(desktopDir, 'electron-builder.yml'), 'utf8')
-  expect(yml).toContain('  files:\n    - out/knowledge/**\n')
-  expect(yml).toContain('from: out/knowledge/NOTICE.md')
+  const shared = yml.split(/\r?\nmac:/)[0]!
+  expect(shared).toContain('- out/**')
+  for (const folder of ['knowledge', 'mail']) {
+    expect(shared).not.toContain(`!out/${folder}/**`)
+    expect(shared).toContain(`from: out/${folder}/NOTICE.md`)
+  }
+  expect(shared).toContain('from: out/cli')
+  expect(shared).toContain('from: out/daemon/daemon.mjs')
   for (const fuse of ['runAsNode: false', 'onlyLoadAppFromAsar: true', 'enableEmbeddedAsarIntegrityValidation: true'])
     expect(yml).toContain(`\n  ${fuse}\n`)
   const notice = readFileSync(join(here, 'knowledge/NOTICE.md'), 'utf8')

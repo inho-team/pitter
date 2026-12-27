@@ -226,7 +226,7 @@ function Typed({
 }
 
 function Confirm({ target, onCancel }: { target: PairTarget; onCancel(): void }) {
-  const { pair } = useConnection()
+  const { pair, session, addComputer } = useConnection()
   const [name, setName] = useState(Constants.deviceName ?? '')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
@@ -244,7 +244,10 @@ function Confirm({ target, onCancel }: { target: PairTarget; onCancel(): void })
     setBusy(true)
     setProblem(undefined)
     try {
-      await pair(target, name.trim())
+      if (session.kind === 'paired') {
+        await addComputer(target, name.trim())
+        router.back()
+      } else await pair(target, name.trim())
     } catch (e) {
       const reason = e instanceof RequestFailed && e.reason !== 'revoked' ? e.reason : 'unreachable'
       setProblem(t(`fail.${reason}`))

@@ -53,7 +53,7 @@ class FakeChunk {
   }
 }
 
-function open(extra: { softDecode?: boolean } = {}) {
+function open(extra: { softDecode?: boolean; createImageBitmap?: (b: Blob) => Promise<ImageBitmap> } = {}) {
   let h!: ScreenHandlers
   const sent: ScreenInput[] = []
   const disconnect = vi.fn()
@@ -270,4 +270,15 @@ test('does not replace a decoder that produces pictures, or the decoder on the w
   web.h.frame(key)
   vi.advanceTimersByTime(5000)
   expect(web.sink.lost).not.toHaveBeenCalled()
+})
+
+test('Windows screen draws and acknowledges JPEG without a video configuration', async () => {
+  const image = { width: 1920, height: 1080, close: vi.fn() }
+  const { h, sent, sink, stream } = open({ createImageBitmap: async () => image })
+  h.frame(frame(1, new Uint8Array([255, 216])))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(sink.draw).toHaveBeenCalledWith(image, 1920, 1080)
+  expect(sent).toEqual([ack(1)])
+  expect(image.close).toHaveBeenCalledOnce()
+  stream.close()
 })

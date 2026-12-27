@@ -21,7 +21,7 @@ export const connections = {
   'host.retryIn': '{seconds}초 뒤 다시 시도',
   'host.unverified': '미검증',
   'host.unverifiedTip': 'orca {version}은 Pitter에서 검증하지 않은 버전이에요. 그래도 쓸 수 있어요.',
-  'host.thisMac': '이 Mac',
+  'host.thisMac': '이 컴퓨터',
   'host.remove': '기기 삭제',
   'host.newTerminal': '새 터미널',
   'binding.load': '계정과 프로젝트 불러오기',
@@ -58,7 +58,8 @@ export const connections = {
   'computer.paused': '모든 채팅에서 앱 조작을 멈췄어요. 재개하면 앱마다 다시 허락을 받아야 해요.',
   'computer.unarmed': '비상정지 키를 사용할 수 없어 앱 입력을 차단했어요.',
   'computer.secure': '보안 키보드 입력이 켜져 있어 앱 입력을 차단했어요.',
-  'computer.shortcut': '이 Mac에서는 Control+Option+Command+Escape를 눌러 앱 조작을 멈출 수 있어요.',
+  'computer.shortcut':
+    'Windows에서는 Ctrl+Alt+Shift+F10을, Mac에서는 Control+Option+Command+Escape를 누르면 앱 조작이 멈춥니다.',
   'computer.resume': '요청을 다시 받습니다',
   'computer.pause': '모든 채팅에서 멈춥니다',
   'computer.using': '{apps} 조작 중 · {host}',
@@ -114,7 +115,7 @@ export const connections = {
   'cliDevice.expired': '설치 명령의 시간이 지났어요. 다시 만들어 주세요.',
   'cliDevice.everywhere': '모든 기기에서 실행 허용',
   'cliDevice.everywhereConfirm':
-    '이 기기의 에이전트가 맥북과 다른 기기에서도 에이전트를 시작하고, 터미널 명령을 실행하고, 허용한 앱을 조작할 수 있어요. 허용할까요?',
+    '이 기기의 에이전트가 서버 컴퓨터와 다른 기기에서도 에이전트를 시작하고, 터미널 명령을 실행하고, 허용한 앱을 조작할 수 있어요. 허용할까요?',
   'cliDevice.everywhereYes': '허용',
   'cliDevice.revokeConfirm': '이 기기에서 pitter 명령을 더 쓰지 못하게 할까요? 설치한 파일은 그 기기에 남아요.',
   'cliDevice.revokeYes': '해제',
