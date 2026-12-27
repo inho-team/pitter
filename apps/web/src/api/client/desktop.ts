@@ -45,6 +45,7 @@ export type ExtensionBridge = {
 declare global {
   interface Window {
     pitter?: {
+      assistantUnlock?(): number | null
       globalVoice?: import('@pitter/protocol').VoiceBridge
       sessionToken: string
       appVersion: string

@@ -1,3 +1,4 @@
+import { listenAssistantLock } from './assistant-lock.js'
 import { isStoreBuild } from './store-build.js'
 import { computerStop } from './computer-stop.js'
 import { startupError } from './startup-error.js'
@@ -463,6 +464,7 @@ async function startDesktop() {
     e.returnValue = fromPitter(e) ? sessionToken : ''
   })
   listenBrowser(browser, fromPitter)
+  listenAssistantLock(fromPitter)
   powerMonitor.on('resume', () => server?.wake())
   // The command that opens agent spaces arrives in stage 2. Only test windows take out the service to check it.
   if (hidden)

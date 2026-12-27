@@ -36,6 +36,7 @@ import {
   REMOTE_PAUSE,
   REMOTE_CONNECT,
   REMOTE_GET,
+  ASSISTANT_UNLOCK,
   TOKEN_GET,
   type DesktopCommand,
 } from './commands.js'
@@ -166,6 +167,7 @@ if (location.protocol === 'file:') {
   expose({
     // The screen reads this right at startup, so it is received synchronously. main gives it only to the main frame of the Pitter server origin.
     sessionToken: String(ipcRenderer.sendSync(TOKEN_GET) ?? ''),
+    assistantUnlock: () => ipcRenderer.sendSync(ASSISTANT_UNLOCK),
     appVersion: arg('pitter-version'),
     platform: process.platform,
     onCommand,
