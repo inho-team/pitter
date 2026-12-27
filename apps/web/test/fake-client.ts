@@ -300,6 +300,9 @@ export function fakeClient(
       },
     },
     worktrees: {
+      move: async (_host, { status, order }) => ({
+        position: status ? { status, order: order ?? 0, updatedAt: 1 } : null,
+      }),
       pin: async (_host, _worktree, pinned) => ({ pinned }),
       merged: async () => [],
       checkRemoval: async () => worktrees.check,

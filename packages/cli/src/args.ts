@@ -1,3 +1,4 @@
+import { correctOptions, numericValue, UsageError } from './correction.js'
 import { parseTicketKey, TICKET_KEY_PREFIX } from '@pitter/protocol'
 import { readFileSync } from 'node:fs'
 import { parseArgs, type ParseArgsConfig } from 'node:util'
@@ -7,8 +8,7 @@ import type { Io } from './io.js'
 
 export { flat, noControl } from '@pitter/protocol'
 
-/** Incorrect use (exit code 2). */
-export class UsageError extends Error {}
+export { UsageError }
 /** --help was given (exit code 0). */
 export class HelpAsked extends Error {}
 
@@ -19,10 +19,11 @@ export function args<T extends NonNullable<ParseArgsConfig['options']>>(
   count: number,
   max = count,
 ) {
+  const corrected = correctOptions(argv, options)
   let parsed
   try {
     parsed = parseArgs({
-      args: argv,
+      args: corrected,
       options: { ...options, help: { type: 'boolean', short: 'h' } as const },
       allowPositionals: true,
       strict: true,
@@ -50,8 +51,14 @@ export function required(name: string, value: string | undefined): string {
 
 export function integer(name: string, value: string | undefined, fallback: number, max: number): number {
   if (value === undefined) return fallback
+  value = numericValue(name, value)
   const n = /^\d+$/.test(value) ? Number(value) : 0
-  if (n < 1 || n > max) throw new UsageError(`--${name} must be an integer from 1 to ${max}.`)
+  if (n < 1 || n > max)
+    throw new UsageError(`--${name} must be an integer from 1 to ${max}.`, {
+      field: '--' + name,
+      got: value,
+      expected: ['integer 1..' + max],
+    })
   return n
 }
 

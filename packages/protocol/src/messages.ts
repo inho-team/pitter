@@ -25,6 +25,7 @@ export type ClientMessage = z.infer<typeof ClientMessage>
 
 /** Server → screen */
 export type ServerMessage =
+  | import('./live.js').LiveMessage
   | { v: 1; type: 'connection.alive' }
   | { v: 1; type: 'approvals.changed'; requests: import('./approval-request.js').ApprovalRequest[] }
   | { v: 1; type: 'alert'; alert: Alert }

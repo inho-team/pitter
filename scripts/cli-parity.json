@@ -110,6 +110,8 @@
     "GET /api/v1/bot-tools/:id/versions/:n/files": {
       "command": "tool pull"
     },
+    "GET /api/v1/profiles": { "command": "profile list" },
+    "PATCH /api/v1/profiles": { "user": "Only the user can change shared model instructions" },
     "GET /api/v1/assistant/personal": {
       "user": "Personal assistant memory and reminder preferences"
     },
@@ -806,6 +808,7 @@
     "POST /api/v1/hosts/:id/worktrees": {
       "todo": "P2"
     },
+    "POST /api/v1/hosts/:id/worktrees/status": { "command": "worktree status" },
     "POST /api/v1/hosts/:id/worktrees/pin": {
       "todo": "P2"
     },
@@ -1128,6 +1131,18 @@
     }
   },
   "manual": {
+    "Goals › Start": { "command": "goal start" },
+    "Goals › List": { "command": "goal list" },
+    "Goals › Show": { "command": "goal show" },
+    "Goals › Resume": { "command": "goal resume" },
+    "Goals › Step": { "command": "goal step" },
+    "Goals › Evidence": { "command": "goal evidence" },
+    "Goals › Verify": { "command": "goal verify" },
+    "Bot settings › Model profile guidance": { "command": "profile show" },
+    "Bot settings › Next conversation preview": { "command": "profile effective" },
+    "CLI › Read-only batch lookups with argument validation": {
+      "command": "batch"
+    },
     "Socket › Device (simulator, emulator) screen and input": {
       "todo": "P5"
     },

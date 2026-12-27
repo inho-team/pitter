@@ -194,3 +194,16 @@ test('숨긴 저장소의 세션은 다른 세션에 넣지 않는다', () => {
   expect(within(screen.getByRole('group', { name: 'Other sessions' })).getByText('Docs')).toBeTruthy()
   expect(screen.queryByText('Secret')).toBeNull()
 })
+
+test('group by status puts children in their own groups and keeps unassigned main worktrees', () => {
+  const tree = structuredClone(sampleTree)
+  const child = tree[0]!.worktrees[1]!
+  child.parentId = 'wt-main'
+  child.board = { status: 'review', order: 1, updatedAt: 1 }
+  renderTree({ trees: { h1: tree } })
+  fireEvent.click(screen.getByRole('button', { name: 'Sort workspaces' }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Group by status' }))
+  expect(within(screen.getByRole('group', { name: 'Review' })).getByText(child.displayName)).toBeTruthy()
+  expect(within(screen.getByRole('group', { name: 'No status' })).getByText('main')).toBeTruthy()
+  expect(screen.getAllByText(child.displayName)).toHaveLength(1)
+})

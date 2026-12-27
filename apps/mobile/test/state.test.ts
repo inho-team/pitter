@@ -129,3 +129,11 @@ test("chats for assigned work show as the Bot's and do not push out the main cha
       .find((r) => r.name === '서하')!.session,
   ).toEqual({ hostId: main.hostId, sessionId: main.sessionId })
 })
+
+test('live guidance updates replace the last toast without changing teams or approvals', () => {
+  const state = full()
+  const next = applyMessage(state, { v: 1, type: 'live.changed', kind: 'skill', name: 'sample' })
+  expect(next.liveChange).toMatchObject({ kind: 'skill', name: 'sample' })
+  expect(next.teams).toBe(state.teams)
+  expect(next.approvals).toBe(state.approvals)
+})

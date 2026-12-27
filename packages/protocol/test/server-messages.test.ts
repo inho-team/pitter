@@ -44,6 +44,7 @@ const examples = {
   'terminal.data': { ...terminal, type: 'terminal.data', data: 'hello\r\n' },
   'terminal.ended': { ...terminal, type: 'terminal.ended', reason: 'exit' },
   'terminal.fit': { ...terminal, type: 'terminal.fit', mode: 'phone', cols: 40, rows: 15 },
+  'live.changed': { v: 1, type: 'live.changed', kind: 'skill', name: 'pitter-work' },
   'hosts.changed': {
     v: 1,
     type: 'hosts.changed',
@@ -96,6 +97,7 @@ const examples = {
   'browser.changed': { v: 1, type: 'browser.changed', available: true, pages: [], spaces: [] },
   'computer.changed': { v: 1, type: 'computer.changed', asks: [], uses: [] },
   'devices.changed': { v: 1, type: 'devices.changed', devices: [] },
+  'reviews.changed': { v: 1, type: 'reviews.changed', reviews: [] },
   'notes.changed': { v: 1, type: 'notes.changed', notes: [] },
   'teams.changed': { v: 1, type: 'teams.changed', teams: [], members: [DEFAULT_ASSISTANT] },
   'tickets.changed': { v: 1, type: 'tickets.changed', tickets: [] },

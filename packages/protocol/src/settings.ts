@@ -9,6 +9,8 @@ const Notify = z.object({
   workDone: z.boolean(),
   inbox: z.boolean(),
   pushPr: z.boolean(),
+  prChecks: z.boolean(),
+  prPassed: z.boolean(),
   bell: z.boolean(),
   dnd: z.boolean(),
 })
@@ -107,7 +109,12 @@ const Fields = {
 }
 
 /** Pitter settings (saved on the server and shared by the local screen and the phone). The language is kept per device. */
-export const PitterSettings = z.object({ ...Fields, notify: Notify, usage: Usage })
+// Default new fields only on full snapshots. PATCH must preserve omitted preferences.
+const SnapshotNotify = Notify.extend({
+  prChecks: Notify.shape.prChecks.default(true),
+  prPassed: Notify.shape.prPassed.default(false),
+})
+export const PitterSettings = z.object({ ...Fields, notify: SnapshotNotify, usage: Usage })
 export type PitterSettings = z.infer<typeof PitterSettings>
 
 export const DEFAULT_SETTINGS: PitterSettings = {
@@ -136,7 +143,16 @@ export const DEFAULT_SETTINGS: PitterSettings = {
   cursorBlink: true,
   terminalWordSeparator: defaultWordSeparator,
   scrollback: 5000,
-  notify: { needsYou: true, workDone: true, inbox: true, pushPr: false, bell: false, dnd: false },
+  notify: {
+    needsYou: true,
+    workDone: true,
+    inbox: true,
+    pushPr: false,
+    prChecks: true,
+    prPassed: false,
+    bell: false,
+    dnd: false,
+  },
   usage: { alert80: true, handoff: true, stopAt50: false },
 }
 

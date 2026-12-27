@@ -33,6 +33,7 @@ function createReviewWatcher(client: PitterClient, hostId: string, worktreeId: s
   /** Rerun was requested. A finished result may be from before the rerun. */
   let rerun = false
   let polling = false
+  let lastBroadcast = ''
   /** The commit of a fully pushed branch. The PR's commit will soon be this one too. */
   let pushed: string | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -89,8 +90,23 @@ function createReviewWatcher(client: PitterClient, hostId: string, worktreeId: s
     get: () => snap,
     subscribe(l: () => void) {
       listeners.add(l)
+      const off = client.onMessage?.((m) => {
+        if (m.type !== 'reviews.changed') return
+        const review = m.reviews.find((r) => r.hostId === hostId && r.worktreeId === worktreeId)
+        if (!review) return
+        const signature = JSON.stringify(review)
+        if (signature === lastBroadcast) return
+        lastBroadcast = signature
+        if (snap.loading || review.status.branch !== snap.status?.branch) return
+        const { status, checks } = review
+        if (JSON.stringify([status, checks]) === JSON.stringify([snap.status, snap.checks])) return
+        kept.set(key, { status, checks })
+        set({ status, checks, loading: false })
+        stop()
+      })
       document.addEventListener('visibilitychange', shown)
       return () => {
+        off?.()
         listeners.delete(l)
         document.removeEventListener('visibilitychange', shown)
       }
@@ -118,7 +134,7 @@ function createReviewWatcher(client: PitterClient, hostId: string, worktreeId: s
 }
 
 /**
- * The PR and checks of the worktree branch. Read only while on screen.
+ * The visible panel follows server changes. Manual reads and the polling fallback still work on older servers.
  * Rereads when the branch or commit changes, and every 60 seconds only while checks run. Put off while the window is hidden.
  */
 export function useReview(client: PitterClient, { hostId, worktreeId }: WorktreeRef, git: GitStatus) {

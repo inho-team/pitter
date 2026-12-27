@@ -59,7 +59,7 @@ afterAll(async () => {
   await app?.close()
   await site?.close()
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
-}, 20_000)
+})
 
 export const page = (id: string) =>
   app.evaluate((_e, i) => globalThis.pitterBrowser.snapshot().pages.find((p) => p.id === i), id)

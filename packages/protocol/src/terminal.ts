@@ -220,6 +220,7 @@ export type TerminalServerMessage =
       restoreAt?: number
     }
   | { v: 1; type: 'hosts.changed'; hosts: z.infer<typeof HostSummary>[] }
+  | { v: 1; type: 'reviews.changed'; reviews: import('./pull-request.js').WatchedReview[] }
   | { v: 1; type: 'tree.changed'; hostId: string }
   | {
       v: 1

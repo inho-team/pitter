@@ -1,3 +1,7 @@
 export * from '../cli.js'
 export * from '../cli-task.js'
 export * from '../plan.js'
+export * from '../cli-batch.js'
+export * from '../cli-risk.js'
+export * from '../tool-call-fix.js'
+export * from '../goal.js'

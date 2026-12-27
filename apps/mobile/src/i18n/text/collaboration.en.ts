@@ -1,4 +1,6 @@
 export const collaboration = {
+  'board.none': 'No status',
+  'board.failed': 'Could not save the worktree status.',
   'tickets.empty': 'No tickets.',
   'tickets.progress': 'In progress',
   'tickets.todo': 'To do',

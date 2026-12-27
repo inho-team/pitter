@@ -1,7 +1,7 @@
 import type { AgentSummary, TreeRepo, PitterSettings } from '@pitter/protocol'
 import { arrangeWorktrees, type WorktreeNode } from './worktree-lineage.js'
 
-export type SortOrder = 'original' | 'name' | 'recent'
+export type SortOrder = 'original' | 'name' | 'recent' | 'status'
 
 type Placement = PitterSettings['pinnedWorktreePlacement']
 
@@ -64,7 +64,11 @@ export function workspaceList(
     if (sort === 'recent') rows.sort((a, b) => (recent.get(b.wt.id) ?? 0) - (recent.get(a.wt.id) ?? 0))
     return rows
   }
-  const { natural, pinned } = sections(repos, placement)
+  const { natural, pinned } = sections(repos, sort === 'status' ? 'original' : placement)
+  if (sort === 'status') {
+    for (const n of natural)
+      n.roots = n.repo.kind === 'krill' ? [] : n.repo.worktrees.map((wt) => ({ wt, repo: n.repo, children: [] }))
+  }
   const pinnedRows = visit(pinned)
   const list = natural
     .map((node) => ({ ...node, roots: visit(node.roots) }))

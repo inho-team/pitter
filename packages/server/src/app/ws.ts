@@ -149,6 +149,8 @@ export function createWsHandler(opts: WsOptions) {
     const attention = screenAttention(opts, who, send)
     const { onAgents } = attention
     const onTeams = (snap: TeamsSnapshot) => send({ v: 1, type: 'teams.changed', ...snap })
+    const onLive = (change: import('@pitter/protocol').LiveChange) => send({ v: 1, type: 'live.changed', ...change })
+    opts.teams.on('live.changed', onLive)
     opts.teams.on('teams', onTeams)
     const onTickets = (snap: TicketsSnapshot) => send({ v: 1, type: 'tickets.changed', ...snap })
     opts.tickets.on('tickets', onTickets)
@@ -193,6 +195,11 @@ export function createWsHandler(opts: WsOptions) {
     onTeams(opts.teams.snapshot())
     onTickets(opts.tickets.snapshot())
     onNotes(opts.notes.snapshot())
+    const onReviews = () => send({ v: 1, type: 'reviews.changed', reviews: opts.prWatch?.snapshot() ?? [] })
+    if (opts.prWatch) {
+      opts.prWatch.on('change', onReviews)
+      onReviews()
+    }
     onWorkflows(opts.workflows.snapshot())
     if (browser) onPages(browser.snapshot())
     if (computer) onComputer(computer.snapshot())
@@ -374,8 +381,10 @@ export function createWsHandler(opts: WsOptions) {
       closed = true
       watches.close()
       images.clear()
+      opts.teams.off('live.changed', onLive)
       opts.teams.off('teams', onTeams)
       opts.tickets.off('tickets', onTickets)
+      opts.prWatch?.off('change', onReviews)
       opts.notes.off('notes', onNotes)
       opts.workflows.off('workflows', onWorkflows)
       opts.workflows.off('notice', onNotice)

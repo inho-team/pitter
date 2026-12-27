@@ -1,4 +1,6 @@
+import { Goals } from '../goals/goals.js'
 import { EventEmitter } from 'node:events'
+import { PromptProfiles } from './prompt-profiles.js'
 import { Assistant } from './assistant.js'
 import { randomUUID } from 'node:crypto'
 import {
@@ -47,6 +49,11 @@ type DocStore = Pick<
  * Teams and members (Pitter's own state). Membership is defined by the team's memberIds. Every change announces a snapshot via 'teams'.
  */
 export class TeamsService extends EventEmitter {
+  live?: import('../live/live-files.js').LiveFiles
+  turnContext(owner: string, session?: string) {
+    return this.goals.take(owner) + (session ? (this.live?.take(owner, session) ?? '') : '')
+  }
+  readonly goals: Goals
   readonly assistant: Assistant
   private teams: Team[]
   private members: Member[]
@@ -54,9 +61,11 @@ export class TeamsService extends EventEmitter {
   constructor(
     private readonly store: DocStore,
     private readonly newId: () => string = randomUUID,
+    readonly profiles = new PromptProfiles(),
   ) {
     super()
-    this.assistant = new Assistant(store, () => this.changed())
+    this.goals = new Goals(store)
+    this.assistant = new Assistant(store, () => this.changed(), profiles, this.goals)
     this.teams = store.teams.list()
     this.members = store.members.list()
     if (this.members.some((m) => m.iconId === undefined)) {
@@ -161,6 +170,7 @@ export class TeamsService extends EventEmitter {
       color: input.color ?? MEMBER_COLORS[this.members.length % MEMBER_COLORS.length]!,
       role: input.role ?? '',
       engine: input.engine,
+      ...(input.promptProfile ? { promptProfile: input.promptProfile } : {}),
       ...(input.model ? { model: input.model } : {}),
       personality: input.personality ?? DEFAULT_PERSONALITY,
       instructions: input.instructions ?? '',
@@ -189,6 +199,7 @@ export class TeamsService extends EventEmitter {
       })
     }
     const next: Member = { ...m, ...rest, personality: { ...m.personality, ...personality } }
+    if (next.engine !== m.engine) delete next.model
     if (model !== undefined) {
       if (model === null) delete next.model
       else next.model = model

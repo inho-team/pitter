@@ -2,19 +2,13 @@ import type { OrcaDeps } from '../src/orca/orca-deps.js'
 import { resumeCommand } from '../src/app/ws.js'
 import { SendOutcomeUnknown } from '@pitter/orca-client'
 import { withoutCalls, type ServerMessage, type TeamsSnapshot } from '@pitter/protocol'
-import { afterEach, expect, test, vi } from 'vitest'
+import { onTestFinished, expect, test, vi } from 'vitest'
 import WebSocket from 'ws'
 import { startTestServer, TOKEN } from './helpers.js'
 
-let close: (() => Promise<void>) | undefined
-afterEach(async () => {
-  await close?.()
-  close = undefined
-})
-
 async function open(over: Parameters<typeof startTestServer>[0] = {}) {
   const t = await startTestServer(over)
-  close = t.server.close
+  onTestFinished(t.server.close)
   const res = await fetch(`${t.server.url}/api/v1/hosts`, {
     method: 'POST',
     headers: { ...t.auth, 'content-type': 'application/json' },
@@ -475,7 +469,10 @@ test('tickets and steps the assistant takes are done in separately opened sessio
   })
   await t.until((m) => m.type === 'agent.created' && m.reqId === 'k')
   expect(t.fake.agentCalls.some((c) => c.method === 'send')).toBe(false)
-  expect((await (await fetch(`${t.server.url}/api/v1/teams`, { headers: t.auth })).json()).assistant).toEqual(main)
+  expect((await (await fetch(`${t.server.url}/api/v1/teams`, { headers: t.auth })).json()).assistant).toEqual({
+    ...main,
+    profileHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+  })
   t.ws.close()
 })
 

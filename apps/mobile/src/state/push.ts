@@ -5,6 +5,12 @@ export function placeOfPush(data: unknown): string {
     const v = d[key]
     return typeof v === 'string' && v !== '' ? encodeURIComponent(v) : undefined
   }
+  if (
+    (d.kind === 'prChecks' || d.kind === 'prPassed') &&
+    typeof d.checksTarget === 'string' &&
+    /^[0-9a-f]{64}$/.test(d.checksTarget)
+  )
+    return '/checks/' + d.checksTarget
   if (d.kind === 'approval')
     return typeof d.approvalId === 'string' && /^[0-9a-f-]{36}$/.test(d.approvalId)
       ? '/approval/' + d.approvalId

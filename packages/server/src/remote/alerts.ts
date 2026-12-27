@@ -1,3 +1,4 @@
+import { reviewKey } from '../shared/review-key.js'
 import {
   alertAllowed,
   alertText,
@@ -55,6 +56,7 @@ export class Alerter extends EventEmitter {
   constructor(private readonly o: AlerterOptions) {
     super()
     this.attention = new Attention(o.now, o.store)
+    this.announced = new Set(o.store?.getSetting<string[]>('ci.announced', []) ?? [])
   }
 
   summary(s: AgentSummary): AgentSummary {
@@ -195,6 +197,19 @@ export class Alerter extends EventEmitter {
       ...(title && title !== worktree ? { detail: title } : {}),
       tag: `bell-${id}`,
     })
+  }
+
+  private announced: Set<string>
+  onChecks(ref: { hostId: string; worktreeId: string }, url: string, head: string, name: string, failed: boolean) {
+    const kind = failed ? 'prChecks' : 'prPassed'
+    if (!alertAllowed(this.o.settings(), kind, new Date(this.o.now()))) return
+    const key = reviewKey(url, head)
+    if (this.announced.has(key)) return
+    this.announced.add(key)
+    if (this.announced.size > 1024) this.announced.delete(this.announced.values().next().value!)
+    this.o.store?.setSetting('ci.announced', [...this.announced])
+    const checksTarget = reviewKey(ref.hostId, ref.worktreeId)
+    this.fire({ kind, name, checksTarget, tag: `ci-${checksTarget}-${key}` })
   }
 
   onQuestion(s: AgentSummary) {

@@ -200,3 +200,15 @@ test('pressing an app control notification opens its chat', async () => {
   await sw.fire('notificationclick', click)
   expect(sw.posted).toEqual([{ type: 'open-chat', chat }])
 })
+
+test('a CI notification opens checks in a new or running app', async () => {
+  const sw = runSw()
+  const checksTarget = 'a'.repeat(64)
+  await sw.fire('push', { data: { json: () => ({ checksTarget }) } })
+  const click = { notification: { close() {}, data: sw.shown[0]!.opts.data } }
+  await sw.fire('notificationclick', click)
+  expect(sw.opened).toEqual(['/?checks=' + checksTarget])
+  sw.setWindows(['https://mac.ts.net:47843/'])
+  await sw.fire('notificationclick', click)
+  expect(sw.posted).toEqual([{ type: 'open-checks', checksTarget }])
+})

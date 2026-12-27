@@ -1,3 +1,4 @@
+import { PromptProfileId } from './prompt-profile.js'
 import * as z from 'zod'
 import type { AgentSummary } from './agent.js'
 
@@ -64,6 +65,7 @@ export type Team = {
 }
 
 const MemberFields = {
+  promptProfile: PromptProfileId.nullable(),
   name: Name,
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   role: z.string().trim().max(60),
@@ -79,6 +81,7 @@ export const MemberInput = z
     color: MemberFields.color.optional(),
     role: MemberFields.role.optional(),
     model: MemberFields.model.optional(),
+    promptProfile: MemberFields.promptProfile.optional(),
     personality: Personality.optional(),
     instructions: MemberFields.instructions.optional(),
     /** Teams to join on creation. */
@@ -102,6 +105,7 @@ export function memberLabel(m: { name: string; role?: string }) {
 }
 
 export type Member = {
+  promptProfile?: PromptProfileId | null
   iconId?: number
   id: string
   name: string
@@ -121,7 +125,7 @@ export type Member = {
 }
 
 export type AssistantBot = Omit<Member, 'session'>
-export type AssistantBinding = SessionBinding
+export type AssistantBinding = SessionBinding & { profileHash?: string }
 export type TeamsSnapshot = {
   teams: Team[]
   /** Includes the assistant (ASSISTANT_ID). The assistant carries no session. */

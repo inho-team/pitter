@@ -1,4 +1,6 @@
 import {
+  BoardPosition,
+  TICKET_STATUSES,
   CLI_SESSION_STATUSES,
   CliHost,
   CliHostReport,
@@ -71,6 +73,23 @@ export async function host(command: string | undefined, argv: string[], io: Io):
 }
 
 export async function worktree(command: string | undefined, argv: string[], io: Io): Promise<void> {
+  if (command === 'status') {
+    const {
+      values,
+      positionals: [id, status],
+    } = args(argv, { host: text, json }, 2)
+    const parsed = z.enum(TICKET_STATUSES).or(z.literal('none')).safeParse(status)
+    if (!parsed.success) throw new UsageError('Use todo, progress, review, done or none.')
+    const list = await call(io, 'GET', `/worktrees${query({ host: filled('host', values.host) })}`, Worktrees)
+    const matches = list.worktrees.filter((w) => w.id === id)
+    if (matches.length !== 1) throw new UsageError('Choose one worktree by ID and --host.')
+    const result = await call(io, 'POST', '/git/worktree-status', z.object({ position: BoardPosition.nullable() }), {
+      host: matches[0]!.hostId,
+      worktree: id,
+      status: parsed.data === 'none' ? null : parsed.data,
+    })
+    return print(io, values.json, result, () => row([id, result.position?.status ?? 'none']))
+  }
   if (command === 'list') {
     const { values } = args(argv, { host: text, repo: text, json }, 0)
     const r = await call(

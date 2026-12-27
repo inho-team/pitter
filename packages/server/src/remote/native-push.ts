@@ -109,6 +109,7 @@ export function alertData(a: Alert): Record<string, string> {
   return {
     kind: a.kind,
     ...(session ? { hostId: session.hostId, sessionId: session.sessionId } : {}),
+    ...(a.checksTarget ? { checksTarget: a.checksTarget } : {}),
     ...(a.space ? { space: a.space } : {}),
     ...(a.run ? { run: a.run } : {}),
   }

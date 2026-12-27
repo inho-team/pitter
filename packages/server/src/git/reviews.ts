@@ -33,9 +33,9 @@ export class ReviewService {
     private readonly deps: OrcaDeps,
   ) {}
 
-  /** A read made every 60 seconds. fresh is when the user refreshes. */
-  async status(hostId: string, worktreeId: string, fresh = false): Promise<ReviewStatus> {
-    const at = await this.at(hostId, worktreeId)
+  /** The server watcher and manual refresh bypass the provider cache. */
+  async status(hostId: string, worktreeId: string, fresh = false, observedRepo?: string): Promise<ReviewStatus> {
+    const at = await this.at(hostId, worktreeId, observedRepo)
     const status = await this.deps.git.status(at.conn, worktreeId)
     const none = { repo: null, branch: status.branch, base: null, pr: null, lookup: 'unavailable' } as const
     if (!status.branch) return { ...none, block: 'detached_head' }
@@ -113,8 +113,8 @@ export class ReviewService {
     return open ? { state: 'created', number: found.number, url: found.url } : made
   }
 
-  async checks(hostId: string, a: ReviewChecksRequest, fresh: boolean): Promise<ReviewCheck[]> {
-    const { conn, repoId } = await this.at(hostId, a.worktree)
+  async checks(hostId: string, a: ReviewChecksRequest, fresh: boolean, observedRepo?: string): Promise<ReviewCheck[]> {
+    const { conn, repoId } = await this.at(hostId, a.worktree, observedRepo)
     return await this.deps.reviews.checks(conn, { repoId, number: a.number, head: a.head, repo: a.repo, fresh })
   }
 
@@ -129,7 +129,9 @@ export class ReviewService {
     return { count: await this.deps.reviews.rerun(conn, { repoId, number: a.number, head: a.head, repo: a.repo }) }
   }
 
-  private async at(hostId: string, worktreeId: string): Promise<At> {
+  private async at(hostId: string, worktreeId: string, observedRepo?: string): Promise<At> {
+    // Only the background watcher supplies this ID, from the server's latest visible tree.
+    if (observedRepo) return { conn: this.hosts.connection(hostId), repoId: observedRepo, worktreeId }
     const repo = await this.hosts.repoOf(hostId, worktreeId)
     if (!repo) throw new ReviewRefused('This worktree is not in the list.')
     return { conn: this.hosts.connection(hostId), repoId: repo.id, worktreeId }

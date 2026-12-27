@@ -57,6 +57,10 @@ export function services(
       act: (action) => ctx.call('/api/v1/channels', { method: 'POST', body: JSON.stringify(action) }),
     },
     teams: {
+      profiles: {
+        list: () => ctx.call('/api/v1/profiles'),
+        save: (id, adapter) => ctx.call('/api/v1/profiles', { method: 'PATCH', body: JSON.stringify({ id, adapter }) }),
+      },
       list: () => ctx.call('/api/v1/teams'),
       createTeam: (input) => ctx.call('/api/v1/teams', { method: 'POST', body: JSON.stringify(input) }),
       patchTeam: (id, p) =>

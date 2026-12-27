@@ -1,5 +1,6 @@
 /** main → screen commands (menu and shortcuts). */
 export type DesktopCommand =
+  | `checks:${string}`
   | 'new-terminal'
   | 'new-browser'
   | 'reopen-tab'

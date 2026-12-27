@@ -257,6 +257,11 @@ export function worktrees(doFetch: Fetch, c: Credentials, hostId: string) {
     return v as T
   }
   return {
+    move: (body: import('@pitter/protocol').WorktreeMove) =>
+      send<{ position: import('@pitter/protocol').BoardPosition | null }>('/status', 'position', {
+        method: 'POST',
+        body,
+      }),
     /** Branches a new worktree can start from. With an empty query, returns the common ones. */
     refs: (repoId: string, query: string, signal?: AbortSignal) =>
       send<BaseRefs>(`/refs?repo=${encodeURIComponent(repoId)}&query=${encodeURIComponent(query)}`, 'refs', {

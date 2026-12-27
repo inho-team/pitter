@@ -73,6 +73,7 @@ export const taskView = (t: SavedTask, host: string, now: CliTask['now']): CliTa
   ...(t.ticket ? { ticket: t.ticket } : {}),
   ...(t.parent ? { parent: t.parent } : {}),
   ...(t.history ? { history: t.history } : {}),
+  ...(t.profileHash ? { profileHash: t.profileHash } : {}),
   id: t.id,
   title: t.title,
   agent: t.agent,

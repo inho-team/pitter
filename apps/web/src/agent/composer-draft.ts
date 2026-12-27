@@ -17,7 +17,7 @@ export type ComposerHandle = {
 
 export type ComposerProps = CommandSource & {
   details?: string | undefined
-  terminalDraft?: ReturnType<typeof useComposerDraft>
+  terminalDraft?: ReturnType<typeof useComposerDraft> & { undoCarry?(): boolean }
   onReveal?(id: string): void
   ref?: Ref<ComposerHandle>
   recallItems?: readonly AgentItem[] | undefined
@@ -61,4 +61,12 @@ export function useComposerDraft() {
   }, [])
   const [files, setFiles] = useState<File[]>([])
   return { reply, setReply, text: prompt.text, setText, prompt, setPrompt, files, setFiles }
+}
+
+export function undoTransfer(e: React.KeyboardEvent, draft: ComposerProps['terminalDraft']) {
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && draft?.undoCarry?.()) {
+    e.preventDefault()
+    return true
+  }
+  return false
 }

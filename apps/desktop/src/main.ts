@@ -227,7 +227,7 @@ const alerts = desktopAlerts({
     note.on('click', onClick)
     note.show()
   },
-  open: () => showWindow(),
+  open: showWindow,
 })
 
 /** Remote mode: returns to the connection screen to take the address again. */
@@ -243,11 +243,12 @@ const send = (cmd: DesktopCommand) => {
   win.webContents.send(COMMAND_CHANNEL, cmd)
 }
 
-function showWindow(): void {
+function showWindow(checksTarget?: string): void {
   if (win) {
     if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
+    if (typeof checksTarget === 'string') send(`checks:${checksTarget}`)
     return
   }
   if (!server && !remote) return
@@ -348,7 +349,8 @@ function showWindow(): void {
     if (!quitting && (remote || desktop.get().showMenuBarIcon)) app.dock?.hide()
   })
   if (!hidden) void app.dock?.show()
-  void w.loadURL(remote ? (remoteUrl ? `${remoteUrl}/` : connectPage()) : `${server!.url}/`)
+  const path = typeof checksTarget === 'string' ? '/?checks=' + encodeURIComponent(checksTarget) : '/'
+  void w.loadURL(remote ? (remoteUrl ? remoteUrl + path : connectPage()) : server!.url + path)
 }
 
 app.on('second-instance', () => showWindow())

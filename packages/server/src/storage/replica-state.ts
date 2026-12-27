@@ -36,6 +36,7 @@ const schemas = {
   }),
   members: MemberInput.omit({ teamIds: true, model: true })
     .required()
+    .partial({ promptProfile: true })
     .extend({
       model: z.string().max(120).optional(),
       iconId: z.int().nonnegative().optional(),

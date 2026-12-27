@@ -39,6 +39,7 @@ export function pushPayload(a: Alert, lang: 'en' | 'ko'): string {
     body: clip(t.body, 400),
     tag: a.tag,
     kind: a.kind,
+    ...(a.checksTarget ? { checksTarget: a.checksTarget } : {}),
     ...(a.space ? { space: a.space } : {}),
     ...(a.chat ? { chat: a.chat } : {}),
   })

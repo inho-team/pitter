@@ -21,10 +21,16 @@ import type { OrcaDeps } from '../orca/orca-deps.js'
 
 class BadRequest extends Error {}
 
-export type ReviewDeps = { hosts: HostsService; notes: NotesService; agents: AgentRelay; deps: OrcaDeps }
+export type ReviewDeps = {
+  prWatch?: import('../git/pr-watch.js').PrWatchService
+  hosts: HostsService
+  notes: NotesService
+  agents: AgentRelay
+  deps: OrcaDeps
+}
 
 /** REST for reviews: line notes and sending to an agent. Shared by the Mac window and phones. */
-export function mountReviewRoutes(app: Hono, { hosts, notes, agents, deps }: ReviewDeps): void {
+export function mountReviewRoutes(app: Hono, { hosts, notes, agents, deps, prWatch }: ReviewDeps): void {
   const run = async (c: Context, fn: () => unknown) => {
     try {
       return c.json((await fn()) as object)
@@ -51,12 +57,25 @@ export function mountReviewRoutes(app: Hono, { hosts, notes, agents, deps }: Rev
     return v
   }
   app.get(`${HOST}/review`, (c) =>
-    run(c, () => reviews.status(c.req.param('id'), need(c, 'worktree'), c.req.query('fresh') === '1')),
+    run(c, async () => {
+      const host = c.req.param('id')
+      const wt = need(c, 'worktree')
+      const status = await reviews.status(host, wt, c.req.query('fresh') === '1')
+      prWatch?.found(host, wt, status)
+      return status
+    }),
   )
   app.get(`${HOST}/review/draft`, (c) =>
     run(c, () => reviews.draft(c.req.param('id'), need(c, 'worktree'), need(c, 'base'))),
   )
-  app.post(`${HOST}/review`, (c) => run(c, async () => reviews.create(c.req.param('id'), await body(c, CreateReview))))
+  app.post(`${HOST}/review`, (c) =>
+    run(c, async () => {
+      const input = await body(c, CreateReview)
+      const result = await reviews.create(c.req.param('id'), input)
+      prWatch?.refresh(c.req.param('id'), input.worktree)
+      return result
+    }),
+  )
   app.post(`${HOST}/review/checks`, (c) =>
     run(c, async () => ({
       checks: await reviews.checks(c.req.param('id'), await body(c, ReviewChecksRequest), c.req.query('fresh') === '1'),
@@ -66,7 +85,12 @@ export function mountReviewRoutes(app: Hono, { hosts, notes, agents, deps }: Rev
     run(c, async () => ({ details: await reviews.check(c.req.param('id'), await body(c, ReviewCheckRequest)) })),
   )
   app.post(`${HOST}/review/rerun`, (c) =>
-    run(c, async () => reviews.rerun(c.req.param('id'), await body(c, ReviewChecksRequest))),
+    run(c, async () => {
+      const input = await body(c, ReviewChecksRequest)
+      const result = await reviews.rerun(c.req.param('id'), input)
+      prWatch?.refresh(c.req.param('id'), input.worktree)
+      return result
+    }),
   )
   app.post('/api/v1/notes', (c) =>
     run(c, async () => {

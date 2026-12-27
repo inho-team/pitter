@@ -14,6 +14,8 @@ export type HostTree = { repos: TreeRepo[]; error?: true }
 
 /** The current state as reported by the server. Lists not received yet are absent. */
 export type Lists = {
+  reviews?: import('@pitter/protocol').WatchedReview[]
+  liveChange?: import('@pitter/protocol').LiveChange
   approvals?: import('@pitter/protocol').ApprovalRequest[]
   hosts?: HostSummary[]
   teams?: TeamsSnapshot
@@ -45,6 +47,12 @@ export function applyMessage(l: Lists, m: ServerMessage): Lists {
     if (!ok) throw new BadMessage(m.type)
   }
   switch (m.type) {
+    case 'reviews.changed':
+      need(Array.isArray(m.reviews))
+      return { ...l, reviews: m.reviews }
+    case 'live.changed':
+      need(['skill', 'profile', 'template', 'bot-file'].includes(m.kind) && typeof m.name === 'string')
+      return { ...l, liveChange: m }
     case 'approvals.changed':
       need(Array.isArray(m.requests))
       return { ...l, approvals: m.requests }

@@ -1,6 +1,9 @@
+import { reportUsage, withCorrection } from './correction.js'
+import { batch } from './batch.js'
 import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
 import {
   CLI_SESSION_STATUSES,
+  optionFix,
   CliTicket,
   TICKET_STATUSES,
   type CliTicketCreate,
@@ -27,6 +30,8 @@ import { game } from './game.js'
 import { scene } from './scene.js'
 import { video } from './video.js'
 import { tool } from './tools.js'
+import { goal } from './goal.js'
+import { profile } from './profile.js'
 import { template, skillDrafts } from './templates.js'
 import { skillGuide, skillNames } from './skills.js'
 
@@ -35,6 +40,8 @@ export type { Io } from './io.js'
 const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 
 export const USAGE = `Usage:
+  Use --error json or PITTER_ERROR_JSON=1 for structured usage errors.
+  pitter batch --json [--file plan.json|-]
   pitter ticket list [--status ${TICKET_STATUSES.join('|')}] [--json]
   pitter ticket show PIT-12 [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
@@ -42,6 +49,7 @@ export const USAGE = `Usage:
   pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--json]
   pitter host list [--json]
   pitter worktree list [--host device] [--repo repository] [--json]
+  pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
   pitter worktree current [--json]
   pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
   pitter worktree-sweep [same options]
@@ -136,6 +144,16 @@ export const USAGE = `Usage:
   pitter tool save <folder> [--json]
   pitter tool pull <name> [--to folder] [--force] [--json]
   pitter tool run <name> [--timeout seconds] [-- arguments…]
+  pitter goal start --file <path|-> [--ticket key] [--worktree id] [--member id] [--json]
+  pitter goal list [--json]
+  pitter goal show <id> [--json]
+  pitter goal resume <id> [--json]
+  pitter goal step <id> <n> --status doing|done|blocked|skipped [--note text] [--json]
+  pitter goal evidence <id> <n> --kind test|command|diff|file|link|commit|note --ref text [--digest sha256] [--json]
+  pitter goal verify <id> [--json]
+  pitter profile list [--json]
+  pitter profile show <id> [--json]
+  pitter profile effective --member <id> [--json]
   pitter template list [--scope personal|workspace|project] [--json]
   pitter template show <name> [--scope scope] [--json]
   pitter template edit <name> [--scope scope] [--body-file file] [--lang ko|en] [--style brief|detailed] [--json]
@@ -158,6 +176,7 @@ const MESSAGES = new Map(Object.entries({ start, send, wait, read, stop, close }
 /** Commands that only work on the computer that has the app. */
 const LOCAL = new Map(
   Object.entries({
+    goal: { name: 'Goal', run: goal },
     template: { name: 'Template', run: template },
     browser: { name: 'Browser', run: browser },
     video: { name: 'Video', run: video },
@@ -254,11 +273,18 @@ async function skills(command: string | undefined, argv: string[], io: Io) {
   if (command !== 'get') throw new UsageError(`Unknown skill command: ${command ?? '(none)'}`)
   const name = args(argv, {}, 1).positionals[0]!
   const guide = skillGuide(name)
-  if (guide === undefined) throw new UsageError(`Unknown skill: ${name}`)
+  if (guide === undefined) {
+    const { expected } = optionFix(name, skillNames())
+    throw new UsageError(
+      'Unknown skill: ' + name + (expected.length ? '. Expected ' + expected.join(' or ') + '.' : ''),
+      { field: 'skill', got: name, expected },
+    )
+  }
   io.out(guide)
   if (/^(pitter|krill)-(team|work)$/.test(name)) io.out('\n' + (await skillDrafts(io)))
 }
 
+const standalone = new Map(Object.entries({ batch, install, update }))
 const actions = new Map<string, (command: string | undefined, rest: string[], io: Io) => Promise<number>>(
   Object.entries({
     task,
@@ -281,44 +307,52 @@ const actions = new Map<string, (command: string | undefined, rest: string[], io
 
 /** The pitter command. 0 success, 1 failed to run (for design check, also when it found errors), 2 incorrect use, 3 waiting for the user's answer or the user is using the browser space. tool run gives the exit code of the tool. */
 export async function run(argv: string[], io: Io): Promise<number> {
-  const [group, command, ...rest] = argv
+  return withCorrection(argv, io, dispatch)
+}
+async function dispatch(argv: string[], io: Io) {
+  const [group = '', command, ...rest] = argv
   try {
     if (isHelp(group) || isHelp(command)) throw new HelpAsked()
     if (teamEnabled(io)) {
       if (group === 'agent-team') return await agentTeam(argv.slice(1), io)
       await restrictTeamDelivery(argv, io)
     }
-    if (group === 'install') return await install(argv.slice(1), io)
-    if (group === 'update') return await update(argv.slice(1), io)
+    const single = standalone.get(group)
+    if (single) return await single(argv.slice(1), io)
     const message = group === 'session' ? MESSAGES.get(command ?? '') : undefined
     if (message) return await message(rest, io)
-    const action = actions.get(group ?? '')
+    const action = actions.get(group)
     if (action) return await action(command, rest, io)
-    const local = LOCAL.get(group ?? '')
+    const local = LOCAL.get(group)
     if (local) {
       if (connectionFile(io))
         throw new CliError(`${local.name} commands work only on the computer that has the Pitter app.`)
       return await local.run(command, rest, io)
     }
     if (group === 'ticket') await ticket(command, rest, io)
+    else if (group === 'profile') await profile(command, rest, io)
     else if (group === 'host') await host(command, rest, io)
     else if (group === 'session') await session(command, rest, io)
     else if (group === 'skills') await skills(command, rest, io)
     else throw new UsageError(group ? `Unknown command: ${group}` : 'A command is required.')
     return 0
   } catch (e) {
-    if (e instanceof HelpAsked) {
-      io.out(USAGE + (teamEnabled(io) ? teamHelp : ''))
-      return 0
-    }
-    if (e instanceof UsageError) {
-      io.err(`${e.message}\n${USAGE}`)
-      return 2
-    }
-    if (e instanceof CliError) {
-      io.err(`${flat(e.message)}\n`)
-      return isWaiting(e.code) ? 3 : 1
-    }
-    throw e
+    return handleError(e, io, group)
   }
+}
+function handleError(e: unknown, io: Io, group?: string) {
+  if (e instanceof HelpAsked) {
+    io.out(USAGE + (teamEnabled(io) ? teamHelp : ''))
+    return 0
+  }
+  if (e instanceof UsageError) {
+    if (!group) io.err(USAGE)
+    else reportUsage(e, io)
+    return 2
+  }
+  if (e instanceof CliError) {
+    io.err(`${flat(e.message)}\n`)
+    return isWaiting(e.code) ? 3 : 1
+  }
+  throw e
 }

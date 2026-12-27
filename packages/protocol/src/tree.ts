@@ -1,3 +1,4 @@
+import { TICKET_STATUSES } from './ticket.js'
 import { ProjectIcon } from './project-icon.js'
 import * as z from 'zod'
 
@@ -16,8 +17,17 @@ export const TreeLink = z.object({
   title: z.string().optional(),
 })
 export type TreeLink = z.infer<typeof TreeLink>
+export const WorktreeMove = z.strictObject({
+  worktree: z.string().min(1),
+  status: z.enum(TICKET_STATUSES).nullable(),
+  order: z.number().optional(),
+})
+export type WorktreeMove = z.infer<typeof WorktreeMove>
+export const BoardPosition = z.object({ status: z.enum(TICKET_STATUSES), order: z.number(), updatedAt: z.number() })
+export type BoardPosition = z.infer<typeof BoardPosition>
 export const TreeWorktree = z.object({
   id: z.string(),
+  board: BoardPosition.optional(),
   rootPath: z.string().optional(),
   branch: z.string(),
   /** Decides the default line ending of new files without exposing the original path. */

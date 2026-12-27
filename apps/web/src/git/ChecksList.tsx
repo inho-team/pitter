@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { PitterStore, WorktreeRef } from '../api/store.js'
 import { useI18n, type Translate } from '../i18n/index.js'
 import { checkMessage, current, outputOf, stateOf, webUrl, type CheckState } from './checks.js'
+import { FixChecks } from './FixChecks.js'
 import { SendToAgent } from './SendToAgent.js'
 import { askOf } from './useReview.js'
 
@@ -36,13 +37,15 @@ export function ChecksList(p: {
   pr: PullRequest
   checks: ReviewCheck[]
   touch: boolean
-  onRestarted(): Promise<void>
+  expanded?: boolean
+  /** The notification dialog gets the rerun through the server broadcast. */
+  onRestarted?(): Promise<void>
   onOpened?: (() => void) | undefined
 }) {
   const { t } = useI18n()
   const { client } = p.store
   const { hostId, worktreeId } = p.worktree
-  const [shown, setShown] = useState(false)
+  const [shown, setShown] = useState(!!p.expanded)
   const [open, setOpen] = useState<Opened>()
   const [handing, setHanding] = useState<{ key: string; text: string }>()
   const [busy, setBusy] = useState(false)
@@ -82,7 +85,7 @@ export function ChecksList(p: {
     try {
       await client.review.rerun(hostId, askOf(worktreeId, p.pr))
       setOpen(undefined)
-      await p.onRestarted()
+      await p.onRestarted?.()
     } catch (e) {
       p.store.notify(e)
     } finally {
@@ -121,6 +124,7 @@ export function ChecksList(p: {
           </button>
         )}
       </div>
+      <FixChecks {...p} />
       {shown &&
         p.checks.map((c) => {
           const state = stateOf(c)

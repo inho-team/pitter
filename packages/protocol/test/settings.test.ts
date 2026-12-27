@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { DEFAULT_SETTINGS, mergeSettings, readStoredSettings, SettingsPatch, SKINS } from '../src/index.js'
+import {
+  DEFAULT_SETTINGS,
+  PitterSettings,
+  mergeSettings,
+  readStoredSettings,
+  SettingsPatch,
+  SKINS,
+} from '../src/index.js'
 
 describe('settings', () => {
   test('a device without a link setting shows the menu, and the choice survives changes to other settings', () => {
@@ -29,6 +36,8 @@ describe('settings', () => {
       workDone: true,
       inbox: true,
       pushPr: false,
+      prChecks: true,
+      prPassed: false,
       bell: false,
       dnd: false,
     })
@@ -178,4 +187,15 @@ test('keeps the theme and other settings when reading an earlier skin', () => {
       terminalSize: 16,
     })
   }
+})
+
+test('legacy settings receive PR defaults without resetting preferences on partial edits', () => {
+  const notify: Partial<typeof DEFAULT_SETTINGS.notify> = { ...DEFAULT_SETTINGS.notify }
+  delete notify.prChecks
+  delete notify.prPassed
+  expect(PitterSettings.parse({ ...DEFAULT_SETTINGS, notify }).notify).toEqual(DEFAULT_SETTINGS.notify)
+  const custom = mergeSettings(DEFAULT_SETTINGS, { notify: { prChecks: false, prPassed: true } })
+  const patch = SettingsPatch.parse({ notify: { dnd: true } })
+  expect(patch.notify).toEqual({ dnd: true })
+  expect(mergeSettings(custom, patch).notify).toMatchObject({ prChecks: false, prPassed: true, dnd: true })
 })

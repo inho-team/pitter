@@ -52,7 +52,7 @@ self.addEventListener('push', (e) => {
       tag: d.tag || undefined,
       // Alerts again even when a notification with the same tag changes (Work done after Needs you, and so on).
       renotify: !!d.tag,
-      data: d.space ? { space: d.space } : d.chat ? { chat: d.chat } : undefined,
+      data: d.checksTarget ? { checksTarget:d.checksTarget } : d.space ? { space: d.space } : d.chat ? { chat: d.chat } : undefined,
       icon: '/icon-192.png',
       badge: '/icon-192.png',
     }),
@@ -62,8 +62,8 @@ self.addEventListener('push', (e) => {
 // Pressing a notification brings an open Pitter window forward, or opens a new one. For a space or chat notification, opens that.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
-  const { space, chat } = e.notification.data || {}
-  const path = space
+  const { space, chat, checksTarget } = e.notification.data || {}
+  const path = checksTarget ? '/?checks=' + encodeURIComponent(checksTarget) : space
     ? '/?space=' + encodeURIComponent(space)
     : chat
       ? '/?chatHost=' + encodeURIComponent(chat.hostId) + '&chat=' + encodeURIComponent(chat.sessionId)
@@ -72,7 +72,8 @@ self.addEventListener('notificationclick', (e) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       const mine = list.find((c) => c.url.startsWith(self.location.origin))
       if (!mine) return self.clients.openWindow(path)
-      if (space) mine.postMessage({ type: 'open-space', space })
+      if (checksTarget) mine.postMessage({ type:'open-checks', checksTarget })
+      else if (space) mine.postMessage({ type: 'open-space', space })
       else if (chat) mine.postMessage({ type: 'open-chat', chat })
       return mine.focus()
     }),

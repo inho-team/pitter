@@ -30,6 +30,7 @@ process.send({ type: 'ready' })
 
 /** Creates a folder like an unpacked bundle. */
 function makePack(dir: string, files: Record<string, string | Buffer>) {
+  const { 'node.exe': runtime, ...rest } = files
   const all: Record<string, string | Buffer> = {
     'launcher.mjs': 'launcher',
     'daemon.mjs': stub('a'),
@@ -37,15 +38,16 @@ function makePack(dir: string, files: Record<string, string | Buffer>) {
     'bin/conpty/conpty.dll': 'dll',
     'bin/conpty/OpenConsole.exe': 'console',
     'NOTICE.md': 'notice',
-    ...files,
+    ...rest,
   }
   for (const [name, data] of Object.entries(all)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), data)
   }
-  // The launcher actually runs it.
+  // Only runnable bundles need a real Node binary.
   const node = join(dir, 'node.exe')
-  if (win) copyFileSync(process.execPath, node)
+  if (runtime !== undefined) writeFileSync(node, runtime)
+  else if (win) copyFileSync(process.execPath, node)
   else {
     writeFileSync(node, `#!/bin/sh\nexec '${process.execPath}' "$@"\n`)
     chmodSync(node, 0o755)
@@ -195,10 +197,10 @@ test('a first install registers the task and waits until the daemon is running',
 
 test('changes nothing if the hash of a bundled file differs from the manifest', async ({ onTestFinished }) => {
   const w = world(onTestFinished)
-  const pack = w.pack('p')
+  const pack = w.pack('p', { 'node.exe': 'unused' })
   writeFileSync(join(pack, 'bin/conpty/conpty.dll'), 'changed')
   await expect(w.install(pack)).rejects.toThrow('conpty.dll')
-  const missing = w.pack('q')
+  const missing = w.pack('q', { 'node.exe': 'unused' })
   const manifest = JSON.parse(readFileSync(join(missing, 'manifest.json'), 'utf8')) as {
     sha256: Record<string, string>
   }
@@ -215,7 +217,9 @@ test('changes nothing if the hash of a bundled file differs from the manifest', 
 
 test('stops if the host hash differs from the pinned value', async ({ onTestFinished }) => {
   const w = world(onTestFinished)
-  await expect(w.install(w.pack('p'), sha256('another host'))).rejects.toThrow('verified terminal host')
+  await expect(w.install(w.pack('p', { 'node.exe': 'unused' }), sha256('another host'))).rejects.toThrow(
+    'verified terminal host',
+  )
   expect(existsSync(w.root)).toBe(false)
   expect(w.calls).toEqual([])
 })

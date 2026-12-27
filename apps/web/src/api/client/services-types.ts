@@ -61,6 +61,7 @@ export interface ServicesClient {
   }
   /** Teams and members. Changes return the full snapshot. */
   teams: {
+    profiles?: import('../../team/PromptProfileField.js').ProfileClient
     list(): Promise<TeamsSnapshot>
     createTeam(input: TeamInput): Promise<TeamsSnapshot>
     patchTeam(id: string, patch: TeamPatch): Promise<TeamsSnapshot>

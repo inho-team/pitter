@@ -48,6 +48,7 @@ export type WsOptions = {
   phoneFit: PhoneFit
   teams: TeamsService
   tickets: TicketsService
+  prWatch?: import('../git/pr-watch.js').PrWatchService
   notes: NotesService
   workflows: WorkflowsService
   /** Device pane. When present, /api/v1/device-ws is accepted too. */

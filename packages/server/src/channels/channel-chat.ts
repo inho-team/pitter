@@ -2,10 +2,17 @@ import { execFile } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir, userInfo } from 'node:os'
 import { join, delimiter } from 'node:path'
-import { ChannelError, type Member } from '@pitter/protocol'
+import { ChannelError, profileSection, type PromptProfile, type Member } from '@pitter/protocol'
 
 // Pitter passes the conversation history per thread. The CLI gets no project path or shell permission.
-export async function chat(m: Pick<Member, 'engine' | 'model'>, effort: string, prompt: string, signal: AbortSignal) {
+export async function chat(
+  m: Pick<Member, 'engine' | 'model'>,
+  effort: string,
+  prompt: string,
+  signal: AbortSignal,
+  profile?: PromptProfile,
+) {
+  if (profile) prompt = [profileSection(profile), prompt].filter(Boolean).join('\n\n')
   const cwd = await mkdtemp(join(tmpdir(), 'pitter-chat-'))
   try {
     const home = homedir()

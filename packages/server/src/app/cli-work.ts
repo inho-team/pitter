@@ -31,8 +31,15 @@ export function createCliWork({ hosts, lookup, deps, log, teams, watcher, saved,
     open: (hostId, sessionId) => !!watcher.find(hostId, sessionId),
   })
   const taskWatch = new TaskWatch({ tasks: saved, hosts, watcher, deps, log })
-  const tasks = new CliTasks(hosts, lookup, messages, deps, saved, taskWatch, (owner, to, agent) =>
-    channels.worker(owner, to, agent),
+  const tasks = new CliTasks(
+    hosts,
+    lookup,
+    messages,
+    deps,
+    saved,
+    taskWatch,
+    (owner, to, agent) => channels.worker(owner, to, agent),
+    teams.profiles,
   )
   taskWatch.schedule = () => tasks.schedule()
   const halts = new ChatHalt({

@@ -96,6 +96,17 @@ jobs:
       - run: node scripts/release-version.mjs check
       - run: pnpm install --frozen-lockfile
 
+      - name: Check generated protocol schemas and released compatibility
+        run: |
+          release=packages/protocol/schema/released.json
+          # On a PR, HEAD is the test merge and its first parent is the base.
+          if git diff --quiet HEAD^1 HEAD -- "$release" || [[ -z "$(git ls-tree HEAD^1 -- "$release")" ]]; then
+            pnpm api:schema --check
+          else
+            git show "HEAD^1:$release" > "$RUNNER_TEMP/previous-release.json"
+            pnpm api:schema --check "$RUNNER_TEMP/previous-release.json"
+          fi
+
       # 폰 화면 시험이 폰 크기의 Chromium을 쓴다.
       - run: pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell
 

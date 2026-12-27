@@ -95,8 +95,9 @@ export class HostsService extends EventEmitter {
     return (await this.tree(id)).find((r) => r.kind !== 'krill' && r.worktrees.some((w) => w.id === worktreeId))
   }
 
+  templateFiles?: import('../live/template-files.js').TemplateFiles
   async templates(target: DraftTarget, edit?: DraftEdit) {
-    return draftSettings(this.store, await draftKeys(this, target), edit)
+    return draftSettings(this.store, await draftKeys(this, target), edit, this.templateFiles?.read())
   }
 
   async defaultBase(id: string, worktreeId: string, upstream?: string): Promise<string | null> {
@@ -222,11 +223,26 @@ export class HostsService extends EventEmitter {
     l.conn.stop()
     this.live.delete(id)
     this.store.setSetting('terminalShell.' + id, null)
+    this.store.setSetting('workBoard:' + id, [])
     this.store.deleteHost(id)
     this.log(`device deleted: ${l.stored.id.slice(0, 8)}`)
     void this.daemons?.unlink(id)
     this.daemonSigs.delete(id)
     this.emit('hosts', this.summaries())
+  }
+
+  private board(id: string) {
+    return new Map(this.store.getSetting<[string, import('@pitter/protocol').BoardPosition][]>('workBoard:' + id, []))
+  }
+
+  moveCard(hostId: string, { worktree, status, order }: import('@pitter/protocol').WorktreeMove) {
+    const board = this.board(hostId)
+    const position = status ? { status, order: order ?? Date.now(), updatedAt: Date.now() } : null
+    if (position) board.set(worktree, position)
+    else if (!board.delete(worktree)) return { position }
+    this.store.setSetting('workBoard:' + hostId, [...board])
+    this.emit('tree', hostId)
+    return { position }
   }
 
   async tree(id: string): Promise<TreeRepo[]> {
@@ -246,6 +262,7 @@ export class HostsService extends EventEmitter {
     // Ask only when some repository is in a group. This way older orcas that do not know groups are not called.
     const groups = shown.some((r) => r.groupId) ? await this.deps.listProjectGroups(conn) : []
     const here = new Set(worktrees.filter((w) => shown.some((r) => r.id === w.repoId)).map((w) => w.id))
+    const board = this.board(id)
     const tree: TreeRepo[] = shown.map((r) => ({
       id: r.id,
       name: r.name,
@@ -258,6 +275,7 @@ export class HostsService extends EventEmitter {
         .sort((a, b) => Number(b.isMain) - Number(a.isMain))
         .map((w) => ({
           id: w.id,
+          ...(board.has(w.id) ? { board: board.get(w.id)! } : {}),
           rootPath: w.path,
           branch: w.branch,
           isMain: w.isMain,
@@ -347,7 +365,9 @@ export class HostsService extends EventEmitter {
     for (const [id, l] of this.live) {
       if (l.conn.state.kind !== 'connected' && this.daemonSessions(id).length === 0) continue
       try {
-        const sig = JSON.stringify(await this.tree(id))
+        const tree = await this.tree(id)
+        if (l.conn.state.kind === 'connected') this.emit('observed', id, tree)
+        const sig = JSON.stringify(tree)
         if (l.treeSig !== undefined && l.treeSig !== sig) this.emit('tree', id)
         l.treeSig = sig
       } catch (e) {
