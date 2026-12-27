@@ -1,3 +1,4 @@
+import { BrowserSpaces } from '../../browser/SpaceList.js'
 import { useState } from 'react'
 import { RowMenus } from '../RowMenu.js'
 import { SessionMenu, muteItems } from '../Attention.js'
@@ -126,6 +127,7 @@ export function LeftStage({ model }: { model: AppModel }) {
               openRoom={openRoom}
               roomMenu={roomMenu}
               addHost={() => setAdding(true)}
+              browserSpaces={<BrowserSpaces spaces={browserSpaces} onOpen={opening(store.openSpace)} />}
               {...navigation}
             >
               <SessionMenu.Provider

@@ -1,6 +1,6 @@
 import { hostRows } from './HostRows.js'
 import { type Props, useSpacesTree, type SpacesTreeModel } from './use-spaces-tree.js'
-import { SpaceList } from '../browser/SpaceList.js'
+import { BrowserSpaces } from '../browser/SpaceList.js'
 import { treeKeyDown } from './tree-parts.js'
 import { SearchIcon, PickIcon } from '../theme/icons.js'
 
@@ -26,14 +26,7 @@ export function SpacesTree(props: Props) {
           gap: 16,
         }}
       >
-        {!searching && spaces.length > 0 && (
-          <div role="group" aria-label={t('space.group')}>
-            <div className="lbl" style={{ padding: 8 }}>
-              {t('space.group')} {spaces.length}
-            </div>
-            <SpaceList spaces={spaces} onOpen={(id) => onSpace?.(id)} />
-          </div>
-        )}
+        {!searching && <BrowserSpaces spaces={spaces} onOpen={(id) => onSpace?.(id)} />}
         {hosts.length === 0 && empty}
         {searching && !rows.some((r) => r.list.length || r.pinned.length) && (
           <div role="status" className="lbl" style={{ padding: 10 }}>

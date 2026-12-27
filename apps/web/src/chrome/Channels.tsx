@@ -55,6 +55,7 @@ type Props = {
   tickets: () => void
   work: () => void
   activity: () => void
+  browserSpaces: ReactNode
   expanded: boolean
   toggleTree: () => void
   /** 찾는 중이 아닐 때 보일 기기·워크트리 트리. */
@@ -154,6 +155,7 @@ export function Channels(p: Props) {
             </RowMenu>
           )
         })}
+        {!q && !p.expanded && p.browserSpaces}
         {!!q && !!spaces.length && (
           <>
             <h3>{t('room.resources')}</h3>
