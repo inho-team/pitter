@@ -112,7 +112,7 @@ export function CheckpointButton({
                     <strong>{t('checkpoint.preview')}</strong>
                     <span>{t('checkpoint.lead', { n: result.commits })}</span>
                     {result.checkpointDrift && (
-                      <span>{t('checkpoint.drift', { at: new Date(result.checkpointDrift).toLocaleString() })}</span>
+                      <span>{t('checkpoint.drift', { at: formatDateTime(result.checkpointDrift, lang) })}</span>
                     )}
                     {!result.files.length && t('checkpoint.same')}
                     {result.files.map((f) => (
