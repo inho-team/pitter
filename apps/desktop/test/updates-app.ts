@@ -17,7 +17,7 @@ const state = {
 }
 let clicked = () => {}
 let win: BrowserWindow | undefined
-let accept: 'hide' | 'stay' | undefined
+let fail = false
 let mode: 'notify' | 'auto' = 'notify'
 let raised = 0
 let saved = ''
@@ -40,7 +40,7 @@ const asset = {
   browser_download_url: `${releases}/download/v99.0.0/${name}`,
 }
 globalThis.fetch = async () =>
-  Response.json([{ tag_name: 'v99.0.0', draft: false, prerelease: false, assets: [asset] }])
+  fail ? Response.error() : Response.json([{ tag_name: 'v99.0.0', draft: false, prerelease: false, assets: [asset] }])
 
 app.relaunch = () => void state.opened++
 shell.showItemInFolder = () => void state.opened++
@@ -50,12 +50,6 @@ shell.openPath = async () => (state.opened++, '')
 const real = dialog.showMessageBox.bind(dialog) as (...a: unknown[]) => Promise<Electron.MessageBoxReturnValue>
 dialog.showMessageBox = (async (...a: unknown[]) => {
   state.asked++
-  // Acts as if download was chosen, and hides or keeps the window right after.
-  if (accept) {
-    if (accept === 'hide') win?.hide()
-    accept = undefined
-    return { response: 0, checkboxChecked: false }
-  }
   const r = await real(...a)
   state.answers.push(r.response)
   return r
@@ -105,8 +99,10 @@ void app.whenReady().then(() => {
     ['/hide', () => win?.hide()],
     ['/close', () => win?.close()],
     ['/destroy', () => win?.destroy()],
-    ['/accept-hide', () => (accept = 'hide')],
-    ['/accept-stay', () => (accept = 'stay')],
+    ['/fail', () => (fail = true)],
+    ['/recover', () => (fail = false)],
+    ['/download', () => void check.act('download', '99.0.0')],
+    ['/install', () => void check.act('install', '99.0.0')],
     ['/mode-auto', () => (mode = 'auto')],
     ['/spoil', () => writeFileSync(saved, 'changed')],
     ['/quit', () => app.quit()],

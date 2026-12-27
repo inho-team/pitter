@@ -2,8 +2,8 @@ import * as Updates from 'expo-updates'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { t } from '../i18n'
-import { fetchUpdate } from '../updates'
-import { Button, Fact, UpdateNotice } from './parts'
+import { fetchUpdate, useUpdateAction } from '../updates'
+import { Button, Fact } from './parts'
 import { Text } from './theme'
 import { SIZES } from './tokens'
 
@@ -17,8 +17,15 @@ export function UpdateFact() {
 export function UpdateCheck() {
   const { isUpdatePending } = Updates.useUpdates()
   const [state, setState] = useState<'idle' | 'busy' | 'latest' | 'failed'>('idle')
+  const action = useUpdateAction(isUpdatePending)
   if (!Updates.isEnabled) return null
-  if (isUpdatePending) return <UpdateNotice />
+  if (isUpdatePending)
+    return (
+      <View>
+        <Button label={t('update.restartNow')} busy={action.busy} onPress={action.run} />
+        {action.error && <Text accessibilityLiveRegion="polite">{t(action.error)}</Text>}
+      </View>
+    )
   const check = async () => {
     setState('busy')
     try {

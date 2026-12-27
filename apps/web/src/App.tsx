@@ -3,6 +3,7 @@ import { SearchIcon } from './theme/icons.js'
 import { AppRail } from './chrome/AppRail.js'
 import { MachineTools } from './chrome/MachineTools.js'
 import { TidyTool } from './worktree/TidyTool.js'
+import { UpdateBanner } from './chrome/UpdateBanner.js'
 import { StatusBar } from './chrome/StatusBar.js'
 import { primaryUsage } from './settings/appearance.js'
 import { UI_FONT } from './theme/fonts.js'
@@ -119,6 +120,12 @@ export function App(props: AppProps) {
         </div>
       </div>
       {who?.kind !== 'device' && floating.corner}
+      <UpdateBanner
+        terminals={openTerminals}
+        sessions={model.allSessions}
+        unsaved={model.unsavedTabs.length}
+        notify={store.notify}
+      />
       <StatusBar
         floating={who?.kind !== 'device' && floating.status}
         tools={

@@ -6,7 +6,6 @@ export type ScreenRow = { key: string; render(): ReactNode }
 export function ScreenContent({
   rows,
   children,
-  update,
   banner,
   dim,
   style,
@@ -14,7 +13,6 @@ export function ScreenContent({
 }: {
   rows?: ScreenRow[] | undefined
   children: ReactNode
-  update?: ReactNode
   banner?: ReactNode
   dim?: boolean | undefined
   style?: ViewStyle[]
@@ -29,7 +27,6 @@ export function ScreenContent({
   const opacity = dim ? { opacity: 0.7 } : undefined
   const header = (
     <>
-      {update}
       {banner}
       <View style={opacity}>{children}</View>
     </>

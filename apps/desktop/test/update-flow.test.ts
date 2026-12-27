@@ -82,17 +82,28 @@ function setup(platform = 'darwin', payload = 'abc', result = 'completed') {
   const news: (UpdateNews | undefined)[] = []
   const tell = vi.fn()
   const options = { ...defaultDesktopOptions }
-  const check = createUpdates({
-    platform,
-    arch: 'x64',
-    ko: false,
-    options: () => options,
-    window: () => w,
-    current: () => w,
+  const restart = () =>
+    createUpdates({
+      platform,
+      arch: 'x64',
+      ko: false,
+      options: () => options,
+      window: () => w,
+      current: () => w,
+      tell,
+      changed: (n) => news.push(n),
+    })
+  return {
+    feed,
+    options,
+    news,
+    check: restart(),
+    restart,
+    downloadURL,
     tell,
-    changed: (n) => news.push(n),
-  })
-  return { feed, options, news, check, downloadURL, tell, spoil: () => writeFileSync(saved, 'changed') }
+    w,
+    spoil: () => writeFileSync(saved, 'changed'),
+  }
 }
 test('off skips network and a timer runs after 15 seconds and every 15 minutes', async () => {
   const { options, feed, check } = setup()
@@ -123,13 +134,9 @@ test('auto only downloads, reports progress, reuses the receipt and rechecks aft
   expect(fake.showMessageBox).not.toHaveBeenCalled()
   expect(news).toContainEqual(expect.objectContaining({ phase: 'downloading', progress: 50 }))
   expect(news.at(-1)?.phase).toBe('verified')
-  fake.showMessageBox
-    .mockImplementationOnce(async () => {
-      spoil()
-      return { response: 0 }
-    })
-    .mockResolvedValueOnce({ response: 1 })
-  await check(true)
+  spoil()
+  fake.showMessageBox.mockResolvedValueOnce({ response: 1 })
+  await check.act('install', '1.1.0')
   expect(fake.openPath).not.toHaveBeenCalled()
   expect(fake.quit).not.toHaveBeenCalled()
   expect(news.at(-1)?.ready).toBe(false)
@@ -148,14 +155,14 @@ test.each([
   expect(fake.openPath).not.toHaveBeenCalled()
 })
 test('previews notes and Rosetta before download, opens only on Install and checks the next launch', async () => {
-  const { check, tell } = setup()
-  fake.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 0 })
+  const { check, tell, news } = setup()
   await check(true)
-  const preview = fake.showMessageBox.mock.calls[0]![1]
-  expect(preview.detail).toContain('Rosetta')
-  expect(preview.detail).toContain('Release details')
-  expect(preview.buttons[0]).toBe('Download')
-  expect(fake.showMessageBox.mock.calls[1]![1].buttons[0]).toBe('Install')
+  expect(news.at(-1)?.rosetta).toBe(true)
+  expect(news.at(-1)?.notes[0]?.body).toContain('Release details')
+  await check.act('download', '1.1.0')
+  expect(fake.showMessageBox).not.toHaveBeenCalled()
+  expect(fake.openPath).not.toHaveBeenCalled()
+  await check.act('install', '1.1.0')
   expect(fake.openPath).toHaveBeenCalledOnce()
   fake.getVersion.mockReturnValueOnce('1.1.0')
   check.confirm()
@@ -165,12 +172,14 @@ test('previews notes and Rosetta before download, opens only on Install and chec
 })
 test('Windows only schedules NSIS after explicit consent and does not download twice', async () => {
   const { check, downloadURL } = setup('win32')
-  fake.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 1 })
   await check(true)
+  expect(await check.act('install', '1.1.0')).toBe(false)
+  await check.act('download', '1.1.0')
+  expect(await check.act('install', '1.2.0')).toBe(false)
   expect(fake.relaunch).not.toHaveBeenCalled()
   expect(fake.quit).not.toHaveBeenCalled()
-  fake.showMessageBox.mockResolvedValueOnce({ response: 0 })
   await check(true)
+  await check.act('install', '1.1.0')
   expect(downloadURL).toHaveBeenCalledOnce()
   expect(fake.relaunch).toHaveBeenCalledWith({
     execPath: expect.stringContaining('pitter-win-x64.exe'),
@@ -202,7 +211,8 @@ test('a track change invalidates an outstanding automatic download offer', async
   options.updateTrack = 'nightly'
   check.reset()
   expect(news.at(-1)).toBeUndefined()
-  expect(tell).toHaveBeenCalledOnce()
+  expect(tell).not.toHaveBeenCalled()
+  expect(await check.act('install', '1.1.0')).toBe(false)
   await check(false)
   expect(news.at(-1)).toBeUndefined()
   expect(fake.openPath).not.toHaveBeenCalled()
@@ -210,8 +220,8 @@ test('a track change invalidates an outstanding automatic download offer', async
 
 test('rollback is offline, needs confirmation and rejects a changed installer', async () => {
   const { check, feed, spoil } = setup()
-  fake.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 1 })
   await check(true)
+  await check.act('download', '1.1.0')
   fake.getVersion.mockReturnValue('1.2.0')
   try {
     fake.showMessageBox.mockResolvedValueOnce({ response: 2 })
@@ -238,11 +248,10 @@ test('a pending receipt cannot overwrite a symlink target', async () => {
   const target = join(dir, 'other')
   writeFileSync(target, 'private data')
   symlinkSync(target, join(dir, 'pending-update.txt'))
-  fake.showMessageBox
-    .mockResolvedValueOnce({ response: 0 })
-    .mockResolvedValueOnce({ response: 0 })
-    .mockResolvedValueOnce({ response: 1 })
+  fake.showMessageBox.mockResolvedValueOnce({ response: 1 })
   await check(true)
+  await check.act('download', '1.1.0')
+  await check.act('install', '1.1.0')
   expect(readFileSync(target, 'utf8')).toBe('private data')
   expect(fake.openPath).not.toHaveBeenCalled()
 })
@@ -250,9 +259,75 @@ test('cannot install if the history cannot be committed', async () => {
   const { check, news } = setup()
   const { mkdirSync } = await import('node:fs')
   mkdirSync(join(dir, 'verified-release.txt'))
-  fake.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 1 })
+  fake.showMessageBox.mockResolvedValueOnce({ response: 1 })
   await check(true)
+  await check.act('download', '1.1.0')
   expect(news.at(-1)?.phase).toBe('available')
   expect(readdirSync(dir)).toEqual(['verified-release.txt'])
   expect(fake.openPath).not.toHaveBeenCalled()
+})
+
+test('a visible window gets the banner without an OS notification or dialog', async () => {
+  const { check, tell, news } = setup()
+  await check(false)
+  expect(news.at(-1)?.phase).toBe('available')
+  expect(tell.mock.calls.length).toBe(0)
+  await check(true)
+  expect(fake.showMessageBox).not.toHaveBeenCalled()
+})
+
+test('Later persists across launches and expires at 24 hours even for a cached download', async () => {
+  const { check, restart, options, news, downloadURL } = setup()
+  options.automaticUpdateMode = 'auto'
+  vi.useFakeTimers({ toFake: ['Date'] })
+  await check(false)
+  await check.act('later', '1.1.0')
+  const until = Date.now() + 86400000
+  expect(news.at(-1)?.snoozedUntil).toBe(new Date(until).toISOString())
+  const relaunched = restart()
+  vi.setSystemTime(until - 1)
+  await relaunched(false)
+  expect(news.at(-1)?.snoozedUntil).toBeTruthy()
+  vi.setSystemTime(until)
+  await relaunched(false)
+  expect(news.at(-1)?.snoozedUntil).toBeUndefined()
+  expect(news.at(-1)?.phase).toBe('verified')
+  expect(downloadURL).toHaveBeenCalledOnce()
+})
+test('reset, rollback, a new version and a manual check clear Later', async () => {
+  const { check, news, feed } = setup()
+  await check(false)
+  for (const reset of [check.reset, check.rollback, () => check(true)]) {
+    await check.act('later', '1.1.0')
+    expect(news.at(-1)?.snoozedUntil).toBeTruthy()
+    fake.showMessageBox.mockResolvedValue({ response: 1 })
+    await reset()
+    await check(false)
+    expect(news.at(-1)?.snoozedUntil).toBeUndefined()
+  }
+  await check.act('later', '1.1.0')
+  feed.mockResolvedValueOnce(new Response((await (await feed()).text()).replaceAll('1.1.0', '1.2.0')))
+  await check(false)
+  expect(news.at(-1)?.version).toBe('1.2.0')
+  expect(news.at(-1)?.snoozedUntil).toBeUndefined()
+  await check(false)
+  expect(news.at(-1)?.snoozedUntil).toBeUndefined()
+})
+test('a mandatory update ignores Later', async () => {
+  setup()
+  const { updateSnooze } = await import('../src/update-snooze.js')
+  const snooze = updateSnooze(join(dir, 'update-snooze.json'))
+  snooze.later('1.1.0')
+  expect(snooze.status('1.1.0', true)).toEqual({})
+})
+test('Windows rechecks the file after download before scheduling NSIS', async () => {
+  const { check, spoil } = setup('win32')
+  await check(true)
+  await check.act('download', '1.1.0')
+  spoil()
+  fake.showMessageBox.mockResolvedValue({ response: 1 })
+  await check.act('install', '1.1.0')
+  expect(fake.relaunch).not.toHaveBeenCalled()
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(readdirSync(dir)).not.toContain('pending-update.txt')
 })
