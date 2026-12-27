@@ -36,6 +36,7 @@ function setup(ref = PC) {
   const leave = pane.open({
     snapshot: (s) => drawn.push(`[${s.data}]`),
     write: (data) => drawn.push(data),
+    size: (c, r) => drawn.push(c + 'x' + r),
   })
   const of = (type: ClientMessage['type']) => sent.filter((m) => m.type === type)
   const snapshot = (serialized = '') => live.receive({ v: 1, type: 'terminal.snapshot', ...ref, serialized, ...size })
@@ -191,3 +192,15 @@ test('the stored terminal page matches one built from the current code', async (
   const same = readFileSync(OUT, 'utf8').replaceAll('\r\n', '\n') === (await terminalPage())
   expect(same, 'run pnpm --filter @pitter/mobile build:terminal and commit the result').toBe(true)
 }, 30_000)
+
+test('flushes batched output before applying a size control', () => {
+  const t = setup()
+  t.connect()
+  t.pane.ready(size)
+  t.snapshot()
+  t.data('abc')
+  t.live.receive({ v: 1, type: 'terminal.size', ...ref, cols: 22, rows: 10, offset: 3 })
+  t.data('after')
+  vi.advanceTimersByTime(20)
+  expect(t.drawn).toEqual(['[]', 'abc', '22x10', 'after'])
+})

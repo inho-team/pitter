@@ -70,8 +70,8 @@ function api(call: Call) {
   }
 }
 
-async function setup(dataDir?: string) {
-  const t = await start('ok', undefined, { secrets: box, ...(dataDir ? { dataDir } : {}) })
+async function setup(dataDir?: string, orcaEnabled = true) {
+  const t = await start('ok', undefined, { secrets: box, orcaEnabled, ...(dataDir ? { dataDir } : {}) })
   const mac = api(async (path, method = 'GET', body) => {
     const r = await t.local(`/api/v1${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
     return { status: r.status, body: await r.json() }
@@ -98,8 +98,8 @@ const text = (s: Screen) =>
     .join('')
 
 describe('opening', () => {
-  test('a server seen for the first time attaches after its key is confirmed, and the screen exchanges text', async () => {
-    const { t, mac } = await setup()
+  test.each([true, false])('confirms the SSH host key and exchanges text with orcaEnabled=%s', async (enabled) => {
+    const { t, mac } = await setup(undefined, enabled)
     const s = await sshd()
     const c = await mac.create(s)
     const { question } = as(await mac.open(c.id), 'host_key')
@@ -239,7 +239,7 @@ describe('screen', () => {
     const phone = await screen(t.server.url)
     phone.send({ type: 'terminal.attach', reqId: 'r', ...x, cols: 45, rows: 20, phone: true })
     await until(() => expect(s.events.at(-1)).toBe('resize 45x20'))
-    await until(() => expect(desk.ofType('terminal.snapshot').at(-1)).toMatchObject({ cols: 45, rows: 20 }))
+    await until(() => expect(desk.ofType('terminal.size').at(-1)).toMatchObject({ cols: 45, rows: 20 }))
     desk.send({ type: 'terminal.restore', ...x })
     await until(() => expect(s.events.at(-1)).toBe('resize 120x40'))
     desk.ws.close()
@@ -270,6 +270,8 @@ describe('screen', () => {
     const view = await screen(t.server.url)
     view.send({ type: 'terminal.attach', reqId: 'a', ...ref, cols: 100, rows: 30 })
     await until(() => expect(text(view)).toContain('ready'))
+    // Wait for the SSH fixture to finish echoing the initial resize before observing new output.
+    await until(() => expect(text(view)).toContain('size 100x30'))
     const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8'))
     const attach = vi.spyOn(TerminalRelay.prototype, 'attach')
     onTestFinished(() => {

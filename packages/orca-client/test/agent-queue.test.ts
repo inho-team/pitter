@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { fileReference } from '../src/agent-files.js'
+import { fileReference } from '@pitter/core-runtime/agent-files'
 import { parseQueue, publicQueue } from '../src/agent-queue.js'
 
 const parse = (frame: Record<string, unknown>) => parseQueue('agentSession.subscribe', 's1', frame)

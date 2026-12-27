@@ -16,7 +16,7 @@ import {
   type BotPolicy,
 } from './task-policy.js'
 import { createHash, randomUUID } from 'node:crypto'
-import { OrcaRpcError, SendOutcomeUnknown, SendRefused } from '@pitter/orca-client'
+import { OrcaRpcError, SendOutcomeUnknown, SendRefused } from '../orca/client.js'
 import type { CliTask, CliTaskRetry, CliTaskSend, CliTaskStart, CliTaskStarted, CliTaskStopped } from '@pitter/protocol'
 import { closeChat, HALT_MS, stopChat } from './chat-halt.js'
 import { allow, type At, type CliCaller } from '../callers/cli-caller.js'

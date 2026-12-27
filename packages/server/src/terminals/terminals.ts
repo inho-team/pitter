@@ -1,12 +1,19 @@
 import type { Store } from '../storage/store.js'
 import { TerminalResume } from './terminal-resume.js'
-import { OrcaRpcError, type TerminalStreamHandle, type TerminalStreamSink } from '@pitter/orca-client'
+import { OrcaRpcError, type TerminalStreamHandle, type TerminalStreamSink } from '../orca/client.js'
 import type { DaemonLinks } from '../hosts/daemon-links.js'
 import type { DaemonConnection, DaemonStreamSink } from '../hosts/daemon-connection.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { DaemonRequestFailed } from '../shared/errors.js'
-import { bareTerminalId, isPitterTerminal, isSshHost, TERMINAL_PREFIX } from '../shared/terminal-id.js'
+import {
+  isDaemonTerminal,
+  bareTerminalId,
+  isPitterTerminal,
+  isSshHost,
+  TERMINAL_PREFIX,
+} from '../shared/terminal-id.js'
+import { ChildNotes } from './child-notes.js'
 import { Drafts } from '../shared/terminal-draft.js'
 import { PHONE_CLIENT_ID } from './phone-fit.js'
 
@@ -19,7 +26,7 @@ type Wanted = { desktop?: Size; phone?: Size; before?: Size; applied?: Size }
 /** Owner of terminals Pitter runs directly. Daemon connections and SSH connections have this shape. */
 type Owner = Pick<DaemonConnection, 'state' | 'open' | 'resize' | 'closeSession'> & {
   readonly sessions: readonly (Size & { id: string; alive: boolean })[]
-  input(id: string, data: string): void
+  input(id: string, data: string, automatic?: 'reply' | 'note'): void
 }
 /** SSH terminals. hostId is `ssh:<connection id>`. */
 export type SshOwners = {
@@ -50,9 +57,46 @@ export class Terminals {
   readonly drafts = new Drafts()
   private readonly wanted = new Map<string, Wanted>()
 
+  private readonly notes = new Map<string, ChildNotes>()
+
+  async preference(host: string, terminal: string, setting: 'keep' | 'detectTitle', enabled: boolean) {
+    const daemon = this.opts.daemons.get(host)
+    if (!daemon || !isDaemonTerminal(terminal)) throw new Error('A daemon terminal is required.')
+    await daemon.preference(bareTerminalId(terminal), setting, enabled)
+  }
+
+  setParent(host: string, child: string, parent: string | null) {
+    const daemon = this.opts.daemons.get(host)
+    if (
+      !daemon ||
+      daemon.state !== 'connected' ||
+      !isDaemonTerminal(child) ||
+      (parent !== null && !isDaemonTerminal(parent))
+    )
+      throw new Error('Terminal notes require a connected daemon.')
+    let notes = this.notes.get(host)
+    if (!notes) {
+      notes = new ChildNotes(
+        host,
+        this.drafts,
+        (id, text) => this.input(host, id, text, 'note'),
+        () => this.opts.hosts.emit('tree', host),
+      )
+      this.notes.set(host, notes)
+    }
+    notes.set(bareTerminalId(child), parent === null ? null : bareTerminalId(parent), daemon.sessions)
+  }
+
   readonly resume: TerminalResume
   constructor(private readonly opts: TerminalsOptions) {
     this.resume = new TerminalResume(opts)
+    opts.hosts.parentOf = (host, id) => this.notes.get(host)?.parent(id)
+    opts.daemons.on('sessions', (host) => this.notes.get(host)?.update(opts.daemons.get(host)?.sessions ?? []))
+    opts.daemons.on('state', (host) => {
+      if (opts.daemons.get(host)?.state === 'connected') return
+      this.notes.get(host)?.clear()
+      this.notes.delete(host)
+    })
     opts.daemons.on('state', (hostId) => this.refresh(hostId, true))
     opts.daemons.on('sessions', (hostId) => this.refresh(hostId, false))
     opts.ssh?.on('sessions', (hostId) => this.refresh(hostId, false))
@@ -61,12 +105,13 @@ export class Terminals {
   /** On a device with a daemon that handles terminals, the daemon creates them. If the daemon is off, it does not fall back to orca. */
   async open(hostId: string, worktreeId: string, title?: string, wanted?: string): Promise<string> {
     const { deps, hosts, daemons } = this.opts
-    const conn = hosts.connection(hostId)
     const daemon = daemons.get(hostId)
     // A screen-only daemon does not handle terminals. Even when it is disconnected, orca creates them.
     if (daemon?.terminals) {
-      const { worktrees } = await hosts.worktrees(hostId)
-      const cwd = worktrees.find((w) => w.id === worktreeId)?.path
+      // Only accept a folder advertised by this daemon, never a path derived from the request.
+      const cwd = deps.disabled
+        ? daemon.sessions.find((s) => TERMINAL_PREFIX + s.cwd === worktreeId)?.cwd
+        : (await hosts.worktrees(hostId)).worktrees.find((w) => w.id === worktreeId)?.path
       if (cwd === undefined) throw new Error('The worktree could not be found')
       // The Windows daemon cannot open a shell in a folder inside WSL.
       if (daemon.platform !== 'win32' || /^[A-Za-z]:[\\/]/.test(cwd)) {
@@ -82,10 +127,11 @@ export class Terminals {
             ...(shell ? { windowsShell: shell } : {}),
           })
         // The wanted folder may have been deleted meanwhile, or belong to another computer the shell was connected to.
-        const session = await (wanted ? create(wanted).catch(() => create(cwd)) : create(cwd))
+        const session = await (wanted && !deps.disabled ? create(wanted).catch(() => create(cwd)) : create(cwd))
         return TERMINAL_PREFIX + session.id
       }
     }
+    const conn = hosts.connection(hostId)
     if (!daemon?.terminals) {
       const { shell } = hosts.terminalShell(hostId)
       if (shell) return (await deps.createTerminal(conn, worktreeId, title, undefined, shell)).handle
@@ -104,7 +150,7 @@ export class Terminals {
   async openStream(
     hostId: string,
     terminalId: string,
-    size: Size,
+    size: Size & { observe?: boolean },
     sink: TerminalStreamSink & DaemonStreamSink,
   ): Promise<TerminalStreamHandle> {
     const { deps, hosts, clientId } = this.opts
@@ -112,9 +158,23 @@ export class Terminals {
     return await deps.openTerminalStream(hosts.connection(hostId), terminalId, { clientId, ...size }, sink)
   }
 
-  async input(hostId: string, terminalId: string, data: string): Promise<void> {
-    if (isPitterTerminal(terminalId)) return this.owner(hostId).input(bareTerminalId(terminalId), data)
-    await this.drafts.human(hostId, terminalId, data, () => this.orcaInput(hostId, terminalId, data))
+  async input(
+    hostId: string,
+    terminalId: string,
+    data: string,
+    kind: 'human' | 'automatic' | 'note' = 'human',
+  ): Promise<void> {
+    const write = async () => {
+      if (isPitterTerminal(terminalId))
+        return this.owner(hostId).input(
+          bareTerminalId(terminalId),
+          data,
+          kind === 'human' ? undefined : kind === 'note' ? 'note' : 'reply',
+        )
+      await this.orcaInput(hostId, terminalId, data)
+    }
+    if (kind !== 'human') return write()
+    await this.drafts.human(hostId, terminalId, data, write)
   }
 
   /** The size of the desktop screen. */

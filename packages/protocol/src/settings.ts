@@ -115,6 +115,7 @@ const Fields = {
   startAgentLayout: NewTabMenuLayout,
   appRailAutoHide: z.boolean(),
   skin: z.enum(SKINS),
+  fileIconTheme: z.enum(['material', 'mono']),
   cursorStyle: z.enum(['block', 'bar', 'underline']),
   cursorBlink: z.boolean(),
   scrollback: z.number().int().min(1000).max(50000),
@@ -138,6 +139,7 @@ const SnapshotNotify = Notify.extend({
 export const PitterSettings = z.object({
   ...Fields,
   startAgentLayout: NewTabMenuLayout.default(() => ({ order: [], hidden: [] })),
+  fileIconTheme: Fields.fileIconTheme.default('material'),
   notify: SnapshotNotify,
   usage: Usage,
 })
@@ -164,6 +166,7 @@ export const DEFAULT_SETTINGS: PitterSettings = {
   startAgentLayout: { order: [], hidden: [] },
   appRailAutoHide: false,
   skin: DEFAULT_SKIN,
+  fileIconTheme: 'material',
   terminalFont: 'system',
   terminalSize: 14,
   cursorStyle: 'block',

@@ -14,6 +14,7 @@ export type HostConnectionLike = EventEmitter & {
 
 /** The orca features the server uses. Tests replace them with fakes. */
 export type OrcaDeps = {
+  readonly disabled?: boolean
   setOrcaClientHome: typeof orca.setOrcaClientHome
   pairFromCode: typeof orca.pairFromCode
   localPairingCode: () => Promise<string>

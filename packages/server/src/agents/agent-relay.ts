@@ -14,7 +14,7 @@ import {
   type OrcaConnection,
   type QueueState,
   type TerminalEnd,
-} from '@pitter/orca-client'
+} from '../orca/client.js'
 import { isPendingAsk, type AgentItem, type ClientMessage, type QueueAction } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { Viewer } from '../terminals/terminal-relay.js'

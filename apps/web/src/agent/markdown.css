@@ -503,6 +503,21 @@
   margin: 6px 0 2px 0;
   height: 20px;
 }
+.chat .turn-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: -2px;
+  max-width: 100%;
+}
+/* Channel bylines leave a 20px action line. Let the 30px target use the inter-message gap. */
+.chat .ch-by ~ .turn-actions {
+  margin-bottom: -10px;
+}
+.chat .turn-actions > .message-actions {
+  margin: 0;
+}
 .kr .message-actions button {
   display: grid;
   place-items: center;
@@ -517,7 +532,8 @@
   background: var(--hover);
 }
 @media (hover: hover) {
-  .chat [data-item]:not(:hover, :focus-within, [data-latest-response]) > .message-actions:not(:has([role='alert'])) {
+  .chat [data-item]:not(:hover, :focus-within, [data-latest-response]) > .message-actions:not(:has([role='alert'])),
+  .chat [data-item]:not(:hover, :focus-within) > .turn-actions > .message-actions:not(:has([role='alert'])) {
     opacity: 0;
     pointer-events: none;
   }

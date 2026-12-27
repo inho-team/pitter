@@ -7,15 +7,13 @@ import { useEffect, useState } from 'react'
 import { useI18n } from '../i18n/index.js'
 import type { PitterClient } from '../api/client.js'
 
-export function LaunchOptions({
-  client,
-  id,
-  initialAgent = 'codex',
-}: {
+type LaunchProps = {
   initialAgent?: string | undefined
   client: PitterClient['settings']
   id: string
-}) {
+}
+
+function useLaunchOptions({ client, id, initialAgent = 'codex' }: LaunchProps) {
   const { t } = useI18n()
   const { settings, patch, loaded } = usePitterSettings()
   const [state, set] = useState<LaunchState>()
@@ -63,6 +61,67 @@ export function LaunchOptions({
       busy(false)
     }
   }
+  async function listModels() {
+    loading(true)
+    report(false)
+    try {
+      const result = await client.launch(id, agent, true)
+      report(result.agents.find((a) => a.id === agent)?.menu?.source !== 'device')
+      set(result)
+    } catch (e) {
+      fail(errorMessage(e))
+    } finally {
+      loading(false)
+    }
+  }
+  return {
+    t,
+    settings,
+    patch,
+    loaded,
+    state,
+    selected: state?.agents.find((a) => a.id === agent),
+    agent,
+    pick,
+    writing,
+    busy,
+    reading,
+    loading,
+    unavailable,
+    report,
+    saving,
+    error,
+    fail,
+    set,
+    revision,
+    retry,
+    change,
+    listModels,
+  }
+}
+export function LaunchOptions(props: LaunchProps) {
+  const { client, id } = props
+  const launch = useLaunchOptions(props)
+  const {
+    t,
+    settings,
+    patch,
+    loaded,
+    state,
+    selected,
+    agent,
+    writing,
+    busy,
+    loading,
+    report,
+    saving,
+    error,
+    fail,
+    set,
+    revision,
+    retry,
+    change,
+  } = launch
   if (error)
     return (
       <div role="alert">
@@ -79,21 +138,6 @@ export function LaunchOptions({
       </div>
     )
   if (!state) return <p role="status">{t('hostPrefs.loading')}</p>
-  const selected = state.agents.find((a) => a.id === agent)
-  const menu = selected?.menu
-  async function listModels() {
-    loading(true)
-    report(false)
-    try {
-      const result = await client.launch(id, agent, true)
-      report(result.agents.find((a) => a.id === agent)?.menu?.source !== 'device')
-      set(result)
-    } catch (e) {
-      fail(errorMessage(e))
-    } finally {
-      loading(false)
-    }
-  }
   const launchDefaults = () => (
     <>
       <div className="prefs-list">
@@ -139,7 +183,37 @@ export function LaunchOptions({
       </div>
     </>
   )
-  const agentOptions = () => (
+  return (
+    <>
+      {launchDefaults()}
+      <AgentOptions launch={launch} state={state} />
+      {selected && (
+        <LaunchAdvanced
+          key={JSON.stringify([id, agent, revision])}
+          client={client}
+          id={id}
+          agent={agent}
+          name={selected.name}
+          saving={saving}
+          busy={busy}
+          reload={() => {
+            loading(true)
+            report(false)
+            retry((n) => n + 1)
+          }}
+        />
+      )}
+      {writing && <span role="status">{t('hostPrefs.saving')}</span>}
+    </>
+  )
+}
+
+function AgentOptions({ launch, state }: { launch: ReturnType<typeof useLaunchOptions>; state: LaunchState }) {
+  const { t, agent, pick, saving, reading, unavailable, listModels, change, settings, report, loaded, loading, patch } =
+    launch
+  const { selected } = launch
+  const menu = selected?.menu
+  return (
     <>
       <div className="prefs-list">
         <label>
@@ -315,29 +389,6 @@ export function LaunchOptions({
           </>
         )}
       </div>
-    </>
-  )
-  return (
-    <>
-      {launchDefaults()}
-      {agentOptions()}
-      {selected && (
-        <LaunchAdvanced
-          key={JSON.stringify([id, agent, revision])}
-          client={client}
-          id={id}
-          agent={agent}
-          name={selected.name}
-          saving={saving}
-          busy={busy}
-          reload={() => {
-            loading(true)
-            report(false)
-            retry((n) => n + 1)
-          }}
-        />
-      )}
-      {writing && <span role="status">{t('hostPrefs.saving')}</span>}
     </>
   )
 }

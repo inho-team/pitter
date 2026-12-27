@@ -39,8 +39,9 @@ import { TerminalSettings } from './TerminalSettings.js'
 export { Segment } from './SettingsControls.js'
 export type { SettingsSection } from './SettingsNav.js'
 
+type DialogProps = Props & { pluginReview?: ReviewPlugin | undefined }
 /** 설정 대화상자(4.9절): 왼쪽 메뉴 220 + 오른쪽 섹션. */
-export function SettingsDialog(props: Props & { pluginReview?: ReviewPlugin | undefined }) {
+export function SettingsDialog(props: DialogProps) {
   const { t } = useI18n()
   const touch = useCoarsePointer()
   const { section, onSection, onClose, version, hosts } = props
@@ -51,7 +52,7 @@ export function SettingsDialog(props: Props & { pluginReview?: ReviewPlugin | un
   const root = useRef<HTMLDivElement>(null)
   useReturnFocus(root)
   const content = useRef<HTMLDivElement>(null)
-  const [destination, setDestination] = useState<{ name: string; agent?: string }>()
+  const [destination, setDestination] = useState<Destination>()
   useEffect(() => {
     const panel = content.current
     if (!panel || !destination) return
@@ -75,6 +76,148 @@ export function SettingsDialog(props: Props & { pluginReview?: ReviewPlugin | un
     return () => observer.disconnect()
   }, [destination, section])
   useEscape(onClose)
+  return (
+    <div
+      ref={root}
+      role="presentation"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: layers.nested,
+        background: 'rgba(0,0,0,.5)',
+        padding: 32,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <div
+        role="dialog"
+        data-touch={touch || undefined}
+        aria-modal="true"
+        aria-label={t('settings.title')}
+        style={{
+          width: '100%',
+          maxWidth: 1040,
+          height: '100%',
+          maxHeight: 760,
+          display: 'flex',
+          overflow: 'hidden',
+          borderRadius: 14,
+          background: 'var(--panel)',
+          border: '1px solid var(--line3)',
+          boxShadow: '0 24px 60px rgba(0,0,0,.45)',
+        }}
+      >
+        <nav
+          className="settings-sidebar"
+          style={{
+            width: 220,
+            flex: 'none',
+            borderRight: '1px solid var(--line)',
+            padding: '18px 10px',
+            background: 'var(--settings-side, var(--bg))',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px 14px' }}>
+            <span style={{ fontSize: 16, fontWeight: 600 }}>{t('settings.title')}</span>
+          </div>
+          <SettingsNav
+            section={section}
+            onSection={(id, target) => {
+              setDestination(target ? { name: target } : undefined)
+              onSection(id)
+            }}
+            local={props.local}
+          />
+          <span
+            className="mono"
+            style={{
+              marginTop: 'auto',
+              whiteSpace: 'pre-line',
+              lineHeight: 1.65,
+              padding: '0 12px',
+              fontSize: 11,
+              color: 'var(--muted)',
+            }}
+          >
+            {t('settings.footer', {
+              version,
+              state: t(connected ? 'settings.daemonConnected' : 'settings.daemonOffline'),
+            })}
+          </span>
+        </nav>
+        <section style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              padding: '16px 24px',
+              borderBottom: '1px solid var(--line)',
+            }}
+          >
+            <span style={{ fontSize: 17, fontWeight: 600 }}>{t(`settings.${section}`)}</span>
+            <button
+              aria-label={t('add.close')}
+              onClick={onClose}
+              style={{
+                marginLeft: 'auto',
+                width: touch ? 44 : 32,
+                height: 32,
+                borderRadius: 8,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--muted)',
+              }}
+            >
+              <CloseIcon size={14} stroke={2.4} />
+            </button>
+          </div>
+          <div
+            key={section}
+            ref={content}
+            style={{
+              flex: 1,
+              overflowY: 'auto',
+              padding: '20px 24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+            }}
+          >
+            {section === 'general' && props.local && <ClosePrompts />}
+            {section === 'quick' && props.local && props.store && <QuickSettings store={props.store} hosts={hosts} />}
+            <SettingsPages {...{ props, deviceId, selectDevice, destination, setDestination }} />
+            {section === 'daemons' && <DaemonsPanel {...props} />}
+            {section === 'notifications' && <Notifications />}
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}
+
+type Destination = { name: string; agent?: string }
+function SettingsPages({
+  props,
+  deviceId,
+  selectDevice,
+  destination,
+  setDestination,
+}: {
+  props: DialogProps
+  deviceId: string | undefined
+  selectDevice: (id: string) => void
+  destination: Destination | undefined
+  setDestination: (next: Destination | undefined) => void
+}) {
+  const { t } = useI18n()
+  const { section, onSection, onClose, version, hosts } = props
   function applicationPages() {
     return (
       <>
@@ -246,129 +389,10 @@ export function SettingsDialog(props: Props & { pluginReview?: ReviewPlugin | un
     )
   }
   return (
-    <div
-      ref={root}
-      role="presentation"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: layers.nested,
-        background: 'rgba(0,0,0,.5)',
-        padding: 32,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <div
-        role="dialog"
-        data-touch={touch || undefined}
-        aria-modal="true"
-        aria-label={t('settings.title')}
-        style={{
-          width: '100%',
-          maxWidth: 1040,
-          height: '100%',
-          maxHeight: 760,
-          display: 'flex',
-          overflow: 'hidden',
-          borderRadius: 14,
-          background: 'var(--panel)',
-          border: '1px solid var(--line3)',
-          boxShadow: '0 24px 60px rgba(0,0,0,.45)',
-        }}
-      >
-        <nav
-          className="settings-sidebar"
-          style={{
-            width: 220,
-            flex: 'none',
-            borderRight: '1px solid var(--line)',
-            padding: '18px 10px',
-            background: 'var(--settings-side, var(--bg))',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 2,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px 14px' }}>
-            <span style={{ fontSize: 16, fontWeight: 600 }}>{t('settings.title')}</span>
-          </div>
-          <SettingsNav
-            section={section}
-            onSection={(id, target) => {
-              setDestination(target ? { name: target } : undefined)
-              onSection(id)
-            }}
-            local={props.local}
-          />
-          <span
-            className="mono"
-            style={{
-              marginTop: 'auto',
-              whiteSpace: 'pre-line',
-              lineHeight: 1.65,
-              padding: '0 12px',
-              fontSize: 11,
-              color: 'var(--muted)',
-            }}
-          >
-            {t('settings.footer', {
-              version,
-              state: t(connected ? 'settings.daemonConnected' : 'settings.daemonOffline'),
-            })}
-          </span>
-        </nav>
-        <section style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              padding: '16px 24px',
-              borderBottom: '1px solid var(--line)',
-            }}
-          >
-            <span style={{ fontSize: 17, fontWeight: 600 }}>{t(`settings.${section}`)}</span>
-            <button
-              aria-label={t('add.close')}
-              onClick={onClose}
-              style={{
-                marginLeft: 'auto',
-                width: touch ? 44 : 32,
-                height: 32,
-                borderRadius: 8,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--muted)',
-              }}
-            >
-              <CloseIcon size={14} stroke={2.4} />
-            </button>
-          </div>
-          <div
-            key={section}
-            ref={content}
-            style={{
-              flex: 1,
-              overflowY: 'auto',
-              padding: '20px 24px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 14,
-            }}
-          >
-            {section === 'general' && props.local && <ClosePrompts />}
-            {section === 'quick' && props.local && props.store && <QuickSettings store={props.store} hosts={hosts} />}
-            {applicationPages()}
-            {workspacePages()}
-            {devicePages()}
-            {section === 'daemons' && <DaemonsPanel {...props} />}
-            {section === 'notifications' && <Notifications />}
-          </div>
-        </section>
-      </div>
-    </div>
+    <>
+      {applicationPages()}
+      {workspacePages()}
+      {devicePages()}
+    </>
   )
 }

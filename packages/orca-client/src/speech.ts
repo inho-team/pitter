@@ -1,3 +1,4 @@
+import { DictationRefused } from '@pitter/core-runtime/errors'
 import {
   DICTATION_RATE,
   type DictationHeard,
@@ -72,7 +73,7 @@ const REASONS: Record<string, string> = {
     'Dictation was interrupted. It was started again on another screen or was idle for too long.',
   dictation_canceled: 'Dictation was cancelled.',
 }
-export class SpeechRefused extends Error {
+export class SpeechRefused extends DictationRefused {
   constructor(readonly reason: string) {
     super(REASONS[reason]!)
     this.name = 'SpeechRefused'

@@ -138,18 +138,22 @@ export async function call(
     if (/^https:\/\/[^/]+\.cloudflareaccess\.com\//.test(r.url)) throw new RequestFailed('cloudflare')
     const body: unknown = await r.json().catch(() => undefined)
     if (r.ok && body !== undefined) return body
-    const error = body as Partial<ApiError> | undefined
-    // Do not delete the token for a 401 from another server or something in between.
-    if (r.status === 401 && error?.code === 'unauthorized') throw new RequestFailed('revoked')
-    if (r.status === 403 && error?.code === 'forbidden') throw new RequestFailed('cloudflare', error.message)
-    if (typeof error?.code === 'string')
-      throw new RequestFailed('refused', error.message, error.code, r.status, failureIn(body), daemonFailureIn(body))
-    throw new RequestFailed('unreachable', undefined, undefined, r.status)
+    throw responseFailure(r.status, body)
   } catch (e) {
     throw e instanceof RequestFailed ? e : new RequestFailed('unreachable')
   } finally {
     clearTimeout(timer)
   }
+}
+
+function responseFailure(status: number, body: unknown): RequestFailed {
+  const error = body as Partial<ApiError> | undefined
+  // Do not delete the token for a 401 from another server or something in between.
+  if (status === 401 && error?.code === 'unauthorized') return new RequestFailed('revoked')
+  if (status === 403 && error?.code === 'forbidden') return new RequestFailed('cloudflare', error.message)
+  if (typeof error?.code === 'string')
+    return new RequestFailed('refused', error.message, error.code, status, failureIn(body), daemonFailureIn(body))
+  return new RequestFailed('unreachable', undefined, undefined, status)
 }
 
 function checkVersion(who: WhoAmI): void {

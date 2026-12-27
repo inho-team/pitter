@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { OrcaRpcError } from '@pitter/orca-client'
+import { OrcaRpcError } from '../orca/client.js'
 import type { DeviceInput, DeviceListResponse, DeviceStatus } from '@pitter/protocol'
 import { androidInput, findSerial, isEmulator, startAndroid } from './device-android.js'
 import {

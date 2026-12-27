@@ -26,6 +26,67 @@ const btn = {
 } as const
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
 
+function daemonStatus(daemon: HostSummary['daemon'], updating: boolean, t: ReturnType<typeof useI18n>['t']) {
+  return !daemon
+    ? undefined
+    : updating
+      ? t('daemonLink.updating')
+      : daemon.state === 'connected'
+        ? t(daemon.terminals === false ? 'daemonLink.connectedScreen' : 'daemonLink.connected')
+        : daemon.state === 'connecting'
+          ? t('daemonLink.connecting')
+          : t(daemon.reason === 'unauthorized' ? 'daemonLink.revoked' : 'daemonLink.offline')
+}
+
+function DaemonActions({
+  daemon,
+  step,
+  busy,
+  go,
+  update,
+}: {
+  daemon: HostSummary['daemon']
+  step: 'idle' | 'code' | 'confirm'
+  busy: boolean
+  go: (next: 'code' | 'confirm') => void
+  update: () => void
+}) {
+  const { t } = useI18n()
+  // Shown as in progress right after the press, even before the server sends the state.
+  const updating = daemon?.update === 'updating' || (busy && step === 'idle')
+  const canLink = !daemon || daemon.reason === 'unauthorized'
+  const state = daemonStatus(daemon, updating, t)
+  const available = !updating && daemon?.update === 'available'
+  const idle = step === 'idle'
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        {state && (
+          <span style={{ ...note, color: daemon?.state === 'connected' ? 'var(--green)' : 'var(--muted)' }}>
+            {state}
+          </span>
+        )}
+        {idle && canLink && (
+          <button style={btn} onClick={() => go('code')}>
+            {t('daemonLink.start')}
+          </button>
+        )}
+        {idle && available && (
+          <button style={btn} onClick={update}>
+            {t('daemonLink.update')}
+          </button>
+        )}
+        {idle && daemon && !updating && (
+          <button style={btn} onClick={() => go('confirm')}>
+            {t('daemonLink.unlink')}
+          </button>
+        )}
+      </div>
+      {idle && updateHint(daemon, available, t)}
+    </>
+  )
+}
+
 /** A device row in settings: attaches and detaches that device's Pitter daemon. */
 export function DaemonLink({
   host,
@@ -62,50 +123,9 @@ export function DaemonLink({
   }
 
   const { daemon } = host
-  // Shown as in progress right after the press, even before the server sends the state.
-  const updating = daemon?.update === 'updating' || (busy && step === 'idle')
-  const canLink = !daemon || daemon.reason === 'unauthorized'
-  const state = !daemon
-    ? undefined
-    : updating
-      ? t('daemonLink.updating')
-      : daemon.state === 'connected'
-        ? t(daemon.terminals === false ? 'daemonLink.connectedScreen' : 'daemonLink.connected')
-        : daemon.state === 'connecting'
-          ? t('daemonLink.connecting')
-          : t(daemon.reason === 'unauthorized' ? 'daemonLink.revoked' : 'daemonLink.offline')
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        {state && (
-          <span style={{ ...note, color: daemon?.state === 'connected' ? 'var(--green)' : 'var(--muted)' }}>
-            {state}
-          </span>
-        )}
-        {step === 'idle' && canLink && (
-          <button style={btn} onClick={() => go('code')}>
-            {t('daemonLink.start')}
-          </button>
-        )}
-        {step === 'idle' && !updating && daemon?.update === 'available' && (
-          <button style={btn} onClick={() => void run(() => api.update(host.id))}>
-            {t('daemonLink.update')}
-          </button>
-        )}
-        {step === 'idle' && daemon && !updating && (
-          <button style={btn} onClick={() => go('confirm')}>
-            {t('daemonLink.unlink')}
-          </button>
-        )}
-      </div>
-      {step === 'idle' && !updating && daemon?.update === 'available' && (
-        <span style={note}>
-          {t(daemon?.terminals === false ? 'daemonLink.updateHelpScreen' : 'daemonLink.updateHelp')}
-        </span>
-      )}
-      {step === 'idle' && daemon?.update === 'manual' && <span style={note}>{t('daemonLink.updateManual')}</span>}
-      {step === 'idle' && daemon?.update === 'app_older' && <span style={note}>{t('daemonLink.appOlder')}</span>}
+      <DaemonActions {...{ daemon, step, busy, go }} update={() => void run(() => api.update(host.id))} />
       {step === 'code' && (
         <form
           onSubmit={(e) => {
@@ -166,5 +186,19 @@ export function DaemonLink({
         </span>
       )}
     </div>
+  )
+}
+
+function updateHint(daemon: HostSummary['daemon'], available: boolean, t: ReturnType<typeof useI18n>['t']) {
+  return (
+    <>
+      {available && (
+        <span style={note}>
+          {t(daemon?.terminals === false ? 'daemonLink.updateHelpScreen' : 'daemonLink.updateHelp')}
+        </span>
+      )}
+      {daemon?.update === 'manual' && <span style={note}>{t('daemonLink.updateManual')}</span>}
+      {daemon?.update === 'app_older' && <span style={note}>{t('daemonLink.appOlder')}</span>}
+    </>
   )
 }

@@ -77,25 +77,7 @@ export default function RemoveWorktree() {
   if (done)
     return (
       <Screen {...head}>
-        <View style={{ gap: SIZES['space.3'] }}>
-          <Text color="strong">{t(done.state === 'removing' ? 'wt.removing' : 'wt.removed')}</Text>
-          {deleteBranch && done.branch !== 'deleted' && check?.branch && (
-            <Text kind="support" color="need">
-              {t('wt.branchLeft', { branch: check.branch })}
-            </Text>
-          )}
-          {done.scriptSkipped && (
-            <Text kind="support" color="need">
-              {t('wt.archiveSkipped')}
-            </Text>
-          )}
-          {!!done.warning && (
-            <Text kind="support" color="need">
-              {serverText(done.warning)}
-            </Text>
-          )}
-          <Button kind="primary" label={t('common.close')} onPress={() => router.dismissAll()} />
-        </View>
+        <RemovalResult done={done} deleteBranch={deleteBranch} check={check} />
       </Screen>
     )
   if (!check)
@@ -181,5 +163,37 @@ export default function RemoveWorktree() {
         <Button label={t('wt.recheck')} disabled={busy || !connected} onPress={() => void read()} />
       </View>
     </Screen>
+  )
+}
+
+function RemovalResult({
+  done,
+  deleteBranch,
+  check,
+}: {
+  done: RemovedWorktree
+  deleteBranch: boolean
+  check: RemovalCheck | undefined
+}) {
+  return (
+    <View style={{ gap: SIZES['space.3'] }}>
+      <Text color="strong">{t(done.state === 'removing' ? 'wt.removing' : 'wt.removed')}</Text>
+      {deleteBranch && done.branch !== 'deleted' && check?.branch && (
+        <Text kind="support" color="need">
+          {t('wt.branchLeft', { branch: check.branch })}
+        </Text>
+      )}
+      {done.scriptSkipped && (
+        <Text kind="support" color="need">
+          {t('wt.archiveSkipped')}
+        </Text>
+      )}
+      {!!done.warning && (
+        <Text kind="support" color="need">
+          {serverText(done.warning)}
+        </Text>
+      )}
+      <Button kind="primary" label={t('common.close')} onPress={() => router.dismissAll()} />
+    </View>
   )
 }

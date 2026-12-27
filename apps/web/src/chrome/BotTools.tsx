@@ -9,7 +9,7 @@ import {
   type BotToolVersion,
   type ToolFiles,
 } from '@pitter/protocol'
-import { useI18n } from '../i18n/index.js'
+import { useI18n, type Translate } from '../i18n/index.js'
 import type { MessageKey } from '../i18n/en.js'
 import { diffLines, foldDiff } from '../git/diff.js'
 import '../theme/form.css'
@@ -177,6 +177,30 @@ export function BotTools(p: { memberId: string; client: BotToolsClient; members?
   )
 }
 
+function compareFiles(tool: BotTool, files: Record<number, ToolFiles>, n: number, t: Translate) {
+  const mine = files[n]
+  const base = tool.approved !== null && tool.approved !== n ? files[tool.approved] : undefined
+  const comparing = tool.approved !== null && tool.approved !== n
+  const mark = (path: string) =>
+    !comparing || !base || !mine
+      ? ''
+      : !(path in base)
+        ? t('tool.added')
+        : !(path in mine)
+          ? t('tool.removed')
+          : base[path] === mine[path]
+            ? ''
+            : t('tool.changed')
+  const paths = mine ? [...new Set([...Object.keys(mine), ...(base ? Object.keys(base) : [])])].sort() : []
+  // 읽을 파일이 모두 온 뒤에만 승인할 수 있다.
+  const ready = !!mine && (!comparing || !!base)
+  return { mine, base, mark, paths, ready }
+}
+
+function initialVersion(tool: BotTool) {
+  return tool.pending ?? tool.approved ?? tool.versions.at(-1)?.n
+}
+
 function Detail(p: {
   tool: BotTool
   client: BotToolsClient
@@ -186,8 +210,7 @@ function Detail(p: {
 }) {
   const { tool, client } = p
   const { t } = useI18n()
-  const first = tool.pending ?? tool.approved ?? tool.versions.at(-1)?.n
-  const [n, setN] = useState(first)
+  const [n, setN] = useState(() => initialVersion(tool))
   const [files, setFiles] = useState<Record<number, ToolFiles>>({})
   const [reason, setReason] = useState('')
   const [rejecting, setRejecting] = useState(false)
@@ -208,23 +231,8 @@ function Detail(p: {
     }
   }, [client, tool.id, missing])
   if (!version || n === undefined) return null
-  const mine = files[n]
-  const base = tool.approved !== null && tool.approved !== n ? files[tool.approved] : undefined
-  const comparing = tool.approved !== null && tool.approved !== n
-  const mark = (path: string) =>
-    !comparing || !base || !mine
-      ? ''
-      : !(path in base)
-        ? t('tool.added')
-        : !(path in mine)
-          ? t('tool.removed')
-          : base[path] === mine[path]
-            ? ''
-            : t('tool.changed')
-  const paths = mine ? [...new Set([...Object.keys(mine), ...(base ? Object.keys(base) : [])])].sort() : []
+  const { mine, base, mark, paths, ready } = compareFiles(tool, files, n, t)
   const pending = tool.pending === n && version.state === 'pending'
-  // 읽을 파일이 모두 온 뒤에만 승인할 수 있다.
-  const ready = !!mine && (!comparing || !!base)
   return (
     <div className="bot-tool-body">
       <div className="bot-tool-versions">

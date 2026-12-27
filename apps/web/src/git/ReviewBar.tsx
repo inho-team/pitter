@@ -36,6 +36,10 @@ function why(t: Translate, s: ReviewStatus): string {
   return s.block ? t(`pr.block.${s.block}`) : t('pr.none')
 }
 
+function showAction(status: ReviewStatus, checksOnly: boolean | undefined) {
+  return !checksOnly && !status.pr && status.block !== 'unsupported_provider' && status.block !== 'default_branch'
+}
+
 export function ReviewBar({
   checksOnly,
   store,
@@ -180,9 +184,7 @@ export function ReviewBar({
           {t('pr.failed', { message: error })}
         </span>
       )}
-      {!checksOnly && status && !pr && status.block !== 'unsupported_provider' && status.block !== 'default_branch' && (
-        <div style={{ display: 'flex' }}>{action(status)}</div>
-      )}
+      {status && showAction(status, checksOnly) && <div style={{ display: 'flex' }}>{action(status)}</div>}
       {pr && (pr.state === 'open' || pr.state === 'draft') && (
         <ChecksList
           key={JSON.stringify([pr.url, pr.head])}

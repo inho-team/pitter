@@ -61,11 +61,13 @@ test.each<[string, StatusReport]>([
   s.apply({ state: 'clear', id: 'start' }, 3)
   expect(s.current?.state).toBe('blocked')
   s.apply(end, 4)
-  expect(s.current).toEqual({ state: 'idle', app: 'codex', at: 1 })
+  expect(s.current).toEqual(
+    end.state === 'working' ? { state: 'working', app: 'codex', at: 4 } : { state: 'idle', app: 'codex', at: 1 },
+  )
 })
 
-test("does not use subagent progress states, and shows the main agent's request first", () => {
-  expect(track({ state: 'working', id: 'a' }).current).toBeUndefined()
+test("rolls up subagent progress and shows the main agent's request first", () => {
+  expect(track({ state: 'working', id: 'a' }).current?.state).toBe('working')
   expect(track(update, { state: 'error', msg: 'dropped' }).current).toEqual({ state: 'error', msg: 'dropped', at: 2 })
 })
 
@@ -111,4 +113,21 @@ test('holds at most 256 requests', () => {
   const s = track(...Array.from({ length: 300 }, (_, i): StatusReport => ({ state: 'blocked', id: `a${i}` })))
   expect(Object.keys(s.saved!.asks!)).toHaveLength(256)
   expect(s.saved!.asks!['a299']).toBeDefined()
+})
+
+test('rolls up active children, with attention taking priority and explicit root progress authoritative', () => {
+  const s = track({ state: 'idle', app: 'codex' })
+  for (const body of ['state=working:id=a:progress=0', 'state=working:id=b:progress=90']) {
+    const report = parseStatus(body)
+    if (report && report !== 'query') s.apply(report, 2)
+  }
+  expect(s.current).toMatchObject({ state: 'working', app: 'codex', progress: 45 })
+  const restored = new AgentStatus(s.saved)
+  restored.apply({ state: 'error', id: 'a' }, 3)
+  expect(restored.current?.state).toBe('error')
+  restored.apply({ state: 'clear', id: 'a' }, 4)
+  expect(restored.current?.progress).toBe(90)
+  restored.apply({ state: 'working', progress: 100 }, 5)
+  expect(restored.current?.progress).toBe(100)
+  expect(parseStatus('state=working:progress=101')).toEqual({ state: 'working' })
 })

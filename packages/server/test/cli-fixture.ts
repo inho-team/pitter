@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { HostState, OpenAgent, OrcaRepo, OrcaTerminal, OrcaWorktree } from '@pitter/orca-client'
+import type { HostState, OpenAgent, OrcaRepo, OrcaTerminal, OrcaWorktree } from '../src/orca/client.js'
 import type { CliHere } from '@pitter/protocol'
 import { afterEach, expect } from 'vitest'
 import type { CliCaller } from '../src/callers/cli-caller.js'

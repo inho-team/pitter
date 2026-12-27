@@ -21,17 +21,36 @@ import { SIZES } from '../../src/ui/tokens'
 
 const NEW = 'new'
 
-/** Edits one team (id) or creates one (new). */
-export default function Team() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+function useTeamActions(id: string) {
   const { lists, session, phase } = useConnection()
   const c = session.kind === 'paired' ? session.credentials : undefined
   const api = useMemo(() => (c ? teamsApi(fetch, c) : undefined), [c])
   const all = lists.teams
   const team = id === NEW ? undefined : all?.teams.find((x) => x.id === id)
-  const [edited, setEdited] = useState<TeamForm>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  const off = phase.kind !== 'connected' || busy || !api
+
+  const run = async (work: () => Promise<unknown>) => {
+    if (off) return
+    setBusy(true)
+    setProblem('')
+    try {
+      await work()
+      router.back()
+    } catch (e) {
+      setProblem(saveProblem(e))
+      setBusy(false)
+    }
+  }
+  return { all, team, api, busy, problem, off, run }
+}
+
+/** Edits one team (id) or creates one (new). */
+export default function Team() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  const { all, team, api, busy, problem, off, run } = useTeamActions(id)
+  const [edited, setEdited] = useState<TeamForm>()
   const [removing, setRemoving] = useState(false)
 
   const head = { back: true, linked: true, title: t(id === NEW ? 'team.new' : 'team.edit') }
@@ -51,21 +70,8 @@ export default function Team() {
   const form = edited ?? (team ? teamFormOf(team) : EMPTY_TEAM)
   const bad = teamProblem(form)
   const change = team ? teamPatch(team, form) : undefined
-  const off = phase.kind !== 'connected' || busy || !api
   const inTeam = all.members.filter((m) => form.memberIds.includes(m.id))
 
-  const run = async (work: () => Promise<unknown>) => {
-    if (off) return
-    setBusy(true)
-    setProblem('')
-    try {
-      await work()
-      router.back()
-    } catch (e) {
-      setProblem(saveProblem(e))
-      setBusy(false)
-    }
-  }
   const save = () => {
     if (bad || !api) return
     if (!team) return void run(() => api.createTeam(teamInput(form)))

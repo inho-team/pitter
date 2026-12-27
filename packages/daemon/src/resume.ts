@@ -65,7 +65,17 @@ export function acceptResume(saved: SavedSession, text: string, now = Date.now()
 }
 
 export function sessionInfo(saved: SavedSession) {
-  const { hostPid: _hostPid, ptyId: _ptyId, status: _status, resumeKey: _key, resumeAt: _at, resume, ...rest } = saved
+  const {
+    shellPath: _path,
+    recoverUntil: _until,
+    hostPid: _hostPid,
+    ptyId: _ptyId,
+    status: _status,
+    resumeKey: _key,
+    resumeAt: _at,
+    resume,
+    ...rest
+  } = saved
   const valid = ResumeArgv.safeParse(resume).data
   return valid ? { ...rest, resume: valid } : rest
 }

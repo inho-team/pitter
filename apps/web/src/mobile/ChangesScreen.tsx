@@ -47,59 +47,28 @@ function ChangesBody({
   onAll?(): void
   readOnly?: boolean
 }) {
-  const { t } = useI18n()
-  const selected = usePitter(store, (s) => s.selectedWorktree)
-  const git = useGit(store.client, selected, { full: true, onError: store.notify })
-  const [message, setMessage] = useKept(store.client, selected, 'message', '')
-  const [busy, setBusy] = useState(false)
-  const [discarding, setDiscarding] = useState<{ first?: GitChange }>()
-  const [compare, setCompare] = useKept(store.client, selected, 'compare', false)
-  const { status, history } = git
-  const conflicts = status?.changes.some((c) => c.conflict) ?? false
-
-  const run = async (action: GitAction) => {
-    setBusy(true)
-    await git.act(action)
-    setBusy(false)
-  }
-  const commit = async () => {
-    if (!status) return
-    setBusy(true)
-    const rest = status.changes.filter((c) => c.area !== 'staged').map((c) => c.path)
-    const staged = rest.length === 0 || (await git.act({ op: 'stage', paths: rest }))
-    const ok = staged && (await git.act({ op: 'commit', message: message.trim() }))
-    setBusy(false)
-    if (ok) setMessage('')
-  }
-  const open = (ref: WorktreeRef, path: string, source: DiffSource) => {
-    store.openFile(ref, path, source)
-    onOpened?.()
-  }
+  const {
+    t,
+    git,
+    message,
+    setMessage,
+    busy,
+    discarding,
+    setDiscarding,
+    compare,
+    setCompare,
+    status,
+    history,
+    conflicts,
+    run,
+    commit,
+    open,
+  } = useChanges(store, onOpened)
   const button = { height: 36, padding: '0 10px', borderRadius: 6, fontSize: 12 } as const
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px 8px' }}>
-        <IconButton label={t('mobile.back')} onClick={onBack}>
-          <BackIcon size={20} />
-        </IconButton>
-        <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.changes')}</h1>
-        {onAll && (
-          <button
-            onClick={onAll}
-            style={{
-              height: 44,
-              padding: '0 12px',
-              borderRadius: 10,
-              border: '1px solid var(--line2)',
-              fontSize: 13,
-              color: 'var(--text3)',
-            }}
-          >
-            {t('mobile.allGit')}
-          </button>
-        )}
-      </div>
+      <ChangesHeader onBack={onBack} onAll={onAll} />
       <div
         style={{
           flex: 1,
@@ -262,4 +231,79 @@ function ChangesBody({
       </div>
     </div>
   )
+}
+
+function ChangesHeader({ onBack, onAll }: { onBack(): void; onAll: (() => void) | undefined }) {
+  const { t } = useI18n()
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px 8px' }}>
+      <IconButton label={t('mobile.back')} onClick={onBack}>
+        <BackIcon size={20} />
+      </IconButton>
+      <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.changes')}</h1>
+      {onAll && (
+        <button
+          onClick={onAll}
+          style={{
+            height: 44,
+            padding: '0 12px',
+            borderRadius: 10,
+            border: '1px solid var(--line2)',
+            fontSize: 13,
+            color: 'var(--text3)',
+          }}
+        >
+          {t('mobile.allGit')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function useChanges(store: PitterStore, onOpened: (() => void) | undefined) {
+  const { t } = useI18n()
+  const selected = usePitter(store, (s) => s.selectedWorktree)
+  const git = useGit(store.client, selected, { full: true, onError: store.notify })
+  const [message, setMessage] = useKept(store.client, selected, 'message', '')
+  const [busy, setBusy] = useState(false)
+  const [discarding, setDiscarding] = useState<{ first?: GitChange }>()
+  const [compare, setCompare] = useKept(store.client, selected, 'compare', false)
+  const { status, history } = git
+  const conflicts = status?.changes.some((c) => c.conflict) ?? false
+
+  const run = async (action: GitAction) => {
+    setBusy(true)
+    await git.act(action)
+    setBusy(false)
+  }
+  const commit = async () => {
+    if (!status) return
+    setBusy(true)
+    const rest = status.changes.filter((c) => c.area !== 'staged').map((c) => c.path)
+    const staged = rest.length === 0 || (await git.act({ op: 'stage', paths: rest }))
+    const ok = staged && (await git.act({ op: 'commit', message: message.trim() }))
+    setBusy(false)
+    if (ok) setMessage('')
+  }
+  const open = (ref: WorktreeRef, path: string, source: DiffSource) => {
+    store.openFile(ref, path, source)
+    onOpened?.()
+  }
+  return {
+    t,
+    git,
+    message,
+    setMessage,
+    busy,
+    discarding,
+    setDiscarding,
+    compare,
+    setCompare,
+    status,
+    history,
+    conflicts,
+    run,
+    commit,
+    open,
+  }
 }

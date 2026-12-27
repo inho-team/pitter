@@ -47,13 +47,17 @@ export const places = (l: Lists): (SpaceRef & { host: string; repo: string; name
       ),
     )
 
+function selectedMember(l: Lists, who: Who | undefined): Member | undefined {
+  return who?.kind === 'member' ? l.teams?.members.find((m) => m.id === who.id) : undefined
+}
+
 /** What can be done with what is written now. */
 export function planOf(
   l: Lists,
   d: { text: string; who?: Who | undefined; where?: SpaceRef | undefined; fresh: boolean },
 ): Plan {
   const { who, where } = d
-  const member = who?.kind === 'member' ? l.teams?.members.find((m) => m.id === who.id) : undefined
+  const member = selectedMember(l, who)
   if (!d.text.trim()) return { kind: 'missing', what: 'text' }
   if (!who || (who.kind === 'member' && !member)) return { kind: 'missing', what: 'who' }
   if (who.kind === 'assistant') {

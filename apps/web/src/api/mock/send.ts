@@ -297,8 +297,6 @@ function watch(ctx: MockContext, m: ClientMessage) {
   }
 }
 function input(ctx: MockContext, m: ClientMessage) {
-  if (m.type === 'terminal.input' && ctx.chat?.echoInput)
-    ctx.emit({ v: 1, type: 'terminal.data', hostId: m.hostId, terminalId: m.terminalId, data: m.data })
   if (m.type === 'terminal.attach' && ctx.chat?.terminalAttention && !ctx.waitingPane) {
     ctx.waitingPane = m.terminalId
     ctx.emit({
@@ -323,27 +321,44 @@ function input(ctx: MockContext, m: ClientMessage) {
   if (m.type === 'terminal.restore')
     ctx.emit({ v: 1, type: 'terminal.fit', hostId: m.hostId, terminalId: m.terminalId, mode: 'desktop' })
 }
-function terminal(ctx: MockContext, m: ClientMessage) {
-  if (m.type === 'terminal.attach')
+function terminalScreen(ctx: MockContext, terminalId: string) {
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).has('imageSample')
+    ? 'a => b\r\n\x1bPq#1;2;100;0;0#1!32~\x1b\\\r\nuser@host st % '
+    : typeof location !== 'undefined' && new URLSearchParams(location.search).has('linkSample')
+      ? 'https://example.com/report'
+      : (ctx.launched.get(terminalId) ?? 'user@host st % ' + (ctx.chat?.terminalOutput ?? ''))
+}
+function terminal(ctx: MockContext, m: ClientMessage, offsets: Map<string, number>) {
+  if (!('terminalId' in m && 'hostId' in m)) return
+  const key = m.hostId + '\0' + m.terminalId
+  if (m.type === 'terminal.detach' || m.type === 'terminal.close') offsets.delete(key)
+  if (m.type === 'terminal.input' && ctx.chat?.echoInput) {
+    const offset = offsets.get(key)
+    if (offset !== undefined) offsets.set(key, offset + new TextEncoder().encode(m.data).length)
+    ctx.emit({ v: 1, type: 'terminal.data', hostId: m.hostId, terminalId: m.terminalId, data: m.data })
+  }
+  if (m.type === 'terminal.resize') {
+    const offset = offsets.get(key)
+    if (offset !== undefined) ctx.emit({ ...m, type: 'terminal.size', offset })
+  }
+  if (m.type === 'terminal.attach') {
+    offsets.set(key, 0)
     ctx.emit({
       v: 1,
       type: 'terminal.snapshot',
       hostId: m.hostId,
       terminalId: m.terminalId,
       ...(ctx.chat?.cwd ? { cwd: ctx.chat.cwd } : {}),
-      serialized:
-        typeof location !== 'undefined' && new URLSearchParams(location.search).has('imageSample')
-          ? 'a => b\r\n\x1bPq#1;2;100;0;0#1!32~\x1b\\\r\nuser@host st % '
-          : typeof location !== 'undefined' && new URLSearchParams(location.search).has('linkSample')
-            ? 'https://example.com/report'
-            : (ctx.launched.get(m.terminalId) ?? 'user@host st % ' + (ctx.chat?.terminalOutput ?? '')),
+      serialized: terminalScreen(ctx, m.terminalId),
       cols: m.cols,
       rows: m.rows,
       ...(isOrcaTerminal(m.terminalId) ? {} : { answered: true as const }),
       ...(isDaemonTerminal(m.terminalId) ? { gap: true as const } : {}),
     })
+  }
 }
 export function sender(ctx: MockContext) {
+  const offsets = new Map<string, number>()
   return (m: ClientMessage) => {
     skills(ctx, m)
     attach(ctx, m)
@@ -354,6 +369,6 @@ export function sender(ctx: MockContext) {
     watch(ctx, m)
     if (m.type === 'terminal.chat') return terminalChat(ctx, m)
     input(ctx, m)
-    terminal(ctx, m)
+    terminal(ctx, m, offsets)
   }
 }

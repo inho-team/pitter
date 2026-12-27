@@ -50,109 +50,28 @@ type ScreenPaneProps = {
  * Screen tab body: views and operates another computer's screen. While the pane has focus and control is possible, every key goes to that computer.
  * With mobile, only viewing and one-finger press and drag work. deps is where tests and the fake API replace the decoder.
  */
-export function ScreenPane({ store, tab, active, mobile = false, deps }: ScreenPaneProps) {
-  const { t } = useI18n()
-  const resolved = useMemo(() => deps ?? browserDeps(), [deps])
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
-  const { windows, state, viewOnly, size, keys, pointer, reopen } = useScreen({
-    store,
-    hostId: tab.hostId,
-    active,
-    deps: resolved,
-    canvas: canvasRef,
-  })
-  const labels = screenLabels(windows)
-  const [focused, setFocused] = useState(false)
-  const [stageSize, setStageSize] = useState<Size>()
-  // A hidden pane may lose focus without a blur event.
-  if (!active && focused) setFocused(false)
-  const control = state === 'live' && !viewOnly
-  /** Also blocks keys while control is about to be possible, so a Cmd+W during a brief drop does not close a Pitter tab. */
-  const captures = control || state === 'starting' || state === 'reconnecting'
-
-  // Measures the pane and fits the screen at its ratio.
-  useEffect(() => {
-    const el = stageRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(([entry]) => {
-      if (entry) setStageSize({ width: entry.contentRect.width, height: entry.contentRect.height })
-    })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-
-  // ── Input ──
-  /** The pointer held down on the screen. Only one is accepted. */
-  const pressed = useRef<{ id: number; x: number; y: number; buttons: number } | undefined>(undefined)
-  const captureTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const release = useCallback(() => {
-    clearTimeout(captureTimeout.current)
-    pressed.current = undefined
-    keys.release()
-  }, [keys])
-  // If only the window loses focus, keeps the connection and releases what is held.
-  useEffect(() => {
-    window.addEventListener('blur', release)
-    return () => {
-      clearTimeout(captureTimeout.current)
-      window.removeEventListener('blur', release)
-    }
-  }, [release])
-  // Forgets the drag when control is lost. It starts unpressed when control returns.
-  useEffect(() => {
-    if (!control) {
-      clearTimeout(captureTimeout.current)
-      pressed.current = undefined
-    }
-  }, [control])
-  // React's onWheel is passive, so it cannot block the browser's zoom and back navigation.
-  useEffect(() => {
-    const el = canvasRef.current
-    if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault()
-      pointer.wheel(e)
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [pointer])
-
-  const onPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const box = e.currentTarget.getBoundingClientRect()
-    const at = (buttons: number) => ({ clientX: e.clientX, clientY: e.clientY, timeStamp: e.timeStamp, buttons })
-    const current = { id: e.pointerId, x: e.clientX, y: e.clientY, buttons: e.buttons }
-    if (e.type === 'pointerdown') {
-      if (!mobile) stageRef.current?.focus({ preventScroll: true })
-      if (!control || pressed.current !== undefined) return
-      pressed.current = current
-      e.currentTarget.setPointerCapture?.(e.pointerId)
-      return pointer.down(at(e.buttons), box)
-    }
-    // A pointer that enters already pressed elsewhere only passes over without pressing.
-    if (pressed.current === undefined) return e.type === 'pointermove' ? pointer.move(at(0), box) : undefined
-    const last = pressed.current
-    if (last.id !== e.pointerId) return
-    if (e.type === 'pointerup') {
-      clearTimeout(captureTimeout.current)
-      pressed.current = undefined
-      // If the last move event was skipped, first drags to where it is released.
-      if (last.buttons && (last.x !== current.x || last.y !== current.y)) pointer.move(at(last.buttons), box)
-    } else {
-      // Some mice do not report buttons in move events during capture.
-      current.buttons ||= last.buttons
-      pressed.current = current
-    }
-    pointer.move(at(current.buttons), box)
-  }
-  /** Intercepts only when the pane itself has focus (the "Reopen" button inside still works). Without control, keys belong to Pitter. */
-  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!captures || e.target !== e.currentTarget) return
-    e.preventDefault()
-    e.stopPropagation()
-    if (e.type === 'keydown') keys.down(e)
-    else keys.up(e)
-  }
+export function ScreenPane(props: ScreenPaneProps) {
+  const { tab, active, mobile = false } = props
+  const {
+    t,
+    canvasRef,
+    stageRef,
+    windows,
+    state,
+    viewOnly,
+    size,
+    keys,
+    reopen,
+    labels,
+    focused,
+    setFocused,
+    stageSize,
+    control,
+    onLostPointerCapture,
+    release,
+    onPointer,
+    onKey,
+  } = useScreenControls(props)
 
   // ── Layout ──
   const fit = stageSize ? containRect(stageSize, size ?? DEFAULT_SCREEN) : undefined
@@ -249,12 +168,7 @@ export function ScreenPane({ store, tab, active, mobile = false, deps }: ScreenP
           onPointerMove={onPointer}
           onPointerUp={onPointer}
           onPointerCancel={release}
-          onLostPointerCapture={(e) => {
-            // On macOS, capture loss can arrive before the last move and pointerup.
-            if (pressed.current?.id !== e.pointerId) return
-            clearTimeout(captureTimeout.current)
-            captureTimeout.current = setTimeout(release, 100)
-          }}
+          onLostPointerCapture={onLostPointerCapture}
           onContextMenu={(e) => e.preventDefault()}
           style={{
             display: 'block',
@@ -325,3 +239,134 @@ const buttonStyle = {
   whiteSpace: 'nowrap',
   color: 'var(--text3)',
 } as const
+
+function useScreenControls({ store, tab, active, mobile = false, deps }: ScreenPaneProps) {
+  const { t } = useI18n()
+  const resolved = useMemo(() => deps ?? browserDeps(), [deps])
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const { windows, state, viewOnly, size, keys, pointer, reopen } = useScreen({
+    store,
+    hostId: tab.hostId,
+    active,
+    deps: resolved,
+    canvas: canvasRef,
+  })
+  const labels = screenLabels(windows)
+  const [focused, setFocused] = useState(false)
+  const [stageSize, setStageSize] = useState<Size>()
+  // A hidden pane may lose focus without a blur event.
+  if (!active && focused) setFocused(false)
+  const control = state === 'live' && !viewOnly
+  /** Also blocks keys while control is about to be possible, so a Cmd+W during a brief drop does not close a Pitter tab. */
+  const captures = control || state === 'starting' || state === 'reconnecting'
+
+  // Measures the pane and fits the screen at its ratio.
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([entry]) => {
+      if (entry) setStageSize({ width: entry.contentRect.width, height: entry.contentRect.height })
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  // ── Input ──
+  /** The pointer held down on the screen. Only one is accepted. */
+  const pressed = useRef<{ id: number; x: number; y: number; buttons: number } | undefined>(undefined)
+  const captureTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const release = useCallback(() => {
+    clearTimeout(captureTimeout.current)
+    pressed.current = undefined
+    keys.release()
+  }, [keys])
+  // If only the window loses focus, keeps the connection and releases what is held.
+  useEffect(() => {
+    window.addEventListener('blur', release)
+    return () => {
+      clearTimeout(captureTimeout.current)
+      window.removeEventListener('blur', release)
+    }
+  }, [release])
+  // Forgets the drag when control is lost. It starts unpressed when control returns.
+  useEffect(() => {
+    if (!control) {
+      clearTimeout(captureTimeout.current)
+      pressed.current = undefined
+    }
+  }, [control])
+  // React's onWheel is passive, so it cannot block the browser's zoom and back navigation.
+  useEffect(() => {
+    const el = canvasRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      pointer.wheel(e)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [pointer])
+
+  const onLostPointerCapture = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // On macOS, capture loss can arrive before the last move and pointerup.
+    if (pressed.current?.id !== e.pointerId) return
+    clearTimeout(captureTimeout.current)
+    captureTimeout.current = setTimeout(release, 100)
+  }
+  const onPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    const at = (buttons: number) => ({ clientX: e.clientX, clientY: e.clientY, timeStamp: e.timeStamp, buttons })
+    const current = { id: e.pointerId, x: e.clientX, y: e.clientY, buttons: e.buttons }
+    if (e.type === 'pointerdown') {
+      if (!mobile) stageRef.current?.focus({ preventScroll: true })
+      if (!control || pressed.current !== undefined) return
+      pressed.current = current
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+      return pointer.down(at(e.buttons), box)
+    }
+    // A pointer that enters already pressed elsewhere only passes over without pressing.
+    if (pressed.current === undefined) return e.type === 'pointermove' ? pointer.move(at(0), box) : undefined
+    const last = pressed.current
+    if (last.id !== e.pointerId) return
+    if (e.type === 'pointerup') {
+      clearTimeout(captureTimeout.current)
+      pressed.current = undefined
+      // If the last move event was skipped, first drags to where it is released.
+      if (last.buttons && (last.x !== current.x || last.y !== current.y)) pointer.move(at(last.buttons), box)
+    } else {
+      // Some mice do not report buttons in move events during capture.
+      current.buttons ||= last.buttons
+      pressed.current = current
+    }
+    pointer.move(at(current.buttons), box)
+  }
+  /** Intercepts only when the pane itself has focus (the "Reopen" button inside still works). Without control, keys belong to Pitter. */
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!captures || e.target !== e.currentTarget) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.type === 'keydown') keys.down(e)
+    else keys.up(e)
+  }
+  return {
+    t,
+    canvasRef,
+    stageRef,
+    windows,
+    state,
+    viewOnly,
+    size,
+    keys,
+    reopen,
+    labels,
+    focused,
+    setFocused,
+    stageSize,
+    control,
+    onLostPointerCapture,
+    release,
+    onPointer,
+    onKey,
+  }
+}

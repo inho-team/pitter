@@ -1,4 +1,4 @@
-import { TunnelOpenError } from '@pitter/orca-client'
+import { TunnelOpenError } from '../src/orca/client.js'
 import { createServer, request, type IncomingMessage, type Server } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'

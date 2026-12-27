@@ -3,7 +3,7 @@ const MIN_OVERLAP = 16
 
 /**
  * Appends the output produced while the daemon was gone to the records (log).
- * received is the output that arrived after reattaching (none for shells that already ended, since it is not sent again); replay is the host's replay buffer up to that point (the latest 512 KiB).
+ * received is the output that arrived after reattaching (none for shells that already ended, since it is not sent again); replay is the legacy host's replay buffer up to that point (the latest 512 KiB).
  * gap is false only when it is confirmed that no output is missing.
  */
 export function recover(input: { log: Buffer; received?: Buffer; replay: Buffer; truncated: boolean }): {

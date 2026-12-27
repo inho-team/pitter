@@ -7,6 +7,17 @@ import { useI18n, type Translate } from '../i18n/index.js'
 import { fieldLabel } from '../team/DialogFrame.js'
 import { Button, CloseButton, fieldOf, Frame } from '../worktree/Frame.js'
 
+function commitSummary(base: string, commits: number | null | undefined, t: Translate) {
+  return (
+    base &&
+    commits !== null && (
+      <span style={{ fontSize: 12.5, color: commits === 0 ? 'var(--redtext)' : 'var(--muted)' }}>
+        {commits === undefined ? t('pr.drafting') : commits === 0 ? t('pr.noCommits') : t('pr.commits', { n: commits })}
+      </span>
+    )
+  )
+}
+
 function failure(t: Translate, r: Extract<CreatedReview, { state: 'failed' }>): string {
   switch (r.reason) {
     case 'changed':
@@ -112,6 +123,7 @@ export function CreatePr(p: {
       ),
     ]),
   ].filter((b) => b !== branch)
+  const size = p.phone ? 20 : 15
   const field = fieldOf(p.phone)
   const label = { display: 'flex', flexDirection: 'column', gap: 6 } as const
   const fact = { fontSize: 13.5, overflowWrap: 'anywhere' } as const
@@ -194,19 +206,11 @@ export function CreatePr(p: {
           checked={draft}
           disabled={state !== 'edit'}
           onChange={(e) => setDraft(e.target.checked)}
-          style={{ width: p.phone ? 20 : 15, height: p.phone ? 20 : 15, accentColor: 'var(--accent)' }}
+          style={{ width: size, height: size, accentColor: 'var(--accent)' }}
         />
         {t('pr.draft')}
       </label>
-      {base && commits !== null && (
-        <span style={{ fontSize: 12.5, color: commits === 0 ? 'var(--redtext)' : 'var(--muted)' }}>
-          {commits === undefined
-            ? t('pr.drafting')
-            : commits === 0
-              ? t('pr.noCommits')
-              : t('pr.commits', { n: commits })}
-        </span>
-      )}
+      {commitSummary(base, commits, t)}
       {error && (
         <span role="alert" style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--redtext)' }}>
           {error}

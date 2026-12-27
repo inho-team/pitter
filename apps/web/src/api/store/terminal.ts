@@ -7,16 +7,21 @@ import type { StoreContext } from './context.js'
 
 export function terminalActions(ctx: StoreContext) {
   return {
+    setTerminalPreference: ({ hostId, terminalId }: Pane, setting: 'keep' | 'detectTitle', enabled: boolean) =>
+      ctx.client.send({ v: 1, type: 'terminal.preference', hostId, terminalId, setting, enabled }),
+    setTerminalParent: ({ hostId, terminalId }: Pane, parentId: string | null) =>
+      ctx.client.send({ v: 1, type: 'terminal.parent', hostId, terminalId, parentId }),
     connectPane: (
       pane: Pick<Pane, 'hostId' | 'terminalId'>,
       size: { cols: number; rows: number },
       sink: PaneSink,
-      opts: { phone?: boolean } = {},
+      opts: { phone?: boolean; observer?: boolean } = {},
     ): PaneSession => {
       const key = paneKey(pane)
       const ref = { hostId: pane.hostId, terminalId: pane.terminalId }
       const remote = isSshTerminal(pane.terminalId)
       // 끝난 셸에는 다시 붙을 수 없다. 마지막 화면을 남기고 사용자가 새로 연다.
+      let resumed = false
       let over = false
       let cols = size.cols
       let rows = size.rows
@@ -44,6 +49,8 @@ export function terminalActions(ctx: StoreContext) {
           v: 1,
           type: 'terminal.attach',
           reqId: attaching,
+          ...(resumed ? { resumed: true } : {}),
+          ...(opts.observer ? { observer: true } : {}),
           ...ref,
           cols,
           rows,
@@ -57,14 +64,16 @@ export function terminalActions(ctx: StoreContext) {
       })
       const output = (m: ServerMessage) => {
         if (!('terminalId' in m) || m.hostId !== pane.hostId || m.terminalId !== pane.terminalId) return
+        if (m.type === 'terminal.size') return sink.size?.(m.cols, m.rows)
         if (m.type === 'terminal.data') return sink.write(m.data)
         if (m.type === 'terminal.fit') {
           // 폰 크기가 풀리면 orca는 폰이 붙기 전 크기로 돌아간다. 데스크톱 칸은 제 크기를 다시 알린다.
-          if (m.mode === 'desktop' && !opts.phone && !disposed)
+          if (m.mode === 'desktop' && !opts.phone && !opts.observer && !disposed)
             ctx.client.send({ v: 1, type: 'terminal.resize', ...ref, cols, rows })
         } else if (m.type === 'terminal.snapshot') {
           attaching = undefined
           clearTimeout(retryTimer)
+          resumed = true
           retry = 0
           if (m.cwd) ctx.actions().setCwd(ref, m.cwd)
           sink.snapshot?.({
@@ -113,12 +122,22 @@ export function terminalActions(ctx: StoreContext) {
         }
       })
       const session: PaneSession = {
-        input: (data) => {
-          if (disposed || ctx.state.disconnected || (hostState && hostState !== 'connected')) return
-          ctx.client.send({ v: 1, type: 'terminal.input', ...ref, data })
+        focus: () => {
+          if (!disposed && !ctx.state.disconnected && !opts.observer)
+            ctx.client.send({ v: 1, type: 'terminal.focus', ...ref })
+        },
+        input: (data, automatic) => {
+          if (opts.observer || disposed || ctx.state.disconnected || (hostState && hostState !== 'connected')) return
+          ctx.client.send({
+            v: 1,
+            type: 'terminal.input',
+            ...ref,
+            data,
+            ...(automatic ? { automatic: true as const } : {}),
+          })
         },
         resize: (c, r) => {
-          if (c === cols && r === rows) return
+          if (opts.observer || (c === cols && r === rows)) return
           cols = c
           rows = r
           ctx.client.send({ v: 1, type: 'terminal.resize', ...ref, cols, rows })

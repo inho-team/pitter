@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import type { DocChunk, DocRefusal } from '@pitter/orca-client'
+import type { DocChunk, DocRefusal } from '../orca/client.js'
 import { DOC_SCHEME, FilePath, type BrowserDocOpen, type DocProblem } from '@pitter/protocol'
 import { byteRange, mediaType } from '../shared/media.js'
 

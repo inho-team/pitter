@@ -32,6 +32,18 @@ export function createCliTerminals(
     undefined,
     (id, host, caller) => observeOwned(sources, lookup, id, host, caller),
     sources.terminals.drafts,
+    async (id, host, caller, limit) => {
+      const bare = bareTerminalId(id)
+      const matches = lookup
+        .pick(host)
+        .filter((h) => sources.daemons.get(h.id)?.sessions.some((s) => s.id === bare))
+        .map((h) => ({ hostId: h.id, host: h.name }))
+      if (!matches.length) throw new LookupError(404, 'Terminal history is unavailable.')
+      const at = only(matches, 'terminal')
+      allow(caller, at)
+      const history = await sources.daemons.get(at.hostId)!.history(bare, limit)
+      return { ...at, id, ...history, screenUnavailable: false }
+    },
   )
 }
 
@@ -72,10 +84,11 @@ function observeOwned(
       bufferedAmount: () => 0,
       replay(snapshot, backlog) {
         // Apply historical data atomically. Intermediate screens and old output must not match.
-        sink.onSnapshot({ ...snapshot, serialized: snapshot.serialized + backlog.join('') })
+        sink.onReplay?.(snapshot, backlog)
       },
       send(m) {
         if (m.type === 'terminal.snapshot') sink.onSnapshot(m)
+        if (m.type === 'terminal.size') sink.onResize({ ...m, mode: 'krill' })
         if (m.type === 'terminal.data') sink.onData(m.data)
         if (m.type === 'terminal.ended') sink.onEnd({ reason: m.reason, exitCode: m.exitCode })
       },

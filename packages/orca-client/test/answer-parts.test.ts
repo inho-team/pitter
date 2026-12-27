@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { answerParts } from '../src/answer-parts.js'
+import { answerParts } from '../src/orca-runtime.js'
 
 const V = '::orca-visual{file="a.html" title="Latency"}'
 

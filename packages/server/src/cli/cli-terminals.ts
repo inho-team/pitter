@@ -1,6 +1,6 @@
 import { savedResumes } from '../storage/terminal-resume.js'
 import { createHash } from 'node:crypto'
-import { OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse } from '@pitter/orca-client'
+import { OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse } from '../orca/client.js'
 import type {
   CliHostReport,
   CliTerminal,
@@ -13,7 +13,7 @@ import type {
 } from '@pitter/protocol'
 import * as z from 'zod'
 import { Drafts } from '../shared/terminal-draft.js'
-import { isPitterTerminal } from '../shared/terminal-id.js'
+import { isDaemonTerminal, isPitterTerminal } from '../shared/terminal-id.js'
 import { waitForTerminal, observeOrca, type Subscribe } from './cli-terminal-wait.js'
 import { allow, type CliCaller } from '../callers/cli-caller.js'
 import { only, type CliLookup } from '../callers/cli-lookup.js'
@@ -63,6 +63,12 @@ export class CliTerminals {
     private readonly guardTimeoutMs = 15_000,
     private readonly observeOwned?: (id: string, host: string | undefined, caller: CliCaller) => Subscribe,
     private readonly drafts = new Drafts(),
+    private readonly history?: (
+      id: string,
+      host: string | undefined,
+      caller: CliCaller,
+      limit: number,
+    ) => Promise<CliTerminalRead>,
   ) {}
 
   async list(q: {
@@ -151,9 +157,12 @@ export class CliTerminals {
 
   async read(
     id: string,
-    q: { limit: number; screen: boolean; host?: string | undefined },
+    q: { limit: number; screen: boolean; history?: boolean; host?: string | undefined },
     caller: CliCaller,
   ): Promise<CliTerminalRead> {
+    if (q.history && q.screen) throw new LookupError(400, 'Choose either screen or history.')
+    if (q.history && isDaemonTerminal(id) && this.history) return this.history(id, q.host, caller, q.limit)
+    if (q.history && isPitterTerminal(id)) throw new LookupError(400, 'Terminal history is unavailable.')
     const { hostId, host } = await this.target(id, q.host, caller)
     try {
       const r = await this.deps.readTerminal(this.hosts.connection(hostId), {

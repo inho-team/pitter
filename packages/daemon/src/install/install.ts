@@ -13,6 +13,7 @@ import { rm } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
 import * as z from 'zod'
 import { HostClient, HostRefused } from '../host/client.js'
+import { hostDirs } from '../host/generations.js'
 import { hostAddress } from '../host/process.js'
 import { DAEMON_PORT } from '../protocol.js'
 import { readIfExists } from '../session-log.js'
@@ -336,6 +337,10 @@ export function removeRoot(root: string, log: (line: string) => void): void {
 
 /** Ends a host that remains after the daemon closed. Its shells end with it. */
 async function stopHost(dataDir: string): Promise<void> {
+  for (const dir of hostDirs(dataDir)) await stopGeneration(dir)
+}
+
+async function stopGeneration(dataDir: string) {
   const { endpoint, tokenPath } = hostAddress(dataDir)
   const until = Date.now() + HOST_STOP_MS
   for (;;) {

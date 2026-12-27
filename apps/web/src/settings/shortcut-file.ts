@@ -1,4 +1,4 @@
-import { parseKeybinding } from '@pitter/orca-client/agent-names'
+import { parseKeybinding } from '../orca/agent-names.js'
 import mapping from './shortcut-map.json'
 import {
   actions,

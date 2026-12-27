@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { useConnection } from '../../../src/connection/provider'
 import { t } from '../../../src/i18n'
+import type { Lists } from '../../../src/state/lists'
 import { findWorktree } from '../../../src/state/views'
 import { Field } from '../../../src/ui/field'
 import { Button, Card, EDGE, Row, Screen, SectionTitle, Waiting } from '../../../src/ui/parts'
@@ -13,6 +14,12 @@ import { SIZES } from '../../../src/ui/tokens'
 import { gitProblem, useChanges, useGit } from '../../../src/ui/use-git'
 
 type Target = { name: string; kind: 'local' | 'remote' | 'new' }
+
+function branchSubtitle(lists: Lists, host: string, id: string, branch: string | null | undefined) {
+  const place = findWorktree(lists, host, id)
+  const hostName = lists.hosts?.find((h) => h.id === host)?.name
+  return [hostName, place?.repo.name, branch ?? place?.worktree.branch].filter(Boolean).join(' · ')
+}
 
 export default function Branches() {
   const { host, id } = useLocalSearchParams<{ host: string; id: string }>()
@@ -51,8 +58,6 @@ export default function Branches() {
     reload(host)
   }
 
-  const place = findWorktree(lists, host, id)
-  const hostName = lists.hosts?.find((h) => h.id === host)?.name
   const off = git.busy !== undefined || phase.kind !== 'connected'
   const asked = name.trim()
   const canCreate = !off && asked !== ''
@@ -113,7 +118,7 @@ export default function Branches() {
       back
       linked
       title={t('branches.title')}
-      subtitle={[hostName, place?.repo.name, git.status?.branch ?? place?.worktree.branch].filter(Boolean).join(' · ')}
+      subtitle={branchSubtitle(lists, host, id, git.status?.branch)}
     >
       {asking ? (
         <Card style={{ padding: EDGE, gap: SIZES['space.3'], marginTop: SIZES['space.2'] }}>

@@ -6,11 +6,15 @@ import { PastSessionsPanel } from '../src/chrome/PastSessionsPanel.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { connectedHost, fakeClient, sampleTree } from './fake-client.js'
 
-async function fixture() {
+async function fixture(lang: 'en' | 'ko' = 'en') {
   const hosts = [connectedHost(), connectedHost({ id: 'remote', name: 'Other', isLocal: false })]
   const fake = fakeClient({ hosts, trees: { h1: sampleTree, remote: sampleTree } })
   const request = vi.fn(async (input: PastSessionRequest): Promise<PastSessionResult> => {
-    const row = { agent: 'codex', updatedAt: '2026-01-01T00:00:00Z', deletable: false }
+    const row = {
+      agent: 'codex',
+      updatedAt: new Date(new Date().getFullYear(), 0, 3, 15, 4, 59).toISOString(),
+      deletable: false,
+    }
     switch (input.action) {
       case 'list':
         return {
@@ -38,7 +42,7 @@ async function fixture() {
   const attach = vi.spyOn(store, 'attachAgent')
   const terminal = vi.spyOn(store, 'attachTerminal')
   render(
-    <I18nProvider lang="en">
+    <I18nProvider lang={lang}>
       <PastSessionsPanel store={store} onOpen={() => {}} />
     </I18nProvider>,
   )
@@ -91,4 +95,9 @@ test('explicit clicks attach a live chat or open the resumed terminal', async ()
   expect(terminal).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('Closed task'))
   await waitFor(() => expect(terminal).toHaveBeenCalledWith('h1', 'terminal', 'Closed task', 'wt-main'))
+})
+
+test('past sessions show minute precision in the app language', async () => {
+  await fixture('ko')
+  expect(screen.getAllByText('codex · 1월 3일 오후 3:04')).toHaveLength(3)
 })
