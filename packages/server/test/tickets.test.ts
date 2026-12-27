@@ -80,6 +80,47 @@ test('screens get a snapshot on connect and every change', async () => {
   ws.close()
 })
 
+test('two connected screens receive inline changes with their original room and a reconnect gets the latest values', async () => {
+  const t = await rig()
+  const member = (await t.req('POST', '/api/v1/members', { name: 'Seoha', engine: 'claude' })).body.members[0]!
+  const roomId = 'dm:' + member.id
+  const { id } = (await t.req('POST', '/api/v1/tickets', { title: 'Follow up', roomId, source: 'channel' })).body
+    .tickets[0]!
+  const sockets: WebSocket[] = []
+  async function screen() {
+    const ws = new WebSocket(await ticketUrl(t.server.url.replace('http', 'ws') + '/api/v1/ws'), {
+      headers: { origin: t.server.url },
+    })
+    sockets.push(ws)
+    let latest: TicketsSnapshot['tickets'][number] | undefined
+    ws.on('message', (raw) => {
+      const m = JSON.parse(String(raw)) as ServerMessage
+      if (m.type === 'tickets.changed') latest = m.tickets.find((k) => k.id === id)
+    })
+    await new Promise<void>((resolve, reject) => {
+      ws.once('open', resolve)
+      ws.once('error', reject)
+    })
+    return { ws, read: () => latest }
+  }
+  try {
+    const first = await screen()
+    const second = await screen()
+    const read = () => [first.read(), second.read()]
+    const before = { roomId, status: 'todo', assigneeId: null }
+    await expect.poll(read).toMatchObject([before, before])
+    const patch = { status: 'progress', assigneeId: member.id }
+    expect((await t.req('PATCH', '/api/v1/tickets/' + id, patch)).status).toBe(200)
+    const after = { roomId, ...patch }
+    await expect.poll(read).toMatchObject([after, after])
+    second.ws.close()
+    const reconnected = await screen()
+    await expect.poll(reconnected.read).toMatchObject(after)
+  } finally {
+    for (const ws of sockets) ws.close()
+  }
+})
+
 test('changing only the status puts the ticket at the bottom of its new column', async () => {
   const t = await rig()
   await t.req('POST', '/api/v1/tickets', { title: 'A', status: 'done' })
@@ -120,45 +161,4 @@ test('ticket origin survives edits and combined filters never narrow the stored 
   for (const filter of ['?roomId=other', '?teamId=other', '?status=done']) expect(await list(filter)).toEqual([])
   expect((await req('GET', base + '?status=bad')).status).toBe(400)
   expect(await list('')).toHaveLength(2)
-})
-
-test('two connected screens receive inline changes with their original room and a reconnect gets the latest values', async () => {
-  const t = await rig()
-  const member = (await t.req('POST', '/api/v1/members', { name: 'Seoha', engine: 'claude' })).body.members[0]!
-  const roomId = 'dm:' + member.id
-  const { id } = (await t.req('POST', '/api/v1/tickets', { title: 'Follow up', roomId, source: 'channel' })).body
-    .tickets[0]!
-  const sockets: WebSocket[] = []
-  async function screen() {
-    const ws = new WebSocket(await ticketUrl(t.server.url.replace('http', 'ws') + '/api/v1/ws'), {
-      headers: { origin: t.server.url },
-    })
-    sockets.push(ws)
-    let latest: TicketsSnapshot['tickets'][number] | undefined
-    ws.on('message', (raw) => {
-      const m = JSON.parse(String(raw)) as ServerMessage
-      if (m.type === 'tickets.changed') latest = m.tickets.find((k) => k.id === id)
-    })
-    await new Promise<void>((resolve, reject) => {
-      ws.once('open', resolve)
-      ws.once('error', reject)
-    })
-    return { ws, read: () => latest }
-  }
-  try {
-    const first = await screen()
-    const second = await screen()
-    const read = () => [first.read(), second.read()]
-    const before = { roomId, status: 'todo', assigneeId: null }
-    await expect.poll(read).toMatchObject([before, before])
-    const patch = { status: 'progress', assigneeId: member.id }
-    expect((await t.req('PATCH', '/api/v1/tickets/' + id, patch)).status).toBe(200)
-    const after = { roomId, ...patch }
-    await expect.poll(read).toMatchObject([after, after])
-    second.ws.close()
-    const reconnected = await screen()
-    await expect.poll(reconnected.read).toMatchObject(after)
-  } finally {
-    for (const ws of sockets) ws.close()
-  }
 })
