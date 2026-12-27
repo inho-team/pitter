@@ -290,3 +290,19 @@ test('legacy rule edits preserve trigger choices and the evening briefing', () =
   })
   expect(personal.read().rules).toMatchObject({ upcoming: true, evening: true, eveningAt: '18:30', triggers })
 })
+
+test('a briefing that finishes during quiet hours cannot send a late notification', async () => {
+  const { store } = rig({ digest: true, from: '22:00', until: '08:00' })
+  const send = vi.fn()
+  const briefing = vi.fn(async () => [])
+  vi.useFakeTimers({ now: at('21:59:59') })
+  try {
+    remind(store, new Date(), send, undefined, { mail: { briefing } })
+    expect(briefing).toHaveBeenCalledOnce()
+    vi.setSystemTime(at('22:00'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(send).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+  }
+})
