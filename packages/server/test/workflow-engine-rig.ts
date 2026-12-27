@@ -89,7 +89,9 @@ function rig(
   const patches: [string, TicketPatch, string | undefined][] = []
   const statuses = new Map<string, AgentStatus>()
   const sent: { member: string; ref: unknown; text: string; open?: SessionBinding | undefined }[] = []
+  const worktree = vi.fn((): string | undefined => 'wt')
   const agents: AgentPort = {
+    worktree,
     dispatch: async (m, ref, text, open) => {
       sent.push({ member: m.id, ref, text, ...(open ? { open } : {}) })
       return open ?? { hostId: 'h', worktreeId: ref?.worktreeId ?? 'w', sessionId: `s-${m.id}` }
@@ -167,6 +169,7 @@ function rig(
   }
   const runs = () => workflows.snapshot().runs
   return {
+    worktree,
     requests,
     approvals,
     approve,

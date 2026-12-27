@@ -25,6 +25,7 @@ export type AgentPort = {
     text: string,
     open?: SessionBinding,
   ): Promise<SessionBinding>
+  worktree?(hostId: string, sessionId: string): string | undefined
   status(hostId: string, sessionId: string): AgentStatus | undefined
 }
 
