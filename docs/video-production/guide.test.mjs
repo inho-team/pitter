@@ -31,6 +31,12 @@ test('embedded video guide and offline records agree', () => {
   assert.equal(data.playbook.builder.dims.length, 8)
 })
 
+test('the offline guide links sound finishing to the listening gate', () => {
+  const guide = read('../../packages/cli/src/skills/pitter-video-production.md')
+  assert.ok(data.pipeline.some((stage) => stage.en.includes('Color & Sound Finishing')))
+  assert.match(guide, /Color & Sound Finishing[^#]+audio QA report[^#]+human listening/)
+})
+
 test('all reference URLs retain their original verification status', () => {
   const { checkedAt, items } = json('url_verification')
   assert.equal(checkedAt, '2026-12-27 11:33 KST')

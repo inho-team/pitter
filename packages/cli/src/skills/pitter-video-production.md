@@ -101,6 +101,9 @@ Direct attention with a caption track, graphics layers and transitions. Avoid pu
 
 ### 8. Color & Sound Finishing (1–4 h)
 
+Attach the audio QA report before final rendering. Resolve any masking, loudness and rhythm warnings and confirm the current storyboard notes. Even a clean report requires human listening for pronunciation, tone and sound choices. Obtain explicit approval before final rendering, uploads or paid generation.
+
+
 Prepare a consistent grade, mix and master for review. Avoid grading unmatched shots or masking speech. See `ducking` and `lufs`.
 
 - [ ] Match white balance and exposure across cuts first.
