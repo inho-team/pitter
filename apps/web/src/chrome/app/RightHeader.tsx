@@ -10,7 +10,7 @@ import { type AppModel } from './model.js'
 export function RightHeader({ model }: { model: AppModel }) {
   const {
     t,
-    selected,
+    panelRef: selected,
     setRightTab,
     targetName,
     supportsGit,
@@ -47,6 +47,8 @@ export function RightHeader({ model }: { model: AppModel }) {
   return (
     <>
       <RightToolBar
+        ticketsOnly={model.ticketsOnly}
+        supportsGit={model.showGitTools}
         pathLine={
           rightTab === 'files' && rootPath ? (
             <button className="tool-path" title={rootPath} aria-label={t('files.copyPath')} onClick={copyPath}>
@@ -54,7 +56,6 @@ export function RightHeader({ model }: { model: AppModel }) {
             </button>
           ) : null
         }
-        supportsGit={supportsGit}
         active={rightTab}
         onPick={setRightTab}
         onClose={() => hidePanel('right')}

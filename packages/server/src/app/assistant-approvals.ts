@@ -1,3 +1,4 @@
+import { missingGitTarget, missingWorktree } from '../shared/http.js'
 import { createHash } from 'node:crypto'
 import type { PendingAsk, ApprovalRequest } from '@pitter/protocol'
 import type { WsOptions } from './ws-options.js'
@@ -12,7 +13,10 @@ export function approvalService(
 ) {
   return new Approvals(notify, async ({ hostId, worktreeId }) => {
     const conn = hosts.connection(hostId)
-    const status = await deps.git.status(conn, worktreeId)
+    const status = await deps.git.status(conn, worktreeId).catch((e: unknown) => {
+      if (missingGitTarget(e)) throw new Error(missingWorktree.message)
+      throw e
+    })
     if (status.incomplete) throw new Error('Incomplete workspace snapshot')
     const hash = createHash('sha256').update(JSON.stringify(status))
     for (const change of status.changes) {

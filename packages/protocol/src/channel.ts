@@ -133,6 +133,7 @@ export type ChannelRun = {
   creation?: { hostId: string; repoId: string; name: string; baseBranch: string; requestId: string }
   choices?: { id: string; name: string; updatedAt: number; approval: boolean; work?: boolean }[]
   flow?: { id: string; name: string; runId: string; number: number; posted: number; step: string }
+  ticketId?: string
   direct?: boolean
   id: string
   messageId: string

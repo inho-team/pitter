@@ -11,6 +11,7 @@ type Options = {
   tickets: TicketsService
   teams: TeamsService
   runner: Pick<WorkflowEngine, 'onTicket' | 'matchesProgress'>
+  delegate(ticket: Ticket, member: Member, ref: NonNullable<Team['defaultSpace']>): NonNullable<Ticket['thread']>
   port: AgentPort
   allowed(hostId: string, engine: Member['engine']): boolean
   log(line: string): void
@@ -34,11 +35,11 @@ export function ticketPickup(o: Options) {
   // A queue entry has never been sent. Do not replay a launch with uncertain delivery.
   for (const t of tickets.snapshot().tickets)
     if (t.dispatch === 'waiting') tickets.dispatchState(t.id, { dispatch: 'failed' })
-  tickets.start = (id) => {
+  tickets.start = (id, delegate) => {
     const t = tickets.find(id)
-    if (!t || t.session || busy(t) || o.running(id) || !t.assigneeId || t.status === 'done')
+    if (!t || t.thread || t.session || busy(t) || o.running(id) || !t.assigneeId || t.status === 'done')
       throw new TeamBadInput('Check the ticket and assignee.')
-    pickup(o, t, true)
+    pickup(o, t, true, delegate)
   }
   return (ev: TicketEvent) => {
     const t = ev.ticket
@@ -51,11 +52,12 @@ export function ticketPickup(o: Options) {
     // Insert emits created and then assigned on the same stack.
     if (ev.kind === 'created' && t.assigneeId) return
     const current = tickets.find(t.id)
-    if (!current || current.status !== 'todo' || current.session || current.runId || busy(current)) return
+    if (!current || current.status !== 'todo' || current.thread || current.session || current.runId || busy(current))
+      return
     pickup(o, current)
   }
 }
-function pickup(o: Options, current: Ticket, manual = false) {
+function pickup(o: Options, current: Ticket, manual = false, delegate = false) {
   const { tickets, runner } = o
   const t = current
   const { teams, members } = o.teams.snapshot()
@@ -69,6 +71,12 @@ function pickup(o: Options, current: Ticket, manual = false) {
   if (!o.allowed(ref.hostId, member.engine)) return tickets.dispatchState(t.id, { dispatch: 'blocked' })
   if (t.status === 'todo' && runner.matchesProgress(current)) {
     tickets.patch(t.id, { status: 'progress' })
+    return
+  }
+  if (delegate) {
+    const thread = o.delegate(t, member, ref)
+    tickets.dispatchState(t.id, { thread })
+    if (t.status === 'todo') tickets.patch(t.id, { status: 'progress' })
     return
   }
   void send(o, current, member, ref, manual)

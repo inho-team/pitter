@@ -92,6 +92,11 @@ export function createRuntime(
     typeof location !== 'undefined' && new URLSearchParams(location.search).has('legacyDiff'),
     !!ctx.chat?.cwd,
   )
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('goneGit')) {
+    files.git.status = async () => {
+      throw new ApiFailure({ code: 'orca_error', orcaMethod: 'git.status', message: 'git.status: selector_not_found' })
+    }
+  }
   if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('externalFile')) {
     window.addEventListener(
       'pitter-mock-create-file',

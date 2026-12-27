@@ -652,3 +652,14 @@ a,
     inset: -12px 0;
   }
 }
+
+/* Small brand marks on light surfaces. Keep the white backing on the DSH image. */
+.light .ch-mode [data-engine='claude'] > svg {
+  fill: currentColor;
+}
+.light .ch-mode [data-engine='antigravity'] > img {
+  filter: grayscale(1) brightness(0.42);
+}
+.light .ch-mode [data-engine='dsh'] > img {
+  filter: grayscale(1) brightness(0.7) contrast(2.5);
+}

@@ -224,6 +224,8 @@ export const common = {
   'add.cancel': 'Cancel',
   'add.submit': 'Add device',
   'add.close': 'Close',
+  'error.worktreeGone': 'This worktree is no longer available.',
+  'error.orcaFailed': 'The request failed. Try again in a moment.',
   'error.orca': '{method} returned something Pitter did not expect',
   'error.dismiss': 'Dismiss',
   'error.link.connect': 'Could not reach Orca on that device. Check that the device is on and Orca is running.',

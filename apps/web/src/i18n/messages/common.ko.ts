@@ -223,6 +223,8 @@ export const common = {
   'add.cancel': '취소',
   'add.submit': '기기 추가',
   'add.close': '닫기',
+  'error.worktreeGone': '이 워크트리를 찾을 수 없어요.',
+  'error.orcaFailed': '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
   'error.orca': 'Pitter가 {method}에서 예상하지 못한 응답을 받았어요',
   'error.dismiss': '닫기',
   'error.link.connect': '기기의 orca에 연결하지 못했어요. 그 기기가 켜져 있고 orca가 실행 중인지 확인해 주세요.',

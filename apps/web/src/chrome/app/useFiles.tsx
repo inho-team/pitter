@@ -12,7 +12,9 @@ import { usePitterSettings } from '../../settings/SettingsProvider.js'
 import { type WorkspaceModel } from './useWorkspace.js'
 
 export function useFiles(model: WorkspaceModel) {
-  const { store, t, tabs, activeTabId, selected, supportsGit, offline } = model
+  const { store, t, tabs, activeTabId, panelRef: selected, supportsGit, hosts } = model
+  const offline =
+    selected && (store.get().disconnected || hosts.find((h) => h.id === selected.hostId)?.state !== 'connected')
   const [selectedFolder, setSelectedFolder] = useState('')
   const [created, setCreated] = useState<{ key: string; path: string }>()
   const folders = useKept<ReadonlySet<string>>(store.client, selected, 'folders', new Set<string>())
@@ -23,6 +25,10 @@ export function useFiles(model: WorkspaceModel) {
   const git = useGit(store.client, offline || !supportsGit ? undefined : selected, {
     full: true,
     onError: store.notify,
+    onGone: async (ref) => {
+      await store.refreshTree(ref.hostId)
+      if (!store.hasWorktree(ref)) store.unselectWorktree(ref)
+    },
   })
   const [finding, setFinding] = useState<FindMode>()
   const [findTarget, setFindTarget] = useState(workspaceKey(selected))

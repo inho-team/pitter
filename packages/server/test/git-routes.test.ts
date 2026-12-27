@@ -13,7 +13,19 @@ const A = 'a'.repeat(40)
 const WT = 'repo::/p/krill wt#1'
 
 async function rig(over: Parameters<typeof startTestServer>[0] = {}) {
-  const t = await startTestServer(over)
+  const t = await startTestServer({
+    listWorktrees: async () => ({
+      truncated: false,
+      worktrees: [WT, 'wt-1'].map((id) => ({
+        id,
+        repoId: 'repo-1',
+        branch: 'main',
+        path: '/p/krill',
+        isMain: id === 'wt-1',
+      })),
+    }),
+    ...over,
+  })
   close = t.server.close
   const add = await fetch(`${t.server.url}/api/v1/hosts`, {
     method: 'POST',
@@ -280,4 +292,28 @@ test('diff encoding is validated and default UTF-8 is omitted', async () => {
   })
   for (const invalid of ['fileEncoding=unknown', 'guessFileEncoding=2'])
     expect((await get(diff + '&' + invalid)).status).toBe(400)
+})
+
+test('missing worktrees never reach the Git methods', async () => {
+  const { get, fake } = await rig()
+  for (const method of ['status', 'history', 'branches']) {
+    const r = await get('/git/' + method + '?worktree=removed')
+    expect(r.status).toBe(404)
+    expect(await r.json()).toMatchObject({ code: 'worktree_gone' })
+  }
+  expect(fake.agentCalls.filter((c) => c.method.startsWith('git.'))).toEqual([])
+})
+
+test('a worktree removed between lookup and status returns a safe error', async () => {
+  const { get } = await rig({
+    git: {
+      ...(await import('./fake-orca.js')).fakeOrca().deps.git,
+      status: async () => {
+        throw new OrcaRpcError('git.status', 'selector_not_found', 'removed')
+      },
+    },
+  })
+  const r = await get('/git/status?worktree=wt-1')
+  expect(r.status).toBe(404)
+  expect(await r.json()).toEqual({ code: 'worktree_gone', message: expect.not.stringContaining('selector_not_found') })
 })

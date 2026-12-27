@@ -40,6 +40,7 @@ export type Props = {
   workflow: Workflow
   runs: WorkflowRun[]
   teams: Team[]
+  runLinks?(run: WorkflowRun, leave: (go: () => void) => void): React.ReactNode
   onTicket?(id: string): void
   tickets?: (Pick<import('@pitter/protocol').Ticket, 'id' | 'assigneeId'> & { number?: number })[]
   members: Member[]

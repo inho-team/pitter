@@ -9,7 +9,7 @@ type Props = { store: PitterStore; ticketId: string; afterSave(go: () => void): 
 export function TicketRuns({ store, ticketId, afterSave }: Props) {
   const { t, lang } = useI18n()
   const { runs, workflows, members } = store.get()
-  const linked = runs
+  const linked = (runs ?? [])
     .filter((r) => r.ticketId === ticketId)
     .sort((a, b) => b.startedAt - a.startedAt)
     .flatMap((run) => {

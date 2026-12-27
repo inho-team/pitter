@@ -23,6 +23,7 @@ function ChecksIcon({ size }: { size: number }) {
 }
 const icons = { history: ClockIcon, checks: ChecksIcon, files: FileIcon, git: BranchIcon, tickets: TicketsIcon }
 export function RightToolBar(p: {
+  ticketsOnly?: boolean
   supportsGit: boolean
   active: Tool
   onPick(tool: Tool): void
@@ -34,7 +35,7 @@ export function RightToolBar(p: {
   children: ReactNode
 }) {
   const bindings = useBindings()
-  const tools: Tool[] = p.supportsGit ? allTools : ['files', 'history', 'tickets']
+  const tools: Tool[] = p.ticketsOnly ? ['tickets'] : p.supportsGit ? allTools : ['files', 'history', 'tickets']
   const { t } = useI18n()
   const bar = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(360)
@@ -81,7 +82,11 @@ export function RightToolBar(p: {
             e.preventDefault()
             const index = tools.indexOf(p.active) + (e.key === 'ArrowLeft' ? -1 : 1)
             choose(
-              e.key === 'Home' ? 'files' : e.key === 'End' ? 'tickets' : tools[(index + tools.length) % tools.length]!,
+              e.key === 'Home'
+                ? tools[0]!
+                : e.key === 'End'
+                  ? 'tickets'
+                  : tools[(index + tools.length) % tools.length]!,
             )
           }}
         >
