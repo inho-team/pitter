@@ -544,6 +544,9 @@ importers:
       '@pitter/design':
         specifier: workspace:*
         version: link:../design
+      '@pitter/game-unity':
+        specifier: workspace:*
+        version: link:../game-unity
       '@pitter/mail':
         specifier: workspace:*
         version: link:../mail

@@ -1,3 +1,4 @@
+import { localGame } from './local-game.js'
 import { draftRoute } from '../hosts/templates.js'
 import { CreateReview, ReviewChecksRequest } from '@pitter/protocol'
 import { Hono } from 'hono'
@@ -13,8 +14,15 @@ const place = z.object({ host: z.string().min(1), worktree: z.string().min(1) })
 const create = z.strictObject({ host: z.string(), head: z.string().min(1), input: CreateReview })
 const checks = z.strictObject({ host: z.string(), input: ReviewChecksRequest, wait: z.boolean() })
 
-export function localCli(cli: CliServices, token: string, { hosts, deps }: ReviewDeps, worktrees: WorktreeService) {
+export function localCli(
+  cli: CliServices,
+  token: string,
+  { hosts, deps }: ReviewDeps,
+  worktrees: WorktreeService,
+  log: (line: string) => void = () => {},
+) {
   const app = new Hono()
+  localGame(app, token, cli.approvals, log)
   const reviews = new ReviewService(hosts, deps)
   for (const path of ['/git/*', '/templates'])
     app.use(path, async (c, next) => {
