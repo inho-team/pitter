@@ -1,4 +1,3 @@
-import { WorkspaceModeRow, useAdvancedMode } from './WorkspaceMode.js'
 import { NotificationLevel } from '../settings/NotificationLevel.js'
 import { QuietHours } from './QuietHours.js'
 import { Select } from '../theme/pick.js'
@@ -10,6 +9,7 @@ import { type HostSummary, type PitterSettings, type RemoteStatus } from '@pitte
 import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
+import { WorkspaceModeRow } from './WorkspaceMode.js'
 import { SkinPicker } from './SkinPicker.js'
 import { UsageOverview, UsagePolicy } from './UsageOverview.js'
 import { DeviceCards } from './UsageBars.js'
@@ -18,7 +18,6 @@ import { card, Row, Segment, type Props } from './SettingsControls.js'
 export function General({ store, focusAgentMenu = false, local, lang, onLang, client }: Props) {
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
-  const advanced = useAdvancedMode()
   const { keys, alternate, breakLine } = chatKeys(settings)
   return (
     <>
@@ -79,10 +78,8 @@ export function General({ store, focusAgentMenu = false, local, lang, onLang, cl
           />
         </Row>
       </div>
-      {advanced && (
-        <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
-      )}
-      {advanced && store && <StartAgentEditor store={store} focus={focusAgentMenu} />}
+      <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
+      {store && <StartAgentEditor store={store} focus={focusAgentMenu} />}
       <h3 className="settings-caption">{t('settings.chat')}</h3>
       <div style={card}>
         <Row title={t('settings.chatSendShortcut')} desc={t('settings.breakLine') + ' · ' + breakLine}>
