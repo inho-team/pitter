@@ -85,48 +85,12 @@ export function Dictation({
       </div>
     )
   if (!setup) return <span role="status">{t('hostPrefs.loading')}</span>
-  const selectedModel = setup.models.find((m) => m.id === setup.modelId)
   const locked = modelBusy || setup.models.some((m) => m.state === 'downloading')
   return (
     <section className="prefs-list quick-editor voice-options">
       {local && window.pitter?.globalVoice && <GlobalVoice api={window.pitter.globalVoice} host={id} setup={setup} />}
       <fieldset disabled={pending}>
-        <fieldset disabled={locked}>
-          <label className="quick-check" data-setting="voiceEnabled">
-            <input
-              type="checkbox"
-              checked={setup.enabled}
-              disabled={!setup.enabled && selectedModel?.state !== 'ready'}
-              onChange={(e) => {
-                const enabled = e.target.checked
-                if (enabled && selectedModel?.where === 'cloud' && !window.confirm(t('settings.globalCloud'))) return
-                void change({ op: 'enabled', enabled })
-              }}
-            />
-            {t('settings.voiceEnabled')}
-          </label>
-          {setup.mode && (
-            <label data-setting="voiceMode">
-              {t('settings.voiceMode')}
-              <Select
-                compact
-                aria-label={t('settings.voiceMode')}
-                value={setup.mode}
-                onChange={(v) => void change({ op: 'mode', mode: v })}
-                options={[
-                  { value: 'auto', label: t('settings.voiceAuto') },
-                  { value: 'toggle', label: t('settings.voiceToggle') },
-                  { value: 'hold', label: t('settings.voiceHold') },
-                ]}
-              />
-            </label>
-          )}
-          {setup.removeFillerWords !== undefined && (
-            <small data-setting="voiceFill">
-              {t('settings.voiceFill')} · {t(setup.removeFillerWords ? 'settings.voiceOn' : 'settings.voiceOff')}
-            </small>
-          )}
-        </fieldset>
+        <DeviceDictationSettings setup={setup} locked={locked} change={change} />
         <div>
           <VoiceModels
             speech={speech}
@@ -205,6 +169,57 @@ export function Dictation({
         {problem && <div role="alert">{t('settings.voiceError')}</div>}
       </fieldset>
     </section>
+  )
+}
+
+function DeviceDictationSettings({
+  setup,
+  locked,
+  change,
+}: {
+  setup: SpeechSetup
+  locked: boolean
+  change(edit: SpeechChange): Promise<void>
+}) {
+  const { t } = useI18n()
+  const selectedModel = setup.models.find((m) => m.id === setup.modelId)
+  return (
+    <fieldset disabled={locked}>
+      <label className="quick-check" data-setting="voiceEnabled">
+        <input
+          type="checkbox"
+          checked={setup.enabled}
+          disabled={!setup.enabled && selectedModel?.state !== 'ready'}
+          onChange={(e) => {
+            const enabled = e.target.checked
+            if (enabled && selectedModel?.where === 'cloud' && !window.confirm(t('settings.globalCloud'))) return
+            void change({ op: 'enabled', enabled })
+          }}
+        />
+        {t('settings.voiceEnabled')}
+      </label>
+      {setup.mode && (
+        <label data-setting="voiceMode">
+          {t('settings.voiceMode')}
+          <Select
+            compact
+            aria-label={t('settings.voiceMode')}
+            value={setup.mode}
+            onChange={(v) => void change({ op: 'mode', mode: v })}
+            options={[
+              { value: 'auto', label: t('settings.voiceAuto') },
+              { value: 'toggle', label: t('settings.voiceToggle') },
+              { value: 'hold', label: t('settings.voiceHold') },
+            ]}
+          />
+        </label>
+      )}
+      {setup.removeFillerWords !== undefined && (
+        <small data-setting="voiceFill">
+          {t('settings.voiceFill')} · {t(setup.removeFillerWords ? 'settings.voiceOn' : 'settings.voiceOff')}
+        </small>
+      )}
+    </fieldset>
   )
 }
 
