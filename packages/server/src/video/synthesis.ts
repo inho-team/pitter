@@ -40,7 +40,27 @@ const overrides = z.record(
   z.string(),
   z.object({ spoken: text.optional(), voice: voice.optional(), rate: rate.optional() }).strict(),
 )
-export type Synthesis = Extract<VideoJobCreate, { kind: 'synthesize' }>
+export type Synthesis = Extract<VideoJobCreate, { kind: 'synthesize' }> & { base?: { audio: string; hash: string } }
+const takeRows = z.array(
+  z.object({ id: z.string().regex(/^[\w-]{1,80}$/), voice, rate, spoken: text, hash: z.string(), key: z.string() }),
+)
+function previousTake(q: Synthesis) {
+  if (!q.retake) return
+  if (!q.base || staleTake(q.episode, q.base.audio)) throw new Error('The original take changed.')
+  const raw = readFileSync(join(q.base.audio, 'takes.json'), 'utf8')
+  if (digest(raw) !== q.base.hash) throw new Error('The original take changed.')
+  const rows = takeRows.parse(JSON.parse(raw).takes)
+  const next = text.parse(q.retake.spoken)
+  const selected = rows.find((row) => row.id === q.retake?.line)
+  if (!selected || selected.spoken === next) throw new Error('Choose a sentence and change its pronunciation.')
+  return { audio: q.base.audio, rows: new Map(rows.map((row) => [row.id, row])), selected, next }
+}
+function copyVerified(from: string, to: string, hash: string) {
+  copyFileSync(from, to)
+  const stats = verify(to)
+  if (stats.hash !== hash) throw new Error('The original take changed.')
+  return stats
+}
 export type Speak = (
   input: { voice: string; rate: number; spoken: string },
   out: string,
@@ -93,6 +113,7 @@ export async function synthesize(
   signal: AbortSignal,
   progress: (completed: number, total: number, reused: number) => void,
 ) {
+  const prior = previousTake(q)
   const dir = dirname(q.episode)
   const original = readFileSync(q.episode, 'utf8')
   const { lines } = script.parse(JSON.parse(original))
@@ -112,10 +133,20 @@ export async function synthesize(
     progress(0, lines.length, 0)
     for (const line of lines) {
       signal.throwIfAborted()
-      const input = sentenceInput(q, line, edits)
+      const row = prior?.rows.get(line.id)
+      const out = join(temp, line.id + '.wav')
+      if (prior && row && row !== prior.selected) {
+        const stats = copyVerified(join(prior.audio, line.id + '.wav'), out, row.hash)
+        takes.push({ ...row, ...stats })
+        progress(takes.length, lines.length, ++reused)
+        continue
+      }
+      const input = prior
+        ? { spoken: prior.next, voice: prior.selected.voice, rate: prior.selected.rate }
+        : sentenceInput(q, line, edits)
       const key = digest(JSON.stringify(['mac-say-v1', release(), input]))
       const cache = join(root, key + '.wav')
-      const out = join(temp, line.id + '.wav')
+
       let cached = false
       try {
         if (verify(cache).hash === readFileSync(cache + '.sha256', 'utf8')) {
@@ -145,9 +176,15 @@ export async function synthesize(
       join(temp, 'takes.json'),
       JSON.stringify({ revision: digest(original), settings: digest(settings), takes }, null, 2),
     )
+    const outputs = takes.map((t) => ({ name: t.id + '.wav', bytes: t.samples * 2 + 44 }))
+    if (prior) {
+      const name = 'previous.' + prior.selected.id + '.wav'
+      const stats = copyVerified(join(prior.audio, prior.selected.id + '.wav'), join(temp, name), prior.selected.hash)
+      outputs.push({ name, bytes: stats.samples * 2 + 44 })
+    }
     const audioDir = join(root, 'take-' + temp.slice(-6))
     renameSync(temp, audioDir)
-    return { audioDir, outputs: takes.map((t) => ({ name: t.id + '.wav', bytes: t.samples * 2 + 44 })) }
+    return { audioDir, outputs, changedLine: prior?.selected.id }
   } finally {
     rmSync(temp, { recursive: true, force: true })
   }

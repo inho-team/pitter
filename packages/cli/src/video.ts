@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import {
   isVideoJobOver,
   VIDEO_WAIT_MAX_SEC,
+  VideoCue,
   VideoProduction,
   VideoCheck,
   VideoShorts,
@@ -319,6 +320,40 @@ async function production(argv: string[], io: Io): Promise<0 | 1> {
   )
   return 0
 }
+async function cues(argv: string[], io: Io): Promise<0> {
+  const { values, positionals } = args(argv, { json }, 1)
+  const list = await call(io, 'GET', jobPath(positionals[0]!, '/cues'), z.array(VideoCue))
+  print(
+    io,
+    values.json,
+    list,
+    () =>
+      list
+        .map((c) => row([String(c.start), String(c.end), c.id ?? '-', flat(c.text), flat(c.spoken ?? '')]))
+        .join('') || 'No sentence timings. Render again to create them.\n',
+  )
+  return 0
+}
+
+async function retake(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(
+    argv,
+    { review: text, line: text, spoken: text, wait: flag, timeout: text, json },
+    1,
+  )
+  const reviewId = required('review', values.review)
+  jobPath(reviewId)
+  return begin(
+    io,
+    {
+      kind: 'synthesize',
+      episode: at(io, positionals[0]!),
+      retake: { reviewId, line: required('line', values.line), spoken: required('spoken', values.spoken) },
+    },
+    values,
+  )
+}
+
 async function synthesize(argv: string[], io: Io): Promise<0 | 1> {
   const { values, positionals } = args(argv, { voice: text, rate: text, wait: flag, timeout: text, json }, 1)
   const rate = values.rate === undefined ? undefined : integer('rate', values.rate, 175, 350)
@@ -379,6 +414,8 @@ const COMMANDS = new Map(
     production,
     remote,
     storyboard,
+    cues,
+    retake,
     synthesize,
     render,
     split,

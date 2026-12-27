@@ -1,3 +1,4 @@
+import { recordCues } from './video-cues.js'
 import type { VideoJob, VideoJobCreate } from '@pitter/protocol'
 import { randomBytes } from 'node:crypto'
 import { existsSync, linkSync, rmSync, statSync } from 'node:fs'
@@ -87,6 +88,7 @@ export function collectRender(job: VideoJob, out: string, run?: ReviewRun) {
     else job.review = run.proof
   }
   job.out = out
+  recordCues(job, out)
   job.outputs = outputPaths(out)
     .filter((p) => existsSync(p))
     .map((p) => ({ name: basename(p), bytes: statSync(p).size }))

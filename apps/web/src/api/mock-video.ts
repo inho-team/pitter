@@ -111,6 +111,7 @@ export function createMockVideo(emit: (m: ServerMessage) => void, now = Date.now
         ? put({ ...job, status: 'canceled', endedAt: Date.now() })
         : job
     },
+    cues: async () => [],
     link: async (id, name) => {
       find(id)
       // There is no file to play. Only the address shape matches the server's.

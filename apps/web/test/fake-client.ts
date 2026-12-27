@@ -928,6 +928,7 @@ export function fakeClient(
         video.snapshot.jobs = video.snapshot.jobs.map((j) => (j.id === id ? job : j))
         return job
       },
+      cues: async () => [{ start: 2.3, end: 4.6, text: '8mm', id: 'n02', spoken: '8mm' }],
       link: async (id, name) => {
         videoCalls.push(`link:${id}:${name}`)
         return { url: `http://mac.test/video-file/${id}-${name}`, expiresAt: 9e12 }

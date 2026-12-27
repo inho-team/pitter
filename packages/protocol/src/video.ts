@@ -13,6 +13,15 @@ export type VideoJobStatus = z.infer<typeof VideoJobStatus>
 /** The agent session that called the command. Only for telling callers apart, not proof of identity. */
 const me = z.string().min(1).max(200).optional()
 
+export const VideoCue = z.object({
+  start: z.number().nonnegative(),
+  end: z.number().positive(),
+  text: z.string(),
+  id: z.string().optional(),
+  spoken: z.string().optional(),
+})
+export type VideoCue = z.infer<typeof VideoCue>
+
 export const VideoJob = z.object({
   id: z.string(),
   kind: z.enum(VIDEO_JOB_KINDS),
@@ -22,6 +31,9 @@ export const VideoJob = z.object({
   final: z.boolean().optional(),
   review: z.object({ inputs: z.string(), movie: z.string(), audio: z.string().optional() }).optional(),
   reviewId: z.string().optional(),
+  cueHash: z.string().optional(),
+  takeHash: z.string().optional(),
+  changedLine: z.string().optional(),
   speaker: z.string().optional(),
   status: VideoJobStatus,
   audioDir: z.string().optional(),
@@ -50,6 +62,14 @@ export const VideoJobCreate = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('synthesize'),
+      retake: z
+        .object({
+          reviewId: z.string().min(1).max(128),
+          line: z.string().regex(/^[\w-]{1,80}$/),
+          spoken: z.string().trim().min(1).max(4000),
+        })
+        .strict()
+        .optional(),
       episode: FilePath,
       voice: z.string().trim().min(1).max(80).optional(),
       rate: z.number().int().min(80).max(350).optional(),

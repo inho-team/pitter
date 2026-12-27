@@ -138,6 +138,8 @@ Run `pitter video production /path/to/episode.json --json` to create or refresh 
 
 On a Mac with speech support, try `pitter video synthesize /path/to/episode.json --voice Yuna --rate 145 --wait --json`. Use an installed voice. The optional voices.json beside the episode maps line IDs to overrides, for example `{"n03":{"spoken":"팔 밀리미터","voice":"Yuna","rate":145}}`. This leaves the subtitle text unchanged. Re-run after edits. Each completed take has its own folder. Pass the returned job.audioDir as --audio to check --deep, frame and review render. Listen to each changed sentence in Videos. Existing recordings are not overwritten.
 
+Use `pitter video cues <job-id> --json` for the start and end times in the rendered subtitles. When a review has a verified Mac take, each cue also has an ID and spoken text. To revise one line, use `pitter video retake /path/to/episode.json --review <job-id> --line n03 --spoken "팔 밀리미터" --wait --json`. Compare the two recordings in Videos. Render the returned audio folder and use that new review for further edits. The correction belongs to the take. Starting a fresh synthesis uses voices.json again.
+
 For an offline storyboard JSON containing a shots array with visual, camera and narration strings, run `pitter video storyboard story.json --out new-folder`. The folder must not already exist. This creates editable text cards and a shot list, without calling a model. Review the generated sentences and speaker labels in shots.json before selecting voices. The cards are placeholders until footage is available.
 
 ## Local GPU worker

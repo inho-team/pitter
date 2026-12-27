@@ -1,8 +1,9 @@
+import { reviewCues } from '../src/video/video-cues.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 import { VideoJobCreate } from '@pitter/protocol'
-import { setup } from './fake-video.js'
+import { setup, outputs } from './fake-video.js'
 
 test('production uses all offline checks and preserves the original episode', async () => {
   const { episode, video } = setup()
@@ -121,4 +122,72 @@ test('a queued render rechecks the take when the script changes', async () => {
   await children[0]!.exit(0)
   expect(queued.status).toBe('failed')
   expect(children).toHaveLength(1)
+})
+
+test('retake uses the reviewed voice and timings, preserves other WAVs, and rejects stale sources', async () => {
+  const { video, episode, children } = setup({
+    speak: async ({ spoken, voice, rate }, path) => {
+      calls.push([spoken, voice, rate])
+      const b = pcm()
+      b.writeInt16LE(calls.length * 100, 46)
+      writeFileSync(path, b)
+    },
+  })
+  const calls: unknown[] = []
+  const original = JSON.stringify({
+    lines: [
+      { id: 'a', narration: '첫 문장' },
+      { id: 'b', narration: '8mm' },
+    ],
+  })
+  writeFileSync(episode, original)
+  const first = await video.wait(video.create({ kind: 'synthesize', episode, voice: 'Flo', rate: 142 }).id, 3)
+  const review = video.create({ kind: 'render', episode, audio: first.audioDir })
+  const child = children[0]!
+  const out = child.args[4]!
+  outputs(out)
+  const srt = out.replace(/\.mp4$/, '.srt')
+  writeFileSync(srt, '1\n00:00:00,500 --> 00:00:02,000\n첫 문장\n\n2\n00:00:02,300 --> 00:00:04,600\n8mm\n\n')
+  child.err(
+    'PITTER_REVIEW ' +
+      JSON.stringify({ review_inputs_sha256: 'a'.repeat(64), mp4_sha256: 'b'.repeat(64), page_numbers: true }) +
+      '\n',
+  )
+  await child.exit(0)
+  expect(reviewCues(review)[1]).toEqual({ start: 2.3, end: 4.6, text: '8mm', id: 'b', spoken: '8mm' })
+  const request = VideoJobCreate.parse({
+    kind: 'synthesize',
+    episode,
+    retake: { reviewId: review.id, line: 'b', spoken: '팔 밀리미터' },
+  })
+  const edited = await video.wait(video.create(request).id, 3)
+  expect(edited.status).toBe('done')
+  expect(calls).toEqual([
+    ['첫 문장', 'Flo', 142],
+    ['8mm', 'Flo', 142],
+    ['팔 밀리미터', 'Flo', 142],
+  ])
+  expect(edited.sentences?.reused).toBe(1)
+  expect(readFileSync(join(edited.audioDir!, 'a.wav'))).toEqual(readFileSync(join(first.audioDir!, 'a.wav')))
+  expect(readFileSync(join(edited.audioDir!, 'previous.b.wav'))).toEqual(readFileSync(join(first.audioDir!, 'b.wav')))
+  expect(readFileSync(episode, 'utf8')).toBe(original)
+  expect(() =>
+    video.create({ kind: 'render', episode, final: true, audio: edited.audioDir, reviewId: review.id }),
+  ).toThrow(/review/i)
+  const before = join(first.audioDir!, 'b.wav')
+  const wav = readFileSync(before)
+  writeFileSync(before, pcm())
+  expect(() => video.create(request)).toThrow(/review/i)
+  writeFileSync(before, wav)
+  const manifest = join(first.audioDir!, 'takes.json')
+  const saved = readFileSync(manifest, 'utf8')
+  writeFileSync(manifest, saved.replace('8mm', '8cm'))
+  expect(reviewCues(review)[1]?.id).toBeUndefined()
+  expect(() => video.create(request)).toThrow(/review/i)
+  writeFileSync(manifest, saved)
+  writeFileSync(episode, original + ' ')
+  expect(() => video.create(request)).toThrow()
+  writeFileSync(episode, original)
+  writeFileSync(srt, '1\n00:00:01,100 --> 00:00:02,000\nother\n')
+  expect(() => video.create(request)).toThrow()
 })

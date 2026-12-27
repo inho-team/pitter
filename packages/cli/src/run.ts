@@ -113,6 +113,8 @@ export const USAGE = `Usage:
   pitter video remote <request.json> --host device-ID --worktree ID --out new-file [--episode episode.json [--speaker ID]] [--json]
   pitter video storyboard <story.json> --out new-folder [--cast cast.json] [--json]
   pitter video production <episode.json> [--json]
+  pitter video cues <job-id> [--json]
+  pitter video retake <episode.json> --review <job-id> --line <id> --spoken <text> [--wait [--timeout seconds]] [--json]
   pitter video synthesize <episode.json> [--voice Yuna] [--rate 175] [--wait [--timeout seconds]] [--json]
   pitter video split <episode.json> --take recording.wav [--speaker ID] [--wait [--timeout seconds]] [--json]
   pitter video jobs [--json]

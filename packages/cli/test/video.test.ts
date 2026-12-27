@@ -276,3 +276,18 @@ test('split selects an episode speaker independently of the TTS voice', async ()
   expect(await run(['video', 'split', '/p/episode.json', '--take', '/p/take.wav', '--speaker', 'sp01'], r.io)).toBe(0)
   expect(r.calls[0]!.body).toMatchObject({ kind: 'split', speaker: 'sp01' })
 })
+
+test('review cues and retakes use the reviewed job, line ID and spoken text', async () => {
+  const c = rig({ reply: [{ start: 1.5, end: 3.2, text: '8mm', id: 'radius', spoken: '팔 밀리미터' }] })
+  expect(await run(['video', 'cues', 'r123', '--json'], c.io)).toBe(0)
+  expect(c.calls[0]?.url).toContain('/video/jobs/r123/cues')
+  const t = rig({ reply: { job: { ...running, kind: 'synthesize' } } })
+  expect(
+    await run(['video', 'retake', 'ep.json', '--review', 'r123', '--line', 'radius', '--spoken', '팔, 밀리미터'], t.io),
+  ).toBe(0)
+  expect(t.calls[0]?.body).toMatchObject({
+    episode: '/p/krill/src/ep.json',
+    kind: 'synthesize',
+    retake: { reviewId: 'r123', line: 'radius', spoken: '팔, 밀리미터' },
+  })
+})

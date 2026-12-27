@@ -1,3 +1,4 @@
+import { SentenceReview, TakePlayer } from './SentenceReview.js'
 import { EmptyState } from '../chrome/EmptyState.js'
 import { isVideoJobOver, type VideoCheck, type VideoJob, type VideoStatus } from '@pitter/protocol'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -57,7 +58,7 @@ export function Videos({ store, active = true, pick }: Props) {
   }
   const root = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (!active) for (const v of root.current?.querySelectorAll('video') ?? []) v.pause()
+    if (!active) for (const v of root.current?.querySelectorAll<HTMLMediaElement>('video,audio') ?? []) v.pause()
   }, [active])
   const at = picked ?? list[0]?.id ?? 'new'
   const job = at === 'new' ? undefined : list.find((j) => j.id === at)
@@ -255,18 +256,33 @@ function CheckResult({ result }: { result: VideoCheck }) {
   )
 }
 
+function movieFile(job: VideoJob) {
+  return job.status === 'done' ? job.outputs?.find((o) => o.name.endsWith('.mp4'))?.name : undefined
+}
+
 function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; store: PitterStore; job: VideoJob }) {
   const { t } = useI18n()
-  const [src, setSrc] = useState<string | undefined>()
+  const [selection, setSelection] = useState<{ name: string; url: string }>()
+  const src = selection?.url
+  const request = useRef(0)
   const [error, setError] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
+  const player = useRef<HTMLVideoElement>(null)
   const retried = useRef(false)
-  const movie = job.status === 'done' ? job.outputs?.find((o) => o.name.endsWith('.mp4'))?.name : undefined
-  const load = (name: string) =>
-    store.client.video.link(job.id, name).then(
-      (l) => setSrc(l.url),
-      (e: unknown) => setError(message(e)),
+  const movie = movieFile(job)
+  const load = (name: string) => {
+    const current = ++request.current
+    return store.client.video.link(job.id, name).then(
+      (link) => {
+        if (current !== request.current) return
+        setError(undefined)
+        setSelection({ name, url: link.url })
+      },
+      (e: unknown) => {
+        if (current === request.current) setError(message(e))
+      },
     )
+  }
   useEffect(() => {
     if (movie) void load(movie)
     // 작업이 끝나 영상이 생기면 한 번 읽는다.
@@ -306,6 +322,7 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
       {job.status === 'queued' && <p className="video-note">{t('video.queuedHint')}</p>}
       {src && movie && (
         <video
+          ref={player}
           className="video-player"
           controls
           preload="metadata"
@@ -319,8 +336,9 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
           }}
         />
       )}
+      {src && job.cueHash && <SentenceReview player={player} job={job} store={store} onStarted={onStarted} />}
       <ReviewExport job={job} store={store} onStarted={onStarted} />
-      {job.audioDir && <TakeReview store={store} job={job} src={src} onStarted={onStarted} />}
+      {job.audioDir && <TakeReview store={store} job={job} selection={selection} load={load} onStarted={onStarted} />}
       {job.warning && <p className="video-warning">{videoText(job.warning)}</p>}
       {job.error && (
         <pre className="video-log" aria-label={t('video.engineSaid')}>
@@ -337,7 +355,7 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
           </>
         )}
       </dl>
-      {job.outputs && job.outputs.length > 0 && (
+      {!!job.outputs?.length && (
         <ul className="video-files" aria-label={t('video.files')}>
           {job.outputs.map((o) => (
             <li key={o.name}>
@@ -406,12 +424,14 @@ function VoiceControls({ disabled, onStart }: { disabled: boolean; onStart: (voi
 function TakeReview({
   store,
   job,
-  src,
+  selection,
+  load,
   onStarted,
 }: {
   store: PitterStore
   job: VideoJob
-  src?: string
+  selection?: { name: string; url: string }
+  load: (name: string) => void
   onStarted: (id: string) => void
 }) {
   const { t } = useI18n()
@@ -420,7 +440,7 @@ function TakeReview({
   return (
     <>
       <p className="video-note">{job.audioDir}</p>
-      {src && <audio controls src={src} aria-label={t('video.listen')} />}
+      <TakePlayer selection={selection} load={load} line={job.changedLine} />
       <div className="video-actions">
         <button
           className="video-ghost"

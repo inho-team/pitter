@@ -98,6 +98,13 @@ export const media = {
   'video.kind.synthesize': 'Speech synthesis',
   'video.voice': 'macOS voice name',
   'video.synthesize': 'Synthesize sentences',
+  'video.playSentence': 'Play a sentence',
+  'video.pronunciation': 'Pronunciation',
+  'video.retakeHint':
+    'Only this sentence will be recorded again with the same voice. The script and captions stay unchanged.',
+  'video.retake': 'Synthesize this sentence again',
+  'video.before': 'Original recording',
+  'video.after': 'New recording',
   'video.listen': 'Listen',
   'video.approveReview': 'Approve this review and render final',
   'video.reviewTake': 'Render review with this take',

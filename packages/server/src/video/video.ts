@@ -25,6 +25,7 @@ import {
   type VideoStatus,
 } from '@pitter/protocol'
 import { reviewRun, renderEnv, captureProof, collectRender, discardStage, type ReviewRun } from './video-review.js'
+import { retakeSource } from './video-cues.js'
 import { splitWarning } from './video-transcript.js'
 import { VideoLinks } from './video-links.js'
 import { production } from './production.js'
@@ -159,6 +160,7 @@ export class VideoService extends EventEmitter {
       args = ['narration', 'split', this.file(input.take, 'recording WAV'), episode]
       if (input.speaker) args.push('--speaker', input.speaker)
     }
+    const synthesis = input.kind === 'synthesize' ? retakeSource(input, this.jobs) : undefined
     const job: VideoJob = {
       id: this.newId(),
       kind: input.kind,
@@ -174,7 +176,7 @@ export class VideoService extends EventEmitter {
       id: job.id,
       args,
       review,
-      ...(input.kind === 'synthesize' ? { synthesis: input } : {}),
+      synthesis,
       ...(out ? { out } : {}),
     })
     this.save(job)

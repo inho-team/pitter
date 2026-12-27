@@ -271,3 +271,53 @@ test('flags the speaker and word to check even when alignment succeeds', async (
   expect(dialog.textContent).toContain('Narration split · sp02')
   expect(dialog.textContent).toContain('n02: Check the recording.')
 })
+
+test('a review plays only the selected sentence and sends its pronunciation without changing captions', async () => {
+  const { fake, dialog } = await open([
+    job({ cueHash: 'a'.repeat(64), takeHash: 'b'.repeat(64), review: { inputs: 'a', movie: 'b', audio: '/v/take' } }),
+  ])
+  const player = dialog.querySelector('video')!
+  const play = vi.spyOn(player, 'play').mockResolvedValue(undefined)
+  const pause = vi.spyOn(player, 'pause').mockImplementation(() => {})
+  fireEvent.click(within(dialog).getByRole('button', { name: /8mm/ }))
+  expect(player.currentTime).toBe(2.3)
+  expect(play).toHaveBeenCalledOnce()
+  player.currentTime = 4.61
+  fireEvent.timeUpdate(player)
+  expect(pause).toHaveBeenCalled()
+  const edit = within(dialog).getByLabelText('Pronunciation')
+  expect(edit).toHaveProperty('value', '8mm')
+  fireEvent.change(edit, { target: { value: '팔 밀리미터' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Synthesize this sentence again' }))
+  await flush()
+  expect(fake.videoCalls.at(-1)).toBe(
+    'create:{"kind":"synthesize","episode":"/v/hello/episode.json","retake":{"reviewId":"a","line":"n02","spoken":"팔 밀리미터"}}',
+  )
+})
+
+test('switches between original and revised takes in one audio player', async () => {
+  const { dialog, fake } = await open([
+    job({
+      kind: 'synthesize',
+      out: undefined,
+      changedLine: 'n02',
+      audioDir: '/v/take',
+      outputs: [
+        { name: 'n02.wav', bytes: 80 },
+        { name: 'previous.n02.wav', bytes: 80 },
+      ],
+    }),
+  ])
+  for (const [name, file] of [
+    ['Original recording', 'previous.n02.wav'],
+    ['New recording', 'n02.wav'],
+  ] as const) {
+    const btn = within(dialog).getByRole('button', { name })
+    fireEvent.click(btn)
+    await flush()
+    expect(btn.getAttribute('aria-pressed')).toBe('true')
+    expect(fake.videoCalls.at(-1)).toBe('link:a:' + file)
+    expect(dialog.querySelectorAll('audio')).toHaveLength(1)
+    expect(dialog.querySelector('audio')?.src).toContain(file)
+  }
+})

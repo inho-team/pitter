@@ -154,6 +154,7 @@ export function services(
       cancel: async (id) =>
         (await ctx.call<{ job: VideoJob }>(`/api/v1/video/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }))
           .job,
+      cues: (id) => ctx.call(`/api/v1/video/jobs/${encodeURIComponent(id)}/cues`),
       link: async (id, name) => {
         const link = await ctx.call<VideoLink>(`/api/v1/video/jobs/${encodeURIComponent(id)}/link`, {
           method: 'POST',
