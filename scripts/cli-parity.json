@@ -1,5 +1,5 @@
 {
-  "todo": 206,
+  "todo": 205,
   "calls": {
     "DELETE /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
