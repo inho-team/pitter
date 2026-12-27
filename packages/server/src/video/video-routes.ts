@@ -2,6 +2,7 @@ import { createReadStream, statSync } from 'node:fs'
 import { extname } from 'node:path'
 import { Readable } from 'node:stream'
 import {
+  StudioRequest,
   VideoCheckRequest,
   VideoShortsRequest,
   VideoDraftRequest,
@@ -42,6 +43,11 @@ function mount(app: Hono, prefix: string, video: VideoService): void {
     })
   app.get(`${prefix}/status`, (c) => reply(c, () => video.status()))
   app.get(`${prefix}/schema`, (c) => reply(c, async () => ({ schema: await video.schema(c.req.query('kind')) })))
+  post('/studio', StudioRequest, (q) => {
+    if (prefix === '/video' && !['open', 'poll', 'preview', 'propose', 'cursor'].includes(q.action))
+      throw new VideoError('bad_request', 'Review changes in Studio.')
+    return video.studio.request(q)
+  })
   post('/check', VideoCheckRequest, (q) => video.check(q))
   post('/frame', VideoFrameRequest, (q) => video.frame(q))
   post('/shorts', VideoShortsRequest, (q) => video.shorts(q))

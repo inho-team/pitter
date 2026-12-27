@@ -49,6 +49,9 @@ export function createMockVideo(emit: (m: ServerMessage) => void, now = Date.now
   }
   let seq = 0
   return {
+    studio: async () => {
+      throw new Error('Studio requires a connected video engine.')
+    },
     snapshot: async () => snap(),
     check: async (q) =>
       q.episode.includes('broken')

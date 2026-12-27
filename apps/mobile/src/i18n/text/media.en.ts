@@ -1,4 +1,7 @@
 export const media = {
+  'more.studio': 'Video editing, renders, 3D scenes and games',
+  'studio.title': 'Pitter Studio',
+  'studio.failed': 'Cannot open Studio. Check the Pitter version and connection on your computer, then refresh.',
   'visual.refresh': 'Refresh',
   'visual.expand': 'Expand',
   'visual.retry': 'Try again',

@@ -10,6 +10,19 @@ import type { StoreContext } from './context.js'
 export function workflowActions(ctx: StoreContext) {
   const { dag } = ctx.client.workflows
   return {
+    refreshStudio: async () => {
+      const { video, scenes } = ctx.client
+      const jobs = ctx.state.videoJobs,
+        before = ctx.state.scenes
+      await Promise.all([
+        video.snapshot().then((snap) => {
+          if (ctx.state.videoJobs === jobs) ctx.set({ videoJobs: snap.jobs, videoStatus: snap.status })
+        }),
+        scenes.snapshot().then((snap) => {
+          if (ctx.state.scenes === before) ctx.syncScenes(snap)
+        }),
+      ])
+    },
     dag: dag
       ? {
           plan: async (id: string, brief: string) => {

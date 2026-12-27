@@ -498,6 +498,18 @@ pub struct Draft {
     pub total: f32,
 }
 
+/// Writes a silent WAV and matching word times for a single sentence.
+pub fn write_draft_line(l: &Line, dir: &Path, cps: f32) -> Result<f32> {
+    if l.id.contains(['/', '\\']) {
+        return Err(Error::Audio(format!("invalid sentence id: {}", l.id)));
+    }
+    let secs = draft_secs(&l.narration, cps);
+    let n = (secs * RATE as f32).round() as usize;
+    write_wav(&vec![0.0; n], &dir.join(format!("{}.wav", l.id)))?;
+    words::save(dir, &draft_words(&l.id, &l.narration, secs))?;
+    Ok(secs)
+}
+
 /// Writes placeholder WAVs for checking before the narration exists. For each sentence, silence of `draft_secs` length (48kHz mono 16-bit, the format that `Timeline::build` and `narration_track` read) and an estimated `<id>.words.json`.
 pub fn draft(episode: &Path, out: Option<&Path>, cps: f32) -> Result<Draft> {
     let ep = load_episode(episode)?;
@@ -517,10 +529,7 @@ pub fn draft(episode: &Path, out: Option<&Path>, cps: f32) -> Result<Draft> {
     std::fs::create_dir_all(&dir)?;
     let mut lines = Vec::new();
     for l in &ep.lines {
-        let secs = draft_secs(&l.narration, cps);
-        let n = (secs * RATE as f32).round() as usize;
-        write_wav(&vec![0.0; n], &dir.join(format!("{}.wav", l.id)))?;
-        words::save(&dir, &draft_words(&l.id, &l.narration, secs))?;
+        let secs = write_draft_line(l, &dir, cps)?;
         lines.push((l.id.clone(), secs));
     }
     let total = lines.iter().map(|(_, s)| s).sum();

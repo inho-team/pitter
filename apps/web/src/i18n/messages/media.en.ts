@@ -83,6 +83,7 @@ export const media = {
   'scene.deleteOf': 'Delete {title}',
   'scene.deleteYes': 'Delete all versions',
   'scene.deleteNo': 'Keep',
+  'studio.title': 'Studio',
   'video.title': 'Videos',
   'video.jobs': 'Video jobs',
   'video.new': 'New render',

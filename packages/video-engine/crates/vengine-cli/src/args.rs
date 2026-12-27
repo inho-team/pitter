@@ -27,8 +27,20 @@ pub(crate) enum Cmd {
         #[arg(long)]
         audio: Option<PathBuf>,
     },
+    /// Resolve scene and sentence times in seconds, estimating missing narration unless --audio is supplied
+    Timeline {
+        #[arg(long)]
+        episode: PathBuf,
+        #[arg(long)]
+        audio: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Render episode.json
     Render {
+        /// Use temporary silent placeholders for missing narration WAVs
+        #[arg(long, conflicts_with = "audio")]
+        draft: bool,
         /// Encoder for the review copy: libx264, videotoolbox, nvenc or auto
         #[arg(long, default_value = "libx264", conflicts_with_all = ["page_numbers", "stills_only"])]
         encoder: vengine_core::encode::EncoderChoice,
@@ -73,6 +85,9 @@ pub(crate) enum Cmd {
     },
     /// Save the frame at one time as a PNG
     Frame {
+        /// Use temporary silent placeholders for missing narration WAVs
+        #[arg(long, conflicts_with = "audio")]
+        draft: bool,
         episode: PathBuf,
         /// Time: seconds (12.5), or n03.start, n03.end-0.3, n19@word
         #[arg(long, allow_hyphen_values = true)]

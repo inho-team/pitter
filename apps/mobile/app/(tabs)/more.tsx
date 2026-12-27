@@ -13,6 +13,7 @@ const ITEMS: {
     | 'tab.spaces'
     | 'tab.computers'
     | 'browser.title'
+    | 'studio.title'
     | 'tab.tickets'
     | 'flow.title'
     | 'cal.title'
@@ -23,6 +24,7 @@ const ITEMS: {
     | 'more.spaces'
     | 'more.computers'
     | 'more.browser'
+    | 'more.studio'
     | 'more.tickets'
     | 'more.workflows'
     | 'more.schedule'
@@ -34,6 +36,7 @@ const ITEMS: {
     | '/computers'
     | '/connections'
     | '/browsers'
+    | '/studio'
     | '/tickets'
     | '/workflows'
     | '/schedule'
@@ -44,6 +47,7 @@ const ITEMS: {
   { icon: 'computer', title: 'tab.computers', help: 'more.computers', path: '/computers' },
   { icon: 'server', title: 'ssh.title', help: 'more.connections', path: '/connections' },
   { icon: 'browser', title: 'browser.title', help: 'more.browser', path: '/browsers' },
+  { icon: 'play', title: 'studio.title', help: 'more.studio', path: '/studio' },
   { icon: 'ticket', title: 'tab.tickets', help: 'more.tickets', path: '/tickets' },
   { icon: 'flow', title: 'flow.title', help: 'more.workflows', path: '/workflows' },
   { icon: 'calendar', title: 'cal.title', help: 'more.schedule', path: '/schedule' },

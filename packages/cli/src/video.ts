@@ -18,6 +18,7 @@ import { call } from './client.js'
 import { fields, print, query, row } from './lookup.js'
 import { READ_MS, WAIT_MARGIN_MS } from './messages.js'
 import { reporting } from './program-status.js'
+import { studio } from './studio.js'
 import type { Io } from './io.js'
 
 const One = z.object({ job: VideoJob })
@@ -328,7 +329,22 @@ async function cancel(argv: string[], io: Io): Promise<0> {
 }
 
 const COMMANDS = new Map(
-  Object.entries({ status, schema, check, frame, shorts, draft, model, render, split, jobs, show, wait, cancel }),
+  Object.entries({
+    studio,
+    status,
+    schema,
+    check,
+    frame,
+    shorts,
+    draft,
+    model,
+    render,
+    split,
+    jobs,
+    show,
+    wait,
+    cancel,
+  }),
 )
 
 /** Video engine commands. Makes videos from files on the computer that has the Pitter app. */

@@ -8,6 +8,8 @@ import type {
   ScheduleChange,
   ScheduleSnapshot,
   SceneSnapshot,
+  StudioRequest,
+  StudioResult,
   VideoCheck,
   VideoCheckRequest,
   VideoJob,
@@ -112,12 +114,14 @@ export interface ServicesClient {
   /** The video engine. File paths are absolute paths on the computer running the server. */
   /** 3D scenes. The list arrives over the WebSocket (scenes.changed). */
   scenes: {
+    snapshot(): Promise<SceneSnapshot>
     /** The scene kit's code. Fetched only once. */
     kit(): Promise<string>
     load(name: string, n: number): Promise<SceneSource>
     remove(name: string): Promise<SceneSnapshot>
   }
   video: {
+    studio(q: StudioRequest): Promise<StudioResult>
     snapshot(): Promise<VideoSnapshot>
     check(q: VideoCheckRequest): Promise<VideoCheck>
     create(q: VideoJobCreate): Promise<VideoJob>

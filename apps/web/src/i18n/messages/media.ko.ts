@@ -82,6 +82,7 @@ export const media = {
   'scene.deleteOf': '{title} 지우기',
   'scene.deleteYes': '모든 판 지우기',
   'scene.deleteNo': '그대로 두기',
+  'studio.title': '스튜디오',
   'video.title': '영상',
   'video.jobs': '영상 작업',
   'video.new': '새 렌더',

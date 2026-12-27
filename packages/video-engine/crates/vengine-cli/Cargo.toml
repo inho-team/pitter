@@ -24,7 +24,6 @@ vengine-narration = { path = "../vengine-narration" }
 serde_json.workspace = true
 clap = { version = "4", features = ["derive"] }
 
-[dev-dependencies]
 tempfile.workspace = true
 hound.workspace = true
 

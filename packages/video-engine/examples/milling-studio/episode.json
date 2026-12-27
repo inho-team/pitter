@@ -1,0 +1,720 @@
+{
+  "channel": "example",
+  "format": {
+    "aspect": "16:9",
+    "fps": 24
+  },
+  "timing": {
+    "lead_in": 0,
+    "outro": 0
+  },
+  "lines": [
+    {
+      "id": "n01",
+      "narration": "직사각형 금속판이 어떻게 기역자 모양의 부품이 될까요?"
+    },
+    {
+      "id": "n02",
+      "narration": "회전하는 공구로 금속을 깎는 작업을 밀링이라고 합니다."
+    },
+    {
+      "id": "n03",
+      "narration": "파란 공구가 금속판 가장자리에서 안쪽으로 이동합니다."
+    },
+    {
+      "id": "n04",
+      "narration": "주황색으로 보이는 부분이 방금 깎아 낸 면입니다."
+    },
+    {
+      "id": "n05",
+      "narration": "한 줄을 깎고 나면 공구가 다음 줄로 자리를 옮깁니다."
+    },
+    {
+      "id": "n06",
+      "narration": "이렇게 네 줄을 차례로 깎으면 두 변이 남습니다."
+    },
+    {
+      "id": "n07",
+      "narration": "이제 안쪽 벽을 따라 공구를 한 번 더 움직입니다."
+    },
+    {
+      "id": "n08",
+      "narration": "공구가 원통 모양이라 안쪽 모서리에 곡선이 남습니다."
+    },
+    {
+      "id": "n09",
+      "narration": "이번에는 드릴을 내려서 첫 번째 구멍을 뚫습니다."
+    },
+    {
+      "id": "n10",
+      "narration": "반대쪽 끝에도 같은 크기의 구멍을 하나 더 뚫습니다."
+    },
+    {
+      "id": "n11",
+      "narration": "단면을 보면 구멍이 바닥까지 뚫린 것을 볼 수 있습니다."
+    },
+    {
+      "id": "n12",
+      "narration": "금속판 한 장으로 기역자 모양의 부품을 완성했습니다."
+    }
+  ],
+  "scenes": [
+    {
+      "kind": "model3d",
+      "lines": ["n01", "n02"],
+      "background": "#E9EEF4",
+      "camera_path": {
+        "keys": [
+          {
+            "time": 0.0,
+            "eye": [115, -94, 108],
+            "target": [30, 22, -2],
+            "fov_y": 34,
+            "ease": "smooth"
+          },
+          {
+            "time": 0.5,
+            "eye": [70, -96, 85],
+            "target": [30, 22, -2],
+            "fov_y": 34,
+            "ease": "smooth"
+          },
+          {
+            "time": 1.0,
+            "eye": [30, -84, 78],
+            "target": [30, 22, -2],
+            "fov_y": 34,
+            "ease": "smooth"
+          }
+        ]
+      },
+      "parts": [
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "done"
+            },
+            {
+              "time": 0.5,
+              "node": "s0"
+            }
+          ]
+        },
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "mill"
+            },
+            {
+              "time": 1.0,
+              "node": null
+            }
+          ],
+          "opacity": 0.68,
+          "animation": [
+            {
+              "time": 0.0,
+              "position": [74, 40, 90]
+            },
+            {
+              "time": 0.5,
+              "position": [74, 40, 90]
+            },
+            {
+              "time": 0.8,
+              "position": [70, 40, 0]
+            },
+            {
+              "time": 1.0,
+              "position": [68, 40, 0]
+            }
+          ]
+        }
+      ],
+      "overlays": [
+        {
+          "type": "text",
+          "at": "n01.start",
+          "until": "n02.end",
+          "text": "밀링 가공",
+          "x": 0.05,
+          "y": 0.08,
+          "px": 40,
+          "box": true
+        }
+      ]
+    },
+    {
+      "kind": "model3d",
+      "lines": ["n03", "n04"],
+      "background": "#E9EEF4",
+      "camera_path": {
+        "keys": [
+          {
+            "time": 0.0,
+            "eye": [110, -65, 107],
+            "target": [30, 22, -2],
+            "fov_y": 33,
+            "ease": "smooth"
+          },
+          {
+            "time": 1.0,
+            "eye": [87, 99, 87],
+            "target": [36, 30, 0],
+            "fov_y": 33,
+            "ease": "smooth"
+          }
+        ]
+      },
+      "parts": [
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "s0"
+            },
+            {
+              "time": 0.16999999999999998,
+              "node": "s1"
+            },
+            {
+              "time": 0.24,
+              "node": "s2"
+            },
+            {
+              "time": 0.30999999999999994,
+              "node": "s3"
+            },
+            {
+              "time": 0.38,
+              "node": "s4"
+            },
+            {
+              "time": 0.45,
+              "node": "s5"
+            },
+            {
+              "time": 0.67,
+              "node": "s6"
+            },
+            {
+              "time": 0.74,
+              "node": "s7"
+            },
+            {
+              "time": 0.8099999999999999,
+              "node": "s8"
+            },
+            {
+              "time": 0.8800000000000001,
+              "node": "s9"
+            },
+            {
+              "time": 0.95,
+              "node": "s10"
+            }
+          ]
+        },
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "mill"
+            },
+            {
+              "time": 1.0,
+              "node": null
+            }
+          ],
+          "opacity": 0.68,
+          "animation": [
+            {
+              "time": 0.0,
+              "position": [68, 40, 0]
+            },
+            {
+              "time": 0.1,
+              "position": [59, 40, 0]
+            },
+            {
+              "time": 0.45,
+              "position": [24, 40, 0]
+            },
+            {
+              "time": 0.55,
+              "position": [68, 40, 0]
+            },
+            {
+              "time": 0.6,
+              "position": [59, 33, 0]
+            },
+            {
+              "time": 0.95,
+              "position": [24, 33, 0]
+            },
+            {
+              "time": 1.0,
+              "position": [68, 33, 0]
+            }
+          ]
+        }
+      ],
+      "overlays": [
+        {
+          "type": "text",
+          "at": "n03.start",
+          "until": "n04.end",
+          "text": "첫 번째 절삭면",
+          "x": 0.05,
+          "y": 0.08,
+          "px": 40,
+          "box": true
+        }
+      ]
+    },
+    {
+      "kind": "model3d",
+      "lines": ["n05", "n06"],
+      "background": "#E9EEF4",
+      "camera_path": {
+        "keys": [
+          {
+            "time": 0.0,
+            "eye": [33, 15, 131],
+            "target": [30, 22, -2],
+            "fov_y": 34,
+            "ease": "smooth"
+          },
+          {
+            "time": 1.0,
+            "eye": [60, -28, 119],
+            "target": [30, 22, -2],
+            "fov_y": 34,
+            "ease": "smooth"
+          }
+        ]
+      },
+      "parts": [
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "s10"
+            },
+            {
+              "time": 0.16999999999999998,
+              "node": "s11"
+            },
+            {
+              "time": 0.24,
+              "node": "s12"
+            },
+            {
+              "time": 0.30999999999999994,
+              "node": "s13"
+            },
+            {
+              "time": 0.38,
+              "node": "s14"
+            },
+            {
+              "time": 0.45,
+              "node": "s15"
+            },
+            {
+              "time": 0.67,
+              "node": "s16"
+            },
+            {
+              "time": 0.74,
+              "node": "s17"
+            },
+            {
+              "time": 0.8099999999999999,
+              "node": "s18"
+            },
+            {
+              "time": 0.8800000000000001,
+              "node": "s19"
+            },
+            {
+              "time": 0.95,
+              "node": "s20"
+            }
+          ]
+        },
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "mill"
+            },
+            {
+              "time": 1.0,
+              "node": null
+            }
+          ],
+          "opacity": 0.68,
+          "animation": [
+            {
+              "time": 0.0,
+              "position": [68, 33, 0]
+            },
+            {
+              "time": 0.1,
+              "position": [59, 26, 0]
+            },
+            {
+              "time": 0.45,
+              "position": [24, 26, 0]
+            },
+            {
+              "time": 0.55,
+              "position": [68, 26, 0]
+            },
+            {
+              "time": 0.6,
+              "position": [59, 19, 0]
+            },
+            {
+              "time": 0.95,
+              "position": [24, 19, 0]
+            },
+            {
+              "time": 1.0,
+              "position": [24, 19, 45]
+            }
+          ]
+        }
+      ],
+      "overlays": [
+        {
+          "type": "text",
+          "at": "n05.start",
+          "until": "n06.end",
+          "text": "공구의 이동 경로",
+          "x": 0.05,
+          "y": 0.08,
+          "px": 40,
+          "box": true
+        }
+      ]
+    },
+    {
+      "kind": "model3d",
+      "lines": ["n07", "n08"],
+      "background": "#E9EEF4",
+      "camera_path": {
+        "keys": [
+          {
+            "time": 0.0,
+            "eye": [100, 103, 82],
+            "target": [30, 22, -2],
+            "fov_y": 34,
+            "ease": "smooth"
+          },
+          {
+            "time": 0.5,
+            "eye": [78, 70, 72],
+            "target": [23, 21, 0],
+            "fov_y": 32,
+            "ease": "smooth"
+          },
+          {
+            "time": 1.0,
+            "eye": [47, 44, 56],
+            "target": [22, 19, 0],
+            "fov_y": 30,
+            "ease": "smooth"
+          }
+        ]
+      },
+      "parts": [
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "s20"
+            },
+            {
+              "time": 0.2,
+              "node": "s21"
+            },
+            {
+              "time": 0.3,
+              "node": "s22"
+            },
+            {
+              "time": 0.4,
+              "node": "s23"
+            }
+          ]
+        },
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "mill"
+            },
+            {
+              "time": 0.5,
+              "node": null
+            }
+          ],
+          "opacity": 0.68,
+          "animation": [
+            {
+              "time": 0.0,
+              "position": [24, 40, 45]
+            },
+            {
+              "time": 0.1,
+              "position": [24, 40, 0]
+            },
+            {
+              "time": 0.4,
+              "position": [24, 19, 0]
+            },
+            {
+              "time": 0.5,
+              "position": [24, 19, 55]
+            }
+          ]
+        }
+      ],
+      "overlays": [
+        {
+          "type": "text",
+          "at": "n07.start",
+          "until": "n08.end",
+          "text": "안쪽 모서리",
+          "x": 0.05,
+          "y": 0.08,
+          "px": 40,
+          "box": true
+        }
+      ]
+    },
+    {
+      "kind": "model3d",
+      "lines": ["n09", "n10"],
+      "background": "#E9EEF4",
+      "camera_path": {
+        "keys": [
+          {
+            "time": 0.0,
+            "eye": [68, -50, 105],
+            "target": [18, 29, 1],
+            "fov_y": 32,
+            "ease": "smooth"
+          },
+          {
+            "time": 0.4,
+            "eye": [46, -53, 99],
+            "target": [18, 29, 1],
+            "fov_y": 32,
+            "ease": "smooth"
+          },
+          {
+            "time": 0.6,
+            "eye": [75, -70, 90],
+            "target": [43, 12, 0],
+            "fov_y": 32,
+            "ease": "smooth"
+          },
+          {
+            "time": 1.0,
+            "eye": [82, -74, 103],
+            "target": [30, 22, -2],
+            "fov_y": 33,
+            "ease": "smooth"
+          }
+        ]
+      },
+      "parts": [
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "s23"
+            },
+            {
+              "time": 0.2,
+              "node": "s24"
+            },
+            {
+              "time": 0.275,
+              "node": "s25"
+            },
+            {
+              "time": 0.35,
+              "node": "s26"
+            },
+            {
+              "time": 0.7,
+              "node": "s27"
+            },
+            {
+              "time": 0.775,
+              "node": "s28"
+            },
+            {
+              "time": 0.85,
+              "node": "s29"
+            },
+            {
+              "time": 0.9,
+              "node": "done"
+            }
+          ]
+        },
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "drill"
+            },
+            {
+              "time": 0.975,
+              "node": null
+            }
+          ],
+          "opacity": 0.68,
+          "animation": [
+            {
+              "time": 0.0,
+              "position": [10, 34, 48]
+            },
+            {
+              "time": 0.125,
+              "position": [10, 34, 5]
+            },
+            {
+              "time": 0.35,
+              "position": [10, 34, -6]
+            },
+            {
+              "time": 0.425,
+              "position": [10, 34, 18]
+            },
+            {
+              "time": 0.575,
+              "position": [50, 7.5, 18]
+            },
+            {
+              "time": 0.625,
+              "position": [50, 7.5, 5]
+            },
+            {
+              "time": 0.85,
+              "position": [50, 7.5, -6]
+            },
+            {
+              "time": 0.975,
+              "position": [50, 7.5, 48]
+            }
+          ]
+        }
+      ],
+      "overlays": [
+        {
+          "type": "text",
+          "at": "n09.start",
+          "until": "n10.end",
+          "text": "두 개의 관통 구멍",
+          "x": 0.05,
+          "y": 0.08,
+          "px": 40,
+          "box": true
+        }
+      ]
+    },
+    {
+      "kind": "model3d",
+      "lines": ["n11", "n12"],
+      "background": "#E9EEF4",
+      "camera_path": {
+        "keys": [
+          {
+            "time": 0.0,
+            "eye": [-74, -14, 51],
+            "target": [23, 24, 0],
+            "fov_y": 34,
+            "ease": "smooth"
+          },
+          {
+            "time": 0.4,
+            "eye": [-63, 27, 28],
+            "target": [15, 28, 0],
+            "fov_y": 31,
+            "ease": "smooth"
+          },
+          {
+            "time": 0.6,
+            "eye": [-74, -32, 87],
+            "target": [30, 22, -2],
+            "fov_y": 34,
+            "ease": "smooth"
+          },
+          {
+            "time": 1.0,
+            "eye": [49, -88, 100],
+            "target": [30, 22, -2],
+            "fov_y": 34,
+            "ease": "smooth"
+          }
+        ]
+      },
+      "parts": [
+        {
+          "file": "milling.glb",
+          "rights": "직접 제작",
+          "stages": [
+            {
+              "time": 0.0,
+              "node": "half"
+            },
+            {
+              "time": 0.5,
+              "node": "done"
+            }
+          ]
+        }
+      ],
+      "overlays": [
+        {
+          "type": "text",
+          "at": "n11.start",
+          "until": "n12.end",
+          "text": "단면과 완성품",
+          "x": 0.05,
+          "y": 0.08,
+          "px": 40,
+          "box": true
+        }
+      ]
+    }
+  ]
+}

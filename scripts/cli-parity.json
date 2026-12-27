@@ -894,6 +894,18 @@
     "POST /api/v1/unlock/pin": {
       "user": "Setting and releasing the admin lock"
     },
+    "GET /api/v1/video/unity": {
+      "user": "Checking desktop Unity controls in Studio"
+    },
+    "POST /api/v1/video/unity": {
+      "user": "Interactive Unity selection and desktop approval"
+    },
+    "POST /api/v1/video/studio-ticket": {
+      "user": "Opening the embedded Studio on a registered phone"
+    },
+    "POST /api/v1/video/studio": {
+      "command": "video studio open"
+    },
     "POST /api/v1/video/check": {
       "command": "video check"
     },
@@ -1104,6 +1116,15 @@
     }
   },
   "manual": {
+    "Studio › Review, save and undo": {
+      "user": "Agents can propose edits and preview changes. Only the user decides which changes to apply."
+    },
+    "Studio › Unity project and commands": {
+      "user": "The local user selects a trusted project and approves the exact editor operation in a native dialog."
+    },
+    "Studio › Unity capture and test report import": {
+      "screen": "Inspect local files without uploading them to a server or agent."
+    },
     "Socket › Device (simulator, emulator) screen and input": {
       "todo": "P5"
     },

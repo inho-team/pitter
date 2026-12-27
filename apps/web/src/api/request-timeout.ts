@@ -38,6 +38,7 @@ const slowRoutes = new Set([
 function deadline(path: string, method?: string): number {
   const route = path.split('?', 1)[0]!.slice('/api/v1/'.length)
   const action = /^hosts\/[^/]+\/(.+)$/.exec(route)?.[1]
+  if (route === 'video/studio') return 11 * 60_000
   if (action) {
     // CLI updates can take 15 minutes, usage refreshes ten, and Git hooks five.
     if (action === 'cli-updates' || action === 'usage/history') return 20 * 60_000

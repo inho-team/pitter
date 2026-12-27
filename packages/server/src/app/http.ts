@@ -24,6 +24,7 @@ import { mountVisualRoutes, type ReadImage } from '../agents/visual-routes.js'
 import { toApiError, cookieValue, sameToken } from '../shared/http.js'
 import { mountVideoFileRoute, mountVideoRoutes } from '../video/video-routes.js'
 import type { VideoService } from '../video/video.js'
+import { mountUnityStudio } from './studio-access.js'
 import { mountSceneRoutes } from '../scenes/scene-routes.js'
 import type { SceneService } from '../scenes/scenes.js'
 import { mountKnowledgeFileRoute, mountKnowledgeRoutes } from '../knowledge/knowledge-routes.js'
@@ -65,6 +66,7 @@ export type ApiOptions = {
   suggestions?: ((enabled: boolean) => void) | undefined
   chatImage: ReadImage
   /** Video engine. */
+  unityStudio?: import('@pitter/protocol').UnityStudioBridge | undefined
   video?: VideoService
   /** 3D scenes. */
   scenes?: SceneService
@@ -165,6 +167,7 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
   mountTeamsRoutes(app, opts.teams, opts.tickets)
   mountPersonal(app, opts.teams.assistant.personal, opts.unlocked)
   mountWorkflowRoutes(app, opts.workflows, opts.runner)
+  mountUnityStudio(app, opts.unityStudio)
   if (opts.video) mountVideoRoutes(app, opts.video)
   if (opts.scenes) mountSceneRoutes(app, opts.scenes)
   if (opts.knowledge) mountKnowledgeRoutes(app, opts.knowledge, opts.unlocked)

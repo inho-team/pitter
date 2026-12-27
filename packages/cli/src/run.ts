@@ -102,6 +102,12 @@ export const USAGE = `Usage:
   pitter computer scroll --app app (--element number | --at x,y) --to up|down|left|right [--pages count]
   pitter computer drag --app app (--from number --to number | --from-at x,y --to-at x,y)
                       click through drag also accept [--window ID] [--front --reason "reason"] [--host device] [--json]
+  pitter video studio open <episode.json> [--json]
+  pitter video studio poll <episode.json> [--since seq] [--json]
+  pitter video studio preview <episode.json> --revision rev --at seconds [--proposal id] [--json]
+  pitter video studio propose <episode.json> --revision rev --actor name --target line|scene --index n --field field --value text [--json]
+  pitter video studio cursor <episode.json> --actor name --at seconds --revision rev [--target line|scene --index n --field field --value text] [--json]
+  pitter video studio mcp
   pitter video status [--json]
   pitter video schema [kind] [--json]
   pitter video check <episode.json> [--audio folder] [--deep] [--json]
@@ -115,7 +121,12 @@ export const USAGE = `Usage:
   pitter video show <job ID> [--json]
   pitter video wait <job ID> [--timeout seconds] [--json]
   pitter video cancel <job ID> [--json]
-  pitter game detect|status|compile|console|shot|hierarchy <project>
+  pitter game inspect|detect|status|compile|console|shot|hierarchy <project>
+  pitter game create <project> <actor> <shape> <name> <x,y,z>
+  pitter game delete <project> <actor> <id> <stamp>
+  pitter game material <project> <actor> <id> <stamp> '#RRGGBB' [metallic,smoothness]
+  pitter game animation <project> <actor> <id> <stamp> position|rotation|scale <seconds> <x,y,z|remove>
+  pitter game transform <project> <actor> <id> position|rotation|scale <x,y,z> <x,y,z>
   pitter game play <project> enter|exit
   pitter game test <project> EditMode|PlayMode
   pitter game build <project> <target>

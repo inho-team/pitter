@@ -28,6 +28,7 @@ export function mockScenes(emit: (m: ServerMessage) => void, now = Date.now()) {
   ]
   const snap = (): SceneSnapshot => ({ available: true, scenes })
   const client: PitterClient['scenes'] = {
+    snapshot: async () => snap(),
     kit: async () => KIT,
     load: async (name, n) => ({
       n,

@@ -19,6 +19,7 @@ export type Io = {
   cwd: string
   confirm?(phrase: string): Promise<boolean>
   stdin(): Promise<string>
+  lines?(): AsyncIterable<string>
   uuid(): string
   now(): number
   fetch: typeof fetch

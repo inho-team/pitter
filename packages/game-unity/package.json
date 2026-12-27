@@ -2,7 +2,11 @@
   "name": "@pitter/game-unity",
   "private": true,
   "type": "module",
-  "exports": "./src/adapter.ts",
+  "exports": {
+    ".": "./src/adapter.ts",
+    "./studio": "./src/studio.ts",
+    "./review": "./src/review.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p ."

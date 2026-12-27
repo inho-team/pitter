@@ -11,6 +11,7 @@ async function start(dir: string, imap: Awaited<ReturnType<typeof startFakeImap>
     {},
     {
       dataDir: dir,
+      videoEngine: fileURLToPath(new URL('../../../../packages/video-engine/out/bin/vengine', import.meta.url)),
       externalPort: 0,
       webRoot: fileURLToPath(new URL('../../dist/', import.meta.url)),
       tailscale: async (args) =>
@@ -38,7 +39,7 @@ async function start(dir: string, imap: Awaited<ReturnType<typeof startFakeImap>
     if (!res.ok) throw Error(path + ' ' + res.status + ' ' + (await res.text()))
     return res.json()
   }
-  return { fake, server, local, url: server.url + '/?token=' + TOKEN + '&lang=en' }
+  return { fake, server, local, dir, url: server.url + '/?token=' + TOKEN + '&lang=en' }
 }
 type App = Awaited<ReturnType<typeof start>>
 export const test = base.extend<{ app: App }>({

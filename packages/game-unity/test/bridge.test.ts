@@ -1,3 +1,4 @@
+import { unityStudio } from '../src/studio.js'
 import type { IncomingMessage } from 'node:http'
 import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
@@ -139,6 +140,24 @@ it('rejects invalid or mismatched screenshot dimensions', async () => {
   try {
     await expect(a.captureScreenshot(path, { width: 0 })).rejects.toThrow()
     await expect(a.captureScreenshot(path, { width: 2, height: 2 })).rejects.toThrow(/Unexpected screenshot/)
+  } finally {
+    await close()
+  }
+})
+
+it('connects the Studio project to the authenticated bridge and waits for the editor state', async () => {
+  const { path, commands, close } = await mockBridge()
+  const run = unityStudio({ choose: async () => path, approve: async (_, action) => action !== 'shot' })
+  try {
+    await run('choose')
+    expect(await run('status')).toMatchObject({ connected: true })
+    expect(await run('hierarchy')).toMatchObject({ nodes: [{ name: 'Game' }] })
+    expect(await run('enter')).toMatchObject({ playing: true })
+    expect(await run('shot')).toBeNull()
+    expect(commands).not.toContain('screenshot.capture')
+    expect(await run('console')).toMatchObject({ logs: [{ message: '[redacted]' }] })
+    await expect(run('EditMode')).rejects.toThrow(/Close the Unity editor/)
+    expect(await run('exit')).toMatchObject({ playing: false })
   } finally {
     await close()
   }

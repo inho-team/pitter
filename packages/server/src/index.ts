@@ -67,6 +67,7 @@ import type { Hono } from 'hono'
 import { checkpointHosts } from './git/checkpoint-hosts.js'
 import { ExternalAccess, mountRemoteRoutes, type OnRoutes } from './app/external.js'
 import { createApi, mountHostAdminRoutes, sessionTokenApiAuth } from './app/http.js'
+import { localGameCli } from './game/game-routes.js'
 import { localCli } from './app/cli-git.js'
 import { realOrcaDeps, type OrcaDeps } from './orca/orca-deps.js'
 import { PhoneFit, type FitEvent } from './terminals/phone-fit.js'
@@ -126,6 +127,8 @@ import { CloudflareAccess, mountCloudflareRoutes } from './remote/cloudflare.js'
 import { createCloudflared, systemCloudflaredBin, type Cloudflared } from './remote/cloudflared.js'
 
 export { QuarantinedDatabase } from './storage/recovery.js'
+export { GameRegistry } from './game/registry.js'
+export { GameService } from './game/service.js'
 /** Used to check the scrcpy jar that the desktop app ships with. */
 export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from '@pitter/orca-client'
 export type { BrowserAgents } from './browser/browser-agent.js'
@@ -156,6 +159,9 @@ export type PitterServerOptions = {
   cliRetryMs?: number
   /** Folder of the command bundle to install on other devices. Without it, installing is not possible. */
   cliBundle?: string
+  game?: Pick<import('./game/service.js').GameService, 'run'> & {
+    remote?: import('@pitter/protocol').UnityStudioBridge
+  }
   /** Runs the tailscale CLI. Defaults to this computer's CLI; null means none. */
   tailscale?: TailscaleExec | null
   /** Local port the Cloudflare tunnel service points to (default 47802, 0 for a free port). */
@@ -553,6 +559,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const video = new VideoService({
     store,
     engine: opts.videoEngine,
+    studioDir: join(opts.dataDir, 'video', 'studio'),
     themesDir: join(opts.dataDir, 'video', 'themes'),
     session: (me) => browserSessions.of(me),
     ...(opts.videoSpawn ? { spawn: opts.videoSpawn } : {}),
@@ -600,6 +607,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     chatImage,
     suggestions,
     video,
+    unityStudio: remoteUnity(opts.game),
     scenes,
     ...(knowledge ? { knowledge } : {}),
   })
@@ -683,6 +691,8 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     browser: { service: browser, agents: browserAgents, lent: lentTabs, picker, send: sendPicked },
     computer,
     video,
+    scenes,
+    unityStudio: remoteUnity(opts.game),
     ...(knowledge ? { knowledge } : {}),
     tailscale: createTailscale(tailscaleExec),
     createWs: (authorize, allowedOrigins) => createWsHandler({ ...wsDeps, authorize, allowedOrigins }),
@@ -732,6 +742,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
   }
+  app.route('/cli/v1', localGameCli(opts.game, cliToken))
   app.route('/cli/v1', localCli(cli, cliToken, review, worktrees))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
@@ -866,3 +877,7 @@ async function listen(server: ReturnType<typeof createServer>, first: number): P
 }
 
 const isChat = (s: AgentSummary | undefined) => !!s && s.terminalId === undefined
+
+function remoteUnity(game?: { remote?: import('@pitter/protocol').UnityStudioBridge }) {
+  return game?.remote
+}

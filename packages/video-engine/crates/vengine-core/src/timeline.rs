@@ -33,6 +33,11 @@ pub struct Timeline {
 impl Timeline {
     /// Builds the timeline from the sentence order of episode ep and the recording lengths in the folder audio_dir.
     pub fn build(ep: &Episode, audio_dir: &Path) -> Result<Timeline> {
+        for (id, gain) in &ep.audio.narration_gain_db {
+            if !(-60.0..=12.0).contains(gain) {
+                return Err(Error::Audio(format!("Invalid narration gain for {id}")));
+            }
+        }
         let t = ep.timing;
         let signature = ep
             .scenes
@@ -297,6 +302,13 @@ pub fn narration_track(ep: &Episode, tl: &Timeline, audio_dir: &Path) -> Result<
     let mut out = vec![0.0f32; (tl.total * crate::wav::SAMPLE_RATE_HZ as f32).round() as usize];
     let mut next_sample = None;
     for (l, span) in ep.lines.iter().zip(&tl.lines) {
+        let db = ep
+            .audio
+            .narration_gain_db
+            .get(&l.id)
+            .copied()
+            .unwrap_or_default();
+        let gain = 10.0_f32.powf(db / 20.0);
         let samples = wav::read_mono48(&audio_dir.join(format!("{}.wav", l.id)))?;
         let at = next_sample
             .unwrap_or_else(|| (span.start * crate::wav::SAMPLE_RATE_HZ as f32).round() as usize);
@@ -308,7 +320,7 @@ pub fn narration_track(ep: &Episode, tl: &Timeline, audio_dir: &Path) -> Result<
         }
         for (i, s) in samples.iter().enumerate() {
             if let Some(o) = out.get_mut(at + i) {
-                *o = *s;
+                *o = *s * gain;
             }
         }
     }

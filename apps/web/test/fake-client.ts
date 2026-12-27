@@ -1,4 +1,4 @@
-import { emptyChannels, applyChannelAction } from '@pitter/protocol'
+import { emptyChannels, applyChannelAction, type AgentSummary } from '@pitter/protocol'
 import { mockPersonal } from '../src/api/mock-personal.js'
 import { mockSchedule, mockCalendar } from '../src/api/mock-schedule.js'
 import { createMockBotTools } from '../src/api/mock-bot-tools.js'
@@ -6,7 +6,6 @@ import { createMockConnections } from '../src/api/mock-connections.js'
 import { createMockMail } from '../src/api/mock-mail.js'
 import { createMockKnowledge } from '../src/api/mock-knowledge.js'
 import type {
-  AgentSummary,
   BaseRefs,
   Connection,
   CreatedWorktree,
@@ -884,6 +883,7 @@ export function fakeClient(
       },
     },
     scenes: {
+      snapshot: async () => ({ available: true, scenes: [] }),
       kit: async () => 'kit',
       load: async (name, n) => {
         sceneCalls.push(`load:${name}:${n}`)
@@ -899,6 +899,9 @@ export function fakeClient(
     remoteFiles: connections.files,
     mail: createMockMail((m) => listeners.forEach((l) => l(m))),
     video: {
+      studio: async () => {
+        throw new Error('No engine')
+      },
       snapshot: async () => {
         if (video.fail) throw video.fail
         return { status: video.snapshot.status, jobs: [...video.snapshot.jobs] }

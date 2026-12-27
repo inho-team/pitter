@@ -19,25 +19,37 @@ export function gameData(value: unknown) {
 }
 async function dispatch(a: GameEngineAdapter, q: GameCommand) {
   switch (q.action) {
+    case 'create':
+    case 'delete':
+    case 'material':
+    case 'animation':
+      if (!a.editScene) throw Error('Scene editing unavailable.')
+      return { action: 'scene', value: await a.editScene(q) } as const
+    case 'transform':
+      if (!a.transform) throw Error('Transform unavailable.')
+      return { action: 'transform', value: await a.transform(q) } as const
     case 'detect':
-      return a.detectProject(q.path)
+      return { action: 'detect', value: await a.detectProject(q.path) } as const
     case 'status':
-      return a.status(q.path)
+      return { action: 'status', value: await a.status(q.path) } as const
     case 'compile':
-      return a.compile(q.path)
+      return { action: 'compile', value: await a.compile(q.path) } as const
     case 'console':
-      return a.console(q.path)
+      return { action: 'console', value: await a.console(q.path) } as const
     case 'shot':
-      return a.captureScreenshot(q.path)
+      return { action: 'shot', value: await a.captureScreenshot(q.path) } as const
     case 'hierarchy':
-      return a.readHierarchy(q.path)
+      return { action: 'hierarchy', value: await a.readHierarchy(q.path) } as const
     case 'play':
       if (!a.setPlayMode) throw new Error('Play mode unavailable.')
-      return { playing: await a.setPlayMode(q.path, q.mode) }
+      return { action: 'play', value: { playing: await a.setPlayMode(q.path, q.mode) } } as const
     case 'test':
-      return a.runTests(q.path, q.platform)
+      return { action: 'test', value: await a.runTests(q.path, q.platform) } as const
     case 'build':
-      return a.build(q.path, { target: q.target, outputPath: 'Builds/' + q.target, development: false })
+      return {
+        action: 'build',
+        value: await a.build(q.path, { target: q.target, outputPath: 'Builds/' + q.target, development: false }),
+      } as const
   }
 }
 type Scope = {
@@ -46,6 +58,7 @@ type Scope = {
   taskId: string
   nextSequence: () => number
   emit: (event: TaskEvent) => void
+  onResult?: (result: Awaited<ReturnType<typeof dispatch>>) => void
   approve: (command: Readonly<GameCommand>) => Promise<boolean>
 }
 const active = new Set<string>()
@@ -79,13 +92,15 @@ export class GameService {
       }
       if (realpathSync(q.path) !== q.path) throw new Error('Game project changed.')
       this.event('running', 'Running the local game operation.')
-      const result = await dispatch(adapter, q)
+      const operation = await dispatch(adapter, q)
+      const result = operation.value
       const ok = !(
         result &&
         typeof result === 'object' &&
         (('ok' in result && result.ok === false) || ('failed' in result && result.failed !== 0))
       )
       const reply = GameReply.parse({ ok, data: gameData(result) })
+      this.scope.onResult?.(operation)
       this.event(ok ? 'running' : 'failed', ok ? 'Local game operation finished.' : 'Local game operation failed.')
       return reply
     } catch {

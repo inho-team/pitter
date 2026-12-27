@@ -20,6 +20,7 @@ import {
   BrowserSend,
 } from '@pitter/protocol'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
+import { studioAccess } from './studio-access.js'
 import { createApi } from './http.js'
 import { cookieValue } from '../shared/http.js'
 import type { VideoService } from '../video/video.js'
@@ -143,6 +144,8 @@ export type ExternalOptions = {
   /** App control. Phones answer and stop it. */
   computer?: ComputerControl
   /** Video jobs. Phones view, start and cancel them through the same API. */
+  scenes?: import('../scenes/scenes.js').SceneService
+  unityStudio?: import('@pitter/protocol').UnityStudioBridge | undefined
   video?: VideoService
   /** Knowledge. On phones, only deleting and changing what is sent to AI sit behind the admin lock. */
   knowledge?: KnowledgeService
@@ -288,10 +291,12 @@ export class ExternalAccess {
   async listen(port: number, origins: (port: number) => string[], gate?: ListenerGate): Promise<Listener> {
     const deviceOf = (c: Context) => this.device(c)!.id
     const guard = unlockedOnly(this.opts.lock, deviceOf)
+    const studio = studioAccess(this.opts.remote)
     const app = createApi(this.opts.hosts, {
       calendar: this.opts.calendar,
       phoneClient: true,
-      auth: (c) => this.device(c) !== undefined,
+      unityStudio: this.opts.unityStudio,
+      auth: (c) => this.device(c) !== undefined || studio.authorized(c),
       store: this.opts.store,
       files: this.opts.files,
       teams: this.opts.teams,
@@ -305,6 +310,7 @@ export class ExternalAccess {
       suggestions: this.opts.suggestions,
       chatImage: this.opts.chatImage,
       ...(this.opts.devices ? { devices: this.opts.devices } : {}),
+      ...(this.opts.scenes ? { scenes: this.opts.scenes } : {}),
       ...(this.opts.video ? { video: this.opts.video } : {}),
       before: (a: Hono) => {
         if (gate)
@@ -315,6 +321,7 @@ export class ExternalAccess {
               403,
             )
           })
+        studio.mount(a)
         a.post('/api/v1/pair', async (c) => {
           const body = ClaimRequest.safeParse(await c.req.json().catch(() => null))
           if (!body.success)

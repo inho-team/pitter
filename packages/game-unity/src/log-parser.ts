@@ -11,9 +11,12 @@ export function parseLog(log: string) {
   for (const raw of log.split(/\r?\n/)) {
     if (!raw) continue
     const match = /^(.*?)\((\d+),\d+\):\s*(error|warning)\b/i.exec(raw)
-    const level =
-      match?.[3]?.toLowerCase() ??
-      (/\b(error|exception|failed)\b/i.test(raw) ? 'error' : /\bwarning\b/i.test(raw) ? 'warning' : 'log')
+    // Unity 6 logs this during an offline token refresh even after validating a local entitlement.
+    const refresh = raw === '[Licensing::Module] Error: Access token is unavailable; failed to update'
+    const level = refresh
+      ? 'warning'
+      : (match?.[3]?.toLowerCase() ??
+        (/\b(error|exception|failed)\b/i.test(raw) ? 'error' : /\bwarning\b/i.test(raw) ? 'warning' : 'log'))
     if (level === 'error') errors++
     if (level === 'warning') warnings++
     const line = Number(match?.[2])

@@ -50,3 +50,8 @@ export const DESKTOP_PATCH = 'pitter:desktop:patch'
 export const UPDATE_NOW = 'pitter:desktop:update'
 /** Tells the screen that a new app version was found or downloaded. */
 export const UPDATE_NEWS = 'pitter:desktop:update:news'
+
+export const UNITY_STUDIO = 'pitter:unity:studio'
+
+export const UNITY_CHANGED = 'pitter:unity:changed'
+export const UNITY_SNAPSHOT = 'pitter:unity:snapshot'

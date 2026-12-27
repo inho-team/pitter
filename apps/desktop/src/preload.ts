@@ -2,6 +2,9 @@
 import type { ExtensionNews, ExtensionPanel, ExtensionPrompt } from '@pitter/protocol'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import {
+  UNITY_STUDIO,
+  UNITY_CHANGED,
+  UNITY_SNAPSHOT,
   BROWSER_CAPTURE,
   BROWSER_COPY,
   BROWSER_INSERT,
@@ -102,6 +105,9 @@ if (location.protocol === 'file:') {
     platform: process.platform,
     onCommand,
     globalVoice,
+    unity: (action: string) => ipcRenderer.invoke(UNITY_STUDIO, action),
+    unitySnapshot: () => ipcRenderer.invoke(UNITY_SNAPSHOT),
+    onUnityChange: (cb: () => void) => listen(UNITY_CHANGED, cb),
     /** Path on this computer of a dropped or copied file. Empty string if it did not come from a file. */
     filePath: (file: File) => webUtils.getPathForFile(file),
     browser: {

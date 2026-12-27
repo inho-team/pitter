@@ -50,6 +50,7 @@ export const VideoJobCreate = z.discriminatedUnion('kind', [
       audio: FilePath.optional(),
       /** Output MP4. If absent, out.mp4 next to the episode, or out.publish.mp4 for the publish version. */
       out: FilePath.optional(),
+      draft: z.boolean().optional(),
       final: z.boolean().optional(),
       me,
     })

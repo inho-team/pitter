@@ -68,6 +68,9 @@ export function Videos({ store, active = true, pick }: Props) {
             <PlusIcon size={14} stroke={2.2} />
             {t('video.new')}
           </button>
+          <button className="video-new" onClick={() => store.openView('studio', t('studio.title'), job?.id)}>
+            {t('studio.title')}
+          </button>
           {list.length === 0 && <EmptyState layout="list">{t('video.empty')}</EmptyState>}
           {list.map((j) => (
             <button

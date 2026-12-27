@@ -166,6 +166,7 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
         <Stack.Screen name="devices/[host]" />
         <Stack.Screen name="device/[host]/[id]" />
         <Stack.Screen name="browsers" />
+        <Stack.Screen name="studio" />
         <Stack.Screen name="browser/[id]" />
         <Stack.Screen name="tab/[id]" />
         <Stack.Screen name="files/[host]/[id]" />

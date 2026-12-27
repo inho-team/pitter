@@ -1,6 +1,12 @@
 # Local Unity adapter
 
-This private package is dormant. No app listener, startup hook, account, upload or store integration is registered. Run the contract tests with `VITEST_MAX_WORKERS=2 pnpm --filter @pitter/game-unity test`. The tests create disposable 2D, 3D and hybrid projects with a fake editor. The optional compile smoke test requires a licensed editor, `PITTER_UNITY_LIVE_TEST=1`, `PITTER_UNITY_PATH` and `PITTER_UNITY_VERSION` outside CI. Only record an editor in `VERIFIED_UNITY` after live verification.
+The local desktop Studio uses the adapter through a native project picker and a separate confirmation for each action. Only the authenticated local CLI can request agent actions. Paired Studio clients can request the named editor operations. The Mac approves remote selection and each operation separately. Only the result of that operation is returned. The agent CLI and game skill remain local. Run the contract tests with `VITEST_MAX_WORKERS=2 pnpm --filter @pitter/game-unity test`. The tests create disposable 2D, 3D and hybrid projects with a fake editor. The optional compile smoke test requires a licensed editor, `PITTER_UNITY_LIVE_TEST=1`, `PITTER_UNITY_PATH` and `PITTER_UNITY_VERSION` outside CI. Only record an editor in `VERIFIED_UNITY` after live verification.
+
+## Local agent access
+
+Open **Studio → Game → Choose Unity project** in the desktop app. Select a reviewed copy. In its root, run `pitter skills get pitter-game` for the complete guide. Start with `pitter game inspect .` and `pitter game status .`. The picker establishes the only permitted project. Each CLI request shows a native confirmation with its operation, project, and any batch executable and target. Cancel declines the request. The desktop panel shows the latest operation, result and current session data. Selecting another project resets the panel. The CLI receives a redacted JSON result inside `<game-data>`.
+
+With the bridge running, use `pitter game hierarchy .`, `pitter game play . enter`, `pitter game shot .`, `pitter game console .` and `pitter game play . exit`. With Unity closed, use `pitter game test . EditMode` or `pitter game test . PlayMode`. The CLI also supports `compile` and `build` for trusted projects with the editor package.
 
 ## Local integration
 
@@ -15,3 +21,51 @@ Copy the reviewed Editor sources into the disposable project's Assets/Editor dir
 In an isolated copy with a loaded scene and a main camera, choose **Pitter > Bridge > Start**. The session descriptor under Library/Pitter is private. Never copy it to another project or print it. Stop the listener with **Pitter > Bridge > Stop**. A stale descriptor blocks startup. Confirm that the previous editor has exited before manually removing that one file.
 
 Check the hierarchy, patch a reviewed script using its exact old text, and wait for the matching compilation revision. Enter Play Mode, capture a PNG from the main or named camera, then exit Play Mode. The camera output excludes screen-space overlays. A failed compile leaves the edited source in place for inspection. An interrupted request is not proof that the operation failed. Check the project before retrying. No play, patch or capture operation is emulated while disconnected.
+
+## Studio file review
+
+For a reviewed local project, install the editor package from `unity/Pitter.EditorBridge/package.json`. The following actions work without starting the listener. The browser entry point `@pitter/game-unity/review` contains only parsers. It cannot start the editor or execute commands.
+
+1. Load the desired scene in Unity. Enter Play Mode in the editor if you want a runtime snapshot. Choose **Pitter > Studio > Export Scene** to save the active hierarchy, component names and current play state to a new JSON file in `PitterArtifacts`.
+2. Choose **Pitter > Studio > Capture Main Camera** with a main camera present to save a 1920 × 1080 PNG in the same directory. The captured camera does not include screen-space overlays.
+3. Run Edit Mode or Play Mode tests in Unity Test Runner and save the NUnit XML report.
+4. Open these files independently in Studio’s game panel. Check the filenames when switching scenes because the files are independent. JSON and XML are limited to 8 MiB each, PNG to 32 MiB and 4096 pixels per side. Closing the panel clears the in-memory review. Never select the private bridge descriptor.
+
+Only the local desktop exposes live commands. Choose a trusted disposable project, start the editor bridge and check the connection. The panel supports hierarchy, play, camera capture and console. Close the editor before running Edit Mode or Play Mode tests. The native dialog shows the exact action, project and batch executable. Remote windows and ordinary browsers use file review only.
+
+### Live verification
+
+Unity 6000.3.31f1 on Apple Silicon passed compilation, hierarchy, Play Mode entry and exit, camera capture, console access and Unity Test Framework 1.6.0 Edit Mode and Play Mode checks. Platform player builds were outside this check.
+
+With the editor licensed and the first-launch terms handled, set `PITTER_UNITY_PATH` to the editor executable and `PITTER_UNITY_VERSION` to its exact version. Run these tests sequentially. Each creates a disposable project. The Studio test opens the editor and closes it when finished.
+
+```sh
+PITTER_UNITY_LIVE_TEST=1 pnpm --filter @pitter/game-unity exec vitest run test/live.test.ts
+PITTER_UNITY_STUDIO_TEST=1 pnpm --filter @pitter/game-unity exec vitest run test/studio-live.test.ts
+PITTER_UNITY_RUNNER_TEST=1 pnpm --filter @pitter/game-unity exec vitest run test/studio-runner.test.ts
+PITTER_UNITY_AGENT_TEST=1 pnpm --filter @pitter/desktop exec vitest run test/unity-agent-live.test.ts
+```
+
+### Live transforms in Edit Mode
+
+Install the local package from `unity/Pitter.EditorBridge/package.json` (also bundled at `Pitter.app/Contents/Resources/unity/Pitter.EditorBridge/package.json` on Mac). Use Pitter › Bridge › Start, select this project in Game Studio and open the Game tab on the paired phone. Run `pitter game hierarchy .` in the project root. For an object with ID -820 at local origin, run `pitter game transform . Layout -820 position 0,0,0 1.5,0,0`. Use position, rotation (Euler degrees) or scale and the exact current local XYZ followed by the desired XYZ.
+
+Each approved edit shows a Scene view cursor, then applies one Undo operation. Save the scene yourself to persist it. The paired view can fetch the latest edit for 60 seconds. It receives the main camera image if available. A cursor inside the image requires the pivot to be in view. No desktop stream is captured. Operations are serialized.
+
+## Create, shade, animate and delete objects
+
+Use Editor Bridge 0.3.0 or newer. Read the active hierarchy before an edit and copy the exact id and stamp for the intended object. After an edit use the returned node or refresh the hierarchy. Never guess stamps or retry a declined operation. Work on one object at a time and ask for deletion only when requested.
+
+```bash
+pitter game create . Layout Sphere "Blue Orb" -1.5,0,0
+pitter game hierarchy .
+# Set id and stamp from the current node before each command.
+pitter game material . Art "$id" "$stamp" '#22AAFF' 0.25,0.75
+pitter game animation . Motion "$id" "$stamp" position 1 -1.5,1.5,0
+pitter game animation . Motion "$id" "$stamp" position 1 remove
+pitter game delete . Layout "$id" "$stamp"
+```
+
+Create a root Cube, Sphere, Capsule, Cylinder, Plane, Quad or Empty. Material edits copy the first shared material for this renderer. Pass RGB and optionally a metallic,smoothness pair from 0 to 1 on supported shaders. Deletion is limited to non-prefab objects without children.
+
+Animation edits add, replace or remove an XYZ key on the local position, rotation (Euler degrees) or scale track, at 0–3600 seconds. The first key after zero also seeds the track's initial value at zero. Pitter Motion uses a scene-local looping Unity Animation clip that starts in Play Mode. Existing Animator controllers and unrelated clips are protected. The camera comparison samples the edited time. Save the scene explicitly in Unity to keep changes.

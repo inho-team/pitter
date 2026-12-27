@@ -1,5 +1,6 @@
 // Runs the video engine (vengine). Renders and splits are queued as jobs and run one at a time;
 // checks, previews, field lists and draft audio finish within the request. The engine is started with an argument array, without a shell.
+import { Studio } from './studio.js'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
@@ -30,20 +31,8 @@ import { defaultOutput, outputPaths } from './video-output.js'
 import { readSculta, SCULTA } from './sculta.js'
 import type { Store } from '../storage/store.js'
 
-/** Why a video command could not be accepted. status is the HTTP status. */
-export class VideoError extends Error {
-  constructor(
-    readonly code: 'bad_request' | 'not_found' | 'video_unavailable' | 'conflict',
-    message: string,
-    /** The engine's exit code (when the engine refused). */
-    readonly exit?: number | null,
-  ) {
-    super(message)
-  }
-  get status(): 400 | 404 {
-    return this.code === 'not_found' ? 404 : 400
-  }
-}
+import { VideoError } from './video-error.js'
+export { VideoError } from './video-error.js'
 
 /** The part of the started engine that the service uses (replaced with a fake in tests). */
 export type EngineChild = Pick<ChildProcess, 'stdout' | 'stderr' | 'kill' | 'once' | 'exitCode' | 'signalCode'>
@@ -55,6 +44,7 @@ export type VideoOptions = {
   engine: string | undefined
   /** Folder where the user keeps theme files (`<channel>.toml`). */
   themesDir: string
+  studioDir?: string
   log: (line: string) => void
   /** Finds the session that called the command. undefined if not known yet; once known, the caller calls refresh. */
   session?: (me: string) => VideoJob['session']
@@ -79,6 +69,7 @@ type Running = { id: string; child: EngineChild; canceled: boolean; tail: string
 type Link = { path: string; expiresAt: number }
 
 export class VideoService extends EventEmitter {
+  readonly studio: Studio
   private readonly jobs = new Map<string, VideoJob>()
   private readonly queue: { id: string; args: string[]; out?: string }[] = []
   private readonly links = new Map<string, Link>()
@@ -92,6 +83,15 @@ export class VideoService extends EventEmitter {
 
   constructor(private readonly opts: VideoOptions) {
     super()
+    this.studio = new Studio(
+      (args) => {
+        this.ready()
+        return this.quick(args)
+      },
+      opts.themesDir,
+      opts.studioDir ?? join(opts.themesDir, 'studio'),
+      opts.now,
+    )
     this.now = opts.now ?? Date.now
     this.newId = opts.newId ?? (() => randomBytes(6).toString('hex'))
     this.spawnEngine =
@@ -162,7 +162,10 @@ export class VideoService extends EventEmitter {
       args = ['render', episode, '--progress', '--themes', this.opts.themesDir]
       if (input.audio) args.push('--audio', this.path(input.audio, 'audio folder'))
       const missing = missingSentenceAudio(episode, input.audio)
-      if (missing) throw new VideoError('bad_request', missing)
+      if (input.draft) {
+        if (input.final || input.audio) throw new VideoError('bad_request', 'Draft renders cannot use final or audio.')
+        args.push('--draft')
+      } else if (missing) throw new VideoError('bad_request', missing)
       if (final) args.push('--no-page-numbers')
     } else {
       args = ['narration', 'split', this.file(input.take, 'recording WAV'), episode]

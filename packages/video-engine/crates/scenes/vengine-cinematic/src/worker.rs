@@ -87,6 +87,9 @@ impl Session {
             .spawn(move || {
                 while let Ok((elapsed, duration)) = incoming.recv() {
                     let result = writeln!(input, "[{elapsed},{duration}]")
+                        .map_err(|e| {
+                            io::Error::new(e.kind(), format!("Blender frame request failed: {e}"))
+                        })
                         .and_then(|_| wait_for_frame(&mut output));
                     let failed = result.is_err();
                     if outgoing.send(result).is_err() || failed {

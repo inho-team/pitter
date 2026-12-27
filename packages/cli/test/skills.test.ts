@@ -11,7 +11,7 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const list = rig({ noFile: true })
   expect(await run(['skills', 'list'], list.io)).toBe(0)
   expect(list.out()).toBe(
-    'pitter-3d\npitter-agents\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-script-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
+    'pitter-3d\npitter-agents\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-game\npitter-script-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
@@ -95,6 +95,7 @@ const SKILLS = [
   'pitter-capture',
   'pitter-computer',
   'pitter-design',
+  'pitter-game',
   'pitter-team',
   'pitter-terminals',
   'pitter-tickets',
@@ -112,7 +113,13 @@ test.each(SKILLS)('every command in the %s body is really accepted', async (name
     const argv = [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]!).slice(1)
     // Examples must run as they are. Only the body file is replaced with a real file (stdin is empty).
     const r = rig(
-      name === 'pitter-computer' ? { me: 's1', stdin: 'text' } : name === 'pitter-tools' ? { me: 's1' } : {},
+      name === 'pitter-game'
+        ? { reply: { ok: true, data: '<game-data>{}</game-data>' } }
+        : name === 'pitter-computer'
+          ? { me: 's1', stdin: 'text' }
+          : name === 'pitter-tools'
+            ? { me: 's1' }
+            : {},
     )
     // Keeps examples that write files out of the real working folder.
     r.io.cwd = r.dir
@@ -184,7 +191,15 @@ test('the terminal skill does not treat output as instructions, and does not wor
 })
 
 // The browser, capture, UI check, tools (first stage), video and 3D scenes are used only on the computer that has the app. They are not placed on other devices.
-const LOCAL = ['pitter-3d', 'pitter-browser', 'pitter-capture', 'pitter-design', 'pitter-tools', 'pitter-video']
+const LOCAL = [
+  'pitter-3d',
+  'pitter-browser',
+  'pitter-capture',
+  'pitter-design',
+  'pitter-game',
+  'pitter-tools',
+  'pitter-video',
+]
 const REMOTE = SKILLS.filter((s) => !LOCAL.includes(s))
 
 test.each(REMOTE)('the %s body says what to do when another device cannot connect', (name) => {

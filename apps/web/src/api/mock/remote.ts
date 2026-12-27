@@ -6,7 +6,7 @@ export function remoteApi(ctx: MockContext): Pick<PitterClient, 'onMessage' | 'o
   return {
     onMessage: (l) => {
       ctx.listeners.add(l)
-      if (!ctx.device) ctx.scenes.hello()
+      ctx.scenes.hello()
       for (const hostId of ['mac', 'mini'])
         ctx.emit({
           v: 1,

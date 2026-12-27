@@ -35,9 +35,9 @@ pub const EPISODE: &[Field] = &[
     ),
     f(
         "audio",
-        "{bgm?, sfx[]}",
+        "{bgm?, sfx[], narration_gain_db?}",
         false,
-        "bgm {file, from, to, gain_db?, duck_db?, rights}, sfx [{file, at, gain_db?, rights}]",
+        "bgm {file, from, to, gain_db?, duck_db?, rights}, sfx [{file, at, gain_db?, rights}], narration_gain_db maps line IDs to -60 through +12 dB",
     ),
     f(
         "audio_dir",

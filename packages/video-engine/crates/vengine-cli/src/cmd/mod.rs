@@ -3,4 +3,5 @@ pub(crate) mod frame;
 pub(crate) mod misc;
 pub(crate) mod narration;
 pub(crate) mod shorts;
+pub(crate) mod timeline;
 mod voice;

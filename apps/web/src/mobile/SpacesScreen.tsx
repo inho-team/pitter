@@ -10,6 +10,7 @@ import {
   DefaultBranchIcon,
   FileIcon,
   GearIcon,
+  LayersIcon,
   PlusIcon,
   TerminalIcon,
   TicketsIcon,
@@ -43,18 +44,8 @@ type Props = {
 export type MobileTab = 'teams' | 'tickets' | 'spaces'
 
 /** 모바일 Spaces 탭 화면(5.0.1·5.6절): 도움 필요·진행 중 묶음 → 기기 → 저장소 카드 → 워크트리 → 세션. */
-export function SpacesScreen({
-  store,
-  onOpen,
-  onNewTab,
-  onNewWorktree,
-  onRemoveWorktree,
-  onSettings,
-  gitChanges = 0,
-  onGit,
-  onFiles,
-  onTab,
-}: Props) {
+export function SpacesScreen(props: Props) {
+  const { store, onOpen, onNewTab, onNewWorktree, onRemoveWorktree, onTab } = props
   const { t } = useI18n()
   const hosts = usePitter(store, (s) => s.hosts)
   const trees = usePitter(store, (s) => s.trees)
@@ -85,45 +76,7 @@ export function SpacesScreen({
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px' }}>
-        <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.spaces')}</h1>
-        {onFiles && (
-          <IconButton label={t('right.files')} onClick={onFiles}>
-            <FileIcon size={20} />
-          </IconButton>
-        )}
-        {onGit && (
-          <IconButton label={t('git.badge', { n: gitChanges })} onClick={onGit} style={{ position: 'relative' }}>
-            <BranchIcon size={20} />
-            {gitChanges > 0 && (
-              <span
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  top: 7,
-                  right: 6,
-                  minWidth: 15,
-                  height: 15,
-                  padding: '0 3px',
-                  boxSizing: 'border-box',
-                  borderRadius: 999,
-                  background: 'var(--accent-fill)',
-                  color: 'var(--accent-on)',
-                  fontSize: 9.5,
-                  fontWeight: 700,
-                  lineHeight: '15px',
-                  textAlign: 'center',
-                }}
-              >
-                {gitChanges}
-              </span>
-            )}
-          </IconButton>
-        )}
-        <IconButton label={t('mobile.settings')} onClick={onSettings}>
-          <GearIcon size={19} />
-        </IconButton>
-      </div>
+      <SpacesHeader {...props} />
       <div
         style={{
           flex: 1,
@@ -378,5 +331,59 @@ export function BottomTabs({ active: current, onTab }: { active: MobileTab; onTa
         )
       })}
     </nav>
+  )
+}
+
+function SpacesHeader({ store, onOpen, onSettings, gitChanges = 0, onGit, onFiles }: Props) {
+  const { t } = useI18n()
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px' }}>
+      <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.spaces')}</h1>
+      <IconButton
+        label={t('studio.title')}
+        onClick={() => {
+          store.openView('studio', t('studio.title'))
+          onOpen()
+        }}
+      >
+        <LayersIcon size={20} />
+      </IconButton>
+      {onFiles && (
+        <IconButton label={t('right.files')} onClick={onFiles}>
+          <FileIcon size={20} />
+        </IconButton>
+      )}
+      {onGit && (
+        <IconButton label={t('git.badge', { n: gitChanges })} onClick={onGit} style={{ position: 'relative' }}>
+          <BranchIcon size={20} />
+          {gitChanges > 0 && (
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: 7,
+                right: 6,
+                minWidth: 15,
+                height: 15,
+                padding: '0 3px',
+                boxSizing: 'border-box',
+                borderRadius: 999,
+                background: 'var(--accent-fill)',
+                color: 'var(--accent-on)',
+                fontSize: 9.5,
+                fontWeight: 700,
+                lineHeight: '15px',
+                textAlign: 'center',
+              }}
+            >
+              {gitChanges}
+            </span>
+          )}
+        </IconButton>
+      )}
+      <IconButton label={t('mobile.settings')} onClick={onSettings}>
+        <GearIcon size={19} />
+      </IconButton>
+    </div>
   )
 }

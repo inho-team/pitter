@@ -212,3 +212,21 @@ fn relative_files_resolve_against_episode_dir_with_stats() {
     assert_eq!((stats.bgm_count, stats.sfx_count), (1, 1));
     assert!(stats.peak > 0.0 && stats.peak <= 1.0);
 }
+
+#[test]
+fn studio_narration_gain_is_per_id_and_preserves_sources() {
+    let (dir, _, _, original) = setup("{}");
+    let (edited, _, _, quieter) = setup(r#"{"narration_gain_db":{"n01":-6.0}}"#);
+    assert_eq!(original.len(), quieter.len());
+    let ratio = 10.0_f32.powf(-6.0 / 20.0);
+    assert!(
+        original
+            .iter()
+            .zip(&quieter)
+            .all(|(a, b)| (a * ratio - b).abs() < 1e-6)
+    );
+    assert_eq!(
+        std::fs::read(dir.path().join("audio/n01.wav")).unwrap(),
+        std::fs::read(edited.path().join("audio/n01.wav")).unwrap()
+    );
+}

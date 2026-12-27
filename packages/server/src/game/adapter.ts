@@ -11,6 +11,8 @@ export interface GameEngineAdapter {
   compile(path: string): Promise<G.GameCompileResult>
   console(path: string, since?: number): Promise<G.GameConsoleEntry[]>
   runTests(path: string, platform: G.GameTestPlatform, filter?: string): Promise<G.GameTestResult>
+  editScene?(command: G.UnitySceneCommand): Promise<{ id: number; node?: G.GameSceneNode }>
+  transform?(command: G.UnityTransform): Promise<{ id: number; field: string; value: number[] }>
   setPlayMode?(path: string, mode: 'enter' | 'exit'): Promise<boolean>
   captureScreenshot(
     path: string,

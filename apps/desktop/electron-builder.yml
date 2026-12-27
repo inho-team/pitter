@@ -34,6 +34,8 @@ mac:
     - out/mail/clean-worker.mjs
   # The pitter command and daemon files go only into the Mac app, which has the server (Windows is a remote window).
   extraResources:
+    - from: ../../packages/game-unity/unity/Pitter.EditorBridge
+      to: unity/Pitter.EditorBridge
     - from: out/cli
       to: cli
     # Official Node that runs the pitter command, and its license (downloaded by scripts/node.mjs). The app's executable does not run as Node.

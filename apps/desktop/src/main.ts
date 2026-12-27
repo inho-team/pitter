@@ -1,3 +1,4 @@
+import { desktopUnity, listenUnity } from './unity-ipc.js'
 import { computerStop } from './computer-stop.js'
 import { startupError } from './startup-error.js'
 import { desktopOptions } from './desktop-options.js'
@@ -410,7 +411,9 @@ async function startDesktop() {
     blocker: powerSaveBlocker,
     ...awakeFile(join(app.getPath('userData'), 'caffeinate.json')),
   })
+  const unity = desktopUnity(ko(), () => win)
   server = await startPitterServer({
+    game: unity,
     ...(!hidden
       ? {
           computerGuard: computerStop(
@@ -465,6 +468,7 @@ async function startDesktop() {
     e.returnValue = fromPitter(e) ? sessionToken : ''
   })
   listenBrowser(browser, fromPitter)
+  listenUnity(fromPitter, unity)
   powerMonitor.on('resume', () => server?.wake())
   // The command that opens agent spaces arrives in stage 2. Only test windows take out the service to check it.
   if (hidden)
