@@ -9,7 +9,7 @@ import { createRendering } from './rendering.js'
 import { renderTheme } from './xterm-theme.js'
 import { TerminalImages, useSentImages } from './TerminalImages.js'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
-import { measureWideEmoji } from '@pitter/protocol'
+import { measureWideEmoji, terminalReply } from '@pitter/protocol'
 import { PaneHeader } from './PaneHeader.js'
 import { TerminalChat, useTerminalChat } from './TerminalChat.js'
 import { browserUrl } from './terminal-links.js'
@@ -224,14 +224,8 @@ export function TerminalPane({ store, pane, tab, active = true, focus, mobile, p
       inApp,
       unavailable: () => store.notify(endedLabel.current('agent.fileUnavailable')),
     })
-    /** Measures the size that fits the pane. A Pitter terminal used at phone size keeps that size, and only the size to restore is reported. */
-    const measure = () => {
-      if (el.clientWidth <= 0 || el.clientHeight <= 0) return { cols: term.cols, rows: term.rows }
-      if (!phone && answered && store.fitOf(hostId, terminalId)) return fit.proposeDimensions() ?? term
-      fit.fit()
-      return { cols: term.cols, rows: term.rows }
-    }
-    measure()
+    fit.fit()
+    const size = (cols: number, rows: number) => term.write('', () => term.resize(cols, rows))
     // Keeps requests inside replayed output from changing the clipboard now.
     let replaying = false
     const session = store.connectPane(
@@ -251,9 +245,9 @@ export function TerminalPane({ store, pane, tab, active = true, focus, mobile, p
           setEnded(undefined)
           snapshotCwd = s.cwd
           answered = s.answered
-          // A Pitter terminal must be drawn at its real size so text does not overlap (for example while a phone uses it at phone size).
-          if (answered && (s.cols !== term.cols || s.rows !== term.rows)) term.resize(s.cols, s.rows)
+          size(s.cols, s.rows)
         },
+        size,
         ended: (reason) => {
           if (reason === 'end') return setEnded('end')
           if (reason === 'ssh_lost') return setEnded('lost')
@@ -264,7 +258,10 @@ export function TerminalPane({ store, pane, tab, active = true, focus, mobile, p
     )
     const batcher = createInputBatcher(session.input)
     // If ctrl or alt is latched in the phone's shortcut row, applies it to the next character.
-    const onData = term.onData(inputLine.track((d) => batcher.push(applyLatch(d))))
+    const typed = inputLine.track((d) => batcher.push(applyLatch(d)))
+    const onData = term.onData((d) => (terminalReply(d) ? session.input(d, true) : typed(d)))
+    const focused = () => session.focus?.()
+    el.addEventListener('focusin', focused)
     const ios = isIOS(navigator.userAgent, navigator.maxTouchPoints)
     const macWebKit =
       navigator.platform.startsWith('Mac') &&
@@ -304,7 +301,7 @@ export function TerminalPane({ store, pane, tab, active = true, focus, mobile, p
     })
     ro.observe(el)
     const refit = () => {
-      const { cols, rows } = measure()
+      const { cols, rows } = fit.proposeDimensions() ?? term
       if (cols >= 2 && rows >= 1) session.resize(cols, rows)
     }
     el.addEventListener('krill-refit', refit)
@@ -316,6 +313,7 @@ export function TerminalPane({ store, pane, tab, active = true, focus, mobile, p
       attached.dispose()
       tools.current = null
       batcher.flush()
+      el.removeEventListener('focusin', focused)
       onData.dispose()
       session.dispose()
       disposePrefs()

@@ -1,0 +1,218 @@
+import { assistants } from '../external-assistants/runtime.js'
+import { homedir } from 'node:os'
+import { WsTickets } from './ws-ticket.js'
+import { mountPeerAdmin, mountPeerTransport } from '../remote/peers.js'
+import { summarizeMail } from '../channels/mail-summary.js'
+import { BrowserImporter } from '../browser/browser-import/index.js'
+import { BrowserPicker } from '../browser/browser-pick.js'
+import { mountBrowserRoutes } from '../browser/browser-routes.js'
+import { mountComputerRoutes } from '../computer/computer-routes.js'
+import { mountConnectionRoutes } from '../connections/connection-routes.js'
+import { mountRemoteFileRoutes } from '../connections/remote-file-routes.js'
+import { mountMailRoutes } from '../mail/mail-routes.js'
+import { ExternalAccess } from './external.js'
+import { createApi, sessionTokenApiAuth } from './http.js'
+import { mountReviewRoutes } from '../git/review-routes.js'
+import { type WhoAmI } from '@pitter/protocol'
+import { mountMachineRoutes } from '../hosts/machine-routes.js'
+import { mountLogRoutes } from '../devices/log-routes.js'
+import { mountWorktreeRoutes } from '../git/worktree-routes.js'
+import { RemoteAccess } from '../remote/remote.js'
+import { AdminLock } from '../remote/admin-lock.js'
+import { mountAdminLockRoutes } from '../remote/admin-lock-routes.js'
+import { createTailscale, systemTailscaleExec } from '../remote/tailscale.js'
+import { watchAssistant } from './assistant-approvals.js'
+import { mountApprovals } from '../shared/approvals.js'
+import { createWsHandler } from './ws.js'
+import { readSettings } from '../hosts/settings-routes.js'
+import { type PitterServerOptions } from './server-options.js'
+import type { ServerServices } from './server-services.js'
+import type { ServerWorkflows } from './server-workflows.js'
+import type { ServerTools } from './server-tools.js'
+export function createServerRoutes(
+  opts: PitterServerOptions,
+  services: ServerServices,
+  flows: ServerWorkflows,
+  tools: ServerTools,
+  assistantRuntime: () => ReturnType<typeof assistants>,
+) {
+  const {
+    deps,
+    logs,
+    log,
+    store,
+    daemons,
+    hosts,
+    teams,
+    tickets,
+    notes,
+    workflows,
+    botTools,
+    connections,
+    ssh,
+    transfers,
+    fileServices,
+    mail,
+    terminals,
+    worktrees,
+    relay,
+    watcher,
+    agents,
+    suggestions,
+    asks,
+    work,
+    chatImage,
+    peers,
+  } = services
+  const { receipts, approvals, runner, push, alerter, prWatch } = flows
+  const {
+    phoneFit,
+    devices,
+    browser,
+    browserAgents,
+    lentTabs,
+    files,
+    screens,
+    picker,
+    sendPicked,
+    computer,
+    video,
+    scenes,
+    knowledge,
+    channels,
+  } = tools
+  const app = createApi(hosts, {
+    channels,
+    botTools,
+    calendar: opts.calendar,
+    devices,
+    auth: sessionTokenApiAuth(opts.sessionToken),
+    store,
+    files,
+    teams,
+    tickets,
+    workflows,
+    runner,
+    chatImage,
+    suggestions,
+    video,
+    scenes,
+    ...(knowledge ? { knowledge } : {}),
+  })
+  const localTickets = new WsTickets()
+  localTickets.mount(app, () => ({ kind: 'local' }))
+  const remote = new RemoteAccess(store)
+  const lock = new AdminLock(store, remote)
+  remote.on('revoked', (id: string) => push.dropDevice(id))
+  remote.on('revoked', (id: string) => void lentTabs.giveBackAll(id))
+  lock.onReset = () => void lentTabs.giveBackAll()
+  const wsDeps = {
+    approvals,
+    pickWrites: new Map<string, Promise<void>>(),
+    receipts,
+    rememberCodex: () => readSettings(store).rememberCodexChatPicks,
+    hosts,
+    files,
+    relay,
+    terminals,
+    connections: ssh,
+    transfers,
+    mail,
+    agents,
+    watcher,
+    asks,
+    work,
+    phoneFit,
+    teams,
+    tickets,
+    notes,
+    prWatch,
+    workflows,
+    devices,
+    alerts: alerter,
+    onBell: (hostId: string, terminalId: string) =>
+      void alerter.onBell({ hostId, terminalId }, async () => {
+        const open = ssh.list().find((x) => x.terminalId === terminalId)
+        if (open) return { title: connections.get(open.connectionId).name }
+        for (const { worktrees } of await hosts.tree(hostId))
+          for (const w of worktrees) {
+            const at = w.terminals.find((x) => x.id === terminalId)
+            if (at) return { worktree: w.displayName, title: at.paneTitle || at.title }
+          }
+        return {}
+      }),
+    browser,
+    computer,
+    video,
+    scenes,
+    ...(knowledge ? { knowledge } : {}),
+    screens,
+    daemons,
+    deps,
+    log,
+  }
+  const tailscaleExec = opts.tailscale === undefined ? systemTailscaleExec() : opts.tailscale
+  const review = { hosts, notes, agents, deps, prWatch }
+  const stopApprovals = watchAssistant(wsDeps, approvals, (s, item) => alerter.onQuestion(s, item))
+  mountApprovals(app, approvals, () => 'local')
+  const external = new ExternalAccess({
+    mountPeers: (a) => mountPeerTransport(a, peers),
+    approvals,
+    mountAssistants: (app) => assistantRuntime()?.mount(app),
+    connections: { store: connections, terminals: ssh, files: fileServices },
+    botTools,
+    channels,
+    review,
+    calendar: opts.calendar,
+    store,
+    files,
+    remote,
+    lock,
+    hosts,
+    worktrees,
+    awake: opts.awake,
+    logs,
+    teams,
+    tickets,
+    workflows,
+    runner,
+    chatImage,
+    suggestions,
+    devices,
+    push,
+    browser: { service: browser, agents: browserAgents, lent: lentTabs, picker, send: sendPicked },
+    computer,
+    video,
+    ...(knowledge ? { knowledge } : {}),
+    tailscale: createTailscale(tailscaleExec),
+    createWs: (authorize, allowedOrigins) => createWsHandler({ ...wsDeps, authorize, allowedOrigins }),
+    port: opts.externalPort ?? 47801,
+    proxyOrigin: opts.externalProxyOrigin,
+    ...(opts.onRoutes ? { onRoutes: opts.onRoutes } : {}),
+    ...(opts.webRoot ? { webRoot: opts.webRoot } : {}),
+    log,
+  })
+  app.get('/api/v1/whoami', (c) => c.json({ kind: 'local' } satisfies WhoAmI))
+  mountPeerAdmin(app, peers, async () => (await external.status()).url)
+  mountAdminLockRoutes(app, lock)
+  mountWorktreeRoutes(app, worktrees)
+  mountMachineRoutes(app, hosts)
+  mountLogRoutes(app, logs)
+  mountReviewRoutes(app, review)
+  mountComputerRoutes(app, computer)
+  mountConnectionRoutes(app, connections, ssh)
+  mountRemoteFileRoutes(app, fileServices)
+  if (mail)
+    mountMailRoutes(
+      app,
+      mail,
+      summarizeMail(() => hosts.router?.refinement()),
+    )
+  mountBrowserRoutes(app, browser, browserAgents, {
+    lent: lentTabs,
+    picker: new BrowserPicker(browser, browserAgents),
+    ...(opts.browser ? { importer: new BrowserImporter({ browser, home: opts.browsersHome ?? homedir() }) } : {}),
+    send: sendPicked,
+  })
+  return { app, localTickets, wsDeps, external, review, stopApprovals, tailscaleExec, remote }
+}

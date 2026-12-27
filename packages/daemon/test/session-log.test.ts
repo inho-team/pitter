@@ -144,3 +144,18 @@ test('at a generation switch, an incomplete control sequence is carried to the n
   expect(await rebuilt(SessionLog.open(dir))).toEqual(expected)
   expect(SessionLog.open(dir).tail(1000).toString()).toBe('A\x1b[31mRED')
 })
+
+test('the byte cursor survives holes, snapshot rotation and a partial final record', ({ onTestFinished }) => {
+  const dir = tempDir(onTestFinished)
+  const log = SessionLog.open(dir)
+  log.appendOutput(Buffer.from('before'))
+  log.skipTo(9_000_000)
+  log.appendOutput(Buffer.from('한'))
+  expect(SessionLog.open(dir).outputBytes).toBe(9_000_003)
+  const commit = log.beginRotate()
+  log.appendCarry(Buffer.from('held'))
+  log.appendOutput(Buffer.from('next'))
+  commit({ serialized: '', cols: 80, rows: 24 })
+  writeFileSync(join(dir, 'log-1'), Buffer.from([0, 0, 0, 9, 1]), { flag: 'a' })
+  expect(SessionLog.open(dir).outputBytes).toBe(9_000_007)
+})

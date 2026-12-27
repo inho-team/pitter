@@ -346,9 +346,13 @@ export function createCliRoutes(
   cli.get('/terminals/:id/output', async (c) => {
     const limit = upTo(CLI_TERMINAL_READ_MAX, c.req.query('limit'))
     if (!limit) return fail(c, 400, 'bad_request', 'The number of lines to read is not valid.')
-    const screen = c.req.query('screen') === '1'
+    const mode = {
+      screen: c.req.query('screen') === '1',
+      history: c.req.query('history') === '1',
+      host: c.req.query('host'),
+    }
     return c.json({
-      output: await terminals.read(c.req.param('id'), { limit, screen, host: c.req.query('host') }, c.get('caller')),
+      output: await terminals.read(c.req.param('id'), { limit, ...mode }, c.get('caller')),
     })
   })
   cli.post('/terminals/:id/wait', async (c) => {

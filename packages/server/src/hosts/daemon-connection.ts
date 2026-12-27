@@ -30,7 +30,8 @@ export type DaemonConnectionOptions = {
   log(line: string): void
 }
 
-type Request = { ok(s: Session | undefined): void; fail(e: Error): void }
+type Reply = Extract<FromDaemon, { type: 'reply' }>
+type Request = { ok(s: Reply): void; fail(e: Error): void }
 type Ask<T = ToDaemon> = T extends { reqId: string } ? Omit<T, 'reqId'> : never
 
 const BACKOFF_MS = [1000, 2000, 5000, 10_000]
@@ -104,7 +105,7 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
     cols: number
     rows: number
   }): Promise<Session> {
-    const session = await this.request({ type: 'create', ...opts })
+    const { session } = await this.request({ type: 'create', ...opts })
     if (!session) throw new DaemonRequestFailed('failed', 'The Pitter daemon did not report the terminal it created')
     return session
   }
@@ -123,9 +124,19 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
     }
   }
 
-  input(id: string, data: string): void {
+  input(id: string, data: string, automatic?: 'reply' | 'note'): void {
     if (this.state !== 'connected') throw new DaemonRequestFailed('unreachable', UNREACHABLE)
-    this.send({ type: 'input', id, data })
+    this.send({ type: 'input', id, data, ...(automatic ? { automatic } : {}) })
+  }
+
+  async preference(id: string, setting: 'keep' | 'detectTitle', enabled: boolean) {
+    await this.request({ type: 'preference', id, setting, enabled })
+  }
+
+  async history(id: string, limit: number) {
+    const { history } = await this.request({ type: 'history', id, limit })
+    if (!history) throw new DaemonRequestFailed('failed', 'Terminal history is unavailable.')
+    return history
   }
 
   async resize(id: string, cols: number, rows: number): Promise<void> {
@@ -141,7 +152,7 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
     this.send({ type: 'attach', id })
   }
 
-  private request(m: Ask): Promise<Session | undefined> {
+  private request(m: Ask): Promise<Reply> {
     if (this.state !== 'connected') return Promise.reject(new DaemonRequestFailed('unreachable', UNREACHABLE))
     const reqId = String(this.nextId++)
     return new Promise((ok, fail) => {
@@ -256,7 +267,7 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
           this.sessions = [...this.sessions, made]
           this.emit('sessions')
         }
-        if (m.ok) r?.ok(m.session)
+        if (m.ok) r?.ok(m)
         else {
           // Daemons from before the reason was added send only a message.
           const failure = DaemonFailure.safeParse(m.failure).data ?? 'failed'

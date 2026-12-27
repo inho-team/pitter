@@ -119,6 +119,24 @@ test('Windows daemon session updates and exit share one subscription with the sc
     attach.mockRestore()
   })
   const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8'))
+  const history = fetch(server.url + '/cli/v1/terminals/krill%3As1/output?history=1&limit=2&host=win', {
+    headers: { authorization: 'Bearer ' + token },
+  })
+  const request = await vi.waitFor(() => {
+    const msg = daemon.got.find((m) => m.type === 'history')
+    if (!msg) throw new Error('Waiting for the history request')
+    return msg
+  })
+  expect(request).toMatchObject({ id: 's1', limit: 2 })
+  daemon.send({
+    type: 'reply',
+    reqId: request.reqId,
+    ok: true,
+    history: { lines: ['before', 'after'], limited: false },
+  })
+  expect(await (await history).json()).toMatchObject({
+    output: { hostId, id: 'krill:s1', lines: ['before', 'after'], limited: false },
+  })
   const result = fetch(server.url + '/cli/v1/terminals/krill%3As1/wait', {
     method: 'POST',
     headers: { authorization: 'Bearer ' + token },
@@ -146,4 +164,21 @@ test('rejects excessive regex work and releases the stream', async () => {
   t.sink.onData('a'.repeat(1000) + '!')
   await expect(t.result).rejects.toMatchObject({ status: 400 })
   expect(t.detach).toHaveBeenCalledOnce()
+})
+
+test('a late observer reflows exactly like the live grid and never matches an intermediate page', async () => {
+  const size = { v: 1, type: 'terminal.size', offset: 6, cols: 5, rows: 3, hostId: 'h', terminalId: 't' } as const
+  const s = { cols: 12, rows: 3, serialized: '' }
+  const live = start({ screen: true, pattern: 'abcdX', ended: true })
+  const late = start({ screen: true, pattern: 'abcdef', ended: true })
+  live.sink.onSnapshot(s)
+  live.sink.onData('abcdef')
+  live.sink.onResize({ ...size, mode: 'krill' })
+  const next = '\x1b[1;5HX'
+  live.sink.onData(next)
+  late.sink.onReplay!(s, ['abcdef', size, next])
+  for (const t of [live, late]) t.sink.onEnd({ reason: 'end' })
+  const drawn = await live.result
+  expect(drawn.output).toContain('abcdX')
+  expect(await late.result).toMatchObject({ matched: false, output: drawn.output })
 })

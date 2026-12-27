@@ -16,12 +16,17 @@ export type SessionInfo = {
   exitCode?: number
   /** Some output is missing, or we cannot be sure none is. Once on, it never turns off. */
   gap: boolean
+  keep?: boolean
+  detectTitle?: boolean
+  recoveryError?: string
   resume?: ResumeArgv
   /** The status reported by the agent running in this terminal. */
   agent?: AgentState
 }
 /** session.json. It is the same session only if the host PID, ptyId and shell PID all match. */
 export type SavedSession = Omit<SessionInfo, 'title' | 'agent'> & {
+  shellPath?: string
+  recoverUntil?: number
   resumeKey?: string
   resumeAt?: number
   hostPid: number

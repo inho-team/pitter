@@ -176,6 +176,7 @@ export type PendingAsk = { hostId: string; sessionId: string; item: AgentItem }
 export type AgentStatus = 'working' | 'attention' | 'idle' | 'unknown'
 
 export type AgentSummary = {
+  progress?: number
   usageLimitContinue?: { turnItemId: string; resetsAt: number; state: 'scheduled' | 'cancelled' | 'failed' | 'off' }
   unread?: true
   seenAt?: number

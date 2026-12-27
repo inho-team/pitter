@@ -6,7 +6,14 @@ import type { DaemonConnection, DaemonStreamSink } from '../hosts/daemon-connect
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { DaemonRequestFailed } from '../shared/errors.js'
-import { bareTerminalId, isPitterTerminal, isSshHost, TERMINAL_PREFIX } from '../shared/terminal-id.js'
+import {
+  isDaemonTerminal,
+  bareTerminalId,
+  isPitterTerminal,
+  isSshHost,
+  TERMINAL_PREFIX,
+} from '../shared/terminal-id.js'
+import { ChildNotes } from './child-notes.js'
 import { Drafts } from '../shared/terminal-draft.js'
 import { PHONE_CLIENT_ID } from './phone-fit.js'
 
@@ -19,7 +26,7 @@ type Wanted = { desktop?: Size; phone?: Size; before?: Size; applied?: Size }
 /** Owner of terminals Pitter runs directly. Daemon connections and SSH connections have this shape. */
 type Owner = Pick<DaemonConnection, 'state' | 'open' | 'resize' | 'closeSession'> & {
   readonly sessions: readonly (Size & { id: string; alive: boolean })[]
-  input(id: string, data: string): void
+  input(id: string, data: string, automatic?: 'reply' | 'note'): void
 }
 /** SSH terminals. hostId is `ssh:<connection id>`. */
 export type SshOwners = {
@@ -50,9 +57,46 @@ export class Terminals {
   readonly drafts = new Drafts()
   private readonly wanted = new Map<string, Wanted>()
 
+  private readonly notes = new Map<string, ChildNotes>()
+
+  async preference(host: string, terminal: string, setting: 'keep' | 'detectTitle', enabled: boolean) {
+    const daemon = this.opts.daemons.get(host)
+    if (!daemon || !isDaemonTerminal(terminal)) throw new Error('A daemon terminal is required.')
+    await daemon.preference(bareTerminalId(terminal), setting, enabled)
+  }
+
+  setParent(host: string, child: string, parent: string | null) {
+    const daemon = this.opts.daemons.get(host)
+    if (
+      !daemon ||
+      daemon.state !== 'connected' ||
+      !isDaemonTerminal(child) ||
+      (parent !== null && !isDaemonTerminal(parent))
+    )
+      throw new Error('Terminal notes require a connected daemon.')
+    let notes = this.notes.get(host)
+    if (!notes) {
+      notes = new ChildNotes(
+        host,
+        this.drafts,
+        (id, text) => this.input(host, id, text, 'note'),
+        () => this.opts.hosts.emit('tree', host),
+      )
+      this.notes.set(host, notes)
+    }
+    notes.set(bareTerminalId(child), parent === null ? null : bareTerminalId(parent), daemon.sessions)
+  }
+
   readonly resume: TerminalResume
   constructor(private readonly opts: TerminalsOptions) {
     this.resume = new TerminalResume(opts)
+    opts.hosts.parentOf = (host, id) => this.notes.get(host)?.parent(id)
+    opts.daemons.on('sessions', (host) => this.notes.get(host)?.update(opts.daemons.get(host)?.sessions ?? []))
+    opts.daemons.on('state', (host) => {
+      if (opts.daemons.get(host)?.state === 'connected') return
+      this.notes.get(host)?.clear()
+      this.notes.delete(host)
+    })
     opts.daemons.on('state', (hostId) => this.refresh(hostId, true))
     opts.daemons.on('sessions', (hostId) => this.refresh(hostId, false))
     opts.ssh?.on('sessions', (hostId) => this.refresh(hostId, false))
@@ -104,7 +148,7 @@ export class Terminals {
   async openStream(
     hostId: string,
     terminalId: string,
-    size: Size,
+    size: Size & { observe?: boolean },
     sink: TerminalStreamSink & DaemonStreamSink,
   ): Promise<TerminalStreamHandle> {
     const { deps, hosts, clientId } = this.opts
@@ -112,9 +156,23 @@ export class Terminals {
     return await deps.openTerminalStream(hosts.connection(hostId), terminalId, { clientId, ...size }, sink)
   }
 
-  async input(hostId: string, terminalId: string, data: string): Promise<void> {
-    if (isPitterTerminal(terminalId)) return this.owner(hostId).input(bareTerminalId(terminalId), data)
-    await this.drafts.human(hostId, terminalId, data, () => this.orcaInput(hostId, terminalId, data))
+  async input(
+    hostId: string,
+    terminalId: string,
+    data: string,
+    kind: 'human' | 'automatic' | 'note' = 'human',
+  ): Promise<void> {
+    const write = async () => {
+      if (isPitterTerminal(terminalId))
+        return this.owner(hostId).input(
+          bareTerminalId(terminalId),
+          data,
+          kind === 'human' ? undefined : kind === 'note' ? 'note' : 'reply',
+        )
+      await this.orcaInput(hostId, terminalId, data)
+    }
+    if (kind !== 'human') return write()
+    await this.drafts.human(hostId, terminalId, data, write)
   }
 
   /** The size of the desktop screen. */
