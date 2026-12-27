@@ -1158,6 +1158,7 @@
     "App menu › Check for updates": {
       "user": "Replacing and restarting the running app"
     },
+    "General settings › Start agent menu": { "screen": "Controls visibility and order in the new tab menu only" },
     "App menu › Settings": {
       "screen": "Opens the settings screen"
     },

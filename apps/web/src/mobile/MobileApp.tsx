@@ -1,3 +1,4 @@
+import { startAgentSource } from '../terminal/start-agents.js'
 import { Recovery } from '../errors/recovery.js'
 import { preferred } from '../device/opening.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
@@ -43,7 +44,7 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
   const notices = usePitter(store, (s) => s.notices)
   const hosts = usePitter(store, (s) => s.hosts)
   const agents = usePitter(store, (s) => s.agents)
-  const available = usePitter(store, (s) => s.agentsAvailable)
+  const agentsAvailable = usePitter(store, (s) => s.agentsAvailable)
   const [screen, setScreen] = useState<'teams' | 'tickets' | 'spaces' | 'session' | 'changes' | 'files' | 'git'>(
     'teams',
   )
@@ -69,7 +70,7 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
 
   const [newIn, setNewIn] = useState<RepoAt>()
   const [removing, setRemoving] = useState<WorktreeAt>()
-  const [settings, setSettings] = useState<'main' | AdminKind | undefined>()
+  const [settings, setSettings] = useState<'main' | 'agentMenu' | AdminKind | undefined>()
   // 폰 알림은 기기(폰 쿠키)로 열었을 때만. 맥 창에는 푸시 경로가 없다.
   const push = useMemo(
     () => (who?.kind === 'device' ? { env: browserPushEnv(), api: store.client.push } : undefined),
@@ -88,14 +89,7 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
     setScreen('session')
   })
 
-  const running = useMemo(
-    () =>
-      Object.values(agents)
-        .flat()
-        .filter((s) => !s.hidden && (s.status === 'attention' || s.status === 'working'))
-        .sort((a, b) => Number(b.status === 'attention') - Number(a.status === 'attention')),
-    [agents],
-  )
+  const running = useMemo(() => runningAgents(agents), [agents])
   const inSession = screen === 'session' && tabs.length > 0
   const openSheet = () => {
     const ref = store.get().selectedWorktree
@@ -179,7 +173,11 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
         </Recovery>
         {sheetFor && (
           <NewTabSheet
-            available={available[sheetFor.hostId] ?? []}
+            {...startAgentSource({ hosts, agents, agentsAvailable }, sheetFor.hostId)}
+            onAgentSettings={() => {
+              setSheetFor(undefined)
+              setSettings('agentMenu')
+            }}
             running={running}
             onClose={() => setSheetFor(undefined)}
             onTerminal={() => {
@@ -225,8 +223,10 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
             onOpened={() => setScreen('session')}
           />
         )}
-        {settings === 'main' && (
+        {isSettings(settings) && (
           <SettingsScreen
+            store={store}
+            focusAgentMenu={settings === 'agentMenu'}
             hosts={hosts}
             lang={lang}
             onLang={onLang}
@@ -261,3 +261,13 @@ const screenLayout = {
   flexDirection: 'column',
   overflow: 'hidden',
 } as const
+
+function runningAgents(agents: import('../api/store.js').PitterState['agents']) {
+  return Object.values(agents)
+    .flat()
+    .filter((s) => !s.hidden && (s.status === 'attention' || s.status === 'working'))
+    .sort((a, b) => Number(b.status === 'attention') - Number(a.status === 'attention'))
+}
+function isSettings(page: string | undefined) {
+  return page === 'main' || page === 'agentMenu'
+}

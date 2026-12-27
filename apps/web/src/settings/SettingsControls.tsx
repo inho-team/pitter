@@ -5,6 +5,8 @@ import { type Lang } from '../i18n/index.js'
 import { type SettingsSection } from './SettingsNav.js'
 export type Props = {
   floating?: ReactNode
+  store?: import('../api/store.js').PitterStore
+  focusAgentMenu?: boolean
   section: SettingsSection
   onSection(s: SettingsSection): void
   onClose(): void

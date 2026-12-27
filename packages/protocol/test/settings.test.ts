@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   DEFAULT_SETTINGS,
+  LOCAL_PREFERENCES,
   PitterSettings,
   mergeSettings,
   readStoredSettings,
@@ -198,4 +199,18 @@ test('legacy settings receive PR defaults without resetting preferences on parti
   const patch = SettingsPatch.parse({ notify: { dnd: true } })
   expect(patch.notify).toEqual({ dnd: true })
   expect(mergeSettings(custom, patch).notify).toMatchObject({ prChecks: false, prPassed: true, dnd: true })
+})
+
+test('start menu choices are shared and old snapshots use automatic visibility', () => {
+  const empty = { order: [], hidden: [] }
+  expect(DEFAULT_SETTINGS.startAgentLayout).toEqual(empty)
+  expect(PitterSettings.parse({ ...DEFAULT_SETTINGS, startAgentLayout: undefined }).startAgentLayout).toEqual(empty)
+  expect(LOCAL_PREFERENCES).not.toContain('startAgentLayout')
+  const startAgentLayout = { order: ['codex', 'claude'], hidden: ['claude'] }
+  const saved = mergeSettings(DEFAULT_SETTINGS, SettingsPatch.parse({ startAgentLayout }))
+  expect(readStoredSettings(saved).startAgentLayout).toEqual(startAgentLayout)
+  expect(mergeSettings(saved, SettingsPatch.parse({ theme: 'dark' })).startAgentLayout).toEqual(startAgentLayout)
+  expect(SettingsPatch.safeParse({ startAgentLayout: { order: [], hidden: Array(129).fill('codex') } }).success).toBe(
+    false,
+  )
 })

@@ -6,7 +6,7 @@ import { useI18n, type Lang } from '../i18n/index.js'
 import { PreferencePanel } from '../settings/PreferencePanel.js'
 import type { PreferencePage } from '../settings/preference-groups.js'
 import './mobile-settings.css'
-import { MenuEditor } from '../settings/MenuEditor.js'
+import { MenuEditor, StartAgentEditor } from '../settings/MenuEditor.js'
 import { FontPanel } from '../settings/FontPanel.js'
 import { Segment } from '../settings/SettingsControls.js'
 import { ScreenSwitch } from '../settings/ScreenSwitch.js'
@@ -21,6 +21,8 @@ import { disablePush, enablePush, pushState, type PushApi, type PushEnv, type Pu
 type PushControl = { env: PushEnv; api: PushApi & { test(): Promise<void> } }
 
 type Props = {
+  store?: import('../api/store.js').PitterStore
+  focusAgentMenu?: boolean
   hosts: HostSummary[]
   lang: Lang
   onLang(l: Lang): void
@@ -41,7 +43,9 @@ const card = {
 const lbl = { fontSize: 11, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' } as const
 
 /** Mobile settings (section 5.13): full screen, with Connected AI and General in sequence instead of section tabs. */
-export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onError, onAdmin }: Props) {
+export function SettingsScreen(props: Props) {
+  const { hosts, lang, onLang, onBack, note, push, onError, onAdmin } = props
+  const { store, focusAgentMenu = false } = props
   const { t } = useI18n()
   const { settings, patch, usage } = usePitterSettings()
   const keys = sendKeys()
@@ -51,6 +55,9 @@ export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onErro
   const remote = live.filter((h) => !h.isLocal).length
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('settings.title')}
       style={{
         position: 'absolute',
         inset: 0,
@@ -210,6 +217,7 @@ export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onErro
           ))}
         </details>
         <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
+        {store && <StartAgentEditor store={store} focus={focusAgentMenu} />}
         {screenHosts.length > 0 && (
           <div style={{ ...card, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
             {screenHosts.map((h) => (

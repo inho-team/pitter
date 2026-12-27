@@ -23,7 +23,6 @@ import { HostOptions, DevicePicker } from './HostOptions.js'
 import { GitDefaultsPanel } from './GitDefaultsPanel.js'
 import { PreferencePanel } from './PreferencePanel.js'
 import { ClosePrompts } from './ClosePrompts.js'
-import type { PitterStore } from '../api/store.js'
 import { QuickSettings } from './QuickSettings.js'
 import { useReturnFocus } from '../knowledge/use-focus.js'
 import { useEscape } from '../theme/useEscape.js'
@@ -40,7 +39,7 @@ export { Segment } from './SettingsControls.js'
 export type { SettingsSection } from './SettingsNav.js'
 
 /** 설정 대화상자(4.9절): 왼쪽 메뉴 220 + 오른쪽 섹션. */
-export function SettingsDialog(props: Props & { store?: PitterStore; pluginReview?: ReviewPlugin | undefined }) {
+export function SettingsDialog(props: Props & { pluginReview?: ReviewPlugin | undefined }) {
   const { t } = useI18n()
   const touch = useCoarsePointer()
   const { section, onSection, onClose, version, hosts } = props
@@ -60,7 +59,7 @@ export function SettingsDialog(props: Props & { store?: PitterStore; pluginRevie
       if (!row) return false
       const details = row.closest('details')
       if (details) details.open = true
-      row.scrollIntoView?.({ block: 'center' })
+      row.scrollIntoView?.({ block: destination?.name === 'startAgentMenu' ? 'start' : 'center' })
       const control = row.querySelector<HTMLElement>('input:enabled,button:enabled') ?? row
       if (control === row) control.tabIndex = -1
       control.focus({ preventScroll: true })

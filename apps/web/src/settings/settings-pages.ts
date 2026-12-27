@@ -24,6 +24,7 @@ export const pages = {
       'skin',
       'appRailAutoHide',
       'newTabMenuLayout',
+      'startAgentMenu',
       'ctrlTabOrderMode',
       'language',
       'chatSendShortcut',

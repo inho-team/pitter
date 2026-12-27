@@ -217,7 +217,6 @@
     "ceiling": 226
   },
   { "key": "apps/web/src/terminal/NewTabMenu.tsx complexity function `NewTabMenu`", "ceiling": 26 },
-  { "key": "apps/web/src/terminal/NewTabMenu.tsx max-lines-per-function The function `NewTabMenu`", "ceiling": 215 },
   {
     "key": "apps/web/src/terminal/TerminalChat.tsx max-lines-per-function The function `TerminalChat`",
     "ceiling": 335

@@ -430,3 +430,35 @@ test('mobile settings: the daemon screen status row shows even without orca, and
   expect(region.textContent).toContain('not reachable')
   expect(region.querySelectorAll('button')).toHaveLength(0)
 })
+
+test('the phone saves the first visibility edit, reorders the list and restores defaults', async () => {
+  const { store, fake } = await setup()
+  fake.emit({
+    v: 1,
+    type: 'agents.changed',
+    hostId: 'h1',
+    available: ['codex', 'claude', 'extra', 'other'],
+    sessions: [],
+  })
+  render(
+    <I18nProvider lang="en">
+      <SettingsProvider client={fake.client} hosts={store.get().hosts} notify={vi.fn()}>
+        <SettingsScreen store={store} hosts={store.get().hosts} lang="en" onLang={vi.fn()} onBack={vi.fn()} />
+      </SettingsProvider>
+    </I18nProvider>,
+  )
+  await flush()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'extra' }))
+  await flush()
+  expect(fake.settingsCalls.at(-1)).toEqual({
+    startAgentLayout: { order: ['claude', 'codex', 'extra', 'other'], hidden: ['other'] },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Move Codex up' }))
+  await flush()
+  expect(fake.settingsCalls.at(-1)).toEqual({
+    startAgentLayout: { order: ['codex', 'claude', 'extra', 'other'], hidden: ['other'] },
+  })
+  fireEvent.click(screen.getByRole('region', { name: 'Start agent menu' }).querySelector('button')!)
+  await flush()
+  expect(fake.settingsCalls.at(-1)).toEqual({ startAgentLayout: { order: [], hidden: [] } })
+})
