@@ -56,6 +56,7 @@ export function voiceSession(options: GlobalVoiceOptions, p: Ports) {
     p.display()
     const ok = await p.native.insert(text).catch(() => false)
     if (disposed) return
+    if (ok === 'changed') return p.send({ op: 'cancel', id: turn.id })
     p.send({ op: ok ? 'inserted' : 'cancel', id: turn.id })
     const state = ok ? 'inserted' : !p.allowed() ? 'permissions' : (await p.copy(text)) ? 'copied' : 'failed'
     if (!disposed && !current) p.display(state)
@@ -86,6 +87,7 @@ export function voiceSession(options: GlobalVoiceOptions, p: Ports) {
         return end('failed')
       }
       current = { id: randomUUID(), phase: 'record', text: '' }
+      if (options.destination === 'cursor') p.native.capture?.()
       p.display('starting')
       p.send({ op: 'start', id: current.id, options })
       timeout = setTimeout(() => end('failed'), 10 * 60 * 1000)

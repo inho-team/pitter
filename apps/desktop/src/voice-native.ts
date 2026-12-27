@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 export type VoiceNative = {
+  capture?(): void
   release(key: string): Promise<void>
-  insert(text: string): Promise<boolean>
+  insert(text: string): Promise<boolean | 'changed'>
   close(): void
 }
 export function macVoice(file: string): VoiceNative {
@@ -49,40 +50,59 @@ public static class Voice {
   [FieldOffset(10)] public ushort scan;
   [FieldOffset(12)] public uint flags;
  }
- public static bool Insert(string text, int ownPid) {
-  var window=GetForegroundWindow();
-  uint pid;
-  if(GetWindowThreadProcessId(window,out pid)==0 || pid==ownPid || IntPtr.Size!=8) return false;
+ // Only retain UI Automation identity, never the contents of the field.
+ static IntPtr window;
+ static int[] target;
+ static int processId;
+ public static void Capture() {
+  target=null;
+  window=GetForegroundWindow();
   var field=AutomationElement.FocusedElement;
-  if(field==null || field.Current.ProcessId!=pid || !field.Current.IsEnabled ||
+  if(field==null || window==IntPtr.Zero || GetForegroundWindow()!=window) return;
+  processId=field.Current.ProcessId;
+  target=field.GetRuntimeId();
+ }
+ static bool Matches(AutomationElement field) {
+  return target!=null && target.Length>0 && field!=null && field.Current.ProcessId==processId &&
+         Automation.Compare(target,field.GetRuntimeId()) && GetForegroundWindow()==window;
+ }
+ public static string Insert(string text, int ownPid) {
+  var field=AutomationElement.FocusedElement;
+  uint pid;
+  if(!Matches(field) || GetWindowThreadProcessId(window,out pid)==0 || pid!=processId || pid==ownPid) return "changed";
+  if(String.IsNullOrEmpty(text) || IntPtr.Size!=8 || !field.Current.IsEnabled ||
      !Object.Equals(field.GetCurrentPropertyValue(AutomationElement.IsPasswordProperty,true),false) ||
-     (field.Current.ControlType!=ControlType.Edit && field.Current.ControlType!=ControlType.Document)) return false;
+     (field.Current.ControlType!=ControlType.Edit && field.Current.ControlType!=ControlType.Document)) return "False";
   object value;
-  if(field.TryGetCurrentPattern(ValuePattern.Pattern,out value) && ((ValuePattern)value).Current.IsReadOnly) return false;
+  if(field.TryGetCurrentPattern(ValuePattern.Pattern,out value) && ((ValuePattern)value).Current.IsReadOnly) return "False";
   var events=new Input[2*text.Length];
   for(int i=0;i<text.Length;i++){
    events[2*i]=new Input{type=1,scan=text[i],flags=4};
    events[2*i+1]=new Input{type=1,scan=text[i],flags=6};
   }
   for(int i=0;i<100 && (GetAsyncKeyState(17)<0 || GetAsyncKeyState(16)<0);i++) System.Threading.Thread.Sleep(10);
-  if(GetAsyncKeyState(17)<0 || GetAsyncKeyState(16)<0) return false;
-  if(GetForegroundWindow()!=window || !field.Current.HasKeyboardFocus || field.Current.IsPassword) return false;
-  return SendInput((uint)events.Length,events,40)==events.Length;
+  if(!Matches(AutomationElement.FocusedElement) || !field.Current.HasKeyboardFocus || field.Current.IsPassword) return "changed";
+  if(GetAsyncKeyState(17)<0 || GetAsyncKeyState(16)<0) return "False";
+  return (SendInput((uint)events.Length,events,40)==events.Length).ToString();
  }
 }
 '@
 [Console]::WriteLine('ready')
 while(($line=[Console]::ReadLine()) -ne $null){
  try {
-  if($line.StartsWith('k')){
+  if($line -eq 'capture'){
+   [Voice]::Capture()
+   [Console]::WriteLine('captured')
+  } elseif($line -eq 'check'){
+   [Console]::WriteLine([Voice]::Insert($null,${process.pid}))
+  } elseif($line.StartsWith('k')){
    while([Voice]::GetAsyncKeyState([int]$line.Substring(1)) -lt 0){Start-Sleep -Milliseconds 12}
    [Console]::WriteLine('up')
   } else {
    $text=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($line.Substring(1)))
    [Console]::WriteLine([Voice]::Insert($text,${process.pid}))
-   $text=$null
   }
- } catch {[Console]::WriteLine('failed')}
+ } catch {[Console]::WriteLine('failed')} finally {$text=$null}
  $line=$null
 }
 `
@@ -123,13 +143,20 @@ export async function windowsVoice(): Promise<VoiceNative> {
     throw new Error('Voice input unavailable')
   }
   return {
+    capture() {
+      // The helper processes requests in order, before key release and insertion.
+      void ask('capture')
+    },
     async release(key) {
       if ((await ask('k' + key.charCodeAt(0), 600000)) !== 'up') throw new Error('Key unavailable')
     },
     async insert(text) {
       // Windows edit controls can interpret Unicode input such as Backspace as an editing command.
-      if (/\p{Cc}/u.test(text)) return false
-      return (await ask('t' + Buffer.from(text, 'utf16le').toString('base64'))) === 'True'
+      const line = /\p{Cc}/u.test(text) ? 'check' : 't' + Buffer.from(text, 'utf16le').toString('base64')
+      const result = await ask(line)
+      // Only a confirmed, unchanged target can fall back to clipboard.
+      if (result === 'False') return false
+      return result === 'True' && line !== 'check' ? true : 'changed'
     },
     close,
   }
