@@ -17,8 +17,9 @@ export default function Reply() {
   const { session, lists, phase } = useConnection()
   const talk = useTalk(ref)
   const who = whoIs(lists, ref)
+  const original = talk.items.some((i) => i.handoff?.from.sessionId === id)
   const item =
-    talk.phase === 'live' && phase.kind === 'connected'
+    talk.phase === 'live' && phase.kind === 'connected' && !original
       ? talk.items.find((i) => isPendingAsk(i) && (!askId || i.id === askId))
       : undefined
   const key = JSON.stringify([host, id, item?.id, item?.revision])
