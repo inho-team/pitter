@@ -306,3 +306,19 @@ test('a briefing that finishes during quiet hours cannot send a late notificatio
     vi.useRealTimers()
   }
 })
+
+test.each([
+  [1, 1],
+  [2, 2],
+])('lowering the daily limit to %i during an evening briefing allows %i total alerts', async (limit, expected) => {
+  const { store } = rig({ digest: true, evening: true, limit: 3 })
+  const send = vi.fn()
+  const briefing = vi.fn(async () => [])
+  remind(store, at('09:00'), send)
+  expect(send).toHaveBeenCalledOnce()
+  remind(store, at('20:00'), send, undefined, { mail: { briefing } })
+  expect(briefing).toHaveBeenCalledOnce()
+  store.setSetting(preferences, { ...readRules(store), limit })
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(send).toHaveBeenCalledTimes(expected)
+})
