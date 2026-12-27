@@ -69,7 +69,8 @@ export class TidyResources {
       const repo = repos.find((r) => r.id === repoId && !r.hidden && !r.folderOnly)
       if (
         !repo ||
-        repo.worktreeBaseRef?.split('/').at(-1) === branch ||
+        repo.worktreeBaseRef === branch ||
+        repo.worktreeBaseRef?.endsWith('/' + branch) ||
         worktrees.some((w) => w.repoId === repoId && w.branch === branch)
       )
         continue

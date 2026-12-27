@@ -53,7 +53,7 @@ async function setup() {
       ).task
     return { tasks, saved, start }
   }
-  return { ...build(), store: t.store, build, sent, lookup: t.lookup, hosts: t.hosts, host: t.ids[0]! }
+  return { ...build(), deps: t.deps, store: t.store, build, sent, lookup: t.lookup, hosts: t.hosts, host: t.ids[0]! }
 }
 test('queues review and repair until successful predecessors, even across restart', async () => {
   const t = await setup()
@@ -212,7 +212,7 @@ test('a local lead connects two real task records, exchanges messages and retrie
   const b = await t.start('review')
   const caller = t.lookup.local()
   vi.stubEnv('PITTER_AGENT_TEAM', '1')
-  const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts)
+  const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps)
   vi.unstubAllEnvs()
   const act = service.request!
   const start = { op: 'start' as const, members: [a.id, b.id], limits: AgentTeamLimits.parse({}) }
@@ -234,4 +234,27 @@ test('a local lead connects two real task records, exchanges messages and retrie
   halt.mockImplementation(async (task) => ({ outcome: 'halted', queued: false, task: t.tasks.show(task) }))
   await expect(act(caller, undefined, { op: 'stop', id })).resolves.toMatchObject({ status: 'stopped' })
   expect(halt).toHaveBeenCalledTimes(4)
+})
+
+test('a stopped task record cannot hide pending member work on a team stop retry', async () => {
+  const t = await setup()
+  const a = await t.start('review')
+  const caller = t.lookup.local()
+  vi.stubEnv('PITTER_AGENT_TEAM', '1')
+  const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps).request!
+  vi.unstubAllEnvs()
+  await act(caller, 's1', { op: 'start', members: [a.id], limits: AgentTeamLimits.parse({}) })
+  const current = await act(caller, 's1', { op: 'current' })
+  const id = String(current && 'id' in current ? current.id : '')
+  t.saved.update(a.id, { state: 'halted' })
+  const idle = { working: false, asks: 0, queued: 0, background: 0 }
+  const load = vi.spyOn(t.deps, 'agentLoad')
+  const stop = () => act(caller, undefined, { op: 'stop', id })
+  for (const pending of [{ queued: 1 }, { working: true }, { queued: null }, { background: 1 }, { asks: 1 }]) {
+    load.mockResolvedValueOnce({ ...idle, ...pending })
+    await expect(stop()).rejects.toThrow(/confirm all stops/)
+    await expect(act(caller, 's1', { op: 'list', id })).resolves.toMatchObject({ status: 'stopping' })
+  }
+  load.mockResolvedValueOnce(idle)
+  await expect(stop()).resolves.toMatchObject({ status: 'stopped' })
 })

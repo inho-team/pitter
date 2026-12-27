@@ -3,19 +3,33 @@ import type { CliCaller } from '../callers/cli-caller.js'
 import type { CliLookup } from '../callers/cli-lookup.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { LookupError } from '../shared/errors.js'
+import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { Store } from '../storage/store.js'
 import type { CliTasks } from './cli-tasks.js'
 import type { TaskStore } from './task-store.js'
 import { TeamRuns } from './team-runs.js'
 
 /** Attach only managed local chat tasks already assigned by this lead. No implicit agent launches. */
-export function teamService(store: Store, saved: TaskStore, tasks: CliTasks, lookup: CliLookup, hosts: HostsService) {
-  const runs = new TeamRuns(store, async (hostId, id) => {
+export function teamService(
+  store: Store,
+  saved: TaskStore,
+  tasks: CliTasks,
+  lookup: CliLookup,
+  hosts: HostsService,
+  deps: Pick<OrcaDeps, 'agentLoad'>,
+) {
+  const runs = new TeamRuns(store, async (hostId, id, session) => {
     const task = saved.get(id)
-    if (!task || task.hostId !== hostId) throw new LookupError(404, 'Cannot find the team member.')
+    if (!task || task.hostId !== hostId || task.sessionId !== session)
+      throw new LookupError(404, 'Cannot find the team member.')
+    if (task.chatClosed) return
     const result = await tasks.stop(id, {}, { hostId, local: true, everywhere: false })
     if (result.queued || result.outcome === 'unconfirmed')
       throw new LookupError(400, 'A member still has pending work.')
+    // A halted record returns idle on retry even if the original queue is still suspended.
+    const load = await deps.agentLoad(hosts.connection(hostId), session)
+    if (load.working !== false || load.queued !== 0 || load.asks !== 0 || load.background !== 0)
+      throw new LookupError(400, 'Cannot confirm that the member chat is idle.')
   })
   const enabled = process.env.PITTER_AGENT_TEAM === '1'
   const request = async (caller: CliCaller, me: string | undefined, a: TeamAction) => {

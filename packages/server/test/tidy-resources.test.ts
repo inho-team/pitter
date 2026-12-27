@@ -1,7 +1,11 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test, expect, vi } from 'vitest'
 import { TidyResource } from '@pitter/protocol'
 import { TidyResources } from '../src/git/tidy-resources.js'
-import { rig, agent, wt, term } from './cli-fixture.js'
+import { rig, agent, wt, term, repo, cleanup } from './cli-fixture.js'
 
 async function setup() {
   const agents: ReturnType<typeof agent>[] = []
@@ -90,4 +94,33 @@ test('requires Orca evidence and an unchanged unused ref and records it before C
   expect(t.record).toHaveBeenCalledWith(evidence)
   expect(await t.build().list(t.host)).toEqual([])
   expect(t.git).toHaveBeenLastCalledWith('/p/krill', 'update-ref', '--no-deref', '-d', 'refs/heads/topic', t.head)
+})
+
+test('cleanup preserves a slash-separated project base and removes only an unused merged ref in Git', async () => {
+  const path = mkdtempSync(join(tmpdir(), 'tidy-git-'))
+  cleanup.push(() => rmSync(path, { recursive: true, force: true }))
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgSign=false', ...args], {
+      cwd: path,
+      encoding: 'utf8',
+    }).trim()
+  git('init', '--quiet', '-b', 'main')
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--quiet', '--allow-empty', '-m', 'base')
+  const head = git('rev-parse', 'HEAD')
+  const branch = 'release/stable'
+  git('branch', branch)
+  git('branch', 'feature/merged')
+  const project = repo({ path, worktreeBaseRef: 'origin/' + branch })
+  const t = await rig([{ name: 'Local', local: true, repos: [project], worktrees: [wt(path, { isMain: true })] }])
+  const hostId = t.ids[0]!
+  const tidy = new TidyResources(t.hosts, t.deps, async () => {})
+  const base = { hostId, repoId: project.id, branch, head }
+  tidy.remember(base)
+  tidy.remember({ ...base, branch: 'feature/merged' })
+  const items = await tidy.list(hostId)
+  expect(items).toEqual([{ kind: 'branch', repoId: project.id, branch: 'feature/merged', head }])
+  project.worktreeBaseRef = branch
+  expect(await tidy.remove(hostId, { kind: 'branch', repoId: project.id, branch, head })).toBe(false)
+  expect(await tidy.remove(hostId, items[0]!)).toBe(true)
+  expect(git('branch', '--sort=refname', '--format=%(refname:short)')).toBe('main\nrelease/stable')
 })
