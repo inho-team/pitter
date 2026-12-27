@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { TERMINAL_ATTACHMENT_BYTES } from '@pitter/protocol'
-import { isInlineImage, fileReference } from './agent-files.js'
+import { isInlineImage, fileReference } from '@pitter/core-runtime/agent-files'
 import { orca } from './orca-runtime.js'
 import { callOrca, type OrcaConnection } from './rpc.js'
 

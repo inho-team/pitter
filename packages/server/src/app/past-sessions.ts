@@ -5,7 +5,7 @@ import {
   listPastSessions,
   type HistoryRow,
   type OrcaConnection,
-} from '@pitter/orca-client'
+} from '../orca/client.js'
 import { PastSessionRequest, resumeArgv, type PastSession, type PastSessionResult } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import type { WsOptions } from './ws-options.js'

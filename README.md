@@ -199,9 +199,11 @@ git clone https://github.com/inho-team/pitter.git
 cd pitter
 pnpm install
 
-# @pitter/orca-client 번들은 고정 커밋의 Orca 클론이 필요합니다 (docs/references/orca, 커밋하지 않음)
-git clone https://github.com/stablyai/orca docs/references/orca
-git -C docs/references/orca checkout 2bff2a6317e7cfbd7edc011fe96d4649975b696e
+# The first build verifies and caches the pinned MIT archive. For an offline build,
+# set PITTER_ORCA_ARCHIVE to the local tar.gz file described in packages/orca-client/NOTICE.md.
+pnpm build
+# Set PITTER_ORCA=off before launching the server to disable Orca pairing and connections.
+# Existing daemon terminals and SSH remain available. See docs/architecture/orca-dependency-inventory.md.
 
 pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검사(check:engine)
 ```

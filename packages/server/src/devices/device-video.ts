@@ -1,5 +1,5 @@
 import { request as httpRequest, type IncomingMessage } from 'node:http'
-import { serveSimVideoReader, type ServeSimVideoPacket } from '@pitter/orca-client'
+import { serveSimVideoReader, type ServeSimVideoPacket } from '../orca/client.js'
 import { DeviceError, errorKind } from './device-errors.js'
 import { flush, onJpeg, pushH264, resize } from './device-frames.js'
 import { Stale, type Closer, type IosVideo, type Session, type ViewerQueue } from './device-session.js'

@@ -1,12 +1,6 @@
 import { toolLabels } from './tool-labels.js'
 import { Select } from '../theme/pick.js'
-import {
-  mcpCatalog,
-  mcpCategories,
-  mcpCatalogUrl,
-  type CatalogEntry,
-  type McpCategory,
-} from '@pitter/orca-client/mcp-catalog'
+import { mcpCatalog, mcpCategories, mcpCatalogUrl, type CatalogEntry, type McpCategory } from '../orca/mcp-catalog.js'
 import { McpOperation, type ToolData } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'

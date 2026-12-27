@@ -1,6 +1,6 @@
 import { terminalTurn } from './task-terminal.js'
 import { randomUUID } from 'node:crypto'
-import { OrcaRpcError, SendRefused } from '@pitter/orca-client'
+import { OrcaRpcError, SendRefused } from '../orca/client.js'
 import type { CliTask, CliTaskState } from '@pitter/protocol'
 import type { AgentStatusWatcher } from '../agents/agent-status.js'
 import { ChatHalt, type Lists } from './chat-halt.js'

@@ -1,6 +1,6 @@
 import type { Translate } from '../i18n/tables.js'
 import { usePitterSettings } from './SettingsProvider.js'
-import { mcpCatalog } from '@pitter/orca-client/mcp-catalog'
+import { mcpCatalog } from '../orca/mcp-catalog.js'
 import { encodingKeywords } from './diff-encoding.js'
 import { actions, actionLabel, localOnly } from './bindings.js'
 import { hostPreferenceKeys, type PreferenceKey } from '@pitter/protocol'

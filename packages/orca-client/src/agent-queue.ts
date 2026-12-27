@@ -1,5 +1,5 @@
 import { withoutCalls, type AgentQueue, type QueuedMessage } from '@pitter/protocol'
-import { fileName, splitReferences } from './agent-files.js'
+import { fileName, splitReferences } from '@pitter/core-runtime/agent-files'
 import { badShape } from './agent-items.js'
 import { orca } from './orca-runtime.js'
 

@@ -1,6 +1,6 @@
 import { projectIcon } from './project-icon.js'
 import { TreeRepo, type ProjectIcon } from '@pitter/protocol'
-import { visibilityOptions } from './visibility-options.js'
+import { visibilityOptions } from '@pitter/core-runtime/visibility-options'
 import type { TreeLink, WindowsShell } from '@pitter/protocol'
 import { isWorktreeName } from '@pitter/protocol'
 import { randomUUID } from 'node:crypto'

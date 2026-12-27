@@ -1,4 +1,4 @@
-import { TERMINAL_IMAGE_MAX_BYTES } from '@pitter/orca-client'
+import { TERMINAL_IMAGE_MAX_BYTES } from '../orca/client.js'
 import {
   ATTACH_MAX_BYTES,
   RenameTerminal,
