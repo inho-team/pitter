@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 
-function embedded(folder: string, id: string) {
+function embedded(folder: string) {
   const path = new URL(`../../../docs/ui-ux/${folder}/index.html`, import.meta.url)
   const html = readFileSync(path, 'utf8')
-  const marker = `<script id="${id}" type="application/json">`
-  return JSON.parse(html.split(marker)[1]!.split('</script>')[0]!)
+  expect(html).toContain('Content-Security-Policy')
+  return JSON.parse(html.split('const DATA = ')[1]!.split(';\n')[0]!)
 }
 
 test('the company index has one entry per reference and the pinned token totals', () => {
-  const data = embedded('omd-ui-ux-encyclopedia', 'app-data')
+  const data = embedded('omd-ui-ux-encyclopedia')
   expect(new Set(data.companies.map((row: { id: string }) => row.id)).size).toBe(621)
   expect(data.terms).toHaveLength(77)
   expect(data.meta.tokenTotals).toEqual({
@@ -22,7 +22,7 @@ test('the company index has one entry per reference and the pinned token totals'
 })
 
 test('offline search and the review skill share the same 548 principles', () => {
-  const data = embedded('ux-principles-encyclopedia', 'ux-data')
+  const data = embedded('ux-principles-encyclopedia')
   const file = new URL('../references/ux-data.json', import.meta.url)
   expect(data).toEqual(JSON.parse(readFileSync(file, 'utf8')))
   const groups = [
