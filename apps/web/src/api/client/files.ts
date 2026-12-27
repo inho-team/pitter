@@ -107,6 +107,7 @@ export function files(
       format: (h, a) => ctx.call(`${ctx.host(h)}/files/format`, { method: 'POST', body: JSON.stringify(a) }),
       write: (h, a) => ctx.call(`${ctx.host(h)}/files/write`, { method: 'POST', body: JSON.stringify(a) }),
       create: (h, a) => ctx.call(`${ctx.host(h)}/files/create`, { method: 'POST', body: JSON.stringify(a) }),
+      createFolder: (h, a) => ctx.call(`${ctx.host(h)}/files/createDir`, { method: 'POST', body: JSON.stringify(a) }),
       rename: (h, a) => ctx.call(`${ctx.host(h)}/files/rename`, { method: 'POST', body: JSON.stringify(a) }),
       remove: (h, a) => ctx.call(`${ctx.host(h)}/files/delete`, { method: 'POST', body: JSON.stringify(a) }),
       find: (h, worktree, query, signal) =>

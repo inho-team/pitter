@@ -77,6 +77,23 @@
   gap: 6px;
   padding-left: 12px;
 }
+.tool-path {
+  display: block;
+  flex: none;
+  margin: 0 12px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  color: var(--muted);
+  font-size: calc(var(--app-size, 13px) - 2px);
+  -webkit-app-region: no-drag;
+}
+.tool-path:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
 .tool-actions strong {
   font-size: calc(var(--app-size, 13px) - 1px);
   font-weight: 550;

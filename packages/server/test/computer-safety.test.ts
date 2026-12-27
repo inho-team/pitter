@@ -189,3 +189,34 @@ test('an expired card cannot grant access before the next periodic sweep', async
     vi.useRealTimers()
   }
 })
+
+test('a locked screen or lost accessibility blocks actions and launches before dispatch', async () => {
+  const { c, deps, me, on, signal, allowed, world } = await control()
+  await allowed()
+  await allowed('com.apple.Pages', 's2')
+  const info = vi.spyOn(deps.computer, 'info')
+  for (const locked of [true, false]) {
+    info.mockResolvedValue({ platform: 'darwin', locked, missing: locked ? [] : ['accessibility'] })
+    expect((await c.status({ me: 's1' }, me)).input).toBe(false)
+    const reason = locked ? /locked/ : /accessibility/i
+    await expect(c.act({ ...on('Numbers'), action: { kind: 'key', key: 'A' } }, me, signal)).rejects.toThrow(reason)
+    await expect(c.open(on('com.apple.Pages', 's2'), me)).rejects.toThrow(reason)
+  }
+  expect(world.sent).toEqual([])
+  expect(world.launched).toEqual([])
+})
+
+test('an unavailable device check or a stop during the check prevents launch', async () => {
+  const { c, deps, me, on, allowed, world } = await control()
+  await allowed('com.apple.Pages')
+  const open = () => c.open(on('com.apple.Pages'), me)
+  vi.spyOn(deps.computer, 'info')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockImplementationOnce(async () => {
+      world.stop()
+      return { platform: 'darwin', locked: false, missing: [] }
+    })
+  await expect(open()).rejects.toThrow(/Cannot confirm/)
+  await expect(open()).rejects.toThrow(/stopped/)
+  expect(world.launched).toEqual([])
+})

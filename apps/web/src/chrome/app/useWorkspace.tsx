@@ -37,7 +37,7 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
   const [filter, setFilter] = useState('')
   const welcome = overview && view === 'room' && rooms.loaded && !rooms.data.rooms.length
   const at = welcome ? selected : panelTarget(store.get(), overview, view)
-  const { panelRef, targetName, supportsGit } = panelWorkspace(trees, at)
+  const { panelRef, targetName, supportsGit, rootPath } = panelWorkspace(trees, at)
   const ticketsOnly = !panelRef && !welcome
   const showGitTools = supportsGit || (welcome && !selected)
   const { rightTab: requested, pick: setRightTab, collapsed, fold } = usePanelState(store.client, panelRef, ticketsOnly)
@@ -77,6 +77,7 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
     filter,
     setFilter,
     targetName,
+    rootPath,
     supportsGit,
     rightTab,
     offline,

@@ -23,7 +23,7 @@ test('offline edits merge across three independent databases without triggering 
     c = node()
   const trigger = vi.fn()
   b.tickets.on('ticketEvent', trigger)
-  const ticket = a.tickets.create({ title: 'first' }).tickets[0]!
+  const ticket = a.tickets.create({ title: 'first', roomId: 'dm:bot', teamId: 't', source: 'channel' }).tickets[0]!
   const initial = a.sync.page(0)
   b.sync.apply(initial.items)
   expect(b.tickets.find(ticket.id)).toEqual(ticket)

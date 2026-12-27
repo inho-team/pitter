@@ -29,6 +29,7 @@ export function RightToolBar(p: {
   onPick(tool: Tool): void
   onClose(): void
   title: string
+  pathLine?: ReactNode
   tickets: number
   gitBadge: string | undefined
   children: ReactNode
@@ -139,6 +140,7 @@ export function RightToolBar(p: {
         <strong title={p.title}>{p.title}</strong>
         {p.children}
       </div>
+      {p.pathLine}
     </>
   )
 }
