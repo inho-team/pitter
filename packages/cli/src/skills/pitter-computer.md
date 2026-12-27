@@ -28,7 +28,7 @@ Every command takes `--host` for another device. Without it, the command works o
 
 ## Permissions and emergency stop
 
-Check `pitter computer status [--json]` for the device, lock, permissions, emergency stop and chat grants. A read grant covers windows, read, screenshots and wait. Execution requires a local Mac with the emergency key armed. Secure keyboard input suspends execution. Never work around a refusal. The user can press Control+Option+Command+Escape or stop all chats in Pitter. Only the user can resume. Local user commands `pitter computer stop` and `pitter computer resume` require desktop confirmation. Resuming never restores grants.
+Check `pitter computer status [--json]` for the device, lock, permissions, emergency stop and chat grants. A read grant covers windows, read, screenshots and wait. Execution requires a local computer with the emergency key armed. On macOS, secure keyboard input suspends execution. Never work around a refusal. The user can press Control+Option+Command+Escape on macOS or Ctrl+Alt+Shift+F10 on Windows, or stop all chats in Pitter. Only the user can resume. Local user commands `pitter computer stop` and `pitter computer resume` require desktop confirmation. Resuming never restores grants.
 
 ## Read
 
@@ -105,7 +105,7 @@ Exit code 1 means that it did not work, 2 that the command was used incorrectly,
 - `only on the device itself`: from this device you may control apps only on this device itself. Do not work around it with Orca, SSH or another agent. Tell the user what you wanted to do, and that they can allow it in the Pitter settings.
 - `The Pitter app is not running` or `The Pitter app does not seem to be running`: the Pitter app is not running. Ask the user to open it. Do not start it yourself.
 - `The sandbox blocked the connection to Pitter`: your sandbox blocked the connection. Run the same command again with escalated permissions.
-- `Cannot connect to Pitter on the user's Mac`: you are on another device, and the user's Mac is asleep or offline, Pitter is not running there, or the user revoked this device. Tell the user. Do not retry in a loop.
+- `Cannot connect to the Pitter server`: you are on another device, and the server computer is asleep or offline, Pitter is not running there, or the user revoked this device. Tell the user. Do not retry in a loop.
 - `This device was revoked` or `The Pitter connection info on this device is missing or damaged`: ask the user to install the command on this device again from the Pitter settings.
-- `The command on this device has a different version than Pitter on the user's Mac. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
+- `The CLI version on this device differs from the Pitter server version. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
 - Any other error: report it as it is.

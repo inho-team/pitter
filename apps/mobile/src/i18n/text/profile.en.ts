@@ -143,10 +143,14 @@ export const profile = {
   'admin.codeFailed': 'Could not create a code.',
   'admin.lock': 'Lock again',
   'settings.server': 'Connected address',
+  'settings.addServer': 'Add another computer',
+  'settings.removeServer': 'Remove this computer',
+  'settings.failover':
+    'Scan the phone pairing QR code on another synced computer. If this one goes offline, the phone can connect to another registration. Drafts and pending transfers keep the current connection selected.',
   'settings.device': 'Name of this phone',
   'settings.version': 'App version',
   'settings.unpair': 'Disconnect',
-  'settings.unpairTitle': 'Disconnect?',
+  'settings.unpairTitle': 'Disconnect this phone from all registered computers?',
   'settings.unpairHelp': 'This phone will be removed. You need a new QR code to use it again.',
   'settings.cancel': 'Cancel',
   'settings.unpairOffline':

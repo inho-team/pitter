@@ -253,10 +253,6 @@ export const exitSyncCall = none
 export const answerProxyLoginOnce = (request: Electron.ClientRequest) =>
   void request.on('login', (_auth, answer) => answer())
 export const grantDirAcl = none
-/** The app with the server is Mac only, so the Windows registry is not read. */
-export const loadWindowsNativeRegistry = () => null
+export { loadWindowsNativeRegistry, getForkedChildEntryPath, windowsNode } from './windows-host.js'
 export const WINDOWS_REG_SZ = 1
 export const WINDOWS_REG_EXPAND_SZ = 2
-export const getForkedChildEntryPath = (name: string) => {
-  throw new Error(`This file is used only on Windows: ${name}`)
-}

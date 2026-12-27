@@ -262,10 +262,7 @@ export const render: Row[] = [
   // vengine-text/src/lib.rs
   ['cannot read font file {0*}: {1*}', '글꼴 파일을 읽을 수 없음 {0}: {1}'],
   ['warning: skipping missing font file: {0*}', '경고: 글꼴 파일이 없어 건너뜀: {0}'],
-  [
-    'warning: Pretendard not found, using AppleSDGothicNeo instead',
-    '경고: Pretendard를 찾지 못해 AppleSDGothicNeo로 대체함',
-  ],
+  ['warning: Pretendard not found, using {0*} instead', '경고: Pretendard를 찾지 못해 대체 글꼴을 사용합니다. {0}'],
   [
     'keeps the calling convention of the public draw function that existing scene crates use',
     '기존 장면 크레이트가 사용하는 공개 그리기 함수의 호출 규약을 유지한다',

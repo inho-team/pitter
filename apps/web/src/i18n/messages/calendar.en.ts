@@ -34,10 +34,10 @@ export const calendar = {
   'cal.google': 'Google Calendar',
   'cal.connect': 'Connect Google account',
   'cal.disconnect': 'Disconnect',
-  'cal.disconnectConfirm': 'Remove this connection from the Mac? Google events will be kept.',
+  'cal.disconnectConfirm': 'Remove this connection from this computer? Google events will be kept.',
   'cal.googleHelp':
     'Choose your Google desktop OAuth client JSON file and authorize in your browser. Paired devices can view and edit the primary calendar.',
-  'cal.googleRemote': 'Connect your Google account on the Mac running Pitter.',
+  'cal.googleRemote': 'Connect your Google account on the computer running Pitter.',
   'cal.temporary': 'Development builds keep the connection only until quit.',
   'cal.sync': 'Refresh',
   'cal.googleReady': 'Primary calendar connected.',

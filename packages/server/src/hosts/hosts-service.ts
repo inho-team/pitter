@@ -3,6 +3,7 @@ import type { DraftEdit, DraftTarget } from '@pitter/protocol'
 import { groupOf } from '@pitter/protocol'
 import { ShellChoice, WindowsShell, type TerminalShellInfo } from '@pitter/protocol'
 import { inRepo, terminalLaunchSupport } from '@pitter/orca-client'
+import { hostname } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import type { HostState, OpenAgent, OrcaConnection, OrcaRepo, OrcaWorktree } from '@pitter/orca-client'
@@ -69,6 +70,7 @@ export class HostsService extends EventEmitter {
                 ...(daemon.reason ? { reason: daemon.reason } : {}),
                 ...(update ? { update } : {}),
                 ...(daemon.terminals ? {} : { terminals: false as const }),
+                ...(daemon.screen && daemon.platform === 'win32' ? { windows: true as const } : {}),
                 ...(daemon.screen ? { screen: daemon.screen } : {}),
               },
             }
@@ -274,6 +276,17 @@ export class HostsService extends EventEmitter {
           ],
         })),
     }))
+    const replica = this.store.replica
+    if (this.live.get(id)?.stored.isLocal && replica?.identity()) {
+      const repos = tree.map((r) => ({
+        name: r.name.slice(0, 512),
+        ...(r.group ? { group: r.group.name.slice(0, 1024) } : {}),
+      }))
+      replica.publish('projects', replica.identity(), {
+        computer: hostname().slice(0, 128),
+        repos: repos.slice(0, 5000),
+      })
+    }
     return [...tree, ...looseTerminals(sessions.filter((s) => !s.worktreeId || !here.has(s.worktreeId)))]
   }
 

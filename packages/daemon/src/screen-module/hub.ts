@@ -36,7 +36,7 @@ type ToApp =
  * Starts and ends the screen app. Both must limit their own time and always finish.
  * stop waits until no app remains, and succeeds even if none is running.
  */
-export type ScreenLauncher = { start(): Promise<void>; stop(): Promise<void> }
+export type ScreenLauncher = { localConsent?: boolean; start(): Promise<void>; stop(): Promise<void> }
 export type Viewer = { send(data: Uint8Array | ScreenStatus): void; close(code: number): void }
 export type ScreenPermission = { screen: boolean; input: boolean }
 
@@ -143,7 +143,7 @@ export class ScreenHub {
   private ops: Promise<void> = Promise.resolve()
 
   constructor(opts: ScreenHubOptions) {
-    this.o = { ...DEFAULTS, ...opts }
+    this.o = { ...DEFAULTS, ...(opts.launcher.localConsent ? { connectMs: 90000, idleMs: 1000 } : {}), ...opts }
     this.tokenPath = join(resolve(opts.dir), 'screen-token')
   }
 
@@ -175,7 +175,7 @@ export class ScreenHub {
     this.watching.add(w)
     // The macOS permission check can return an old value inside a running app. Restart it to check, as long as that does not cut off anyone viewing.
     const hello = this.run?.hello
-    this.ensureRun(hello !== undefined && (!hello.screen || (alone && !hello.input)))
+    this.ensureRun(hello !== undefined && (!hello.screen || (alone && !hello.input && !this.o.launcher.localConsent)))
     this.showStatus()
     const run = this.run
     if (run?.hello?.screen) {
@@ -472,17 +472,17 @@ export class ScreenHub {
 
   private frame(run: Run, body: Buffer): void {
     const { kind } = decodeDeviceFrame(new Uint8Array(body.subarray(0, DEVICE_FRAME_HEADER)).buffer)
-    if (kind === 1) throw new Error('The screen app sends only H.264')
+    if (kind === 1 && !this.o.launcher.localConsent) throw new Error('The screen app sends only H.264')
     if (!run.started) return
     if (kind === 2) {
       run.config = Buffer.from(body) // copy it so the whole received chunk is not kept alive
       for (const w of this.watching) if (!w.paused) this.sendConfig(run, w)
       return
     }
-    if (!run.config) throw new Error('A frame arrived before the configuration')
+    if (kind !== 1 && !run.config) throw new Error('A frame arrived before the configuration')
     for (const w of this.watching) {
       if (pending(w) > PAUSE_OVER) w.paused = true
-      if (w.paused || (w.waitingKey && kind !== 3)) continue
+      if (w.paused || (w.waitingKey && kind !== 3 && kind !== 1)) continue
       this.sendConfig(run, w)
       w.waitingKey = false
       w.sent++

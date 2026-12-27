@@ -1,6 +1,6 @@
 # Pitter video
 
-These commands run the video engine inside the Pitter app on the user's Mac. The engine turns an `episode.json` (sentences and scenes) and one WAV file per sentence into an MP4 with subtitles. The files stay on that Mac, and the user can watch the jobs and play the result in Pitter. Add `--json` when you need to parse the output. Relative paths are read from the folder where you run the command.
+These commands run the video engine inside the Pitter app on the computer running the server. The engine turns an `episode.json` (sentences and scenes) and one WAV file per sentence into an MP4 with subtitles. The files stay on that computer, and the user can watch the jobs and play the result in Pitter. Add `--json` when you need to parse the output. Relative paths are read from the folder where you run the command.
 
 ## Before you start
 
@@ -39,7 +39,7 @@ pitter video frame /path/to/episode.json --at n03.end-0.3 --out /tmp/n03.png --a
 
 ## Render a city
 
-Run `pitter video schema cinematic` to check support. A `cinematic` scene generates a fictional boulevard with Blender 5.3 and Cycles. The engine includes the city generator. Blender must be available on the rendering Mac. No Sculta model, add-on or external Python environment is needed. Use `quality: "draft"` for previews, then `quality: "cinematic"` for the more detailed render. The first frame may take several minutes. Preview with `frame` before submitting a long job. Restarting a job can reuse completed city frames.
+Run `pitter video schema cinematic` to check support. A `cinematic` scene generates a fictional boulevard with Blender 5.3 and Cycles. The engine includes the city generator. Blender must be available on the rendering computer. No Sculta model, add-on or external Python environment is needed. Use `quality: "draft"` for previews, then `quality: "cinematic"` for the more detailed render. The first frame may take several minutes. Preview with `frame` before submitting a long job. Restarting a job can reuse completed city frames.
 
 ## Make a 3D model
 
@@ -102,7 +102,7 @@ Cancel only jobs that you started, unless the user asks.
 
 ## Split a narration recording
 
-When the narration is one long recording, `split` cuts it into one WAV per sentence and writes the word timings. It needs `whisper` and `uv` on that Mac (`status` shows them).
+When the narration is one long recording, `split` cuts it into one WAV per sentence and writes the word timings. It needs `whisper-cli` and `uv` on that computer (`status` shows them).
 
 ```bash
 pitter video split /path/to/episode.json --take /path/to/take.wav --wait
@@ -119,13 +119,13 @@ A line that starts with `!` after `done` names sentences that did not match the 
 
 ## Not available
 
-Automatic review of a finished video, thumbnails and channel themes are not part of this engine. `model3d` scenes draw only GLB files: CAD solids, `.3dm` files, physics and Cycles are unavailable in that scene type. Map scenes need map data on that Mac; if `check` says that it is missing, tell the user.
+Automatic review of a finished video, thumbnails and channel themes are not part of this engine. `model3d` scenes draw only GLB files: CAD solids, `.3dm` files, physics and Cycles are unavailable in that scene type. Map scenes need map data on that computer; if `check` says that it is missing, tell the user.
 
 ## Errors
 
 Exit code 1 means that the command or the job failed, and 2 means it was used incorrectly.
 
-- `Video commands work only on the computer that has the Pitter app`: you are on another device. These commands work only on the Mac that runs Pitter. Tell the user.
+- `Video commands work only on the computer that has the Pitter app`: you are on another device. These commands work only on the computer running the Pitter server. Tell the user.
 - `The Pitter app is not running` or `The Pitter app does not seem to be running`: the Pitter app is not running. Ask the user to open it. Do not start it yourself.
 - `The sandbox blocked the connection to Pitter`: your sandbox blocked the connection. Run the same command again with escalated permissions.
 - A message that the job did not finish because the app closed: Pitter closed during the job. Start it again.

@@ -1,11 +1,18 @@
+import { windowsExecutable } from './windows-executable.js'
 import { execFile } from 'node:child_process'
 
-const orcaCli = () => process.env.PITTER_ORCA_CLI ?? 'orca'
+function orcaCli() {
+  if (process.env.PITTER_ORCA_CLI) return process.env.PITTER_ORCA_CLI
+  if (process.platform !== 'win32') return 'orca'
+  const cli = windowsExecutable('orca')
+  if (!cli) throw new Error('Cannot find orca.exe. Install the Orca CLI or set PITTER_ORCA_CLI.')
+  return cli
+}
 
 /** Runs an orca command and returns its standard output. The output may contain a code, so errors carry only the first line. */
 const orca = (args: string[], cli = orcaCli()): Promise<string> =>
   new Promise((resolve, reject) => {
-    execFile(cli, args, { timeout: 30_000 }, (error, stdout) => {
+    execFile(cli, args, { windowsHide: true, timeout: 30_000 }, (error, stdout) => {
       if (error) reject(new Error(`orca ${args[0]} failed to run: ${error.message.split('\n')[0]}`))
       else resolve(stdout)
     })
@@ -26,7 +33,7 @@ async function pair(cli: string | undefined, ...more: string[]): Promise<{ code:
 }
 
 /**
- * Asks the orca app on the local Mac (same device) for a pairing code (design 5.1: pair over 127.0.0.1).
+ * Asks the orca app on this computer (same device) for a pairing code (design 5.1: pair over 127.0.0.1).
  * The code is used only in memory and never printed or recorded.
  */
 export const localPairingCode = async (cli?: string): Promise<string> => (await pair(cli)).code

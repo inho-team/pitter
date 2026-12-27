@@ -64,7 +64,7 @@ const launch = () =>
 test('remote mode: takes an address, registers the computer, and opens Pitter on the local Mac', async () => {
   app = await launch()
   const win = await app.firstWindow()
-  await win.getByRole('heading', { name: 'Connect to Pitter on your Mac' }).waitFor({ timeout: 20_000 })
+  await win.getByRole('heading', { name: 'Connect to another Pitter server' }).waitFor({ timeout: 20_000 })
   // Screens without a header can also be dragged by the top to move the window.
   await expectNoTitleBar(win, ['#url', '#go'])
   await win.getByLabel('Pitter address').fill('http://example.com')

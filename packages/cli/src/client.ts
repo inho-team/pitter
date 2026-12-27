@@ -25,9 +25,9 @@ const OFF = 'The Pitter app is not running. Open the app and try again.'
 // When the app crashed and another program uses the port in the connection info left behind.
 const STRANGER = 'The Pitter app does not seem to be running (another program answered). Open the app and try again.'
 const SANDBOX = 'The sandbox blocked the connection to Pitter. Run the same command again with escalated permissions.'
-// When a command installed on another device connects to Pitter on the local Mac.
+// When a command installed on another device connects to the Pitter server.
 const AWAY =
-  "Cannot connect to Pitter on the user's Mac. Check that the Mac is awake, that Pitter is running, and that this device was not revoked in the Pitter settings."
+  'Cannot connect to the Pitter server. Check that the server computer is awake, that Pitter is running, and that this device was not revoked in the Pitter settings.'
 const AWAY_SANDBOX = `${AWAY} Inside a sandbox, run the same command again with escalated permissions.`
 const REVOKED = 'This device was revoked. Install again from the Pitter settings.'
 const NO_REMOTE =
@@ -87,7 +87,10 @@ export function remote(io: Io): (CliConnection & { version: string }) | undefine
 function connection(io: Io): Target {
   const far = remote(io)
   if (far) return { ...far, away: true }
-  const support = join(io.home, 'Library/Application Support')
+  const support =
+    io.platform === 'win32'
+      ? io.env.APPDATA || join(io.home, 'AppData', 'Roaming')
+      : join(io.home, 'Library/Application Support')
   // If the app has not been updated yet, the connection info is only in the old folder.
   const dir =
     io.env.PITTER_USER_DATA ||
@@ -231,7 +234,7 @@ async function exchange<T>(
       if (half || latest !== version) told.add(io)
       if (half) io.err('The command is now called pitter. Run krill update once more.\n')
       else if (latest !== version)
-        io.err("The command on this device has a different version than Pitter on the user's Mac. Run pitter update.\n")
+        io.err('The CLI version on this device differs from the Pitter server version. Run pitter update.\n')
     }
     text = await read(res)
   } catch (e) {

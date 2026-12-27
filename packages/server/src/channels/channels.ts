@@ -242,6 +242,11 @@ export class ChannelService {
       false,
     )
   }
+  reloadHistory() {
+    const { rooms, messages, revision } = this.o.store.getSetting(key, emptyChannels())
+    // Do not replace running work, enqueue received posts or grant access to a worktree.
+    Object.assign(this.data, { rooms, messages, revision })
+  }
   snapshot() {
     return this.data
   }

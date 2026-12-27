@@ -19,8 +19,12 @@ use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, PixmapPaint, Transform};
 use vengine_core::TextBox;
 use vengine_core::Theme;
 
+#[cfg(not(windows))]
 const FALLBACK_FONT: &str = "/System/Library/Fonts/AppleSDGothicNeo.ttc";
 const PRIMARY_FAMILY: &str = "Pretendard";
+#[cfg(windows)]
+const FALLBACK_FAMILY: &str = "Malgun Gothic";
+#[cfg(not(windows))]
 const FALLBACK_FAMILY: &str = "Apple SD Gothic Neo";
 const LINE_HEIGHT: f32 = 1.3;
 
@@ -257,7 +261,20 @@ impl TextEngine {
         {
             PRIMARY_FAMILY
         } else {
-            eprintln!("warning: Pretendard not found, using AppleSDGothicNeo instead");
+            eprintln!("warning: Pretendard not found, using {FALLBACK_FAMILY} instead");
+            #[cfg(windows)]
+            {
+                let root = PathBuf::from(
+                    std::env::var_os("WINDIR").unwrap_or_else(|| r"C:\Windows".into()),
+                )
+                .join("Fonts");
+                for file in ["malgun.ttf", "malgunbd.ttf", "segoeui.ttf"] {
+                    if let Ok(data) = std::fs::read(root.join(file)) {
+                        db.load_font_data(data);
+                    }
+                }
+            }
+            #[cfg(not(windows))]
             if let Ok(data) = std::fs::read(FALLBACK_FONT) {
                 db.load_font_data(data);
             }

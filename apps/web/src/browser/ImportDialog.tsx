@@ -31,8 +31,10 @@ const importExtensions = ({ source, from, into }: Work): Promise<ExtensionImport
 /** What the chosen browser supports, and what will actually be imported. */
 function reach(source: BrowserImportSource | undefined, want: Want, uses: boolean) {
   const chromium = !!source && !['safari', 'firefox'].includes(source.id)
-  /** Only Chromium passwords can be decrypted, and only the Mac app has a place to store them. */
-  const canPasswords = chromium && !!window.pitter?.passwords
+  // Windows browser-bound secrets stay with the source browser. History and extensions are separate.
+  const protectedProfile = chromium && window.pitter?.platform === 'win32'
+  const canPasswords = chromium && !protectedProfile && !!window.pitter?.passwords
+  const cookies = want.cookies && !protectedProfile
   const canExtensions = chromium && uses
   const withPasswords = want.passwords && canPasswords
   const withExtensions = want.extensions && canExtensions
@@ -41,9 +43,11 @@ function reach(source: BrowserImportSource | undefined, want: Want, uses: boolea
     canExtensions,
     withPasswords,
     withExtensions,
-    some: want.cookies || want.history || withPasswords || withExtensions,
+    cookies,
+    canCookies: !protectedProfile,
+    some: cookies || want.history || withPasswords || withExtensions,
     /** The decryption key is in the keychain, so the Mac may ask. */
-    keychain: chromium && (want.cookies || withPasswords),
+    keychain: chromium && (cookies || withPasswords),
   }
 }
 
@@ -66,7 +70,7 @@ export function ImportDialog({
   const [profileId, setProfileId] = useState('')
   const [into, setInto] = useState(first)
   const [want, setWant] = useState<Want>({ cookies: true, history: true, passwords: false, extensions: false })
-  const { cookies, history } = want
+  const { history } = want
   /** Whether the target profile uses extensions. Absent if this app cannot run them. */
   const [uses, setUses] = useState<{ profile: string; on: boolean }>()
   /** All sites when absent. */
@@ -96,7 +100,11 @@ export function ImportDialog({
     }
   }, [into, done])
   const source = sources?.find((s) => s.id === sourceId)
-  const { canPasswords, canExtensions, withPasswords, withExtensions, some, keychain } = reach(source, want, !!uses)
+  const { cookies, canCookies, canPasswords, canExtensions, withPasswords, withExtensions, some, keychain } = reach(
+    source,
+    want,
+    !!uses,
+  )
   const reset = () => {
     setPicked(undefined)
     setDone(undefined)
@@ -162,6 +170,7 @@ export function ImportDialog({
             want={want}
             onWant={(p) => setWant((w) => ({ ...w, ...p }))}
             busy={busy}
+            canCookies={canCookies}
             canPasswords={canPasswords}
             canExtensions={canExtensions}
             extensionsOff={uses?.profile === into && !uses.on}
@@ -240,6 +249,7 @@ function Wants({
   want,
   onWant,
   busy,
+  canCookies,
   canPasswords,
   canExtensions,
   extensionsOff,
@@ -248,6 +258,7 @@ function Wants({
   want: Want
   onWant(p: Partial<Want>): void
   busy: boolean
+  canCookies: boolean
   canPasswords: boolean
   canExtensions: boolean
   /** The target profile does not use extensions yet. */
@@ -265,7 +276,7 @@ function Wants({
       {canPasswords && check('passwords', t('passwords'))}
       {canExtensions && check('extensions', t('extensions'))}
       {canExtensions && want.extensions && <ExtensionNotes off={extensionsOff} />}
-      {check('cookies', t('browser.importCookies'))}
+      {canCookies && check('cookies', t('browser.importCookies'))}
       {children}
     </>
   )

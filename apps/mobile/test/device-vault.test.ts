@@ -92,3 +92,14 @@ test.each(['{', 'null', '{"token":"only"}', '{"origin":"o","token":42,"deviceNam
     expect(set).not.toHaveBeenCalled()
   },
 )
+
+test('retains distinct HTTPS registrations and drops malformed or duplicate targets', async () => {
+  const { deviceVault } = await import('../src/connection/device-vault')
+  const other = { ...registration, origin: 'https://other.invalid', token: 'other' }
+  const all = {
+    ...registration,
+    alternates: [other, registration, other, { ...registration, origin: 'http://bad.invalid' }],
+  }
+  get.mockResolvedValueOnce(JSON.stringify(all))
+  expect(await deviceVault.load()).toEqual({ ...registration, alternates: [other] })
+})

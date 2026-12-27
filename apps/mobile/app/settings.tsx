@@ -7,7 +7,7 @@ import { t } from '../src/i18n'
 import { AppLockCard } from '../src/ui/app-lock'
 import { UsageCards } from '../src/ui/usage'
 import { AwakeCard } from '../src/ui/awake'
-import { Button, Card, Fact, Screen } from '../src/ui/parts'
+import { Button, Card, Fact, Screen, Note } from '../src/ui/parts'
 import { PrivacyLink } from '../src/ui/privacy-link'
 import { PushCard } from '../src/ui/push'
 import { SkinCard } from '../src/ui/skin'
@@ -15,7 +15,7 @@ import { SIZES } from '../src/ui/tokens'
 import { UpdateCheck, UpdateFact } from '../src/ui/update'
 
 export default function Settings() {
-  const { session, leave } = useConnection()
+  const { session, leave, alternates = [], removeComputer } = useConnection()
   const [busy, setBusy] = useState(false)
   if (session.kind !== 'paired') return null
   const { origin, deviceName } = session.credentials
@@ -37,6 +37,25 @@ export default function Settings() {
           <Fact name={t('settings.device')} value={deviceName} />
           <Fact name={t('settings.version')} value={appVersion} />
           <UpdateFact />
+        </Card>
+        <Card>
+          <Note>{t('settings.failover')}</Note>
+          {alternates.map((address) => (
+            <View key={address}>
+              <Fact name={t('settings.server')} value={address.replace(/^https:\/\//, '')} />
+              <Button
+                label={t('settings.removeServer')}
+                onPress={() => {
+                  void removeComputer(address)
+                    .then((ok) => {
+                      if (!ok) Alert.alert(t('settings.unpair'), t('settings.unpairOffline'))
+                    })
+                    .catch(() => Alert.alert(t('fail.unreachable')))
+                }}
+              />
+            </View>
+          ))}
+          <Button label={t('settings.addServer')} onPress={() => router.push('/add-computer')} />
         </Card>
         <UsageCards />
         <UpdateCheck />

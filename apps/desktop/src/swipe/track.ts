@@ -5,7 +5,7 @@ import { SWIPE_GESTURE, SWIPE_LOCK, SWIPE_WHEEL } from './channels.js'
 import { readSwipeWheel, SwipeGesture, type SwipeDirection, type SwipeUpdate } from './gesture.js'
 import { onTrackpad } from './trackpad.js'
 
-/** Works only on macOS. Does nothing if "Swipe between pages" is off in System Settings. */
+/** Windows precision touchpads emit scroll phases directly. */
 export function trackSwipe({
   contents,
   isSuppressed,
@@ -17,7 +17,8 @@ export function trackSwipe({
   canNavigate?: (direction: SwipeDirection) => boolean
   onUpdate: (update: SwipeUpdate) => void
 }): () => void {
-  if (process.platform !== 'darwin') {
+  const windows = process.platform === 'win32'
+  if (!windows && process.platform !== 'darwin') {
     return () => {}
   }
   const gesture = new SwipeGesture()
@@ -37,7 +38,11 @@ export function trackSwipe({
   }
 
   const arm = (): void => {
-    if (!contents.isDestroyed() && !isSuppressed() && systemPreferences.isSwipeTrackingFromScrollEventsEnabled()) {
+    if (
+      !contents.isDestroyed() &&
+      !isSuppressed() &&
+      (windows || systemPreferences.isSwipeTrackingFromScrollEventsEnabled())
+    ) {
       armed = true
       contents.send(SWIPE_GESTURE, gesture.begin())
     }
@@ -85,13 +90,13 @@ export function trackSwipe({
       release()
     }
   })
-  if (!offPhase) {
+  if (!offPhase && !windows) {
     return () => {}
   }
 
   const onInput = (_event: Electron.Event, input: Electron.InputEvent): void => {
     if (input.type === 'gestureScrollBegin') {
-      const hadTouch = touchActive
+      const hadTouch = windows || touchActive
       touchActive = false
       end()
       if (hadTouch) {
@@ -157,7 +162,7 @@ export function trackSwipe({
 
   return () => {
     cancel()
-    offPhase()
+    offPhase?.()
     if (!contents.isDestroyed()) {
       contents.off('input-event', onInput)
       contents.off('blur', cancel)

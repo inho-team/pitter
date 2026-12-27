@@ -123,7 +123,7 @@ test('검사나 시작이 실패하면 서버 문구를 알린다', async () => 
 
 test.each([
   [{ engine: false }, 'This Pitter app has no video engine.'],
-  [{ ffmpeg: false }, 'ffmpeg is missing on this Mac. Install it with brew install ffmpeg.'],
+  [{ ffmpeg: false }, 'FFmpeg is missing. Reinstall Pitter on Windows or run brew install ffmpeg on macOS.'],
 ])('준비물이 없으면 단추를 끄고 이유를 적는다 %o', async (over, why) => {
   const { dialog } = await open([], over)
   fireEvent.change(within(dialog).getByLabelText('Episode file'), { target: { value: '/v/a/episode.json' } })

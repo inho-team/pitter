@@ -4,6 +4,7 @@ import { installRemoteStop } from '../src/remote-stop.js'
 const desktop = vi.hoisted(() => ({
   register: vi.fn<(_key: string, _press: () => Promise<void>) => boolean>(() => true),
   unregister: vi.fn(),
+  isRegistered: vi.fn(() => true),
   once: vi.fn<(_name: string, _quit: () => void) => void>(),
   warn: vi.fn(),
   close: vi.fn(),
@@ -43,7 +44,7 @@ function setup(url = origin) {
     false,
   )
   const [key, press] = desktop.register.mock.calls[0]!
-  expect(key).toBe('Control+Alt+Shift+Escape')
+  expect(key).toBe('Control+Alt+Shift+F10')
   return { press, postMessage }
 }
 
@@ -58,6 +59,7 @@ test('a held shortcut sends one pause, never resumes, and unregisters at quit', 
   expect(desktop.close).toHaveBeenCalledOnce()
   desktop.once.mock.calls[0]![1]()
   expect(desktop.unregister).toHaveBeenCalledWith('Control+Alt+Shift+Escape')
+  expect(desktop.unregister).toHaveBeenCalledWith('Control+Alt+Shift+F10')
 })
 
 test('an unrelated page receives no pause message', async () => {

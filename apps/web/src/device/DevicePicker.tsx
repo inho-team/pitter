@@ -14,7 +14,7 @@ const STUDIO_URL = 'https://developer.android.com/studio'
 const SEARCH_FROM = 6
 
 /**
- * Device picker (+ menu → New simulator). Shows only the simulators and emulators of the computer running Pitter,
+ * Device picker (+ menu → New simulator). Shows the selected computer’s simulators and emulators,
  * by platform, with their on/off state. Choosing one opens a device tab and closes this.
  */
 export function DevicePicker({
@@ -27,9 +27,12 @@ export function DevicePicker({
   onClose(): void
 }) {
   const { t } = useI18n()
-  const hostId = usePitter(store, (s) => s.hosts.find((h) => h.isLocal && h.state === 'connected')?.id)
+  const all = usePitter(store, (s) => s.hosts)
+  const hosts = all.filter((h) => h.state === 'connected')
+  const [selected, select] = useState('')
+  const hostId = hosts.find((h) => (selected ? h.id === selected : h.isLocal))?.id
   const [query, setQuery] = useState('')
-  const { loaded, pick } = useDeviceOpening(store, hostId, manual, onClose)
+  const { loaded, pick } = useDeviceOpening(store, hostId, manual || !!selected, onClose)
 
   return (
     <DialogFrame
@@ -44,6 +47,30 @@ export function DevicePicker({
       }
     >
       <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {hosts.some((h) => !h.isLocal) && (
+          <label>
+            {t('hostPrefs.device')}
+            <select
+              style={input}
+              value={hostId ?? ''}
+              onChange={(e) => {
+                select(e.target.value)
+                setQuery('')
+              }}
+            >
+              {!hostId && (
+                <option disabled value="">
+                  {t('hostPrefs.device')}
+                </option>
+              )}
+              {hosts.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {!hostId && <Muted>{t('device.pick.noHosts')}</Muted>}
         {hostId && !loaded && <Muted>{t('device.pick.loading')}</Muted>}
         {loaded?.error && <Muted>{loaded.error}</Muted>}

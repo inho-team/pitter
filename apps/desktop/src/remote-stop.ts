@@ -1,8 +1,7 @@
 import { app, dialog, globalShortcut, MessageChannelMain, type BrowserWindow } from 'electron'
 import { sameOrigin } from './remote.js'
 import { REMOTE_PAUSE } from './commands.js'
-
-const key = 'Control+Alt+Shift+Escape'
+import { windowsStop } from './computer-stop.js'
 
 // Keep the pairing cookie in the remote page. Only a pause can cross this channel.
 async function requestPause(win: BrowserWindow | undefined, origin: string) {
@@ -40,17 +39,20 @@ export function installRemoteStop(window: () => BrowserWindow | undefined, origi
       pending = false
     }
   }
+  const guard = windowsStop(globalShortcut)
   try {
-    if (globalShortcut.register(key, stop)) {
-      app.once('will-quit', () => globalShortcut.unregister(key))
+    guard.arm(stop)
+    if (guard.state() === 'armed') {
+      app.once('will-quit', () => guard.disarm())
       return
     }
   } catch {
     // Report registration errors the same way as a shortcut conflict.
   }
+  guard.disarm()
   void warn(
     ko
-      ? 'Ctrl+Alt+Shift+Esc를 등록할 수 없습니다. Mac에서 Control+Option+Command+Esc로 정지하세요.'
-      : 'Ctrl+Alt+Shift+Esc is unavailable. Use Control+Option+Command+Esc on the Mac to stop input.',
+      ? 'Ctrl+Alt+Shift+F10를 등록할 수 없습니다. Mac에서 Control+Option+Command+Esc로 정지하세요.'
+      : 'Ctrl+Alt+Shift+F10 is unavailable. Use Control+Option+Command+Esc on the Mac to stop input.',
   )
 }

@@ -55,7 +55,7 @@ test('imports only extensions and shows those added and why others were left out
   )
   fireEvent.click(await screen.findByLabelText('Extensions'))
   // If the profile did not use extensions, says that data stays on disk.
-  screen.getByText(/kept on this Mac without encryption/)
+  screen.getByText(/kept on this computer without encryption/)
   fireEvent.click(screen.getByLabelText('History'))
   fireEvent.click(screen.getByLabelText('Cookies and sign-ins'))
   fireEvent.click(screen.getByRole('button', { name: 'Import' }))
