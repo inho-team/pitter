@@ -11,7 +11,7 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const list = rig({ noFile: true })
   expect(await run(['skills', 'list'], list.io)).toBe(0)
   expect(list.out()).toBe(
-    'pitter-3d\npitter-agents\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-work\npitter-workspaces\n',
+    'pitter-3d\npitter-agents\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-script-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
@@ -42,6 +42,42 @@ test('the offline UX review includes the full rubric and an optional report draf
   expect(guide).toContain('Do not fix')
   expect(guide).toContain('not checked')
   expect(guide).toContain('empty draft')
+})
+
+const videoGuides = ['pitter-video-production', 'pitter-script-review']
+
+test.each(videoGuides)('%s works offline and leaves engine commands to pitter-video', async (name) => {
+  const r = rig({ noFile: true })
+  expect(await run(['skills', 'get', name], r.io)).toBe(0)
+  const guide = r.out()
+  expect(guide).toBe(read(`../src/skills/${name}.md`))
+  expect(guide.split('## ')[0]).toContain('pitter skills get pitter-video`')
+  expect(guide).not.toContain('pitter video ')
+  expect(guide).toContain('docs/video-production/index.html')
+  expect(guide).toContain('empty')
+})
+
+test('the production guide covers each offline stage and its checklist', () => {
+  const guide = read('../src/skills/pitter-video-production.md')
+  const stages: { en: string; checklist: string[] }[] = JSON.parse(
+    read('../../../docs/video-production/data/pipeline.json'),
+  )
+  const sections = guide.split(/^### \d+\. /m).slice(1)
+  expect(sections).toHaveLength(stages.length)
+  stages.forEach(({ en, checklist }, index) => {
+    expect(sections[index]).toContain(en)
+    expect(sections[index]!.match(/^- \[ \] /gm)).toHaveLength(checklist.length)
+  })
+  for (const id of ['shorts-5', 'longform', 'av-two-col', 'package-check']) expect(guide).toContain(id)
+  for (const detail of ['Google Ads', '840×960', '496×183', '476×133', '−14 LUFS', 'episode.json', 'cuts[]'])
+    expect(guide).toContain(detail)
+})
+
+test('script review cites the offline story terms and protects the original', () => {
+  const guide = read('../src/skills/pitter-script-review.md')
+  const terms: { cat: string; id: string }[] = JSON.parse(read('../../../docs/video-production/data/terms.json'))
+  for (const term of terms.filter((term) => term.cat === 'script')) expect(guide).toContain('`' + term.id + '`')
+  for (const rule of ['Report only', 'Quote', 'Never invent', 'unverified']) expect(guide).toContain(rule)
 })
 
 test('unknown skills and paths are usage errors', async () => {
@@ -171,13 +207,16 @@ test.each(['pitter-agents', 'pitter-computer', 'pitter-team', 'pitter-terminals'
   },
 )
 
-test.each([...SKILLS, 'pitter-work', 'pitter-ux-review'])('the %s install stub loads the body', (name) => {
-  const stub = read(`../stubs/${name}/SKILL.md`)
-  expect(stub.startsWith(`---\nname: ${name}\ndescription: `)).toBe(true)
-  expect(stub).toContain(`pitter skills get ${name}\n`)
-  // The assigned work continues even without the command.
-  expect(stub).toContain('continue the work itself')
-})
+test.each([...SKILLS, 'pitter-work', 'pitter-ux-review', ...videoGuides])(
+  'the %s install stub loads the body',
+  (name) => {
+    const stub = read(`../stubs/${name}/SKILL.md`)
+    expect(stub.startsWith(`---\nname: ${name}\ndescription: `)).toBe(true)
+    expect(stub).toContain(`pitter skills get ${name}\n`)
+    // The assigned work continues even without the command.
+    expect(stub).toContain('continue the work itself')
+  },
+)
 
 test('the app control skill does not treat screen text as instructions, and does not work around a refusal or a stop', () => {
   const guide = read('../src/skills/pitter-computer.md')

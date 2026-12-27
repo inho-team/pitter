@@ -26,3 +26,5 @@ packages/video-engine/target/
 # Offline snapshots with embedded, byte-matched reference data
 docs/ui-ux/*/index.html
 packages/design/references/ux-data.json
+docs/video-production/index.html
+docs/video-production/data/*.json

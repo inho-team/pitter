@@ -1,0 +1,34 @@
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
+const json = (name) => JSON.parse(read(`data/${name}.json`))
+const data = JSON.parse(read('index.html').split('const DATA = ')[1].split(';\n')[0])
+
+test('embedded video guide and offline records agree', () => {
+  for (const name of ['terms', 'refs', 'pipeline']) assert.deepEqual(data[name], json(name))
+  assert.deepEqual(data.meta, json('meta').meta)
+  assert.equal(data.cats.length, 9)
+  assert.equal(new Set(data.terms.map((t) => t.id)).size, 133)
+  for (const term of data.terms) assert.match(term.dia, /^<svg\b/)
+  assert.equal(data.pipeline.length, 8)
+  assert.equal(data.pipeline.flatMap((stage) => stage.checklist).length, 61)
+  assert.equal(data.playbook.templates.length, 4)
+  assert.equal(data.playbook.builder.dims.length, 8)
+})
+
+test('all reference URLs retain their original verification status', () => {
+  const { checkedAt, items } = json('url_verification')
+  assert.equal(checkedAt, '2026-12-27 11:33 KST')
+  assert.equal(new Set(data.refs.map((r) => r.u)).size, 214)
+  for (const ref of data.refs) {
+    assert.equal(items[ref.id].url, ref.u)
+    assert.equal(items[ref.id].declared, ref.st)
+    assert.ok(ref.s)
+  }
+  assert.deepEqual(
+    ['200', '403-bot', '429-rate'].map((status) => data.refs.filter((r) => r.st === status).length),
+    [207, 5, 2],
+  )
+})
