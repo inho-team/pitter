@@ -186,7 +186,7 @@ test.each(['wide screen', 'phone'])('%s: the main worktree has no remove', async
       )}
     </I18nProvider>,
   )
-  if (phone) fireEvent.click(screen.getByRole('button', { name: 'Spaces' }))
+  fireEvent.click(screen.getByRole('button', { name: phone ? 'Spaces' : 'Shared worktrees' }))
   fireEvent.contextMenu(await screen.findByText('main'))
   expect(screen.queryByText('Delete worktree')).toBeNull()
   fireEvent.contextMenu(screen.getByText(NAME))

@@ -29,6 +29,8 @@ test('팀이 없으면 세션이 있어도 팀을 만들라고 안내한다', as
     })
   })
   // 세션은 스페이스 탭에 있고, 목록에 없는 워크트리의 세션도 열 수 있다.
+  const toggle = screen.getByRole('button', { name: 'Shared worktrees' })
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
   expect(within(screen.getByRole('group', { name: 'Other sessions' })).getByText('Review PR')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
   expect(screen.queryByText('Review PR')).toBeNull()

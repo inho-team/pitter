@@ -64,6 +64,8 @@ async function rig(first: BrowserSpaceView[] = [space()]) {
     </I18nProvider>,
   )
   await wait()
+  const toggle = screen.getByRole('button', { name: '공유 워크트리' })
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
   const push = (...spaces: BrowserSpaceView[]) =>
     act(() => fake.emit({ v: 1, type: 'browser.changed', available: true, pages: [], spaces }))
   push(...first)
