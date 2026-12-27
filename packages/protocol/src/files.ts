@@ -56,6 +56,8 @@ const worktree = z.string().min(1)
 /** Creates an empty file. Missing folders are created too, and it is refused if the file already exists. */
 export const CreateFileRequest = z.object({ worktree, path: FilePath }).strict()
 export type CreateFileRequest = z.infer<typeof CreateFileRequest>
+export const CreateFolderRequest = CreateFileRequest
+export type CreateFolderRequest = z.infer<typeof CreateFolderRequest>
 /** Changes the path of a file or folder. Does not move to a place that already exists. */
 export const RenameFileRequest = z.object({ worktree, from: FilePath, to: FilePath }).strict()
 export type RenameFileRequest = z.infer<typeof RenameFileRequest>

@@ -67,8 +67,8 @@ export function FileDialogs({ model }: { model: AppModel }) {
           onChanged={(path) => {
             if (workspaceKey(store.get().selectedWorktree) !== workspaceKey(fileTask.at)) return
             if (path) {
-              revealFile(fileTask.at, path)
-              closeDrawer()
+              revealFile(fileTask.at, path, fileTask.task.op === 'newFolder')
+              if (fileTask.task.op !== 'newFolder') closeDrawer()
             }
             setFilesRev((n) => n + 1)
             git.refresh()

@@ -236,6 +236,8 @@ export const orcaFiles = {
       : { state: 'conflict', reason: r.diskConflict }
   },
   /** Missing folders are created too. */
+  createDir: (conn: OrcaConnection, worktreeId: string, path: string): Promise<ChangeFileResult> =>
+    unlessExists(change(conn, 'files.createDir', worktreeId, { relativePath: path }, OkShape)),
   create: (conn: OrcaConnection, worktreeId: string, path: string): Promise<ChangeFileResult> =>
     unlessExists(change(conn, 'files.createFile', worktreeId, { relativePath: path }, OkShape)),
   rename: (conn: OrcaConnection, worktreeId: string, a: { from: string; to: string }): Promise<ChangeFileResult> =>
