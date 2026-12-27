@@ -19,12 +19,14 @@ See the [local dry run and release checklist](../../docs/mobile-updates.md) befo
 
 Publishing requires an explicit GitHub repository variable
 `PITTER_EXPO_PROJECT_ID` matching the installed build, even for the default
-project. Set the GitHub Actions secret `EXPO_TOKEN` and set
-`PITTER_EXPO_UPDATE_ENABLED` to `true` only after installing a matching production
-binary. Leave it unset to run verification without publishing. The workflow checks
-mobile changes on main, skips potentially native pushes and serializes updates.
-Manual dispatch on main publishes the selected runtime after verification. Re-running
-a completed publish can create another update. Check the Expo dashboard first.
+project. Set the GitHub Actions secret `EXPO_TOKEN`. Record the installed
+production binary's full source commit in `PITTER_MOBILE_BASE_SHA` and check
+its channel and runtime before setting `PITTER_EXPO_UPDATE_ENABLED` to `true`.
+
+Publish a stable GitHub release tagged `mobile-ota-vX.Y.Z` on a reviewed main
+commit with successful push CI. Use `--latest=false` to preserve the desktop
+latest release. Main pushes, desktop releases and prereleases do not publish OTA.
+Check Expo before any retry to avoid duplicate updates.
 To roll back, republish the last known good update for the same runtime in Expo.
 Disabling publication leaves already published updates available.
 
