@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import type { AgentStatusSink, AgentStreamSink, HostState, TerminalStreamSink } from '@pitter/orca-client'
+import type { AgentStatusSink, AgentStreamSink, HostState, TerminalStreamSink } from '../src/orca/client.js'
 import type { OrcaDeps } from '../src/orca/orca-deps.js'
 
 type Calls = { method: string; args: unknown[] }[]

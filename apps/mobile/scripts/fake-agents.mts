@@ -1,7 +1,5 @@
 import { isPendingAsk, type AgentItem, type AgentModel, type AgentSummary } from '@pitter/protocol'
-import type { QueuedCard } from '@pitter/orca-client'
-import { withImages } from '../../../packages/orca-client/src/chat-image.js'
-import { QueuedChanged, QueuedGone } from '../../../packages/orca-client/src/errors.js'
+import { type QueuedCard, withImages, QueuedChanged, QueuedGone } from './orca/fixtures.js'
 import { fakeOrca } from '../../../packages/server/test/fake-orca.js'
 import { approvalItem, sessions, talks, trees } from '../test/fixture.js'
 

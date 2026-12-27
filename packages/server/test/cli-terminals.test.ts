@@ -7,7 +7,7 @@ import {
   UnexpectedOrcaResponse,
   type TerminalKeys,
   type TerminalOccupant,
-} from '@pitter/orca-client'
+} from '../src/orca/client.js'
 import type { RemoteStatus } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { CliTerminals } from '../src/cli/cli-terminals.js'

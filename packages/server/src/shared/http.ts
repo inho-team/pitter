@@ -1,15 +1,15 @@
 import { timingSafeEqual } from 'node:crypto'
 import {
-  AnswerUnsupported,
+  UnsupportedAnswer,
   AutoPermissionUnavailable,
-  OrcaRpcError,
+  RpcFailure,
   QuestionGone,
   QueuedChanged,
   QueuedGone,
   SendOutcomeUnknown,
-  SpeechRefused,
-  UnexpectedOrcaResponse,
-} from '@pitter/orca-client'
+  DictationRefused,
+  InvalidReply,
+} from '@pitter/core-runtime/errors'
 import type { ApiError } from '@pitter/protocol'
 import { DaemonRequestFailed, HostNotFound } from './errors.js'
 
@@ -27,9 +27,9 @@ export function cookieValue(cookie: string | undefined, name: string): string | 
 /** Turns an error into an ApiError for the screen. Input values such as pairing codes are left out. */
 export function toApiError(e: unknown): { status: 400 | 404 | 502 | 500; body: ApiError } {
   if (e instanceof HostNotFound) return { status: 404, body: { code: 'host_not_found', message: e.message } }
-  if (e instanceof UnexpectedOrcaResponse)
+  if (e instanceof InvalidReply)
     return { status: 502, body: { code: 'orca_unexpected_response', message: e.message, orcaMethod: e.method } }
-  if (e instanceof OrcaRpcError)
+  if (e instanceof RpcFailure)
     return { status: 502, body: { code: 'orca_error', message: e.message, orcaMethod: e.method } }
   if (e instanceof SendOutcomeUnknown)
     return {
@@ -43,8 +43,8 @@ export function toApiError(e: unknown): { status: 400 | 404 | 502 | 500; body: A
   if (e instanceof QueuedChanged) return { status: 400, body: { code: 'conflict', message: e.message } }
   if (e instanceof QuestionGone || e instanceof QueuedGone)
     return { status: 400, body: { code: 'request_gone', message: e.message } }
-  if (e instanceof AnswerUnsupported) return { status: 400, body: { code: 'answer_unsupported', message: e.message } }
-  if (e instanceof SpeechRefused || e instanceof AutoPermissionUnavailable)
+  if (e instanceof UnsupportedAnswer) return { status: 400, body: { code: 'answer_unsupported', message: e.message } }
+  if (e instanceof DictationRefused || e instanceof AutoPermissionUnavailable)
     return { status: 400, body: { code: 'bad_request', message: e.message } }
   if (e instanceof DaemonRequestFailed)
     return { status: 500, body: { code: 'internal', message: e.message, daemonFailure: e.failure } }

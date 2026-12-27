@@ -1,4 +1,4 @@
-import type { OrcaConnection, OrcaTunnel } from '@pitter/orca-client'
+import type { OrcaConnection, OrcaTunnel } from '../orca/client.js'
 import type { DeviceAdb, OrcaDeps } from '../orca/orca-deps.js'
 
 export const ADB_PORT = 5037

@@ -1,6 +1,6 @@
 import { PROGRAM_STATUS_REPLY } from '@pitter/protocol'
 import { ticketUrl } from './socket-ticket.js'
-import { OrcaRpcError } from '@pitter/orca-client'
+import { OrcaRpcError } from '../src/orca/client.js'
 import type { ServerMessage } from '@pitter/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
 import WebSocket from 'ws'

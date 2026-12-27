@@ -4,8 +4,8 @@
 import { randomBytes } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import WebSocket from 'ws'
-import { loadDevHost, prepareDevHome } from '../../orca-client/conformance/dev-hosts.js'
-import { destroyScratchWorktrees, prepareScratchWorktree } from '../../orca-client/conformance/scratch.js'
+import { loadDevHost, prepareDevHome } from './orca/dev-hosts.js'
+import { destroyScratchWorktrees, prepareScratchWorktree } from './orca/scratch.js'
 import { startPitterServer } from '../src/index.js'
 
 const dataDir = '/tmp/krill-b1a-dev'

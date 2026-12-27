@@ -4,17 +4,11 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  agentLoad,
-  agentPlaces,
-  closeAgentSession,
-  createEmptyAgentSession,
-  sendToAgent,
-} from '../../orca-client/src/index.js'
-import { loadDevHost, prepareDevHome } from '../../orca-client/conformance/dev-hosts.js'
+import { agentLoad, agentPlaces, closeAgentSession, createEmptyAgentSession, sendToAgent } from './orca/index.js'
+import { loadDevHost, prepareDevHome } from './orca/dev-hosts.js'
 // Use a separate name so worktrees made by other tests on the same device are not deleted.
 process.env.PITTER_SCRATCH_PREFIX ??= 'krill-sess-'
-const { destroyScratchWorktrees, prepareScratchWorktree } = await import('../../orca-client/conformance/scratch.js')
+const { destroyScratchWorktrees, prepareScratchWorktree } = await import('./orca/scratch.js')
 const { startPitterServer } = await import('../src/index.js')
 const { realOrcaDeps } = await import('../src/orca/orca-deps.js')
 

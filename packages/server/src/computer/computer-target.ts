@@ -7,7 +7,7 @@ import {
   type OrcaApp,
   type OrcaComputer,
   type ComputerTarget,
-} from '@pitter/orca-client'
+} from '../orca/client.js'
 import {
   type CliComputerView,
   flat,

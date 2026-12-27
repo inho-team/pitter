@@ -7,7 +7,7 @@ import {
   type ComputerTarget,
   type OrcaApp,
   type OrcaComputerState,
-} from '@pitter/orca-client'
+} from '../orca/client.js'
 import {
   type CliComputerAct,
   type CliComputerActed,

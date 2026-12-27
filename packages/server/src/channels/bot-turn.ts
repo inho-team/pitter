@@ -1,4 +1,4 @@
-import { answerParts, type ReadEntry } from '@pitter/orca-client'
+import { answerParts, type ReadEntry } from '../orca/client.js'
 import type { ChannelMessage, ChannelRef, ChannelRun, ChannelSession, ChannelWorker, Member } from '@pitter/protocol'
 import type { SavedTask } from '../storage/records.js'
 import { isRunning } from '../tasks/task-store.js'

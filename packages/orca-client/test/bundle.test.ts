@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
-type BundleReport = { inputsFromClone: number; externalPackages: string[]; unresolved: string[] }
+type BundleReport = { vendorInputs: number; externalPackages: string[]; unresolved: string[] }
 
 function runBundleReport(): BundleReport {
   execFileSync(process.execPath, ['scripts/bundle.mjs'], { cwd: root, stdio: 'pipe' })
@@ -15,7 +15,7 @@ function runBundleReport(): BundleReport {
 test('orca client entry bundles with no unresolved imports', () => {
   const report = runBundleReport()
   expect(report.unresolved).toEqual([])
-  expect(report.inputsFromClone).toBeGreaterThan(0)
+  expect(report.vendorInputs).toBeGreaterThan(0)
   expect(report.externalPackages).toContain('zod')
 })
 

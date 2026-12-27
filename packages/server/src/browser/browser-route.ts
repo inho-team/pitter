@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { Agent, createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { pipeline, type Duplex } from 'node:stream'
-import { TunnelOpenError, type OrcaTunnel } from '@pitter/orca-client'
+import { TunnelOpenError, type OrcaTunnel } from '../orca/client.js'
 
 /** refused: nothing listens on that port. blocked: a port the device blocks. unreachable: the device was not reached. */
 export type RouteFailure = 'refused' | 'blocked' | 'unreachable'

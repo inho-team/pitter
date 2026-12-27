@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs'
+import { fileExtensions, fileNames, folderNames, patterns, materialIcon } from '../src/git/file-icon-map.js'
 import { expect, test } from 'vitest'
 import { fileKind, indentStep, splitName, treeStatus } from '../src/git/file-tree.js'
 
@@ -31,4 +33,47 @@ test('a folder follows the state inside, and mixed states give M', () => {
     { path: 'a/c.md', status: 'D', area: 'unstaged' },
   ])
   expect([map.get('a/b/new.md'), map.get('a/b'), map.get('a')]).toEqual(['A', 'A', 'M'])
+})
+
+test('specific file names take priority over extensions and unknown types keep their glyphs', () => {
+  for (const [name, id] of Object.entries({
+    'View.tsx': 'react_ts',
+    'notes.md': 'markdown',
+    'a.json': 'json',
+    'a.toml': 'toml',
+    'a.yaml': 'yaml',
+    'lib.rs': 'rust',
+    'a.sql': 'database',
+    'package.json': 'nodejs',
+    'pnpm-lock.yaml': 'pnpm',
+    'tsconfig.base.json': 'tsconfig',
+    '.gitignore': 'git',
+    'README.md': 'readme',
+    Dockerfile: 'docker',
+    '.oxlintrc.web.json': 'oxc',
+    '.prettierrc.js': 'prettier',
+  }))
+    expect(materialIcon(name, false, false), name).toBe(id)
+  expect(materialIcon('file.go', false, false)).toBeUndefined()
+  expect(fileKind('file.go')).toBe('code')
+  expect(materialIcon('other.ts', true, true)).toBeUndefined()
+  for (const [name, id] of Object.entries({ apps: 'app', packages: 'packages', docs: 'docs', node_modules: 'node' })) {
+    expect(materialIcon(name, true, false)).toBe('folder-' + id)
+    expect(materialIcon(name, true, true)).toBe('folder-' + id + '-opened')
+  }
+})
+
+test('the selected SVGs cover exactly the file and folder associations', () => {
+  const ids = new Set([
+    ...fileExtensions.values(),
+    ...fileNames.values(),
+    ...patterns.map(([, id]) => id),
+    'toml_light',
+    'pnpm_light',
+  ])
+  for (const id of folderNames.values()) {
+    ids.add(id)
+    ids.add(id + '-opened')
+  }
+  expect(readdirSync('src/git/file-icons').sort()).toEqual([...ids].map((id) => id + '.svg').sort())
 })

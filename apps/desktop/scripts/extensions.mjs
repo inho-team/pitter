@@ -1,15 +1,12 @@
-// Bundles orca's extension code (MIT, source in packages/orca-client/NOTICE.md) straight from the clone.
+// Bundles orca's extension code (MIT, source in packages/orca-client/NOTICE.md) from the verified archive.
 // Kept apart from the app bundle because it is read only when extensions are on. src/extensions/orca-shims.ts stands in for the rest of orca.
 import { build } from 'esbuild'
-import { execFileSync } from 'node:child_process'
-import { readFileSync, realpathSync } from 'node:fs'
+import { orcaSource } from '../../../scripts/orca-source.mjs'
+import { readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = fileURLToPath(new URL('..', import.meta.url))
-const pinned = /PINNED_ORCA_COMMIT = '([0-9a-f]{40})'/.exec(
-  readFileSync(join(here, '../../packages/orca-client/scripts/bundle.mjs'), 'utf8'),
-)?.[1]
 const EXT = 'main/browser/extensions/'
 /** Modules outside extensions that are used as is. Importing anything not listed here or below stops the bundling. */
 const KEPT = [
@@ -111,11 +108,7 @@ const PATCHES = {
 const posix = (p) => p.split(sep).join('/')
 
 export async function bundleExtensions(out) {
-  const clone = realpathSync(join(here, '../../docs/references/orca'))
-  const commit = execFileSync('git', ['-C', clone, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-  if (commit !== pinned)
-    throw new Error(`The orca clone is at commit ${commit}. It must be the pinned commit ${pinned}.`)
-  const src = join(clone, 'src')
+  const src = join(await orcaSource(), 'src')
   const shims = join(here, 'src/extensions/orca-shims.ts')
   const patched = new Set()
   const unknown = new Set()
@@ -132,7 +125,7 @@ export async function bundleExtensions(out) {
           ? { path: join(src, 'packages/process-host/src', `${file}.ts`) }
           : { errors: [{ text: `Unknown package: ${a.path}` }] }
       })
-      // Packages are not installed in the clone. Pitter's are used.
+      // Packages are not installed in the archive. Pitter's are used.
       b.onResolve({ filter: /^(zod|tldts|fflate)$/ }, (a) =>
         a.importer.startsWith(src) ? b.resolve(a.path, { kind: a.kind, resolveDir: here }) : undefined,
       )

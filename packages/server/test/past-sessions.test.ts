@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { expect, test, vi } from 'vitest'
-import type { HistoryRow } from '@pitter/orca-client'
+import type { HistoryRow } from '../src/orca/client.js'
 import type { AgentSummary, PastSession } from '@pitter/protocol'
 import { mountPastSessions } from '../src/app/past-sessions.js'
 import { fakeOrca } from './fake-orca.js'

@@ -1,7 +1,7 @@
 import { phoneFetch } from './socket-ticket.js'
 import { Hono } from 'hono'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { OrcaLogEntry } from '@pitter/orca-client'
+import type { OrcaLogEntry } from '../src/orca/client.js'
 import type { LogSource } from '@pitter/protocol'
 import { mountLogRoutes } from '../src/devices/log-routes.js'
 import { LogBuffer, LogService, newTail, parseIosLine, type StreamIosLog } from '../src/devices/logs.js'

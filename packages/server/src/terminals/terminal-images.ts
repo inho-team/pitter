@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { imagePath, resolveTerminalChat, type OrcaConnection } from '@pitter/orca-client'
+import { imagePath, resolveTerminalChat, type OrcaConnection } from '../orca/client.js'
 import type { AgentImage, TerminalConversation } from '@pitter/protocol'
 
 type Ref = { hostId: string; terminalId: string }
