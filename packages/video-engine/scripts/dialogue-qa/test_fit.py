@@ -71,3 +71,35 @@ class FitTest(unittest.TestCase):
         report["frames"].pop()
         with self.assertRaises(ValueError):
             plan(report, voice)
+
+    def test_delivery_uses_visible_frame_with_fractional_scene_start(self):
+        report, voice = fixture()
+        voice["events"][0]["ms"] = 532.5
+        result = plan(report, voice, start_samples=72960)
+        event = result["events"][0]
+        self.assertAlmostEqual(event["display_ms"], 513.333, places=3)
+        self.assertGreater(event["after"], event["before"])
+        self.assertEqual(event["ms"], 532.5)
+
+    def test_pause_targets_cover_delivery_frames_without_filling_speech(self):
+        report, voice = fixture()
+        report["pause_ms"] = [125.0, 187.5, 312.5]
+        events = plan(report, voice, start_samples=0)["events"]
+        quiet = [round(e["display_ms"]) for e in events if e["jamo"] == "pause"]
+        self.assertEqual(quiet, [133, 167, 200, 233, 333, 367])
+
+    def test_delivery_requires_exact_line_order_duration_and_audio(self):
+        from fit import delivery_starts
+
+        episode = {
+            "format": {"fps": 30},
+            "timing": {},
+            "lines": [{"id": "a"}, {"id": "b"}],
+            "scenes": [{"lines": [k], "in": 0, "out": 1.52, "dialogue_audio_sha256": k} for k in ("a", "b")],
+        }
+        readings = {k: {"audio": k, "seconds": 1.52} for k in ("a", "b")}
+        self.assertEqual(delivery_starts(episode, readings), {"a": 0, "b": 72960})
+        for change in ({"out": 1.51}, {"dialogue_audio_sha256": "another"}, {"lines": ["b"]}):
+            modified = dict(episode, scenes=[{**episode["scenes"][0], **change}, episode["scenes"][1]])
+            with self.assertRaises(ValueError):
+                delivery_starts(modified, readings)

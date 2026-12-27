@@ -11,6 +11,8 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter
 
 from performance import sha
+from rests import check_reference, close_lips, pcm
+from rests import weights as rest_weights
 
 MODEL = Path.home() / ".cache/video-engine/restore/realesr-general-x4v3.pth"
 DIGEST = "8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292"
@@ -126,7 +128,7 @@ def restore_frame(model, frame, box, row):
     return base
 
 
-def convert(source, dest, model, tool):
+def convert(source, dest, model, tool, *, rest=None, wav=None, points=()):
     rows = json.loads(subprocess.check_output([tool.resolve(), source, "--detail"]))
     info = json.loads(
         subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", source])
@@ -143,6 +145,13 @@ def convert(source, dest, model, tool):
         ["ffmpeg", "-nostdin", "-v", "error", "-i", source, "-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
     )
     frames = np.frombuffer(raw, np.uint8).reshape(len(rows), height, width, 3)
+    record = {"original": sha(source), "frames": len(rows), "box": box, "weights": DIGEST}
+    if rest is not None:
+        k = check_reference(rows, rest, record["original"], sha(wav))
+        amounts = rest_weights(pcm(wav), len(rows), points)
+        if not any(amounts):
+            raise ValueError("No sufficiently long quiet intervals")
+        record["rest"] = {"reference": rest, "amounts": amounts.tolist(), "sync_points": points}
     cmd = [
         "ffmpeg",
         "-nostdin",
@@ -172,20 +181,24 @@ def convert(source, dest, model, tool):
         dest,
     ]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE) as encoder:
-        for img, row in zip(frames, rows):
+        for i, (img, row) in enumerate(zip(frames, rows, strict=True)):
+            if rest is not None:
+                img = close_lips(img, row, frames[k], rows[k], amounts[i])
             encoder.stdin.write(restore_frame(model, img, box, row).tobytes())
         encoder.stdin.close()
         if encoder.wait():
             raise ValueError("Failed to encode restored clip")
-    return {"original": sha(source), "video": sha(dest), "frames": len(rows), "box": box, "weights": DIGEST}
+    record["video"] = sha(dest)
+    return record
 
 
-def run(root, output, tool, weights):
+def run(root, output, tool, weights, rests=None):
     if output.exists():
         raise FileExistsError(output)
     episode = json.loads((root / "episode.json").read_bytes())
     if episode.get("audio_dir", "audio") != "audio" or episode.get("base_dir") or not episode["scenes"]:
         raise ValueError("Expected a standalone rain dialogue edit")
+    references = {} if rests is None else dict(rests)
     model = network(weights)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         stage = Path(tmp) / "edit"
@@ -199,11 +212,24 @@ def run(root, output, tool, weights):
             wav = root / "audio" / (uid + ".wav")
             if sha(source) != scene["composition_sha256"] or sha(wav) != scene["dialogue_audio_sha256"]:
                 raise ValueError("Assemble the original verified takes first")
-            report[uid] = convert(source, stage / source.name, model, tool)
-            if report[uid]["original"] != scene["composition_sha256"]:
+            report[uid] = convert(
+                source,
+                stage / source.name,
+                model,
+                tool,
+                rest=references.pop(uid, None),
+                wav=wav,
+                points=scene.get("sync_points", []),
+            )
+            if (
+                report[uid]["original"] != scene["composition_sha256"]
+                or sha(source) != report[uid]["original"]
+            ):
                 raise ValueError("Input changed")
             scene["composition_sha256"] = report[uid]["video"]
             (stage / "audio" / wav.name).write_bytes(wav.read_bytes())
+        if references:
+            raise ValueError("Unmatched rest reference")
         for name, data in [("episode", episode), ("restoration", report)]:
             (stage / (name + ".json")).write_text(json.dumps(data, ensure_ascii=False, indent=2))
         stage.rename(output)
@@ -215,5 +241,12 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--model", type=Path, default=MODEL)
+    parser.add_argument("--rests", type=Path, help="Reviewed same-take closed lip frames keyed by line")
     args = parser.parse_args()
-    run(args.root, args.out, args.tool, args.model)
+    run(
+        args.root,
+        args.out,
+        args.tool,
+        args.model,
+        json.loads(args.rests.read_bytes()) if args.rests else None,
+    )

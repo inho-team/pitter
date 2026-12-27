@@ -76,3 +76,33 @@ done
 ```
 
 Restoration uses a fixed inference crop per shot and a face mask that follows the eyes. The 1080p base receives a bounded local luminance correction, attenuated around the mouth. Check restoration.json for source and result hashes. Inspect the worst frames from detail.json and watch for changing teeth, texture flicker and halos. Higher high-frequency energy can also mean noise. Compare the displayed frame at each speech target across cuts, including closures and the following vowels. A missing sample needs visual review.
+
+## Check short closures and focus on the delivery clock
+
+Pass `--delivery "$take/raw/episode.json"` to fit.py when the edit uses one continuous WAV per shot, zero lead-in and 30 fps. The optimizer uses the frame on screen at each speech target, including the fractional frame offset accumulated from earlier lines. It evaluates every displayed frame starting in a detected pause and weights by frame duration. The report keeps both the target time (ms) and the visible frame start (display_ms), relative to that line. A target before the first displayed frame of its shot cannot be corrected by retiming that shot. Check cut boundaries separately. Keep the default mode for a standalone take without an edit.
+
+After running cut.py for each finished movie, save its output as qa.json alongside out.mp4. Compare the same interval in seconds from the start of each movie. For example:
+
+```sh
+python3 -B stability.py /tmp/pitter-mouth "$previous" "$candidate" --window 6.1 6.5 > comparison.json
+```
+
+The review checks the movies, captions and mixes against the reports. The mixes, captions and quiet spans must match. Inspect both the median and peak aperture for each pause, then verify the following vowels. The focus check measures a ratio of fine to broad edge energy in tracked eye and lip crops at a common 768×432 scale. Eye shift is displacement of the midpoint between the eyes since the previous frame, divided by eye distance. Larger shifts may explain transient blur. Cuts, blinking, mouth shapes, sharpening and noise can change these values. Select a window inside one shot and inspect adjacent frames before accepting a retake.
+
+## Repair open lips during a long rest
+
+Use this only for single-person synthetic dialogue. First reject takes with obstructed mouths or incompatible poses. If the chosen shot already has a clear closed mouth at a similar angle, pass `--rests "$take/rests.json"` to restore.py after reviewing the sync points. Leave the option out to preserve the existing restoration behavior.
+
+```json
+{
+  "n04": {
+    "video": "<silent MP4 SHA-256>",
+    "audio": "<WAV SHA-256>",
+    "frame": 42
+  }
+}
+```
+
+The frame is a zero-based index in that same native 16 fps clip. Choose it separately for each take. The tool checks the file hashes, single face, hand proximity, aperture, head angle and scale. It maps each source frame interval back to the voice timeline through the approved sync points. Only complete intervals below −42 dBFS RMS in a run of at least four source frames and 250 ms qualify. The reference lip region follows the measured mouth position, eye angle and scale. The compositor matches color on the surrounding skin and softens the edge and the first and last frames of the rest. The restoration record saves the reference, timing and per-frame amounts.
+
+Check the entry and exit at normal speed and frame by frame. A closed reference can still produce a jump in expression. Reject distracting transitions. Compare voiced aperture and consonant releases as well as both median and peak opening in the pauses. When interpreting detail.py, separate intentional changes to the mouth from the effects of enhancement by comparing against a run without the rest option.
