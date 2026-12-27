@@ -1,5 +1,4 @@
 import { rm } from 'node:fs/promises'
-import { onTestFinished } from 'vitest'
 import { ScreenHub } from '../src/screen-module/hub.js'
 import { FakeLauncher } from './fake-helper.js'
 import { testDir, waitFor } from './helpers.js'
@@ -27,11 +26,12 @@ test.skipIf(process.platform !== 'win32')(
   },
 )
 
-test('Windows view-only sessions accept independent JPEG frames and reject input', async () => {
+test('Windows view-only sessions accept independent JPEG frames and reject input', async ({ onTestFinished }) => {
   const dir = testDir()
   const launcher = Object.assign(new FakeLauncher(dir), { localConsent: true })
   launcher.hello = { input: false }
   const hub = new ScreenHub({ dir, launcher, log: () => {} })
+  // The daemon suite is concurrent. Only this viewer test owns the hub lifetime.
   onTestFinished(async () => {
     await hub.close()
     for (const h of launcher.helpers) h.quit()
