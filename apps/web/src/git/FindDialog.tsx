@@ -27,118 +27,24 @@ export function FindDialog(p: {
   onOpen(path: string, line?: number): void
   onClose(): void
 }) {
-  const { t } = useI18n()
-  const { client, mode, onClose } = p
-  const { hostId, worktreeId } = p.worktree
-  // Remembers the search text so that, after opening a match, one can come back and pick the next.
-  const [query, setQuery] = useKept(client, p.worktree, `find-${mode}`, '')
-  const [options, setOptions] = useKept(client, p.worktree, 'find-options', PLAIN)
-  const [result, setResult] = useState<Result>()
-  const [picked, setPicked] = useState({ key: '', i: 0 })
-  const field = useRef<HTMLInputElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  /** Enter was pressed before the answer arrived. Opens the first result when it does. */
-  const wanted = useRef('')
-  const latest = useRef(p)
-  useEffect(() => {
-    latest.current = p
-  })
-
-  const blank = !query.trim()
-  const { caseSensitive, wholeWord, regex } = options
-  const key = JSON.stringify([mode, query, ...(mode === 'text' ? [caseSensitive, wholeWord, regex] : [])])
-  useEffect(() => {
-    if (blank) return
-    const stop = new AbortController()
-    const search = async (): Promise<Result> => {
-      if (mode === 'name') {
-        const r = await client.files.find(hostId, worktreeId, query.trim(), stop.signal)
-        return { key, items: r.files.map(({ path }) => ({ path })), truncated: r.truncated }
-      }
-      const a = { worktree: worktreeId, query, caseSensitive, wholeWord, regex }
-      const r = await client.files.search(hostId, a, stop.signal)
-      return { key, items: flat(r), truncated: r.truncated, ...(r.badPattern ? { badPattern: true } : {}) }
-    }
-    const timer = setTimeout(() => {
-      search()
-        .catch((e: unknown): Result => ({
-          key,
-          items: [],
-          truncated: false,
-          error: e instanceof Error ? e.message : String(e),
-        }))
-        .then((r) => {
-          if (stop.signal.aborted) return
-          setResult(r)
-          const first = r.items[0]
-          if (wanted.current === key && first) latest.current.onOpen(first.path, first.match?.line)
-        })
-    }, WAIT_MS[mode])
-    return () => {
-      clearTimeout(timer)
-      stop.abort()
-    }
-  }, [client, hostId, worktreeId, mode, query, blank, caseSensitive, wholeWord, regex, key])
-
-  useEffect(() => field.current?.select(), [mode])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  // Keeps the previous results dimmed while searching. Results of the other mode are not shown.
-  const shown = !blank && result && JSON.parse(result.key)[0] === mode ? result : undefined
-  const busy = !blank && result?.key !== key
-  const items = shown?.items ?? []
-  const index = picked.key === shown?.key ? picked.i : 0
-  const move = (by: number) => {
-    if (!items.length || !shown) return
-    const i = (index + by + items.length) % items.length
-    setPicked({ key: shown.key, i })
-    list.current?.querySelector(`#find-${i}`)?.scrollIntoView({ block: 'nearest' })
-  }
-  const open = (f: Found | undefined) => f && p.onOpen(f.path, f.match?.line)
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.nativeEvent.isComposing) return
-    if (e.key === 'ArrowDown') move(1)
-    else if (e.key === 'ArrowUp') move(-1)
-    else if (e.key === 'Enter') {
-      if (busy) wanted.current = key
-      else open(items[index])
-    } else return
-    e.preventDefault()
-  }
-  const toggle = (name: keyof Options, text: string) => (
-    <button
-      aria-label={t(`find.${name}`)}
-      title={t(`find.${name}`)}
-      aria-pressed={options[name]}
-      onClick={() => {
-        setOptions({ ...options, [name]: !options[name] })
-        field.current?.focus()
-      }}
-      className="mono"
-      style={{
-        flex: 'none',
-        minWidth: 34,
-        height: 38,
-        borderRadius: 8,
-        fontSize: 12.5,
-        border: `1px solid var(${options[name] ? '--accent' : '--line2'})`,
-        color: options[name] ? 'var(--text)' : 'var(--muted)',
-      }}
-    >
-      {text}
-    </button>
-  )
-  const message = shown?.error
-    ? shown.error
-    : blank
-      ? t(mode === 'name' ? 'find.nameHint' : 'find.textHint')
-      : !items.length
-        ? t(busy ? 'find.busy' : shown?.badPattern ? 'find.badPattern' : 'find.none')
-        : undefined
+  const {
+    t,
+    mode,
+    onClose,
+    query,
+    setQuery,
+    options,
+    setOptions,
+    field,
+    list,
+    message,
+    shown,
+    busy,
+    items,
+    index,
+    open,
+    onKeyDown,
+  } = useFileSearch(p)
 
   return (
     <div
@@ -200,13 +106,7 @@ export function FindDialog(p: {
             onKeyDown={onKeyDown}
             style={{ ...input, flex: 1, minWidth: 0 }}
           />
-          {mode === 'text' && (
-            <>
-              {toggle('caseSensitive', 'Aa')}
-              {toggle('wholeWord', '“w”')}
-              {toggle('regex', '.*')}
-            </>
-          )}
+          {mode === 'text' && <FindOptions {...{ options, setOptions, field }} />}
         </div>
         {message && (
           <div
@@ -303,3 +203,151 @@ export function FindDialog(p: {
 }
 
 const clip = { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'pre' } as const
+
+function FindOptions({
+  options,
+  setOptions,
+  field,
+}: Pick<ReturnType<typeof useFileSearch>, 'options' | 'setOptions' | 'field'>) {
+  const { t } = useI18n()
+  const toggle = (name: keyof Options, text: string) => (
+    <button
+      aria-label={t(`find.${name}`)}
+      title={t(`find.${name}`)}
+      aria-pressed={options[name]}
+      onClick={() => {
+        setOptions({ ...options, [name]: !options[name] })
+        field.current?.focus()
+      }}
+      className="mono"
+      style={{
+        flex: 'none',
+        minWidth: 34,
+        height: 38,
+        borderRadius: 8,
+        fontSize: 12.5,
+        border: `1px solid var(${options[name] ? '--accent' : '--line2'})`,
+        color: options[name] ? 'var(--text)' : 'var(--muted)',
+      }}
+    >
+      {text}
+    </button>
+  )
+  return (
+    <>
+      {toggle('caseSensitive', 'Aa')}
+      {toggle('wholeWord', '“w”')}
+      {toggle('regex', '.*')}
+    </>
+  )
+}
+
+function useFileSearch(p: Parameters<typeof FindDialog>[0]) {
+  const { t } = useI18n()
+  const { client, mode, onClose } = p
+  const { hostId, worktreeId } = p.worktree
+  // Remembers the search text so that, after opening a match, one can come back and pick the next.
+  const [query, setQuery] = useKept(client, p.worktree, `find-${mode}`, '')
+  const [options, setOptions] = useKept(client, p.worktree, 'find-options', PLAIN)
+  const [result, setResult] = useState<Result>()
+  const [picked, setPicked] = useState({ key: '', i: 0 })
+  const field = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  /** Enter was pressed before the answer arrived. Opens the first result when it does. */
+  const wanted = useRef('')
+  const latest = useRef(p)
+  useEffect(() => {
+    latest.current = p
+  })
+
+  const blank = !query.trim()
+  const { caseSensitive, wholeWord, regex } = options
+  const key = JSON.stringify([mode, query, ...(mode === 'text' ? [caseSensitive, wholeWord, regex] : [])])
+  useEffect(() => {
+    if (blank) return
+    const stop = new AbortController()
+    const search = async (): Promise<Result> => {
+      if (mode === 'name') {
+        const r = await client.files.find(hostId, worktreeId, query.trim(), stop.signal)
+        return { key, items: r.files.map(({ path }) => ({ path })), truncated: r.truncated }
+      }
+      const a = { worktree: worktreeId, query, caseSensitive, wholeWord, regex }
+      const r = await client.files.search(hostId, a, stop.signal)
+      return { key, items: flat(r), truncated: r.truncated, ...(r.badPattern ? { badPattern: true } : {}) }
+    }
+    const timer = setTimeout(() => {
+      search()
+        .catch((e: unknown): Result => ({
+          key,
+          items: [],
+          truncated: false,
+          error: e instanceof Error ? e.message : String(e),
+        }))
+        .then((r) => {
+          if (stop.signal.aborted) return
+          setResult(r)
+          const first = r.items[0]
+          if (wanted.current === key && first) latest.current.onOpen(first.path, first.match?.line)
+        })
+    }, WAIT_MS[mode])
+    return () => {
+      clearTimeout(timer)
+      stop.abort()
+    }
+  }, [client, hostId, worktreeId, mode, query, blank, caseSensitive, wholeWord, regex, key])
+
+  useEffect(() => field.current?.select(), [mode])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  // Keeps the previous results dimmed while searching. Results of the other mode are not shown.
+  const shown = !blank && result && JSON.parse(result.key)[0] === mode ? result : undefined
+  const busy = !blank && result?.key !== key
+  const items = shown?.items ?? []
+  const index = picked.key === shown?.key ? picked.i : 0
+  const move = (by: number) => {
+    if (!items.length || !shown) return
+    const i = (index + by + items.length) % items.length
+    setPicked({ key: shown.key, i })
+    list.current?.querySelector(`#find-${i}`)?.scrollIntoView({ block: 'nearest' })
+  }
+  const open = (f: Found | undefined) => f && p.onOpen(f.path, f.match?.line)
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'ArrowDown') move(1)
+    else if (e.key === 'ArrowUp') move(-1)
+    else if (e.key === 'Enter') {
+      if (busy) wanted.current = key
+      else open(items[index])
+    } else return
+    e.preventDefault()
+  }
+  const message = shown?.error
+    ? shown.error
+    : blank
+      ? t(mode === 'name' ? 'find.nameHint' : 'find.textHint')
+      : !items.length
+        ? t(busy ? 'find.busy' : shown?.badPattern ? 'find.badPattern' : 'find.none')
+        : undefined
+  return {
+    t,
+    mode,
+    onClose,
+    query,
+    setQuery,
+    options,
+    setOptions,
+    field,
+    list,
+    message,
+    shown,
+    busy,
+    items,
+    index,
+    open,
+    onKeyDown,
+  }
+}

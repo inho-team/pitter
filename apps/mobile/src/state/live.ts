@@ -213,42 +213,45 @@ export class Live {
         return this.receiveError(m)
       case 'agent.snapshot':
       case 'agent.items':
-      case 'agent.ended': {
-        const e = this.entries.get(refKey(m))
-        if (!e) return
-        if (m.type === 'agent.ended') return this.ended(e, m.reason)
-        if (m.type === 'agent.snapshot') {
-          e.attaching = undefined
-          e.tries = 0
-          clearTimeout(e.timer)
-          e.items = new Map(m.items.map((i) => [i.id, i]))
-          e.talk = {
-            items: [...e.items.values()],
-            ...turnTime(e.talk, m.working),
-            ...turnControl({}, m),
-            ...(m.older ? { older: m.older } : {}),
-            phase: 'live',
-            ...(m.queue ? { queue: m.queue } : {}),
-          }
-          return this.changed()
-        }
-        for (const i of m.items) if ((e.items.get(i.id)?.revision ?? -1) <= i.revision) e.items.set(i.id, i)
-        for (const id of m.removed) e.items.delete(id)
-        e.talk = {
-          ...e.talk,
-          items: [...e.items.values()],
-          ...turnTime(e.talk, m.working),
-          turnId: undefined,
-          stopping: undefined,
-          sending: undefined,
-          ...turnControl(e.talk, m),
-          ...(m.queue ? { queue: m.queue } : {}),
-        }
-        return this.changed()
-      }
+      case 'agent.ended':
+        return this.receiveTalk(m)
       default:
         return
     }
+  }
+
+  private receiveTalk(m: Extract<ServerMessage, { type: 'agent.snapshot' | 'agent.items' | 'agent.ended' }>) {
+    const e = this.entries.get(refKey(m))
+    if (!e) return
+    if (m.type === 'agent.ended') return this.ended(e, m.reason)
+    if (m.type === 'agent.snapshot') {
+      e.attaching = undefined
+      e.tries = 0
+      clearTimeout(e.timer)
+      e.items = new Map(m.items.map((i) => [i.id, i]))
+      e.talk = {
+        items: [...e.items.values()],
+        ...turnTime(e.talk, m.working),
+        ...turnControl({}, m),
+        ...(m.older ? { older: m.older } : {}),
+        phase: 'live',
+        ...(m.queue ? { queue: m.queue } : {}),
+      }
+      return this.changed()
+    }
+    for (const i of m.items) if ((e.items.get(i.id)?.revision ?? -1) <= i.revision) e.items.set(i.id, i)
+    for (const id of m.removed) e.items.delete(id)
+    e.talk = {
+      ...e.talk,
+      items: [...e.items.values()],
+      ...turnTime(e.talk, m.working),
+      turnId: undefined,
+      stopping: undefined,
+      sending: undefined,
+      ...turnControl(e.talk, m),
+      ...(m.queue ? { queue: m.queue } : {}),
+    }
+    return this.changed()
   }
 
   private receiveError(m: Extract<ServerMessage, { type: 'error' }>) {

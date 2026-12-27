@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { RequestFailed } from '../../../src/connection/api'
 import { useConnection } from '../../../src/connection/provider'
 import { t } from '../../../src/i18n'
-import { diffView } from '../../../src/state/changes'
+import { diffView, type DiffView } from '../../../src/state/changes'
 import { codeFont, codeWrap } from '../../../src/state/device-prefs'
 import { dirOf, nameOf } from '../../../src/state/files'
 import { AnnotatedDiff } from '../../../src/ui/line-note'
@@ -17,6 +17,17 @@ import { SIZES } from '../../../src/ui/tokens'
 import { gitProblem, useGit } from '../../../src/ui/use-git'
 
 type Loaded = { state: 'loading' } | { state: 'ready'; diff: GitDiff } | { state: 'failed'; problem: string }
+
+function diffSubtitle(path: string, isStaged: boolean, view: DiffView | undefined) {
+  return [
+    t(isStaged ? 'diff.staged' : 'diff.unstaged'),
+    view?.state === 'text' && view.added > 0 && t('diff.added', { n: view.added }),
+    view?.state === 'text' && view.removed > 0 && t('diff.removed', { n: view.removed }),
+    dirOf(path),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 
 export default function Diff() {
   const { host, id, path, staged } = useLocalSearchParams<{ host: string; id: string; path: string; staged?: string }>()
@@ -78,14 +89,7 @@ export default function Diff() {
       fill
       wide
       title={nameOf(path)}
-      subtitle={[
-        t(isStaged ? 'diff.staged' : 'diff.unstaged'),
-        view?.state === 'text' && view.added > 0 && t('diff.added', { n: view.added }),
-        view?.state === 'text' && view.removed > 0 && t('diff.removed', { n: view.removed }),
-        dirOf(path),
-      ]
-        .filter(Boolean)
-        .join(' · ')}
+      subtitle={diffSubtitle(path, isStaged, view)}
       footer={
         <View
           style={{
