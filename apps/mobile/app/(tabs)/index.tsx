@@ -2,7 +2,8 @@ import type { ScreenRow } from '../../src/ui/screen-content'
 import { memberLabel, memberOf } from '@pitter/protocol'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Surface } from '../../src/ui/press'
+import { ScrollView, View } from 'react-native'
 import { useAsks, useConnection, useRooms } from '../../src/connection/provider'
 import { asking, t } from '../../src/i18n'
 import { withDm } from '../../src/state/dms'
@@ -226,12 +227,12 @@ function Tile({
 }) {
   const colors = useColors()
   return (
-    <Pressable
+    <Surface
       accessibilityRole="button"
       accessibilityLabel={[title, note].filter(Boolean).join(', ')}
       {...(on === undefined ? {} : { accessibilityState: { selected: on } })}
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         minWidth: 108,
         maxWidth: 200,
         paddingHorizontal: SIZES['space.3'],
@@ -239,8 +240,8 @@ function Tile({
         borderRadius: SIZES['radius.tile'],
         borderWidth: 1,
         borderColor: on ? colors.strong : colors.lineSubtle,
-        backgroundColor: pressed || on ? colors.control : colors.card,
-      })}
+        backgroundColor: on ? colors.control : colors.card,
+      }}
     >
       <Icon name={icon} size={23} color={colors.body} />
       <Text kind="section" color="strong" style={{ marginTop: SIZES['space.2'] }}>
@@ -249,7 +250,7 @@ function Tile({
       <Text kind="meta" color={tone}>
         {note}
       </Text>
-    </Pressable>
+    </Surface>
   )
 }
 

@@ -13,8 +13,9 @@ import type { Session } from '@pitter/daemon/protocol'
 import type { HostConnectionLike, OrcaDeps } from '../orca/orca-deps.js'
 import type { Store, StoredHost } from '../storage/store.js'
 import { HostNotFound } from '../shared/errors.js'
+import { HostUptime } from './uptime.js'
 
-type Live = { stored: StoredHost; conn: HostConnectionLike; treeSig?: string; hidden?: string[] }
+type Live = { uptime: HostUptime; stored: StoredHost; conn: HostConnectionLike; treeSig?: string; hidden?: string[] }
 
 /**
  * Keeps the connections of registered devices. Emits 'hosts' when a state changes, 'tree' (hostId) when the tree changes, and 'hidden' (hostId) when the hidden repositories change.
@@ -58,11 +59,12 @@ export class HostsService extends EventEmitter {
   }
 
   summaries(): HostSummary[] {
-    return [...this.live.values()].map(({ stored, conn }) => {
+    return [...this.live.values()].map(({ stored, conn, uptime }) => {
       const daemon = this.daemons?.get(stored.id)
       const update = this.daemons?.updateState(stored.id)
       return {
         ...summarize(stored, conn.state),
+        ...uptime.summary(conn.state.kind === 'connected'),
         ...(daemon
           ? {
               daemon: {
@@ -221,8 +223,10 @@ export class HostsService extends EventEmitter {
     const l = this.live.get(id)
     if (!l) throw new HostNotFound(id)
     l.conn.stop()
+    l.uptime.clear()
     this.live.delete(id)
     this.store.setSetting('terminalShell.' + id, null)
+    this.store.setSetting('delegation:' + id, {})
     this.store.setSetting('workBoard:' + id, [])
     this.store.deleteHost(id)
     this.log(`device deleted: ${l.stored.id.slice(0, 8)}`)
@@ -346,11 +350,21 @@ export class HostsService extends EventEmitter {
 
   private track(stored: StoredHost): Live {
     const conn = this.deps.hostConnection(stored.connection)
-    const l: Live = { stored, conn }
+    const uptime = new HostUptime(this.store, stored.id)
+    conn.setAlwaysOn?.(uptime.alwaysOn)
+    const l: Live = { stored, conn, uptime }
     this.live.set(stored.id, l)
     let wasUp = false
     conn.on('state', (s: HostState) => {
-      if (s.kind === 'disconnected') this.log(`device disconnected: ${stored.id.slice(0, 8)}: ${s.reason}`)
+      if (this.live.get(stored.id) !== l) return
+      try {
+        if (s.kind !== 'connecting') uptime.observe(s.kind === 'connected')
+      } catch {
+        this.log('Could not persist device availability.')
+      }
+      conn.setAlwaysOn?.(uptime.alwaysOn)
+      if (s.kind === 'disconnected' && (wasUp || uptime.alwaysOn !== false))
+        this.log(`device disconnected: ${stored.id.slice(0, 8)}: ${s.reason}`)
       this.emit('hosts', this.summaries())
       // When orca turns off and on, the place where daemon terminals sit changes.
       const up = s.kind === 'connected'

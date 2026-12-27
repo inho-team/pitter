@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import { ProjectAppearance } from './ProjectAppearance.js'
 import { VisibilityEditor } from './VisibilityEditor.js'
@@ -49,7 +50,7 @@ export function Projects({
     )
     client.projects(id).then(
       (r) => live && setRows(r),
-      (e) => live && fail(String(e)),
+      (e) => live && fail(errorMessage(e)),
     )
     return () => {
       live = false
@@ -77,7 +78,7 @@ export function Projects({
         ),
       )
     } catch (e) {
-      fail(String(e))
+      fail(errorMessage(e))
     } finally {
       save(false)
     }

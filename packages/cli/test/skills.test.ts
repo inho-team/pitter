@@ -11,7 +11,7 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const list = rig({ noFile: true })
   expect(await run(['skills', 'list'], list.io)).toBe(0)
   expect(list.out()).toBe(
-    'pitter-3d\npitter-agents\npitter-arch-review\npitter-ast-grep\npitter-browser\npitter-capture\npitter-computer\npitter-data-scientist\npitter-debugging\npitter-design\npitter-hyperplan\npitter-knowledge\npitter-release-check\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
+    'pitter-3d\npitter-agents\npitter-arch-review\npitter-ast-grep\npitter-browser\npitter-capture\npitter-computer\npitter-data-scientist\npitter-debugging\npitter-design\npitter-document\npitter-hyperplan\npitter-knowledge\npitter-release-check\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
@@ -156,6 +156,7 @@ const SKILLS = [
   'pitter-capture',
   'pitter-computer',
   'pitter-design',
+  'pitter-document',
   'pitter-team',
   'pitter-terminals',
   'pitter-tickets',
@@ -355,6 +356,10 @@ test('the team skill writes the work type and evidence in the task file, and che
   expect(guide).toContain('Do not check out another branch in your own worktree')
   expect(guide).toContain('Permission to open a pull request is not permission to merge it')
   expect(guide).toContain("Never present your own judgment as the user's approval")
+  expect(guide).toContain('different engine or model family')
+  expect(guide).toContain('report the reduced independence')
+  expect(guide).toContain("Challenge the author's assumptions and look first for counterexamples")
+  expect(guide).toContain('the review was not independent')
   expect(guide).toContain('A check by the agent that wrote the change is not independent')
 })
 
@@ -396,18 +401,23 @@ test('the capture skill forbids a second Pitter and presenting sample data as re
   expect(CliCaptureShot.parse({ screen: 'settings', steps: JSON.parse(sample) }).steps).toHaveLength(4)
 })
 
-test.each(['pitter-team', 'pitter-work'])('%s offers optional starter drafts offline', async (name) => {
-  const r = rig({ noFile: true })
-  expect(await run(['skills', 'get', name], r.io)).toBe(0)
-  for (const draft of ['task_request', 'completion_report', 'pr_body', 'handoff'])
-    expect(r.out()).toContain('### ' + draft)
-  for (const [type] of WORK) {
-    const row = read('../src/skills/pitter-work.md')
-      .split('\n')
-      .find((l) => l.startsWith('| ' + type + ' |'))!
-    expect(r.out().split('### completion_report')[1]).toContain(type + ': ' + row.split('|')[3]!.trim())
-  }
-})
+test.each(['pitter-team', 'pitter-work', 'pitter-document'])(
+  '%s offers optional starter drafts offline',
+  async (name) => {
+    const r = rig({ noFile: true })
+    expect(await run(['skills', 'get', name], r.io)).toBe(0)
+    expect(r.calls).toEqual([])
+    expect(r.out().startsWith(read(`../src/skills/${name}.md`))).toBe(true)
+    for (const draft of ['task_request', 'completion_report', 'pr_body', 'handoff', 'brief_share', 'structured_report'])
+      expect(r.out()).toContain('### ' + draft + ' (default)')
+    for (const [type] of WORK) {
+      const row = read('../src/skills/pitter-work.md')
+        .split('\n')
+        .find((l) => l.startsWith('| ' + type + ' |'))!
+      expect(r.out().split('### completion_report')[1]).toContain(type + ': ' + row.split('|')[3]!.trim())
+    }
+  },
+)
 
 test.each(['pitter-knowledge', 'pitter-release-check'])('%s prints the installed offline guide', async (name) => {
   const r = rig({ noFile: true })

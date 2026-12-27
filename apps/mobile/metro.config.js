@@ -2,7 +2,9 @@ const path = require('node:path')
 const { getDefaultConfig } = require('expo/metro-config')
 
 const config = getDefaultConfig(__dirname)
-const shared = ['protocol', 'app-core'].map((name) => path.resolve(__dirname, '../../packages', name, 'src') + path.sep)
+const shared = ['protocol', 'app-core', 'recovery'].map(
+  (name) => path.resolve(__dirname, '../../packages', name, 'src') + path.sep,
+)
 
 // packages/protocol writes './agent.js' the Node way, but the real file is agent.ts. Metro does not do this mapping.
 config.resolver.resolveRequest = (context, name, platform) => {

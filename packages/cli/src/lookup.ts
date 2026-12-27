@@ -14,6 +14,7 @@ import {
 import * as z from 'zod'
 import { args, filled, flat, json, noControl, text, UsageError } from './args.js'
 import { call } from './client.js'
+import { forward } from './forward.js'
 import { here } from './here.js'
 import type { Io } from './io.js'
 
@@ -59,6 +60,7 @@ export const print = (io: Io, asJson: boolean | undefined, data: unknown, human:
   io.out(asJson ? `${JSON.stringify(data)}\n` : human())
 
 export async function host(command: string | undefined, argv: string[], io: Io): Promise<void> {
+  if (command === 'forward') return forward(argv, io)
   if (command !== 'list') throw unknown('device', command)
   const { values } = args(argv, { json }, 0)
   const r = await call(io, 'GET', '/hosts', Hosts)

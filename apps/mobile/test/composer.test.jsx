@@ -160,6 +160,7 @@ test('an attachment alone can send and whitespace alone cannot', async () => {
   expect(live.say).toHaveBeenCalledExactlyOnceWith(session, '', ['photo'], expect.any(String))
 })
 test('when sending turns into Stop the transition and keyboard changes reject accidental taps', async () => {
+  live.stop.mockResolvedValueOnce(undefined)
   await compose({ ...ready, working: true })
   expect(findButton(send)).toBeUndefined()
   await type(field, 'queued')
@@ -175,9 +176,10 @@ test('when sending turns into Stop the transition and keyboard changes reject ac
   await click('talk.stop')
   expect(live.stop).not.toHaveBeenCalled()
   await advance(1)
+  live.stop.mockResolvedValueOnce(undefined)
   await click('talk.stop')
   await click('talk.stop')
-  expect(live.stop).toHaveBeenCalledExactlyOnceWith(session)
+  expect(live.stop).toHaveBeenCalledExactlyOnceWith(session, undefined, undefined)
 })
 test('leaving a session preserves only its text; a different session has its own draft', async () => {
   await compose()
@@ -303,4 +305,85 @@ test('session detail sends mute changes for the visible session', async () => {
     id: 'session',
     duration: 'hour',
   })
+})
+
+test('holding send during work offers queue without immediately sending', async () => {
+  await compose({ ...ready, working: true })
+  await type(field, 'later')
+  await advance(SETTLE_MS)
+  await act(async () => button(send).dispatchEvent(new Event('contextmenu', { bubbles: true })))
+  expect(content()).toContain('talk.queueHint')
+  expect(live.say).not.toHaveBeenCalled()
+  await click('talk.enqueue')
+  expect(live.say).toHaveBeenCalledExactlyOnceWith(session, 'later', [], expect.any(String))
+})
+
+test('composer targets and seven-line limit survive the reduced-motion control swap', async () => {
+  const { Animated } = await import('react-native')
+  await compose()
+  await click('attach.open')
+  for (const name of ['attach.open', 'attach.photos', 'attach.files', send])
+    expect(button(name).dataset.target).toBe('48')
+  expect(input(field).dataset.maxHeight).toBe('158')
+  expect(input(field).dataset.lineHeight).toBe('22')
+  await compose({ ...ready, working: true })
+  expect(button('talk.stop').dataset.target).toBe('48')
+  expect(Animated.timing).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ duration: 100, toValue: 1 }),
+  )
+})
+
+test('blocked presses stay silent, then a failed stop gives one selection and one error', async () => {
+  const { haptics } = await import('../src/ui/haptics')
+  for (const cue of Object.values(haptics)) cue.mockClear()
+  live.stop.mockRejectedValueOnce(new LiveError('outcome_unknown'))
+  await compose({ ...ready, working: true })
+  await click('talk.stop')
+  expect(haptics.select).not.toHaveBeenCalled()
+  await advance(SETTLE_MS)
+  await click('talk.stop')
+  await click('talk.stop')
+  expect(live.stop).toHaveBeenCalledOnce()
+  expect(haptics.select).toHaveBeenCalledOnce()
+  expect(haptics.error).toHaveBeenCalledOnce()
+  expect(haptics.success).not.toHaveBeenCalled()
+})
+
+test('long press observes the gate and queue confirmation gives one send and result', async () => {
+  const { haptics } = await import('../src/ui/haptics')
+  for (const cue of Object.values(haptics)) cue.mockClear()
+  await compose({ ...ready, working: true })
+  await type(field, 'queued')
+  const hold = () =>
+    act(async () => {
+      button(send).dispatchEvent(new Event('contextmenu', { bubbles: true }))
+    })
+  await hold()
+  expect(findButton('talk.enqueue')).toBeUndefined()
+  expect(haptics.grab).not.toHaveBeenCalled()
+  await advance(SETTLE_MS)
+  await hold()
+  expect(haptics.grab).toHaveBeenCalledOnce()
+  expect(haptics.select).not.toHaveBeenCalled()
+  await click('talk.enqueue')
+  expect(haptics.select).toHaveBeenCalledOnce()
+  expect(haptics.success).toHaveBeenCalledOnce()
+  expect(live.say).toHaveBeenCalledOnce()
+})
+
+test('failed send preserves draft and emits no success', async () => {
+  const { haptics } = await import('../src/ui/haptics')
+  for (const cue of Object.values(haptics)) cue.mockClear()
+  live.say.mockRejectedValueOnce(new LiveError('outcome_unknown'))
+  await compose()
+  await type(field, 'retry')
+  await click(send)
+  expect(haptics.select).not.toHaveBeenCalled()
+  await advance(SETTLE_MS)
+  await click(send)
+  expect(input(field).value).toBe('retry')
+  expect(haptics.select).toHaveBeenCalledOnce()
+  expect(haptics.error).toHaveBeenCalledOnce()
+  expect(haptics.success).not.toHaveBeenCalled()
 })

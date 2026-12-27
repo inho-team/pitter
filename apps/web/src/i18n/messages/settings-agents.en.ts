@@ -25,6 +25,7 @@ export const settingsAgents = {
   'usage.to': 'Fallback model ID',
   'usage.apply': 'Save thresholds and permissions',
   'usage.saved': 'Saved',
+  'usage.updatedAt': 'Updated {time}',
   'usage.stale': 'Stale or update time unknown',
   'usage.readError': 'Read failed',
   'usage.forecast': 'Projected exhaustion',
@@ -199,6 +200,8 @@ export const settingsAgents = {
   'settings.restore.keep': 'Keep phone size',
   'settings.alert80': 'Notify at 80% of a limit',
   'settings.handoff': 'Apply usage limits and approved switches',
+  'settings.autoResume':
+    'Automatically continue once after a usage reset on supported hosts when Orca is not handling it. This may incur charges.',
   'settings.stopAt50': 'Stop assigning new work when 50% of the weekly limit is left',
   'settings.usageNote':
     'Only new tasks can switch once. Existing chats keep their engine. At the threshold, choose another engine or wait if no approved destination is available.',
@@ -209,15 +212,23 @@ export const settingsAgents = {
   'settings.hostOffline': 'Disconnected',
   'settings.connectRemote': '+ Connect remote computer',
   'settings.pairingQr': 'Show pairing QR',
-  'settings.notify.needsYou': 'Notify my phone when a bot needs me',
+  'settings.notify.needsYou':
+    'Needs-you alerts (questions, approvals, browser sign-in and permissions, app control requests)',
   'settings.notify.workDone': 'Notify when work finishes',
-  'settings.notify.inbox': 'Inbox approvals (wiki bundles · bot memory · orchestration decisions)',
+  'settings.notify.inbox': 'Workflow approval requests',
   'settings.notify.prChecks': 'PR checks failed',
+  'settings.notify.level': 'Lock screen previews',
+  'settings.notify.minimal': 'Minimal',
+  'settings.notify.summary': 'Summary (default)',
+  'settings.notify.detail': 'Detail',
+  'settings.notify.levelHelp':
+    'The server masks secrets and paths for all devices. Device settings control lock screen visibility.',
+  'settings.notify.failed': 'Workflow failed',
   'settings.notify.prPassed': 'PR checks passed',
   'settings.notify.pushPr': 'Notify on push · PR',
   'settings.notify.bell': 'Notify when a bell rings in a terminal I am not viewing',
-  'settings.notify.dnd': 'Do not disturb from 11 PM to 8 AM',
+  'settings.notify.dnd': 'Do not disturb',
   'settings.saveFailed': 'Could not save the setting: {message}',
   'settings.notify.where':
-    'On this computer, alerts appear as system notifications when the Pitter window is in the background. On your phone, add Pitter to the Home Screen and turn on Phone notifications in its settings.',
+    'This computer shows system notifications when Pitter is in the background. On your phone, enable notifications in the Pitter app. If you added the web app to your Home Screen, turn on Phone notifications in its settings.',
 } as const

@@ -1,4 +1,5 @@
 import {
+  formatDateTime,
   totalUsageCost,
   dashboardEngines,
   usageEngines,
@@ -21,7 +22,7 @@ function usd(t: Translate, c: UsageCost) {
         (c.partial ? ' ' + t('usage.incomplete') : '')
 }
 export function UsageOverview({ hosts }: { hosts: HostSummary[] }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { readSpend, usage, settings } = usePitterSettings()
   const ids = hosts.map((h) => h.id).join('\n')
   const [rows, setRows] = useState<Record<string, UsageSpend[]>>({})
@@ -101,7 +102,7 @@ export function UsageOverview({ hosts }: { hosts: HostSummary[] }) {
                         <td>
                           {r.label}
                           <br />
-                          <small>{new Date(r.at).toLocaleString()}</small>
+                          <small>{formatDateTime(Date.parse(r.at), lang)}</small>
                         </td>
                         <td>{r.tokens.toLocaleString()}</td>
                         <td>{usd(t, r.cost)}</td>

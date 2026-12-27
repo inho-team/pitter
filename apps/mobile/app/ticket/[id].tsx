@@ -8,6 +8,7 @@ import { useConnection } from '../../src/connection/provider'
 import { t } from '../../src/i18n'
 import { drafts } from '../../src/state/device-drafts'
 import { EMPTY_FORM, formOf, formProblem, inputOf, patchOf, ticketView, type TicketForm } from '../../src/state/tickets'
+import { PromptStarter } from '../../src/ui/prompt-starter'
 import { Choice, Field } from '../../src/ui/field'
 import { Button, Card, Note, Screen, SectionTitle, Waiting } from '../../src/ui/parts'
 import { Text } from '../../src/ui/theme'
@@ -87,7 +88,7 @@ export default function TicketScreen() {
             editable={!busy}
             onChangeText={set('title')}
           />
-          <Field label={t('ticket.body')} value={form.body} multiline editable={!busy} onChangeText={set('body')} />
+          <TicketBody creating={id === NEW} busy={busy} value={form.body} change={set('body')} />
           <Field
             label={t('ticket.tag')}
             value={form.tag}
@@ -219,5 +220,31 @@ export default function TicketScreen() {
         ))}
       </Card>
     </Screen>
+  )
+}
+
+function TicketBody({
+  creating,
+  busy,
+  value,
+  change,
+}: {
+  creating: boolean
+  busy: boolean
+  value: string
+  change(text: string): void
+}) {
+  return (
+    <>
+      {creating && <PromptStarter text={value} onChange={change} busy={busy} max={8000} />}
+      <Field
+        label={t('ticket.body')}
+        {...(creating ? { placeholder: t('new.placeholder') } : {})}
+        value={value}
+        multiline
+        editable={!busy}
+        onChangeText={change}
+      />
+    </>
   )
 }

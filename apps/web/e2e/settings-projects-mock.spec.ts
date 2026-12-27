@@ -260,7 +260,7 @@ test('Git 작업별 프롬프트와 인수 및 실행 위치를 분리하고 기
   await form.getByLabel('실행 인수 표시').check()
   await form.getByRole('textbox', { name: '실행 인수 직접 입력' }).fill('--verbose')
   const save = form.getByRole('button', { name: '작업 설정 저장' })
-  const confirm = form.getByLabel('다음 실행에 적용할 설정과 인수를 확인했습니다.')
+  const confirm = form.getByLabel('다음 실행에 적용할 설정과 인수를 확인했어요.')
   await expect(save).toBeDisabled()
   await expect(action).toBeDisabled()
   await confirm.check()

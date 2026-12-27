@@ -21,7 +21,9 @@ You own the work that the user gave you: the goal, the split, the check of every
 - A code change that is not small gets its own worktree and branch with `--new`. It starts from what is committed, and you take the result in only after you checked it.
 - A review, a check or an investigation runs in the worktree that it is about, without `--new`. Say in the task file that it is read only.
 - Do not check out another branch in your own worktree to do or to look at a task. One branch has one worktree.
-- A worker needs explicit user authorization and `--nested` to delegate one level. Its children cannot delegate.
+- Open a worker only when you have work ready for it. After receiving the result or when no work remains, use `pitter task drop` to clear the worker. The limit counts open tasks across the chat, including nested work.
+- At the limit, check for finished workers to clear before waiting. If none can be cleared and work remains, ask the user whether to raise the limit. Only the user can change it.
+- A worker needs explicit user authorization, two-level delegation enabled by the owner before assignment, and `--nested` to delegate one level. Its children cannot delegate.
 - A question from an agent comes to you first. Take a question to the user only when you cannot answer it from what the user already told you.
 
 ## Trust the scope
@@ -145,8 +147,8 @@ Ask for an independent review when the change touches a public contract or a sto
 pitter task start --agent codex --title "Review the login fix" --body-file /path/to/body.md --worktree "r1::/path/to/worktree"
 ```
 
-- Give the review to a different agent than the one that wrote the change, in the worktree of the change, and name the full commit.
-- The task file says: read only, try to break the change, and give for every finding the command, its real output and the output that the goal requires. No findings is a valid result.
+- Give the review to a different agent than the one that wrote the change, in the worktree of the change, and name the full commit. Prefer a reviewer with a different engine or model family when possible, and if only the same family is available, proceed but report the reduced independence.
+- The task file says: read only, try to break the change, and give for every finding the command, its real output and the output that the goal requires. Challenge the author's assumptions and look first for counterexamples, missed cases and inputs that break the change. No findings is a valid result.
 - Run the command of each finding again. Send the findings that you confirmed back to the agent that wrote the change, and have the new commit reviewed again.
 - If you cannot get a different agent, say that the review was not independent.
 

@@ -1,0 +1,26 @@
+// @vitest-environment jsdom
+import React from 'react'
+import { test, expect, vi } from 'vitest'
+import { content, render, route } from './native'
+import { data } from './chat-native'
+vi.mock('../src/ui/ask', () => ({ AskCard: ({ item }) => <span>{item.id}</span> }))
+test('reply selects only the requested pending card and never substitutes another one', async () => {
+  const { default: Reply } = await import('../app/reply/[host]/[id]')
+  route.params = { host: 'host', id: 'session', askId: 'second-card' }
+  data.talk = {
+    phase: 'live',
+    items: ['first-card', 'second-card'].map((id) => ({
+      id,
+      kind: 'question',
+      revision: 1,
+      ask: { state: 'pending', questions: [] },
+    })),
+  }
+  await render(<Reply />)
+  expect(content()).toContain('second-card')
+  expect(content()).not.toContain('first-card')
+  data.talk.items.pop()
+  await render(<Reply />)
+  expect(content()).toContain('ask.gone')
+  expect(content()).not.toContain('first-card')
+})

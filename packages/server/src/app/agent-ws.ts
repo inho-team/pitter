@@ -1,3 +1,5 @@
+import { observeStart, observeOption } from './model-usage.js'
+import { readAgent } from './agent-read.js'
 import { explain } from '../hosts/engine-router.js'
 import type { HeldFiles } from '../agents/agent-files.js'
 import type { AgentRelay } from '../agents/agent-relay.js'
@@ -5,15 +7,9 @@ import type { AgentStatusWatcher } from '../agents/agent-status.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { TeamsService } from '../teams/teams.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
-import { memberOf, composeFirstMessage, profileSection, type ClientMessage } from '@pitter/protocol'
+import { quickPromptFits, memberOf, composeFirstMessage, profileSection, type ClientMessage } from '@pitter/protocol'
 import type { Viewer } from '../terminals/terminal-relay.js'
-import {
-  workspaceSkills,
-  agentCommands,
-  agentPermissionModes,
-  olderAgentPage,
-  readToolOutput,
-} from '@pitter/orca-client'
+import { agentPermissionModes } from '@pitter/orca-client'
 import { withCalls } from './calls.js'
 import { sendWithFiles, routedStart } from '../agents/agent-files.js'
 
@@ -146,6 +142,23 @@ function requireAssistantApproval(mode: string | undefined) {
   if (mode && mode !== 'ask') throw new Error('The assistant requires approval mode.')
 }
 
+function handoffSource(opts: AgentWsOptions, viewer: Viewer, a: Extract<AgentMessage, { type: 'agent.create' }>) {
+  const source = a.handoff && opts.watcher.find(a.hostId, a.handoff.sessionId)
+  if (a.handoff) {
+    if (
+      !source ||
+      source.worktreeId !== a.worktreeId ||
+      source.terminalId !== undefined ||
+      source.status !== 'idle' ||
+      a.memberId ||
+      !quickPromptFits(a.text)
+    )
+      throw new Error('The source conversation changed. Open it again to hand off.')
+    opts.agents.checkHandoff(viewer, a.hostId, a.handoff.sessionId)
+  }
+  return source
+}
+
 async function createChat(
   opts: AgentWsOptions,
   viewer: Viewer,
@@ -155,7 +168,9 @@ async function createChat(
   const { send } = viewer
   // When starting as a member, put its instructions and personality before the first message. If its main conversation is open, record this one as a task.
   const member = a.memberId ? opts.teams.member(a.memberId) : undefined
-  const request = calling(opts, a.text, a)
+  const source = handoffSource(opts, viewer, a)
+  // Quoted mentions in a handoff must not expand into team identities or routing instructions.
+  const request = source ? a.text : calling(opts, a.text, a)
   const resume = member ? opts.teams.turnContext(member.id) : ''
   const memberText = (target: { agent: string; model?: string | undefined }) => {
     if (!member) return request
@@ -175,14 +190,24 @@ async function createChat(
     ...(a.effort ? { effort: a.effort } : {}),
     ...(a.permissionMode ? { permissionMode: a.permissionMode } : {}),
   }
+  const release = opts.agents.handoffs.reserve(a.hostId, source?.sessionId)
   const { sessionId, fence, pick } = await routedStart(
     opts,
     target,
     first,
     () => opts.files.take(a.files),
-    a.pinned,
+    Boolean(source) || a.pinned,
     (route) => explain(memberText(route), route),
-  )
+  ).finally(release)
+  if (source && a.handoff) {
+    const { sessionId: original, ...counts } = a.handoff
+    opts.agents.handoffs.record(a.hostId, {
+      ...counts,
+      at: Date.now(),
+      from: { sessionId: original, agent: source.agent, model: source.model },
+      to: { sessionId, agent: a.agent, model: a.model },
+    })
+  }
   send({
     v: 1,
     type: 'agent.created',
@@ -192,6 +217,7 @@ async function createChat(
     ...(pick ? { switched: pick } : {}),
   })
   opts.agents.setFence(a.hostId, sessionId, fence)
+  observeStart(opts, target, sessionId, first, pick, member?.model)
   if (!pick && !member && a.agent === 'codex') rememberChoice(opts, viewer, target, sessionId, a.model, a.effort)
   if (member) {
     const made = { hostId: a.hostId, worktreeId: a.worktreeId, sessionId }
@@ -231,7 +257,8 @@ async function startAgent(
         const worktreeId = await opts.deps.assistantWorktree(conn, name)
         const request = calling(opts, a.text)
         const resume = opts.teams.turnContext('assistant')
-        const { profileHash, ...message } = opts.teams.assistant.first(request, a.text, undefined, resume)
+        const memory = opts.teams.assistant.personal.context(a.text)
+        const { profileHash, ...message } = opts.teams.assistant.first(request, a.text, undefined, resume, memory)
         let applied = profileHash
         const first = {
           worktreeId,
@@ -245,12 +272,13 @@ async function startAgent(
           () => opts.files.take(a.files),
           a.pinned,
           (route) => {
-            const next = opts.teams.assistant.first(explain(request, route), a.text, route, resume)
+            const next = opts.teams.assistant.first(explain(request, route), a.text, route, resume, memory)
             applied = next.profileHash
             return next.text
           },
         )
         switched = pick
+        observeStart(opts, target, sessionId, first, pick)
         opts.agents.setFence(a.hostId, sessionId, fence)
         return { hostId: a.hostId, worktreeId, sessionId, profileHash: applied }
       })
@@ -291,58 +319,6 @@ async function startAgent(
   }
 }
 
-async function readAgent(
-  opts: AgentWsOptions,
-  viewer: Viewer,
-  target: AgentTarget,
-  a: Extract<AgentMessage, { type: 'agent.toolOutput' | 'agent.skills' | 'agent.commands' | 'agent.older' }>,
-) {
-  const { send } = viewer
-  const { conn, capabilities } = target
-  switch (a.type) {
-    case 'agent.toolOutput': {
-      const output = capabilities.includes('agent-session.item-detail.v1')
-        ? await readToolOutput(conn, a.sessionId, a.itemId, a.revision)
-        : null
-      send({
-        v: 1,
-        type: 'agent.toolResult',
-        reqId: a.reqId,
-        hostId: a.hostId,
-        sessionId: a.sessionId,
-        itemId: a.itemId,
-        revision: a.revision,
-        output,
-      })
-      return
-    }
-    case 'agent.skills': {
-      const catalog = await workspaceSkills(conn, a.worktreeId, a.agent)
-      send({ ...a, type: 'agent.skillsResult', catalog })
-      return
-    }
-    case 'agent.commands': {
-      const catalog = await agentCommands(conn, a.sessionId)
-      send({
-        v: 1,
-        type: 'agent.commandsResult',
-        reqId: a.reqId,
-        hostId: a.hostId,
-        sessionId: a.sessionId,
-        catalog,
-      })
-      return
-    }
-    case 'agent.older': {
-      const page = await opts.agents.older(viewer, a.hostId, a.sessionId, a.cursor.epoch, () =>
-        olderAgentPage(conn, a.sessionId, a.cursor),
-      )
-      send({ v: 1, type: 'agent.olderPage', hostId: a.hostId, sessionId: a.sessionId, reqId: a.reqId, ...page })
-      return
-    }
-  }
-}
-
 async function configureAgent(
   opts: AgentWsOptions,
   viewer: Viewer,
@@ -355,6 +331,7 @@ async function configureAgent(
     case 'agent.options': {
       if (a.sessionId) {
         const { models, current } = await opts.deps.agentOptions(conn, a.sessionId)
+        observeOption(opts, a.hostId, a.sessionId, current.model, a.agent)
         // A chat that does not report its current permissions cannot choose them either.
         const permissionModes = current.permissionMode && a.agent ? agentPermissionModes(a.agent, capabilities) : []
         send({ v: 1, type: 'agent.optionsResult', reqId: a.reqId, models, current, permissionModes })
@@ -370,7 +347,9 @@ async function configureAgent(
     case 'agent.setOption':
       if (a.key === 'permissionMode' && opts.teams.assistant.owns(a.hostId, a.sessionId))
         requireAssistantApproval(a.value)
+      opts.agents.handoffs.writable(a.hostId, a.sessionId)
       await opts.deps.setAgentOption(conn, a.sessionId, opts.agents.state(a.hostId, a.sessionId).fence, a.key, a.value)
+      if (a.key === 'model') observeOption(opts, a.hostId, a.sessionId, a.value)
       if (a.key !== 'permissionMode' && opts.watcher.find(a.hostId, a.sessionId)?.agent === 'codex')
         rememberChoice(
           opts,
@@ -401,7 +380,7 @@ export async function handleAgent(opts: AgentWsOptions, viewer: Viewer, m: Clien
     case 'agent.skills':
     case 'agent.commands':
     case 'agent.older':
-      return readAgent(opts, viewer, target, a)
+      return readAgent(opts.agents, viewer, target, a)
     case 'agent.options':
     case 'agent.setOption':
       return configureAgent(opts, viewer, target, a)
@@ -430,10 +409,12 @@ async function controlAgent(
     AgentMessage,
     {
       type:
+        | 'agent.retryLimit'
         | 'agent.attach'
         | 'agent.detach'
         | 'agent.send'
         | 'agent.stop'
+        | 'agent.forceStop'
         | 'agent.approve'
         | 'agent.answer'
         | 'agent.queue'
@@ -443,7 +424,6 @@ async function controlAgent(
   deviceId: string | null,
 ) {
   const { send } = viewer
-  const { conn, capabilities } = target
   switch (a.type) {
     case 'agent.attach':
       await opts.agents.attach(viewer, a.hostId, a.sessionId, a.promptSuggestions)
@@ -466,14 +446,20 @@ async function controlAgent(
       })
       if (a.reqId) send({ v: 1, type: 'agent.done', reqId: a.reqId })
       return
-    case 'agent.stop': {
-      const st = opts.agents.state(a.hostId, a.sessionId)
-      await opts.deps.stopAgent(conn, a.sessionId, st.fence, {
-        ...(st.turnId ? { turnId: st.turnId } : {}),
-        conversationStop: capabilities.includes('agent-session.conversation-stop.v1'),
-      })
+    case 'agent.retryLimit':
+      await opts.agents.retryLimit(viewer, a.hostId, a.sessionId, a.itemId)
+      send({ v: 1, type: 'agent.done', reqId: a.reqId })
       return
-    }
+    case 'agent.stop':
+      await opts.agents.stop(viewer, a.hostId, a.sessionId, a.turnId)
+      if (a.reqId) send({ v: 1, type: 'agent.done', reqId: a.reqId })
+      return
+    case 'agent.forceStop':
+      if (opts.teams.assistant.matches(a.hostId, a.sessionId))
+        throw new Error('The assistant main session cannot be closed.')
+      await opts.agents.forceStop(viewer, a.hostId, a.sessionId, a.stopId)
+      send({ v: 1, type: 'agent.done', reqId: a.reqId })
+      return
     case 'agent.approve':
     case 'agent.answer':
       await opts.agents.respond(a)
@@ -493,7 +479,7 @@ async function controlAgent(
       if (opts.teams.assistant.matches(a.hostId, a.sessionId))
         throw new Error('The assistant main session cannot be closed. Close only the tab.')
       opts.agents.detach(viewer, a.hostId, a.sessionId)
-      await opts.deps.closeAgentSession(conn, a.sessionId)
+      await opts.deps.closeAgentSession(target.conn, a.sessionId)
       return
   }
 }

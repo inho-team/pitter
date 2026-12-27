@@ -1,3 +1,5 @@
+import { memoryCommand } from '@pitter/protocol'
+import { deviceFetch } from './proof.js'
 import { MAIL_MS } from '../request-timeout.js'
 import { ApiFailure } from '../api-failure.js'
 import type { VideoJob, VideoLink, VideoStatus } from '@pitter/protocol'
@@ -13,6 +15,7 @@ export function services(
   ctx: Transport,
 ): Pick<
   PitterClient,
+  | 'pastSessions'
   | 'push'
   | 'usage'
   | 'botTools'
@@ -33,6 +36,7 @@ export function services(
 > {
   let kit: Promise<string> | undefined
   return {
+    pastSessions: (request) => ctx.admin('/api/v1/past-sessions', { method: 'POST', body: JSON.stringify(request) }),
     push: {
       status: () => ctx.call('/api/v1/push'),
       subscribe: (input) => ctx.call('/api/v1/push/subscribe', { method: 'POST', body: JSON.stringify(input) }),
@@ -54,7 +58,10 @@ export function services(
         ctx.call('/api/v1/channels/draft', { method: 'POST', body: JSON.stringify({ id, input, request }) }),
       skills: () => ctx.call('/api/v1/channels/skills'),
       list: (revision) => ctx.call('/api/v1/channels?revision=' + revision),
-      act: (action) => ctx.call('/api/v1/channels', { method: 'POST', body: JSON.stringify(action) }),
+      act: (action) =>
+        (action.kind === 'post' && action.roomId.startsWith('dm:') && memoryCommand(action.text)
+          ? ctx.admin
+          : ctx.call)('/api/v1/channels', { method: 'POST', body: JSON.stringify(action) }),
     },
     teams: {
       profiles: {
@@ -73,7 +80,11 @@ export function services(
       patchAssistant: (p) => ctx.call('/api/v1/assistant', { method: 'PATCH', body: JSON.stringify(p) }),
       personal: (change) =>
         ctx.admin('/api/v1/assistant/personal', change ? { method: 'POST', body: JSON.stringify(change) } : {}),
-      renewAssistant: () => ctx.call('/api/v1/assistant/new', { method: 'POST', body: '{}' }),
+      renewAssistant: (summary) =>
+        (summary ? ctx.admin : ctx.call)('/api/v1/assistant/new', {
+          method: 'POST',
+          body: JSON.stringify({ summary }),
+        }),
     },
     calendar: {
       status: () => ctx.call('/api/v1/calendar/status'),
@@ -94,6 +105,12 @@ export function services(
     },
     sendToAgent: (h, a) => ctx.call(`${ctx.host(h)}/agent-message`, { method: 'POST', body: JSON.stringify(a) }),
     tickets: {
+      delegation: (hostId, sessionId, setting, quiet = false) =>
+        ctx.admin(
+          '/api/v1/task-board/delegation?' + ctx.q({ hostId, sessionId }),
+          setting === undefined ? {} : { method: 'PATCH', body: JSON.stringify({ setting }) },
+          { quiet },
+        ),
       board: async (action) => {
         if (action) await ctx.admin('/api/v1/task-board', { method: 'POST', body: JSON.stringify(action) })
         return ctx.admin('/api/v1/task-board')
@@ -172,7 +189,7 @@ export function services(
     remoteFiles: createRemoteFilesClient(ctx.admin),
     mail: createMailClient(ctx.call, async (path) => {
       const headers = ctx.token ? { authorization: `Bearer ${ctx.token}` } : undefined
-      const r = await fetch(`${ctx.base}${path}`, {
+      const r = await deviceFetch(`${ctx.base}${path}`, {
         signal: AbortSignal.timeout(MAIL_MS),
         credentials: 'same-origin',
         ...(headers ? { headers } : {}),

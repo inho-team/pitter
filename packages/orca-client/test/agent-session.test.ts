@@ -363,12 +363,8 @@ describe('agent subscription', () => {
 
 test('in older history, rejects other sessions and generations and a stuck cursor, and respects the clear boundary', async () => {
   const cursor = { epoch: 'e', sequence: 20 }
-  const row = (sequence: number) => ({
-    sequence,
-    itemId: String(sequence),
-    revision: 0,
-    body: { kind: 'status', text: 'test' },
-  })
+  const body = { kind: 'status', text: 'test' }
+  const row = (sequence: number) => ({ sequence, itemId: String(sequence), revision: 0, body })
   const page = {
     sessionId: 's1',
     epoch: 'e',
@@ -387,6 +383,9 @@ test('in older history, rejects other sessions and generations and a stuck curso
     method: 'agentSession.history',
     params: { cursor, limit: 200, direction: 'before' },
   })
+  await olderAgentPage({}, 's1', cursor, 30, 1)
+  expect(calls.at(-1)).toMatchObject({ params: { cursor, limit: 30, fromSequence: 1, direction: 'before' } })
+  await expect(olderAgentPage({}, 's1', cursor, 30, 2)).rejects.toThrow()
   for (const patch of [{ epoch: 'other' }, { sessionId: 's2' }, { window: { oldest: cursor } }, { items: [row(20)] }]) {
     reply = { ok: true, page: { ...page, ...patch } }
     await expect(read()).rejects.toThrow()

@@ -1,3 +1,4 @@
+import { useEdge } from '../../src/ui/columns'
 import type { KnowledgeAnswer } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
@@ -7,7 +8,7 @@ import { t } from '../../src/i18n'
 import { threadOf } from '../../src/state/knowledge'
 import { AskTab } from '../../src/ui/knowledge-ask'
 import { SourcesTab } from '../../src/ui/knowledge-sources'
-import { Button, Card, EDGE, IconButton, Note, Row, Screen, Waiting } from '../../src/ui/parts'
+import { Button, Card, IconButton, Note, Row, Screen, Waiting } from '../../src/ui/parts'
 import { Text } from '../../src/ui/theme'
 import { SIZES } from '../../src/ui/tokens'
 import { useKnowledge } from '../../src/ui/use-knowledge'
@@ -100,18 +101,19 @@ function Page({ id }: { id: string }) {
 /** Past questions. Shows the first question of each conversation; tapping one continues that conversation. */
 function Threads({ answers, onPick }: { answers: KnowledgeAnswer[] | undefined; onPick(id: string): void }) {
   const insets = useSafeAreaInsets()
+  const edge = useEdge()
   return (
     <FlatList
       data={threadOf(answers ?? [], undefined).heads}
       keyExtractor={(a) => a.id}
       contentContainerStyle={{
         gap: SIZES['space.2'],
-        paddingLeft: EDGE + insets.left,
-        paddingRight: EDGE + insets.right,
+        paddingLeft: edge + insets.left,
+        paddingRight: edge + insets.right,
         paddingTop: SIZES['space.3'],
         paddingBottom: insets.bottom + SIZES['space.8'],
         width: '100%',
-        maxWidth: 760,
+        maxWidth: SIZES['size.column'],
         alignSelf: 'center',
       }}
       ListHeaderComponent={<Button label={t('knowledge.newThread')} onPress={() => onPick('new')} />}

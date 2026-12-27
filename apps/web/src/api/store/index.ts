@@ -18,6 +18,7 @@ import { workflowActions } from './workflow.js'
 import { ticketsActions } from './tickets.js'
 import { agentsActions } from './agents.js'
 import { streamActions } from './stream.js'
+import { comparisonActions } from './compare.js'
 import { sendActions } from './send.js'
 import { conversationActions } from './conversation.js'
 import { noticesActions } from './notices.js'
@@ -43,6 +44,7 @@ export function createPitterStore(client: PitterClient, storage?: Storage) {
     ...agentsActions(ctx),
     ...streamActions(ctx),
     ...sendActions(ctx),
+    ...comparisonActions(ctx),
     ...conversationActions(ctx),
     ...noticesActions(ctx),
   }

@@ -10,7 +10,7 @@ import { browser } from './browser.js'
 import { services } from './services.js'
 
 /**
- * With a session token, connects to the server as the local Mac's window (Bearer, ?token); without one, as a registered device (cookie).
+ * With a session token, connects to the server as the local Mac's window (Bearer); without one, as a registered device (cookie).
  */
 export function createHttpClient(
   base = location.origin,

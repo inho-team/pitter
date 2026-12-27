@@ -371,3 +371,24 @@ export const CliTerminalClosed = z.object({
   stopped: z.boolean(),
 })
 export type CliTerminalClosed = z.infer<typeof CliTerminalClosed>
+
+const forwardPort = z.int().min(1).max(65535)
+export const CliForwardRequest = z.strictObject({
+  host: z.string().trim().min(1).max(200),
+  port: forwardPort,
+  local: forwardPort.optional(),
+  minutes: z.int().min(1).max(120).default(15),
+})
+export type CliForwardRequest = z.infer<typeof CliForwardRequest>
+export const CliForward = z.strictObject({
+  host: z.string(),
+  port: forwardPort,
+  local: forwardPort,
+  expiresAt: z.number(),
+  requests: z.int().nonnegative(),
+  log: z.array(z.strictObject({ at: z.number(), method: z.string(), status: z.int() })).max(100),
+})
+export type CliForward = z.infer<typeof CliForward>
+export const CliForwardStarted = CliForward.extend({
+  url: z.string().regex(/^http:\/\/pitter:[\w-]{43}@127\.0\.0\.1:\d+\/$/),
+})

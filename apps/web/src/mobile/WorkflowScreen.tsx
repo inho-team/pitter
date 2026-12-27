@@ -21,6 +21,7 @@ import { BadgePill, NodeIcon, STEP_BADGE, isBackLabel } from '../workflow/kinds.
 import { Sheet } from './NewTabSheet.js'
 
 type Props = {
+  runId?: string | undefined
   workflow: Workflow
   runs: WorkflowRun[]
   teams: Team[]
@@ -33,6 +34,10 @@ type Props = {
   onClose(): void
 }
 
+function selectedRun(mine: WorkflowRun[], id?: string) {
+  return mine.find((r) => r.id === id) ?? mine.find((r) => r.need) ?? [...mine].sort((a, b) => b.number - a.number)[0]
+}
+
 /** 모바일 워크플로우(시안 5.15·5.16절): 노드 그래프 대신 세로 단계 목록. 자유 편집은 데스크톱. */
 export function WorkflowScreen(p: Props) {
   const { t, lang } = useI18n()
@@ -40,7 +45,7 @@ export function WorkflowScreen(p: Props) {
   const [adding, setAdding] = useState(false)
   const steps = orderSteps(wf)
   const mine = p.runs.filter((r) => r.workflowId === wf.id)
-  const run = mine.find((r) => r.need) ?? [...mine].sort((a, b) => b.number - a.number)[0]
+  const run = selectedRun(mine, p.runId)
   const team = wf.scope === 'team' ? p.teams.find((x) => x.id === wf.ownerId) : undefined
   const owner = team?.name ?? p.members.find((m) => m.id === wf.ownerId)?.name ?? ''
   const title = (id: string) => wf.nodes.find((n) => n.id === id)?.title ?? id

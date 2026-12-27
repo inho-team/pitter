@@ -1,3 +1,4 @@
+import type { DraftSnapshot } from '../../agent/draft-memory.js'
 import { uiText } from '../../i18n/server-text.js'
 import type { AgentTab } from '../store-types.js'
 import { memberOf } from '@pitter/protocol'
@@ -6,6 +7,16 @@ import type { StoreContext } from './context.js'
 
 export function agentsActions(ctx: StoreContext) {
   return {
+    draftMemory: (id: string) => {
+      return {
+        current: ctx.chatDrafts.get(id),
+        save(value: DraftSnapshot) {
+          if (!ctx.agentTab(id)) return
+          if (value.prompt.text || value.files.length || value.reply) ctx.chatDrafts.set(id, value)
+          else ctx.chatDrafts.delete(id)
+        },
+      }
+    },
     attachAgent: (hostId: string, sessionId: string, quote?: string) => {
       if (ctx.state.assistant?.hostId === hostId && ctx.state.assistant.sessionId === sessionId) {
         ctx.actions().openAssistant()

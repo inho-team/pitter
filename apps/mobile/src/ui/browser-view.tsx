@@ -1,3 +1,4 @@
+import { ticketSocket } from '../connection/ws-ticket'
 import type { BrowserPrompt, DeviceInput } from '@pitter/protocol'
 import { useActiveSession } from './use-active-session'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -12,7 +13,7 @@ import { AskSheet } from './ask-sheet'
 import type { DeviceControl } from './device-view'
 import { Choice } from './field'
 import { Button, Card } from './parts'
-import { encode, NativeSocket } from './screen-view'
+import { encode } from './screen-view'
 import { Text, useColors } from './theme'
 
 export type BrowserControl = {
@@ -40,14 +41,7 @@ export function useBrowser(
   useLayoutEffect(() => {
     if (!c) return
     session.use({
-      socket: () =>
-        new NativeSocket(
-          `${c.origin.replace(/^http/, 'ws')}/api/v1/browser-ws?page=${encodeURIComponent(pageId)}&files=1`,
-          [],
-          {
-            headers: { authorization: `Bearer ${c.token}` },
-          },
-        ),
+      socket: () => ticketSocket(c, `browser-ws?page=${encodeURIComponent(pageId)}&files=1`),
       toPage: (m: ToPage) =>
         ref.current?.injectJavaScript(`window.pitterDevice&&pitterDevice(${JSON.stringify(m)});true`),
       encode,

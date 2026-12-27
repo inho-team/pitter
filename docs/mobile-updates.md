@@ -5,6 +5,20 @@
 3. For a JavaScript-only change, check the **Mobile update** run on main. If publication was skipped, inspect the reason before considering a manual run. Check the production channel for an existing update to avoid publishing twice.
 4. Start the installed app online, allow the update to download, then restart and verify the change. Confirm that preview and development installations remain on their own channels.
 
+## Upgrading paired devices and wake checks (#427 and #426)
+
+Ship the matching server, web client and native mobile build together. The mobile build needs the new DeviceStorage signing methods. An over-the-air JavaScript update alone cannot add them. Older clients cannot open ticket-only sockets. Every replacement mobile socket checks registration and obtains a fresh single-use ticket. There is no fallback to a long-lived token on the socket.
+
+A legacy pairing has no recorded public key. Its first successful signed request binds the presented key, so possession of a copied legacy credential before that first request is a migration risk. Revoke and pair again if a credential might already have been exposed. After binding, losing the private key or reaching 30 days of inactivity requires pairing again. Web keys belong to the browser profile and origin. Replay tracking and pending socket tickets are process-local.
+
+Mobile keeps an open socket for up to one minute in the background. OS suspension or network changes can close it sooner. On return, web and mobile accept any valid server message within three seconds of the probe. Otherwise they replace the connection. The probe never replays a user action. Verify both short and long background intervals on iOS and Android after installing the matching build.
+
+## Availability history
+
+The server starts with no historical samples. It stores one observation per two-minute interval in daily UTC totals in the existing SQLite settings table. It counts only observed intervals over the current UTC day and the preceding 13 days. A stopped server contributes no observations. Until 720 intervals have been observed, the optional `alwaysOn` field is absent and the previous retry behavior applies. At least 80% connected observations qualifies a host as always on. This measures Orca reachability, not physical power state.
+
+Intermittent hosts use two-minute checks and retries. Manual failure reports still trigger an immediate check. Mobile lists connected always-on worktrees first. Explicit host selections and local-only routing remain unchanged. Removing a host clears its recorded history.
+
 ## Local dry run
 
 Run these checks at the repository root. They neither authenticate with Expo

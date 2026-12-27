@@ -1,6 +1,8 @@
 import { watchLocalWork } from './app/local-work.js'
+import { createAgentViews } from './app/agent-views.js'
+import { mountDelegation, removeDelegation } from './tasks/delegation.js'
 import { mountTaskBoard } from './tasks/task-board.js'
-import { createCliWork } from './app/cli-work.js'
+import { createCliWork, kibitzerEnabled } from './app/cli-work.js'
 import { assistants } from './external-assistants/runtime.js'
 import { workflowAgentPort } from './app/workflow-agent-port.js'
 import { createServerLogger, installProcessErrorLogging } from './shared/process-errors.js'
@@ -16,7 +18,7 @@ export type { ReaderSpawn } from './knowledge/reader-process.js'
 import type { CalendarService } from './schedule/calendar.js'
 export { GoogleCalendar, type GoogleAuth } from './schedule/google-calendar.js'
 export { CalendarAuthError } from './schedule/calendar.js'
-import { remind } from './schedule/schedule.js'
+import { scheduleTicker } from './app/schedule-ticker.js'
 import { homedir } from 'node:os'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -26,7 +28,7 @@ import { SendReceipts } from './agents/send-receipts.js'
 import { httpTimeouts } from './shared/http-timeouts.js'
 import { getRequestListener } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { BrowserRoutes } from './browser/browser-route.js'
+import { deviceRoutes } from './app/forward-routes.js'
 import type { BrowserHost, PageConsole } from './browser/browser-host.js'
 import { BrowserService } from './browser/browser.js'
 import { BrowserError } from './browser/browser-url.js'
@@ -44,8 +46,6 @@ import { ComputerControl, type ComputerGuard } from './computer/computer-control
 import { ComputerLinks } from './computer/computer-links.js'
 import { mountComputerRoutes, mountComputerSettingRoutes } from './computer/computer-routes.js'
 import { HeldFiles } from './agents/agent-files.js'
-import type { ReadImage } from './agents/visual-routes.js'
-import { AgentRelay } from './agents/agent-relay.js'
 import { AgentStatusWatcher } from './agents/agent-status.js'
 import { terminalAgents } from './terminals/terminal-agents.js'
 import { DeviceService } from './devices/devices.js'
@@ -62,6 +62,7 @@ import { mountRemoteFileRoutes } from './connections/remote-file-routes.js'
 import { RemoteSessions } from './connections/remote-sessions.js'
 import { Transfers } from './connections/transfers.js'
 import { MailService, type MailOptions } from './mail/mail.js'
+import { summarizeMail } from './channels/mail-summary.js'
 import { mountMailRoutes } from './mail/mail-routes.js'
 import { mountDaemonRoutes } from './hosts/daemon-routes.js'
 import { CliRemote, mountCliDeviceRoutes } from './cli/cli-remote.js'
@@ -75,7 +76,6 @@ import { realOrcaDeps, type OrcaDeps } from './orca/orca-deps.js'
 import { PhoneFit, type FitEvent } from './terminals/phone-fit.js'
 import { openStore } from './storage/store.js'
 import { teamService } from './tasks/team-service.js'
-import { TaskStore } from './tasks/task-store.js'
 import { createTeamRuntime } from './app/team-runtime.js'
 import { VideoService, type EngineSpawn } from './video/video.js'
 import { NotesService } from './git/notes.js'
@@ -85,6 +85,7 @@ import { TicketsService } from './teams/tickets.js'
 import { WorkflowsService } from './workflows/workflows.js'
 import { dagEvidence } from './workflows/dag-evidence.js'
 import { usageSpend } from './app/usage-spend.js'
+import { startUsageWorker } from './agents/usage-worker.js'
 import { usageReader } from './agents/usage-poll.js'
 import { EngineRouter } from './hosts/engine-router.js'
 import { WorkflowEngine, type TicketEvent } from './workflows/workflow-engine.js'
@@ -120,9 +121,8 @@ import { CLI_HTTPS_PORT, createTailscale, systemTailscaleExec, type TailscaleExe
 export type { TailscaleExec, OrcaDeps }
 import { approvalService, watchAssistant } from './app/assistant-approvals.js'
 import { mountApprovals } from './shared/approvals.js'
-import { AskWatcher } from './agents/asks.js'
-import { WorkFloor } from './agents/work-floor.js'
-import { createWsHandler, sessionTokenAuth } from './app/ws.js'
+import { WsTickets } from './app/ws-ticket.js'
+import { createWsHandler } from './app/ws.js'
 import type { Post } from './remote/native-push.js'
 import { PushService } from './remote/push.js'
 import { Alerter, type DesktopAlert } from './remote/alerts.js'
@@ -156,6 +156,8 @@ export type PitterServerOptions = {
   log?: (line: string) => void
   /** Local port for external access only (default 47801, 0 for a free port). */
   externalPort?: number
+  /** Explicit public origin of a development phone proxy. */
+  externalProxyOrigin?: string
   /** Local port where the pitter command on other devices comes in (default 47803, 0 for a free port). */
   cliPort?: number
   /** How often to retry when that door could not be opened (default 30 seconds). */
@@ -310,29 +312,8 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   daemons.on('sessions', (id) => watcher.refresh(id))
   hosts.on('hosts', (list) => watcher.sync(list))
   hosts.on('hidden', (id: string) => watcher.rehide(id))
-  const agents = new AgentRelay({
-    assistant: (hostId, sessionId) => teams.assistant.owns(hostId, sessionId),
-    deps,
-    connection: (id) => hosts.connection(id),
-    capabilities: (id) => hosts.capabilities(id),
-    clientId: PITTER_CLIENT_ID,
-    log,
-  })
-  const suggestions = (enabled: boolean) => agents.setPromptSuggestions(enabled)
-  suggestions(readSettings(store).nativeChatPromptSuggestions)
-  const asks = new AskWatcher({ watcher, relay: agents, log })
-  const saved = new TaskStore(store)
-  const work = new WorkFloor({
-    watcher,
-    relay: agents,
-    task: (hostId, sessionId) => saved.all().findLast((x) => x.hostId === hostId && x.sessionId === sessionId)?.title,
-    log,
-  })
-  const chatImage: ReadImage = async (hostId, sessionId, itemId, index) => {
-    const path = agents.imagePath(hostId, sessionId, itemId, index)
-    const worktreeId = watcher.find(hostId, sessionId)?.worktreeId
-    return path && worktreeId ? deps.readChatImage(hosts.connection(hostId), worktreeId, path) : { ok: false }
-  }
+  const views = createAgentViews({ store, teams, deps, hosts, watcher, log, clientId: PITTER_CLIENT_ID })
+  const { agents, suggestions, asks, saved, work, chatImage } = views
   const usage = new EngineRouter(
     hosts,
     watcher,
@@ -379,12 +360,14 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const botName = (s: { hostId: string; sessionId: string }) => memberOf(teams.snapshot().members, s)?.name
   const sessionName = (s: AgentSummary) =>
     teams.assistant.owns(s.hostId, s.sessionId) ? teams.assistant.bot.name : (botName(s) ?? s.title)
+  const lang = opts.alertLang ?? (() => 'en' as const)
   const alerter = new Alerter({
     assistant: (s) => teams.assistant.owns(s.hostId, s.sessionId),
+    tail: async (s) => deps.notificationTail?.(hosts.connection(s.hostId), s.sessionId) ?? [],
     settings: () => readSettings(store),
     push,
     ...(opts.onAlert ? { desktop: opts.onAlert } : {}),
-    lang: opts.alertLang ?? (() => 'en'),
+    lang,
     now: Date.now,
     sessionName,
     store,
@@ -400,10 +383,23 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   alerter.watchAgents(hosts, watcher)
   const prWatch = watchReviews(hosts, deps, alerter.onChecks.bind(alerter))
   const stopLocalWork = opts.onLocalWork && watchLocalWork(hosts, watcher, opts.onLocalWork)
+  const receipts = new SendReceipts(store)
+  const stopUsageWorker = startUsageWorker({
+    store,
+    hosts,
+    watcher,
+    agents,
+    deps,
+    receipts,
+    log,
+    enabled: () => readSettings(store).usage.autoResume === true,
+    lang,
+    notice: (text) => workflows.emit('notice', text, true),
+  })
   const readUsage = usageReader(
     hosts,
     () => readSettings(store).usage.alert80 && (push.has() || !!opts.onAlert),
-    () => runner.dag.running() || workflows.list().some((w) => w.on),
+    () => runner.dag.running() || workflows.list().some((w) => w.on) || kibitzerEnabled(store),
     (id, name, engines) => alerter.onUsage(id, name, engines),
     log,
   )
@@ -415,25 +411,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   runner.recover()
   tickets.on('ticketEvent', (ev: TicketEvent) => runner.onTicket(ev))
   watcher.on('agents', () => runner.onAgents())
-  const ticker = setInterval(() => {
-    runner.tick(Date.now())
-    remind(
-      store,
-      new Date(),
-      (text, kind) => alerter.onNotice(text, kind),
-      (item) =>
-        item.memberId
-          ? runner.startCalendarAgent({ ...item, id: item.id!, memberId: item.memberId })
-          : runner.startScheduled(
-              item.workflowId!,
-              item.ticketId,
-              item.id!,
-              item.time,
-              [item.title, item.note].filter(Boolean).join('\n'),
-            ),
-    )
-  }, 15_000)
-  ticker.unref()
+  const stopTicker = scheduleTicker(store, runner, alerter, { calendar: opts.calendar, mail, asks, watcher, tickets })
   const phoneFit = new PhoneFit({
     resize: (hostId, terminalId, size) => terminals.fit(hostId, terminalId, size),
     settings: () => phoneSettings(store),
@@ -451,10 +429,14 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     if (isPitterTerminal(terminalId)) void relay.refresh(hostId, terminalId).catch(() => undefined)
   })
   let port = 0
-  const browserRoutes = new BrowserRoutes({
-    remote: (id) => hosts.summaries().find((h) => h.id === id)?.isLocal === false,
-    open: (id) => deps.openTunnel(hosts.connection(id)),
-  })
+  const pitterPorts = () =>
+    [port, opts.externalPort ?? 47801, opts.cloudflarePort ?? 47802, opts.cliPort ?? 47803].filter((p) => p > 0)
+  const { browserRoutes, forwards } = deviceRoutes(hosts, deps, () => [
+    ...pitterPorts(),
+    external.listeningPort ?? 0,
+    cloudflare.listeningPort ?? 0,
+    cliRemote.listeningPort ?? 0,
+  ])
   const browser = new BrowserService({
     memoryPolicy: () => readSettings(store),
     store,
@@ -464,8 +446,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       return h.files.docChunk(h.conn, doc.worktreeId, a, signal)
     },
     routes: browserRoutes,
-    pitterPorts: () =>
-      [port, opts.externalPort ?? 47801, opts.cloudflarePort ?? 47802, opts.cliPort ?? 47803].filter((p) => p > 0),
+    pitterPorts,
   })
   browser.on('pages', (snap: BrowserSnapshot) => alerter.onSpaces(snap.spaces))
   browser.on('pages', (snap: BrowserSnapshot) => logs.keepPages(snap.pages.map((p) => p.id)))
@@ -576,7 +557,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const channels = new ChannelService({
     turnContext: (owner, session) => teams.turnContext(owner, session),
     toolGuide: (memberId) => botTools.guide(memberId),
-    ...(opts.botsDir ? { homes: new BotHomes({ dir: opts.botsDir, hosts, deps, profiles: teams.profiles }) } : {}),
+    ...(opts.botsDir ? { homes: new BotHomes({ dir: opts.botsDir, hosts, deps, teams }) } : {}),
     tasks: () => saved.all(),
     asks: (t) => watcher.find(t.hostId, t.sessionId)?.status === 'attention',
     workflows,
@@ -609,6 +590,8 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     scenes,
     ...(knowledge ? { knowledge } : {}),
   })
+  const localTickets = new WsTickets()
+  localTickets.mount(app, () => ({ kind: 'local' }))
   const remote = new RemoteAccess(store)
   const lock = new AdminLock(store, remote)
   remote.on('revoked', (id: string) => push.dropDevice(id))
@@ -617,7 +600,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const wsDeps = {
     approvals,
     pickWrites: new Map<string, Promise<void>>(),
-    receipts: new SendReceipts(store),
+    receipts,
     rememberCodex: () => readSettings(store).rememberCodexChatPicks,
     hosts,
     files,
@@ -639,7 +622,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     devices,
     alerts: alerter,
     onBell: (hostId: string, terminalId: string) =>
-      void alerter.onBell(`${hostId}-${terminalId}`, async () => {
+      void alerter.onBell({ hostId, terminalId }, async () => {
         const open = ssh.list().find((x) => x.terminalId === terminalId)
         if (open) return { title: connections.get(open.connectionId).name }
         for (const { worktrees } of await hosts.tree(hostId))
@@ -661,7 +644,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   }
   const tailscaleExec = opts.tailscale === undefined ? systemTailscaleExec() : opts.tailscale
   const review = { hosts, notes, agents, deps, prWatch }
-  const stopApprovals = watchAssistant(wsDeps, approvals, (s) => alerter.onQuestion(s))
+  const stopApprovals = watchAssistant(wsDeps, approvals, (s, item) => alerter.onQuestion(s, item))
   mountApprovals(app, approvals, () => 'local')
   const external = new ExternalAccess({
     mountPeers: (a) => mountPeerTransport(a, peers),
@@ -695,6 +678,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     tailscale: createTailscale(tailscaleExec),
     createWs: (authorize, allowedOrigins) => createWsHandler({ ...wsDeps, authorize, allowedOrigins }),
     port: opts.externalPort ?? 47801,
+    proxyOrigin: opts.externalProxyOrigin,
     ...(opts.onRoutes ? { onRoutes: opts.onRoutes } : {}),
     ...(opts.webRoot ? { webRoot: opts.webRoot } : {}),
     log,
@@ -709,7 +693,12 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   mountComputerRoutes(app, computer)
   mountConnectionRoutes(app, connections, ssh)
   mountRemoteFileRoutes(app, fileServices)
-  if (mail) mountMailRoutes(app, mail)
+  if (mail)
+    mountMailRoutes(
+      app,
+      mail,
+      summarizeMail(() => hosts.router?.refinement()),
+    )
   mountBrowserRoutes(app, browser, browserAgents, {
     lent: lentTabs,
     picker: new BrowserPicker(browser, browserAgents),
@@ -719,7 +708,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   // The pitter command uses a different token from the screen. Attach it before static file handling.
   const cliToken = randomBytes(32).toString('hex')
   const workOptions = { hosts, lookup, deps, log, teams, watcher, saved, channels, store }
-  const { messages, sessions, tasks, taskWatch, botOf } = createCliWork(workOptions)
+  const { messaging, tasks, taskWatch, botOf, kibitzer } = createCliWork(workOptions)
   const cliTerminals = createCliTerminals(hosts, lookup, deps, store, log, { relay, daemons, ssh, terminals })
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
   const agentTeams = teamService(store, saved, tasks, lookup, hosts, deps, agents)
@@ -730,8 +719,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     tickets,
     teams,
     lookup,
-    messages,
-    sessions,
+    ...messaging,
     tasks,
     terminals: cliTerminals,
     browser: browserAgents,
@@ -742,7 +730,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
   }
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, log))
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
     devices: cliDevices,
@@ -765,9 +753,11 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     log,
   })
   // The Mac window and phones use the same admin API. On phones it sits behind the extra lock.
+  watcher.on('removed', removeDelegation(saved))
   const mountAdmin = (a: Hono) => {
     mountTaskBoard(a, tasks, saved)
-    mountHostAdminRoutes(a, hosts, log)
+    mountDelegation(a, saved, (host, id) => isChat(watcher.find(host, id)))
+    mountHostAdminRoutes(a, wsDeps, log)
     mountComputerSettingRoutes(a, computerLinks)
     mountRemoteRoutes(a, external, remote)
     mountDaemonRoutes(a, hosts, daemons)
@@ -783,11 +773,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   }
 
   const origins = () => [`http://127.0.0.1:${port}`, `http://localhost:${port}`, ...(opts.extraOrigins ?? [])]
-  const ws = createWsHandler({
-    ...wsDeps,
-    authorize: sessionTokenAuth(opts.sessionToken),
-    allowedOrigins: origins,
-  })
+  const ws = createWsHandler({ ...wsDeps, authorize: (_req, url) => localTickets.take(url), allowedOrigins: origins })
   const server = createServer(httpTimeouts, getRequestListener(app.fetch))
   server.on('upgrade', ws.handleUpgrade)
   port = await listen(server, opts.port ?? 47800)
@@ -826,7 +812,11 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     },
     wake: () => mail?.wake(),
     close: async () => {
+      stopTicker()
+      await forwards.close()
+      stopUsageWorker()
       live.close()
+      kibitzer.stop()
       await assistantRuntime?.close()
       peers.close()
       stopApprovals()
@@ -846,7 +836,6 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       await browser.close()
       await browserRoutes.close()
       removeCliConnection(opts.dataDir, cliToken)
-      clearInterval(ticker)
       devices.closeAll()
       logs.close()
       clearInterval(usagePoll)

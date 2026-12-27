@@ -1,3 +1,5 @@
+import { PromptStarter } from '../agent/PromptStarter.js'
+import type { PitterStore } from '../api/store.js'
 import { TicketLinks } from '../ticket/TicketLinks.js'
 import { layers } from '../theme/layers.js'
 import {
@@ -27,6 +29,7 @@ export type TicketDraft = {
 }
 
 type Props = {
+  store?: PitterStore
   ticket?: Ticket
   /** 새 티켓의 처음 상태(칸반 열의 + Add card). */
   status?: TicketStatus
@@ -60,6 +63,7 @@ export function editsOver(now: TicketDraft, opened: TicketDraft, edited: TicketD
 
 /** 티켓 대화상자(시안에 없어 만든 것): 제목·설명·태그·담당·상태·링크, Start with 팀원, 두 번 눌러 삭제. */
 export function TicketDialog({
+  store,
   ticket,
   status,
   members,
@@ -76,6 +80,7 @@ export function TicketDialog({
   const [d, setD] = useState<TicketDraft>(opened)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
+  const creating = !ticket && !gone
   const assignee = members.find((m) => m.id === d.assigneeId)
   const clean = { ...d, title: d.title.trim(), tag: d.tag.trim(), link: d.link.trim() }
   const run = (p: () => Promise<void>, after: () => void) => {
@@ -155,7 +160,17 @@ export function TicketDialog({
           value={d.title}
           onChange={(title) => setD({ ...d, title })}
         />
+        {creating && (
+          <PromptStarter
+            store={store}
+            text={d.body}
+            busy={busy}
+            max={8000}
+            onChange={(body) => setD((now) => ({ ...now, body }))}
+          />
+        )}
         <TextArea
+          placeholder={creating ? t('starter.placeholder') : undefined}
           label={t('ticket.body')}
           maxLength={8000}
           rows={6}

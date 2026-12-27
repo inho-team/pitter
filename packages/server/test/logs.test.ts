@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import { Hono } from 'hono'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { OrcaLogEntry } from '@pitter/orca-client'
@@ -138,7 +139,7 @@ test('a registered phone reads the app log on the external port and cannot read 
   const t = await start('ok')
   const { port } = await t.enable()
   const read = (source: LogSource, headers: Record<string, string> = {}) =>
-    fetch(`http://127.0.0.1:${port}/api/v1/logs/read`, {
+    phoneFetch(`http://127.0.0.1:${port}/api/v1/logs/read`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify({ source }),

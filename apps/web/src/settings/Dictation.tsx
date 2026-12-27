@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { GlobalVoice } from './GlobalVoice.js'
 import { Select } from '../theme/pick.js'
 import { MicrophoneTest } from './MicrophoneTest.js'
@@ -63,7 +64,7 @@ export function Dictation({
     let live = true
     speech.setup(id, lang).then(
       (s) => live && update(s),
-      (e) => live && fail(String(e)),
+      (e) => live && fail(errorMessage(e)),
     )
     return () => {
       live = false

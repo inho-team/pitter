@@ -27,7 +27,7 @@ export function approvalService(
 export function watchAssistant(
   { deps, hosts, agents, watcher, teams, log }: Services,
   approvals: Approvals,
-  question: (s: import('@pitter/protocol').AgentSummary) => void,
+  question: (s: import('@pitter/protocol').AgentSummary, item: PendingAsk['item']) => void,
 ) {
   const active = new Map<string, AbortController>()
   const assistant = teams.assistant
@@ -79,7 +79,7 @@ export function watchAssistant(
       if (!include(ask)) continue
       if (!ask.item.approval) {
         const s = watcher.find(ask.hostId, ask.sessionId)
-        if (s) question(s)
+        if (s) question(s, ask.item)
         continue
       }
       const key = JSON.stringify(ask)

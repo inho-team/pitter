@@ -155,7 +155,12 @@ export function PeerPanel({ api, canInvite }: { api: PeerApi; canInvite: boolean
           <strong style={{ overflowWrap: 'anywhere' }}>{p.name}</strong>
           {p.offline && <span>{t('peers.offline')}</span>}
           <span>{p.last ? t('peers.last', { time: new Date(p.last).toLocaleString(lang) }) : t('peers.wait')}</span>
-          <button disabled={busy} onClick={() => void remove(p.id)}>
+          <button
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm(t('peers.confirmRemove', { name: p.name }))) void remove(p.id)
+            }}
+          >
             {t('peers.remove')}
           </button>
         </div>

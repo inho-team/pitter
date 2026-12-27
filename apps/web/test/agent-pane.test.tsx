@@ -1,4 +1,4 @@
-import type { AgentItem } from '@pitter/protocol'
+import { formatDateTime, type AgentItem } from '@pitter/protocol'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, onTestFinished } from 'vitest'
 import { createPitterStore, usePitter, type AgentTab } from '../src/api/store.js'
@@ -291,4 +291,78 @@ test('chat handoff previews only messages, supports undo and keeps the original 
     { worktreeId: 'wt-main', text: draft.value },
   ])
   expect(store.get().tabs[0]).toMatchObject({ sessionId: 's1' })
+})
+
+test('stop failures stay beside the composer and a force action requires explicit confirmation', async () => {
+  const { fake } = await setup(true, items.slice(0, 2))
+  const button = () => screen.getByRole('button', { name: 'Stop Claude Code' })
+  fireEvent.click(button())
+  const req = fake.sent.at(-1)
+  if (req?.type !== 'agent.stop' || !req.reqId) throw new Error('missing stop request')
+  expect(screen.getByText(/Stopping…/)).toBeTruthy()
+  await act(async () =>
+    fake.emit({ v: 1, type: 'error', reqId: req.reqId, code: 'conflict', message: 'Provider refused' }),
+  )
+  expect(screen.getByText('Provider refused')).toBeTruthy()
+  fireEvent.click(button())
+  act(() =>
+    fake.emit({
+      v: 1,
+      type: 'agent.items',
+      hostId: 'h1',
+      sessionId: 's1',
+      items: [],
+      removed: [],
+      stopping: { id: 'interrupt', elapsed: 10000, force: true },
+    }),
+  )
+  const saved = window.confirm
+  onTestFinished(() => {
+    window.confirm = saved
+  })
+  window.confirm = () => false
+  fireEvent.click(screen.getByRole('button', { name: 'Force stop' }))
+  expect(fake.sent.at(-1)?.type).toBe('agent.stop')
+  window.confirm = () => true
+  fireEvent.click(screen.getByRole('button', { name: 'Force stop' }))
+  expect(fake.sent.at(-1)).toMatchObject({
+    type: 'agent.forceStop',
+    hostId: 'h1',
+    sessionId: 's1',
+    stopId: 'interrupt',
+    reqId: expect.any(String),
+  })
+  act(() => fake.emit({ v: 1, type: 'agent.ended', hostId: 'h1', sessionId: 's1', reason: 'forced' }))
+  expect(screen.getByText(/Session closed. Send/)).toBeTruthy()
+  const box = screen.getByRole('textbox')
+  fireEvent.change(box, { target: { value: 'resume' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  expect(fake.sent.slice(-2).map((m) => m.type)).toEqual(['agent.attach', 'agent.send'])
+})
+
+test('shows reset and retries just the failed turn without replaying user text', async () => {
+  const resetsAt = 1900000000000
+  const { fake } = await setup(false, [
+    items[0]!,
+    {
+      kind: 'turn',
+      label: 'failed',
+      id: 'cut',
+      revision: 1,
+      reason: 'usage_limit',
+      engine: 'codex',
+      resetsAt,
+      recovery: 'off',
+      retryLimit: true,
+    },
+  ])
+  expect(screen.getByText(/Usage limit reached/)).toBeTruthy()
+  expect(screen.getByText(/Reset time/).textContent).toContain(formatDateTime(resetsAt, 'en'))
+  expect(screen.queryByText(/turn failed/i)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again now' }))
+  const request = fake.sent.at(-1)
+  expect(request).toMatchObject({ type: 'agent.retryLimit', hostId: 'h1', sessionId: 's1', itemId: 'cut' })
+  expect(request).not.toHaveProperty('text')
+  if (request?.type === 'agent.retryLimit')
+    await act(async () => fake.emit({ v: 1, type: 'agent.done', reqId: request.reqId }))
 })

@@ -11,6 +11,7 @@ let calls: { path: string; method: string; headers: Record<string, string> }[]
 const server = (async (url: string, init: RequestInit = {}) => {
   const headers = init.headers as Record<string, string>
   const path = new URL(url).pathname
+  if (path.endsWith('/ws-ticket')) return Response.json({ ticket: 'test' })
   calls.push({ path, method: init.method ?? 'GET', headers })
   if (path.endsWith('/unlock/pin')) return Response.json(UNLOCKED)
   if (headers[UNLOCK_HEADER] !== 'tok') return Response.json({ code: 'locked', message: '' }, { status: 403 })
@@ -101,3 +102,5 @@ test('asks once more before a request that cuts off its own access, and does not
   await yes
   expect(calls.at(-1)!.headers[CUT_HEADER]).toBe('1')
 })
+
+vi.mock('../src/api/client/proof.js', () => ({ deviceFetch: (...args: Parameters<typeof fetch>) => fetch(...args) }))

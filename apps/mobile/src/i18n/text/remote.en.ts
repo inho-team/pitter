@@ -1,4 +1,5 @@
 export const remote = {
+  'approval.decisionFailed': 'Could not process the notification action. Check the request on the approval screen.',
   'pair.title': 'Connect a computer',
   'pair.help':
     'In Pitter on your computer, click the phone icon at the bottom left. Set up Tailscale or Cloudflare, then click Add phone to see the QR code.',
@@ -53,6 +54,7 @@ export const remote = {
   'device.back': 'Back',
   'device.lock': 'Lock',
   'device.rotate': 'Rotate',
+  'approval.expiresAt': 'You can approve until {time}.',
   'approval.review': 'Review request',
   'approval.approve': 'Approve once',
   'approval.deny': 'Deny',
@@ -62,9 +64,18 @@ export const remote = {
   'approval.stale': 'Target changed. Request a new review.',
   'approval.error': 'This request is unavailable. Check the connection and try again.',
   'approval.dismiss': 'Dismiss',
+  'push.level': 'Lock screen previews',
+  'push.minimal': 'Minimal',
+  'push.summary': 'Summary (default)',
+  'push.detail': 'Detail',
+  'push.levelHelp':
+    'The server masks secrets and paths for all devices. Device settings control lock screen visibility.',
+  'push.workflowFailed': 'Workflow failed',
+  'push.needsYou': 'Needs answer',
+  'push.workDone': 'Work finished',
+  'push.approval': 'Approval requests',
   'push.title': 'Notifications',
-  'push.help':
-    'Tells you when something needs an answer or work is done. A notification carries only its kind and the Bot name, never chat titles or questions. Choose what to be told about in the settings on your computer.',
+  'push.help': 'Get notified when a reply is needed or work finishes. Open Pitter to review approvals.',
   'push.denied': 'Notifications for Pitter are blocked in the phone settings.',
   'push.settings': 'Open phone settings',
   'push.noToken': 'This app cannot receive notifications. Install the app again.',
@@ -103,10 +114,10 @@ export const remote = {
   'screen.decode_failed': 'Could not draw this computer’s screen.',
   'screen.unsupported': 'This phone cannot show computer screens. Update the phone to the latest version.',
   'screen.no_screen_permission':
-    'Allow screen recording on that computer. Turn on krill Screen in System Settings > Privacy & Security > Screen & System Audio Recording.',
+    'Allow screen recording on that computer. Turn on Pitter Screen in System Settings > Privacy & Security > Screen & System Audio Recording.',
   'screen.helper_failed': 'The screen app on that computer keeps stopping.',
   'screen.viewOnly':
-    'View only. To control it, turn on krill Screen in System Settings > Privacy & Security > Accessibility on that computer.',
+    'View only. To control it, turn on Pitter Screen in System Settings > Privacy & Security > Accessibility on that computer.',
   'screen.help':
     'Tap to click, drag to drag, press and hold to right-click. Slide two fingers to scroll, spread them to zoom.',
   'screen.reopen': 'Open again',

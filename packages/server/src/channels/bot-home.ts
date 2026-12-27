@@ -83,6 +83,7 @@ export class BotHomes {
     private readonly o: {
       dir: string
       profiles?: PromptProfiles
+      teams?: Pick<import('../teams/teams.js').TeamsService, 'profiles' | 'maintenance'>
       hosts: Pick<HostsService, 'connection' | 'summaries' | 'worktrees'>
       deps: Pick<OrcaDeps, 'botFolder'>
     },
@@ -96,7 +97,7 @@ export class BotHomes {
     const path = join(this.o.dir, m.id)
     await mkdir(join(path, 'tasks'), { recursive: true, mode: 0o700 })
     await mkdir(join(path, '.claude'), { recursive: true, mode: 0o700 })
-    const profile = (this.o.profiles ?? new PromptProfiles()).resolve(m)
+    const profile = (this.o.teams?.profiles ?? this.o.profiles ?? new PromptProfiles()).resolve(m)
     await Promise.all([
       replaceGuide(join(path, profile.instructionFile), botInstructions(profile)),
       ...(profile.instructionFile === 'AGENTS.md' ? [] : [once(join(path, 'AGENTS.md'), BOT_RULES)]),
@@ -104,10 +105,12 @@ export class BotHomes {
       once(join(path, '.claude', 'settings.json'), JSON.stringify(CLAUDE_SETTINGS, null, 2) + '\n'),
     ])
     await this.reach(m, sees)
-    return {
+    const place = {
       hostId: local.id,
       worktreeId: await this.o.deps.botFolder(this.o.hosts.connection(local.id), path, m.name),
     }
+    this.o.teams?.maintenance.bot(m, place)
+    return place
   }
 
   /**

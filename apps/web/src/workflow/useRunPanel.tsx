@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/index.js'
 import { DagPanel, type DagControls } from './DagPanel.js'
 import { RunsBar } from './RunsBar.js'
 type Options = {
+  tickets?: Pick<import('@pitter/protocol').Ticket, 'id' | 'assigneeId'>[]
   workflow: Workflow
   runs: WorkflowRun[]
   initialRun?: string | undefined
@@ -22,6 +23,12 @@ export function useRunPanel(p: Options, dirty: boolean, btn: CSSProperties) {
   const wf = p.workflow
   const [runId, setRunId] = useState<string | undefined>(p.initialRun)
   const [dagView, setDagView] = useState<'new' | 'detail' | 'hidden'>(p.initialRun ? 'detail' : 'hidden')
+  const [previousRun, setPreviousRun] = useState(p.initialRun)
+  if (previousRun !== p.initialRun) {
+    setPreviousRun(p.initialRun)
+    setRunId(p.initialRun)
+    setDagView(p.initialRun ? 'detail' : 'hidden')
+  }
   const runs = p.runs.filter((r) => r.workflowId === wf.id)
   const shownRun = runs.find((r) => r.id === runId) ?? runs.find((r) => r.id === firstRun(runs))
   const dagRun = dagView === 'detail' && shownRun?.kind === 'dag' ? shownRun : undefined
@@ -57,5 +64,6 @@ export function useRunPanel(p: Options, dirty: boolean, btn: CSSProperties) {
       onCancel={(id) => void p.onCancelRun(id).catch(() => {})}
     />
   )
-  return { runs, shownRun, panel, bar, startButton }
+  const assigneeId = p.tickets?.find((ticket) => ticket.id === shownRun?.ticketId)?.assigneeId
+  return { runs, shownRun, assigneeId, panel, bar, startButton }
 }

@@ -38,13 +38,25 @@ On the phone, turn on **More → Settings → Notifications** and choose **Send 
 
 ## What Apple and Google can see
 
-The title and body of a notification pass through both companies' servers and appear on the lock screen. So Pitter sends only the kind of notification, the bot name and the internal ID of the screen the app should open. It does not send conversation titles, questions, commands, file names or site addresses.
+Apple or Google can read the title and body of native notifications. Choose **Lock screen previews** under Settings → Notifications. This shared setting controls what Pitter sends to all phones and web push subscriptions. Your device's lock screen settings control whether it displays previews.
+
+- **Minimal** keeps the generic message and, for session events, the bot name when available.
+- **Summary (default)** adds the project and branch (or a conversation title or bot name), agent and model, and one line of the result or question. Workflow failures include the workflow name and the first line of the error. The preview is limited to 200 characters.
+- **Detail** allows up to three lines and 300 characters for the preview. Titles are limited to 120 characters at every level.
+
+The server removes recognized credentials, contact details, URLs, absolute paths, fenced code and diff lines before sending. Automatic filtering cannot identify every sensitive phrase. Choose Minimal for confidential work. Approval notifications always use generic wording and an opaque request ID. Commands, diffs, file lists and decision tokens from approvals are never included. Routing data contains identifiers and an optional question revision, without preview text.
+
+iOS groups sessions by worktree. Android keeps the newest notification of each kind in a worktree and offers separate channels for questions, completions, failures and approvals. Tapping opens the latest represented conversation. If the server supplied a question or turn ID, the app opens that question or locates the result in the loaded conversation.
 
 ## Answer a chat notification
 
 Tap a notification that asks for your attention. The paired app opens that conversation’s current question or approval and reads its details from the computer. Check the request before choosing an option. The phone requires face, fingerprint or passcode verification for approval decisions, even when the app lock is off. A phone without a screen lock cannot submit these decisions from the notification screen.
 
 The app posts the displayed item ID and revision to the paired computer. A changed or completed request is refused. If the connection drops before confirmation, check the conversation before trying again. The app never resends the reply automatically. For terminal sessions, open the conversation and use its terminal.
+
+## Assistant reminders
+
+Summary and Detail can show a Pitter event count, an upcoming event’s start time, or a count of unanswered requests, stalled sessions, or unassigned tickets. Daily briefings count all Pitter events for the day. Minimal hides counts and times. Calendar and mail totals, event titles, and free-form workflow messages stay out of push previews.
 
 ## Approvals
 

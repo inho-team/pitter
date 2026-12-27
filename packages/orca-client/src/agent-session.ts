@@ -12,7 +12,8 @@ import type {
 } from '@pitter/protocol'
 import { fileReference, isInlineImage } from './agent-files.js'
 import { parseQueue, type QueueState } from './agent-queue.js'
-import { badShape, mapAgentItem, mapAgentSummary } from './agent-items.js'
+import { olderTranscript, transcriptPage } from './transcript-page.js'
+import { badShape, mapAgentSummary } from './agent-items.js'
 import {
   AnswerUnsupported,
   AutoPermissionUnavailable,
@@ -157,10 +158,13 @@ export async function sendAgentMessage(
   text: string,
   images: string[] = [],
   /** With queue, the device holds the message while the agent is working and sends it later. The device needs `agent-session.queued-messages.v2`. */
-  how: { queue?: boolean } = {},
+  how: { queue?: boolean; recovery?: { itemId: string; check(): Promise<void> } } = {},
   turn = prepareTurn(sessionId),
 ): Promise<{ fence: number }> {
+  // Run after checkpoint capture. The host checks the cut again atomically at admission.
+  if (how.recovery) await how.recovery.check()
   const params = orca.structuredAgentSessionMessageSendMutation({
+    ...(how.recovery ? { usageLimitContinuationOfTurnItemId: how.recovery.itemId } : {}),
     sessionId,
     clientOperationId: turn.messageId,
     expectedRuntimeFence: expectedFence(fence),
@@ -429,6 +433,8 @@ export async function closeAgentSession(conn: OrcaConnection, sessionId: string)
 
 /** What is pending in a chat. A value the device did not report is null (which does not mean none). */
 export type AgentLoad = {
+  failedItemId?: string
+  fence?: number
   /** Whether a turn is running. A turn waiting for an answer is also running. */
   working: boolean | null
   /** Number of approvals and questions waiting for an answer. */
@@ -455,7 +461,15 @@ export async function agentLoad(conn: OrcaConnection, sessionId: string): Promis
   if (!response.ok) throw new OrcaRpcError(method, response.error.code, response.error.message, response.error.data)
   const page = isObj(response.result) ? response.result.page : undefined
   if (!isObj(page)) throw badShape(method, response.result, 'There is no page')
+  const latest = page.latestTurn
+  const failed =
+    page.sessionId === sessionId &&
+    isObj(latest) &&
+    typeof latest.itemId === 'string' &&
+    isObj(latest.turn) &&
+    latest.turn.outcome === 'failure'
   return {
+    ...(failed ? { failedItemId: latest.itemId as string, fence: fenceOf(page, 0) } : {}),
     working: typeof page.working === 'boolean' ? page.working : null,
     asks: Array.isArray(page.actionablePromptIds) ? page.actionablePromptIds.length : null,
     queued: parseQueue(method, sessionId, page)?.cards.length ?? null,
@@ -534,28 +548,6 @@ export function createAgentStatusCallbacks(hostId: string, sink: AgentStatusSink
       }
     },
   }
-}
-
-// Rows from before /clear are not shown again in older pages.
-function transcriptPage(p: Obj) {
-  const raw = Array.isArray(p.items) ? p.items : []
-  const clear = raw.findLastIndex(
-    (r: unknown) => isObj(r) && isObj(r.body) && r.body.kind === 'status' && !!r.body.contextClear,
-  )
-  const items = (clear < 0 ? raw : raw.slice(clear)).map(mapAgentItem)
-  const first = isObj(p.window) ? p.window.oldest : null
-  const older =
-    clear < 0 &&
-    p.hasOlder === true &&
-    isObj(first) &&
-    typeof first.epoch === 'string' &&
-    first.epoch === p.epoch &&
-    typeof first.sequence === 'number' &&
-    Number.isSafeInteger(first.sequence) &&
-    first.sequence > 0
-      ? { epoch: first.epoch, sequence: first.sequence }
-      : undefined
-  return { items, ...(older ? { older } : {}), ...(clear >= 0 ? { cleared: true as const } : {}) }
 }
 
 export async function readToolOutput(conn: OrcaConnection, sessionId: string, itemId: string, revision: number) {
@@ -644,30 +636,26 @@ export async function agentCommands(conn: OrcaConnection, sessionId: string): Pr
   return { commands, pending: r.commandsPending === true }
 }
 
-export async function olderAgentPage(conn: OrcaConnection, sessionId: string, cursor: AgentHistoryCursor) {
+export async function olderAgentPage(
+  conn: OrcaConnection,
+  sessionId: string,
+  cursor: AgentHistoryCursor,
+  limit = 200,
+  fromSequence?: number,
+) {
   const method = 'agentSession.history'
-  const r = await call(conn, method, { sessionId, direction: 'before', cursor, limit: 200 })
-  const p = r.page
-  if (
-    !isObj(p) ||
-    p.sessionId !== sessionId ||
-    p.epoch !== cursor.epoch ||
-    p.direction !== 'before' ||
-    !Array.isArray(p.items) ||
-    p.items.some(
-      (item: unknown) => !isObj(item) || typeof item.sequence !== 'number' || item.sequence >= cursor.sequence,
-    )
-  )
-    throw badShape(method, p, 'The history belongs to another conversation or is outside the requested range.')
-  const page = transcriptPage(p)
-  if (page.older && page.older.sequence >= cursor.sequence)
-    throw badShape(method, p, 'The start of the older history did not move.')
-  // Image paths are stored keyed by the object mapAgentItem created.
-  for (const item of page.items as AgentItem[]) item.historical = true
-  return page
+  const r = await call(conn, method, {
+    sessionId,
+    direction: 'before',
+    cursor,
+    limit,
+    ...(fromSequence ? { fromSequence } : {}),
+  })
+  return olderTranscript(r.page, sessionId, cursor, fromSequence)
 }
 
 export type AgentPage = {
+  epoch?: string
   startedAt?: number
   older?: AgentHistoryCursor
   items: AgentItem[]
@@ -733,6 +721,7 @@ export function createAgentStreamCallbacks(sessionId: string, sink: AgentStreamS
     const queue = parseQueue(method, sessionId, f) ?? parseQueue(method, sessionId, p)
     return {
       ...transcriptPage(p),
+      ...(typeof p.epoch === 'string' ? { epoch: p.epoch } : {}),
       ...timing(p.latestTurn),
       fence: fenceOf(f, fenceOf(p, 0)),
       working: p.working === true,

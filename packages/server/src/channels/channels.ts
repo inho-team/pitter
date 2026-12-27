@@ -6,11 +6,13 @@ import type { WorkflowsService } from '../workflows/workflows.js'
 import type { WorkflowRun, Workflow, Team } from '@pitter/protocol'
 import { botChat, botPick, openBot, withNotice } from './usage.js'
 import { explain } from '../hosts/engine-router.js'
-import { calledSkills, skills, guidance } from './bot-skills.js'
+import { calledSkills, guidance } from './bot-skills.js'
 import { randomUUID } from 'node:crypto'
 import {
   applyChannelAction,
-  ChannelAction,
+  type ChannelAction,
+  memoryCommand,
+  PersonalChange,
   ChannelError,
   composeFirstMessage,
   emptyChannels,
@@ -27,7 +29,7 @@ import {
   type ChannelSession,
   type ChannelWorker,
 } from '@pitter/protocol'
-import type { Hono } from 'hono'
+import { Personal } from '../teams/personal.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { SettingsStore } from '../hosts/settings-routes.js'
@@ -461,6 +463,15 @@ export class ChannelService {
     const next = structuredClone(this.data)
     applyChannelAction(next, input, this.o.members(), this.o.teams())
     if (next.revision === this.data.revision) return
+    if (input.kind === 'post' && input.roomId.startsWith('dm:')) {
+      const command = memoryCommand(input.text)
+      if (command) {
+        const change = PersonalChange.safeParse(command)
+        if (!change.success || !new Personal(this.o.store).change(change.data))
+          throw new ChannelError('Check the memory entry or review saved memories.')
+        return
+      }
+    }
     this.o.store.setSetting(key, next)
     // Keep the objects of running work.
     next.runs = this.data.runs.concat(next.runs.slice(this.data.runs.length))
@@ -514,6 +525,17 @@ export class ChannelService {
       void this.work(r, false)
     }
   }
+  private directMemory(msg: ChannelMessage, memberId: string) {
+    if (
+      msg.author !== null ||
+      msg.roomId !== 'dm:' + memberId ||
+      msg.targets.length !== 1 ||
+      msg.targets[0] !== memberId ||
+      this.data.rooms.some((r) => r.id === msg.roomId)
+    )
+      return ''
+    return new Personal(this.o.store).context(msg.text)
+  }
   private async work(run: ChannelRun, resume: boolean) {
     const s = this.data
     const msg = s.messages.find((m) => m.id === run.messageId)!
@@ -545,7 +567,7 @@ export class ChannelService {
             0,
             s.messages.findIndex((x) => x.id === msg.id),
           )
-          .filter((x) => x.threadId === msg.threadId)
+          .filter((x) => x.roomId === msg.roomId && x.threadId === msg.threadId)
           .slice(-10)
           .map((x) => [x.name || 'User', x.text.slice(-2000)])
         const prompt = [
@@ -573,7 +595,7 @@ export class ChannelService {
           msg.text,
         ].join('\n')
 
-        const extra = this.o.turnContext?.(m.id, session) ?? ''
+        const extra = (this.o.turnContext?.(m.id, session) ?? '') + this.directMemory(msg, m.id)
         return extra
           ? extra + '[Pitter 사용자 요청]\n' + composeFirstMessage(m, prompt)
           : composeFirstMessage(m, prompt)
@@ -648,6 +670,7 @@ export class ChannelService {
       (b) =>
         !b.workflowRun &&
         !!b.home === home &&
+        b.roomId === msg.roomId &&
         b.threadId === msg.threadId &&
         b.memberId === m.id &&
         sameResource(b, place),
@@ -787,39 +810,4 @@ export class ChannelService {
     )
     enqueue(s, room, reply, run.origin)
   }
-}
-export function mountChannels(app: Hono, service: ChannelService) {
-  app.post('/api/v1/channels/draft', async (c) => {
-    try {
-      const a = z
-        .object({ id: z.string(), input: WorkflowInput, request: z.string().trim().min(1).max(2000) })
-        .parse(await c.req.json())
-      return c.json(await service.draft(a.id, a.input, a.request))
-    } catch (e) {
-      return c.json(
-        {
-          code: 'bad_request',
-          message:
-            e instanceof ChannelError ? e.message : 'The change could not be prepared. Ask for one step at a time.',
-        },
-        400,
-      )
-    }
-  })
-  app.get('/api/v1/channels/skills', (c) => c.json(skills()))
-  app.get('/api/v1/channels', (c) => {
-    const s = service.snapshot()
-    return c.json(c.req.query('revision') === String(s.revision) ? null : s)
-  })
-  app.post('/api/v1/channels', async (c) => {
-    const a = ChannelAction.safeParse(await c.req.json().catch(() => null))
-    if (!a.success) return c.json({ code: 'bad_request', message: 'Check the channel input.' }, 400)
-    try {
-      service.act(a.data)
-      return c.json(service.snapshot())
-    } catch (e) {
-      if (e instanceof ChannelError) return c.json({ code: 'bad_request', message: e.message }, 400)
-      throw e
-    }
-  })
 }

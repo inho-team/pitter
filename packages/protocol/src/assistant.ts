@@ -46,7 +46,7 @@ const renamed = (text: string) =>
   text.replace('[Krill 작업 대상 JSON]\n', scope).replace('\n[Krill 사용자 요청]\n', request)
 /** Strips the guide and the work target that were put before messages in old conversations. */
 export function visibleRequest(text: string) {
-  text = text.replace(/^\[Pitter · [^\n]*\]\n(?=\[Pitter (?:goal resume JSON|live updates)\]\n)/, '')
+  text = text.replace(/^\[Pitter · [^\n]*\]\n(?=\[Pitter (?:memory JSON|goal resume JSON|live updates)\]\n)/, '')
   if (/^\[Pitter (?:memory JSON|goal resume JSON|live updates)\]\n/.test(text) && text.includes(request))
     text = text.slice(text.indexOf(request) + request.length)
   const ours = text.startsWith('[Pitter 모델 프로필: ') || INTROS.some((s) => text.startsWith(s))

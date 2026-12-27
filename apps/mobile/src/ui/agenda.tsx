@@ -11,7 +11,7 @@ import { Mark } from './field'
 import { dateText } from './month'
 import { Card, Row, StatusLabel } from './parts'
 import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { PRESS, SIZES } from './tokens'
 import { runHref, runStatus, workflowHref } from './workflow'
 
 export function useKindColor(): (kind: ReturnType<typeof entryKind>) => string {
@@ -186,7 +186,7 @@ function ItemRow({
           gap: 2,
           paddingVertical: SIZES['space.3'],
           paddingRight: SIZES['space.4'],
-          opacity: pressed ? 0.6 : 1,
+          opacity: pressed ? PRESS.button.opacity : 1,
         })}
       >
         <Text color={done ? 'muted' : 'strong'} style={done && { textDecorationLine: 'line-through' }}>

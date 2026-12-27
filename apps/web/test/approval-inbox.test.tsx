@@ -20,12 +20,13 @@ test('review shows the destination and impact before a decision and follows stal
     summary: 'Submit',
     target: 'example.invalid',
     impact: 'Only this draft',
-    expiresAt: Date.now() + 60000,
+    expiresAt: new Date(new Date().getFullYear(), 0, 3, 15, 4, 58).getTime(),
   }
   const send = vi.fn().mockResolvedValue(Response.json({ ...r, digest: 'after', token: 'once' }))
   vi.stubGlobal('fetch', send)
   render(<ApprovalInbox store={store} />)
   act(() => f.emit({ v: 1, type: 'approvals.changed', requests: [r] }))
+  expect(screen.getByText('You can approve until Jan 3, 3:04 PM.')).toBeTruthy()
   expect(screen.getByText(r.target)).toBeTruthy()
   expect(screen.getByText(r.impact)).toBeTruthy()
   expect(send).not.toHaveBeenCalled()
@@ -36,3 +37,5 @@ test('review shows the destination and impact before a decision and follows stal
   expect(screen.queryByText('Approve once')).toBeNull()
   expect(screen.getByRole('status').textContent).toContain('Target changed')
 })
+
+vi.mock('../src/api/client/proof.js', () => ({ deviceFetch: (...args: Parameters<typeof fetch>) => fetch(...args) }))

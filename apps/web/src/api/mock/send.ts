@@ -39,15 +39,17 @@ function skills(ctx: MockContext, m: ClientMessage) {
   if (m.type === 'agent.toolOutput')
     ctx.emit({ ...m, type: 'agent.toolResult', output: { text: 'Ready' + 'a'.repeat(5992) + 'END' } })
   if (m.type === 'agent.older' && ctx.chat?.paged) {
-    const start = Math.max(0, m.cursor.sequence - ctx.chat.paged)
+    const start = Math.max(m.fromSequence ?? 1, m.cursor.sequence - (m.limit ?? ctx.chat.paged))
     ctx.emit({
       v: 1,
       type: 'agent.olderPage',
       hostId: m.hostId,
       sessionId: m.sessionId,
       reqId: m.reqId,
-      items: ctx.chat.items.slice(start, m.cursor.sequence).map((i) => ({ ...i, historical: true as const })),
-      ...(start ? { older: { epoch: 'mock', sequence: start } } : {}),
+      items: ctx.chat.items
+        .slice(start - 1, m.cursor.sequence - 1)
+        .map((i, index) => ({ ...i, sequence: start + index, historical: true as const })),
+      ...(start > 1 ? { older: { epoch: 'mock', sequence: start } } : {}),
     })
   }
 }
@@ -95,9 +97,9 @@ function attach(ctx: MockContext, m: ClientMessage) {
       sessionId: m.sessionId,
       ...(ctx.chat?.paged
         ? {
-            items: ctx.chat.items.slice(-ctx.chat.paged),
+            items: ctx.chat.items.map((i, sequence) => ({ ...i, sequence: sequence + 1 })).slice(-ctx.chat.paged),
             working: false,
-            older: { epoch: 'mock', sequence: ctx.chat.items.length - ctx.chat.paged },
+            older: { epoch: 'mock', sequence: ctx.chat.items.length - ctx.chat.paged + 1 },
           }
         : (ctx.chat ?? { items: conversation, working: true })),
       ...(ctx.queue ? { queue: ctx.queue } : {}),

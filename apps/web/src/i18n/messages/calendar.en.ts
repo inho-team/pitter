@@ -1,4 +1,7 @@
 export const calendar = {
+  'cal.googleDelete': 'Delete “{title}” ({date}) from Google Calendar?',
+  'cal.confirmSeries': 'Delete every occurrence of “{title}” ({date})?',
+  'cal.confirm': 'Delete “{title}” ({date})?',
   'cal.quick': 'Quick add',
   'cal.placeholder': 'Tomorrow 3pm Review #design',
   'cal.preview': 'Review event',
@@ -47,7 +50,6 @@ export const calendar = {
   'cal.googleConflict': 'Event changed on Google. Cancel and review the latest version.',
   'cal.googleNew': 'New Google event',
   'cal.googleSave': 'Save to Google',
-  'cal.googleDelete': 'Delete this event from Google Calendar?',
   'cal.googleInstance': 'Changes apply only to this occurrence.',
   'cal.googleRead': 'Edit this event in Google Calendar.',
   'cal.googleEnd': 'Google events need an end time after the start.',
@@ -75,7 +77,6 @@ export const calendar = {
   'cal.all': 'All',
   'cal.agent': 'Workflows',
   'cal.delete': 'Delete',
-  'cal.confirm': 'Delete this event and all repeats?',
   'cal.series': 'Changes apply to the entire series.',
   'cal.invalid': 'End time must be after start time.',
   'cal.error': 'Could not load events.',

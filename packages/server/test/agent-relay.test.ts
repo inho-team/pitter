@@ -1,5 +1,5 @@
 import type { AgentItem, ServerMessage } from '@pitter/protocol'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { QuestionGone, withImages } from '@pitter/orca-client'
 import { AgentRelay } from '../src/agents/agent-relay.js'
 import type { Viewer } from '../src/terminals/terminal-relay.js'
@@ -33,7 +33,15 @@ test('shares one orca subscription and late viewer gets current items', async ()
   expect(fake.agentStreams).toHaveLength(1)
   expect(a.got.map((m) => m.type)).toEqual(['agent.snapshot', 'agent.items'])
   expect(b.got).toEqual([
-    { v: 1, type: 'agent.snapshot', hostId: 'h', sessionId: 's1', items: [it('x', 0), it('y', 0)], working: true },
+    {
+      v: 1,
+      type: 'agent.snapshot',
+      hostId: 'h',
+      sessionId: 's1',
+      items: [it('x', 0), it('y', 0)],
+      working: true,
+      turnId: 't',
+    },
   ])
 })
 
@@ -391,4 +399,104 @@ test('an HTTP approval needs a matching live option and races with at most one d
   await first
   await expect(relay.respond(a, true)).rejects.toThrow(QuestionGone)
   expect(fake.agentCalls.filter((c) => c.method === 'approve')).toHaveLength(1)
+})
+
+test('stop bypasses a stalled send, binds once and cannot close a later turn', async () => {
+  const { fake, relay } = setup()
+  const v = viewer()
+  await relay.attach(v, 'h', 's')
+  const sink = fake.agentStreams[0]!.sink
+  sink.onPage({ items: [], working: false, fence: 1, turnId: 'old' })
+  fake.deps.sendAgentMessage = () => new Promise(() => {})
+  void relay.send('h', 's', 'send')
+  const stopped = relay.stop(v, 'h', 's')
+  expect(fake.agentCalls.filter((c) => c.method === 'stop')).toHaveLength(0)
+  sink.onBatch({ items: [], removed: [], working: true, turnId: 'now' })
+  await stopped
+  expect(fake.agentCalls.filter((c) => c.method === 'stop')).toEqual([
+    { method: 'stop', args: ['s', 1, { turnId: 'now', conversationStop: false }] },
+  ])
+  sink.onBatch({ items: [], removed: [], working: true, turnId: 'next' })
+  await expect(relay.stop(v, 'h', 's', 'now')).rejects.toThrow()
+  expect(fake.agentCalls.filter((c) => c.method === 'stop')).toHaveLength(1)
+  await expect(relay.forceStop(v, 'h', 's', 'cancel')).rejects.toThrow()
+})
+test('timeout sends one cancel, then only explicit force closes and permits reattachment', async () => {
+  vi.useFakeTimers()
+  try {
+    const { fake, relay } = setup()
+    const v = viewer()
+    await relay.attach(v, 'h', 's')
+    const sink = fake.agentStreams[0]!.sink
+    sink.onPage({ items: [], working: true, fence: 3 })
+    const cancel = relay.stop(v, 'h', 's')
+    const state = v.got.at(-1)
+    if (state?.type !== 'agent.items' || !state.stopping) throw new Error('missing stop state')
+    const id = state.stopping.id
+    await vi.advanceTimersByTimeAsync(5000)
+    await cancel
+    expect(fake.agentCalls.filter((c) => c.method === 'stop')).toEqual([
+      { method: 'stop', args: ['s', 3, { conversationStop: false }] },
+    ])
+    await expect(relay.forceStop(v, 'h', 's', id)).rejects.toThrow()
+    await vi.advanceTimersByTimeAsync(10000)
+    await expect(relay.forceStop(viewer(), 'h', 's', id)).rejects.toThrow()
+    await relay.forceStop(v, 'h', 's', id)
+    expect(v.got.at(-1)).toMatchObject({ type: 'agent.ended', reason: 'forced' })
+    expect(fake.agentStreams[0]!.closed).toBe(true)
+    await relay.attach(v, 'h', 's')
+    expect(fake.agentStreams).toHaveLength(2)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('an idle transition retires pending questions, running tools and an early stop before another turn', async () => {
+  const { fake, relay } = setup()
+  const v = viewer()
+  await relay.attach(v, 'h', 's')
+  const sink = fake.agentStreams[0]!.sink
+  sink.onPage({
+    items: [
+      { id: 'q', revision: 1, kind: 'question', ask: { questions: [], state: 'pending' } },
+      { id: 'approval', revision: 1, kind: 'approval', approval: { state: 'pending', options: [], title: 'approve' } },
+      { id: 'task', revision: 1, kind: 'tool', tool: { name: 'task', input: '', state: 'running' } },
+    ],
+    working: true,
+    fence: 2,
+  })
+  const done = relay.stop(v, 'h', 's')
+  sink.onBatch({ items: [], removed: [], working: false })
+  await done
+  expect(v.got.at(-1)).toMatchObject({ removed: ['q', 'approval', 'task'] })
+  sink.onBatch({ items: [], removed: [], working: true, turnId: 'later' })
+  expect(fake.agentCalls.filter((c) => c.method === 'stop')).toHaveLength(0)
+})
+
+test('an unresolved cancel never blocks force stop, and a stale force token cannot close another turn', async () => {
+  vi.useFakeTimers()
+  try {
+    const { fake, relay } = setup()
+    const v = viewer()
+    await relay.attach(v, 'h', 's')
+    const sink = fake.agentStreams[0]!.sink
+    sink.onPage({ items: [], working: true, fence: 3, turnId: 'a' })
+    fake.deps.stopAgent = () => new Promise(() => {})
+    const first = relay.stop(v, 'h', 's')
+    const m = v.got.at(-1)
+    if (m?.type !== 'agent.items' || !m.stopping) throw new Error('missing interrupt')
+    await vi.advanceTimersByTimeAsync(10000)
+    sink.onBatch({ items: [], removed: [], working: true, turnId: 'b' })
+    await first
+    const second = relay.stop(v, 'h', 's')
+    const next = v.got.at(-1)
+    if (next?.type !== 'agent.items' || !next.stopping) throw new Error('missing next interrupt')
+    await vi.advanceTimersByTimeAsync(10000)
+    await expect(relay.forceStop(v, 'h', 's', m.stopping.id)).rejects.toThrow()
+    await relay.forceStop(v, 'h', 's', next.stopping.id)
+    await second
+    expect(fake.agentCalls.filter((c) => c.method === 'close')).toHaveLength(1)
+  } finally {
+    vi.useRealTimers()
+  }
 })

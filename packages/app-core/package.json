@@ -3,6 +3,11 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./device-proof": "./src/api/device-proof.ts",
+    "./mock-prompt": "./src/mock-prompt.ts",
+    "./prompt-starter": "./src/prompt-starter.ts",
+    "./wake-probe": "./src/api/wake-probe.ts",
+    "./ticket-socket": "./src/api/ticket-socket.ts",
     "./terminal-id": "./src/api/terminal-id.ts",
     "./input": "./src/terminal/input.ts",
     "./jamo-input": "./src/terminal/jamo-input.ts",

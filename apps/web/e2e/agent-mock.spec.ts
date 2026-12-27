@@ -51,3 +51,28 @@ test('일반 대화의 사본을 새 터미널 탭에서 연다', async ({ page 
   await expect(page.locator('[data-shortcut-keys]:visible')).toBeVisible()
   await expect(page.getByRole('tab')).toHaveCount(3)
 })
+
+test('jumps across a history gap, keeps the gap in place when filling it and returns to the live tail', async ({
+  page,
+}) => {
+  await page.goto('/?mock=1&lang=en&chat=paged')
+  await openMember(page, 1440)
+  await expect(page.locator('[data-prompt-id=u999]')).toBeInViewport()
+  await page.getByRole('button', { name: 'Jump to the beginning' }).click()
+  await expect(page.locator('[data-prompt-id=u0]')).toBeInViewport()
+  await expect(page.locator('[data-tick="114"]')).toHaveCount(1)
+  await page.locator('[data-tick="0"]').hover()
+  await page.getByRole('button', { name: 'Search your messages' }).click()
+  const search = page.getByRole('combobox', { name: 'Filter your messages' })
+  await search.fill('Question 15')
+  await search.press('Enter')
+  await expect(page.locator('[data-prompt-id=u14]')).toBeInViewport()
+  const gap = page.getByRole('button', { name: 'Messages skipped · Load more' })
+  await expect(gap).toBeInViewport()
+  const top = (await gap.boundingBox())!.y
+  await gap.click()
+  await expect(page.locator('[data-tick="214"]')).toHaveCount(1)
+  await expect.poll(async () => Math.abs((await gap.boundingBox())!.y - top)).toBeLessThanOrEqual(1)
+  await page.getByRole('button', { name: 'Jump to latest' }).click()
+  await expect(page.locator('[data-prompt-id=u999]')).toBeInViewport()
+})

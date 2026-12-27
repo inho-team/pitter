@@ -224,7 +224,8 @@ export function ComputerPause({ store }: { store: PitterStore }) {
         )}
       </span>
       <button
-        style={{ color: 'var(--redtext)', minHeight: 32, padding: '0 8px' }}
+        className="computer-pause"
+        style={{ color: 'var(--redtext)', padding: '0 8px' }}
         onClick={() => store.client.computer.global(paused ? 'resume' : 'pause').catch(store.notify)}
       >
         {t(paused ? 'computer.resume' : 'computer.pause')}

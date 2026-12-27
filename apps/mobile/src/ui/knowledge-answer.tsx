@@ -7,7 +7,7 @@ import { openSource, Problem } from './knowledge-parts'
 import { Markdown } from './markdown'
 import { Button, Card, Row } from './parts'
 import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { PRESS, SIZES } from './tokens'
 import { useAct, useKnowledgeApi } from './use-knowledge'
 
 type Lookup = (id: string) => FoundSource
@@ -116,7 +116,7 @@ function Cite({ n, topic, spot, title }: { n: number; topic: string; spot: Knowl
         minHeight: SIZES['size.touch'],
         justifyContent: 'center',
         alignItems: 'flex-start',
-        opacity: pressed ? 0.6 : 1,
+        opacity: pressed ? PRESS.button.opacity : 1,
       })}
     >
       <View

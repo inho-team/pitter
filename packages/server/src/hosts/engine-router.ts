@@ -1,5 +1,5 @@
 import { agentPermissionModes } from '@pitter/orca-client'
-import type { Member, PitterSettings } from '@pitter/protocol'
+import { refinementModel, type Member, type PitterSettings } from '@pitter/protocol'
 import { UsageGate, type Switch } from '../shared/usage-gate.js'
 import { LookupError } from '../shared/errors.js'
 
@@ -63,6 +63,13 @@ export class EngineRouter extends UsageGate {
     } catch {
       return 'blocked'
     }
+  }
+  refinement() {
+    const choice = refinementModel(this.hosts.summaries(), (id) => this.watcher.available(id))
+    if (!choice) return
+    const { host, engine, model } = choice
+    this.pick(host, engine, model, true)
+    return { engine, model }
   }
   local(m: Member) {
     const host = this.hosts.summaries().find((h) => h.isLocal && h.state === 'connected')

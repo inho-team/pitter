@@ -31,7 +31,7 @@ export function Text({ kind = 'body', color = 'body', center, style, ...rest }: 
       style={[
         TYPE[kind],
         { color: colors[color], letterSpacing: 0 },
-        kind === 'location' && { fontFamily: mono },
+        (kind === 'location' || kind === 'code') && { fontFamily: mono },
         center && { textAlign: 'center' },
         style,
       ]}

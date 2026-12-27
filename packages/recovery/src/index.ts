@@ -142,3 +142,55 @@ export function boundaryFor(Base: typeof Component) {
     }
   }
 }
+
+export { redact } from './redact.js'
+export * from './report.js'
+
+type HostState = { state: string; daemon?: { state: string }; verified?: boolean }
+export function connectionCounts(hosts: readonly HostState[]) {
+  const count = (state: string) => hosts.filter((h) => h.state === state).length
+  return {
+    connections: {
+      connected: count('connected'),
+      connecting: count('connecting'),
+      disconnected: count('disconnected'),
+    },
+    daemons: {
+      connected: hosts.filter((h) => h.daemon?.state === 'connected').length,
+      disconnected: hosts.filter((h) => h.daemon?.state === 'disconnected').length,
+    },
+    unverified: hosts.filter((h) => h.verified === false).length,
+  }
+}
+
+export function reportContext(
+  version: unknown,
+  platform: unknown,
+  app: 'desktop' | 'web' | 'mobile',
+  remote: boolean,
+  area: Area | 'settings',
+  log: Log,
+  hosts?: readonly HostState[],
+  tab?: Area,
+) {
+  return {
+    version: safeVersion(version),
+    platform: allowed(['darwin', 'win32', 'linux', 'ios', 'android', 'web'], platform, 'unknown'),
+    app: allowed(['desktop', 'web', 'mobile'], app, 'web'),
+    remote: remote === true,
+    area: allowed([...areas, 'settings'], area, 'global'),
+    ...(tab && { tab: allowed(areas, tab, 'global') }),
+    errors: log
+      .read()
+      .slice(-3)
+      .map((row) => {
+        const { area, name, message, stack, retry } = clean(row)
+        return { area, name, message, stack, retry }
+      }),
+    ...(hosts && connectionCounts(hosts)),
+  }
+}
+
+export function reportBody(description: string, context: ReturnType<typeof reportContext>) {
+  return description + '\n\n### Pitter\n\n```json\n' + JSON.stringify(context, null, 2) + '\n```'
+}

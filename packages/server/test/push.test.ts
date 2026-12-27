@@ -1,3 +1,4 @@
+import { alertData } from '../src/remote/native-push.js'
 import { createECDH } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -61,9 +62,9 @@ test('adds the VAPID and encryption headers when sending, and writes in the lang
 test('a push carries the space id', () => {
   const alert = { kind: 'needsYou', name: 'Seoha', detail: 'example.com', ask: 'login', tag: 't' } as const
   expect(JSON.parse(pushPayload({ ...alert, space: 'sp_a' }, 'ko'))).toEqual({
-    title: 'Seoha 님이 기다려요',
-    body: expect.stringContaining('example.com'),
-    tag: 't',
+    title: '에이전트가 기다려요',
+    body: 'Pitter를 열어 답해 주세요.',
+    tag: expect.stringMatching(/^[\w-]{43}$/),
     kind: 'needsYou',
     space: 'sp_a',
   })
@@ -111,4 +112,36 @@ test('only the device viewing this session skips delivery until it leaves', asyn
   expect(t.calls.map((c) => c.url)).toEqual(['https://push.test/two'])
   await t.push.send(alert)
   expect(t.calls.map((c) => c.url)).toEqual(['https://push.test/two', 'https://push.test/one', 'https://push.test/two'])
+})
+
+test('reminders identify the assistant without putting conversation identifiers in push data', () => {
+  for (const assistant of ['digest', 'upcoming', 'staleAsk', 'stalledWork', 'idleTicket'] as const) {
+    const alert = {
+      kind: 'phone' as const,
+      assistant,
+      detail: '09:30',
+      tag: 'notice',
+      session: { hostId: 'private', sessionId: 'private' },
+    }
+    expect(alertData(alert)).toEqual({ kind: 'phone', assistant })
+    expect(pushPayload(alert, 'ko')).not.toContain('private')
+    expect(JSON.parse(pushPayload(alert, 'ko'))).toMatchObject({ kind: 'phone', assistant })
+  }
+})
+
+test('push copies only opaque routing coordinates, with legacy chat support', () => {
+  const alert = { kind: 'workDone', tag: 's' } as const
+  const session = { hostId: 'h', sessionId: 's' },
+    terminal = { hostId: 'h', terminalId: 't' }
+  const summary = { ...session, title: 'private' }
+  const payload = JSON.parse(pushPayload({ ...alert, session: summary }, 'en'))
+  expect(payload).toMatchObject({ session, chat: session })
+  expect(JSON.stringify(payload)).not.toContain('private')
+  expect(JSON.parse(pushPayload({ ...alert, run: 'r' }, 'en')).run).toBe('r')
+  const approval = JSON.parse(pushPayload({ ...alert, kind: 'approval', approvalId: 'a', session }, 'en'))
+  expect(approval.approvalId).toBe('a')
+  expect(approval).not.toHaveProperty('session')
+  const bell = { ...alert, kind: 'bell' as const, terminal }
+  expect(JSON.parse(pushPayload(bell, 'en')).terminal).toEqual(terminal)
+  expect(alertData(bell)).toEqual({ kind: 'bell', terminalHostId: 'h', terminalId: 't' })
 })
