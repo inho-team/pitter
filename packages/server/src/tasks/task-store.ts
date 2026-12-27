@@ -64,9 +64,12 @@ export class TaskStore {
     return this.tasks.get(id)
   }
 
+  onTicketState?: (task: SavedTask) => void
   save(t: SavedTask): void {
+    const previous = this.tasks.get(t.id)?.state
     this.store.tasks.save(t.id, t, t.createdAt)
     this.tasks.set(t.id, t)
+    if (t.ticket && previous !== t.state) this.onTicketState?.(t)
   }
 
   /** Writes over the current value. Does not undo other values that changed while waiting. */

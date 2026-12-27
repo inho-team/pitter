@@ -43,7 +43,12 @@ export type VideoPort = {
 export type EngineOptions = {
   approvals?: Pick<import('../../shared/approvals.js').Approvals, 'wait'>
   workflows: WorkflowsService
-  tickets: { find(id: string): Ticket | undefined; patch(id: string, p: TicketPatch, by?: string): unknown }
+  tickets: {
+    comment?(id: string, body: string, authorName: string): unknown
+    findKey?(key: string): Ticket | undefined
+    find(id: string): Ticket | undefined
+    patch(id: string, p: TicketPatch, by?: string, automatic?: boolean): unknown
+  }
   teams: { snapshot(): TeamsSnapshot }
   agents: AgentPort
   evidence?: (ref: { hostId: string; worktreeId: string }, answer: string) => Promise<string>
@@ -85,6 +90,7 @@ export type Active =
   | { kind: 'video'; jobId: string; timer: ReturnType<typeof setTimeout>; stop: AbortController }
 
 export type Live = {
+  autoTransition?: boolean
   run: WorkflowRun
   /** A copy of the graph at the start. This run uses it to the end even if the graph is edited meanwhile. */
   wf: Workflow

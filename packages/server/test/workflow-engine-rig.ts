@@ -68,6 +68,7 @@ const e = (from: string, to: string, label?: string): WorkflowEdge => ({
 
 function rig(
   opts: {
+    comment?: (id: string, body: string, author: string) => unknown
     teams?: Team[]
     members?: Member[]
     work?: ConstructorParameters<typeof WorkflowEngine>[0]['work']
@@ -115,6 +116,7 @@ function rig(
     approvals,
     workflows,
     tickets: {
+      ...(opts.comment ? { comment: opts.comment } : {}),
       find: (id) => tickets.get(id),
       patch: (id, p, by) => {
         patches.push([id, p, by])
