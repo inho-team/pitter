@@ -1,5 +1,5 @@
 import type { SpeechModel, SpeechSetup } from '@pitter/protocol'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { popButton, Popover } from '../agent/Popover.js'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
@@ -58,6 +58,14 @@ export function VoiceModels({
 }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
+  // A download may continue on the host after the user dismisses this picker.
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const downloading = setup.models.some((m) => m.state === 'downloading')
   useEffect(() => {
     if (!downloading) return
@@ -82,12 +90,15 @@ export function VoiceModels({
     setBusy(true)
     onBusy?.(true)
     try {
-      onChange(await fn())
+      const next = await fn()
+      if (mounted.current) onChange(next)
     } catch (e) {
-      onError(e instanceof Error ? e.message : String(e))
+      if (mounted.current) onError(e instanceof Error ? e.message : String(e))
     } finally {
-      setBusy(false)
-      onBusy?.(false)
+      if (mounted.current) {
+        setBusy(false)
+        onBusy?.(false)
+      }
     }
   }
   const pick = (m: SpeechModel) =>
@@ -98,6 +109,7 @@ export function VoiceModels({
         return onRemove ? selected : undefined
       }
       await speech.download(hostId, m.id)
+      if (!mounted.current) return
       const s = await speech.setup(hostId, lang)
       // Keeps reading progress even if the list does not reflect the start yet.
       return {
