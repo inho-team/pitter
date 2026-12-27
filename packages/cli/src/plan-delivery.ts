@@ -1,10 +1,17 @@
 import { GitHubRepo, type CliWorktree, type PlanStep } from '@pitter/protocol'
 import * as z from 'zod'
-import { call, CliError } from './client.js'
+import { requireOutsideTeam } from './agent-team.js'
+import { call, CliError, teamEnabled } from './client.js'
 import { execute, git, type Run, type Wave } from './plan-store.js'
 import { clean } from './plan-task.js'
 import { linkTicket, reference } from './issue.js'
 import { sweepHost } from './sweep.js'
+
+// A plan may have waited for checks or approval while its caller joined a team.
+async function recheckDelivery(io: Run['io']) {
+  const me = io.env.ORCA_AGENT_SESSION_ID
+  if (me && teamEnabled(io, true)) await requireOutsideTeam(io, me)
+}
 
 const Status = z.object({
   repo: GitHubRepo,
@@ -86,8 +93,6 @@ async function create(run: Run, w: Wave, step: PlanStep, host: string) {
       (status.block && !['needs_push', 'no_upstream'].includes(status.block))
     )
       throw new CliError('PR creation is blocked or uncertain. Inspect the branch before continuing.')
-    w.creating = true
-    run.save()
     const input = {
       worktree: w.tree,
       branch: w.branch,
@@ -104,6 +109,9 @@ async function create(run: Run, w: Wave, step: PlanStep, host: string) {
       push: true,
       draft: false,
     }
+    await recheckDelivery(io)
+    w.creating = true
+    run.save()
     const result = await call(io, 'POST', '/git/review', Created, { host, head: w.head, input }, 240000)
     if (result.state === 'failed') {
       w.creating = false
@@ -198,6 +206,7 @@ async function merge(run: Run, w: Wave, host: string, approval?: string) {
   if (approval !== w.head || !(await run.io.confirm?.('merge ' + w.url + ' ' + w.head)))
     throw new CliError('User approval required for ' + w.url + ' --approve-merge ' + w.head, 'waiting_approval')
   if ((await inspect(run, w, host)) !== 'ready') throw new CliError('Review changed before merge.')
+  await recheckDelivery(run.io)
   w.merging = true
   run.save()
   await execute(run.io, w.path!, 'gh', ['pr', 'merge', w.url!, '--merge', '--match-head-commit', w.head!])
@@ -241,6 +250,7 @@ export async function deliver(run: Run, w: Wave, step: PlanStep, current: CliWor
         run.ensure()
         if ((await repairHead(run, w, host)) !== remote || (await clean(io, w.path!)) !== w.head)
           throw new CliError('Repair changed before push.')
+        await recheckDelivery(io)
         await git(io, w.path!, 'push', 'origin', w.head + ':refs/heads/' + w.branch)
       }
       w.repair = undefined
@@ -267,6 +277,7 @@ export async function deliver(run: Run, w: Wave, step: PlanStep, current: CliWor
     run.save()
     return true
   }
+  await recheckDelivery(io)
   const report = await sweepHost(io, host, true, [], 0, { id: w.tree!, head: w.head! })
   w.cleanup = report.rows.map((r) => r.action + ' ' + r.reason).join(', ') || 'No matching worktree'
   run.save()

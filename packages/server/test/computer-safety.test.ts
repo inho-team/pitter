@@ -1,6 +1,22 @@
 import { expect, test, vi } from 'vitest'
 import { control } from './computer-fixture.js'
 
+test('one root chat reserves one app including pending cards and reconsidered refusals', async () => {
+  const { c, use, card, mac, allowed } = await control()
+  const first = use('Numbers')
+  const ask = await card()
+  await expect(use('mail', 's1-cleared')).rejects.toThrow('another app')
+  const denied = expect(first).rejects.toThrow('refused')
+  c.answer(ask.id, false)
+  await denied
+  const id = c.snapshot().uses[0]!.id
+  await allowed('mail')
+  expect(() => c.permit(id)).toThrow('another app')
+  c.stop({ hostId: mac, sessionId: 's1' })
+  c.permit(id)
+  expect(c.snapshot().uses).toMatchObject([{ state: 'allowed', app: { name: 'Numbers' } }])
+})
+
 test('default approval allows observations but no changes or foreground requests', async () => {
   const { c, me, on, signal, world } = await control()
   const n = on('Numbers')

@@ -153,7 +153,14 @@ export function createState(
     try {
       const tree = await client.tree(hostId)
       if (treeRequests.get(hostId) !== generation || state.disconnected) return
-      set({ trees: { ...state.trees, [hostId]: tree }, tabs: syncTitles(state.tabs, hostId, tree) })
+      const selected = state.selectedWorktree
+      const stale =
+        selected?.hostId === hostId && !tree.some((repo) => repo.worktrees.some((w) => w.id === selected.worktreeId))
+      set({
+        ...(stale ? { selectedWorktree: undefined } : {}),
+        trees: { ...state.trees, [hostId]: tree },
+        tabs: syncTitles(state.tabs, hostId, tree),
+      })
     } catch (e) {
       notify(e)
     }

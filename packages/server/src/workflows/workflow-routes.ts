@@ -51,13 +51,15 @@ export function mountWorkflowRoutes(app: Hono, workflows: WorkflowsService, runn
       return workflows.snapshot()
     }),
   )
-  const brief = zod.object({ brief: zod.string().trim().min(1).max(12000) }).strict()
+  const brief = zod
+    .object({ ticket: zod.string().trim().min(1).max(64).optional(), brief: zod.string().trim().min(1).max(12000) })
+    .strict()
   app.post('/api/v1/workflows/:id/dag', (c) =>
     run(c, async () => {
       if (!runner.dag) throw new TeamBadInput('DAG unavailable')
       const input = brief.safeParse(await c.req.json().catch(() => null))
       if (!input.success) throw new TeamBadInput('Enter a workflow request of up to 12,000 characters.')
-      runner.dag.plan(id(c), input.data.brief)
+      runner.dag.plan(id(c), input.data.brief, undefined, undefined, input.data.ticket)
       return workflows.snapshot()
     }),
   )

@@ -1,3 +1,4 @@
+import { openMessage, RunThreads } from '../../ticket/ThreadLinks.js'
 import { RoomDialog } from '../RoomView.js'
 import { ASSISTANT_ID } from '@pitter/protocol'
 import { AssistantDialog } from '../../team/AssistantDialog.js'
@@ -72,6 +73,8 @@ export function AppDialogs({ model }: { model: AppModel }) {
         <TicketDialog
           store={store}
           key={ticketAt.id ?? 'new'}
+          seed={ticketAt.seed}
+          onMessage={(link) => openMessage(model, link)}
           {...(ticketAt.id && tickets.find((k) => k.id === ticketAt.id)
             ? { ticket: tickets.find((k) => k.id === ticketAt.id)! }
             : {})}
@@ -83,7 +86,9 @@ export function AppDialogs({ model }: { model: AppModel }) {
             closeDrawer()
             store.openSpace(id)
           }}
-          onSave={(d) => (ticketAt.id ? store.patchTicket(ticketAt.id, d) : store.createTicket(d))}
+          onSave={(d) =>
+            ticketAt.id ? store.patchTicket(ticketAt.id, d) : store.createTicket({ ...ticketAt.seed, ...d })
+          }
           onDelete={() => (ticketAt.id ? store.deleteTicket(ticketAt.id) : Promise.resolve())}
           onStart={() => ticketAt.id && startTicket(ticketAt.id)}
           onClose={() => setTicketAt(undefined)}
@@ -130,6 +135,8 @@ function FlowDialog({ model }: { model: AppModel }) {
       {flow && (
         <ConnectedWorkflowEditor
           store={store}
+          runLinks={(run, leave) => <RunThreads model={model} run={run} leave={leave} />}
+          onTicket={(id) => model.setTicketAt({ id })}
           agents={model.agents}
           open={model.roomProps.openSession}
           key={flow.id}

@@ -9,7 +9,7 @@ import { HostClient, HostRefused } from '../src/host/client.js'
 import { encodeData, encodeWrite } from '../src/host/frame.js'
 import { runHolder } from '../src/host/holder.js'
 import { hostAddress } from '../src/host/process.js'
-import { conptyDllPath, ENTER, hostBinary, printLine, testDir, testShell, waitFor } from './helpers.js'
+import { conptyDllPath, ENTER, hostBinary, printLine, testDir, testShell, waitFor, win } from './helpers.js'
 
 test.each(['drain', 'close'])('driver flow control preserves input while waiting for controller %s', async (event) => {
   const stdout = new PassThrough()
@@ -91,6 +91,9 @@ test('the holder switches buffered sessions to live output, rejects a competing 
   const replay = await client.call<{ dataBase64: string }>({ op: 'getReplayBuffer', ptyId, from: 0 }, (frame) =>
     screen.write(Buffer.from(frame.dataBase64, 'base64')),
   )
+  // Replay switches the stream before ConPTY has necessarily received its terminal replies.
+  // Observe the PowerShell prompt across replay and live frames before sending the first command.
+  if (win) await waitFor(async () => expect((await screen.history(1)).lines.at(-1)).toMatch(/>\s*$/))
   client.write(ptyId, Buffer.from(printLine('live', '-ok')))
   await waitFor(() => expect(output).toContain('live-ok'))
   const tail = await client.call<{ dataBase64: string }>({

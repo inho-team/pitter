@@ -46,10 +46,18 @@ export function useActivity(model: ShortcutsModel) {
   const editor = usePitter(store, (s) => s.editor)
   const flow = editor ? workflows.find((w) => w.id === editor.workflowId) : undefined
   /** 티켓 대화상자: 티켓 id, 또는 새 티켓의 처음 상태. */
-  const [ticketAt, setTicketAt] = useState<{ id?: string; status?: TicketStatus }>()
+  const [ticketAt, setTicketAt] = useState<{
+    id?: string
+    status?: TicketStatus
+    seed?: import('../../ticket/room-tickets.js').Seed
+  }>()
   const scenesReady = usePitter(store, (s) => s.scenesReady)
   const startTicket = (id: string) => {
-    const r = store.startTicket(id)
+    const r = store.startTicket(id, ({ roomId, threadId }) => {
+      store.openRoom(roomId)
+      const tab = store.get().activeTabId
+      if (tab) store.showThread(tab, threadId)
+    })
     if (r === 'no-assignee') store.notify(new Error(t('ticket.noAssignee')))
     else if (r === 'busy') store.notify(new Error(t('ticket.busy')))
     else if (r === 'no-worktree') store.notify(new Error(t('menu.noWorktree')))

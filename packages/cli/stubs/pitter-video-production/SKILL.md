@@ -1,6 +1,6 @@
 ---
 name: pitter-video-production
-description: 'Plan a video from research through packaging, storyboards, shot prompts, editing, captions, safe zones and retention analysis. Use for creative decisions before or after a render. For engine commands use pitter-video.'
+description: 'Plan a video from research through packaging, storyboards, previs rehearsals, shot prompts, editing, captions, safe zones and retention analysis. Use for creative decisions before or after a render. For engine commands use pitter-video.'
 ---
 
 # Pitter video production

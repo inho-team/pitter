@@ -115,7 +115,7 @@ export function App(props: AppProps) {
                 return owner && at && `${owner.name} / ${at.displayName}`
               }}
             />
-            <TidyTool store={store} hosts={hosts} />
+            <TidyTool store={store} hosts={hosts} channels={model.rooms.data} />
           </>
         }
         remoteConnected={remoteConnected}

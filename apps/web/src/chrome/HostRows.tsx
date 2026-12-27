@@ -182,6 +182,16 @@ function repositoryRows(model: HostTree, { repo, roots, moved }: RepoNode) {
   const level = repo.group ? 2 : 1
   // 워크트리를 찾지 못한 Pitter 데몬 터미널 묶음이다. 터미널만 보인다.
   const krill = repo.kind === 'krill'
+  const projectMenu =
+    !krill && model.onProjectMenu
+      ? (x: number, y: number, keyboard = false) =>
+          model.onProjectMenu?.(
+            { hostId: host.id, hostName: host.name, repoId: repo.id, repoName: repo.name },
+            x,
+            y,
+            keyboard,
+          )
+      : undefined
   const loose = krill ? repo.worktrees.flatMap((w) => w.terminals) : []
   return (
     <div key={repo.id} data-kind="repo" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -189,6 +199,17 @@ function repositoryRows(model: HostTree, { repo, roots, moved }: RepoNode) {
         <button
           {...navRow(level, { key: repoKey, open: repoOpen })}
           aria-expanded={repoOpen}
+          onContextMenu={(e) => {
+            if (!projectMenu) return
+            e.preventDefault()
+            projectMenu(e.clientX, e.clientY)
+          }}
+          onKeyDown={(e) => {
+            if (!projectMenu || !(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return
+            e.preventDefault()
+            const box = e.currentTarget.getBoundingClientRect()
+            projectMenu(box.left, box.bottom, true)
+          }}
           onClick={() => toggle(repoKey)}
           style={{
             flex: 1,

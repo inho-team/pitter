@@ -8,7 +8,7 @@ import type { AgentStatusWatcher } from '../agents/agent-status.js'
 import type { AgentRelay } from '../agents/agent-relay.js'
 
 export function workflowAgentPort(
-  deps: Pick<OrcaDeps, 'createAgentSession'>,
+  deps: Pick<OrcaDeps, 'createAgentSession' | 'readAgent'>,
   hosts: Pick<HostsService, 'connection' | 'router'>,
   agents: Pick<AgentRelay, 'send' | 'setFence'>,
   teams: Pick<TeamsService, 'addWork'>,
@@ -44,6 +44,7 @@ export function workflowAgentPort(
       teams.addWork(member.id, made)
       return made
     },
+    read: async (hostId, id) => (await deps.readAgent(hosts.connection(hostId), { id, limit: 80 })).entries,
     worktree: (hostId, sessionId) => watcher.find(hostId, sessionId)?.worktreeId,
     status: (hostId, sessionId) => watcher.find(hostId, sessionId)?.status,
   }

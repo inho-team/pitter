@@ -8,7 +8,7 @@ Start with the viewer, intended outcome, format, duration and available material
 
 ## Offline reference
 
-Open `docs/video-production/index.html` locally. Use `#pipeline` for the eight stages and 61 checks, `#playbook` for templates, safe zones and prompts, `#term/j-cut` for a diagram or `#references` for sources. In the adjacent `data/` folder, search the 133 entries in `terms.json` by `id`, `ko` or `en`. Match `pipeline.json` term and reference IDs to those entries and the 214 records in `refs.json`. Preserve verification dates and distinguish blocked or search-only results from HTTP 200. No network requests are needed. If the files are unavailable, say so and work from the guide below.
+Open `docs/video-production/index.html` locally. Use `#pipeline` for the nine stages and 67 checks, `#playbook` for templates, safe zones and prompts, `#term/j-cut` for a diagram or `#references` for sources. In the adjacent `data/` folder, search the 137 entries in `terms.json` by `id`, `ko` or `en`. Match `pipeline.json` term and reference IDs to those entries and the 214 records in `refs.json`. Preserve verification dates and distinguish blocked or search-only results from HTTP 200. No network requests are needed. If the files are unavailable, say so and work from the guide below.
 
 The MrBeast memo accounts by Simon Willison and GIGAZINE are unofficial secondary summaries. Wikipedia references are links and short titles (CC BY-SA 4.0). Keep source attribution when citing material.
 
@@ -49,7 +49,18 @@ Turn the promise into a timed A/V script, six storyboard frames and a shot list.
 - [ ] Cut explanations the picture already conveys.
 - [ ] Place a CTA and bridge to the next video in the final 20 seconds.
 
-### 4. Shooting / AI Generation (2–6 h)
+### 4. Previs Rehearsal (10–30 min)
+
+Keep a short local clip and a timecoded camera plan. See `previz`, `camera-blocking`, `five-second-pilot` and `motion-reference`.
+
+- [ ] Pick the highest-risk shot, such as a turn behind an obstruction.
+- [ ] Rehearse it locally for up to five seconds with a free graybox scene. Minimize textures, fog and shadows.
+- [ ] Record start and end positions, direction, speed changes and cut times.
+- [ ] Check visibility, screen direction and cut timing. Log failures and repeat the pilot after corrections.
+- [ ] Proceed to the full sequence only after the pilot passes. Get explicit user approval before any paid generation.
+- [ ] Use the clip as a motion reference. If the tool cannot take a clip, copy the timecoded camera plan into the prompt.
+
+### 5. Shooting / AI Generation (2–6 h)
 
 Collect an asset per shot and log shot and take numbers. Plan ambience for silent generations. See `180-rule` and `fps-shutter`.
 
@@ -63,7 +74,7 @@ Collect an asset per shot and log shot and take numbers. Plan ambience for silen
 - [ ] Keep frame rate consistent and try a 180° shutter (1/60 s at 30 fps).
 - [ ] Record 30 seconds of room tone or ambience.
 
-### 5. Cutting & Pacing (2–5 h)
+### 6. Cutting & Pacing (2–5 h)
 
 Build a rough cut with hard cuts and log shot durations. Listen for abrupt audio breaks. See `j-cut` and `l-cut`.
 
@@ -76,7 +87,7 @@ Build a rough cut with hard cuts and log shot durations. Listen for abrupt audio
 - [ ] Trim stretches that stall the story.
 - [ ] Leave room for an end screen in the last 20 seconds.
 
-### 6. Motion, Captions & VFX (1–3 h)
+### 7. Motion, Captions & VFX (1–3 h)
 
 Direct attention with a caption track, graphics layers and transitions. Avoid putting an effect on every cut. See `safe-area` and `lower-third`.
 
@@ -88,7 +99,10 @@ Direct attention with a caption track, graphics layers and transitions. Avoid pu
 - [ ] Inspect composite edges for color spill.
 - [ ] Sync kinetic type to the beat.
 
-### 7. Color & Sound Finishing (1–4 h)
+### 8. Color & Sound Finishing (1–4 h)
+
+Attach the audio QA report before final rendering. Resolve any masking, loudness and rhythm warnings and confirm the current storyboard notes. Even a clean report requires human listening for pronunciation, tone and sound choices. Obtain explicit approval before final rendering, uploads or paid generation.
+
 
 Prepare a consistent grade, mix and master for review. Avoid grading unmatched shots or masking speech. See `ducking` and `lufs`.
 
@@ -101,7 +115,7 @@ Prepare a consistent grade, mix and master for review. Avoid grading unmatched s
 - [ ] Check whether transition accents or a riser help the edit.
 - [ ] Measure integrated loudness and true peak with FFmpeg `ebur128` or `loudnorm`. Try −14 LUFS and −1 dBTP. The loudness target is a practical convention, not an official YouTube value. YouTube normalizes individual videos.
 
-### 8. Upload, Analyze & Iterate (30 min plus 30 min after 48 h)
+### 9. Upload, Analyze & Iterate (30 min plus 30 min after 48 h)
 
 Prepare publishing notes with title, thumbnail, chapters and description. After publication, return a diagnostic note using supplied analytics. Avoid mixing Shorts and long-form benchmarks. See `retention-patterns` and `ab-test`.
 

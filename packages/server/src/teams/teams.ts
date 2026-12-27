@@ -137,6 +137,7 @@ export class TeamsService extends EventEmitter {
       memberIds: [...new Set(input.memberIds ?? [])],
       leadId: input.leadId ?? null,
       defaultSpace: input.defaultSpace ?? null,
+      ...(input.autoStartTickets ? { autoStartTickets: true } : {}),
       pickUp: input.pickUp ?? 'label',
       workflow: input.workflow ?? 'review',
       createdAt: Date.now(),

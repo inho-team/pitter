@@ -1,9 +1,11 @@
 import { act, renderHook } from '@testing-library/react'
-import { test, expect } from 'vitest'
+import { test, expect, vi } from 'vitest'
 import { createPitterStore, type Tab } from '../src/api/store.js'
-import { panelTarget } from '../src/chrome/panel-routing.js'
+import { useFiles } from '../src/chrome/app/useFiles.js'
+import { useWorkspace } from '../src/chrome/app/useWorkspace.js'
+import { panelTarget, panelWorkspace } from '../src/chrome/panel-routing.js'
 import { usePanelState } from '../src/chrome/usePanelState.js'
-import { fakeClient, sampleTree } from './fake-client.js'
+import { connectedHost, fakeClient, sampleTree } from './fake-client.js'
 
 const ref = { hostId: 'h1', worktreeId: 'wt-main' }
 test('workspace tools follow the active tab without changing the selected worktree', () => {
@@ -35,4 +37,32 @@ test('tickets in a room do not replace the worktree preference', () => {
   act(() => result.current.pick('tickets'))
   rerender(false)
   expect(result.current.rightTab).toBe('git')
+})
+
+test('a linked channel and DM stop all Git reads without losing the previous workspace', async ({ onTestFinished }) => {
+  vi.useFakeTimers()
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const { client } = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
+  const store = createPitterStore(client)
+  onTestFinished(store.start())
+  await vi.advanceTimersByTimeAsync(0)
+  store.selectWorktree(ref)
+  store.attachTerminal('h1', 'term-1', 'zsh')
+  const reads = [vi.spyOn(client.git, 'status'), vi.spyOn(client.git, 'history'), vi.spyOn(client.git, 'branches')]
+  const { result } = renderHook(() => useFiles(useWorkspace({ store, version: '0', lang: 'en' })))
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  for (const read of reads) expect(read).toHaveBeenCalledTimes(1)
+  const rooms = ['dev', 'dm:m1'].map((id) => ({ id, name: id, leadId: 'm1', participants: [{ memberId: 'm1', ref }] }))
+  act(() => store.syncRooms(rooms))
+  for (const room of rooms) {
+    act(() => store.openRoom(room.id))
+    await act(() => vi.advanceTimersByTimeAsync(15000))
+    expect(result.current.rightTab).toBe('tickets')
+    expect(result.current.panelRef).toBeUndefined()
+    expect(store.get().selectedWorktree).toEqual(ref)
+    for (const read of reads) expect(read).toHaveBeenCalledTimes(1)
+  }
+  expect(panelWorkspace({ h1: [] }, ref).supportsGit).toBe(false)
 })

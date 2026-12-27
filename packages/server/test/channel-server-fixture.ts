@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startTestServer } from './helpers.js'
 
-export async function startChannelServer(reply: (text: string) => string, hold?: Promise<void>, foreign = false) {
+export async function startChannelServer(
+  reply: (text: string) => string,
+  hold?: Promise<void>,
+  foreign = false,
+  bots = false,
+) {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-channels-test-'))
   const options: unknown[] = []
   const sent = new Map<string, string>()
@@ -34,7 +39,7 @@ export async function startChannelServer(reply: (text: string) => string, hold?:
         }
       },
     },
-    { dataDir },
+    { dataDir, ...(bots ? { botsDir: join(dataDir, 'bots') } : {}) },
   )
   return { t, dataDir, options, sent, opened }
 }

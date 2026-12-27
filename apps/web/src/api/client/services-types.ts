@@ -100,7 +100,9 @@ export interface ServicesClient {
       version: number
       answer?: string
     }): Promise<import('@pitter/protocol').CliTask[]>
+    start(id: string, delegate?: boolean): Promise<TicketsSnapshot>
     list(): Promise<TicketsSnapshot>
+    comment(id: string, body: string): Promise<TicketsSnapshot>
     create(input: TicketInput): Promise<TicketsSnapshot>
     patch(id: string, patch: TicketPatch): Promise<TicketsSnapshot>
     delete(id: string): Promise<TicketsSnapshot>
