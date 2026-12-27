@@ -199,3 +199,15 @@ test('legacy settings receive PR defaults without resetting preferences on parti
   expect(patch.notify).toEqual({ dnd: true })
   expect(mergeSettings(custom, patch).notify).toMatchObject({ prChecks: false, prPassed: true, dnd: true })
 })
+
+test('file icons default to Material for old settings and retain a saved monochrome choice', () => {
+  expect(readStoredSettings({}).fileIconTheme).toBe('material')
+  const legacy: Partial<PitterSettings> = { ...DEFAULT_SETTINGS }
+  delete legacy.fileIconTheme
+  expect(PitterSettings.parse(legacy).fileIconTheme).toBe('material')
+  const patch = SettingsPatch.parse({ theme: 'light' })
+  expect(patch).toEqual({ theme: 'light' })
+  expect(mergeSettings({ ...DEFAULT_SETTINGS, fileIconTheme: 'mono' }, patch).fileIconTheme).toBe('mono')
+  expect(readStoredSettings({ fileIconTheme: 'mono' }).fileIconTheme).toBe('mono')
+  expect(SettingsPatch.safeParse({ fileIconTheme: 'unknown' }).success).toBe(false)
+})
