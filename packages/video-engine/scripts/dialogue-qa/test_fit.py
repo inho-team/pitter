@@ -63,10 +63,11 @@ class FitTest(unittest.TestCase):
         frames = fixture()[0]["frames"]
         self.assertLess(reward(frames, "close", 562.5), reward(frames, "close", 590))
 
-    def test_only_worker_frame_padding_is_allowed(self):
+    def test_measurements_stop_at_the_wav_even_when_the_worker_pads_the_clip(self):
         report, voice = fixture()
-        voice["seconds"] = 1.36
+        voice["seconds"] = 2.88
+        report["frames"] = [{"ms": i * 62.5, "opening": 0.01, "width": 0.3} for i in range(47)]
         plan(report, voice)
-        voice["seconds"] = 1.3
+        report["frames"].pop()
         with self.assertRaises(ValueError):
             plan(report, voice)

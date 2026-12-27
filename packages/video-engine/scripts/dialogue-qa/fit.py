@@ -87,7 +87,7 @@ def plan(report, voice, review=None):
     ):
         raise ValueError("Expected unbroken 16 fps measurements")
     end = voice["seconds"] * 1000
-    if not 0 < end <= 5062.5 or len(frames) != max(17, 1 + 4 * int(np.ceil((end / 62.5 - 1) / 4))):
+    if not 0 < end <= 5062.5 or len(frames) != int(np.ceil(end / 62.5)):
         raise ValueError("Voice duration and tracking span differ")
     events = targets(report, voice)
     if review is not None:
