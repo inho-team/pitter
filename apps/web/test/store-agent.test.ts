@@ -1,5 +1,5 @@
 import type { AgentItem, ClientMessage } from '@pitter/protocol'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createPitterStore, type AgentTab, type AgentView } from '../src/api/store.js'
 import { showServerTextIn } from '../src/i18n/server-text.js'
 import { connectedHost, fakeClient, sampleTree, summary } from './fake-client.js'
@@ -411,4 +411,52 @@ test('force stop preserves completed history and cancels a pending jump without 
   await flush()
   expect(views.at(-1)).toEqual({ items: [item('answer', 1, 'done')], working: false, forced: true })
   expect(ends).toEqual([])
+})
+
+test('the tab and thread share one pending decision per host, session, item and revision', async () => {
+  const { store, fake } = await setup()
+  const ref = { hostId: 'h1', sessionId: 's1' }
+  store.attachAgent(ref.hostId, ref.sessionId)
+  const tab = store.get().tabs[0]!
+  const first = store.approve(tab.id, 'p', 3, 'no')
+  const duplicate = store.approve(ref, 'p', 3, 'yes')
+  const others = [
+    store.approve({ ...ref, hostId: 'h2' }, 'p', 3, 'yes'),
+    store.approve(ref, 'p', 4, 'yes'),
+    store.approve({ ...ref, sessionId: 's2' }, 'p', 3, 'yes'),
+    store.approve(ref, 'q', 3, 'yes'),
+  ]
+  const commands = fake.sent.filter((m) => m.type === 'agent.approve')
+  expect(commands.map((m) => [m.hostId, m.sessionId, m.itemId, m.revision, m.optionId])).toEqual([
+    ['h1', 's1', 'p', 3, 'no'],
+    ['h2', 's1', 'p', 3, 'yes'],
+    ['h1', 's1', 'p', 4, 'yes'],
+    ['h1', 's2', 'p', 3, 'yes'],
+    ['h1', 's1', 'q', 3, 'yes'],
+  ])
+  for (const m of commands) fake.emit({ v: 1, type: 'agent.done', reqId: m.reqId! })
+  expect(await duplicate).toBe(false)
+  expect(await first).toBe(true)
+  expect(await Promise.all(others)).toEqual([true, true, true, true])
+})
+
+test('a timed-out approval can be retried without unlocking a newer decision', async () => {
+  const { store, fake } = await setup()
+  const ref = { hostId: 'h1', sessionId: 's1' }
+  vi.useFakeTimers()
+  try {
+    const first = store.approve(ref, 'p', 3, 'reject')
+    vi.advanceTimersByTime(1000)
+    const next = store.approve(ref, 'p', 4, 'reject')
+    vi.advanceTimersByTime(29000)
+    expect(await first).toBe(false)
+    const retry = store.approve(ref, 'p', 3, 'reject')
+    const blocked = store.approve(ref, 'p', 4, 'allow')
+    const commands = fake.sent.filter((m) => m.type === 'agent.approve')
+    expect(commands.map((m) => m.revision)).toEqual([3, 4, 3])
+    for (const m of commands.slice(1)) fake.emit({ v: 1, type: 'agent.done', reqId: m.reqId! })
+    expect(await Promise.all([next, retry, blocked])).toEqual([true, true, false])
+  } finally {
+    vi.useRealTimers()
+  }
 })

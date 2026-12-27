@@ -28,6 +28,7 @@ function SessionPrompts({ store, source }: { store: PitterStore; source: Source 
     <div className="chat thread-prompts">
       <strong>{label}</strong>
       <PendingPrompts
+        store={store}
         scope={[hostId, sessionId]}
         items={items}
         mobile={false}

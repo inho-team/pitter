@@ -165,3 +165,32 @@ test('only matching workflow approvals move into the thread and return to the in
   show()
   expect(screen.getByText('Review changes').closest('.room-log')).toBeNull()
 })
+
+test.each([false, true])(
+  'approval survives thread remount with shared session=%s and unlocks on failure',
+  async (shared) => {
+    const { store, fake, show, snapshot } = await setup()
+    const tab = shared ? store.connectAgent('h1', 's', { update: vi.fn(), ended: vi.fn() }) : undefined
+    const commands = () => fake.sent.filter((m) => m.type === 'agent.approve')
+    const reject = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Reject' })
+    show('target')
+    snapshot([approval])
+    fireEvent.click(reject())
+    const first = commands()[0]!
+    show('other')
+    show('target')
+    if (!shared) snapshot([approval])
+    fireEvent.click(reject())
+    expect(commands()).toHaveLength(1)
+    expect(reject().disabled).toBe(true)
+    await act(async () =>
+      fake.emit({ v: 1, type: 'error', reqId: first.reqId!, code: 'rejected', message: 'Try again' }),
+    )
+    expect(reject().disabled).toBe(false)
+    fireEvent.click(reject())
+    expect(commands()).toHaveLength(2)
+    expect(commands()[1]!.reqId).not.toBe(first.reqId)
+    await act(async () => fake.emit({ v: 1, type: 'agent.done', reqId: commands()[1]!.reqId! }))
+    tab?.dispose()
+  },
+)
