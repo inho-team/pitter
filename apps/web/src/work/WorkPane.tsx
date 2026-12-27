@@ -1,6 +1,7 @@
 import { EmptyState } from '../chrome/EmptyState.js'
 import { workToolKind, type VideoJob, type WorkFile } from '@pitter/protocol'
-import { useMemo, useState } from 'react'
+import { WorkSourceContext, type WorkSource } from './work-source-context.js'
+import { useContext, useMemo, useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { EngineMark } from '../agent/EngineMark.js'
 import { Avatar } from '../chrome/AgentsPanel.js'
@@ -22,6 +23,7 @@ type Props = {
 
 /** 작업 현장: 지금 일하는 에이전트를 카드로 모아 본다. 보는 동안만 그린다. */
 export function WorkPane({ store, owners, onChat, onVideo }: Props) {
+  const source = useContext(WorkSourceContext)
   const { t } = useI18n()
   const [filter, setFilter] = useState<Filter>('all')
   const disconnected = usePitter(store, (s) => s.disconnected)
@@ -79,7 +81,13 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
                 {rows.length ? (
                   <ul className="work-grid">
                     {rows.map((v) => (
-                      <Card key={v.key} view={v} now={now} onOpen={() => open(v)} />
+                      <Card
+                        source={'sessionId' in v.target ? source?.(v.target) : undefined}
+                        key={v.key}
+                        view={v}
+                        now={now}
+                        onOpen={() => open(v)}
+                      />
                     ))}
                   </ul>
                 ) : (
@@ -106,11 +114,12 @@ function activity(t: Translate, now: WorkView['now']) {
   return now.target ? `${label} ${now.target}` : label
 }
 
-function Card(p: { view: WorkView; now: number; onOpen(): void }) {
+function Card(p: { source: ReturnType<WorkSource>; view: WorkView; now: number; onOpen(): void }) {
   const { t } = useI18n()
   const { view: v } = p
   const name = v.name ?? t('video.title')
   const label = openLabel(t, v)
+  const answer = v.body.kind === 'ask' ? p.source?.thread : undefined
   const current = v.failed ? t('work.failed') : activity(t, v.now)
   return (
     <li className="work-card" data-state={v.state} aria-label={name}>
@@ -118,6 +127,14 @@ function Card(p: { view: WorkView; now: number; onOpen(): void }) {
         <Mark view={v} />
         <div>
           <strong title={name}>{name}</strong>
+          {p.source &&
+            (p.source.open ? (
+              <button className="work-source" title={p.source.label} onClick={p.source.open}>
+                {p.source.label}
+              </button>
+            ) : (
+              <span title={p.source.label}>{p.source.label}</span>
+            ))}
           {v.task && <span title={v.task}>{v.task}</span>}
         </div>
         <Status view={v} now={p.now} />
@@ -127,7 +144,11 @@ function Card(p: { view: WorkView; now: number; onOpen(): void }) {
       </div>
       <div className="work-foot">
         <span title={current}>{current}</span>
-        <button data-main={v.state === 'attention' || undefined} aria-label={`${name}: ${label}`} onClick={p.onOpen}>
+        <button
+          data-main={v.state === 'attention' || undefined}
+          aria-label={`${name}: ${label}`}
+          onClick={answer ?? p.onOpen}
+        >
           {label}
         </button>
       </div>

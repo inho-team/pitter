@@ -5,7 +5,7 @@ import { ApiFailure } from '../client.js'
 import { createUnlockGate, sendAdmin } from '../../admin/unlock.js'
 import { createMockGit } from '../mock-git.js'
 import { mockScenes } from '../mock-scenes.js'
-import { createMockWork } from '../mock-work.js'
+import { createMockWork, seedWorkThread } from '../mock-work.js'
 import { demoSettings } from '../demo-settings.js'
 import { createMockConnections } from '../mock-connections.js'
 import { type PitterSettings, type ReviewNote, type WorkflowRun, type WorkflowsSnapshot } from '@pitter/protocol'
@@ -48,6 +48,7 @@ export function createRuntime(
     emit({ v: 1, type: 'notes.changed', notes })
     return { notes }
   }
+  seedWorkThread(channels)
   let flows = mockWorkflows(teams.members)
   const flowSnap = (next: WorkflowsSnapshot = flows) => {
     flows = next

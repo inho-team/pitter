@@ -81,6 +81,7 @@ export const test = base.extend<{ app: App }>({
 
 export async function openChat(page: Page, app: App) {
   await page.goto(app.url)
+  await page.getByRole('button', { name: 'Shared worktrees', expanded: false }).click()
   await page.locator('[data-kind="worktree"]').first().click()
   await page.locator('[data-new-tab]').click()
   await page.getByRole('menuitem', { name: /Claude Code/ }).click()

@@ -138,18 +138,31 @@
   font-size: 18px;
   font-weight: 700;
 }
-/* 채널과 DM이 많아도 공유 워크트리가 밀려나지 않게 반까지만 쓴다. */
 .ch-list {
-  flex: 0 1 auto;
-  max-height: 50%;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 0 10px 12px;
   color: var(--ch-ink);
   font-size: 14px;
 }
-.ch-list[data-searching] {
-  flex: 1;
-  max-height: none;
+.ch-list:has(~ .workspace-tree) {
+  flex: 1 1 120px;
+}
+.ch-mode .workspace-heading h2,
+.ch-mode .workspace-heading button {
+  width: 100%;
+}
+.ch-mode .workspace-heading button,
+.ch-mode .ch-add {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  border-radius: 8px;
+}
+.ch-mode .workspace-heading [aria-expanded='false'] svg {
+  transform: rotate(-90deg);
 }
 .ch-mode .workspace-heading h2 {
   font-size: 13px;
@@ -157,11 +170,15 @@
   color: var(--ch-secondary);
 }
 .ch-mode .workspace-heading {
-  padding: 0 16px 0 18px;
+  padding: 0 10px;
 }
 .ch-mode .ch-add {
-  padding: 6px;
-  border-radius: 8px;
+  margin: 0 10px 4px;
+  padding: 0 9px;
+  flex: none;
+}
+.ch-mode .ch-add:hover {
+  background: var(--hover);
 }
 .ch-list h3 {
   justify-content: space-between;
@@ -368,4 +385,16 @@
 }
 :root[data-skin='pitter'] .titlebar-left .brand-mark-fold {
   fill: #fff4e6;
+}
+
+/* A short landscape drawer has room for a single scroll area. */
+@media (max-height: 500px) {
+  .ch-mode [data-region='left'] .ch-list {
+    flex: none;
+    overflow: visible;
+  }
+  .ch-mode [data-region='left'] .workspace-tree {
+    flex: none;
+    overflow: visible;
+  }
 }

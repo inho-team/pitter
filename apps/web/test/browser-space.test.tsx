@@ -77,6 +77,7 @@ async function rig(first: BrowserSpaceView[] = [space()]) {
 
 test('a new space leaves the screen as is, and pressing it in the list opens it as a tab', async () => {
   const { store, push, open } = await rig()
+  expect(document.querySelector('.workspace-tree')).toBeNull()
   expect(store.get().tabs).toEqual([])
   await open()
   expect(store.get().tabs).toEqual([

@@ -75,6 +75,7 @@ export function App(props: AppProps) {
             showPanel('left')
           }}
           onSettings={() => openSettings()}
+          onWork={() => model.openView('work')}
           onMove={() => setMoving(true)}
         />
         {/* 서랍은 레일을 덮지 않는다. */}

@@ -14,6 +14,8 @@ test('worktree and session menus address the right host and the blue unread mark
       <App store={store} version="1" />
     </I18nProvider>,
   )
+  const toggle = screen.getByRole('button', { name: 'Shared worktrees' })
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
   const main = await screen.findByText('main')
   const update = (unread: boolean) =>
     act(() =>

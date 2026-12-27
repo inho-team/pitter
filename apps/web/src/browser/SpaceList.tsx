@@ -77,3 +77,16 @@ export function SpaceList({ spaces, onOpen }: { spaces: BrowserSpaceView[]; onOp
     )
   })
 }
+
+export function BrowserSpaces({ spaces, onOpen }: { spaces: BrowserSpaceView[]; onOpen(id: string): void }) {
+  const { t } = useI18n()
+  if (!spaces.length) return null
+  return (
+    <div role="group" aria-label={t('space.group')}>
+      <div className="lbl" style={{ padding: 8 }}>
+        {t('space.group')} {spaces.length}
+      </div>
+      <SpaceList spaces={spaces} onOpen={onOpen} />
+    </div>
+  )
+}

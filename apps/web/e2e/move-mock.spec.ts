@@ -47,10 +47,7 @@ for (const [width, height] of [
 test('closing returns focus to where it was', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/?mock=1&lang=ko')
-  const search = page
-    .getByRole('textbox', { name: '작업 공간 검색' })
-    .or(page.getByPlaceholder('작업 공간 검색'))
-    .first()
+  const search = page.getByRole('textbox', { name: '워크트리 검색' }).or(page.getByPlaceholder('워크트리 검색')).first()
   await search.click()
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+KeyK' : 'Control+Shift+KeyK')
   await expect(page.getByRole('combobox', { name: '빠른 이동' })).toBeFocused()

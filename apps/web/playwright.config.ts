@@ -13,25 +13,24 @@ export default defineConfig({
   testIgnore: '**/smoke/**',
   workers: 1,
   use: {
-    ...(real
-      ? {
-          storageState: {
-            cookies: [
-              {
-                name: 'pitter_session',
-                value: E2E_TOKEN,
-                domain: '127.0.0.1',
-                path: '/api/v1',
-                httpOnly: true,
-                secure: false,
-                expires: -1,
-                sameSite: 'Strict' as const,
-              },
-            ],
-            origins: [],
-          },
-        }
-      : {}),
+    // Existing terminal and workspace suites start with a returning user's expanded tree.
+    storageState: {
+      cookies: real
+        ? [
+            {
+              name: 'pitter_session',
+              value: E2E_TOKEN,
+              domain: '127.0.0.1',
+              path: '/api/v1',
+              httpOnly: true,
+              secure: false,
+              expires: -1,
+              sameSite: 'Strict' as const,
+            },
+          ]
+        : [],
+      origins: [{ origin: devUrl, localStorage: [{ name: 'pitter.sharedWorktreesOpen', value: 'true' }] }],
+    },
     baseURL: devUrl,
     viewport: { width: 1440, height: 900 },
   },
