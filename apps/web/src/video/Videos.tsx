@@ -1,6 +1,6 @@
 import { ClipPlacement } from './ClipPlacement.js'
 import { DesktopTools, VoiceControls } from './DesktopTools.js'
-import { SentenceReview, TakePlayer } from './SentenceReview.js'
+import { ReviewExport, SentenceReview, TakePlayer } from './SentenceReview.js'
 import { EmptyState } from '../chrome/EmptyState.js'
 import { isVideoJobOver, type VideoCheck, type VideoJob, type VideoStatus } from '@pitter/protocol'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -489,49 +489,4 @@ function TakeReview({
 
 function progressText(job: VideoJob) {
   return job.status === 'running' && (job.progress || job.sentences) ? ' ' + percent(job) + '%' : ''
-}
-
-function ReviewExport({
-  store,
-  job,
-  onStarted,
-}: {
-  store: PitterStore
-  job: VideoJob
-  onStarted: (id: string) => void
-}) {
-  const { t } = useI18n()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
-  if (!job.review || job.status !== 'done') return null
-  const approve = async () => {
-    setBusy(true)
-    setError(undefined)
-    try {
-      const next = await store.startVideo({
-        kind: 'render',
-        episode: job.episode,
-        audio: job.review?.audio,
-        final: true,
-        reviewId: job.id,
-      })
-      onStarted(next.id)
-    } catch (e) {
-      setError(message(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="video-actions">
-      <button className="video-ghost" disabled={busy} onClick={() => void approve()}>
-        {t('video.approveReview')}
-      </button>
-      {error && (
-        <p role="alert" className="video-error">
-          {error}
-        </p>
-      )}
-    </div>
-  )
 }
