@@ -110,11 +110,12 @@ function connection(io: Io): Target {
   return { ...parsed.data, away: false }
 }
 
-export function teamEnabled(io: Io) {
+export function teamEnabled(io: Io, strict = false) {
   if (connectionFile(io)) return false
   try {
     return connection(io).agentTeam === true
-  } catch {
+  } catch (error) {
+    if (strict) throw error
     return false
   }
 }

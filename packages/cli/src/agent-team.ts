@@ -36,6 +36,10 @@ export async function restrictTeamDelivery(argv: string[], io: Io) {
     (group === 'session' && ['send', 'start', 'stop', 'close'].includes(command ?? '')) ||
     (group === 'task' && ['send', 'start', 'retry', 'group', 'drop', 'stop', 'close'].includes(command ?? ''))
   if (!restricted) return
+  await requireOutsideTeam(io, me)
+}
+
+export async function requireOutsideTeam(io: Io, me: string) {
   const res = await call(io, 'POST', '/agent-team', z.object({ result: z.object({ id: z.uuid().nullable() }) }), {
     me,
     action: { op: 'current' },
