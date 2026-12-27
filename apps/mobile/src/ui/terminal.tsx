@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { useColorScheme } from 'react-native'
+import { Platform, useColorScheme } from 'react-native'
 import { WebView as NativeWebView, type WebViewMessageEvent } from 'react-native-webview'
 import { useConnection } from '../connection/provider'
 import { terminalFont } from '../state/device-prefs'
@@ -52,6 +52,7 @@ export function useTerminal(terminal: TerminalRef): TerminalControl {
   const receive = (m: FromPage) => {
     switch (m.type) {
       case 'ready':
+        if (Platform.OS === 'android') ref.current?.requestFocus()
         setLatch(NO_LATCH)
         return pane.ready({ cols: m.cols, rows: m.rows })
       case 'size':
