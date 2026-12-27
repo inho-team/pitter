@@ -1,3 +1,4 @@
+import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,7 +34,7 @@ async function start() {
   })
   close = server.close
   const local = (path: string, init: RequestInit = {}) =>
-    fetch(`${server.url}${path}`, {
+    phoneFetch(`${server.url}${path}`, {
       ...init,
       headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', ...init.headers },
     })
@@ -90,12 +91,12 @@ test('requires auth like api ws', async () => {
   const t = await start()
   const base = `${t.server.url.replace('http', 'ws')}/api/v1/device-ws?session=x`
   expect(await connect(base, { origin: t.server.url })).toEqual({ status: 401 })
-  expect(await connect(`${base}&token=${TOKEN}`, { origin: 'https://evil.example' })).toEqual({ status: 403 })
+  expect(await connect(await ticketUrl(base), { origin: 'https://evil.example' })).toEqual({ status: 403 })
 })
 
 test('unknown session closes with 4404', async () => {
   const t = await start()
-  const c = await connect(`${t.server.url.replace('http', 'ws')}/api/v1/device-ws?session=nope&token=${TOKEN}`, {
+  const c = await connect(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/device-ws?session=nope`), {
     origin: t.server.url,
   })
   if (c.status !== 'open') throw new Error(`did not open ${c.status}`)
@@ -106,9 +107,12 @@ test('invalid input is ignored with error status', async () => {
   const t = await start()
   const r = await t.local(`/api/v1/hosts/${t.hostId}/devices/${enc('android:Pixel_9')}/open`, { method: 'POST' })
   const { session } = (await r.json()) as { session: string }
-  const c = await connect(`${t.server.url.replace('http', 'ws')}/api/v1/device-ws?session=${session}&token=${TOKEN}`, {
-    origin: t.server.url,
-  })
+  const c = await connect(
+    await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/device-ws?session=${session}`),
+    {
+      origin: t.server.url,
+    },
+  )
   if (c.status !== 'open') throw new Error('did not open')
   await until(() => c.got.some((m) => !Buffer.isBuffer(m) && m.state === 'live'), 'live')
   // A session opened by the desktop is 1600.
@@ -145,14 +149,14 @@ test('revoked phone device-ws closes', async () => {
   ).json()) as RemoteStatus
   const ext = `http://127.0.0.1:${port}`
   const { code } = (await (await t.local('/api/v1/remote/code', { method: 'POST' })).json()) as { code: string }
-  const pr = await fetch(`${ext}/api/v1/pair`, {
+  const pr = await phoneFetch(`${ext}/api/v1/pair`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code, name: 'iPhone' }),
   })
   const cookie = (pr.headers.get('set-cookie') ?? '').split(';')[0]!
   // A session opened by a phone gets the phone size (1024) even without phone in the body.
-  const r = await fetch(`${ext}/api/v1/hosts/${t.hostId}/devices/${enc('android:Pixel_9')}/open`, {
+  const r = await phoneFetch(`${ext}/api/v1/hosts/${t.hostId}/devices/${enc('android:Pixel_9')}/open`, {
     method: 'POST',
     headers: { cookie, 'content-type': 'application/json' },
     body: '{}',
@@ -160,7 +164,10 @@ test('revoked phone device-ws closes', async () => {
   const { session } = (await r.json()) as { session: string }
   await until(() => t.f.scrcpys[0], 'scrcpy')
   expect(t.f.scrcpys[0]!.opts.maxSize).toBe(1024)
-  const c = await connect(`ws://127.0.0.1:${port}/api/v1/device-ws?session=${session}`, { origin: ext, cookie })
+  const c = await connect(await ticketUrl(`ws://127.0.0.1:${port}/api/v1/device-ws?session=${session}`, { cookie }), {
+    origin: ext,
+    cookie,
+  })
   if (c.status !== 'open') throw new Error(`did not open ${c.status}`)
   const closed = closeCode(c.ws)
   const [d] = (await (await t.local('/api/v1/devices')).json()) as { id: string }[]
@@ -172,9 +179,9 @@ test('the mark for being able to receive H.264 comes in the address', async () =
   const t = await start()
   const attach = vi.spyOn(DeviceService.prototype, 'attachViewer')
   try {
-    const base = `${t.server.url.replace('http', 'ws')}/api/v1/device-ws?session=nope&token=${TOKEN}`
+    const base = `${t.server.url.replace('http', 'ws')}/api/v1/device-ws?session=nope`
     for (const url of [base, `${base}&h264=1`]) {
-      const c = await connect(url, { origin: t.server.url })
+      const c = await connect(await ticketUrl(url), { origin: t.server.url })
       if (c.status !== 'open') throw new Error(`did not open ${c.status}`)
       await closeCode(c.ws)
     }

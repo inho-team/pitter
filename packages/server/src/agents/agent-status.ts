@@ -3,6 +3,8 @@ import type { OpenAgent, OrcaConnection, OrcaTerminal } from '@pitter/orca-clien
 import type { AgentSummary, HostSummary } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 
+type ScreenListener = (hostId: string, sessions: AgentSummary[], available: string[]) => void
+
 type Sub = {
   gen: number
   revision: number
@@ -42,6 +44,22 @@ export class AgentStatusWatcher extends EventEmitter {
   constructor(private readonly opts: AgentStatusOptions) {
     super()
     this.retryMs = opts.retryMs ?? 5000
+  }
+
+  private readonly screens = new Set<ScreenListener>()
+  private readonly notifyScreens: ScreenListener = (...args) => {
+    // Subscriptions changed by a callback apply to the next status event.
+    const current = [...this.screens]
+    for (const screen of current) screen(...args)
+  }
+
+  /** Share one watcher subscription across local windows and registered phones. */
+  watchScreen(screen: ScreenListener): () => void {
+    if (!this.screens.size) this.on('agents', this.notifyScreens)
+    this.screens.add(screen)
+    return () => {
+      if (this.screens.delete(screen) && !this.screens.size) this.off('agents', this.notifyScreens)
+    }
   }
 
   /** Opens and closes subscriptions to match the device's connection state. */
@@ -211,6 +229,7 @@ export class AgentStatusWatcher extends EventEmitter {
           if (!live()) return
           sub.revision++
           for (const id of ids) sub.sessions.delete(id)
+          this.emit('removed', hostId, ids)
           this.publish(hostId)
         },
         onEnd: (why) => {

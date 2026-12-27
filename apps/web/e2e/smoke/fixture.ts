@@ -38,7 +38,7 @@ async function start(dir: string, imap: Awaited<ReturnType<typeof startFakeImap>
     if (!res.ok) throw Error(path + ' ' + res.status + ' ' + (await res.text()))
     return res.json()
   }
-  return { fake, server, local, url: server.url + '/?token=' + TOKEN + '&lang=en' }
+  return { fake, server, local, url: server.url + '/?lang=en' }
 }
 type App = Awaited<ReturnType<typeof start>>
 export const test = base.extend<{ app: App }>({
@@ -59,6 +59,15 @@ export const test = base.extend<{ app: App }>({
       const app = await start(dir, imap)
       try {
         await app.local('hosts/local', { name: 'Mac' })
+        await _page.context().addInitScript(
+          ({ base, token }) => {
+            if (location.origin === base)
+              Object.defineProperty(window, 'pitter', {
+                value: { sessionToken: token, platform: 'darwin', appVersion: 'test' },
+              })
+          },
+          { base: app.server.url, token: TOKEN },
+        )
         await runTest(app)
       } finally {
         await app.server.close()

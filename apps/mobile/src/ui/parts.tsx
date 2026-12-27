@@ -1,56 +1,31 @@
-import { botIcon } from '@pitter/protocol'
+import { RowPress, Surface } from './press'
+import { formatDateTime } from '@pitter/protocol'
 import type { ReactNode } from 'react'
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  View,
-  type PressableProps,
-  type ViewProps,
-} from 'react-native'
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, type ViewProps } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { SvgXml } from 'react-native-svg'
 import { useConnection } from '../connection/provider'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
 import { isOpen } from '../state/layout'
 import type { SessionRef, Status } from '../state/views'
 import { useColumns, useFirst, useOpened, useStripHeight, useWindowInsets } from './columns'
-import { Icon, Logo, StatusBadge, StatusShape, type IconName } from './icons'
+import { Icon, StatusShape } from './icons'
+import { Button, IconButton } from './buttons'
 import { Text, useColors, useLargeText } from './theme'
 import { ScreenContent, type ScreenRow } from './screen-content'
-import { SIZES, type Palette } from './tokens'
+import { PRESS, SIZES, type Palette } from './tokens'
 
+export { Button, IconButton }
+export { Face } from './face'
 export const EDGE = SIZES['space.4']
 /** 큰 태블릿에서도 줄이 너무 길지 않게 한다. 머리와 내용이 같은 선에서 시작한다. */
-const COLUMN = { width: '100%', maxWidth: 760, alignSelf: 'center' } as const
+const COLUMN = { width: '100%', maxWidth: SIZES['size.column'], alignSelf: 'center' } as const
 
 /** Clock and battery color on the head color (head.bar). */
 export const headStatusBar = (colors: Palette) => (colors.headOn === '#111827' ? 'dark' : 'light')
 
-/** 화면 하나: 머리, 연결 띠, 스크롤되는 내용. fill이면 내용이 스스로 스크롤하고 아래 칸이 자판 위에 붙는다. */
-export function Screen({
-  title,
-  subtitle,
-  fill = false,
-  wide = false,
-  sheet = false,
-  brand = false,
-  mark,
-  chat = false,
-  onTitle,
-  back,
-  linked,
-  action,
-  below,
-  floating,
-  children,
-  list,
-  listFooter,
-  footer,
-}: {
+type ScreenProps = {
   title: string
   /** 컴퓨터와 워크트리처럼 늘 보여야 하는 곳. */
   subtitle?: string | undefined
@@ -79,14 +54,10 @@ export function Screen({
   list?: ScreenRow[] | undefined
   listFooter?: ReactNode
   footer?: ReactNode
-}) {
-  const colors = useColors()
-  const insets = useSafeAreaInsets()
-  const bannerHeight = useStripHeight()
-  const strip = useWindowInsets().top - insets.top + bannerHeight
-  const strips = useColumns() !== 'one' || bannerHeight > 0
-  const first = useFirst()
-  const offline = useConnection().phase.kind === 'offline'
+}
+type HeaderLayout = { pad: { paddingLeft: number; paddingRight: number }; top: number }
+
+function screenTitle({ title, subtitle, brand, chat, back, sheet, fill, onTitle }: ScreenProps, colors: Palette) {
   const barTitle = (
     <Text
       kind={brand ? 'head-title' : chat ? 'name' : back || sheet ? 'row-title' : 'screen-title'}
@@ -97,85 +68,103 @@ export function Screen({
       {title}
     </Text>
   )
-  const pad = { paddingLeft: EDGE + insets.left, paddingRight: EDGE + insets.right }
+  return onTitle ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[title, subtitle].filter(Boolean).join(', ')}
+      onPress={onTitle}
+      style={({ pressed }) => ({
+        flex: 1,
+        minHeight: SIZES['size.touch'],
+        justifyContent: 'center',
+        marginVertical: SIZES['space.1'],
+        paddingHorizontal: SIZES['space.3'],
+        paddingVertical: SIZES['space.1'],
+        borderRadius: SIZES['radius.card'],
+        backgroundColor: colors.control,
+        opacity: pressed ? PRESS.button.opacity : 1,
+      })}
+    >
+      {barTitle}
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Text kind="meta" color="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {subtitle}
+        </Text>
+        <Icon name="next" size={14} color={colors.muted} />
+      </View>
+    </Pressable>
+  ) : (
+    <View style={{ flex: 1 }}>
+      {barTitle}
+      {subtitle && (
+        <Text kind={chat ? 'meta' : 'location'} color="muted" numberOfLines={2}>
+          {subtitle}
+        </Text>
+      )}
+    </View>
+  )
+}
+
+function ScreenHeader({ screen, pad, top }: HeaderLayout & { screen: ScreenProps }) {
+  const { brand, sheet, below, chat, wide, back, mark, action } = screen
+  const colors = useColors()
+  const first = useFirst()
+  return (
+    <View
+      style={{
+        backgroundColor: brand ? colors.headBar : undefined,
+        paddingTop: sheet && Platform.OS === 'ios' ? SIZES['space.2'] : top,
+        paddingBottom: (below ? SIZES['space.3'] : 0) + (brand ? SIZES['radius.panel'] : 0),
+        borderBottomWidth: chat ? StyleSheet.hairlineWidth : 0,
+        borderBottomColor: colors.lineSubtle,
+      }}
+    >
+      <View
+        style={[
+          pad,
+          !wide && COLUMN,
+          { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: SIZES['space.2'] },
+        ]}
+      >
+        {back && !first && (
+          <IconButton name="back" label={t('common.back')} onPress={() => router.back()} style={{ marginLeft: -12 }} />
+        )}
+        {mark}
+        {screenTitle(screen, colors)}
+        {action}
+        {sheet && (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={{ left: 6, right: 6 }}
+            onPress={() => router.back()}
+            style={{ minHeight: SIZES['size.touch'], justifyContent: 'center', paddingLeft: SIZES['space.3'] }}
+          >
+            <Text kind="section" color="accentText">
+              {t('common.close')}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      {below && <View style={[pad, COLUMN]}>{below}</View>}
+    </View>
+  )
+}
+
+/** 화면 하나: 머리, 연결 띠, 스크롤되는 내용. fill이면 내용이 스스로 스크롤하고 아래 칸이 자판 위에 붙는다. */
+export function Screen(props: ScreenProps) {
+  const { fill = false, wide = false, brand = false, linked, children, list, listFooter, footer, floating } = props
+  const colors = useColors()
+  const insets = useSafeAreaInsets()
+  const bannerHeight = useStripHeight()
+  const strip = useWindowInsets().top - insets.top + bannerHeight
+  const strips = useColumns() !== 'one' || bannerHeight > 0
+  const offline = useConnection().phase.kind === 'offline'
+  const edge = strips ? 20 : EDGE
+  const pad = { paddingLeft: edge + insets.left, paddingRight: edge + insets.right }
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <StatusBar style={brand || strips ? headStatusBar(colors) : 'auto'} />
-      <View
-        style={{
-          backgroundColor: brand ? colors.headBar : undefined,
-          paddingTop: sheet && Platform.OS === 'ios' ? SIZES['space.2'] : insets.top,
-          paddingBottom: (below ? SIZES['space.3'] : 0) + (brand ? SIZES['radius.panel'] : 0),
-          borderBottomWidth: chat ? 1 : 0,
-          borderBottomColor: colors.lineSubtle,
-        }}
-      >
-        <View
-          style={[
-            pad,
-            !wide && COLUMN,
-            { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: SIZES['space.2'] },
-          ]}
-        >
-          {back && !first && (
-            <IconButton
-              name="back"
-              label={t('common.back')}
-              onPress={() => router.back()}
-              style={{ marginLeft: -12 }}
-            />
-          )}
-          {mark}
-          {onTitle ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={[title, subtitle].filter(Boolean).join(', ')}
-              onPress={onTitle}
-              style={({ pressed }) => ({
-                flex: 1,
-                minHeight: SIZES['size.touch'],
-                justifyContent: 'center',
-                marginVertical: SIZES['space.1'],
-                paddingHorizontal: SIZES['space.3'],
-                paddingVertical: SIZES['space.1'],
-                borderRadius: SIZES['radius.card'],
-                backgroundColor: colors.control,
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              {barTitle}
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text kind="meta" color="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {subtitle}
-                </Text>
-                <Icon name="next" size={14} color={colors.muted} />
-              </View>
-            </Pressable>
-          ) : (
-            <View style={{ flex: 1 }}>
-              {barTitle}
-              {subtitle && (
-                <Text kind={chat ? 'meta' : 'location'} color="muted" numberOfLines={2}>
-                  {subtitle}
-                </Text>
-              )}
-            </View>
-          )}
-          {action}
-          {sheet && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.back()}
-              style={{ minHeight: SIZES['size.touch'], justifyContent: 'center', paddingLeft: SIZES['space.3'] }}
-            >
-              <Text kind="section" color="accentText">
-                {t('common.close')}
-              </Text>
-            </Pressable>
-          )}
-        </View>
-        {below && <View style={[pad, COLUMN]}>{below}</View>}
-      </View>
+      <ScreenHeader screen={props} pad={pad} top={insets.top} />
       {fill ? (
         <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={strip} style={{ flex: 1 }}>
           <View style={[pad, !wide && COLUMN]}>{linked && <ConnectionBanner />}</View>
@@ -216,87 +205,6 @@ export function Screen({
   )
 }
 
-export function IconButton({
-  name,
-  label,
-  color,
-  style,
-  ...rest
-}: PressableProps & { name: IconName; label: string; color?: string; style?: ViewProps['style'] }) {
-  const colors = useColors()
-  const touch = SIZES['size.touch']
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      {...rest}
-      style={({ pressed }) => [
-        { width: touch, height: touch, borderRadius: SIZES['radius.control'] },
-        { alignItems: 'center', justifyContent: 'center' },
-        pressed && { backgroundColor: colors.control },
-        style,
-      ]}
-    >
-      <Icon name={name} color={color ?? colors.muted} />
-    </Pressable>
-  )
-}
-
-export function Button({
-  label,
-  kind = 'secondary',
-  busy = false,
-  disabled = false,
-  selected,
-  accessibilityLabel,
-  onPress,
-}: {
-  label: string
-  /** 같은 이름의 단추가 여럿일 때 화면 낭독기가 구분해 읽을 말. */
-  accessibilityLabel?: string
-  kind?: 'primary' | 'secondary' | 'danger'
-  busy?: boolean
-  disabled?: boolean
-  /** 여럿 가운데 하나를 고르는 단추에서만 준다. */
-  selected?: boolean
-  onPress(): void
-}) {
-  const colors = useColors()
-  const [fill, on] = {
-    primary: [colors.accentFill, 'accentOn' as const],
-    secondary: [colors.control, 'strong' as const],
-    danger: [colors.dangerFill, 'dangerOn' as const],
-  }[kind] as [string, 'accentOn' | 'strong' | 'dangerOn']
-  const off = disabled || busy
-  return (
-    <Pressable
-      accessibilityRole="button"
-      {...(accessibilityLabel ? { accessibilityLabel } : {})}
-      accessibilityState={{ disabled: off, busy, ...(selected === undefined ? {} : { selected }) }}
-      disabled={off}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: SIZES['size.touch'],
-        minWidth: SIZES['size.touch'],
-        paddingVertical: SIZES['space.3'],
-        paddingHorizontal: EDGE,
-        borderRadius: SIZES['radius.control'],
-        backgroundColor: fill,
-        opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: SIZES['space.2'],
-      })}
-    >
-      {busy && <ActivityIndicator size="small" color={colors[on]} />}
-      <Text kind="row-title" color={on} center>
-        {label}
-      </Text>
-    </Pressable>
-  )
-}
-
 export function StatusLabel({ status, text }: { status: Status; text?: string }) {
   const colors = useColors()
   const color = status === 'unknown' ? 'idle' : status
@@ -330,18 +238,21 @@ export function SectionTitle({ children }: { children: string }) {
   )
 }
 
-export function Card({ children, style }: ViewProps) {
+export function Card({ children, style, onPress, ...props }: ViewProps & { onPress?(): void }) {
   const colors = useColors()
+  const Container = onPress ? Surface : View
   return (
-    <View
+    <Container
+      {...props}
+      {...(onPress ? { onPress, accessibilityRole: 'button' as const } : {})}
       style={[
         { backgroundColor: colors.card, borderRadius: SIZES['radius.card'], overflow: 'hidden' },
-        { borderWidth: 1, borderColor: colors.lineSubtle },
+        { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSubtle },
         style,
       ]}
     >
       {children}
-    </View>
+    </Container>
   )
 }
 
@@ -366,7 +277,7 @@ export function Row({
     minHeight: 64,
     paddingVertical: SIZES['space.3'],
     paddingHorizontal: EDGE,
-    borderTopWidth: first ? 0 : 1,
+    borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
     borderTopColor: colors.lineSubtle,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -379,16 +290,17 @@ export function Row({
       </View>
     )
   return (
-    <Pressable
+    <RowPress
+      fill={colors.control}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: on }}
       onPress={onPress}
-      style={({ pressed }) => [style, (pressed || on) && { backgroundColor: colors.control }]}
+      style={style}
     >
       {children}
       <Icon name="next" size={20} color={colors.muted} />
-    </Pressable>
+    </RowPress>
   )
 }
 
@@ -558,70 +470,4 @@ export function JumpButton() {
   )
 }
 
-const letter = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?'
-
-/**
- * Face: the Bot's character icon. Without one, the logo for the assistant or the first letter of the name in a rounded
- * square. A status is attached at the bottom right.
- */
-export function Face({
-  iconId,
-  name,
-  color,
-  size = SIZES['size.avatar'],
-  assistant = false,
-  status,
-  ring,
-}: {
-  name: string
-  color?: string | undefined
-  iconId?: number | undefined
-  size?: number
-  assistant?: boolean
-  status?: Status | undefined
-  /** Background behind the face. Colors the ring that separates the status from the face. */
-  ring?: string
-}) {
-  const colors = useColors()
-  const badge = status && <StatusBadge status={status} ring={ring ?? colors.canvas} size={size >= 50 ? 22 : 18} />
-  if (iconId !== undefined)
-    return (
-      <View style={{ width: size, height: size }}>
-        <SvgXml xml={botIcon(iconId)} width={size} height={size} />
-        {badge}
-      </View>
-    )
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: Math.round(size * 0.26),
-        backgroundColor: assistant ? '#24324d' : (color ?? colors.control),
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {assistant ? (
-        <Logo height={size * 0.56} />
-      ) : (
-        <Text
-          allowFontScaling={false}
-          style={{
-            color: color ? '#ffffff' : colors.strong,
-            fontSize: Math.max(12, Math.round(size * 0.44)),
-            lineHeight: size,
-            fontWeight: '700',
-          }}
-        >
-          {letter(name)}
-        </Text>
-      )}
-      {badge}
-    </View>
-  )
-}
-
-/** 12:40처럼 적는다. toLocaleTimeString은 앱 언어가 아니라 기기 설정을 따라 iOS에서 `AM`이 섞인다. */
-export const clock = (at: number) =>
-  [new Date(at).getHours(), new Date(at).getMinutes()].map((n) => String(n).padStart(2, '0')).join(':')
+export const clock = (at: number) => formatDateTime(at, lang, 'time')

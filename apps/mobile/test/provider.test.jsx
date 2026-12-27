@@ -3,10 +3,10 @@ import React, { act } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { API_VERSION } from '@pitter/protocol'
 import { advance, appState, input, pending, render, route, transition, type } from './native'
+import { Socket, sockets } from './provider-socket'
 import { Drafts } from '../src/state/drafts'
 import { EMPTY } from '../src/state/lists'
 import { Rooms } from '../src/state/rooms'
-import { ServerLink } from '../src/connection/link'
 
 const vault = { load: vi.fn(), save: vi.fn(), clear: vi.fn() }
 const drafts = Object.assign(new Drafts({ read: () => undefined, write: vi.fn(), remove: vi.fn() }), {
@@ -27,19 +27,6 @@ const who = { kind: 'device', appApi: API_VERSION }
 const target = { origin: 'https://second.invalid', code: 'new-code' }
 const next = { origin: target.origin, deviceName: 'phone', token: 'two' }
 const request = vi.fn()
-const sockets = []
-class Socket {
-  close = vi.fn()
-  send = vi.fn()
-  constructor(url, protocols, options) {
-    this.url = url
-    this.headers = options.headers
-    sockets.push(this)
-  }
-  message(value) {
-    this.onmessage({ data: JSON.stringify(value) })
-  }
-}
 
 let ConnectionProvider, useConnection, useTalk, current, start
 function Probe() {
@@ -66,6 +53,8 @@ beforeEach(async () => {
   vault.load.mockReset().mockResolvedValue(credentials)
   vault.save.mockReset().mockResolvedValue(undefined)
   request.mockReset().mockImplementation(async (url) => {
+    if (url.endsWith('/ws-ticket'))
+      return Response.json({ ticket: url.startsWith(next.origin) ? 'secondary' : 'short' })
     if (url.endsWith('/whoami')) return Response.json(who)
     throw new Error('Unexpected request ' + url)
   })
@@ -96,7 +85,7 @@ test('the vault resolves before either the authenticated probe or socket opens',
   expect(sockets).toHaveLength(0)
   await act(async () => loaded.resolve(credentials))
   expect(current.session).toEqual({ kind: 'paired', credentials })
-  expect(request).toHaveBeenCalledExactlyOnceWith(
+  expect(request).toHaveBeenCalledWith(
     'https://unit.invalid/api/v1/whoami',
     expect.objectContaining({
       method: 'GET',
@@ -104,8 +93,12 @@ test('the vault resolves before either the authenticated probe or socket opens',
       headers: { authorization: 'Bearer one' },
     }),
   )
-  expect(latest().url).toBe('wss://unit.invalid/api/v1/ws')
-  expect(latest().headers).toEqual({ authorization: 'Bearer one' })
+  expect(latest().url).toBe('wss://unit.invalid/api/v1/ws?ticket=short')
+  expect(latest().headers).toBeUndefined()
+  expect(request).toHaveBeenCalledWith(
+    'https://unit.invalid/api/v1/ws-ticket',
+    expect.objectContaining({ method: 'POST', headers: { authorization: 'Bearer one' } }),
+  )
   expect(current.phase.kind).toBe('connecting')
   expect(start).not.toHaveBeenCalled()
 })
@@ -159,33 +152,51 @@ test('manual retry skips the delay, retaining stale data until the connection op
   await act(async () => latest().onopen())
   expect(current.seenAt).toBeUndefined()
 })
-test('background suspends network and saves drafts once, foreground restarts just once', async () => {
+test('short background keeps the live socket and subscriptions after a single wake probe', async () => {
   const first = await connect()
-  const stop = vi.spyOn(ServerLink.prototype, 'stop')
-  const restart = vi.spyOn(ServerLink.prototype, 'start')
+  const resumed = vi.spyOn(current.rooms, 'resume')
+  first.send.mockClear()
   const closed = vi.spyOn(current.live, 'closed')
   const stopped = vi.spyOn(current.rooms, 'stop')
-  await advance(20)
-  const at = Date.now()
   await transition('inactive')
-  expect(stop).not.toHaveBeenCalled()
   await transition('background')
-  expect(first.close).toHaveBeenCalledOnce()
-  expect(stop).toHaveBeenCalledOnce()
-  expect(closed).toHaveBeenCalledOnce()
-  expect(stopped).toHaveBeenCalledOnce()
+  expect(first.close).not.toHaveBeenCalled()
   expect(drafts.save).toHaveBeenCalledOnce()
-  expect(current.seenAt).toBe(at)
-  await advance(60000)
-  expect(request).toHaveBeenCalledOnce()
+  await advance(30000)
   await transition('active')
-  expect(restart).toHaveBeenCalledOnce()
-  expect(current.seenAt).toBe(at)
   await transition('active')
-  expect(sockets).toHaveLength(2)
-  await act(async () => latest().onopen())
+  expect(first.send.mock.calls.map(([data]) => JSON.parse(data))).toEqual([{ v: 1, type: 'connection.probe' }])
+  expect(resumed).not.toHaveBeenCalled()
+  await message({ v: 1, type: 'connection.alive' })
+  expect(resumed).toHaveBeenCalledOnce()
+  await advance(10000)
+  expect(closed).not.toHaveBeenCalled()
+  expect(stopped).not.toHaveBeenCalled()
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(sockets).toHaveLength(1)
   expect(current.seenAt).toBeUndefined()
 })
+
+test('a silent wake probe rechecks credentials and reattaches a mounted chat once', async () => {
+  const first = await connect()
+  await mount(<Chat id="s" />)
+  request.mockResolvedValueOnce(Response.json([]))
+  await message(hosts())
+  await transition('background')
+  await transition('active')
+  await advance(3000)
+  expect(first.close).toHaveBeenCalledOnce()
+  expect(sockets).toHaveLength(2)
+  expect(request.mock.calls.slice(-2).map(([url]) => new URL(url).pathname)).toEqual([
+    '/api/v1/whoami',
+    '/api/v1/ws-ticket',
+  ])
+  await act(async () => latest().onopen())
+  request.mockResolvedValueOnce(Response.json([]))
+  await message(hosts())
+  expect(latest().send.mock.calls.map(([data]) => JSON.parse(data).type)).toEqual(['asks.watch', 'agent.attach'])
+})
+
 test('a background cold start waits for activation and unmount removes its listener', async () => {
   appState.currentState = 'background'
   await mount()
@@ -197,7 +208,7 @@ test('a background cold start waits for activation and unmount removes its liste
   await transition('background')
   await transition('active')
   expect(drafts.save).not.toHaveBeenCalled()
-  expect(request).toHaveBeenCalledOnce()
+  expect(request).toHaveBeenCalledTimes(2)
 })
 test('revocation drops lists, diagnosis, conversations, drafts and pending uploads without retry', async () => {
   await connect()
@@ -215,7 +226,7 @@ test('revocation drops lists, diagnosis, conversations, drafts and pending uploa
   for (const fn of [clearLive, clearRooms, drafts.clear, uploads.clear, clearOutbox, vault.clear])
     expect(fn).toHaveBeenCalledOnce()
   await advance(30000)
-  expect(request).toHaveBeenCalledOnce()
+  expect(request).toHaveBeenCalledTimes(2)
 })
 test.each([true, false])('leave closes before deleting, even when the server is reachable=%s', async (reachable) => {
   const socket = await connect()
@@ -246,6 +257,7 @@ test.each([true, false])('leave closes before deleting, even when the server is 
 })
 test('claim first persists the new token, then switches connections and detaches the previous socket', async () => {
   const old = await connect()
+  await message({ type: 'tickets.changed', tickets: [{ id: 'old-account' }] })
   const saved = pending()
   vault.save.mockReturnValueOnce(saved.promise)
   request.mockResolvedValueOnce(Response.json({ ...who, token: 'two' }))
@@ -268,11 +280,12 @@ test('claim first persists the new token, then switches connections and detaches
     await pairing
   })
   expect(current.session.credentials).toEqual(next)
+  expect(current.lists).toEqual(EMPTY)
   expect(old.close).toHaveBeenCalledOnce()
   expect(old.onmessage).toBeNull()
   expect(old.onclose).toBeNull()
-  expect(latest().url).toBe('wss://second.invalid/api/v1/ws')
-  expect(latest().headers.authorization).toBe('Bearer two')
+  expect(latest().url).toBe('wss://second.invalid/api/v1/ws?ticket=secondary')
+  expect(latest().headers).toBeUndefined()
   expect(vault.clear).not.toHaveBeenCalled()
 })
 test('an invalid pairing code propagates the server error without replacing the session', async () => {
@@ -297,17 +310,17 @@ test('the first connected host and each tree change fetch once, with latest repl
   const old = pending()
   request.mockReturnValueOnce(old.promise)
   await message(hosts('offline'))
-  expect(request).toHaveBeenCalledOnce()
-  await message(hosts())
-  await message(hosts())
   expect(request).toHaveBeenCalledTimes(2)
+  await message(hosts())
+  await message(hosts())
+  expect(request).toHaveBeenCalledTimes(3)
   expect(request).toHaveBeenLastCalledWith(
     credentials.origin + '/api/v1/hosts/h/tree',
     expect.objectContaining({ headers: { authorization: 'Bearer one' } }),
   )
   request.mockResolvedValueOnce(Response.json([{ id: 'new' }]))
   await message({ type: 'tree.changed', hostId: 'h' })
-  expect(request).toHaveBeenCalledTimes(3)
+  expect(request).toHaveBeenCalledTimes(4)
   expect(current.lists.trees.h).toEqual({ repos: [{ id: 'new' }] })
   await act(async () => old.resolve(Response.json([{ id: 'old' }])))
   expect(current.lists.trees.h).toEqual({ repos: [{ id: 'new' }] })
@@ -344,7 +357,7 @@ test('a reply that arrives after revocation cannot repopulate lists', async () =
   await act(async () => tree.resolve(Response.json([{ id: 'stale' }])))
   expect(current.lists).toBe(EMPTY)
   await current.reload('h')
-  expect(request).toHaveBeenCalledTimes(2)
+  expect(request).toHaveBeenCalledTimes(3)
 })
 test('extension messages pass through silently, malformed known lists record only the type until reopen', async () => {
   await connect()
@@ -411,8 +424,16 @@ test('when the server disappears the phone switches to an explicitly registered 
   expect(current.session.credentials).toEqual(next)
   expect(current.alternates).toEqual([credentials.origin])
   expect(vault.save).toHaveBeenCalledWith({ ...next, alternates: [credentials] })
-  expect(latest().url).toBe('wss://second.invalid/api/v1/ws')
-  expect(latest().headers.authorization).toBe('Bearer two')
+  expect(latest().url).toBe('wss://second.invalid/api/v1/ws?ticket=secondary')
+  expect(latest().headers).toBeUndefined()
+  expect(request).toHaveBeenLastCalledWith(
+    next.origin + '/api/v1/ws-ticket',
+    expect.objectContaining({
+      method: 'POST',
+      credentials: 'omit',
+      headers: expect.objectContaining({ authorization: 'Bearer two' }),
+    }),
+  )
   expect(current.lists).toEqual(EMPTY)
   for (const [url, opts] of request.mock.calls) {
     if (url.startsWith(next.origin)) expect(JSON.stringify(opts)).not.toContain('Bearer one')

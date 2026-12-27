@@ -1,3 +1,4 @@
+import { NotificationLevel } from '../settings/NotificationLevel.js'
 import { layers } from '../theme/layers.js'
 import { sendKeys } from '../agent/send-shortcut.js'
 import type { HostSummary, PitterSettings } from '@pitter/protocol'
@@ -43,7 +44,7 @@ const lbl = { fontSize: 11, fontWeight: 600, letterSpacing: '.06em', color: 'var
 /** Mobile settings (section 5.13): full screen, with Connected AI and General in sequence instead of section tabs. */
 export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onError, onAdmin }: Props) {
   const { t } = useI18n()
-  const { settings, patch, usage } = usePitterSettings()
+  const { settings, patch, usage, hasNotificationLevel } = usePitterSettings()
   const keys = sendKeys()
   const live = hosts.filter((h) => h.state === 'connected')
   // Screen status shows the devices reported by the daemon, regardless of the orca connection.
@@ -182,9 +183,12 @@ export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onErro
             </span>
           </Row>
           {push && <PushRow push={push} lang={lang} {...(onError ? { onError } : {})} />}
-          <Row label={t('mobile.needsYouAlerts')}>
+          <div style={{ paddingInline: 14 }}>
+            <NotificationLevel />
+          </div>
+          <Row label={t('settings.notify.needsYou')}>
             <Box
-              label={t('mobile.needsYouAlerts')}
+              label={t('settings.notify.needsYou')}
               checked={settings.notify.needsYou}
               onChange={(v) => void patch({ notify: { needsYou: v } })}
             />
@@ -199,15 +203,17 @@ export function SettingsScreen({ hosts, lang, onLang, onBack, note, push, onErro
         </div>
         <details className="mobile-prefs" style={card}>
           <summary>{t('mobile.moreAlerts')}</summary>
-          {(['workDone', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'dnd'] as const).map((k) => (
-            <Row key={k} label={t(`settings.notify.${k}`)}>
-              <Box
-                label={t(`settings.notify.${k}`)}
-                checked={settings.notify[k]}
-                onChange={(v) => void patch({ notify: { [k]: v } })}
-              />
-            </Row>
-          ))}
+          {(['workDone', 'failed', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'dnd'] as const)
+            .filter((k) => k !== 'failed' || hasNotificationLevel)
+            .map((k) => (
+              <Row key={k} label={t(`settings.notify.${k}`)}>
+                <Box
+                  label={t(`settings.notify.${k}`)}
+                  checked={settings.notify[k]}
+                  onChange={(v) => void patch({ notify: { [k]: v } })}
+                />
+              </Row>
+            ))}
         </details>
         <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
         {screenHosts.length > 0 && (

@@ -15,6 +15,7 @@ function open(dir: string) {
   try {
     chmodSync(path, 0o600)
     db.exec(`PRAGMA auto_vacuum=FULL;
+CREATE TABLE IF NOT EXISTS drift(host TEXT,session TEXT,at INTEGER,version TEXT,PRIMARY KEY(host,session));
 CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY, scope TEXT, meta TEXT, manifest TEXT);
 CREATE TABLE IF NOT EXISTS blobs(hash TEXT PRIMARY KEY, data BLOB);
 CREATE TABLE IF NOT EXISTS links(id TEXT,hash TEXT,PRIMARY KEY(id,hash));`)
@@ -90,18 +91,38 @@ function save(
   }
 }
 
+function includeTurns(sessions: Map<string, number>, entries: CheckpointEntry[], at: number) {
+  for (const entry of entries) if (entry.sessionId && entry.at >= at) sessions.set(entry.sessionId, entry.at)
+}
+
 export class Checkpoints {
   private readonly working = new Map<string, Promise<void>>()
   constructor(
     private readonly dir: string,
     private readonly limit = 500 * 1024 * 1024,
   ) {}
+  async send<T>(host: string, session: string, text: string, dispatch: (text: string) => Promise<T>): Promise<T> {
+    const db = open(this.dir)
+    try {
+      const drift = db.prepare('SELECT at,version FROM drift WHERE host=? AND session=?').get(host, session)
+      if (!drift) return dispatch(text)
+      const at = new Date(Number(drift.at)).toISOString()
+      const result = await dispatch(
+        `[Pitter] Files were restored to ${at}. Conversation history was retained. Recheck the worktree before continuing.\n\n${text}`,
+      )
+      db.prepare('DELETE FROM drift WHERE host=? AND session=? AND version=?').run(host, session, String(drift.version))
+      return result
+    } finally {
+      db.close()
+    }
+  }
   async run(
     place: Place,
     q: CheckpointRequest,
-    busy: () => Promise<boolean>,
+    busy: (sessions: Map<string, number>) => Promise<boolean>,
     turn?: { sessionId: string; turnId: string },
   ): Promise<CheckpointResult> {
+    if (q.mode === 'conversation') return empty('unsupported')
     const { root } = place
     // Wait before sending a new agent message if a restore is still in progress.
     if (turn) while (this.working.has(root)) await this.working.get(root)
@@ -131,15 +152,16 @@ export class Checkpoints {
     db: DatabaseSync,
     place: Place,
     q: CheckpointRequest,
-    busy: () => Promise<boolean>,
+    busy: (sessions: Map<string, number>) => Promise<boolean>,
     turn?: { sessionId: string; turnId: string },
   ): Promise<CheckpointResult> {
     const { root } = place
     if ((realpathSync(this.dir) + sep).startsWith(realpathSync(root) + sep)) throw new Blocked('unsupported')
     const scope = JSON.stringify([place.hostId, place.worktree, root])
+    const sessions = new Map<string, number>()
     const result = () => ({ ...empty(), entries: list(db, scope) })
     if (q.action === 'list') return result()
-    if (q.action !== 'create' && (await busy())) throw new Blocked('busy')
+    if (q.action !== 'create' && (await busy(sessions))) throw new Blocked('busy')
     const { snap, blobs } = await capture(root, this.limit)
     if (q.action === 'create') {
       save(db, scope, snap, blobs, this.limit, turn ? { label: 'turn', ...turn } : { label: 'manual' })
@@ -150,16 +172,33 @@ export class Checkpoints {
       list(db, scope).find((e) => e.label === 'turn' && e.sessionId === q.sessionId && e.turnId === q.turnId)?.id ??
       ''
     const target = load(db, scope, id, blobs)
+    includeTurns(sessions, list(db, scope), target.at)
+    const affected = () => [...sessions].filter(([, at]) => at >= target.at)
     const token = digest(id + JSON.stringify(snap))
     if (q.action === 'preview')
-      return { ...result(), selected: id, token, ...(await preview(root, this.dir, target, snap, blobs)) }
+      return {
+        ...result(),
+        ...(affected().length ? { checkpointDrift: target.at } : {}),
+        selected: id,
+        token,
+        ...(await preview(root, this.dir, target, snap, blobs)),
+      }
     if (q.token !== token) throw new Blocked('changed')
     if (!(await verify(root, target, snap, blobs)).delta.length) return result()
-    if (await busy()) throw new Blocked('busy')
+    if (await busy(sessions)) throw new Blocked('busy')
     const latest = await capture(root, this.limit, false)
     if (digest(id + JSON.stringify(latest.snap)) !== token) throw new Blocked('changed')
     save(db, scope, snap, blobs, this.limit, { label: 'undo' })
-    restore(root, target, snap, blobs)
-    return result()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const mark = db.prepare('INSERT OR REPLACE INTO drift VALUES(?,?,?,?)')
+      for (const [session] of affected()) mark.run(place.hostId, session, target.at, randomUUID())
+      restore(root, target, snap, blobs)
+      db.exec('COMMIT')
+    } catch (e) {
+      db.exec('ROLLBACK')
+      throw e
+    }
+    return { ...result(), ...(affected().length ? { checkpointDrift: target.at } : {}) }
   }
 }

@@ -18,8 +18,10 @@ describe('agent.ts client messages', () => {
     { ...req, type: 'agent.older', cursor: { epoch: 'e', sequence: 1 } },
     { ...req, type: 'agent.attach' },
     { ...session, type: 'agent.detach' },
+    { ...req, type: 'agent.retryLimit', itemId: 'i' },
     { ...session, type: 'agent.send', text: 'message' },
     { ...session, type: 'agent.stop' },
+    { ...req, type: 'agent.forceStop', stopId: 'stop' },
     { ...item, type: 'agent.approve', optionId: 'ok' },
     { ...item, type: 'agent.answer', answers: [{ questionId: 'q', optionIds: ['a'] }] },
     { ...req, type: 'agent.queue', action: { op: 'resume' } },
@@ -33,6 +35,11 @@ describe('agent.ts client messages', () => {
     { ...start, type: 'agent.launchTerminal', text: 'hello' },
     { ...req, type: 'agent.terminal' },
   ] satisfies ClientMessage[]
+  it('keeps optional history request bounds', () => {
+    const message = { ...req, type: 'agent.older', cursor: { epoch: 'e', sequence: 101 }, limit: 30, fromSequence: 31 }
+    expect(ClientMessage.parse(message)).toEqual(message)
+    expect(ClientMessage.safeParse({ ...message, limit: 201 }).success).toBe(false)
+  })
   it('covers all non-terminal variants', () => {
     expect(messages.map((m) => m.type).sort()).toEqual(agentClientMessages.map((s) => s.shape.type.value).sort())
   })

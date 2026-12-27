@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import { AssistantStore } from '../src/external-assistants/store.js'
 import { createHmac, randomBytes } from 'node:crypto'
 import { serve } from '@hono/node-server'
@@ -41,7 +42,7 @@ function signed(base: string, action: string, value?: unknown, stamp = Date.now(
   const signature = createHmac('sha256', key)
     .update([stamp, method, path + action, body ?? ''].join('\n'))
     .digest('hex')
-  return fetch(base + path + action, {
+  return phoneFetch(base + path + action, {
     method,
     ...(body ? { body } : {}),
     headers: {

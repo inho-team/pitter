@@ -1,5 +1,7 @@
+import { BugReport } from './bug-report'
+import * as Clipboard from 'expo-clipboard'
 import { Component, useState, type ReactNode } from 'react'
-import { Button, ScrollView, Text, View } from 'react-native'
+import { Button, Share, ScrollView, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import Constants from 'expo-constants'
 import { File, Paths } from 'expo-file-system'
@@ -7,7 +9,7 @@ import { boundaryFor, localLog } from '@pitter/recovery'
 import { t } from '../i18n'
 
 const file = () => new File(Paths.document, 'render-errors.json')
-const log = localLog(
+export const log = localLog(
   {
     read: () => file().textSync(),
     write: (raw) => file().writeSync(raw),
@@ -49,9 +51,30 @@ function ErrorScreen({ root, retry }: { root: boolean; retry(): void }) {
           <Button title={t('common.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         )}
       </View>
+      <BugReport area={root ? 'root' : 'screen'} log={log} />
       <Button title={t('errors.view')} onPress={() => setOpen(!open)} />
       {open && (
         <>
+          <Button
+            title={t('errors.copy')}
+            onPress={async () => {
+              try {
+                setFailed(!(await Clipboard.setStringAsync(JSON.stringify(log.read(), null, 2))))
+              } catch {
+                setFailed(true)
+              }
+            }}
+          />
+          <Button
+            title={t('report.share')}
+            onPress={async () => {
+              try {
+                await Share.share({ message: JSON.stringify(log.read(), null, 2) })
+              } catch {
+                setFailed(true)
+              }
+            }}
+          />
           <Button
             title={t('errors.clear')}
             onPress={() => {

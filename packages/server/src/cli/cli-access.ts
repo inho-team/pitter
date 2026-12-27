@@ -3,6 +3,7 @@ import { runBatch, type Templates } from './cli-batch.js'
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  MarkReview,
   TeamRequest,
   PromptProfileId,
   profileInstructions,
@@ -208,18 +209,8 @@ export function createCliRoutes(
       if (!q.success) return fail(c, 400, 'bad_request', why(q.error))
       return c.json({ result: await teamRun(c.get('caller'), q.data.me, q.data.action) })
     })
-  cli.get('/profiles', (c) => c.json(teams.profiles.list()))
-  cli.get('/profiles/effective', (c) => {
-    if (!c.get('caller').local) return fail(c, 403, 'forbidden', 'Member previews require local access.')
-    const member = teams.snapshot().members.find((m) => m.id === c.req.query('member'))
-    if (!member) return fail(c, 404, 'not_found', 'Member not found.')
-    const profile = teams.profiles.resolve(member)
-    return c.json({ profile, instructions: profileInstructions(member, profile) })
-  })
-  cli.get('/profiles/:id', (c) => {
-    const id = PromptProfileId.safeParse(c.req.param('id'))
-    return id.success ? c.json(teams.profiles.get(id.data)) : fail(c, 404, 'not_found', 'Unknown model profile.')
-  })
+  mountDoctor(cli, teams)
+  mountProfiles(cli, teams)
   mountGoals(cli, teams, lookup)
   mountTickets(cli, tickets, teams)
   cli.get('/hosts', (c) => c.json({ hosts: lookup.hosts(c.get('caller')) }))
@@ -402,6 +393,33 @@ export function createCliRoutes(
   return cli as unknown as Hono
 }
 
+function mountProfiles(cli: Hono<{ Variables: { caller: CliCaller } }>, teams: TeamsService) {
+  cli.get('/profiles', (c) => c.json(teams.profiles.list()))
+  cli.get('/profiles/effective', (c) => {
+    if (!c.get('caller').local) return fail(c, 403, 'forbidden', 'Member previews require local access.')
+    const member = teams.snapshot().members.find((m) => m.id === c.req.query('member'))
+    if (!member) return fail(c, 404, 'not_found', 'Member not found.')
+    const profile = teams.profiles.resolve(member)
+    return c.json({ profile, instructions: profileInstructions(member, profile) })
+  })
+  cli.get('/profiles/:id', (c) => {
+    const id = PromptProfileId.safeParse(c.req.param('id'))
+    return id.success ? c.json(teams.profiles.get(id.data)) : fail(c, 404, 'not_found', 'Unknown model profile.')
+  })
+}
+
+function mountDoctor(cli: Hono<{ Variables: { caller: CliCaller } }>, teams: TeamsService) {
+  cli.on(['GET', 'POST'], '/skills/doctor', async (c) => {
+    if (!c.get('caller').local)
+      return fail(c, 403, 'forbidden', 'Review history is available only on the local computer.')
+    if (c.req.method === 'POST') {
+      const q = await body(c, MarkReview)
+      if (!q.success) return fail(c, 400, 'bad_request', why(q.error))
+      if (!teams.maintenance.mark(q.data.name, q.data.model)) return fail(c, 400, 'bad_request', 'Unknown model.')
+    }
+    return c.json(teams.maintenance.doctor())
+  })
+}
 function mountTickets(cli: Hono<{ Variables: { caller: CliCaller } }>, tickets: TicketsService, teams: TeamsService) {
   const view = (t: Ticket): CliTicket => ({
     issue: t.issue,

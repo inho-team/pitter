@@ -5,7 +5,7 @@ import type { Lines } from '../state/files'
 import type { Span, Tone } from '../state/highlight'
 import { EDGE } from './parts'
 import { mono, useColors } from './theme'
-import type { Palette } from './tokens'
+import { TYPE, type Palette } from './tokens'
 
 const TONES: Record<Tone, keyof Palette> = {
   keyword: 'codeKeyword',
@@ -16,7 +16,7 @@ const TONES: Record<Tone, keyof Palette> = {
 }
 /** The width of one monospace character (a multiple of the font size). Generous, because line ends are cut off if it is too small. */
 const CHAR = 0.61
-export const lineHeightOf = (fontSize: number) => Math.round(fontSize * 1.54)
+export const lineHeightOf = (fontSize: number) => Math.round((fontSize * TYPE.code.lineHeight) / TYPE.code.fontSize)
 
 export type CodeList = FlatList<Span[]>
 
@@ -101,7 +101,7 @@ const Line = memo(function Line({
   onPick(n: number): void
 }) {
   const colors = useColors()
-  const type = { fontFamily: mono, fontSize, lineHeight: height, letterSpacing: 0 }
+  const type = { ...TYPE.code, fontFamily: mono, fontSize, lineHeight: height, letterSpacing: 0 }
   return (
     <Pressable
       accessibilityRole="button"

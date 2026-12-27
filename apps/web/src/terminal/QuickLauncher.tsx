@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { QuickCommand } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import { usePitter, type PitterStore, type Pane } from '../api/store.js'
@@ -53,7 +54,7 @@ function Picker({ pane, store, send, close }: Props & { close(): void }) {
     el.showModal()
     store.client.settings.quick(hostId).then(
       (lib) => live && setItems(lib.items),
-      (e) => live && fail(String(e)),
+      (e) => live && fail(errorMessage(e)),
     )
     return () => {
       live = false

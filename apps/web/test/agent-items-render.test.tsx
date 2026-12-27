@@ -53,3 +53,35 @@ test('the approval buttons cannot be pressed while disconnected', () => {
   fireEvent.click(r.getByRole('button', { name: '허용' }))
   expect(onApprove).toHaveBeenCalledWith('p1', 1, 'y')
 })
+
+test('a gap splits adjacent tools, and omitted output is fetched only on request', async () => {
+  const { ToolOutputContext } = await import('../src/agent/ToolLines.js')
+  const read = vi.fn(async () => ({ text: 'lazy result' }))
+  const load = vi.fn()
+  const tool: AgentItem = {
+    id: 'one',
+    revision: 3,
+    kind: 'tool',
+    tool: { name: 'bash', state: 'completed', input: 'pwd', outputBytes: 11 },
+  }
+  const r = render(
+    <I18nProvider lang="en">
+      <ToolOutputContext.Provider value={read}>
+        <AgentItems
+          items={[tool, { ...tool, id: 'two' }]}
+          gaps={[{ id: 'gap', beforeId: 'two', state: 'ready', load }]}
+          working={false}
+          onApprove={() => undefined}
+          onAnswer={async () => 'sent'}
+        />
+      </ToolOutputContext.Provider>
+    </I18nProvider>,
+  )
+  fireEvent.click(r.getByRole('button', { name: 'Messages skipped · Load more' }))
+  expect(load).toHaveBeenCalledTimes(1)
+  expect(read).not.toHaveBeenCalled()
+  fireEvent.click(r.getAllByRole('button', { name: /pwd/ })[0]!)
+  fireEvent.click(r.getByRole('button', { name: 'Show full output' }))
+  expect(read).toHaveBeenCalledWith('one', 3)
+  expect(await r.findByText('lazy result')).toBeTruthy()
+})

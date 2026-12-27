@@ -51,6 +51,7 @@ export const MailAccount = z
     failure: MailFailure.optional(),
     /** Still reading the list of the last 90 days. */
     syncing: z.boolean(),
+    aiSubjects: z.boolean().optional(),
     /** When the list last matched the service. */
     syncedAt: z.int().min(0).optional(),
     /** The app password is kept in memory only and is gone after a restart. */
@@ -65,7 +66,12 @@ export const MailAccountCreate = z
 export type MailAccountCreate = z.infer<typeof MailAccountCreate>
 
 export const MailAccountUpdate = z
-  .object({ label: Label.optional(), color: Color.optional(), password: AppPassword.optional() })
+  .object({
+    aiSubjects: z.boolean().optional(),
+    label: Label.optional(),
+    color: Color.optional(),
+    password: AppPassword.optional(),
+  })
   .strict()
 export type MailAccountUpdate = z.infer<typeof MailAccountUpdate>
 
@@ -81,6 +87,13 @@ export type MailRow = {
   unread: boolean
   attachments: boolean
 }
+
+export type MailBriefing = Pick<MailAccount, 'id' | 'label' | 'color'> & {
+  aiSubjects: boolean
+  unread: number | null
+  recent: Pick<MailRow, 'subject' | 'from' | 'at'>[]
+}
+export const MailSummaryRequest = z.strictObject({ language: z.enum(['ko', 'en']) })
 
 export type MailPage = {
   rows: MailRow[]

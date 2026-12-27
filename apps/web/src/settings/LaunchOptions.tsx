@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import { usePitterSettings } from './SettingsProvider.js'
 import { LaunchAdvanced } from './LaunchAdvanced.js'
@@ -32,7 +33,7 @@ export function LaunchOptions({
       .launch(id, agent)
       .then(
         (s) => live && set(s),
-        (e) => live && fail(String(e)),
+        (e) => live && fail(errorMessage(e)),
       )
       .finally(() => {
         if (live) loading(false)
@@ -57,7 +58,7 @@ export function LaunchOptions({
       )
       refresh((n) => n + 1)
     } catch (e) {
-      fail(String(e))
+      fail(errorMessage(e))
     } finally {
       busy(false)
     }
@@ -88,7 +89,7 @@ export function LaunchOptions({
       report(result.agents.find((a) => a.id === agent)?.menu?.source !== 'device')
       set(result)
     } catch (e) {
-      fail(String(e))
+      fail(errorMessage(e))
     } finally {
       loading(false)
     }

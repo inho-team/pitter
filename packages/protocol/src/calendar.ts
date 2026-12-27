@@ -34,3 +34,10 @@ export type CalendarClient = {
   list(month: string): Promise<CalendarEvent[]>
   write(change: CalendarChange): Promise<void>
 }
+
+/** Google expands recurrences and normalizes exclusive ends to an inclusive lastDate. */
+export function calendarDay(events: CalendarEvent[], day: string) {
+  return events
+    .filter((e) => e.date <= day && day <= e.lastDate)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+}

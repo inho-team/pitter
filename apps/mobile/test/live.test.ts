@@ -124,6 +124,7 @@ test("every message sent fits the server's format, and passing a whole item to a
   void t.live.approve(ask, approval, 'ok')
   void t.live.answer(ask, approval, [{ questionId: 'q', optionIds: ['a'] }])
   void t.live.say(ask, 'Hello')
+  void t.live.retryLimit(ask, 'cut')
   void t.live.queue(ask, { op: 'resume' })
   void t.live.queue(ask, { op: 'move', messageId: 'a', side: 'before', anchorId: 'b' })
   void t.live.options(ask, 'claude')
@@ -131,9 +132,44 @@ test("every message sent fits the server's format, and passing a whole item to a
   t.live.stop(ask)
   void t.live.create({ hostId: 'pc', worktreeId: 'w', agent: 'claude', text: 'Do it' })
   void t.live.startAssistant('pc', 'Hello')
-  expect(t.sent).toHaveLength(13)
+  expect(t.sent).toHaveLength(14)
   for (const m of t.sent) {
     expect(ClientMessage.safeParse(m).error).toBeUndefined()
     expect(m).not.toHaveProperty('item')
   }
+})
+
+test('force stop targets the interrupt and clears prompts until explicit resume', async () => {
+  const t = setup()
+  t.live.open(ref)
+  t.snapshot([approval], true)
+  const stopped = t.live.stop(ref)
+  expect(t.last()).toMatchObject({ type: 'agent.stop', reqId: expect.any(String) })
+  t.live.receive({ v: 1, type: 'agent.done', reqId: t.last().reqId })
+  await stopped
+  const force = t.live.stop(ref, 'current')
+  expect(t.last()).toMatchObject({ type: 'agent.forceStop', stopId: 'current' })
+  t.live.receive({ v: 1, type: 'agent.ended', ...ref, reason: 'forced' })
+  t.live.receive({ v: 1, type: 'agent.done', reqId: t.last().reqId })
+  await force
+  vi.advanceTimersByTime(10000)
+  expect(t.count('agent.attach')).toBe(1)
+  expect(t.live.talk(ref)).toMatchObject({ items: [], working: false, reason: 'forced' })
+  const sent = t.live.say(ref, 'continue')
+  expect(t.sent.slice(-2).map((m) => m.type)).toEqual(['agent.attach', 'agent.send'])
+  t.live.receive({ v: 1, type: 'agent.done', reqId: t.last().reqId })
+  await sent
+})
+
+test('the turn clock survives updates and stops on settlement', () => {
+  const { live, snapshot } = setup()
+  live.open(ref)
+  snapshot([], true)
+  const start = Date.now()
+  vi.advanceTimersByTime(12000)
+  live.receive({ v: 1, type: 'agent.items', ...ref, items: [say('answer')], removed: [] })
+  expect(live.talk(ref).workingSince).toBe(start)
+  live.receive({ v: 1, type: 'agent.items', ...ref, working: false, items: [], removed: [] })
+  expect(live.talk(ref).lastTurnMs).toBe(12000)
+  expect(live.talk(ref).workingSince).toBeUndefined()
 })

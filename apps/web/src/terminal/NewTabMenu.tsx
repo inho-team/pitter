@@ -1,3 +1,4 @@
+import { dotColor } from '../chrome/TabMarks.js'
 import { layers } from '../theme/layers.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { CreateRows, MenuEditor } from '../settings/MenuEditor.js'
@@ -255,8 +256,7 @@ export function NewTabMenu({
                     width: 8,
                     height: 8,
                     borderRadius: '50%',
-                    background:
-                      s.status === 'attention' ? '#F2685E' : s.status === 'working' ? 'var(--hash)' : 'var(--line4)',
+                    background: dotColor(s.status) ?? 'var(--idle-dot)',
                   }}
                 />
               }

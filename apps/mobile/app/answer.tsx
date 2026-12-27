@@ -3,6 +3,7 @@ import { useLayoutEffect, useState } from 'react'
 import { View } from 'react-native'
 import { useAsks, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
+import { watchAnswer } from '../src/state/push'
 import { gate } from '../src/state/press'
 import { askKey, nextAsk } from '../src/state/talk'
 import { whoIs } from '../src/state/views'
@@ -20,6 +21,7 @@ export default function Answer() {
   const [later, setLater] = useState<string[]>([])
   const [pinned, setPinned] = useState(first)
   const ask = nextAsk(asks, later, pinned)
+  useLayoutEffect(() => watchAnswer(ask), [ask])
   const key = ask && askKey(ask)
   // Keep the question being viewed even if a new one appears before it.
   if (key !== undefined && key !== pinned) setPinned(key)

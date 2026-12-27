@@ -41,7 +41,7 @@ import { toApiError } from '../shared/http.js'
 const MAX_COOKIE_FILE = 20 * 1024 * 1024
 
 /** What can be done in a space taken over from a phone. The rest touches the Mac's windows and files. */
-const PHONE_ACTS = new Set<BrowserAct['do']>(['forward', 'stop', 'hardReload'])
+const PHONE_ACTS = new Set<BrowserAct['do']>(['forward', 'stop', 'hardReload', 'via'])
 /** What else can be done with my tab borrowed by a phone: answering what the page asked. Opening in the default browser happens on the computer. */
 const LENT_ACTS = new Set<BrowserAct['do']>([...PHONE_ACTS, 'answer', 'popup', 'passkey'])
 const phoneMay = (mine: boolean, a: BrowserAct) =>
@@ -113,7 +113,7 @@ export function mountBrowserRoutes(
       return run(c, () => browser.openDoc(body.data))
     })
   app.post(`${pages}/:id/navigate`, (c) =>
-    withAddress(c, (a) => browser.navigate(pageId(c), a.url, a.typed, phone ? undefined : a.host)),
+    withAddress(c, (a) => browser.navigate(pageId(c), a.url, a.typed, a.host, !!phone)),
   )
   app.post(`${pages}/:id/back`, (c) => run(c, () => browser.back(pageId(c))))
   app.post(`${pages}/:id/reload`, (c) => run(c, () => browser.reload(pageId(c))))
@@ -121,7 +121,7 @@ export function mountBrowserRoutes(
     const body = BrowserAct.safeParse(await c.req.json().catch(() => null))
     if (!body.success || (phone && !phoneMay(browser.isMine(id(c)), body.data)))
       return c.json({ code: 'bad_request', message: 'This action is not possible.' } satisfies ApiError, 400)
-    return run(c, () => browser.act(pageId(c), body.data))
+    return run(c, () => browser.act(pageId(c), body.data, !!phone))
   })
   if (!phone) {
     app.get('/api/v1/browser/history', (c) => {

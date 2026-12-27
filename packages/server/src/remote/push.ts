@@ -1,5 +1,6 @@
 import {
-  alertText,
+  type NotificationLevel,
+  alertTarget,
   AppPushInput,
   PushSubscribeInput,
   type Alert,
@@ -7,6 +8,7 @@ import {
   type AppPushStatus,
   type PushStatus,
 } from '@pitter/protocol'
+import { pushJson, pushKeys } from './push-content.js'
 import type { Context, Hono } from 'hono'
 import { NativePush, type AppSub, type Post, type Sent } from './native-push.js'
 import type { Store } from '../storage/store.js'
@@ -26,23 +28,27 @@ export type PushOptions = {
   now?: () => number
 }
 
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 const SUBJECT = 'https://krill.invalid'
 
 /** The push body read by the phone's service worker. Trimmed to fit one encrypted record (long decision and alert text). */
-export function pushPayload(a: Alert, lang: 'en' | 'ko'): string {
-  const t = alertText(lang, a)
-  if (a.kind === 'approval')
-    return JSON.stringify({ ...t, kind: a.kind, approvalId: a.approvalId, tag: 'approval-' + a.approvalId })
-  return JSON.stringify({
-    title: clip(t.title, 120),
-    body: clip(t.body, 400),
-    tag: a.tag,
-    kind: a.kind,
-    ...(a.checksTarget ? { checksTarget: a.checksTarget } : {}),
-    ...(a.space ? { space: a.space } : {}),
-    ...(a.chat ? { chat: a.chat } : {}),
-  })
+export function pushPayload(a: Alert, lang: 'en' | 'ko', level: NotificationLevel = a.level ?? 'summary'): string {
+  const target = alertTarget(a)
+  const chat = a.chat ?? a.session
+  return pushJson(
+    { ...a, level },
+    lang,
+    (text) => ({
+      ...text,
+      tag: pushKeys(a).collapseId,
+      kind: a.kind,
+      ...target,
+      ...(!target.assistant && a.kind !== 'approval' && a.checksTarget ? { checksTarget: a.checksTarget } : {}),
+      ...(!target.assistant && a.kind !== 'approval' && chat
+        ? { chat: { hostId: chat.hostId, sessionId: chat.sessionId } }
+        : {}),
+    }),
+    3993,
+  )
 }
 
 /** Keeps one registration per phone (device) and sends alerts in the device's language: encrypted web push for the web, APNs and FCM for the app. */

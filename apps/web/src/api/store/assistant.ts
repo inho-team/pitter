@@ -8,6 +8,12 @@ import type { StoreContext } from './context.js'
 
 export function assistantActions(ctx: StoreContext) {
   return {
+    maintenance: async (id: string, action: import('@pitter/protocol').MaintenanceAction['action']) => {
+      const reqId = newId('req')
+      const done = ctx.request(reqId)
+      ctx.client.send({ v: 1, type: 'maintenance.action', reqId, id, action })
+      await done
+    },
     openAssistant: (): boolean => {
       const existing = ctx.state.tabs.find((t) => t.kind === 'agent' && t.assistant)
       if (existing) {
@@ -62,7 +68,7 @@ export function assistantActions(ctx: StoreContext) {
       void ctx.refreshTree(m.hostId)
     },
     /** 고른 워크트리에 새 에이전트 탭을 연다. 세션은 첫 보내기 때 만든다. */
-    startAgent: (ref: WorktreeRef, agent: string, quote?: string) => {
+    startAgent: (ref: WorktreeRef, agent: string, quote?: string, review?: { model?: string | undefined }) => {
       const tab: AgentTab = {
         id: newId('tab'),
         kind: 'agent',
@@ -70,6 +76,7 @@ export function assistantActions(ctx: StoreContext) {
         worktreeId: ref.worktreeId,
         agent,
         title: agent,
+        ...(review ? { permissionMode: 'ask' as const, ...(review.model ? { model: review.model } : {}) } : {}),
       }
       if (quote) ctx.agentQuotes.set(tab.id, { tab, quote })
       ctx.openTab(tab)

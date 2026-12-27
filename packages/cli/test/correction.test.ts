@@ -54,7 +54,9 @@ test('every usage variant and team command has an explicit risk', () => {
   for (const line of (USAGE + teamHelp).split('\n')) {
     if (!line.startsWith('  pitter ')) continue
     const [group, command, sub] = line.trim().split(/\s+/).slice(1)
-    const prefix = (group === 'knowledge' && command === 'refs') || (group === 'agent-team' && command === 'task')
+    const prefix =
+      ['knowledge refs', 'agent-team task', 'kibitzer lesson'].includes(group + ' ' + command) ||
+      (group === 'host' && command === 'forward' && sub === 'list')
     const single = ['worktree-sweep', 'batch', 'update', 'install'].includes(group!)
     for (const action of (prefix ? sub : single ? group : command)!.split('|')) {
       const key = single ? action : prefix ? [group, command, action].join(' ') : group + ' ' + action

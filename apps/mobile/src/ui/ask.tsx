@@ -1,3 +1,4 @@
+import { haptics } from './haptics'
 import {
   ANSWER_MAX_BYTES,
   answersReady,
@@ -55,7 +56,12 @@ function useAnswer(item: AgentItem) {
   const send = (ask: () => Promise<AnswerOutcome>) => {
     if (busy || offline || !gate.tap()) return
     setOutcome('sending')
-    void ask().then(setOutcome)
+    haptics.select()
+    void ask().then((result) => {
+      setOutcome(result)
+      if (result === 'sent') haptics.success()
+      else haptics.error()
+    })
   }
   return { pending, busy, offline, outcome, setOutcome, send }
 }
@@ -186,7 +192,11 @@ function Questions({ session, item, ask, reply, inline = false }: Props & { ask:
     if (!gate.open()) return
     const d = pickOption(q, drafts[q.id]!, id)
     // 누르면 바로 답이 되는 질문은 고른 것을 남기지 않는다. 보내지 못한 답이 답한 것처럼 보인다.
-    if (!instant) return put(q, d)
+    if (!instant) {
+      put(q, d)
+      haptics.select()
+      return
+    }
     setChosen(id)
     submit({ [q.id]: d })
   }

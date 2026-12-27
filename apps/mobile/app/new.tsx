@@ -1,8 +1,8 @@
-import { chatHandoff, callTargets, exceptAssistant } from '@pitter/protocol'
-import { router, useLocalSearchParams } from 'expo-router'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Keyboard, Pressable, View } from 'react-native'
-import { useConnection } from '../src/connection/provider'
+import { useNewTarget } from '../src/ui/use-new-target'
+import { callTargets, exceptAssistant } from '@pitter/protocol'
+import { router } from 'expo-router'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { View } from 'react-native'
 import { t } from '../src/i18n'
 import {
   agentsAt,
@@ -11,82 +11,62 @@ import {
   places,
   planOf,
   startSettings,
+  type Plan,
   type StartOptions,
   type StartPicks,
-  type Who,
 } from '../src/state/delegate'
-import { drafts, useDraft } from '../src/state/device-drafts'
+import { useNewDraft } from '../src/ui/handoff'
+import { drafts } from '../src/state/device-drafts'
 import { gate } from '../src/state/press'
 import { modelNow } from '../src/state/talk'
-import { homeOf, type SessionRef, type SpaceRef } from '../src/state/views'
-import { assistantName } from '../src/ui/names'
+import { homeOf, type SessionRef } from '../src/state/views'
+import { agentName, assistantName } from '../src/ui/names'
 import { useMessageFiles } from '../src/ui/text-paste'
 import { UploadFailed } from '../src/ui/attach'
 import { talkDraft, whyFailed } from '../src/ui/composer'
 import { Choice, Field } from '../src/ui/field'
 import { Button, Card, openSession, Screen } from '../src/ui/parts'
 import { useSuggest } from '../src/ui/suggest'
-import { Text, useColors } from '../src/ui/theme'
+import { Text } from '../src/ui/theme'
 import { SIZES } from '../src/ui/tokens'
+import { PromptStarter } from '../src/ui/prompt-starter'
+import { Picker } from '../src/ui/task-picker'
 
-const AGENTS: Record<string, string> = {
-  claude: 'Claude',
-  codex: 'Codex',
-  antigravity: 'Antigravity',
-  gemini: 'Gemini',
-}
-const agentName = (id: string) => AGENTS[id] ?? id
-function useNewDraft(busy: boolean) {
-  const { host, source } = useLocalSearchParams<{ host?: string; source?: string }>()
-  const { live } = useConnection()
-  const standard = useDraft('new')
-  // Keep the preview in memory and leave an unrelated new-task draft untouched.
-  const [original] = useState(() =>
-    host && source ? chatHandoff(live.talk({ hostId: host, sessionId: source }).items) : '',
-  )
-  const [text, setText] = useState(original)
-  return source
-    ? ([
-        text,
-        setText,
-        <Button
-          key="restore"
-          label={t('talk.restore')}
-          disabled={busy || text === original}
-          onPress={() => setText(original)}
-        />,
-      ] as const)
-    : ([...standard, null] as const)
-}
-
-/** Hands off a new task. What, to whom, and where are chosen on one screen. */
-export default function New() {
-  const given = useLocalSearchParams<{ member?: string; host?: string; worktree?: string }>()
-  const { lists, live, phase } = useConnection()
-  const [who, setWho] = useState<Who | undefined>(given.member ? { kind: 'member', id: given.member } : undefined)
-  const [where, setWhere] = useState<SpaceRef | undefined>(() =>
-    given.host && given.worktree
-      ? { hostId: given.host, worktreeId: given.worktree }
-      : given.member
-        ? homeOf(lists, given.member)
-        : undefined,
-  )
+function useDestination() {
+  const { given, review, lists, live, phase, who, setWho, where, setWhere } = useNewTarget()
   const [fresh, setFresh] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [text, setText, restore] = useNewDraft(busy)
-  const [problem, setProblem] = useState<string>()
-
   const offline = phase.kind !== 'connected'
-  const members = exceptAssistant(lists.teams?.members ?? [])
+  const members = given.source ? [] : exceptAssistant(lists.teams?.members ?? [])
   const member = who?.kind === 'member' ? members.find((m) => m.id === who.id) : undefined
   const open = openChat(lists, member)
-  const all = places(lists)
+  const all = places(lists).filter((p) => !given.source || (p.hostId === given.host && p.worktreeId === given.worktree))
   const place = all.find((p) => p.hostId === where?.hostId && p.worktreeId === where.worktreeId)
-  const files = useMessageFiles(text, setText, busy)
-  // Who starts it and where is settled even before any text is written.
-  const shape = planOf(lists, { text: '-', who, where, fresh })
-  const plan = files.picked.some((file) => file.paste) ? shape : planOf(lists, { text, who, where, fresh })
-  const target = shape.kind === 'create' ? shape : undefined
+  return {
+    handoff: !!given.source,
+    review,
+    lists,
+    live,
+    offline,
+    members,
+    member,
+    open,
+    all,
+    place,
+    who,
+    setWho,
+    where,
+    setWhere,
+    fresh,
+    setFresh,
+  }
+}
+
+type Destination = ReturnType<typeof useDestination>
+
+function useStartOptions(
+  { live, offline, member, review }: Destination,
+  target: Extract<Plan, { kind: 'create' }> | undefined,
+) {
   const key = target ? `${target.hostId}/${target.worktreeId}/${target.agent}` : ''
   // The lists and choices belong to that computer, worktree and agent. Drop them when it changes.
   const [loaded, setLoaded] = useState<{ key: string; options?: StartOptions }>()
@@ -109,7 +89,57 @@ export default function New() {
       current = false
     }
   }, [live, hostId, worktreeId, agent, offline])
-  const settings = startSettings(options, picks, member?.model)
+  const settings = startSettings(
+    options,
+    picks,
+    member?.model ?? (review && review.agent === agent ? ('status' in review ? review.id : review.model) : undefined),
+  )
+  if (review && !settings.permissionMode) settings.permissionMode = 'ask'
+  const model = options && modelNow(options.models, settings.model)
+  const efforts = model?.efforts ?? []
+  const effort = settings.effort ?? model?.defaultEffort
+  return {
+    target,
+    key,
+    loaded,
+    options,
+    picks,
+    setPicked,
+    pick,
+    settings,
+    model,
+    efforts,
+    effort,
+    confirming,
+    setConfirming,
+  }
+}
+
+// Review and handoff text and picked files live outside the saved draft store.
+function useNewServer(preview: boolean, attachments: boolean, busy: boolean) {
+  const holdServer = preview || attachments || busy
+  useLayoutEffect(() => (holdServer ? drafts.holdForm() : undefined), [holdServer])
+}
+
+/** Hands off a new task. What, to whom, and where are chosen on one screen. */
+export default function New() {
+  const destination = useDestination()
+  const { lists, live, offline, who, where, fresh } = destination
+  const [busy, setBusy] = useState(false)
+  const [text, setText, restore, handoff, changed] = useNewDraft(busy, destination.review)
+  const [problem, setProblem] = useState<string>()
+
+  const files = useMessageFiles(text, setText, busy)
+  // Who starts it and where is settled even before any text is written.
+  const shape = planOf(lists, { text: '-', who, where, fresh })
+  const plan = files.picked.some((file) => file.paste) ? shape : planOf(lists, { text, who, where, fresh })
+  const target = shape.kind === 'create' ? shape : undefined
+  const choices = useStartOptions(destination, target)
+  const { key, settings } = choices
+  const { hostId, worktreeId, agent } = target ?? {}
+  const attachments = !!files.picked.length
+  useNewServer(!!restore, attachments, busy)
+  const starter = { text, busy, onChange: setText, host: hostId, worktree: worktreeId, attachments }
   const skillAgent = agent === 'claude' || agent === 'codex' ? agent : undefined
   const suggest = useSuggest({
     text,
@@ -122,17 +152,18 @@ export default function New() {
         ? { from: key, read: () => live.skills({ hostId, worktreeId, agent: skillAgent }) }
         : undefined,
   })
-  const model = options && modelNow(options.models, settings.model)
-  const efforts = model?.efforts ?? []
-  const effort = settings.effort ?? model?.defaultEffort
 
-  const why = cannotStart(plan, !!files.picked.length, offline)
+  const why = cannotStart(plan, attachments, offline) || changed(plan)
   const go = (session: SessionRef) => {
     router.back()
     openSession(session)
   }
   const start = () => {
     if (busy || why || files.blocked || !gate.tap()) return
+    if (changed(plan)) {
+      setProblem(t('control.changed'))
+      return
+    }
     if (plan.kind === 'continue') {
       // If there is unsent text, keep it and append. The user presses send after reading the chat.
       const key = talkDraft(plan.session)
@@ -155,6 +186,7 @@ export default function New() {
               worktreeId: plan.worktreeId,
               agent: plan.agent,
               text: said,
+              ...(handoff ? { handoff, pinned: true } : {}),
               ...(plan.memberId ? { memberId: plan.memberId } : {}),
               ...settings,
               ...(ids.length ? { files: ids } : {}),
@@ -176,13 +208,6 @@ export default function New() {
       .finally(() => setBusy(false))
   }
 
-  const whoText =
-    member?.name ??
-    (who?.kind === 'agent'
-      ? t('new.noBot', { agent: agentName(who.agent) })
-      : who?.kind === 'assistant'
-        ? assistantName(lists)
-        : t('new.pick'))
   return (
     <Screen sheet linked title={t('new.title')}>
       <View style={{ gap: SIZES['space.4'] }}>
@@ -195,6 +220,7 @@ export default function New() {
           editable={!busy}
           {...files.input(suggest.input)}
         />
+        {!restore && <PromptStarter {...starter} />}
         {restore}
         {suggest.list}
         <View style={{ gap: SIZES['space.2'] }}>
@@ -214,199 +240,8 @@ export default function New() {
             />
           </View>
         </View>
-        <Picker label={t('new.who')} value={whoText} chosen={!!who}>
-          {(close) => (
-            <>
-              {assistantHost(lists) !== undefined && (
-                <Choice
-                  label={assistantName(lists)}
-                  help={t('new.assistantHelp')}
-                  on={who?.kind === 'assistant'}
-                  onPress={() => {
-                    setWho({ kind: 'assistant' })
-                    close()
-                  }}
-                />
-              )}
-              {members.map((m) => (
-                <Choice
-                  key={m.id}
-                  label={m.name}
-                  help={[m.role, agentName(m.engine)].filter(Boolean).join(' · ')}
-                  on={member?.id === m.id}
-                  onPress={() => {
-                    setWho({ kind: 'member', id: m.id })
-                    setFresh(false)
-                    if (!where) setWhere(homeOf(lists, m.id))
-                    close()
-                  }}
-                />
-              ))}
-              {agentsAt(lists, where?.hostId).map((agent) => (
-                <Choice
-                  key={agent}
-                  label={t('new.noBot', { agent: agentName(agent) })}
-                  on={who?.kind === 'agent' && who.agent === agent}
-                  onPress={() => {
-                    setWho({ kind: 'agent', agent })
-                    close()
-                  }}
-                />
-              ))}
-            </>
-          )}
-        </Picker>
-        {member && open && (
-          <View style={{ gap: SIZES['space.2'] }}>
-            <Text kind="support" color="muted">
-              {t('new.busy', { name: member.name })}
-            </Text>
-            <Card>
-              <Choice label={t('new.continue')} on={!fresh} onPress={() => setFresh(false)} />
-              <Choice label={t('new.fresh')} on={fresh} onPress={() => setFresh(true)} />
-            </Card>
-          </View>
-        )}
-        {who?.kind !== 'assistant' && !(open && !fresh) && (
-          <Picker
-            label={t('new.where')}
-            value={place ? [place.host, place.repo, place.name].join(' · ') : t('new.pick')}
-            chosen={!!place}
-          >
-            {(close) =>
-              all.length ? (
-                all.map((p) => (
-                  <Choice
-                    key={`${p.hostId}/${p.worktreeId}`}
-                    label={p.name}
-                    help={`${p.host} · ${p.repo}`}
-                    on={p === place}
-                    onPress={() => {
-                      setWhere({ hostId: p.hostId, worktreeId: p.worktreeId })
-                      close()
-                    }}
-                  />
-                ))
-              ) : (
-                <Text color="muted" style={{ padding: SIZES['space.4'] }}>
-                  {t('new.noPlace')}
-                </Text>
-              )
-            }
-          </Picker>
-        )}
-        {target && loaded?.key === key && !options && (
-          <Text kind="support" color="muted">
-            {t('new.optionsFailed')}
-          </Text>
-        )}
-        {options && options.models.length > 0 && (
-          <Picker label={t('options.model')} value={model?.label ?? t('new.auto')} chosen={!!model}>
-            {(close) =>
-              options.models.map((m) => (
-                <Choice
-                  key={m.id}
-                  label={m.label}
-                  {...(m.isDefault ? { help: t('options.default') } : {})}
-                  on={m.id === model?.id}
-                  onPress={() => {
-                    // Each model offers different reasoning efforts, so clear this too.
-                    setPicked({
-                      key,
-                      model: m.id,
-                      ...(picks.permissionMode ? { permissionMode: picks.permissionMode } : {}),
-                    })
-                    close()
-                  }}
-                />
-              ))
-            }
-          </Picker>
-        )}
-        {efforts.length > 0 && (
-          <Picker
-            label={t('options.effort')}
-            value={efforts.find((e) => e.value === effort)?.label ?? t('new.auto')}
-            chosen={!!effort}
-          >
-            {(close) =>
-              efforts.map((e) => (
-                <Choice
-                  key={e.value}
-                  label={e.label}
-                  on={e.value === effort}
-                  onPress={() => {
-                    pick({ ...(model ? { model: model.id } : {}), effort: e.value })
-                    close()
-                  }}
-                />
-              ))
-            }
-          </Picker>
-        )}
-        {options && options.permissionModes.length > 0 && (
-          <Picker
-            label={t('options.permission')}
-            value={settings.permissionMode ? t(`perm.${settings.permissionMode}`) : t('new.ownMode')}
-            chosen
-          >
-            {(close) => (
-              <>
-                <Choice
-                  label={t('new.ownMode')}
-                  on={!settings.permissionMode}
-                  onPress={() => {
-                    const { permissionMode: _mode, ...rest } = picks
-                    setPicked({ ...rest, key })
-                    setConfirming(false)
-                    close()
-                  }}
-                />
-                {options.permissionModes.map((m) => (
-                  <Choice
-                    key={m}
-                    label={t(`perm.${m}`)}
-                    help={t(`perm.${m}.body`)}
-                    on={m === settings.permissionMode}
-                    onPress={() => {
-                      // It will edit and run without asking, so confirm once more.
-                      if (m === 'full-access' && m !== settings.permissionMode) return setConfirming(true)
-                      setConfirming(false)
-                      pick({ permissionMode: m })
-                      close()
-                    }}
-                  />
-                ))}
-                {confirming && (
-                  <View style={{ padding: SIZES['space.4'], gap: SIZES['space.3'] }}>
-                    <Text kind="row-title" color="strong" accessibilityRole="header">
-                      {t('new.fullAccess')}
-                    </Text>
-                    <Text kind="support" color="need">
-                      {t('perm.confirmBody')}
-                    </Text>
-                    <View style={{ flexDirection: 'row', gap: SIZES['space.2'] }}>
-                      <View style={{ flex: 1 }}>
-                        <Button label={t('perm.cancel')} onPress={() => setConfirming(false)} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Button
-                          kind="danger"
-                          label={t('perm.allow')}
-                          onPress={() => {
-                            setConfirming(false)
-                            pick({ permissionMode: 'full-access' })
-                            close()
-                          }}
-                        />
-                      </View>
-                    </View>
-                  </View>
-                )}
-              </>
-            )}
-          </Picker>
-        )}
+        {destinationPickers(destination)}
+        {startPickers(choices)}
         {problem && (
           <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {problem}
@@ -429,57 +264,249 @@ export default function New() {
   )
 }
 
-/** A row showing the chosen value. Tapping it expands the list below. */
-function Picker({
-  label,
-  value,
-  chosen,
-  children,
-}: {
-  label: string
-  value: string
-  chosen: boolean
-  children(close: () => void): ReactNode
-}) {
-  const colors = useColors()
-  const [open, setOpen] = useState(false)
+function destinationPickers({
+  handoff,
+  lists,
+  member,
+  members,
+  open,
+  who,
+  setWho,
+  where,
+  setWhere,
+  fresh,
+  setFresh,
+  place,
+  all,
+}: Destination) {
+  const whoText =
+    member?.name ??
+    (who?.kind === 'agent'
+      ? t('new.noBot', { agent: agentName(who.agent) })
+      : who?.kind === 'assistant'
+        ? assistantName(lists)
+        : t('new.pick'))
   return (
-    <View style={{ gap: SIZES['space.2'] }}>
-      <Text kind="section">{label}</Text>
-      <Card>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${label}, ${value}`}
-          accessibilityState={{ expanded: open }}
-          onPress={() => {
-            // Keep the options from being covered by the keyboard.
-            Keyboard.dismiss()
-            setOpen(!open)
-          }}
-          style={({ pressed }) => ({
-            minHeight: SIZES['size.touch'],
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: SIZES['space.3'],
-            paddingHorizontal: SIZES['space.4'],
-            paddingVertical: SIZES['space.3'],
-            backgroundColor: pressed ? colors.control : undefined,
-          })}
+    <>
+      <Picker label={t('new.who')} value={whoText} chosen={!!who}>
+        {(close) => (
+          <>
+            {!handoff && assistantHost(lists) !== undefined && (
+              <Choice
+                label={assistantName(lists)}
+                help={t('new.assistantHelp')}
+                on={who?.kind === 'assistant'}
+                onPress={() => {
+                  setWho({ kind: 'assistant' })
+                  close()
+                }}
+              />
+            )}
+            {members.map((m) => (
+              <Choice
+                key={m.id}
+                label={m.name}
+                help={[m.role, agentName(m.engine)].filter(Boolean).join(' · ')}
+                on={member?.id === m.id}
+                onPress={() => {
+                  setWho({ kind: 'member', id: m.id })
+                  setFresh(false)
+                  if (!where) setWhere(homeOf(lists, m.id))
+                  close()
+                }}
+              />
+            ))}
+            {agentsAt(lists, where?.hostId).map((agent) => (
+              <Choice
+                key={agent}
+                label={t('new.noBot', { agent: agentName(agent) })}
+                on={who?.kind === 'agent' && who.agent === agent}
+                onPress={() => {
+                  setWho({ kind: 'agent', agent })
+                  close()
+                }}
+              />
+            ))}
+          </>
+        )}
+      </Picker>
+      {member && open && (
+        <View style={{ gap: SIZES['space.2'] }}>
+          <Text kind="support" color="muted">
+            {t('new.busy', { name: member.name })}
+          </Text>
+          <Card>
+            <Choice label={t('new.continue')} on={!fresh} onPress={() => setFresh(false)} />
+            <Choice label={t('new.fresh')} on={fresh} onPress={() => setFresh(true)} />
+          </Card>
+        </View>
+      )}
+      {who?.kind !== 'assistant' && !(open && !fresh) && (
+        <Picker
+          label={t('new.where')}
+          value={place ? [place.host, place.repo, place.name].join(' · ') : t('new.pick')}
+          chosen={!!place}
         >
-          <Text color={chosen ? 'strong' : 'muted'} style={{ flex: 1 }}>
-            {value}
-          </Text>
-          <Text color="muted" allowFontScaling={false}>
-            {open ? '▴' : '▾'}
-          </Text>
-        </Pressable>
-        {open && children(() => setOpen(false))}
-      </Card>
-    </View>
+          {(close) =>
+            all.length ? (
+              all.map((p) => (
+                <Choice
+                  key={`${p.hostId}/${p.worktreeId}`}
+                  label={p.name}
+                  help={`${p.host} · ${p.repo}`}
+                  on={p === place}
+                  onPress={() => {
+                    setWhere({ hostId: p.hostId, worktreeId: p.worktreeId })
+                    close()
+                  }}
+                />
+              ))
+            ) : (
+              <Text color="muted" style={{ padding: SIZES['space.4'] }}>
+                {t('new.noPlace')}
+              </Text>
+            )
+          }
+        </Picker>
+      )}
+    </>
   )
 }
 
-function cannotStart(plan: ReturnType<typeof planOf>, hasFiles: boolean, offline: boolean) {
+function startPickers({
+  target,
+  key,
+  loaded,
+  options,
+  picks,
+  setPicked,
+  pick,
+  settings,
+  model,
+  efforts,
+  effort,
+  confirming,
+  setConfirming,
+}: ReturnType<typeof useStartOptions>) {
+  return (
+    <>
+      {target && loaded?.key === key && !options && (
+        <Text kind="support" color="muted">
+          {t('new.optionsFailed')}
+        </Text>
+      )}
+      {options && options.models.length > 0 && (
+        <Picker label={t('options.model')} value={model?.label ?? t('new.auto')} chosen={!!model}>
+          {(close) =>
+            options.models.map((m) => (
+              <Choice
+                key={m.id}
+                label={m.label}
+                {...(m.isDefault ? { help: t('options.default') } : {})}
+                on={m.id === model?.id}
+                onPress={() => {
+                  // Each model offers different reasoning efforts, so clear this too.
+                  setPicked({
+                    key,
+                    model: m.id,
+                    ...(picks.permissionMode ? { permissionMode: picks.permissionMode } : {}),
+                  })
+                  close()
+                }}
+              />
+            ))
+          }
+        </Picker>
+      )}
+      {efforts.length > 0 && (
+        <Picker
+          label={t('options.effort')}
+          value={efforts.find((e) => e.value === effort)?.label ?? t('new.auto')}
+          chosen={!!effort}
+        >
+          {(close) =>
+            efforts.map((e) => (
+              <Choice
+                key={e.value}
+                label={e.label}
+                on={e.value === effort}
+                onPress={() => {
+                  pick({ ...(model ? { model: model.id } : {}), effort: e.value })
+                  close()
+                }}
+              />
+            ))
+          }
+        </Picker>
+      )}
+      {options && options.permissionModes.length > 0 && (
+        <Picker
+          label={t('options.permission')}
+          value={settings.permissionMode ? t(`perm.${settings.permissionMode}`) : t('new.ownMode')}
+          chosen
+        >
+          {(close) => (
+            <>
+              <Choice
+                label={t('new.ownMode')}
+                on={!settings.permissionMode}
+                onPress={() => {
+                  const { permissionMode: _mode, ...rest } = picks
+                  setPicked({ ...rest, key })
+                  setConfirming(false)
+                  close()
+                }}
+              />
+              {options.permissionModes.map((m) => (
+                <Choice
+                  key={m}
+                  label={t(`perm.${m}`)}
+                  help={t(`perm.${m}.body`)}
+                  on={m === settings.permissionMode}
+                  onPress={() => {
+                    // It will edit and run without asking, so confirm once more.
+                    if (m === 'full-access' && m !== settings.permissionMode) return setConfirming(true)
+                    setConfirming(false)
+                    pick({ permissionMode: m })
+                    close()
+                  }}
+                />
+              ))}
+              {confirming && (
+                <View style={{ padding: SIZES['space.4'], gap: SIZES['space.3'] }}>
+                  <Text kind="row-title" color="strong" accessibilityRole="header">
+                    {t('new.fullAccess')}
+                  </Text>
+                  <Text kind="support" color="need">
+                    {t('perm.confirmBody')}
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: SIZES['space.2'] }}>
+                    <View style={{ flex: 1 }}>
+                      <Button label={t('perm.cancel')} onPress={() => setConfirming(false)} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Button
+                        kind="danger"
+                        label={t('perm.allow')}
+                        onPress={() => {
+                          setConfirming(false)
+                          pick({ permissionMode: 'full-access' })
+                          close()
+                        }}
+                      />
+                    </View>
+                  </View>
+                </View>
+              )}
+            </>
+          )}
+        </Picker>
+      )}
+    </>
+  )
+}
+
+function cannotStart(plan: Plan, hasFiles: boolean, offline: boolean) {
   return hasFiles && plan.kind === 'continue'
     ? t('new.filesContinue')
     : plan.kind === 'missing'

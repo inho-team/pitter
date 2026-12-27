@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import { existsSync, readFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -40,7 +41,7 @@ type Call = <T = { code: string; message: string }>(
 const caller =
   (base: string, auth: Record<string, string>): Call =>
   async (method, path, body, headers = {}) => {
-    const r = await fetch(base + path, {
+    const r = await phoneFetch(base + path, {
       method,
       headers: { ...auth, 'content-type': 'application/json', ...headers },
       ...(body === undefined ? {} : { body: body instanceof Uint8Array ? new Uint8Array(body) : JSON.stringify(body) }),
@@ -264,7 +265,7 @@ test('received HTML is given only as a download, and its address ends when the s
   const { ext, call } = await t.phone()
   const path = `${at}/topics/${topic}/sources/${source.id}`
   const { url } = (await call<KnowledgeLink>('POST', `${path}/link`)).body
-  const r = await fetch(ext + url)
+  const r = await phoneFetch(ext + url)
   expect(r.status).toBe(200)
   expect(Object.fromEntries(r.headers)).toMatchObject({
     'content-type': 'application/octet-stream',
@@ -275,7 +276,7 @@ test('received HTML is given only as a download, and its address ends when the s
   })
   expect(Buffer.from(await r.arrayBuffer())).toEqual(html)
   await t.mac('DELETE', path)
-  expect((await fetch(ext + url)).status).toBe(404)
+  expect((await phoneFetch(ext + url)).status).toBe(404)
 })
 
 test('the screen is sent only the changed numbers and counts', async () => {

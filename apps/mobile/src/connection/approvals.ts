@@ -20,7 +20,9 @@ export async function notificationDecision(
 ) {
   const api = approvalApi(send, c, id)
   const request = await api.preview()
-  if (!active() || request.id !== id || request.state !== 'pending' || !request.token) return
-  if (decision === 'approve' && (!request.quick || request.risk !== 'irreversible')) return
+  if (!active()) return
+  if (request.id !== id || request.state !== 'pending' || !request.token) return false
+  if (decision === 'approve' && (!request.quick || request.risk !== 'irreversible')) return false
   await api.decide({ decision, token: request.token, digest: request.digest })
+  return true
 }

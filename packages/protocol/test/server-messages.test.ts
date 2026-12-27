@@ -19,6 +19,7 @@ const terminal = { v: 1, hostId, terminalId } as const
 const session = { v: 1, hostId, sessionId } as const
 const catalog = { commands: [{ kind: 'skill' as const, name: 'review' }], pending: false }
 const examples = {
+  'maintenance.changed': { v: 1, type: 'maintenance.changed', state: { models: [], memories: [], folders: [] } },
   'connection.alive': { v: 1, type: 'connection.alive' },
   alert: { v: 1, type: 'alert', alert: { kind: 'phone', tag: 'msg', detail: 'Ready' } },
   'terminal.liveChat': { ...terminal, type: 'terminal.liveChat', watchId: 'watch', conversation: null, replace: true },

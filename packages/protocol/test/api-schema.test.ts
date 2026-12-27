@@ -52,3 +52,12 @@ test('checks local recursive definitions without following cycles', () => {
   })
   expect(breakingChanges(menu('string'), menu('number')).join()).toContain('Menu.$defs.node.name')
 })
+
+test('allows new draft keys but rejects removing a key or tightening the key schema', () => {
+  const layers = (key: z.ZodType<string>) => catalog(z.record(z.string(), z.partialRecord(key, z.string())))
+  const before = layers(z.enum(['task_request', 'handoff']))
+  const after = layers(z.enum(['task_request', 'handoff', 'brief_share']))
+  expect(breakingChanges(before, after)).toEqual([])
+  expect(breakingChanges(after, before).join()).toContain('removed enum value "brief_share"')
+  expect(breakingChanges(layers(z.string()), layers(z.string().min(2))).join()).toContain('minLength')
+})

@@ -79,13 +79,13 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
   const inset = useKeyboardInset()
 
   useEffect(() => store.start(), [store])
-  useOpenSpace(store, () => {
+  useOpenSpace(store, (screen) => {
     setSettings(undefined)
     setSheetFor(undefined)
     setDeviceFor(undefined)
     setNewIn(undefined)
     setRemoving(undefined)
-    setScreen('session')
+    setScreen(screen)
   })
 
   const running = useMemo(

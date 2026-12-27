@@ -2,7 +2,7 @@
 
 ## Publish a stable release
 
-1. Edit `version.json` at the repository root. Set `version` to the next stable version, `versionCode` to an integer higher than both the last stable tag and any Android build already distributed, and `releaseDate` to the planned publication date. Store submission is tracked separately in #289.
+1. Edit `version.json` at the repository root. Set `version` to the next stable version, `versionCode` to an integer higher than both the last stable tag and any Android build already distributed, and `releaseDate` to the planned publication date. Mobile store submission is tracked separately in #289.
 2. Run `node scripts/release-version.mjs sync` from the root. Review the desktop package version, the Expo version and Android version code, and the README download links and date. Run `node scripts/release-version.mjs check` to check them against the source file.
 3. Fetch the release tags and run `node scripts/release-version.mjs check vX.Y.Z` with the proposed tag. Both the version and the Android version code must increase. Run `pnpm check` and the platform tests, then commit the changes together for review.
 4. After approval, create and push the new tag at the reviewed commit. Never move a published tag or replace its installers. The release workflow checks the tag before building installers for Apple Silicon, Intel Mac and Windows x64. Configure the repository secrets `MAC_CERTIFICATE_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for macOS signing and notarization.
@@ -23,6 +23,12 @@ Once the stable installers are available, verify their roles against the release
 Scheduled Nightly releases are off by default. After signing, notarization and publication have been approved, set the repository Actions variable `PITTER_NIGHTLY_ENABLED` to `true`. Removing the variable disables subsequent scheduled runs.
 
 Nightly builds use the next patch version and the main commit timestamp as the prerelease suffix. Only the temporary desktop package changes. The release workflow grants write access to the publishing job. When updating an external Action, check the upstream release tag and update both the pinned 40-character commit SHA and the version comment.
+
+## Windows distribution
+
+GitHub Releases still distributes the unsigned NSIS installer. ZIP and NSIS retain self-update and the recovery steps below. The [Store validation build](windows-store/README.md) is an unsigned, remote-only AppX with placeholder identity. CI and stable releases keep it as a separate workflow artifact. Store installations will use Microsoft Store for updates and recovery. Never run an NSIS rollback over a Store installation.
+
+**Stage 2 is deferred pending the owner's decision.** Revisit direct EXE signing if account, policy or certification blocks the Store route, or if rising direct downloads and reported SmartScreen blocks justify the expense. No provider, purchase or signing change is approved. Record the date, evidence, eligibility, cost and owner decision here before closing #430.
 
 ## Recover a previous version
 

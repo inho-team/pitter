@@ -1,5 +1,5 @@
 import type { ApiError } from '@pitter/protocol'
-import { serverText } from '../i18n/index.js'
+import { serverText, uiText } from '../i18n/server-text.js'
 export class ApiFailure extends Error {
   /** The message is in the language of the screen. */
   readonly error: ApiError
@@ -8,4 +8,17 @@ export class ApiFailure extends Error {
     super(message)
     this.error = { ...error, message }
   }
+}
+
+export function errorMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
+  const message = raw.replace(/^(?:(?:Type)?Error:\s*)+/i, '').trim()
+  if (
+    /^(failed to fetch|load failed|networkerror|network request failed|fetch failed|the operation timed out|timeout)/i.test(
+      message,
+    ) ||
+    (error instanceof Error && error.name === 'TimeoutError')
+  )
+    return uiText('errors.connection')
+  return message ? serverText(message) : uiText('errors.failed')
 }

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type {
+  Lesson,
   Team,
   Member,
   Ticket,
@@ -54,6 +55,7 @@ function records<T>(db: DatabaseSync, table: string, sync?: import('./replica.js
 
 export function repositories(db: DatabaseSync, sync: import('./replica.js').Replica) {
   return {
+    lessons: records<Lesson>(db, 'lessons'),
     teams: records<Team>(db, 'teams', sync),
     members: records<Member>(db, 'members', sync),
     tickets: records<Ticket>(db, 'tickets', sync),

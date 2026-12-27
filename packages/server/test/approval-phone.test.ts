@@ -1,3 +1,4 @@
+import { phoneFetch, proof } from './socket-ticket.js'
 import { generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -27,7 +28,7 @@ test.each(['approve', 'move'])('assistant plan, private push, paired decision an
   const ext = 'http://127.0.0.1:' + (await t.enable()).port
   const { cookie } = await pair(t, ext)
   const phone = (path: string, body?: object) =>
-    fetch(ext + '/api/v1/' + path, {
+    phoneFetch(ext + '/api/v1/' + path, {
       headers: { cookie, 'content-type': 'application/json' },
       ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
     })
@@ -78,7 +79,7 @@ test.each(['approve', 'move'])('assistant plan, private push, paired decision an
     expect(push()).not.toMatch(/secret|git merge|private|token|digest/)
     const { approvalId } = JSON.parse(push()!).body
     const path = 'approvals/' + approvalId
-    expect((await fetch(ext + '/api/v1/' + path)).status).toBe(401)
+    expect((await phoneFetch(ext + '/api/v1/' + path)).status).toBe(401)
     client.send({
       type: 'agent.approve',
       reqId: 'bypass',
@@ -89,9 +90,13 @@ test.each(['approve', 'move'])('assistant plan, private push, paired decision an
       optionId: 'all',
     })
     await vi.waitFor(() => expect(client.ofType('error').some((e) => e.reqId === 'bypass')).toBe(true))
-    const bypass = await fetch(ext + '/api/v1/push/app/reply', {
+    const bypass = await phoneFetch(ext + '/api/v1/push/app/reply', {
       method: 'POST',
-      headers: { authorization: 'Bearer ' + cookie.slice(cookie.indexOf('=') + 1), 'content-type': 'application/json' },
+      headers: {
+        dpop: proof(ext + '/api/v1/push/app/reply'),
+        authorization: 'Bearer ' + cookie.slice(cookie.indexOf('=') + 1),
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({
         v: 1,
         type: 'agent.approve',

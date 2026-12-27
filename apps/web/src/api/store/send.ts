@@ -2,6 +2,7 @@ import { uiText } from '../../i18n/server-text.js'
 import type { QueueOutcome, AgentOptions } from '../store-types.js'
 import { type AgentAnswer, type AnswerOutcome, type PermissionMode, type QueueAction } from '@pitter/protocol'
 import { ApiFailure } from '../client.js'
+import { paneKey } from '../../terminal/pane-layout.js'
 import { newId } from './helpers.js'
 import type { StoreContext } from './context.js'
 
@@ -13,6 +14,7 @@ export function sendActions(ctx: StoreContext) {
       files: File[] = [],
       queue = true,
       pinned = false,
+      handoff?: import('@pitter/protocol').HandoffRequest,
     ): boolean | Promise<boolean> => {
       const tab = ctx.agentTab(tabId)
       if (
@@ -26,6 +28,7 @@ export function sendActions(ctx: StoreContext) {
         ctx.notify(new Error(uiText('storeError.unknownTree')))
         return false
       }
+      if (tab.sessionId) ctx.agentSessions.get(paneKey({ hostId: tab.hostId, terminalId: tab.sessionId }))?.resume?.()
       const delivery = queue ? {} : { immediate: true as const }
       const post = (held?: string[]): Promise<boolean> => {
         const reqId = newId('req')
@@ -50,6 +53,7 @@ export function sendActions(ctx: StoreContext) {
           ctx.client.send({
             v: 1,
             type: 'agent.create',
+            ...(handoff ? { handoff } : {}),
             hostId: tab.hostId,
             worktreeId: tab.worktreeId!,
             agent: tab.agent,
@@ -63,6 +67,7 @@ export function sendActions(ctx: StoreContext) {
           if (m.type === 'agent.created')
             ctx.patchTab(tabId, {
               sessionId: m.sessionId,
+              comparison: undefined,
               pendingText: undefined,
               ...(m.switched
                 ? {
@@ -78,7 +83,11 @@ export function sendActions(ctx: StoreContext) {
         })
       }
       const failed = (e: unknown) => {
-        if (!tab.sessionId) ctx.patchTab(tabId, { pendingText: undefined })
+        if (!tab.sessionId)
+          ctx.patchTab(tabId, {
+            pendingText: undefined,
+            comparison: e instanceof ApiFailure && e.error.code !== 'outcome_unknown' ? tab.comparison : undefined,
+          })
         ctx.notify(e)
         return false
       }
@@ -96,9 +105,28 @@ export function sendActions(ctx: StoreContext) {
         .then((held) => post(held.map((h) => h.id)))
         .catch(failed)
     },
-    stopAgent: (tabId: string) => {
+    retryLimit: (tabId: string, itemId: string) => retryLimit(ctx, tabId, itemId),
+    stopAgent: async (tabId: string, stopId?: string, turnId?: string) => {
       const tab = ctx.agentTab(tabId)
-      if (tab?.sessionId) ctx.client.send({ v: 1, type: 'agent.stop', hostId: tab.hostId, sessionId: tab.sessionId })
+      if (!tab?.sessionId || ctx.state.disconnected) throw new Error(uiText('storeError.reconnecting'))
+      const reqId = newId('req')
+      const done = ctx.request(reqId)
+      const ref = { v: 1 as const, hostId: tab.hostId, sessionId: tab.sessionId, reqId }
+      const timer = setTimeout(
+        () => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.serverLost'))),
+        40000,
+      )
+      try {
+        ctx.client.send(
+          stopId
+            ? { ...ref, type: 'agent.forceStop', stopId }
+            : { ...ref, type: 'agent.stop', ...(turnId ? { turnId } : {}) },
+        )
+        await done
+      } finally {
+        clearTimeout(timer)
+        ctx.pendingAgent.delete(reqId)
+      }
     },
     approve: async (tabId: string, itemId: string, revision: number, optionId: string): Promise<boolean> => {
       const tab = ctx.agentTab(tabId)
@@ -171,6 +199,21 @@ export function sendActions(ctx: StoreContext) {
     },
     /** 모델 목록. 세션이 있으면 세션 옵션, 없으면 워크트리의 모델 목록을 읽는다. */
     ...optionActions(ctx),
+  }
+}
+
+async function retryLimit(ctx: StoreContext, tabId: string, itemId: string) {
+  const tab = ctx.agentTab(tabId)
+  if (!tab?.sessionId || ctx.state.disconnected) throw new Error(uiText('storeError.reconnecting'))
+  const reqId = newId('req')
+  const done = ctx.request(reqId)
+  const timer = setTimeout(() => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('limit.failed'))), 120000)
+  try {
+    ctx.client.send({ v: 1, type: 'agent.retryLimit', reqId, hostId: tab.hostId, sessionId: tab.sessionId, itemId })
+    await done
+  } finally {
+    clearTimeout(timer)
+    ctx.pendingAgent.delete(reqId)
   }
 }
 

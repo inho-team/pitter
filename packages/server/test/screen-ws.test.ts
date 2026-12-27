@@ -1,3 +1,4 @@
+import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { mkdirSync, mkdtempSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -15,7 +16,7 @@ import { cleanup, testDir, waitFor } from '../../daemon/test/helpers.js'
 import { DaemonLinks } from '../src/hosts/daemon-links.js'
 import { screenSocket } from '../src/computer/screen-ws.js'
 import { openStore } from '../src/storage/store.js'
-import { startTestServer, TOKEN } from './helpers.js'
+import { startTestServer } from './helpers.js'
 
 const CLICK: ScreenInput = { type: 'pointer', x: 0.5, y: 0.5, buttons: 1, clicks: 1 }
 const SHIFT: ScreenInput = { type: 'key', code: 'ShiftLeft', down: true, mods: 1 }
@@ -61,7 +62,7 @@ async function start(opts: Parameters<typeof daemonWith>[0] = {}) {
   )
   onTestFinished(() => server.close())
   const api = async <T>(path: string, method: string, body?: object) => {
-    const r = await fetch(`${server.url}/api/v1${path}`, {
+    const r = await phoneFetch(`${server.url}/api/v1${path}`, {
       method,
       headers: { ...auth, 'content-type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -71,14 +72,24 @@ async function start(opts: Parameters<typeof daemonWith>[0] = {}) {
   }
   const { id: hostId } = await api<{ id: string }>('/hosts', 'POST', { name: 'Test', pairingCode: 'x' })
   await api(`/hosts/${hostId}/daemon`, 'PUT', { code: d.code() })
-  const url = (host = hostId) =>
-    `${server.url.replace('http', 'ws')}/api/v1/screen-ws?host=${encodeURIComponent(host)}&token=${TOKEN}`
-  return { ...d, server, api, hostId, url, serverLogs: logs, watch: (host?: string) => watch(url(host), server.url) }
+  const url = (host = hostId) => `${server.url.replace('http', 'ws')}/api/v1/screen-ws?host=${encodeURIComponent(host)}`
+  return {
+    ...d,
+    server,
+    api,
+    hostId,
+    url,
+    serverLogs: logs,
+    watch: async (host?: string) => watch(await ticketUrl(url(host)), server.url),
+  }
 }
 
 /** One web screen. */
 async function watch(url: string, origin: string, opts: WebSocket.ClientOptions = {}) {
-  const ws = new WebSocket(url, { origin, ...opts })
+  const ws = new WebSocket(url, {
+    origin,
+    ...opts,
+  })
   onTestFinished(() => ws.terminate())
   const statuses: ScreenStatus[] = []
   const frames: Buffer[] = []
@@ -325,13 +336,17 @@ test('revoking a phone cuts it with 4401, and later input does not reach the app
   const { port } = await t.api<RemoteStatus>('/remote', 'PATCH', { enabled: true })
   const ext = `http://127.0.0.1:${port}`
   const { code } = await t.api<{ code: string }>('/remote/code', 'POST')
-  const paired = await fetch(`${ext}/api/v1/pair`, {
+  const paired = await phoneFetch(`${ext}/api/v1/pair`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code, name: 'Test phone' }),
   })
   const cookie = (paired.headers.get('set-cookie') ?? '').split(';')[0]!
-  const phone = await watch(`ws://127.0.0.1:${port}/api/v1/screen-ws?host=${t.hostId}`, ext, { headers: { cookie } })
+  const phone = await watch(
+    await ticketUrl(`ws://127.0.0.1:${port}/api/v1/screen-ws?host=${t.hostId}`, { cookie }),
+    ext,
+    { headers: { cookie } },
+  )
   await phone.live()
   phone.send(SHIFT)
   await until(() => t.launcher.last.count('key') === 1)
@@ -364,8 +379,8 @@ test('401 without a token, 403 from another origin', async () => {
         .on('open', () => fail(new Error('it opened')))
         .on('error', () => undefined)
     })
-  expect(await refused(url().replace(TOKEN, ''), server.url)).toBe(401)
-  expect(await refused(url(), 'https://evil.example')).toBe(403)
+  expect(await refused(url(), server.url)).toBe(401)
+  expect(await refused(await ticketUrl(url()), 'https://evil.example')).toBe(403)
   expect(launcher.starts).toBe(0)
 })
 

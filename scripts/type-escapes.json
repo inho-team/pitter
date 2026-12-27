@@ -15,16 +15,6 @@
     "reason": "인증 요청을 관찰하기 위해 자격 증명 메서드의 공통 형태에 접근한다."
   },
   {
-    "file": "apps/mobile/src/connection/provider.tsx",
-    "expression": "WebSocket as unknown as new ( url: string, protocols: string[], options: { headers: Record<string, string> }, ) => Socket",
-    "reason": "React Native의 소켓 생성자는 웹 타입에 없는 인증 헤더를 지원한다."
-  },
-  {
-    "file": "apps/mobile/src/ui/screen-view.tsx",
-    "expression": "WebSocket as unknown as new ( url: string, protocols: string[], options: { headers: Record<string, string> }, ) => ScreenSocket",
-    "reason": "화면 소켓은 React Native 전용 인증 헤더 인수를 사용한다."
-  },
-  {
     "file": "apps/mobile/src/ui/screen-view.tsx",
     "expression": "bytes.subarray(i, i + CHUNK) as unknown as number[]",
     "reason": "문자열 변환에 배열처럼 읽을 수 있는 바이트 뷰를 전달한다."

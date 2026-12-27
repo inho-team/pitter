@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { contrastOf, DEFAULT_SETTINGS, SKINS } from '@pitter/protocol'
+import { contrastOf, mixColor, DEFAULT_SETTINGS, SKINS } from '@pitter/protocol'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { I18nProvider } from '../src/i18n/index.js'
 import { firstSettings, rememberLook } from '../src/settings/look.js'
@@ -13,16 +13,10 @@ import { fakeClient } from './fake-client.js'
 const web = join(import.meta.dirname, '..')
 const tokens = readFileSync(join(web, 'src/theme/tokens.css'), 'utf8')
 const THEMES = ['dark', 'light'] as const
-/** 모든 스킨에서 같은 색. tokens.css의 첫 두 묶음에서 읽는다. */
-const fixed = (theme: 'dark' | 'light') => {
-  const block = tokens.slice(tokens.indexOf(theme === 'dark' ? ':root,' : ':root.light,')).split('}')[0]!
-  return Object.fromEntries([...block.matchAll(/(--[\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]))
-}
-
 beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
-test('skins.css는 스킨 표에서 만든 그대로다', () => {
+test('skins.css는 팔레트에서 만든 그대로다', () => {
   expect(readFileSync(join(web, 'src/theme/skins.css'), 'utf8')).toBe(skinsCss())
 })
 
@@ -40,37 +34,90 @@ test('스킨 6개의 두 테마에서 글자는 4.5:1, 상태 점은 3:1을 넘�
   }
   for (const skin of SKINS)
     for (const theme of THEMES) {
-      const colors: Record<string, string> = { ...fixed(theme), ...skinTokens(skin, theme), '--need': '#f2685e' }
+      const colors: Record<string, string> = skinTokens(skin, theme)
       const at = (inks: string[], grounds: string[], least = 4.5) =>
         check(`${skin} ${theme}`, colors, inks, grounds, least)
       const grounds = ['--deep', '--bg', '--panel', '--surface', '--menu']
-      at(['--text', '--text2', '--text3', '--text4', '--muted', '--skin-accent'], [...grounds, '--active', '--hover'])
-      at(['--text'], ['--pick'])
-      at(['--text', '--text2', '--muted'], ['--deep-raised', '--deep-active', '--taggray'])
-      at(['--muted2', '--muted3'], ['--deep', '--bg', '--panel', '--surface'])
-      at(
-        ['--redtext', '--green', '--blue', '--purple', '--hash', '--ref', '--engc'],
-        ['--deep', '--bg', '--panel', '--surface'],
-      )
       at(['--skin-accent-on'], ['--skin-accent-fill'])
       at(['--brand-on'], ['--brand-bar', '--brand-selected'])
-      at(['--brand-ink', '--brand-muted'], ['--brand-side'])
       at([alias('--bot-tag-ink', '--brand-muted')], [alias('--bot-tag-bg', '--taggray')])
       at([alias('--bot-warning', '--redtext')], ['--brand-side'])
-      at(['--redtext'], ['--redbg'])
-      if (theme === 'dark') at(['--need', '--hash'], [...grounds, '--active'], 3)
+      const all = [
+        ...grounds,
+        '--active',
+        '--hover',
+        '--deep-raised',
+        '--deep-active',
+        '--taggray',
+        '--pick',
+        '--redrow',
+        '--amberrow',
+        '--tagblue',
+        '--tagpurple',
+        '--taggreen',
+        '--tagamber',
+        '--amberbg',
+        '--redbg',
+      ]
+      at(
+        [
+          '--text',
+          '--text2',
+          '--text3',
+          '--text4',
+          '--muted',
+          '--muted2',
+          '--muted3',
+          '--skin-accent',
+          '--redtext',
+          '--green',
+          '--blue',
+          '--purple',
+          '--hash',
+          '--ref',
+          '--engc',
+        ],
+        all,
+      )
+      at(['--need', '--idle-dot', '--hash', '--blue', '--purple', '--muted2'], all, 3)
+      const warnings = all.map((key) => {
+        const name = key + '-warning'
+        colors[name] = mixColor(colors[key]!, colors['--pane-warning']!, 0.1)
+        return name
+      })
+      at(['--pane-warning-text'], warnings)
+      at(['--pane-warning-dot'], warnings, 3)
+      const side = [
+        '--brand-side',
+        alias('--hover', '--hover'),
+        alias('--active', '--active'),
+        alias('--taggray', '--taggray'),
+      ]
+      colors['--field'] = mixColor(colors['--brand-bar']!, colors['--brand-on']!, 0.12)
+      at(['--brand-placeholder', '--brand-on'], ['--field'])
+      at(['--brand-ink', '--brand-muted'], side)
+      at(
+        [
+          alias('--need', '--need'),
+          alias('--work-dot', '--hash'),
+          alias('--done-dot', '--green'),
+          alias('--idle-dot', '--idle-dot'),
+        ],
+        side,
+        3,
+      )
     }
   expect(short).toEqual([])
 })
 
 test('레일의 확인 필요 배지 글자 대비가 4.5:1 이상이다', () => {
   const badge = tokens.split('.rail-badge {')[1]!.split('}')[0]!
-  const color = (property: string) =>
-    badge
-      .split(property + ': ')[1]!
-      .split(';')[0]!
-      .replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3')
-  expect(contrastOf(color('color'), color('background'))).toBeGreaterThanOrEqual(4.5)
+  const variable = (property: string) => badge.split(property + ': var(')[1]!.split(')')[0]!
+  for (const skin of SKINS)
+    for (const theme of THEMES) {
+      const colors: Record<string, string> = skinTokens(skin, theme)
+      expect(contrastOf(colors[variable('color')]!, colors[variable('background')]!)).toBeGreaterThanOrEqual(4.5)
+    }
 })
 
 test('마지막으로 본 스킨과 테마로 켜고 깨진 값이면 기본값으로 켠다', () => {

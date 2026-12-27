@@ -208,3 +208,5 @@ export {
   stopTerminalChat,
 } from './terminal-chat.js'
 export { prepareTurn } from './agent-turn.js'
+export { notificationTail } from './notification-tail.js'
+export { listPastSessions, deletePastSession, historyPanes, type HistoryRow } from './past-sessions.js'

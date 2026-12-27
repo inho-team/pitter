@@ -1,8 +1,10 @@
+import { Hono } from 'hono'
+import { mountDelegation } from '../src/tasks/delegation.js'
 import { TeamTurns } from '../src/tasks/team-turns.js'
 import { EngineRouter } from '../src/hosts/engine-router.js'
 import { randomUUID } from 'node:crypto'
 import { teamService } from '../src/tasks/team-service.js'
-import { AgentTeamLimits } from '@pitter/protocol'
+import { AgentTeamLimits, CliTaskStart } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
 import { CliMessages } from '../src/callers/cli-messages.js'
 import { CliTasks } from '../src/tasks/cli-tasks.js'
@@ -89,7 +91,12 @@ test('failure blocks downstream work without creating chats', async () => {
 test('explicit delegation stops after one nested level', async () => {
   const t = await setup()
   const a = await t.start('implement')
-  const b = await t.start('review', undefined, a.sessionId, true)
+  await expect(t.start('review', undefined, a.sessionId, true)).rejects.toMatchObject({ status: 403 })
+  t.saved.setDelegation(t.host, 's1', { max: 6, depth: 2 })
+  await expect(t.start('review', undefined, a.sessionId, true)).rejects.toMatchObject({ status: 403 })
+  const next = await t.start('new assignment')
+  await expect(t.start('review', undefined, next.sessionId)).rejects.toMatchObject({ status: 403 })
+  const b = await t.start('review', undefined, next.sessionId, true)
   await expect(t.start('repair', undefined, b.sessionId, true)).rejects.toThrow()
 })
 
@@ -267,6 +274,70 @@ test('a stopped task record cannot hide pending member work on a team stop retry
   expect(cancel.mock.calls[0]?.[1]).toBe(a.sessionId)
   load.mockResolvedValueOnce(idle)
   await expect(stop()).resolves.toMatchObject({ status: 'stopped' })
+})
+
+test('owner settings persist, validate bounds, and cannot be set on a worker', async () => {
+  const t = await setup()
+  const app = new Hono()
+  mountDelegation(app, t.saved, (host) => host === t.host)
+  const set = (setting: unknown, id = 's1') =>
+    app.request('/api/v1/task-board/delegation?hostId=' + t.host + '&sessionId=' + id, {
+      method: 'PATCH',
+      body: JSON.stringify({ setting }),
+    })
+  for (const max of [0, 13, 1.5]) expect((await set({ max, depth: 1 })).status).toBe(400)
+  expect((await set({ max: 6, depth: 3 })).status).toBe(400)
+  expect(await (await set({ max: 12, depth: 1 })).json()).toEqual({ setting: { max: 12, depth: 1 }, open: 0 })
+  expect(t.build().saved.delegation({ hostId: t.host, sessionId: 's1', chat: true })).toEqual({ max: 12, depth: 1 })
+  const first = await t.start('first')
+  expect(first).toMatchObject({ delegationMax: 12, depth: 1 })
+  expect((await set({ max: 12, depth: 2 }, first.sessionId)).status).toBe(403)
+  expect(await (await set(null)).json()).toEqual({ setting: null, open: 1 })
+  expect(t.saved.delegation({ hostId: t.host, sessionId: 's1', chat: true })).toBeNull()
+})
+test('a single owner budget covers simultaneous direct and nested assignments', async () => {
+  const t = await setup()
+  t.saved.setDelegation(t.host, 's1', { max: 6, depth: 2 })
+  const first = await t.start('first')
+  const batch = await Promise.allSettled(
+    Array.from({ length: 9 }, (_, i) =>
+      i % 2 ? t.start('direct') : t.start('nested', undefined, first.sessionId, true),
+    ),
+  )
+  expect(batch.filter((r) => r.status === 'fulfilled')).toHaveLength(5)
+  expect(t.sent).toHaveLength(6)
+  await expect(t.start('overflow')).rejects.toMatchObject({ status: 403, message: expect.stringContaining(first.id) })
+  await expect(t.start('overflow')).rejects.toThrow('pitter task drop')
+  t.saved.setDelegation(t.host, 's1', { max: 1, depth: 1 })
+  expect(t.tasks.show(first.id)).toMatchObject({ delegationMax: 6, depth: 2 })
+  await expect(t.start('overflow')).rejects.toThrow('6/1')
+  await expect(t.start('revoked', undefined, first.sessionId, true)).rejects.toThrow('cannot hand')
+})
+
+test('worker inputs cannot opt in and a limit belongs to a single host and chat', async () => {
+  const t = await setup()
+  const input = {
+    requestId: randomUUID(),
+    title: 'job',
+    agent: 'codex',
+    body: 'check',
+    from: { me: 's1', here: at('/p/krill') },
+  }
+  expect(CliTaskStart.safeParse(input).success).toBe(true)
+  for (const extra of [{ delegationMax: 12 }, { depth: 2 }, { delegation: { max: 12, depth: 2 } }])
+    expect(CliTaskStart.safeParse({ ...input, ...extra }).success).toBe(false)
+  t.saved.setDelegation(t.host, 's1', { max: 1, depth: 1 })
+  expect(t.saved.delegation({ hostId: 'other', sessionId: 's1', chat: true })).toBeNull()
+  expect(t.saved.delegation({ hostId: t.host, sessionId: 'other', chat: true })).toBeNull()
+  const a = await t.start('only')
+  await expect(t.start('more')).rejects.toMatchObject({ status: 403 })
+  await expect(t.start('nested', undefined, a.sessionId, true)).rejects.toThrow('cannot hand')
+  t.saved.update(a.id, { state: 'done' })
+  const b = await t.start('replacement')
+  await expect(
+    t.tasks.retry(a.id, { requestId: randomUUID(), from: input.from }, t.lookup.local()),
+  ).rejects.toMatchObject({ status: 403 })
+  expect(t.sent).toEqual([a.sessionId, b.sessionId])
 })
 
 test.each(['turn change', 'new activity', 'stream loss', 'restart'])(

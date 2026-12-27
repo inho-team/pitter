@@ -27,10 +27,12 @@ const slowHostActions = new Set([
   'project-preferences/fork-sync',
 ])
 const slowRoutes = new Set([
+  'past-sessions',
   'hosts/local',
   'files',
   'calendar/connect',
   'channels/draft',
+  'templates/refine',
   'knowledge/ask',
   'video/check',
 ])
@@ -51,6 +53,7 @@ function deadline(path: string, method?: string): number {
   if (route === 'knowledge/reindex' || route === 'knowledge/folder') return 10 * 60_000
   if (
     slowRoutes.has(route) ||
+    /^mail\/accounts\/[^/]+\/summary$/.test(route) ||
     (route === 'hosts' && method === 'POST') ||
     /^connections\/[^/]+\/(files\/)?open$/.test(route) ||
     /^browser\/import(\/|$)/.test(route) ||

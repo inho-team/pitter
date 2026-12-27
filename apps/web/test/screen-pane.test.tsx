@@ -404,7 +404,7 @@ test('shows the setting name instead of a black screen when screen permission is
   draw()
   expect(screen.getByRole('button', { name: '다시 열기' })).toBeTruthy()
   expect(screen.getByRole('status').textContent).toBe(
-    '그 컴퓨터에서 화면 기록을 허용해야 해요. 시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음에서 krill Screen을 켜세요.',
+    '그 컴퓨터에서 화면 기록을 허용해야 해요. 시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음에서 Pitter Screen을 켜세요.',
   )
   expect(conn().closed).toBe(false)
   // Once allowed, it recovers on the same connection.
@@ -649,7 +649,7 @@ test('view only sends acks but no input', async () => {
   expect(state()).toBe('live')
   expect(
     screen.getByText(
-      '보기만 돼요. 조작하려면 그 컴퓨터의 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 krill Screen을 켜세요.',
+      '보기만 돼요. 조작하려면 그 컴퓨터의 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 Pitter Screen을 켜세요.',
     ),
   ).toBeTruthy()
   for (const b of within(screen.getByRole('toolbar')).getAllByRole('button'))

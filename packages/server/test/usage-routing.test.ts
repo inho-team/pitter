@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import { ASSISTANT_RULES, DEFAULT_ASSISTANT, type EngineUsage, type HistorySnapshot } from '@pitter/protocol'
 import { workflowAgentPort } from '../src/app/workflow-agent-port.js'
 import { EngineRouter } from '../src/hosts/engine-router.js'
@@ -112,7 +113,7 @@ test('a paired phone can read the overview without granting cross-provider conse
     })
   ).json()) as { id: string }
   const headers = { cookie, 'content-type': 'application/json' }
-  const r = await fetch(origin + '/api/v1/hosts/' + id + '/usage?overview=1', { headers })
+  const r = await phoneFetch(origin + '/api/v1/hosts/' + id + '/usage?overview=1', { headers })
   expect(r.status).toBe(200)
   expect(r.headers.get('cache-control')).toBe('no-store')
   expect(await r.json()).toMatchObject({ hostId: id, engines: [], spend: expect.any(Array) })
@@ -121,7 +122,7 @@ test('a paired phone can read the overview without granting cross-provider conse
   for (const call of calls) expect(call.args[0]).toMatchObject({ op: 'read', scope: 'orca' })
   const routing = { session: 90, weekly: 85, order: ['claude', 'codex'], consent: true, notify: true }
   for (const usage of [{ routing }, { handoff: true }, { stopAt50: false }]) {
-    const change = await fetch(origin + '/api/v1/settings', {
+    const change = await phoneFetch(origin + '/api/v1/settings', {
       headers,
       method: 'PATCH',
       body: JSON.stringify({ usage }),

@@ -1,11 +1,13 @@
 import { mockPersonal } from '../mock-personal.js'
-import { applyChannelAction, DEFAULT_ASSISTANT } from '@pitter/protocol'
+import { applyChannelAction, memoryCommand, type ConversationSummary, DEFAULT_ASSISTANT } from '@pitter/protocol'
 import { createMockBotTools } from '../mock-bot-tools.js'
 import { type PitterClient } from '../client.js'
 import { DEFAULT_PERSONALITY, type ChannelMessage } from '@pitter/protocol'
 import { type MockContext } from './context.js'
 
 export function collaborationApi(ctx: MockContext): Pick<PitterClient, 'botTools' | 'channels' | 'teams'> {
+  const summaries: ConversationSummary[] = []
+  const personal = mockPersonal(summaries)
   return {
     botTools: createMockBotTools(ctx.teams.members[0]?.id),
     channels: {
@@ -19,6 +21,13 @@ export function collaborationApi(ctx: MockContext): Pick<PitterClient, 'botTools
       ],
       list: async (revision) => (revision === ctx.channels.revision ? null : structuredClone(ctx.channels)),
       act: async (action) => {
+        if (action.kind === 'post' && action.roomId.startsWith('dm:')) {
+          const command = memoryCommand(action.text)
+          if (command) {
+            await personal(command)
+            return structuredClone(ctx.channels)
+          }
+        }
         const next = structuredClone(ctx.channels)
         applyChannelAction(next, action, ctx.teams.members, ctx.teams.teams)
         for (const r of next.runs.filter((r) => r.state === 'queued')) {
@@ -134,8 +143,9 @@ export function collaborationApi(ctx: MockContext): Pick<PitterClient, 'botTools
         const others = ctx.teams.members.filter((m) => m.id !== picked.id)
         return (ctx.teams = { ...ctx.teams, members: [...others, picked], assistantBot: picked })
       },
-      personal: mockPersonal(),
-      renewAssistant: async () => {
+      personal,
+      renewAssistant: async (summary) => {
+        if (summary) summaries.unshift({ ...summary, id: crypto.randomUUID(), at: Date.now() })
         const { assistant, assistantPast = [], ...rest } = ctx.teams
         return (ctx.teams = assistant ? { ...rest, assistantPast: [assistant, ...assistantPast] } : ctx.teams)
       },

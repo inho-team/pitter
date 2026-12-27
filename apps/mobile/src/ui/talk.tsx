@@ -1,29 +1,87 @@
+import { useAccessibility } from './accessibility'
+import { haptics } from './haptics'
+import { useEdge } from './columns'
+import { End, Run } from './turn'
+import { TalkOverlay } from './talk-overlay'
+import { useNow } from './use-now'
+import { MessageContext, MessageActions } from './message-actions'
+import { UsageLimit } from './usage-limit'
 import { TurnCheckpoint } from './checkpoints'
-import { isPendingAsk, visibleRequest, type AgentItem } from '@pitter/protocol'
-import { memo, useMemo, useState } from 'react'
+import { messageCalendar, isPendingAsk, visibleRequest, type AgentItem } from '@pitter/protocol'
+import { memo, useMemo, useState, useRef, useEffect } from 'react'
 import { FlatList, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
 import type { Talk } from '../state/live'
-import { talkRows, type TalkRow } from '../state/talk'
+import { awayFromLatest, talkGap, talkRows, type TalkRow } from '../state/talk'
 import type { SessionRef } from '../state/views'
 import { AskCard } from './ask'
-import { Markdown, Pre } from './markdown'
+import { Markdown } from './markdown'
 import { SentImage } from './sent-image'
-import { Note, StatusLabel } from './parts'
+import { Note, openSession } from './parts'
 import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { BUBBLE, SIZES, TALK_GRID } from './tokens'
 import { Visual } from './visual'
 
 const EDGE = SIZES['space.4']
 
 /** A chat. The last message sticks to the bottom, and while reading above, the position holds even when new messages arrive. */
-export function TalkList({ session, talk }: { session: SessionRef; talk: Talk }) {
+export function TalkList({
+  session,
+  talk,
+  turnId,
+  quote,
+}: {
+  session: SessionRef
+  talk: Talk
+  turnId?: string | undefined
+  quote?: ((text: string) => void) | undefined
+}) {
   const insets = useSafeAreaInsets()
+  const edge = useEdge()
   const rows = useMemo(() => talkRows(talk.items).reverse(), [talk.items])
+  const list = useRef<FlatList<TalkRow>>(null)
+  const [away, setAway] = useState(false)
+  const previous = useRef(false)
+  const { reduced } = useAccessibility()
+  const now = useNow()
+  const calendar = useMemo(() => messageCalendar(lang, now, Intl.DateTimeFormat().resolvedOptions().timeZone), [now])
+  const actions = useMemo(
+    () => ({
+      calendar,
+      quote,
+      reveal(id: string) {
+        const index = rows.findIndex((row) => row.key === id)
+        // Inverted list: the far edge is the visual top, including for a row taller than the viewport.
+        if (index < 0 || !list.current) return
+        haptics.select()
+        list.current.scrollToIndex({ index, viewPosition: 1, animated: !reduced })
+      },
+    }),
+    [calendar, quote, rows, reduced],
+  )
+  const target = turnId
+    ? rows.findIndex(
+        (r) => 'item' in r && (r.item.id === turnId || (r.item.kind === 'assistant' && r.item.turnId === turnId)),
+      )
+    : -1
+  const [retry, setRetry] = useState(0)
+  const focused = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!turnId) focused.current = undefined
+    if (target < 0 || talk.phase !== 'live' || focused.current === turnId) return
+    const timer = setTimeout(
+      () => {
+        focused.current = turnId
+        list.current?.scrollToIndex({ index: target, animated: false, viewPosition: 0.5 })
+      },
+      retry ? 120 : 0,
+    )
+    return () => clearTimeout(timer)
+  }, [target, turnId, talk.phase, retry])
   if (!rows.length && !talk.working)
     return (
-      <View style={{ paddingHorizontal: EDGE }}>
+      <View style={{ paddingHorizontal: edge }}>
         <Note>
           {t(
             talk.phase === 'loading'
@@ -38,45 +96,64 @@ export function TalkList({ session, talk }: { session: SessionRef; talk: Talk })
       </View>
     )
   return (
-    <FlatList
-      inverted
-      data={rows}
-      keyExtractor={(r) => r.key}
-      renderItem={({ item, index }) => <Row row={item} session={session} live={talk.working && index === 0} />}
-      maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 80 }}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      ListHeaderComponent={<End talk={talk} />}
-      contentContainerStyle={{
-        gap: EDGE,
-        paddingVertical: EDGE,
-        paddingLeft: EDGE + insets.left,
-        paddingRight: EDGE + insets.right,
-        width: '100%',
-        maxWidth: 760,
-        alignSelf: 'center',
-      }}
-    />
+    <MessageContext.Provider value={actions}>
+      <View style={{ flex: 1 }}>
+        <FlatList
+          scrollEventThrottle={16}
+          onScroll={({ nativeEvent }) => {
+            const next = awayFromLatest(nativeEvent.contentOffset.y)
+            if (next !== previous.current) {
+              previous.current = next
+              setAway(next)
+            }
+          }}
+          ref={list}
+          onScrollToIndexFailed={({ averageItemLength, index }) => {
+            list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false })
+            if (retry < 3) {
+              focused.current = undefined
+              setRetry(retry + 1)
+            }
+          }}
+          inverted
+          data={rows}
+          keyExtractor={(r) => r.key}
+          renderItem={({ item, index }) => (
+            <View style={{ marginTop: talkGap(rows[index + 1], item) }}>
+              <Row row={item} session={session} live={talk.working && index === 0} />
+            </View>
+          )}
+          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 80 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          ListHeaderComponentStyle={{ paddingTop: rows.length ? EDGE : 0 }}
+          ListHeaderComponent={<End talk={talk} />}
+          contentContainerStyle={{
+            paddingVertical: EDGE,
+            paddingLeft: edge + insets.left,
+            paddingRight: edge + insets.right,
+            width: '100%',
+            maxWidth: SIZES['size.column'],
+            alignSelf: 'center',
+          }}
+        />
+        <TalkOverlay
+          away={away}
+          right={edge + insets.right}
+          jump={(animated) => list.current?.scrollToOffset({ offset: 0, animated })}
+        />
+      </View>
+    </MessageContext.Provider>
   )
-}
-
-/** Shows the current state on one line at the end of the chat. */
-function End({ talk }: { talk: Talk }) {
-  if (talk.phase === 'ended')
-    return (
-      <Text kind="support" color="muted">
-        {t(talk.reason === 'end' ? 'talk.closed' : 'talk.ended')}
-      </Text>
-    )
-  // While waiting for an answer, it is not working.
-  const waits = talk.items.some(isPendingAsk)
-  return talk.working && talk.phase === 'live' && !waits ? <StatusLabel status="work" text={t('talk.working')} /> : null
 }
 
 const Row = memo(
   function Row({ row, session, live }: { row: TalkRow; session: SessionRef; live: boolean }) {
     if ('run' in row) return <Run items={row.run} live={live} />
-    return <Item item={row.item} session={session} />
+    if (row.item.kind === 'turn' && row.item.reason === 'usage_limit')
+      return <UsageLimit item={row.item} session={session} />
+    if (row.item.kind === 'handoff') return <Handoff item={row.item} session={session} />
+    return <Item item={row.item} session={session} live={live} />
   },
   (a, b) =>
     a.live === b.live &&
@@ -85,7 +162,27 @@ const Row = memo(
       : 'item' in a.row && 'item' in b.row && a.row.item === b.row.item),
 )
 
-function Item({ item, session }: { item: AgentItem; session: SessionRef }) {
+function Handoff({ item, session }: { item: AgentItem; session: SessionRef }) {
+  const link = item.handoff
+  if (!link) return null
+  const target = link.from.sessionId === session.sessionId ? link.to : link.from
+  return (
+    <Pressable
+      accessibilityRole="button"
+      hitSlop={{ top: 6, bottom: 6 }}
+      onPress={() => openSession({ hostId: session.hostId, sessionId: target.sessionId })}
+    >
+      <Text>
+        {t('control.record', { from: link.from.agent, to: link.to.agent, turns: link.turns, tools: link.tools })}
+      </Text>
+      <Text>
+        {t(`control.${link.strategy}`)} · {t('control.omitted', link.omitted)} {link.edited && t('control.edited')} ·{' '}
+        {t('control.link')}
+      </Text>
+    </Pressable>
+  )
+}
+function Item({ item, session, live }: { item: AgentItem; session: SessionRef; live: boolean }) {
   const colors = useColors()
   switch (item.kind) {
     case 'user':
@@ -93,10 +190,7 @@ function Item({ item, session }: { item: AgentItem; session: SessionRef }) {
         <View
           style={{
             alignSelf: 'flex-end',
-            maxWidth: '86%',
-            paddingHorizontal: SIZES['space.3'],
-            paddingVertical: SIZES['space.2'],
-            borderRadius: SIZES['radius.card'],
+            ...BUBBLE,
             backgroundColor: colors.control,
           }}
         >
@@ -117,19 +211,23 @@ function Item({ item, session }: { item: AgentItem; session: SessionRef }) {
               {visibleRequest(item.text)}
             </Text>
           )}
+          <MessageActions item={item} />
           <TurnCheckpoint session={session} turnId={item.id} />
         </View>
       )
     case 'assistant':
       return (
-        <View style={{ gap: SIZES['space.3'] }}>
-          {(item.parts ?? [{ kind: 'text' as const, text: item.text ?? '' }]).map((p, i) =>
-            p.kind === 'text' ? (
-              <Markdown key={i} text={p.text} />
-            ) : (
-              <Visual key={`${i}/${p.file}`} session={session} file={p.file} title={p.title} over={p.over} />
-            ),
-          )}
+        <View style={{ paddingLeft: TALK_GRID.indent }}>
+          <View style={{ gap: SIZES['space.3'] }}>
+            {(item.parts ?? [{ kind: 'text' as const, text: item.text ?? '' }]).map((p, i) =>
+              p.kind === 'text' ? (
+                <Markdown key={i} text={p.text} />
+              ) : (
+                <Visual key={`${i}/${p.file}`} session={session} file={p.file} title={p.title} over={p.over} />
+              ),
+            )}
+          </View>
+          <MessageActions item={item} live={live} />
         </View>
       )
     case 'approval':
@@ -159,67 +257,7 @@ function Item({ item, session }: { item: AgentItem; session: SessionRef }) {
 }
 
 const Quiet = ({ children }: { children: string }) => (
-  <Text kind="support" color="muted" selectable>
+  <Text kind="support" color="muted" style={{ paddingLeft: TALK_GRID.indent }} selectable>
     {children}
   </Text>
 )
-
-/** A run of tools and thinking. Collapsed, it shows only what is happening now or how many were used. */
-function Run({ items, live }: { items: AgentItem[]; live: boolean }) {
-  const [open, setOpen] = useState(false)
-  const tools = items.flatMap((i) => i.tool ?? [])
-  const failed = tools.filter((x) => x.state === 'failed').length
-  const now = live ? tools.findLast((x) => x.state === 'running') : undefined
-  const title = now
-    ? now.input || now.name
-    : tools.length
-      ? t('talk.tools', { n: tools.length })
-      : t(live ? 'talk.thinking' : 'talk.thought')
-  return (
-    <View style={{ gap: SIZES['space.2'] }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-        style={{ minHeight: SIZES['size.touch'], flexDirection: 'row', alignItems: 'center', gap: SIZES['space.2'] }}
-      >
-        <Text kind="support" color="muted" allowFontScaling={false}>
-          {open ? '▾' : '▸'}
-        </Text>
-        <Text kind="support" color="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {title}
-        </Text>
-        {failed > 0 && (
-          <Text kind="support" color="need">
-            {t('talk.failedTools', { n: failed })}
-          </Text>
-        )}
-      </Pressable>
-      {open &&
-        items.map((i) => (
-          <View key={i.id} style={{ gap: SIZES['space.1'], paddingLeft: EDGE }}>
-            {i.tool ? (
-              <>
-                <Text kind="caption" color={i.tool.state === 'failed' ? 'need' : 'muted'}>
-                  {[
-                    i.tool.name,
-                    i.tool.state === 'failed' && t('talk.toolFailed'),
-                    i.tool.state === 'running' && t('talk.running'),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-                {i.tool.input !== '' && <Pre>{i.tool.input}</Pre>}
-                {i.tool.output && <Pre>{clip(i.tool.output)}</Pre>}
-              </>
-            ) : (
-              <Quiet>{i.text ?? t('talk.thought')}</Quiet>
-            )}
-          </View>
-        ))}
-    </View>
-  )
-}
-
-/** Long output shows only its end. Putting thousands of lines in one text element freezes the phone. */
-const clip = (text: string) => (text.length > 8000 ? `…\n${text.slice(-8000)}` : text)

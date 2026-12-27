@@ -1,3 +1,4 @@
+import { haptics } from './haptics'
 import * as LocalAuthentication from 'expo-local-authentication'
 import { requireOptionalNativeModule } from 'expo'
 import {
@@ -39,6 +40,7 @@ export function CoveredModal({ visible = true, animationType, ...rest }: ModalPr
 /** Verifies the person with the phone's face, fingerprint or passcode. false if cancelled or wrong. */
 async function confirm(prompt: TextKey): Promise<boolean> {
   const r = await LocalAuthentication.authenticateAsync({ promptMessage: t(prompt), cancelLabel: t('lock.cancel') })
+  if (!r.success && r.error === 'authentication_failed') haptics.error()
   return r.success
 }
 /** A phone without a screen lock lets anyone through, so the app lock cannot be turned on. */

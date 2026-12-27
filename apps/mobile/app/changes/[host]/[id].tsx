@@ -25,7 +25,7 @@ import {
   Waiting,
 } from '../../../src/ui/parts'
 import { mono, Text, useColors } from '../../../src/ui/theme'
-import { SIZES } from '../../../src/ui/tokens'
+import { PRESS, SIZES } from '../../../src/ui/tokens'
 import { useChanges, useGit, type Changes as Source } from '../../../src/ui/use-git'
 
 /** How many files the confirmation before a commit lists in full. */
@@ -82,6 +82,53 @@ function Body({
   git: Source
   source: Git | undefined
 }) {
+  const state = useChangeActions(status, git)
+  const { groups, busy, act, at, notes, done } = state
+  return (
+    <Screen
+      back
+      linked
+      title={t('changes.title')}
+      subtitle={subtitle}
+      list={changeRows(groups, busy, act, host, id)}
+      listFooter={commitFooter(state)}
+    >
+      <Review
+        key={JSON.stringify([host, id, status.branch, status.head, status.ahead, status.behind, status.changes.length])}
+        host={host}
+        id={id}
+      />
+      {source && <Checkpoints source={source} refresh={git.reload} />}
+      {git.loading && <Waiting />}
+      {branchCard(state, host, id)}
+
+      {at === 'top' && notes}
+      {status.incomplete && (
+        <Text color="muted" style={{ marginTop: SIZES['space.3'] }}>
+          {t('changes.incomplete')}
+        </Text>
+      )}
+
+      {status.changes.length === 0 && !done && (
+        <Text color="muted" style={{ marginTop: SIZES['space.6'] }}>
+          {t('changes.clean')}
+        </Text>
+      )}
+
+      <Conflicts
+        host={host}
+        id={id}
+        status={status}
+        source={source}
+        off={busy}
+        onAct={(action, ok) => void act(action, ok)}
+        onChanged={git.reload}
+      />
+    </Screen>
+  )
+}
+
+function useChangeActions(status: GitStatus, git: Source) {
   const [message, setMessage] = useState('')
   /** A commit waiting for confirmation. Holds whether to push too. */
   const [asking, setAsking] = useState<{ push: boolean }>()
@@ -133,179 +180,187 @@ function Body({
       {note !== '' && <Text color="body">{note}</Text>}
     </View>
   )
+  return {
+    status,
+    git,
+    message,
+    setMessage,
+    asking,
+    setAsking,
+    done,
+    setDone,
+    setNote,
+    at,
+    groups,
+    paused,
+    block,
+    busy,
+    branch,
+    act,
+    commit,
+    showCommit,
+    notes,
+  }
+}
 
+type ChangeActions = ReturnType<typeof useChangeActions>
+function commitFooter({
+  showCommit,
+  done,
+  at,
+  notes,
+  message,
+  setMessage,
+  git,
+  asking,
+  groups,
+  status,
+  branch,
+  setAsking,
+  commit,
+  block,
+  busy,
+}: ChangeActions) {
   return (
-    <Screen
-      back
-      linked
-      title={t('changes.title')}
-      subtitle={subtitle}
-      list={changeRows(groups, busy, act, host, id)}
-      listFooter={
-        (showCommit || done) && (
-          <View style={{ gap: SIZES['space.3'], marginTop: SIZES['space.6'] }}>
-            {done && <DoneCard done={done} />}
-            {at === 'commit' && notes}
-            {showCommit && (
-              <>
-                <Field
-                  label={t('changes.message')}
-                  placeholder={t('changes.messageHint')}
-                  value={message}
-                  onChangeText={setMessage}
-                  multiline
-                  editable={git.busy === undefined && !asking}
-                />
-                {asking ? (
-                  <Card style={{ padding: EDGE, gap: SIZES['space.3'] }}>
-                    <Text kind="row-title" color="strong">
-                      {t('changes.confirm')}
+    (showCommit || done) && (
+      <View style={{ gap: SIZES['space.3'], marginTop: SIZES['space.6'] }}>
+        {done && <DoneCard done={done} />}
+        {at === 'commit' && notes}
+        {showCommit && (
+          <>
+            <Field
+              label={t('changes.message')}
+              placeholder={t('changes.messageHint')}
+              value={message}
+              onChangeText={setMessage}
+              multiline
+              editable={git.busy === undefined && !asking}
+            />
+            {asking ? (
+              <Card style={{ padding: EDGE, gap: SIZES['space.3'] }}>
+                <Text kind="row-title" color="strong">
+                  {t('changes.confirm')}
+                </Text>
+                <View style={{ gap: SIZES['space.1'] }}>
+                  <Text kind="section">{t('changes.confirmFiles', { n: groups.staged.length })}</Text>
+                  {groups.staged.slice(0, LISTED).map((c) => (
+                    <Text key={c.path} kind="support" style={{ fontFamily: mono }}>
+                      {c.path}
                     </Text>
-                    <View style={{ gap: SIZES['space.1'] }}>
-                      <Text kind="section">{t('changes.confirmFiles', { n: groups.staged.length })}</Text>
-                      {groups.staged.slice(0, LISTED).map((c) => (
-                        <Text key={c.path} kind="support" style={{ fontFamily: mono }}>
-                          {c.path}
-                        </Text>
-                      ))}
-                      {groups.staged.length > LISTED && (
-                        <Text kind="support" color="muted">
-                          {t('changes.andMore', { n: groups.staged.length - LISTED })}
-                        </Text>
-                      )}
-                    </View>
-                    {partlyStaged(groups).length > 0 && (
-                      <Text kind="support" color="need">
-                        {t('changes.partly', { paths: partlyStaged(groups).join(', ') })}
-                      </Text>
-                    )}
-                    <Text kind="support" color="body">
-                      {!asking.push
-                        ? t('changes.confirmNoPush')
-                        : t(status.hasUpstream ? 'changes.confirmPush' : 'changes.confirmPushNew', { branch })}
+                  ))}
+                  {groups.staged.length > LISTED && (
+                    <Text kind="support" color="muted">
+                      {t('changes.andMore', { n: groups.staged.length - LISTED })}
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: SIZES['space.2'] }}>
-                      <View style={{ flex: 1 }}>
-                        <Button label={t('changes.cancel')} onPress={() => setAsking(undefined)} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Button
-                          kind="primary"
-                          label={t(asking.push ? 'changes.commitPush' : 'changes.commit')}
-                          onPress={() => void commit(asking.push)}
-                        />
-                      </View>
-                    </View>
-                  </Card>
-                ) : (
-                  <>
-                    {block && groups.staged.length + groups.rest.length + groups.conflicts.length > 0 && (
-                      <Text kind="support" color="muted">
-                        {t(`changes.block.${block}`)}
-                      </Text>
-                    )}
+                  )}
+                </View>
+                {partlyStaged(groups).length > 0 && (
+                  <Text kind="support" color="need">
+                    {t('changes.partly', { paths: partlyStaged(groups).join(', ') })}
+                  </Text>
+                )}
+                <Text kind="support" color="body">
+                  {!asking.push
+                    ? t('changes.confirmNoPush')
+                    : t(status.hasUpstream ? 'changes.confirmPush' : 'changes.confirmPushNew', { branch })}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: SIZES['space.2'] }}>
+                  <View style={{ flex: 1 }}>
+                    <Button label={t('changes.cancel')} onPress={() => setAsking(undefined)} />
+                  </View>
+                  <View style={{ flex: 1 }}>
                     <Button
                       kind="primary"
-                      label={t('changes.commit')}
-                      busy={git.busy === 'commit'}
-                      disabled={busy || block !== undefined}
-                      onPress={() => setAsking({ push: false })}
+                      label={t(asking.push ? 'changes.commitPush' : 'changes.commit')}
+                      onPress={() => void commit(asking.push)}
                     />
-                    {status.branch !== null && (
-                      <Button
-                        label={t('changes.commitPush')}
-                        disabled={busy || block !== undefined}
-                        onPress={() => setAsking({ push: true })}
-                      />
-                    )}
-                  </>
+                  </View>
+                </View>
+              </Card>
+            ) : (
+              <>
+                {block && groups.staged.length + groups.rest.length + groups.conflicts.length > 0 && (
+                  <Text kind="support" color="muted">
+                    {t(`changes.block.${block}`)}
+                  </Text>
+                )}
+                <Button
+                  kind="primary"
+                  label={t('changes.commit')}
+                  busy={git.busy === 'commit'}
+                  disabled={busy || block !== undefined}
+                  onPress={() => setAsking({ push: false })}
+                />
+                {status.branch !== null && (
+                  <Button
+                    label={t('changes.commitPush')}
+                    disabled={busy || block !== undefined}
+                    onPress={() => setAsking({ push: true })}
+                  />
                 )}
               </>
             )}
-          </View>
-        )
-      }
-    >
-      <Review
-        key={JSON.stringify([host, id, status.branch, status.head, status.ahead, status.behind, status.changes.length])}
-        host={host}
-        id={id}
-      />
-      {source && <Checkpoints source={source} refresh={git.reload} />}
-      {git.loading && <Waiting />}
-      <Card style={{ padding: EDGE, gap: SIZES['space.3'], marginTop: SIZES['space.2'] }}>
-        <View style={{ gap: SIZES['space.1'] }}>
-          <Text kind="row-title" color="strong" style={{ fontFamily: mono }} selectable>
-            {branch}
-          </Text>
-          <Text kind="support" color="muted">
-            {!status.hasUpstream
-              ? t('changes.noUpstream')
-              : status.ahead === 0 && status.behind === 0
-                ? t('changes.synced')
-                : [
-                    status.ahead > 0 && t('changes.ahead', { n: status.ahead }),
-                    status.behind > 0 && t('changes.behind', { n: status.behind }),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-          </Text>
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
-          {status.hasUpstream && (
-            <Button
-              label={t('changes.pull')}
-              busy={git.busy === 'pull'}
-              disabled={busy || paused !== undefined}
-              onPress={() => void act({ op: 'pull' }, t('changes.pulled'))}
-            />
-          )}
-          {status.branch !== null && (status.ahead > 0 || !status.hasUpstream) && (
-            <Button
-              label={t('changes.push')}
-              busy={git.busy === 'push' && !asking}
-              disabled={busy || paused !== undefined}
-              onPress={() => void act({ op: 'push' }, t('changes.pushed'))}
-            />
-          )}
+          </>
+        )}
+      </View>
+    )
+  )
+}
+function branchCard(
+  { branch, status, git, busy, paused, act, asking, setNote, setDone }: ChangeActions,
+  host: string,
+  id: string,
+) {
+  return (
+    <Card style={{ padding: EDGE, gap: SIZES['space.3'], marginTop: SIZES['space.2'] }}>
+      <View style={{ gap: SIZES['space.1'] }}>
+        <Text kind="row-title" color="strong" style={{ fontFamily: mono }} selectable>
+          {branch}
+        </Text>
+        <Text kind="support" color="muted">
+          {!status.hasUpstream
+            ? t('changes.noUpstream')
+            : status.ahead === 0 && status.behind === 0
+              ? t('changes.synced')
+              : [
+                  status.ahead > 0 && t('changes.ahead', { n: status.ahead }),
+                  status.behind > 0 && t('changes.behind', { n: status.behind }),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
+        {status.hasUpstream && (
           <Button
-            label={t('changes.reload')}
-            disabled={git.busy !== undefined}
-            onPress={() => {
-              // The result line of an earlier action may not match the newly read state.
-              setNote('')
-              setDone(undefined)
-              git.reload()
-            }}
+            label={t('changes.pull')}
+            busy={git.busy === 'pull'}
+            disabled={busy || paused !== undefined}
+            onPress={() => void act({ op: 'pull' }, t('changes.pulled'))}
           />
-          <Button label={t('changes.history')} onPress={() => openHistory(host, id)} />
-          <Button label={t('changes.branches')} onPress={() => openBranches(host, id)} />
-        </View>
-      </Card>
-
-      {at === 'top' && notes}
-      {status.incomplete && (
-        <Text color="muted" style={{ marginTop: SIZES['space.3'] }}>
-          {t('changes.incomplete')}
-        </Text>
-      )}
-
-      {status.changes.length === 0 && !done && (
-        <Text color="muted" style={{ marginTop: SIZES['space.6'] }}>
-          {t('changes.clean')}
-        </Text>
-      )}
-
-      <Conflicts
-        host={host}
-        id={id}
-        status={status}
-        source={source}
-        off={busy}
-        onAct={(action, ok) => void act(action, ok)}
-        onChanged={git.reload}
-      />
-    </Screen>
+        )}
+        {status.branch !== null && (status.ahead > 0 || !status.hasUpstream) && (
+          <Button
+            label={t('changes.push')}
+            busy={git.busy === 'push' && !asking}
+            disabled={busy || paused !== undefined}
+            onPress={() => void act({ op: 'push' }, t('changes.pushed'))}
+          />
+        )}
+        <Button
+          label={t('changes.reload')}
+          disabled={git.busy !== undefined}
+          onPress={() => {
+            // The result line of an earlier action may not match the newly read state.
+            setNote('')
+            setDone(undefined)
+            git.reload()
+          }}
+        />
+        <Button label={t('changes.history')} onPress={() => openHistory(host, id)} />
+        <Button label={t('changes.branches')} onPress={() => openBranches(host, id)} />
+      </View>
+    </Card>
   )
 }
 
@@ -455,7 +510,7 @@ function ChangeLine({
             paddingHorizontal: EDGE,
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: toggle.disabled ? 0.45 : pressed ? 0.7 : 1,
+            opacity: toggle.disabled ? 0.45 : pressed ? PRESS.button.opacity : 1,
           })}
         >
           <Text kind="section" color="accentText">

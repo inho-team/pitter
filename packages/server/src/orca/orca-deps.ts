@@ -6,6 +6,7 @@ import { localControlPairing, localPairingCode, revokeLocalPairing } from './loc
 
 export type HostConnectionLike = EventEmitter & {
   state: HostState
+  setAlwaysOn?(value: boolean | undefined): void
   start(): void
   stop(): void
   reportFailure(reason: string): void
@@ -73,6 +74,7 @@ export type OrcaDeps = {
   rememberCodexPicks: typeof orca.rememberCodexPicks
   setAgentOption: typeof orca.setAgentOption
   closeAgentSession: typeof orca.closeAgentSession
+  notificationTail?: typeof orca.notificationTail
   agentLoad: typeof orca.agentLoad
   holdAgentSession: typeof orca.holdAgentSession
   agentProviderSession: typeof orca.agentProviderSession
@@ -169,6 +171,7 @@ export function realOrcaDeps(): OrcaDeps {
     rememberCodexPicks: orca.rememberCodexPicks,
     setAgentOption: orca.setAgentOption,
     closeAgentSession: orca.closeAgentSession,
+    notificationTail: orca.notificationTail,
     agentLoad: orca.agentLoad,
     holdAgentSession: orca.holdAgentSession,
     agentProviderSession: orca.agentProviderSession,

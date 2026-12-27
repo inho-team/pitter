@@ -84,7 +84,17 @@ export const CliTaskRetry = z
   .strict()
 export type CliTaskRetry = z.infer<typeof CliTaskRetry>
 
+export const DELEGATION_MAX = 12
+const maximum = z.int().min(1).max(DELEGATION_MAX)
+const depth = z.union([z.literal(1), z.literal(2)])
+export const Delegation = z.strictObject({ max: maximum, depth })
+export type Delegation = z.infer<typeof Delegation>
+export const DelegationStatus = z.object({ setting: Delegation.nullable(), open: z.int().nonnegative() })
+export type DelegationStatus = z.infer<typeof DelegationStatus>
+
 export const CliTask = z.object({
+  delegationMax: maximum.optional(),
+  depth: depth.optional(),
   profileHash: z.string().optional(),
   ...sequence,
   gate: Gate.extend({ answer: z.string().optional() }).optional(),

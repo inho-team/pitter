@@ -63,16 +63,90 @@ test('broken settings do not block work and list works offline', async () => {
   expect(r.out()).toContain('### handoff (default)')
   const list = rig({ noFile: true })
   expect(await run(['template', 'list', '--json'], list.io)).toBe(0)
-  expect(JSON.parse(list.out())).toHaveLength(4)
+  expect(JSON.parse(list.out())).toHaveLength(8)
+  expect(list.out()).toContain('starter_autonomy')
+  expect(list.out()).toContain('starter_checkpoint')
+  expect(r.out()).not.toContain('### starter_')
 })
 
-test('all four drafts have shorter English and Korean variants', () => {
-  for (const name of ['task_request', 'completion_report', 'pr_body', 'handoff'] as const) {
+test('all eight drafts have shorter English and Korean variants', () => {
+  for (const name of [
+    'task_request',
+    'completion_report',
+    'pr_body',
+    'handoff',
+    'brief_share',
+    'structured_report',
+    'starter_autonomy',
+    'starter_checkpoint',
+  ] as const) {
     for (const lang of ['en', 'ko'] as const) {
       const short = starter(name, lang, 'brief').body
       expect(short.length).toBeGreaterThan(0)
-      expect(short.length).toBeLessThan(starter(name, lang).body.length)
+      const detailed = starter(name, lang).body
+      expect(short.length).toBeLessThan(detailed.length)
+      expect(/[가-힣]/.test(detailed)).toBe(lang === 'ko')
+      for (const line of short.split('\n')) expect(detailed.split('\n')).toContain(line)
       expect(/[가-힣]/.test(short)).toBe(lang === 'ko')
     }
   }
 })
+
+test('the document guide uses the current worktree and prints only the effective draft', async () => {
+  const draft = starter('brief_share')
+  const layers = {
+    personal: { brief_share: { ...draft, body: 'personal-fixture-431' } },
+    workspace: { brief_share: { ...draft, body: 'workspace-fixture-431' } },
+    project: { brief_share: { ...draft, body: 'project note' } },
+  }
+  const r = rig({ replies: [() => ({ worktree }), () => layers] })
+  expect(await run(['skills', 'get', 'pitter-document'], r.io)).toBe(0)
+  expect(r.calls[1]?.body).toEqual({ host: worktree.hostId, worktree: worktree.id })
+  expect(r.out()).toContain('### brief_share (project)\n\n```markdown\nproject note')
+  expect(r.out()).not.toMatch(/personal-fixture-431|workspace-fixture-431/)
+})
+
+test('remote document guides use built-ins without requesting personal or project content', async () => {
+  const r = rig()
+  const file = join(r.dir, 'connection.json')
+  writeFileSync(file, JSON.stringify({ v: 1, url: 'https://example.invalid', token: 'test' }))
+  writeFileSync(join(r.dir, 'current'), '1.0.0')
+  r.io.env.PITTER_CONNECTION = file
+  expect(await run(['skills', 'get', 'krill-document'], r.io)).toBe(0)
+  expect(r.calls).toEqual([])
+  expect(r.out()).toContain('### structured_report (default)')
+})
+
+test.each(['edit', 'reset'])(
+  'personal brief_share %s needs approval and targets only personal settings',
+  async (action) => {
+    const previous = starter('brief_share')
+    const r = rig({ replies: [() => ({ personal: { brief_share: previous } }), () => ({})] })
+    r.io.confirm = async (phrase) => phrase === action + ' personal brief_share'
+    const options = action === 'edit' ? ['--lang', 'ko'] : []
+    expect(await run(['template', action, 'brief_share', '--scope', 'personal', ...options], r.io)).toBe(0)
+    expect(r.calls[0]?.body).toEqual({ personal: true })
+    expect(r.calls[1]).toMatchObject({
+      method: 'PATCH',
+      body: {
+        target: { personal: true },
+        scope: 'personal',
+        name: 'brief_share',
+        previous,
+        approved: true,
+        draft: action === 'edit' ? starter('brief_share', 'ko') : null,
+      },
+    })
+  },
+)
+
+test.each(['starter_autonomy', 'starter_checkpoint'] as const)(
+  'editing %s still requires confirmation',
+  async (name) => {
+    const r = rig({ reply: {} })
+    r.io.confirm = async () => false
+    expect(await run(['template', 'edit', name, '--scope', 'personal', '--lang', 'ko'], r.io)).toBe(3)
+    expect(r.calls.map((c) => c.method)).toEqual(['POST'])
+    expect(r.err()).toContain(starter(name, 'ko').body.split('\n')[0])
+  },
+)

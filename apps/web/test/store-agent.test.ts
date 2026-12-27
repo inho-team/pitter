@@ -331,3 +331,84 @@ describe.each(['en', 'ko'] as const)('catalog responses in %s', (language) => {
     },
   )
 })
+
+test('jump to the beginning skips intervening pages and fills only the gap', async () => {
+  const { fake, store } = await setup()
+  const { sink, views } = viewLog()
+  const ref = { v: 1 as const, hostId: 'h1', sessionId: 's1' }
+  store.connectAgent('h1', 's1', sink)
+  const rows = (start: number, count: number) =>
+    Array.from({ length: count }, (_, i) => ({ ...item(String(start + i), 1, 'text'), sequence: start + i }))
+  fake.emit({
+    ...ref,
+    type: 'agent.snapshot',
+    items: rows(801, 200),
+    working: false,
+    older: { epoch: 'e', sequence: 801 },
+  })
+  views.at(-1)!.history!.jump!()
+  const calls = () => fake.sent.filter((m) => m.type === 'agent.older')
+  expect(calls()).toHaveLength(1)
+  expect(calls()[0]).toMatchObject({ cursor: { epoch: 'e', sequence: 31 }, limit: 30 })
+  fake.emit({ ...ref, type: 'agent.olderPage', reqId: calls()[0]!.reqId, items: rows(1, 30) })
+  await flush()
+  expect(views.at(-1)!.items).toHaveLength(230)
+  expect(views.at(-1)!.gaps).toMatchObject([{ beforeId: '801' }])
+  views.at(-1)!.gaps![0]!.load()
+  expect(calls()[1]).toMatchObject({ cursor: { epoch: 'e', sequence: 801 }, fromSequence: 31 })
+  fake.emit({
+    ...ref,
+    type: 'agent.olderPage',
+    reqId: calls()[1]!.reqId,
+    items: rows(601, 200),
+    older: { epoch: 'e', sequence: 601 },
+  })
+  await flush()
+  expect(views.at(-1)!.items[30]!.id).toBe('601')
+  expect(views.at(-1)!.gaps).toMatchObject([{ beforeId: '601' }])
+  expect(calls()).toHaveLength(2)
+  for (const start of [401, 201, 31]) {
+    views.at(-1)!.gaps![0]!.load()
+    fake.emit({
+      ...ref,
+      type: 'agent.olderPage',
+      reqId: calls().at(-1)!.reqId,
+      items: rows(start, start === 31 ? 170 : 200),
+      older: { epoch: 'e', sequence: start },
+    })
+    await flush()
+  }
+  expect(views.at(-1)!.gaps).toBeUndefined()
+  expect(views.at(-1)!.items.map((i) => i.sequence)).toEqual(Array.from({ length: 1000 }, (_, i) => i + 1))
+  fake.emit({ ...ref, type: 'agent.items', items: rows(1001, 1200), removed: [] })
+  expect(views.at(-1)!.items.length).toBeLessThanOrEqual(2000)
+  views.at(-1)!.history!.load()
+  expect(calls().at(-1)!.cursor.sequence).toBe(views.at(-1)!.items[0]!.sequence)
+  fake.emit({ ...ref, type: 'agent.snapshot', working: false, items: [] })
+})
+
+test('force stop preserves completed history and cancels a pending jump without reviving controls', async () => {
+  const { fake, store } = await setup()
+  const { sink, views, ends } = viewLog()
+  const ref = { v: 1 as const, hostId: 'h1', sessionId: 's1' }
+  store.connectAgent('h1', 's1', sink)
+  fake.emit({
+    ...ref,
+    type: 'agent.snapshot',
+    working: true,
+    turnId: 'active',
+    sending: true,
+    older: { epoch: 'e', sequence: 801 },
+    items: [
+      item('answer', 1, 'done'),
+      { id: 'pending', kind: 'tool', revision: 1, tool: { name: 'run', input: '', state: 'running' } },
+    ],
+  })
+  views.at(-1)!.history!.jump!()
+  const req = fake.sent.find((m) => m.type === 'agent.older')!
+  fake.emit({ ...ref, type: 'agent.ended', reason: 'forced' })
+  fake.emit({ ...ref, type: 'agent.olderPage', reqId: req.reqId, items: [item('stale', 1, 'before')] })
+  await flush()
+  expect(views.at(-1)).toEqual({ items: [item('answer', 1, 'done')], working: false, forced: true })
+  expect(ends).toEqual([])
+})

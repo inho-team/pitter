@@ -1,3 +1,4 @@
+import { ticketSocket } from './ws-ticket'
 import Constants from 'expo-constants'
 import type { PendingAsk } from '@pitter/protocol'
 import {
@@ -22,7 +23,7 @@ import { uploads } from '../state/uploads'
 import type { SessionRef } from '../state/views'
 import { channelAct, channelSkills, channels, check, claim, tree, unpair, type Credentials } from './api'
 import { deviceVault } from './device-vault'
-import { ServerLink, type Phase, type Socket } from './link'
+import { ServerLink, type Phase } from './link'
 import type { PairTarget } from './pair-link'
 
 type Session =
@@ -85,18 +86,6 @@ export function useRooms(): RoomsState {
 }
 
 export const appVersion = Constants.expoConfig?.version ?? ''
-
-/** React Native's WebSocket takes request headers as its third argument. The token does not go in the address. */
-const NativeSocket = WebSocket as unknown as new (
-  url: string,
-  protocols: string[],
-  options: { headers: Record<string, string> },
-) => Socket
-
-const openSocket = (c: Credentials): Socket =>
-  new NativeSocket(`${c.origin.replace(/^http/, 'ws')}/api/v1/ws`, [], {
-    headers: { authorization: `Bearer ${c.token}` },
-  })
 
 function useAlternate(
   phase: Phase,
@@ -195,6 +184,18 @@ function registrations(
   }
 }
 
+function observeAppState(link: ServerLink, rooms: Rooms) {
+  if (AppState.currentState !== 'background') link.start()
+  return AppState.addEventListener('change', (s) => {
+    if (s === 'active') link.start()
+    else if (s === 'background') {
+      link.pause()
+      rooms.pause()
+      drafts.save()
+    }
+  })
+}
+
 export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ kind: 'loading' })
   const [alternates, setAlternates] = useState<Credentials[]>([])
@@ -211,24 +212,28 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [rooms] = useState(() => new Rooms())
   const credentials = session.kind === 'paired' ? session.credentials : undefined
 
+  const clearSession = useCallback(() => {
+    edits.current++
+    linkRef.current?.stop()
+    outbox.stop()
+    clearOutbox()
+    live.clear()
+    rooms.clear()
+    drafts.clear()
+    uploads.clear()
+    setLists(EMPTY)
+    setSeenAt(undefined)
+    setProblem(undefined)
+    setAlternates([])
+  }, [live, rooms, outbox])
+
   const forget = useCallback(
     async (revoked: boolean) => {
-      edits.current++
-      linkRef.current?.stop()
-      outbox.stop()
-      clearOutbox()
-      live.clear()
-      rooms.clear()
-      drafts.clear()
-      uploads.clear()
-      setLists(EMPTY)
-      setSeenAt(undefined)
-      setProblem(undefined)
-      setAlternates([])
+      clearSession()
       setSession({ kind: 'unpaired', revoked })
       await deviceVault.clear()
     },
-    [live, rooms, outbox],
+    [clearSession],
   )
 
   useEffect(() => {
@@ -261,7 +266,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     }
     reloadRef.current = loadTree
     const l = new ServerLink(
-      { check: () => check(fetch, credentials), socket: () => openSocket(credentials) },
+      { check: () => check(fetch, credentials), socket: () => ticketSocket(credentials, 'ws') },
       {
         phase: (p) => {
           setPhase(p)
@@ -277,6 +282,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
           // Keep the time of the disconnect as the `as of` time. It does not change while retrying.
           setSeenAt((at) => (p.kind === 'connected' ? undefined : (at ?? Date.now())))
         },
+        resumed: () => rooms.resume(),
         opened: () => {
           connected.clear()
           setProblem(undefined)
@@ -306,18 +312,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       },
     )
     linkRef.current = l
-    if (AppState.currentState !== 'background') l.start()
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') l.start()
-      else if (s === 'background') {
-        l.stop()
-        live.closed()
-        rooms.stop()
-        drafts.save()
-        // The lists stop at the time the app went to the background.
-        setSeenAt((at) => at ?? Date.now())
-      }
-    })
+    const sub = observeAppState(l, rooms)
     return () => {
       current = false
       outbox.stop()
@@ -369,9 +364,8 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       removeComputer: (origin) => manage().removeComputer(origin),
       pair: async (target, name) => {
         const c = await claim(fetch, target, name)
-        clearOutbox()
         await deviceVault.save(c)
-        setAlternates([])
+        clearSession()
         setSession({ kind: 'paired', credentials: c })
       },
       leave: async () => {
@@ -392,7 +386,21 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       rooms,
       outbox,
     }),
-    [session, phase, lists, seenAt, problem, credentials, forget, live, rooms, outbox, alternates, manage],
+    [
+      session,
+      phase,
+      lists,
+      seenAt,
+      problem,
+      credentials,
+      forget,
+      live,
+      rooms,
+      outbox,
+      alternates,
+      manage,
+      clearSession,
+    ],
   )
   return <Context.Provider value={value}>{children}</Context.Provider>
 }

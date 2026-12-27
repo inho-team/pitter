@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Pressable, ScrollView, View, type PressableProps } from 'react-native'
 import { t } from '../i18n'
 import type { Latch, Mod, SpecialKey } from '../terminal/keys'
+import { haptics } from './haptics'
 import { Text, useColors } from './theme'
 import { SIZES } from './tokens'
 
@@ -64,7 +65,10 @@ export function KeyRow({
             on={latch[mod] !== 'off'}
             locked={latch[mod] === 'lock'}
             accessibilityLabel={[mod, latch[mod] !== 'off' && t(`key.${latch[mod]}`)].filter(Boolean).join(', ')}
-            onPress={() => onTurn(mod)}
+            onPress={() => {
+              onTurn(mod)
+              haptics.select()
+            }}
           >
             {mod}
           </KeyButton>
@@ -107,6 +111,7 @@ function SendKey({ k, onSend }: { k: Key; onSend: Send }) {
       onPress={() => onSend(k.send)}
       onLongPress={() => {
         stop()
+        haptics.grab()
         onSend(k.send)
         timer.current = setInterval(() => onSend(k.send), REPEAT_MS)
       }}

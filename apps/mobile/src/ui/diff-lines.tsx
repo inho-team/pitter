@@ -5,7 +5,7 @@ import type { DiffRow } from '../state/changes'
 import { lineHeightOf } from './code-view'
 import { EDGE } from './parts'
 import { mono, Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { TYPE, SIZES } from './tokens'
 
 /** The width of one monospace character (a multiple of the font size). */
 const CHAR = 0.61
@@ -90,7 +90,7 @@ const Line = memo(function Line({
   wrap: boolean
 }) {
   const colors = useColors()
-  const type = { fontFamily: mono, fontSize, lineHeight: height, letterSpacing: 0 }
+  const type = { ...TYPE.code, fontFamily: mono, fontSize, lineHeight: height, letterSpacing: 0 }
   if (row.kind === 'fold')
     return (
       <View style={{ paddingVertical: SIZES['space.2'], paddingHorizontal: EDGE, backgroundColor: colors.raised }}>

@@ -1,3 +1,7 @@
+import { randomUUID } from 'node:crypto'
+import { Kibitzer } from '../kibitzer/service.js'
+export { kibitzerEnabled } from '../kibitzer/service.js'
+import { chat } from '../channels/channel-chat.js'
 import { memberOf } from '@pitter/protocol'
 import type { AgentStatusWatcher } from '../agents/agent-status.js'
 import type { CliLookup } from '../callers/cli-lookup.js'
@@ -70,5 +74,30 @@ export function createCliWork({ hosts, lookup, deps, log, teams, watcher, saved,
     const root = await deps.agentRoot(hosts.connection(caller.hostId), me).catch(() => undefined)
     return root && root !== me ? find(root) : undefined
   }
-  return { messages, sessions, tasks, taskWatch, botOf }
+  const kibitzer = new Kibitzer({
+    store,
+    tasks: saved,
+    watcher,
+    chat,
+    local: (host) => hosts.summaries().some((h) => h.id === host && h.isLocal && h.state === 'connected'),
+    allowed: (host, engine) => {
+      if (!hosts.router) return false
+      hosts.router.pick(host, engine, undefined, true)
+      return true
+    },
+    member: (task) => {
+      const { hostId, sessionId } = task.owner
+      if (!hostId || !sessionId) return memberOf(teams.snapshot().members, task)?.id
+      if (teams.assistant.owns(hostId, sessionId)) return teams.assistant.bot.id
+      return (
+        channels.snapshot().sessions.find((s) => s.hostId === hostId && s.sessionId === sessionId)?.memberId ??
+        memberOf(teams.snapshot().members, { hostId, sessionId })?.id ??
+        memberOf(teams.snapshot().members, task)?.id
+      )
+    },
+    send: async (host, id, text) => {
+      await deps.sendToAgent(hosts.connection(host), { id, text, requestId: randomUUID() })
+    },
+  })
+  return { messaging: { messages, sessions }, tasks, taskWatch, botOf, kibitzer }
 }

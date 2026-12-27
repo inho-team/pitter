@@ -82,6 +82,7 @@ function ToolOutput({ tool, item }: { tool: Tool; item: AgentItem }) {
     setState('loading')
     try {
       const remote = tool.outputBytes !== undefined && read ? await read(item.id, item.revision) : null
+      if (!remote && !source && tool.outputBytes) throw new Error(t('agent.toolLoadFailed'))
       setFull(
         remote ?? {
           text: tool.outputBytes !== undefined ? source.replace(/…$/, '') : source,
@@ -120,7 +121,8 @@ export function ToolLine({ tool, item }: { tool: Tool; item: AgentItem }) {
   const [open, setOpen] = useState(false)
   // Commands that do not fit on one line can also be expanded.
   const long = tool.input.length > 80 || tool.input.includes('\n')
-  const more = !!tool.output || long
+  const hasOutput = !!tool.output || tool.outputBytes !== undefined
+  const more = hasOutput || long
   return (
     <div data-item="tool" data-state={tool.state}>
       <Line
@@ -139,7 +141,7 @@ export function ToolLine({ tool, item }: { tool: Tool; item: AgentItem }) {
       {open && (
         <div className="tool-detail">
           {long && <pre className="mono">{tool.input}</pre>}
-          {tool.output && <ToolOutput key={item.revision} item={item} tool={tool} />}
+          {hasOutput && <ToolOutput key={item.revision} item={item} tool={tool} />}
         </div>
       )}
     </div>

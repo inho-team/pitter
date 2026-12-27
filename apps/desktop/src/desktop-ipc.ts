@@ -1,3 +1,4 @@
+import { isStoreBuild } from './store-build.js'
 import { app, ipcMain, shell } from 'electron'
 import type { desktopOptions } from './desktop-options.js'
 import type { startUpdates } from './updates.js'
@@ -51,12 +52,10 @@ function listenUpdates(
   update: ReturnType<typeof startUpdates>,
   fromPitter: (event: Electron.IpcMainInvokeEvent) => boolean,
 ) {
-  ipcMain.handle(UPDATE_GET, (e) =>
-    fromPitter(e) ? { update: process.windowsStore ? storeNews : update?.news() } : null,
-  )
+  ipcMain.handle(UPDATE_GET, (e) => (fromPitter(e) ? { update: isStoreBuild() ? storeNews : update?.news() } : null))
   ipcMain.handle(UPDATE_ACT, async (e, action: unknown, version: unknown) => {
     if (!fromPitter(e) || !e.sender.isFocused() || typeof version !== 'string') return false
-    if (process.windowsStore) {
+    if (isStoreBuild()) {
       if (action !== 'openStore') return false
       await shell.openExternal('ms-windows-store://downloadsandupdates')
       return true
@@ -66,7 +65,7 @@ function listenUpdates(
     return update.act(action, version)
   })
   ipcMain.handle(UPDATE_NOW, (e) => {
-    if (!fromPitter(e) || process.windowsStore || !update) return false
+    if (!fromPitter(e) || isStoreBuild() || !update) return false
     update()
     return true
   })

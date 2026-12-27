@@ -1,5 +1,6 @@
 import { reportUsage, withCorrection } from './correction.js'
 import { batch } from './batch.js'
+import { kibitzer } from './kibitzer.js'
 import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
 import {
   CLI_SESSION_STATUSES,
@@ -33,6 +34,7 @@ import { tool } from './tools.js'
 import { goal } from './goal.js'
 import { profile } from './profile.js'
 import { template, skillDrafts } from './templates.js'
+import { doctor } from './doctor.js'
 import { skillGuide, skillNames } from './skills.js'
 
 import type { Io } from './io.js'
@@ -48,6 +50,8 @@ export const USAGE = `Usage:
   pitter ticket create --title "title" [--body-file file|-] [--json]
   pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--json]
   pitter host list [--json]
+  pitter host forward <host> <port> [--local port] [--minutes 1..120] [--json]   (local only, 15 minutes by default, Ctrl-C stops)
+  pitter host forward list [--json]
   pitter worktree list [--host device] [--repo repository] [--json]
   pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
   pitter worktree current [--json]
@@ -71,6 +75,17 @@ export const USAGE = `Usage:
   pitter task gate taskID [--answer choice] [--json]
   pitter task note taskID --text "progress" [--json]
   pitter task inbox taskID [--json]
+  pitter kibitzer lesson add --scope worktree|repo|bot|member --target ID --when condition --text reminder --evidence reference
+                            [--cue signal] [--pitfall mistake --strategy alternative]
+  pitter kibitzer lesson list
+  pitter kibitzer lesson show ID
+  pitter kibitzer lesson remove ID
+  pitter kibitzer status
+  pitter kibitzer enable --engine claude|codex|gemini --daily-tokens N
+  pitter kibitzer disable
+  pitter kibitzer exclude member|task ID
+  pitter kibitzer include member|task ID
+    Local only. Changes need approval in Pitter. Enabling sends matched task excerpts to the chosen model and can incur charges.
   pitter task list [--all] [--json]
   pitter task show <task ID> [--json]
   pitter task wait <task ID> [--timeout seconds] [--json]
@@ -165,6 +180,7 @@ export const USAGE = `Usage:
   pitter knowledge refs list [--json]
   pitter knowledge refs search [text] [--set name] [--where key=value]... [--limit 1-20] [--json]
   pitter knowledge refs get <set> <id> [--json]
+  pitter skills doctor [--mark-reviewed <name> [--model id]] [--json]
   pitter skills list
   pitter skills get <name>
   pitter update (only for a command installed on another device)
@@ -177,6 +193,7 @@ const MESSAGES = new Map(Object.entries({ start, send, wait, read, stop, close }
 const LOCAL = new Map(
   Object.entries({
     goal: { name: 'Goal', run: goal },
+    kibitzer: { name: 'Kibitzer', run: kibitzer },
     template: { name: 'Template', run: template },
     browser: { name: 'Browser', run: browser },
     video: { name: 'Video', run: video },
@@ -265,6 +282,7 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
 }
 
 async function skills(command: string | undefined, argv: string[], io: Io) {
+  if (command === 'doctor') return doctor(argv, io)
   if (command === 'list') {
     args(argv, {}, 0)
     io.out(skillNames().join('\n') + '\n')
@@ -281,7 +299,7 @@ async function skills(command: string | undefined, argv: string[], io: Io) {
     )
   }
   io.out(guide)
-  if (/^(pitter|krill)-(team|work)$/.test(name)) io.out('\n' + (await skillDrafts(io)))
+  if (/^(pitter|krill)-(team|work|document)$/.test(name)) io.out('\n' + (await skillDrafts(io)))
 }
 
 const standalone = new Map(Object.entries({ batch, install, update }))

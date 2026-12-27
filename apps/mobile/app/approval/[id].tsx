@@ -1,10 +1,10 @@
-import type { ApprovalPreview } from '@pitter/protocol'
+import { formatDateTime, type ApprovalPreview } from '@pitter/protocol'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { AppState } from 'react-native'
 import { useConnection } from '../../src/connection/provider'
 import { approvalApi } from '../../src/connection/approvals'
-import { t } from '../../src/i18n'
+import { lang, t } from '../../src/i18n'
 import { Button, Screen, Note, Waiting } from '../../src/ui/parts'
 import { Text } from '../../src/ui/theme'
 import { LockedDoor } from '../../src/ui/app-lock'
@@ -75,7 +75,9 @@ function Decision({ id }: { id: string }) {
           <Text kind="row-title">{request.summary}</Text>
           <Text selectable>{request.target}</Text>
           <Text selectable>{request.impact}</Text>
-          <Text kind="support">{new Date(request.expiresAt).toLocaleString()}</Text>
+          {request.state === 'pending' && (
+            <Text kind="support">{t('approval.expiresAt', { time: formatDateTime(request.expiresAt, lang) })}</Text>
+          )}
           {request.state === 'pending' ? (
             <>
               <Button label={t('approval.approve')} disabled={busy} onPress={() => void choose('approve')} />

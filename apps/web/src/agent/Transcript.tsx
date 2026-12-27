@@ -1,3 +1,4 @@
+import { ArrowUpToLine } from 'lucide-react'
 import { chatFontOf } from '../settings/appearance.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import './channel-mode.css'
@@ -9,6 +10,7 @@ import type { Stick } from './use-stick.js'
 import { useI18n } from '../i18n/index.js'
 
 type Props = {
+  jumpStart?: (() => void) | undefined
   reply?: (item: AgentItem) => void
   navigationRef?: RefObject<Navigation | null>
   scroller: RefObject<HTMLDivElement | null>
@@ -19,7 +21,7 @@ type Props = {
   children: ReactNode
 }
 
-export function Transcript({ scroller, log, items, stick, mobile, children, reply, navigationRef }: Props) {
+export function Transcript({ jumpStart, scroller, log, items, stick, mobile, children, reply, navigationRef }: Props) {
   const { settings } = usePitterSettings()
   const { t } = useI18n()
   const local = useRef<Navigation | null>(null)
@@ -64,6 +66,18 @@ export function Transcript({ scroller, log, items, stick, mobile, children, repl
           <TranscriptContext.Provider value={viewport}>{children}</TranscriptContext.Provider>
         </div>
       </div>
+      {jumpStart && (
+        <button
+          type="button"
+          className="chat-jump"
+          style={{ left: 'auto', right: 8, top: 12, bottom: 'auto', translate: 'none' }}
+          title={t('agent.jumpStart')}
+          aria-label={t('agent.jumpStart')}
+          onClick={jumpStart}
+        >
+          <ArrowUpToLine size={16} />
+        </button>
+      )}
       <MessageRail navigation={navigation} items={items} log={log} scroller={scroller} />
       <button
         type="button"

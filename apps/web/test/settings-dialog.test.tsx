@@ -166,11 +166,21 @@ test('daemons on a device: states are visible, managing needs an unlock', async 
 test('notifications: toggles patch the notify group', async () => {
   const { fake } = rig({ section: 'notifications' })
   await flush()
-  const dnd = screen.getByLabelText('Do not disturb from 11 PM to 8 AM') as HTMLInputElement
+  const dnd = screen.getByLabelText('Do not disturb') as HTMLInputElement
   expect(dnd.checked).toBe(DEFAULT_SETTINGS.notify.dnd)
   fireEvent.click(dnd)
   await flush()
   expect(fake.settingsCalls).toEqual([{ notify: { dnd: true } }])
+  fireEvent.change(screen.getByLabelText('Quiet hours start'), { target: { value: '21:45' } })
+  await flush()
+  fireEvent.click(screen.getByLabelText('Mon'))
+  await flush()
+  expect(fake.settingsCalls.at(-1)).toEqual({
+    notify: { quiet: { from: '21:45', until: '08:00', days: [0, 2, 3, 4, 5, 6] } },
+  })
+  fireEvent.click(screen.getByLabelText(/Also allow urgent/))
+  await flush()
+  expect(fake.settingsCalls.at(-1)).toEqual({ notify: { urgent: true } })
 })
 
 function bar(usage?: HostUsage) {

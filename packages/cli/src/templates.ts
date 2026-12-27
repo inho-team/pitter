@@ -1,3 +1,4 @@
+import { readDoctor } from './doctor.js'
 import { readFileSync } from 'node:fs'
 import {
   CliWorktree,
@@ -49,6 +50,7 @@ async function optional(io: Io) {
 export async function skillDrafts(io: Io) {
   const layers = await optional(io)
   return DraftName.options
+    .filter((name) => !name.startsWith('starter_'))
     .map((name) => {
       const { draft, source } = resolveDraft(layers, name)
       const fence = '`'.repeat(Math.max(3, ...Array.from(draft.body.matchAll(/`+/g), (m) => m[0].length + 1)))
@@ -118,7 +120,12 @@ async function display(
 ) {
   const layers = scope === undefined ? await optional(io) : (await read(io, scope)).layers
   if (command === 'list') {
-    const rows = DraftName.options.map((name) => ({ name, source: resolveDraft(layers, name, scope).source }))
+    const ledger = asJson ? await readDoctor(io).catch(() => undefined) : undefined
+    const rows = DraftName.options.map((name) => ({
+      name,
+      reviewed: ledger?.reviewed[name] ?? null,
+      source: resolveDraft(layers, name, scope).source,
+    }))
     io.out((asJson ? JSON.stringify(rows) : rows.map((r) => r.name + '  ' + r.source).join('\n')) + '\n')
   } else {
     const name = DraftName.safeParse(asked)

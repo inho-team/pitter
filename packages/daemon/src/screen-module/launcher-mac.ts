@@ -46,7 +46,7 @@ export async function resetPermissions(exec: Exec, log: (line: string) => void):
   return done
 }
 
-/** Starts `krill Screen` through launchd, so that it uses the app's own screen permission and not that of whoever started it. */
+/** Starts `Pitter Screen` through launchd, so that it uses the app's own screen permission and not that of whoever started it. */
 export function macLauncher(exec: Exec, graceMs = GRACE_MS): ScreenLauncher {
   const target = launchTarget(SCREEN_LABEL)
   const gone = async () => {

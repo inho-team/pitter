@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -20,7 +21,7 @@ type Init = { method?: string; headers?: Record<string, string>; body?: string }
 async function phoneOf(t: Awaited<ReturnType<typeof start>>, ext: string, extra: Record<string, string> = {}) {
   const { cookie } = await pair(t, ext, extra)
   const call = (path: string, init: Init = {}) =>
-    fetch(`${ext}/api/v1${path}`, {
+    phoneFetch(`${ext}/api/v1${path}`, {
       ...init,
       headers: { cookie, 'content-type': 'application/json', ...extra, ...init.headers },
     })
@@ -88,6 +89,9 @@ test('every admin route needs the lock to be opened', async () => {
     ['GET', '/remote/cloudflare'],
     ['PATCH', '/remote/cloudflare'],
     ['PUT', '/hosts/h1/daemon'],
+    ['POST', '/past-sessions'],
+    ['GET', '/task-board/delegation'],
+    ['PATCH', '/task-board/delegation'],
     ['GET', '/task-board'],
     ['POST', '/task-board'],
     ['POST', '/hosts/h1/worktrees/resources'],
@@ -110,7 +114,7 @@ test('every admin route needs the lock to be opened', async () => {
   // What has nothing to do with the lock still works.
   expect((await call('/hosts')).status).toBe(200)
   // An unregistered device is not even told that there is a lock.
-  expect((await fetch(`${ext}/api/v1/remote`)).status).toBe(401)
+  expect((await phoneFetch(`${ext}/api/v1/remote`)).status).toBe(401)
 })
 
 test('a route attached behind the lock is locked by itself, even a newly added one', async () => {
@@ -138,7 +142,7 @@ test('an unlocked phone registers a new device, and adds and deletes an orca dev
     url: string
   }
   expect(url).toBe(`https://mac.tail1.ts.net:47843/pair?code=${code}`)
-  const claim = await fetch(`${ext}/api/v1/pair`, { method: 'POST', body: JSON.stringify({ code, name: 'iPad' }) })
+  const claim = await phoneFetch(`${ext}/api/v1/pair`, { method: 'POST', body: JSON.stringify({ code, name: 'iPad' }) })
   expect(claim.status).toBe(200)
   expect(((await (await admin('/devices')).json()) as { name: string }[]).map((d) => d.name)).toEqual([
     'iPhone',
@@ -183,7 +187,7 @@ test('the unlock token alone, or on another device, does not work', async () => 
   const { t, ext, call } = await setup()
   const r = await call('/unlock/pin', { method: 'POST', body: JSON.stringify({ pin: PIN }) })
   const { token } = (await r.json()) as Unlocked
-  expect((await fetch(`${ext}/api/v1/devices`, { headers: { [UNLOCK_HEADER]: token } })).status).toBe(401)
+  expect((await phoneFetch(`${ext}/api/v1/devices`, { headers: { [UNLOCK_HEADER]: token } })).status).toBe(401)
   const other = await phoneOf(t, ext)
   expect((await other.call('/devices', { headers: { [UNLOCK_HEADER]: token } })).status).toBe(403)
   expect((await call('/unlock', { method: 'DELETE' })).status).toBe(200)
@@ -316,6 +320,7 @@ test('the routes for adding and deleting devices are in the admin API group too'
   const admin = new Hono()
   mountHostAdminRoutes(admin, {} as never, () => {})
   expect(admin.routes.map((r) => `${r.method} ${r.path}`)).toEqual([
+    'POST /api/v1/past-sessions',
     'POST /api/v1/hosts',
     'POST /api/v1/hosts/local',
     'DELETE /api/v1/hosts/:id',

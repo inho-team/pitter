@@ -90,7 +90,8 @@ test('비서는 Bots 목록의 기본 Bot이고 누르면 하나뿐인 비서 �
   })
   fireEvent.click(screen.getByRole('button', { name: 'Bot settings' }))
   fireEvent.click(screen.getByRole('button', { name: 'Start a new conversation' }))
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Leave this one and start fresh?' })))
+  expect(screen.getByRole('dialog', { name: 'Leave this one and start fresh?' })).toBeTruthy()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start without saving' })))
   expect(fake.teamCalls.at(-1)).toBe('renewAssistant')
   await act(async () => {
     fake.emit({
