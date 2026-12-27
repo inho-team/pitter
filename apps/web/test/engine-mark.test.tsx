@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { fireEvent, render } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { EngineMark, engineOf } from '../src/agent/EngineMark.js'
 import { I18nProvider } from '../src/i18n/index.js'
@@ -45,11 +45,13 @@ test('known engines use display names and share marks across aliases', () => {
 test.each([{ Menu: NewTabMenu }, { Menu: NewTabSheet }])(
   '$Menu.name renders decorative logos for every available engine',
   ({ Menu }) => {
-    const { container } = render(
+    const { container, getByRole } = render(
       <I18nProvider lang="en">
         <Menu available={Object.keys(names)} onTerminal={vi.fn()} onStartAgent={vi.fn()} onClose={vi.fn()} />
       </I18nProvider>,
     )
+    expect(container.querySelector('[data-engine="antigravity"]')).toBeNull()
+    fireEvent.click(getByRole('button', { name: /^Show \d+ hidden agents$/ }))
     for (const [id, name] of Object.entries(names)) {
       const mark = container.querySelector(`[data-engine="${id}"][aria-hidden="true"]`)
       expect(mark?.querySelector('svg[viewBox="0 0 24 24"], img[alt=""][src]'), id).toBeTruthy()
