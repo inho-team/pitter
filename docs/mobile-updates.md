@@ -22,16 +22,16 @@ Intermittent hosts use two-minute checks and retries. Manual failure reports sti
 ## Local dry run
 
 Run these checks at the repository root. They neither authenticate with Expo
-nor publish an update. Replace the revisions with the before and after commits
-of the **entire push** when it contains more than one commit.
+nor publish an update. Set PITTER_MOBILE_BASE_SHA to the installed native
+build commit and check out the proposed release commit.
 
 ```sh
 node --test apps/mobile/scripts/update-config.test.cjs
 node apps/mobile/scripts/update-config.cjs
-node apps/mobile/scripts/update-plan.cjs HEAD^ HEAD
+node apps/mobile/scripts/update-plan.cjs "$PITTER_MOBILE_BASE_SHA" HEAD
 ```
 
-The Mobile update workflow checks pushes to main that touch `apps/mobile/`.
+The Mobile update workflow checks published stable `mobile-ota-vX.Y.Z` releases.
 The planner reports one of three results.
 
 - `ready` means bundle code or assets changed under `app/`, `src/` or `assets/`.
@@ -41,10 +41,8 @@ The planner reports one of three results.
   permissions, modules, plugins, build settings and native resources such as
   icons and OS translations. Unknown mobile inputs also stop automatic publication.
 
-The planner compares one push at a time. After a native change, disable
-`PITTER_EXPO_UPDATE_ENABLED` until a matching production binary is installed,
-even if the next push contains only JavaScript. Check the project, channel and
-runtime fingerprint before enabling updates again.
-
-Manual runs on main bypass the push comparison. Check the publish job separately
-from verification and confirm the release time in the installed app.
+The planner compares the installed production build to the entire release.
+Keep `PITTER_MOBILE_BASE_SHA` pinned to the native build across OTA releases.
+After native changes, install a new production binary and verify its project,
+channel and runtime fingerprint before advancing the base. Check the publish
+job separately from verification and confirm receipt after restarting the app.
