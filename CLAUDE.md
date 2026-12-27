@@ -4,6 +4,12 @@ Pitter (formerly krill) is an ADE that brings the orca apps running on each of y
 
 Each desktop can run an independent server or connect as a client. A phone uses one registered server at a time. Source builds can host on macOS or Windows x64. The published v0.5.0 Windows installer is a remote client. Each server keeps a separate SQLite database. Development builds can opt into [peer sync](docs/peer-sync.md) for selected record types. Processes, permissions and credentials stay local.
 
+## UI copy
+
+Text the user sees follows the rules in [AGENTS.md](AGENTS.md), shared with Codex. The checklist and before/after examples are in [.claude/skills/ui-copy/SKILL.md](.claude/skills/ui-copy/SKILL.md).
+
+@AGENTS.md
+
 ## Language
 
 - Write everything in the repository in English: code, comments, tests, error messages, docs, commit messages, and pull requests.
