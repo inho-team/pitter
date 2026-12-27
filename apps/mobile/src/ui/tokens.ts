@@ -1,6 +1,6 @@
 import { mixColor, readableColor, skinPalette, SKIN_COLORS, SKINS, type Skin } from '@pitter/protocol'
 
-// Phone headers use darker stops at night to avoid glare.
+// Mobile headers and the wide-screen rail share the same night colors to reduce glare.
 const night = {
   pitter: ['#1f2a40', '#b9c1cf'],
   navy: ['#1b2840', '#b9c1cf'],
@@ -39,7 +39,15 @@ function palette(skin: Skin, theme: Theme) {
   const badgeDone = p.ansi.green[0]
   const badgeOn = readableColor(p.ansi.white[1], [p.danger, badgeWork, badgeDone])
   return {
-    ...colors,
+    deep: colors.deep,
+    canvas: colors.canvas,
+    raised: colors.raised,
+    card: colors.card,
+    control: colors.control,
+    lineSubtle: colors.lineSubtle,
+    lineControl: colors.lineControl,
+    accentFill: colors.accentFill,
+    accentOn: colors.accentOn,
     strong: readableColor(colors.strong, grounds),
     body: readableColor(colors.body, [...grounds, diffAdd, diffDel]),
     muted: readableColor(colors.muted, [...grounds, diffAdd, diffDel]),
@@ -88,12 +96,6 @@ export const COLOR_NAMES: Record<keyof Palette, string> = {
   accentFill: 'accent.fill',
   accentOn: 'accent.on',
   accentText: 'accent.text',
-  brandBar: 'brand.bar',
-  brandSide: 'brand.side',
-  brandSelected: 'brand.selected',
-  brandOn: 'brand.on',
-  brandInk: 'brand.ink',
-  brandMuted: 'brand.muted',
   headBar: 'head.bar',
   headField: 'head.field',
   headOn: 'head.on',

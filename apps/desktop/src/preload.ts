@@ -22,6 +22,7 @@ import {
   PASSWORD_UNFILLED,
   NETWORK_GET,
   NETWORK_SET,
+  OPEN_PREVIEW,
   DESKTOP_GET,
   DESKTOP_PATCH,
   UPDATE_NOW,
@@ -86,10 +87,10 @@ const globalVoice =
         reply: (value: unknown) => ipcRenderer.send('voice-reply', value),
       }
     : undefined
-// Only accept remote actions synchronously during a real user click. The main process
+// Only accept remote actions synchronously during a trusted click or Escape inside the update card. The main process
 // resolves the file and URLs itself and checks the sender, origin, version and phase.
 let gesture: { event: Event; action: string } | undefined
-if (remote)
+if (remote) {
   window.addEventListener(
     'click',
     (event) => {
@@ -99,7 +100,22 @@ if (remote)
     },
     true,
   )
-function userClick(action: string) {
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      const dismiss =
+        event.isTrusted &&
+        event.key === 'Escape' &&
+        !event.repeat &&
+        !event.isComposing &&
+        event.target instanceof Element &&
+        event.target.closest('[data-update-dismissible]')
+      gesture = dismiss ? { event, action: 'later' } : undefined
+    },
+    true,
+  )
+}
+function userGesture(action: string) {
   const active = gesture?.action === action && gesture.event.eventPhase !== Event.NONE
   gesture = undefined
   return active
@@ -107,9 +123,9 @@ function userClick(action: string) {
 const updates: DesktopUpdateBridge = {
   get: () => ipcRenderer.invoke(UPDATE_GET),
   onUpdate: (cb) => listen(UPDATE_NEWS, (news) => cb(news as DesktopUpdate | undefined)),
-  check: () => (remote && !userClick('check') ? Promise.resolve(false) : ipcRenderer.invoke(UPDATE_NOW)),
+  check: () => (remote && !userGesture('check') ? Promise.resolve(false) : ipcRenderer.invoke(UPDATE_NOW)),
   act: (action, version) =>
-    remote && !userClick(action) ? Promise.resolve(false) : ipcRenderer.invoke(UPDATE_ACT, action, version),
+    remote && !userGesture(action) ? Promise.resolve(false) : ipcRenderer.invoke(UPDATE_ACT, action, version),
 }
 if (location.protocol === 'file:') {
   // Connection screen of the remote desktop (a file in the app): saves the address of Pitter on the local Mac.
@@ -171,6 +187,7 @@ if (location.protocol === 'file:') {
     onCommand,
     updates,
     globalVoice,
+    openPreview: (request: unknown) => ipcRenderer.invoke(OPEN_PREVIEW, request),
     /** Path on this computer of a dropped or copied file. Empty string if it did not come from a file. */
     filePath: (file: File) => webUtils.getPathForFile(file),
     browser: {

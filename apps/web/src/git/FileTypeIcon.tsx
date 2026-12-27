@@ -31,7 +31,15 @@ const pale = new Set([
 const deep = new Set(['css', 'docker', 'folder-hook', 'folder-docs'])
 
 /** The file tree's type icons. Icon colors identify types. Filename colors indicate Git status. */
-export function FileTypeIcon({ entry, open, ignored }: { entry: FileEntry; open: boolean; ignored: boolean }) {
+export function FileTypeIcon({
+  entry,
+  open,
+  ignored,
+}: {
+  entry: Pick<FileEntry, 'dir' | 'name'>
+  open: boolean
+  ignored?: boolean
+}) {
   const kind = entry.dir ? 'folder' : fileKind(entry.name)
   const { settings, light } = usePitterSettings()
   const style = { flex: 'none', opacity: ignored ? 0.55 : undefined }

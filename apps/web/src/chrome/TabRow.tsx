@@ -25,7 +25,8 @@ const tabHost = (tab: Tab) =>
     ? (tab.panes[0]?.hostId ?? '')
     : tab.kind === 'files' || tab.kind === 'remote-file'
       ? sshHostOf(tab.connectionId)
-      : tab.kind === 'room' ||
+      : tab.kind === 'db-query' ||
+          tab.kind === 'room' ||
           tab.kind === 'browser' ||
           tab.kind === 'space' ||
           tab.kind === 'log' ||
@@ -356,7 +357,7 @@ function renderTabs(
         {...longPress}
         data-active={on}
         data-pinned={tab.pinned}
-        data-production={server?.production || undefined}
+        data-production={server?.production || (tab.kind === 'db-query' && tab.production) || undefined}
         data-drop={dropSide(drop, tab.id)}
         draggable={!!props.onMove}
         onDragStart={(e) => {

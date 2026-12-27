@@ -7,7 +7,7 @@ test('work floor shows live cards and opens the chat that needs an answer', asyn
   await openView(page, 'Work floor')
   const pane = page.getByRole('region', { name: 'Work floor' })
   await expect(pane.locator('.work-card')).toHaveCount(3)
-  const files = pane.locator('.work-card').first().locator('.work-files')
+  const files = pane.locator('.work-card[data-state=working] .work-files').first()
   await expect(files).toContainText('src/Header.tsx')
   await expect(files).toContainText('2 more files')
   const before = await files.textContent()
@@ -45,4 +45,36 @@ test('작업 현장에 다녀온 뒤 일반 채널에서 다시 연 채팅은 �
   await page.locator('[data-session]').first().click()
   await page.getByRole('button', { name: '← 하린' }).click()
   await expect(page.locator('.room-compose')).toBeVisible()
+})
+
+test('long titles leave room for elapsed time across work grid widths', async ({ page }) => {
+  await page.goto('/?mock=1&lang=ko')
+  await openView(page, '작업 현장')
+  const card = page.locator('.work-card[data-state=working]').first()
+  await expect(card.locator('.work-time')).toBeVisible()
+  for (const width of [1024, 1440, 2048]) {
+    await page.setViewportSize({ width, height: 900 })
+    // Measure the real card styles with four worst-case titles without editing live React nodes.
+    const fits = await card.evaluate((source) => {
+      const grid = document.createElement('ul')
+      grid.className = 'work-grid'
+      for (const time of ['59:59', '2h 12m', '59:59', '2h 12m']) {
+        const copy = source.cloneNode(true) as HTMLElement
+        copy.querySelector('.work-who strong')!.textContent = 'https://example.com/' + 'x'.repeat(100)
+        copy.querySelector('.work-time')!.textContent = ' ' + time
+        grid.append(copy)
+      }
+      source.parentElement!.after(grid)
+      const ok =
+        [...grid.children].every((el) => {
+          const status = el.querySelector('.work-state')!
+          const box = status.getBoundingClientRect()
+          const bounds = el.getBoundingClientRect()
+          return box.left >= bounds.left && box.right <= bounds.right && status.scrollWidth <= status.clientWidth
+        }) && grid.scrollWidth <= grid.clientWidth
+      grid.remove()
+      return ok
+    })
+    expect(fits).toBe(true)
+  }
 })

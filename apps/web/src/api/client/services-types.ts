@@ -139,6 +139,7 @@ export interface ServicesClient {
     link(id: string, name: string): Promise<VideoLink>
   }
   knowledge: KnowledgeClient
+  database: import('../database.js').DatabaseClient
   connections: ConnectionsClient
   /** Files and transfers on saved servers. */
   remoteFiles: RemoteFilesClient

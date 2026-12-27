@@ -111,7 +111,7 @@ test('a new turn clears the files of the previous turn, and changes are sent onl
   sink.onBatch({ items: [tool], removed: [] })
   await t.tick()
   expect(t.got).toHaveLength(n + 1)
-  expect(t.got.at(-1)).toMatchObject([{ files: [], fileCount: 0, tool: { name: 'Bash', target: 'pnpm test' } }])
+  expect(t.got.at(-1)).toMatchObject([{ files: [], fileCount: 0, tool: { name: 'Bash', target: 'pnpm' } }])
 })
 
 test('reads in detail only up to a set number, and does not switch away from chats being read when the recent order changes', async () => {
@@ -171,7 +171,7 @@ test('gives a waiting approval in one line, and does not look busy when the conn
     },
   ])
   await t.tick()
-  expect(t.got.at(-1)).toMatchObject([{ state: 'attention', ask: '{ "command": "git push" }' }])
+  expect(t.got.at(-1)).toMatchObject([{ state: 'attention', ask: 'Bash git' }])
   t.set([], false)
   await t.tick()
   expect(t.got.at(-1)).toMatchObject([{ sessionId: 'a', state: 'unknown' }])
@@ -259,4 +259,22 @@ test('makes no card for sessions of a hidden repository, and withdraws a card th
   t.set([session('a', { hidden: true })])
   await t.tick()
   expect(t.got.at(-1)).toEqual([])
+})
+
+test.each([
+  ['request_user_input_async', '{"questions":[{"text":"private"}]}', ''],
+  ['shell', '/bin/zsh -lc "rg Tests /tmp/private"', 'rg'],
+  ['Bash', '{"command":"curl --user secret@example.com"}', 'curl'],
+  ['Edit', '{"file_path":"/p/src/a.ts","content":"secret"}', 'src/a.ts'],
+  ['custom', 'private', ''],
+  ['shell', 'TOKEN=/secret/value git fetch', ''],
+  ['Read', '/Users/private@example.com/file', ''],
+])('only shares a minimal work target for %s', async (name, input, target) => {
+  const t = setup()
+  t.set([session('a')])
+  t.watch()
+  await t.tick()
+  t.page('a', [{ id: '1', revision: 1, kind: 'tool', turnId: 't', tool: { name, input, state: 'running' } }])
+  await t.tick()
+  expect(t.got.at(-1)?.[0]?.tool).toEqual({ name, target })
 })

@@ -85,6 +85,8 @@ export function createServerWorkflows(
     botName,
     log,
   })
+  agents.onResponse = (kind, target) => alerter.activity.record(kind, target)
+  approvals.watch((requests) => alerter.activity.decisions(requests))
   // Baseline: runs already waiting when the server starts are not announced.
   alerter.onWorkflows(workflows.snapshot())
   workflows.on('workflows', (snap: WorkflowsSnapshot) => alerter.onWorkflows(snap))

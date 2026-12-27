@@ -1,3 +1,5 @@
+import { RowMenu } from './RowMenu.js'
+import type { MenuItem } from './tab-menu.js'
 import { memberLabel } from '@pitter/protocol'
 import type { Rooms } from './rooms.js'
 import { isPending, memberOf, memberSession, type AgentSummary, type Member } from '@pitter/protocol'
@@ -36,7 +38,7 @@ type Props = {
   rooms: Rooms
   /** fresh opens a new tab. */
   openRoom: (id: string, fresh?: boolean) => void
-  onRoomMenu: (id: string, x: number, y: number) => void
+  roomMenu: (id: string) => MenuItem[]
   talking: boolean
   spaces: (WorktreeRef & { label: string; name: string; host: string })[]
   selected: WorktreeRef | undefined
@@ -71,10 +73,6 @@ export function Channels(p: Props) {
   const opens = (id: string) => ({
     draggable: true,
     onClick: (e: MouseEvent) => p.openRoom(id, e.metaKey || e.ctrlKey),
-    onContextMenu: (e: MouseEvent) => {
-      e.preventDefault()
-      p.onRoomMenu(id, e.clientX, e.clientY)
-    },
     onDragStart: (e: DragEvent) => {
       // Draw the drop areas after the drag starts. Chromium cancels the drag if they appear at once.
       setTimeout(() => setDraggedTab(dragOfRoom(id)))
@@ -94,16 +92,13 @@ export function Channels(p: Props) {
           </button>
         </h3>
         {rooms.map((room) => (
-          <button
-            className="ch-row"
-            key={room.id}
-            aria-pressed={p.talking && room.id === p.rooms.roomId}
-            {...opens(room.id)}
-          >
-            <b>#</b>
-            <span>{room.name}</span>
-            <small>{needs.has(room.id) ? t('room.waiting') : room.participants.length}</small>
-          </button>
+          <RowMenu key={room.id} name={room.name} items={p.roomMenu(room.id)}>
+            <button className="ch-row" aria-pressed={p.talking && room.id === p.rooms.roomId} {...opens(room.id)}>
+              <b>#</b>
+              <span>{room.name}</span>
+              <small>{needs.has(room.id) ? t('room.waiting') : room.participants.length}</small>
+            </button>
+          </RowMenu>
         ))}
         {q && !rooms.length && !spaces.length && !chats.length && !members.length && <p>{t('channel.none')}</p>}
         <h3>
@@ -123,18 +118,19 @@ export function Channels(p: Props) {
                 ? t(`agent.status.${a.status}`)
                 : null
           return (
-            <button
-              className="ch-row"
-              key={m.id}
-              title={memberLabel(m)}
-              aria-current={p.talking && m.id === p.rooms.dmId}
-              {...opens('dm:' + m.id)}
-            >
-              <Avatar m={m} size={22} font={11} />
-              <span>{memberLabel(m)}</span>
-              {p.toolWaiting?.has(m.id) && <i className="tool-wait" role="img" aria-label={t('tool.waiting')} />}
-              {label && <small>{label}</small>}
-            </button>
+            <RowMenu key={m.id} name={m.name} items={p.roomMenu('dm:' + m.id)}>
+              <button
+                className="ch-row"
+                title={memberLabel(m)}
+                aria-current={p.talking && m.id === p.rooms.dmId}
+                {...opens('dm:' + m.id)}
+              >
+                <Avatar m={m} size={22} font={11} />
+                <span>{memberLabel(m)}</span>
+                {p.toolWaiting?.has(m.id) && <i className="tool-wait" role="img" aria-label={t('tool.waiting')} />}
+                {label && <small>{label}</small>}
+              </button>
+            </RowMenu>
           )
         })}
         {!!q && !!spaces.length && (

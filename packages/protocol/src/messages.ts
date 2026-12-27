@@ -13,7 +13,7 @@ import type { TeamServerMessage } from './team.js'
 import type { TicketServerMessage } from './ticket.js'
 import type { VideoServerMessage } from './video.js'
 import type { WorkflowServerMessage } from './workflow.js'
-import type { Alert } from './push.js'
+import type { ActivityEvent, Alert } from './push.js'
 import { terminalClientMessages, type TerminalServerMessage } from './terminal.js'
 
 /** Screen → server */
@@ -31,6 +31,7 @@ export type ServerMessage =
   | import('./live.js').LiveMessage
   | { v: 1; type: 'connection.alive' }
   | { v: 1; type: 'approvals.changed'; requests: import('./approval-request.js').ApprovalRequest[] }
+  | { v: 1; type: 'activity.changed'; events: ActivityEvent[] }
   | { v: 1; type: 'alert'; alert: Alert }
   | TerminalServerMessage
   | AgentServerMessage

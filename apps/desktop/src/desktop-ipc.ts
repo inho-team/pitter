@@ -4,13 +4,20 @@ import type { desktopOptions } from './desktop-options.js'
 import type { startUpdates } from './updates.js'
 import { sameOrigin } from './remote.js'
 import { rosetta } from './release.js'
-import { DESKTOP_GET, DESKTOP_PATCH, UPDATE_ACT, UPDATE_GET, UPDATE_NOW } from './commands.js'
+import { OPEN_PREVIEW, DESKTOP_GET, DESKTOP_PATCH, UPDATE_ACT, UPDATE_GET, UPDATE_NOW } from './commands.js'
 export function listenDesktop(
   desktop: ReturnType<typeof desktopOptions>,
   update: ReturnType<typeof startUpdates> | undefined,
   fromPitter: (event: Electron.IpcMainInvokeEvent) => boolean,
   syncTray: () => void,
+  resolvePreview?: (request: unknown) => Promise<string | undefined>,
 ) {
+  ipcMain.handle(OPEN_PREVIEW, async (e, request: unknown) => {
+    if (!fromPitter(e) || !e.sender.isFocused()) return false
+    const file = await resolvePreview?.(request).catch(() => undefined)
+    if (!file || !fromPitter(e) || !e.sender.isFocused()) return false
+    return (await shell.openPath(file)) === ''
+  })
   const state = () => ({
     options: desktop.get(),
     canCheck: !!update,

@@ -1,8 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import type { Connection, ConnectionCreate, ConnectionSecrets, ConnectionUpdate, HostKey } from '@pitter/protocol'
+import type {
+  Connection,
+  ConnectionCreate,
+  ConnectionSecrets,
+  ConnectionUpdate,
+  DbConnection,
+  DbConnectionCreate,
+  DbConnectionUpdate,
+  HostKey,
+} from '@pitter/protocol'
 import type { SecretBox } from '../shared/secret-box.js'
-import type { SavedConnection, SavedHostKey, SavedSecrets, SecretName } from '../storage/records.js'
+import type { SavedConnection, SavedDatabase, SavedHostKey, SavedSecrets, SecretName } from '../storage/records.js'
 import type { Store } from '../storage/store.js'
 
 type ConnectionTables = Pick<Store, 'connections' | 'connectionSecrets' | 'connectionHostKeys'>
@@ -27,6 +36,7 @@ const endpoint = (c: { host: string; port: number }) => `[${c.host.toLowerCase()
  * Secrets are stored only locked, and the screen is told only whether they exist.
  */
 export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: string] }> {
+  private readonly databases = new Map<string, SavedDatabase>()
   private readonly items = new Map<string, SavedConnection>()
   private readonly sealed = new Map<string, SavedSecrets>()
   private readonly hostKeys = new Map<string, SavedHostKey>()
@@ -39,7 +49,10 @@ export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: 
     private readonly newId: () => string = randomUUID,
   ) {
     super()
-    for (const c of store.connections.list()) this.items.set(c.id, c)
+    for (const c of store.connections.list()) {
+      if (c.kind === 'db') this.databases.set(c.id, c)
+      else this.items.set(c.id, c)
+    }
     for (const s of store.connectionSecrets.list()) this.sealed.set(s.id, s)
     for (const k of store.connectionHostKeys.list()) this.hostKeys.set(k.id, k)
   }
@@ -89,7 +102,7 @@ export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: 
   /** Deletes it, along with its secrets and any host key no other connection uses. */
   remove(id: string): void {
     const c = this.saved(id)
-    const user = [...this.items.values()].find((x) => x.via === id)
+    const user = [...this.items.values(), ...this.databases.values()].find((x) => x.via === id)
     if (user)
       throw new ConnectionRefused(
         'in_use',
@@ -105,7 +118,7 @@ export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: 
 
   /** Secrets used for connecting. Used only inside the server and never sent to a screen or log. */
   async secrets(id: string): Promise<ConnectionSecrets> {
-    this.saved(id)
+    if (!this.databases.has(id)) this.saved(id)
     const sealed = this.sealed.get(id)
     const out: ConnectionSecrets = {}
     for (const name of SECRET_NAMES) {
@@ -156,7 +169,46 @@ export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: 
     return c
   }
 
-  private view(c: SavedConnection): Connection {
+  listDatabases(): DbConnection[] {
+    return [...this.databases.values()].map((c) => this.view(c))
+  }
+
+  database(id: string): DbConnection {
+    const c = this.databases.get(id)
+    if (!c) throw new ConnectionRefused('not_found', 'The connection could not be found.')
+    return this.view(c)
+  }
+
+  async saveDatabase(input: DbConnectionCreate | DbConnectionUpdate, id?: string): Promise<DbConnection> {
+    const { secrets, ...fields } = input
+    const fresh = await this.seal(secrets ?? {})
+    const before = id ? this.database(id) : undefined
+    const key = id ?? this.newId()
+    if (fields.via) this.saved(fields.via)
+    const c: SavedDatabase = {
+      ...fields,
+      id: key,
+      createdAt: before?.createdAt ?? this.now(),
+      revision: (before?.revision ?? 0) + 1,
+    }
+    const sealed = { ...this.sealed.get(key), ...fresh }
+    for (const name of SECRET_NAMES) if (secrets?.[name] === null) delete sealed[name]
+    this.store.connections.save(key, c, c.createdAt)
+    this.databases.set(key, c)
+    this.saveSecrets(key, sealed)
+    this.emit('changed')
+    return this.view(c)
+  }
+
+  removeDatabase(id: string): void {
+    this.database(id)
+    this.store.connections.delete(id)
+    this.databases.delete(id)
+    this.saveSecrets(id, {})
+    this.emit('changed')
+  }
+
+  private view<T extends SavedConnection | SavedDatabase>(c: T) {
     const s = this.sealed.get(c.id)
     return {
       ...c,

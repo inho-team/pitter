@@ -1,6 +1,20 @@
 {
   "todo": 206,
   "calls": {
+    "POST /api/v1/db-connections/:id/cancel": {
+      "user": "Only the user manages database credentials and runs or cancels SQL"
+    },
+    "POST /api/v1/db-connections/:id/query": {
+      "user": "Only the user manages database credentials and runs or cancels SQL"
+    },
+    "DELETE /api/v1/db-connections/:id": {
+      "user": "Only the user manages database credentials and runs or cancels SQL"
+    },
+    "PATCH /api/v1/db-connections/:id": {
+      "user": "Only the user manages database credentials and runs or cancels SQL"
+    },
+    "POST /api/v1/db-connections": { "user": "Only the user manages database credentials and runs or cancels SQL" },
+    "GET /api/v1/db-connections": { "user": "Only the user manages database credentials and runs or cancels SQL" },
     "DELETE /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
     },
@@ -719,6 +733,12 @@
     },
     "POST /api/v1/hosts/:id/files/format": {
       "todo": "P4"
+    },
+    "POST /api/v1/hosts/:id/files/preview": {
+      "screen": "Issues an opaque URL to the active file viewer"
+    },
+    "POST /api/v1/hosts/:id/files/preview/lease": {
+      "screen": "Renews or releases the file tab's preview URL"
     },
     "POST /api/v1/hosts/:id/files/raw": {
       "screen": "Authorizes byte range reads for a single native media preview"

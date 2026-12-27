@@ -14,6 +14,7 @@ import type {
 import type {
   SavedAnswer,
   SavedConnection,
+  SavedDatabase,
   SavedHostKey,
   SavedMailAccount,
   SavedMailSecret,
@@ -77,7 +78,7 @@ export function repositories(db: DatabaseSync, sync: import('./replica.js').Repl
     botToolVersions: records<SavedToolFiles>(db, 'bot_tool_versions'),
     videoJobs: records<VideoJob>(db, 'video_jobs'),
     scenes: records<Scene>(db, 'scenes'),
-    connections: records<SavedConnection>(db, 'connections'),
+    connections: records<SavedConnection | SavedDatabase>(db, 'connections'),
     connectionSecrets: records<SavedSecrets>(db, 'connection_secrets'),
     connectionHostKeys: records<SavedHostKey>(db, 'connection_host_keys'),
     transfers: records<SavedTransfer>(db, 'transfers'),

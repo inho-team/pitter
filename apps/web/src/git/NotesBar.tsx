@@ -28,11 +28,7 @@ export function NotesBar(p: {
         flexWrap: 'wrap',
         alignItems: 'center',
         gap: 8,
-        padding: '6px 6px 6px 12px',
-        borderRadius: 8,
-        border: '1px solid var(--line2)',
-        background: 'var(--surface)',
-        fontSize: 12.5,
+        fontSize: 11.5,
       }}
     >
       <span style={{ flex: 1, minWidth: 'max-content' }}>

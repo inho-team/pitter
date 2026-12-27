@@ -3,7 +3,7 @@ import { openView } from './open-view.js'
 
 // 시안 크기(1440×900)에서 영역 크기와 글꼴을 확인한다(01-design-mockup 4.0절).
 // 시안은 content-box라 테두리 1px가 높이·너비 바깥에 붙는다(281/361/41/35). 여백은 시안보다 넓혔다.
-// 창 맨 위의 검색 줄(44) 아래에서 세 영역이 시작한다. 가운데는 제목 줄(56) 다음이 탭 줄이다.
+// 창 맨 위의 검색 줄(44) 아래에서 세 영역이 시작한다. 가운데는 탭 줄부터 시작한다.
 test('크롬 영역이 시안 크기와 같다', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await expect(page.getByText('Mac mini', { exact: true })).toBeVisible()
@@ -14,7 +14,8 @@ test('크롬 영역이 시안 크기와 같다', async ({ page }) => {
   expect((await box('[data-region="right"]')).width).toBe(361)
   expect((await box('[data-region="center"] .tab-area-strip')).height).toBe(41)
   expect((await box('[data-region="left"] > div')).height).toBe(56)
-  expect((await box('.ch-head')).height).toBe(56)
+  await expect(page.locator('.ch-head:visible')).toHaveCount(0)
+  expect((await box('[data-region="center"] .tab-area-strip')).y).toBe(44)
   expect((await box('footer')).height).toBe(35)
   const rootFont = await page.locator('.kr').evaluate((el) => getComputedStyle(el).fontSize)
   expect(rootFont).toBe('13px')

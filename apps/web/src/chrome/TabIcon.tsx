@@ -1,3 +1,4 @@
+import { Database } from 'lucide-react'
 import type { BrowserPage, Member } from '@pitter/protocol'
 import { EngineMark } from '../agent/EngineMark.js'
 import type { Tab } from '../api/store.js'
@@ -35,6 +36,7 @@ export const TabIcon = ({
   /** 브라우저 탭의 사이트 아이콘. */
   site?: { api: PitterClient['browser']; pages: Record<string, BrowserPage> } | undefined
 }) => {
+  if (tab.kind === 'db-query') return <Database size={size} color={tab.production ? 'var(--redtext)' : undefined} />
   if (site && tab.kind === 'browser') return <SiteIcon api={site.api} url={site.pages[tab.pageId]?.icon} size={size} />
   if (tab.kind === 'view') {
     const { Icon } = VIEWS[tab.view]

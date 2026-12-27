@@ -116,6 +116,7 @@ export function useOpening(model: PanelsModel) {
         worktreeId,
         name: repo.name === w.displayName ? repo.name : repo.name + ' / ' + w.displayName,
         host: host.name,
+        location: `${repo.name} · ${w.displayName}`,
         label: `${host.name} · ${repo.name} · ${w.displayName}`,
       })),
     [hosts, trees],

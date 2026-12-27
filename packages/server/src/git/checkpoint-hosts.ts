@@ -11,7 +11,7 @@ import { Checkpoints, empty } from './checkpoints.js'
 
 const journals = new WeakMap<HostsService, Checkpoints>()
 
-async function locate(hosts: HostsService, hostId: string, worktree: string) {
+export async function locate(hosts: HostsService, hostId: string, worktree: string) {
   if (!hosts.summaries().some((h) => h.isLocal && h.id === hostId)) return
   const { repos, worktrees, truncated } = await hosts.worktrees(hostId)
   const trees = worktrees.filter((w) => w.id === worktree)

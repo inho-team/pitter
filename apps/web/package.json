@@ -15,7 +15,6 @@
     "e2e:pwa": "playwright test -c playwright.pwa.config.ts"
   },
   "dependencies": {
-    "@pitter/app-core": "workspace:*",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/language": "^6.13.1",
     "@codemirror/language-data": "^6.5.2",
@@ -27,6 +26,7 @@
     "@fontsource/noto-sans-kr": "^5.2.0",
     "@internationalized/date": "^3.12.4",
     "@lezer/highlight": "^1.2.5",
+    "@pitter/app-core": "workspace:*",
     "@pitter/orca-client": "workspace:*",
     "@pitter/protocol": "workspace:*",
     "@pitter/recovery": "workspace:*",
@@ -40,8 +40,10 @@
     "@xterm/addon-web-links": "0.13.0-beta.334",
     "@xterm/addon-webgl": "0.19.0",
     "@xterm/xterm": "6.1.0-beta.340",
+    "dompurify": "3.5.2",
     "jsqr": "1.4.0",
     "lucide-react": "0.577.0",
+    "pdfjs-dist": "6.5.438",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-aria-components": "1.23.0",
@@ -60,6 +62,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
     "@xterm/headless": "^6.0.0",
+    "fflate": "0.8.4",
     "jsdom": "^27.0.0",
     "vite": "^8.4.4"
   }

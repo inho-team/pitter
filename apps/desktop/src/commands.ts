@@ -1,3 +1,4 @@
+export const OPEN_PREVIEW = 'open-preview-file'
 /** main → screen commands (menu and shortcuts). */
 export type DesktopCommand =
   | `notification:${string}`
