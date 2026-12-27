@@ -1,3 +1,4 @@
+import { useFloorPreview } from '../src/ui/floor-preview'
 import type { WorkCard, VideoJob } from '@pitter/protocol'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useState, useMemo } from 'react'
@@ -52,6 +53,7 @@ export default function Floor() {
   const rows = snapshot.rows
   const matches = (f: typeof filter) => rows.filter((r) => f === 'all' || r.state === f)
   const visible = matches(filter)
+  const preview = useFloorPreview(visible)
   return (
     <Screen back linked title={t('floor.title')}>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -71,7 +73,7 @@ export default function Floor() {
       ) : online && !visible.length ? (
         <Note>{t(rows.length ? 'floor.none' : 'floor.empty')}</Note>
       ) : (
-        visible.map((row) => <Work key={row.key} row={row} online={online} />)
+        visible.map((row) => <Work preview={preview(row)} key={row.key} row={row} online={online} />)
       )}
     </Screen>
   )
@@ -101,7 +103,7 @@ function Video({ job, offline }: { job: VideoJob; offline: boolean }) {
   )
 }
 
-function Work({ row, online }: { row: FloorRow; online: boolean }) {
+function Work({ row, online, preview }: { row: FloorRow; online: boolean; preview: React.ReactNode }) {
   const colors = useColors()
   const { state, chat, terminal, space, video } = row
   const need = state === 'attention'
@@ -131,6 +133,7 @@ function Work({ row, online }: { row: FloorRow; online: boolean }) {
         </Text>
       )}
       {!!row.detail && <Text>{row.detail}</Text>}
+      {preview}
       {video && <Video key={video.id} job={video} offline={offline} />}
       {row.failed && <Text color="muted">{t('floor.failed')}</Text>}
       {chat && (

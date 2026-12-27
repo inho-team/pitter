@@ -30,10 +30,11 @@ export type BrowserControl = {
 /** A handle for attaching and driving one page. With control, this phone is in control. Attached only while this screen is in front. */
 export function useBrowser(
   pageId: string,
-  control: boolean,
+  control: boolean | 'preview',
   point: Point | undefined,
   onTouch: () => void,
 ): BrowserControl {
+  const preview = control === 'preview'
   const { session: paired } = useConnection()
   const c = paired.kind === 'paired' ? paired.credentials : undefined
   const ref: DeviceControl['page']['ref'] = useRef(null)
@@ -41,16 +42,16 @@ export function useBrowser(
   useLayoutEffect(() => {
     if (!c) return
     session.use({
-      socket: () => ticketSocket(c, `browser-ws?page=${encodeURIComponent(pageId)}&files=1`),
+      socket: () => ticketSocket(c, `browser-ws?page=${encodeURIComponent(pageId)}${preview ? '' : '&files=1'}`),
       toPage: (m: ToPage) =>
         ref.current?.injectJavaScript(`window.pitterDevice&&pitterDevice(${JSON.stringify(m)});true`),
       encode,
     })
-  }, [session, c, pageId])
+  }, [session, c, pageId, preview])
   const x = point?.x
   const y = point?.y
   useLayoutEffect(
-    () => session.mark(control, x === undefined || y === undefined ? undefined : { x, y }),
+    () => session.mark(control === true, x === undefined || y === undefined ? undefined : { x, y }),
     [session, control, x, y],
   )
   useActiveSession(session, c !== undefined)
@@ -65,6 +66,7 @@ export function useBrowser(
     page: {
       ref,
       receive: (m: FromPage) => {
+        if (preview && m.type === 'send') return
         if (m.type === 'send' && m.input.type === 'touch' && m.input.phase === 'begin') onTouch()
         session.fromPage(m)
       },
