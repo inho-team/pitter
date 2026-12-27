@@ -24,7 +24,7 @@ jobs:
               }
               updateChannelByName(name:"production") {
                 isPaused updateBranches(offset:0,limit:5) {
-                  name updateGroups(offset:0,limit:1) { platform gitCommitHash runtime { version } }
+                  name updateGroups(offset:0,limit:4) { platform createdAt isGitWorkingTreeDirty gitCommitHash runtime { version } }
                 }
               }
             } }
@@ -34,11 +34,12 @@ jobs:
           if(errors) for(const e of errors) console.log('Query issue',e.extensions?.code,e.locations,e.path)
           const app=data?.app?.byId
           if(app?.id!==PROJECT) process.exit(1)
-          console.log('Project verified')
-          const builds=app.builds?.filter(b=>b.platform==='ANDROID' && b.status==='FINISHED')
+          console.log('Project verified',app.builds?.map(b=>[b.platform,b.status]))
+          const builds=app.builds?.filter(b=>b.platform.toLowerCase()==='android' && b.status.toLowerCase()==='finished')
           console.log('Completed Android builds',builds?.length)
           for(const b of builds??[]) console.log('Android',b.appVersion,b.appBuildVersion,b.gitCommitHash,b.runtime?.version,'production',b.updateChannel?.name==='production')
           const c=app.updateChannelByName
           console.log('Production channel',!!c,'paused',c?.isPaused,'branch count',c?.updateBranches.length)
           for(const b of c?.updateBranches??[]) console.log('Maps to production',b.name==='production','latest',JSON.stringify(b.updateGroups))
           JS
+
