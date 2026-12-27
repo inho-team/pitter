@@ -316,7 +316,7 @@ test('Bot 대화 탭은 모델 대신 Bot의 아바타를 보인다', () => {
   expect(container.querySelector('[data-engine="claude"]')).toBeTruthy()
 })
 
-test('channel, DM, bot and team shortcuts share keyboard and pointer menus and confirm deletion', async () => {
+async function openShortcuts() {
   const fake = fakeClient()
   fake.teams.members = [mem('m1', 'Ada')]
   fake.teams.teams = [team({ memberIds: ['m1'] })]
@@ -331,9 +331,18 @@ test('channel, DM, bot and team shortcuts share keyboard and pointer menus and c
     </I18nProvider>,
   )
   await flush()
-  const items = () => screen.getAllByRole('menuitem').map((b) => b.textContent)
+  return fake
+}
+
+const items = () => screen.getAllByRole('menuitem').map((b) => b.textContent)
+const tabs = ['Open in new tab', 'Open in split right', 'Open in split below']
+function more(row: HTMLElement, name: string) {
+  return within(row.closest<HTMLElement>('[data-row-menu]')!).getByRole('button', { name: 'More: ' + name })
+}
+
+test('channel shortcuts share pointer and keyboard menus, restore focus and open settings', async () => {
+  await openShortcuts()
   const channel = screen.getByText('Planning', { selector: '.ch-row span' }).closest('button')!
-  const tabs = ['Open in new tab', 'Open in split right', 'Open in split below']
   const expected = [...tabs, 'Channel settings', 'Manage members']
   fireEvent.contextMenu(channel)
   expect(items()).toEqual(expected)
@@ -344,22 +353,32 @@ test('channel, DM, bot and team shortcuts share keyboard and pointer menus and c
   expect(document.activeElement).toBe(screen.getAllByRole('menuitem')[0])
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
   expect(document.activeElement).toBe(channel)
-  fireEvent.click(screen.getByRole('button', { name: 'More: Planning' }))
+  fireEvent.click(more(channel, 'Planning'))
   expect(items()).toEqual(expected)
   for (const name of ['Channel settings', 'Manage members']) {
     fireEvent.click(screen.getByRole('menuitem', { name }))
     const panel = screen.getByRole('region', { name: 'Channel settings' })
     expect(within(panel).getByLabelText('Channel name')).toHaveProperty('value', 'Planning')
     fireEvent.keyDown(window, { key: 'Escape' })
+    expect(panel.isConnected).toBe(false)
     if (name === 'Channel settings') fireEvent.contextMenu(channel)
   }
-  fireEvent.click(screen.getByRole('button', { name: 'More: Ada' }))
+})
+
+test('DM, bot and team shortcuts cancel bot deletion and confirm team deletion', async () => {
+  const fake = await openShortcuts()
+  const dm = screen.getByText(/^Ada\b/, { selector: '.ch-row span' })
+  fireEvent.click(more(dm, 'Ada'))
   expect(items()).toEqual([...tabs, 'Bot settings', 'Start a conversation', 'Delete bot'])
   fireEvent.click(screen.getByRole('menuitem', { name: 'Delete bot' }))
-  expect(screen.getByRole('button', { name: 'Delete Ada?' })).toBeTruthy()
+  const bot = screen.getByRole('dialog', { name: 'Ada · Bot settings' })
+  expect(within(bot).getByRole('button', { name: 'Delete Ada?' })).toBeTruthy()
   expect(fake.teamCalls).toEqual([])
   fireEvent.keyDown(window, { key: 'Escape' })
-  fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
+  expect(bot.isConnected).toBe(false)
+  expect(fake.teamCalls).toEqual([])
+  const rail = within(screen.getByRole('navigation', { name: 'App rail' }))
+  fireEvent.click(rail.getByRole('button', { name: 'Bots' }))
   fireEvent.contextMenu(screen.getByText('Ada', { selector: '[data-member] span' }))
   expect(items()).toEqual(['Bot settings', 'Manage teams', 'Start a conversation', 'Bot workflow', 'Delete bot'])
   fireEvent.keyDown(window, { key: 'Escape' })
@@ -367,7 +386,8 @@ test('channel, DM, bot and team shortcuts share keyboard and pointer menus and c
   expect(items()).toEqual(['Team settings', 'Manage members', 'Team workflow', 'Delete team'])
   fireEvent.click(screen.getByRole('menuitem', { name: 'Delete team' }))
   expect(fake.teamCalls).toEqual([])
-  fireEvent.click(screen.getByRole('button', { name: 'Delete Release?' }))
+  const settings = within(screen.getByRole('dialog', { name: 'Release · Team settings' }))
+  fireEvent.click(settings.getByRole('button', { name: 'Delete Release?' }))
   await flush()
   expect(fake.teamCalls).toEqual(['deleteTeam:t1'])
 })

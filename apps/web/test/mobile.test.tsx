@@ -1,3 +1,4 @@
+import { showSettings } from './mobile-settings-fixture.js'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
@@ -219,50 +220,12 @@ test('changes screen does not commit over an unresolved conflict', async () => {
   expect(screen.getByText(/Resolve the conflicts in Pitter on your computer/)).toBeTruthy()
 })
 
-async function showSettings() {
-  const hosts = [
-    connectedHost({ id: 'h1', name: 'MacBook' }),
-    connectedHost({ id: 'h2', name: 'Mac mini', isLocal: false }),
-  ]
-  const fake = fakeClient({ hosts })
-  fake.usage.h1 = {
-    hostId: 'h1',
-    engines: [{ engine: 'claude', status: 'ok', plan: 'max_5x', windows: [{ kind: 'session', usedPercent: 62 }] }],
-  }
-  const onBack = vi.fn()
-  const onLang = vi.fn()
-  render(
-    <I18nProvider lang="en">
-      <SettingsProvider client={fake.client} hosts={hosts} notify={() => undefined}>
-        <SettingsScreen hosts={hosts} lang="en" onLang={onLang} onBack={onBack} />
-      </SettingsProvider>
-    </I18nProvider>,
-  )
-  await flush()
-  return { fake, onLang, onBack }
-}
-
 test('mobile settings: usage cards and connected hosts', async () => {
   await showSettings()
   expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy()
   expect(screen.getByRole('region', { name: 'MacBook' }).textContent).toContain('Claude Code')
   expect(screen.getByText('62%')).toBeTruthy()
   expect(screen.getByText('1 connected')).toBeTruthy()
-})
-
-test('mobile settings: theme', async () => {
-  const { fake } = await showSettings()
-  fireEvent.click(screen.getByRole('button', { name: 'Light' }))
-  await flush()
-  expect(fake.settingsCalls).toEqual([{ theme: 'light' }])
-})
-
-test('mobile settings: send shortcut and queued follow-ups', async () => {
-  const { fake } = await showSettings()
-  fireEvent.change(screen.getByLabelText('Send shortcut'), { target: { value: 'shift-enter' } })
-  fireEvent.click(screen.getByLabelText('Queue follow-ups while working'))
-  await flush()
-  expect(fake.settingsCalls).toEqual([{ chatSendShortcut: 'shift-enter' }, { chatQueueFollowUps: false }])
 })
 
 test('mobile settings: attention and usage alerts', async () => {
