@@ -64,12 +64,9 @@ export class TaskStore {
     return this.tasks.get(id)
   }
 
-  onTicketState?: (task: SavedTask) => void
   save(t: SavedTask): void {
-    const previous = this.tasks.get(t.id)?.state
     this.store.tasks.save(t.id, t, t.createdAt)
     this.tasks.set(t.id, t)
-    if (t.ticket && previous !== t.state) this.onTicketState?.(t)
   }
 
   /** Writes over the current value. Does not undo other values that changed while waiting. */
@@ -86,6 +83,17 @@ export class TaskStore {
   remove(id: string): void {
     this.store.tasks.delete(id)
     this.tasks.delete(id)
+  }
+}
+
+/** Publish transitions only after the underlying task and its workspace reservation are updated. */
+export class TicketTaskStore extends TaskStore {
+  onTicketState?: (task: SavedTask) => void
+
+  override save(task: SavedTask) {
+    const previous = this.get(task.id)?.state
+    super.save(task)
+    if (task.ticket && previous !== task.state) this.onTicketState?.(task)
   }
 }
 

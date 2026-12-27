@@ -210,7 +210,7 @@ export abstract class RunState {
     this.lives.delete(l.run.id)
     l.run = ended(l.run, status, this.o.now())
     this.save(l)
-    if (l.autoTransition && status !== 'canceled') ticketProgress(this.o, l.run.ticketId, l.run.id, status)
+    if (l.autoTransition) ticketProgress(this.o, l.run.ticketId, l.run.id, status)
     this.pump()
   }
 

@@ -116,6 +116,7 @@ export function createServerServices(opts: PitterServerOptions) {
       !saved.all().some((t) => t.ticket === task.ticket && !['done', 'retried', 'dropped', 'halted'].includes(t.state))
     )
       ticketProgress({ tickets, log }, ticket.id, task.id, 'done')
+    if (task.state === 'halted') ticketProgress({ tickets, log }, ticket.id, task.id, 'canceled')
     if (['blocked', 'not_done', 'failed'].includes(task.state))
       ticketProgress({ tickets, log }, ticket.id, task.id, 'failed')
   }

@@ -114,6 +114,7 @@ export class DagScheduler {
       if (task.state === 'working' || task.state === 'waiting') Object.assign(task, { state: 'stopped', endedAt })
     Object.assign(run, { status: 'canceled', phase: 'closed', endedAt })
     this.save(run)
+    ticketProgress(this.o, run.ticketId, run.id, 'canceled')
   }
   action(id: string, input: DagAction) {
     const parsed = DagAction.safeParse(input)

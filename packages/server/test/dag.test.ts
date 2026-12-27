@@ -218,6 +218,8 @@ test('cancel route stops every isolated channel session using conversationStop',
     await vi.waitFor(() => expect(opened).toHaveLength(4))
     const result = await call<{ runs: DagRun[] }>(path + '/cancel', {})
     expect(result.runs[0]?.status).toBe('canceled')
+    const after = await call<{ tickets: { status: string; comments: { body: string }[] }[] }>('tickets')
+    expect(after.tickets[0]).toMatchObject({ status: 'progress', comments: [{ body: 'Work was canceled.' }] })
     expect(stopped.sort()).toEqual(opened.sort())
   } finally {
     hold.resolve()

@@ -68,11 +68,11 @@ const e = (from: string, to: string, label?: string): WorkflowEdge => ({
 
 function rig(
   opts: {
-    comment?: (id: string, body: string, author: string) => unknown
     teams?: Team[]
     members?: Member[]
     work?: ConstructorParameters<typeof WorkflowEngine>[0]['work']
     allowance?: ConstructorParameters<typeof WorkflowEngine>[0]['allowance']
+    comment?: (id: string, body: string, author: string) => unknown
     video?: VideoPort
   } = {},
 ) {
