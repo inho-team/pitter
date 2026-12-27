@@ -11,7 +11,7 @@ const device = { hostId: '268ec15b-7d33-488f-80ed-4420fe542e64', host: 'gpu', id
 const prompt = JSON.stringify({ kind: 'story', brief: "'$(Write-Output injected);\n대사", count: 1 })
 const result = JSON.stringify({ shots: [{ visual: '서울', camera: '와이드', narration: '어디야?' }] })
 const key = digest(prompt)
-function setup(hash = digest(result), fail = false) {
+function setup(hash = digest(result), fail = false, response = result) {
   const t = rig()
   const input = join(t.dir, 'input.json')
   const out = join(t.dir, 'output.json')
@@ -19,8 +19,8 @@ function setup(hash = digest(result), fail = false) {
   const made = { ...device, requestId: t.io.uuid() }
   const lines = [
     'PV1 ' + key + ' 0',
-    'META ' + Buffer.byteLength(result) + ' ' + hash + ' 1',
-    Buffer.from(result).toString('base64'),
+    'META ' + Buffer.byteLength(response) + ' ' + hash + ' 1',
+    Buffer.from(response).toString('base64'),
     'END ' + key + ' 0',
   ]
   const replies = [
@@ -227,4 +227,31 @@ test('only the requested dialogue line goes to the selected GPU voice', async ()
   expect(await run([...argv, '--episode', episode, '--speaker', 'b'], t.io)).toBe(1)
   const encoded = calls[0]?.body?.command?.split(' ').at(-1)
   expect(JSON.parse(Buffer.from(encoded!, 'base64url').toString())).toEqual({ ...preset, text: '여덟 시야.' })
+})
+
+test.each(['missing', 'cancelled', 'completed'])(
+  'remote cancellation returns %s for this exact job without saving media',
+  async (status) => {
+    const { t, argv, calls, out } = setup(digest(status), false, status)
+    argv.push('--cancel')
+    expect(await run(argv, t.io)).toBe(2)
+    expect(calls).toHaveLength(0)
+    argv.splice(argv.indexOf('--out'), 2)
+    expect(await run(argv, t.io)).toBe(0)
+    expect(calls[0]?.body?.command).toContain('worker.py ' + key + ' cancel')
+    expect(JSON.parse(t.out())).toEqual({ key, status })
+    expect(existsSync(out)).toBe(false)
+    expect(calls.at(-1)?.url).toMatch(/terminals\/own\/close$/)
+  },
+)
+
+test('worker errors distinguish lock contention, low disk and cancellation', () => {
+  for (const [code, message] of [
+    ['GpuBusy', /GPU is busy/],
+    ['LowDiskSpace', /2 GiB/],
+    ['Cancelled', /cancelled/],
+    ['PromptMissing', /saved prompt/],
+  ] as const) {
+    expect(() => parsePart(['PV1-ERROR ' + code], key, 0)).toThrow(message)
+  }
 })

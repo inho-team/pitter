@@ -110,7 +110,7 @@ export const USAGE = `Usage:
   pitter video draft <episode.json> [--json]
   pitter video model <model.sculta> [--out file.glb] [--json]
   pitter video render <episode.json> [--out file.mp4] [--audio folder] [--final [--approve-review id]] [--wait [--timeout seconds]] [--json]
-  pitter video remote <request.json> --host device-ID --worktree ID --out new-file [--episode episode.json [--speaker ID] [--line ID]] [--json]
+  pitter video remote <request.json> --host device-ID --worktree ID (--out new-file | --cancel) [--episode episode.json [--speaker ID] [--line ID]] [--json]
   pitter video storyboard <story.json> --out new-folder [--cast cast.json] [--json]
   pitter video production <episode.json> [--json]
   pitter video cues <job-id> [--json]

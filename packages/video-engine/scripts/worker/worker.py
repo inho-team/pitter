@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
+from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -54,6 +56,65 @@ def build_graph(job, spec):
     return flow
 
 
+class GpuBusy(OSError):
+    pass
+
+
+class LowDiskSpace(OSError):
+    pass
+
+
+class PromptMissing(RuntimeError):
+    pass
+
+
+class Cancelled(RuntimeError):
+    pass
+
+
+@contextmanager
+def exclusive(path, wait=False):
+    with path.open("a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except OSError as error:
+            if not wait:
+                raise GpuBusy() from error
+            raise
+        yield
+
+
+def check_active(job):
+    if (job / "cancelled").exists():
+        raise Cancelled()
+
+
+def cancel(job):
+    if not job.is_dir():
+        return "missing"
+    # Serialise cancellation with publication. A successful result is immutable.
+    with exclusive(job / "state.lock", wait=True):
+        if (job / "result").exists():
+            return "completed"
+        (job / "cancelled").touch()
+        receipt = job / "prompt.txt"
+        if not receipt.exists():
+            return "cancelled"
+        prompt = receipt.read_text()
+    queue = request("queue")
+    if any(row[1] == prompt for row in queue["queue_pending"]):
+        request("queue", {"delete": [prompt]})
+        queue = request("queue")
+    if any(row[1] == prompt for row in queue["queue_running"]):
+        request("interrupt", {"prompt_id": prompt})
+    return "cancelled"
+
+
 def run_video(job, spec):
     # A saved prompt ID lets a reconnect follow the same render without submitting it twice.
     receipt = job / "prompt.txt"
@@ -62,12 +123,21 @@ def run_video(job, spec):
     else:
         queue = request("queue")
         if queue["queue_running"] or queue["queue_pending"]:
-            raise RuntimeError("GPU queue is busy")
+            raise GpuBusy("GPU queue is busy")
         flow = build_graph(job, spec)
         (job / "workflow.json").write_text(json.dumps(flow))
-        prompt = request("prompt", {"prompt": flow})["prompt_id"]
-        receipt.write_text(prompt)
-    for _ in range(360):
+        prompt = str(uuid.uuid4())
+        with exclusive(job / "state.lock", wait=True):
+            check_active(job)
+            tmp = job / "prompt.tmp"
+            tmp.write_text(prompt)
+            tmp.replace(receipt)
+        if request("prompt", {"prompt": flow, "prompt_id": prompt})["prompt_id"] != prompt:
+            raise RuntimeError("Unexpected prompt ID")
+        if (job / "cancelled").exists():
+            cancel(job)
+    for poll in range(360):
+        check_active(job)
         history = request("history/" + prompt).get(prompt)
         if history:
             if not history["status"]["completed"] or history["status"]["status_str"] != "success":
@@ -82,6 +152,12 @@ def run_video(job, spec):
             if path.is_symlink() or not 0 < path.stat().st_size <= LIMIT:
                 raise ValueError("Invalid clip")
             return path.read_bytes()
+        if poll == 3:
+            queue = request("queue")
+            if not any(row[1] == prompt for row in queue["queue_running"] + queue["queue_pending"]):
+                check_active(job)
+                if not request("history/" + prompt).get(prompt):
+                    raise PromptMissing()
         time.sleep(2)
     raise TimeoutError("Check the saved ComfyUI prompt before retrying")
 
@@ -89,7 +165,7 @@ def run_video(job, spec):
 def run_speech(job, spec):
     queue = request("queue")
     if queue["queue_running"] or queue["queue_pending"]:
-        raise RuntimeError("GPU queue is busy")
+        raise GpuBusy("GPU queue is busy")
     request("free", {"unload_models": True, "free_memory": True})
     python = ROOT / ".tts" / "Scripts" / "python.exe"
     with (job / "speech.log").open("wb") as log:
@@ -138,12 +214,11 @@ def materialize(root, payload):
     result = job / "result"
     if result.exists():
         return job, True
+    check_active(job)
     if shutil.disk_usage(root).free < 2 * 1024**3:
-        raise OSError("Low disk space")
-    # On Windows an exclusive byte-range lock is released by the OS even if the client disconnects.
-    import msvcrt
-    with (root / "gpu.lock").open("a+b") as lock:
-        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        raise LowDiskSpace("Low disk space")
+    with exclusive(root / "gpu.lock"):
+        check_active(job)
         if result.exists():
             return job, True
         devices = request("system_stats")["devices"]
@@ -155,7 +230,9 @@ def materialize(root, payload):
         tmp = job / "result.tmp"
         tmp.write_bytes(data)
         (job / "digest").write_text(sha(data))
-        tmp.replace(result)
+        with exclusive(job / "state.lock", wait=True):
+            check_active(job)
+            tmp.replace(result)
     return job, False
 
 
@@ -181,7 +258,15 @@ def main(args):
         job, cached = materialize(root, payload)
         emit(job, 0, cached)
     elif len(args) == 2 and re.fullmatch("[a-f0-9]{64}", args[0]):
-        emit(root / args[0], int(args[1]), True)
+        if args[1] == "cancel":
+            status = cancel(root / args[0])
+            data = status.encode()
+            print("PV1", args[0], 0)
+            print("META", len(data), sha(data), 0)
+            print(base64.b64encode(data).decode())
+            print("END", args[0], 0, flush=True)
+        else:
+            emit(root / args[0], int(args[1]), True)
     else:
         raise ValueError("Invalid arguments")
 

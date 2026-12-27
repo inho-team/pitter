@@ -106,3 +106,19 @@ The CLI checks the returned FLAC digest, then uses local FFmpeg to write a fresh
 The [rain dialogue example](../../examples/rain-dialogue/README.md) uses two spoken takes and independent reaction shots. For a conversation, supply a speaker name for every storyboard line. The importer assigns sp01, sp02 and subsequent IDs in first-appearance order. Check episode.json after changing that order. The --speaker value is an episode ID. The speaker in the speech preset is a model voice. Use the same episode ID when splitting the resulting WAV. A split writes only the selected speaker's lines. Keep the other speaker's files and split.json together.
 
 For character generation add `"character": true` to a clip request, or to both reference and animate. This removes the scenery preset's exclusions for humans. It does not add lip sync. Review eye lines, clothing, facial continuity and any background changes before accepting a shot.
+
+## Recover or cancel a remote job
+
+Deploy worker.py and animation.py together. Use a ComfyUI build supporting client-provided UUIDs and targeted interrupts (tested on the isolated 0.50.0 installation). The worker saves the UUID **before** submitting. Repeat the same request with a new output path after a lost response. If the first worker still holds the GPU lock, wait for it to finish. If both queue and history lost the UUID, check the job and ComfyUI output directories before choosing a new seed. A missing receipt in ComfyUI never triggers automatic resubmission.
+
+To cancel, use the same input and device from another terminal. Retain any episode, speaker and line arguments and leave the source text unchanged.
+
+```sh
+pitter video remote request.json --host "$DEVICE_ID" --worktree "$TREE_ID" --cancel --json
+```
+
+- `cancelled` prevents publication for that exact request, including late completions. The worker targets only its own ComfyUI queue entry or running prompt. Intermediate images can remain in ComfyUI. Speech and story inference may finish in the background. Choose a different seed or brief for a new attempt.
+- `completed` preserves the worker's immutable result. An ongoing transfer can finish.
+- `missing` means the worker has no matching directory. Verify the request and host. This does not cancel a future submission.
+
+The 2 GiB disk check applies to new work. Completed jobs remain readable. Run `python -B -m unittest test_worker test_recovery` in this folder for simulated failures without loading models.

@@ -48,12 +48,19 @@ const partInfo = z.tuple([
 ])
 type Part = { size: number; digest: string; cached: boolean; bytes: Buffer }
 
+const workerErrors = new Map([
+  ['GpuBusy', 'The GPU is busy. Retry the same request after the running job finishes.'],
+  ['LowDiskSpace', 'The GPU worker needs at least 2 GiB of free disk space.'],
+  ['Cancelled', 'This request was cancelled. Change the seed or brief to start a new job.'],
+  ['PromptMissing', 'The saved prompt is missing from ComfyUI. Inspect the output folder before choosing a new seed.'],
+])
+
 export function parsePart(lines: string[], key: string, index: number): Part | undefined {
   const end = lines.lastIndexOf('END ' + key + ' ' + index)
   const start = lines.lastIndexOf('PV1 ' + key + ' ' + index)
   if (end < 0 || end < start) {
     const failure = lines.find((line) => /^PV1-ERROR [A-Za-z]+$/.test(line))
-    if (failure) throw new CliError('GPU worker failed: ' + failure.slice(10))
+    if (failure) throw new CliError(workerErrors.get(failure.slice(10)) ?? 'GPU worker failed: ' + failure.slice(10))
     if (lines.some((line) => /CommandNotFoundException|can.t open file .*worker\.py/.test(line)))
       throw new CliError('Install the video worker in D:\\PitterVideo on the selected PC.')
     return
@@ -136,13 +143,23 @@ function input(path: string, episode?: string, speaker?: string, line?: string) 
 function requestOptions(argv: string[], io: Io) {
   const { values, positionals } = args(
     argv,
-    { host: text, worktree: text, out: text, episode: text, speaker: text, line: text, json },
+    {
+      host: text,
+      worktree: text,
+      out: text,
+      cancel: { type: 'boolean' },
+      episode: text,
+      speaker: text,
+      line: text,
+      json,
+    },
     1,
   )
   const host = required('host', values.host)
   if (!z.uuid().safeParse(host).success) throw new UsageError('Use the exact device ID from pitter host list.')
   const worktreeId = required('worktree', values.worktree)
-  const out = resolve(io.cwd, required('out', values.out))
+  if (values.cancel && values.out !== undefined) throw new UsageError('Use --cancel without --out.')
+  const out = values.cancel ? '' : resolve(io.cwd, required('out', values.out))
   const episode = values.episode === undefined ? undefined : resolve(io.cwd, required('episode', values.episode))
   const speaker = values.speaker === undefined ? undefined : required('speaker', values.speaker)
   const line = values.line === undefined ? undefined : required('line', values.line)
@@ -151,7 +168,7 @@ function requestOptions(argv: string[], io: Io) {
   const path = resolve(io.cwd, positionals[0]!)
   const { data, bytes } = input(path, episode, speaker, line)
   const extension = { speech: '.wav', story: '.json', clip: '.mp4', reference: '.png', animate: '.mp4' }[data.kind]
-  if (existsSync(out) || !out.endsWith(extension))
+  if (!values.cancel && (existsSync(out) || !out.endsWith(extension)))
     throw new UsageError('Choose a new .json, .wav, .png or .mp4 file matching the request.')
   return { values, host, worktreeId, out, episode, speaker, line, path, data, bytes }
 }
@@ -170,13 +187,21 @@ export async function remote(argv: string[], io: Io): Promise<0> {
       requestId,
       retry: false,
       title: 'Pitter video ' + key.slice(0, 12),
-      command: worker + ' ' + bytes.toString('base64url') + '='.repeat((3 - (bytes.length % 3)) % 3),
+      command: values.cancel
+        ? worker + ' ' + key + ' cancel'
+        : worker + ' ' + bytes.toString('base64url') + '='.repeat((3 - (bytes.length % 3)) % 3),
     },
     60000,
   )
   if (made.hostId !== host || made.requestId !== requestId) throw new CliError('Unexpected GPU terminal response.')
   try {
     const result = await transfer(io, host, made.id, key)
+    if (values.cancel) {
+      const status = z.enum(['cancelled', 'completed', 'missing']).safeParse(result.bytes.toString())
+      if (!status.success) throw new CliError('Invalid GPU cancellation response.')
+      print(io, values.json, { key, status: status.data }, () => status.data + '\n')
+      return 0
+    }
     if (episode && !input(path, episode, speaker, line).bytes.equals(bytes))
       throw new CliError('Narration changed during synthesis. Review the new text and try again.')
     let file: Buffer = result.bytes

@@ -17,7 +17,7 @@ def request(path, data=None):
                                  headers={"Content-Type": "application/json"})
     try:
         with api.open(req, timeout=60) as response:
-            if path == "free" and response.status == 200:
+            if path in ("free", "interrupt", "queue") and body is not None and response.status == 200:
                 return None
             return json.load(response)
     except urllib.error.HTTPError as error:
