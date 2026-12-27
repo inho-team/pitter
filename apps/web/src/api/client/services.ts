@@ -157,6 +157,7 @@ export function services(
       cancel: (runId) => ctx.call(`/api/v1/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
     },
     scenes: {
+      snapshot: () => ctx.call('/api/v1/scenes'),
       kit: () => {
         kit ??= ctx.call<{ kit: string }>('/api/v1/scenes/kit').then(
           (r) => r.kit,
@@ -190,6 +191,7 @@ export function services(
 
 function videoClient(ctx: Transport): PitterClient['video'] {
   return {
+    studio: (q) => ctx.call('/api/v1/video/studio', { method: 'POST', body: JSON.stringify(q) }),
     snapshot: async () => {
       const [status, list] = await Promise.all([
         ctx.call<VideoStatus>('/api/v1/video/status'),

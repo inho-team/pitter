@@ -408,6 +408,9 @@
     "GET /api/v1/video/jobs/:id": {
       "command": "video show"
     },
+    "GET /api/v1/video/jobs/:id/cues": {
+      "command": "video cues"
+    },
     "GET /api/v1/video/schema": {
       "command": "video schema"
     },
@@ -997,6 +1000,15 @@
     },
     "POST /api/v1/video/jobs/:id/link": {
       "command": "video show"
+    },
+    "POST /api/v1/video/jobs/:id/timeline": {
+      "screen": "Preview the selected clip against the scene timings before placing it"
+    },
+    "POST /api/v1/video/jobs/:id/place": {
+      "user": "Choose the scene and confirm any freeze frame before preparing a review copy"
+    },
+    "POST /api/v1/video/production": {
+      "command": "video production"
     },
     "POST /api/v1/video/jobs/:id/wait": {
       "command": "video wait"

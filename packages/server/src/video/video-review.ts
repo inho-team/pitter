@@ -1,9 +1,11 @@
+import { staleTake } from './synthesis.js'
+import { missingSentenceAudio } from './video-audio.js'
 import { recordCues } from './video-cues.js'
 import type { VideoJob, VideoJobCreate } from '@pitter/protocol'
 import { randomBytes } from 'node:crypto'
 import { existsSync, linkSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import { VideoError } from './engine-process.js'
+import { absolutePath, VideoError } from './engine-process.js'
 import { outputPaths } from './video-output.js'
 import { parseJson } from './video-response.js'
 
@@ -97,4 +99,24 @@ export function collectRender(job: VideoJob, out: string, run?: ReviewRun) {
 
 export function discardStage(run?: ReviewRun) {
   if (run?.stage) for (const path of outputPaths(run.stage)) rmSync(path, { force: true })
+}
+
+export function prepareRender(input: Render, episode: string, jobs: Map<string, VideoJob>, themes: string) {
+  let review: ReviewRun | undefined
+  const final = input.final === true
+  const out = input.out ? absolutePath(input.out, 'output') : undefined
+  if (out && !out.endsWith('.mp4')) throw new VideoError('bad_request', 'The output must be an .mp4 file.')
+  const args = ['render', episode, '--progress', '--themes', themes]
+  if (input.audio) args.push('--audio', absolutePath(input.audio, 'audio folder'))
+  if (input.draft) {
+    if (input.final || input.audio || input.reviewId)
+      throw new VideoError('bad_request', 'Draft renders cannot use final, review or audio.')
+    args.push('--draft')
+  } else {
+    const missing = staleTake(episode, input.audio) ?? missingSentenceAudio(episode, input.audio)
+    if (missing) throw new VideoError('bad_request', missing)
+    review = reviewRun(input, episode, jobs)
+  }
+  if (final) args.push('--no-page-numbers')
+  return { review, args, out }
 }

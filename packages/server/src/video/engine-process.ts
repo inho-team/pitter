@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path'
 import type { ChildProcess } from 'node:child_process'
 import type { VideoJob } from '@pitter/protocol'
 import type { Speak } from './synthesis.js'
@@ -80,4 +81,9 @@ export function requireTools(s: import('@pitter/protocol').VideoStatus, split: b
   if (split && !s.whisper)
     throw new VideoError('video_unavailable', 'whisper-cli is missing. Install whisper.cpp and add it to PATH.')
   if (split && !s.uv) throw new VideoError('video_unavailable', 'uv is missing. Install uv and add it to PATH.')
+}
+
+export function absolutePath(p: string, what: string): string {
+  if (!isAbsolute(p)) throw new VideoError('bad_request', `The ${what} path must be absolute: ${p}`)
+  return p
 }

@@ -1,3 +1,4 @@
+import { proof } from '../../../../packages/server/test/socket-ticket.js'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync, mkdirSync, cpSync, copyFileSync, readFileSync } from 'node:fs'
@@ -21,7 +22,9 @@ test('Studio previews the engine timeline and reviews a CLI proposal', async ({ 
     )
     return JSON.parse(result.stdout)
   }
+  await page.addInitScript(() => localStorage.setItem('pitter.advancedMode', 'true'))
   await page.goto(app.url)
+  await page.getByRole('button', { name: 'Shared worktrees', expanded: false }).click()
   await page.locator('[data-kind="worktree"]').first().click()
   await page.locator('[data-new-tab]').click()
   await page.getByRole('menuitem', { name: 'Studio', exact: true }).click()
@@ -93,7 +96,9 @@ test('Milling Studio compares an MCP edit against the original and renders the 6
   for (const part of ['episode.json', 'milling.glb', 'audio'])
     cpSync(join(source, part), join(dir, part), { recursive: true })
   const original = readFileSync(episode, 'utf8')
+  await page.addInitScript(() => localStorage.setItem('pitter.advancedMode', 'true'))
   await page.goto(app.url.replace('lang=en', 'lang=ko'))
+  await page.getByRole('button', { name: '공유 워크트리', expanded: false }).click()
   await page.locator('[data-kind="worktree"]').first().click()
   await page.locator('[data-new-tab]').click()
   await page.getByRole('menuitem', { name: '스튜디오', exact: true }).click()
@@ -264,10 +269,15 @@ test('embedded Studio opens with a scoped ticket and keeps the editor when viewi
   const { code } = await app.local('remote/code')
   const base = 'http://127.0.0.1:' + port
   const { token } = await (
-    await page.request.post(base + '/api/v1/pair', { data: { code, name: 'Embedded Studio', client: 'app' } })
+    await page.request.post(base + '/api/v1/pair', {
+      headers: { dpop: proof(base + '/api/v1/pair') },
+      data: { code, name: 'Embedded Studio', client: 'app' },
+    })
   ).json()
   const { ticket } = await (
-    await page.request.post(base + '/api/v1/video/studio-ticket', { headers: { authorization: 'Bearer ' + token } })
+    await page.request.post(base + '/api/v1/video/studio-ticket', {
+      headers: { authorization: 'Bearer ' + token, dpop: proof(base + '/api/v1/video/studio-ticket') },
+    })
   ).json()
   await page.route('**/studio?lang=en', (route) =>
     route.continue({ headers: { ...route.request().headers(), 'X-Pitter-Studio': ticket } }),

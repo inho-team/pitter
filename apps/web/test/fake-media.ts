@@ -28,6 +28,7 @@ export function fakeMedia() {
   const api = {
     speech,
     scenes: {
+      snapshot: async () => ({ available: true, scenes: [] }),
       kit: async () => 'kit',
       load: async (name, n) => {
         sceneCalls.push(`load:${name}:${n}`)

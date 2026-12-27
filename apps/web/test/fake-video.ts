@@ -5,7 +5,9 @@ export function fakeVideo(
   videoCalls: string[],
 ): PitterClient['video'] {
   return {
-    studio: async () => { throw new Error('No engine') },
+    studio: async () => {
+      throw new Error('No engine')
+    },
     snapshot: async () => {
       if (video.fail) throw video.fail
       return { status: video.snapshot.status, jobs: [...video.snapshot.jobs] }

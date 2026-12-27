@@ -41,13 +41,7 @@ function deadline(path: string, method?: string): number {
   const route = path.split('?', 1)[0]!.slice('/api/v1/'.length)
   const action = /^hosts\/[^/]+\/(.+)$/.exec(route)?.[1]
   if (route === 'video/studio') return 11 * 60_000
-  if (action) {
-    // CLI updates can take 15 minutes, usage refreshes ten, and Git hooks five.
-    if (action === 'cli-updates' || action === 'usage/history') return 20 * 60_000
-    if (action === 'git/action' || action === 'speech/download') return 10 * 60_000
-    if (slowHostActions.has(action) || /^(worktrees|review)(\/|$)|^devices\/[^/]+\/open$/.test(action)) return LONG_MS
-    return REQUEST_MS
-  }
+  if (action) return hostDeadline(action)
   // IMAP sign-in and multipart reads can span several commands with a five-minute idle timeout.
   if (/^mail\/(accounts(\/[^/]+)?|messages\/[^/]+)$/.test(route)) return MAIL_MS
   if (/^browser\/pages\/[^/]+\/pick$/.test(route)) return 20 * 60_000
@@ -86,4 +80,12 @@ export async function withDeadline<T>(
     caller.removeEventListener('abort', cancel)
     timeout.removeEventListener('abort', expire)
   }
+}
+
+function hostDeadline(action: string) {
+  // CLI updates can take 15 minutes, usage refreshes ten, and Git hooks five.
+  if (action === 'cli-updates' || action === 'usage/history') return 20 * 60_000
+  if (action === 'git/action' || action === 'speech/download') return 10 * 60_000
+  if (slowHostActions.has(action) || /^(worktrees|review)(\/|$)|^devices\/[^/]+\/open$/.test(action)) return LONG_MS
+  return REQUEST_MS
 }

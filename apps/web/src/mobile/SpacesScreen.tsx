@@ -64,7 +64,7 @@ export function SpacesScreen(props: Props) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <SpaceHeader {...{ store, onOpen, onSettings, onFiles, onGit, gitChanges }} />
+      <SpaceHeader {...props} gitChanges={props.gitChanges ?? 0} />
       <div
         style={{
           flex: 1,
@@ -362,8 +362,8 @@ function SpaceHeader({
   store: PitterStore
   onOpen(): void
   onSettings(): void
-  onFiles: Props['onFiles']
-  onGit: Props['onGit']
+  onFiles?: Props['onFiles']
+  onGit?: Props['onGit']
   gitChanges: number
 }) {
   const { t } = useI18n()

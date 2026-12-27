@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { existsSync, renameSync, rmSync, statSync } from 'node:fs'
-import { basename, delimiter, dirname, isAbsolute, join } from 'node:path'
+import { basename, delimiter, dirname, join } from 'node:path'
 import {
   isVideoJobOver,
   VIDEO_JOBS_KEPT,
@@ -26,17 +26,17 @@ import {
   type VideoSnapshot,
   type VideoStatus,
 } from '@pitter/protocol'
-import { reviewRun, renderEnv, captureProof, collectRender, discardStage, type ReviewRun } from './video-review.js'
+import { prepareRender, renderEnv, captureProof, collectRender, discardStage, type ReviewRun } from './video-review.js'
 import { recordingArgs, collectRecording } from './video-patch.js'
 import { VideoLinks } from './video-links.js'
 import { production } from './production.js'
 import { staleTake } from './synthesis.js'
 import { createMedia, prepareMedia, type Media } from './video-gpu.js'
 import { failure, checkResult, parseJson } from './video-response.js'
-import { missingSentenceAudio } from './video-audio.js'
 import { defaultOutput } from './video-output.js'
 import { readSculta, SCULTA } from './sculta.js'
 import {
+  absolutePath,
   requireTools,
   runQuick,
   VideoError,
@@ -156,21 +156,7 @@ export class VideoService extends EventEmitter {
     let args: string[]
     let out: string | undefined
     if (input.kind === 'render') {
-      const final = input.final === true
-      out = input.out ? this.path(input.out, 'output') : undefined
-      if (out && !out.endsWith('.mp4')) throw new VideoError('bad_request', 'The output must be an .mp4 file.')
-      args = ['render', episode, '--progress', '--themes', this.opts.themesDir]
-      if (input.audio) args.push('--audio', this.path(input.audio, 'audio folder'))
-      if (input.draft) {
-        if (input.final || input.audio || input.reviewId)
-          throw new VideoError('bad_request', 'Draft renders cannot use final, review or audio.')
-        args.push('--draft')
-      } else {
-        const missing = staleTake(episode, input.audio) ?? missingSentenceAudio(episode, input.audio)
-        if (missing) throw new VideoError('bad_request', missing)
-        review = reviewRun(input, episode, this.jobs)
-      }
-      if (final) args.push('--no-page-numbers')
+      ;({ review, args, out } = prepareRender(input, episode, this.jobs, this.opts.themesDir))
     } else if (input.kind === 'clip' || input.kind === 'synthesize') {
       args = []
     } else {
@@ -259,7 +245,7 @@ export class VideoService extends EventEmitter {
   async check(q: VideoCheckRequest): Promise<VideoCheck> {
     this.ready()
     const args = ['check', this.file(q.episode, 'episode.json'), '--json', '--themes', this.opts.themesDir]
-    if (q.audio) args.push('--audio', this.path(q.audio, 'audio folder'))
+    if (q.audio) args.push('--audio', absolutePath(q.audio, 'audio folder'))
     const stale = staleTake(q.episode, q.audio)
     if (stale) throw new VideoError('bad_request', stale)
     if (q.deep) args.push('--deep')
@@ -272,11 +258,11 @@ export class VideoService extends EventEmitter {
 
   async frame(q: VideoFrameRequest): Promise<VideoFrame> {
     this.ready()
-    const out = this.path(q.out, 'output')
+    const out = absolutePath(q.out, 'output')
     if (!out.endsWith('.png')) throw new VideoError('bad_request', 'The output must be a .png file.')
     const args = ['frame', this.file(q.episode, 'episode.json'), '--at', q.at, '--out', out, '--json']
     args.push('--themes', this.opts.themesDir)
-    if (q.audio) args.push('--audio', this.path(q.audio, 'audio folder'))
+    if (q.audio) args.push('--audio', absolutePath(q.audio, 'audio folder'))
     if (q.final) args.push('--no-page-numbers')
     const r = await this.quick(args)
     const v = parseJson(r.out)
@@ -294,9 +280,9 @@ export class VideoService extends EventEmitter {
   /** Derives a vertical episode from the inclusive sentence range in q. */
   async shorts(q: VideoShortsRequest): Promise<VideoShorts> {
     this.ready()
-    const out = this.path(q.out, 'output')
+    const out = absolutePath(q.out, 'output')
     const args = ['shorts', this.file(q.episode, 'episode.json'), '--from', q.from, '--to', q.to, '--out', out]
-    if (q.audio) args.push('--audio', this.path(q.audio, 'audio folder'))
+    if (q.audio) args.push('--audio', absolutePath(q.audio, 'audio folder'))
     const r = await this.quick(args)
     const report = VideoShorts.safeParse(parseJson(r.out))
     if (r.code !== 0 || !report.success)
@@ -331,7 +317,7 @@ export class VideoService extends EventEmitter {
       )
     const model = this.file(q.model, 'model')
     if (!model.endsWith('.sculta')) throw new VideoError('bad_request', 'The model must be a .sculta file.')
-    const out = q.out ? this.path(q.out, 'output') : model.replace(/\.sculta$/, '.glb')
+    const out = q.out ? absolutePath(q.out, 'output') : model.replace(/\.sculta$/, '.glb')
     if (!out.endsWith('.glb')) throw new VideoError('bad_request', 'The output must be a .glb file.')
     if (!existsSync(dirname(out))) throw new VideoError('bad_request', `No such output folder: ${dirname(out)}`)
     if (existsSync(out) && !statSync(out).isFile()) throw new VideoError('bad_request', `Output is not a file: ${out}`)
@@ -391,13 +377,8 @@ export class VideoService extends EventEmitter {
     requireTools(this.status(), split)
   }
 
-  private path(p: string, what: string): string {
-    if (!isAbsolute(p)) throw new VideoError('bad_request', `The ${what} path must be absolute: ${p}`)
-    return p
-  }
-
   private file(p: string, what: string): string {
-    const path = this.path(p, what)
+    const path = absolutePath(p, what)
     if (!existsSync(path) || !statSync(path).isFile())
       throw new VideoError('bad_request', `The ${what} file does not exist: ${p}`)
     return path

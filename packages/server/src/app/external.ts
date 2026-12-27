@@ -350,7 +350,7 @@ export class ExternalAccess {
               403,
             )
           })
-        studio.mount(a)
+        studio.mount(a, proof)
         if (!gate) this.opts.mountPeers?.(a)
         a.post('/api/v1/pair', async (c) => {
           const body = ClaimRequest.safeParse(await c.req.json().catch(() => null))

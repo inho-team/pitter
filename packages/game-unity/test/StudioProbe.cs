@@ -32,7 +32,7 @@ public static class StudioProbe
         block.transform.rotation = Quaternion.Euler(20, 30, 0);
         if (!EditorSceneManager.SaveScene(scene, "Assets/StudioProbe.unity"))
             throw new Exception("Could not save the probe scene.");
-        EditorApplication.delayCall += () => EditorApplication.ExecuteMenuItem("Pitter/Bridge/Start");
+        if (!EditorApplication.ExecuteMenuItem("Pitter/Bridge/Start")) throw new Exception("Could not start the Studio bridge.");
     }
 
     static void Finish()

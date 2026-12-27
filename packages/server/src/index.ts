@@ -21,7 +21,6 @@ import { mountDaemonRoutes } from './hosts/daemon-routes.js'
 import { CliRemote, mountCliDeviceRoutes } from './cli/cli-remote.js'
 import { createCliTerminals } from './app/terminal-wait-source.js'
 import type { Hono } from 'hono'
-import { localGameCli } from './game/game-routes.js'
 import { mountRemoteRoutes } from './app/external.js'
 import { mountHostAdminRoutes } from './app/http.js'
 import { localCli } from './app/cli-git.js'
@@ -150,8 +149,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
   }
-  app.route('/cli/v1', localGameCli(opts.game, cliToken))
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log))
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts.game))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
     devices: cliDevices,

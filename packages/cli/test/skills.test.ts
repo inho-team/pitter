@@ -173,7 +173,14 @@ test.each(SKILLS)('every command in the %s body is really accepted', async (name
   expect(lines.length).toBeGreaterThanOrEqual(5)
   for (const line of lines) {
     const argv = [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]!).slice(1)
-    // Examples must run as they are. Only the body file is replaced with a real file (stdin is empty).
+    // Supply an example hierarchy node for the shell variables used by the Unity guide.
+    if (name === 'pitter-game') {
+      for (const [i, arg] of argv.entries()) {
+        if (arg === '$id') argv[i] = '-820'
+        if (arg === '$stamp') argv[i] = 'a'.repeat(32)
+        if (/^'#[0-9a-f]{6}'$/i.test(arg)) argv[i] = arg.slice(1, -1)
+      }
+    }
     const r = rig(
       name === 'pitter-game'
         ? { reply: { ok: true, data: '<game-data>{}</game-data>' } }

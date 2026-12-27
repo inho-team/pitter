@@ -28,10 +28,10 @@ export function studioAccess(remote: Pick<RemoteAccess, 'verify' | 'list'>) {
     sessions = grants(28800)
   const cookie = 'pitter_studio'
   return {
-    mount(app: Hono) {
-      app.post('/api/v1/video/studio-ticket', (c) => {
+    mount(app: Hono, proof: (c: Context) => Promise<string | undefined>) {
+      app.post('/api/v1/video/studio-ticket', async (c) => {
         const bearer = /^Bearer (\S+)$/.exec(c.req.header('authorization') ?? '')?.[1]
-        const device = bearer && !c.req.header('origin') && remote.verify(bearer)
+        const device = bearer && !c.req.header('origin') && remote.verify(bearer, await proof(c))
         if (!device) return c.json({ code: 'unauthorized' }, 401)
         c.header('Cache-Control', 'no-store')
         return c.json({ ticket: tickets.issue(device.id) })

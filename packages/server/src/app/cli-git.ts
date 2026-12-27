@@ -1,3 +1,4 @@
+import { localGameCli } from '../game/game-routes.js'
 import { localGame } from './local-game.js'
 import type { Forwards } from '../browser/forward.js'
 import { mountForwards } from './forward-routes.js'
@@ -26,9 +27,11 @@ export function localCli(
   forwards?: Forwards,
   kibitzer?: Kibitzer,
   log: (line: string) => void = () => {},
+  game?: Pick<import('../game/service.js').GameService, 'run'>,
 ) {
   const app = new Hono()
-  localGame(app, token, cli.approvals, log)
+  if (game) app.route('/', localGameCli(game, token))
+  else localGame(app, token, cli.approvals, log)
   const reviews = new ReviewService(hosts, deps)
   for (const path of ['/git/*', '/templates', '/forwards', '/kibitzer'])
     app.use(path, async (c, next) => {

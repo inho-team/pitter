@@ -6,18 +6,20 @@ import { tempStore } from './temp-store.js'
 
 test('native tickets are single use, studio only and revoked with the phone', async () => {
   const remote = new RemoteAccess(tempStore())
-  const { device, token } = remote.claim(remote.createCode().code, 'phone')
+  const { device, token } = remote.claim(remote.createCode().code, 'phone', 'phone-key')
   const app = new Hono(),
     access = studioAccess(remote)
-  access.mount(app)
+  access.mount(app, async (c) => c.req.header('dpop'))
   app.get('/studio', (c) => c.text('editor'))
   app.get('*', (c) => c.text('', access.authorized(c) ? 200 : 401))
   const issue = (headers: Record<string, string>) =>
     app.request('/api/v1/video/studio-ticket', { method: 'POST', headers })
   const authorization = 'Bearer ' + token
-  expect((await issue({ authorization, origin: 'https://example.org' })).status).toBe(401)
+  expect((await issue({ authorization, dpop: 'phone-key', origin: 'https://example.org' })).status).toBe(401)
   expect((await issue({ cookie: 'pitter_device=' + token })).status).toBe(401)
-  const { ticket } = await (await issue({ authorization })).json()
+  expect((await issue({ authorization })).status).toBe(401)
+  expect((await issue({ authorization, dpop: 'other-key' })).status).toBe(401)
+  const { ticket } = await (await issue({ authorization, dpop: 'phone-key' })).json()
   const open = () => app.request('/studio', { headers: { 'X-Pitter-Studio': ticket } })
   const session = (await open()).headers.get('set-cookie')!
   expect(session).toContain('HttpOnly')

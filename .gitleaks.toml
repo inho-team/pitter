@@ -25,3 +25,10 @@ regexes = [
   # Example from RFC 8291.
   '''^BTBZMqHH6r4Tts7J_aSIgg$''',
 ]
+
+[[allowlists]]
+description = "SHA-256 of the rain dialogue n03 test speech request"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^packages/video-engine/examples/rain-dialogue/test_drama\.py$''']
+regexes = ['''^06ec8242968aa8560243040140863f0fdecbe6343bfc3852c6b3faa110cda3a2$''']
