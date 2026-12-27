@@ -156,7 +156,9 @@ test('two connections share one terminal, and it continues when one of them drop
 test(
   'even with a connection that is not reading, the others receive everything, and it catches up once it reads again',
   async ({ onTestFinished }) => {
-    const { dir, connect } = await start(onTestFinished)
+    // A paused socket cannot answer pings. Keep the heartbeat outside this replay.
+    // The silent-client test below exercises heartbeat eviction separately.
+    const { dir, connect } = await start(onTestFinished, { pingMs: 200_000 })
     const [slow, fast] = [await connect(), await connect()]
     const s = await fast.create(dir)
     for (const c of [slow, fast]) c.send({ type: 'attach', id: s.id })
