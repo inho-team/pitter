@@ -42,14 +42,14 @@ Pitter(피터)는 여러 컴퓨터에서 돌아가는 AI 코딩 에이전트를 
 
 ### 메인 컴퓨터가 필요한가요?
 
-**공개판 v0.5.0에서는 Mac 한 대가 서버를 실행합니다.** 현재 소스로 빌드한 개발판에서는 Mac과 Windows x64 PC가 각각 자기 데이터를 저장하고 독립적으로 실행됩니다. 한 대만 켜져 있어도 그 컴퓨터에서 작업할 수 있습니다.
+**v0.6.0부터 Windows에서도 서버를 실행할 수 있습니다.** Mac과 Windows x64 PC가 각각 자기 데이터를 저장하고 독립적으로 실행됩니다. 한 대만 켜져 있어도 그 컴퓨터에서 작업할 수 있습니다.
 
 | 설치한 앱 | 서버를 실행할 수 있는 기기 | Windows 앱의 역할 |
 | --- | --- | --- |
-| [공개판 v0.5.0](#다운로드와-설치) | Apple Silicon Mac(macOS 13 이상) | Mac에 연결하는 원격 앱입니다. |
-| [현재 소스로 빌드한 개발판](#windows에서-로컬-기능을-사용하려면) | Mac 또는 Windows x64 PC | 직접 서버를 실행하거나 다른 서버에 연결합니다. |
+| [이전 버전 v0.5.0](https://github.com/inho-team/pitter/releases/tag/v0.5.0) | Apple Silicon Mac(macOS 13 이상) | Mac에 연결하는 원격 앱입니다. |
+| [v0.6.0](#다운로드와-설치) | Mac 또는 Windows x64 PC | 직접 서버를 실행하거나 다른 서버에 연결합니다. |
 
-개발판에서도 기본적으로 컴퓨터마다 데이터가 분리됩니다. **컴퓨터 동기화**를 사용하려면 신뢰하는 컴퓨터끼리 Tailscale을 통해 초대를 주고받으세요. 연결된 모든 컴퓨터에 기존 티켓, 팀과 봇 설정, 채널 대화, 워크플로 정의, 프로젝트 이름, 지식 자료에서 추출한 텍스트와 답변이 전달됩니다. 다른 컴퓨터를 거쳐서도 전달되므로 초대 전에 [공유 범위와 연결 해제 방법](docs/peer-sync.md)을 확인하세요.
+기본적으로 컴퓨터마다 데이터가 분리됩니다. **컴퓨터 동기화**를 사용하려면 신뢰하는 컴퓨터끼리 Tailscale을 통해 초대를 주고받으세요. 연결된 모든 컴퓨터에 기존 티켓, 팀과 봇 설정, 채널 대화, 워크플로 정의, 프로젝트 이름, 지식 자료에서 추출한 텍스트와 답변이 전달됩니다. 다른 컴퓨터를 거쳐서도 전달되므로 초대 전에 [공유 범위와 연결 해제 방법](docs/peer-sync.md)을 확인하세요.
 
 - **오프라인에서도** 각 컴퓨터에서 티켓을 편집할 수 있습니다. 연결이 복구되면 변경 사항을 합칩니다. 세 대 이상이라면 먼저 각 컴퓨터를 한 대 이상과 연결해 하나의 그룹을 만드세요. 모두 켜져 있을 때 각 컴퓨터에서 **5분 동안 그룹 연결 허용**을 누르세요. 연결 목록에 다른 컴퓨터가 모두 나타나면, 한 대가 잠들어도 나머지가 직접 동기화합니다.
 - **폰에서는** 개발판 앱에 컴퓨터를 각각 등록하세요. 현재 서버에 접속할 수 없으면 다른 등록 기기에 연결을 시도합니다. 미발송 메시지, 초안이나 전송 중인 파일이 있으면 원래 컴퓨터를 기다립니다.
@@ -125,33 +125,34 @@ pitter task start --agent codex \
 
 ## 다운로드와 설치
 
-최신 릴리스는 [**Pitter v0.5.0**](https://github.com/inho-team/pitter/releases/tag/v0.5.0)(2026-12-25)입니다. 홈페이지의 [받기](https://pitter.iknow.run/#get) 섹션에서도 같은 파일을 받을 수 있습니다.
+최신 릴리스는 [**Pitter v0.6.0**](https://github.com/inho-team/pitter/releases/tag/v0.6.0)(2026-12-28)입니다. 홈페이지의 [받기](https://pitter.iknow.run/#get) 섹션에서도 같은 파일을 받을 수 있습니다.
 
 | 플랫폼 | 요구 사항 | 받기 | 상태 |
 | --- | --- | --- | --- |
-| **macOS** | Apple Silicon, macOS 13 이상 | [pitter-mac-arm64.dmg](https://github.com/inho-team/pitter/releases/download/v0.5.0/pitter-mac-arm64.dmg) | 공개 — Pitter 앱과 서버가 여기서 돕니다 |
-| **Windows** | x64 | [pitter-win-x64.exe](https://github.com/inho-team/pitter/releases/download/v0.5.0/pitter-win-x64.exe) | 현재는 서명되지 않은 설치 파일을 제공하므로 실행 전에 경고가 나올 수 있습니다. [Microsoft Store 배포](docs/windows-store/README.md)는 준비 중입니다. |
+| **macOS** | Apple Silicon, macOS 13 이상 | [pitter-mac-arm64.dmg](https://github.com/inho-team/pitter/releases/download/v0.6.0/pitter-mac-arm64.dmg) | 공개 — Pitter 앱과 서버가 여기서 돕니다 |
+| **macOS** | Intel x64 | [pitter-mac-x64.dmg](https://github.com/inho-team/pitter/releases/download/v0.6.0/pitter-mac-x64.dmg) | Intel Mac용 설치 파일입니다. |
+| **Windows** | x64 | [pitter-win-x64.exe](https://github.com/inho-team/pitter/releases/download/v0.6.0/pitter-win-x64.exe) | 현재는 서명되지 않은 설치 파일을 제공하므로 실행 전에 경고가 나올 수 있습니다. [Microsoft Store 배포](docs/windows-store/README.md)는 준비 중입니다. |
 | **Android** | 64비트 ARM(arm64) | — | 준비 중 — Google Play를 거치지 않는 APK |
 | **iPhone · iPad** | iOS·iPadOS 16.4 이상 | — | 준비 중 — TestFlight 초대 링크 |
 
 - **macOS**: DMG를 열고 Pitter를 응용 프로그램 폴더로 옮깁니다.
-- **Windows v0.5.0** 설치본은 Mac에 연결하는 원격 앱입니다. Windows에서 서버를 실행하려면 아래 방법으로 현재 소스를 빌드합니다.
-- 파일별 SHA-256은 릴리스에 첨부된 [SHA256SUMS](https://github.com/inho-team/pitter/releases/download/v0.5.0/SHA256SUMS)에 있습니다.
+- **Windows**에서는 EXE를 실행합니다. 기존 원격 연결을 유지하거나 [로컬 서버로 전환](#설치하기-전에-준비할-것)할 수 있습니다.
+- 파일별 SHA-256은 릴리스에 첨부된 [SHA256SUMS](https://github.com/inho-team/pitter/releases/download/v0.6.0/SHA256SUMS)에 있습니다.
 - If Pitter fails to start after an update, follow the [recovery instructions](docs/desktop-release.md#recover-a-previous-version).
 
 ### 설치하기 전에 준비할 것
 
-- 공개판 v0.5.0은 Mac에서 서버를 실행합니다. 개발판을 새로 설치하면 Windows x64 PC와 Mac 모두 처음 실행한 컴퓨터에서 서버가 시작됩니다.
-- 개발판으로 업데이트해도 기존 Windows 앱에 서버 주소가 저장돼 있으면 원격 연결을 유지합니다. 작업 표시줄의 Pitter 아이콘을 우클릭한 뒤 **이 컴퓨터에서 서버 실행**을 선택하고 앱을 완전히 종료한 다음 다시 엽니다. Mac에서는 Pitter 메뉴를 사용합니다.
+- 새로 설치하면 Windows x64 PC와 Mac 모두 처음 실행한 컴퓨터에서 서버가 시작됩니다.
+- v0.5.0에서 업데이트해도 기존 Windows 앱에 서버 주소가 저장돼 있으면 원격 연결을 유지합니다. 작업 표시줄의 Pitter 아이콘을 우클릭한 뒤 **이 컴퓨터에서 서버 실행**을 선택하고 앱을 완전히 종료한 다음 다시 엽니다. Mac에서는 Pitter 메뉴를 사용합니다.
 - **다른 컴퓨터에 연결**을 선택하면 다음 실행부터 원격 모드로 열립니다. 서버별 데이터는 따로 보관되며 자동으로 복사되지 않습니다. 환경 변수 `PITTER_REMOTE=1`은 원격 모드를, `PITTER_REMOTE=0`은 로컬 모드를 우선합니다.
 - **컴퓨터마다 [Orca](https://github.com/stablyai/orca) 앱** — 에이전트가 일할 컴퓨터에 Orca를 설치하고 켜 둡니다.
 - 원격 접속에 [Tailscale](https://tailscale.com)을 쓰려면 서버와 접속할 기기에 모두 설치하고 로그인합니다. Windows에서는 Orca CLI와 Tailscale을 기본 경로에 설치하거나 실행 파일이 있는 폴더를 `PATH`에 추가합니다.
 - **폰 알림 키(선택)** — 알림은 서버 컴퓨터의 Pitter가 Apple(APNs)·Google(FCM)에 직접 보냅니다. 쓰는 폰의 키를 서버 컴퓨터에 직접 넣어야 합니다 → [docs/phone-notifications.md](docs/phone-notifications.md)
-- 영상 렌더링에 필요한 FFmpeg는 Mac에서 `brew install ffmpeg`로 설치합니다. Windows 개발판 설치 파일에는 FFmpeg가 포함됩니다.
+- 영상 렌더링에 필요한 FFmpeg는 Mac에서 `brew install ffmpeg`로 설치합니다. Windows 설치 파일에는 FFmpeg가 포함됩니다.
 
 ### Windows에서 로컬 기능을 사용하려면
 
-Windows x64 설치본은 아래의 저장소와 Orca 소스를 준비한 뒤 Rust와 Visual Studio C++ 빌드 도구가 있는 환경에서 `pnpm --filter @pitter/desktop dist:win`으로 빌드합니다. 결과물은 `apps/desktop/dist/pitter-win-x64.exe`입니다. 설치 폴더의 `resources\cli\pitter.cmd`를 실행하면 앱에 포함된 Node.js를 사용합니다.
+Windows x64 설치본을 직접 빌드하려면 아래의 저장소와 Orca 소스를 준비한 뒤 Rust와 Visual Studio C++ 빌드 도구가 있는 환경에서 `pnpm --filter @pitter/desktop dist:win`으로 빌드합니다. 결과물은 `apps/desktop/dist/pitter-win-x64.exe`입니다. 설치 폴더의 `resources\cli\pitter.cmd`를 실행하면 앱에 포함된 Node.js를 사용합니다.
 
 - 로컬 앱을 조작하는 에이전트는 `Ctrl+Alt+Shift+F10`으로 긴급 정지합니다. 단축키를 등록할 수 없으면 조작을 시작하지 않습니다.
 - Windows PC의 데몬을 새 버전으로 업데이트하고 설정에서 화면 공유를 켭니다. 연결 요청이 오면 해당 PC에서 **View only**를 선택해 기본 화면만 보여 주거나 **Allow control**을 선택해 마우스와 키보드 조작까지 허용합니다. 공유 창에서 중지할 수 있습니다.
@@ -226,7 +227,7 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 
 ## 프라이버시와 로컬 우선
 
-개발판에서는 각 컴퓨터가 자신의 Pitter 서버를 실행할 수 있습니다. 원격 앱과 폰은 한 번에 한 서버에 연결합니다.
+각 컴퓨터가 자신의 Pitter 서버를 실행할 수 있습니다. 원격 앱과 폰은 한 번에 한 서버에 연결합니다.
 
 - Pitter는 기본적으로 `127.0.0.1:47800`에서만 요청을 받습니다. 데이터베이스와 설정은 Windows에서는 `%APPDATA%\Pitter`에, macOS에서는 `~/Library/Application Support/Pitter`에 저장합니다.
 - **진단 정보는 자동으로 보내지 않습니다.** 진단 파일은 사용자가 직접 만들어 저장합니다. 버그 제보에서 민감정보를 가린 미리보기를 확인하고 동의한 뒤 GitHub에서 열면 미리보기 그대로 전달됩니다. 긴 본문은 직접 복사해 붙여 넣습니다. GitHub에서 직접 이슈를 등록할 때만 내용과 첨부 파일이 공개됩니다. 연결한 Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 관리합니다.
@@ -257,10 +258,10 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 
 ## English
 
-Pitter is a personal, local-first Agent Development Environment (ADE) that brings the AI coding agents running on your Macs and Windows PCs into one window and lets you answer them from your phone. It pairs with the Orca app on each machine instead of replacing it, can host its server on Windows x64 or macOS in builds from this source tree, and has no vendor cloud. The public v0.5.0 Windows installer connects to a Mac server. In development builds, independent servers can opt into [peer sync](docs/peer-sync.md). The mobile app can switch among separately registered servers. Live processes stay on their original computer. Tickets, Bots, workflows, a `pitter` CLI for agent-to-agent delegation, browser and computer control, 3D scenes, and a Rust video engine (`vengine`) are built in.
+Pitter is a personal, local-first Agent Development Environment (ADE) that brings the AI coding agents running on your Macs and Windows PCs into one window and lets you answer them from your phone. It pairs with the Orca app on each machine instead of replacing it, can host its server on Windows x64 or macOS, and has no vendor cloud. Upgrading from v0.5.0 preserves existing remote connections. Independent servers can opt into [peer sync](docs/peer-sync.md). The mobile app can switch among separately registered servers. Live processes stay on their original computer. Tickets, Bots, workflows, a `pitter` CLI for agent-to-agent delegation, browser and computer control, 3D scenes, and a Rust video engine (`vengine`) are built in.
 
 - Website: [pitter.iknow.run](https://pitter.iknow.run)
-- Downloads: [latest release](https://github.com/inho-team/pitter/releases/latest) (macOS Apple Silicon, Windows x64; iOS and Android coming soon)
+- Downloads: [latest release](https://github.com/inho-team/pitter/releases/latest) (macOS Apple Silicon and Intel, Windows x64; iOS and Android coming soon)
 
 ### License
 
