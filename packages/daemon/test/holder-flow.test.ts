@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { Screen } from '../src/screen.js'
 import { once } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { expect, test } from 'vitest'
@@ -52,7 +54,7 @@ test('the holder switches buffered sessions to live output, rejects a competing 
   onTestFinished(async () => {
     if (!client.idle) await client.call({ op: 'shutdown' }).catch(() => undefined)
     client.destroy()
-    rmSync(dir, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
   })
   await expect(connect()).rejects.toBeInstanceOf(HostRefused)
   const ptyId = client.hello.nextPtyId
@@ -77,13 +79,18 @@ test('the holder switches buffered sessions to live output, rejects a competing 
   await client.call({ op: 'detach' })
   client = await waitFor(connect)
   expect(client.hello.sessions).toMatchObject([{ ptyId, cols: 77, rows: 20 }])
+  // ConPTY can query the cursor before the new controller attaches.
+  const screen = new Screen(77, 20)
+  screen.answer((data) => client.write(ptyId, Buffer.from(data)))
   let output = ''
   client.on('data', (_, data) => {
     output += data.toString()
-    if (data.includes('\x1b[c')) client.write(ptyId, Buffer.from('\x1b[?61;4c'))
+    screen.write(data)
   })
   await client.call({ op: 'resumeStream' })
-  const replay = await client.call<{ dataBase64: string }>({ op: 'getReplayBuffer', ptyId, from: 0 })
+  const replay = await client.call<{ dataBase64: string }>({ op: 'getReplayBuffer', ptyId, from: 0 }, (frame) =>
+    screen.write(Buffer.from(frame.dataBase64, 'base64')),
+  )
   client.write(ptyId, Buffer.from(printLine('live', '-ok')))
   await waitFor(() => expect(output).toContain('live-ok'))
   const tail = await client.call<{ dataBase64: string }>({
