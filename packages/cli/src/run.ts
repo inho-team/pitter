@@ -13,6 +13,7 @@ import { browser } from './browser.js'
 import { call, CliError, teamEnabled, connectionFile, isWaiting } from './client.js'
 import { capture } from './capture.js'
 import { computer } from './computer.js'
+import { knowledge } from './knowledge.js'
 import { design } from './design.js'
 import { install, update } from './install.js'
 import { host, session, worktree } from './lookup.js'
@@ -146,6 +147,13 @@ export const USAGE = `Usage:
   pitter template show <name> [--scope scope] [--json]
   pitter template edit <name> [--scope scope] [--body-file file] [--lang ko|en] [--style brief|detailed] [--json]
   pitter template reset <name> [--scope scope] [--json]
+  pitter knowledge list [--json]
+  pitter knowledge sources <topic> [--json]
+  pitter knowledge search <text> [--topic name-or-id] [--limit 1-20] [--json]
+  pitter knowledge text <topic> <source-id> [--start N] [--end N] [--json]
+  pitter knowledge refs list [--json]
+  pitter knowledge refs search [text] [--set name] [--where key=value]... [--limit 1-20] [--json]
+  pitter knowledge refs get <set> <id> [--json]
   pitter skills list
   pitter skills get <name>
   pitter update (only for a command installed on another device)
@@ -261,6 +269,10 @@ async function skills(command: string | undefined, argv: string[], io: Io) {
 const actions = new Map<string, (command: string | undefined, rest: string[], io: Io) => Promise<number>>(
   Object.entries({
     task,
+    knowledge: async (command, rest, io) => {
+      await knowledge(command, rest, io)
+      return 0
+    },
     terminal,
     computer,
     plan,

@@ -7,13 +7,15 @@ import { ConnectionProvider, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { columnsOf, TABS, type Tab } from '../src/state/layout'
 import { AppLockGate, appLock } from '../src/ui/app-lock'
-import { ColumnsProvider, SidePane, usePlace, WindowInsetsProvider, WorkPane } from '../src/ui/columns'
+import { ColumnsProvider, SidePane, StripProvider, usePlace, WindowInsetsProvider, WorkPane } from '../src/ui/columns'
 import { PushListener } from '../src/ui/push'
 import { headStatusBar } from '../src/ui/parts'
 import { Rail } from '../src/ui/rail'
 import { useColors } from '../src/ui/theme'
 import { SIZES } from '../src/ui/tokens'
-import { useForegroundUpdate } from '../src/updates'
+import { UpdateBanner } from '../src/ui/update-banner'
+import { UpdateRequired } from '../src/ui/update-required'
+import { useForegroundUpdate, useUpdatePrompt } from '../src/updates'
 import Activity from './(tabs)/activity'
 import Dms from './(tabs)/dms'
 import Home from './(tabs)/index'
@@ -51,7 +53,9 @@ export default function Layout() {
 }
 
 function Pages() {
-  const { session } = useConnection()
+  const { session, phase } = useConnection()
+  const prompt = useUpdatePrompt(phase)
+  const [height, setHeight] = useState(0)
   const colors = useColors()
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
@@ -70,21 +74,27 @@ function Pages() {
   const paired = session.kind === 'paired'
   const columns = paired ? columnsOf(width) : 'one'
   const wide = columns !== 'one'
+  const banner = paired && prompt.visible
   return (
     <WindowInsetsProvider key={session.kind === 'paired' ? session.credentials.origin : 'unpaired'} value={insets}>
       {paired && <PushListener locked={appLock.locked} />}
       <ColumnsProvider value={columns}>
-        {/* 넓으면 위쪽 안전 영역이 레일과 이어진 띠다. */}
-        <View style={wide ? { flex: 1, paddingTop: insets.top, backgroundColor: colors.headBar } : { flex: 1 }}>
-          <View style={{ flex: 1, flexDirection: 'row' }}>
-            {wide && <Rail />}
-            {columns === 'split' && <ListPane />}
-            {/* 접고 펼 때 열어 둔 화면이 사라지지 않게 늘 같은 자리에 둔다. */}
-            <View style={{ flex: 1 }}>
-              <Screens paired={paired} wide={wide} />
+        {paired && prompt.required && <UpdateRequired update={prompt.update} />}
+        <StripProvider value={banner ? height : 0}>
+          <View
+            style={wide || banner ? { flex: 1, paddingTop: insets.top, backgroundColor: colors.headBar } : { flex: 1 }}
+          >
+            {banner && <UpdateBanner update={prompt.update} later={prompt.later} onHeight={setHeight} />}
+            <View style={{ flex: 1, flexDirection: 'row' }}>
+              {wide && <Rail />}
+              {columns === 'split' && <ListPane />}
+              {/* 접고 펼 때 열어 둔 화면이 사라지지 않게 늘 같은 자리에 둔다. */}
+              <View style={{ flex: 1 }}>
+                <Screens paired={paired} wide={wide} />
+              </View>
             </View>
           </View>
-        </View>
+        </StripProvider>
       </ColumnsProvider>
     </WindowInsetsProvider>
   )

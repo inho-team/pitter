@@ -165,3 +165,24 @@ test('revoking permission during recognition discards the result without writing
   expect(h.commands.at(-1)?.op).toBe('cancel')
   h.dispose()
 })
+
+test.each(['escape', 'focus', 'permission', 'release'] as const)(
+  'a transcript that finishes before shortcut release respects %s',
+  async (outcome) => {
+    const h = harness('toggle')
+    h.press()
+    await h.release(10)
+    h.press()
+    h.result()
+    expect(h.native.insert).not.toHaveBeenCalled()
+    if (outcome === 'escape') h.esc()
+    if (outcome === 'focus') h.ports.focused.mockReturnValue(true)
+    if (outcome === 'permission') h.ports.allowed.mockReturnValue(false)
+    await h.release(500)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(h.native.insert).toHaveBeenCalledTimes(outcome === 'release' ? 1 : 0)
+    expect(h.commands.at(-1)?.op).toBe(outcome === 'release' ? 'inserted' : 'cancel')
+    expect(h.ports.copy).not.toHaveBeenCalled()
+    h.dispose()
+  },
+)

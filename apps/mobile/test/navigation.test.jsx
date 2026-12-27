@@ -11,6 +11,7 @@ import {
   content,
   Empty,
   findButton,
+  Modal,
   openURL,
   pending,
   render,
@@ -19,7 +20,7 @@ import {
   transition,
 } from './native'
 
-let session, tab, Layout, Settings, applyUpdate, fetchUpdate
+let phase, prefs, session, tab, Layout, Settings, applyUpdate, fetchUpdate
 const leave = vi.fn()
 const updates = {
   isEnabled: true,
@@ -30,6 +31,14 @@ const updates = {
   reloadAsync: vi.fn(),
   useUpdates: vi.fn(),
 }
+vi.mock('../src/state/device-storage', () => ({
+  deviceStorage: {
+    readPrefs: () => prefs,
+    write: (name, text) => {
+      if (name === 'prefs.json') prefs = text
+    },
+  },
+}))
 vi.mock('expo-updates', () => updates)
 vi.mock('../src/connection/provider', () => ({
   appVersion: '1.2.3',
@@ -37,17 +46,23 @@ vi.mock('../src/connection/provider', () => ({
   useConnection: () => ({
     session,
     leave,
-    phase: { kind: session.kind === 'paired' ? 'connected' : 'idle' },
+    phase: phase ?? { kind: session.kind === 'paired' ? 'connected' : 'idle' },
     lists: { hosts: [], trees: {} },
   }),
 }))
-vi.mock('../src/ui/app-lock', () => ({ appLock: { locked: false }, AppLockGate: Box, AppLockCard: Empty }))
+vi.mock('../src/ui/app-lock', () => ({
+  appLock: { locked: false },
+  AppLockGate: Box,
+  CoveredModal: Modal,
+  AppLockCard: Empty,
+}))
 vi.mock('../src/ui/push', () => ({ PushListener: () => <span>listener</span>, PushCard: Empty }))
 vi.mock('../src/ui/error-boundary', () => ({ NativeRecovery: Box }))
 vi.mock('../src/ui/awake', () => ({ AwakeCard: Empty }))
 vi.mock('../src/ui/skin', () => ({ SkinCard: Empty }))
 vi.mock('../src/ui/columns', () => ({
   WindowInsetsProvider: Box,
+  StripProvider: Box,
   ColumnsProvider: ({ value, children }) => <div data-columns={value}>{children}</div>,
   SidePane: Box,
   WorkPane: Box,
@@ -62,6 +77,8 @@ const paired = { kind: 'paired', credentials: { deviceName: 'Test phone', origin
 beforeEach(async () => {
   vi.resetModules()
   session = paired
+  prefs = null
+  phase = undefined
   tab = 'index'
   updates.isEnabled = true
   updates.isEmbeddedLaunch = true
@@ -191,7 +208,7 @@ test('an update failure warns once and allows retry before showing pending statu
   expect(updates.fetchUpdateAsync).toHaveBeenCalledOnce()
   updates.useUpdates.mockReturnValue({ isUpdatePending: true })
   await render(<Settings />)
-  expect(content()).toContain('pending update')
+  expect(button('update.restartNow')).toBeDefined()
   expect(findButton('update.check')).toBeUndefined()
   expect(updates.reloadAsync).not.toHaveBeenCalled()
 })
@@ -224,6 +241,7 @@ test('foreground checks use the ten-minute boundary and clean up their native li
 })
 test('a build without OTA support never checks or offers a manual check', async () => {
   updates.isEnabled = false
+  updates.useUpdates.mockReturnValue({ isUpdatePending: true })
   await render(
     <>
       <Layout />
@@ -231,6 +249,7 @@ test('a build without OTA support never checks or offers a manual check', async 
     </>,
   )
   expect(findButton('update.check')).toBeUndefined()
+  expect(findButton('update.restartNow')).toBeUndefined()
   await advance(600000)
   await transition('active')
   expect(updates.checkForUpdateAsync).not.toHaveBeenCalled()
@@ -283,4 +302,118 @@ test('the phone reads drafts on demand without posting an edit', async () => {
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+test('only paired pages show a pending update outside navigation and reopen without fetching', async () => {
+  updates.useUpdates.mockReturnValue({ isUpdatePending: true })
+  session = { kind: 'unpaired' }
+  await render(<Layout />)
+  expect(content()).not.toContain('update.banner.title')
+  session = paired
+  await render(<Layout />)
+  expect(content()).toContain('update.banner.title')
+  expect(button('update.restartNow').closest('nav')).toBeNull()
+  await click('update.restartNow')
+  expect(updates.reloadAsync).toHaveBeenCalledOnce()
+  expect(updates.checkForUpdateAsync).not.toHaveBeenCalled()
+})
+
+test('available update downloads before reload and disables both actions', async () => {
+  const download = pending()
+  updates.useUpdates.mockReturnValue({ isUpdateAvailable: true })
+  updates.checkForUpdateAsync.mockResolvedValue({ isAvailable: true })
+  updates.fetchUpdateAsync.mockReturnValueOnce(download.promise)
+  await render(<Layout />)
+  await click('update.restartNow')
+  expect(button('update.fetching').disabled).toBe(true)
+  expect(button('update.later').disabled).toBe(true)
+  expect(updates.reloadAsync).not.toHaveBeenCalled()
+  await act(async () => download.resolve({ isNew: true }))
+  expect(updates.reloadAsync).toHaveBeenCalledOnce()
+})
+
+test('Later survives remount, follows the downloaded ID and expires after one day', async () => {
+  const day = 86_400_000
+  updates.useUpdates.mockReturnValue({ isUpdateAvailable: true, availableUpdate: { updateId: 'a' } })
+  await render(<Layout />)
+  await click('update.later')
+  expect(JSON.parse(prefs).updateSnooze).toEqual({ id: 'a', until: Date.now() + day })
+  expect(findButton('update.later')).toBeUndefined()
+  await render(null)
+  updates.useUpdates.mockReturnValue({ isUpdatePending: true, downloadedUpdate: { updateId: 'a' } })
+  await render(<Layout />)
+  await advance(day - 1)
+  expect(findButton('update.later')).toBeUndefined()
+  updates.useUpdates.mockReturnValue({ isUpdatePending: true, downloadedUpdate: { updateId: 'b' } })
+  await render(<Layout />)
+  expect(button('update.later')).toBeDefined()
+  updates.useUpdates.mockReturnValue({ isUpdatePending: true, downloadedUpdate: { updateId: 'a' } })
+  await render(<Layout />)
+  expect(findButton('update.later')).toBeUndefined()
+  await advance(1)
+  expect(button('update.later')).toBeDefined()
+})
+
+test('only outdated_app blocks, even with a snoozed download, with no dismiss action', async () => {
+  updates.useUpdates.mockReturnValue({ isUpdatePending: true })
+  phase = { kind: 'offline', reason: 'outdated_server' }
+  await render(<Layout />)
+  expect(document.querySelector('section')).toBeNull()
+  await click('update.later')
+  phase = { kind: 'offline', reason: 'outdated_app' }
+  await render(<Layout />)
+  expect(document.querySelector('section').textContent).toContain('update.required.title')
+  expect(document.querySelectorAll('button')).toHaveLength(1)
+  await click('update.required.action')
+  expect(updates.reloadAsync).toHaveBeenCalledOnce()
+  expect(openURL).not.toHaveBeenCalled()
+})
+
+test('required update tries OTA before Android store and offers another check if both links fail', async () => {
+  phase = { kind: 'offline', reason: 'outdated_app' }
+  openURL.mockRejectedValueOnce(new Error()).mockRejectedValueOnce(new Error())
+  await render(<Layout />)
+  await click('update.required.action')
+  expect(updates.checkForUpdateAsync).toHaveBeenCalledOnce()
+  expect(openURL.mock.calls).toEqual([
+    ['market://details?id=dev.pitter.mobile'],
+    ['https://play.google.com/store/apps/details?id=dev.pitter.mobile'],
+  ])
+  expect(content()).toContain('update.storeHint')
+  updates.checkForUpdateAsync.mockResolvedValue({ isAvailable: true })
+  await click('update.retry')
+  expect(updates.fetchUpdateAsync).toHaveBeenCalledOnce()
+  expect(updates.reloadAsync).toHaveBeenCalledOnce()
+})
+
+test('without an iOS store ID or OTA support the blocking prompt stays open with retry instructions', async () => {
+  const { Platform } = await import('react-native')
+  const os = Platform.OS
+  try {
+    Platform.OS = 'ios'
+    updates.isEnabled = false
+    phase = { kind: 'offline', reason: 'outdated_app' }
+    await render(<Layout />)
+    await click('update.required.action')
+    expect(content()).toContain('update.storeHint')
+    expect(button('update.retry').disabled).toBe(false)
+    expect(openURL).not.toHaveBeenCalled()
+    expect(updates.checkForUpdateAsync).not.toHaveBeenCalled()
+  } finally {
+    Platform.OS = os
+  }
+})
+
+test('the saved deadline follows the device clock on resume', async () => {
+  const until = Date.now() + 1000
+  prefs = JSON.stringify({ updateSnooze: { id: 'a', until } })
+  updates.useUpdates.mockReturnValue({ isUpdatePending: true, downloadedUpdate: { updateId: 'a' } })
+  await render(<Layout />)
+  vi.setSystemTime(until - 2000)
+  await advance(1000)
+  expect(findButton('update.later')).toBeUndefined()
+  await transition('background')
+  vi.setSystemTime(until)
+  await transition('active')
+  expect(button('update.later')).toBeDefined()
 })

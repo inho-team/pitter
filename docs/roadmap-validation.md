@@ -32,6 +32,7 @@ The browser fixture covers only part of these flows. Keep the parent roadmap ope
 
 - Follow [Team runs](team-runs.md) with two working chats. Race both claims, check delivery and separate acknowledgments, then decline a wrap request and stop the run. Verify both sessions stop and worktrees remain. Restart with the switch unset and check that help and the route are absent.
 - In a disposable desktop session, grant read access alone. Inspect a window and verify that input fails. With execution approved, hold a key and mouse button, trigger the global stop and verify release across chats. Check that only a local user can resume. Repeat with the stop shortcut unavailable and verify input stays disabled.
+- On a paired Windows desktop, press Ctrl+Alt+Shift+F10 while Pitter is in the tray. Also test Ctrl+Alt+Shift+Esc if available. Check that the connected Mac pauses all chats and releases held input. Press again and verify it stays paused. Disconnect the network and check for a warning. The Windows shortcut needs a connection and does not arm the Mac. Use Control+Option+Command+Esc on the Mac if the stop is unconfirmed.
 
 ## Dictation and the assistant (#267, #268)
 

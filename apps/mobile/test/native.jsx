@@ -212,7 +212,6 @@ vi.mock('../src/ui/parts', async () => {
     ),
     openSession: vi.fn(),
     headStatusBar: () => 'dark',
-    UpdateNotice: () => <span>pending update</span>,
     useSessionOpen: () => false,
     sessionHref: ({ hostId, sessionId }) => ({
       pathname: '/session/[host]/[id]',

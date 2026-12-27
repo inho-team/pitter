@@ -31,6 +31,7 @@ export class TeamRuns {
     private db: Pick<Store, 'transaction' | 'getSetting' | 'setSetting'>,
     private halt: (host: string, task: string, session: string) => Promise<void>,
     private now: () => number = Date.now,
+    private onStopping?: (id: string) => void,
   ) {}
   hasActive() {
     return this.active().length > 0
@@ -149,6 +150,7 @@ export class TeamRuns {
   private finish(host: string, id: string) {
     const existing = this.stopping.get(id)
     if (existing) return existing
+    this.onStopping?.(id)
     const promise = this.haltAll(host, id).finally(() => this.stopping.delete(id))
     this.stopping.set(id, promise)
     return promise

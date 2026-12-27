@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,15 +48,16 @@ const caller =
     return { status: r.status, body: (await r.json().catch(() => null)) as never }
   }
 
-async function setup(more: Partial<KnowledgeFiles> = {}) {
-  const base = mkdtempSync(join(tmpdir(), 'pitter-routes-'))
+async function setup(more: Partial<KnowledgeFiles> = {}, base = mkdtempSync(join(tmpdir(), 'pitter-routes-'))) {
   const prompts: string[] = []
   const logs: string[] = []
   const reply = JSON.stringify({
     sentences: [{ text: '사흘 걸린다.', quotes: [{ n: 1, text: '영업일 기준으로 사흘 걸린다' }] }],
   })
   const dir = join(base, '지식')
+  onTestFinished(() => rmSync(base, { recursive: true, force: true }))
   const t = await start('ok', undefined, {
+    dataDir: base,
     log: (line) => logs.push(line),
     knowledge: {
       dir,
@@ -71,7 +72,8 @@ async function setup(more: Partial<KnowledgeFiles> = {}) {
       ...more,
     },
   })
-  onTestFinished(() => rmSync(base, { recursive: true, force: true }))
+  const { token } = JSON.parse(readFileSync(join(base, 'cli.json'), 'utf8')) as { token: string }
+  const cli = caller(t.server.url + '/cli/v1/knowledge', { authorization: 'Bearer ' + token })
   const mac = caller(t.server.url, { authorization: 'Bearer test-session-token' })
   const phone = async () => {
     const ext = `http://127.0.0.1:${(await t.enable()).port}`
@@ -106,7 +108,7 @@ async function setup(more: Partial<KnowledgeFiles> = {}) {
       expect(answer.status).not.toBe('running')
       return answer
     }, 10_000)
-  return { ...t, base, dir, prompts, logs, mac, phone, topic, ready, paste, found, ended }
+  return { ...t, base, dir, prompts, logs, mac, cli, phone, topic, ready, paste, found, ended }
 }
 
 const ROUTES = [
@@ -328,4 +330,50 @@ test('an app without the reader part gives the reason and does not add anything'
   const add = await t.mac('POST', `${at}/topics/${topic}/sources`, { kind: 'paste', text: REFUND })
   expect(add).toMatchObject({ status: 503, body: { code: 'knowledge_unavailable' } })
   expect((await t.mac<KnowledgeSnapshot>('GET', at)).body).toMatchObject({ available: false, topics: [{ sources: 0 }] })
+})
+
+test('CLI reads AI-off sources within a topic, keeps offsets and excludes paths and screen credentials', async () => {
+  const t = await setup()
+  const { cli } = t
+  expect((await t.mac('GET', '/cli/v1/knowledge/list')).status).toBe(401)
+  const id = await t.topic('계약', 'work')
+  const other = await t.topic('기타')
+  const source = await t.paste(id, SECRET)
+  await t.paste(other, REFUND)
+  await t.found('환불', 2)
+  const list = await cli<KnowledgeSnapshot>('GET', '/list')
+  expect(list.body).not.toHaveProperty('dir')
+  expect(list.body.topics).toHaveLength(2)
+  expect((await cli('GET', '/sources?topic=' + id)).body).toMatchObject({ sources: [{ id: source, topicId: id }] })
+  const {
+    body: { hits },
+  } = await cli<{ hits: KnowledgeHit[] }>('GET', '/search?q=환불&topic=계약')
+  expect(hits).toMatchObject([{ topicId: id, sourceId: source }])
+  const hit = hits[0]!
+  const path = '/text?source=' + source + '&start=' + hit.start + '&end=' + hit.end + '&topic='
+  expect((await cli('GET', path + id)).body).toMatchObject({ text: hit.text, start: hit.start, end: hit.end })
+  expect((await cli('GET', path + other)).status).toBe(404)
+  expect((await cli('GET', '/search?q=환불&topic=missing')).status).toBe(404)
+  expect((await cli('GET', '/search?q=환불&limit=0')).status).toBe(400)
+  expect((await cli('GET', '/text?topic=' + id + '&source=' + source + '&start=-1')).status).toBe(400)
+  expect(t.prompts).toEqual([])
+  expect((await cli('GET', '/search?q=환불&limit=1')).body).toMatchObject({ more: true })
+  expect((await cli('GET', '/search?q=환불&topic=' + id)).body).toMatchObject({ hits })
+  rmSync(join(t.dir, '계약', 'sources', source, 'text.md'))
+  const missing = await cli('GET', path + id)
+  expect(missing.status).toBe(404)
+  expect(JSON.stringify(missing.body)).not.toContain(t.base)
+})
+
+test('CLI search recovers from the original folder after deleting the closed test index', async () => {
+  const t = await setup()
+  const id = await t.topic('자료')
+  await t.paste(id, REFUND)
+  const hits = await t.found('환불', 1)
+  await t.stop()
+  rmSync(join(t.base, 'knowledge.db'))
+  const restarted = await setup({}, t.base)
+  await vi.waitFor(async () => {
+    expect((await restarted.cli('GET', '/search?q=환불&topic=' + id)).body).toEqual({ hits, more: false })
+  }, 10000)
 })

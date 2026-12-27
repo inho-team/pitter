@@ -26,14 +26,9 @@ const ok = async (work: Promise<unknown>) => {
 /** An integer of 0 or more. undefined if missing, null if it is not a number. */
 const position = (s: string | undefined) => (s === undefined ? undefined : /^\d{1,9}$/.test(s) ? Number(s) : null)
 
-/**
- * Screen API. unlocked is passed only for phones (whether the admin lock was opened). Phones can read, add and ask;
- * deleting, sending to AI and topic names change only after opening the lock. The folder's location is seen and changed only on the Mac window.
- */
-export function mountKnowledgeRoutes(app: Hono, knowledge: KnowledgeService, unlocked?: (c: Context) => boolean): void {
-  const error = en().localeError
+export function knowledgeReply(knowledge: KnowledgeService) {
   /** File errors contain a path with the user name, so they are not sent as is. */
-  const reply = async (c: Context, fn: () => Promise<object>) => {
+  return async (c: Context, fn: () => Promise<object>) => {
     try {
       return c.json(await fn())
     } catch (e) {
@@ -47,6 +42,15 @@ export function mountKnowledgeRoutes(app: Hono, knowledge: KnowledgeService, unl
       return c.json({ code: 'internal', message: 'Could not process the knowledge request.' } satisfies ApiError, 500)
     }
   }
+}
+
+/**
+ * Screen API. unlocked is passed only for phones (whether the admin lock was opened). Phones can read, add and ask;
+ * deleting, sending to AI and topic names change only after opening the lock. The folder's location is seen and changed only on the Mac window.
+ */
+export function mountKnowledgeRoutes(app: Hono, knowledge: KnowledgeService, unlocked?: (c: Context) => boolean): void {
+  const error = en().localeError
+  const reply = knowledgeReply(knowledge)
   const admin: MiddlewareHandler = async (c, next) => {
     if (!unlocked || unlocked(c)) return next()
     return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' } satisfies ApiError, 403)

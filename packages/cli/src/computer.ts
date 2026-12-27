@@ -387,7 +387,10 @@ async function statusCommand(argv: string[], io: Io, me: string): Promise<0 | 3>
     () =>
       [
         flat(r.host) + ' · ' + (r.on ? 'on' : 'off') + ' · ' + r.engine,
-        'Emergency stop (Control+Option+Command+Escape): ' + r.guard + ' · paused: ' + yes(r.paused),
+        'Emergency stop (Mac Control+Option+Command+Escape, Windows Ctrl+Alt+Shift+F10): ' +
+          r.guard +
+          ' · paused: ' +
+          yes(r.paused),
         'Device input available: ' + yes(r.input),
         'Accessibility: ' +
           yes(r.accessibility) +

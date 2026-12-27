@@ -64,7 +64,7 @@ import { mailLink } from './mail-link.js'
 import { createKeychain } from './keychain.js'
 import { keyName } from './old-key.js'
 import { desktopOwner } from './passwords/owner.js'
-import { listenDesktop, remoteTrack } from './desktop-ipc.js'
+import { listenDesktop, listenRemoteUpdates, remoteTrack } from './desktop-ipc.js'
 import { startUpdates } from './updates.js'
 import { guardLeave } from './leave.js'
 import { APP_TITLE, buildMenu } from './menu.js'
@@ -72,7 +72,7 @@ import { captureMenus } from './menu-list.js'
 import { scrcpyJarPath } from './scrcpy-jar.js'
 import { videoEnginePath } from './video-engine.js'
 import { desktopAlerts } from './notify.js'
-import { installVoice } from './global-voice.js'
+import { installShortcuts } from './desktop-shortcuts.js'
 import { createTray, trayHosts } from './tray.js'
 import { tellTrackpad, watchTrackpad } from './swipe/trackpad.js'
 import { systemMedia } from './system-media.js'
@@ -151,7 +151,7 @@ const desktop = desktopOptions(join(app.getPath('userData'), 'desktop-options.js
 const remoteFile = join(app.getPath('userData'), 'remote.json')
 const remote = isRemoteMode(process.platform, process.env, remoteFile)
 const network = remote ? undefined : desktopNetwork(join(app.getPath('userData'), 'network.json'), app.commandLine)
-let voice: ReturnType<typeof installVoice> | undefined
+let voice: ReturnType<typeof installShortcuts>
 let remoteUrl: string | undefined
 const origin = () => (remote ? (remoteUrl ?? '') : (URL.parse(server?.url ?? '')?.origin ?? ''))
 /** Keeps tests from reading the real browsers on this Mac. */
@@ -384,9 +384,8 @@ if (primary)
 
 async function startDesktop() {
   const modeItems = startupModeItems(remote, remoteFile, ko)
-  const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win) : undefined
-  if (!hidden && ['darwin', 'win32'].includes(process.platform))
-    voice = installVoice(here, ko(), remote, () => win, origin)
+  const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin) : undefined
+  if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)
   if (remote) return startRemote(modeItems, update)
   const calendar = new GoogleCalendar(
     googleAuth({
@@ -506,6 +505,7 @@ async function startDesktop() {
 function startRemote(modeItems: ReturnType<typeof startupModeItems>, update?: ReturnType<typeof startUpdates>): void {
   const preset = process.env.PITTER_REMOTE_URL ? normalizeServerUrl(process.env.PITTER_REMOTE_URL) : undefined
   remoteUrl = preset && 'url' in preset ? preset.url : loadRemote(remoteFile)
+  listenRemoteUpdates(update, () => win?.webContents, origin)
   // The connection screen IPC accepts only requests from the connection screen in the app.
   const fromConnect = (e: Electron.IpcMainInvokeEvent) => isFileOf(e.senderFrame?.url, connectPage())
   ipcMain.handle(REMOTE_GET, (e) => (fromConnect(e) ? remoteUrl : undefined))

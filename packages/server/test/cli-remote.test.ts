@@ -341,3 +341,27 @@ test('registered devices attach again even when Tailscale starts later than Pitt
     .at(-1)}`
   expect((await b.ask(base, token, 'GET', '/cli/v1/hosts')).status).toBe(200)
 })
+
+test('paired CLI and local CLI share read-only references without a personal library', async () => {
+  const t = await start()
+  const { token } = await t.claim(await t.add('mini', '1'))
+  const local = (JSON.parse(readFileSync(join(t.dataDir, 'cli.json'), 'utf8')) as { token: string }).token
+  const at = '/cli/v1/knowledge/refs/'
+  const path = at + 'search?set=arch&where=cat%3Dstore&where=stack%3DSQLite&limit=1'
+  expect((await t.ask(t.base(), local, 'GET', path)).status).toBe(401)
+  expect((await t.ask(t.server.url, token, 'GET', path)).status).toBe(401)
+  const remote = await t.ask(t.base(), token, 'GET', path)
+  expect(remote.status).toBe(200)
+  expect(remote.json).toMatchObject({
+    items: [{ set: 'arch', cat: 'store', stack: expect.arrayContaining(['SQLite']) }],
+    more: true,
+  })
+  expect((await t.ask(t.server.url, local, 'GET', path)).json).toEqual(remote.json)
+  const invalid = await t.ask(t.base(), token, 'GET', at + 'search?set=arch&where=bad%3D1')
+  expect(invalid.status).toBe(400)
+  expect(invalid.json.message).toContain('stack')
+  expect((await t.ask(t.base(), token, 'GET', at + 'list')).json.items).toContainEqual(
+    expect.objectContaining({ set: 'ux', count: 548 }),
+  )
+  expect((await t.ask(t.base(), token, 'GET', at + 'get?set=ux&id=H1')).json.items).toMatchObject([{ id: 'H1' }])
+})

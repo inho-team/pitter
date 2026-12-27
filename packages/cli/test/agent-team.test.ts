@@ -32,3 +32,15 @@ test('team commands pass only session-bound messages and block plan delivery for
   expect(await run(['plan', 'run', 'sample', '--ship'], r.io)).toBe(1)
   expect(r.err()).toMatch(/team run/i)
 })
+
+test.each([
+  ['tool', 'run', 'fixture'],
+  ['task', 'gate', 'tk_fixture', '--answer', 'continue'],
+])('team participants cannot dispatch through %s %s', async (...argv) => {
+  const r = rig({ me: 's1', reply: { result: { id: REQUEST } } })
+  const file = join(r.dir, 'cli.json')
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), agentTeam: true }))
+  expect(await run(argv, r.io)).toBe(1)
+  expect(r.err()).toMatch(/During a team run/)
+  expect(r.calls).toHaveLength(1)
+})

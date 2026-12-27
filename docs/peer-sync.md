@@ -42,7 +42,7 @@ A local transaction stores each shared edit with a per-record version vector. Ea
 
 ## Phone access
 
-Register each computer separately with its own **Add phone** QR code in the development mobile app. The phone tries other registrations when its current computer is unreachable. It keeps each credential bound to its own address. A revoked registration requires pairing again. Drafts, pending uploads and queued messages hold the connection on the originating server. Check the current address in Settings. Pairing a phone does not merge computer databases.
+Register each computer separately with its own **Add phone** QR code in the development mobile app. The phone tries other registrations when its current computer is unreachable. It keeps each credential bound to its own address. A revoked registration requires pairing again. An open ticket form, drafts, pending uploads and queued messages hold the connection on the originating server. If a connection drops while editing a ticket, wait for that computer to reconnect before saving. Closing the form discards unsaved changes. Check the current address in Settings. Pairing a phone does not merge computer databases.
 
 ## Verification on 2026-12-27
 
@@ -60,4 +60,10 @@ At commit `8f59fc59d`, locally packaged macOS and Windows x64 apps joined a disp
 
 During the first Windows attempt, the default Serve port had been redirected to a different local server. That server rejected the request. The successful Windows test used a separate Serve port mapped to the fixture. If a computer cannot connect, check that the invitation's Tailscale address still routes to the intended profile. A different profile now rejects the request before consuming a code or counting a failed guess.
 
-Physical camera scanning, the public installer upgrade path and failover on a physical phone were not covered by these checks.
+A separate [Windows upgrade with a live registration](desktop-comparison.md#windows-upgrade-with-a-live-registration) passed. Camera scanning and failover on a physical phone remain unverified.
+
+### Android failover check
+
+An Android API 36 emulator registered with two independent Mac server profiles by entering their one-time codes over Tailscale HTTPS. Both used test Orca services. The QA app used a separate application ID and had over-the-air updates disabled. When the first endpoint went offline, the app switched to the second, retained that choice on restart and saved a new ticket only on the second server.
+
+In the reverse direction, interrupting the connection while writing a new ticket erased the title. To check the fix, leave the alternate server online and disconnect the active server with the ticket form open. Wait through at least one retry. The title should stay visible and saving should remain disabled. Reconnect the original server, save and check both profiles. Only the original should contain that ticket. Disconnect again outside the form and verify that automatic switching resumes.

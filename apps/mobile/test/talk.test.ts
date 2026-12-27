@@ -88,6 +88,24 @@ test('joins a run of tools and thinking into one line and keeps only the turn en
   expect(rows.map((r) => ('run' in r ? r.run.map((i) => i.id).join('') : r.key))).toEqual(['u', '1r2', 'a', 'f'])
 })
 
+test('automatic switching waits for every open form and unsent message', () => {
+  const store = { read: () => undefined, write: vi.fn(), remove: vi.fn() }
+  const drafts = new Drafts(store)
+  const closeFirst = drafts.holdForm()
+  const closeSecond = drafts.holdForm()
+  drafts.clear()
+  closeFirst()
+  closeFirst()
+  expect(drafts.pending).toBe(true)
+  expect(new Drafts(store).pending).toBe(false)
+  drafts.set('chat', 'unsent')
+  closeSecond()
+  expect(drafts.pending).toBe(true)
+  drafts.set('chat', '')
+  expect(drafts.pending).toBe(false)
+  drafts.clear()
+})
+
 test('unsent text survives quitting the app, and a broken file is dropped', () => {
   let file: string | undefined
   const store = {

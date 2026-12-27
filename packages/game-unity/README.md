@@ -15,3 +15,21 @@ Copy the reviewed Editor sources into the disposable project's Assets/Editor dir
 In an isolated copy with a loaded scene and a main camera, choose **Pitter > Bridge > Start**. The session descriptor under Library/Pitter is private. Never copy it to another project or print it. Stop the listener with **Pitter > Bridge > Stop**. A stale descriptor blocks startup. Confirm that the previous editor has exited before manually removing that one file.
 
 Check the hierarchy, patch a reviewed script using its exact old text, and wait for the matching compilation revision. Enter Play Mode, capture a PNG from the main or named camera, then exit Play Mode. The camera output excludes screen-space overlays. A failed compile leaves the edited source in place for inspection. An interrupted request is not proof that the operation failed. Check the project before retrying. No play, patch or capture operation is emulated while disconnected.
+
+## Live verification
+
+Unity 6000.3.31f1 on macOS passed the 2D and 3D batch checks with Test Framework 1.6.0. Both local players contained arm64 and x86_64 executables. The bridge rejected an unauthenticated WebSocket, returned the hierarchy, confirmed recompilation after a script patch, entered and exited Play Mode and returned a 320 × 180 camera PNG. Windows, Android, iOS and WebGL support modules were absent. Those four build paths have fake-editor coverage only.
+
+## Reproducing local checks
+
+Set `PITTER_UNITY_PATH` to the editor executable inside the selected installation, and `PITTER_UNITY_VERSION` to its exact version. Use a machine with an existing license. The live tests are opt-in, skip CI and create new projects in the system temporary directory. Run one at a time from this package.
+
+```sh
+PITTER_UNITY_LIVE_TEST=1 pnpm exec vitest run --maxWorkers=1 test/live.test.ts
+PITTER_UNITY_LIVE_TEST=1 PITTER_UNITY_TEST_FRAMEWORK=1.6.0 pnpm exec vitest run --maxWorkers=1 test/live-batch.test.ts
+PITTER_UNITY_LIVE_TEST=1 PITTER_UNITY_LIVE_BRIDGE=1 pnpm exec vitest run --maxWorkers=1 test/live-bridge.test.ts
+```
+
+The batch check requires macOS build support. Use the Test Framework version bundled with your editor (1.6.0 for 6000.3.31f1). The 2D project uses the sprite package and an orthographic camera. The 3D project uses a perspective camera. EditMode saves a scene and PlayMode checks that the player is running. Each build uses its own local output folder. The graphical check launches a separate editor, starts the bridge via its menu command, patches a script, checks play mode and camera capture, then asks that editor to stop the bridge and exit. It requires an interactive desktop.
+
+The Unity 6 2D and 3D templates both use URP. When EditorSettings specifies 2D mode, URP alone does not imply a hybrid project. An explicit 3D feature package or HDRP still indicates 3D support. The engine capability list describes all supported targets. Use the project's status for the installed subset.

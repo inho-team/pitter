@@ -120,3 +120,45 @@ it('rejects mismatched editor versions and invalid markers before creating an ou
   expect(existsSync(join(path, 'argv.json'))).toBe(false)
   expect(existsSync(join(path, 'Builds'))).toBe(false)
 })
+
+it('distinguishes the 2D URP template from explicit hybrid projects', async () => {
+  const { a, path } = example()
+  writeFileSync(join(path, 'ProjectSettings/EditorSettings.asset'), '  m_DefaultBehaviorMode: 1\n')
+  writeFileSync(join(path, 'ProjectSettings/GraphicsSettings.asset'), 'm_CustomRenderPipeline: {fileID: 42}')
+  const dependencies = { 'com.unity.2d.sprite': '1.0.0', 'com.unity.render-pipelines.universal': '17.0.3' }
+  const manifest = join(path, 'Packages/manifest.json')
+  writeFileSync(manifest, JSON.stringify({ dependencies }))
+  expect((await a.detectProject(path)).dimensions).toEqual(['2d'])
+  writeFileSync(manifest, JSON.stringify({ dependencies: { ...dependencies, 'com.unity.feature.3d': '1' } }))
+  expect((await a.detectProject(path)).dimensions).toEqual(['2d', '3d'])
+})
+
+it('keeps a licensing refresh diagnostic separate from compiler errors', () => {
+  const diagnostic = '[Licensing::Module] Error: Access token is unavailable; failed to update'
+  expect(parseLog(diagnostic)).toMatchObject({ errors: 0, warnings: 1 })
+  expect(parseLog(diagnostic + '\nAssets/Bad.cs(1,1): error CS1001: Identifier expected')).toMatchObject({ errors: 1 })
+})
+
+it('does not count incidental network diagnostics or normal prose as compile errors', () => {
+  expect(parseLog('Curl error 42: Callback aborted\n0 failed tests\nNo error detected')).toMatchObject({ errors: 0 })
+  expect(parseLog('Error: command failed\nSystem.InvalidOperationException: invalid')).toMatchObject({ errors: 2 })
+})
+
+it('does not advertise a file named like a playback support directory', async () => {
+  const { a, workspace, path } = example()
+  writeFileSync(join(workspace, 'PlaybackEngines/AndroidPlayer'), '')
+  expect((await a.status(path)).availableTargets).toEqual(['WebGL'])
+  await expect(a.build(path, { ...build, target: 'Android', outputPath: 'Builds/Android' })).rejects.toThrow(
+    /Install Android/,
+  )
+  expect(existsSync(join(path, 'Builds'))).toBe(false)
+})
+
+it('keeps compiler errors without source coordinates visible', () => {
+  const diagnostics = [
+    'csc : error CS0006: Metadata file could not be found',
+    'Scripts have compiler errors.',
+    "Shader error in 'Fixture': undeclared identifier",
+  ]
+  expect(parseLog(diagnostics.join('\n')).errors).toBe(diagnostics.length)
+})

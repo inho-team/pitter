@@ -16,6 +16,7 @@ export type BrowserCommand = 'browser-find' | 'browser-address' | 'browser-histo
 export const COMMAND_CHANNEL = 'pitter:command'
 export const CAFFEINATE_GET = 'pitter:caffeinate:get'
 export const CAFFEINATE_SET = 'pitter:caffeinate:set'
+export const REMOTE_PAUSE = 'pitter:remote:pause'
 export const REMOTE_CONNECT = 'pitter:remote:connect'
 export const REMOTE_GET = 'pitter:remote:get'
 /** main → screen: the address of a link pressed in a message. */
@@ -50,3 +51,5 @@ export const DESKTOP_PATCH = 'pitter:desktop:patch'
 export const UPDATE_NOW = 'pitter:desktop:update'
 /** Tells the screen that a new app version was found or downloaded. */
 export const UPDATE_NEWS = 'pitter:desktop:update:news'
+export const UPDATE_GET = 'pitter:desktop:update:get'
+export const UPDATE_ACT = 'pitter:desktop:update:act'

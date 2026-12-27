@@ -23,8 +23,12 @@ These results cover the local x64 development package on Windows 11 Pro build 26
 - The fresh installation passed four startup checks including a duplicate launch that left the original server on its port.
 - The Windows screen helper produced a JPEG after manual approval. The first run ended before the test field received focus. In a second run the test driver clicked **Allow control** on the local test dialog, verified a JPEG, and sent `QA27` to a dedicated text field. The field matched and the helper exited. This test used local pipes. No screen frames were saved or sent to another device.
 
+## Follow-up on 2026-12-27
+
+The [upgrade with a live registration](desktop-comparison.md#windows-upgrade-with-a-live-registration) passed on Windows 11 x64 with a Mac server over Tailscale. That run covered ticket edits, restart and revocation.
+
 ## Remaining coverage
 
-Test a paired remote client over the network, including pointer input and the boundary around elevated windows. Exercise a real upgrade with an active pairing and run an extended soak test. Repeat on other supported Windows versions. For storage exhaustion, use a disposable limited-capacity volume. The existing invalid-output-path check covers a write failure but does not simulate a full disk.
+Test remote screen control over the network, including pointer input and the boundary around elevated windows. Run an extended soak test. Repeat on other supported Windows versions. For storage exhaustion, use a disposable limited-capacity volume. The existing invalid-output-path check covers a write failure but does not simulate a full disk.
 
 The development installer is unsigned. The validation package predates the final CLI wording and upstream integrations. Rebuild and verify the release candidate before publishing an installer.

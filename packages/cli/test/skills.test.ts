@@ -11,7 +11,7 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const list = rig({ noFile: true })
   expect(await run(['skills', 'list'], list.io)).toBe(0)
   expect(list.out()).toBe(
-    'pitter-3d\npitter-agents\npitter-arch-review\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
+    'pitter-3d\npitter-agents\npitter-arch-review\npitter-browser\npitter-capture\npitter-computer\npitter-design\npitter-knowledge\npitter-release-check\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
@@ -383,5 +383,30 @@ test.each(['pitter-team', 'pitter-work'])('%s offers optional starter drafts off
       .split('\n')
       .find((l) => l.startsWith('| ' + type + ' |'))!
     expect(r.out().split('### completion_report')[1]).toContain(type + ': ' + row.split('|')[3]!.trim())
+  }
+})
+
+test.each(['pitter-knowledge', 'pitter-release-check'])('%s prints the installed offline guide', async (name) => {
+  const r = rig({ noFile: true })
+  expect(await run(['skills', 'get', name], r.io)).toBe(0)
+  expect(r.out()).toBe(read(`../src/skills/${name}.md`))
+  if (name === 'pitter-release-check') {
+    expect(r.out().match(/^### \d+\. /gm)).toHaveLength(6)
+    for (const verdict of ['PASS', 'FAIL', 'UNVERIFIED', 'N/A', 'HOLD']) expect(r.out()).toContain(verdict)
+  }
+})
+
+test('the reference index and review guides point to each other', () => {
+  const index = read('../src/skills/pitter-knowledge.md')
+  for (const name of [
+    'ux-review',
+    'video-production',
+    'script-review',
+    'arch-review',
+    'security-review',
+    'release-check',
+  ]) {
+    expect(index).toContain('pitter-' + name)
+    expect(read(`../src/skills/pitter-${name}.md`)).toContain('pitter-knowledge')
   }
 })

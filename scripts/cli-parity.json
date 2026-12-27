@@ -1,5 +1,5 @@
 {
-  "todo": 210,
+  "todo": 206,
   "calls": {
     "DELETE /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
@@ -297,7 +297,7 @@
       "screen": "Preview orphan branches and idle listeners for manual cleanup."
     },
     "GET /api/v1/knowledge": {
-      "todo": "P5"
+      "command": "knowledge list"
     },
     "GET /api/v1/knowledge/answers/:id": {
       "todo": "P5"
@@ -306,13 +306,13 @@
       "todo": "P5"
     },
     "GET /api/v1/knowledge/topics/:topic/sources": {
-      "todo": "P5"
+      "command": "knowledge sources"
     },
     "GET /api/v1/knowledge/topics/:topic/sources/:source": {
       "todo": "P5"
     },
     "GET /api/v1/knowledge/topics/:topic/sources/:source/text": {
-      "todo": "P5"
+      "command": "knowledge text"
     },
     "GET /api/v1/local-files": {
       "todo": "P5"
@@ -829,7 +829,7 @@
       "todo": "P5"
     },
     "POST /api/v1/knowledge/search": {
-      "todo": "P5"
+      "command": "knowledge search"
     },
     "POST /api/v1/knowledge/topics": {
       "todo": "P5"

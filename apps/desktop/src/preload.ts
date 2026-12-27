@@ -1,5 +1,11 @@
 // Passes Pitter info to the screen. With contextIsolation and sandbox, no Node features are passed.
-import type { ExtensionNews, ExtensionPanel, ExtensionPrompt } from '@pitter/protocol'
+import type {
+  DesktopUpdateBridge,
+  DesktopUpdate,
+  ExtensionNews,
+  ExtensionPanel,
+  ExtensionPrompt,
+} from '@pitter/protocol'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import {
   BROWSER_CAPTURE,
@@ -18,12 +24,15 @@ import {
   DESKTOP_GET,
   DESKTOP_PATCH,
   UPDATE_NOW,
+  UPDATE_GET,
+  UPDATE_ACT,
   UPDATE_NEWS,
   CAFFEINATE_GET,
   CAFFEINATE_SET,
   COMMAND_CHANNEL,
   MAIL_LINK,
   NOTIFY_CHANNEL,
+  REMOTE_PAUSE,
   REMOTE_CONNECT,
   REMOTE_GET,
   TOKEN_GET,
@@ -76,6 +85,31 @@ const globalVoice =
         reply: (value: unknown) => ipcRenderer.send('voice-reply', value),
       }
     : undefined
+// Only accept remote actions synchronously during a real user click. The main process
+// resolves the file and URLs itself and checks the sender, origin, version and phase.
+let gesture: { event: Event; action: string } | undefined
+if (remote)
+  window.addEventListener(
+    'click',
+    (event) => {
+      const action =
+        event.isTrusted && event.target instanceof Element && event.target.closest('button')?.dataset.updateAction
+      gesture = action ? { event, action } : undefined
+    },
+    true,
+  )
+function userClick(action: string) {
+  const active = gesture?.action === action && gesture.event.eventPhase !== Event.NONE
+  gesture = undefined
+  return active
+}
+const updates: DesktopUpdateBridge = {
+  get: () => ipcRenderer.invoke(UPDATE_GET),
+  onUpdate: (cb) => listen(UPDATE_NEWS, (news) => cb(news as DesktopUpdate | undefined)),
+  check: () => (remote && !userClick('check') ? Promise.resolve(false) : ipcRenderer.invoke(UPDATE_NOW)),
+  act: (action, version) =>
+    remote && !userClick(action) ? Promise.resolve(false) : ipcRenderer.invoke(UPDATE_ACT, action, version),
+}
 if (location.protocol === 'file:') {
   // Connection screen of the remote desktop (a file in the app): saves the address of Pitter on the local Mac.
   contextBridge.exposeInMainWorld('pitterConnect', {
@@ -83,6 +117,26 @@ if (location.protocol === 'file:') {
     save: (url: string) => ipcRenderer.invoke(REMOTE_CONNECT, String(url)) as Promise<string | undefined>,
   })
 } else if (remote) {
+  ipcRenderer.on(REMOTE_PAUSE, async (event, origin: string) => {
+    const port = event.ports[0]
+    if (!port) return
+    let ok = false
+    try {
+      if (origin !== location.origin) return
+      const response = await fetch('/api/v1/computer/pause', {
+        method: 'POST',
+        mode: 'same-origin',
+        redirect: 'error',
+        signal: AbortSignal.timeout(4500),
+      })
+      ok = response.ok && (await response.json())?.ok === true
+    } catch {
+      // The main process warns the user if the paired Mac cannot confirm the stop.
+    } finally {
+      port.postMessage(ok)
+      port.close()
+    }
+  })
   // Remote desktop: the session token and sleep prevention are not passed to the screen of Pitter on the local Mac (it connects with a device cookie).
   expose({
     sessionToken: '',
@@ -90,6 +144,7 @@ if (location.protocol === 'file:') {
     platform: process.platform,
     remote: true,
     onCommand,
+    updates,
     globalVoice,
     notify: (title: string, body: string, tag: string, sessionAlert = false) =>
       ipcRenderer.send(NOTIFY_CHANNEL, { title: String(title), body: String(body), tag: String(tag), sessionAlert }),
@@ -101,6 +156,7 @@ if (location.protocol === 'file:') {
     appVersion: arg('pitter-version'),
     platform: process.platform,
     onCommand,
+    updates,
     globalVoice,
     /** Path on this computer of a dropped or copied file. Empty string if it did not come from a file. */
     filePath: (file: File) => webUtils.getPathForFile(file),
@@ -143,7 +199,8 @@ if (location.protocol === 'file:') {
     desktopOptions: {
       get: () => ipcRenderer.invoke(DESKTOP_GET),
       patch: (value: unknown) => ipcRenderer.invoke(DESKTOP_PATCH, value),
-      check: () => ipcRenderer.invoke(UPDATE_NOW),
+      check: updates.check,
+      act: updates.act,
       onUpdate: (cb: (news: unknown) => void) => listen(UPDATE_NEWS, cb),
     },
     caffeinate: {

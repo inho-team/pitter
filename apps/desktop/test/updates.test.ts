@@ -70,17 +70,18 @@ test.for([
   ['with the window visible', '/open'],
   ['with the window hidden', '/open', '/hide'],
   ['with the window minimized', '/open', '/minimize'],
-])('%s, the update dialog of a manual check does not stop the server', async ([, ...before]) => {
+])('%s, the error dialog of a manual check does not stop the server', async ([, ...before]) => {
   const { get } = await start()
   for (const path of before) await get(path)
+  await get('/fail')
   await get('/manual')
   await answersWhileAsking(get)
-  // Closing the window ends it as if Later was chosen.
+  // Closing the window ends it as if Close was chosen.
   await get('/close')
   await expect.poll(async () => (await get()).answers).toEqual([1])
 })
 
-test('an automatic check shows no dialog and notifies once; clicking the notification asks', async () => {
+test('an automatic check shows no dialog and notifies once; clicking the notification shows the banner', async () => {
   const { get } = await start()
   await get('/auto')
   await expect.poll(async () => (await get()).told).toEqual(['새 버전이 있습니다.'])
@@ -88,11 +89,12 @@ test('an automatic check shows no dialog and notifies once; clicking the notific
   await new Promise((r) => setTimeout(r, 300))
   expect(await get()).toMatchObject({ asked: 0, raised: 0, told: ['새 버전이 있습니다.'], visible: false })
   await get('/click')
-  await answersWhileAsking(get)
+  await expect.poll(() => get()).toMatchObject({ asked: 0, visible: true, news: { phase: 'available' } })
 })
 
 test('the app can quit while the update dialog is open', async () => {
   const { get, exited } = await start()
+  await get('/fail')
   await get('/manual')
   await answersWhileAsking(get)
   await get('/quit')
@@ -101,69 +103,73 @@ test('the app can quit while the update dialog is open', async () => {
 
 test('if the window disappears while asking, it ends as cancelled and can check again', async () => {
   const { get } = await start()
+  await get('/fail')
   await get('/manual')
   await answersWhileAsking(get)
   await get('/destroy')
   await expect.poll(async () => (await get()).visible).toBe(false)
   await get('/manual')
-  // If the earlier check had not ended, only an in-progress dialog would appear. Choosing download must go on to downloading.
   await expect.poll(async () => (await get()).asked).toBe(2)
   await get('/destroy')
-  await get('/accept-hide')
+  await get('/recover')
   await get('/manual')
-  await expect.poll(async () => (await get()).told).toEqual(['새 버전을 내려받았습니다.'])
+  await expect.poll(() => get()).toMatchObject({ asked: 2, news: { phase: 'available' } })
 })
 
-test('notifies without raising a window hidden after the download; clicking opens it and asks', async () => {
+test('a hidden window only opens when the download notification is clicked', async () => {
   const { get } = await start()
-  await get('/accept-hide')
   await get('/manual')
-  await expect.poll(async () => (await get()).told).toEqual(['새 버전을 내려받았습니다.'])
-  expect(await get()).toMatchObject({ asked: 1, raised: 1, visible: false })
+  await expect.poll(() => get()).toMatchObject({ visible: true, news: { phase: 'available' } })
+  await get('/hide')
+  await expect.poll(async () => (await get()).visible).toBe(false)
+  await get('/download')
+  await expect
+    .poll(() => get())
+    .toMatchObject({ asked: 0, raised: 1, visible: false, news: { phase: 'verified' }, told: [expect.any(String)] })
   await get('/click')
-  await expect.poll(() => get()).toMatchObject({ asked: 2, raised: 2, visible: true })
+  await expect.poll(() => get()).toMatchObject({ asked: 0, raised: 2, visible: true })
 })
 
-test('if the window is visible after the download, asks attached to it without raising it', async () => {
+test('a visible manual download leaves the window in place without a dialog or OS notification', async () => {
   const { get } = await start()
-  await get('/accept-stay')
   await get('/manual')
-  await expect.poll(() => get()).toMatchObject({ asked: 2, raised: 1, told: [], visible: true })
+  await expect.poll(() => get()).toMatchObject({ news: { phase: 'available' } })
+  await get('/download')
+  await expect
+    .poll(() => get())
+    .toMatchObject({ asked: 0, raised: 1, told: [], visible: true, news: { phase: 'verified' } })
 })
 
-test('an automatic download only notifies even if the window is visible', async () => {
+test('a visible automatic download only updates the banner', async () => {
   const { get } = await start()
   await get('/open')
   await get('/mode-auto')
   await get('/auto')
-  await expect.poll(async () => (await get()).told).toEqual(['새 버전을 내려받았습니다.'])
-  expect(await get()).toMatchObject({ asked: 0, raised: 1, opened: 0 })
+  await expect
+    .poll(() => get())
+    .toMatchObject({ asked: 0, raised: 1, told: [], opened: 0, news: { phase: 'verified' } })
 })
 
-test('reports the found version to the screen, and asks to install a downloaded file without a new download', async () => {
+test('a verified installer is reused and opened only after explicit consent', async () => {
   const { get } = await start()
+  await get('/mode-auto')
   await get('/auto')
   await expect
-    .poll(async () => (await get()).news)
-    .toMatchObject({ version: '99.0.0', ready: false, phase: 'available' })
-  await get('/mode-auto')
-  await get('/accept-hide')
+    .poll(() => get())
+    .toMatchObject({ news: { version: '99.0.0', phase: 'verified' }, received: 1, opened: 0 })
   await get('/manual')
-  await expect.poll(() => get()).toMatchObject({ news: { version: '99.0.0', ready: true }, received: 1, asked: 1 })
-  await expect.poll(async () => (await get()).told.length).toBe(2)
-  // Answer by opening the installer.
-  await get('/accept-stay')
-  await get('/manual')
-  await expect.poll(() => get()).toMatchObject({ asked: 2, opened: 1, received: 1 })
+  await expect.poll(() => get()).toMatchObject({ visible: true, received: 1, opened: 0 })
+  await get('/install')
+  await expect.poll(() => get()).toMatchObject({ asked: 0, opened: 1, received: 1 })
 })
 
-test('if the downloaded file changed, does not open it and asks to download again', async () => {
+test('a changed download returns to available and reports the failure without blocking the server', async () => {
   const { get } = await start()
   await get('/mode-auto')
   await get('/auto')
-  await expect.poll(async () => (await get()).told).toEqual(['새 버전을 내려받았습니다.'])
+  await expect.poll(() => get()).toMatchObject({ news: { phase: 'verified' } })
   await get('/spoil')
-  await get('/accept-hide')
-  await get('/manual')
-  await expect.poll(() => get()).toMatchObject({ asked: 1, opened: 0, received: 2 })
+  await get('/install')
+  await answersWhileAsking(get)
+  expect(await get()).toMatchObject({ news: { phase: 'available' }, opened: 0, received: 1 })
 })

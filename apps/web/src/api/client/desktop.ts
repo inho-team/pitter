@@ -6,7 +6,7 @@ import type {
   PasswordOffer,
   PasswordReply,
 } from '@pitter/protocol'
-import type { DesktopOptions, DesktopUpdate } from '@pitter/protocol'
+import type { DesktopOptions, DesktopUpdate, DesktopUpdateBridge } from '@pitter/protocol'
 
 export type DesktopCommand =
   | 'new-terminal'
@@ -71,7 +71,9 @@ declare global {
       mail?: { onLink(cb: (url: string) => void): () => void }
       /** Keep awake (desktop app only). */
       network?: { get(): Promise<NetworkState>; save(value: NetworkState['settings']): Promise<NetworkState | null> }
+      updates?: DesktopUpdateBridge
       desktopOptions?: {
+        act?: DesktopUpdateBridge['act']
         get(): Promise<DesktopState>
         patch(value: Partial<DesktopOptions>): Promise<DesktopState>
         check(): Promise<boolean>

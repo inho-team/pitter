@@ -38,7 +38,7 @@ export function workflowAgentPort(
               ...(member.effort ? { effort: member.effort } : {}),
             }),
       })
-      hosts.router?.announce(ref.hostId, pick)
+      hosts.router?.recordStart(ref.hostId, sessionId, member.engine, pick)
       agents.setFence(ref.hostId, sessionId, fence)
       const made = { hostId: ref.hostId, worktreeId: ref.worktreeId, sessionId }
       teams.addWork(member.id, made)
