@@ -258,7 +258,6 @@ function TicketBody({
 function Comments({ ticket }: { ticket: Ticket }) {
   return (
     <>
-      {' '}
       {!!ticket.comments?.length && (
         <Text kind="row-title" accessibilityRole="header">
           {t('ticket.comments')}
