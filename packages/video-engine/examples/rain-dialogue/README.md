@@ -39,3 +39,14 @@ pitter video render edit/episode.json --wait
 The split commands replace that role's recordings in edit/audio. Use a separate copy for retakes. Listen to any flagged words, compare the whole take and adjust trims for any held frames. The clip times in cast.json are for the measured example. A new seed, model or reading may change them. Rights are unverified for publication.
 
 Run `python3.12 verify.py edit/out.mp4` with FFprobe on PATH. This checks the six speaker tags and SRT boundaries, audio format, available trim lengths, stream durations, frame count and movie checksum. It assumes the timing settings of this example and the default audio directory. Review pronunciation, lighting and eye lines separately.
+
+## Replace just the brother's fourth line
+
+Use the same preset file and role as the original recording. The line option selects only the spoken text for n04. For pronunciation edits, place a spoken override in voices.json beside the episode. Keep a copy of the original settings. The following example assumes both roles have already been split.
+
+```sh
+gpu brother.json --episode edit/episode.json --speaker sp02 --line n04 --out new-n04.wav
+pitter video patch edit/episode.json --line n04 --speaker sp02 --take new-n04.wav --wait --json
+```
+
+The patch command creates a new audio folder next to the episode. Use the returned job.audioDir for both `video check --deep --audio` and `video render --audio`. Use it as the next patch's `--audio` to keep earlier edits. The job exposes n04.wav and previous.n04.wav for comparison in Videos. The other recordings and their word times are copied unchanged. A failed voice comparison discards the staging folder. A warning or too little material for comparison requires listening to the join before approving the cut. A high transcript score alone cannot establish that the same actor seems to be speaking.
