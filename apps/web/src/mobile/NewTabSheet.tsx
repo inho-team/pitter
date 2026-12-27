@@ -3,11 +3,13 @@ import { CreateRows } from '../settings/MenuEditor.js'
 import type { ReactNode } from 'react'
 import { engineOf, EngineMark } from '../agent/EngineMark.js'
 import { useI18n } from '../i18n/index.js'
-import { menuAgents } from '../terminal/NewTabMenu.js'
+import { StartAgentRows } from '../terminal/StartAgentRows.js'
 import { GlobeIcon, MonitorIcon, PhoneIcon, TerminalIcon } from '../theme/icons.js'
 
 type Props = {
   available: string[]
+  recent?: string[]
+  onAgentSettings?(): void
   onTerminal(): void
   onStartAgent(agent: string): void
   /** If present, shows the new simulator item. */
@@ -22,6 +24,8 @@ type Props = {
 /** The mobile + new tab sheet (section 5.8). Same items as the desktop menu (section 4.5), only without shortcut hints. */
 export function NewTabSheet({
   available,
+  recent = [],
+  onAgentSettings,
   onTerminal,
   onStartAgent,
   chooseSimulator,
@@ -31,7 +35,6 @@ export function NewTabSheet({
   onClose,
 }: Props) {
   const { t } = useI18n()
-  const agents = menuAgents(available)
   return (
     <Sheet title={t('mobile.newTab')} onClose={onClose}>
       <Group label={t('menu.openNew')} />
@@ -72,15 +75,21 @@ export function NewTabSheet({
         }}
       />
       <Group label={t('menu.startAgent')} />
-      {agents.length === 0 && <Empty>{t('menu.noAgents')}</Empty>}
-      {agents.map((a) => (
-        <SheetItem
-          key={a}
-          icon={<EngineMark agent={a} size={20} />}
-          label={engineOf(a).name}
-          onClick={() => onStartAgent(a)}
-        />
-      ))}
+      <StartAgentRows
+        available={available}
+        recent={recent}
+        onSettings={onAgentSettings}
+        empty={<Empty>{t('menu.noAgents')}</Empty>}
+      >
+        {(a) => (
+          <SheetItem
+            key={a}
+            icon={<EngineMark agent={a} size={20} />}
+            label={engineOf(a).name}
+            onClick={() => onStartAgent(a)}
+          />
+        )}
+      </StartAgentRows>
     </Sheet>
   )
 }

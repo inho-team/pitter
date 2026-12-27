@@ -13,8 +13,13 @@ export function useDialogs(model: FilesModel) {
   const [remoteOpen, setRemoteOpen] = useState(false)
   const [pluginReview, setPluginReview] = useState<ReviewPlugin>()
   const [settingsAt, setSettingsAt] = useState<SettingsSection>()
-  const openSettings = (section: SettingsSection = 'general') => setSettingsAt(section)
+  const [focusAgentMenu, setFocusAgentMenu] = useState(false)
+  const openSettings = (section: SettingsSection = 'general', agentMenu = false) => {
+    setFocusAgentMenu(agentMenu)
+    setSettingsAt(section)
+  }
   const changeSection = (section?: SettingsSection) => {
+    setFocusAgentMenu(false)
     setPluginReview(undefined)
     setSettingsAt(section)
   }
@@ -74,6 +79,7 @@ export function useDialogs(model: FilesModel) {
     pluginReview,
     setPluginReview,
     settingsAt,
+    focusAgentMenu,
     openSettings,
     changeSection,
     menuOpen,

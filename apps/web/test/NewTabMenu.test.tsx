@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { SettingsProvider } from '../src/settings/SettingsProvider.js'
+import { startAgents } from '../src/terminal/start-agents.js'
 import { expect, test, vi } from 'vitest'
 import { App } from '../src/App.js'
 import { createPitterStore } from '../src/api/store.js'
@@ -90,6 +92,8 @@ test('start agent opens an agent tab on the selected worktree', async () => {
   expect(store.get().tabs[0]).toMatchObject({ kind: 'agent', agent: 'codex', worktreeId: 'wt-tabs' })
   expect(screen.queryByRole('menu')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
+  expect(screen.queryByRole('menuitem', { name: /opencode/i })).toBeNull()
+  fireEvent.click(screen.getByText('Show 1 hidden agent'))
   fireEvent.click(screen.getByRole('menuitem', { name: /opencode/i }))
   expect(store.get().tabs[1]).toMatchObject({ kind: 'agent', agent: 'opencode', worktreeId: 'wt-tabs' })
   expect(screen.queryByRole('menu')).toBeNull()
@@ -196,4 +200,39 @@ test('새 탭 메뉴에는 채팅이 없고 빠른 이동에서 검색하고 연
   fireEvent.change(search, { target: { value: '작업 기록 5' } })
   fireEvent.click(screen.getByRole('option', { name: /작업 기록 5/ }))
   expect(store.get().tabs[0]).toMatchObject({ kind: 'agent', sessionId: 's5' })
+})
+
+test('automatic visibility and overrides stay within the selected device', () => {
+  const available = ['z', 'gemini', 'codex', 'claude', 'z', 'a', 'bad id', 'constructor']
+  const automatic = { order: [], hidden: [] }
+  expect(startAgents(available, automatic, ['z', 'missing'])).toMatchObject({
+    visible: ['claude', 'codex', 'gemini', 'z'],
+    hidden: ['a'],
+  })
+  expect(
+    startAgents(available, { order: ['z', 'missing', 'codex', 'z'], hidden: ['claude', 'missing'] }, ['claude']),
+  ).toMatchObject({ visible: ['z', 'codex', 'gemini', 'a'], hidden: ['claude'] })
+  expect(startAgents([], automatic, ['claude'])).toMatchObject({ visible: [], hidden: [] })
+})
+
+test('reopening the menu picks up changes saved by another screen', async () => {
+  const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
+  const store = createPitterStore(fake.client)
+  render(
+    <I18nProvider lang="en">
+      <SettingsProvider client={fake.client} hosts={[connectedHost()]} notify={vi.fn()}>
+        <App store={store} version="0" renderTab={() => null} />
+      </SettingsProvider>
+    </I18nProvider>,
+  )
+  await flush()
+  act(() => {
+    fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [], available: ['codex', 'claude'] })
+    store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-tabs' })
+  })
+  await fake.client.settings.patch({ startAgentLayout: { order: [], hidden: ['codex', 'claude'] } })
+  fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
+  await screen.findByText('Show 2 hidden agents')
+  expect(screen.queryByRole('menuitem', { name: /Codex/ })).toBeNull()
+  expect(screen.queryByText('No agents on this device')).toBeNull()
 })

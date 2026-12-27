@@ -11365,8 +11365,27 @@
         "required": ["order", "hidden"],
         "additionalProperties": false
       },
+      "startAgentLayout": {
+        "default": { "order": [], "hidden": [] },
+        "type": "object",
+        "properties": {
+          "order": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          },
+          "hidden": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        },
+        "required": ["order", "hidden"],
+        "additionalProperties": false
+      },
       "appRailAutoHide": { "type": "boolean" },
       "skin": { "type": "string", "enum": ["pitter", "navy", "purple", "white", "black", "blue"] },
+      "fileIconTheme": { "default": "material", "type": "string", "enum": ["material", "mono"] },
       "cursorStyle": { "type": "string", "enum": ["block", "bar", "underline"] },
       "cursorBlink": { "type": "boolean" },
       "scrollback": { "type": "integer", "minimum": 1000, "maximum": 50000 },
@@ -13483,8 +13502,26 @@
         "required": ["order", "hidden"],
         "additionalProperties": false
       },
+      "startAgentLayout": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          },
+          "hidden": {
+            "maxItems": 128,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        },
+        "required": ["order", "hidden"],
+        "additionalProperties": false
+      },
       "appRailAutoHide": { "type": "boolean" },
       "skin": { "type": "string", "enum": ["pitter", "navy", "purple", "white", "black", "blue"] },
+      "fileIconTheme": { "type": "string", "enum": ["material", "mono"] },
       "cursorStyle": { "type": "string", "enum": ["block", "bar", "underline"] },
       "cursorBlink": { "type": "boolean" },
       "scrollback": { "type": "integer", "minimum": 1000, "maximum": 50000 },

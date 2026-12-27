@@ -1,3 +1,4 @@
+import { startAgentSource } from '../../terminal/start-agents.js'
 import type { Tab } from '../../api/store.js'
 import { ReviewContext } from '../../settings/plugin-suggestions.js'
 import { preferred } from '../../device/opening.js'
@@ -27,7 +28,6 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
     activeTabId,
     groups,
     selected,
-    agentsAvailable,
     servers,
     setOverview,
     menuOpen,
@@ -154,7 +154,11 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
                               : undefined
                           }
                           onView={openView}
-                          available={selected ? (agentsAvailable[selected.hostId] ?? []) : []}
+                          {...startAgentSource(model, selected?.hostId)}
+                          onAgentSettings={() => {
+                            closeMenu()
+                            model.openSettings('general', true)
+                          }}
                           onStartAgent={startAgent}
                           spaces={spaces}
                           space={selected}

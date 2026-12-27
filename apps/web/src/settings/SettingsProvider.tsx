@@ -45,6 +45,7 @@ type Value = {
   usage: Record<string, HostUsage | Error>
   readSpend?: (id: string) => Promise<HostUsage>
   refreshUsage(): void
+  refreshAgentMenu(): void
   usageUpdatedAt?: number
   refreshing: boolean
 }
@@ -58,10 +59,22 @@ const Ctx = createContext<Value>({
   patch: async () => undefined,
   usage: {},
   refreshUsage: () => undefined,
+  refreshAgentMenu: () => undefined,
   refreshing: false,
 })
 
 export const usePitterSettings = () => useContext(Ctx)
+
+export function useStartAgentSettings() {
+  const value = usePitterSettings()
+  const { refreshAgentMenu } = value
+  useEffect(() => {
+    refreshAgentMenu()
+    window.addEventListener('focus', refreshAgentMenu)
+    return () => window.removeEventListener('focus', refreshAgentMenu)
+  }, [refreshAgentMenu])
+  return value
+}
 
 const LIGHT_QUERY = '(prefers-color-scheme: light)'
 function usePrefersLight(): boolean {
@@ -128,6 +141,26 @@ export function SettingsProvider({
 
   // 겹친 저장: 마지막 요청의 응답만 화면에 건다. 실패하면 서버 값을 다시 읽어 맞춘다(다른 저장은 이미 반영됐을 수 있다).
   const patchSeq = useRef(0)
+  const pending = useRef(0)
+  const menuRead = useRef(0)
+  const refreshAgentMenu = useCallback(() => {
+    if (pending.current) return
+    const read = ++menuRead.current
+    const version = patchSeq.current
+    void client.settings
+      .get()
+      .then(({ startAgentLayout }) => {
+        if (read !== menuRead.current || version !== patchSeq.current || !startAgentLayout) return
+        setSettings((prev) =>
+          JSON.stringify(prev.startAgentLayout) === JSON.stringify(startAgentLayout)
+            ? prev
+            : { ...prev, startAgentLayout },
+        )
+      })
+      .catch(() => {
+        // Keep the last known menu when the server is unreachable.
+      })
+  }, [client])
   const patch = useCallback(
     async (p: SettingsPatch) => {
       try {
@@ -138,6 +171,7 @@ export function SettingsProvider({
       }
       if (!Object.keys(p).length) return
       const mine = ++patchSeq.current
+      pending.current++
       setSettings((prev) => mergeSettings(prev, p))
       try {
         const saved = await client.settings.patch(p)
@@ -150,6 +184,8 @@ export function SettingsProvider({
         } catch {
           // 다시 읽지 못하면 다음 저장·새로고침 때 맞춰진다.
         }
+      } finally {
+        pending.current--
       }
     },
     [client, t],
@@ -239,6 +275,7 @@ export function SettingsProvider({
       patch,
       usage,
       readSpend,
+      refreshAgentMenu,
       refreshUsage: () => {
         setRefreshing(true)
         load(true)
@@ -247,6 +284,7 @@ export function SettingsProvider({
       refreshing,
     }),
     [
+      refreshAgentMenu,
       readSpend,
       settings,
       fonts,

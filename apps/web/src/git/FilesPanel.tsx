@@ -188,7 +188,7 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
                 <span aria-hidden style={{ display: 'flex', color: 'var(--muted)', width: 12, flex: 'none' }}>
                   {e.dir && <ChevronDown size={11} style={{ transform: open.has(path) ? '' : 'rotate(-90deg)' }} />}
                 </span>
-                <FileTypeIcon entry={e} open={open.has(path)} />
+                <FileTypeIcon entry={e} open={open.has(path)} ignored={r.ignored} />
                 <span
                   style={{
                     flex: 1,

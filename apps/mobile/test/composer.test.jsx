@@ -295,6 +295,8 @@ test('session detail sends mute changes for the visible session', async () => {
   connection.lists = { ...EMPTY, sessions: { host: [{ ...session, title: 'Chat', agent: 'claude', status: 'idle' }] } }
   await render(<Session />)
   expect(live.post).toHaveBeenCalledWith({ v: 1, type: 'screen.viewing', ...session, on: true })
+  expect(findButton('mute.session')).toBeUndefined()
+  await click('talk.more')
   await click('mute.session')
   await click('mute.hour')
   expect(live.post).toHaveBeenCalledWith({
