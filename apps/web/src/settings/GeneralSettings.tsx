@@ -2,7 +2,7 @@ import { NotificationLevel } from '../settings/NotificationLevel.js'
 import { QuietHours } from './QuietHours.js'
 import { Select } from '../theme/pick.js'
 import { sendKeys } from '../agent/send-shortcut.js'
-import { MenuEditor } from './MenuEditor.js'
+import { MenuEditor, StartAgentEditor } from './MenuEditor.js'
 import { RemotePanel, RestorePicker } from '../chrome/RemotePanel.js'
 import { ShortcutEditor } from './ShortcutEditor.js'
 import { type HostSummary, type PitterSettings, type RemoteStatus } from '@pitter/protocol'
@@ -14,7 +14,7 @@ import { UsageOverview, UsagePolicy } from './UsageOverview.js'
 import { DeviceCards } from './UsageBars.js'
 import { usePitterSettings } from './SettingsProvider.js'
 import { card, Row, Segment, type Props } from './SettingsControls.js'
-export function General({ local, lang, onLang, client }: Props) {
+export function General({ store, focusAgentMenu = false, local, lang, onLang, client }: Props) {
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
   const { keys, alternate, breakLine } = chatKeys(settings)
@@ -30,6 +30,16 @@ export function General({ local, lang, onLang, client }: Props) {
           />
         </Row>
         <SkinPicker />
+        <Row title={t('settings.fileIconTheme')}>
+          <Segment
+            value={settings.fileIconTheme}
+            options={(['material', 'mono'] as const).map((v) => ({
+              value: v,
+              label: t(`settings.fileIconTheme.${v}`),
+            }))}
+            onPick={(fileIconTheme) => void patch({ fileIconTheme })}
+          />
+        </Row>
         <Row title={t('settings.language')} last>
           <Select
             compact
@@ -67,6 +77,7 @@ export function General({ local, lang, onLang, client }: Props) {
         </Row>
       </div>
       <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
+      {store && <StartAgentEditor store={store} focus={focusAgentMenu} />}
       <h3 className="settings-caption">{t('settings.chat')}</h3>
       <div style={card}>
         <Row title={t('settings.chatSendShortcut')} desc={t('settings.breakLine') + ' · ' + breakLine}>

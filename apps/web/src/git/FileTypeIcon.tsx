@@ -1,4 +1,6 @@
 import type { FileEntry } from '@pitter/protocol'
+import { usePitterSettings } from '../settings/SettingsProvider.js'
+import { materialIcon } from './file-icon-map.js'
 import { fileKind, type FileKind } from './file-tree.js'
 
 const PAGE = 'M9.5 1.5H4A1 1 0 0 0 3 2.5v11a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5zM9.5 1.5V5H13'
@@ -14,9 +16,52 @@ const SHAPE: Record<FileKind, string> = {
 const CLOSED = 'M1.5 4Q1.5 3 2.5 3H6L8 5H14Q15 5 15 6V13H1.5Z'
 const OPEN = 'M1.5 13V4Q1.5 3 2.5 3H6L8 5H12.5Q13.5 5 13.5 6V7M1.5 13L3.5 7H15.5L13.5 13Z'
 
-/** The file tree's type icons. Told apart only by shape; color belongs to the Git state. */
-export function FileTypeIcon({ entry, open }: { entry: Pick<FileEntry, 'dir' | 'name'>; open: boolean }) {
+// Keep small yellow and lime marks visible on light backgrounds, and deep blue and violet on dark ones.
+const pale = new Set([
+  'javascript',
+  'database',
+  'nodejs',
+  'json',
+  'svg',
+  'folder-api',
+  'folder-resource',
+  'folder-database',
+  'folder-node',
+])
+const deep = new Set(['css', 'docker', 'folder-hook', 'folder-docs'])
+
+/** The file tree's type icons. Icon colors identify types. Filename colors indicate Git status. */
+export function FileTypeIcon({
+  entry,
+  open,
+  ignored,
+}: {
+  entry: Pick<FileEntry, 'dir' | 'name'>
+  open: boolean
+  ignored?: boolean
+}) {
   const kind = entry.dir ? 'folder' : fileKind(entry.name)
+  const { settings, light } = usePitterSettings()
+  const style = { flex: 'none', opacity: ignored ? 0.55 : undefined }
+  const id = settings.fileIconTheme === 'material' && materialIcon(entry.name, entry.dir, open)
+  if (id) {
+    const asset = light && (id === 'pnpm' || id === 'toml') ? id + '_light' : id
+    const adjust = (light ? pale : deep).has(id.replace(/-opened$/, ''))
+    const filter = adjust ? (light ? 'brightness(0.74)' : 'brightness(1.3)') : undefined
+    return (
+      <img
+        draggable={false}
+        aria-hidden
+        alt=""
+        data-file-kind={kind}
+        data-icon={id}
+        width="14"
+        height="14"
+        style={{ ...style, filter }}
+        src={new URL(`./file-icons/${asset}.svg`, import.meta.url).href}
+      />
+    )
+  }
   return (
     <svg
       aria-hidden
@@ -29,7 +74,7 @@ export function FileTypeIcon({ entry, open }: { entry: Pick<FileEntry, 'dir' | '
       strokeWidth="1.2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      style={{ flex: 'none', color: 'var(--muted)' }}
+      style={{ ...style, color: 'var(--muted)' }}
     >
       <path d={kind === 'folder' ? (open ? OPEN : CLOSED) : SHAPE[kind]} />
     </svg>

@@ -112,8 +112,10 @@ const Fields = {
   ),
   emulatorByHost: emulators,
   newTabMenuLayout: NewTabMenuLayout,
+  startAgentLayout: NewTabMenuLayout,
   appRailAutoHide: z.boolean(),
   skin: z.enum(SKINS),
+  fileIconTheme: z.enum(['material', 'mono']),
   cursorStyle: z.enum(['block', 'bar', 'underline']),
   cursorBlink: z.boolean(),
   scrollback: z.number().int().min(1000).max(50000),
@@ -134,7 +136,13 @@ const SnapshotNotify = Notify.extend({
   prChecks: Notify.shape.prChecks.default(true),
   prPassed: Notify.shape.prPassed.default(false),
 })
-export const PitterSettings = z.object({ ...Fields, notify: SnapshotNotify, usage: Usage })
+export const PitterSettings = z.object({
+  ...Fields,
+  startAgentLayout: NewTabMenuLayout.default(() => ({ order: [], hidden: [] })),
+  fileIconTheme: Fields.fileIconTheme.default('material'),
+  notify: SnapshotNotify,
+  usage: Usage,
+})
 export type PitterSettings = z.infer<typeof PitterSettings>
 
 export const DEFAULT_SETTINGS: PitterSettings = {
@@ -155,8 +163,10 @@ export const DEFAULT_SETTINGS: PitterSettings = {
   nativeChatProviders: {},
   emulatorByHost: {},
   newTabMenuLayout: { order: [], hidden: [] },
+  startAgentLayout: { order: [], hidden: [] },
   appRailAutoHide: false,
   skin: DEFAULT_SKIN,
+  fileIconTheme: 'material',
   terminalFont: 'system',
   terminalSize: 14,
   cursorStyle: 'block',

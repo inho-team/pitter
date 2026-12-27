@@ -1,3 +1,4 @@
+import { startAgentSource } from '../terminal/start-agents.js'
 import { Recovery } from '../errors/recovery.js'
 import { preferred } from '../device/opening.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
@@ -43,6 +44,7 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
     t,
     notices,
     hosts,
+    agents,
     available,
     setScreen,
     sheetFor,
@@ -88,7 +90,11 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
         {mobileScreen(navigation, store, who, renderTab)}
         {sheetFor && (
           <NewTabSheet
-            available={available[sheetFor.hostId] ?? []}
+            {...startAgentSource({ hosts, agents, agentsAvailable: available }, sheetFor.hostId)}
+            onAgentSettings={() => {
+              setSheetFor(undefined)
+              setSettings('agentMenu')
+            }}
             onClose={() => setSheetFor(undefined)}
             onTerminal={() => {
               void store.openTerminal(sheetFor, worktreeTitle(store, sheetFor)).then(done, store.notify)
@@ -129,8 +135,10 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
             onOpened={() => setScreen('session')}
           />
         )}
-        {settings === 'main' && (
+        {(settings === 'main' || settings === 'agentMenu') && (
           <SettingsScreen
+            store={store}
+            focusAgentMenu={settings === 'agentMenu'}
             hosts={hosts}
             lang={lang}
             onLang={onLang}
@@ -172,6 +180,7 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
   const notices = usePitter(store, (s) => s.notices)
   const hosts = usePitter(store, (s) => s.hosts)
   const available = usePitter(store, (s) => s.agentsAvailable)
+  const agents = usePitter(store, (s) => s.agents)
   const [screen, setScreen] = useState<'teams' | 'tickets' | 'spaces' | 'session' | 'changes' | 'files' | 'git'>(
     'teams',
   )
@@ -197,7 +206,7 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
 
   const [newIn, setNewIn] = useState<RepoAt>()
   const [removing, setRemoving] = useState<WorktreeAt>()
-  const [settings, setSettings] = useState<'main' | AdminKind | undefined>()
+  const [settings, setSettings] = useState<'main' | 'agentMenu' | AdminKind | undefined>()
   // 폰 알림은 기기(폰 쿠키)로 열었을 때만. 맥 창에는 푸시 경로가 없다.
   const push = useMemo(
     () => (who?.kind === 'device' ? { env: browserPushEnv(), api: store.client.push } : undefined),
@@ -231,6 +240,7 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
     t,
     notices,
     hosts,
+    agents,
     available,
     screen,
     setScreen,

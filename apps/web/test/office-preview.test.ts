@@ -31,7 +31,7 @@ test('xlsx follows the workbook relationships, preserves empty columns and never
 test('only inert text is copied from a DOCX with external images and embedded markup', async () => {
   const [html] = await pages(
     archive({
-      'word/document.xml': '<doc><p><t>&lt;script&gt;</t><blip embed="x"/><script>bad()</script></p></doc>',
+      'word/document.xml': '<doc><p><t>&lt;script&gt;</t><blip embed="x"/><ScRiPt>bad()</ScRiPt></p></doc>',
       'word/_rels/document.xml.rels':
         '<rels><Relationship Id="x" TargetMode="External" Target="https://invalid.test/x.png"/></rels>',
     }),
@@ -39,7 +39,10 @@ test('only inert text is copied from a DOCX with external images and embedded ma
     signal,
   )
   expect(html).toContain('&lt;script&gt;')
-  expect(html).not.toMatch(/<script>|invalid.test|bad\(\)|<img/)
+  const doc = new DOMParser().parseFromString(html!, 'text/html')
+  expect(doc.querySelector('script, img')).toBeNull()
+  expect(html).not.toContain('invalid.test')
+  expect(html).not.toContain('bad()')
   expect(html).toContain("default-src 'none'")
 })
 test('HWPX sections and PPTX slides are ordered by section number and presentation relationships', async () => {

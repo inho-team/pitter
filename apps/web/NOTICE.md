@@ -182,3 +182,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 ## Terminal search box font
 
 `src/renderer/src/assets/fonts/Geist-Variable.woff2` from Orca `791edad3a27` is used unmodified. The copyright notice and the full text of the SIL Open Font License 1.1 are in [Geist-OFL.txt](src/theme/fonts/Geist-OFL.txt).
+
+## Material Icon Theme
+
+The file tree uses selected [Material Icon Theme SVGs](https://github.com/material-extensions/vscode-material-icon-theme/tree/6531e9049c6e68d4f48ab568ef606ae95bf4c0de/icons) from `icons/*.svg` at commit `6531e9049c6e68d4f48ab568ef606ae95bf4c0de` in `src/git/file-icons/`. Expanded folders use the open path from `src/core/generator/folderGenerator.ts`. The name associations are adapted from `src/core/icons/`.
+
+Brand marks belong to their respective owners and are used only to identify files and tools.
+
+```
+The MIT License (MIT)
+Copyright (c) 2025 Material Extensions
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   DEFAULT_SETTINGS,
+  LOCAL_PREFERENCES,
   PitterSettings,
   mergeSettings,
   readStoredSettings,
@@ -207,6 +208,32 @@ test('legacy settings receive PR defaults without resetting preferences on parti
   const patch = SettingsPatch.parse({ notify: { dnd: true } })
   expect(patch.notify).toEqual({ dnd: true })
   expect(mergeSettings(custom, patch).notify).toMatchObject({ prChecks: false, prPassed: true, dnd: true })
+})
+
+test('start menu choices are shared and old snapshots use automatic visibility', () => {
+  const empty = { order: [], hidden: [] }
+  expect(DEFAULT_SETTINGS.startAgentLayout).toEqual(empty)
+  expect(PitterSettings.parse({ ...DEFAULT_SETTINGS, startAgentLayout: undefined }).startAgentLayout).toEqual(empty)
+  expect(LOCAL_PREFERENCES).not.toContain('startAgentLayout')
+  const startAgentLayout = { order: ['codex', 'claude'], hidden: ['claude'] }
+  const saved = mergeSettings(DEFAULT_SETTINGS, SettingsPatch.parse({ startAgentLayout }))
+  expect(readStoredSettings(saved).startAgentLayout).toEqual(startAgentLayout)
+  expect(mergeSettings(saved, SettingsPatch.parse({ theme: 'dark' })).startAgentLayout).toEqual(startAgentLayout)
+  expect(SettingsPatch.safeParse({ startAgentLayout: { order: [], hidden: Array(129).fill('codex') } }).success).toBe(
+    false,
+  )
+})
+
+test('file icons default to Material for old settings and retain a saved monochrome choice', () => {
+  expect(readStoredSettings({}).fileIconTheme).toBe('material')
+  const legacy: Partial<PitterSettings> = { ...DEFAULT_SETTINGS }
+  delete legacy.fileIconTheme
+  expect(PitterSettings.parse(legacy).fileIconTheme).toBe('material')
+  const patch = SettingsPatch.parse({ theme: 'light' })
+  expect(patch).toEqual({ theme: 'light' })
+  expect(mergeSettings({ ...DEFAULT_SETTINGS, fileIconTheme: 'mono' }, patch).fileIconTheme).toBe('mono')
+  expect(readStoredSettings({ fileIconTheme: 'mono' }).fileIconTheme).toBe('mono')
+  expect(SettingsPatch.safeParse({ fileIconTheme: 'unknown' }).success).toBe(false)
 })
 
 test('legacy snapshots default disclosure without resetting explicit choices on partial patches', () => {
