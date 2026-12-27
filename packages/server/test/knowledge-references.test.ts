@@ -14,7 +14,7 @@ test('the catalogue counts actual records, including inline UI data and all UX g
     ux: 548,
     companies: 621,
     terms: 77,
-    video: 133,
+    video: 137,
     arch: 80,
     security: 99,
     release: 96,
