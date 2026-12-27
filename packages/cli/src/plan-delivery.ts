@@ -204,6 +204,23 @@ async function merge(run: Run, w: Wave, host: string, approval?: string) {
   if ((await view(run, w)).state !== 'MERGED') throw new CliError('Merge not confirmed. Resume to check status.')
 }
 
+async function repairHead(run: Run, w: Wave, host: string) {
+  const { io } = run
+  const status = await call(io, 'POST', '/git/status', Status, { host, worktree: w.tree }, 90000)
+  if (
+    !sameRepo(w.repo, status.repo) ||
+    status.branch !== w.branch ||
+    !status.pr ||
+    !w.prBase ||
+    status.pr.base !== w.prBase ||
+    status.base === w.branch ||
+    status.pr.url !== w.url ||
+    status.pr.state !== 'open'
+  )
+    throw new CliError('Repair PR changed.')
+  return status.pr.head
+}
+
 export async function deliver(run: Run, w: Wave, step: PlanStep, current: CliWorktree, approval?: string) {
   const { io, state } = run
   const host = current.hostId
@@ -216,17 +233,14 @@ export async function deliver(run: Run, w: Wave, step: PlanStep, current: CliWor
     await linkTicket(run, w.url!, 'review')
     if (state.mode === 'pr') return true
     if (w.repair) {
-      const status = await call(io, 'POST', '/git/status', Status, { host, worktree: w.tree }, 90000)
-      if (
-        !sameRepo(w.repo, status.repo) ||
-        status.branch !== w.branch ||
-        !status.pr ||
-        status.pr.url !== w.url ||
-        status.pr.state !== 'open'
-      )
-        throw new CliError('Repair PR changed.')
-      if (status.pr.head !== w.head) {
-        if (status.pr.head !== w.previous) throw new CliError('Remote head changed.')
+      const remote = await repairHead(run, w, host)
+      if (remote !== w.head) {
+        if (!w.previous || remote !== w.previous) throw new CliError('Remote head changed.')
+        const phrase = 'push ' + w.url + ' ' + w.branch + ' ' + w.head
+        if (!(await io.confirm?.(phrase))) throw new CliError('User approval required to ' + phrase, 'waiting_approval')
+        run.ensure()
+        if ((await repairHead(run, w, host)) !== remote || (await clean(io, w.path!)) !== w.head)
+          throw new CliError('Repair changed before push.')
         await git(io, w.path!, 'push', 'origin', w.head + ':refs/heads/' + w.branch)
       }
       w.repair = undefined

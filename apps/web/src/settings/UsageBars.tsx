@@ -89,7 +89,7 @@ export function usageSlots(windows: UsageWindow[]): [UsageWindow | undefined, Us
 export function UsageCard({ e }: { e: EngineUsage }) {
   const { t } = useI18n()
   const now = useNow(30000)
-  const stale = !e.updatedAt || now - e.updatedAt > 900000
+  const stale = e.status !== 'ok' || !e.updatedAt || e.updatedAt > now || now - e.updatedAt > 900000
   const slots = e.windows.length > 2 ? e.windows : usageSlots(e.windows)
   return (
     <div className="usage-card">

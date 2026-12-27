@@ -151,3 +151,17 @@ test.each(['drafted', 'draftFailed', 'cancel'] as const)(
     h.dispose()
   },
 )
+
+test('revoking permission during recognition discards the result without writing the clipboard', async () => {
+  const h = harness('hold')
+  h.press()
+  await h.release(1)
+  h.ports.allowed.mockReturnValue(false)
+  h.result()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.native.insert).not.toHaveBeenCalled()
+  expect(h.ports.copy).not.toHaveBeenCalled()
+  expect(h.ports.display).toHaveBeenLastCalledWith('permissions')
+  expect(h.commands.at(-1)?.op).toBe('cancel')
+  h.dispose()
+})

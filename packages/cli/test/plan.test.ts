@@ -282,3 +282,18 @@ test('links the issue to the plan task and PR and marks done only after merge', 
   expect(changes().at(-1)).toEqual({ link: url, status: 'done' })
   expect(f.calls.at(-1)?.path).toBe('/git/sweep')
 }, 20000)
+
+test('a reviewed plan cannot publish a later repair without approval for that commit', async () => {
+  const f = fixture()
+  f.settings.fail = true
+  await f.approve()
+  f.settings.allow = false
+  expect(await f.cmd('run', '--ship'), f.err()).toBe(3)
+  expect(f.calls.filter((x) => x.path === '/tasks')).toHaveLength(2)
+  expect(f.actions()).not.toContain('push')
+  expect(f.err()).toContain(f.head())
+  f.settings.allow = true
+  expect(await f.cmd('run', '--ship'), f.err()).toBe(3)
+  expect(f.actions().match(/push/g)).toHaveLength(1)
+  expect(f.calls.filter((x) => x.path === '/tasks')).toHaveLength(2)
+}, 20000)

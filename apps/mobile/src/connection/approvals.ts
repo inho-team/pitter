@@ -11,10 +11,16 @@ export function approvalApi(send: Fetch, c: Credentials, id: string) {
 }
 
 /** Only an explicit authentication-required iOS action reaches this path. Never queue it. */
-export async function notificationDecision(send: Fetch, c: Credentials, id: string, decision: 'approve' | 'deny') {
+export async function notificationDecision(
+  send: Fetch,
+  c: Credentials,
+  id: string,
+  decision: 'approve' | 'deny',
+  active: () => boolean,
+) {
   const api = approvalApi(send, c, id)
   const request = await api.preview()
-  if (request.id !== id || request.state !== 'pending' || !request.token) return
+  if (!active() || request.id !== id || request.state !== 'pending' || !request.token) return
   if (decision === 'approve' && (!request.quick || request.risk !== 'irreversible')) return
   await api.decide({ decision, token: request.token, digest: request.digest })
 }

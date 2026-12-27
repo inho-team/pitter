@@ -21,7 +21,7 @@ function DeviceUsage({ usage, now }: { usage: HostUsage; now: number }) {
   return (
     <>
       {dashboardEngines(usage.engines).map((e) => {
-        const stale = !e.updatedAt || now - e.updatedAt > 900000
+        const stale = e.status !== 'ok' || !e.updatedAt || e.updatedAt > now || now - e.updatedAt > 900000
         return (
           <Card key={e.engine}>
             <Fact first name={e.engine} value={[e.plan, t(`usage.${e.status}`)].filter(Boolean).join(' · ')} />

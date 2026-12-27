@@ -16,3 +16,9 @@ An authenticated screen reads a request with `GET /api/v1/approvals/:id`. The re
 The digest covers the plan and available target state. Git-backed operations include branch, head, status and text diffs. Incomplete or binary snapshots fail closed. Browser actions check page metadata, and app control checks the grant and last observed element identity. Changing the underlying page without changing its metadata is outside this check. An opaque Orca command is bound to the assistant workspace and card revision. Pitter cannot inspect arbitrary effects inside the provider's shell or infer an unrelated repository from prose.
 
 The server broadcasts `approvals.changed` without tokens. A denied, expired, canceled or stale request cannot dispatch the action. Request a new plan after changes. A successful decision resumes the originating operation once. Completion follows the existing session and workflow events. No microphone, notification text or remembered instruction supplies a decision.
+
+## Repair after a failed check
+
+A previously approved plan does not grant permission to publish later fixes. Before a repair push, the local CLI asks the user to confirm the PR URL, destination branch and new commit. The prompt requires an interactive terminal outside an agent session. A refusal leaves the verified repair in place so the next run can resume without dispatching the task again. After confirmation, Pitter checks the PR identity, base, remote head and local commit again. Merge still requires its own confirmation.
+
+On a phone, the notification action checks the connection and lock again after fetching the preview. Disconnecting or switching credentials invalidates an in-flight decision. Reconnecting does not submit it again.

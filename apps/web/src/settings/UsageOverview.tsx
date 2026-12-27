@@ -45,13 +45,15 @@ export function UsageOverview({ hosts }: { hosts: HostSummary[] }) {
   }, [ids, readSpend, period])
   const groups = hosts.flatMap((h) => {
     const u = usage[h.id]
-    if (!u || u instanceof Error) return []
-    return dashboardEngines(u.engines).map((e) => {
-      if (e.status !== 'ok' || !e.updatedAt || now - e.updatedAt > 900000 || !e.windows.length) return 'unknown'
+    return dashboardEngines(!u || u instanceof Error ? [] : u.engines).map((e) => {
+      if (e.status !== 'ok' || !e.updatedAt || e.updatedAt > now || now - e.updatedAt > 900000) return 'unknown'
       const active = e.windows.filter((w) => !w.resetsAt || w.resetsAt > now)
+      if (!active.length) return 'unknown'
       if (active.some((w) => w.usedPercent >= 100)) return 'spent'
       const r = settings.usage.routing
-      return active.some((w) => w.usedPercent >= (w.kind === 'weekly' ? (r?.weekly ?? 85) : (r?.session ?? 90)))
+      return active.some(
+        (w) => w.kind !== 'monthly' && w.usedPercent >= (w.kind === 'weekly' ? (r?.weekly ?? 85) : (r?.session ?? 90)),
+      )
         ? 'near'
         : 'ready'
     })

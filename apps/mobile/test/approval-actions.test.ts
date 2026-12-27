@@ -13,7 +13,7 @@ test.each([
     .fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ id, token: 'single', digest: 'hash', state, risk, quick }))
     .mockResolvedValueOnce(Response.json({ ok: true }))
-  await notificationDecision(send, c, id, 'approve')
+  await notificationDecision(send, c, id, 'approve', () => true)
   expect(send).toHaveBeenCalledTimes(count)
   if (count === 2)
     expect(send).toHaveBeenLastCalledWith(
@@ -28,6 +28,16 @@ test.each([
 
 test('connection loss causes no replay', async () => {
   const send = vi.fn<typeof fetch>().mockRejectedValue(new Error('offline'))
-  await expect(notificationDecision(send, c, id, 'approve')).rejects.toThrow()
+  await expect(notificationDecision(send, c, id, 'approve', () => true)).rejects.toThrow()
+  expect(send).toHaveBeenCalledTimes(1)
+})
+
+test.each(['approve', 'deny'] as const)('a lock or disconnect during preview cancels %s', async (decision) => {
+  let active = true
+  const send = vi.fn<typeof fetch>().mockImplementation(async () => {
+    active = false
+    return Response.json({ id, token: 'single', digest: 'hash', state: 'pending', risk: 'irreversible', quick: true })
+  })
+  await notificationDecision(send, c, id, decision, () => active)
   expect(send).toHaveBeenCalledTimes(1)
 })
