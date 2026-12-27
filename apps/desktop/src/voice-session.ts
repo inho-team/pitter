@@ -25,7 +25,7 @@ type Ports = {
   copy(text: string): Promise<boolean>
 }
 export function voiceSession(options: GlobalVoiceOptions, p: Ports) {
-  let current: { id: string; phase: 'record' | 'finish' | 'review' | 'draft'; text: string } | undefined
+  let current: { id: string; phase: 'record' | 'finish' | 'pending' | 'review' | 'draft'; text: string } | undefined
   let down = false
   let disposed = false
   let timeout: ReturnType<typeof setTimeout> | undefined
@@ -95,6 +95,7 @@ export function voiceSession(options: GlobalVoiceOptions, p: Ports) {
     void p.native.release(options.key.slice(-1)).then(
       () => {
         down = false
+        if (turn === current && turn?.phase === 'pending') return commit()
         if (
           !prior &&
           turn === current &&
@@ -130,7 +131,12 @@ export function voiceSession(options: GlobalVoiceOptions, p: Ports) {
       case 'result':
         if (current.phase !== 'finish' || !event.text.trim()) return end('failed')
         current.text = event.text
-        if (options.destination !== 'assistant' && !options.review) return commit()
+        if (options.destination !== 'assistant' && !options.review) {
+          if (!down) return commit()
+          // Keep Escape active until the shortcut is up, then recheck focus and permissions.
+          current.phase = 'pending'
+          return
+        }
         current.phase = 'review'
         p.display(options.destination === 'assistant' ? 'draftReview' : 'review', event.text)
     }
