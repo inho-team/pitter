@@ -3,7 +3,24 @@ import { useState } from 'react'
 import type { PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 
-export function TicketComments({ store, ticket }: { store: PitterStore | undefined; ticket: Ticket | undefined }) {
+type Jump = ((link: string) => void) | undefined
+function Reference({ link, jump }: { link: string; jump: Jump }) {
+  const { t } = useI18n()
+  return jump && link.startsWith('#message-') ? (
+    <button type="button" className="room-link" onClick={() => jump(link)}>
+      {t('ticket.sourceMessage')}
+    </button>
+  ) : null
+}
+export function TicketComments({
+  store,
+  ticket,
+  onMessage,
+}: {
+  onMessage?: Jump
+  store: PitterStore | undefined
+  ticket: Ticket | undefined
+}) {
   const { t } = useI18n()
   const [text, setText] = useState('')
   const [pending, setPending] = useState(false)
@@ -22,11 +39,13 @@ export function TicketComments({ store, ticket }: { store: PitterStore | undefin
   if (!ticket) return null
   return (
     <section aria-label={t('ticket.comments')} style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+      <Reference link={ticket.link} jump={onMessage} />
       <strong>{t('ticket.comments')}</strong>
       {ticket.comments?.map((c) => (
         <div key={c.id} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
           {c.authorName && <strong>{c.authorName} · </strong>}
-          {c.body}
+          {onMessage ? c.body.replace(/\n#message-[^\s]+$/, '') : c.body}
+          <Reference link={c.body.slice(c.body.lastIndexOf('\n') + 1)} jump={onMessage} />
         </div>
       ))}
       {store && (

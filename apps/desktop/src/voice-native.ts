@@ -59,7 +59,6 @@ public static class Voice {
      (field.Current.ControlType!=ControlType.Edit && field.Current.ControlType!=ControlType.Document)) return false;
   object value;
   if(field.TryGetCurrentPattern(ValuePattern.Pattern,out value) && ((ValuePattern)value).Current.IsReadOnly) return false;
-  if(text.IndexOfAny(new char[]{'\r','\n','\t','\0'})>=0) return false;
   var events=new Input[2*text.Length];
   for(int i=0;i<text.Length;i++){
    events[2*i]=new Input{type=1,scan=text[i],flags=4};
@@ -128,6 +127,8 @@ export async function windowsVoice(): Promise<VoiceNative> {
       if ((await ask('k' + key.charCodeAt(0), 600000)) !== 'up') throw new Error('Key unavailable')
     },
     async insert(text) {
+      // Windows edit controls can interpret Unicode input such as Backspace as an editing command.
+      if (/\p{Cc}/u.test(text)) return false
       return (await ask('t' + Buffer.from(text, 'utf16le').toString('base64'))) === 'True'
     },
     close,

@@ -114,7 +114,7 @@ export function listenGlobalVoice(
             last = now
             const level = Math.min(1, Math.sqrt(samples.reduce((sum, n) => sum + n * n, 0) / samples.length) * 6)
             bridge.reply({ op: 'meter', id, level, preview })
-          })
+          }, signal)
           let stopped: Promise<void> | undefined
           stopEarly = () => (stopped ??= mic.stop())
           return { stop: stopEarly }

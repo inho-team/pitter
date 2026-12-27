@@ -55,3 +55,22 @@ test('a delayed microphone window cannot show after review replaces it, and revi
   vi.advanceTimersByTime(3200)
   expect(review.destroy).toHaveBeenCalledOnce()
 })
+
+test.each([true, false])('Windows permission guidance only requests microphone access (ko=%s)', (ko) => {
+  vi.useFakeTimers()
+  const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+  try {
+    const view = windowFixture()
+    const show = voiceHud('fixture', ko)
+    show('permissions')
+    view.webContents.emit('did-finish-load')
+    expect(view.webContents.send).toHaveBeenCalledWith('voice-hud', {
+      label: ko ? 'Windows 설정에서 마이크 액세스를 허용하세요.' : 'Allow microphone access in Windows settings.',
+      preview: '',
+      level: 0,
+    })
+    show()
+  } finally {
+    platform.mockRestore()
+  }
+})

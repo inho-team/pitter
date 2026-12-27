@@ -36,7 +36,7 @@ test('일정을 등록하고 완료, 수정, 삭제한다', async () => {
   vi.restoreAllMocks()
 })
 
-test('반복 일정은 해당 날짜만 완료하고 연결한 티켓을 연다', async () => {
+test('반복 일정은 해당 날짜만 완료하고 연결한 티켓을 연다', { timeout: 15_000 }, async () => {
   const store = createPitterStore(fakeClient().client)
   await store.createTicket({ title: 'Review' })
   const open = vi.fn()

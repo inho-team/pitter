@@ -1,7 +1,7 @@
 import { proposalForm, workflowRules } from './WorkflowProposal.js'
 import { btn, type Props, useWorkflowEditor, type WorkflowEditorModel } from './use-workflow-editor.js'
 import { layers } from '../theme/layers.js'
-import { FOLLOWUP_LIMIT, labelEdge } from '@pitter/protocol'
+import { FOLLOWUP_LIMIT, labelEdge, ticketKey } from '@pitter/protocol'
 import type { NodeKind } from '@pitter/protocol'
 import { displayWorkflow } from '../workflow/template-labels.js'
 import { branchLabel } from '../workflow/labels.js'
@@ -26,6 +26,7 @@ const seg = (on: boolean) =>
 export function WorkflowEditor(props: Props) {
   const model = useWorkflowEditor(props)
   const { p, wf, creating, setCreating, cur, bar, team } = model
+  const ticket = p.tickets?.find((k) => k.id === model.shownRun?.ticketId)
   return (
     <div
       role="dialog"
@@ -63,6 +64,19 @@ export function WorkflowEditor(props: Props) {
         />
       )}
       {workflowCanvas(model)}
+      {ticket?.number !== undefined && p.onTicket && (
+        <button
+          style={{ ...btn, alignSelf: 'flex-start', marginLeft: 16 }}
+          onClick={() =>
+            model.guard(() => {
+              p.onClose()
+              p.onTicket?.(ticket.id)
+            })
+          }
+        >
+          {ticketKey({ number: ticket.number })}
+        </button>
+      )}
       {bar}
     </div>
   )

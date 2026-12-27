@@ -18,6 +18,7 @@ import { DialogFrame } from '../team/DialogFrame.js'
 import { TextArea, TextInput } from '../theme/field.js'
 import { Select, Suggest } from '../theme/pick.js'
 import { KNOWN_TAGS } from './tags.js'
+import { TicketRuns } from './TicketRuns.js'
 import { TicketSpaces } from './TicketSpaces.js'
 
 export type TicketDraft = {
@@ -31,6 +32,8 @@ export type TicketDraft = {
 
 type Props = {
   store?: PitterStore
+  seed?: import('./room-tickets.js').Seed | undefined
+  onMessage?: (link: string) => void
   ticket?: Ticket
   /** 새 티켓의 처음 상태(칸반 열의 + Add card). */
   status?: TicketStatus
@@ -66,6 +69,8 @@ export function editsOver(now: TicketDraft, opened: TicketDraft, edited: TicketD
 export function TicketDialog({
   store,
   ticket,
+  seed,
+  onMessage,
   status,
   members,
   onSave,
@@ -78,25 +83,32 @@ export function TicketDialog({
 }: Props) {
   const { t } = useI18n()
   const [opened] = useState(() => draftOf(ticket, status))
-  const [d, setD] = useState<TicketDraft>(opened)
+  const [d, setD] = useState<TicketDraft>(() => ({
+    ...opened,
+    title: seed?.title ?? opened.title,
+    body: seed?.body ?? opened.body,
+    link: seed?.link ?? opened.link,
+  }))
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const creating = !ticket && !gone
   const assignee = members.find((m) => m.id === d.assigneeId)
   const clean = { ...d, title: d.title.trim(), tag: d.tag.trim(), link: d.link.trim() }
+  const cannotSave = busy || !clean.title || gone
   const run = (p: () => Promise<void>, after: () => void) => {
     setBusy(true)
     p().then(after, () => setBusy(false))
   }
-  /** 고친 글이 있으면 저장한 뒤 공간을 연다. 저장할 수 없으면 그대로 둔다. */
-  const openSpace = (id: string) => {
+  /** 고친 글이 있으면 저장한 뒤 이동한다. 저장할 수 없으면 그대로 둔다. */
+  const afterSave = (navigate: () => void) => {
+    if (cannotSave) return
     const go = () => {
-      onSpace?.(id)
+      navigate()
       onClose()
     }
     const next = editsOver(draftOf(ticket), opened, clean)
     if (!next) return go()
-    if (!busy && clean.title && !gone) run(() => onSave(next), go)
+    run(() => onSave(next), go)
   }
   return (
     <DialogFrame
@@ -124,7 +136,7 @@ export function TicketDialog({
           <span style={{ flex: 1 }} />
           {ticket && assignee && (
             <button
-              disabled={busy || !clean.title || gone}
+              disabled={cannotSave}
               onClick={() =>
                 run(
                   () => onSave(clean),
@@ -142,11 +154,7 @@ export function TicketDialog({
           <button onClick={onClose} className="ui-btn">
             {t('member.cancel')}
           </button>
-          <button
-            disabled={busy || !clean.title || gone}
-            onClick={() => run(() => onSave(clean), onClose)}
-            className="ui-btn primary"
-          >
+          <button disabled={cannotSave} onClick={() => run(() => onSave(clean), onClose)} className="ui-btn primary">
             {ticket || gone ? t('member.save') : t('ticket.create')}
           </button>
         </>
@@ -215,8 +223,11 @@ export function TicketDialog({
             onChange={(link) => setD({ ...d, link })}
           />
         </div>
-        <TicketComments store={store} ticket={ticket} />
-        {ticket && <TicketSpaces ticket={ticket} spaces={spaces ?? []} onOpen={openSpace} />}
+        {ticket && store && <TicketRuns store={store} ticketId={ticket.id} afterSave={afterSave} />}
+        <TicketComments store={store} ticket={ticket} onMessage={onMessage} />
+        {ticket && (
+          <TicketSpaces ticket={ticket} spaces={spaces ?? []} onOpen={(id) => afterSave(() => onSpace?.(id))} />
+        )}
       </div>
     </DialogFrame>
   )

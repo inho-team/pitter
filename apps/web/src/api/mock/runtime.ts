@@ -40,7 +40,7 @@ export function createRuntime(
     },
     teams.members,
   )
-  let tickets = mockTickets()
+  let tickets: ReturnType<typeof mockTickets> = mockTickets().map((t) => ({ ...t, roomId: channels.rooms[0]?.id }))
   let ticketNo = 47
   let notes: ReviewNote[] = []
   const noteSnap = (next: ReviewNote[]) => {

@@ -1,5 +1,6 @@
 import { RoomText } from './RoomText.js'
 import { isPending, messagePlace, messageSession } from '@pitter/protocol'
+import { MessageTickets, messageAnchor } from '../ticket/room-tickets.js'
 import type { ChannelMessage, ChannelRef, ChannelRun } from '@pitter/protocol'
 import { useI18n, serverText } from '../i18n/index.js'
 import { Avatar } from './AgentsPanel.js'
@@ -153,7 +154,7 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
   const session = messageSession(data, msg)
   const runs = jobs.get(msg.id) ?? []
   return (
-    <article key={msg.id} className="room-line">
+    <article id={messageAnchor(msg)} key={msg.id} className="room-line">
       {author ? (
         <button className="room-face" onClick={() => r.edit({ person: author.id })} aria-label={author.name}>
           <Avatar m={author} size={36} font={16} />
@@ -185,6 +186,7 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
             <Workers run={run} spaces={spaces} open={p.openSession} />
           </div>
         )}
+        <MessageTickets actions={p.ticketActions} msg={msg} data={data} />
         {runs.map((x) => runDetails(model, msg, x))}
       </div>
     </article>
