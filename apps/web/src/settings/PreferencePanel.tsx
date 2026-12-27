@@ -59,47 +59,7 @@ export function PreferencePanel({ page, local = true }: { page: PreferencePage; 
     settings.terminalDividerColorDark ||
     Object.keys(settings.terminalColorOverrides).length ||
     Object.keys(settings.terminalColorOverridesLight).length
-  function display(k: PreferenceKey, value: string | number | boolean) {
-    if (value === 'auto' || value === 'on' || value === 'off') return t(`settings.render.${value}`)
-    if (k === 'openLinksInAppPlacement') return t(value === 'split' ? 'settings.linkSplit' : 'settings.linkTab')
-    if (k === 'terminalLinkClickBehavior' || k === 'terminalUrlMiddleClickBehavior')
-      return t(
-        value === 'actions' ? 'settings.linkActions' : value === 'open' ? 'settings.linkOpen' : 'settings.linkNone',
-      )
-    if (k === 'editorThemeDark' || k === 'editorThemeLight')
-      return t(
-        value === 'default'
-          ? 'settings.editorFollowTheme'
-          : value === 'dark'
-            ? 'settings.theme.dark'
-            : 'settings.theme.light',
-      )
-    return optionLabel(k, value)
-  }
-  function optionLabel(k: PreferenceKey, value: string | number | boolean) {
-    if (value === 'default' || value === 'terminal' || value === 'full' || value === 'wide' || value === 'comfortable')
-      return t(`settings.${value}`)
-    if (k === 'editorKeybindings') return 'Vim'
-    if (k === 'markdownDefaultViewMode') return t(value === 'rich' ? 'settings.mdRich' : 'settings.mdSource')
-    if (k === 'editorEndOfLine') return value === 'auto' ? t('settings.eolAuto') : String(value).toUpperCase()
-    if (k === 'sourceControlGroupOrder')
-      return t(value === 'changes-first' ? 'settings.changesFirst' : 'settings.stagedFirst')
-    if (k === 'sourceControlViewMode') return t(value === 'tree' ? 'settings.gitTree' : 'settings.gitList')
-    return unitLabel(k, value)
-  }
-  function unitLabel(k: PreferenceKey, value: string | number | boolean) {
-    if (k === 'diffFileEncoding') return encodingName(String(value))
-    if (k === 'diffDefaultView') return t(value === 'inline' ? 'settings.diffInline' : 'settings.diffSplit')
-    if (k === 'pinnedWorktreePlacement')
-      return t(
-        value === 'original' ? 'settings.pinOriginal' : value === 'both' ? 'settings.pinBoth' : 'settings.pinOnly',
-      )
-    if (k === 'promptCacheTtlMs') return t(value === 300_000 ? 'settings.cacheFiveMinutes' : 'settings.cacheOneHour')
-    if (k.endsWith('Ms')) return value + ' ms'
-    if (k.endsWith('Opacity')) return value + '%'
-    if (/Size$|Padding[XY]$|Px$/.test(k)) return value + ' px'
-    return String(value)
-  }
+  const display = preferenceLabel(t)
   function paletteFor(k: PreferenceKey) {
     const slot =
       k === 'terminalThemeDark' ? 'terminalCustomDark' : k === 'terminalThemeLight' ? 'terminalCustomLight' : undefined
@@ -242,4 +202,49 @@ export function PreferencePanel({ page, local = true }: { page: PreferencePage; 
       ))}
     </>
   )
+}
+
+function preferenceLabel(t: ReturnType<typeof useI18n>['t']) {
+  function display(k: PreferenceKey, value: string | number | boolean) {
+    if (value === 'auto' || value === 'on' || value === 'off') return t(`settings.render.${value}`)
+    if (k === 'openLinksInAppPlacement') return t(value === 'split' ? 'settings.linkSplit' : 'settings.linkTab')
+    if (k === 'terminalLinkClickBehavior' || k === 'terminalUrlMiddleClickBehavior')
+      return t(
+        value === 'actions' ? 'settings.linkActions' : value === 'open' ? 'settings.linkOpen' : 'settings.linkNone',
+      )
+    if (k === 'editorThemeDark' || k === 'editorThemeLight')
+      return t(
+        value === 'default'
+          ? 'settings.editorFollowTheme'
+          : value === 'dark'
+            ? 'settings.theme.dark'
+            : 'settings.theme.light',
+      )
+    return optionLabel(k, value)
+  }
+  function optionLabel(k: PreferenceKey, value: string | number | boolean) {
+    if (value === 'default' || value === 'terminal' || value === 'full' || value === 'wide' || value === 'comfortable')
+      return t(`settings.${value}`)
+    if (k === 'editorKeybindings') return 'Vim'
+    if (k === 'markdownDefaultViewMode') return t(value === 'rich' ? 'settings.mdRich' : 'settings.mdSource')
+    if (k === 'editorEndOfLine') return value === 'auto' ? t('settings.eolAuto') : String(value).toUpperCase()
+    if (k === 'sourceControlGroupOrder')
+      return t(value === 'changes-first' ? 'settings.changesFirst' : 'settings.stagedFirst')
+    if (k === 'sourceControlViewMode') return t(value === 'tree' ? 'settings.gitTree' : 'settings.gitList')
+    return unitLabel(k, value)
+  }
+  function unitLabel(k: PreferenceKey, value: string | number | boolean) {
+    if (k === 'diffFileEncoding') return encodingName(String(value))
+    if (k === 'diffDefaultView') return t(value === 'inline' ? 'settings.diffInline' : 'settings.diffSplit')
+    if (k === 'pinnedWorktreePlacement')
+      return t(
+        value === 'original' ? 'settings.pinOriginal' : value === 'both' ? 'settings.pinBoth' : 'settings.pinOnly',
+      )
+    if (k === 'promptCacheTtlMs') return t(value === 300_000 ? 'settings.cacheFiveMinutes' : 'settings.cacheOneHour')
+    if (k.endsWith('Ms')) return value + ' ms'
+    if (k.endsWith('Opacity')) return value + '%'
+    if (/Size$|Padding[XY]$|Px$/.test(k)) return value + ' px'
+    return String(value)
+  }
+  return display
 }

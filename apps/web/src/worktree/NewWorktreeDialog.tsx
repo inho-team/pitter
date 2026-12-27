@@ -26,175 +26,29 @@ export function NewWorktreeDialog(p: {
   /** Called after the created worktree appears in the list. */
   onCreated(ref: WorktreeRef): void
 }) {
-  const { t } = useI18n()
-  const { store, phone = false } = p
-  const { hostId, repoId } = p.at
-  const [name, setName] = useState('')
-  const [base, setBase] = useState('')
-  /** The text being searched in the base field, if any. */
-  const [query, setQuery] = useState<string>()
-  const [refs, setRefs] = useState<BaseRefs>()
-  const [policy, setPolicy] = useState<BaseRefs['setupPolicy']>()
-  const [preview, show] = useState<SetupPreview | null>()
-  const [setup, choose] = useState<SetupChoice>()
-  const [loading, load] = useState(false)
-  const review = async () => {
-    load(true)
-    choose(undefined)
-    show(undefined)
-    try {
-      const value = await store.client.settings.setupPreview(hostId, { id: repoId, baseBranch: base })
-      show(value)
-      if (!value.command) choose('skip')
-    } catch {
-      show(null)
-    } finally {
-      load(false)
-    }
-  }
-  const [phase, setPhase] = useState<Phase>('editing')
-  const [seconds, setSeconds] = useState(0)
-  const [error, setError] = useState<string>()
-  const requestId = useRef('')
-  const open = useRef(true)
-  useEffect(() => {
-    open.current = true
-    return () => void (open.current = false)
-  }, [])
-
-  useEffect(() => {
-    let live = true
-    const timer = setTimeout(
-      () =>
-        store.client.worktrees.refs(hostId, repoId, query ?? '').then(
-          (r) => {
-            if (!live) return
-            if (query === undefined) setPolicy(r.setupPolicy)
-            setRefs(r)
-            if (query === undefined) setBase((b) => b || (r.projectRef ?? r.defaultRef ?? ''))
-          },
-          (e: unknown) => live && setError((e as Error).message),
-        ),
-      query ? SEARCH_MS : 0,
-    )
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [store, hostId, repoId, query])
-
-  useEffect(() => {
-    if (phase !== 'sending') return
-    const from = Date.now()
-    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - from) / 1000)), 1000)
-    return () => clearInterval(timer)
-  }, [phase])
-
-  const trimmed = name.trim()
-  // If search text for the base remains, the visible text differs from the chosen base.
-  const ready =
-    isWorktreeName(trimmed) && isWorktreeName(base) && !query && !loading && (policy !== 'ask' || setup !== undefined)
-  const locked = phase !== 'editing'
-
-  const send = async (replay: boolean) => {
-    if (!replay) requestId.current = crypto.randomUUID()
-    setPhase('sending')
-    setSeconds(0)
-    setError(undefined)
-    /** If it fails after the dialog closed, reports it with a notice. */
-    const fail = (message: string, next: Phase) => {
-      if (!open.current) return store.notify(new Error(message))
-      setError(message)
-      setPhase(next)
-    }
-    try {
-      const made = await store.client.worktrees.create(hostId, {
-        requestId: requestId.current,
-        repoId,
-        name: trimmed,
-        ...(setup ? { setup } : {}),
-        baseBranch: base,
-        ...(replay ? { replay } : {}),
-      })
-      await store.refreshTree(hostId)
-      if (made.setupSkipped) store.notify(new Error(t('wt.setupSkipped')))
-      if (made.baseChanged) store.notify(new Error(t('wt.baseChanged', { base })))
-      if (open.current) p.onCreated({ hostId, worktreeId: made.worktreeId })
-    } catch (e) {
-      const code = e instanceof ApiFailure ? e.error.code : 'outcome_unknown'
-      if (code === 'outcome_unknown') fail(t('wt.createUnknown'), 'unknown')
-      else if (code === 'request_gone') fail(t('wt.createGone'), 'editing')
-      // Not being able to confirm does not mean it was not created.
-      else fail((e as Error).message, replay ? 'unknown' : 'editing')
-    }
-  }
-
+  const creation = useWorktreeCreation(p)
+  const {
+    t,
+    phone,
+    name,
+    setName,
+    base,
+    query,
+    policy,
+    preview,
+    setup,
+    choose,
+    loading,
+    review,
+    phase,
+    seconds,
+    error,
+    trimmed,
+    ready,
+    locked,
+    send,
+  } = creation
   const field = fieldOf(phone)
-  const branchFields = () => (
-    <>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={fieldLabel}>{t('wt.base')}</span>
-          <input
-            className="mono"
-            value={query ?? base}
-            disabled={locked || loading}
-            autoCapitalize="off"
-            autoCorrect="off"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={base || (refs ? t('wt.pickBase') : t('wt.loadingBase'))}
-            onFocus={() => setQuery('')}
-            onChange={(e) => setQuery(e.target.value)}
-            style={field}
-          />
-        </label>
-        {query !== undefined && !locked && (
-          <div
-            role="listbox"
-            aria-label={t('wt.base')}
-            style={{
-              maxHeight: 176,
-              overflowY: 'auto',
-              borderRadius: 8,
-              border: '1px solid var(--line2)',
-              padding: 4,
-            }}
-          >
-            {refs?.refs.length === 0 && (
-              <div style={{ padding: 8, fontSize: 13, color: 'var(--muted)' }}>{t('wt.noBase')}</div>
-            )}
-            {refs?.refs.map((r) => (
-              <button
-                key={r}
-                role="option"
-                aria-selected={r === base}
-                className="row mono"
-                onClick={() => {
-                  show(undefined)
-                  choose(undefined)
-                  setBase(r)
-                  setQuery(undefined)
-                }}
-                style={{
-                  display: 'block',
-                  width: '100%',
-                  minHeight: phone ? 44 : 30,
-                  padding: '0 8px',
-                  textAlign: 'left',
-                  fontSize: 12.5,
-                  overflowWrap: 'anywhere',
-                  background: r === base ? 'var(--active)' : undefined,
-                }}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </>
-  )
   const creationOptions = () => (
     <>
       {policy && !query && base && (
@@ -298,7 +152,7 @@ export function NewWorktreeDialog(p: {
           <span style={{ fontSize: 12, color: 'var(--redtext)' }}>{t('wt.badName')}</span>
         )}
       </div>
-      {branchFields()}
+      <BranchFields creation={creation} />
       {creationOptions()}
       {error && (
         <span role="alert" style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--redtext)' }}>
@@ -307,4 +161,205 @@ export function NewWorktreeDialog(p: {
       )}
     </Frame>
   )
+}
+
+function BranchFields({ creation }: { creation: ReturnType<typeof useWorktreeCreation> }) {
+  const { phone, t, base, setBase, query, setQuery, refs, locked, loading, show, choose } = creation
+  const field = fieldOf(phone)
+  return (
+    <>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={fieldLabel}>{t('wt.base')}</span>
+          <input
+            className="mono"
+            value={query ?? base}
+            disabled={locked || loading}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={base || (refs ? t('wt.pickBase') : t('wt.loadingBase'))}
+            onFocus={() => setQuery('')}
+            onChange={(e) => setQuery(e.target.value)}
+            style={field}
+          />
+        </label>
+        {query !== undefined && !locked && (
+          <div
+            role="listbox"
+            aria-label={t('wt.base')}
+            style={{
+              maxHeight: 176,
+              overflowY: 'auto',
+              borderRadius: 8,
+              border: '1px solid var(--line2)',
+              padding: 4,
+            }}
+          >
+            {refs?.refs.length === 0 && (
+              <div style={{ padding: 8, fontSize: 13, color: 'var(--muted)' }}>{t('wt.noBase')}</div>
+            )}
+            {refs?.refs.map((r) => (
+              <button
+                key={r}
+                role="option"
+                aria-selected={r === base}
+                className="row mono"
+                onClick={() => {
+                  show(undefined)
+                  choose(undefined)
+                  setBase(r)
+                  setQuery(undefined)
+                }}
+                style={{
+                  display: 'block',
+                  width: '100%',
+                  minHeight: phone ? 44 : 30,
+                  padding: '0 8px',
+                  textAlign: 'left',
+                  fontSize: 12.5,
+                  overflowWrap: 'anywhere',
+                  background: r === base ? 'var(--active)' : undefined,
+                }}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
+
+function useWorktreeCreation(p: Parameters<typeof NewWorktreeDialog>[0]) {
+  const { t } = useI18n()
+  const { store, phone = false } = p
+  const { hostId, repoId } = p.at
+  const [name, setName] = useState('')
+  const [base, setBase] = useState('')
+  /** The text being searched in the base field, if any. */
+  const [query, setQuery] = useState<string>()
+  const [refs, setRefs] = useState<BaseRefs>()
+  const [policy, setPolicy] = useState<BaseRefs['setupPolicy']>()
+  const [preview, show] = useState<SetupPreview | null>()
+  const [setup, choose] = useState<SetupChoice>()
+  const [loading, load] = useState(false)
+  const review = async () => {
+    load(true)
+    choose(undefined)
+    show(undefined)
+    try {
+      const value = await store.client.settings.setupPreview(hostId, { id: repoId, baseBranch: base })
+      show(value)
+      if (!value.command) choose('skip')
+    } catch {
+      show(null)
+    } finally {
+      load(false)
+    }
+  }
+  const [phase, setPhase] = useState<Phase>('editing')
+  const [seconds, setSeconds] = useState(0)
+  const [error, setError] = useState<string>()
+  const requestId = useRef('')
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => void (open.current = false)
+  }, [])
+
+  useEffect(() => {
+    let live = true
+    const timer = setTimeout(
+      () =>
+        store.client.worktrees.refs(hostId, repoId, query ?? '').then(
+          (r) => {
+            if (!live) return
+            if (query === undefined) setPolicy(r.setupPolicy)
+            setRefs(r)
+            if (query === undefined) setBase((b) => b || (r.projectRef ?? r.defaultRef ?? ''))
+          },
+          (e: unknown) => live && setError((e as Error).message),
+        ),
+      query ? SEARCH_MS : 0,
+    )
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [store, hostId, repoId, query])
+
+  useEffect(() => {
+    if (phase !== 'sending') return
+    const from = Date.now()
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - from) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [phase])
+
+  const trimmed = name.trim()
+  // If search text for the base remains, the visible text differs from the chosen base.
+  const ready =
+    isWorktreeName(trimmed) && isWorktreeName(base) && !query && !loading && (policy !== 'ask' || setup !== undefined)
+  const locked = phase !== 'editing'
+
+  const send = async (replay: boolean) => {
+    if (!replay) requestId.current = crypto.randomUUID()
+    setPhase('sending')
+    setSeconds(0)
+    setError(undefined)
+    /** If it fails after the dialog closed, reports it with a notice. */
+    const fail = (message: string, next: Phase) => {
+      if (!open.current) return store.notify(new Error(message))
+      setError(message)
+      setPhase(next)
+    }
+    try {
+      const made = await store.client.worktrees.create(hostId, {
+        requestId: requestId.current,
+        repoId,
+        name: trimmed,
+        ...(setup ? { setup } : {}),
+        baseBranch: base,
+        ...(replay ? { replay } : {}),
+      })
+      await store.refreshTree(hostId)
+      if (made.setupSkipped) store.notify(new Error(t('wt.setupSkipped')))
+      if (made.baseChanged) store.notify(new Error(t('wt.baseChanged', { base })))
+      if (open.current) p.onCreated({ hostId, worktreeId: made.worktreeId })
+    } catch (e) {
+      const code = e instanceof ApiFailure ? e.error.code : 'outcome_unknown'
+      if (code === 'outcome_unknown') fail(t('wt.createUnknown'), 'unknown')
+      else if (code === 'request_gone') fail(t('wt.createGone'), 'editing')
+      // Not being able to confirm does not mean it was not created.
+      else fail((e as Error).message, replay ? 'unknown' : 'editing')
+    }
+  }
+
+  return {
+    t,
+    phone,
+    name,
+    setName,
+    base,
+    setBase,
+    query,
+    setQuery,
+    refs,
+    policy,
+    preview,
+    show,
+    setup,
+    choose,
+    loading,
+    review,
+    phase,
+    seconds,
+    error,
+    trimmed,
+    ready,
+    locked,
+    send,
+  }
 }

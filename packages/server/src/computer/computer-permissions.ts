@@ -1,7 +1,7 @@
 import { type Grant, type ReviewAction } from './computer-approval.js'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { OrcaRpcError, type OrcaApp, type OrcaComputer, type OrcaConnection } from '@pitter/orca-client'
+import { OrcaRpcError, type OrcaApp, type OrcaComputer, type OrcaConnection } from '../orca/client.js'
 import {
   flat,
   type CliComputerAct,

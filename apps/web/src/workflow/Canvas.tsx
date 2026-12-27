@@ -70,38 +70,7 @@ export function path(a: WorkflowNode, b: WorkflowNode): { d: string; mx: number;
 /** 노드 캔버스(시안 4.11절). 노드는 끌어 옮기고, 오른쪽 포트에서 다른 노드로 끌어 잇는다. */
 export function Canvas(p: Props) {
   const { t } = useI18n()
-  const stage = useRef<HTMLDivElement>(null)
-  const [drag, setDrag] = useState<Drag>(null)
-  const [link, setLink] = useState<Link>(null)
-  const byId = new Map(p.nodes.map((n) => [n.id, n]))
-  const w = Math.max(STAGE_W, ...p.nodes.map((n) => n.x + NODE_W + 60))
-  const h = Math.max(STAGE_H, ...p.nodes.map((n) => n.y + NODE_H + 80))
-
-  const local = (e: { clientX: number; clientY: number }) => {
-    const r = stage.current?.getBoundingClientRect()
-    return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) }
-  }
-  const onPointerMove = (e: PointerEvent) => {
-    const at = local(e)
-    if (drag) p.onMove(drag.id, Math.max(0, Math.round(at.x - drag.dx)), Math.max(0, Math.round(at.y - drag.dy)))
-    else if (link) setLink({ ...link, x: at.x, y: at.y })
-  }
-  const onPointerUp = (e: PointerEvent) => {
-    if (link) {
-      const el = document.elementFromPoint?.(e.clientX, e.clientY)
-      const to = el?.closest<HTMLElement>('[data-node]')?.dataset.node
-      if (to && to !== link.from) p.onConnect(link.from, to)
-    }
-    setDrag(null)
-    setLink(null)
-  }
-  const onDrop = (e: DragEvent) => {
-    const kind = e.dataTransfer.getData('application/x-pitter-node')
-    if (!kind) return
-    e.preventDefault()
-    const at = local(e)
-    p.onDropKind(kind, Math.max(0, Math.round(at.x - NODE_W / 2)), Math.max(0, Math.round(at.y - NODE_H / 2)))
-  }
+  const { stage, setDrag, link, setLink, byId, w, h, local, onPointerMove, onPointerUp, onDrop } = useCanvasDrag(p)
   const linkFrom = link ? byId.get(link.from) : undefined
 
   return (
@@ -284,4 +253,40 @@ function port(side: 'left' | 'right') {
     border: '2px solid var(--line4)',
     boxSizing: 'border-box',
   } as const
+}
+
+function useCanvasDrag(p: Props) {
+  const stage = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<Drag>(null)
+  const [link, setLink] = useState<Link>(null)
+  const byId = new Map(p.nodes.map((n) => [n.id, n]))
+  const w = Math.max(STAGE_W, ...p.nodes.map((n) => n.x + NODE_W + 60))
+  const h = Math.max(STAGE_H, ...p.nodes.map((n) => n.y + NODE_H + 80))
+
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = stage.current?.getBoundingClientRect()
+    return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) }
+  }
+  const onPointerMove = (e: PointerEvent) => {
+    const at = local(e)
+    if (drag) p.onMove(drag.id, Math.max(0, Math.round(at.x - drag.dx)), Math.max(0, Math.round(at.y - drag.dy)))
+    else if (link) setLink({ ...link, x: at.x, y: at.y })
+  }
+  const onPointerUp = (e: PointerEvent) => {
+    if (link) {
+      const el = document.elementFromPoint?.(e.clientX, e.clientY)
+      const to = el?.closest<HTMLElement>('[data-node]')?.dataset.node
+      if (to && to !== link.from) p.onConnect(link.from, to)
+    }
+    setDrag(null)
+    setLink(null)
+  }
+  const onDrop = (e: DragEvent) => {
+    const kind = e.dataTransfer.getData('application/x-pitter-node')
+    if (!kind) return
+    e.preventDefault()
+    const at = local(e)
+    p.onDropKind(kind, Math.max(0, Math.round(at.x - NODE_W / 2)), Math.max(0, Math.round(at.y - NODE_H / 2)))
+  }
+  return { stage, setDrag, link, setLink, byId, w, h, local, onPointerMove, onPointerUp, onDrop }
 }

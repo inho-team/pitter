@@ -1,26 +1,21 @@
 // Builds the client and browser bundles from the pinned Orca source.
-import { execFileSync } from 'node:child_process'
+import { orcaSource } from '../../../scripts/orca-source.mjs'
 import { build } from 'esbuild'
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
-import { isAbsolute } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ESM_CJS_BANNER } from './esm-banner.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
-// Does not bundle if the clone is not at the pinned commit (NOTICE.md).
-export const PINNED_ORCA_COMMIT = '2bff2a6317e7cfbd7edc011fe96d4649975b696e'
-const cloneDir = fileURLToPath(new URL('../../../docs/references/orca', import.meta.url))
-let cloneCommit = ''
-try {
-  cloneCommit = execFileSync('git', ['-C', cloneDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-} catch {
-  console.error(`No orca clone: docs/references/orca (follow the clone setup in NOTICE.md)`)
-  process.exit(1)
-}
-if (cloneCommit !== PINNED_ORCA_COMMIT) {
-  console.error(`The orca clone is at commit ${cloneCommit}. It must be at the pinned commit ${PINNED_ORCA_COMMIT}.`)
-  process.exit(1)
+const source = join(await orcaSource(), 'src')
+const vendor = {
+  name: 'pinned-orca',
+  setup(b) {
+    b.onResolve({ filter: /^orca-source\// }, (args) =>
+      b.resolve('./' + args.path.slice('orca-source/'.length), { kind: args.kind, resolveDir: source }),
+    )
+  },
 }
 const external = new Set()
 const unresolved = []
@@ -52,7 +47,7 @@ try {
     metafile: true,
     banner: { js: ESM_CJS_BANNER },
     logLevel: 'silent',
-    plugins: [recordExternals],
+    plugins: [vendor, recordExternals],
   })
 } catch (error) {
   for (const e of error.errors ?? []) unresolved.push(`${e.location?.file ?? '?'}: ${e.text}`)
@@ -68,6 +63,7 @@ try {
     target: 'es2022',
     write: false,
     metafile: true,
+    plugins: [vendor],
     packages: 'external',
     logLevel: 'silent',
   })
@@ -98,6 +94,7 @@ try {
     target: 'es2022',
     logLevel: 'silent',
     plugins: [
+      vendor,
       {
         name: 'no-externals',
         setup(b) {
@@ -122,7 +119,7 @@ try {
 
 const inputs = result ? Object.keys(result.metafile.inputs) : []
 const report = {
-  inputsFromClone: inputs.filter((p) => p.includes('docs/references/orca/')).length,
+  vendorInputs: inputs.filter((p) => resolve(p).startsWith(source)).length,
   externalPackages: [...external].sort(),
   unresolved,
 }

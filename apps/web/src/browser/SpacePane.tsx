@@ -16,11 +16,9 @@ import { pageLabel, useSpace } from './useSpace.js'
  * After taking over, the Mac's Pitter app places the page in this pane; other browsers operate it through screen streaming.
  */
 export function SpacePane({ store, tab, active }: { store: PitterStore; tab: SpaceTab; active: boolean }) {
-  const { t } = useI18n()
   const s = useSpace(store, tab)
-  const { api, space, pages, page, mine, elsewhere, busy, name, site } = s
-  const placed = useLocalSpace(s, active)
-  const show = active && placed && !page?.sleeping && !page?.error
+  const { api, space, page, mine } = s
+  const { placed, show } = useLocalSpace(s, active)
   const { area, still } = usePlacedPage(page?.id, show)
   const pick = usePick(store, page?.id, show, space?.session)
   const voice = usePageVoice(store, page?.id, show)
@@ -29,56 +27,9 @@ export function SpacePane({ store, tab, active }: { store: PitterStore; tab: Spa
     <>
       {pick.button}
       {voice.button}
-      {mine ? (
-        <Driver color="var(--blue)">{t('space.mine')}</Driver>
-      ) : elsewhere ? (
-        <Driver color="var(--blue)">{t('space.elsewhere')}</Driver>
-      ) : space.state === 'waiting' ? (
-        <Driver color="var(--redtext)">{t('space.waiting')}</Driver>
-      ) : space.running ? (
-        <Driver color="var(--accent)">{t('space.driving', { name })}</Driver>
-      ) : (
-        <span style={{ flex: 'none', fontSize: 12, color: 'var(--muted)' }}>{t('space.watching')}</span>
-      )}
-      {mine && !space.kept && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={s.giveBack}
-          style={{
-            ...small,
-            background: 'var(--accent-fill)',
-            borderColor: 'transparent',
-            color: 'var(--accent-on)',
-            opacity: busy ? 0.45 : 1,
-          }}
-        >
-          {t('space.return', { name })}
-        </button>
-      )}
-      {!mine && space.state !== 'interrupted' && (
-        <button
-          type="button"
-          title={elsewhere ? undefined : t('space.takeHint')}
-          disabled={busy}
-          onClick={s.take}
-          style={{ ...small, color: 'var(--text)', opacity: busy ? 0.45 : 1 }}
-        >
-          {t(elsewhere ? 'space.takeHere' : 'space.take')}
-        </button>
-      )}
-      <button
-        type="button"
-        title={t('space.finishHint')}
-        disabled={busy}
-        onClick={s.finish}
-        style={{ ...small, color: 'var(--redtext)', opacity: busy ? 0.45 : 1 }}
-      >
-        {t('space.finish')}
-      </button>
+      <SpaceControls s={s} />
     </>
   )
-
   return (
     <section
       aria-label={space.name}
@@ -122,60 +73,7 @@ export function SpacePane({ store, tab, active }: { store: PitterStore; tab: Spa
       )}
       {pick.below}
       {voice.below}
-      {space.ask && (
-        <AskCard
-          // A changed request is a new card. Presses on the previous card do not carry over.
-          key={space.ask.id}
-          space={space}
-          ask={space.ask}
-          busy={busy}
-          onTake={s.take}
-          onAnswer={s.answer}
-        />
-      )}
-      {placed && page?.prompt && (
-        <PageAskBar key={page.prompt.id} ask={page.prompt} act={(a) => void api.act(page.id, a).catch(store.notify)} />
-      )}
-      {placed && page && <PasskeyBar page={page} act={(a) => void api.act(page.id, a).catch(store.notify)} />}
-      {space.kept && <div style={note}>{t('space.kept')}</div>}
-      {site && (
-        <label style={{ ...note, display: 'flex', alignItems: 'center', gap: 6 }}>
-          <input type="checkbox" checked={s.saving} onChange={(e) => s.setSaving(e.target.checked)} />
-          {t('space.saveLogin', { site })}
-        </label>
-      )}
-      {s.hint && (
-        <div role="status" style={note}>
-          {t(elsewhere ? 'space.takeHereFirst' : 'space.takeFirst')}
-        </div>
-      )}
-      {pages.length > 1 && (
-        <div style={{ flex: 'none', display: 'flex', gap: 4, paddingTop: 8, overflowX: 'auto' }}>
-          {pages.map((p) => (
-            <button
-              key={p.id}
-              aria-pressed={p.id === page?.id}
-              title={p.url}
-              onClick={() => s.pick(p.id)}
-              style={{
-                flex: 'none',
-                maxWidth: 180,
-                height: 24,
-                padding: '0 10px',
-                borderRadius: 6,
-                fontSize: 12,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                background: p.id === page?.id ? 'var(--line)' : 'transparent',
-                color: p.id === page?.id ? 'var(--text)' : 'var(--muted)',
-              }}
-            >
-              {pageLabel(p)}
-            </button>
-          ))}
-        </div>
-      )}
+      <SpaceNotices s={s} store={store} placed={placed} />
       <div
         ref={area}
         data-rect="page"
@@ -247,5 +145,126 @@ function useLocalSpace({ api, space, mine, remote, page, run }: ReturnType<typeo
     // Request once per activation or selected sleeping page.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
-  return placed
+  return { placed, show: active && placed && !page?.sleeping && !page?.error }
+}
+
+type Space = ReturnType<typeof useSpace>
+function SpaceControls({ s }: { s: Space }) {
+  const { t } = useI18n()
+  const { space, mine, elsewhere, busy, name } = s
+  if (!space) return null
+  return (
+    <>
+      {mine ? (
+        <Driver color="var(--blue)">{t('space.mine')}</Driver>
+      ) : elsewhere ? (
+        <Driver color="var(--blue)">{t('space.elsewhere')}</Driver>
+      ) : space.state === 'waiting' ? (
+        <Driver color="var(--redtext)">{t('space.waiting')}</Driver>
+      ) : space.running ? (
+        <Driver color="var(--accent)">{t('space.driving', { name })}</Driver>
+      ) : (
+        <span style={{ flex: 'none', fontSize: 12, color: 'var(--muted)' }}>{t('space.watching')}</span>
+      )}
+      {mine && !space.kept && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={s.giveBack}
+          style={{
+            ...small,
+            background: 'var(--accent-fill)',
+            borderColor: 'transparent',
+            color: 'var(--accent-on)',
+            opacity: busy ? 0.45 : 1,
+          }}
+        >
+          {t('space.return', { name })}
+        </button>
+      )}
+      {!mine && space.state !== 'interrupted' && (
+        <button
+          type="button"
+          title={elsewhere ? undefined : t('space.takeHint')}
+          disabled={busy}
+          onClick={s.take}
+          style={{ ...small, color: 'var(--text)', opacity: busy ? 0.45 : 1 }}
+        >
+          {t(elsewhere ? 'space.takeHere' : 'space.take')}
+        </button>
+      )}
+      <button
+        type="button"
+        title={t('space.finishHint')}
+        disabled={busy}
+        onClick={s.finish}
+        style={{ ...small, color: 'var(--redtext)', opacity: busy ? 0.45 : 1 }}
+      >
+        {t('space.finish')}
+      </button>
+    </>
+  )
+}
+function SpaceNotices({ s, store, placed }: { s: Space; store: PitterStore; placed: boolean }) {
+  const { t } = useI18n()
+  const { api, space, page, pages, elsewhere, busy, site } = s
+  if (!space) return null
+  return (
+    <>
+      {space.ask && (
+        <AskCard
+          // A changed request is a new card. Presses on the previous card do not carry over.
+          key={space.ask.id}
+          space={space}
+          ask={space.ask}
+          busy={busy}
+          onTake={s.take}
+          onAnswer={s.answer}
+        />
+      )}
+      {placed && page?.prompt && (
+        <PageAskBar key={page.prompt.id} ask={page.prompt} act={(a) => void api.act(page.id, a).catch(store.notify)} />
+      )}
+      {placed && page && <PasskeyBar page={page} act={(a) => void api.act(page.id, a).catch(store.notify)} />}
+      {space.kept && <div style={note}>{t('space.kept')}</div>}
+      {site && (
+        <label style={{ ...note, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <input type="checkbox" checked={s.saving} onChange={(e) => s.setSaving(e.target.checked)} />
+          {t('space.saveLogin', { site })}
+        </label>
+      )}
+      {s.hint && (
+        <div role="status" style={note}>
+          {t(elsewhere ? 'space.takeHereFirst' : 'space.takeFirst')}
+        </div>
+      )}
+      {pages.length > 1 && (
+        <div style={{ flex: 'none', display: 'flex', gap: 4, paddingTop: 8, overflowX: 'auto' }}>
+          {pages.map((p) => (
+            <button
+              key={p.id}
+              aria-pressed={p.id === page?.id}
+              title={p.url}
+              onClick={() => s.pick(p.id)}
+              style={{
+                flex: 'none',
+                maxWidth: 180,
+                height: 24,
+                padding: '0 10px',
+                borderRadius: 6,
+                fontSize: 12,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                background: p.id === page?.id ? 'var(--line)' : 'transparent',
+                color: p.id === page?.id ? 'var(--text)' : 'var(--muted)',
+              }}
+            >
+              {pageLabel(p)}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
 }

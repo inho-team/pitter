@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PastSession, PastSessionRequest } from '@pitter/protocol'
+import { formatDateTime, type PastSession, type PastSessionRequest } from '@pitter/protocol'
 import { usePitter, worktreeOptions, type PitterStore, type WorktreeRef } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { RefreshIcon } from '../theme/icons.js'
@@ -41,7 +41,7 @@ export function PastSessionsPanel({ store, onOpen }: Props) {
 }
 
 function History({ store, onOpen, hostId, worktreeId }: Props & WorktreeRef) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [rows, setRows] = useState<PastSession[]>()
   const [error, setError] = useState<'past.changed' | 'past.failed'>()
   const [query, search] = useState('')
@@ -136,7 +136,7 @@ function History({ store, onOpen, hostId, worktreeId }: Props & WorktreeRef) {
               onClick={() => (action === 'attach' || action === 'resume') && void run({ ...target, action }, row)}
             >
               <small>
-                {row.agent} · {new Date(row.updatedAt).toLocaleString()}
+                {row.agent} · {formatDateTime(Date.parse(row.updatedAt), lang)}
               </small>
               <strong>{row.title}</strong>
               <span>{t(`past.${action}`)}</span>

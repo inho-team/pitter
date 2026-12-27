@@ -38,75 +38,32 @@ export type MobileAppProps = {
 
 /** 폰 화면(5절, 390×844 기준). Spaces 탭 화면과 세션 화면을 오간다. */
 export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProps) {
-  const { t } = useI18n()
-  const tabs = useSessionTabs(store)
-  const notices = usePitter(store, (s) => s.notices)
-  const hosts = usePitter(store, (s) => s.hosts)
-  const agents = usePitter(store, (s) => s.agents)
-  const available = usePitter(store, (s) => s.agentsAvailable)
-  const [screen, setScreen] = useState<'teams' | 'tickets' | 'spaces' | 'session' | 'changes' | 'files' | 'git'>(
-    'teams',
-  )
-  /** 세션·변경 화면에서 뒤로 가면 돌아갈 탭 화면. */
-  const [home, setHome] = useState<'teams' | 'tickets' | 'spaces'>('teams')
-  const goHome = () => setScreen(home)
-  const goTab = (tab: 'teams' | 'tickets' | 'spaces') => {
-    setHome(tab)
-    setScreen(tab)
-  }
-  const selected = usePitter(store, (s) => s.selectedWorktree)
-  const git = useGit(store.client, screen === 'spaces' ? selected : undefined, { onError: store.notify })
-  const [sheetFor, setSheetFor] = useState<WorktreeRef | undefined>()
-  const preferences = usePitterSettings().settings
-  const emulators = preferences.emulatorByHost
-  const emulator = sheetFor ? (emulators[sheetFor.hostId] ?? {}) : {}
-  const [deviceFor, setDeviceFor] = useState<{ hostId: string; manual: boolean }>()
-  function simulator(manual: boolean) {
-    if (!sheetFor) return
-    setDeviceFor({ hostId: sheetFor.hostId, manual })
-    setSheetFor(undefined)
-  }
-
-  const [newIn, setNewIn] = useState<RepoAt>()
-  const [removing, setRemoving] = useState<WorktreeAt>()
-  const [settings, setSettings] = useState<'main' | AdminKind | undefined>()
-  // 폰 알림은 기기(폰 쿠키)로 열었을 때만. 맥 창에는 푸시 경로가 없다.
-  const push = useMemo(
-    () => (who?.kind === 'device' ? { env: browserPushEnv(), api: store.client.push } : undefined),
-    [who?.kind, store],
-  )
-
-  const inset = useKeyboardInset()
-
-  useEffect(() => store.start(), [store])
-  useOpenSpace(store, (screen) => {
-    setSettings(undefined)
-    setSheetFor(undefined)
-    setDeviceFor(undefined)
-    setNewIn(undefined)
-    setRemoving(undefined)
-    setScreen(screen)
-  })
-
-  const running = useMemo(
-    () =>
-      Object.values(agents)
-        .flat()
-        .filter((s) => !s.hidden && (s.status === 'attention' || s.status === 'working'))
-        .sort((a, b) => Number(b.status === 'attention') - Number(a.status === 'attention')),
-    [agents],
-  )
-  const inSession = screen === 'session' && tabs.length > 0
-  const openSheet = () => {
-    const ref = store.get().selectedWorktree
-    if (!ref) return store.notify(new Error(t('menu.noWorktree')))
-    setSheetFor(ref)
-  }
-  const done = () => {
-    setSheetFor(undefined)
-    setScreen('session')
-  }
-
+  const navigation = useMobileNavigation(store, who)
+  const {
+    t,
+    notices,
+    hosts,
+    available,
+    setScreen,
+    sheetFor,
+    setSheetFor,
+    preferences,
+    emulators,
+    emulator,
+    deviceFor,
+    setDeviceFor,
+    simulator,
+    newIn,
+    setNewIn,
+    removing,
+    setRemoving,
+    settings,
+    setSettings,
+    push,
+    inset,
+    running,
+    done,
+  } = navigation
   return (
     <div
       className="kr"
@@ -129,54 +86,7 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
     >
       {/* 하단 탭·시트·설정(absolute)은 이 안쪽 칸을 기준으로 놓여 안전 영역 밖으로 나가지 않는다. */}
       <div style={screenLayout}>
-        <Recovery area="screen" key={screen}>
-          {inSession ? (
-            <SessionScreen store={store} onBack={goHome} onNewTab={openSheet} renderTab={renderTab} />
-          ) : screen === 'changes' ? (
-            <ChangesScreen
-              store={store}
-              readOnly={who?.kind === 'device'}
-              onBack={goHome}
-              onOpened={() => setScreen('session')}
-              onAll={() => setScreen('git')}
-            />
-          ) : screen === 'files' || screen === 'git' ? (
-            <PanelScreen
-              store={store}
-              kind={screen}
-              readOnly={who?.kind === 'device'}
-              onBack={screen === 'git' ? () => setScreen('changes') : goHome}
-              onOpened={() => setScreen('session')}
-            />
-          ) : screen === 'tickets' || (screen === 'session' && home === 'tickets') ? (
-            <TicketsScreen
-              store={store}
-              onOpen={() => setScreen('session')}
-              onSettings={() => setSettings('main')}
-              onTab={goTab}
-            />
-          ) : screen === 'teams' || (screen === 'session' && home === 'teams') ? (
-            <TeamsScreen
-              store={store}
-              onOpen={() => setScreen('session')}
-              onSettings={() => setSettings('main')}
-              onTab={goTab}
-            />
-          ) : (
-            <SpacesScreen
-              store={store}
-              onOpen={() => setScreen('session')}
-              onNewTab={setSheetFor}
-              onNewWorktree={setNewIn}
-              onRemoveWorktree={setRemoving}
-              onSettings={() => setSettings('main')}
-              gitChanges={git.status?.changes.length ?? 0}
-              onGit={() => setScreen('changes')}
-              onFiles={() => setScreen('files')}
-              onTab={goTab}
-            />
-          )}
-        </Recovery>
+        {mobileScreen(navigation, store, who, renderTab)}
         {sheetFor && (
           <NewTabSheet
             available={available[sheetFor.hostId] ?? []}
@@ -261,3 +171,179 @@ const screenLayout = {
   flexDirection: 'column',
   overflow: 'hidden',
 } as const
+
+function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
+  const { t } = useI18n()
+  const tabs = useSessionTabs(store)
+  const notices = usePitter(store, (s) => s.notices)
+  const hosts = usePitter(store, (s) => s.hosts)
+  const agents = usePitter(store, (s) => s.agents)
+  const available = usePitter(store, (s) => s.agentsAvailable)
+  const [screen, setScreen] = useState<'teams' | 'tickets' | 'spaces' | 'session' | 'changes' | 'files' | 'git'>(
+    'teams',
+  )
+  /** 세션·변경 화면에서 뒤로 가면 돌아갈 탭 화면. */
+  const [home, setHome] = useState<'teams' | 'tickets' | 'spaces'>('teams')
+  const goHome = () => setScreen(home)
+  const goTab = (tab: 'teams' | 'tickets' | 'spaces') => {
+    setHome(tab)
+    setScreen(tab)
+  }
+  const selected = usePitter(store, (s) => s.selectedWorktree)
+  const git = useGit(store.client, screen === 'spaces' ? selected : undefined, { onError: store.notify })
+  const [sheetFor, setSheetFor] = useState<WorktreeRef | undefined>()
+  const preferences = usePitterSettings().settings
+  const emulators = preferences.emulatorByHost
+  const emulator = sheetFor ? (emulators[sheetFor.hostId] ?? {}) : {}
+  const [deviceFor, setDeviceFor] = useState<{ hostId: string; manual: boolean }>()
+  function simulator(manual: boolean) {
+    if (!sheetFor) return
+    setDeviceFor({ hostId: sheetFor.hostId, manual })
+    setSheetFor(undefined)
+  }
+
+  const [newIn, setNewIn] = useState<RepoAt>()
+  const [removing, setRemoving] = useState<WorktreeAt>()
+  const [settings, setSettings] = useState<'main' | AdminKind | undefined>()
+  // 폰 알림은 기기(폰 쿠키)로 열었을 때만. 맥 창에는 푸시 경로가 없다.
+  const push = useMemo(
+    () => (who?.kind === 'device' ? { env: browserPushEnv(), api: store.client.push } : undefined),
+    [who?.kind, store],
+  )
+
+  const inset = useKeyboardInset()
+
+  useEffect(() => store.start(), [store])
+  useOpenSpace(store, (screen) => {
+    setSettings(undefined)
+    setSheetFor(undefined)
+    setDeviceFor(undefined)
+    setNewIn(undefined)
+    setRemoving(undefined)
+    setScreen(screen)
+  })
+
+  const running = useMemo(
+    () =>
+      Object.values(agents)
+        .flat()
+        .filter((s) => !s.hidden && (s.status === 'attention' || s.status === 'working'))
+        .sort((a, b) => Number(b.status === 'attention') - Number(a.status === 'attention')),
+    [agents],
+  )
+  const inSession = screen === 'session' && tabs.length > 0
+  const openSheet = () => {
+    const ref = store.get().selectedWorktree
+    if (!ref) return store.notify(new Error(t('menu.noWorktree')))
+    setSheetFor(ref)
+  }
+  const done = () => {
+    setSheetFor(undefined)
+    setScreen('session')
+  }
+
+  return {
+    t,
+    notices,
+    hosts,
+    available,
+    screen,
+    setScreen,
+    home,
+    goHome,
+    goTab,
+    git,
+    sheetFor,
+    setSheetFor,
+    preferences,
+    emulators,
+    emulator,
+    deviceFor,
+    setDeviceFor,
+    simulator,
+    newIn,
+    setNewIn,
+    removing,
+    setRemoving,
+    settings,
+    setSettings,
+    push,
+    inset,
+    running,
+    inSession,
+    openSheet,
+    done,
+  }
+}
+
+function mobileScreen(
+  navigation: ReturnType<typeof useMobileNavigation>,
+  store: PitterStore,
+  who: MobileAppProps['who'],
+  renderTab: MobileAppProps['renderTab'],
+) {
+  const {
+    screen,
+    setScreen,
+    home,
+    goHome,
+    goTab,
+    git,
+    setSheetFor,
+    setNewIn,
+    setRemoving,
+    setSettings,
+    inSession,
+    openSheet,
+  } = navigation
+  return (
+    <Recovery area="screen" key={screen}>
+      {inSession ? (
+        <SessionScreen store={store} onBack={goHome} onNewTab={openSheet} renderTab={renderTab} />
+      ) : screen === 'changes' ? (
+        <ChangesScreen
+          store={store}
+          readOnly={who?.kind === 'device'}
+          onBack={goHome}
+          onOpened={() => setScreen('session')}
+          onAll={() => setScreen('git')}
+        />
+      ) : screen === 'files' || screen === 'git' ? (
+        <PanelScreen
+          store={store}
+          kind={screen}
+          readOnly={who?.kind === 'device'}
+          onBack={screen === 'git' ? () => setScreen('changes') : goHome}
+          onOpened={() => setScreen('session')}
+        />
+      ) : screen === 'tickets' || (screen === 'session' && home === 'tickets') ? (
+        <TicketsScreen
+          store={store}
+          onOpen={() => setScreen('session')}
+          onSettings={() => setSettings('main')}
+          onTab={goTab}
+        />
+      ) : screen === 'teams' || (screen === 'session' && home === 'teams') ? (
+        <TeamsScreen
+          store={store}
+          onOpen={() => setScreen('session')}
+          onSettings={() => setSettings('main')}
+          onTab={goTab}
+        />
+      ) : (
+        <SpacesScreen
+          store={store}
+          onOpen={() => setScreen('session')}
+          onNewTab={setSheetFor}
+          onNewWorktree={setNewIn}
+          onRemoveWorktree={setRemoving}
+          onSettings={() => setSettings('main')}
+          gitChanges={git.status?.changes.length ?? 0}
+          onGit={() => setScreen('changes')}
+          onFiles={() => setScreen('files')}
+          onTab={goTab}
+        />
+      )}
+    </Recovery>
+  )
+}

@@ -1,4 +1,4 @@
-import { workspaceSizes } from '@pitter/orca-client'
+import { workspaceSizes } from '../orca/client.js'
 import { CacheRequest, type ApiError } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import * as z from 'zod'
@@ -29,7 +29,7 @@ export function mountDaemonRoutes(app: Hono, hosts: HostsService, links: DaemonL
     const id = c.req.param('id')
     const { code } = ((await c.req.json().catch(() => null)) ?? {}) as { code?: unknown }
     try {
-      hosts.connection(id)
+      hosts.requireHost(id)
       await links.link(id, typeof code === 'string' ? code : '')
       return c.json({ ok: true })
     } catch (e) {
@@ -57,7 +57,7 @@ export function mountDaemonRoutes(app: Hono, hosts: HostsService, links: DaemonL
     if (!body.success)
       return c.json({ code: 'bad_request', message: 'The on/off value is required.' } satisfies ApiError, 400)
     try {
-      hosts.connection(c.req.param('id'))
+      hosts.requireHost(c.req.param('id'))
       await links.setScreen(c.req.param('id'), body.data.enabled)
       return c.json({ ok: true })
     } catch (e) {

@@ -18,9 +18,8 @@ export function BotLine({ row, now }: { row: BotRow; now: number }) {
   const where = [row.host, row.branch].filter(Boolean).join(' · ')
   const when = row.at === undefined ? undefined : ago(t, row.at, now)
   const text = row.text ?? t('bots.waiting')
-  const session = row.session
-  const go = useGo()
-  const on = useSessionOpen(session)
+  const open = useOpenBot(row)
+  const on = useSessionOpen(row.session)
   const label = [memberLabel(row), unreadLabel(row), row.lead && t('bots.lead'), t(`status.${row.status}`), when, text]
     .concat(row.terminal && need ? t('bots.answerInTerminal') : '', where)
     .filter(Boolean)
@@ -36,11 +35,6 @@ export function BotLine({ row, now }: { row: BotRow; now: number }) {
       )}
     </View>
   )
-  const open = session
-    ? () => go(sessionHref(session))
-    : row.memberId
-      ? () => router.push({ pathname: '/new', params: { member: row.memberId } })
-      : undefined
   return (
     <Pressable
       accessibilityRole={open ? 'button' : 'text'}
@@ -89,6 +83,16 @@ export function BotLine({ row, now }: { row: BotRow; now: number }) {
       </View>
     </Pressable>
   )
+}
+
+function useOpenBot(row: BotRow) {
+  const session = row.session
+  const go = useGo()
+  return session
+    ? () => go(sessionHref(session))
+    : row.memberId
+      ? () => router.push({ pathname: '/new', params: { member: row.memberId } })
+      : undefined
 }
 
 function unreadLabel(row: BotRow) {

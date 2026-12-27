@@ -60,21 +60,7 @@ type Props = {
   paste(): void
 }
 
-export function TerminalMenu({
-  point,
-  term,
-  tab,
-  pane,
-  chat,
-  store,
-  dismiss,
-  paste,
-  editTitle,
-  clearTitle,
-  handoff,
-  fork,
-  addQuick,
-}: Props) {
+function useMenuActions({ point, term, tab, pane, chat, store, dismiss, fork }: Props) {
   const { t } = useI18n()
   const box = useRef<HTMLDivElement>(null)
   const { x, y, selection, link } = point
@@ -201,6 +187,55 @@ export function TerminalMenu({
         <hr />
       </>
     )
+  return {
+    box,
+    submenu,
+    quick,
+    showChatActions,
+    play,
+    trigger,
+    keepOpen,
+    choices,
+    quote,
+    removed,
+    mac,
+    multi,
+    close,
+    changeBuffer,
+    context,
+    copy,
+    row,
+    linkActions,
+    setSubmenu,
+    selection,
+  }
+}
+
+export function TerminalMenu(props: Props) {
+  const { term, tab, pane, chat, store, paste, editTitle, clearTitle, handoff, addQuick } = props
+  const { t } = useI18n()
+  const {
+    box,
+    submenu,
+    quick,
+    showChatActions,
+    play,
+    trigger,
+    keepOpen,
+    choices,
+    quote,
+    removed,
+    mac,
+    multi,
+    close,
+    changeBuffer,
+    context,
+    copy,
+    row,
+    linkActions,
+    setSubmenu,
+    selection,
+  } = useMenuActions(props)
   const quoteActions = () => (
     <>
       <button
@@ -313,11 +348,7 @@ export function TerminalMenu({
           close()
           return
         }
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
-        e.preventDefault()
-        const owner = (e.target as Element).closest('[role=menu]') ?? e.currentTarget
-        if (owner === box.current) setSubmenu(undefined)
-        moveFocus(owner, e.key)
+        navigateMenu(e, box.current, () => setSubmenu(undefined))
       }}
     >
       {linkActions()}
@@ -374,6 +405,18 @@ export function TerminalMenu({
   )
 }
 
+function navigateMenu(e: React.KeyboardEvent<HTMLDivElement>, root: HTMLDivElement | null, clear: () => void) {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+  e.preventDefault()
+  const owner = (e.target as Element).closest('[role=menu]') ?? e.currentTarget
+  if (owner === root) clear()
+  const buttons = Array.from(owner.querySelectorAll<HTMLButtonElement>(':scope > button:not(:disabled)'))
+  const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
+  const next =
+    e.key === 'Home' ? 0 : e.key === 'End' ? -1 : e.key === 'ArrowDown' ? (i + 1) % buttons.length : i <= 0 ? -1 : i - 1
+  buttons.at(next)?.focus()
+}
+
 function daemonActions(
   store: PitterStore,
   pane: Pane,
@@ -418,12 +461,4 @@ function noteTargets(store: PitterStore, pane: Pane) {
   return workspace.terminals
     .filter((t) => t.id !== terminalId && isDaemonTerminal(t.id) && !t.ended && agents.has(t.id))
     .map((t) => ({ id: t.id, title: t.title + ' (' + t.id + ')' }))
-}
-
-function moveFocus(owner: Element, key: string) {
-  const buttons = Array.from(owner.querySelectorAll<HTMLButtonElement>(':scope > button:not(:disabled)'))
-  const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
-  const next =
-    key === 'Home' ? 0 : key === 'End' ? -1 : key === 'ArrowDown' ? (i + 1) % buttons.length : i <= 0 ? -1 : i - 1
-  buttons.at(next)?.focus()
 }

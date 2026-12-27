@@ -53,12 +53,7 @@ export function TerminalColorsPanel() {
   const [slot, setSlot] = useState(light && s.terminalUseSeparateLightTheme)
   const [target, setTarget] = useState<Target>('foreground')
   const [draft, setDraft] = useState<string | null>(null)
-  const [name, rename] = useState('')
-  const [imported, preview] = useState<Omit<CustomTheme, 'id'>>()
-  const [error, fail] = useState(false)
-  const [reading, read] = useState(false)
   const [remove, ask] = useState('')
-  const picker = useRef<HTMLInputElement>(null)
   const source = useRef<HTMLSpanElement>(null)
   const [defaults, setDefaults] = useState<TerminalColors>({})
   const [line, setLine] = useState('#444444')
@@ -81,7 +76,6 @@ export function TerminalColorsPanel() {
   }, [slot, s.skin, light, s.terminalUseSeparateLightTheme])
   const divider = slot ? 'terminalDividerColorLight' : 'terminalDividerColorDark'
   const group = slot ? 'terminalColorOverridesLight' : 'terminalColorOverrides'
-  const chosen = slot ? 'terminalCustomLight' : 'terminalCustomDark'
   const overrides = s[group]
   const disabled = slot && !s.terminalUseSeparateLightTheme
   const palette = { ...defaults, ...terminalPalette(s, slot).colors }
@@ -105,44 +99,6 @@ export function TerminalColorsPanel() {
       void patch({ [group]: next })
     }
     setDraft(null)
-  }
-  const themes = s.terminalCustomThemes
-  function themeDraft() {
-    const duplicate = themes.some((c) => c.name.toLowerCase() === name.trim().toLowerCase())
-    const canSave =
-      (valid || !!imported) && !!name.trim() && !duplicate && themes.length < 200 && !reading && !disabled && !error
-    const colors =
-      imported?.terminal ?? (valid && target !== 'dividerColor' ? { ...palette, [target]: value } : palette)
-    return { duplicate, canSave, colors }
-  }
-  const { duplicate, canSave, colors } = themeDraft()
-  const active = themes.find((c) => c.id === s[chosen])
-  function save() {
-    if (!canSave || !ThemeColors.safeParse(colors).success) return
-    const theme: CustomTheme = {
-      id: crypto.randomUUID(),
-      name: name.trim(),
-      terminal: colors,
-      source: imported?.source ?? 'manual',
-    }
-    void patch({ terminalCustomThemes: [...themes, theme], [chosen]: theme.id, [group]: {} })
-    preview(undefined)
-    rename('')
-    setDraft(null)
-  }
-  async function load(file: File) {
-    read(true)
-    fail(false)
-    preview(undefined)
-    try {
-      const result = await readTheme(file)
-      preview(result)
-      rename(result.name)
-    } catch {
-      fail(true)
-    } finally {
-      read(false)
-    }
   }
   const paletteFields = () => (
     <>
@@ -206,6 +162,110 @@ export function TerminalColorsPanel() {
       </div>
     </>
   )
+  return (
+    <details className="terminal-colors quick-editor" data-setting="terminalColors">
+      <summary>{t('settings.terminalColors')}</summary>
+      <span
+        hidden
+        ref={source}
+        data-terminal-mode={slot || (!s.terminalUseSeparateLightTheme && light) ? 'light' : darkOrLight}
+      />
+      <fieldset>
+        {paletteFields()}
+        <div className="cleanup-actions">
+          <button disabled={locked || !valid || value === original} onClick={() => apply(value)}>
+            {t('settings.applyColor')}
+          </button>
+          <button disabled={locked || !resettable} onClick={() => apply(null)}>
+            {t('settings.resetColor')}
+          </button>
+          <button
+            disabled={!Object.keys(overrides).length && !s[divider]}
+            onClick={() => {
+              setDraft(null)
+              void patch({ [group]: {}, [divider]: null })
+            }}
+          >
+            {t('settings.resetSlot')}
+          </button>
+        </div>
+        <CustomThemes {...{ slot, group, disabled, valid, palette, defaults, target, value, remove, ask, setDraft }} />
+      </fieldset>
+    </details>
+  )
+}
+
+function CustomThemes({
+  slot,
+  group,
+  disabled,
+  valid,
+  palette,
+  defaults,
+  target,
+  value,
+  remove,
+  ask,
+  setDraft,
+}: {
+  slot: boolean
+  group: 'terminalColorOverridesLight' | 'terminalColorOverrides'
+  disabled: boolean
+  valid: boolean
+  palette: TerminalColors
+  defaults: TerminalColors
+  target: Target
+  value: string
+  remove: string
+  ask: (id: string) => void
+  setDraft: (value: string | null) => void
+}) {
+  const { settings: s, patch } = usePitterSettings()
+  const { t } = useI18n()
+  const [name, rename] = useState('')
+  const [imported, preview] = useState<Omit<CustomTheme, 'id'>>()
+  const [error, fail] = useState(false)
+  const [reading, read] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  const chosen = slot ? 'terminalCustomLight' : 'terminalCustomDark'
+  const themes = s.terminalCustomThemes
+  function themeDraft() {
+    const duplicate = themes.some((c) => c.name.toLowerCase() === name.trim().toLowerCase())
+    const canSave =
+      (valid || !!imported) && !!name.trim() && !duplicate && themes.length < 200 && !reading && !disabled && !error
+    const colors =
+      imported?.terminal ?? (valid && target !== 'dividerColor' ? { ...palette, [target]: value } : palette)
+    return { duplicate, canSave, colors }
+  }
+  const { duplicate, canSave, colors } = themeDraft()
+  const active = themes.find((c) => c.id === s[chosen])
+  function save() {
+    if (!canSave || !ThemeColors.safeParse(colors).success) return
+    const theme: CustomTheme = {
+      id: crypto.randomUUID(),
+      name: name.trim(),
+      terminal: colors,
+      source: imported?.source ?? 'manual',
+    }
+    void patch({ terminalCustomThemes: [...themes, theme], [chosen]: theme.id, [group]: {} })
+    preview(undefined)
+    rename('')
+    setDraft(null)
+  }
+  async function load(file: File) {
+    read(true)
+    fail(false)
+    preview(undefined)
+    try {
+      const result = await readTheme(file)
+      preview(result)
+      rename(result.name)
+    } catch {
+      fail(true)
+    } finally {
+      read(false)
+    }
+  }
   const importFields = () => (
     <>
       <strong data-setting="customThemes">
@@ -302,35 +362,9 @@ export function TerminalColorsPanel() {
     </>
   )
   return (
-    <details className="terminal-colors quick-editor" data-setting="terminalColors">
-      <summary>{t('settings.terminalColors')}</summary>
-      <span
-        hidden
-        ref={source}
-        data-terminal-mode={slot || (!s.terminalUseSeparateLightTheme && light) ? 'light' : darkOrLight}
-      />
-      <fieldset>
-        {paletteFields()}
-        <div className="cleanup-actions">
-          <button disabled={locked || !valid || value === original} onClick={() => apply(value)}>
-            {t('settings.applyColor')}
-          </button>
-          <button disabled={locked || !resettable} onClick={() => apply(null)}>
-            {t('settings.resetColor')}
-          </button>
-          <button
-            disabled={!Object.keys(overrides).length && !s[divider]}
-            onClick={() => {
-              setDraft(null)
-              void patch({ [group]: {}, [divider]: null })
-            }}
-          >
-            {t('settings.resetSlot')}
-          </button>
-        </div>
-        {importFields()}
-        {themeActions()}
-      </fieldset>
-    </details>
+    <>
+      {importFields()}
+      {themeActions()}
+    </>
   )
 }

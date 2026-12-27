@@ -15,6 +15,37 @@ export function googleError(e: unknown, t: Translate) {
   return t('cal.googleError')
 }
 
+function calendarItems(entries: CalendarEvent[], month: string, t: Translate) {
+  const items: ScheduleItem[] = []
+  const min = shiftDate(month + '-01', -7),
+    max = shiftDate(month + '-01', 42)
+  const byId = new Map<string, CalendarEvent>()
+  for (const entry of entries) {
+    const id = 'google:' + entry.id
+    byId.set(id, entry)
+    for (
+      let date = entry.date < min ? min : entry.date;
+      date <= entry.lastDate && date <= max;
+      date = shiftDate(date, 1)
+    ) {
+      items.push({
+        id,
+        date,
+        title: entry.title || t('cal.untitled'),
+        note: entry.note,
+        time: date === entry.date ? entry.time : '',
+        end: date === entry.lastDate ? entry.end : '',
+        list: t('cal.google'),
+        ticketId: '',
+        repeat: 'once',
+        done: [],
+        alert: false,
+      })
+    }
+  }
+  return { items, byId }
+}
+
 export function useGoogle(api: CalendarClient, month: string, editing: boolean) {
   const { t } = useI18n()
   const [status, setStatus] = useState<CalendarStatus>()
@@ -74,33 +105,7 @@ export function useGoogle(api: CalendarClient, month: string, editing: boolean) 
       setWaiting(false)
     }
   }
-  const items: ScheduleItem[] = []
-  const min = shiftDate(month + '-01', -7),
-    max = shiftDate(month + '-01', 42)
-  const byId = new Map<string, CalendarEvent>()
-  for (const entry of entries) {
-    const id = 'google:' + entry.id
-    byId.set(id, entry)
-    for (
-      let date = entry.date < min ? min : entry.date;
-      date <= entry.lastDate && date <= max;
-      date = shiftDate(date, 1)
-    ) {
-      items.push({
-        id,
-        date,
-        title: entry.title || t('cal.untitled'),
-        note: entry.note,
-        time: date === entry.date ? entry.time : '',
-        end: date === entry.lastDate ? entry.end : '',
-        list: t('cal.google'),
-        ticketId: '',
-        repeat: 'once',
-        done: [],
-        alert: false,
-      })
-    }
-  }
+  const { items, byId } = calendarItems(entries, month, t)
   const button = status?.available && (
     <button aria-expanded={open} onClick={() => setOpen(!open)} className="ui-btn small">
       <i className={status.connected ? 'google' : ''} />

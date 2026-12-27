@@ -64,6 +64,94 @@ export function sessionLayout(storage: Storage, newId: () => string) {
   let selected = saved.selected
   let active = saved.active
   let last = ''
+  function restoreHostTab(
+    state: PitterState,
+    tabs: Tab[],
+    i: number,
+    t: Exclude<Saved, { roomId: string }>,
+  ): Tab | undefined {
+    const { hostId } = t
+    const host = state.hosts.find((h) => h.id === hostId)
+    const remote = isSshHost(hostId)
+    if (remote) {
+      if (!state.ssh.loaded) return
+    } else if (!host || (host.state !== 'connected' && ('sessionId' in t || host.daemon?.state !== 'connected'))) return
+    if ('sessionId' in t) return restoreAgent(state, tabs, i, t)
+    const live = remote ? sshTerminals(state, hostId) : treeTerminals(state, hostId)
+    if (!live) return
+    const panes = [...new Set(t.terminals)].flatMap((terminalId) => {
+      const term = live.find((x) => x.id === terminalId && !x.ended)
+      if (
+        !term ||
+        tabs.some(
+          (x) => x.kind === 'terminal' && x.panes.some((p) => p.hostId === hostId && p.terminalId === terminalId),
+        )
+      )
+        return []
+      const chat = Array.isArray(t.chats) ? t.chats.find((c) => c?.terminalId === terminalId) : undefined
+      const identity =
+        chat && [chat.sessionId, chat.incarnation, chat.agent].every((v) => typeof v === 'string' && v.length > 0)
+          ? { chat: { sessionId: chat.sessionId, incarnation: chat.incarnation, agent: chat.agent } }
+          : {}
+      return [
+        {
+          hostId,
+          terminalId,
+          title: term.title ?? '',
+          ...(term.paneTitle ? { paneTitle: term.paneTitle } : {}),
+          ...identity,
+        },
+      ]
+    })
+    if (!panes.length) {
+      // Shells are gone after the server restarts. Waiting does not bring them back.
+      if (remote) pending.delete(i)
+      return
+    }
+    pending.delete(i)
+    return {
+      id: newId(),
+      kind: 'terminal',
+      panes,
+      layout: restoreLayout(
+        t.layout,
+        panes.map((p) => p.terminalId),
+      ),
+      ...(typeof t.shown === 'string' && panes.some((p) => p.terminalId === t.shown)
+        ? { shown: hostId + '\u0000' + t.shown }
+        : {}),
+      sizes: panes.length === t.sizes.length ? t.sizes : panes.map(() => 1 / panes.length),
+    }
+  }
+  function restoreAgent(
+    state: PitterState,
+    tabs: Tab[],
+    i: number,
+    t: Extract<Saved, { sessionId: string }>,
+  ): Tab | undefined {
+    const { hostId } = t
+
+    const s = state.agents[hostId]?.find((a) => a.sessionId === t.sessionId)
+    const main =
+      state.assistant?.hostId === hostId && state.assistant.sessionId === t.sessionId ? state.assistant : undefined
+    if (!s && !main) return
+    pending.delete(i)
+    if (tabs.some((x) => x.kind === 'agent' && x.hostId === hostId && x.sessionId === t.sessionId)) return
+    if (main) return { ...main, kind: 'agent', id: newId(), ...assistantLook(state) }
+    if (s) {
+      const member = memberOf(state.members, s)
+      return {
+        id: newId(),
+        kind: 'agent',
+        hostId,
+        sessionId: s.sessionId,
+        worktreeId: s.worktreeId,
+        agent: s.agent,
+        title: member?.name ?? s.title,
+        ...(member ? { memberId: member.id } : {}),
+      }
+    }
+  }
   return {
     focusChanged() {
       active = -1
@@ -96,85 +184,8 @@ export function sessionLayout(storage: Storage, newId: () => string) {
             put(i, { id: newId(), kind: 'room', roomId: t.roomId, title: t.title })
           continue
         }
-        const { hostId } = t
-        const host = state.hosts.find((h) => h.id === hostId)
-        const remote = isSshHost(hostId)
-        if (remote) {
-          if (!state.ssh.loaded) continue
-        } else if (!host || (host.state !== 'connected' && ('sessionId' in t || host.daemon?.state !== 'connected')))
-          continue
-        let tab: Tab
-        if ('sessionId' in t) {
-          const s = state.agents[hostId]?.find((a) => a.sessionId === t.sessionId)
-          const main =
-            state.assistant?.hostId === hostId && state.assistant.sessionId === t.sessionId
-              ? state.assistant
-              : undefined
-          if (!s && !main) continue
-          pending.delete(i)
-          if (tabs.some((x) => x.kind === 'agent' && x.hostId === hostId && x.sessionId === t.sessionId)) continue
-          if (main) tab = { ...main, kind: 'agent', id: newId(), ...assistantLook(state) }
-          else if (s) {
-            const member = memberOf(state.members, s)
-            tab = {
-              id: newId(),
-              kind: 'agent',
-              hostId,
-              sessionId: s.sessionId,
-              worktreeId: s.worktreeId,
-              agent: s.agent,
-              title: member?.name ?? s.title,
-              ...(member ? { memberId: member.id } : {}),
-            }
-          } else continue
-        } else {
-          const live = remote ? sshTerminals(state, hostId) : treeTerminals(state, hostId)
-          if (!live) continue
-          const panes = [...new Set(t.terminals)].flatMap((terminalId) => {
-            const term = live.find((x) => x.id === terminalId && !x.ended)
-            if (
-              !term ||
-              tabs.some(
-                (x) => x.kind === 'terminal' && x.panes.some((p) => p.hostId === hostId && p.terminalId === terminalId),
-              )
-            )
-              return []
-            const chat = Array.isArray(t.chats) ? t.chats.find((c) => c?.terminalId === terminalId) : undefined
-            const identity =
-              chat && [chat.sessionId, chat.incarnation, chat.agent].every((v) => typeof v === 'string' && v.length > 0)
-                ? { chat: { sessionId: chat.sessionId, incarnation: chat.incarnation, agent: chat.agent } }
-                : {}
-            return [
-              {
-                hostId,
-                terminalId,
-                title: term.title ?? '',
-                ...(term.paneTitle ? { paneTitle: term.paneTitle } : {}),
-                ...identity,
-              },
-            ]
-          })
-          if (!panes.length) {
-            // Shells are gone after the server restarts. Waiting does not bring them back.
-            if (remote) pending.delete(i)
-            continue
-          }
-          pending.delete(i)
-          tab = {
-            id: newId(),
-            kind: 'terminal',
-            panes,
-            layout: restoreLayout(
-              t.layout,
-              panes.map((p) => p.terminalId),
-            ),
-            ...(typeof t.shown === 'string' && panes.some((p) => p.terminalId === t.shown)
-              ? { shown: hostId + '\u0000' + t.shown }
-              : {}),
-            sizes: panes.length === t.sizes.length ? t.sizes : panes.map(() => 1 / panes.length),
-          }
-        }
-        put(i, tab)
+        const tab = restoreHostTab(state, tabs, i, t)
+        if (tab) put(i, tab)
       }
       return { tabs: tabs.length === state.tabs.length ? state.tabs : tabs, activeTabId, selectedWorktree }
     },

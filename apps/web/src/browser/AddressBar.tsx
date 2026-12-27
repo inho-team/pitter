@@ -129,19 +129,7 @@ function NavButtons({
   )
 }
 
-/** Back, reload and the address bar. Focuses the address bar when an empty tab is shown. */
-export function AddressBar({
-  api,
-  page,
-  active,
-  history,
-  focus = 0,
-  link = '',
-  open,
-  host,
-  onSwitch,
-  children,
-}: {
+type AddressBarProps = {
   api: PitterClient['browser']
   page: BrowserPage
   active: boolean
@@ -157,8 +145,155 @@ export function AddressBar({
   host?: string | undefined
   onSwitch?(pageId: string): void
   children?: ReactNode
-}) {
+}
+
+/** Back, reload and the address bar. Focuses the address bar when an empty tab is shown. */
+export function AddressBar(props: AddressBarProps) {
+  const { api, page, history, link = '', children } = props
   const { t } = useI18n()
+  const {
+    input,
+    blank,
+    pageId,
+    draft,
+    address,
+    shown,
+    showing,
+    row,
+    rows,
+    top,
+    picked,
+    onButton,
+    tail,
+    focused,
+    failed,
+    go,
+    run,
+    switchTo,
+    opened,
+    forget,
+    inputEvents,
+  } = useAddressInput(props, t)
+  return (
+    <>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (row && onButton) switchTo(row.url)
+          else if (row) go(row.url, false)
+          else if (tail) go(tail.url, false)
+          // A file path is not an address. Pressing Enter on it as is reloads.
+          else if (page.doc && draft === undefined) run(api.reload(pageId))
+          else if (address.trim()) go(address)
+        }}
+        style={{
+          position: 'relative',
+          flex: 'none',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '6px 10px',
+          border: '1px solid var(--line2)',
+          borderRadius: 8,
+          background: 'var(--surface)',
+        }}
+      >
+        <NavButtons api={api} page={page} run={run} />
+        <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
+          <input
+            ref={input}
+            aria-label={t('browser.address')}
+            placeholder={t('browser.placeholder')}
+            className="mono"
+            spellCheck={false}
+            autoCapitalize="off"
+            value={shown}
+            {...(history ? comboOf(`suggest-${pageId}`, showing, picked) : {})}
+            onChange={inputEvents.onChange}
+            onSelect={inputEvents.onSelect}
+            onFocus={inputEvents.onFocus}
+            onBlur={inputEvents.onBlur}
+            onKeyDown={inputEvents.onKeyDown}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              border: 'none',
+              outline: 'none',
+              background: 'transparent',
+              fontSize: 12,
+              color: 'var(--text4)',
+            }}
+          />
+          {link && !focused && (
+            <span className="browser-link" data-link>
+              <span className="browser-clip">{link}</span>
+            </span>
+          )}
+        </div>
+        {children}
+        {showing && (
+          <SuggestList
+            id={`suggest-${pageId}`}
+            api={api}
+            top={top}
+            rows={rows}
+            picked={picked}
+            onButton={onButton}
+            opened={(url) => !!opened(url)}
+            onGo={(url) => go(url, false)}
+            onSwitch={switchTo}
+            onForget={forget}
+          />
+        )}
+        <LoadProgress loading={page.loading && !blank} failed={!!page.error} />
+      </form>
+      {failed && (
+        <div role="alert" style={{ padding: '6px 10px 0', fontSize: 12, color: 'var(--redtext)' }}>
+          {failed}
+        </div>
+      )}
+    </>
+  )
+}
+
+export function BarButton(p: {
+  label: string
+  disabled: boolean
+  busy?: boolean
+  pressed?: boolean
+  onClick(): void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={p.label}
+      title={p.label}
+      aria-busy={p.busy}
+      aria-pressed={p.pressed}
+      disabled={p.disabled}
+      onClick={p.onClick}
+      style={{
+        width: 22,
+        height: 22,
+        flex: 'none',
+        borderRadius: 5,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: p.busy || p.pressed ? 'var(--accent)' : 'var(--muted)',
+        opacity: p.disabled ? 0.45 : 1,
+      }}
+    >
+      {p.children}
+    </button>
+  )
+}
+
+function useAddressInput(
+  { api, page, active, focus = 0, history, open, host, onSwitch }: AddressBarProps,
+  t: Translate,
+) {
   const [draft, setDraft] = useState<string>()
   const [failed, setFailed] = useState<string>()
   const input = useRef<HTMLInputElement>(null)
@@ -262,171 +397,87 @@ export function AddressBar({
     run(api.forget(url), () => setVisits((all) => all.filter((v) => v.url !== url)))
   }
 
-  return (
-    <>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (row && onButton) switchTo(row.url)
-          else if (row) go(row.url, false)
-          else if (tail) go(tail.url, false)
-          // A file path is not an address. Pressing Enter on it as is reloads.
-          else if (page.doc && draft === undefined) run(api.reload(pageId))
-          else if (address.trim()) go(address)
-        }}
-        style={{
-          position: 'relative',
-          flex: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '6px 10px',
-          border: '1px solid var(--line2)',
-          borderRadius: 8,
-          background: 'var(--surface)',
-        }}
-      >
-        <NavButtons api={api} page={page} run={run} />
-        <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
-          <input
-            ref={input}
-            aria-label={t('browser.address')}
-            placeholder={t('browser.placeholder')}
-            className="mono"
-            spellCheck={false}
-            autoCapitalize="off"
-            value={shown}
-            {...(history ? comboOf(`suggest-${pageId}`, showing, picked) : {})}
-            onChange={(e) => {
-              const now = e.target.value
-              const how = e.nativeEvent as InputEvent
-              // Does not fill in on paste, delete or Hangul composition. Text just deleted must not come back.
-              typing.current = !!history && how.inputType === 'insertText' && e.target.selectionStart === now.length
-              setDraft(now)
-              setTail(typing.current ? complete(now, visits) : undefined)
-              setClosed(false)
-              pick(-1)
-            }}
-            // Moving the cursor accepts the filled text as typed.
-            onSelect={(e) => {
-              const box = e.currentTarget
-              if (!tail || row || box.value !== tail.text) return
-              if (box.selectionStart === draft?.length && box.selectionEnd === tail.text.length) return
-              typing.current = false
-              setDraft(tail.text)
-              setTail(undefined)
-            }}
-            onFocus={(e) => {
-              setFocused(true)
-              e.target.select()
-            }}
-            // After returning to the page, shows the current address rather than half-typed text.
-            onBlur={() => {
-              setFocused(false)
-              drop()
-              setFailed(undefined)
-            }}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return
-              if (showing && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-                e.preventDefault()
-                const n = rows.length + 1
-                pick(((picked + 1 + (e.key === 'ArrowDown' ? 1 : n - 1)) % n) - 1)
-                // Returning to the top also restores the selection of the filled text.
-                setTail((now) => now && { ...now })
-                return
-              }
-              if (row?.visited && e.key === 'Delete' && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
-                e.preventDefault()
-                return forget(row.url)
-              }
-              if (e.key === 'Tab' && row && opened(row.url) && e.shiftKey === onButton) {
-                e.preventDefault()
-                return setOnButton(!onButton)
-              }
-              if (e.key !== 'Escape') return
-              setFailed(undefined)
-              // Undoes one step at a time: the chosen row, the list, then the typed text.
-              if (row) return pick(-1)
-              if (showing) {
-                typing.current = false
-                setTail(undefined)
-                return setClosed(true)
-              }
-              drop()
-            }}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              border: 'none',
-              outline: 'none',
-              background: 'transparent',
-              fontSize: 12,
-              color: 'var(--text4)',
-            }}
-          />
-          {link && !focused && (
-            <span className="browser-link" data-link>
-              <span className="browser-clip">{link}</span>
-            </span>
-          )}
-        </div>
-        {children}
-        {showing && (
-          <SuggestList
-            id={`suggest-${pageId}`}
-            api={api}
-            top={top}
-            rows={rows}
-            picked={picked}
-            onButton={onButton}
-            opened={(url) => !!opened(url)}
-            onGo={(url) => go(url, false)}
-            onSwitch={switchTo}
-            onForget={forget}
-          />
-        )}
-        <LoadProgress loading={page.loading && !blank} failed={!!page.error} />
-      </form>
-      {failed && (
-        <div role="alert" style={{ padding: '6px 10px 0', fontSize: 12, color: 'var(--redtext)' }}>
-          {failed}
-        </div>
-      )}
-    </>
-  )
-}
-
-export function BarButton(p: {
-  label: string
-  disabled: boolean
-  busy?: boolean
-  pressed?: boolean
-  onClick(): void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={p.label}
-      title={p.label}
-      aria-busy={p.busy}
-      aria-pressed={p.pressed}
-      disabled={p.disabled}
-      onClick={p.onClick}
-      style={{
-        width: 22,
-        height: 22,
-        flex: 'none',
-        borderRadius: 5,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: p.busy || p.pressed ? 'var(--accent)' : 'var(--muted)',
-        opacity: p.disabled ? 0.45 : 1,
-      }}
-    >
-      {p.children}
-    </button>
-  )
+  const inputEvents: React.InputHTMLAttributes<HTMLInputElement> = {
+    onChange: (e) => {
+      const now = e.target.value
+      const how = e.nativeEvent as InputEvent
+      // Does not fill in on paste, delete or Hangul composition. Text just deleted must not come back.
+      typing.current = !!history && how.inputType === 'insertText' && e.target.selectionStart === now.length
+      setDraft(now)
+      setTail(typing.current ? complete(now, visits) : undefined)
+      setClosed(false)
+      pick(-1)
+    },
+    // Moving the cursor accepts the filled text as typed.
+    onSelect: (e) => {
+      const box = e.currentTarget
+      if (!tail || row || box.value !== tail.text) return
+      if (box.selectionStart === draft?.length && box.selectionEnd === tail.text.length) return
+      typing.current = false
+      setDraft(tail.text)
+      setTail(undefined)
+    },
+    onFocus: (e) => {
+      setFocused(true)
+      e.target.select()
+    },
+    // After returning to the page, shows the current address rather than half-typed text.
+    onBlur: () => {
+      setFocused(false)
+      drop()
+      setFailed(undefined)
+    },
+    onKeyDown: (e) => {
+      if (e.nativeEvent.isComposing) return
+      if (showing && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault()
+        const n = rows.length + 1
+        pick(((picked + 1 + (e.key === 'ArrowDown' ? 1 : n - 1)) % n) - 1)
+        // Returning to the top also restores the selection of the filled text.
+        setTail((now) => now && { ...now })
+        return
+      }
+      if (row?.visited && e.key === 'Delete' && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault()
+        return forget(row.url)
+      }
+      if (e.key === 'Tab' && row && opened(row.url) && e.shiftKey === onButton) {
+        e.preventDefault()
+        return setOnButton(!onButton)
+      }
+      if (e.key !== 'Escape') return
+      setFailed(undefined)
+      // Undoes one step at a time: the chosen row, the list, then the typed text.
+      if (row) return pick(-1)
+      if (showing) {
+        typing.current = false
+        setTail(undefined)
+        return setClosed(true)
+      }
+      drop()
+    },
+  }
+  return {
+    input,
+    blank,
+    pageId,
+    draft,
+    address,
+    shown,
+    showing,
+    row,
+    rows,
+    top,
+    picked,
+    onButton,
+    tail,
+    focused,
+    failed,
+    go,
+    run,
+    switchTo,
+    opened,
+    forget,
+    inputEvents,
+  }
 }

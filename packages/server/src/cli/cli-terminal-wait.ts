@@ -1,7 +1,7 @@
 import { createContext, Script } from 'node:vm'
 import { randomUUID } from 'node:crypto'
 import type { Frame } from '../shared/terminal-frame.js'
-import type { TerminalSnapshot, TerminalStreamHandle, TerminalStreamSink } from '@pitter/orca-client'
+import type { TerminalSnapshot, TerminalStreamHandle, TerminalStreamSink } from '@pitter/core-runtime/terminal-stream'
 import {
   parseProgramStatus,
   type CliTerminalWait,

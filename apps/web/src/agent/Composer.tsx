@@ -23,7 +23,15 @@ export function Composer(props: ComposerProps) {
   const model = useComposer(props)
   const { p, dragging, setDragging, attach } = model
   return (
-    <div style={{ padding: '8px 16px 16px', maxWidth: 768, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
+    <div
+      style={{
+        padding: 'var(--composer-padding, 8px 16px 16px)',
+        maxWidth: 768,
+        width: '100%',
+        margin: '0 auto',
+        boxSizing: 'border-box',
+      }}
+    >
       <div
         data-composer
         data-desktop={p.compact ? undefined : true}
@@ -69,7 +77,7 @@ export function Composer(props: ComposerProps) {
             }}
           />
         )}
-        <DraftTools model={model} />
+        {p.compact && <DraftTools model={model} />}
         {promptField(model)}
         {composerControls(model)}
       </div>
@@ -163,7 +171,7 @@ function promptField(model: ComposerModel) {
           fieldSizing: text || p.compact ? 'content' : 'fixed',
           overflowY: text || p.compact ? 'auto' : 'hidden',
           minHeight: p.compact ? 42 : 48,
-          maxHeight: '40vh',
+          maxHeight: p.compact ? '40vh' : undefined,
           flex: 'none',
           display: 'block',
           padding: p.compact ? 0 : '4px 8px',
@@ -304,6 +312,7 @@ function composerControls(model: ComposerModel) {
         }}
       />
       <ComposerActions
+        tools={!p.compact && <DraftTools model={model} />}
         p={p}
         hasDraft={hasDraft}
         ready={ready}

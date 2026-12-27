@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SendOutcomeUnknown } from '@pitter/orca-client'
+import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
 import { expect, test, vi } from 'vitest'
 import { SendReceipts } from '../src/agents/send-receipts.js'
 import { openStore } from '../src/storage/store.js'

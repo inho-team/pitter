@@ -7,7 +7,7 @@ import {
   type ApiError,
   type RemovalChanged,
 } from '@pitter/protocol'
-import { OrcaRpcError } from '@pitter/orca-client'
+import { OrcaRpcError } from '../orca/client.js'
 import type { Context, Hono } from 'hono'
 import { toApiError } from '../shared/http.js'
 import { WorktreeChanged, WorktreeRefused, type WorktreeService } from './worktree-service.js'

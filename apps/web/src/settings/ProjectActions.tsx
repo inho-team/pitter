@@ -1,20 +1,13 @@
-import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import {
-  ActionModel,
   ActionFields,
+  ActionModel,
   isLaunchAction,
   projectActions,
   type ActionMenu,
-  type ProjectActionQuery,
   type ProjectActionState,
-  type LaunchState,
 } from '@pitter/protocol'
-import { useState, useRef } from 'react'
-import type { PitterClient } from '../api/client.js'
-import { useI18n } from '../i18n/index.js'
-
-type Action = ProjectActionQuery['action']
+import { useProjectAction, type Action, type ActionProps } from './use-project-action.js'
 const variables: Partial<Record<Action, string[]>> = {
   commitMessage: ['branch', 'stagedFiles', 'stagedPatch', 'linkedIssue'],
   pullRequest: [
@@ -30,151 +23,80 @@ const variables: Partial<Record<Action, string[]>> = {
   branchName: ['firstPrompt', 'assistantMessage'],
 }
 
-export function ProjectActions({
-  client,
-  host,
-  id,
-  busy,
-  setBusy,
-}: {
-  client: PitterClient['settings']
-  host: string
-  id: string
-  busy: boolean
-  setBusy: (v: boolean) => void
-}) {
-  const { t } = useI18n()
-  const [action, pick] = useState<Action>()
-  const [state, loaded] = useState<ProjectActionState>()
-  const [agents, list] = useState<LaunchState['agents']>([])
-  const [fields, set] = useState<ActionFields>({})
-  const [confirmed, confirm] = useState(false)
-  const [show, reveal] = useState(false)
-  const [error, fail] = useState('')
-  const [saved, done] = useState(false)
-  const area = useRef<HTMLTextAreaElement>(null)
-  const [catalog, setCatalog] = useState<ActionMenu>()
-  const [refreshing, refresh] = useState(false)
-  const [unavailable, setUnavailable] = useState(false)
-  const [model, selectModel] = useState<ActionModel>()
-  function modelSelection() {
-    const menu = catalog ?? state?.menus?.find((m) => m.agent === fields.agentId)
-    const chosen = model ? model.id : menu?.current
-    const row = menu?.models.find((m) => m.id === chosen)
-    const effort = model?.effort === undefined ? row?.effort : model.effort
-    const device = menu?.origin === 'probe'
-    const missing = !!(device && chosen && !row)
-    const invalidEffort = !!effort && !row?.levels.some((l) => l.id === effort)
-    return { menu, chosen, row, effort, device, missing, invalidEffort }
-  }
-  const { menu, chosen, row, effort, device, missing, invalidEffort } = modelSelection()
-  async function fetchModels() {
-    if (!state || !action || !menu || busy) return
-    setBusy(true)
-    refresh(true)
-    setUnavailable(false)
-    confirm(false)
-    done(false)
-    try {
-      const result = await client.actionCatalog(host, { id, action, agent: menu.agent, revision: state.revision })
-      setCatalog(result)
-    } catch {
-      setUnavailable(true)
-    } finally {
-      setBusy(false)
-      refresh(false)
-    }
-  }
-  function updateModel(value: ActionModel) {
-    selectModel(
-      value.id === menu?.current && (value.effort === undefined || value.effort === row?.effort) ? undefined : value,
-    )
-    confirm(false)
-    done(false)
-  }
-  const dirty =
-    state &&
-    (!!model ||
-      (['agentId', 'commandInputTemplate', 'agentArgs', 'surface'] as const).some((k) => fields[k] !== state.fields[k]))
-  const valid =
-    !(model && (missing || invalidEffort)) &&
-    ActionFields.safeParse(fields).success &&
-    (!model || ActionModel.safeParse(model).success)
-  function change(patch: ActionFields) {
-    if ('agentId' in patch) {
-      setCatalog(undefined)
-      selectModel(undefined)
-      setUnavailable(false)
-    }
-    set({ ...fields, ...patch })
-    confirm(false)
-    done(false)
-  }
-  async function choose(next: Action | undefined) {
-    selectModel(undefined)
-    setUnavailable(false)
-    pick(next)
-    loaded(undefined)
-    set({})
-    fail('')
-    reveal(false)
-    confirm(false)
-    done(false)
-    if (!next) return
-    setBusy(true)
-    try {
-      const [s, catalog] = await Promise.all([
-        client.projectAction(host, { id, action: next }),
-        client.launch(host).catch(() => undefined),
-      ])
-      list(catalog?.agents.filter((a) => a.enabled && (!s.menus || s.menus.some((m) => m.agent === a.id))) ?? [])
-      setCatalog(undefined)
-      loaded(s)
-      set(s.fields)
-    } catch (e) {
-      fail(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  async function save() {
-    if (!state || !action || !dirty || !valid || busy || !confirmed) return
-    setBusy(true)
-    fail('')
-    try {
-      const result = await client.changeAction(host, {
-        id,
-        action,
-        revision: state.revision,
-        fields,
-        confirmed,
-        model,
-        ...(device && model?.id ? { verifyCatalog: true as const } : {}),
-      })
-      selectModel(undefined)
-      setCatalog(result.catalog)
-      loaded(result)
-      setUnavailable(false)
-      set(result.fields)
-      confirm(false)
-      done(true)
-      reveal(false)
-    } catch (e) {
-      fail(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  function insert(token: string) {
-    const el = area.current
-    if (!el) return
-    const start = el.selectionStart
-    change({ commandInputTemplate: el.value.slice(0, start) + token + el.value.slice(el.selectionEnd) })
-    requestAnimationFrame(() => {
-      el.focus()
-      el.setSelectionRange(start + token.length, start + token.length)
-    })
-  }
+export function ProjectActions(props: ActionProps) {
+  const editor = useProjectAction(props)
+  const { t, action, state, dirty, choose, save, error } = editor
+  const { busy } = props
+  return (
+    <form
+      className="quick-editor"
+      data-setting="gitAction"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void save()
+      }}
+    >
+      <fieldset disabled={busy}>
+        <label>
+          <span>{t('settings.gitAction')}</span>
+          <Select
+            compact
+            aria-label={t('settings.gitAction')}
+            disabled={!!dirty}
+            value={action ?? ''}
+            onChange={(v) => void choose(projectActions.find((a) => a === v))}
+            options={[
+              { value: '', label: t('settings.pickAction') },
+              ...projectActions.map((a) => ({ value: a, label: t(`settings.${a}`) })),
+            ]}
+          />
+          <small>{t('settings.actionHelp')}</small>
+        </label>
+        {action && state && (
+          <>
+            <ActionAgent editor={editor} state={state} />
+            {state.boundAgent && <small>{t('settings.boundAction')}</small>}
+            <ActionCommand editor={editor} action={action} state={state} />
+            <ActionSave editor={editor} state={state} />
+          </>
+        )}
+        {error && (
+          <div role="alert">
+            {error}
+            <div className="cleanup-actions">
+              <button type="button" onClick={() => void choose(action)}>
+                {t('settings.reloadAction')}
+              </button>
+            </div>
+          </div>
+        )}
+      </fieldset>
+    </form>
+  )
+}
+
+type EditorProps = { editor: ReturnType<typeof useProjectAction>; state: ProjectActionState }
+
+function ActionAgent({ editor, state }: EditorProps) {
+  const {
+    t,
+    fields,
+    change,
+    agents,
+    menu,
+    chosen,
+    row,
+    effort,
+    device,
+    missing,
+    invalidEffort,
+    model,
+    fetchModels,
+    refreshing,
+    unavailable,
+    restoreBuiltins,
+    updateModel,
+  } = editor
   const agentField = (state: ProjectActionState) => (
     <>
       <label>
@@ -217,14 +139,7 @@ export function ProjectActions({
           )}
         </small>
         {device && (
-          <button
-            type="button"
-            onClick={() => {
-              setCatalog(undefined)
-              confirm(false)
-              setUnavailable(false)
-            }}
-          >
+          <button type="button" onClick={restoreBuiltins}>
             {t('settings.gitUseBuiltins')}
           </button>
         )}
@@ -295,6 +210,16 @@ export function ProjectActions({
       )}
     </>
   )
+  return (
+    <>
+      {agentField(state)}
+      {modelFields()}
+    </>
+  )
+}
+
+function ActionCommand({ editor, state, action }: EditorProps & { action: Action }) {
+  const { t, fields, change, area, insert, show, reveal } = editor
   const commandFields = (action: Action, state: ProjectActionState) => (
     <>
       {isLaunchAction(action) && (
@@ -397,7 +322,17 @@ export function ProjectActions({
       )}
     </>
   )
-  const saveControls = (state: ProjectActionState) => (
+  return (
+    <>
+      {commandFields(action, state)}
+      {argumentFields(state)}
+    </>
+  )
+}
+
+function ActionSave({ editor, state }: EditorProps) {
+  const { t, fields, dirty, confirmed, confirm, valid, saved, reset } = editor
+  return (
     <>
       {!ActionFields.safeParse(fields).success && <div role="alert">{t('settings.invalidAction')}</div>}
       {dirty && (
@@ -411,70 +346,12 @@ export function ProjectActions({
           {t('settings.saveAction')}
         </button>
         {dirty && (
-          <button
-            type="button"
-            onClick={() => {
-              selectModel(undefined)
-              setCatalog(undefined)
-              set(state.fields)
-              confirm(false)
-              fail('')
-              reveal(false)
-            }}
-          >
+          <button type="button" onClick={() => reset(state)}>
             {t('settings.undoAction')}
           </button>
         )}
         {saved && <span role="status">{t('settings.savedAction')}</span>}
       </div>
     </>
-  )
-  return (
-    <form
-      className="quick-editor"
-      data-setting="gitAction"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save()
-      }}
-    >
-      <fieldset disabled={busy}>
-        <label>
-          <span>{t('settings.gitAction')}</span>
-          <Select
-            compact
-            aria-label={t('settings.gitAction')}
-            disabled={!!dirty}
-            value={action ?? ''}
-            onChange={(v) => void choose(projectActions.find((a) => a === v))}
-            options={[
-              { value: '', label: t('settings.pickAction') },
-              ...projectActions.map((a) => ({ value: a, label: t(`settings.${a}`) })),
-            ]}
-          />
-          <small>{t('settings.actionHelp')}</small>
-        </label>
-        {action && state && (
-          <>
-            {agentField(state)}
-            {modelFields()}
-            {state.boundAgent && <small>{t('settings.boundAction')}</small>}
-            {commandFields(action, state)}
-            {argumentFields(state)}
-            {saveControls(state)}
-          </>
-        )}
-        {error && (
-          <div role="alert">
-            {error}
-            <div className="cleanup-actions">
-              <button type="button" onClick={() => void choose(action)}>
-                {t('settings.reloadAction')}
-              </button>
-            </div>
-          </div>
-        )}
-      </fieldset>
-    </form>
   )
 }

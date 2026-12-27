@@ -57,7 +57,198 @@ export function FilesPanel(p: FilesProps) {
   return <FilesTree key={`${p.worktree.hostId}\u0000${p.worktree.worktreeId}`} {...p} worktree={p.worktree} />
 }
 
+function entryColor(status: keyof typeof STATUS_COLOR | undefined, ignored: boolean | undefined, folder: boolean) {
+  if (status) return STATUS_COLOR[status]
+  if (ignored) return 'var(--muted)'
+  return folder ? 'var(--text3)' : 'var(--text4)'
+}
+
+function hasModifier(e: KeyboardEvent<HTMLElement>) {
+  return e.metaKey || e.ctrlKey || e.altKey
+}
+
 function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
+  const {
+    t,
+    failed,
+    loaded,
+    menu,
+    open,
+    viewport,
+    scroll,
+    saveScroll,
+    worktree,
+    onMenu,
+    rows,
+    statusOf,
+    size,
+    rowHeight,
+    setCursor,
+    toggle,
+    at,
+    onKeyDown,
+  } = useFilesTree(p)
+  if (failed)
+    return (
+      <div role="alert" style={{ padding: 16 }}>
+        {t('panel.readError')}
+      </div>
+    )
+  if (!loaded) return <EmptyState loading>{t('git.loading')}</EmptyState>
+  const step = indentStep(
+    size.width,
+    rows.reduce((n, r) => Math.max(n, r.depth), 0),
+  )
+  const first = Math.max(0, Math.floor(scroll / rowHeight) - OVERSCAN)
+  const last = Math.ceil((scroll + (size.height || 800)) / rowHeight) + OVERSCAN
+  const outsideWindow = (i: number) => (i < first || i > last) && i !== at
+  return (
+    <div
+      ref={viewport}
+      onScroll={(e) => saveScroll(e.currentTarget.scrollTop)}
+      style={{ overflowY: 'auto', minHeight: 0, padding: '4px 8px 20px' }}
+    >
+      <div
+        role="tree"
+        aria-label={t('right.files')}
+        style={{ position: 'relative', height: rows.length * rowHeight, minWidth: 0 }}
+      >
+        {rows.map((r, i) => {
+          if (outsideWindow(i)) return null
+          const { path, entry: e, depth } = r
+          const status = r.ignored ? undefined : statusOf.get(path)
+          const [stem, tail] = splitName(e.name)
+          return (
+            <div
+              key={path}
+              className="row"
+              role="none"
+              style={{
+                position: 'absolute',
+                top: i * rowHeight,
+                left: 0,
+                right: 0,
+                height: rowHeight,
+                display: 'flex',
+                alignItems: 'center',
+                borderRadius: 5,
+                ...(path === p.current && { background: 'var(--active)' }),
+              }}
+              {...(onMenu && { 'data-path': path, ...(e.dir && { 'data-folder': '' }), ...menu })}
+            >
+              {depth > 0 && (
+                <span
+                  aria-hidden
+                  style={{
+                    position: 'absolute',
+                    left: 12,
+                    width: depth * step,
+                    height: '100%',
+                    pointerEvents: 'none',
+                    background: `repeating-linear-gradient(to right, var(--line2) 0 1px, transparent 1px ${step}px)`,
+                  }}
+                />
+              )}
+              <button
+                data-file-row={path}
+                role="treeitem"
+                aria-level={depth + 1}
+                aria-expanded={e.dir ? open.has(path) : undefined}
+                aria-selected={path === p.current}
+                draggable={!e.dir}
+                onDragStart={(ev) => {
+                  const { hostId, worktreeId } = worktree
+                  ev.dataTransfer.effectAllowed = 'copy'
+                  ev.dataTransfer.setData(FILE_DRAG, JSON.stringify({ hostId, worktreeId, path }))
+                  ev.dataTransfer.setData('text/plain', path)
+                }}
+                tabIndex={i === at ? 0 : -1}
+                title={r.ignored ? `${path} · ${t('files.ignored')}` : path}
+                onFocus={() => setCursor(path)}
+                onKeyDown={onKeyDown}
+                onClick={(event) => {
+                  if (e.dir) toggle(path)
+                  else if (event.detail === 1 && p.onPreview) p.onPreview(path)
+                  else p.onOpen(path)
+                }}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  height: '100%',
+                  padding: `0 6px 0 ${6 + depth * step}px`,
+                  outlineOffset: -2,
+                  fontSize: 12.5,
+                  textAlign: 'left',
+                  color: entryColor(status, r.ignored, e.dir),
+                }}
+              >
+                <span aria-hidden style={{ display: 'flex', color: 'var(--muted)', width: 12, flex: 'none' }}>
+                  {e.dir && <ChevronDown size={11} style={{ transform: open.has(path) ? '' : 'rotate(-90deg)' }} />}
+                </span>
+                <FileTypeIcon entry={e} open={open.has(path)} ignored={r.ignored} />
+                <span
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    display: 'flex',
+                    whiteSpace: 'nowrap',
+                    ...(r.ignored && { fontStyle: 'italic' }),
+                  }}
+                >
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{stem}</span>
+                  {tail && <span style={{ flex: 'none' }}>{tail}</span>}
+                </span>
+                {r.ignored && !r.inherited && (
+                  <svg
+                    role="img"
+                    aria-label={t('files.ignored')}
+                    width="11"
+                    height="11"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    style={{ flex: 'none' }}
+                  >
+                    <path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM3.8 3.8l8.4 8.4" />
+                  </svg>
+                )}
+                {status && <span style={{ color: STATUS_COLOR[status] }}>{status}</span>}
+              </button>
+              {onMenu && (
+                <button
+                  className="hover-plus"
+                  aria-label={t('files.menu', { name: e.name })}
+                  title={t('files.menu', { name: e.name })}
+                  tabIndex={i === at ? 0 : -1}
+                  onClick={(ev) => {
+                    const b = ev.currentTarget.getBoundingClientRect()
+                    onMenu(path, e.dir, b.right, b.bottom)
+                  }}
+                  style={{
+                    flex: 'none',
+                    width: 24,
+                    height: 24,
+                    marginRight: 4,
+                    borderRadius: 5,
+                    color: 'var(--muted)',
+                  }}
+                >
+                  <DotsIcon size={14} />
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function useFilesTree(p: FilesProps & { worktree: WorktreeRef }) {
   const { t } = useI18n()
   const [dirs, setDirs] = useState<Record<string, FileEntry[]>>({})
   const own = useKept<ReadonlySet<string>>(p.client, p.worktree, 'folders', NONE)
@@ -157,14 +348,6 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- moves only once, when the created file appears in the tree.
   }, [createdAt, created])
 
-  if (failed)
-    return (
-      <div role="alert" style={{ padding: 16 }}>
-        {t('panel.readError')}
-      </div>
-    )
-  if (!loaded) return <EmptyState loading>{t('git.loading')}</EmptyState>
-
   const toggle = (path: string) => {
     const next = new Set(open)
     if (next.has(path)) next.delete(path)
@@ -199,7 +382,7 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
   )
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const row = rows[at]
-    if (!row || e.metaKey || e.ctrlKey || e.altKey) return
+    if (!row || hasModifier(e)) return
     const { path, entry } = row
     if (e.key === 'F10' && e.shiftKey && onMenu) {
       const b = e.currentTarget.getBoundingClientRect()
@@ -218,160 +401,24 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
     } else return
     e.preventDefault()
   }
-  const step = indentStep(
-    size.width,
-    rows.reduce((n, r) => Math.max(n, r.depth), 0),
-  )
-  const first = Math.max(0, Math.floor(scroll / rowHeight) - OVERSCAN)
-  const last = Math.ceil((scroll + (size.height || 800)) / rowHeight) + OVERSCAN
-  return (
-    <div
-      ref={viewport}
-      onScroll={(e) => saveScroll(e.currentTarget.scrollTop)}
-      style={{ overflowY: 'auto', minHeight: 0, padding: '4px 8px 20px' }}
-    >
-      <div
-        role="tree"
-        aria-label={t('right.files')}
-        style={{ position: 'relative', height: rows.length * rowHeight, minWidth: 0 }}
-      >
-        {rows.map((r, i) => {
-          if ((i < first || i > last) && i !== at) return null
-          const { path, entry: e, depth } = r
-          const status = r.ignored ? undefined : statusOf.get(path)
-          const [stem, tail] = splitName(e.name)
-          return (
-            <div
-              key={path}
-              className="row"
-              role="none"
-              style={{
-                position: 'absolute',
-                top: i * rowHeight,
-                left: 0,
-                right: 0,
-                height: rowHeight,
-                display: 'flex',
-                alignItems: 'center',
-                borderRadius: 5,
-                ...(path === p.current && { background: 'var(--active)' }),
-              }}
-              {...(onMenu && { 'data-path': path, ...(e.dir && { 'data-folder': '' }), ...menu })}
-            >
-              {depth > 0 && (
-                <span
-                  aria-hidden
-                  style={{
-                    position: 'absolute',
-                    left: 12,
-                    width: depth * step,
-                    height: '100%',
-                    pointerEvents: 'none',
-                    background: `repeating-linear-gradient(to right, var(--line2) 0 1px, transparent 1px ${step}px)`,
-                  }}
-                />
-              )}
-              <button
-                data-file-row={path}
-                role="treeitem"
-                aria-level={depth + 1}
-                aria-expanded={e.dir ? open.has(path) : undefined}
-                aria-selected={path === p.current}
-                draggable={!e.dir}
-                onDragStart={(ev) => {
-                  const { hostId, worktreeId } = worktree
-                  ev.dataTransfer.effectAllowed = 'copy'
-                  ev.dataTransfer.setData(FILE_DRAG, JSON.stringify({ hostId, worktreeId, path }))
-                  ev.dataTransfer.setData('text/plain', path)
-                }}
-                tabIndex={i === at ? 0 : -1}
-                title={r.ignored ? `${path} · ${t('files.ignored')}` : path}
-                onFocus={() => setCursor(path)}
-                onKeyDown={onKeyDown}
-                onClick={(event) => {
-                  if (e.dir) toggle(path)
-                  else if (event.detail === 1 && p.onPreview) p.onPreview(path)
-                  else p.onOpen(path)
-                }}
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  height: '100%',
-                  padding: `0 6px 0 ${6 + depth * step}px`,
-                  outlineOffset: -2,
-                  fontSize: 12.5,
-                  textAlign: 'left',
-                  color: status
-                    ? STATUS_COLOR[status]
-                    : r.ignored
-                      ? 'var(--muted)'
-                      : e.dir
-                        ? 'var(--text3)'
-                        : 'var(--text4)',
-                }}
-              >
-                <span aria-hidden style={{ display: 'flex', color: 'var(--muted)', width: 12, flex: 'none' }}>
-                  {e.dir && <ChevronDown size={11} style={{ transform: open.has(path) ? '' : 'rotate(-90deg)' }} />}
-                </span>
-                <FileTypeIcon entry={e} open={open.has(path)} />
-                <span
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    display: 'flex',
-                    whiteSpace: 'nowrap',
-                    ...(r.ignored && { fontStyle: 'italic' }),
-                  }}
-                >
-                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{stem}</span>
-                  {tail && <span style={{ flex: 'none' }}>{tail}</span>}
-                </span>
-                {r.ignored && !r.inherited && (
-                  <svg
-                    role="img"
-                    aria-label={t('files.ignored')}
-                    width="11"
-                    height="11"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    style={{ flex: 'none' }}
-                  >
-                    <path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM3.8 3.8l8.4 8.4" />
-                  </svg>
-                )}
-                {status && <span style={{ color: STATUS_COLOR[status] }}>{status}</span>}
-              </button>
-              {onMenu && (
-                <button
-                  className="hover-plus"
-                  aria-label={t('files.menu', { name: e.name })}
-                  title={t('files.menu', { name: e.name })}
-                  tabIndex={i === at ? 0 : -1}
-                  onClick={(ev) => {
-                    const b = ev.currentTarget.getBoundingClientRect()
-                    onMenu(path, e.dir, b.right, b.bottom)
-                  }}
-                  style={{
-                    flex: 'none',
-                    width: 24,
-                    height: 24,
-                    marginRight: 4,
-                    borderRadius: 5,
-                    color: 'var(--muted)',
-                  }}
-                >
-                  <DotsIcon size={14} />
-                </button>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
+  return {
+    t,
+    failed,
+    loaded,
+    menu,
+    open,
+    viewport,
+    scroll,
+    saveScroll,
+    worktree,
+    onMenu,
+    rows,
+    statusOf,
+    size,
+    rowHeight,
+    setCursor,
+    toggle,
+    at,
+    onKeyDown,
+  }
 }

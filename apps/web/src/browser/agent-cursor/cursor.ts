@@ -105,10 +105,8 @@ const SQUASH = 0.15
 const APPEARED_VISIBILITY = 0.9
 const IDLE_DIM_DELAY_MS = 1500
 const IDLE_OPACITY = '0.5'
-/** Creates the cursor inside a layer. The layer must exactly cover the page. Draws only while moving and rests when still. */
-export function createAgentCursor(layer: HTMLElement, options: Options): AgentCursor {
-  const { cursor, glyph } = createCursorElement(layer)
 
+function createCursorSprings() {
   const x = new Spring(0, POSITION)
   const y = new Spring(0, POSITION)
   const heading = new Spring(CURSOR_REST_HEADING_DEG, HEADING)
@@ -117,7 +115,63 @@ export function createAgentCursor(layer: HTMLElement, options: Options): AgentCu
   const squash = new Spring(1, SQUASH_SPRING)
   const visibility = new Spring(0, VISIBILITY)
   const springs = [x, y, heading, stretch, lean, squash, visibility]
+  function advance(motion: CursorMotion | null, dt: number) {
+    if (!motion) {
+      stretch.target = 1
+      squash.target = 1
+      lean.target = 0
+    } else if (motion.mode === 'path') {
+      motion.progress.tick(dt)
+      const sample = samplePath(motion.path, motion.progress.value)
+      x.target = sample.point.x
+      y.target = sample.point.y
+      heading.aimAngle(sample.heading)
+    } else {
+      x.target = motion.end.x
+      y.target = motion.end.y
+      heading.aimAngle(CURSOR_REST_HEADING_DEG)
+    }
+    x.tick(dt)
+    y.tick(dt)
+    heading.tick(dt)
+    return { x: x.value, y: y.value }
+  }
+  const hasLanded = (point: CursorPoint, end: CursorPoint): boolean =>
+    Math.hypot(point.x - end.x, point.y - end.y) <= ARRIVED_PX &&
+    Math.abs(x.velocity) <= ARRIVED_SPEED &&
+    Math.abs(y.velocity) <= ARRIVED_SPEED
+  return { x, y, heading, stretch, lean, squash, visibility, springs, advance, hasLanded }
+}
 
+function cursorActivity(glyph: HTMLElement) {
+  let idleTimer: ReturnType<typeof setTimeout> | null = null
+  const clearIdleTimer = (): void => {
+    if (idleTimer) {
+      clearTimeout(idleTimer)
+      idleTimer = null
+    }
+  }
+
+  const markActive = (): void => {
+    clearIdleTimer()
+    glyph.style.opacity = '1'
+  }
+
+  function dimLater() {
+    idleTimer = setTimeout(() => {
+      glyph.style.opacity = IDLE_OPACITY
+    }, IDLE_DIM_DELAY_MS)
+  }
+  return { markActive, clearIdleTimer, dimLater }
+}
+
+/** Creates the cursor inside a layer. The layer must exactly cover the page. Draws only while moving and rests when still. */
+export function createAgentCursor(layer: HTMLElement, options: Options): AgentCursor {
+  const { cursor, glyph } = createCursorElement(layer)
+
+  const physics = createCursorSprings()
+  const { x, y, heading, stretch, lean, squash, visibility, springs } = physics
+  const { markActive, clearIdleTimer, dimLater } = cursorActivity(glyph)
   let point: CursorPoint = { x: 0, y: 0 }
   let squashAxisDeg = 0
   let motion: CursorMotion | null = null
@@ -125,7 +179,6 @@ export function createAgentCursor(layer: HTMLElement, options: Options): AgentCu
   let wobbleElapsed: number | null = null
   let frame: number | null = null
   let lastFrameAt = 0
-  let idleTimer: ReturnType<typeof setTimeout> | null = null
   let destroyed = false
 
   const setPosition = (target: CursorPoint): void => {
@@ -148,18 +201,6 @@ export function createAgentCursor(layer: HTMLElement, options: Options): AgentCu
     heading.snap(CURSOR_REST_HEADING_DEG)
   }
 
-  const clearIdleTimer = (): void => {
-    if (idleTimer) {
-      clearTimeout(idleTimer)
-      idleTimer = null
-    }
-  }
-
-  const markActive = (): void => {
-    clearIdleTimer()
-    glyph.style.opacity = '1'
-  }
-
   const arrive = (): void => {
     if (pendingArrival === null) {
       return
@@ -167,9 +208,7 @@ export function createAgentCursor(layer: HTMLElement, options: Options): AgentCu
     const sequence = pendingArrival
     pendingArrival = null
     wobbleElapsed = options.reducedMotion() ? null : 0
-    idleTimer = setTimeout(() => {
-      glyph.style.opacity = IDLE_OPACITY
-    }, IDLE_DIM_DELAY_MS)
+    dimLater()
     options.onArrived(sequence)
   }
 
@@ -192,30 +231,12 @@ export function createAgentCursor(layer: HTMLElement, options: Options): AgentCu
 
   const advanceMotion = (dt: number): void => {
     const before = point
-    if (!motion) {
-      stretch.target = 1
-      squash.target = 1
-      lean.target = 0
-    } else if (motion.mode === 'path') {
-      motion.progress.tick(dt)
-      const sample = samplePath(motion.path, motion.progress.value)
-      x.target = sample.point.x
-      y.target = sample.point.y
-      heading.aimAngle(sample.heading)
-    } else {
-      x.target = motion.end.x
-      y.target = motion.end.y
-      heading.aimAngle(CURSOR_REST_HEADING_DEG)
-    }
-    x.tick(dt)
-    y.tick(dt)
-    heading.tick(dt)
-    point = { x: x.value, y: y.value }
+    point = physics.advance(motion, dt)
     if (motion?.mode === 'path') {
       const speed = Math.hypot(point.x - before.x, point.y - before.y) / dt
       stretch.target = clamp(1 - speed / 5500, 0.65, 1)
       const finished = motion.progress.value >= 0.999 && Math.abs(motion.progress.velocity) < 0.01
-      if (finished && hasLanded(motion.end)) {
+      if (finished && physics.hasLanded(point, motion.end)) {
         setPosition(motion.end)
         heading.aimAngle(CURSOR_REST_HEADING_DEG)
         stretch.snap(1)
@@ -227,7 +248,7 @@ export function createAgentCursor(layer: HTMLElement, options: Options): AgentCu
       const swing = Math.sin(Math.min(1, travelled) * Math.PI)
       squash.target = 1 - SQUASH * swing
       lean.target = motion.leanDeg * swing
-      if (travelled >= 0.999 && hasLanded(motion.end)) {
+      if (travelled >= 0.999 && physics.hasLanded(point, motion.end)) {
         setPosition(motion.end)
         resetLeanAndSquash()
         motion = null
@@ -248,11 +269,6 @@ export function createAgentCursor(layer: HTMLElement, options: Options): AgentCu
       arrive()
     }
   }
-
-  const hasLanded = (end: CursorPoint): boolean =>
-    Math.hypot(point.x - end.x, point.y - end.y) <= ARRIVED_PX &&
-    Math.abs(x.velocity) <= ARRIVED_SPEED &&
-    Math.abs(y.velocity) <= ARRIVED_SPEED
 
   const isMoving = (): boolean =>
     motion !== null ||

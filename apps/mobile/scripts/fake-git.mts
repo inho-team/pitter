@@ -3,19 +3,10 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { OrcaGit } from '@pitter/orca-client'
+import { type OrcaGit, OrcaRpcError } from './orca/fixtures.js'
 import type { GitChange, GitChangeStatus } from '@pitter/protocol'
-// The app does not depend on this package, so import types by name and values by path.
-import { OrcaRpcError } from '../../../packages/orca-client/src/errors.js'
 
-/** After a commit, edits a few files so that staged, unstaged and new files all exist. */
-export function sampleGit(root: string): Pick<
-  OrcaGit,
-  'status' | 'diff' | 'act' | 'history' | 'branches' | 'resolve' | 'discard'
-> & {
-  failPush(on: boolean): void
-  makeConflict(): void
-} {
+function seedRepository(root: string) {
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], {
       cwd: root,
@@ -47,7 +38,18 @@ export function sampleGit(root: string): Pick<
     join(root, 'data/unknown.bin'),
     Uint8Array.from({ length: 4096 }, (_, i) => (i * 7) % 256),
   )
+  return git
+}
 
+/** After a commit, edits a few files so that staged, unstaged and new files all exist. */
+export function sampleGit(root: string): Pick<
+  OrcaGit,
+  'status' | 'diff' | 'act' | 'history' | 'branches' | 'resolve' | 'discard'
+> & {
+  failPush(on: boolean): void
+  makeConflict(): void
+} {
+  const git = seedRepository(root)
   let pushFails = false
   const counts = (staged: boolean) =>
     new Map(

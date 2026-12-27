@@ -68,46 +68,7 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
         </IconButton>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 96px' }}>
-        <button
-          aria-label={t('mobile.usageCard')}
-          onClick={onSettings}
-          style={{
-            width: 'calc(100% - 16px)',
-            margin: '0 8px 4px',
-            height: 44,
-            padding: '0 14px',
-            borderRadius: 12,
-            border: '1px solid var(--line)',
-            background: 'var(--surface)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 16,
-          }}
-        >
-          {barEngines(usage?.engines ?? []).map((e) => {
-            const w = e.status === 'ok' ? e.windows[0] : undefined
-            return (
-              <span key={e.engine} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <EngineMark agent={e.engine} size={17} />
-                <span style={{ fontSize: 14, fontWeight: 600 }}>{w ? clampPercent(w.usedPercent) : '–'}</span>
-                {w && <span style={{ fontSize: 11, fontWeight: 500, marginLeft: -5 }}>%</span>}
-              </span>
-            )
-          })}
-          <span
-            style={{
-              marginLeft: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              color: 'var(--muted)',
-              fontSize: 12.5,
-            }}
-          >
-            <PlugIcon size={16} />
-            {connected}
-          </span>
-        </button>
+        <UsageCard usage={usage} connected={connected} onSettings={onSettings} />
         <DefaultBotRow store={store} onOpen={onOpen} large />
         {groups.length === 0 && (
           <p style={{ padding: '14px 8px', fontSize: 13, color: 'var(--muted)' }}>{t('team.empty')}</p>
@@ -257,5 +218,59 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
         />
       )}
     </div>
+  )
+}
+
+function UsageCard({
+  usage,
+  connected,
+  onSettings,
+}: {
+  usage: ReturnType<typeof primaryUsage>
+  connected: number
+  onSettings: Props['onSettings']
+}) {
+  const { t } = useI18n()
+  return (
+    <button
+      aria-label={t('mobile.usageCard')}
+      onClick={onSettings}
+      style={{
+        width: 'calc(100% - 16px)',
+        margin: '0 8px 4px',
+        height: 44,
+        padding: '0 14px',
+        borderRadius: 12,
+        border: '1px solid var(--line)',
+        background: 'var(--surface)',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 16,
+      }}
+    >
+      {barEngines(usage?.engines ?? []).map((e) => {
+        const w = e.status === 'ok' ? e.windows[0] : undefined
+        return (
+          <span key={e.engine} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <EngineMark agent={e.engine} size={17} />
+            <span style={{ fontSize: 14, fontWeight: 600 }}>{w ? clampPercent(w.usedPercent) : '–'}</span>
+            {w && <span style={{ fontSize: 11, fontWeight: 500, marginLeft: -5 }}>%</span>}
+          </span>
+        )
+      })}
+      <span
+        style={{
+          marginLeft: 'auto',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          color: 'var(--muted)',
+          fontSize: 12.5,
+        }}
+      >
+        <PlugIcon size={16} />
+        {connected}
+      </span>
+    </button>
   )
 }

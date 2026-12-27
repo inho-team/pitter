@@ -26,9 +26,15 @@ test('root lists folders first, hides .git, expands folders lazily', async () =>
   await flush()
   const rows = [...document.querySelectorAll('[data-file-row]')].map((e) => e.getAttribute('data-file-row'))
   expect(rows).toEqual(['docs', 'README.md'])
+  expect(
+    document
+      .querySelector('[data-file-row="docs"] [data-file-kind="folder"][aria-hidden="true"]')
+      ?.getAttribute('data-icon'),
+  ).toBe('folder-docs')
   expect(fake.reads.filter((r) => r.startsWith('list'))).toEqual(['list:'])
   fireEvent.click(screen.getByText('docs'))
   await flush()
+  expect(document.querySelector('[data-file-row="docs"] [data-icon="folder-docs-opened"]')).toBeTruthy()
   expect(fake.reads).toContain('list:docs')
   const a = document.querySelector('[data-file-row="docs/a.md"]')!
   expect(a.textContent).toContain('M')
@@ -217,6 +223,10 @@ test('marks ignored items, removes them when hidden, and does not ask about thei
   await flush()
   fireEvent.click(screen.getByRole('treeitem', { name: /docs/ }))
   await flush()
+  const icon = document.querySelector<HTMLElement>(
+    '[data-file-row="docs/a.md"] [data-icon="markdown"][data-file-kind="doc"][aria-hidden="true"]',
+  )
+  expect(icon?.style.opacity).toBe('0.55')
   expect(screen.getAllByRole('img', { name: 'Ignored by Git' })).toHaveLength(1)
   expect(document.querySelector('[data-file-row="docs/a.md"]')!.getAttribute('title')).toContain('Ignored by Git')
   expect(fake.reads.filter((r) => r.startsWith('ignored:')).every((r) => !r.includes('docs/'))).toBe(true)

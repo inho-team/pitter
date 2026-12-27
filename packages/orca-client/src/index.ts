@@ -93,7 +93,7 @@ export {
   agentLoad,
   type AgentLoad,
 } from './agent-session.js'
-export { agentPermissionModes } from './agent-permissions.js'
+export { agentPermissionModes } from '@pitter/core-runtime/agent-permissions'
 export { orcaSpeech, SpeechRefused, type OrcaSpeech } from './speech.js'
 export {
   agentPlaces,
@@ -105,7 +105,7 @@ export {
 } from './open-agents.js'
 export { createWorktree, type NewWorktree } from './worktree-create.js'
 export { atRiskFiles, removeWorktree, type AtRiskFiles, type WorktreeRemoval } from './worktree-remove.js'
-export { workspaceSizes, mergedWorktrees } from './tidy.js'
+export { workspaceSizes, mergedWorktrees, detectedWorktrees } from './tidy.js'
 export { defaultBaseRef, searchBaseRefs } from './repo-refs.js'
 export {
   readAgent,
@@ -164,8 +164,8 @@ export {
   EMULATOR_INPUT_BLOCKED,
   isUSKeyboardText,
 } from './emulator.js'
-export { serveSimVideoPath, serveSimVideoReader, type ServeSimVideoPacket } from './serve-sim.js'
-export { AdbClient, AdbError } from './adb.js'
+export { serveSimVideoPath, type ServeSimVideoPacket } from '@pitter/core-runtime/avcc'
+export { AdbClient, AdbError } from '@pitter/core-runtime/adb'
 export {
   SCRCPY_JAR_SHA256,
   defaultScrcpyJarPath,
@@ -176,7 +176,7 @@ export {
   type StartScrcpyOptions,
 } from './scrcpy.js'
 export { imagePath, readChatImage, withImages } from './chat-image.js'
-export { answerParts } from './answer-parts.js'
+export { answerParts, serveSimVideoReader } from './orca-runtime.js'
 export { readAgentVisual, type VisualLang } from './visual-read.js'
 export {
   computerNotSent,

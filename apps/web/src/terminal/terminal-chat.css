@@ -74,3 +74,11 @@
 .terminal-compose [role='alert'] {
   color: var(--redtext);
 }
+@container (height < 360px) {
+  .terminal-compose:has([data-desktop]) {
+    --composer-padding: 4px 16px;
+  }
+  .terminal-chat .terminal-compose [data-desktop] > .draft-files {
+    max-height: 62px;
+  }
+}

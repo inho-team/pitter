@@ -48,7 +48,6 @@ export function WorkflowScreen(p: Props) {
   const run = selectedRun(mine, p.runId)
   const team = wf.scope === 'team' ? p.teams.find((x) => x.id === wf.ownerId) : undefined
   const owner = team?.name ?? p.members.find((m) => m.id === wf.ownerId)?.name ?? ''
-  const title = (id: string) => wf.nodes.find((n) => n.id === id)?.title ?? id
 
   const toScope = (scope: WorkflowScope) => {
     if (scope === wf.scope) return
@@ -166,96 +165,8 @@ export function WorkflowScreen(p: Props) {
         </label>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: '4px 16px 24px' }}>
-        {run?.need && (
-          <div
-            style={{
-              margin: '0 0 14px',
-              padding: 12,
-              borderRadius: 12,
-              background: 'var(--redbg)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-            }}
-          >
-            <span style={{ fontSize: 13.5, color: 'var(--redtext)' }}>
-              #{run.number} · {run.need.prompt}
-            </span>
-            <div style={{ display: 'flex', gap: 8 }}>
-              {run.need.options.map((o) => (
-                <button
-                  key={o}
-                  onClick={() => void p.onDecide(run.id, o).catch(() => {})}
-                  style={{
-                    flex: 1,
-                    height: 40,
-                    borderRadius: 10,
-                    border: '1px solid var(--line2)',
-                    background: 'var(--bg)',
-                    fontSize: 14,
-                    color: /^reject/i.test(o) ? 'var(--redtext)' : 'var(--text)',
-                  }}
-                >
-                  {branchLabel(
-                    t,
-                    wf.nodes.find((n) => n.id === run.need?.nodeId),
-                    o,
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {steps.map((n, i) => {
-            const step = run?.steps[n.id]
-            const back = wf.edges.filter((e) => e.from === n.id && isBackLabel(e.label))
-            return (
-              <li key={n.id} style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 36, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <NodeIcon node={n} members={p.members} size={36} />
-                  {i < steps.length - 1 && (
-                    <span style={{ width: 2, flex: 1, minHeight: 14, background: 'var(--line2)' }} />
-                  )}
-                </div>
-                <div
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    padding: '2px 0 14px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 3,
-                  }}
-                >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span data-title style={{ fontSize: 14.5, fontWeight: 600 }}>
-                      {n.title}
-                    </span>
-                    {step && <BadgePill badge={STEP_BADGE[step]} label={t(STEP_BADGE[step].key as MessageKey)} />}
-                  </span>
-                  {n.sub && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{n.sub}</span>}
-                  {back.map((e) => (
-                    <span
-                      key={e.id}
-                      style={{
-                        alignSelf: 'flex-start',
-                        marginTop: 4,
-                        padding: '2px 8px',
-                        borderRadius: 999,
-                        fontSize: 11.5,
-                        border: '1px solid var(--line2)',
-                        color: 'var(--redtext)',
-                      }}
-                    >
-                      {`${branchLabel(t, n, e.label ?? '')} → ${title(e.to)}`}
-                    </span>
-                  ))}
-                </div>
-              </li>
-            )
-          })}
-        </ol>
+        <RunDecision p={p} run={run} wf={wf} />
+        <StepList steps={steps} p={p} run={run} wf={wf} />
         <button
           onClick={() => setAdding(true)}
           style={{
@@ -289,5 +200,108 @@ export function WorkflowScreen(p: Props) {
         </Sheet>
       )}
     </div>
+  )
+}
+
+type RunProps = { p: Props; run: WorkflowRun | undefined; wf: ReturnType<typeof displayWorkflow> }
+function RunDecision({ p, run, wf }: RunProps) {
+  const { t } = useI18n()
+  return (
+    run?.need && (
+      <div
+        style={{
+          margin: '0 0 14px',
+          padding: 12,
+          borderRadius: 12,
+          background: 'var(--redbg)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+        }}
+      >
+        <span style={{ fontSize: 13.5, color: 'var(--redtext)' }}>
+          #{run.number} · {run.need.prompt}
+        </span>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {run.need.options.map((o) => (
+            <button
+              key={o}
+              onClick={() => void p.onDecide(run.id, o).catch(() => {})}
+              style={{
+                flex: 1,
+                height: 40,
+                borderRadius: 10,
+                border: '1px solid var(--line2)',
+                background: 'var(--bg)',
+                fontSize: 14,
+                color: /^reject/i.test(o) ? 'var(--redtext)' : 'var(--text)',
+              }}
+            >
+              {branchLabel(
+                t,
+                wf.nodes.find((n) => n.id === run.need?.nodeId),
+                o,
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  )
+}
+function StepList({ p, run, wf, steps }: RunProps & { steps: ReturnType<typeof orderSteps> }) {
+  const { t } = useI18n()
+  const title = (id: string) => wf.nodes.find((n) => n.id === id)?.title ?? id
+  return (
+    <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {steps.map((n, i) => {
+        const step = run?.steps[n.id]
+        const back = wf.edges.filter((e) => e.from === n.id && isBackLabel(e.label))
+        return (
+          <li key={n.id} style={{ display: 'flex', gap: 12 }}>
+            <div style={{ width: 36, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <NodeIcon node={n} members={p.members} size={36} />
+              {i < steps.length - 1 && (
+                <span style={{ width: 2, flex: 1, minHeight: 14, background: 'var(--line2)' }} />
+              )}
+            </div>
+            <div
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: '2px 0 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 3,
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span data-title style={{ fontSize: 14.5, fontWeight: 600 }}>
+                  {n.title}
+                </span>
+                {step && <BadgePill badge={STEP_BADGE[step]} label={t(STEP_BADGE[step].key as MessageKey)} />}
+              </span>
+              {n.sub && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{n.sub}</span>}
+              {back.map((e) => (
+                <span
+                  key={e.id}
+                  style={{
+                    alignSelf: 'flex-start',
+                    marginTop: 4,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    fontSize: 11.5,
+                    border: '1px solid var(--line2)',
+                    color: 'var(--redtext)',
+                  }}
+                >
+                  {`${branchLabel(t, n, e.label ?? '')} → ${title(e.to)}`}
+                </span>
+              ))}
+            </div>
+          </li>
+        )
+      })}
+    </ol>
   )
 }

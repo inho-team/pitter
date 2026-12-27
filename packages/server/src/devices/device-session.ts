@@ -1,4 +1,4 @@
-import type { OrcaConnection, OrcaEmuOrientation, OrcaTunnel, ScrcpySession } from '@pitter/orca-client'
+import type { OrcaConnection, OrcaEmuOrientation, OrcaTunnel, ScrcpySession } from '../orca/client.js'
 import type { DeviceFrameKind, DeviceInput, DeviceStatus } from '@pitter/protocol'
 import type WebSocket from 'ws'
 import type { DeviceAdb, OrcaDeps } from '../orca/orca-deps.js'

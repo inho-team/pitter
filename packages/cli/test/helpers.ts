@@ -298,15 +298,25 @@ export function replyFor(url: string, hasBody = false): unknown {
   if (pathname.includes('/video/'))
     return pathname.endsWith('/jobs') && hasBody ? { job: videoJob } : videoReply(pathname)
   if (pathname.includes('/computer/')) return computerReply(pathname.split('/').at(-1)!)
+  return toolReply(pathname, hasBody) ?? taskReply(pathname, hasBody) ?? interactiveReply(pathname, hasBody)
+}
+
+function toolReply(pathname: string, hasBody: boolean) {
   if (/\/tools\/[^/]+\/(run|source)$/.test(pathname)) return toolSource
   if (pathname.endsWith('/tools')) return hasBody ? { tool: toolRow, n: 1, same: false } : { tools: [toolRow] }
   if (pathname.includes('/tools/')) return { tool: toolRow }
+}
+
+function taskReply(pathname: string, hasBody: boolean) {
   if (pathname.endsWith('/tasks')) return hasBody ? { started } : { tasks: [work] }
   if (/\/tasks\/[^/]+\/wait$/.test(pathname)) return { task: doneTask, timedOut: false }
   if (/\/tasks\/[^/]+\/stop$/.test(pathname))
     return { task: { ...work, state: 'halted' }, outcome: 'halted', queued: false }
   if (/\/tasks\/[^/]+\/retry$/.test(pathname)) return { started }
   if (pathname.includes('/tasks/')) return { task: work }
+}
+
+function interactiveReply(pathname: string, hasBody: boolean) {
   if (pathname.endsWith('/browser/spaces')) return hasBody ? { space } : { spaces: [space] }
   if (/\/browser\/.*\/(login|handoff|wait)$/.test(pathname)) return { space }
   if (pathname.endsWith('/finish')) return { ok: true }

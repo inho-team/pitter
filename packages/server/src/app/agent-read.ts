@@ -1,10 +1,4 @@
-import {
-  workspaceSkills,
-  agentCommands,
-  olderAgentPage,
-  readToolOutput,
-  type OrcaConnection,
-} from '@pitter/orca-client'
+import { workspaceSkills, agentCommands, olderAgentPage, readToolOutput, type OrcaConnection } from '../orca/client.js'
 import type { ClientMessage } from '@pitter/protocol'
 import { historyBudget } from '../agents/history-budget.js'
 import type { AgentRelay } from '../agents/agent-relay.js'
