@@ -21,6 +21,12 @@ The public files came from [v0.5.0](https://github.com/inho-team/pitter/releases
 - On the Mac, a new ad hoc build upgraded another copy of the public profile and listed the connection option in the English application menu and Korean tray menu. Three concurrent CLI clients created 12 distinct tickets. All 13 tickets were present on restart and SQLite passed its integrity check. All 367 desktop tests passed on a fresh run with default timeouts.
 - On Windows, the [clean-install candidate](https://github.com/inho-team/pitter/actions/runs/52059626120) had SHA-256 `0c720b079189ffabb9f262d4d64d654a20439f21dcf3c55c943cb04e1cf77b70`. The installed archive matched the corresponding ZIP. Local startup, editing, restart, a previously configured loopback address, reopening a Korean-path profile and recovery from malformed settings passed. This artifact was built before the additional daemon coverage test.
 
+## Windows upgrade with a live registration
+
+On Windows 11 x64, the installed v0.5.0 client registered with a Mac server at `4e927c602` using a one-time code over Tailscale HTTPS. The server used a disposable profile and test Orca services. The client read and updated a ticket, restarted and updated it again without a new code.
+
+Installing the `7eeceb15f` candidate over that installation returned zero. The application archive changed. The Mac saw the same registered device ID. The upgraded client read the previous edit and wrote another. After a Mac edit and a Windows client restart, the client read the Mac edit and successfully updated the ticket again. No local Windows database appeared. Revoking the registration on the Mac made the client request a new code.
+
 ## Limits
 
-These desktop checks used hidden windows and test data. They do not establish behavior with a real paired account, a physical phone camera, elevated Windows applications or a production-signed candidate. See the [sync test record](peer-sync.md#verification-on-2026-12-27) and [earlier Windows hardware checks](windows-verification.md) for separate test runs.
+These desktop checks used hidden windows and test data. They do not establish behavior with a physical phone camera, elevated Windows applications or a production-signed candidate. See the [sync test record](peer-sync.md#verification-on-2026-12-27) and [earlier Windows hardware checks](windows-verification.md) for separate test runs.

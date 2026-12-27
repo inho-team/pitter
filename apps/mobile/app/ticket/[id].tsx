@@ -1,6 +1,6 @@
 import { TICKET_STATUSES, type TicketPatch } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { RequestFailed } from '../../src/connection/api'
 import { tickets as ticketsApi } from '../../src/connection/planning'
@@ -16,6 +16,12 @@ import { SIZES } from '../../src/ui/tokens'
 const NEW = 'new'
 /** The unsent text on the new-task screen. */
 const NEW_DRAFT = 'new'
+
+// Switching servers remounts this screen and discards the local form.
+function useTicketServer(form: TicketForm | undefined, busy: boolean) {
+  const holdServer = !!form || busy
+  useLayoutEffect(() => (holdServer ? drafts.holdForm() : undefined), [holdServer])
+}
 
 function problemOf(e: unknown): string {
   if (!(e instanceof RequestFailed)) throw e
@@ -35,6 +41,8 @@ export default function TicketScreen() {
   const [problem, setProblem] = useState('')
   const [removing, setRemoving] = useState(false)
   const off = phase.kind !== 'connected' || busy || !api
+
+  useTicketServer(form, busy)
 
   const run = async (work: () => Promise<unknown>, then?: () => void) => {
     if (off) return

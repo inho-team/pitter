@@ -2,13 +2,17 @@
 import React, { act } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { API_VERSION } from '@pitter/protocol'
-import { advance, appState, pending, render, transition } from './native'
+import { advance, appState, input, pending, render, route, transition, type } from './native'
+import { Drafts } from '../src/state/drafts'
 import { EMPTY } from '../src/state/lists'
 import { Rooms } from '../src/state/rooms'
 import { ServerLink } from '../src/connection/link'
 
 const vault = { load: vi.fn(), save: vi.fn(), clear: vi.fn() }
-const drafts = { clear: vi.fn(), save: vi.fn() }
+const drafts = Object.assign(new Drafts({ read: () => undefined, write: vi.fn(), remove: vi.fn() }), {
+  clear: vi.fn(),
+  save: vi.fn(),
+})
 const clearOutbox = vi.fn()
 const deviceOutbox = vi.fn(() => ({ read: () => [], write: vi.fn() }))
 vi.mock('../src/state/device-outbox', () => ({ clearOutbox, deviceOutbox }))
@@ -413,6 +417,23 @@ test('when the server disappears the phone switches to an explicitly registered 
   for (const [url, opts] of request.mock.calls) {
     if (url.startsWith(next.origin)) expect(JSON.stringify(opts)).not.toContain('Bearer one')
   }
+})
+
+test('a ticket stays on its original computer until the form closes', async () => {
+  const { default: Ticket } = await import('../app/ticket/[id]')
+  vault.load.mockResolvedValueOnce({ ...credentials, alternates: [next] })
+  await connect()
+  route.params = { id: 'new' }
+  await mount(<Ticket />)
+  await type('ticket.title', 'Pending ticket')
+  await disconnected(1006)
+  await advance(151)
+  expect(current.session.credentials).toEqual(credentials)
+  expect(input('ticket.title').value).toBe('Pending ticket')
+  expect(vault.save).not.toHaveBeenCalled()
+  await mount()
+  await advance(5000)
+  expect(current.session.credentials).toEqual(next)
 })
 
 test('an unsent letter pins its original computer and revocation never falls back', async () => {
