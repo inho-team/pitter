@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+// Git Bash's GNU tar treats a Windows drive letter as a remote host and cannot extract ZIP files.
+const tar = process.platform === 'win32' ? join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar'
 const release = 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-26-12-40'
 const sums = {
   'lgpl-shared': 'fb5cfaaae79a99030c4f906d8b58b6107213960c9cedafc9a9ab60fc9aeeacab',
@@ -15,7 +17,7 @@ async function extract(cache, variant) {
   if (createHash('sha256').update(bytes).digest('hex') !== sums[variant])
     throw new Error('Unexpected FFmpeg hash: ' + file)
   if (!existsSync(file)) writeFileSync(file, bytes)
-  execFileSync('tar', ['-xf', file, '-C', cache])
+  execFileSync(tar, ['-xf', file, '-C', cache])
   return join(cache, name)
 }
 async function download(url) {

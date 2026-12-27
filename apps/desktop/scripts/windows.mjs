@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+// Git Bash's GNU tar treats a Windows drive letter as a remote host and cannot extract ZIP files.
+const tar = process.platform === 'win32' ? join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar'
 const target = resolve('out/native/windows-target')
 const out = resolve('out/native/windows')
 const name = 'node-v24.24.0-win-x64'
@@ -40,5 +42,5 @@ if (
   '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc'
 )
   throw new Error('Unexpected Node archive: ' + zip)
-execFileSync('tar', ['-xf', zip, '-C', target, name + '/node.exe', name + '/LICENSE'])
+execFileSync(tar, ['-xf', zip, '-C', target, name + '/node.exe', name + '/LICENSE'])
 for (const file of ['node.exe', 'LICENSE']) copyFileSync(join(target, name, file), join(out, file))
