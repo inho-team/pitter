@@ -163,3 +163,58 @@ test('discard upstream forecasts when a window has insufficient local samples', 
     expect(rows[0]?.windows[0]?.forecastAt).toBeUndefined()
   }
 })
+
+test('a newer provider sample wins over cache order without reviving a logged-out engine', async () => {
+  const now = 2_000_000
+  const g = new UsageGate(
+    () => ({ alert80: true, handoff: true, stopAt50: false }),
+    () => now,
+  )
+  const sample = (pct: number, updatedAt: number) => claude(10, pct).map((e) => ({ ...e, updatedAt }))
+  const slow = Promise.withResolvers<EngineUsage[]>()
+  const refresh = g.read('a', slow.promise)
+  await g.read('a', Promise.resolve(sample(5, now - 1)))
+  slow.resolve(sample(100, now))
+  await refresh
+  expect(g.allowance('a', 'claude')).toBe('full')
+  await g.read('a', Promise.resolve(sample(5, now - 1)))
+  expect(g.allowance('a', 'claude')).toBe('full')
+  const late = Promise.withResolvers<EngineUsage[]>()
+  const pending = g.read('a', late.promise)
+  await g.read('a', Promise.resolve([{ engine: 'claude', status: 'unavailable', windows: [] }]))
+  late.resolve(sample(100, now))
+  expect(await pending).toEqual([{ engine: 'claude', status: 'unavailable', windows: [] }])
+  expect(g.allowance('a', 'claude')).toBe('ok')
+})
+
+test('a failed refresh suspends handoff on that device until a successful read', async () => {
+  const now = 2_000_000
+  const g = new UsageGate(
+    () => ({
+      alert80: true,
+      handoff: true,
+      stopAt50: false,
+      routing: { session: 90, weekly: 85, order: ['claude', 'codex'], consent: true, notify: true },
+    }),
+    () => now,
+  )
+  const rows: EngineUsage[] = [
+    ...claude(91),
+    { engine: 'codex', status: 'ok', updatedAt: now, windows: [{ kind: 'session', usedPercent: 10 }] },
+  ]
+  const route = (host: string) => g.route(host, 'claude', ['codex'])?.agent
+  for (const host of ['a', 'b']) await g.read(host, Promise.resolve(rows))
+  const late = Promise.withResolvers<EngineUsage[]>()
+  const pending = g.read('a', late.promise)
+  await expect(g.read('a', Promise.reject(new Error('offline')))).rejects.toThrow('offline')
+  late.resolve(rows)
+  await expect(pending).rejects.toThrow('Could not read usage')
+  expect(() => route('a')).toThrow(/Choose/)
+  expect(route('b')).toBe('codex')
+  const old = Promise.withResolvers<EngineUsage[]>()
+  const failure = g.read('a', old.promise)
+  await g.read('a', Promise.resolve(rows))
+  old.reject(new Error('old'))
+  await expect(failure).rejects.toThrow('old')
+  expect(route('a')).toBe('codex')
+})
