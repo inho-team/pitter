@@ -1,5 +1,5 @@
 {
-  "todo": 207,
+  "todo": 206,
   "calls": {
     "DELETE /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
@@ -492,7 +492,7 @@
       "todo": "P3"
     },
     "PATCH /api/v1/tickets/:id": {
-      "todo": "P2"
+      "command": "ticket update"
     },
     "POST /api/v1/approvals/:id/decision": {
       "user": "Only a human screen may review and decide a single-use approval."
@@ -919,6 +919,7 @@
     "POST /api/v1/tickets": {
       "command": "ticket create"
     },
+    "POST /api/v1/tickets/:id/comments": { "command": "ticket comment" },
     "POST /api/v1/transfers": {
       "todo": "P5"
     },

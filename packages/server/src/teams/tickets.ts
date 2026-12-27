@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import {
+  TicketComments,
   matchesTicket,
   type TicketFilter,
   type Ticket,
@@ -117,6 +118,18 @@ export class TicketsService extends EventEmitter {
     if (next.assigneeId && next.assigneeId !== t.assigneeId)
       this.emit('ticketEvent', { kind: 'assigned', ticket: next, ...tag })
     return snap
+  }
+
+  comment(id: string, body: string, authorName: string) {
+    const t = this.ticket(id)
+    const updatedAt = this.now()
+    const comments = TicketComments.safeParse([
+      ...(t.comments ?? []),
+      { id: this.newId(), createdAt: updatedAt, authorName, body },
+    ])
+    if (!comments.success) throw new TeamBadInput('Check the comment or the ticket comment limit.')
+    this.replace({ ...t, comments: comments.data, updatedAt })
+    return this.changed()
   }
 
   delete(id: string): TicketsSnapshot {
