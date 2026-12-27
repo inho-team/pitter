@@ -34,11 +34,17 @@ async function setup() {
   return { fake, store }
 }
 
-test('menu new-terminal opens a terminal in the selected worktree', async () => {
+test('menu new-terminal requires an explicit target and retains it across tab changes', async () => {
   const { fake, store } = await setup()
   act(() => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-tabs' }))
   act(() => fire!('new-terminal'))
-  expect(fake.sent.find((m) => m.type === 'terminal.open')).toMatchObject({ worktreeId: 'wt-tabs' })
+  expect(fake.sent.some((m) => m.type === 'terminal.open')).toBe(false)
+  fireEvent.change(screen.getByRole('combobox', { name: 'Worktree for new tabs' }), {
+    target: { value: JSON.stringify(['h1', 'wt-tabs']) },
+  })
+  act(() => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' }))
+  act(() => fire!('new-terminal'))
+  expect(fake.sent.find((m) => m.type === 'terminal.open')).toMatchObject({ hostId: 'h1', worktreeId: 'wt-tabs' })
 })
 
 test('menu close-tab closes the active tab', async () => {
@@ -74,4 +80,21 @@ test('menu new-browser opens a browser tab', async () => {
   const { fake } = await setup()
   await act(async () => fire!('new-browser'))
   expect(fake.browserCalls).toEqual(['open about:blank'])
+})
+
+test('a missing explicit target cannot redirect a terminal to a different selected worktree', async () => {
+  const { fake, store } = await setup()
+  fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
+  fireEvent.change(screen.getByRole('combobox', { name: 'Worktree for new tabs' }), {
+    target: { value: JSON.stringify(['h1', 'wt-tabs']) },
+  })
+  fake.client.tree = async () =>
+    sampleTree.map((repo) => ({ ...repo, worktrees: repo.worktrees.filter((w) => w.id !== 'wt-tabs') }))
+  await act(async () => {
+    await store.refreshTree('h1')
+    store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' })
+  })
+  act(() => fire!('new-terminal'))
+  expect(fake.sent.some((m) => m.type === 'terminal.open')).toBe(false)
+  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Worktree for new tabs' }).value).toBe('')
 })

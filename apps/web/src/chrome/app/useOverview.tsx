@@ -27,7 +27,7 @@ export function useOverview(model: ActivityModel) {
     spaces.filter((s) => hosts.some((h) => h.id === s.hostId && h.state === 'connected')),
     tabs,
     activeTabId,
-    selected,
+    model.launchSpace,
     () => openSettings('floating'),
   )
   const overlay = who?.kind !== 'device' ? floating.shown : undefined
@@ -53,7 +53,7 @@ export function useOverview(model: ActivityModel) {
   }, [tabs, agents])
   const startAgent = (agent: string) => {
     setMenuOpen(false)
-    const ref = store.get().selectedWorktree
+    const ref = model.launchTarget()
     if (!ref) return store.notify(new Error(t('menu.noWorktree')))
     void store.launchAgent(ref, agent, usage.settings).catch(store.notify)
   }

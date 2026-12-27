@@ -40,10 +40,16 @@ export function registerScreenInputTests() {
       </I18nProvider>,
     )
     await advance(0)
-    act(() => {
-      store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' })
-      store.openScreen('h2')
-    })
+    // Panel selection alone must not authorize a local terminal.
+    act(() => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' }))
+    fireEvent.keyDown(document.body, { key: '`', code: 'Backquote', ctrlKey: true })
+    expect(openTerminal).not.toHaveBeenCalled()
+    const location = screen.getByRole<HTMLSelectElement>('combobox', { name: '새 탭을 열 워크트리' })
+    expect(location.value).toBe('')
+    fireEvent.change(location, { target: { value: JSON.stringify(['h1', 'wt-tabs']) } })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    act(() => store.openScreen('h2'))
     const conn = fake.screenConns.at(-1)!
     goLive(conn)
     act(() => pane().focus())
@@ -62,6 +68,7 @@ export function registerScreenInputTests() {
     expect(screen.queryByText('입력이 이 컴퓨터로 가요')).toBeNull()
     fireEvent.keyDown(document.body, { key: '`', code: 'Backquote', ctrlKey: true })
     expect(openTerminal).toHaveBeenCalledOnce()
+    expect(openTerminal.mock.calls[0]?.[0]).toEqual({ hostId: 'h1', worktreeId: 'wt-tabs' })
   })
 
   test('does not intercept keys when control is not possible, but does while reconnecting', async () => {

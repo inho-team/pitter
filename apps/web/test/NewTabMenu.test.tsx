@@ -53,6 +53,10 @@ test('menu closes and new tab becomes active', async () => {
   store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-tabs' })
   await flush()
   fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
+  expect(screen.getByRole('menuitem', { name: /Terminal/ }).hasAttribute('disabled')).toBe(true)
+  fireEvent.change(screen.getByRole('combobox', { name: 'Worktree for new tabs' }), {
+    target: { value: JSON.stringify(['h1', 'wt-tabs']) },
+  })
   fireEvent.click(screen.getByRole('menuitem', { name: /Terminal/ }))
   expect(screen.queryByRole('menu')).toBeNull()
   const open = fake.sent.find((m) => m.type === 'terminal.open') as { reqId: string; worktreeId: string }
@@ -83,6 +87,11 @@ test('start agent opens an agent tab on the selected worktree', async () => {
   store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-tabs' })
   await flush()
   fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
+  expect(screen.queryByRole('menuitem', { name: /Codex/ })).toBeNull()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Worktree for new tabs' }), {
+    target: { value: JSON.stringify(['h1', 'wt-tabs']) },
+  })
+  act(() => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' }))
   const names = screen.getAllByRole('menuitem').map((i) => i.textContent)
   expect(names).toEqual(
     expect.arrayContaining([expect.stringContaining('Claude Code'), expect.stringContaining('Codex')]),
@@ -140,27 +149,27 @@ test('메뉴에서 워크트리를 고르고 에이전트를 시작한다', asyn
   // 워크트리를 고르기 전에는 에이전트가 없다고 하지 않는다.
   expect(screen.queryByText(/에이전트가 없어요/)).toBeNull()
   expect(screen.queryByRole('menuitem', { name: /Claude Code/ })).toBeNull()
-  const pick = screen.getByLabelText<HTMLSelectElement>('에이전트를 시작할 워크트리')
+  const pick = screen.getByLabelText<HTMLSelectElement>('새 탭을 열 워크트리')
   fireEvent.change(pick, { target: { value: JSON.stringify(['h1', 'wt-main']) } })
   expect(screen.getByText('위치: krill · main')).toBeTruthy()
-  expect(screen.queryByLabelText('에이전트를 시작할 워크트리')).toBeNull()
+  expect(screen.queryByLabelText('새 탭을 열 워크트리')).toBeNull()
   const change = screen.getByRole('button', { name: '변경' })
   expect(change.getAttribute('aria-expanded')).toBe('false')
   const user = userEvent.setup()
   change.focus()
   await user.keyboard('{Enter}')
   expect(change.getAttribute('aria-expanded')).toBe('true')
-  expect(document.activeElement).toBe(screen.getByLabelText('에이전트를 시작할 워크트리'))
+  expect(document.activeElement).toBe(screen.getByLabelText('새 탭을 열 워크트리'))
   await user.keyboard('{Escape}')
   expect(document.activeElement).toBe(change)
-  expect(screen.queryByLabelText('에이전트를 시작할 워크트리')).toBeNull()
+  expect(screen.queryByLabelText('새 탭을 열 워크트리')).toBeNull()
   await user.keyboard(' ')
-  fireEvent.change(screen.getByLabelText('에이전트를 시작할 워크트리'), {
+  fireEvent.change(screen.getByLabelText('새 탭을 열 워크트리'), {
     target: { value: JSON.stringify(['h1', 'wt-tabs']) },
   })
   expect(store.get().selectedWorktree).toEqual({ hostId: 'h1', worktreeId: 'wt-tabs' })
   expect(screen.getByText('위치: krill · feat/desktop-tabs')).toBeTruthy()
-  expect(screen.queryByLabelText('에이전트를 시작할 워크트리')).toBeNull()
+  expect(screen.queryByLabelText('새 탭을 열 워크트리')).toBeNull()
   fireEvent.click(screen.getByRole('menuitem', { name: /Claude Code/ }))
   expect(store.get().tabs[0]).toMatchObject({ kind: 'agent', agent: 'claude', worktreeId: 'wt-tabs' })
 })
@@ -232,6 +241,9 @@ test('reopening the menu picks up changes saved by another screen', async () => 
   })
   await fake.client.settings.patch({ startAgentLayout: { order: [], hidden: ['codex', 'claude'] } })
   fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
+  fireEvent.change(screen.getByRole('combobox', { name: 'Worktree for new tabs' }), {
+    target: { value: JSON.stringify(['h1', 'wt-tabs']) },
+  })
   await screen.findByText('Show 2 hidden agents')
   expect(screen.queryByRole('menuitem', { name: /Codex/ })).toBeNull()
   expect(screen.queryByText('No agents on this device')).toBeNull()

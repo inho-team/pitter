@@ -96,6 +96,7 @@ export function NewTabMenu(props: Props) {
         <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
       ) : (
         <>
+          {advanced && <LaunchLocation {...props} />}
           <CreateRows
             rows={{
               terminal: advanced && (
@@ -103,7 +104,7 @@ export function NewTabMenu(props: Props) {
                   icon={<TerminalIcon size={16} />}
                   label={t('menu.terminal')}
                   hint={displayKeys(keys.newTerm)}
-                  onClick={onTerminal}
+                  {...(props.onSpace && !props.space ? { title: t('menu.pickSpace') } : { onClick: onTerminal })}
                 />
               ),
               browser: (
@@ -245,27 +246,15 @@ function Item(p: {
   )
 }
 
-function AgentRows({
-  spaces = [],
-  space,
-  onSpace,
-  available = [],
-  recent = [],
-  onAgentSettings,
-  onStartAgent,
-  keys,
-}: Props & { keys: ReturnType<typeof useBindings> }) {
+function LaunchLocation({ spaces = [], space, onSpace }: Props) {
   const { t } = useI18n()
   const [changing, setChanging] = useState(false)
   const changeButton = useRef<HTMLButtonElement>(null)
   const pickerId = useId()
+
   const picked = space && spaces.find((s) => refKey(s) === refKey(space))
   return (
     <>
-      <Sep />
-      <div className="lbl" style={{ padding: '10px 10px 6px' }}>
-        {t('menu.startAgent')}
-      </div>
       {spaces.length > 0 && onSpace && (
         <div
           style={{ padding: '0 10px 6px', fontSize: 12, color: 'var(--muted)' }}
@@ -327,6 +316,27 @@ function AgentRows({
           )}
         </div>
       )}
+    </>
+  )
+}
+
+function AgentRows({
+  spaces = [],
+  space,
+  available = [],
+  recent = [],
+  onAgentSettings,
+  onStartAgent,
+  keys,
+}: Props & { keys: ReturnType<typeof useBindings> }) {
+  const { t } = useI18n()
+  const picked = space && spaces.find((s) => refKey(s) === refKey(space))
+  return (
+    <>
+      <Sep />
+      <div className="lbl" style={{ padding: '10px 10px 6px' }}>
+        {t('menu.startAgent')}
+      </div>
       <StartAgentRows
         key={space?.hostId}
         available={available}

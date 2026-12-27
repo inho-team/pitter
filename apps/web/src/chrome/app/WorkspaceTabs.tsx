@@ -29,7 +29,7 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
     tabs,
     activeTabId,
     groups,
-    selected,
+    launchSpace,
     servers,
     setOverview,
     menuOpen,
@@ -156,15 +156,15 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
                               : undefined
                           }
                           onView={openView}
-                          {...startAgentSource(model, selected?.hostId)}
+                          {...startAgentSource(model, launchSpace?.hostId)}
                           onAgentSettings={() => {
                             closeMenu()
                             model.openSettings('general', true)
                           }}
                           onStartAgent={startAgent}
-                          spaces={spaces}
-                          space={selected}
-                          onSpace={(ref) => store.selectWorktree(ref)}
+                          spaces={spaces.filter((s) => hosts.some((h) => h.id === s.hostId && h.state === 'connected'))}
+                          space={launchSpace}
+                          onSpace={model.chooseLaunchSpace}
                         />
                       ) : null
                     }

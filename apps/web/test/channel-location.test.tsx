@@ -81,6 +81,7 @@ function fixture(ref: ChannelRef | null = null, context?: 'prior' | 'ambiguous')
           { id: 'w', name: 'Implement', scope: 'team', ownerId: 'team', nodes: [], edges: [], on: true, updatedAt: 1 },
         ]}
         spaces={list}
+        dmLocations={{ get: () => undefined, choose: vi.fn() }}
         selected={other}
         choose={vi.fn()}
         openSession={vi.fn()}
