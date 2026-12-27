@@ -29,15 +29,22 @@ jobs:
           ENABLED: ${{ vars.PITTER_EXPO_UPDATE_ENABLED }}
           PROJECT: ${{ vars.PITTER_EXPO_PROJECT_ID }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            plan=$(node apps/mobile/scripts/update-plan.cjs "$BASE" "$GITHUB_SHA")
+            case "$plan" in
+              native)
+                echo "::notice::Native inputs may have changed. Build and install a matching binary before publishing an update."
+                exit 0 ;;
+              skip)
+                echo "::notice::No mobile bundle changes."
+                exit 0 ;;
+              ready) ;;
+              *) exit 1 ;;
+            esac
+          fi
           if [[ "$GITHUB_REF" != refs/heads/main || "$ENABLED" != true || -z "$PROJECT" ]]; then
             echo "::notice::Production updates require main, a linked Expo project and explicit enablement."
             exit 0
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            if ! git diff --quiet "$BASE" "$GITHUB_SHA" -- apps/mobile/{android,ios,modules,plugins,app.json,app.config.js,eas.json,package.json,scripts} pnpm-lock.yaml; then
-              echo "::notice::Native inputs may have changed. Build and install a matching binary before publishing an update."
-              exit 0
-            fi
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
   publish:
