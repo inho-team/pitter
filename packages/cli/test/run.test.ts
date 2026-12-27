@@ -11,6 +11,33 @@ const SANDBOX = 'The sandbox blocked the connection to Pitter. Run the same comm
 
 test.each([
   [
+    [
+      'ticket',
+      'create',
+      '--title',
+      'X',
+      '--room',
+      'dm:a',
+      '--team',
+      't',
+      '--tag',
+      'dev',
+      '--assignee',
+      'A',
+      '--status',
+      'review',
+    ],
+    'POST',
+    BASE,
+    { title: 'X', roomId: 'dm:a', teamId: 't', tag: 'dev', assignee: 'A', status: 'review' },
+  ],
+  [
+    ['ticket', 'update', 'PIT-12', '--tag', 'dev', '--assignee', 'A'],
+    'PATCH',
+    BASE + '/PIT-12',
+    { tag: 'dev', assignee: 'A' },
+  ],
+  [
     ['ticket', 'list', '--room', 'dm:a', '--team', 'b', '--status', 'todo'],
     'GET',
     `${BASE}?status=todo&roomId=dm%3Aa&teamId=b`,
@@ -63,6 +90,9 @@ test('reads the body from a file or stdin', async () => {
   writeFileSync(path, 'file body')
   await run(['ticket', 'create', '--title', 'a', '--body-file', path], file.io)
   expect(file.calls[0]!.body).toEqual({ title: 'a', body: 'file body' })
+  const note = rig({ stdin: 'Hi' })
+  expect(await run(['ticket', 'comment', 'PIT-12', '--body-file', '-'], note.io)).toBe(0)
+  expect(note.calls[0]).toMatchObject({ url: BASE + '/PIT-12/comments', body: { body: 'Hi' } })
   const stdin = rig({ stdin: 'standard input' })
   await run(['ticket', 'create', '--title', 'a', '--body-file', '-'], stdin.io)
   expect(stdin.calls[0]!.body).toEqual({ title: 'a', body: 'standard input' })

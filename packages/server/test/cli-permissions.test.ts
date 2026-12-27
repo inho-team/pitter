@@ -24,6 +24,7 @@ const on = (name: string) => ({
 const taskViewOf = (t: SavedTask) => taskView(t, 'x', 'ok')
 
 /** orca calls that change something or read a terminal. */
+let finishTasks: () => void
 let touched: string[]
 let call: (
   by: 'local' | 'kept' | 'free',
@@ -68,6 +69,9 @@ beforeEach(async () => {
   }
   const messages = new CliMessages(t.hosts, t.lookup, t.deps, () => undefined)
   const saved = new TaskStore(t.store)
+  finishTasks = () => {
+    for (const t of saved.all()) saved.update(t.id, { state: 'done' })
+  }
   const watch = {
     check: () => {},
     halt: async () => ({ outcome: 'unconfirmed' as const, queued: false }),
@@ -195,6 +199,7 @@ test.each(OWN('mini').map((own, i) => [own[0], own, OWN('mac')[i]!] as const))(
       const b = body && 'requestId' in body ? { ...body, requestId } : body
       expect((await call(by, method, path, b)).status, by).toBe(200)
       expect(touched.length, by).toBeGreaterThan(0)
+      finishTasks()
     }
   },
 )

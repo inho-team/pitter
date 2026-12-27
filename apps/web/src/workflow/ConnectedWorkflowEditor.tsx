@@ -4,7 +4,7 @@ import type { DagControls } from './DagPanel.js'
 import { WorkflowEditor } from './WorkflowEditor.js'
 type Props = Pick<
   ComponentProps<typeof WorkflowEditor>,
-  'workflow' | 'spaces' | 'request' | 'processes' | 'runs' | 'teams' | 'members' | 'onClose'
+  'workflow' | 'spaces' | 'request' | 'processes' | 'runs' | 'teams' | 'members' | 'onClose' | 'onTicket' | 'runLinks'
 > &
   Pick<DagControls, 'agents' | 'open'> & { store: PitterStore }
 export function ConnectedWorkflowEditor({ store, agents, open, ...props }: Props) {

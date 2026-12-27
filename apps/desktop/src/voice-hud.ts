@@ -15,7 +15,10 @@ export function voiceHud(here: string, ko: boolean) {
         copied: '입력할 수 없어 클립보드에 복사했습니다.',
         failed: '받아쓰지 못했습니다. 설정과 마이크를 확인하세요.',
         setup: '음성 설정에서 사용할 모델을 확인하세요.',
-        permissions: '시스템 설정에서 손쉬운 사용과 마이크를 허용하세요.',
+        permissions:
+          process.platform === 'win32'
+            ? 'Windows 설정에서 마이크 액세스를 허용하세요.'
+            : '시스템 설정에서 손쉬운 사용과 마이크를 허용하세요.',
         inserted: '입력했습니다. 단축키로 실행을 취소할 수 있습니다.',
       }
     : {
@@ -29,7 +32,10 @@ export function voiceHud(here: string, ko: boolean) {
         copied: 'Could not insert. Copied to clipboard.',
         failed: 'Dictation failed. Check settings and microphone.',
         setup: 'Check your model in dictation settings.',
-        permissions: 'Allow Accessibility and microphone in system settings.',
+        permissions:
+          process.platform === 'win32'
+            ? 'Allow microphone access in Windows settings.'
+            : 'Allow Accessibility and microphone in system settings.',
         inserted: 'Inserted. Use Undo to revert.',
       }
   let hud: BrowserWindow | undefined

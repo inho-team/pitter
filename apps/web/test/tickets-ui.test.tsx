@@ -1,3 +1,4 @@
+import { TicketEdits } from '../src/ticket/room-tickets.js'
 import { DEFAULT_PERSONALITY, type BrowserSpaceView, type Member, type Ticket } from '@pitter/protocol'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
@@ -265,4 +266,21 @@ test('공간이 있는 티켓 줄에 표시를 붙인다', () => {
     within(e as HTMLElement).queryByTitle('브라우저 공간'),
   )
   expect(marked.map((e) => e.getAttribute('data-ticket'))).toEqual(['k40', 'k41'])
+})
+
+test('an unsuccessful inline edit restores the stored status', async () => {
+  const patchTicket = vi.fn().mockRejectedValue(new Error('offline'))
+  render(
+    <I18nProvider lang="en">
+      <TicketEdits store={{ patchTicket }} ticket={k(41, 'todo')} members={members} />
+    </I18nProvider>,
+  )
+  const select = screen.getByLabelText<HTMLSelectElement>('PIT-41 · Status')
+  fireEvent.change(select, { target: { value: 'review' } })
+  expect(select.value).toBe('review')
+  expect(select.disabled).toBe(true)
+  await flush()
+  expect(patchTicket).toHaveBeenCalledWith('k41', { status: 'review' })
+  expect(select.value).toBe('todo')
+  expect(select.disabled).toBe(false)
 })

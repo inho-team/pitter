@@ -1,3 +1,5 @@
+import { preferences, resolveWorktree } from './worktree-resolver.js'
+import { WorktreeLease } from '../storage/team-worktrees.js'
 import { written } from './bot-turn.js'
 import * as z from 'zod'
 import { WorkflowInput } from '@pitter/protocol'
@@ -117,6 +119,49 @@ export class ChannelFlows {
     update: (id: string, waiting: boolean) => void,
   ) {
     const signal = AbortSignal.any([cancel, this.signal])
+    signal.throwIfAborted()
+    const lease = new WorktreeLease(this.o.store, ref)
+    let sessionId: string | undefined
+    let detached = false
+    // A stop request does not confirm that the agent stopped writing.
+    const detach = () => {
+      if (!sessionId || this.signal.aborted || !this.o.detached) return lease.release()
+      detached = true
+      this.o.detached(lease, { ...ref, sessionId })
+    }
+    signal.addEventListener('abort', detach, { once: true })
+    try {
+      if (!lease.held) await lease.ready
+      signal.throwIfAborted()
+      return await this.runWork(
+        m,
+        ref,
+        text,
+        signal,
+        (id, waiting) => {
+          sessionId = id
+          update(id, waiting)
+        },
+        () => {
+          sessionId = undefined
+        },
+      )
+    } catch (error) {
+      if (!detached && sessionId) detach()
+      throw error
+    } finally {
+      signal.removeEventListener('abort', detach)
+      if (!detached) lease.release()
+    }
+  }
+  private async runWork(
+    m: Member,
+    ref: { hostId: string; worktreeId: string },
+    text: string,
+    signal: AbortSignal,
+    update: (id: string, waiting: boolean) => void,
+    settled: () => void,
+  ) {
     const { hostId, worktreeId } = ref
     const { deps } = this.o
     if (!this.o.allowed(hostId, m.engine)) throw new ChannelError('Check the usage settings.')
@@ -157,7 +202,7 @@ export class ChannelFlows {
         ),
       })
       if (delivery.sessionId !== sessionId) throw new ChannelError("The run's session changed.")
-      return await waitForWorkflowReport(deps, conn, sessionId, requestId, marker, signal, update)
+      return await waitForWorkflowReport(deps, conn, sessionId, requestId, marker, signal, update, settled)
     } finally {
       signal.removeEventListener('abort', stop)
     }
@@ -189,7 +234,28 @@ export class ChannelFlows {
   private options(id: string) {
     return candidates(id, this.o.teams(), this.o.workflows.list())
   }
-  choose(input: Extract<ChannelAction, { kind: 'choose' }>) {
+  private readonly choosing = new Set<string>()
+  async choose(input: Extract<ChannelAction, { kind: 'choose' }>) {
+    if (this.choosing.has(input.runId)) throw new ChannelError('This request was already handled.')
+    this.choosing.add(input.runId)
+    try {
+      await this.confirm(input)
+    } finally {
+      this.choosing.delete(input.runId)
+    }
+  }
+  private async workspace(
+    r: ChannelRun,
+    w: Workflow,
+    msg: ChannelMessage,
+    input: Extract<ChannelAction, { kind: 'choose' }>,
+  ) {
+    const defaults = preferences(this.o, this.data, r, w)
+    if (!this.o.inventory) return input.workspace ?? defaults[0]
+    const source = input.workspace ?? (msg.roomId.startsWith('dm:') ? defaults[0] : defaults)
+    return resolveWorktree(this.o.inventory, r, source, !!input.fresh, this.save)
+  }
+  private async confirm(input: Extract<ChannelAction, { kind: 'choose' }>) {
     const r = this.data.runs.find((x) => x.id === input.runId)
     if (!r?.choices || r.state !== 'waiting') throw new ChannelError('This request was already handled.')
     const msg = this.data.messages.find((m) => m.id === r.messageId)!
@@ -198,9 +264,19 @@ export class ChannelFlows {
       const w = this.options(r.memberId).find((w) => w.id === input.workflowId)
       if (!w || !selected || w.updatedAt !== selected.updatedAt)
         throw new ChannelError('The procedure changed. Make the request again.')
-      if (r.recheck && (!r.ref || !input.workspace || !sameResource(r.ref, input.workspace)))
+      if (r.recheck && (input.fresh || !r.ref || !input.workspace || !sameResource(r.ref, input.workspace)))
         throw new ChannelError('A re-review can only run in the original worktree.')
-      this.startFlow(r, msg, w, input.workspace)
+      let workspace = input.workspace
+      if (selected.work) {
+        workspace = await this.workspace(r, w, msg, input)
+        if (
+          this.signal.aborted ||
+          !this.options(r.memberId).some((x) => x.id === w.id && x.updatedAt === selected.updatedAt)
+        )
+          throw new ChannelError('The procedure changed. Make the request again.')
+      }
+      this.startFlow(r, msg, w, workspace)
+      delete r.creation
     } else {
       if (r.recheck) {
         r.state = 'failed'

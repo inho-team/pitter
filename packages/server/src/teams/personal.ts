@@ -23,23 +23,35 @@ import {
 const summaries = 'assistant.summaries'
 const memory = 'assistant.facts'
 export class SummaryError extends Error {}
-export function words(text: string) {
+export { memoryWords as words }
+
+// A noun can end in a syllable that also serves as a Korean particle.
+// Keep the normal ranking and try the whole word only when stemming missed.
+function koreanWords(text: string) {
+  const tokens =
+    text
+      .normalize('NFKC')
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu) ?? []
   return new Set(
-    (
-      text
-        .normalize('NFKC')
-        .toLowerCase()
-        .match(/[\p{L}\p{N}]+/gu) ?? []
-    )
-      .map((w) => w.replace(/(에서|으로|에게|이랑|은|는|이|가|을|를|의|에|와|과|로)$/, ''))
-      .filter(
-        (w) =>
-          w.length > 1 &&
-          !/^(the|and|can|you|what|this|that|for|are|how|with|my|is|to|of|in|me|do|it|알려줘|해주세요|해줘|무엇|어떻게)$/.test(
-            w,
-          ),
-      ),
+    tokens.filter((w) => /^[가-힣]{2,}$/.test(w) && !/^(나|저|너|그|이|것|뭐)(은|는|이|가|을|를|의|와|과|로)$/.test(w)),
   )
+}
+
+function relevance(query: string) {
+  const terms = memoryWords(query)
+  const raw = koreanWords(query)
+  return (text: string) => {
+    const words = memoryWords(text)
+    const score = [...words].filter((w) => terms.has(w)).length
+    if (score || !raw.size) return score
+    if ([...words].some((w) => raw.has(w))) return 1
+    for (const word of koreanWords(text)) {
+      if (terms.has(word)) return 1
+      if (raw.has(word) && /^[가-힣](은|는|이|가|을|를|의|에|와|과|로)$/.test(word)) return 1
+    }
+    return 0
+  }
 }
 
 export class Personal {
@@ -96,10 +108,9 @@ export class Personal {
     return this.read()
   }
   context(query: string) {
-    const terms = memoryWords(query)
+    const score = relevance(query)
     const now = Date.now()
     const facts = this.facts()
-    const score = (text: string) => [...memoryWords(text)].filter((w) => terms.has(w)).length
     const selected = facts
       .filter((f) => !f.private && (f.expiresAt === undefined || f.expiresAt > now))
       .map((f) => ({ f, score: score(f.text) }))

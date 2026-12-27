@@ -219,3 +219,24 @@ test('skills doctor persists only approved review metadata for known models', as
     reviewed: { 'pitter-team': { model: 'gpt-new', family: 'gpt', at: expect.any(Number) } },
   })
 })
+
+test('assigns by name or id, validates changes and shares comments with the board', async () => {
+  const t = await rig()
+  const { members } = await t.ui<TeamsSnapshot>('POST', '/api/v1/members', { name: 'Seoha', engine: 'claude' })
+  const base = '/cli/v1/tickets'
+  expect((await t.cli('POST', base, { title: 'A', assignee: 'Seoha', tag: 'a' })).body.ticket).toMatchObject({
+    assignee: 'Seoha',
+    tag: 'a',
+    status: 'todo',
+  })
+  const key = base + '/PIT-1'
+  expect((await t.cli('PATCH', key, { assignee: 'missing' })).status).toBe(400)
+  expect((await t.cli('PATCH', key, { assignee: members[0]!.id, tag: 'b' })).body.ticket.tag).toBe('b')
+  expect((await t.cli('POST', key + '/comments', { body: ' ' })).status).toBe(400)
+  expect((await t.cli('POST', base + '/PIT-99/comments', { body: 'test' })).status).toBe(404)
+  await t.cli('POST', key + '/comments', { body: 'Start' })
+  const { tickets } = await t.ui<TicketsSnapshot>('GET', '/api/v1/tickets')
+  expect(tickets[0]?.comments?.[0]?.body).toBe('Start')
+  await t.ui('POST', '/api/v1/tickets/' + tickets[0]!.id + '/comments', { body: 'Review' })
+  expect((await t.cli('GET', key)).body.ticket.comments?.map((x) => x.body)).toEqual(['Start', 'Review'])
+})

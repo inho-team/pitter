@@ -1,0 +1,37 @@
+import type { PitterStore } from '../api/store.js'
+import type { MessageKey } from '../i18n/en.js'
+import { useI18n } from '../i18n/index.js'
+import { RUN_BADGE } from '../workflow/kinds.js'
+import { displayWorkflow } from '../workflow/template-labels.js'
+
+type Props = { store: PitterStore; ticketId: string; afterSave(go: () => void): void }
+
+export function TicketRuns({ store, ticketId, afterSave }: Props) {
+  const { t, lang } = useI18n()
+  const { runs, workflows, members } = store.get()
+  const linked = (runs ?? [])
+    .filter((r) => r.ticketId === ticketId)
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .flatMap((run) => {
+      const flow = workflows.find((w) => w.id === run.workflowId)
+      return flow ? [{ flow, run }] : []
+    })
+  if (!linked.length) return null
+  return (
+    <section
+      aria-label={t('wf.recentRuns')}
+      style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', maxHeight: 120, overflowY: 'auto' }}
+    >
+      <b>{t('wf.recentRuns')}</b>
+      {linked.map(({ flow, run }) => (
+        <button
+          key={run.id}
+          className="room-link"
+          onClick={() => afterSave(() => store.selectProcess(flow.id, run.id))}
+        >
+          {displayWorkflow(lang, flow, members).name} · #{run.number} · {t(RUN_BADGE[run.status].key as MessageKey)}
+        </button>
+      ))}
+    </section>
+  )
+}

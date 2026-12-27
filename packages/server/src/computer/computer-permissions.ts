@@ -179,7 +179,7 @@ export abstract class ComputerPermissions extends EventEmitter {
     // An agent that asks again without knowing it was stopped is told first.
     if (this.stopped.get(key) === false) throw this.missing(key)
     this.stopped.delete(key)
-    this.free(key, at, found.app)
+    this.free(key, chat, at, found.app)
     let p = [...this.asks.values()].find((x) => x.key === key && x.ask.kind === 'use')
     if (p && p.ask.kind === 'use' && p.ask.access !== access) throw refuse('Another permission request is pending.')
     if (!p) {
@@ -271,7 +271,8 @@ export abstract class ComputerPermissions extends EventEmitter {
     if (this.paused) throw refuse(STOPPED)
     const d = [...this.denied.values()].find((x) => x.id === id)
     if (!d) throw new LookupError(404, 'This refusal has already ended.')
-    this.free(d.key, d.at, d.app)
+    this.sweep()
+    this.free(d.key, d.chat, d.at, d.app)
     this.denied.delete(d.key)
     this.grant(d)
     this.changed()
@@ -475,8 +476,14 @@ export abstract class ComputerPermissions extends EventEmitter {
     )
   }
 
-  /** Only one chat uses an app at a time. */
-  private free(key: string, at: At, app: ComputerAppRef): void {
+  /** Reserve both the root chat and the target app while approval is pending. */
+  private free(key: string, chat: Chat, at: At, app: ComputerAppRef): void {
+    const other = (k: string, owner: Chat) => k !== key && chatKey(owner) === chatKey(chat)
+    if (
+      [...this.grants.values()].some((g) => other(g.key, g.chat)) ||
+      [...this.asks.values()].some((p) => other(p.key, p.ask.session))
+    )
+      throw refuse('This chat already uses or requested another app. Stop app control in this chat first.')
     const taken = (k: string, x: { hostId: string; app: ComputerAppRef }) =>
       k !== key && x.hostId === at.hostId && same(x.app.id, app.id)
     if (

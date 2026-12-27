@@ -137,3 +137,17 @@ test('if the ticket changed after the sheet opened, saves only the edited fields
   await flush()
   expect(did).toEqual(['save New title done', 'open sp_a'])
 })
+
+test('a comment survives closing and reopening a ticket sheet', async () => {
+  await setup()
+  const open = () => fireEvent.click(screen.getByRole('button', { name: /Ticket 41/ }))
+  open()
+  const field = screen.getByRole('textbox', { name: 'Comments' })
+  fireEvent.change(field, { target: { value: 'Checked on phone' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
+  await flush()
+  expect((field as HTMLTextAreaElement).value).toBe('')
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  open()
+  expect(screen.getByText('Checked on phone')).toBeTruthy()
+})

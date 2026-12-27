@@ -1,3 +1,5 @@
+import { SessionLeases } from './session-leases.js'
+import { ticketPickup } from './ticket-pickup.js'
 import { workflowAgentPort } from './workflow-agent-port.js'
 import type { ChannelService } from '../channels/channels.js'
 import { scheduleTicker } from './schedule-ticker.js'
@@ -11,8 +13,8 @@ import type { VideoService } from '../video/video.js'
 import { watchReviews } from '../git/pr-watch.js'
 import { dagEvidence } from '../workflows/dag-evidence.js'
 import { usageReader } from '../agents/usage-poll.js'
-import { WorkflowEngine, type TicketEvent } from '../workflows/workflow-engine.js'
-import { type AgentSummary, memberOf, type WorkflowsSnapshot } from '@pitter/protocol'
+import { WorkflowEngine } from '../workflows/workflow-engine.js'
+import { ticketPrompt, type AgentSummary, memberOf, type WorkflowsSnapshot } from '@pitter/protocol'
 import { approvalService } from './assistant-approvals.js'
 import { PushService } from '../remote/push.js'
 import { Alerter } from '../remote/alerts.js'
@@ -28,7 +30,11 @@ export function createServerWorkflows(
   const { deps, log, store, hosts, teams, tickets, workflows, watcher, agents, usage } = services
   const { mail, asks } = services
   const approvals = approvalService({ deps, hosts }, (id, quick, session) => alerter.onApproval(id, quick, session))
+  const port = workflowAgentPort(deps, hosts, agents, teams, watcher)
+  const leases = new SessionLeases(store, watcher, tickets.snapshot().tickets, workflows.snapshot().runs)
   const runner: WorkflowEngine = new WorkflowEngine({
+    detached: (lease, session) => leases.track(lease, session),
+    store,
     approvals,
     evidence: dagEvidence(deps.git, (id) => hosts.connection(id)),
     work: (...args) => tools().channels.processWork(...args),
@@ -49,7 +55,7 @@ export function createServerWorkflows(
       },
       cancel: (id) => void tools().video.cancel(id),
     },
-    agents: workflowAgentPort(deps, hosts, agents, teams, watcher),
+    agents: port,
     newId: () => randomUUID(),
     now: Date.now,
     fetch,
@@ -115,8 +121,29 @@ export function createServerWorkflows(
   // When a device attaches or a workflow is turned on, read once without waiting for the next round.
   hosts.on('hosts', () => readUsage(true))
   workflows.on('workflows', () => readUsage(true))
+  services.saved.detached = (lease, session) => leases.track(lease, session)
+  const running = (id: string) =>
+    workflows.snapshot().runs.some((r) => r.ticketId === id && ['running', 'waiting'].includes(r.status))
   runner.recover()
-  tickets.on('ticketEvent', (ev: TicketEvent) => runner.onTicket(ev))
+  tickets.on(
+    'ticketEvent',
+    ticketPickup({
+      leases,
+      running,
+      runner,
+      tickets,
+      teams,
+      port,
+      delegate: (ticket, member, dmRef) => {
+        const roomId = 'dm:' + member.id
+        const threadId = randomUUID()
+        tools().channels.act({ kind: 'post', roomId, id: threadId, dmRef, text: ticketPrompt(ticket) }, ticket.id)
+        return { roomId, threadId }
+      },
+      allowed: (h, e) => usage.preflight(h, e) === 'ok',
+      log,
+    }),
+  )
   watcher.on('agents', () => runner.onAgents())
   const stopTicker = scheduleTicker(store, runner, alerter, { calendar: opts.calendar, mail, asks, watcher, tickets })
   return {
@@ -127,7 +154,10 @@ export function createServerWorkflows(
     alerter,
     prWatch,
     usagePoll,
-    stopTicker,
+    stopTicker: () => {
+      leases.close()
+      stopTicker()
+    },
     stopLocalWork,
     stopUsageWorker,
     receipts,

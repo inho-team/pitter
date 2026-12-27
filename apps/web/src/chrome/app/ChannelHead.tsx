@@ -1,3 +1,4 @@
+import { SessionLinks } from '../../ticket/ThreadLinks.js'
 import { RoomView } from '../RoomView.js'
 import { BackIcon, BranchIcon, TerminalIcon, FileIcon, SearchIcon } from '../../theme/icons.js'
 import { TabKeys } from '../TabKeys.js'
@@ -98,6 +99,7 @@ export function ChannelTop({ model }: { model: AppModel }) {
               {channel?.name ?? t('room.resources')}
             </button>
           )}
+          <SessionLinks model={model} />
         </div>
       )}
       <label className="field-box" data-fill="">

@@ -20,6 +20,7 @@ beforeEach(() => {
   temp = mkdtempSync(join(tmpdir(), 'krill-shot-test-'))
   shots = join(temp, 'krill-shots')
   vi.stubEnv('TMPDIR', temp)
+  if (process.platform === 'win32') vi.stubEnv('TEMP', temp)
   return () => vi.unstubAllEnvs()
 })
 

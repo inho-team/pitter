@@ -32,6 +32,7 @@ export const DEFAULT_PERSONALITY: Personality = {
 }
 
 const TeamFields = {
+  autoStartTickets: z.boolean(),
   name: Name,
   color: z.enum(TEAM_COLORS),
   owns: z.string().max(2000),
@@ -52,6 +53,7 @@ export const TeamPatch = z.object(TeamFields).partial().strict()
 export type TeamPatch = z.infer<typeof TeamPatch>
 
 export type Team = {
+  autoStartTickets?: boolean | undefined
   id: string
   name: string
   color: (typeof TEAM_COLORS)[number]

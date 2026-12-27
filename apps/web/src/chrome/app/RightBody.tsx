@@ -31,7 +31,8 @@ export function RightBody({ model }: { model: AppModel }) {
     opening,
     browserSpaces,
     members,
-    tickets,
+    ticketScope,
+    newRoomTicket,
     setTicketAt,
   } = model
   if (rightTab === 'history')
@@ -126,7 +127,8 @@ export function RightBody({ model }: { model: AppModel }) {
         ) : (
           <TicketsPanel
             store={store}
-            tickets={tickets}
+            tickets={ticketScope.tickets}
+            onNew={newRoomTicket}
             members={members}
             agents={agents}
             spaces={browserSpaces}

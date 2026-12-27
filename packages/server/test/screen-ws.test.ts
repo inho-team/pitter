@@ -1,3 +1,4 @@
+import { control } from './computer-fixture.js'
 import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { mkdirSync, mkdtempSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -114,10 +115,12 @@ async function watch(url: string, origin: string, opts: WebSocket.ClientOptions 
 }
 
 /** Starts only screenSocket. Attached at `/quick`, it is asked every 50 ms whether it is alive. */
-async function bare(open: () => WebSocket | undefined) {
+async function bare(open: () => WebSocket | undefined, computer?: Parameters<typeof screenSocket>[4]) {
   const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' })
   await new Promise((ok) => wss.once('listening', ok))
-  wss.on('connection', (ws, req) => screenSocket(ws, open, () => false, req.url === '/quick' ? 50 : undefined))
+  wss.on('connection', (ws, req) =>
+    screenSocket(ws, open, () => false, req.url === '/quick' ? 50 : undefined, computer),
+  )
   onTestFinished(() => {
     for (const c of wss.clients) c.terminate()
     wss.close()
@@ -411,6 +414,44 @@ test('input that is too large cuts only that screen, and the server keeps runnin
   a.ws.send('x'.repeat(2 * 1024 * 1024 + 1))
   await until(() => a.closed.length === 1 && launcher.last.count('release') === 1)
   expect(b.closed).toEqual([])
+})
+
+test('the registered stop callback interrupts typing and releases held input on every screen', async () => {
+  const { c, allowed, world, on, me, signal } = await control()
+  await allowed()
+  await allowed('mail', 's2')
+  const { open, tries } = await slowDaemon()
+  const { watch } = await bare(open, c)
+  const connect = async (i: number) => {
+    const client = await watch()
+    await until(() => tries.length > i)
+    const daemon = await tries[i]!.accept()
+    const got: ScreenInput[] = []
+    daemon.on('message', (raw) => got.push(JSON.parse(String(raw))))
+    daemon.send(Buffer.from([2]))
+    await until(() => client.frames.length === 1)
+    client.send(SHIFT)
+    client.send(CLICK)
+    await until(() => got.length === 2)
+    return { client, got }
+  }
+  const screens = [await connect(0), await connect(1)]
+  world.act = async () => world.stop()
+  await expect(c.act({ ...on('Numbers'), action: { kind: 'type', text: 'ab' } }, me, signal)).rejects.toThrow('stopped')
+  expect(world.sent.map((x) => x.action)).toEqual([{ kind: 'type', text: 'a' }])
+  expect(c.snapshot().uses).toEqual([])
+  for (const { client, got } of screens) {
+    client.send(CLICK)
+    client.send({ type: 'release' })
+    await until(() => got.length >= 4)
+    expect(got).toEqual([SHIFT, CLICK, { type: 'release' }, { type: 'release' }])
+  }
+  c.resume()
+  for (const { client, got } of screens) {
+    client.send(CLICK)
+    await until(() => got.length === 5)
+    expect(got.at(-1)).toEqual(CLICK)
+  }
 })
 
 test('emergency stop releases held input, keeps video live and blocks new input until resume', async () => {

@@ -158,3 +158,27 @@ test('a missing worktree stops polling and triggers one tree refresh without a t
     vi.useRealTimers()
   }
 })
+
+test('a poll and an in-flight action losing the same worktree refresh the tree only once', async () => {
+  const { client } = fakeClient()
+  const onGone = vi.fn()
+  const onError = vi.fn()
+  const ref = { hostId: 'h1', worktreeId: 'removed' }
+  const pending = Promise.withResolvers<never>()
+  client.git.act = () => pending.promise
+  const { result } = renderHook(() => useGit(client, ref, { onGone, onError }))
+  await flush()
+  const action = result.current.act({ op: 'fetch' })
+  const missing = new ApiFailure({ code: 'worktree_gone', message: 'Gone' })
+  client.git.status = async () => {
+    throw missing
+  }
+  await act(async () => result.current.refresh())
+  expect(onGone).toHaveBeenCalledTimes(1)
+  await act(async () => {
+    pending.reject(missing)
+    expect(await action).toBe(false)
+  })
+  expect(onGone).toHaveBeenCalledTimes(1)
+  expect(onError).not.toHaveBeenCalled()
+})
