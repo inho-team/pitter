@@ -1,6 +1,6 @@
 import { shownPane, worktreeOf, type PitterState, type WorktreeRef } from '../api/store.js'
 
-export type Tool = 'files' | 'git' | 'checks' | 'tickets'
+export type Tool = 'files' | 'git' | 'checks' | 'tickets' | 'history'
 export const workspaceKey = (ref?: WorktreeRef) => JSON.stringify([ref?.hostId, ref?.worktreeId])
 
 export function tabTarget(state: PitterState, id: string): WorktreeRef | undefined {

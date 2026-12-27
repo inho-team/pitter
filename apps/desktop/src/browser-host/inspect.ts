@@ -104,15 +104,20 @@ export function createInspect(
       return image.isEmpty() ? '' : image.toPNG().toString('base64')
     },
     dropSpace: async (spaceId) => {
-      const known = runtime.sessions.get(spaceId)
-      runtime.sessions.delete(spaceId)
+      const jars = [...runtime.sessions.keys()].filter((j) => j === spaceId || j.startsWith(spaceId + ':'))
+      const sessions = jars.map((j) => runtime.sessions.get(j)!)
+      for (const jar of jars) {
+        runtime.sessions.delete(jar)
+        runtime.origins.delete(jar)
+        runtime.routes.delete(jar)
+        runtime.vias.delete(jar)
+      }
       runtime.taken.delete(spaceId)
       runtime.sizes.delete(spaceId)
-      runtime.origins.delete(spaceId)
       for (const k of runtime.spaceAnswers.keys()) if (k.startsWith(`${spaceId} `)) runtime.spaceAnswers.delete(k)
-      for (const item of known?.items ?? []) item.cancel()
+      for (const known of sessions) for (const item of known.items) item.cancel()
       rmSync(join(state.opts.downloadsDir, spaceId), { recursive: true, force: true })
-      if (known) await Promise.all([known.ses.clearStorageData(), known.ses.clearCache()])
+      await Promise.all(sessions.flatMap(({ ses }) => [ses.clearStorageData(), ses.clearCache()]))
     },
     place: (raw, bounds) => {
       const w = state.opts.window()

@@ -152,3 +152,15 @@ test('learns the size with a range request before downloading', async () => {
   expect(await files(sized(416, 'bytes */0'), creds, at).size('empty.txt')).toBe(0)
   await expect(files(sized(206, ''), creds, at).size('x')).rejects.toMatchObject({ reason: 'refused' })
 })
+
+test('native range readers receive a file grant without the paired credential', async () => {
+  const send: Fetch = async (url, init) => {
+    expect(url).toContain('/files/raw?')
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toMatchObject({ authorization: 'Bearer T' })
+    return Response.json({ grant: 'temporary' })
+  }
+  const source = await files(send, creds, at).media('movie.mp4')
+  expect(source.uri).toMatch(/&path=movie.mp4$/)
+  expect(source.headers).toEqual({ authorization: 'Media temporary' })
+})

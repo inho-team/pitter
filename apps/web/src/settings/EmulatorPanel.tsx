@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import type { DeviceListResponse, EmulatorPreferences } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
@@ -28,7 +29,7 @@ export function EmulatorPanel({ client, id }: { client: Pick<PitterClient, 'sett
         if (live) set({ attempt, list })
       },
       (e: unknown) => {
-        if (live) set({ attempt, error: e instanceof Error ? e.message : String(e) })
+        if (live) set({ attempt, error: errorMessage(e) })
       },
     )
     return () => {

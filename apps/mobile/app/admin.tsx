@@ -1,4 +1,5 @@
 import type { DeviceSummary, PairCode, RemoteStatus, UnlockStatus } from '@pitter/protocol'
+import { DelegationSettings } from '../src/ui/delegation'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native'
@@ -24,10 +25,8 @@ export default function Admin() {
   )
 }
 
-function AdminBody() {
+function useAdmin() {
   const { session, phase } = useConnection()
-  const colors = useColors()
-  const now = useNow()
   const c = session.kind === 'paired' ? session.credentials : undefined
   const api = useMemo(() => (c ? admin(fetch, c) : undefined), [c])
   const connected = phase.kind === 'connected'
@@ -115,6 +114,58 @@ function AdminBody() {
     setBusy(false)
   }
 
+  const lock = () => {
+    unlock.clear()
+    setOpened(undefined)
+    setCode(undefined)
+    // Tell the computer too. Even if it is out of reach, this phone has dropped the token.
+    void api?.lock().catch(() => undefined)
+    void read()
+  }
+  const revoke = (id: string) => {
+    setAsking(undefined)
+    void run(async (token) => void (await api?.revoke(token, id)), t('admin.revokeFailed'))
+  }
+  const makeCode = () => void run(async (token) => setCode(await api?.code(token)), t('admin.codeFailed'))
+  return {
+    connected,
+    status,
+    opened,
+    pin,
+    setPin,
+    busy,
+    problem,
+    code,
+    asking,
+    setAsking,
+    read,
+    open,
+    lock,
+    revoke,
+    makeCode,
+  }
+}
+
+function AdminBody() {
+  const colors = useColors()
+  const now = useNow()
+  const {
+    connected,
+    status,
+    opened,
+    pin,
+    setPin,
+    busy,
+    problem,
+    code,
+    asking,
+    setAsking,
+    read,
+    open,
+    lock,
+    revoke,
+    makeCode,
+  } = useAdmin()
   const head = { back: true, linked: true, title: t('admin.title') }
   const alert = problem !== '' && (
     <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
@@ -134,13 +185,8 @@ function AdminBody() {
             </Text>
           )}
         </View>
-        <SectionTitle>{t('admin.remote')}</SectionTitle>
-        <Card>
-          <Fact first name={t('admin.remoteState')} value={t(remote.enabled ? 'admin.on' : 'admin.off')} />
-          {!!remote.url && <Fact name={t('admin.remoteUrl')} value={remote.url.replace(/^https:\/\//, '')} />}
-          <Fact name="Tailscale" value={t(`admin.tailscale.${remote.tailscale}`)} />
-        </Card>
-
+        <DelegationSettings connected={connected} />
+        <RemoteInfo remote={remote} />
         <SectionTitle>{t('admin.devices')}</SectionTitle>
         <Card>
           {devices.map((d, i) => (
@@ -188,15 +234,7 @@ function AdminBody() {
                 <Button label={t('settings.cancel')} onPress={() => setAsking(undefined)} />
               </View>
               <View style={{ flex: 1 }}>
-                <Button
-                  kind="danger"
-                  label={t('admin.revoke')}
-                  busy={busy}
-                  onPress={() => {
-                    setAsking(undefined)
-                    void run(async (token) => void (await api?.revoke(token, target.id)), t('admin.revokeFailed'))
-                  }}
-                />
+                <Button kind="danger" label={t('admin.revoke')} busy={busy} onPress={() => revoke(target.id)} />
               </View>
             </View>
           </Card>
@@ -218,23 +256,8 @@ function AdminBody() {
               {t('admin.addHelp')}
             </Text>
           )}
-          <Button
-            label={t('admin.makeCode')}
-            disabled={busy || !connected || !remote.enabled}
-            onPress={() => void run(async (token) => setCode(await api?.code(token)), t('admin.codeFailed'))}
-          />
-          <Button
-            label={t('admin.lock')}
-            disabled={busy}
-            onPress={() => {
-              unlock.clear()
-              setOpened(undefined)
-              setCode(undefined)
-              // Tell the computer too. Even if it is out of reach, this phone has dropped the token.
-              void api?.lock().catch(() => undefined)
-              void read()
-            }}
-          />
+          <Button label={t('admin.makeCode')} disabled={busy || !connected || !remote.enabled} onPress={makeCode} />
+          <Button label={t('admin.lock')} disabled={busy} onPress={lock} />
         </View>
       </Screen>
     )
@@ -297,5 +320,18 @@ function AdminBody() {
         </Note>
       )}
     </Screen>
+  )
+}
+
+function RemoteInfo({ remote }: { remote: RemoteStatus }) {
+  return (
+    <>
+      <SectionTitle>{t('admin.remote')}</SectionTitle>
+      <Card>
+        <Fact first name={t('admin.remoteState')} value={t(remote.enabled ? 'admin.on' : 'admin.off')} />
+        {!!remote.url && <Fact name={t('admin.remoteUrl')} value={remote.url.replace(/^https:\/\//, '')} />}
+        <Fact name="Tailscale" value={t(`admin.tailscale.${remote.tailscale}`)} />
+      </Card>
+    </>
   )
 }

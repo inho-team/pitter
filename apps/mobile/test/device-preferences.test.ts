@@ -1,5 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import {
+  hapticsOn,
+  saveHapticsOn,
   codeFont,
   codeWrap,
   knowledgeTold,
@@ -126,6 +128,14 @@ test('a failed skin save does not switch the visible theme', async () => {
   expect(skin.get()).toBe('black')
   expect(heard).not.toHaveBeenCalled()
   off()
+})
+test('haptics are opt-out and survive other preference saves', () => {
+  expect(hapticsOn()).toBe(true)
+  saveHapticsOn(false)
+  savePushOn(true)
+  expect(hapticsOn()).toBe(false)
+  saveHapticsOn(true)
+  expect(hapticsOn()).toBe(true)
 })
 
 test('snoozing an update preserves the lock and ignores malformed reminders', () => {

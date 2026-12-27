@@ -20,6 +20,7 @@ function compare(before: Schema | boolean | undefined, after: Schema | boolean |
   if (typeof before !== 'object' || typeof after !== 'object') return [path + ' changed']
   const {
     properties,
+    propertyNames,
     required,
     enum: values,
     oneOf,
@@ -31,6 +32,7 @@ function compare(before: Schema | boolean | undefined, after: Schema | boolean |
   } = before
   const {
     properties: props,
+    propertyNames: names,
     required: needs,
     enum: options,
     oneOf: one,
@@ -53,6 +55,7 @@ function compare(before: Schema | boolean | undefined, after: Schema | boolean |
   if (Array.isArray(items) || Array.isArray(elements)) {
     if (!isDeepStrictEqual(items, elements)) errors.push(path + ' changed tuple')
   } else errors.push(...compare(items, elements, path + '[]'))
+  errors.push(...compare(propertyNames, names, path + '.propertyNames'))
   errors.push(...compare(additionalProperties, extra, path + '.*'))
   errors.push(...compareUnion(oneOf, one, path + '.oneOf'), ...compareUnion(anyOf, any, path + '.anyOf'))
   return errors

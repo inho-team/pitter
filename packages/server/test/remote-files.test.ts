@@ -1,3 +1,4 @@
+import { phoneFetch } from './socket-ticket.js'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -464,7 +465,7 @@ describe('phone', () => {
     const ext = `http://127.0.0.1:${port}`
     const { cookie } = await pair(s.t, ext)
     const raw = (path: string, init: RequestInit = {}, unlock?: string) =>
-      fetch(`${ext}/api/v1${path}`, {
+      phoneFetch(`${ext}/api/v1${path}`, {
         ...init,
         headers: { cookie, ...(unlock ? { [UNLOCK_HEADER]: unlock } : {}), ...init.headers },
       })

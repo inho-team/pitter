@@ -155,7 +155,7 @@ export async function installMac(o: {
       if (appChanged) {
         const reset = async () => {
           if (!(await resetPermissions(exec, log)))
-            log(`If the screen does not appear even after allowing krill Screen, clear the permissions yourself with the commands below
+            log(`If the screen does not appear even after allowing Pitter Screen, clear the permissions yourself with the commands below
 ${RESET_COMMANDS}`)
         }
         // Clear before replacing. If interrupted in between, the next install sees that the app differs and clears again.
@@ -204,12 +204,12 @@ export async function uninstallMac(o: { home: string; exec: Exec; log?: Log; unl
   const targets = [...labels.map(at.plist), ...(removeApp ? [at.app] : []), ...inRoot]
   for (const label of labels) if (await isLoaded(exec, label)) log(`Unloading: ${label}`)
   for (const path of targets) if (existsSync(path)) log(`Deleting: ${path}`)
-  if (removeApp) log('Deleting: permission records of krill Screen')
+  if (removeApp) log('Deleting: permission records of Pitter Screen')
 
   await stopAgents({ root, exec, log, unloadMs }, labels)
   // macOS finds the app by bundle ID, so do this before deleting the app.
   if (removeApp && !(await resetPermissions(exec, log)))
-    log(`Permission records of krill Screen may remain. Clear them in System Settings or run the commands below
+    log(`Permission records of Pitter Screen may remain. Clear them in System Settings or run the commands below
 ${RESET_COMMANDS}`)
   await stopServing((args) => {
     if (args.at(-1) === 'off') log(`Deleting: tailscale ${args.join(' ')}`)

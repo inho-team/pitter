@@ -1,9 +1,10 @@
+import { ticketUrl } from './socket-ticket.js'
 import { OrcaRpcError } from '@pitter/orca-client'
 import type { ServerMessage } from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
 import type { OrcaDeps } from '../src/orca/orca-deps.js'
-import { startTestServer, TOKEN } from './helpers.js'
+import { startTestServer } from './helpers.js'
 
 let close: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -21,7 +22,7 @@ async function open(over: Partial<OrcaDeps> = {}) {
   })
   const hostId = ((await res.json()) as { id: string }).id
   const screen = async () => {
-    const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
+    const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
       headers: { origin: t.server.url },
     })
     const got: ServerMessage[] = []

@@ -349,3 +349,35 @@ test('excludes text from other senders and truncated text from the composer', ()
     expect(JSON.stringify(mapAgentItem(raw))).not.toContain('foreign')
   }
 })
+
+test('usage failure maps the Orca outcome and scoped status without account details', () => {
+  const resetsAt = 1900000000000
+  expect(mapAgentItem(item({ kind: 'turn', state: 'completed', outcome: 'failure' }))).toMatchObject({
+    kind: 'turn',
+    label: 'failed',
+  })
+  const status = mapAgentItem(
+    item(
+      {
+        kind: 'status',
+        text: 'private@example.test',
+        failure: { kind: 'usageLimitReached', usageLimit: { resetsAt } },
+      },
+      { turnScope: { kind: 'turn', turnItemId: 'cut' } },
+    ),
+  )
+  expect(status).toMatchObject({ turnId: 'cut', reason: 'usage_limit', resetsAt })
+  expect(JSON.stringify(status)).not.toContain('private')
+  expect(
+    mapAgentItem(item({ kind: 'turn', state: 'failed', error: 'Quota exhausted. Resets 2030-01-02T03:04:05Z' })),
+  ).toMatchObject({ reason: 'usage_limit', resetsAt: Date.parse('2030-01-02T03:04:05Z') })
+  expect(
+    mapAgentItem(item({ kind: 'turn', state: 'completed', outcome: 'success', message: 'usage limit' })),
+  ).not.toHaveProperty('reason')
+  const s = mapAgentSummary('host', {
+    sessionId: 's',
+    agent: 'codex',
+    usageLimitContinue: { turnItemId: 'cut', state: 'off', resetsAt, limitedAccount: 'private' },
+  })
+  expect(s.usageLimitContinue).toEqual({ turnItemId: 'cut', state: 'off', resetsAt })
+})

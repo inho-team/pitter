@@ -1,15 +1,16 @@
-import type { AppPushStatus } from '@pitter/protocol'
+import { notificationChannels, notificationLevels, type NotificationLevel, type AppPushStatus } from '@pitter/protocol'
 import * as Notifications from 'expo-notifications'
 import { router, useFocusEffect, usePathname, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Linking, Platform, View } from 'react-native'
+import { Alert, Linking, Platform, View } from 'react-native'
 import { notificationDecision } from '../connection/approvals'
-import { appPush, RequestFailed } from '../connection/api'
+import { appPush } from '../connection/push'
+import { RequestFailed } from '../connection/api'
 import { useConnection } from '../connection/provider'
 import { lang, t, type TextKey } from '../i18n'
 import { pushOn, savePushOn } from '../state/device-prefs'
-import { placeOfPush } from '../state/push'
-import { Check } from './field'
+import { placeOfPush, showPush } from '../state/push'
+import { Check, Choice } from './field'
 import { Button, Card } from './parts'
 import { Text } from './theme'
 import { SIZES } from './tokens'
@@ -22,7 +23,7 @@ Notifications.setNotificationHandler({
   handleNotification: async (n) => {
     const { data } = n.request.content
     // The test notification is sent from the settings screen, so always show it.
-    const show = data?.kind === 'test' || placeOfPush(data) !== watching
+    const show = showPush(data ?? {}, watching)
     return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: false, shouldSetBadge: false }
   },
 })
@@ -30,10 +31,11 @@ Notifications.setNotificationHandler({
 /** The address Apple or Google gave this phone's app. Fails if the app was built without notifications. */
 async function pushToken() {
   if (platform === 'android')
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'Pitter',
-      importance: Notifications.AndroidImportance.HIGH,
-    })
+    for (const id of notificationChannels)
+      await Notifications.setNotificationChannelAsync(id, {
+        name: id === 'default' ? 'Pitter' : t(id === 'failed' ? 'push.workflowFailed' : `push.${id}`),
+        importance: Notifications.AndroidImportance.HIGH,
+      })
   if (platform === 'ios') {
     const options = { isAuthenticationRequired: true, opensAppToForeground: true }
     const deny = { identifier: 'deny', buttonTitle: t('approval.deny'), options: { ...options, isDestructive: true } }
@@ -50,6 +52,12 @@ async function pushToken() {
   return { platform, token: String(data), lang } as const
 }
 
+function opensPath(action: string, path: string) {
+  return (
+    action === Notifications.DEFAULT_ACTION_IDENTIFIER ||
+    (path.startsWith('/approval/') && ['review', 'deny', 'approve'].includes(action))
+  )
+}
 function usePushApi() {
   const { session } = useConnection()
   const c = session.kind === 'paired' ? session.credentials : undefined
@@ -58,7 +66,7 @@ function usePushApi() {
 
 /** Renews the registration on every connection and opens the screen of a tapped notification. Rendered only on a connected phone. */
 export function PushListener({ locked }: { locked?: () => boolean } = {}) {
-  const { phase, session } = useConnection()
+  const { phase, session, lists } = useConnection()
   const generation = useRef(0)
   const credentials = session.kind === 'paired' ? session.credentials : undefined
   const handled = useRef<string>('')
@@ -85,36 +93,30 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   }, [api, connected])
   useEffect(() => {
     if (!tapped) return
-    const path = placeOfPush(tapped.notification.request.content.data)
+    const payload = tapped.notification.request.content.data
+    const path = placeOfPush(payload, lists.teams?.assistant)
+    if (path === '/new?assistant=1' && !lists.teams) return
     const action = tapped.actionIdentifier
-    if (
-      action !== Notifications.DEFAULT_ACTION_IDENTIFIER &&
-      !(path.startsWith('/approval/') && (action === 'review' || action === 'deny' || action === 'approve'))
-    )
-      return
-    const key = tapped.notification.request.identifier + '-' + action
+    if (!opensPath(action, path)) return
+    const key = JSON.stringify([tapped.notification.request.identifier, action, path, tapped.notification.date])
     if (handled.current === key) return
     handled.current = key
     Notifications.clearLastNotificationResponse()
-    if (
-      platform === 'ios' &&
-      !locked?.() &&
-      connected &&
-      session.kind === 'paired' &&
-      (action === 'approve' || action === 'deny')
-    ) {
+    if (platform === 'ios' && path.startsWith('/approval/') && (action === 'approve' || action === 'deny')) {
       const at = generation.current
-      void notificationDecision(
-        fetch,
-        session.credentials,
-        path.slice('/approval/'.length),
-        action,
-        () => generation.current === at && !locked?.(),
-      ).catch(() => {})
+      const active = () => generation.current === at && !locked?.()
+      const failed = () => Alert.alert(t('approval.decisionFailed'))
+      if (!connected || session.kind !== 'paired' || locked?.()) failed()
+      else
+        void notificationDecision(fetch, session.credentials, path.slice('/approval/'.length), action, active).then(
+          (sent) => {
+            if (sent === false) failed()
+          },
+          failed,
+        )
     }
-    const data = tapped.notification.request.content.data
-    router.navigate((data?.kind === 'needsYou' ? path.replace(/^\/session\//, '/reply/') : path) as Href)
-  }, [tapped, connected, session, locked])
+    router.navigate((payload?.kind === 'needsYou' ? path.replace(/^\/session\//, '/reply/') : path) as Href)
+  }, [tapped, connected, session, locked, lists.teams])
   return null
 }
 
@@ -123,6 +125,7 @@ export function PushCard() {
   const { phase } = useConnection()
   const api = usePushApi()
   const connected = phase.kind === 'connected'
+  const [preferences, setPreferences] = useState<{ level: NotificationLevel; failed: boolean }>()
   const [status, setStatus] = useState<AppPushStatus>()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ key: TextKey; bad: boolean; settings?: boolean }>()
@@ -133,6 +136,11 @@ export function PushCard() {
     useCallback(() => {
       if (!api || !connected) return
       const mine = ++turn.current
+      setPreferences(undefined)
+      api.preferences().then(
+        (p) => mine === turn.current && setPreferences(p),
+        () => {},
+      )
       api.status().then(
         (s) => mine === turn.current && setStatus(s),
         // An old server, or briefly disconnected. It asks again on the next visit.
@@ -187,6 +195,36 @@ export function PushCard() {
         disabled={busy || !connected}
         onPress={() => void run(on ? turnOff : turnOn, 'push.failed')}
       />
+      {preferences && (
+        <>
+          <View style={{ padding: SIZES['space.4'] }}>
+            <Text>{t('push.level')}</Text>
+            <Text kind="support" color="muted">
+              {t('push.levelHelp')}
+            </Text>
+          </View>
+          {notificationLevels.map((level) => (
+            <Choice
+              key={level}
+              on={preferences.level === level}
+              label={t(`push.${level}`)}
+              disabled={busy || !connected}
+              onPress={() => void run(async () => setPreferences(await api.preferences({ level })), 'push.failed')}
+            />
+          ))}
+          <Check
+            label={t('push.workflowFailed')}
+            on={preferences.failed}
+            disabled={busy || !connected}
+            onPress={() =>
+              void run(
+                async () => setPreferences(await api.preferences({ failed: !preferences.failed })),
+                'push.failed',
+              )
+            }
+          />
+        </>
+      )}
       {(on || !ready || note) && (
         <View style={{ padding: SIZES['space.4'], paddingTop: 0, gap: SIZES['space.3'] }}>
           {!ready && (

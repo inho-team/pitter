@@ -8,6 +8,7 @@ import type {
   MailAccountUpdate,
   MailAttachment,
   MailBody,
+  MailBriefing,
   MailFailure,
   MailPage,
   MailProvider,
@@ -138,6 +139,29 @@ export class MailService extends EventEmitter<{ changed: [] }> {
       accounts,
       ...(found.length > PAGE && last ? { next: `${last.at}.${last.accountId}.${last.uid}` } : {}),
     }
+  }
+
+  async briefing(limit = 3, account?: string): Promise<MailBriefing[]> {
+    const targets = account ? [this.accounts.get(account)] : this.accounts.list()
+    return Promise.all(
+      targets.map(async ({ id, label, color }) => {
+        const sync = this.syncs.get(id)
+        const base = { id, label, color }
+        try {
+          if (!sync) throw new MailFailed('lost')
+          const { count, rows } = await this.limited(sync.use().unread(limit), () => sync.restart())
+          const aiSubjects = !!this.accounts.get(id).aiSubjects
+          return {
+            ...base,
+            aiSubjects,
+            unread: count,
+            recent: rows.map(({ at, subject, from }) => ({ at, subject, from })),
+          }
+        } catch {
+          return { ...base, aiSubjects: !!this.accounts.get(id).aiSubjects, unread: null, recent: [] }
+        }
+      }),
+    )
   }
 
   async open(id: string, remoteImages: boolean): Promise<MailBody> {

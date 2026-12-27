@@ -56,9 +56,17 @@ export class MailAccounts {
     return account
   }
 
-  rename(id: string, patch: { label?: string | undefined; color?: string | undefined }): void {
-    const { label, color } = patch
-    const next = { ...this.get(id), ...(label ? { label } : {}), ...(color ? { color } : {}) }
+  rename(
+    id: string,
+    patch: { aiSubjects?: boolean | undefined; label?: string | undefined; color?: string | undefined },
+  ): void {
+    const { label, color, aiSubjects } = patch
+    const next = {
+      ...this.get(id),
+      ...(aiSubjects === undefined ? {} : { aiSubjects }),
+      ...(label ? { label } : {}),
+      ...(color ? { color } : {}),
+    }
     this.store.mailAccounts.save(id, next, next.createdAt)
     this.items.set(id, next)
   }

@@ -28,6 +28,7 @@ const ALLOWED = {
   design: ['browser'],
   capture: ['browser'],
   teams: ['goals', 'live'],
+  kibitzer: ['teams', 'tasks', 'channels'],
   workflows: ['teams'],
   tasks: ['hosts', 'callers', 'agents', 'teams'],
   'external-assistants': ['tasks', 'teams'],

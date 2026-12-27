@@ -1,3 +1,4 @@
+import { NotificationLevel } from '../settings/NotificationLevel.js'
 import { layers } from '../theme/layers.js'
 import { sendKeys } from '../agent/send-shortcut.js'
 import type { HostSummary, PitterSettings } from '@pitter/protocol'
@@ -40,6 +41,14 @@ const card = {
   border: '1px solid var(--line)',
   background: 'var(--surface)',
 } as const
+const screenStyle = {
+  position: 'absolute',
+  inset: 0,
+  zIndex: layers.overlay,
+  background: 'var(--bg)',
+  display: 'flex',
+  flexDirection: 'column',
+} as const
 const lbl = { fontSize: 11, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' } as const
 
 /** Mobile settings (section 5.13): full screen, with Connected AI and General in sequence instead of section tabs. */
@@ -47,26 +56,14 @@ export function SettingsScreen(props: Props) {
   const { hosts, lang, onLang, onBack, note, push, onError, onAdmin } = props
   const { store, focusAgentMenu = false } = props
   const { t } = useI18n()
-  const { settings, patch, usage } = usePitterSettings()
+  const { settings, patch, usage, hasNotificationLevel } = usePitterSettings()
   const keys = sendKeys()
   const live = hosts.filter((h) => h.state === 'connected')
   // Screen status shows the devices reported by the daemon, regardless of the orca connection.
   const screenHosts = hosts.filter((h) => h.daemon?.screen)
   const remote = live.filter((h) => !h.isLocal).length
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('settings.title')}
-      style={{
-        position: 'absolute',
-        inset: 0,
-        zIndex: layers.overlay,
-        background: 'var(--bg)',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <div role="dialog" aria-modal="true" aria-label={t('settings.title')} style={screenStyle}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '12px 8px 8px' }}>
         <IconButton label={t('mobile.back')} onClick={onBack}>
           <BackIcon size={20} />
@@ -189,9 +186,12 @@ export function SettingsScreen(props: Props) {
             </span>
           </Row>
           {push && <PushRow push={push} lang={lang} {...(onError ? { onError } : {})} />}
-          <Row label={t('mobile.needsYouAlerts')}>
+          <div style={{ paddingInline: 14 }}>
+            <NotificationLevel />
+          </div>
+          <Row label={t('settings.notify.needsYou')}>
             <Box
-              label={t('mobile.needsYouAlerts')}
+              label={t('settings.notify.needsYou')}
               checked={settings.notify.needsYou}
               onChange={(v) => void patch({ notify: { needsYou: v } })}
             />
@@ -206,15 +206,17 @@ export function SettingsScreen(props: Props) {
         </div>
         <details className="mobile-prefs" style={card}>
           <summary>{t('mobile.moreAlerts')}</summary>
-          {(['workDone', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'dnd'] as const).map((k) => (
-            <Row key={k} label={t(`settings.notify.${k}`)}>
-              <Box
-                label={t(`settings.notify.${k}`)}
-                checked={settings.notify[k]}
-                onChange={(v) => void patch({ notify: { [k]: v } })}
-              />
-            </Row>
-          ))}
+          {(['workDone', 'failed', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'dnd'] as const)
+            .filter((k) => k !== 'failed' || hasNotificationLevel)
+            .map((k) => (
+              <Row key={k} label={t(`settings.notify.${k}`)}>
+                <Box
+                  label={t(`settings.notify.${k}`)}
+                  checked={settings.notify[k]}
+                  onChange={(v) => void patch({ notify: { [k]: v } })}
+                />
+              </Row>
+            ))}
         </details>
         <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
         {store && <StartAgentEditor store={store} focus={focusAgentMenu} />}

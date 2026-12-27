@@ -1,4 +1,5 @@
 import type {
+  AlertTarget,
   ExtensionAct,
   ExtensionNews,
   ExtensionReply,
@@ -9,6 +10,7 @@ import type {
 import type { DesktopOptions, DesktopUpdate, DesktopUpdateBridge } from '@pitter/protocol'
 
 export type DesktopCommand =
+  | `notification:${string}`
   | `checks:${string}`
   | 'new-terminal'
   | 'new-browser'
@@ -85,7 +87,7 @@ declare global {
       /** Remote desktop (Windows): a window attached to Pitter on the local Mac. */
       remote?: boolean
       /** OS notifications (remote desktop only). Not shown while the window is in front. */
-      notify?(title: string, body: string, tag: string, sessionAlert?: boolean): void
+      notify?(title: string, body: string, tag: string, sessionAlert?: boolean, target?: AlertTarget): void
     }
   }
 }

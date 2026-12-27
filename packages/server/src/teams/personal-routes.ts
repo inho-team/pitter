@@ -15,8 +15,17 @@ export function mountPersonal(app: Hono, personal: Personal, unlocked?: (c: Cont
     const input = PersonalChange.safeParse(await c.req.json().catch(() => null))
     if (!input.success) return c.json({ code: 'bad_request', message: 'Check the assistant settings.' }, 400)
     const state = personal.change(input.data)
+    if (
+      !state &&
+      (input.data.op === 'remember' || (input.data.op === 'save' && !input.data.id)) &&
+      personal.read().facts.length >= 200
+    )
+      return c.json(
+        { code: 'limit_reached', message: 'All 200 memories are in use. Review saved memories to make room.' },
+        422,
+      )
     return state
       ? c.json(state)
-      : c.json({ code: 'conflict', message: 'Check for duplicate or missing memories and the 200 item limit.' }, 409)
+      : c.json({ code: 'conflict', message: 'Check for duplicate or missing memories.' }, 409)
   })
 }

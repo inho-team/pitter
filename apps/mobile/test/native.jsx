@@ -21,6 +21,7 @@ export const settings = vi.fn()
 export const openURL = vi.fn()
 export const router = { navigate: vi.fn(), back: vi.fn(), replace: vi.fn(), push: vi.fn() }
 export const openTerminal = vi.fn()
+export const scrollToIndex = vi.fn()
 export const route = { params: {}, path: '/', width: 390 }
 export const insets = { top: 0, left: 0, bottom: 0, right: 0 }
 
@@ -46,6 +47,9 @@ export function Button({
   label,
   children,
   onPress,
+  onLongPress,
+  hitSlop,
+  style,
   disabled,
   busy,
   accessibilityLabel,
@@ -53,12 +57,16 @@ export function Button({
   selected,
   accessibilityState,
 }) {
+  const raw = typeof style === 'function' ? style({ pressed: false }) : style
+  const size = Array.isArray(raw) ? Object.assign({}, ...raw.flat().filter(Boolean)) : raw
   return (
     <button
+      data-target={typeof hitSlop === 'number' && size?.width ? size.width + hitSlop * 2 : undefined}
       disabled={disabled || busy || accessibilityState?.disabled}
       aria-label={accessibilityLabel ?? label}
       aria-pressed={on ?? selected ?? accessibilityState?.selected ?? accessibilityState?.checked}
       onClick={onPress}
+      onContextMenu={onLongPress}
     >
       {label ?? children}
     </button>
@@ -74,10 +82,13 @@ export function Field({
   placeholder,
   multiline,
   defaultValue,
+  style,
 }) {
   if (multiline && !secureTextEntry)
     return (
       <textarea
+        data-max-height={style?.maxHeight}
+        data-line-height={style?.lineHeight}
         aria-label={accessibilityLabel ?? label}
         value={value}
         defaultValue={defaultValue}
@@ -118,11 +129,11 @@ export function Panel({ title, subtitle, children, action, footer, right, below,
     </div>
   )
 }
-export function Text({ children, onPress, accessibilityRole, style }) {
+export function Text({ children, onPress, accessibilityRole, style, numberOfLines, color }) {
   return onPress ? (
     <button onClick={onPress}>{children}</button>
   ) : (
-    <span role={accessibilityRole} data-weight={style?.fontWeight}>
+    <span data-color={color} data-lines={numberOfLines} role={accessibilityRole} data-weight={style?.fontWeight}>
       {children}
     </span>
   )
@@ -139,9 +150,51 @@ export function Picker({ options, onPick, value, label }) {
   )
 }
 export const Empty = () => null
+vi.mock('react-native-svg', () => ({
+  default: Empty,
+  Path: Empty,
+  Circle: Empty,
+  Defs: Empty,
+  LinearGradient: Empty,
+  Stop: Empty,
+  Rect: Empty,
+}))
+export const scrollToOffset = vi.fn()
+const animation = () => ({ start: vi.fn(), stop: vi.fn() })
 vi.mock('react-native', () => ({
-  FlatList: ({ data, renderItem, keyExtractor, ListHeaderComponent, ListEmptyComponent, ListFooterComponent }) => (
-    <div>
+  AccessibilityInfo: { isReduceMotionEnabled: async () => true, addEventListener: () => ({ remove: vi.fn() }) },
+  Animated: {
+    createAnimatedComponent: (Component) => Component,
+    View: Box,
+    Value: class {
+      interpolate() {
+        return 0
+      }
+      setValue() {}
+    },
+    subtract: vi.fn(),
+    timing: vi.fn(animation),
+    sequence: animation,
+    loop: animation,
+  },
+  Easing: { linear: vi.fn() },
+
+  FlatList: ({
+    ref,
+    onScroll,
+    data,
+    renderItem,
+    keyExtractor,
+    ListHeaderComponent,
+    ListEmptyComponent,
+    ListFooterComponent,
+  }) => (
+    <div
+      ref={(el) => {
+        if (ref) ref.current = el ? { scrollToOffset, scrollToIndex } : null
+      }}
+      onScroll={(e) => onScroll?.({ nativeEvent: { contentOffset: { y: e.currentTarget.scrollTop } } })}
+    >
       {ListHeaderComponent}
       {data.length === 0 && ListEmptyComponent}
       {data.map((item, index) => (
@@ -200,7 +253,7 @@ vi.mock('../src/ui/parts', async () => {
   const { ScreenContent } = await import('../src/ui/screen-content')
   return {
     Button,
-    IconButton: Button,
+    IconButton: ({ label, ...props }) => <Button {...props} accessibilityLabel={label} />,
     StatusLabel: ({ text }) => <span>{text}</span>,
     SectionTitle: Text,
     Face: Empty,
@@ -270,14 +323,14 @@ export const advance = (ms) =>
     await vi.advanceTimersByTimeAsync(ms)
   })
 export const content = () => document.body.textContent
-export const findButton = (label) =>
-  Array.from(document.querySelectorAll('button')).find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label)
-export function button(label) {
-  const b = findButton(label)
+export const findButton = (label, scope = document) =>
+  Array.from(scope.querySelectorAll('button')).find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label)
+export function button(label, scope) {
+  const b = findButton(label, scope)
   expect(b, 'Missing button ' + label + ' in ' + content()).toBeDefined()
   return b
 }
-export const click = (label) => act(async () => button(label).click())
+export const click = (label, scope) => act(async () => button(label, scope).click())
 export function input(label) {
   const el = document.querySelector(':is(input,textarea)[aria-label="' + label + '"]')
   expect(el, 'Missing field ' + label).not.toBeNull()
@@ -303,3 +356,46 @@ export function pending() {
   })
   return { promise, resolve, reject }
 }
+
+vi.mock('../src/ui/haptics', () => ({
+  haptics: { select: vi.fn(), grab: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+}))
+vi.mock('../src/ui/accessibility', () => ({
+  observeAccessibility: () => () => {},
+  useAccessibility: () => ({ reader: false, reduced: true }),
+}))
+vi.mock('react-native-gesture-handler', () => ({
+  GestureHandlerRootView: Box,
+  GestureDetector: Box,
+  Gesture: {
+    Native: () => ({}),
+    Pan: () => {
+      const pan = new Proxy({}, { get: () => () => pan })
+      return pan
+    },
+  },
+}))
+vi.mock('react-native-worklets', () => ({ scheduleOnRN: (fn, ...args) => fn(...args) }))
+vi.mock('react-native-reanimated', () => ({
+  default: { View: Box, ScrollView: Box },
+  Easing: { bezier: vi.fn() },
+  ReduceMotion: { Never: 'never' },
+  useSharedValue: (value) =>
+    React.useRef({
+      get: () => value,
+      set: (next) => {
+        value = next
+      },
+    }).current,
+  useAnimatedStyle: (fn) => fn(),
+  useAnimatedScrollHandler: (fn) => fn,
+  withTiming: (value, _, done) => {
+    done?.(true)
+    return value
+  },
+  withSpring: (value, _, done) => {
+    done?.(true)
+    return value
+  },
+  cancelAnimation: vi.fn(),
+}))

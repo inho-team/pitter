@@ -1,8 +1,9 @@
+import { useNow } from '../src/ui/use-now'
 import type { HostSummary } from '@pitter/protocol'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 import { useConnection } from '../src/connection/provider'
-import { t, serverText } from '../src/i18n'
+import { ago, t, serverText } from '../src/i18n'
 import { Icon } from '../src/ui/icons'
 import { Card, Note, Row, Screen, StatusLabel, Waiting } from '../src/ui/parts'
 import { Text, useColors, useLargeText } from '../src/ui/theme'
@@ -12,6 +13,7 @@ import { canWatchScreen } from '../src/state/screen'
 const SHAPE = { connected: 'done', connecting: 'work', disconnected: 'need' } as const
 
 function Computer({ host }: { host: HostSummary }) {
+  const now = useNow()
   const { lists } = useConnection()
   const colors = useColors()
   const large = useLargeText()
@@ -23,9 +25,15 @@ function Computer({ host }: { host: HostSummary }) {
   ]
     .filter(Boolean)
     .join(', ')
-  const about = host.state === 'connected' ? doing || t('host.resting') : (serverText(host.reason) ?? '')
+  const quiet = host.state !== 'connected' && host.alwaysOn === false
+  const about =
+    quiet && host.lastConnectedAt !== undefined
+      ? t('host.lastSeen', { when: ago(t, host.lastConnectedAt, now) })
+      : host.state === 'connected'
+        ? doing || t('host.resting')
+        : (serverText(host.reason) ?? '')
   const speed = host.state === 'connected' && host.latencyMs !== undefined ? ` · ${Math.round(host.latencyMs)}ms` : ''
-  const state = <StatusLabel status={SHAPE[host.state]} text={`${t(`host.${host.state}`)}${speed}`} />
+  const state = <StatusLabel status={quiet ? 'idle' : SHAPE[host.state]} text={`${t(`host.${host.state}`)}${speed}`} />
   return (
     <Card>
       <Row first label={[host.name, t(`host.${host.state}`), about].filter(Boolean).join(', ')}>

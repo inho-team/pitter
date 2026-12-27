@@ -1,3 +1,4 @@
+import { connectionCounts } from '@pitter/recovery'
 import { ErrorLog } from '../errors/recovery.js'
 import { useState } from 'react'
 import type { HostSummary } from '@pitter/protocol'
@@ -5,21 +6,11 @@ import { useI18n } from '../i18n/index.js'
 
 // Raw responses contain names, paths, error messages and so on. Diagnostics include only the defined counts.
 export function diagnosticSnapshot(hosts: HostSummary[], version: string) {
-  const count = (state: HostSummary['state']) => hosts.filter((h) => h.state === state).length
   return JSON.stringify(
     {
       format: 1,
       pitter: /^v?\d+\.\d+\.\d+$/.test(version) ? version : 'development',
-      connections: {
-        connected: count('connected'),
-        connecting: count('connecting'),
-        disconnected: count('disconnected'),
-      },
-      daemons: {
-        connected: hosts.filter((h) => h.daemon?.state === 'connected').length,
-        disconnected: hosts.filter((h) => h.daemon?.state === 'disconnected').length,
-      },
-      unverified: hosts.filter((h) => h.verified === false).length,
+      ...connectionCounts(hosts),
     },
     null,
     2,
@@ -30,7 +21,7 @@ export function Privacy({ hosts, version }: { hosts: HostSummary[]; version: str
   const [preview, setPreview] = useState('')
   return (
     <>
-      <ErrorLog />
+      <ErrorLog hosts={hosts} version={version} />
       <section className="prefs-group">
         <h3 className="settings-caption">{t('settings.telemetry')}</h3>
         <p>{t('settings.telemetryScope')}</p>

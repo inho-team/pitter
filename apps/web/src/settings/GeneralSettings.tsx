@@ -1,3 +1,5 @@
+import { NotificationLevel } from '../settings/NotificationLevel.js'
+import { QuietHours } from './QuietHours.js'
 import { Select } from '../theme/pick.js'
 import { sendKeys } from '../agent/send-shortcut.js'
 import { MenuEditor, StartAgentEditor } from './MenuEditor.js'
@@ -252,6 +254,11 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
               onChange={(v) => void patch({ usage: { handoff: v } })}
             />
             <Check
+              label={t('settings.autoResume')}
+              checked={settings.usage.autoResume === true}
+              onChange={(v) => void patch({ usage: { autoResume: v } })}
+            />
+            <Check
               label={t('settings.stopAt50')}
               checked={settings.usage.stopAt50}
               onChange={(v) => void patch({ usage: { stopAt50: v } })}
@@ -267,18 +274,22 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
 
 export function Notifications() {
   const { t } = useI18n()
-  const { settings, patch } = usePitterSettings()
-  const keys = ['needsYou', 'workDone', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'bell', 'dnd'] as const
+  const { settings, patch, hasNotificationLevel } = usePitterSettings()
+  const keys = ['needsYou', 'workDone', 'failed', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'bell', 'dnd'] as const
   return (
     <div style={{ ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {keys.map((k) => (
-        <Check
-          key={k}
-          label={t(`settings.notify.${k}`)}
-          checked={settings.notify[k]}
-          onChange={(v) => void patch({ notify: { [k]: v } })}
-        />
-      ))}
+      <NotificationLevel />
+      {keys
+        .filter((k) => k !== 'failed' || hasNotificationLevel)
+        .map((k) => (
+          <Check
+            key={k}
+            label={t(`settings.notify.${k}`)}
+            checked={settings.notify[k]}
+            onChange={(v) => void patch({ notify: { [k]: v } })}
+          />
+        ))}
+      <QuietHours />
       <span style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>{t('settings.notify.where')}</span>
     </div>
   )

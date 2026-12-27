@@ -13,6 +13,8 @@ export function connectEvents(ctx: StoreContext) {
     switch (m.type) {
       case 'approvals.changed':
         return ctx.set({ approvals: m.requests })
+      case 'maintenance.changed':
+        return ctx.set({ maintenance: m.state })
       case 'reviews.changed':
         return ctx.set({ reviews: m.reviews })
       case 'notes.changed':

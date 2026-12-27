@@ -11,13 +11,20 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { matchProfile, ProfileAdapter, PromptProfile, PromptProfileId, type ProfileTarget } from '@pitter/protocol'
+import {
+  familyMatches,
+  matchProfile,
+  ProfileAdapter,
+  PromptProfile,
+  PromptProfileId,
+  type ProfileTarget,
+} from '@pitter/protocol'
 
 type Definition = Omit<PromptProfile, 'hash'>
 const gateway = (id: 'deepseek' | 'glm' | 'kimi' | 'grok', focus: string): Definition => ({
   id,
   version: 1,
-  match: { modelPrefixes: [id] },
+  match: familyMatches[id],
   instructionFile: 'AGENTS.md',
   adapter: [
     focus,
@@ -35,7 +42,7 @@ const definitions: Definition[] = [
   {
     id: 'claude',
     version: 1,
-    match: { engines: ['claude'], modelPrefixes: ['claude-'] },
+    match: familyMatches.claude,
     instructionFile: 'CLAUDE.md',
     adapter: `Start with the next concrete step.
 Before requesting approval, name the target and the change.
@@ -49,7 +56,7 @@ Close with the outcome and any decision still needed.`,
   {
     id: 'gpt',
     version: 1,
-    match: { engines: ['codex'], modelPrefixes: ['gpt-', 'o3', 'o4'] },
+    match: familyMatches.gpt,
     instructionFile: 'AGENTS.md',
     adapter: `Check that the pitter CLI is available before using it.
 If it is missing, say which step is blocked.
@@ -63,7 +70,7 @@ When JSON is requested, return one valid document.`,
   {
     id: 'gemini',
     version: 1,
-    match: { engines: ['gemini'], modelPrefixes: ['gemini-'] },
+    match: familyMatches.gemini,
     instructionFile: 'GEMINI.md',
     adapter: `Lead findings with the source path and line number when available.
 Locate the relevant symbol before reading a large file.
@@ -97,8 +104,11 @@ export class PromptProfiles {
   list() {
     return defaults.map((p) => this.get(p.id))
   }
+  family(target: ProfileTarget) {
+    return matchProfile(target, defaults)
+  }
   resolve(target: ProfileTarget) {
-    return this.get(matchProfile(target, defaults))
+    return this.get(this.family(target))
   }
   get(id: PromptProfileId) {
     PromptProfileId.parse(id)

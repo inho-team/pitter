@@ -11,13 +11,25 @@ test('일정을 등록하고 완료, 수정, 삭제한다', async () => {
   await click('New event')
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Lunch' } })
   await click('Save')
+  fireEvent.change(await screen.findByLabelText('Snooze'), { target: { value: 'hour' } })
+  await screen.findByText('For 1 hour', { selector: 'small' })
+  const item = (await store.client.schedule.list()).items[0]!
+  expect((await store.personal()).snoozes?.['event:' + item.id]).toBeDefined()
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Lunch' }))
   await screen.findByRole('checkbox', { name: 'Lunch', checked: true })
   await click('Lunch')
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Coffee' } })
   await click('Save')
   await click('Coffee')
-  vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  const save = vi.spyOn(store.client.schedule, 'save')
+  const date = (await store.client.schedule.list()).items[0]!.date
+  await click('Delete')
+  expect(confirm.mock.calls[0]?.[0]).toContain('Coffee')
+  expect(confirm.mock.calls[0]?.[0]).toContain(
+    new Date(date).toLocaleDateString('en', { dateStyle: 'long', timeZone: 'UTC' }),
+  )
+  expect(save).not.toHaveBeenCalled()
   await click('Delete')
   await screen.findByText('No events for this day.')
   expect((await store.client.schedule.list()).items).toEqual([])

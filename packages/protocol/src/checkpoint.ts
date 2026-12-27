@@ -1,6 +1,7 @@
 import { z } from 'zod'
 export const CheckpointRequest = z.object({
   worktree: z.string().min(1),
+  mode: z.enum(['files', 'conversation']).optional(),
   action: z.enum(['list', 'create', 'preview', 'restore']),
   sessionId: z.string().max(1024).optional(),
   turnId: z.string().max(4096).optional(),
@@ -25,6 +26,7 @@ export type CheckpointFile = {
   committed: boolean
 }
 export type CheckpointResult = {
+  checkpointDrift?: number
   selected?: string
   entries: CheckpointEntry[]
   files: CheckpointFile[]

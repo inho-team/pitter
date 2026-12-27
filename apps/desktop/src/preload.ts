@@ -1,3 +1,4 @@
+import { deviceFetch } from '@pitter/app-core/device-proof'
 // Passes Pitter info to the screen. With contextIsolation and sandbox, no Node features are passed.
 import type {
   DesktopUpdateBridge,
@@ -123,7 +124,7 @@ if (location.protocol === 'file:') {
     let ok = false
     try {
       if (origin !== location.origin) return
-      const response = await fetch('/api/v1/computer/pause', {
+      const response = await deviceFetch('/api/v1/computer/pause', {
         method: 'POST',
         mode: 'same-origin',
         redirect: 'error',
@@ -146,8 +147,20 @@ if (location.protocol === 'file:') {
     onCommand,
     updates,
     globalVoice,
-    notify: (title: string, body: string, tag: string, sessionAlert = false) =>
-      ipcRenderer.send(NOTIFY_CHANNEL, { title: String(title), body: String(body), tag: String(tag), sessionAlert }),
+    notify: (
+      title: string,
+      body: string,
+      tag: string,
+      sessionAlert = false,
+      target?: import('@pitter/protocol').AlertTarget,
+    ) =>
+      ipcRenderer.send(NOTIFY_CHANNEL, {
+        title: String(title),
+        body: String(body),
+        tag: String(tag),
+        sessionAlert,
+        target,
+      }),
   })
 } else {
   expose({

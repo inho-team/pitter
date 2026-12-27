@@ -32,10 +32,9 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
   const agents = usePitter(store, (s) => s.agents)
   const teams = usePitter(store, (s) => s.teams)
   const members = usePitter(store, (s) => s.members)
-  const workflows = usePitter(store, (s) => s.workflows)
   const runs = usePitter(store, (s) => s.runs)
   const editor = usePitter(store, (s) => s.editor)
-  const flow = editor ? workflows.find((w) => w.id === editor.workflowId) : undefined
+  const flow = usePitter(store, (s) => s.workflows.find((w) => w.id === editor?.workflowId))
   const settings = usePitterSettings()
   const usage = primaryUsage(hosts, settings.usage)
   const connected = hosts.filter((h) => h.state === 'connected').length
@@ -238,6 +237,7 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
       {flow && (
         <WorkflowScreen
           workflow={flow}
+          runId={editor?.runId}
           runs={runs}
           teams={teams}
           members={members}

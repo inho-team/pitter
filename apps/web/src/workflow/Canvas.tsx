@@ -7,12 +7,14 @@ import { BadgePill, NodeIcon, STEP_BADGE, isBackLabel } from './kinds.js'
 
 export const NODE_W = 200
 export const NODE_H = 64
+const line = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
 const STAGE_W = 830
 const STAGE_H = 600
 
 export type Selection = { node: string } | { edge: string } | null
 
 type Props = {
+  warnings: ReadonlyMap<string, unknown>
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
   members: Member[]
@@ -233,31 +235,15 @@ export function Canvas(p: Props) {
               >
                 <NodeIcon node={n} members={p.members} />
                 <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: 'var(--text)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {n.title}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 11.5,
-                      color: 'var(--muted)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {n.sub}
-                  </span>
+                  <span style={{ ...line, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{n.title}</span>
+                  <span style={{ ...line, fontSize: 11.5, color: 'var(--muted)' }}>{n.sub}</span>
                 </span>
               </button>
+              {p.warnings.has(n.id) && (
+                <span style={{ position: 'absolute', top: '100%', left: 4, fontSize: 11, color: 'var(--redtext)' }}>
+                  {t('wf.sameFamily')}
+                </span>
+              )}
               {step && (
                 <span style={{ position: 'absolute', top: -9, right: 10 }}>
                   <BadgePill badge={STEP_BADGE[step]} label={t(STEP_BADGE[step].key as MessageKey)} />

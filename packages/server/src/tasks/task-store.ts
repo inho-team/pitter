@@ -1,4 +1,4 @@
-import type { CliTask, CliTaskState } from '@pitter/protocol'
+import { Delegation, type CliTask, type CliTaskState } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 import { type SavedTask } from '../storage/records.js'
 
@@ -15,7 +15,7 @@ export class TaskStore {
   private readonly tasks = new Map<string, SavedTask>()
 
   constructor(
-    private readonly store: Pick<Store, 'tasks' | 'transaction'>,
+    private readonly store: Pick<Store, 'tasks' | 'transaction' | 'getSetting' | 'setSetting'>,
     private readonly now: () => number = Date.now,
   ) {
     for (const t of store.tasks.list()) this.tasks.set(t.id, t)
@@ -33,6 +33,27 @@ export class TaskStore {
       this.store.transaction(() => {
         for (const t of expired) this.remove(t.id)
       })
+  }
+
+  delegation(owner: SavedTask['owner']) {
+    if (!owner.chat || !owner.hostId || !owner.sessionId) return null
+    const settings = this.store.getSetting<Record<string, unknown>>('delegation:' + owner.hostId, {})
+    return Delegation.safeParse(settings?.[owner.sessionId]).data ?? null
+  }
+
+  setDelegation(host: string, session: string, setting: Delegation | null) {
+    const key = 'delegation:' + host
+    const settings = new Map(Object.entries(this.store.getSetting<Record<string, unknown>>(key, {})))
+    if (setting) settings.set(session, Delegation.parse(setting))
+    else if (!settings.delete(session)) return
+    this.store.setSetting(key, Object.fromEntries(settings))
+  }
+
+  open(owner: SavedTask['owner'], except?: string) {
+    return this.all().filter((t) => {
+      const root = t.delegationRoot ?? t.owner
+      return !isOver(t.state) && t.id !== except && root.hostId === owner.hostId && root.sessionId === owner.sessionId
+    })
   }
 
   all(): SavedTask[] {
@@ -66,6 +87,7 @@ export class TaskStore {
 }
 
 export const taskView = (t: SavedTask, host: string, now: CliTask['now']): CliTask => ({
+  ...(t.delegationMax ? { delegationMax: t.delegationMax, depth: t.depth } : {}),
   ...(t.terminal ? { terminal: t.terminal.handle } : {}),
   ...(t.gate ? { gate: t.gate } : {}),
   ...(t.after ? { after: t.after } : {}),

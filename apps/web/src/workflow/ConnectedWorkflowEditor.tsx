@@ -20,6 +20,7 @@ export function ConnectedWorkflowEditor({ store, agents, open, ...props }: Props
   return (
     <WorkflowEditor
       {...props}
+      tickets={store.get().tickets}
       initialRun={store.get().editor?.runId}
       {...(dag ? { dag } : {})}
       propose={store.client.channels.draft}

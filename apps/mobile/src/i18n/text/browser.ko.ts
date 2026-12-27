@@ -1,4 +1,9 @@
 export const browser = {
+  'browser.via': 'localhost · {host}',
+  'browser.viaGone': '지운 기기',
+  'browser.viaComputer': '이 컴퓨터',
+  'browser.viaOpen': '{host}에서 열기',
+  'browser.viaHere': '이 컴퓨터의 localhost로 열기',
   'browser.title': '브라우저',
   'browser.empty': '에이전트가 연 브라우저가 없어요',
   'browser.emptyHelp': '에이전트가 웹에서 일하면 여기에서 보고 이어받을 수 있어요.',

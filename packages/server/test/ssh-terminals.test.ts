@@ -1,3 +1,4 @@
+import { ticketUrl, proof } from './socket-ticket.js'
 import { TerminalRelay } from '../src/terminals/terminal-relay.js'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -329,7 +330,12 @@ describe('phone', () => {
     const phone = api(async (path, method = 'GET', body) => {
       const r = await fetch(`${ext}/api/v1${path}`, {
         method,
-        headers: { cookie, 'content-type': 'application/json', ...(token ? { [UNLOCK_HEADER]: token } : {}) },
+        headers: {
+          cookie,
+          dpop: proof(ext + '/api/v1' + path.split('?')[0], method),
+          'content-type': 'application/json',
+          ...(token ? { [UNLOCK_HEADER]: token } : {}),
+        },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       })
       return { status: r.status, body: await r.json() }
@@ -337,7 +343,10 @@ describe('phone', () => {
     const unlock = async () => {
       token = ((await phone.call('/unlock/pin', 'POST', { pin: PIN })).body as Unlocked).token
     }
-    const c = await connect(`${ext.replace('http', 'ws')}/api/v1/ws`, { cookie, origin: ext })
+    const c = await connect(await ticketUrl(`${ext.replace('http', 'ws')}/api/v1/ws`, { cookie }), {
+      cookie,
+      origin: ext,
+    })
     if (!('ws' in c)) throw new Error('the phone could not attach')
     onTestFinished(() => c.ws.close())
     const got: ServerMessage[] = []

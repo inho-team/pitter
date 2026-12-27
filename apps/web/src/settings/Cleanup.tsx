@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import {
   CleanupRules,
@@ -45,7 +46,7 @@ export function Cleanup({ id, client }: { id: string; client: PitterClient['sett
           set(r)
         }
       },
-      (e) => live && fail(String(e)),
+      (e) => live && fail(errorMessage(e)),
     )
     return () => {
       live = false
@@ -91,7 +92,7 @@ export function Cleanup({ id, client }: { id: string; client: PitterClient['sett
       edit(next)
       mark(true)
     } catch (e) {
-      fail(String(e))
+      fail(errorMessage(e))
     } finally {
       wait(false)
     }

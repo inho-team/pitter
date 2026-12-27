@@ -1,3 +1,4 @@
+import { UsageLimit } from './UsageLimit.js'
 import { TurnActivity } from './TurnActivity.js'
 import type { PullRequest } from '@pitter/protocol'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
@@ -8,7 +9,7 @@ import { TurnClock, NewMessages } from './ChatProgress.js'
 import { Byline } from '../chrome/Channels.js'
 import { turnActivity, type AgentAnswer, type AgentItem } from '@pitter/protocol'
 import { createContext, memo, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { AnswerOutcome } from '../api/store.js'
+import type { AgentView, AnswerOutcome } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { ArrowUp, Copy, Reply } from 'lucide-react'
 import { TranscriptContext, VirtualRows, type Row } from './VirtualRows.js'
@@ -22,11 +23,13 @@ export type { VisualSource }
 
 type DisplayItem = AgentItem & { localImages?: File[] }
 type Props = {
+  retryLimit?: (itemId: string) => Promise<void>
   checkpoint?: ((turnId: string) => ReactNode) | undefined
   pr?: PullRequest | undefined
   marker?: string | undefined
   newAt?: string | undefined
   startedAt?: number | undefined
+  gaps?: AgentView['gaps']
   paged?: boolean
   items: AgentItem[]
   /** Whether the agent is working. The last answer may still be being written. */
@@ -46,11 +49,13 @@ const Visuals = createContext<VisualSource | undefined>(undefined)
 
 /** The list of conversation items (01-design-mockup section 4.2). Unknown items are shown as one line too. */
 export function AgentItems({
+  retryLimit,
   checkpoint,
   pr,
   marker,
   newAt,
   startedAt,
+  gaps,
   paged,
   items,
   working,
@@ -62,7 +67,23 @@ export function AgentItems({
 }: Props) {
   const summaries = useMemo(() => turnActivity(items), [items])
   const viewport = useContext(TranscriptContext)
-  const grouped = useMemo(() => groupTools(items), [items])
+  const { grouped, controls } = useMemo(() => {
+    const controls = new Map<Row, NonNullable<AgentView['gaps']>[number]>()
+    const visible = (i: AgentItem) => i.kind !== 'status' || i.reason !== 'usage_limit'
+    if (!gaps?.length) return { grouped: groupTools(items.filter(visible)), controls }
+    const before = new Map(gaps.map((g) => [g.beforeId, g]))
+    const split: AgentItem[] = []
+    for (const item of items) {
+      const gap = before.get(item.id)
+      if (gap) {
+        const marker: AgentItem = { kind: 'status', id: gap.id, revision: 0, historical: true }
+        controls.set(marker, gap)
+        split.push(marker)
+      }
+      if (visible(item)) split.push(item)
+    }
+    return { grouped: groupTools(split), controls }
+  }, [items, gaps])
   const rows = useMemo(
     () => grouped.filter((row) => Array.isArray(row) || row.kind !== 'turn' || badTurn(row)),
     [grouped],
@@ -73,11 +94,17 @@ export function AgentItems({
     [rows],
   )
   const prompt = working && startedAt ? items.findLast((i) => i.kind === 'user' && !i.historical) : undefined
+  const retryDisabled = offline || working
+  const mark = newAt ?? marker
   const render = (row: Row, index: number) => {
+    const gap = controls.get(row)
+    if (gap) return <HistoryGap key={gap.id} gap={gap} offline={offline} />
     const next = rows[index + 1]
     const last = working && row === grouped.at(-1)
     const content = Array.isArray(row) ? (
       <ToolRun key={row[0]!.id} items={row} live={last} />
+    ) : row.reason === 'usage_limit' ? (
+      <UsageLimit key={row.id} item={row} retry={retryLimit} disabled={retryDisabled} />
     ) : (
       <Item
         key={row.id}
@@ -90,7 +117,6 @@ export function AgentItems({
         offline={offline || !!row.historical}
       />
     )
-    const mark = newAt ?? marker
     const marked = mark && (Array.isArray(row) ? row.some((i) => i.id === mark) : row.id === mark)
     const timed = startedAt && prompt === row
     const summary = summaries.get(Array.isArray(row) ? row.at(-1)!.id : row.id)
@@ -111,13 +137,37 @@ export function AgentItems({
       <Mobile.Provider value={mobile}>
         <Visuals.Provider value={visuals}>
           {viewport && (paged || rows.length > 120) && typeof ResizeObserver === 'function' ? (
-            <VirtualRows rows={rows} viewport={viewport} mobile={mobile} render={render} />
+            <VirtualRows
+              checkpoint={!!checkpoint}
+              hasGap={controls.size > 0}
+              rows={rows}
+              viewport={viewport}
+              mobile={mobile}
+              render={render}
+            />
           ) : (
             rows.map(render)
           )}
         </Visuals.Provider>
       </Mobile.Provider>
     </MessageCalendar>
+  )
+}
+
+function HistoryGap({ gap, offline }: { gap: NonNullable<AgentView['gaps']>[number]; offline: boolean }) {
+  const { t } = useI18n()
+  return (
+    <div style={{ textAlign: 'center' }}>
+      <button className="history-load" type="button" disabled={offline || gap.state === 'loading'} onClick={gap.load}>
+        {t(
+          gap.state === 'failed'
+            ? 'agent.olderFailed'
+            : gap.state === 'loading'
+              ? 'agent.olderLoading'
+              : 'agent.historyGap',
+        )}
+      </button>
+    </div>
   )
 }
 

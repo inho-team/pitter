@@ -1,3 +1,4 @@
+import { WakeProbe } from '@pitter/app-core/wake-probe'
 import type { ClientMessage, ServerMessage } from '@pitter/protocol'
 import { RequestFailed, type Failure } from './api'
 
@@ -7,6 +8,7 @@ export type Phase =
 
 /** The part of React Native's WebSocket we use. */
 export type Socket = {
+  readonly readyState?: number
   onopen: (() => void) | null
   onmessage: ((e: { data?: unknown }) => void) | null
   onclose: ((e: { code?: number }) => void) | null
@@ -25,23 +27,27 @@ export type LinkEvents = {
   phase(p: Phase): void
   /** A new connection opened. The lists will soon arrive from scratch. */
   opened(): void
+  resumed?(): void
   message(m: ServerMessage): void
   revoked(): void
 }
 
 const FIRST_RETRY_MS = 250
 const MAX_RETRY_MS = 5000
-const PROBE_MS = 30_000
+const BACKGROUND_MS = 60_000
+const CHECK_MS = 30_000
 const OPEN_TIMEOUT_MS = 10_000
 /** The code the server closes with when it removes the device's registration. */
 const REVOKED = 4401
 
 /**
  * One connection to the server. After a disconnect it reconnects with growing intervals.
- * Call stop when the app goes to the background and start when it returns. The lists are not cleared.
+ * Call pause when the app goes to the background and start when it returns. The lists are not cleared.
  */
 export class ServerLink {
   private socket: Socket | undefined
+  private readonly wake = new WakeProbe()
+  private pausedAt: number | undefined
   private open = false
   private retry = 0
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -56,7 +62,30 @@ export class ServerLink {
 
   start(): void {
     if (this.running) return
-    this.retryNow()
+    const socket = this.socket
+    if (
+      !socket ||
+      this.pausedAt === undefined ||
+      Date.now() - this.pausedAt >= BACKGROUND_MS ||
+      socket.readyState !== 1
+    )
+      return this.retryNow()
+    clearTimeout(this.timer)
+    this.pausedAt = undefined
+    this.running = true
+    this.wake.start(socket, () => this.retryNow())
+    if (socket === this.socket) this.watch(this.turn)
+  }
+
+  pause(): void {
+    if (!this.running) return
+    this.running = false
+    if (!this.open) return this.drop()
+    this.turn++ // Ignore a foreground HTTP check that is still in flight.
+    this.wake.cancel()
+    clearTimeout(this.timer)
+    this.pausedAt = Date.now()
+    this.timer = setTimeout(() => this.failed(undefined), BACKGROUND_MS)
   }
 
   stop(): void {
@@ -75,6 +104,7 @@ export class ServerLink {
 
   /** Sends only while the connection is open. Nothing is queued while disconnected to be sent later. */
   send(m: ClientMessage): boolean {
+    // The server may still send host changes while suspended. Preserve live subscriptions.
     if (!this.open || !this.socket) return false
     this.socket.send(JSON.stringify(m))
     return true
@@ -83,6 +113,8 @@ export class ServerLink {
   private drop(): void {
     this.turn++
     this.open = false
+    this.pausedAt = undefined
+    this.wake.cancel()
     clearTimeout(this.timer)
     const s = this.socket
     this.socket = undefined
@@ -110,23 +142,35 @@ export class ServerLink {
       this.open = true
       this.on.opened()
       this.on.phase({ kind: 'connected' })
-      this.probe(turn)
+      this.watch(turn)
     }
     s.onmessage = (e) => {
-      if (typeof e.data === 'string') this.on.message(JSON.parse(e.data) as ServerMessage)
+      if (typeof e.data !== 'string') return
+      let message: ServerMessage
+      try {
+        message = JSON.parse(e.data) as ServerMessage
+      } catch {
+        return
+      }
+      if (typeof message?.type !== 'string') return
+      if (this.wake.pending) {
+        this.wake.cancel()
+        this.on.resumed?.()
+      }
+      if (message.type !== 'connection.alive') this.on.message(message)
     }
     s.onerror = () => undefined
     s.onclose = (e) => (e.code === REVOKED ? this.revoke() : this.failed(undefined))
   }
 
   /** Notices a network that dropped without a close event (switching Wi-Fi). */
-  private probe(turn: number): void {
+  private watch(turn: number): void {
     this.timer = setTimeout(() => {
       this.deps.check().then(
-        () => turn === this.turn && this.probe(turn),
+        () => turn === this.turn && this.watch(turn),
         (e: unknown) => turn === this.turn && this.failed(e),
       )
-    }, PROBE_MS)
+    }, CHECK_MS)
   }
 
   private revoke(): void {
@@ -139,6 +183,7 @@ export class ServerLink {
     if (reason === 'revoked') return this.revoke()
     this.drop()
     this.on.phase({ kind: 'offline', reason })
+    if (!this.running) return
     this.timer = setTimeout(() => void this.connect(), Math.min(MAX_RETRY_MS, FIRST_RETRY_MS * 2 ** this.retry++))
   }
 }

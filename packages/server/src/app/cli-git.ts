@@ -1,4 +1,8 @@
 import { localGame } from './local-game.js'
+import type { Forwards } from '../browser/forward.js'
+import { mountForwards } from './forward-routes.js'
+import { mountKibitzer } from '../kibitzer/routes.js'
+import type { Kibitzer } from '../kibitzer/service.js'
 import { draftRoute } from '../hosts/templates.js'
 import { WorktreeMove, CreateReview, ReviewChecksRequest } from '@pitter/protocol'
 import { Hono } from 'hono'
@@ -19,18 +23,22 @@ export function localCli(
   token: string,
   { hosts, deps, prWatch }: ReviewDeps,
   worktrees: WorktreeService,
+  forwards?: Forwards,
+  kibitzer?: Kibitzer,
   log: (line: string) => void = () => {},
 ) {
   const app = new Hono()
   localGame(app, token, cli.approvals, log)
   const reviews = new ReviewService(hosts, deps)
-  for (const path of ['/git/*', '/templates'])
+  for (const path of ['/git/*', '/templates', '/forwards', '/kibitzer'])
     app.use(path, async (c, next) => {
       const header = c.req.header('authorization')
       if (!header?.startsWith('Bearer ') || !sameToken(header.slice(7), token))
         return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
       await next()
     })
+  if (forwards) mountForwards(app, cli.lookup, forwards)
+  if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)
   app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts))
   app.onError((e, c) => {
     if (e instanceof z.ZodError) return c.json({ code: 'bad_request', message: 'Invalid Git request.' }, 400)

@@ -23,6 +23,7 @@ import { HostOptions, DevicePicker } from './HostOptions.js'
 import { GitDefaultsPanel } from './GitDefaultsPanel.js'
 import { PreferencePanel } from './PreferencePanel.js'
 import { ClosePrompts } from './ClosePrompts.js'
+import { MaintenanceCards } from '../agent/MaintenanceCards.js'
 import { QuickSettings } from './QuickSettings.js'
 import { useReturnFocus } from '../knowledge/use-focus.js'
 import { useEscape } from '../theme/useEscape.js'
@@ -77,13 +78,13 @@ export function SettingsDialog(props: Props & { pluginReview?: ReviewPlugin | un
   function applicationPages() {
     return (
       <>
-        {' '}
         {section === 'floating' && props.floating}
         {section === 'privacy' && props.local && <Privacy hosts={hosts} version={version} />}
         {import.meta.env.DEV && section === 'dev' && props.local && <DevTools />}
         {section === 'desktop' && props.local && <DesktopPanel />}
         {section === 'advanced' && <Advanced />}
         {section === 'mobileAccess' && props.local && <MobileAccess client={props.client} />}
+        {section === 'general' && props.store && <MaintenanceCards store={props.store} settings onClose={onClose} />}
         {section === 'general' && <General {...props} />}
         {section === 'terminal' && <TerminalSettings />}
       </>

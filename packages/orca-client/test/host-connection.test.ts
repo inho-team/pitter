@@ -135,3 +135,21 @@ test.each([
     host.stop()
   },
 )
+
+test('intermittent hosts use two-minute heartbeats and back off without delaying manual checks', async () => {
+  const getStatus = vi.fn(async () => status())
+  const host = new HostConnection({ getStatus })
+  host.setAlwaysOn(false)
+  host.start()
+  await vi.advanceTimersByTimeAsync(119999)
+  expect(getStatus).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(getStatus).toHaveBeenCalledTimes(2)
+  getStatus.mockRejectedValue(new Error('offline'))
+  host.reportFailure('offline')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(host.state).toMatchObject({ kind: 'disconnected', retryAt: Date.now() + 120000 })
+  await vi.advanceTimersByTimeAsync(119999)
+  expect(getStatus).toHaveBeenCalledTimes(3)
+  host.stop()
+})

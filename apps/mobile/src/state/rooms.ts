@@ -57,7 +57,23 @@ export class Rooms {
     void this.poll(this.round)
   }
 
+  private paused = false
+
+  pause(): void {
+    if (!this.io || this.paused) return
+    this.paused = true
+    this.round++
+    clearTimeout(this.timer)
+  }
+
+  resume(): void {
+    if (!this.paused) return
+    this.paused = false
+    void this.poll(this.round)
+  }
+
   stop(): void {
+    this.paused = false
     this.round++
     this.io = undefined
     clearTimeout(this.timer)

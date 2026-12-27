@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import { useEffect, useState } from 'react'
 import { ShellChoice, WindowsShell, type TerminalShellInfo } from '@pitter/protocol'
@@ -21,7 +22,7 @@ export function TerminalShellPanel({ id, client }: { id: string; client: PitterC
     let live = true
     client.terminalShell(id).then(
       (data) => live && show(data),
-      (e) => live && fail(String(e)),
+      (e) => live && fail(errorMessage(e)),
     )
     return () => {
       live = false
@@ -47,7 +48,7 @@ export function TerminalShellPanel({ id, client }: { id: string; client: PitterC
     save(true)
     void client
       .setTerminalShell(id, choice)
-      .then(show, (e) => fail(String(e)))
+      .then(show, (e) => fail(errorMessage(e)))
       .finally(() => save(false))
   }
   if (info.posixShells?.length)

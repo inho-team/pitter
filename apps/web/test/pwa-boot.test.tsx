@@ -8,6 +8,7 @@ import { PairScreen } from '../src/mobile/PairScreen.js'
 import { isIOS } from '../src/pwa/standalone.js'
 import { applyAppearance } from '../src/settings/appearance.js'
 
+vi.mock('../src/api/client/proof.js', () => ({ deviceFetch: (...args: Parameters<typeof fetch>) => fetch(...args) }))
 afterEach(() => vi.unstubAllGlobals())
 
 const answer = (r: Response | Error) =>

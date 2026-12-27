@@ -21,7 +21,7 @@ import { assistantName } from '../../src/ui/names'
 import { Button, EDGE, Face, Note, Screen, SectionTitle, sessionHref, Waiting } from '../../src/ui/parts'
 import { SpaceCard } from '../../src/ui/space'
 import { Text, useColors, useLargeText } from '../../src/ui/theme'
-import { SIZES } from '../../src/ui/tokens'
+import { PRESS, SIZES } from '../../src/ui/tokens'
 import { useNow } from '../../src/ui/use-now'
 import { stamp } from '../../src/ui/when'
 import { RunCard } from '../../src/ui/workflow'
@@ -269,9 +269,10 @@ function Item({
     >
       <Pressable
         accessibilityRole="button"
+        hitSlop={{ top: 6, bottom: 6 }}
         accessibilityLabel={[kind, name, where, when].filter(Boolean).join(', ')}
         onPress={onPress}
-        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        style={({ pressed }) => ({ opacity: pressed ? PRESS.button.opacity : 1 })}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: SIZES['space.2'] }}>
           <Icon name={icon} size={16} color={colors.muted} />

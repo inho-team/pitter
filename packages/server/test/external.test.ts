@@ -1,3 +1,4 @@
+import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { connect as tcp, type Socket } from 'node:net'
@@ -21,10 +22,10 @@ test('external port rejects session token', async () => {
   const t = await start()
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
-  expect((await fetch(`${ext}/api/v1/hosts`, { headers: { authorization: `Bearer ${TOKEN}` } })).status).toBe(401)
+  expect((await phoneFetch(`${ext}/api/v1/hosts`, { headers: { authorization: `Bearer ${TOKEN}` } })).status).toBe(401)
   expect(await connect(`ws://127.0.0.1:${port}/api/v1/ws?token=${TOKEN}`, { origin: ext })).toEqual({ status: 401 })
   // Web files and the registration screen are given without authentication (404 in tests without webRoot).
-  expect((await fetch(`${ext}/api/v1/whoami`)).status).toBe(401)
+  expect((await phoneFetch(`${ext}/api/v1/whoami`)).status).toBe(401)
 })
 
 test('external serves sw.js and manifest with no-cache', async () => {
@@ -36,10 +37,10 @@ test('external serves sw.js and manifest with no-cache', async () => {
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
   // The service worker and the manifest must be available before registration, and are not cached so that a new build shows at once.
-  const sw = await fetch(`${ext}/sw.js`)
+  const sw = await phoneFetch(`${ext}/sw.js`)
   expect(sw.status).toBe(200)
   expect(sw.headers.get('cache-control')).toBe('no-cache')
-  const m = await fetch(`${ext}/manifest.webmanifest`)
+  const m = await phoneFetch(`${ext}/manifest.webmanifest`)
   expect(m.status).toBe(200)
   expect(m.headers.get('cache-control')).toBe('no-cache')
   expect(m.headers.get('content-type')).toMatch(/^application\/manifest\+json/)
@@ -52,7 +53,7 @@ test('external serves html shell with no-cache so new builds show up', async () 
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
   for (const path of ['/', '/index.html', '/pair']) {
-    const r = await fetch(`${ext}${path}`)
+    const r = await phoneFetch(`${ext}${path}`)
     expect(r.status).toBe(200)
     expect(r.headers.get('cache-control')).toBe('no-cache')
   }
@@ -77,11 +78,11 @@ test('claim sets httpOnly secure cookie and device can use api', async () => {
   expect(set).toMatch(/HttpOnly/)
   expect(set).toMatch(/Secure/)
   expect(set).toMatch(/SameSite=Strict/)
-  expect((await fetch(`${ext}/api/v1/hosts`, { headers: { cookie } })).status).toBe(200)
+  expect((await phoneFetch(`${ext}/api/v1/hosts`, { headers: { cookie } })).status).toBe(200)
   // A phone registered before the rename sends the old cookie.
   const old = cookie.replace('pitter_device', 'krill_device')
-  expect((await fetch(`${ext}/api/v1/hosts`, { headers: { cookie: old } })).status).toBe(200)
-  expect(await (await fetch(`${ext}/api/v1/whoami`, { headers: { cookie } })).json()).toEqual({
+  expect((await phoneFetch(`${ext}/api/v1/hosts`, { headers: { cookie: old } })).status).toBe(200)
+  expect(await (await phoneFetch(`${ext}/api/v1/whoami`, { headers: { cookie } })).json()).toEqual({
     kind: 'device',
     deviceName: 'iPhone',
     keepPhoneSize: false,
@@ -90,10 +91,10 @@ test('claim sets httpOnly secure cookie and device can use api', async () => {
   })
   expect(await (await t.local('/api/v1/whoami')).json()).toEqual({ kind: 'local' })
   // A phone sees chat pictures too (404 because the device is unknown, but the route exists).
-  const visual = await fetch(`${ext}/api/v1/hosts/none/visual?session=s&file=a.html`, { headers: { cookie } })
+  const visual = await phoneFetch(`${ext}/api/v1/hosts/none/visual?session=s&file=a.html`, { headers: { cookie } })
   expect(await visual.json()).toMatchObject({ code: 'host_not_found' })
   // Remote settings and device management need the extra lock to be opened (remote-admin.test.ts).
-  expect((await fetch(`${ext}/api/v1/devices`, { headers: { cookie } })).status).toBe(403)
+  expect((await phoneFetch(`${ext}/api/v1/devices`, { headers: { cookie } })).status).toBe(403)
 })
 
 test('ws on external port needs device cookie and same origin', async () => {
@@ -103,8 +104,10 @@ test('ws on external port needs device cookie and same origin', async () => {
   const { cookie } = await pair(t, ext)
   const url = `ws://127.0.0.1:${port}/api/v1/ws`
   expect(await connect(url, { origin: ext })).toEqual({ status: 401 })
-  expect(await connect(url, { origin: 'https://evil.example', cookie })).toEqual({ status: 403 })
-  const ok = await connect(url, { origin: 'https://mac.tail1.ts.net:47843', cookie })
+  expect(await connect(await ticketUrl(url, { cookie }), { origin: 'https://evil.example', cookie })).toEqual({
+    status: 403,
+  })
+  const ok = await connect(await ticketUrl(url, { cookie }), { origin: 'https://mac.tail1.ts.net:47843', cookie })
   expect(ok.status).toBe('open')
   if (ok.status === 'open') ok.ws.close()
 })
@@ -114,13 +117,13 @@ test('revoked device is rejected and its socket closes', async () => {
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
   const { cookie } = await pair(t, ext)
-  const ok = await connect(`ws://127.0.0.1:${port}/api/v1/ws`, { origin: ext, cookie })
+  const ok = await connect(await ticketUrl(`ws://127.0.0.1:${port}/api/v1/ws`, { cookie }), { origin: ext, cookie })
   if (ok.status !== 'open') throw new Error('did not open')
   const closed = new Promise((r) => ok.ws.once('close', r))
   const [d] = (await (await t.local('/api/v1/devices')).json()) as { id: string }[]
   expect((await t.local(`/api/v1/devices/${d!.id}`, { method: 'DELETE' })).status).toBe(200)
   await closed
-  expect((await fetch(`${ext}/api/v1/hosts`, { headers: { cookie } })).status).toBe(401)
+  expect((await phoneFetch(`${ext}/api/v1/hosts`, { headers: { cookie } })).status).toBe(401)
 })
 
 test('missing tailscale reports missing and keeps local working', async () => {
@@ -136,7 +139,7 @@ async function rawWs(port: number, origin: string, cookie: string) {
   await new Promise((r) => sock.once('connect', r))
   sock.write(
     [
-      'GET /api/v1/ws HTTP/1.1',
+      `GET /api/v1/ws${new URL(await ticketUrl(origin.replace('http', 'ws') + '/api/v1/ws', { cookie })).search} HTTP/1.1`,
       `Host: 127.0.0.1:${port}`,
       'Upgrade: websocket',
       'Connection: Upgrade',
@@ -193,13 +196,15 @@ test('device cannot add or remove hosts while locked', async () => {
   const { cookie } = await pair(t, ext)
   const h = { cookie, 'content-type': 'application/json' }
   const body = JSON.stringify({ name: 'x', pairingCode: 'orca://pair?x' })
-  expect((await fetch(`${ext}/api/v1/hosts`, { method: 'POST', headers: h, body })).status).toBe(403)
-  expect((await fetch(`${ext}/api/v1/hosts/local`, { method: 'POST', headers: h, body })).status).toBe(403)
-  expect((await fetch(`${ext}/api/v1/hosts/abc`, { method: 'DELETE', headers: h })).status).toBe(403)
-  expect((await fetch(`${ext}/api/v1/hosts/abc/daemon`, { method: 'PUT', headers: h, body })).status).toBe(403)
-  expect((await fetch(`${ext}/api/v1/hosts/abc/daemon/update`, { method: 'POST', headers: h })).status).toBe(403)
-  expect((await fetch(`${ext}/api/v1/hosts/abc/daemon/screen`, { method: 'PUT', headers: h, body })).status).toBe(403)
-  expect((await fetch(`${ext}/api/v1/hosts`, { headers: h })).status).toBe(200)
+  expect((await phoneFetch(`${ext}/api/v1/hosts`, { method: 'POST', headers: h, body })).status).toBe(403)
+  expect((await phoneFetch(`${ext}/api/v1/hosts/local`, { method: 'POST', headers: h, body })).status).toBe(403)
+  expect((await phoneFetch(`${ext}/api/v1/hosts/abc`, { method: 'DELETE', headers: h })).status).toBe(403)
+  expect((await phoneFetch(`${ext}/api/v1/hosts/abc/daemon`, { method: 'PUT', headers: h, body })).status).toBe(403)
+  expect((await phoneFetch(`${ext}/api/v1/hosts/abc/daemon/update`, { method: 'POST', headers: h })).status).toBe(403)
+  expect((await phoneFetch(`${ext}/api/v1/hosts/abc/daemon/screen`, { method: 'PUT', headers: h, body })).status).toBe(
+    403,
+  )
+  expect((await phoneFetch(`${ext}/api/v1/hosts`, { headers: h })).status).toBe(200)
 })
 
 test('device can commit from the phone changes screen', async () => {
@@ -213,7 +218,7 @@ test('device can commit from the phone changes screen', async () => {
     })
   ).json()) as { id: string }
   const { cookie } = await pair(t, ext)
-  const r = await fetch(`${ext}/api/v1/hosts/${host.id}/git/action`, {
+  const r = await phoneFetch(`${ext}/api/v1/hosts/${host.id}/git/action`, {
     method: 'POST',
     headers: { cookie, 'content-type': 'application/json' },
     body: JSON.stringify({ worktree: 'wt-1', action: { op: 'commit', message: 'm' } }),
@@ -232,7 +237,7 @@ test('device session always attaches terminals at phone size', async () => {
     })
   ).json()) as { id: string }
   const { cookie } = await pair(t, ext)
-  const ok = await connect(`ws://127.0.0.1:${port}/api/v1/ws`, { origin: ext, cookie })
+  const ok = await connect(await ticketUrl(`ws://127.0.0.1:${port}/api/v1/ws`, { cookie }), { origin: ext, cookie })
   if (ok.status !== 'open') throw new Error('did not open')
   const viewports: unknown[] = []
   t.fake.deps.updateViewport = async (...a: unknown[]) => {
@@ -276,14 +281,14 @@ test('device can read and change shared settings and read usage', async () => {
     })
   ).json()) as { id: string }
   const { cookie } = await pair(t, ext)
-  const r = await fetch(`${ext}/api/v1/settings`, {
+  const r = await phoneFetch(`${ext}/api/v1/settings`, {
     method: 'PATCH',
     headers: { cookie, 'content-type': 'application/json' },
     body: JSON.stringify({ theme: 'light' }),
   })
   expect(r.status).toBe(200)
   expect(await (await t.local('/api/v1/settings')).json()).toMatchObject({ theme: 'light' })
-  expect((await fetch(`${ext}/api/v1/hosts/${host.id}/usage`, { headers: { cookie } })).status).toBe(200)
+  expect((await phoneFetch(`${ext}/api/v1/hosts/${host.id}/usage`, { headers: { cookie } })).status).toBe(200)
 })
 
 test('a phone has no device settings route and cannot change settings meant only for the Mac window', async () => {
@@ -298,7 +303,7 @@ test('a phone has no device settings route and cannot change settings meant only
   ).json()) as { id: string }
   const { cookie } = await pair(t, ext)
   const phone = (path: string, method = 'GET', body?: unknown) =>
-    fetch(`${ext}${path}`, {
+    phoneFetch(`${ext}${path}`, {
       method,
       headers: { cookie, 'content-type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -339,7 +344,7 @@ test('phone can create teams, members and tickets and move tickets', async () =>
   const ext = `http://127.0.0.1:${port}`
   const { cookie } = await pair(t, ext)
   const post = (path: string, body: unknown, method = 'POST') =>
-    fetch(`${ext}${path}`, {
+    phoneFetch(`${ext}${path}`, {
       method,
       headers: { cookie, 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -362,16 +367,16 @@ test('a phone subscribes to push and gets a test alert, and revoking the device 
   const t = await start()
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
-  expect((await fetch(`${ext}/api/v1/push`)).status).toBe(401)
+  expect((await phoneFetch(`${ext}/api/v1/push`)).status).toBe(401)
   const { cookie } = await pair(t, ext)
   const h = { cookie, 'content-type': 'application/json' }
-  const s0 = (await (await fetch(`${ext}/api/v1/push`, { headers: h })).json()) as {
+  const s0 = (await (await phoneFetch(`${ext}/api/v1/push`, { headers: h })).json()) as {
     publicKey: string
     subscribed: boolean
   }
   expect(s0.subscribed).toBe(false)
   expect(Buffer.from(s0.publicKey, 'base64url').length).toBe(65)
-  expect((await fetch(`${ext}/api/v1/push/test`, { method: 'POST', headers: h })).status).toBe(400)
+  expect((await phoneFetch(`${ext}/api/v1/push/test`, { method: 'POST', headers: h })).status).toBe(400)
   const e = createECDH('prime256v1')
   e.generateKeys()
   const body = {
@@ -379,11 +384,17 @@ test('a phone subscribes to push and gets a test alert, and revoking the device 
     keys: { p256dh: e.getPublicKey().toString('base64url'), auth: Buffer.alloc(16, 1).toString('base64url') },
     lang: 'ko',
   }
-  expect((await fetch(`${ext}/api/v1/push/subscribe`, { method: 'POST', headers: h, body: '{}' })).status).toBe(400)
-  const s1 = await fetch(`${ext}/api/v1/push/subscribe`, { method: 'POST', headers: h, body: JSON.stringify(body) })
+  expect((await phoneFetch(`${ext}/api/v1/push/subscribe`, { method: 'POST', headers: h, body: '{}' })).status).toBe(
+    400,
+  )
+  const s1 = await phoneFetch(`${ext}/api/v1/push/subscribe`, {
+    method: 'POST',
+    headers: h,
+    body: JSON.stringify(body),
+  })
   expect(await s1.json()).toMatchObject({ subscribed: true })
   pushed.length = 0
-  expect((await fetch(`${ext}/api/v1/push/test`, { method: 'POST', headers: h })).status).toBe(200)
+  expect((await phoneFetch(`${ext}/api/v1/push/test`, { method: 'POST', headers: h })).status).toBe(200)
   expect(pushed).toEqual(['https://push.test/abc'])
   // The Mac window (session token) has no route for phone push.
   expect((await t.local('/api/v1/push')).status).toBe(404)
@@ -391,6 +402,8 @@ test('a phone subscribes to push and gets a test alert, and revoking the device 
   await t.local(`/api/v1/devices/${d!.id}`, { method: 'DELETE' })
   pushed.length = 0
   const { cookie: c2 } = await pair(t, ext)
-  const s2 = (await (await fetch(`${ext}/api/v1/push`, { headers: { cookie: c2 } })).json()) as { subscribed: boolean }
+  const s2 = (await (await phoneFetch(`${ext}/api/v1/push`, { headers: { cookie: c2 } })).json()) as {
+    subscribed: boolean
+  }
   expect(s2.subscribed).toBe(false)
 })

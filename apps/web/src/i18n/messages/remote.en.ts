@@ -1,4 +1,5 @@
 export const remote = {
+  'remote.confirmRemove': 'Remove remote access for “{name}”? You will need a new QR code to reconnect.',
   'peers.title': 'Computer sync',
   'peers.projects': 'Projects',
   'peers.unconfirmed':
@@ -14,6 +15,7 @@ export const remote = {
     'All linked computers, including indirect connections, share project names, tickets, teams, bot settings, channel messages, workflow definitions, extracted knowledge text and answers. Credentials and original files stay local. Ticket numbers can differ. Disconnecting leaves existing copies in place.',
   'peers.last': 'Last contact {time}',
   'peers.wait': 'Waiting for first sync',
+  'peers.confirmRemove': 'Stop syncing with “{name}”?',
   'peers.remove': 'Disconnect',
   'peers.invite': 'Create invitation',
   'peers.scan': 'Scan QR code',
@@ -38,12 +40,12 @@ export const remote = {
   'screen.unavailable':
     "Can't view this computer's screen. Check the Pitter daemon connection in Settings > Daemons · remote.",
   'screen.no_screen_permission':
-    'Screen recording must be allowed on that computer. Turn on krill Screen in System Settings > Privacy & Security > Screen & System Audio Recording.',
+    'Screen recording must be allowed on that computer. Turn on Pitter Screen in System Settings > Privacy & Security > Screen & System Audio Recording.',
   'screen.helper_failed': 'The screen app on that computer keeps stopping.',
   'screen.decode_failed': "Couldn't draw this computer's screen.",
   'screen.unsupported': "This browser can't show computer screens.",
   'screen.viewOnly':
-    'View only. To control it, turn on krill Screen on that computer in System Settings > Privacy & Security > Accessibility.',
+    'View only. To control it, turn on Pitter Screen on that computer in System Settings > Privacy & Security > Accessibility.',
   'screen.inputOn': 'Typing goes to this computer',
   'screen.key.hangul': 'Input source',
   'screen.key.switchApp': 'Switch app',
@@ -208,7 +210,7 @@ export const remote = {
     'Once on, anyone who gets into Pitter can use this computer as if sitting in front of it. So can your registered phones.',
   'screenSwitch.confirmYes': 'Turn on screen',
   'screenSwitch.permission':
-    'On that computer, allow krill Screen: {names}. If no permission prompt appears, turn the screen off, wait a few seconds and turn it on again.',
+    'On that computer, allow Pitter Screen: {names}. If no permission prompt appears, turn the screen off, wait a few seconds and turn it on again.',
   'screenSwitch.perm.screen': 'Screen & System Audio Recording',
   'screenSwitch.perm.input': 'Accessibility',
   'screenSwitch.failed': "Couldn't change it. Check that the Pitter daemon is running on that computer.",

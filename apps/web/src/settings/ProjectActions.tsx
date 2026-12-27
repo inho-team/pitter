@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import {
   ActionModel,
@@ -131,7 +132,7 @@ export function ProjectActions({
       loaded(s)
       set(s.fields)
     } catch (e) {
-      fail(String(e))
+      fail(errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -159,7 +160,7 @@ export function ProjectActions({
       done(true)
       reveal(false)
     } catch (e) {
-      fail(String(e))
+      fail(errorMessage(e))
     } finally {
       setBusy(false)
     }

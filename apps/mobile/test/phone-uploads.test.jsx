@@ -38,7 +38,7 @@ test('the streamed PUT carries the chosen overwrite policy, cancellation signal 
   await display()
   expect(content()).toBe('')
   await add({ ...file('한글.txt'), overwrite: true })
-  expect(destination).toHaveBeenCalledExactlyOnceWith('dev', '/home/test/한글.txt', true)
+  expect(destination).toHaveBeenCalledExactlyOnceWith('dev', '/home/test/한글.txt', true, 'PUT')
   expect(upload).toHaveBeenCalledExactlyOnceWith(
     'file:///cache/한글.txt',
     'https://unit.invalid/content',
@@ -147,4 +147,15 @@ test('registration removal aborts the stream and queued files are never submitte
   expect(upload).toHaveBeenCalledOnce()
   expect(uploads.list).toEqual([])
   expect(content()).toBe('')
+})
+
+test('a signing error fails only that file without sending an unsigned upload', async () => {
+  destination.mockImplementationOnce(() => {
+    throw new Error('signer unavailable')
+  })
+  upload.mockResolvedValueOnce({ status: 201 })
+  await add(file('first'), file('second'))
+  expect(upload).toHaveBeenCalledOnce()
+  expect(upload.mock.calls[0][0]).toBe('file:///cache/second')
+  expect(uploads.list.map((item) => item.state)).toEqual(['failed', 'done'])
 })

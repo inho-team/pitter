@@ -207,7 +207,7 @@ jobs:
 
       - name: 원격 모드 시험
         working-directory: apps/desktop
-        run: pnpm exec vitest run test/remote.test.ts test/remote-smoke.test.ts test/notify.test.ts
+        run: pnpm exec vitest run test/remote.test.ts test/remote-smoke.test.ts test/notify.test.ts test/windows-store.test.ts
 
       # 매매 엔진(engine/)의 Rust 빌드를 캐시한다. 버전은 engine/rust-toolchain.toml이 정한다.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -241,6 +241,16 @@ jobs:
           path: |
             apps/desktop/dist/*.zip
             apps/desktop/dist/*.exe
+          retention-days: 14
+
+      - name: Windows Store AppX validation
+        run: pnpm --filter @pitter/desktop pack:win-store
+      - name: Keep the unsigned validation package for inspection
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pitter-win-store-validation-x64
+          path: apps/desktop/dist/store/pitter-win-store-validation-x64.appx
+          if-no-files-found: error
           retention-days: 14
 
   smoke:

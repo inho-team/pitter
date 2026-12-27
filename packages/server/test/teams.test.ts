@@ -1,3 +1,4 @@
+import { ticketUrl } from './socket-ticket.js'
 import { PromptProfiles } from '../src/teams/prompt-profiles.js'
 import {
   profileSection,
@@ -9,7 +10,7 @@ import {
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
 import { TeamsService } from '../src/teams/teams.js'
-import { startTestServer, TOKEN } from './helpers.js'
+import { startTestServer } from './helpers.js'
 import { tempStore } from './temp-store.js'
 
 let close: (() => Promise<void>) | undefined
@@ -98,7 +99,7 @@ test('starting a member session prepends instructions, binds it and tells every 
   const m = (
     await t.req('POST', '/api/v1/members', { name: 'Seoha', engine: 'claude', instructions: 'You are Seoha.' })
   ).body.members[0]!
-  const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
+  const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
     headers: { origin: t.server.url },
   })
   const got: ServerMessage[] = []
@@ -156,7 +157,7 @@ test('handed-out work does not change the main conversation, and a changed main 
 test('a (re)connecting screen gets the current teams snapshot', async () => {
   const t = await rig()
   await t.req('POST', '/api/v1/teams', { name: 'Release', color: 'purple' })
-  const ws = new WebSocket(`${t.server.url.replace('http', 'ws')}/api/v1/ws?token=${TOKEN}`, {
+  const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
     headers: { origin: t.server.url },
   })
   const got: ServerMessage[] = []

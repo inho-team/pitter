@@ -52,6 +52,10 @@ export type CliRemoteOptions = {
  * Only while there is a registration or a live code, it opens a dedicated port on 127.0.0.1 and publishes it to the tailnet with tailscale serve.
  */
 export class CliRemote {
+  get listeningPort() {
+    return this.open?.port
+  }
+
   private open: { port: number; url: string; close(): Promise<void> } | undefined
   private files: InstallFiles | undefined
   private work: Promise<void> = Promise.resolve()

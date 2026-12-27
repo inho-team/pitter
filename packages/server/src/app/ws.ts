@@ -24,13 +24,34 @@ import { handleAgent } from './agent-ws.js'
 export { resumeCommand } from './agent-ws.js'
 import { deviceSocket } from '../devices/device-ws.js'
 import { browserSocket } from '../browser/browser-ws.js'
-import { sameToken, toApiError } from '../shared/http.js'
+import { toApiError } from '../shared/http.js'
 import { InputQueue } from '../terminals/input-queue.js'
 import { type FitEvent } from '../terminals/phone-fit.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
 import { isPitterTerminal, isSshTerminal } from '../shared/terminal-id.js'
 import { screenSocket } from '../computer/screen-ws.js'
 export type { WsOptions, WsIdentity } from './ws-options.js'
+
+function checkTerminalAccess(opts: WsOptions, who: WsIdentity, m: ClientMessage) {
+  // Phone-size notices carry the terminal id, so knowing the id must not be enough to attach to a production server.
+  if (who.kind === 'device' && 'terminalId' in m && m.terminalId && isSshTerminal(m.terminalId))
+    if (!opts.connections?.allows(m.terminalId, who.id))
+      throw new Error('This terminal opens only after the admin lock is opened.')
+}
+
+function subscribeTeams(teams: WsOptions['teams'], send: (m: ServerMessage) => void) {
+  const onTeams = (snap: TeamsSnapshot) => send({ v: 1, type: 'teams.changed', ...snap })
+  const onLive = (change: import('@pitter/protocol').LiveChange) => send({ v: 1, type: 'live.changed', ...change })
+  teams.on('live.changed', onLive)
+  teams.on('teams', onTeams)
+  onTeams(teams.snapshot())
+  const unsubscribeMaintenance = teams.maintenance?.subscribe(send)
+  return () => {
+    teams.off('live.changed', onLive)
+    teams.off('teams', onTeams)
+    unsubscribeMaintenance?.()
+  }
+}
 
 function heartbeatFor(ws: WebSocket) {
   // Also clean up connections whose close event never arrives because the network was cut.
@@ -48,15 +69,9 @@ function heartbeatFor(ws: WebSocket) {
   ws.once('close', () => clearInterval(heartbeat))
 }
 
-/** Local window: the session token in the query. */
-export const sessionTokenAuth =
-  (token: string) =>
-  (_req: IncomingMessage, url: URL): WsIdentity | undefined =>
-    sameToken(url.searchParams.get('token') ?? undefined, token) ? { kind: 'local' } : undefined
-
 /**
  * Accepts upgrades on /api/v1/ws, /api/v1/device-ws, /api/v1/browser-ws and /api/v1/screen-ws. All four routes
- * check authentication (local token or device cookie) and Origin (when a browser sends it) the same way, and all are closed with 4401 when the device is revoked.
+ * check authentication (one-use ticket) and Origin (when a browser sends it) the same way, and all are closed with 4401 when the device is revoked.
  */
 export function createWsHandler(opts: WsOptions) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 })
@@ -78,11 +93,11 @@ export function createWsHandler(opts: WsOptions) {
     const screenPath = url.pathname === '/api/v1/screen-ws'
     if (url.pathname !== '/api/v1/ws' && !devicePath && !browserPath && !screenPath)
       return reject(socket, 404, 'Not Found')
-    const who = opts.authorize(req, url)
+    const who = req.headers.authorization ? undefined : opts.authorize(req, url)
     if (!who) return reject(socket, 401, 'Unauthorized')
     const origin = req.headers.origin
     if (origin !== undefined && !opts.allowedOrigins().includes(origin)) {
-      opts.log(`WebSocket refused: other origin ${origin}`)
+      opts.log('WebSocket refused: other origin')
       return reject(socket, 403, 'Forbidden')
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
@@ -148,10 +163,6 @@ export function createWsHandler(opts: WsOptions) {
     const onTree = (hostId: string) => send({ v: 1, type: 'tree.changed', hostId })
     const attention = screenAttention(opts, who, send)
     const { onAgents } = attention
-    const onTeams = (snap: TeamsSnapshot) => send({ v: 1, type: 'teams.changed', ...snap })
-    const onLive = (change: import('@pitter/protocol').LiveChange) => send({ v: 1, type: 'live.changed', ...change })
-    opts.teams.on('live.changed', onLive)
-    opts.teams.on('teams', onTeams)
     const onTickets = (snap: TicketsSnapshot) => send({ v: 1, type: 'tickets.changed', ...snap })
     opts.tickets.on('tickets', onTickets)
     const onNotes = (snap: NotesSnapshot) => send({ v: 1, type: 'notes.changed', ...snap })
@@ -189,10 +200,10 @@ export function createWsHandler(opts: WsOptions) {
     // Send the device's connection state before the empty session list caused by unsubscribing.
     opts.hosts.prependListener('hosts', onHosts)
     opts.hosts.on('tree', onTree)
-    opts.watcher.on('agents', onAgents)
+    const stopScreen = opts.watcher.watchScreen(onAgents)
     onHosts(opts.hosts.summaries())
     // A reattached screen also gets the teams and members that changed while it was disconnected.
-    onTeams(opts.teams.snapshot())
+    const unsubscribeTeams = subscribeTeams(opts.teams, send)
     onTickets(opts.tickets.snapshot())
     onNotes(opts.notes.snapshot())
     const onReviews = () => send({ v: 1, type: 'reviews.changed', reviews: opts.prWatch?.snapshot() ?? [] })
@@ -233,11 +244,11 @@ export function createWsHandler(opts: WsOptions) {
     })
 
     const handle = async (m: ClientMessage) => {
-      // Phone-size notices carry the terminal id, so knowing the id must not be enough to attach to a production server.
-      if (device && 'terminalId' in m && m.terminalId && isSshTerminal(m.terminalId))
-        if (!opts.connections?.allows(m.terminalId, who.id))
-          throw new Error('This terminal opens only after the admin lock is opened.')
+      checkTerminalAccess(opts, who, m)
       switch (m.type) {
+        case 'maintenance.action':
+          opts.teams.maintenance.act(m)
+          return send({ v: 1, type: 'agent.done', reqId: m.reqId })
         case 'terminal.watchChat':
           return watches.start(m)
         case 'terminal.unwatchChat':
@@ -381,8 +392,7 @@ export function createWsHandler(opts: WsOptions) {
       closed = true
       watches.close()
       images.clear()
-      opts.teams.off('live.changed', onLive)
-      opts.teams.off('teams', onTeams)
+      unsubscribeTeams()
       opts.tickets.off('tickets', onTickets)
       opts.prWatch?.off('change', onReviews)
       opts.notes.off('notes', onNotes)
@@ -400,7 +410,7 @@ export function createWsHandler(opts: WsOptions) {
       computer?.off('computer', onComputer)
       opts.hosts.off('hosts', onHosts)
       opts.hosts.off('tree', onTree)
-      opts.watcher.off('agents', onAgents)
+      stopScreen()
       opts.relay.detachAll(viewer)
       opts.agents.detachAll(viewer)
       stopAsks?.()
