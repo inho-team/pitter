@@ -263,8 +263,8 @@ export const render: Row[] = [
   ['cannot read font file {0*}: {1*}', '글꼴 파일을 읽을 수 없음 {0}: {1}'],
   ['warning: skipping missing font file: {0*}', '경고: 글꼴 파일이 없어 건너뜀: {0}'],
   [
-    'warning: Pretendard not found, using AppleSDGothicNeo instead',
-    '경고: Pretendard를 찾지 못해 AppleSDGothicNeo로 대체함',
+    'warning: Pretendard not found, using {0*} instead',
+    '경고: Pretendard를 찾지 못해 대체 글꼴을 사용합니다. {0}',
   ],
   [
     'keeps the calling convention of the public draw function that existing scene crates use',

@@ -1,10 +1,10 @@
 # Computer sync in development builds
 
-The v0.5.0 download still uses a Mac server. In this branch, each Mac or Windows x64 computer can run its own server and retain its own SQLite database. Sync is optional. There is no elected leader.
+The v0.5.0 download still uses a Mac server. In builds from current main, each Mac or Windows x64 computer can run its own server and retain its own SQLite database. Sync is optional. There is no elected leader.
 
 ## Connect computers
 
-1. Use a desktop build with system keychain access. Start with disposable profiles when testing this branch. Back up existing data before merging workspaces. Use separate profiles, since copying an enabled database duplicates its author identity.
+1. Use a desktop build with system keychain access. Start with disposable profiles when testing sync. Back up existing data before merging workspaces. Use separate profiles, since copying an enabled database duplicates its author identity.
 2. On one computer, enable Tailscale access in remote settings. Under **Computer sync**, choose **Create invitation**. Keep the QR code and text private. It expires after five minutes or one successful claim. A new invitation invalidates the previous one. Hiding a code leaves it valid until then.
 3. On the other computer, scan the QR code or paste the invitation. Verify the computer address before choosing **Connect and sync**. Either computer can originate changes. The joining computer contacts the inviting one every five seconds over Tailscale HTTPS.
 4. Check the last contact time and create a test ticket on each computer. Match tickets by ID. Display numbers are local and can differ.

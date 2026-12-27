@@ -42,7 +42,7 @@ Pitter(피터)는 여러 컴퓨터에서 돌아가는 AI 코딩 에이전트를 
 
 ### 메인 컴퓨터가 필요한가요?
 
-**공개판 v0.5.0에서는 Mac 한 대가 서버를 실행합니다.** 이 브랜치의 개발판에서는 Mac과 Windows x64 PC가 각각 자기 데이터를 저장하고 독립적으로 실행됩니다. 한 대만 켜져 있어도 그 컴퓨터에서 작업할 수 있습니다.
+**공개판 v0.5.0에서는 Mac 한 대가 서버를 실행합니다.** 현재 소스로 빌드한 개발판에서는 Mac과 Windows x64 PC가 각각 자기 데이터를 저장하고 독립적으로 실행됩니다. 한 대만 켜져 있어도 그 컴퓨터에서 작업할 수 있습니다.
 
 | 설치한 앱 | 서버를 실행할 수 있는 기기 | Windows 앱의 역할 |
 | --- | --- | --- |
@@ -255,7 +255,7 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 
 ## English
 
-Pitter is a personal, local-first Agent Development Environment (ADE) that brings the AI coding agents running on your Macs and Windows PCs into one window and lets you answer them from your phone. It pairs with the Orca app on each machine instead of replacing it, can host its server on Windows x64 or macOS in builds from this source tree, and has no vendor cloud. The public v0.5.0 Windows installer connects to a Mac server. In this development branch, independent servers can opt into [peer sync](docs/peer-sync.md). The mobile app can switch among separately registered servers. Live processes stay on their original computer. Tickets, Bots, workflows, a `pitter` CLI for agent-to-agent delegation, browser and computer control, 3D scenes, and a Rust video engine (`vengine`) are built in.
+Pitter is a personal, local-first Agent Development Environment (ADE) that brings the AI coding agents running on your Macs and Windows PCs into one window and lets you answer them from your phone. It pairs with the Orca app on each machine instead of replacing it, can host its server on Windows x64 or macOS in builds from this source tree, and has no vendor cloud. The public v0.5.0 Windows installer connects to a Mac server. In development builds, independent servers can opt into [peer sync](docs/peer-sync.md). The mobile app can switch among separately registered servers. Live processes stay on their original computer. Tickets, Bots, workflows, a `pitter` CLI for agent-to-agent delegation, browser and computer control, 3D scenes, and a Rust video engine (`vengine`) are built in.
 
 - Website: [pitter.iknow.run](https://pitter.iknow.run)
 - Downloads: [latest release](https://github.com/inho-team/pitter/releases/latest) (macOS Apple Silicon, Windows x64; iOS and Android coming soon)
