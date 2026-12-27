@@ -16,6 +16,7 @@ export type BrowserCommand = 'browser-find' | 'browser-address' | 'browser-histo
 export const COMMAND_CHANNEL = 'pitter:command'
 export const CAFFEINATE_GET = 'pitter:caffeinate:get'
 export const CAFFEINATE_SET = 'pitter:caffeinate:set'
+export const REMOTE_PAUSE = 'pitter:remote:pause'
 export const REMOTE_CONNECT = 'pitter:remote:connect'
 export const REMOTE_GET = 'pitter:remote:get'
 /** main → screen: the address of a link pressed in a message. */

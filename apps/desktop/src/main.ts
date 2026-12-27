@@ -71,7 +71,7 @@ import { captureMenus } from './menu-list.js'
 import { scrcpyJarPath } from './scrcpy-jar.js'
 import { videoEnginePath } from './video-engine.js'
 import { desktopAlerts } from './notify.js'
-import { installVoice } from './global-voice.js'
+import { installShortcuts } from './desktop-shortcuts.js'
 import { createTray, trayHosts } from './tray.js'
 import { tellTrackpad, watchTrackpad } from './swipe/trackpad.js'
 import { systemMedia } from './system-media.js'
@@ -149,7 +149,7 @@ const desktop = desktopOptions(join(app.getPath('userData'), 'desktop-options.js
 const remote = isRemoteMode(process.platform, process.env)
 const network = remote ? undefined : desktopNetwork(join(app.getPath('userData'), 'network.json'), app.commandLine)
 const remoteFile = () => join(app.getPath('userData'), 'remote.json')
-let voice: ReturnType<typeof installVoice> | undefined
+let voice: ReturnType<typeof installShortcuts>
 let remoteUrl: string | undefined
 const origin = () => (remote ? (remoteUrl ?? '') : (URL.parse(server?.url ?? '')?.origin ?? ''))
 /** Keeps tests from reading the real browsers on this Mac. */
@@ -380,8 +380,7 @@ void app
 
 async function startDesktop() {
   const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win) : undefined
-  if (!hidden && ['darwin', 'win32'].includes(process.platform))
-    voice = installVoice(here, ko(), remote, () => win, origin)
+  if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)
   if (remote) return startRemote(update)
   const calendar = new GoogleCalendar(
     googleAuth({

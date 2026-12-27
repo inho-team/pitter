@@ -24,6 +24,7 @@ import {
   COMMAND_CHANNEL,
   MAIL_LINK,
   NOTIFY_CHANNEL,
+  REMOTE_PAUSE,
   REMOTE_CONNECT,
   REMOTE_GET,
   TOKEN_GET,
@@ -83,6 +84,26 @@ if (location.protocol === 'file:') {
     save: (url: string) => ipcRenderer.invoke(REMOTE_CONNECT, String(url)) as Promise<string | undefined>,
   })
 } else if (remote) {
+  ipcRenderer.on(REMOTE_PAUSE, async (event, origin: string) => {
+    const port = event.ports[0]
+    if (!port) return
+    let ok = false
+    try {
+      if (origin !== location.origin) return
+      const response = await fetch('/api/v1/computer/pause', {
+        method: 'POST',
+        mode: 'same-origin',
+        redirect: 'error',
+        signal: AbortSignal.timeout(4500),
+      })
+      ok = response.ok && (await response.json())?.ok === true
+    } catch {
+      // The main process warns the user if the paired Mac cannot confirm the stop.
+    } finally {
+      port.postMessage(ok)
+      port.close()
+    }
+  })
   // Remote desktop: the session token and sleep prevention are not passed to the screen of Pitter on the local Mac (it connects with a device cookie).
   expose({
     sessionToken: '',
