@@ -270,8 +270,10 @@ test('finishes a requested sign-in on the phone alone and returns it, and unpair
     const p = await context.newPage()
     const errors: string[] = []
     p.on('pageerror', (e) => errors.push(e.message))
+    // Registrations survive a failed attempt in the shared Electron fixture.
+    const deviceName = `Browser phone ${crypto.randomUUID()}`
     await p.goto(ext + '/pair?code=' + encodeURIComponent(code))
-    await p.getByLabel('이 폰 이름').fill('Browser phone')
+    await p.getByLabel('이 폰 이름').fill(deviceName)
     await p.getByRole('button', { name: '이 폰 등록' }).tap()
     await p.getByRole('button', { name: '스페이스' }).waitFor()
     const { id } = await handoff('/signin')
@@ -302,6 +304,8 @@ test('finishes a requested sign-in on the phone alone and returns it, and unpair
         })
         .toBe(true)
     const tap = async (x: number, y: number) => {
+      // The remote field can change before the phone removes the prompt overlay.
+      await p.getByRole('dialog').waitFor({ state: 'hidden' })
       await settled()
       const box = (await screen.boundingBox())!
       await p.touchscreen.tap(box.x + x, box.y + y)
@@ -354,7 +358,7 @@ test('finishes a requested sign-in on the phone alone and returns it, and unpair
     expect(errors).toEqual([])
 
     const devices = await local<{ id: string; name: string }[]>('GET', '/api/v1/devices')
-    const device = devices.find((d) => d.name === 'Browser phone')
+    const device = devices.find((d) => d.name === deviceName)
     await local('DELETE', `/api/v1/devices/${device!.id}`)
     // The screen disconnects and returns to the registration screen.
     await p.getByText(/받은 링크를 열거나 코드를/).waitFor()
