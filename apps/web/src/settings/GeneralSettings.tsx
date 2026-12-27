@@ -10,6 +10,7 @@ import { type HostSummary, type PitterSettings, type RemoteStatus } from '@pitte
 import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
+import { WorkspaceModeRow } from './WorkspaceMode.js'
 import { SkinPicker } from './SkinPicker.js'
 import { UsageOverview, UsagePolicy } from './UsageOverview.js'
 import { DeviceCards } from './UsageBars.js'
@@ -31,6 +32,7 @@ export function General({ hosts, store, focusAgentMenu = false, local, lang, onL
           />
         </Row>
         <SkinPicker />
+        <WorkspaceModeRow />
         <Row title={t('settings.fileIconTheme')}>
           <Segment
             value={settings.fileIconTheme}

@@ -248,6 +248,9 @@ export const settingsInput = {
   'settings.closeDialog': 'Close dialog',
   'settings.breakLine': 'New line in chat',
   'settings.preview': 'Terminal preview',
+  'settings.advancedMode': 'Advanced mode',
+  'settings.advancedModeDesc':
+    'Show shared worktrees, files, Git, checks, past sessions and tools for starting agents and terminals on this device. Open tabs stay open.',
   'settings.display': 'Appearance',
   'settings.shared': 'Language is local to this device. Choose where to save fonts in Fonts.',
   'settings.conversation': 'Chat',

@@ -1,3 +1,4 @@
+import { useAdvancedMode } from '../../settings/WorkspaceMode.js'
 import { panelTarget, panelWorkspace } from '../panel-routing.js'
 import { useRooms } from '../rooms.js'
 import { usePendingTools } from '../BotTools.js'
@@ -35,10 +36,11 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
   /** 탭 대신 위의 화면을 보인다. 보던 탭이 있으면(폰 폭에 다녀온 때 등) 그 탭부터 보인다. */
   const [overview, setOverview] = useState(() => !store.get().activeTabId)
   const [filter, setFilter] = useState('')
+  const advanced = useAdvancedMode()
   const welcome = overview && view === 'room' && rooms.loaded && !rooms.data.rooms.length
   const at = welcome ? selected : panelTarget(store.get(), overview, view)
-  const { panelRef, targetName, supportsGit, rootPath } = panelWorkspace(trees, at)
-  const ticketsOnly = !panelRef && !welcome
+  const { panelRef, targetName, supportsGit, rootPath } = panelWorkspace(trees, advanced ? at : undefined)
+  const ticketsOnly = !advanced || (!panelRef && !welcome)
   const showGitTools = supportsGit || (welcome && !selected)
   const { rightTab: requested, pick: setRightTab, collapsed, fold } = usePanelState(store.client, panelRef, ticketsOnly)
   const rightTab = !showGitTools && (requested === 'git' || requested === 'checks') ? 'files' : requested
@@ -55,6 +57,7 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
     groups,
     selected,
     panelRef,
+    advanced,
     ticketsOnly,
     showGitTools,
     notices,

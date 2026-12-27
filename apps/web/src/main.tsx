@@ -7,7 +7,7 @@ import { CheckAlerts } from './git/CheckAlerts.js'
 import { alertTarget, alertText, type WhoAmI } from '@pitter/protocol'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { App } from './App.js'
+import { DesktopApp } from './App.js'
 import { UnlockSheet } from './admin/UnlockSheet.js'
 import {
   claimDevice,
@@ -243,7 +243,7 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
     return <MobileApp store={store} who={who} lang={lang} onLang={onLang} renderTab={renderTab} />
   }
   return (
-    <App
+    <DesktopApp
       store={store}
       version={version}
       who={who}

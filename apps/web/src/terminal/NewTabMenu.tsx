@@ -1,3 +1,4 @@
+import { useAdvancedMode } from '../settings/WorkspaceMode.js'
 import { layers } from '../theme/layers.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { CreateRows, MenuEditor } from '../settings/MenuEditor.js'
@@ -56,6 +57,7 @@ export function NewTabMenu(props: Props) {
   } = props
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
+  const advanced = useAdvancedMode()
   const [editing, setEditing] = useState(false)
   const keys = useBindings()
   return (
@@ -78,23 +80,25 @@ export function NewTabMenu(props: Props) {
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 10px' }}>
         <span className="lbl">{t('menu.openNew')}</span>
-        <button
-          type="button"
-          style={{ color: 'var(--text3)', padding: 5 }}
-          aria-label={t('settings.editMenu')}
-          aria-expanded={editing}
-          onClick={() => setEditing(!editing)}
-        >
-          <GearIcon size={15} />
-        </button>
+        {advanced && (
+          <button
+            type="button"
+            style={{ color: 'var(--text3)', padding: 5 }}
+            aria-label={t('settings.editMenu')}
+            aria-expanded={editing}
+            onClick={() => setEditing(!editing)}
+          >
+            <GearIcon size={15} />
+          </button>
+        )}
       </div>
-      {editing ? (
+      {advanced && editing ? (
         <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
       ) : (
         <>
           <CreateRows
             rows={{
-              terminal: (
+              terminal: advanced && (
                 <Item
                   icon={<TerminalIcon size={16} />}
                   label={t('menu.terminal')}
@@ -146,7 +150,7 @@ export function NewTabMenu(props: Props) {
               <div className="lbl" style={{ padding: '10px 10px 6px' }}>
                 {t('menu.views')}
               </div>
-              {VIEW_NAMES.map((view) => {
+              {VIEW_NAMES.filter((view) => advanced || view !== 'workBoard').map((view) => {
                 const { title, Icon } = VIEWS[view]
                 return (
                   <Item
@@ -161,7 +165,7 @@ export function NewTabMenu(props: Props) {
               })}
             </>
           )}
-          <AgentRows {...props} keys={keys} />
+          {advanced && <AgentRows {...props} keys={keys} />}
         </>
       )}
     </div>

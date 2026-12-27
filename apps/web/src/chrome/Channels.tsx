@@ -56,6 +56,7 @@ type Props = {
   work: () => void
   activity: () => void
   browserSpaces: ReactNode
+  advanced: boolean
   expanded: boolean
   toggleTree: () => void
   /** 찾는 중이 아닐 때 보일 기기·워크트리 트리. */
@@ -204,14 +205,16 @@ export function Channels(p: Props) {
             <PlusIcon size={16} />
             {t('add.title')}
           </button>
-          <div className="workspace-heading">
-            <h2>
-              <button aria-expanded={p.expanded} onClick={p.toggleTree}>
-                <ChevronDown size={16} />
-                {t('room.resources')}
-              </button>
-            </h2>
-          </div>
+          {p.advanced && (
+            <div className="workspace-heading">
+              <h2>
+                <button aria-expanded={p.expanded} onClick={p.toggleTree}>
+                  <ChevronDown size={16} />
+                  {t('room.resources')}
+                </button>
+              </h2>
+            </div>
+          )}
           {p.expanded && p.children}
         </>
       )}

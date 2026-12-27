@@ -6,6 +6,7 @@ import type { NewTabMenuLayout } from '@pitter/protocol'
 import { ArrowUpIcon, GripIcon } from '../theme/icons.js'
 import { useI18n } from '../i18n/index.js'
 import { usePitterSettings, useStartAgentSettings } from './SettingsProvider.js'
+import { useAdvancedMode } from './WorkspaceMode.js'
 import './menu-editor.css'
 
 const titles = {
@@ -44,6 +45,8 @@ export function MenuEditor({
   floating?: boolean
 }) {
   const { t } = useI18n()
+  const advanced = useAdvancedMode()
+  if (!advanced) return null
   return (
     <LayoutEditor
       layout={layout}
@@ -54,7 +57,11 @@ export function MenuEditor({
   )
 }
 
-export function StartAgentEditor({ store, focus = false }: { store: PitterStore; focus?: boolean }) {
+type AgentEditorProps = { store: PitterStore; focus?: boolean }
+export function StartAgentEditor(props: AgentEditorProps) {
+  return useAdvancedMode() ? <AgentLayout {...props} /> : null
+}
+function AgentLayout({ store, focus = false }: AgentEditorProps) {
   const hosts = usePitter(store, (s) => s.hosts).filter((h) => h.state === 'connected')
   const available = usePitter(store, (s) => s.agentsAvailable)
   const sessions = usePitter(store, (s) => s.agents)

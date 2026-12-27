@@ -219,17 +219,18 @@ const skip = ({ settingsAt }: OpeningModel, e: KeyboardEvent) => {
   return false
 }
 type Action = (typeof actions)[number]
-const unavailable = ({ who, active, simulatorEnabled, supportsGit }: OpeningModel, action: Action | undefined) => {
-  if ((action === 'browserTab' || action === 'browserSplit') && !window.pitter?.browser) return true
-  if (action === 'browserSplit' && (!active || !['terminal', 'file', 'agent'].includes(active.kind))) return true
+const unavailable = ({ advanced, who, active, simulatorEnabled, supportsGit }: OpeningModel, action: Action) => {
   if (
-    action &&
-    who?.kind === 'device' &&
-    (action === 'pluginSettings' || action === 'agentDefaultTab' || isAgentKey(action))
+    !advanced &&
+    ['spaceUp', 'spaceDown', 'spaceIndex', 'findFile', 'findText', 'files', 'git', 'checks'].includes(action)
   )
     return true
+  if ((action === 'browserTab' || action === 'browserSplit') && !window.pitter?.browser) return true
+  if (action === 'browserSplit' && (!active || !['terminal', 'file', 'agent'].includes(active.kind))) return true
+  if (who?.kind === 'device' && (action === 'pluginSettings' || action === 'agentDefaultTab' || isAgentKey(action)))
+    return true
   if (action === 'newSimulator' && !simulatorEnabled) return true
-  if (!action || ((action === 'git' || action === 'checks') && !supportsGit)) return true
+  if ((action === 'git' || action === 'checks') && !supportsGit) return true
 
   return false
 }

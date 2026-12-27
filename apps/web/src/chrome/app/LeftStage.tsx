@@ -37,7 +37,8 @@ function useNavigation(model: AppModel) {
     }
   }
   return {
-    expanded,
+    expanded: model.advanced && expanded,
+    advanced: model.advanced,
     toggleTree,
     tickets: () => {
       model.setRightTab('tickets')
@@ -113,7 +114,7 @@ export function LeftStage({ model }: { model: AppModel }) {
           />
           {leftTab === 'spaces' ? (
             <Channels
-              spaces={spaces}
+              spaces={model.advanced ? spaces : []}
               chats={chats}
               agents={workAgents}
               members={bots}

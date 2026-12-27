@@ -55,6 +55,7 @@ export function useOpening(model: PanelsModel) {
 
   /** 고른 워크트리(없으면 마지막으로 고른 워크트리)에 새 터미널 탭을 연다. */
   const newTerminal = () => {
+    if (!model.advanced) return openSettings('general')
     setMenuOpen(false)
     const ref = store.get().selectedWorktree
     if (!ref) return store.notify(new Error(t('menu.noWorktree')))
@@ -89,6 +90,7 @@ export function useOpening(model: PanelsModel) {
   )
 
   const launchShortcut = async (requested?: string) => {
+    if (!model.advanced) return openSettings('general')
     const ref = store.get().selectedWorktree
     if (!ref) return store.notify(new Error(t('menu.noWorktree')))
     if (offline) return store.notify(new Error(t('panel.offline')))

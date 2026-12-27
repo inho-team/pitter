@@ -86,17 +86,19 @@ export function ChannelTop({ model }: { model: AppModel }) {
               <BackIcon size={17} />
             </button>
           )}
-          <button
-            className="ch-title"
-            onClick={() => {
-              setView('threads')
-              if (channel) setOverview(true)
-              else openChannels()
-            }}
-            title={channel?.label ?? t('channel.channels')}
-          >
-            {channel?.name ?? t('room.resources')}
-          </button>
+          {model.advanced && (
+            <button
+              className="ch-title"
+              onClick={() => {
+                setView('threads')
+                if (channel) setOverview(true)
+                else openChannels()
+              }}
+              title={channel?.label ?? t('channel.channels')}
+            >
+              {channel?.name ?? t('room.resources')}
+            </button>
+          )}
           <SessionLinks model={model} />
         </div>
       )}
@@ -121,7 +123,7 @@ export function ChannelTop({ model }: { model: AppModel }) {
           }}
         />
       </label>
-      {workspace && channel && (
+      {model.advanced && workspace && channel && (
         <div className="ch-actions">
           <button
             onClick={() => {

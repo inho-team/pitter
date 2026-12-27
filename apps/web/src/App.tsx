@@ -1,3 +1,4 @@
+import { WorkspaceMode } from './settings/WorkspaceMode.js'
 import { isDaemonTerminal } from './api/terminal-id.js'
 import { appHeight } from './theme/keyboard-inset.js'
 import { ChannelTop } from './chrome/app/ChannelHead.js'
@@ -21,6 +22,13 @@ import { FileDialogs } from './chrome/app/FileDialogs.js'
 import './chrome/panels.css'
 export { worktreeTitle, type AppProps } from './chrome/app/shared.js'
 /** 데스크톱 골격(4.0.1절): 레일 48 · 왼쪽 280 · 가운데 · 오른쪽 360(양옆은 끌어서 조절) · 상태 표시줄 34. 헤더 줄 없이 모든 영역이 창 맨 위에서 시작한다. */
+export function DesktopApp(props: AppProps) {
+  return (
+    <WorkspaceMode>
+      <App {...props} />
+    </WorkspaceMode>
+  )
+}
 export function App(props: AppProps) {
   const model = useAppModel(props)
   const {
