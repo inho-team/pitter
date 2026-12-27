@@ -1,6 +1,6 @@
-import { messageIndex, useTicketScope, context } from '../../ticket/room-tickets.js'
 import { roomAt } from '../rooms.js'
 import type { RoomReader } from '../RoomText.js'
+import { messageIndex, useTicketScope, context } from '../../ticket/room-tickets.js'
 import { ChatFiles } from '../../agent/ChatFiles.js'
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { type WorktreeRef } from '../../api/store.js'
@@ -74,6 +74,9 @@ export function useRoomState(model: HeaderModel) {
     if (firstRoom) store.openRoom(firstRoom)
   }, [firstRoom, store])
   const [editRequest, setEditRequest] = useState<{ id: string; text: string }>()
+  const ticketScope = useTicketScope(activeRoom?.roomId, model.tickets)
+  const newRoomTicket = () => model.setTicketAt({ seed: context(activeRoom?.roomId, rooms.data) })
+  const index = useMemo(() => messageIndex(model.tickets), [model.tickets])
   const roomReader = useMemo<RoomReader>(
     () => ({
       files: (at, children) => (
@@ -85,16 +88,13 @@ export function useRoomState(model: HeaderModel) {
     }),
     [store],
   )
-  const ticketScope = useTicketScope(activeRoom?.roomId, model.tickets)
-  const newRoomTicket = () => model.setTicketAt({ seed: context(activeRoom?.roomId, rooms.data) })
-  const index = useMemo(() => messageIndex(model.tickets), [model.tickets])
   const roomProps = {
-    ticketActions: { index, store, tickets: model.tickets, open: model.setTicketAt },
     reader: roomReader,
     requestEdit: (id: string, text: string) => {
       setEditRequest({ id, text })
       store.selectProcess(id)
     },
+    ticketActions: { index, store, tickets: model.tickets, open: model.setTicketAt },
     workflows,
     openProcess: store.selectProcess,
     openTeamFlow: (id: string) => void store.openWorkflow('team', id).catch(() => {}),
