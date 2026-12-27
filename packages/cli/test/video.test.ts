@@ -192,3 +192,36 @@ test('cannot be used from a command installed on another device', async () => {
   expect(r.err()).toBe('Video commands work only on the computer that has the Pitter app.\n')
   expect(r.calls).toEqual([])
 })
+
+test('shorts resolves paths and keeps the inclusive sentence range', async () => {
+  const r = rig({ reply: { out: '/p/krill/src/short/episode.json', lines: 2, scenes: 2 } })
+  expect(
+    await run(
+      [
+        'video',
+        'shorts',
+        'episode.json',
+        '--from',
+        'n02',
+        '--to',
+        'n03',
+        '--audio',
+        'draft/audio',
+        '--out',
+        'short/episode.json',
+      ],
+      r.io,
+    ),
+  ).toBe(0)
+  expect(r.calls[0]).toMatchObject({
+    method: 'POST',
+    url: BASE + '/shorts',
+    body: {
+      episode: '/p/krill/src/episode.json',
+      from: 'n02',
+      to: 'n03',
+      audio: '/p/krill/src/draft/audio',
+      out: '/p/krill/src/short/episode.json',
+    },
+  })
+})

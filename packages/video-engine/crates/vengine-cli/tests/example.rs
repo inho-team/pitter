@@ -296,3 +296,49 @@ done
     assert!(!error.status.success());
     assert!(String::from_utf8_lossy(&error.stderr).contains("Blender"));
 }
+
+/// A selected range must still find the original audio from a nested folder.
+#[test]
+fn shorts_preserves_audio_and_rejects_invalid_ranges() {
+    let (dir, episode, audio) = example("hello");
+    let short = dir.path().join("short/episode.json");
+    let derive = |from: &str, to: &str| {
+        vengine(&[
+            "shorts",
+            episode.to_str().unwrap(),
+            "--from",
+            from,
+            "--to",
+            to,
+            "--audio",
+            audio.to_str().unwrap(),
+            "--out",
+            short.to_str().unwrap(),
+        ])
+    };
+    for (from, to) in [("n04", "n01"), ("unknown", "n02")] {
+        assert_eq!(derive(from, to).status.code(), Some(2));
+        assert!(!short.exists());
+    }
+    let result = derive("n02", "n03");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let bytes = std::fs::read(&short).unwrap();
+    let doc: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(doc["format"]["aspect"], "9:16");
+    assert_eq!(doc["lines"].as_array().unwrap().len(), 2);
+    assert_eq!(doc["scenes"][0]["kind"], "board");
+    assert_eq!(doc["scenes"].as_array().unwrap().len(), 2);
+    assert_eq!(doc["audio_dir"], "../draft/audio");
+    assert!(!derive("n01", "n01").status.success());
+    assert_eq!(std::fs::read(&short).unwrap(), bytes);
+    let check = vengine(&["check", short.to_str().unwrap(), "--deep"]);
+    assert!(
+        check.status.success(),
+        "{}",
+        String::from_utf8_lossy(&check.stderr)
+    );
+}

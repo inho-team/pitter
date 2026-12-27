@@ -3,6 +3,7 @@ import { extname } from 'node:path'
 import { Readable } from 'node:stream'
 import {
   VideoCheckRequest,
+  VideoShortsRequest,
   VideoDraftRequest,
   VideoFrameRequest,
   VideoJobCreate,
@@ -43,6 +44,7 @@ function mount(app: Hono, prefix: string, video: VideoService): void {
   app.get(`${prefix}/schema`, (c) => reply(c, async () => ({ schema: await video.schema(c.req.query('kind')) })))
   post('/check', VideoCheckRequest, (q) => video.check(q))
   post('/frame', VideoFrameRequest, (q) => video.frame(q))
+  post('/shorts', VideoShortsRequest, (q) => video.shorts(q))
   post('/draft', VideoDraftRequest, (q) => video.draft(q.episode))
   post('/model', VideoModelRequest, (q) => video.model(q))
   app.get(`${prefix}/jobs`, (c) => reply(c, () => ({ jobs: video.list() })))

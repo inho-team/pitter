@@ -233,6 +233,7 @@ function videoReply(pathname: string): unknown {
   if (last === 'schema') return { schema: { kinds: ['card', 'chart'] } }
   if (last === 'check') return { ok: true, lines: 4, scenes: 5, audio: 'ok', totalSecs: 8.2, errors: [], warnings: [] }
   if (last === 'frame') return { out: '/tmp/frame.png', time: 12.5, frame: 375, scene: 2, kind: 'chart', totalSecs: 30 }
+  if (last === 'shorts') return { out: '/p/short/episode.json', lines: 2, scenes: 2 }
   if (last === 'draft') return { audio: '/p/ep/draft/audio', lines: 4, totalSecs: 8.2 }
   if (last === 'model')
     return {

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { Hono } from 'hono'
 import type { VideoSnapshot } from '@pitter/protocol'
 import { expect, test } from 'vitest'
-import { mountVideoFileRoute } from '../src/video/video-routes.js'
+import { mountVideoFileRoute, mountVideoCliRoutes } from '../src/video/video-routes.js'
 import { VideoService } from '../src/video/video.js'
 
 const root = fileURLToPath(new URL('../../video-engine/', import.meta.url))
@@ -43,6 +43,19 @@ test.skipIf(!existsSync(engine))(
     const checked = await video.check({ episode, audio: draft.audio, deep: true })
     expect(checked).toMatchObject({ ok: true, audio: 'ok', errors: [] })
     expect(checked.totalSecs).toBeGreaterThan(5)
+
+    const cli = new Hono()
+    mountVideoCliRoutes(cli, video)
+    const out = join(dir, 'short/episode.json')
+    const derive = () =>
+      cli.request('/video/shorts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ episode, from: 'n02', to: 'n03', audio: draft.audio, out }),
+      })
+    expect(await (await derive()).json()).toEqual({ out, lines: 2, scenes: 2 })
+    expect((await derive()).status).toBe(400)
+    expect(await video.check({ episode: out, deep: true })).toMatchObject({ ok: true, audio: 'ok', scenes: 2 })
 
     const png = join(dir, 'frame.png')
     const frame = await video.frame({ episode, at: 'n04.end-0.3', out: png, audio: draft.audio })

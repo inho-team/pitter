@@ -105,6 +105,7 @@ export const USAGE = `Usage:
   pitter video schema [kind] [--json]
   pitter video check <episode.json> [--audio folder] [--deep] [--json]
   pitter video frame <episode.json> --at time --out file.png [--audio folder] [--final] [--json]
+  pitter video shorts <episode.json> --from id --to id --out file.json [--audio folder] [--json]
   pitter video draft <episode.json> [--json]
   pitter video model <model.sculta> [--out file.glb] [--json]
   pitter video render <episode.json> [--out file.mp4] [--audio folder] [--final] [--wait [--timeout seconds]] [--json]

@@ -19,6 +19,13 @@ fn main() -> ExitCode {
         Cmd::Check { json: true, .. } | Cmd::Frame { json: true, .. }
     );
     let result = match cmd {
+        Cmd::Shorts {
+            episode,
+            from,
+            to,
+            out,
+            audio,
+        } => cmd::shorts::run(&episode, &from, &to, &out, audio),
         Cmd::Render {
             encoder,
             episode,

@@ -97,3 +97,43 @@ out/bin/vengine render "$ep" --audio "$audio" --progress --out out/city.mp4
 `check --deep` checks the scene settings. Blender starts at the first frame. With `quality` set to `draft`, buildings are drawn simply with 4 samples; with `cinematic`, facades and rooftops are drawn in more detail with 24 samples. No real geographic data is used. Cars drive at a constant speed per lane and pedestrians move on the sidewalks. Signals and lane changes are not simulated.
 
 Restarting a render reuses the PNGs stored in `$VENGINE_CACHE_DIR/cinematic` (default `~/.cache/video-engine/cinematic`). They are drawn again when the settings, resolution, scene length or generator code changes. The cache has no automatic size limit, so check free space before a long video.
+
+## Derive a vertical episode
+
+Use `pitter video shorts` with the running Pitter server, or use the local executable directly.
+Both commands select an inclusive range of sentence IDs. The output must be a new JSON file.
+Relative paths keep pointing at the full episode's audio and assets. Keep those files with the project.
+
+```sh
+vengine shorts episode.json --from n02 --to n03 --out short/episode.json --audio draft/audio
+vengine check short/episode.json --deep
+vengine render short/episode.json
+```
+
+The engine trims cuts, overlays and audio cues to the selection, clears the lead-in and outro,
+and switches to 9:16. Preview the result to check vertical framing. Omit `--audio` to inherit
+the source audio directory. Draft WAVs are silent.
+
+## Optional private production tools
+
+For authorized maintainers with Python 3.12, Git LFS, Cargo and FFmpeg, the following commands install
+the production engine, catalog, channel themes, planning, review and publishing tools from the
+revision in NOTICE.md. Run from the project root. The source repository is needed only at install time.
+Use a trusted clone with its Git LFS files available. Local changes, episode folders and credentials
+are excluded. The installer refuses to overwrite an existing installation.
+
+```sh
+tool=packages/video-engine/scripts/production.py
+python3.12 "$tool" install /path/to/private/clone
+python3.12 "$tool" build
+python3.12 "$tool" engine schema
+python3.12 "$tool" pipeline --help
+python3.12 "$tool" v3d --help
+```
+
+Use `build --model3d` for the native CAD and physics features. They require OpenCASCADE and the
+openNURBS build described in `out/production/engine/samples/model3d/setup-macos.sh`.
+The separate v3d tool needs its own Python environment. Follow the installed channel guidelines,
+approval steps and optional tool requirements in `out/production/AGENTS.md` and `skills/video-pipeline/SKILL.md`.
+Keep work outside the ignored `out/production` installation and provide credentials only at runtime.
+Desktop builds include only the standard engine executable. No account setup or publication runs during installation.
