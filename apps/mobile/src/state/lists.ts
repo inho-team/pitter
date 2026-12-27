@@ -27,6 +27,7 @@ export type Lists = {
   available: Record<string, string[]>
   trees: Record<string, HostTree>
   /** Browser spaces made by agents. If available is false, Pitter on this computer cannot run a browser. */
+  videos?: import('@pitter/protocol').VideoJob[]
   browser?: { available: boolean; spaces: BrowserSpaceView[] }
 }
 
@@ -97,6 +98,9 @@ export function applyMessage(l: Lists, m: ServerMessage): Lists {
     case 'workflows.changed':
       need(Array.isArray(m.workflows) && Array.isArray(m.runs))
       return { ...l, workflows: { workflows: m.workflows, runs: m.runs } }
+    case 'video.changed':
+      need(Array.isArray(m.jobs))
+      return { ...l, videos: m.jobs }
     case 'browser.changed':
       need(Array.isArray(m.spaces))
       return { ...l, browser: { available: m.available, spaces: m.spaces } }
