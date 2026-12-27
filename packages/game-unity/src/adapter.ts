@@ -11,7 +11,7 @@ import { execute, locked } from './cli-runner.js'
 import { parseLog } from './log-parser.js'
 import { report } from './test-report.js'
 
-export const VERIFIED_UNITY: string[] = []
+export const VERIFIED_UNITY: string[] = ['6000.3.31f1']
 export type UnitySettings = {
   workspace: string
   editor?: Editor

@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs'
+import { accessSync, constants, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, isAbsolute } from 'node:path'
 import { BuildTarget, type GameEngineStatus } from '@pitter/protocol'
@@ -51,7 +51,9 @@ export function locate(version: string, configured?: Editor): GameEngineStatus {
       detail: 'Install Unity ' + version + ' in Unity Hub.',
     }
   const folder = join(dirname(editorPath), win ? 'Data' : '..', 'PlaybackEngines')
-  const availableTargets = BuildTarget.options.filter((t) => existsSync(join(folder, modules[t])))
+  const availableTargets = BuildTarget.options.filter((t) =>
+    statSync(join(folder, modules[t]), { throwIfNoEntry: false })?.isDirectory(),
+  )
   return { found: true, editorPath, editorVersion: version, bridgeConnected: false, availableTargets }
 }
 
