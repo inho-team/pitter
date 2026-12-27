@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { OrcaRpcError } from '@pitter/orca-client'
+import { OrcaRpcError } from '../orca/client.js'
 import { flat, type BrowserSpaceView } from '@pitter/protocol'
 import type { Resumed } from './browser-agent.js'
 

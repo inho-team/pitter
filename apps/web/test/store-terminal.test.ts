@@ -11,6 +11,7 @@ function sinkLog() {
   return {
     log,
     sink: {
+      size: (c: number, r: number) => log.push(c + 'x' + r),
       reset: () => log.push('reset'),
       write: (d: string) => log.push(`write:${d}`),
       ended: (r: string) => log.push(`ended:${r}`),
@@ -141,5 +142,66 @@ test('reattaches with backoff when the stream closes but the host stays connecte
     expect(types(fake.sent).filter((t) => t === 'terminal.attach')).toHaveLength(2)
   } finally {
     vi.useRealTimers()
+  }
+})
+
+test('draws the size change in order and resumes quietly after a snapshot', async () => {
+  const { fake, log } = await setup()
+  const ref = { hostId: pane.hostId, terminalId: pane.terminalId }
+  fake.emit({ v: 1, type: 'terminal.snapshot', ...ref, cols: 80, rows: 24, serialized: 'start' })
+  fake.emit({ v: 1, type: 'terminal.data', ...ref, data: 'abc' })
+  fake.emit({ v: 1, type: 'terminal.size', ...ref, offset: 3, cols: 42, rows: 15 })
+  fake.emit({ v: 1, type: 'terminal.data', ...ref, data: 'after' })
+  expect(log).toEqual(['reset', 'write:start', 'write:abc', '42x15', 'write:after'])
+  fake.emit({ v: 1, type: 'terminal.ended', ...ref, reason: 'slow-client' })
+  expect(fake.sent.at(-1)).toMatchObject({ type: 'terminal.attach', resumed: true })
+})
+
+test('observer panes stay passive even on restore, focus and local input', async () => {
+  const { fake, store } = await setup()
+  const { sink } = sinkLog()
+  const passive = store.connectPane(pane, { cols: 80, rows: 24 }, sink, { observer: true })
+  expect(fake.sent.at(-1)).toMatchObject({ type: 'terminal.attach', observer: true })
+  fake.sent.length = 0
+  passive.focus?.()
+  passive.input('ignore')
+  passive.resize(42, 12)
+  fake.emit({ v: 1, type: 'terminal.fit', hostId: pane.hostId, terminalId: pane.terminalId, mode: 'desktop' })
+  expect(fake.sent).toEqual([])
+})
+
+test('a local user can select and remove a daemon parent', async () => {
+  const { fake, store } = await setup()
+  const child = { ...pane, terminalId: 'krill:b' }
+  fake.sent.length = 0
+  store.setTerminalParent(child, 'krill:a')
+  store.setTerminalParent(child, null)
+  expect(fake.sent).toEqual(
+    ['krill:a', null].map((parentId) => ({
+      v: 1,
+      type: 'terminal.parent',
+      hostId: 'h1',
+      terminalId: 'krill:b',
+      parentId,
+    })),
+  )
+})
+
+test('per-terminal recovery and detection require explicit local choices', async () => {
+  const { fake, store } = await setup()
+  const target = { ...pane, terminalId: 'krill:b' }
+  fake.sent.length = 0
+  for (const setting of ['keep', 'detectTitle'] as const) {
+    for (const enabled of [true, false]) {
+      store.setTerminalPreference(target, setting, enabled)
+      expect(fake.sent.pop()).toEqual({
+        v: 1,
+        type: 'terminal.preference',
+        hostId: 'h1',
+        terminalId: 'krill:b',
+        setting,
+        enabled,
+      })
+    }
   }
 })

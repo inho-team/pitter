@@ -43,29 +43,12 @@ const key = (s: { hostId: string; worktreeId: string }) => `${s.hostId}\u0000${s
 /** 새 팀·팀 고치기(시안 4.10절). 팀장은 고른 칩의 ★로 정한다(Q10). */
 export function TeamDialog({ team, members, spaces, onSave, onCreateAndEdit, onNewMember, onDelete, onClose }: Props) {
   const { t } = useI18n()
-  const [d, setD] = useState<TeamDraft>({
-    name: team?.name ?? '',
-    color: team?.color ?? 'purple',
-    owns: team?.owns ?? '',
-    memberIds: team?.memberIds ?? [],
-    leadId: team?.leadId ?? null,
-    defaultSpace: team?.defaultSpace ?? null,
-    pickUp: team?.pickUp ?? 'label',
-    workflow: team?.workflow ?? 'review',
-  })
+  const [d, setD] = useState<TeamDraft>(initialDraft(team))
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   /** 이름만 있으면 팀을 만들 수 있어, 새 팀에서는 나머지를 접어 둔다. */
   const [more, setMore] = useState(!!team)
   const unnamed = !d.name.trim()
-  const toggleMember = (id: string) => {
-    const on = d.memberIds.includes(id)
-    setD({
-      ...d,
-      memberIds: on ? d.memberIds.filter((x) => x !== id) : [...d.memberIds, id],
-      leadId: on && d.leadId === id ? null : d.leadId,
-    })
-  }
   const save = (run: (d: TeamDraft) => Promise<void> = onSave) => {
     setBusy(true)
     run({ ...d, name: d.name.trim() }).then(onClose, () => setBusy(false))
@@ -165,73 +148,7 @@ export function TeamDialog({ team, members, spaces, onSave, onCreateAndEdit, onN
           value={d.owns}
           onChange={(owns) => setD({ ...d, owns })}
         />
-        <FieldGroup label={t('teamDlg.members')}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {members.map((m) => {
-              const on = d.memberIds.includes(m.id)
-              const lead = d.leadId === m.id
-              return (
-                <span
-                  key={m.id}
-                  style={{
-                    height: 34,
-                    padding: '0 4px 0 4px',
-                    borderRadius: 999,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
-                    background: on ? 'var(--active)' : 'transparent',
-                  }}
-                >
-                  <button
-                    aria-label={memberLabel(m)}
-                    aria-pressed={on}
-                    onClick={() => toggleMember(m.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      fontSize: 12.5,
-                      color: on ? 'var(--text)' : 'var(--text4)',
-                      paddingRight: on ? 0 : 8,
-                    }}
-                  >
-                    <Avatar m={m} size={26} font={11} />
-                    {memberLabel(m)}
-                  </button>
-                  {on && (
-                    <button
-                      aria-label={t('teamDlg.makeLead', { name: m.name })}
-                      aria-pressed={lead}
-                      title={t('team.lead')}
-                      onClick={() => setD({ ...d, leadId: lead ? null : m.id })}
-                      style={{
-                        padding: '0 6px',
-                        fontSize: 10.5,
-                        color: lead ? 'var(--accent)' : 'var(--muted)',
-                      }}
-                    >
-                      {lead ? `★ ${t('teamDlg.lead')}` : '☆'}
-                    </button>
-                  )}
-                </span>
-              )
-            })}
-          </div>
-          {members.length > 0 ? (
-            <span style={quiet}>{t('teamDlg.membersHelp')}</span>
-          ) : (
-            <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span style={quiet}>{t('teamDlg.noMembers')}</span>
-              {onNewMember && (
-                <button onClick={onNewMember} className="ui-btn small">
-                  {t('teamDlg.newMember')}
-                </button>
-              )}
-            </span>
-          )}
-        </FieldGroup>
+        <TeamMembers {...{ members, d, setD, onNewMember }} />
         <button
           aria-expanded={more}
           onClick={() => setMore((v) => !v)}
@@ -241,72 +158,181 @@ export function TeamDialog({ team, members, spaces, onSave, onCreateAndEdit, onN
           <ChevronDown size={12} style={{ transform: more ? 'none' : 'rotate(-90deg)' }} />
           {t('teamDlg.more')}
         </button>
-        {more && (
-          <>
-            <div className="ui-pair">
-              <Select
-                label={t('teamDlg.space')}
-                value={d.defaultSpace ? key(d.defaultSpace) : ''}
-                onChange={(v) => {
-                  const s = spaces.find((x) => key(x) === v)
-                  setD({ ...d, defaultSpace: s ? { hostId: s.hostId, worktreeId: s.worktreeId } : null })
-                }}
-                options={[
-                  { value: '', label: t('teamDlg.noSpace') },
-                  ...spaces.map((s) => ({ value: key(s), label: s.label })),
-                ]}
-              />
-              <Select<TeamDraft['pickUp']>
-                label={t('teamDlg.pickUp')}
-                value={d.pickUp}
-                onChange={(pickUp) => setD({ ...d, pickUp })}
-                options={[
-                  {
-                    value: 'label',
-                    label: unnamed ? t('teamDlg.pickUp.labelAny') : t('teamDlg.pickUp.label', { name: d.name.trim() }),
-                  },
-                  { value: 'assigned', label: t('teamDlg.pickUp.assigned') },
-                ]}
-              />
-            </div>
-            <FieldGroup label={t('teamDlg.workflow')}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
-                {TEAM_WORKFLOWS.map((w) => {
-                  const on = d.workflow === w
-                  return (
-                    <button
-                      key={w}
-                      aria-pressed={on}
-                      onClick={() => setD({ ...d, workflow: w })}
-                      style={{
-                        padding: 12,
-                        borderRadius: 10,
-                        border: `1.5px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
-                        background: on ? 'var(--active)' : 'var(--surface)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 4,
-                        textAlign: 'left',
-                      }}
-                    >
-                      <span style={{ fontSize: 13, fontWeight: 600 }}>{t(`teamDlg.wf.${w}`)}</span>
-                      <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.4 }}>
-                        {t(`teamDlg.wf.${w}.desc`)}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-              {team && d.workflow !== team.workflow && (
-                <span role="note" style={{ fontSize: 11.5, color: 'var(--hash)' }}>
-                  {t('teamDlg.workflowReplace')}
-                </span>
-              )}
-              {!team && <span style={quiet}>{t('teamDlg.workflowOff')}</span>}
-            </FieldGroup>
-          </>
-        )}
+        {more && <TeamOptions {...{ team, spaces, d, setD, unnamed }} />}
       </div>
     </DialogFrame>
+  )
+}
+
+function initialDraft(team: Props['team']): TeamDraft {
+  return {
+    name: team?.name ?? '',
+    color: team?.color ?? 'purple',
+    owns: team?.owns ?? '',
+    memberIds: team?.memberIds ?? [],
+    leadId: team?.leadId ?? null,
+    defaultSpace: team?.defaultSpace ?? null,
+    pickUp: team?.pickUp ?? 'label',
+    workflow: team?.workflow ?? 'review',
+  }
+}
+type DraftFields = { d: TeamDraft; setD(d: TeamDraft): void }
+function TeamMembers({
+  members,
+  d,
+  setD,
+  onNewMember,
+}: DraftFields & Pick<Props, 'members'> & { onNewMember: Props['onNewMember'] }) {
+  const { t } = useI18n()
+  const toggleMember = (id: string) => {
+    const on = d.memberIds.includes(id)
+    setD({
+      ...d,
+      memberIds: on ? d.memberIds.filter((x) => x !== id) : [...d.memberIds, id],
+      leadId: on && d.leadId === id ? null : d.leadId,
+    })
+  }
+  return (
+    <FieldGroup label={t('teamDlg.members')}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {members.map((m) => {
+          const on = d.memberIds.includes(m.id)
+          const lead = d.leadId === m.id
+          return (
+            <span
+              key={m.id}
+              style={{
+                height: 34,
+                padding: '0 4px 0 4px',
+                borderRadius: 999,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
+                background: on ? 'var(--active)' : 'transparent',
+              }}
+            >
+              <button
+                aria-label={memberLabel(m)}
+                aria-pressed={on}
+                onClick={() => toggleMember(m.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  fontSize: 12.5,
+                  color: on ? 'var(--text)' : 'var(--text4)',
+                  paddingRight: on ? 0 : 8,
+                }}
+              >
+                <Avatar m={m} size={26} font={11} />
+                {memberLabel(m)}
+              </button>
+              {on && (
+                <button
+                  aria-label={t('teamDlg.makeLead', { name: m.name })}
+                  aria-pressed={lead}
+                  title={t('team.lead')}
+                  onClick={() => setD({ ...d, leadId: lead ? null : m.id })}
+                  style={{
+                    padding: '0 6px',
+                    fontSize: 10.5,
+                    color: lead ? 'var(--accent)' : 'var(--muted)',
+                  }}
+                >
+                  {lead ? `★ ${t('teamDlg.lead')}` : '☆'}
+                </button>
+              )}
+            </span>
+          )
+        })}
+      </div>
+      {members.length > 0 ? (
+        <span style={quiet}>{t('teamDlg.membersHelp')}</span>
+      ) : (
+        <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span style={quiet}>{t('teamDlg.noMembers')}</span>
+          {onNewMember && (
+            <button onClick={onNewMember} className="ui-btn small">
+              {t('teamDlg.newMember')}
+            </button>
+          )}
+        </span>
+      )}
+    </FieldGroup>
+  )
+}
+function TeamOptions({
+  team,
+  spaces,
+  d,
+  setD,
+  unnamed,
+}: DraftFields & Pick<Props, 'spaces'> & { team: Props['team']; unnamed: boolean }) {
+  const { t } = useI18n()
+  return (
+    <>
+      <div className="ui-pair">
+        <Select
+          label={t('teamDlg.space')}
+          value={d.defaultSpace ? key(d.defaultSpace) : ''}
+          onChange={(v) => {
+            const s = spaces.find((x) => key(x) === v)
+            setD({ ...d, defaultSpace: s ? { hostId: s.hostId, worktreeId: s.worktreeId } : null })
+          }}
+          options={[
+            { value: '', label: t('teamDlg.noSpace') },
+            ...spaces.map((s) => ({ value: key(s), label: s.label })),
+          ]}
+        />
+        <Select<TeamDraft['pickUp']>
+          label={t('teamDlg.pickUp')}
+          value={d.pickUp}
+          onChange={(pickUp) => setD({ ...d, pickUp })}
+          options={[
+            {
+              value: 'label',
+              label: unnamed ? t('teamDlg.pickUp.labelAny') : t('teamDlg.pickUp.label', { name: d.name.trim() }),
+            },
+            { value: 'assigned', label: t('teamDlg.pickUp.assigned') },
+          ]}
+        />
+      </div>
+      <FieldGroup label={t('teamDlg.workflow')}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+          {TEAM_WORKFLOWS.map((w) => {
+            const on = d.workflow === w
+            return (
+              <button
+                key={w}
+                aria-pressed={on}
+                onClick={() => setD({ ...d, workflow: w })}
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  border: `1.5px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
+                  background: on ? 'var(--active)' : 'var(--surface)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  textAlign: 'left',
+                }}
+              >
+                <span style={{ fontSize: 13, fontWeight: 600 }}>{t(`teamDlg.wf.${w}`)}</span>
+                <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.4 }}>
+                  {t(`teamDlg.wf.${w}.desc`)}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        {team && d.workflow !== team.workflow && (
+          <span role="note" style={{ fontSize: 11.5, color: 'var(--hash)' }}>
+            {t('teamDlg.workflowReplace')}
+          </span>
+        )}
+        {!team && <span style={quiet}>{t('teamDlg.workflowOff')}</span>}
+      </FieldGroup>
+    </>
   )
 }

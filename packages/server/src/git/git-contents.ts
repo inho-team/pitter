@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { OrcaConnection } from '@pitter/orca-client'
+import type { OrcaConnection } from '../orca/client.js'
 import type { GitChange } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 

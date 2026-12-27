@@ -1,3 +1,4 @@
+import './draft-tools.css'
 import { CompareModels } from './CompareModels.js'
 import { useState } from 'react'
 import type { ComposerModel } from './use-composer.js'
@@ -35,7 +36,7 @@ export function DraftTools({ model }: { model: ComposerModel }) {
   const { t, p } = model
   const [open, setOpen] = useState(false)
   return (
-    <div style={{ fontSize: 12, minWidth: 0, paddingInline: 6 }}>
+    <div className="draft-tools" style={{ fontSize: 12, minWidth: 0, paddingInline: 6 }}>
       <button type="button" className="ui-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
         {t('stash.title')}
       </button>
@@ -48,6 +49,8 @@ export function DraftTools({ model }: { model: ComposerModel }) {
           disabled={!model.ready || model.listening || !!model.reply || !!model.files.length}
         />
       )}
+      {p.handoff}
+      {model.input.usage}
       {open && <Stash model={model} close={() => setOpen(false)} />}
     </div>
   )

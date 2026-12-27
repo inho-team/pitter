@@ -38,27 +38,12 @@ export function AutomationForm({
   const [key] = useState(() => crypto.randomUUID())
   const [name, setName] = useState(defaults.name)
   const [prompt, setPrompt] = useState('')
-  const [agentId, agent] = useState(defaults.agentId)
-  const [repoId, repo] = useState(defaults.repoId)
-  const project = options?.projects.find((p) => p.id === repoId)
-  const [mode, changeMode] = useState(project?.folder ? 'existing' : 'new_per_run')
-  const [workspaceId, workspace] = useState(project?.workspaces[0]?.id ?? '')
-  const [baseBranch, branch] = useState('')
-  const [skip, skipSetup] = useState(false)
-  const [reuseSession, reuse] = useState(false)
-  const [enabled, enable] = useState(false)
-  const [timezone, zone] = useState(defaults.timezone)
-  const [start, setStart] = useState(() => localStart())
-  const [missedRunGraceMinutes, grace] = useState(defaults.grace)
-  const [repeat, change] = useState(() => parseRepeat(existing?.rrule ?? 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0'))
-  const [changed, touch] = useState(false)
+  const selection = useAutomationProject(options, defaults)
+  const { agentId, repoId, project, mode, workspaceId, baseBranch, skip, reuseSession } = selection
+  const schedule = useAutomationTiming(existing, defaults)
+  const { enabled, timezone, start, missedRunGraceMinutes, rrule } = schedule
   const [review, confirm] = useState(false)
-  function patch(p: Partial<Repeat>) {
-    change((prev) => ({ ...prev, ...p }))
-    touch(true)
-  }
   function validate() {
-    const rrule = existing && !changed ? existing.rrule : repeatRule(repeat)
     const timing = AutomationTiming.safeParse({ name, timezone, rrule, missedRunGraceMinutes })
     const draft = AutomationDraft.safeParse({
       name,
@@ -96,9 +81,9 @@ export function AutomationForm({
       missedRunGraceMinutes === existing.missedRunGraceMinutes
     const invalid =
       !edit || (!item && mode === 'new_per_run' && !!baseBranch.trim() && !isWorktreeName(baseBranch.trim()))
-    return { edit, invalid, draft, rrule, unchanged }
+    return { edit, invalid, draft, unchanged }
   }
-  const { edit, invalid, draft, rrule, unchanged } = validate()
+  const { edit, invalid, draft, unchanged } = validate()
   if (options && !project)
     return (
       <div className="cleanup-actions">
@@ -150,7 +135,95 @@ export function AutomationForm({
     )
   }
   if (review && edit) return confirmation(edit)
-  const projectFields = () => (
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!invalid && !unchanged) confirm(true)
+      }}
+    >
+      <fieldset disabled={busy}>
+        <label>
+          {t('settings.autoName')}
+          <input autoFocus required maxLength={256} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <AutomationProject selection={selection} />
+        <label>
+          {t('settings.autoPrompt')}
+          <textarea
+            data-private-input=""
+            required={!item}
+            maxLength={64000}
+            rows={3}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+          />
+        </label>
+        {item && <small>{t('settings.autoReplace')}</small>}
+        <AutomationTimingFields timing={schedule} {...{ item, invalid, name, prompt }} />
+        <div className="cleanup-actions">
+          <button type="button" onClick={back}>
+            {t('settings.quickCancel')}
+          </button>
+          <button type="submit" disabled={invalid || !!unchanged}>
+            {t('settings.autoReview')}
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  )
+}
+
+function useAutomationProject(options: AutomationOptions | undefined, defaults: { agentId: string; repoId: string }) {
+  const [agentId, agent] = useState(defaults.agentId)
+  const [repoId, repo] = useState(defaults.repoId)
+  const project = options?.projects.find((p) => p.id === repoId)
+  const [mode, changeMode] = useState(project?.folder ? 'existing' : 'new_per_run')
+  const [workspaceId, workspace] = useState(project?.workspaces[0]?.id ?? '')
+  const [baseBranch, branch] = useState('')
+  const [skip, skipSetup] = useState(false)
+  const [reuseSession, reuse] = useState(false)
+  return {
+    options,
+    agentId,
+    agent,
+    repoId,
+    repo,
+    project,
+    mode,
+    changeMode,
+    workspaceId,
+    workspace,
+    baseBranch,
+    branch,
+    skip,
+    skipSetup,
+    reuseSession,
+    reuse,
+  }
+}
+
+function AutomationProject({ selection }: { selection: ReturnType<typeof useAutomationProject> }) {
+  const { t } = useI18n()
+  const {
+    options,
+    agentId,
+    agent,
+    repoId,
+    repo,
+    project,
+    mode,
+    changeMode,
+    workspaceId,
+    workspace,
+    baseBranch,
+    branch,
+    skip,
+    skipSetup,
+    reuseSession,
+    reuse,
+  } = selection
+  return (
     <>
       {options && project && (
         <>
@@ -244,6 +317,42 @@ export function AutomationForm({
       )}
     </>
   )
+}
+
+function useAutomationTiming(
+  existing: AutomationItem['timing'] | undefined,
+  defaults: { timezone: string; grace: number },
+) {
+  const [enabled, enable] = useState(false)
+  const [timezone, zone] = useState(defaults.timezone)
+  const [start, setStart] = useState(() => localStart())
+  const [missedRunGraceMinutes, grace] = useState(defaults.grace)
+  const [repeat, change] = useState(() => parseRepeat(existing?.rrule ?? 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0'))
+  const [changed, touch] = useState(false)
+  function patch(p: Partial<Repeat>) {
+    change((prev) => ({ ...prev, ...p }))
+    touch(true)
+  }
+  const rrule = existing && !changed ? existing.rrule : repeatRule(repeat)
+  return { repeat, patch, rrule, timezone, zone, start, setStart, missedRunGraceMinutes, grace, enabled, enable }
+}
+
+function AutomationTimingFields({
+  timing,
+  item,
+  invalid,
+  name,
+  prompt,
+}: {
+  timing: ReturnType<typeof useAutomationTiming>
+  item: AutomationItem | undefined
+  invalid: boolean
+  name: string
+  prompt: string
+}) {
+  const { repeat, patch, rrule, timezone, zone, start, setStart, missedRunGraceMinutes, grace, enabled, enable } =
+    timing
+  const { t, lang } = useI18n()
   const repeatFields = () => (
     <>
       <div className="auto-grid">
@@ -339,41 +448,9 @@ export function AutomationForm({
     </>
   )
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (!invalid && !unchanged) confirm(true)
-      }}
-    >
-      <fieldset disabled={busy}>
-        <label>
-          {t('settings.autoName')}
-          <input autoFocus required maxLength={256} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        {projectFields()}
-        <label>
-          {t('settings.autoPrompt')}
-          <textarea
-            data-private-input=""
-            required={!item}
-            maxLength={64000}
-            rows={3}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-          />
-        </label>
-        {item && <small>{t('settings.autoReplace')}</small>}
-        {repeatFields()}
-        {timingFields()}
-        <div className="cleanup-actions">
-          <button type="button" onClick={back}>
-            {t('settings.quickCancel')}
-          </button>
-          <button type="submit" disabled={invalid || !!unchanged}>
-            {t('settings.autoReview')}
-          </button>
-        </div>
-      </fieldset>
-    </form>
+    <>
+      {repeatFields()}
+      {timingFields()}
+    </>
   )
 }

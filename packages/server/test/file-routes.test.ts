@@ -1,4 +1,4 @@
-import { OrcaRpcError, SAFE_WRITE_CAPABILITY, SendOutcomeUnknown, UnexpectedOrcaResponse } from '@pitter/orca-client'
+import { OrcaRpcError, SAFE_WRITE_CAPABILITY, SendOutcomeUnknown, UnexpectedOrcaResponse } from '../src/orca/client.js'
 import { FilePath, type TextPage } from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
 import { fakeOrca } from './fake-orca.js'

@@ -9,7 +9,7 @@ import {
   type HeldFile,
   type PermissionMode,
 } from '@pitter/protocol'
-import type { OrcaConnection } from '@pitter/orca-client'
+import type { OrcaConnection } from '../orca/client.js'
 import type { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AgentRelay } from './agent-relay.js'

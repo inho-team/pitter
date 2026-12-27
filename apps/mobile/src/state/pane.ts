@@ -1,5 +1,6 @@
 import { serverText } from '../i18n/server-text'
 import {
+  terminalReply,
   daemonFailureIn,
   type ClientMessage,
   type DaemonFailure,
@@ -24,6 +25,7 @@ export type PaneView = {
   daemon?: DaemonFailure | undefined
 }
 export type PaneSink = {
+  size?(cols: number, rows: number): void
   snapshot(s: { data: string; cols: number; rows: number; answered: boolean }): void
   write(data: string): void
 }
@@ -50,6 +52,7 @@ export class Pane {
   private told: Size | undefined
   private reachable = false
   private attaching: string | undefined
+  private resumed = false
   private tries = 0
   private timer: ReturnType<typeof setTimeout> | undefined
 
@@ -96,7 +99,16 @@ export class Pane {
 
   /** false if it was not sent. Text typed while disconnected is not queued to be sent later. */
   input(data: string): boolean {
-    return this.view.phase === 'live' && this.send({ v: 1, type: 'terminal.input', ...this.ref, data })
+    return (
+      this.view.phase === 'live' &&
+      this.send({
+        v: 1,
+        type: 'terminal.input',
+        ...this.ref,
+        data,
+        ...(terminalReply(data) ? { automatic: true as const } : {}),
+      })
+    )
   }
 
   private tell(): void {
@@ -124,16 +136,14 @@ export class Pane {
       else if (!now) this.lost()
       return
     }
-    if (m.type === 'error') {
-      if (m.reqId !== undefined && m.reqId === this.attaching)
-        return this.ssh ? this.finish('gone') : this.failed(serverText(m.message), daemonFailureIn(m))
-      // Input and resizes have no number.
-      if (m.reqId === undefined && this.view.phase === 'live')
-        this.show({ problem: serverText(m.message), daemon: daemonFailureIn(m) })
-      return
-    }
+    if (m.type === 'error') return this.problem(m)
     if (!('terminalId' in m) || m.hostId !== this.ref.hostId || m.terminalId !== this.ref.terminalId) return
+    if (m.type === 'terminal.size') {
+      this.out.flush()
+      return this.sink?.size?.(m.cols, m.rows)
+    }
     if (m.type === 'terminal.snapshot') {
+      this.resumed = true
       this.attaching = undefined
       this.tries = 0
       clearTimeout(this.timer)
@@ -148,6 +158,13 @@ export class Pane {
     else if (m.type === 'terminal.ended') this.ended(m.reason)
   }
 
+  private problem(m: Extract<ServerMessage, { type: 'error' }>) {
+    if (m.reqId !== undefined && m.reqId === this.attaching)
+      return this.ssh ? this.finish('gone') : this.failed(serverText(m.message), daemonFailureIn(m))
+    // Input and resizes have no number.
+    if (m.reqId === undefined && this.view.phase === 'live')
+      this.show({ problem: serverText(m.message), daemon: daemonFailureIn(m) })
+  }
   private ended(reason: string): void {
     this.out.flush()
     if (reason === 'slow-client') this.attach()
@@ -160,7 +177,16 @@ export class Pane {
     clearTimeout(this.timer)
     if (!this.leave || !this.size || !this.reachable || this.over) return
     this.attaching = this.live.nextId()
-    if (!this.send({ v: 1, type: 'terminal.attach', reqId: this.attaching, ...this.ref, ...this.size }))
+    if (
+      !this.send({
+        v: 1,
+        type: 'terminal.attach',
+        reqId: this.attaching,
+        ...(this.resumed ? { resumed: true } : {}),
+        ...this.ref,
+        ...this.size,
+      })
+    )
       this.attaching = undefined
     this.told = this.size
   }

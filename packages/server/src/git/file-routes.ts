@@ -1,4 +1,4 @@
-import { FILE_CHUNK_BYTES, SAFE_WRITE_CAPABILITY } from '@pitter/orca-client'
+import { FILE_CHUNK_BYTES, SAFE_WRITE_CAPABILITY } from '../orca/client.js'
 import {
   CreateFileRequest,
   CreateFolderRequest,

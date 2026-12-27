@@ -98,7 +98,8 @@ export function VirtualRows({
     estimateSize: (i) => {
       const row = rows[i]!
       // Match CheckpointButton's minimum height before a newly prepended prompt is measured.
-      const restore = checkpoint && !Array.isArray(row) && row.kind === 'user' ? (mobile ? 44 : 30) : 0
+      const restore =
+        checkpoint && !Array.isArray(row) && row.kind === 'user' && (mobile || !row.text) ? (mobile ? 44 : 30) : 0
       return estimate(row, mobile, rows[i + 1], byline) + restore
     },
     overscan: 6,

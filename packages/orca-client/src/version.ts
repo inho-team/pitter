@@ -1,3 +1,4 @@
+import { isSupportedVersion } from '@pitter/core-runtime/version'
 import * as z from 'zod'
 
 /** Only the fields of status.get that Pitter uses. The rest passes through. */
@@ -20,8 +21,6 @@ export const VERIFIED_ORCA = { appVersions: ['1.4.295', '1.4.310', '1.4.318'], r
 export type OrcaVersionCheck = { verified: boolean; appVersion: string; protocol: number }
 
 export function checkOrcaVersion(status: Pick<OrcaStatus, 'appVersion' | 'runtimeProtocolVersion'>): OrcaVersionCheck {
-  const verified =
-    (VERIFIED_ORCA.appVersions as readonly string[]).includes(status.appVersion) &&
-    status.runtimeProtocolVersion === VERIFIED_ORCA.runtimeProtocol
+  const verified = isSupportedVersion(status.appVersion, status.runtimeProtocolVersion, VERIFIED_ORCA)
   return { verified, appVersion: status.appVersion, protocol: status.runtimeProtocolVersion }
 }

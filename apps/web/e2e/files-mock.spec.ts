@@ -309,6 +309,28 @@ test('the minimap follows the document being edited and moves by mouse and keybo
   await expect(editor).toContainText('field_499')
 })
 
+test('file icon preferences update the open tree without changing Git colors', async ({ page }) => {
+  await page.goto('/?mock=1&lang=en')
+  await page.getByRole('button', { name: 'docs/release-0.3.1-result' }).click()
+  await page.getByRole('tab', { name: 'Files', exact: true }).click()
+  const docs = row(page, 'docs')
+  await expect(row(page, 'crates').locator('svg[data-file-kind="folder"]')).toHaveCount(1)
+  await expect(row(page, '.env').locator('svg[data-file-kind="config"]')).toHaveCount(1)
+  const icon = docs.locator('[data-file-kind="folder"]')
+  await expect(icon).toHaveAttribute('data-icon', 'folder-docs')
+  await docs.click()
+  await expect(icon).toHaveAttribute('data-icon', 'folder-docs-opened')
+  await expect.poll(() => icon.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  const color = await docs.evaluate((el) => getComputedStyle(el).color)
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
+  await dialog.getByRole('button', { name: 'Monochrome' }).click()
+  await expect(docs.locator('svg[data-file-kind="folder"]')).toHaveCount(1)
+  await expect(docs).toHaveCSS('color', color)
+  await dialog.getByRole('button', { name: 'Material color' }).click()
+  await expect(icon).toHaveAttribute('data-icon', 'folder-docs-opened')
+})
+
 test('the explorer copies the worktree path, creates in the selected folder and polls for external changes', async ({
   page,
   context,

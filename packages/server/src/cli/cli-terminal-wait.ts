@@ -1,6 +1,7 @@
 import { createContext, Script } from 'node:vm'
 import { randomUUID } from 'node:crypto'
-import type { TerminalStreamHandle, TerminalStreamSink } from '@pitter/orca-client'
+import type { Frame } from '../shared/terminal-frame.js'
+import type { TerminalSnapshot, TerminalStreamHandle, TerminalStreamSink } from '@pitter/core-runtime/terminal-stream'
 import {
   parseProgramStatus,
   type CliTerminalWait,
@@ -12,7 +13,10 @@ import unicode11 from '@xterm/addon-unicode11'
 import { LookupError } from '../shared/errors.js'
 
 const OUTPUT_LIMIT = 256 * 1024
-export type WaitSink = TerminalStreamSink & { onState(state: ProgramState | undefined): void }
+export type WaitSink = TerminalStreamSink & {
+  onReplay?(snapshot: TerminalSnapshot, frames: readonly Frame[]): void
+  onState(state: ProgramState | undefined): void
+}
 export type Subscribe = (sink: WaitSink, failed: () => void) => () => void
 
 // Bound backtracking even for patterns supplied by remote CLI clients. Only the fixed script is executed.
@@ -120,19 +124,24 @@ export async function waitForTerminal(
         return true
       })
     }
+    const replay: NonNullable<WaitSink['onReplay']> = (s, frames) =>
+      queue(async () => {
+        if (!q.screen || !term) return
+        term.reset()
+        term.resize(s.cols, s.rows)
+        replaying = true
+        await draw(s.serialized)
+        for (const frame of frames) {
+          if (typeof frame === 'string') await draw(frame)
+          else term.resize(frame.cols, frame.rows)
+        }
+        replaying = false
+      })
     detach = subscribe(
       {
         onState: (next) => queue(() => onState(next)),
-        onSnapshot: (s) =>
-          queue(async () => {
-            if (!q.screen || !term) return
-            term.reset()
-            term.resize(s.cols, s.rows)
-            // A relay replay can include old OSC reports. Only the drawn screen is current.
-            replaying = true
-            await draw(s.serialized)
-            replaying = false
-          }),
+        onSnapshot: (s) => replay(s, []),
+        onReplay: replay,
         onResize: (s) => queue(() => term?.resize(s.cols, s.rows)),
         onData: (data) =>
           queue(() => {

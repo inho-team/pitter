@@ -1,4 +1,4 @@
-import { visibilityOptions } from './visibility-options.js'
+import { visibilityOptions } from '@pitter/core-runtime/visibility-options'
 import {
   terminalPaletteNames,
   ShellVariableName,

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { OrcaRpcError } from '@pitter/orca-client'
+import { OrcaRpcError } from '../src/orca/client.js'
 import { TaskRequest, type CliTask } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { CliMessages } from '../src/callers/cli-messages.js'

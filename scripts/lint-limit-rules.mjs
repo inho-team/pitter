@@ -75,7 +75,7 @@ export function budgetErrors(entries) {
     if (!kind) production++
   }
   const infrastructure = entries.length - production
-  if (production > 171) errors.push('Production exception budget exceeded: ' + production + ' > 171')
-  if (infrastructure > 26) errors.push('Test and script exception budget exceeded: ' + infrastructure + ' > 26')
+  if (production > 30) errors.push('Production exception budget exceeded: ' + production + ' > 30')
+  if (infrastructure > 0) errors.push('Test and script exception budget exceeded: ' + infrastructure + ' > 0')
   return errors
 }

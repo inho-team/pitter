@@ -26,6 +26,7 @@ export function terminalAgents(hostId: string, sessions: Session[]): AgentSummar
       terminalId,
       worktreeId,
       agent: NAMES.get(app) ?? app,
+      ...(agent.progress === undefined ? {} : { progress: agent.progress }),
       status: STATUS[agent.state],
       title: cut(agent.title ?? title, 120),
       ...(agent.msg ? { lastMessage: cut(agent.msg, 200) } : {}),

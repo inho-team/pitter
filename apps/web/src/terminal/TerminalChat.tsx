@@ -42,15 +42,7 @@ function ChatNotice({ chat }: { chat: Chat }) {
   ) : null
 }
 
-export function TerminalChat({
-  chat,
-  mobile,
-  focus,
-}: {
-  chat: ReturnType<typeof useTerminalChat>
-  mobile: boolean
-  focus: boolean
-}) {
+function useChatTranscript(chat: Chat, focus: boolean) {
   const { t } = useI18n()
   const scroller = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
@@ -71,8 +63,6 @@ export function TerminalChat({
     }),
     [hostId, terminalImage],
   )
-  const [option, setOption] = useState<'model' | 'permissions' | null>(null)
-  const { claude, models } = chat
   const earlier = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const root = scroller.current
@@ -184,98 +174,27 @@ export function TerminalChat({
     }
     return chat.memory.registerSwitch(action)
   }, [target, open, chat.offline, chat.sending, chat.memory, appendToDraft])
+  return { scroller, log, box, projected, history, visuals, earlier, stick, navigation, ready, remember, switchButton }
+}
+
+export function TerminalChat({
+  chat,
+  mobile,
+  focus,
+}: {
+  chat: ReturnType<typeof useTerminalChat>
+  mobile: boolean
+  focus: boolean
+}) {
+  const { t } = useI18n()
+  const transcript = useChatTranscript(chat, focus)
+  const { scroller, log, box, projected, history, visuals, earlier, stick, navigation, ready, remember, switchButton } =
+    transcript
+  const { target, open, view, problem, hostId, visible } = chat
+  const [option, setOption] = useState<'model' | 'permissions' | null>(null)
   if (!target || (!open && chat.offline)) return null
   const label = t(open ? 'term.toTerminal' : 'term.toChat')
-  const send = (text: string, files: File[]) =>
-    chat.send(text, files, true).then((ok) => {
-      if (ok && !files.length && target.commands?.some((c) => c.opensInTerminal && text.trim() === '/' + c.name)) {
-        draft.setText('')
-        chat.toggle()
-      } else if (ok) {
-        stick.follow()
-        stick.settle()
-      }
-      return ok
-    })
   const name = engineOf(target.agent).name
-  const supports = (key: 'model' | 'permissions') =>
-    target.commands?.some((c) => c.name === key && c.opensInTerminal) ?? false
-  const pick = async (key: 'model' | 'effort', value: string) => {
-    if (!view || view.status !== 'idle' || chat.blocked || !claude) return
-    setOption(null)
-    if (view[key] === value) return
-    await chat.send('/' + key + ' ' + value, [])
-    box.current?.focus()
-  }
-  const menu = (key: 'model' | 'permissions') =>
-    key === 'model' &&
-    option === 'model' &&
-    claude &&
-    chat.worktreeId &&
-    models?.length !== 0 &&
-    !chat.blocked &&
-    view?.status === 'idle' ? (
-      <ModelMenu
-        terminal
-        agent="claude"
-        models={models}
-        current={view}
-        onPick={pick}
-        onDismiss={() => setOption(null)}
-      />
-    ) : option === key && supports(key) ? (
-      <Popover
-        label={t(key === 'model' ? 'agent.model' : 'agent.permissions')}
-        width="min(248px, 100%)"
-        align={key === 'model' ? 'right' : 'left'}
-        onDismiss={() => setOption(null)}
-      >
-        <div style={{ padding: '6px 8px', fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5 }}>
-          {t(target.agent === 'codex' ? 'term.typeOption' : 'term.pasteOption')}
-        </div>
-        <button
-          className="row"
-          style={{ ...popButton, width: '100%' }}
-          disabled={chat.blocked || view?.status !== 'idle'}
-          onClick={async () => {
-            setOption(null)
-            if (await chat.send('/' + key, [])) {
-              chat.toggle()
-            }
-          }}
-        >
-          {t('term.openOption', { command: '/' + key })}
-        </button>
-      </Popover>
-    ) : null
-  const composer = () => (
-    <Composer
-      ref={box}
-      {...chat.picker}
-      terminalDraft={draft}
-      recallItems={projected.recall}
-      agentName={name}
-      working={view?.status === 'working'}
-      escapeStops={focus}
-      busy={chat.blocked}
-      onReveal={(id) => {
-        if (navigation.current) navigation.current.jump(id)
-        else revealMessage(scroller.current, id)
-      }}
-      compact={mobile}
-      voice={chat.voice}
-      fixedModel={!supports('model')}
-      terminalPermissions={supports('permissions')}
-      modelLabel={models?.find((m) => m.id === view?.model)?.label ?? view?.model ?? name}
-      {...(view?.effort ? { effortLabel: view.effort } : {})}
-      modelMenu={menu('model')}
-      permissionMenu={menu('permissions')}
-      onModelClick={() => setOption(option === 'model' ? null : 'model')}
-      onPermissionClick={() => setOption(option === 'permissions' ? null : 'permissions')}
-      onSend={send}
-      onStop={chat.stop}
-    />
-  )
   const historyButton = () => (
     <>
       {history && (
@@ -373,10 +292,130 @@ export function TerminalChat({
           </ChatFiles>
           <div className="terminal-compose">
             <ChatNotice chat={chat} />
-            {composer()}
+            <TerminalComposer
+              name={name}
+              chat={chat}
+              transcript={transcript}
+              focus={focus}
+              mobile={mobile}
+              option={option}
+              setOption={setOption}
+            />
           </div>
         </section>
       )}
     </>
+  )
+}
+
+function TerminalComposer({
+  name,
+  chat,
+  transcript,
+  focus,
+  mobile,
+  option,
+  setOption,
+}: {
+  chat: Chat
+  name: string
+  transcript: ReturnType<typeof useChatTranscript>
+  focus: boolean
+  mobile: boolean
+  option: 'model' | 'permissions' | null
+  setOption: (value: 'model' | 'permissions' | null) => void
+}) {
+  const { t } = useI18n()
+  const { target, view, draft, claude, models } = chat
+  const { stick, box, navigation, scroller, projected } = transcript
+  if (!target) return null
+  const send = (text: string, files: File[]) =>
+    chat.send(text, files, true).then((ok) => {
+      if (ok && !files.length && target.commands?.some((c) => c.opensInTerminal && text.trim() === '/' + c.name)) {
+        draft.setText('')
+        chat.toggle()
+      } else if (ok) {
+        stick.follow()
+        stick.settle()
+      }
+      return ok
+    })
+  const supports = (key: 'model' | 'permissions') =>
+    target.commands?.some((c) => c.name === key && c.opensInTerminal) ?? false
+  const pick = async (key: 'model' | 'effort', value: string) => {
+    if (!view || view.status !== 'idle' || chat.blocked || !claude) return
+    setOption(null)
+    if (view[key] === value) return
+    await chat.send('/' + key + ' ' + value, [])
+    box.current?.focus()
+  }
+  const menu = (key: 'model' | 'permissions') =>
+    key === 'model' &&
+    option === 'model' &&
+    claude &&
+    chat.worktreeId &&
+    models?.length !== 0 &&
+    !chat.blocked &&
+    view?.status === 'idle' ? (
+      <ModelMenu
+        terminal
+        agent="claude"
+        models={models}
+        current={view}
+        onPick={pick}
+        onDismiss={() => setOption(null)}
+      />
+    ) : option === key && supports(key) ? (
+      <Popover
+        label={t(key === 'model' ? 'agent.model' : 'agent.permissions')}
+        width="min(248px, 100%)"
+        align={key === 'model' ? 'right' : 'left'}
+        onDismiss={() => setOption(null)}
+      >
+        <div style={{ padding: '6px 8px', fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5 }}>
+          {t(target.agent === 'codex' ? 'term.typeOption' : 'term.pasteOption')}
+        </div>
+        <button
+          className="row"
+          style={{ ...popButton, width: '100%' }}
+          disabled={chat.blocked || view?.status !== 'idle'}
+          onClick={async () => {
+            setOption(null)
+            if (await chat.send('/' + key, [])) {
+              chat.toggle()
+            }
+          }}
+        >
+          {t('term.openOption', { command: '/' + key })}
+        </button>
+      </Popover>
+    ) : null
+  return (
+    <Composer
+      ref={box}
+      {...chat.picker}
+      terminalDraft={draft}
+      recallItems={projected.recall}
+      agentName={name}
+      working={view?.status === 'working'}
+      escapeStops={focus}
+      busy={chat.blocked}
+      onReveal={(id) => {
+        if (navigation.current) navigation.current.jump(id)
+        else revealMessage(scroller.current, id)
+      }}
+      compact={mobile}
+      voice={chat.voice}
+      fixedModel={!supports('model')}
+      terminalPermissions={supports('permissions')}
+      modelLabel={models?.find((m) => m.id === view?.model)?.label ?? view?.model ?? name}
+      {...(view?.effort ? { effortLabel: view.effort } : {})}
+      modelMenu={menu('model')}
+      permissionMenu={menu('permissions')}
+      onModelClick={() => setOption(option === 'model' ? null : 'model')}
+      onPermissionClick={() => setOption(option === 'permissions' ? null : 'permissions')}
+      onSend={send}
+      onStop={chat.stop}
+    />
   )
 }

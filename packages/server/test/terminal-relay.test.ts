@@ -155,57 +155,20 @@ test('when dropping a slow screen leaves no screens, closes the orca subscriptio
   expect(fake.streams).toHaveLength(2)
 })
 
-test('a screen that attaches late to a Pitter terminal whose size changed gets a new snapshot', async () => {
+test('a new snapshot resets the offset and discards previous size controls', async () => {
   const { fake, relay } = relayWith()
-  const [a, b] = [viewer(), viewer()]
+  const a = viewer(),
+    b = viewer()
   await relay.attach(a, 'h', 'krill:s1', 80, 24)
-  fake.streams[0]!.sink.onSnapshot({ serialized: 'old', cols: 80, rows: 24, answered: true } as never)
-  fake.streams[0]!.sink.onResize({ mode: 'krill', cols: 40, rows: 20 })
-  await relay.attach(b, 'h', 'krill:s1', 40, 20)
-  expect(fake.streams).toHaveLength(2)
-  expect(b.got).toEqual([])
-  fake.streams[1]!.sink.onSnapshot({ serialized: 'new', cols: 40, rows: 20, answered: true, gap: true } as never)
-  for (const v of [a, b])
-    expect(v.got.at(-1)).toMatchObject({ serialized: 'new', cols: 40, rows: 20, answered: true, gap: true })
-})
-
-/** Makes it look as if the snapshot was received long ago. */
-const later = () => vi.setSystemTime(Date.now() + 60_000)
-
-test('when the size changes right after the snapshot, even a single screen gets it again at the new size', async () => {
-  const { fake, relay } = relayWith()
-  const a = viewer()
-  await relay.attach(a, 'h', 'krill:s1', 160, 45)
-  // When the resize and the new attach go out together, a snapshot of the old size comes first.
-  fake.streams[0]!.sink.onSnapshot({ serialized: 'old', cols: 100, rows: 30, answered: true } as never)
-  fake.streams[0]!.sink.onResize({ mode: 'krill', cols: 160, rows: 45 })
-  await vi.waitFor(() => expect(fake.streams).toHaveLength(2))
-  fake.streams[1]!.sink.onSnapshot({ serialized: 'new', cols: 160, rows: 45, answered: true } as never)
-  expect(a.got.at(-1)).toMatchObject({ serialized: 'new', cols: 160, rows: 45 })
-})
-
-test('when the size of a krill terminal changes, every screen watching along gets a snapshot of the new size', async () => {
-  const { fake, relay } = relayWith()
-  const [a, b] = [viewer(), viewer()]
-  const snap = (cols: number) => ({ serialized: `${cols}`, cols, rows: 20, answered: true }) as never
-  await relay.attach(a, 'h', 'krill:s1', 80, 20)
-  fake.streams[0]!.sink.onSnapshot(snap(80))
-  later()
-  // A single screen has already changed its own size. It is not redrawn, so the scroll position is kept.
-  fake.streams[0]!.sink.onResize({ mode: 'krill', cols: 90, rows: 20 })
-  expect(fake.streams).toHaveLength(1)
-  // Coming back from the phone size, it gets a new one even when alone.
-  await relay.refresh('h', 'krill:s1')
-  expect(fake.streams).toHaveLength(2)
-  fake.streams[1]!.sink.onSnapshot(snap(90))
-  await relay.refresh('h', 'krill:s1')
-  expect(fake.streams).toHaveLength(2)
-  await relay.attach(b, 'h', 'krill:s1', 40, 20)
-  fake.streams[1]!.sink.onResize({ mode: 'krill', cols: 40, rows: 20 })
-  await vi.waitFor(() => expect(fake.streams).toHaveLength(3))
-  expect(fake.streams[1]!.closed).toBe(true)
-  fake.streams[2]!.sink.onSnapshot(snap(40))
-  for (const v of [a, b]) expect(v.got.at(-1)).toMatchObject({ serialized: '40', cols: 40 })
+  const { sink } = fake.streams[0]!
+  sink.onSnapshot({ serialized: 'old', cols: 80, rows: 24 })
+  sink.onData('old')
+  sink.onResize({ mode: 'krill', cols: 42, rows: 20 })
+  sink.onSnapshot({ serialized: 'new', cols: 42, rows: 20 })
+  sink.onResize({ mode: 'krill', cols: 100, rows: 30 })
+  await relay.attach(b, 'h', 'krill:s1', 100, 30)
+  expect(b.got).toMatchObject([{ serialized: 'new' }, { type: 'terminal.size', offset: 0, cols: 100 }])
+  expect(a.got.slice(-2)).toEqual(b.got)
 })
 
 test('after the screen is switched, a newly attached window gets neither the earlier snapshot nor late output', async () => {
@@ -246,4 +209,36 @@ test('when subscribing fails after a reset, tells the watching windows so that t
   expect(relay.attached(a, 'h', 't')).toBe(false)
   await relay.attach(a, 'h', 't', 80, 24)
   expect(relay.attached(a, 'h', 't')).toBe(true)
+})
+
+test.each(['krill', 'mobile-fit'])('replays %s grid changes between UTF-8 chunks at the same offset', async (mode) => {
+  const { fake, relay } = relayWith()
+  const a = viewer(),
+    b = viewer()
+  await relay.attach(a, 'h', 't', 80, 24)
+  const { sink } = fake.streams[0]!
+  sink.onSnapshot({ serialized: 'S', cols: 80, rows: 24 })
+  sink.onData('a界')
+  sink.onResize({ mode, cols: 40, rows: 12 })
+  sink.onData('b')
+  await relay.attach(b, 'h', 't', 40, 12)
+  expect(a.got).toMatchObject([
+    { type: 'terminal.snapshot' },
+    { data: 'a界' },
+    { type: 'terminal.size', cols: 40, rows: 12, offset: 4 },
+    { data: 'b' },
+  ])
+  expect(b.got).toEqual(a.got)
+  expect(fake.streams).toHaveLength(1)
+})
+
+test('a fit reply racing the first Orca snapshot is applied at offset zero', async () => {
+  const { fake, relay } = relayWith()
+  const a = viewer()
+  await relay.attach(a, 'h', 't', 80, 24)
+  relay.size('h', 't', 40, 18)
+  const { sink } = fake.streams[0]!
+  sink.onSnapshot({ serialized: 'old', cols: 80, rows: 24 })
+  sink.onResize({ mode: 'mobile-fit', cols: 40, rows: 18 })
+  expect(a.got).toMatchObject([{ serialized: 'old' }, { type: 'terminal.size', cols: 40, rows: 18, offset: 0 }])
 })

@@ -13,7 +13,7 @@ import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 
 const keys = ['botWorkspaces', 'merged', 'unchanged', 'inactive', 'automationRuns', 'orchestrationWorkers'] as const
-export function Cleanup({ id, client }: { id: string; client: PitterClient['settings'] }) {
+function useCleanupRules({ id, client }: { id: string; client: PitterClient['settings'] }) {
   const { t } = useI18n()
   const [projects, loadProjects] = useState<ProjectPreferences[]>()
   const [projectFailed, setProjectFailed] = useState(false)
@@ -97,26 +97,64 @@ export function Cleanup({ id, client }: { id: string; client: PitterClient['sett
       wait(false)
     }
   }
+  function reset() {
+    select('')
+    loadProjects(undefined)
+    setProjectFailed(false)
+    setMode('inherit')
+    confirm(false)
+    mark(false)
+    fail('')
+    set(undefined)
+    show(undefined)
+    retry((v) => v + 1)
+  }
+  return {
+    t,
+    projects,
+    projectFailed,
+    selected,
+    mode,
+    project,
+    before,
+    draft,
+    preview,
+    confirmed,
+    confirm,
+    busy,
+    error,
+    saved,
+    edit,
+    choose,
+    submit,
+    reset,
+  }
+}
+export function Cleanup({ id, client }: { id: string; client: PitterClient['settings'] }) {
+  const {
+    t,
+    projects,
+    projectFailed,
+    selected,
+    mode,
+    project,
+    before,
+    draft,
+    preview,
+    confirmed,
+    confirm,
+    busy,
+    error,
+    saved,
+    edit,
+    choose,
+    submit,
+    reset,
+  } = useCleanupRules({ id, client })
   if (error)
     return (
       <div role="alert">
-        {error}{' '}
-        <button
-          onClick={() => {
-            select('')
-            loadProjects(undefined)
-            setProjectFailed(false)
-            setMode('inherit')
-            confirm(false)
-            mark(false)
-            fail('')
-            set(undefined)
-            show(undefined)
-            retry((v) => v + 1)
-          }}
-        >
-          {t('compare.retry')}
-        </button>
+        {error} <button onClick={reset}>{t('compare.retry')}</button>
       </div>
     )
   if (!draft || !before) return <span role="status">{t('hostPrefs.loading')}</span>

@@ -1,4 +1,4 @@
-import { terminalChatTarget, sendTerminalChat, stopTerminalChat, type ReadEntry } from '@pitter/orca-client'
+import { terminalChatTarget, sendTerminalChat, stopTerminalChat, type ReadEntry } from '../orca/client.js'
 import type { CliTaskStart } from '@pitter/protocol'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { LookupError } from '../shared/errors.js'

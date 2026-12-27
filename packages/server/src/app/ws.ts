@@ -25,18 +25,28 @@ export { resumeCommand } from './agent-ws.js'
 import { deviceSocket } from '../devices/device-ws.js'
 import { browserSocket } from '../browser/browser-ws.js'
 import { toApiError } from '../shared/http.js'
-import { InputQueue } from '../terminals/input-queue.js'
+import { Leaders, ViewerControl } from './viewer-control.js'
 import { type FitEvent } from '../terminals/phone-fit.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
 import { isPitterTerminal, isSshTerminal } from '../shared/terminal-id.js'
 import { screenSocket } from '../computer/screen-ws.js'
 export type { WsOptions, WsIdentity } from './ws-options.js'
 
-function checkTerminalAccess(opts: WsOptions, who: WsIdentity, m: ClientMessage) {
+const observerAllowed = new Set(['terminal.attach', 'terminal.detach', 'terminal.watchChat', 'terminal.unwatchChat'])
+
+function checkTerminalAccess(opts: WsOptions, who: WsIdentity, m: ClientMessage, control: ViewerControl) {
   // Phone-size notices carry the terminal id, so knowing the id must not be enough to attach to a production server.
   if (who.kind === 'device' && 'terminalId' in m && m.terminalId && isSshTerminal(m.terminalId))
     if (!opts.connections?.allows(m.terminalId, who.id))
       throw new Error('This terminal opens only after the admin lock is opened.')
+  return !(
+    'terminalId' in m &&
+    m.terminalId &&
+    'hostId' in m &&
+    m.hostId &&
+    control.observer({ hostId: m.hostId, terminalId: m.terminalId }) &&
+    !observerAllowed.has(m.type)
+  )
 }
 
 function subscribeTeams(teams: WsOptions['teams'], send: (m: ServerMessage) => void) {
@@ -133,11 +143,10 @@ export function createWsHandler(opts: WsOptions) {
   // Socket of a revoked device. Messages that arrive before the close completes are not accepted either.
   const revoked = new WeakSet<WebSocket>()
 
+  const leaders = new Leaders()
   const session = (ws: WebSocket, who: WsIdentity) => {
     // A registered device always attaches as a phone regardless of screen width (so it does not move the desktop viewport).
     const device = who.kind === 'device'
-    // Terminals this screen attached as a phone. Even after phone size is released, their size changes are not sent to the desktop viewport.
-    const phoneTerms = new Set<string>()
     // Attach generation per terminal. If a detach or disconnect arrives while an attach is waiting, the late attach is dropped.
     const attachGen = new Map<string, number>()
     let closed = false
@@ -154,7 +163,7 @@ export function createWsHandler(opts: WsOptions) {
       images,
     )
     const viewer: Viewer = { send, bufferedAmount: () => ws.bufferedAmount }
-    const inputs = new Map<string, InputQueue>()
+
     let stopAsks: (() => void) | undefined
     let stopWork: (() => void) | undefined
     const onFit = (e: FitEvent) => send({ v: 1, type: 'terminal.fit', ...e })
@@ -227,6 +236,7 @@ export function createWsHandler(opts: WsOptions) {
       send({ v: 1, type: 'error', ...(reqId ? { reqId } : {}), ...body })
     }
 
+    const control = new ViewerControl(opts, viewer, leaders, fail)
     heartbeatFor(ws)
     ws.on('message', (raw) => {
       if (revoked.has(ws) || ws.readyState !== ws.OPEN) return
@@ -244,7 +254,7 @@ export function createWsHandler(opts: WsOptions) {
     })
 
     const handle = async (m: ClientMessage) => {
-      checkTerminalAccess(opts, who, m)
+      if (!checkTerminalAccess(opts, who, m, control)) return
       switch (m.type) {
         case 'maintenance.action':
           opts.teams.maintenance.act(m)
@@ -307,58 +317,28 @@ export function createWsHandler(opts: WsOptions) {
           return
         }
         case 'terminal.attach': {
-          const k = `${m.hostId}\u0000${m.terminalId}`
+          const k = m.hostId + '\0' + m.terminalId
           const gen = (attachGen.get(k) ?? 0) + 1
           attachGen.set(k, gen)
-          const phone = m.phone === true || device
-          if (phone) phoneTerms.add(k)
-          else phoneTerms.delete(k)
-          const daemon = isPitterTerminal(m.terminalId)
-          if (daemon) {
-            // The daemon's snapshot comes at the size of that moment. Match the size first, then attach.
-            if (phone) await opts.phoneFit.attach(viewer, m.hostId, m.terminalId, { cols: m.cols, rows: m.rows })
-            else await opts.terminals.viewport(m.hostId, m.terminalId, m.cols, m.rows)
-            if (closed || attachGen.get(k) !== gen) return
-          }
-          await opts.relay.attach(viewer, m.hostId, m.terminalId, m.cols, m.rows)
-          if (closed || attachGen.get(k) !== gen) return
-          if (phone && !daemon)
-            await opts.phoneFit.attach(viewer, m.hostId, m.terminalId, { cols: m.cols, rows: m.rows })
-          else if (!phone) {
-            const fit = opts.phoneFit.state(m.hostId, m.terminalId)
-            if (fit) send({ v: 1, type: 'terminal.fit', ...fit })
-          }
-          return
+          return control.attach(m, device, () => connected() && attachGen.get(k) === gen)
         }
+        case 'terminal.preference':
+        case 'terminal.parent':
+          return localPreference(opts, m, !!device)
         case 'terminal.restore':
-          await opts.phoneFit.restore(m.hostId, m.terminalId)
-          return
-        case 'terminal.input': {
-          const k = `${m.hostId}\u0000${m.terminalId}`
-          let q = inputs.get(k)
-          if (!q) {
-            q = new InputQueue(
-              (data) => opts.terminals.input(m.hostId, m.terminalId, data),
-              (e) => fail(e),
-            )
-            inputs.set(k, q)
-          }
-          q.push(m.data)
-          return
-        }
+          return opts.phoneFit.restore(m.hostId, m.terminalId)
+        case 'terminal.input':
+          return control.input(m)
+        case 'terminal.focus':
+          return control.activate(m)
         case 'terminal.resize':
-          if (phoneTerms.has(`${m.hostId}\u0000${m.terminalId}`))
-            return opts.phoneFit.resize(viewer, m.hostId, m.terminalId, { cols: m.cols, rows: m.rows })
-          await opts.terminals.viewport(m.hostId, m.terminalId, m.cols, m.rows)
-          return
+          return control.activate(m, m)
         case 'terminal.detach': {
           watches.stop(m)
           images.clear(m)
           const k = `${m.hostId}\u0000${m.terminalId}`
           attachGen.set(k, (attachGen.get(k) ?? 0) + 1)
-          phoneTerms.delete(k)
-          opts.relay.detach(viewer, m.hostId, m.terminalId)
-          opts.phoneFit.detach(viewer, m.hostId, m.terminalId)
+          control.detach(m)
           return
         }
         case 'terminal.bell':
@@ -369,7 +349,7 @@ export function createWsHandler(opts: WsOptions) {
           attachGen.set(k, (attachGen.get(k) ?? 0) + 1)
           watches.stop(m)
           images.clear(m)
-          opts.relay.detach(viewer, m.hostId, m.terminalId)
+          control.detach(m)
           await opts.terminals.close(m.hostId, m.terminalId)
           if (m.reqId !== undefined) send({ v: 1, type: 'terminal.closed', reqId: m.reqId })
           return
@@ -411,12 +391,11 @@ export function createWsHandler(opts: WsOptions) {
       opts.hosts.off('hosts', onHosts)
       opts.hosts.off('tree', onTree)
       stopScreen()
-      opts.relay.detachAll(viewer)
+      control.close()
       opts.agents.detachAll(viewer)
       stopAsks?.()
       stopWork?.()
       opts.phoneFit.off('fit', onFit)
-      opts.phoneFit.detachAll(viewer)
     })
   }
 
@@ -451,4 +430,14 @@ async function quick(
   const commands = await opts.deps.quickCommands(conn, add, change)
   if (opts.hosts.connection(hostId) !== conn) throw new Error('The connection changed.')
   send({ v: 1, type: 'terminal.quickResult', hostId, reqId, commands })
+}
+
+function localPreference(
+  opts: WsOptions,
+  m: Extract<ClientMessage, { type: 'terminal.preference' | 'terminal.parent' }>,
+  remote: boolean,
+) {
+  if (remote) return
+  if (m.type === 'terminal.parent') return opts.terminals.setParent(m.hostId, m.terminalId, m.parentId)
+  return opts.terminals.preference(m.hostId, m.terminalId, m.setting, m.enabled)
 }

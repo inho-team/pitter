@@ -1,5 +1,9 @@
 import type { AgentPart } from '@pitter/protocol'
-import { orca } from './orca-runtime.js'
+type VisualSyntax = {
+  parse(line: string): { file: string; title: string | null } | null
+  pending(line: string): boolean
+  limit: number
+}
 
 // Code block rules (CommonMark). Same expressions as orca's native-chat-visual-directive.ts (MIT, NOTICE.md);
 // they live here because orca does not export this check.
@@ -10,10 +14,9 @@ const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/
  * Splits an agent's answer into text and image slots. undefined if there is no image line and no line still being written.
  * Lines inside code blocks and malformed lines stay as text.
  */
-export function answerParts(text: string): AgentPart[] | undefined {
+export function splitAnswer(text: string, syntax: VisualSyntax): AgentPart[] | undefined {
   const lastLine = text.slice(text.lastIndexOf('\n') + 1)
-  const maybePending = orca.isPendingNativeChatVisualDirectiveTail(lastLine)
-  if (!maybePending && !text.includes('::orca-visual{')) return undefined
+  const maybePending = syntax.pending(lastLine)
 
   const parts: AgentPart[] = []
   let buffer = ''
@@ -35,7 +38,7 @@ export function answerParts(text: string): AgentPart[] | undefined {
       continue
     }
     fence = FENCE_OPEN.exec(bare)?.[1]
-    const visual = fence === undefined ? orca.parseNativeChatVisualDirectiveLine(bare) : null
+    const visual = fence === undefined ? syntax.parse(bare) : null
     if (visual) {
       flush()
       visuals += 1
@@ -43,7 +46,7 @@ export function answerParts(text: string): AgentPart[] | undefined {
         kind: 'visual',
         file: visual.file,
         ...(visual.title ? { title: visual.title } : {}),
-        ...(visuals > orca.NATIVE_CHAT_VISUAL_MAX_PER_MESSAGE ? { over: true as const } : {}),
+        ...(visuals > syntax.limit ? { over: true as const } : {}),
       })
     } else if (last && maybePending && fence === undefined) {
       flush()

@@ -19,6 +19,7 @@ export type ComposerHandle = {
 export type ComposerProps = CommandSource & {
   compareStore?: import('../api/store.js').PitterStore | undefined
   memory?: DraftMemory
+  handoff?: ReactNode
   starterStore?: import('../api/store.js').PitterStore | undefined
   details?: string | undefined
   terminalDraft?: ReturnType<typeof useComposerDraft> & { undoCarry?(): boolean }

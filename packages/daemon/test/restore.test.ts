@@ -2,6 +2,7 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { SessionLog } from '../src/session-log.js'
 import {
   cleanup,
   ENTER,
@@ -57,7 +58,7 @@ test('reattaches to the same shell even after the daemon is killed', async ({ on
   await works(b, s.id)
 })
 
-test('output over 512 KiB is kept if within 4 MiB, and reported as possibly incomplete', async ({ onTestFinished }) => {
+test('output over 1 MiB is kept without a gap if within 4 MiB', async ({ onTestFinished }) => {
   const { dir, start, a, s } = await setup(onTestFinished)
   await a.write(s.id, whileAway(flood(200_000)))
   await a.kill()
@@ -67,7 +68,7 @@ test('output over 512 KiB is kept if within 4 MiB, and reported as possibly inco
   const seen = numbers(await b.text(s.id))
   expectConsecutive(seen)
   expect(seen.length).toBeGreaterThan(4900)
-  expect((await b.list())[0]).toMatchObject({ alive: true, gap: true })
+  expect((await b.list())[0]).toMatchObject({ alive: true, gap: false })
   await works(b, s.id)
 })
 
@@ -268,4 +269,31 @@ test("the mark that an ended session's checkpoint is corrupt remains at the next
   await b.kill()
   const c = await start()
   expect((await c.list())[0]).toMatchObject({ exitCode: 3, gap: true })
+})
+
+test('restores scrollback and more than 512 KiB of offline output without a gap', async ({ onTestFinished }) => {
+  const { dir, start, a, s } = await setup(onTestFinished)
+  await works(a, s.id)
+  const before = await a.text(s.id)
+  await a.write(s.id, whileAway(flood(80000)))
+  await a.kill()
+  await letItRun(dir)
+  const b = await start()
+  const text = await b.text(s.id)
+  expect(before).toContain('back-42')
+  // ConPTY can repaint lines with cursor moves. Only Unix PTYs expose the exact line stream.
+  if (!win) {
+    const raw = SessionLog.open(join(dir, 'sessions', s.id))
+      .tail(1024 * 1024)
+      .toString()
+    expect(count(raw, 'back-42')).toBe(1)
+    const all = numbers(raw.replaceAll('\r', ''))
+    expect(all.length).toBe(80000)
+    expectConsecutive(all)
+  }
+  expect(numbers(text).at(-1)).toBe(80000)
+  expectConsecutive(numbers(text))
+  expect((await b.list())[0]).toMatchObject({ pid: s.pid, alive: true, gap: false })
+  await b.write(s.id, printLine('after', '-42'))
+  await waitFor(async () => expect(await b.text(s.id)).toContain('after-42'))
 })

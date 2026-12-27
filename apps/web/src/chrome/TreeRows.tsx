@@ -71,7 +71,9 @@ export function TerminalRow(p: {
       {...useSessionMenu(p.agent)}
       data-terminal-id={term.id}
       data-ended={term.ended}
-      title={term.ended ? t('term.endedTip') : p.agent && agentTip(p.agent)}
+      title={
+        term.recoveryError ? t('term.recoverFailed') : term.ended ? t('term.endedTip') : p.agent && agentTip(p.agent)
+      }
       onClick={onOpen}
       style={{
         width: '100%',
@@ -103,8 +105,10 @@ export function TerminalRow(p: {
         }}
       >
         {term.title}
+        {term.parentTerminalId && ' → ' + term.parentTerminalId}
       </span>
       {p.agent && !term.ended && <PromptCacheTimer sessions={[p.agent]} />}
+      {p.agent?.progress !== undefined && <small>{p.agent.progress}%</small>}
       <Unread s={p.agent} />
       <AgentBadge s={p.agent} />
     </button>

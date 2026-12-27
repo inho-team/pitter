@@ -52,14 +52,12 @@ export function HandoffPicker({
 }: Props) {
   const { t } = useI18n()
   const id = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
+  const { panel, trigger } = usePickerPlacement(open)
   const [agent, setAgent] = useState(value.agent)
   const [model, setModel] = useState<string>()
   const [query, setQuery] = useState('')
-  const [catalog, setCatalog] = useState<{ agent: string; models: AgentModel[] }>()
-  const models = catalog?.agent === agent ? catalog.models : undefined
+  const { models, resetCatalog } = useModelCatalog(store, hostId, worktreeId, open, agent)
   const selected = models?.find((m) => m.id === model)
   const filter = query.trim().toLowerCase()
   const shown = models?.filter((m) => (m.label + ' ' + m.id).toLowerCase().includes(filter))
@@ -73,40 +71,7 @@ export function HandoffPicker({
     panel.current?.hidePopover()
     trigger.current?.focus()
   }
-  useEffect(() => {
-    if (!open || !agent || !worktreeId) return
-    let live = true
-    void store
-      .workspaceModels({ hostId, worktreeId }, agent)
-      .catch(() => [])
-      .then((models) => {
-        if (live) setCatalog({ agent, models })
-      })
-    return () => {
-      live = false
-    }
-  }, [open, store, hostId, worktreeId, agent])
-  useLayoutEffect(() => {
-    const popup = panel.current
-    if (!open || !popup) return
-    const place = () => {
-      const box = trigger.current!.getBoundingClientRect()
-      const above = box.top > innerHeight - box.bottom
-      popup.style.maxHeight = Math.max(100, (above ? box.top : innerHeight - box.bottom) - 12) + 'px'
-      popup.style.left = Math.max(8, Math.min(box.left, innerWidth - popup.offsetWidth - 8)) + 'px'
-      popup.style.top = above ? 'auto' : box.bottom + 4 + 'px'
-      popup.style.bottom = above ? innerHeight - box.top + 4 + 'px' : 'auto'
-    }
-    place()
-    popup.querySelector('input')?.focus({ preventScroll: true })
-    window.addEventListener('resize', place)
-    const dialog = popup.closest('dialog')
-    dialog?.addEventListener('scroll', place)
-    return () => {
-      window.removeEventListener('resize', place)
-      dialog?.removeEventListener('scroll', place)
-    }
-  }, [open])
+
   return (
     <div className="handoff-field">
       <span>{t('handoff.agent')}</span>
@@ -147,7 +112,7 @@ export function HandoffPicker({
             setAgent(value.agent)
             setModel(value.model)
             setQuery('')
-            setCatalog(undefined)
+            resetCatalog()
           }
           setOpen(opening)
         }}
@@ -263,4 +228,56 @@ export function HandoffPicker({
       </div>
     </div>
   )
+}
+
+function usePickerPlacement(open: boolean) {
+  const trigger = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const popup = panel.current
+    if (!open || !popup) return
+    const place = () => {
+      const box = trigger.current!.getBoundingClientRect()
+      const above = box.top > innerHeight - box.bottom
+      popup.style.maxHeight = Math.max(100, (above ? box.top : innerHeight - box.bottom) - 12) + 'px'
+      popup.style.left = Math.max(8, Math.min(box.left, innerWidth - popup.offsetWidth - 8)) + 'px'
+      popup.style.top = above ? 'auto' : box.bottom + 4 + 'px'
+      popup.style.bottom = above ? innerHeight - box.top + 4 + 'px' : 'auto'
+    }
+    place()
+    popup.querySelector('input')?.focus({ preventScroll: true })
+    window.addEventListener('resize', place)
+    const dialog = popup.closest('dialog')
+    dialog?.addEventListener('scroll', place)
+    return () => {
+      window.removeEventListener('resize', place)
+      dialog?.removeEventListener('scroll', place)
+    }
+  }, [open])
+  return { panel, trigger }
+}
+
+function useModelCatalog(
+  store: PitterStore,
+  hostId: string,
+  worktreeId: string | undefined,
+  open: boolean,
+  agent: string,
+) {
+  const [catalog, setCatalog] = useState<{ agent: string; models: AgentModel[] }>()
+  const models = catalog?.agent === agent ? catalog.models : undefined
+  useEffect(() => {
+    if (!open || !agent || !worktreeId) return
+    let live = true
+    void store
+      .workspaceModels({ hostId, worktreeId }, agent)
+      .catch(() => [])
+      .then((models) => {
+        if (live) setCatalog({ agent, models })
+      })
+    return () => {
+      live = false
+    }
+  }, [open, store, hostId, worktreeId, agent])
+  return { models, resetCatalog: () => setCatalog(undefined) }
 }

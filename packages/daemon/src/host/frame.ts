@@ -25,7 +25,19 @@ export function encodeWrite(ptyId: number, data: Buffer): Buffer {
   return encode(CMD_WRITE, Buffer.concat([id, data]))
 }
 
+export function encodeReply(reply: object): Buffer {
+  return encode(EVT_JSON, Buffer.from(JSON.stringify(reply)))
+}
+
+export function encodeData(ptyId: number, data: Buffer): Buffer {
+  const header = Buffer.alloc(8)
+  header.writeUInt32BE(ptyId)
+  return encode(EVT_DATA, Buffer.concat([header, data]))
+}
+
 export class FrameDecoder {
+  constructor(private readonly commands = false) {}
+
   private chunks: Buffer[] = []
   private size = 0
 
@@ -43,7 +55,7 @@ export class FrameDecoder {
       const payload = all.subarray(HEADER, HEADER + length)
       this.size -= HEADER + length
       this.chunks = this.size ? [all.subarray(HEADER + length)] : []
-      frames.push(decode(head.readUInt8(4), payload))
+      frames.push(decode(head.readUInt8(4), payload, this.commands))
     }
     return frames
   }
@@ -54,8 +66,10 @@ export class FrameDecoder {
   }
 }
 
-function decode(kind: number, payload: Buffer): HostFrame {
-  if (kind === EVT_JSON) return { kind: 'json', value: JSON.parse(payload.toString('utf8')) }
+function decode(kind: number, payload: Buffer, commands: boolean): HostFrame {
+  if (commands && kind === CMD_WRITE) return { kind: 'data', ptyId: payload.readUInt32BE(0), data: payload.subarray(4) }
+  if (commands && kind !== CMD_JSON) throw new Error('Invalid command frame')
+  if (commands || kind === EVT_JSON) return { kind: 'json', value: JSON.parse(payload.toString('utf8')) }
   // [u32 ptyId][i32 foreground process group][bytes]
   if (kind === EVT_DATA) return { kind: 'data', ptyId: payload.readUInt32BE(0), data: payload.subarray(8) }
   throw new Error(`Unknown host frame kind: 0x${kind.toString(16)}`)
