@@ -48,7 +48,7 @@ export function createRuntime(
     emit({ v: 1, type: 'notes.changed', notes })
     return { notes }
   }
-  seedWorkThread(channels)
+  seedWorkThread(channels, tickets)
   let flows = mockWorkflows(teams.members)
   const flowSnap = (next: WorkflowsSnapshot = flows) => {
     flows = next
