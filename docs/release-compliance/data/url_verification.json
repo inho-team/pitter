@@ -1,0 +1,602 @@
+{
+ "A11YDEV": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "A11YDEV",
+  "url": "https://developer.apple.com/accessibility/"
+ },
+ "AAC": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "AAC",
+  "url": "https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review"
+ },
+ "ADIS": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "ADIS",
+  "url": "https://www.law.go.kr/법령/장애인차별금지및권리구제등에관한법률"
+ },
+ "ADR": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "ADR",
+  "url": "https://developer.apple.com/support/offering-account-deletion-in-your-app/"
+ },
+ "AG": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "AG",
+  "url": "https://developer.apple.com/app-store/review/guidelines/"
+ },
+ "AG511": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "AG511",
+  "url": "https://developer.apple.com/help/app-review/guideline-reference/5-1-1-purpose-strings"
+ },
+ "AG511V": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "AG511V",
+  "url": "https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion"
+ },
+ "AGE": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "AGE",
+  "url": "https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating"
+ },
+ "AGE2": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "AGE2",
+  "url": "https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/"
+ },
+ "AGENEWS": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "AGENEWS",
+  "url": "https://developer.apple.com/news/?id=ks775ehf"
+ },
+ "APC": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "APC",
+  "url": "https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy"
+ },
+ "APD": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "APD",
+  "url": "https://developer.apple.com/app-store/app-privacy-details/"
+ },
+ "APR": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "APR",
+  "url": "https://developer.apple.com/help/app-store-connect/reference/app-privacy"
+ },
+ "ARIA": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "ARIA",
+  "url": "https://www.w3.org/WAI/ARIA/apg/"
+ },
+ "CONTRAST": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "CONTRAST",
+  "url": "https://webaim.org/resources/contrastchecker/"
+ },
+ "DPA": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "DPA",
+  "url": "https://www.law.go.kr/법령/디지털포용법"
+ },
+ "ECOM": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "ECOM",
+  "url": "https://www.law.go.kr/법령/전자상거래등에서의소비자보호에관한법률"
+ },
+ "GA11Y": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GA11Y",
+  "url": "https://developer.android.com/guide/topics/ui/accessibility/apps"
+ },
+ "GA11YP": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GA11YP",
+  "url": "https://developer.android.com/guide/topics/ui/accessibility/principles"
+ },
+ "GA11YT": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GA11YT",
+  "url": "https://developer.android.com/guide/topics/ui/accessibility/testing"
+ },
+ "GAD": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GAD",
+  "url": "https://support.google.com/googleplay/android-developer/answer/13327111"
+ },
+ "GAD2": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GAD2",
+  "url": "https://support.google.com/googleplay/android-developer/answer/13316080"
+ },
+ "GADS": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GADS",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9857753"
+ },
+ "GASSET": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GASSET",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9866151"
+ },
+ "GBEST": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GBEST",
+  "url": "https://support.google.com/googleplay/android-developer/answer/13393723"
+ },
+ "GBILLING": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GBILLING",
+  "url": "https://developer.android.com/google/play/billing"
+ },
+ "GCAT": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GCAT",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859673"
+ },
+ "GDEADLINE": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GDEADLINE",
+  "url": "https://support.google.com/googleplay/android-developer/table/12921780"
+ },
+ "GDECEIVE": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GDECEIVE",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9888077"
+ },
+ "GDNA": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GDNA",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9888379"
+ },
+ "GDPP": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GDPP",
+  "url": "https://support.google.com/googleplay/android-developer/answer/18977446"
+ },
+ "GDS": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GDS",
+  "url": "https://support.google.com/googleplay/android-developer/answer/10787469"
+ },
+ "GFAM": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GFAM",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9893335"
+ },
+ "GFGS": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GFGS",
+  "url": "https://support.google.com/googleplay/android-developer/answer/13392821"
+ },
+ "GMETA": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GMETA",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9898842"
+ },
+ "GMULTI": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GMULTI",
+  "url": "https://support.google.com/googleplay/android-developer/answer/18058043"
+ },
+ "GNOTIF": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GNOTIF",
+  "url": "https://developer.android.com/develop/ui/views/notifications/notification-permission"
+ },
+ "GPAY": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GPAY",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9858738"
+ },
+ "GPC": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GPC",
+  "url": "https://play.google/developer-policy/"
+ },
+ "GPERM": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GPERM",
+  "url": "https://support.google.com/googleplay/android-developer/answer/16558241"
+ },
+ "GPERSONAL": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GPERSONAL",
+  "url": "https://support.google.com/googleplay/android-developer/answer/14151465"
+ },
+ "GQUERY": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GQUERY",
+  "url": "https://support.google.com/googleplay/android-developer/answer/10158779"
+ },
+ "GRATING": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GRATING",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859655"
+ },
+ "GREV": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GREV",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859455"
+ },
+ "GROLLOUT": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GROLLOUT",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859348"
+ },
+ "GSCREEN": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GSCREEN",
+  "url": "https://support.google.com/accessibility/android/answer/7101858"
+ },
+ "GSEC": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GSEC",
+  "url": "https://developer.android.com/privacy-and-security/security-tips"
+ },
+ "GSETUP": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GSETUP",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859152"
+ },
+ "GSIGNIN": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GSIGNIN",
+  "url": "https://support.google.com/googleplay/android-developer/answer/15748846"
+ },
+ "GTAPI": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GTAPI",
+  "url": "https://developer.android.com/google/play/requirements/target-sdk"
+ },
+ "GTAPI2": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GTAPI2",
+  "url": "https://support.google.com/googleplay/android-developer/answer/11926878"
+ },
+ "GTRACK": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GTRACK",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9845334"
+ },
+ "GUD": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GUD",
+  "url": "https://support.google.com/googleplay/android-developer/answer/10144311"
+ },
+ "GWHEN": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "GWHEN",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859654"
+ },
+ "HIGA": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "HIGA",
+  "url": "https://developer.apple.com/design/human-interface-guidelines/accessibility"
+ },
+ "HIGB": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "HIGB",
+  "url": "https://developer.apple.com/design/human-interface-guidelines/buttons"
+ },
+ "HIGP": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "HIGP",
+  "url": "https://developer.apple.com/design/human-interface-guidelines/privacy"
+ },
+ "HIGSIWA": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "HIGSIWA",
+  "url": "https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple"
+ },
+ "IAP": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "IAP",
+  "url": "https://developer.apple.com/in-app-purchase/"
+ },
+ "ICON": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "ICON",
+  "url": "https://developer.apple.com/design/human-interface-guidelines/app-icons"
+ },
+ "KLREQ": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "KLREQ",
+  "url": "https://www.w3.org/TR/klreq/"
+ },
+ "KWCAG": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "KWCAG",
+  "url": "https://www.rra.go.kr/ko/reference/kcsList_view.do?nb_seq=5247&nb_type=6"
+ },
+ "KWCAGPDF": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "KWCAGPDF",
+  "url": "https://www.webwatch.or.kr/static/homepage/attach/sa/korea_contents_law2.2.pdf"
+ },
+ "NETLAW": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "NETLAW",
+  "url": "https://www.law.go.kr/법령/정보통신망이용촉진및정보보호등에관한법률"
+ },
+ "NIA": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "NIA",
+  "url": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?bcIdx=25083&cbIdx=90549&parentSeq=25083"
+ },
+ "OSI": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "OSI",
+  "url": "https://opensource.org/licenses"
+ },
+ "PERM": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "PERM",
+  "url": "https://www.kmcc.go.kr/user.do?boardId=1099&page=A02030700"
+ },
+ "PERMVIEW": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "PERMVIEW",
+  "url": "https://www.kmcc.go.kr/user.do?boardId=1099&boardSeq=67818&cp=1&dc=&mode=view&page=A02030700"
+ },
+ "PIPA": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "PIPA",
+  "url": "https://www.law.go.kr/법령/개인정보보호법"
+ },
+ "PIPAD": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "PIPAD",
+  "url": "https://www.law.go.kr/법령/개인정보보호법시행령"
+ },
+ "PIPC_GUIDE": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "PIPC_GUIDE",
+  "url": "https://pipc.go.kr/np/cop/bbs/selectBoardArticle.do?bbsId=BS217&mCode=D010030000.Updated&nttId=12018"
+ },
+ "PRIVACY_LIST": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "PRIVACY_LIST",
+  "url": "https://www.privacy.go.kr/front/bbs/bbsList.do?bbsNo=BBSMSTR_000000000049"
+ },
+ "PRM": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "PRM",
+  "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion"
+ },
+ "RRAPI": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "RRAPI",
+  "url": "https://developer.apple.com/documentation/bundleresources/privacy_manifest_files/describing_use_of_required_reason_api"
+ },
+ "SCR": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "SCR",
+  "url": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/"
+ },
+ "SDK": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "SDK",
+  "url": "https://developer.apple.com/support/third-party-SDK-requirements/"
+ },
+ "SHOTS": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "SHOTS",
+  "url": "https://developer.apple.com/help/app-store-connect/manage-app-information/upload-app-previews-and-screenshots"
+ },
+ "SIWA": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "SIWA",
+  "url": "https://developer.apple.com/sign-in-with-apple/"
+ },
+ "SPDX": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "SPDX",
+  "url": "https://spdx.org/licenses/"
+ },
+ "SUBS": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "SUBS",
+  "url": "https://developer.apple.com/app-store/subscriptions/"
+ },
+ "TERMSLAW": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "TERMSLAW",
+  "url": "https://www.law.go.kr/법령/약관의규제에관한법률"
+ },
+ "TF": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "TF",
+  "url": "https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/"
+ },
+ "TFG": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "TFG",
+  "url": "https://developer.apple.com/help/glossary/testflight-app-review/"
+ },
+ "TFR": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "TFR",
+  "url": "https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/"
+ },
+ "U-ANIM": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-ANIM",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html"
+ },
+ "U-AUTH": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-AUTH",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum"
+ },
+ "U-CONTRAST": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-CONTRAST",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html"
+ },
+ "U-DRAG": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-DRAG",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html"
+ },
+ "U-FOCUS": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-FOCUS",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html"
+ },
+ "U-HELP": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-HELP",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/consistent-help"
+ },
+ "U-NONTEXT": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-NONTEXT",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html"
+ },
+ "U-REDUND": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-REDUND",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry.html"
+ },
+ "U-REFLOW": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-REFLOW",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html"
+ },
+ "U-RESIZE": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-RESIZE",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html"
+ },
+ "U-TARGET": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "U-TARGET",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html"
+ },
+ "UPD": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "200",
+  "id": "UPD",
+  "url": "https://developer.apple.com/app-store/user-privacy-and-data-use/"
+ },
+ "WCAG": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "WCAG",
+  "url": "https://www.w3.org/TR/WCAG22/"
+ },
+ "WCAGNEW": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "WCAGNEW",
+  "url": "https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/"
+ },
+ "WCAGQR": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "WCAGQR",
+  "url": "https://www.w3.org/WAI/WCAG22/quickref/"
+ },
+ "WCAGU": {
+  "checkedAt": "2026-12-27T12:08:58+09:00",
+  "http": "403",
+  "id": "WCAGU",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/"
+ }
+}

@@ -1,0 +1,1403 @@
+[
+ {
+  "id": "AG",
+  "org": "apple",
+  "kind": "심사 지침",
+  "date": "상시 변경(2026-12-27 열람)",
+  "title": "App Store Review Guidelines (App Review 지침 전체)",
+  "url": "https://developer.apple.com/app-store/review/guidelines/",
+  "note": "Safety·Performance·Business·Design·Legal 5개 장. 2.1·2.3·3.1.1·4.8·5.1.1 등 조항 번호의 원문.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "AG511",
+  "org": "apple",
+  "kind": "심사 지침",
+  "date": "상시 변경",
+  "title": "5.1.1(ii) — Write clear purpose strings",
+  "url": "https://developer.apple.com/help/app-review/guideline-reference/5-1-1-purpose-strings",
+  "note": "권한 요청 사유 문자열(purpose string) 작성 안내.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "AG511V",
+  "org": "apple",
+  "kind": "심사 지침",
+  "date": "상시 변경",
+  "title": "5.1.1(v) — Offering account deletion in your app",
+  "url": "https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion",
+  "note": "앱 내 계정 삭제 요건 요약.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "ADR",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Offering account deletion in your app (지원 페이지)",
+  "url": "https://developer.apple.com/support/offering-account-deletion-in-your-app/",
+  "note": "계정 삭제 경로 설계·Sign in with Apple 토큰 해지(REST API)·법정 보존 안내.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "APD",
+  "org": "apple",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "App Privacy Details (App Store 개인정보 라벨 안내)",
+  "url": "https://developer.apple.com/app-store/app-privacy-details/",
+  "note": "수집(collection)·추적(tracking)·연결(linked) 정의와 데이터 유형.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "APC",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Manage app privacy — App Store Connect Help",
+  "url": "https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy",
+  "note": "App Privacy 답변 입력·수정 절차.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "APR",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "App privacy — App Store Connect Reference",
+  "url": "https://developer.apple.com/help/app-store-connect/reference/app-privacy",
+  "note": "App Privacy 항목의 기준표.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "AAC",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Provide information for a complete review (데모 계정·리소스)",
+  "url": "https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review",
+  "note": "심사에 필요한 데모 계정·완전한 데모 모드·샘플 QR 등 제공 안내.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "UPD",
+  "org": "apple",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "User Privacy and Data Use",
+  "url": "https://developer.apple.com/app-store/user-privacy-and-data-use/",
+  "note": "추적(App Tracking Transparency)·데이터 사용 원칙.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "SDK",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Third-party SDK requirements (프라이버시 매니페스트)",
+  "url": "https://developer.apple.com/support/third-party-SDK-requirements/",
+  "note": "주요 SDK 목록과 PrivacyInfo.xcprivacy·서명 요건.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "RRAPI",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Describing use of required reason API",
+  "url": "https://developer.apple.com/documentation/bundleresources/privacy_manifest_files/describing_use_of_required_reason_api",
+  "note": "필수 사유 API(파일 타임스탬프·UserDefaults 등)의 사유 코드 선언.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "HIGA",
+  "org": "apple",
+  "kind": "디자인 지침",
+  "date": "상시 변경",
+  "title": "Human Interface Guidelines — Accessibility",
+  "url": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+  "note": "기본 컨트롤 크기(iOS/iPadOS 44×44pt, 최소 28×28pt)와 VoiceOver 등.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "HIGB",
+  "org": "apple",
+  "kind": "디자인 지침",
+  "date": "상시 변경",
+  "title": "Human Interface Guidelines — Buttons",
+  "url": "https://developer.apple.com/design/human-interface-guidelines/buttons",
+  "note": "버튼 히트 영역 최소 44×44pt(visionOS 60×60pt).",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "HIGP",
+  "org": "apple",
+  "kind": "디자인 지침",
+  "date": "상시 변경",
+  "title": "Human Interface Guidelines — Privacy",
+  "url": "https://developer.apple.com/design/human-interface-guidelines/privacy",
+  "note": "데이터 최소화·목적 설명·권한 요청 시점.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "HIGSIWA",
+  "org": "apple",
+  "kind": "디자인 지침",
+  "date": "상시 변경",
+  "title": "Human Interface Guidelines — Sign in with Apple",
+  "url": "https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple",
+  "note": "Sign in with Apple 버튼·흐름 규칙.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "SIWA",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Sign in with Apple — Apple Developer",
+  "url": "https://developer.apple.com/sign-in-with-apple/",
+  "note": "Sign in with Apple 구현 개요.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "A11YDEV",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Accessibility — Apple Developer",
+  "url": "https://developer.apple.com/accessibility/",
+  "note": "VoiceOver·Dynamic Type·AssistiveTouch 등 플랫폼 기능.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "TF",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "TestFlight overview — App Store Connect Help",
+  "url": "https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/",
+  "note": "내부 테스터 최대 100명·외부 최대 10,000명·빌드 90일·베타 심사.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "TFR",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Invite external testers — TestFlight App Review",
+  "url": "https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/",
+  "note": "버전별 첫 빌드 전체 심사, 24시간 6빌드 제출 한도.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "TFG",
+  "org": "apple",
+  "kind": "용어",
+  "date": "2026",
+  "title": "TestFlight App Review — Glossary",
+  "url": "https://developer.apple.com/help/glossary/testflight-app-review/",
+  "note": "외부 테스터 배포 시 베타 심사 정의.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "SCR",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Screenshot specifications — App Store Connect Reference",
+  "url": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/",
+  "note": "기기별 스크린샷 픽셀 규격.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "SHOTS",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Manage your App Store assets (미리보기·스크린샷)",
+  "url": "https://developer.apple.com/help/app-store-connect/manage-app-information/upload-app-previews-and-screenshots",
+  "note": "스크린샷 업로드·순서·요건.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "ICON",
+  "org": "apple",
+  "kind": "디자인 지침",
+  "date": "상시 변경",
+  "title": "Human Interface Guidelines — App icons",
+  "url": "https://developer.apple.com/design/human-interface-guidelines/app-icons",
+  "note": "앱 아이콘 디자인·크기·알파 금지.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "AGE",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Set an app age rating — App Store Connect Help",
+  "url": "https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating",
+  "note": "연령 등급 질문 응답 절차(인앱 제어·기능·콘텐츠).",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "AGE2",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Age ratings values and definitions",
+  "url": "https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/",
+  "note": "4+·9+·13+·16+·18+ 등급 정의와 지역별 값.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "AGENEWS",
+  "org": "apple",
+  "kind": "공지",
+  "date": "2025-07-24",
+  "title": "Updated age ratings in App Store Connect",
+  "url": "https://developer.apple.com/news/?id=ks775ehf",
+  "note": "13+·16+·18+ 신설, 새 질문, 2026-01-31 응답 기한 안내.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "IAP",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Apple In-App Purchase",
+  "url": "https://developer.apple.com/in-app-purchase/",
+  "note": "인앱 구매·복원·영수증 검증 개요.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "SUBS",
+  "org": "apple",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Auto-renewable Subscriptions — App Store",
+  "url": "https://developer.apple.com/app-store/subscriptions/",
+  "note": "자동 갱신 구독 고지·관리 요건.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GPC",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Google Play Developer Policy Center",
+  "url": "https://play.google/developer-policy/",
+  "note": "정책 전체 진입점(Privacy, Deception and Device Abuse 등).",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GDPP",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Developer Program Policy — Play Console Help",
+  "url": "https://support.google.com/googleplay/android-developer/answer/18977446",
+  "note": "정책 통합 문서(전체 조항).",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GUD",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "User Data — Play Console Help",
+  "url": "https://support.google.com/googleplay/android-developer/answer/10144311",
+  "note": "개인·민감 데이터, Prominent Disclosure & Consent, 계정 삭제 요건.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GDS",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Provide information for Google Play's Data safety section",
+  "url": "https://support.google.com/googleplay/android-developer/answer/10787469",
+  "note": "Data safety 설문 범위(수집·공유·임시 처리·온디바이스·E2EE 제외 등).",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GAD",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Understanding Google Play's app account deletion requirements",
+  "url": "https://support.google.com/googleplay/android-developer/answer/13327111",
+  "note": "앱 내 삭제 경로 + 웹 링크 요건, 웹 리소스 요건.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GAD2",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "User Data — Account deletion (세부 조항)",
+  "url": "https://support.google.com/googleplay/android-developer/answer/13316080",
+  "note": "계정 삭제 요건 상세.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GTAPI",
+  "org": "play",
+  "kind": "정책",
+  "date": "2026-08-31 적용(연장 2026-11-01)",
+  "title": "Meet Google Play's target API level requirement",
+  "url": "https://developer.android.com/google/play/requirements/target-sdk",
+  "note": "2026-08-31부터 신규 앱·업데이트 API 36(Android 16) 이상.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GTAPI2",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Target API level requirements for Google Play apps",
+  "url": "https://support.google.com/googleplay/android-developer/answer/11926878",
+  "note": "Play Console 측 안내·연장 신청.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GPERM",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Permissions and APIs that Access Sensitive Information",
+  "url": "https://support.google.com/googleplay/android-developer/answer/16558241",
+  "note": "민감 권한·전체화면 인텐트·스토리지 등 접근 요건.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GDNA",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Device and Network Abuse (Foreground Service 포함)",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9888379",
+  "note": "Foreground Service(FGS) 허용 기준·금지 행위.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GFGS",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Understanding foreground service and full-screen intent requirements",
+  "url": "https://support.google.com/googleplay/android-developer/answer/13392821",
+  "note": "FGS 유형별 Play Console 선언·설명·영상 요건.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GNOTIF",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "2026-12-08 갱신",
+  "title": "Notification runtime permission (POST_NOTIFICATIONS)",
+  "url": "https://developer.android.com/develop/ui/views/notifications/notification-permission",
+  "note": "Android 13+ 알림 런타임 권한·거부 시 동작.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GTRACK",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Set up an open, closed, or internal test",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9845334",
+  "note": "내부 테스트 최대 100명, 비공개·공개 테스트 트랙.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GPERSONAL",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "App testing requirements for new personal developer accounts",
+  "url": "https://support.google.com/googleplay/android-developer/answer/14151465",
+  "note": "2023-11-13 이후 개인 계정: 비공개 테스트 12명·14일.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GPAY",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Payments — Play Console Help",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9858738",
+  "note": "Google Play 결제 사용 의무·예외(섹션 3·8·9)·대체 결제 프로그램.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GBILLING",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Google Play's billing system — Play Billing",
+  "url": "https://developer.android.com/google/play/billing",
+  "note": "Play Billing 구현·구독·복원.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GFAM",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Google Play Families Policies",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9893335",
+  "note": "아동 대상 정책·혼합 연령 중립 확인 화면.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GREV",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Prepare your app for review (App content 페이지)",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859455",
+  "note": "개인정보처리방침·광고 선언·로그인 정보·타깃 연령 등.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GSIGNIN",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Requirements for providing sign in details for review",
+  "url": "https://support.google.com/googleplay/android-developer/answer/15748846",
+  "note": "심사용 로그인 정보 요건(항상 유효·재사용·영문·2FA 우회·최대 5세트).",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GASSET",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Add preview assets to showcase your app",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9866151",
+  "note": "스크린샷 2~8장, PNG/JPEG 320~3840px, 실제 화면, 금지 문구.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GSETUP",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Create and set up your app",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859152",
+  "note": "앱 항목 생성·기본 설정.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GROLLOUT",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Prepare and roll out a release",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859348",
+  "note": "출시 생성·단계적 출시.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GWHEN",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Control when app changes are reviewed and published",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859654",
+  "note": "검토 시점·게시 시점(관리형 게시) 제어.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GRATING",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Content rating requirements for apps, games, and the ads served on both",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859655",
+  "note": "IARC 등급 설문 필수·이메일 등록.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GDECEIVE",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Deceptive Behavior",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9888077",
+  "note": "기만·허위 메타데이터·기능 과장 금지.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GMETA",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Metadata",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9898842",
+  "note": "제목·아이콘·설명·스크린샷 메타데이터 정책.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GDEADLINE",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Developer Program Deadlines",
+  "url": "https://support.google.com/googleplay/android-developer/table/12921780",
+  "note": "정책 시행 마감일 표.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GSEC",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Security checklist — Android Developers",
+  "url": "https://developer.android.com/privacy-and-security/security-tips",
+  "note": "전송 암호화·저장·WebView·로깅 등 보안 점검.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GA11Y",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Make apps more accessible — Android Developers",
+  "url": "https://developer.android.com/guide/topics/ui/accessibility/apps",
+  "note": "라벨·터치 타깃·색 대비·미디어 등.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GA11YP",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Principles for improving app accessibility",
+  "url": "https://developer.android.com/guide/topics/ui/accessibility/principles",
+  "note": "접근성 원칙.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GA11YT",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Test your app's accessibility",
+  "url": "https://developer.android.com/guide/topics/ui/accessibility/testing",
+  "note": "Accessibility Scanner·Espresso 접근성 검사.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GSCREEN",
+  "org": "play",
+  "kind": "도움말",
+  "date": "©2026 Google",
+  "title": "Touch target size — Android Accessibility Help",
+  "url": "https://support.google.com/accessibility/android/answer/7101858",
+  "note": "터치 타깃 48×48dp, 8dp 간격 권장.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GMULTI",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Android multi-platform app quality guidelines",
+  "url": "https://support.google.com/googleplay/android-developer/answer/18058043",
+  "note": "폴더블·태블릿·멀티 플랫폼 품질·로그인 정보 요건.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GBEST",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Best practices for your store listing",
+  "url": "https://support.google.com/googleplay/android-developer/answer/13393723",
+  "note": "스토어 등록정보 작성 권장.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GCAT",
+  "org": "play",
+  "kind": "개발자 문서",
+  "date": "상시 변경",
+  "title": "Choose a category and tags for your app or game",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9859673",
+  "note": "카테고리·태그 선택.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GADS",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Ads — Play Console Help",
+  "url": "https://support.google.com/googleplay/android-developer/answer/9857753",
+  "note": "광고 형식·전면 광고·알림 광고 금지.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "GQUERY",
+  "org": "play",
+  "kind": "정책",
+  "date": "상시 변경",
+  "title": "Use of the broad package (App) visibility (QUERY_ALL_PACKAGES)",
+  "url": "https://support.google.com/googleplay/android-developer/answer/10158779",
+  "note": "QUERY_ALL_PACKAGES 허용 조건.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "WCAG",
+  "org": "a11y",
+  "kind": "표준",
+  "date": "W3C Recommendation 2024-12-12(초판 2023-10-05)",
+  "title": "Web Content Accessibility Guidelines (WCAG) 2.2",
+  "url": "https://www.w3.org/TR/WCAG22/",
+  "note": "W3C 권고 표준 원문. 레벨 A·AA·AAA 성공 기준.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "WCAGNEW",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "WCAG 2.2(2023-10-05)",
+  "title": "What's New in WCAG 2.2",
+  "url": "https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/",
+  "note": "신규 9개 기준과 4.1.1 Parsing 폐지 설명.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "WCAGQR",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "WCAG 2.2 Quick Reference",
+  "url": "https://www.w3.org/WAI/WCAG22/quickref/",
+  "note": "성공 기준별 빠른 참조·기법.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "WCAGU",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding WCAG 2.2 (기준별 해설)",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/",
+  "note": "성공 기준별 의도·예시·기법 해설 진입점.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-TARGET",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 2.5.8 Target Size (Minimum)",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html",
+  "note": "24×24 CSS px·간격·예외.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-FOCUS",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 2.4.11 Focus Not Obscured (Minimum)",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html",
+  "note": "포커스가 작성자 콘텐츠에 의해 완전히 가려지지 않아야 함.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-DRAG",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 2.5.7 Dragging Movements",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html",
+  "note": "드래그 없이 같은 기능을 할 수 있는 단일 포인터 대안.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-AUTH",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 3.3.8 Accessible Authentication (Minimum)",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum",
+  "note": "암기·퍼즐 등 인지 기능 테스트 의존 금지·대안.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-REDUND",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 3.3.7 Redundant Entry",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry.html",
+  "note": "같은 과정에서 이미 입력한 정보 재입력 금지.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-HELP",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 3.2.6 Consistent Help",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/consistent-help",
+  "note": "여러 페이지에 있는 도움 수단의 일관된 순서.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-CONTRAST",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 1.4.3 Contrast (Minimum)",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+  "note": "4.5:1(큰 글자 3:1) 기준.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-NONTEXT",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 1.4.11 Non-text Contrast",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html",
+  "note": "UI 컴포넌트·상태·그래픽 3:1.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-REFLOW",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 1.4.10 Reflow",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html",
+  "note": "320 CSS px 폭에서 가로 스크롤 없음(400% 확대 상당).",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-RESIZE",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 1.4.4 Resize Text",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html",
+  "note": "200%까지 텍스트 확대 가능.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "U-ANIM",
+  "org": "a11y",
+  "kind": "표준 해설",
+  "date": "상시 갱신",
+  "title": "Understanding 2.3.3 Animation from Interactions",
+  "url": "https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html",
+  "note": "상호작용 기반 모션 비활성화(AAA)·prefers-reduced-motion.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "ARIA",
+  "org": "a11y",
+  "kind": "표준 지침",
+  "date": "상시 갱신",
+  "title": "ARIA Authoring Practices Guide (APG)",
+  "url": "https://www.w3.org/WAI/ARIA/apg/",
+  "note": "탭·다이얼로그·콤보박스 등 패턴의 키보드·ARIA 설계.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "KLREQ",
+  "org": "a11y",
+  "kind": "표준 노트",
+  "date": "W3C Working Group Note Draft 2026-03-21",
+  "title": "Requirements for Korean Layout (klreq)",
+  "url": "https://www.w3.org/TR/klreq/",
+  "note": "한국어 줄바꿈·어절 처리 등 레이아웃 요구사항.",
+  "vst": {
+   "code": "403",
+   "label": "봇 차단(403) · 본문 열람 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "PRM",
+  "org": "a11y",
+  "kind": "개발자 문서",
+  "date": "상시 갱신",
+  "title": "prefers-reduced-motion — MDN",
+  "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion",
+  "note": "OS '동작 줄이기' 설정을 CSS 미디어 쿼리로 감지.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "CONTRAST",
+  "org": "a11y",
+  "kind": "도구",
+  "date": "상시",
+  "title": "WebAIM Contrast Checker",
+  "url": "https://webaim.org/resources/contrastchecker/",
+  "note": "전경·배경 hex로 WCAG 대비 계산.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "KWCAG",
+  "org": "a11y",
+  "kind": "국가표준",
+  "date": "KS X OT0003:2022 · 개정 2022-12-28",
+  "title": "한국형 웹 콘텐츠 접근성 지침 2.2 (KS X OT0003) — 국립전파연구원",
+  "url": "https://www.rra.go.kr/ko/reference/kcsList_view.do?nb_seq=5247&nb_type=6",
+  "note": "4원칙·14지침·33검사항목. WCAG 2.1 기반 + 국내 항목.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "KWCAGPDF",
+  "org": "a11y",
+  "kind": "국가표준",
+  "date": "KS X OT0003:2022",
+  "title": "한국형 웹 콘텐츠 접근성 지침 2.2 PDF (WebWatch 미러)",
+  "url": "https://www.webwatch.or.kr/static/homepage/attach/sa/korea_contents_law2.2.pdf",
+  "note": "표준 원문 PDF(검사항목 33개 번호 확인용).",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "NIA",
+  "org": "a11y",
+  "kind": "보도자료",
+  "date": "2022-12-28",
+  "title": "웹 접근성 국가표준 '한국형 웹 콘텐츠 접근성 지침 2.2' 개정 발표 — NIA",
+  "url": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?bcIdx=25083&cbIdx=90549&parentSeq=25083",
+  "note": "신규 9개 검사항목·법적 근거 설명.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "DPA",
+  "org": "a11y",
+  "kind": "법령",
+  "date": "법률 제20672호 · 시행 2026-01-22",
+  "title": "디지털포용법 (제19조 접근성 보장·제21조 접근성 품질인증)",
+  "url": "https://www.law.go.kr/법령/디지털포용법",
+  "note": "지능정보화기본법 제46·47조를 승계(2026-01-22 시행).",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "ADIS",
+  "org": "a11y",
+  "kind": "법령",
+  "date": "상시 변경",
+  "title": "장애인차별금지 및 권리구제 등에 관한 법률 (제21조 정보 접근)",
+  "url": "https://www.law.go.kr/법령/장애인차별금지및권리구제등에관한법률",
+  "note": "민간 포함 정당한 편의 제공 의무·웹·앱 접근성.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "PIPA",
+  "org": "kr",
+  "kind": "법령",
+  "date": "법률 제21445호 · 시행 2026-09-11",
+  "title": "개인정보 보호법 (2026-03-10 일부개정)",
+  "url": "https://www.law.go.kr/법령/개인정보보호법",
+  "note": "제15·17·21·22·22의2·26·28의8·29·30·31·34·35~37의2조 등.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "PIPAD",
+  "org": "kr",
+  "kind": "법령",
+  "date": "대통령령 제36671호 · 시행 2026-09-11",
+  "title": "개인정보 보호법 시행령",
+  "url": "https://www.law.go.kr/법령/개인정보보호법시행령",
+  "note": "제17조(동의 방법)·제17조의2(아동 동의 확인)·제31조(처리방침).",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "PIPC_GUIDE",
+  "org": "kr",
+  "kind": "지침",
+  "date": "2026-04 개정(게시 2026-04-23)",
+  "title": "개인정보 처리방침 작성지침 (2026.4. 개정) — 개인정보보호위원회",
+  "url": "https://pipc.go.kr/np/cop/bbs/selectBoardArticle.do?bbsId=BS217&mCode=D010030000.Updated&nttId=12018",
+  "note": "앱 방침 공개 위치(첫 화면 3단계 권장)·생성형 AI 부록·온디바이스·수탁자 유형화.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "PRIVACY_LIST",
+  "org": "kr",
+  "kind": "지침",
+  "date": "2026",
+  "title": "개인정보 포털 — 지침자료 목록 (2026 작성지침·표준안)",
+  "url": "https://www.privacy.go.kr/front/bbs/bbsList.do?bbsNo=BBSMSTR_000000000049",
+  "note": "2026 개인정보 처리방침 작성지침·표준(안) 게시판.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "NETLAW",
+  "org": "kr",
+  "kind": "법령",
+  "date": "법률 제21988호 · 시행 2026-10-02",
+  "title": "정보통신망 이용촉진 및 정보보호 등에 관한 법률",
+  "url": "https://www.law.go.kr/법령/정보통신망이용촉진및정보보호등에관한법률",
+  "note": "제22조의2(접근권한 동의)·제50조(광고성 정보).",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "TERMSLAW",
+  "org": "kr",
+  "kind": "법령",
+  "date": "상시 변경",
+  "title": "약관의 규제에 관한 법률",
+  "url": "https://www.law.go.kr/법령/약관의규제에관한법률",
+  "note": "제3조 명시·설명 의무, 제6조 불공정 약관.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "ECOM",
+  "org": "kr",
+  "kind": "법령",
+  "date": "상시 변경",
+  "title": "전자상거래 등에서의 소비자보호에 관한 법률",
+  "url": "https://www.law.go.kr/법령/전자상거래등에서의소비자보호에관한법률",
+  "note": "제13조 사업자 정보 표시, 제17조 청약철회.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "PERM",
+  "org": "kr",
+  "kind": "지침",
+  "date": "2025-12-15 (방송미디어통신위원회)",
+  "title": "앱 접근권한 고지 및 동의 안내서 (2025.12.) — 가이드라인 목록",
+  "url": "https://www.kmcc.go.kr/user.do?boardId=1099&page=A02030700",
+  "note": "목록 35번. 필수/선택 권한 구분·고지·동의·철회·최소화 원칙.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "PERMVIEW",
+  "org": "kr",
+  "kind": "지침",
+  "date": "2025-12-15",
+  "status": "wait",
+  "title": "앱 접근권한 고지 및 동의 안내서 — 상세 페이지",
+  "url": "https://www.kmcc.go.kr/user.do?boardId=1099&boardSeq=67818&cp=1&dc=&mode=view&page=A02030700",
+  "note": "접속 대기 화면으로 자동 확인 제한. 검색 스니펫으로 내용 확인.",
+  "vst": {
+   "code": "wait",
+   "label": "대기 화면 · 검색 확인",
+   "cls": "warn"
+  }
+ },
+ {
+  "id": "SPDX",
+  "org": "common",
+  "kind": "라이선스",
+  "date": "상시 갱신",
+  "title": "SPDX License List",
+  "url": "https://spdx.org/licenses/",
+  "note": "오픈소스 라이선스 식별자·저작권 고지 의무 확인.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ },
+ {
+  "id": "OSI",
+  "org": "common",
+  "kind": "라이선스",
+  "date": "상시 갱신",
+  "title": "Open Source Initiative — Licenses",
+  "url": "https://opensource.org/licenses",
+  "note": "OSI 인증 라이선스 목록.",
+  "vst": {
+   "code": "200",
+   "label": "HTTP 200 확인",
+   "cls": "ok"
+  }
+ }
+]

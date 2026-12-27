@@ -32,3 +32,5 @@ docs/architecture/index.html
 docs/architecture/data/*.json
 docs/security-review/index.html
 docs/security-review/data/*.json
+docs/release-compliance/index.html
+docs/release-compliance/data/*.json

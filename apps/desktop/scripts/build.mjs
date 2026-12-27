@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import headers from 'node-api-headers'
 import { bundleApp } from '../../../packages/daemon/scripts/bundle.mjs'
+import { bundleReferences, referenceDefines } from './references.mjs'
 import { bundleExtensions } from './extensions.mjs'
 import { notices } from './notices.mjs'
 import { buildKit } from '../../../packages/scene/scripts/build.mjs'
@@ -22,7 +23,14 @@ const common = {
 const banner = {
   js: "import { createRequire as __pitterDesktopRequire } from 'node:module'; const require = __pitterDesktopRequire(import.meta.url);",
 }
-await build({ ...common, entryPoints: ['src/entry.ts'], outfile: 'out/main.mjs', format: 'esm', banner })
+await build({
+  ...common,
+  define: referenceDefines,
+  entryPoints: ['src/entry.ts'],
+  outfile: 'out/main.mjs',
+  format: 'esm',
+  banner,
+})
 await build({ ...common, entryPoints: ['src/preload.ts'], outfile: 'out/preload.cjs', format: 'cjs' })
 await build({ ...common, entryPoints: ['src/voice-preload.ts'], outfile: 'out/voice-preload.cjs', format: 'cjs' })
 await build({ ...common, entryPoints: ['src/browser-preload.ts'], outfile: 'out/browser-preload.cjs', format: 'cjs' })
@@ -83,7 +91,8 @@ const knowledge = await build({
   format: 'esm',
   banner,
 })
-writeFileSync('out/knowledge/NOTICE.md', notices(knowledge.metafile))
+const referenceNotices = await bundleReferences(resolve('out/knowledge'))
+writeFileSync('out/knowledge/NOTICE.md', notices(knowledge.metafile) + referenceNotices)
 // Mail. Each untrusted message is cleaned in a thread of its own, so that part is a separate file.
 rmSync('out/mail', { recursive: true, force: true })
 const mail = (entry, more) =>
