@@ -48,3 +48,21 @@ test('a Windows helper that never becomes ready is closed after the handshake ti
   await failed
   expect(child.kill).toHaveBeenCalledOnce()
 })
+
+test('Windows rejects control characters before sending text to the input helper', async () => {
+  const { pending, stdin, stdout } = helper()
+  stdout.write('ready\r\n')
+  const voice = await pending
+  const write = vi.spyOn(stdin, 'write')
+  stdin.on('data', () => stdout.write('True\r\n'))
+  try {
+    for (const control of ['\b', '\u001b', '\u007f', '\u0085', '\r', '\n', '\t', '\0']) {
+      expect(await voice.insert('a' + control + 'b')).toBe(false)
+    }
+    expect(write).not.toHaveBeenCalled()
+    expect(await voice.insert('한글 👩‍💻')).toBe(true)
+    expect(write).toHaveBeenCalledOnce()
+  } finally {
+    voice.close()
+  }
+})
