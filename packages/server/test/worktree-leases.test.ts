@@ -6,7 +6,7 @@ import { SessionLeases } from '../src/app/session-leases.js'
 import type { AgentSummary } from '@pitter/protocol'
 
 const ref = { hostId: 'local', worktreeId: 'tree' }
-const settings = { getSetting: <T>(_key: string, fallback: T) => fallback }
+const settings = { getSetting: <T>(_key: string, fallback: T) => fallback, setSetting: () => {} }
 test('the lease queue skips canceled requests, isolates hosts and excludes removal in both directions', async () => {
   const first = new WorktreeLease(settings, ref)
   const cancel = new AbortController()
@@ -32,7 +32,7 @@ test('a missing session needs a confirmed list or expiry', () => {
   vi.useFakeTimers()
   let ready = false
   const find = vi.fn<() => AgentSummary | undefined>()
-  const watcher = Object.assign(new EventEmitter(), { find, ready: () => ready })
+  const watcher = Object.assign(new EventEmitter(), { reconcile: async () => {}, find, ready: () => ready })
   const tickets = new SessionLeases(settings, watcher, [])
   try {
     const session = { ...ref, sessionId: 'one' }
@@ -41,6 +41,13 @@ test('a missing session needs a confirmed list or expiry', () => {
     expect(leased(settings, 'local', 'tree')).toBe(true)
     ready = true
     watcher.emit('agents')
+    vi.advanceTimersByTime(25000)
+    expect(leased(settings, 'local', 'tree')).toBe(true)
+    ready = false
+    watcher.emit('agents')
+    ready = true
+    watcher.emit('agents')
+    vi.advanceTimersByTime(30000)
     expect(leased(settings, 'local', 'tree')).toBe(false)
     ready = false
     tickets.track(tickets.acquire(ref), session)
@@ -55,7 +62,7 @@ test('a missing session needs a confirmed list or expiry', () => {
 test('a canceled workflow keeps the tree reserved until the dispatched agent is idle', async () => {
   const session = { hostId: 'h', worktreeId: 'wt', sessionId: 's-m1' }
   const agent: AgentSummary = { ...session, status: 'working', agent: 'codex', title: 'Review', updatedAt: 1 }
-  const watcher = Object.assign(new EventEmitter(), { find: () => agent, ready: () => true })
+  const watcher = Object.assign(new EventEmitter(), { reconcile: async () => {}, find: () => agent, ready: () => true })
   const owners = new SessionLeases(settings, watcher, [])
   try {
     const r = rig({ leases: { store: settings, detached: (lease, place) => owners.track(lease, place) } })
