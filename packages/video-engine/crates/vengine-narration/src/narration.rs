@@ -58,7 +58,9 @@ fn resolve_model(model: Option<&Path>) -> Result<PathBuf> {
 }
 
 fn load_episode(path: &Path) -> Result<Episode> {
-    Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
+    Ok(serde_json::from_slice(&vengine_core::read_episode_bytes(
+        path,
+    )?)?)
 }
 
 fn audio_tool(name: &str, executable: Option<PathBuf>) -> Command {
@@ -536,7 +538,7 @@ pub struct Draft {
 
 /// Writes a silent WAV and matching word times for a single sentence.
 pub fn write_draft_line(l: &Line, dir: &Path, cps: f32) -> Result<f32> {
-    if l.id.contains(['/', '\\']) {
+    if !vengine_core::valid_sentence_id(&l.id) {
         return Err(Error::Audio(format!("invalid sentence id: {}", l.id)));
     }
     let secs = draft_secs(&l.narration, cps);
@@ -644,4 +646,30 @@ mod tool_tests {
         let error = run(&mut missing, "whisper-cli").unwrap_err();
         assert!(error.to_string().contains("WHISPER_BIN"));
     }
+}
+
+#[test]
+fn oversized_narration_is_rejected_before_parsing() {
+    let file = tempfile::NamedTempFile::new().unwrap();
+    file.as_file().set_len(8 * 1024 * 1024 + 1).unwrap();
+    assert!(
+        load_episode(file.path())
+            .unwrap_err()
+            .to_string()
+            .contains("8 MiB")
+    );
+}
+
+#[test]
+fn split_rejects_unsafe_paths_before_loading_audio() {
+    let dir = tempfile::tempdir().unwrap();
+    let episode = dir.path().join("episode.json");
+    let data = serde_json::json!({"channel":"example","format":{"aspect":"16:9","fps":30},"lines":[{"id":"../outside","narration":"hello"}],"scenes":[]});
+    std::fs::write(&episode, data.to_string()).unwrap();
+    assert!(
+        split(&dir.path().join("missing.wav"), &episode, None)
+            .unwrap_err()
+            .to_string()
+            .contains("invalid sentence id")
+    );
 }

@@ -76,7 +76,7 @@ pub(super) fn record(
     if out.try_exists()? {
         return Err(fail("Choose a new output folder"));
     }
-    let original = fs::read(episode)?;
+    let original = vengine_core::read_episode_bytes(episode)?;
     let mut ep: Episode = serde_json::from_slice(&original)?;
     let text = narration::speaker_lines(&ep, speaker)?
         .into_iter()
@@ -125,7 +125,7 @@ pub(super) fn record(
         dir.join(format!("{id}.orig.wav")),
         dir.join(format!("previous.{id}.wav")),
     )?;
-    if fs::read(episode)? != original || out.try_exists()? {
+    if vengine_core::read_episode_bytes(episode)? != original || out.try_exists()? {
         return Err(fail("Episode or output changed during recording"));
     }
     fs::rename(dir, out)?;
@@ -151,7 +151,9 @@ mod tests {
         let staged = tempfile::tempdir().unwrap();
         let src = original.path();
         let to = staged.path();
-        assert!(copy_audio(&episode("../outside"), src, to).is_err());
+        let mut invalid = episode("valid");
+        invalid.lines[0].id = "../outside".into();
+        assert!(copy_audio(&invalid, src, to).is_err());
         fs::write(src.join("n04.wav"), b"source").unwrap();
         fs::write(src.join("n04.words.json"), "{}").unwrap();
         fs::write(src.join("split.json"), "[]").unwrap();

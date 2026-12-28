@@ -91,7 +91,7 @@ pub fn edit(
     let mut last = 0.0;
     for line in lines {
         if line.patched
-            || line.id.contains(['/', '\\'])
+            || !vengine_core::valid_sentence_id(&line.id)
             || (line.start - last).abs() > 0.01
             || line.end <= line.start
         {

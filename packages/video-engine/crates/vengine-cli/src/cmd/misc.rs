@@ -33,8 +33,8 @@ pub(crate) fn data_imagery(
     episode: &Path,
     audio: Option<PathBuf>,
 ) -> std::result::Result<(), Failure> {
-    let text = std::fs::read_to_string(episode).map_err(Error::from)?;
-    let ep: Episode = serde_json::from_str(&text).map_err(Error::from)?;
+    let episode_bytes = vengine_core::read_episode_bytes(episode).map_err(Error::from)?;
+    let ep: Episode = serde_json::from_slice(&episode_bytes).map_err(Error::from)?;
     let audio_dir = audio.unwrap_or_else(|| ep.paths(episode).audio_dir);
     let tl = Timeline::build(&ep, &audio_dir)?;
     let size = ep.format.aspect.size();

@@ -7,6 +7,8 @@ edition.workspace = true
 footage = ["dep:vengine-footage"]
 
 [dependencies]
+tempfile.workspace = true
+sha2 = "0.10"
 vengine-core = { path = "../../vengine-core" }
 vengine-text = { path = "../../vengine-text" }
 serde.workspace = true
@@ -20,7 +22,6 @@ polylabel = "3.3"
 geo-types = "0.7"
 
 [dev-dependencies]
-tempfile.workspace = true
 tiff = "0.11"
 hound.workspace = true
 

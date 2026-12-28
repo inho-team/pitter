@@ -84,7 +84,19 @@ export const map: Row[] = [
   // scenes/vengine-map/src/data.rs
   ['{0*} could not be started: {1*}', '{0} 실행 실패: {1}'],
   ['{0*} failed: {1*}', '{0} 실패: {1}'],
-  ['unpacked {0*} but {1*} is missing', '{0}를 풀었지만 {1}가 없다'],
+  [
+    'Map data checksum mismatch. Remove {0*} and fetch the map again.',
+    '지도 파일이 원본과 달라요. {0}을 삭제한 뒤 지도를 다시 받으세요.',
+  ],
+  [
+    'Shading raster exceeds the supported dimensions or pixel limit.',
+    '지도 음영 이미지가 너무 커요. 더 작은 이미지를 선택하세요.',
+  ],
+  ['expected 8-bit grayscale', '8비트 회색조 이미지를 선택하세요.'],
+  ['invalid sentence id', '문장 이름에 영문자, 숫자, 마침표, 붙임표, 밑줄만 사용하세요.'],
+  ['choose a frame rate between 1 and 120', '초당 프레임 수를 1에서 120 사이로 설정하세요.'],
+  ['an episode can contain at most 10000 sentences', '한 편에 들어가는 문장을 10,000개 이하로 줄이세요.'],
+  ['Episode files must be 8 MiB or smaller.', '에피소드 파일 크기를 8 MiB 이하로 줄이세요.'],
   ['curl could not be started: {0*}', 'curl 실행 실패: {0}'],
   [
     "{0*} tiles need an API key. Put it in {1*} or save it in the keychain: {2*}. `security add-generic-password -U -s {3*} -a api -w '<key>'`",

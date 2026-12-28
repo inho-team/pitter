@@ -16,6 +16,17 @@ pub struct Shade {
     pub data: Vec<u8>,
 }
 
+// Natural Earth SR_HR is 21600 by 10800, one byte per pixel.
+fn check_size(w: u32, h: u32) -> Result<(), Error> {
+    if w == 0 || h == 0 || w > 32768 || h > 32768 || u64::from(w) * u64::from(h) > 256 * 1024 * 1024
+    {
+        return Err(Error::Scene(
+            "Shading raster exceeds the supported dimensions or pixel limit.".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Loads the map shading data from the file path.
 pub fn load_shade(path: &Path) -> Result<Shade, Error> {
     let file = std::fs::File::open(path)
@@ -30,8 +41,12 @@ fn decode_shade(path: &Path, file: std::fs::File) -> Result<Shade, Error> {
     let f = std::io::BufReader::new(file);
     let mut d = Decoder::new(f)
         .map_err(|e| bad(e.to_string()))?
-        .with_limits(Limits::unlimited());
+        .with_limits(Limits::default());
     let (w, h) = d.dimensions().map_err(|e| bad(e.to_string()))?;
+    check_size(w, h)?;
+    if d.colortype().map_err(|e| bad(e.to_string()))? != tiff::ColorType::Gray(8) {
+        return Err(bad("expected 8-bit grayscale".into()));
+    }
     match d.read_image().map_err(|e| bad(e.to_string()))? {
         DecodingResult::U8(v) if v.len() == w as usize * h as usize => Ok(Shade {
             w: w as usize,
@@ -52,6 +67,7 @@ pub(crate) fn globe_shade(path: &Path, need_px: f64) -> Result<Arc<Shade>, Error
     let (width, height) = tiff::decoder::Decoder::new(std::io::BufReader::new(&mut file))
         .and_then(|mut d| d.dimensions())
         .map_err(|e| Error::Scene(format!("shading raster {}: {e}", path.display())))?;
+    check_size(width, height)?;
     let step = factor(width as usize);
     if step <= 1 {
         return load_shade_cached(path);
@@ -200,6 +216,14 @@ pub fn apply_shade(pm: &mut Pixmap, cam: &Cam, shade: &Shade, strength: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounds_terrain_before_allocating_pixels() {
+        assert!(super::check_size(21600, 10800).is_ok());
+        for (w, h) in [(0, 1), (32769, 1), (20000, 20000), (u32::MAX, u32::MAX)] {
+            assert!(super::check_size(w, h).is_err());
+        }
+    }
 
     /// Checks that when the last row and column are smaller than the reduction factor, only pixels that actually exist are averaged.
     #[test]

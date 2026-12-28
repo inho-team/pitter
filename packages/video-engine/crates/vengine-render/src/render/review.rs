@@ -12,7 +12,7 @@ pub(super) fn inputs(
         return Ok(None);
     };
     let pin: serde_json::Value = serde_json::from_str(&request).map_err(Error::from)?;
-    let bytes = std::fs::read(episode).map_err(Error::from)?;
+    let bytes = vengine_core::read_episode_bytes(episode).map_err(Error::from)?;
     let ep: Episode = serde_json::from_slice(&bytes).map_err(Error::from)?;
     validate_episode(&ep)?;
     let paths = ep.paths(episode);
