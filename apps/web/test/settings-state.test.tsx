@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
 import { DEFAULT_SETTINGS, type HostUsage } from '@pitter/protocol'
 import type { ReactNode } from 'react'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { applyAppearance, barColor, clampPercent, primaryUsage, terminalFontOf } from '../src/settings/appearance.js'
-import { SettingsProvider, usePitterSettings } from '../src/settings/SettingsProvider.js'
+import { SettingsProvider, usePitterSettings, usePitterUsage, USAGE_POLL_MS } from '../src/settings/SettingsProvider.js'
 import { connectedHost, fakeClient } from './fake-client.js'
 
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
@@ -82,6 +82,32 @@ test('patch applies at once and rolls back on failure', async () => {
   expect(result.current.settings.theme).toBe('light')
 })
 
+test('a usage poll does not render settings-only consumers', async () => {
+  const { fake, wrapper } = rig({ hosts: [connectedHost({ id: 'a' })] })
+  const rendered = vi.fn()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    const hook = renderHook(
+      () => {
+        rendered()
+        return usePitterSettings()
+      },
+      { wrapper },
+    )
+    await flush()
+    expect(hook.result.current.loaded).toBe(true)
+    rendered.mockClear()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(USAGE_POLL_MS)
+    })
+    expect(fake.usageCalls).toEqual(['a:0', 'a:0'])
+    expect(rendered).not.toHaveBeenCalled()
+    hook.unmount()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('one failing host does not hide the others, refresh asks for fresh values', async () => {
   const hosts = [
     connectedHost({ id: 'a' }),
@@ -90,7 +116,7 @@ test('one failing host does not hide the others, refresh asks for fresh values',
   ]
   const { fake, wrapper } = rig({ hosts })
   fake.usage.b = new Error('accounts.list 모름')
-  const { result } = renderHook(() => usePitterSettings(), { wrapper })
+  const { result } = renderHook(() => usePitterUsage(), { wrapper })
   await flush()
   expect(result.current.usage.a).toMatchObject({ hostId: 'a' })
   expect(result.current.usage.b).toBeInstanceOf(Error)
@@ -108,7 +134,7 @@ test('crossing 80% notifies once while alert80 is on', async () => {
     hostId: 'a',
     engines: [{ engine: 'claude', status: 'ok', windows: [{ kind: 'weekly', usedPercent: 85 }] }],
   }
-  const { result } = renderHook(() => usePitterSettings(), { wrapper })
+  const { result } = renderHook(() => usePitterUsage(), { wrapper })
   await flush()
   act(() => result.current.refreshUsage())
   await flush()

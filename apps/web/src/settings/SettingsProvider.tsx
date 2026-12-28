@@ -41,11 +41,14 @@ type Value = {
   hasNotificationLevel?: boolean
   /** 바로 반영하고, 저장에 실패하면 되돌린 뒤 알린다. */
   patch(p: SettingsPatch): Promise<void>
-  /** 연결된 기기별 사용량. 못 읽은 기기는 Error. */
+  refreshAgentMenu(): void
+}
+
+type UsageValue = {
+  /** Usage or a read failure for each connected host. */
   usage: Record<string, HostUsage | Error>
   readSpend?: (id: string) => Promise<HostUsage>
   refreshUsage(): void
-  refreshAgentMenu(): void
   usageUpdatedAt?: number
   refreshing: boolean
 }
@@ -57,12 +60,16 @@ const Ctx = createContext<Value>({
   light: false,
   loaded: false,
   patch: async () => undefined,
+  refreshAgentMenu: () => undefined,
+})
+
+const UsageCtx = createContext<UsageValue>({
   usage: {},
   refreshUsage: () => undefined,
-  refreshAgentMenu: () => undefined,
   refreshing: false,
 })
 
+export const usePitterUsage = () => useContext(UsageCtx)
 export const usePitterSettings = () => useContext(Ctx)
 
 export function useStartAgentSettings() {
@@ -273,9 +280,14 @@ export function SettingsProvider({
       hasNotificationLevel,
       loaded,
       patch,
+      refreshAgentMenu,
+    }),
+    [refreshAgentMenu, settings, fonts, t, prefersLight, hasNotificationLevel, loaded, patch],
+  )
+  const usageValue = useMemo<UsageValue>(
+    () => ({
       usage,
       readSpend,
-      refreshAgentMenu,
       refreshUsage: () => {
         setRefreshing(true)
         load(true)
@@ -283,21 +295,11 @@ export function SettingsProvider({
       ...(usageUpdatedAt ? { usageUpdatedAt } : {}),
       refreshing,
     }),
-    [
-      refreshAgentMenu,
-      readSpend,
-      settings,
-      fonts,
-      t,
-      prefersLight,
-      hasNotificationLevel,
-      loaded,
-      patch,
-      usage,
-      load,
-      usageUpdatedAt,
-      refreshing,
-    ],
+    [readSpend, usage, load, usageUpdatedAt, refreshing],
   )
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  return (
+    <Ctx.Provider value={value}>
+      <UsageCtx.Provider value={usageValue}>{children}</UsageCtx.Provider>
+    </Ctx.Provider>
+  )
 }

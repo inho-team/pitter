@@ -10,7 +10,7 @@ import {
 } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import { useI18n, type Translate } from '../i18n/index.js'
-import { usePitterSettings } from './SettingsProvider.js'
+import { usePitterSettings, usePitterUsage } from './SettingsProvider.js'
 import { useNow } from './useNow.js'
 
 function usd(t: Translate, c: UsageCost) {
@@ -23,7 +23,8 @@ function usd(t: Translate, c: UsageCost) {
 }
 export function UsageOverview({ hosts }: { hosts: HostSummary[] }) {
   const { t, lang } = useI18n()
-  const { readSpend, usage, settings } = usePitterSettings()
+  const { settings } = usePitterSettings()
+  const { readSpend, usage } = usePitterUsage()
   const ids = hosts.map((h) => h.id).join('\n')
   const [rows, setRows] = useState<Record<string, UsageSpend[]>>({})
   const now = useNow(30000)

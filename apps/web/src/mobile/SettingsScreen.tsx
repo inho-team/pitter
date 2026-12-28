@@ -11,7 +11,7 @@ import { MenuEditor, StartAgentEditor } from '../settings/MenuEditor.js'
 import { FontPanel } from '../settings/FontPanel.js'
 import { Segment } from '../settings/SettingsControls.js'
 import { ScreenSwitch } from '../settings/ScreenSwitch.js'
-import { usePitterSettings } from '../settings/SettingsProvider.js'
+import { usePitterSettings, usePitterUsage } from '../settings/SettingsProvider.js'
 import { UsageOverview } from '../settings/UsageOverview.js'
 import { DeviceCards } from '../settings/UsageBars.js'
 import { BackIcon } from '../theme/icons.js'
@@ -56,7 +56,8 @@ export function SettingsScreen(props: Props) {
   const { hosts, lang, onLang, onBack, note, push, onError, onAdmin } = props
   const { store, focusAgentMenu = false } = props
   const { t } = useI18n()
-  const { settings, patch, usage, hasNotificationLevel } = usePitterSettings()
+  const { settings, patch, hasNotificationLevel } = usePitterSettings()
+  const { usage } = usePitterUsage()
   const keys = sendKeys()
   const live = hosts.filter((h) => h.state === 'connected')
   // Screen status shows the devices reported by the daemon, regardless of the orca connection.
