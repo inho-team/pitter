@@ -39,7 +39,6 @@ export function sessionContext(
     context: {
       ...project,
       agent: maskPreview(s.agent),
-      ...(s.model ? { model: maskPreview(s.model) } : {}),
       ...(!project ? { title: maskPreview(s.title) } : {}),
       ...(preview ? { summary: maskPreview(preview, true) } : {}),
     },
