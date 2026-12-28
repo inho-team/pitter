@@ -55,6 +55,11 @@ validate it without installing anything. Check the preparation step for elapsed
 seconds. The previous uncached Intel install took 95 minutes in
 [the v0.6.0 recovery build](https://github.com/inho-team/pitter/actions/runs/52219283286/job/161481124965).
 
+Intel FFmpeg can reference its own libraries by absolute path. The cache
+records each keg's installed version. On restore the runner links missing
+versioned Cellar paths and opt paths, preserving existing installations.
+If verification fails, it removes the links it created before falling back.
+
 Only the Homebrew FFmpeg keg and its runtime dependencies are saved. Release
 tags read the default branch cache and never save it. The key includes the
 setup files, macOS and Xcode versions and Homebrew formula versions, revisions

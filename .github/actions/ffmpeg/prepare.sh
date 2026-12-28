@@ -7,22 +7,25 @@ if [[ -n "$KEY" ]]; then
   export HOMEBREW_NO_AUTO_UPDATE=1
 fi
 
-# Homebrew libraries reference absolute opt paths. Never replace a runner's existing kegs.
+# Homebrew libraries reference absolute opt and versioned Cellar paths. Never replace a runner's existing kegs.
 if [[ "$HIT" == true && -n "$KEY" ]]; then
   opt="$(brew --prefix)/opt"
+  cellar="$(brew --cellar)"
   linked=()
+  link_keg() {
+    local link=$1
+    if [[ -e "$link" || -L "$link" ]]; then return 0; fi
+    ln -s "$sdk/$name" "$link" || return 1
+    linked+=("$link")
+  }
   ready=true
   while IFS= read -r name; do
-    if [[ ! -d "$sdk/$name" ]]; then
+    if [[ ! -d "$sdk/$name" ]] || ! read -r version < "$sdk/.versions/$name" ||
+       [[ ! "$version" =~ ^[a-zA-Z0-9][a-zA-Z0-9@+_.-]*$ ]] ||
+       [[ -L "$cellar/$name" ]] || ! mkdir -p "$cellar/$name" ||
+       ! link_keg "$cellar/$name/$version" || ! link_keg "$opt/$name"; then
       ready=false
       break
-    fi
-    if [[ ! -e "$opt/$name" && ! -L "$opt/$name" ]]; then
-      if ! ln -s "$sdk/$name" "$opt/$name"; then
-        ready=false
-        break
-      fi
-      linked+=("$name")
     fi
   done < "$list"
   if [[ "$ready" == true ]] && bash "$verify" "$sdk/ffmpeg"; then
@@ -30,10 +33,10 @@ if [[ "$HIT" == true && -n "$KEY" ]]; then
     echo "Reused Intel FFmpeg in $(( $(date +%s) - started ))s"
     exit 0
   fi
-  for name in ${linked[@]+"${linked[@]}"}; do
-    if [[ "$(readlink "$opt/$name")" == "$sdk/$name" ]]; then
-      echo "Removing temporary link $opt/$name"
-      unlink "$opt/$name"
+  for link in ${linked[@]+"${linked[@]}"}; do
+    if [[ -L "$link" && "$(readlink "$link")" == "$sdk/"* ]]; then
+      echo "Removing temporary link $link"
+      unlink "$link"
     fi
   done
   echo "::warning::Cached FFmpeg failed validation."
@@ -55,9 +58,10 @@ bash "$verify" "$(brew --prefix ffmpeg)"
 echo "Installed FFmpeg in $(( $(date +%s) - started ))s"
 
 if [[ "$WARM" == true ]]; then
-  mkdir "$sdk"
+  mkdir "$sdk" "$sdk/.versions"
   while IFS= read -r name; do
     keg=$(cd "$(brew --prefix "$name")" && pwd -P)
+    basename "$keg" > "$sdk/.versions/$name"
     cp -R "$keg" "$sdk/$name"
   done < "$list"
   bash "$verify" "$sdk/ffmpeg"
