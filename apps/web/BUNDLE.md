@@ -33,6 +33,12 @@ The entry and terminal still exceed Vite's 500 kB warning threshold.
 
 ## Service worker installation
 
+New workers activate immediately and claim open pages. When a worker replaces an
+existing controller, the page offers to reload now or later. First installs and
+language changes do not prompt. If a lazy import fails (including an old asset URL returning
+HTML after deployment), the page offers to reload again. Reloads always require
+a click to protect drafts and avoid offline reload loops.
+
 Names below omit hashes. Each list includes both HTML routes. Asset totals
 exclude HTML, fonts and subsequent runtime requests.
 

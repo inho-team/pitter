@@ -1,0 +1,30 @@
+.pwa-reload {
+  position: fixed;
+  z-index: var(--z-popover);
+  inset: max(12px, env(safe-area-inset-top)) 12px auto;
+  margin: auto;
+  max-width: 420px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line3);
+  border-radius: var(--status-pop-radius);
+  background: var(--menu);
+  color: var(--text);
+  box-shadow: var(--status-pop-shadow);
+  font-size: 14px;
+}
+
+.pwa-reload span {
+  flex: 1 1 160px;
+}
+
+.pwa-reload button {
+  min-height: 44px;
+  padding: 0 8px;
+  color: inherit;
+  background: var(--hover);
+  border-radius: 6px;
+}

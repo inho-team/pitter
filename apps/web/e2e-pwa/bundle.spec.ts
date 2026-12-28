@@ -22,12 +22,14 @@ test('the desktop shell loads one locale and waits for the first mail tab', asyn
 })
 
 test('terminal, settings and bilingual search load their dependencies on demand', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pitter.advancedMode', 'true'))
   const scripts: string[] = []
   page.on('request', (request) => {
     if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname)
   })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/?mock=1&lang=en')
+  await page.getByRole('button', { name: 'Shared worktrees', expanded: false }).click()
   const terminal = page.locator('[data-kind="terminal"]').first()
   await expect(terminal).toBeVisible()
   expect(scripts.some((path) => path.includes('/TerminalPane-'))).toBe(false)
@@ -46,6 +48,27 @@ test('terminal, settings and bilingual search load their dependencies on demand'
   await pick(select(dialog, 'Language'), '한국어')
   await expect(page.getByRole('dialog', { name: '설정' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+})
+
+test('a missing panel after deployment offers a reload and recovers', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/?mock=1&lang=en')
+  const settings = page.getByRole('button', { name: 'Settings', exact: true })
+  await expect(settings).toBeVisible()
+  await page.route('**/assets/SettingsDialog-*.js', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<html>New build</html>',
+    }),
+  )
+  await settings.click()
+  const notice = page.locator('.pwa-reload')
+  await expect(notice).toContainText('Part of this page could not load')
+  await page.unroute('**/assets/SettingsDialog-*.js')
+  await Promise.all([page.waitForEvent('load'), notice.getByRole('button', { name: 'Reload' }).click()])
+  await settings.click()
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+  await expect(notice).toHaveCount(0)
 })
 
 test('a failed dictionary download leaves a reload action', async ({ page }) => {
