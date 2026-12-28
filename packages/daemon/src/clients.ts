@@ -1,5 +1,6 @@
+import { createPrivateToken } from './private-file.js'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
-import { existsSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import * as z from 'zod'
 import { readIfExists } from './session-log.js'
@@ -93,8 +94,13 @@ export function read<T>(path: string, shape: z.ZodType<T>): T | undefined {
 }
 
 export function save(path: string, value: unknown): void {
-  writeFileSync(`${path}.tmp`, JSON.stringify(value), { mode: 0o600 })
-  replaceFile(`${path}.tmp`, path)
+  const tmp = path + '.' + randomUUID() + '.tmp'
+  createPrivateToken(tmp, JSON.stringify(value))
+  try {
+    replaceFile(tmp, path)
+  } finally {
+    if (existsSync(tmp)) unlinkSync(tmp)
+  }
 }
 
 const BUSY = ['EPERM', 'EACCES', 'EBUSY']

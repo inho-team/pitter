@@ -1,5 +1,6 @@
+import { createPrivateToken } from '../private-file.js'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { chmodSync, lstatSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, lstatSync, mkdirSync, unlinkSync } from 'node:fs'
 import { createServer, type Server, type Socket } from 'node:net'
 import { join, resolve } from 'node:path'
 import { DEVICE_FRAME_HEADER, decodeDeviceFrame, type ScreenInput, type ScreenStatus } from '@pitter/protocol'
@@ -251,7 +252,7 @@ export class ScreenHub {
       arm() // start timing without the wait for the previous app to end
       try {
         removeFile(this.tokenPath)
-        writeFileSync(this.tokenPath, run.token!, { mode: 0o600, flag: 'wx' })
+        createPrivateToken(this.tokenPath, run.token!)
         this.o.log('Starting the screen app')
         await this.o.launcher.start()
       } catch (e) {

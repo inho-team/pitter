@@ -215,13 +215,13 @@ export class Peers {
     const { code, expiresAt } = this.codes.create(true)
     return { invite: { id: this.store.replica.enable(), address: origin, code }, expiresAt }
   }
-  accept(input: unknown) {
+  accept(input: unknown, source?: string) {
     const body = claim.parse(input)
     // Tailscale Serve may now route this hostname to a different profile.
     // A misrouted request must not consume that profile's invitation or retry budget.
     const mine = this.store.replica.identity()
     if (!mine || body.target !== mine || body.id === mine) throw Error('Wrong device')
-    if (!(body.code.length === 8 ? this.codes.take(body.code) : this.setup?.take(body.code, body.id)))
+    if (!(body.code.length === 8 ? this.codes.take(body.code, source) : this.setup?.take(body.code, body.id)))
       throw Error('Invalid code')
     const token = randomBytes(32).toString('base64url')
     this.add({ role: 'listener', id: body.id, name: body.name, hash: hash(token) })
@@ -349,7 +349,13 @@ export function mountPeerTransport(app: Hono, peers: Peers) {
       if (c.req.header('origin') !== undefined) return c.json({ code: 'forbidden' }, 403)
       try {
         const body: unknown = await c.req.json()
-        if (path === 'claim') return c.json(peers.accept(body))
+        if (path === 'claim')
+          return c.json(
+            peers.accept(
+              body,
+              (c.env as Partial<import('@hono/node-server').HttpBindings> | undefined)?.incoming?.socket?.remoteAddress,
+            ),
+          )
         const token = /^Bearer (\S+)$/.exec(c.req.header('authorization') ?? '')?.[1]
         if (token && path === 'setup') return c.json(peers.receiveSetup(body, token))
         if (token) return c.json(peers.receive(body, token))

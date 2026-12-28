@@ -1,6 +1,7 @@
+import { createPrivateToken, restrictExistingToken } from '../private-file.js'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { lstatSync, mkdirSync, writeFileSync, unlinkSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, unlinkSync } from 'node:fs'
 import { createConnection, type Socket } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
@@ -55,7 +56,12 @@ export async function connectHost(
 
 function ensureToken(path: string): void {
   try {
-    writeFileSync(path, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' })
+    if (process.platform === 'win32' && existsSync(path)) {
+      if (!lstatSync(path).isFile()) throw new Error('Expected a host token file.')
+      restrictExistingToken(path)
+      return
+    }
+    createPrivateToken(path, randomBytes(32).toString('hex'))
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
   }

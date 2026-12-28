@@ -2,7 +2,8 @@ import type { AdminLockStatus } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
-import { PIN, pinInput } from './pin.js'
+import { strongAdminPin } from '@pitter/protocol'
+import { pinInput } from './pin.js'
 
 const btn = {
   height: 30,
@@ -70,6 +71,7 @@ export function AdminLockSection({ api, names }: { api: PitterClient['adminLock'
         <form
           onSubmit={(e) => {
             e.preventDefault()
+            if (!strongAdminPin(pin)) return setError(t('lock.rule'))
             if (pin !== again) return setError(t('lock.mismatch'))
             run(() => api.setPin(pin))
           }}
@@ -98,7 +100,7 @@ export function AdminLockSection({ api, names }: { api: PitterClient['adminLock'
             <button type="button" style={btn} onClick={() => go('idle')}>
               {t('add.cancel')}
             </button>
-            <button type="submit" style={btn} disabled={busy || !PIN.test(pin)}>
+            <button type="submit" style={btn} disabled={busy || !strongAdminPin(pin)}>
               {t('lock.save')}
             </button>
           </div>

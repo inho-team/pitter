@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { createPrivateToken } from '../src/private-file.js'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -79,3 +81,20 @@ test('retries the replace if refused while another process is reading, and throw
   ).toThrow('ENOENT')
   expect(calls).toBe(4)
 })
+
+test.runIf(process.platform === 'win32')(
+  'creates a protected owner-only token before writing and never replaces it',
+  ({ onTestFinished }) => {
+    const { dir } = open(onTestFinished)
+    const path = join(dir, 'private.token')
+    createPrivateToken(path, 'first')
+    expect(() => createPrivateToken(path, 'second')).toThrow()
+    expect(readFileSync(path, 'utf8')).toBe('first')
+    const script =
+      '$a=Get-Acl -LiteralPath $env:CHECK_FILE; $s=[Security.Principal.SecurityIdentifier]; $r=$a.GetAccessRules($true,$true,$s); if(!$a.AreAccessRulesProtected -or $r.Count -ne 1 -or $r[0].IdentityReference.Value -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value){exit 1}'
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      windowsHide: true,
+      env: { ...process.env, CHECK_FILE: path },
+    })
+  },
+)

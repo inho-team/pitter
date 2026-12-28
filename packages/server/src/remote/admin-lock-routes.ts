@@ -1,5 +1,6 @@
 import {
   AdminPin,
+  strongAdminPin,
   CloudflarePatch,
   CUT_HEADER,
   PasskeyAssertion,
@@ -25,6 +26,7 @@ export function mountAdminLockRoutes(app: Hono, lock: AdminLock): void {
   app.put('/api/v1/admin-lock/pin', async (c) => {
     const body = AdminPin.safeParse(await json(c))
     if (!body.success) return refuse(c, 400, 'bad_request', 'The PIN must be 6 to 12 digits.')
+    if (!strongAdminPin(body.data.pin)) return refuse(c, 400, 'bad_request', 'Choose a less predictable PIN.')
     await lock.setPin(body.data.pin)
     return c.json(lock.status())
   })

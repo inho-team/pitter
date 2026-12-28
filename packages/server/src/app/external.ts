@@ -379,7 +379,12 @@ export class ExternalAccess {
           try {
             const jkt = await proof(c)
             if (!jkt) return c.json({ code: 'unauthorized', message: 'Invalid device proof.' }, 401)
-            const { token, device } = this.opts.remote.claim(body.data.code, body.data.name, jkt)
+            const { token, device } = this.opts.remote.claim(
+              body.data.code,
+              body.data.name,
+              jkt,
+              (c.env as Partial<import('@hono/node-server').HttpBindings> | undefined)?.incoming?.socket?.remoteAddress,
+            )
             if (native) {
               c.header('cache-control', 'no-store')
               this.opts.log(`device registered (app): ${device.id}`)
