@@ -41,6 +41,11 @@ The planner reports one of three results.
   permissions, modules, plugins, build settings and native resources such as
   icons and OS translations. Unknown mobile inputs also stop automatic publication.
 
+A lockfile change limited to direct local workspace links in the desktop or web
+importer does not require a new Android binary. All mobile dependencies, shared
+packages and snapshots still have to match. Changes to the planner and its tests
+alone do not trigger an update. The installed runtime check always runs before publishing.
+
 The planner compares the installed production build to the entire release.
 Keep `PITTER_MOBILE_BASE_SHA` pinned to the native build across OTA releases.
 After native changes, install a new production binary and verify its project,

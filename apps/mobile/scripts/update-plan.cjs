@@ -10,12 +10,48 @@ function nativeFiles(value) {
 
 const resources = new Set(nativeFiles(config))
 
-function planPush(paths) {
+// Compare the complete lockfiles, ignoring only direct local workspace links in
+// the desktop and web importers. New packages, snapshots and shared dependencies
+// must still block publication. Never ignore the mobile importer.
+function withoutDesktopLinks(lock) {
+  const lines = lock.split('\n')
+  let importers = false
+  let desktop = false
+  let dependencies = false
+  const rest = []
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (/^\S/.test(line)) importers = line === 'importers:'
+    if (/^  \S/.test(line)) desktop = line === '  apps/desktop:' || line === '  apps/web:'
+    if (/^    \S/.test(line)) dependencies = line === '    dependencies:' || line === '    devDependencies:'
+    const name = /^      '@pitter\/([a-z0-9-]+)':$/.exec(line)?.[1]
+    if (
+      importers &&
+      desktop &&
+      dependencies &&
+      name &&
+      lines[i + 1] === '        specifier: workspace:*' &&
+      lines[i + 2] === '        version: link:../../packages/' + name
+    ) {
+      i += 2
+      continue
+    }
+    rest.push(line)
+  }
+  return rest.join('\n')
+}
+
+function planPush(paths, locks) {
   let bundleChanged = false
   for (const path of paths) {
-    if (path === 'pnpm-lock.yaml' || resources.has(path)) return 'native'
+    if (path === 'pnpm-lock.yaml') {
+      if (!locks || withoutDesktopLinks(locks.before) !== withoutDesktopLinks(locks.after)) return 'native'
+      continue
+    }
+    if (resources.has(path)) return 'native'
     if (!path.startsWith('apps/mobile/')) continue
     const file = path.slice('apps/mobile/'.length)
+    if (file === 'scripts/update-plan.cjs' || file === 'scripts/update-config.test.cjs') continue
     if (/^(test\/|vitest\.config\.mts$)|\.md$/i.test(file)) continue
     if (!/^(app|src|assets)\//.test(file)) return 'native'
     bundleChanged = true
@@ -32,5 +68,9 @@ if (require.main === module) {
     ['diff', '--name-only', '--no-renames', '-z', base, head, '--', 'apps/mobile', 'pnpm-lock.yaml'],
     { encoding: 'utf8' },
   )
-  console.log(planPush(diff.split('\0')))
+  const paths = diff.split('\0')
+  const lock = (ref) =>
+    execFileSync('git', ['show', ref + ':pnpm-lock.yaml'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+  const locks = paths.includes('pnpm-lock.yaml') ? { before: lock(base), after: lock(head) } : undefined
+  console.log(planPush(paths, locks))
 }
