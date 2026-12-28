@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { globSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -114,4 +115,27 @@ test('common runtime stays independent of the adapter and its generated bundles'
     const source = readFileSync(new URL(file, base), 'utf8')
     assert.doesNotMatch(source, /['"][^'"]*(?:orca-client|orca-source\/|orca-runtime|\.\.\/out\/)/, file)
   }
+})
+
+test('only reviewed adapters can use non-shared Orca sources', () => {
+  const dir = new URL('packages/orca-client/src/', root)
+  const actual = globSync('**/*.ts', { cwd: dir }).flatMap((file) =>
+    Array.from(
+      readFileSync(join(fileURLToPath(dir), file), 'utf8').matchAll(/['"]orca-source\/(?!shared\/)([^'"]+)['"]/g),
+      (m) => file + ' ' + m[1],
+    ),
+  )
+  assert.deepEqual(actual.sort(), [
+    'dictation.orca.ts main/speech/model-catalog',
+    'dictation.orca.ts renderer/src/components/settings/voice/voice-microphone-test-wav',
+    'orca.ts main/browser/network/tunnels/browser-network-tunnel-client',
+    'orca.ts main/browser/network/tunnels/browser-network-tunnel-stream-state',
+    'orca.ts main/browser/network/tunnels/remote-browser-socks-upstream',
+    'orca.ts main/emulator/android/h264-sps-picture-size',
+    'orca.ts main/emulator/android/scrcpy-control-protocol',
+    'orca.ts main/emulator/android/scrcpy-device-clipboard',
+    'orca.ts main/emulator/android/scrcpy-input-queue',
+    'orca.ts main/emulator/android/scrcpy-video-frame-parser',
+    'orca.ts main/emulator/avcc-frame-parser',
+  ])
 })

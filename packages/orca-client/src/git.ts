@@ -1,3 +1,4 @@
+import { reason } from './rpc-reasons.js'
 import {
   GitBlame,
   PausedOperation,
@@ -375,7 +376,7 @@ async function abort(
     await callOrca(conn, method as string, params, OkShape, { timeoutMs: 60_000 })
     return { ok: true }
   } catch (e) {
-    if (e instanceof OrcaRpcError && e.message.includes(RUN_CHANGED)) return STALE
+    if (e instanceof OrcaRpcError && reason(e, [RUN_CHANGED], /ORCA_OPERATION_RUN_CHANGED/)) return STALE
     throw e
   }
 }

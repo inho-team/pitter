@@ -168,3 +168,21 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ```
+
+## Adapter compatibility
+
+Bundled source 1.4.214 is pinned independently of the live apps verified
+with protocol 3 (1.4.295, 1.4.310 and 1.4.318). Updating either requires
+its own evidence. Conformance records the observed app and protocol with
+the bundled version. The status screen reports live compatibility only.
+The bundled version does not claim support for a running app of that version.
+
+Prefer shared contracts. The boundary test enumerates the existing exceptions
+for browser tunnels, emulator streams and input, speech models and WAV encoding.
+New main or renderer dependencies need explicit review.
+
+Use specific RPC codes first. For generic runtime errors, legacy text covers
+document preview, missing files, existing names, binary reads, invalid search
+patterns, changed Git runs and dictation failures. Computer input is special:
+a warning that delivery may have occurred prevents a retry suggestion even
+when the error code normally indicates rejection.

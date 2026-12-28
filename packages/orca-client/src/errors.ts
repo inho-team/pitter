@@ -14,10 +14,10 @@ export class OrcaRpcError extends RpcFailure {
   constructor(
     readonly method: string,
     readonly code: string,
-    message: string,
+    readonly detail: string,
     readonly data?: unknown,
   ) {
-    super(`${method}: ${code}: ${message}`)
+    super(`${method}: ${code}: ${detail}`)
     this.name = 'OrcaRpcError'
   }
 }
