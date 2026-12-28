@@ -13,12 +13,27 @@ function luhn(text: string) {
   return sum % 10 === 0
 }
 
+function maskAddresses(text: string, host: () => string) {
+  return text
+    .replace(/(?<![\da-f:])[\da-f:]{2,45}(?:\.\d{1,3}){0,3}(?:%[\w.-]+)?(?![\da-f:])/gi, (candidate) => {
+      if (candidate.indexOf(':') === candidate.lastIndexOf(':')) return candidate
+      const ip = candidate.split('%', 1)[0]
+      try {
+        new URL('http://[' + ip + ']/')
+        return host()
+      } catch {
+        return candidate
+      }
+    })
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, (ip) => (ip.split('.').every((n) => Number(n) <= 255) ? host() : ip))
+}
+
 export function redact(text: string, counts: Counts = {}) {
   const mark = (kind: Category) => {
     counts[kind] = (counts[kind] ?? 0) + 1
     return kind === 'mention' ? '@\u200b' : '<redacted:' + kind + '>'
   }
-  const value = text
+  const sanitized = text
     .replace(/-----BEGIN [^\r\n-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^\r\n-]*PRIVATE KEY-----|$)/gi, () =>
       mark('secret'),
     )
@@ -28,20 +43,21 @@ export function redact(text: string, counts: Counts = {}) {
       () => mark('secret'),
     )
     .replace(/\b[a-z]+:\/\/[^\s/]+@[^\s/]+/gi, () => mark('secret'))
+    .replace(/\b(?:host|device)(?:[ _-]?name)?["']?[ \t]*[:=][ \t]*[^\r\n]+/gi, () => mark('host'))
+    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, () => mark('token'))
+    .replace(/\b(?:xox[baprs]-|[sr]k_(?:live|test)_)[\w-]+|AIza[\w-]{35}/g, () => mark('token'))
     .replace(/(?:gh[pousr]_|github_pat_|\bsk-)[\w-]+|AKIA[A-Z0-9]+|\bBearer[ \t]+[^\s]+/gi, () => mark('token'))
     .replace(/(?:\/(?:Users|home)\/|[a-z]:[\\/]Users[\\/])[^\r\n"'<>]+/gi, () => mark('path'))
     .replace(/[\w.%+-]{1,128}@[\w.-]+\.[a-z]{2,}/gi, () => mark('email'))
+    .replace(/\b[A-Za-z0-9]{32,}\b/g, () => mark('token'))
+  const value = maskAddresses(sanitized, () => mark('host'))
     .replace(/\b\d{6}[- ]?\d{7}\b/g, () => mark('id'))
     .replace(/\b\d(?:[ -]?\d){12,18}\b/g, (n) => (luhn(n) ? mark('card') : n))
     .replace(
       /(?:\+82[- .]?|\b0)1[016789][- .]?\d{3,4}[- .]?\d{4}\b|(?:\+\d{1,3}[- .]?)?\(?\b\d{2,3}\)?[- .]\d{3,4}[- .]\d{4}\b/g,
       () => mark('phone'),
     )
-    .replace(/\b(?:host|device)(?:[ _-]?name)?["']?[ \t]*[:=][ \t]*[^\r\n]+/gi, () => mark('host'))
-    .replace(
-      /\b(?:[\w-]+\.)+(?:local|ts\.net)\b|\blocalhost\b|\b(?:10|127|192\.168|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])|169\.254)(?:\.\d{1,3}){2,3}\b|(?:\b(?:f[cd][\da-f]{2}|fe[89ab][\da-f]):[\da-f:]+|::1\b)/gi,
-      () => mark('host'),
-    )
+    .replace(/\b(?:[\w-]{1,63}\.)+(?:local|ts\.net|internal|lan|home\.arpa)\b|\blocalhost\b/gi, () => mark('host'))
     .replace(/@(?=[\w-])/g, () => mark('mention'))
   return { value, counts }
 }
