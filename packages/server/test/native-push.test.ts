@@ -263,6 +263,15 @@ test('both transports and web share redaction, routing, grouping, byte limits an
     expect(approval.apple.body).toEqual({ kind: 'approval', approvalId: 'opaque' })
     expect(JSON.stringify(approval)).not.toMatch(/Demo|Codex|Ship|Later/)
   }
+  const markdown = await send({
+    ...sample,
+    kind: 'workDone',
+    context: {
+      agent: 'codex',
+      summary: 'Done. **Signed** - **[PR #42](https://private/pr/42)** merged. - **Next steps',
+    },
+  })
+  expect(markdown.apple.aps.alert.body).toBe('codex · Done. Signed • PR #42 merged. • Next steps')
   const first = await send(sample)
   const latest = await send({ ...sample, session: { hostId: 'h', sessionId: 'latest' }, tag: 'new' })
   expect(latest.tag).toBe(first.tag)

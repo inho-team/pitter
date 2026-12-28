@@ -41,7 +41,7 @@ test('observed tree and the current question or result identify a session withou
   a.onAgents('h1', [
     ses('q', 'attention'),
     { ...ses('a', 'attention'), lastMessage: 'rm -rf secret' },
-    { ...ses('done', 'idle'), lastMessage: 'Tests passed', model: 'opus' },
+    { ...ses('done', 'idle'), lastMessage: '**[Tests](https://example.org) passed**', model: 'opus' },
   ])
   await new Promise((resolve) => setImmediate(resolve))
   expect(sent.find((x) => x.session?.sessionId === 'q')).toMatchObject({

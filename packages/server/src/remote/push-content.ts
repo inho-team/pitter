@@ -1,8 +1,21 @@
 import { createHash } from 'node:crypto'
 import { appAlertText, reminderDetail, type Alert, type NotificationLevel } from '@pitter/protocol'
 
+// Resolve links before URL masking consumes the closing punctuation. A session preview
+// can end midway through an emphasis span or a link destination.
+function plainSummary(line: string) {
+  return line
+    .replace(/^#{1,6}\s+|^>\s+/, '')
+    .replace(/^\*\s+/, '• ')
+    .replace(/\s[*-]\s+(?=\*\*|__|\[)/g, ' • ')
+    .replace(/!?\[([^[\]]+)\]\((?:[^()\s]|\([^()\s]*\))*(?:\)|$)/g, '$1')
+    .replace(/\*\*|~~/g, '')
+    .replace(/(?<!\w)(_{1,2}|\*)(?=\S)([^*_]+?)\1(?!\w)/g, '$2')
+    .trim()
+}
+
 /** Drop code before selecting lines. Never trim a credential to the display limit before masking it. */
-export function maskPreview(raw = '') {
+export function maskPreview(raw = '', markdown = false) {
   if (raw.length > 32768) return ''
   const lines: string[] = []
   let fence = ''
@@ -15,7 +28,9 @@ export function maskPreview(raw = '') {
       continue
     }
     if (fence || !line || /^(?:[+-]|@@|diff --git|index [a-f\d]+\.\.|\$ |rm\s|sudo\s)/i.test(line)) continue
-    const safe = line
+    const text = markdown ? plainSummary(line) : line
+    if (!text) continue
+    const safe = text
       .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ')
       .replace(/`[^`]*(?:`|$)/g, '[redacted]')
       .replace(/(?:\b[a-z][\w+.-]*:\/\/|www\.)\S+|[?#&](?:[\w-]*token|key|auth|signature)=\S+/gi, '[redacted]')
@@ -63,7 +78,9 @@ export function cleanAlert(a: Alert, level: NotificationLevel): Alert {
       title: first(c.title),
       agent: first(c.agent),
       model: first(c.model),
-      summary: level === 'summary' ? first(c.summary) : maskPreview(c.summary),
+      summary: maskPreview(c.summary, true)
+        .split('\n', level === 'summary' ? 1 : 3)
+        .join('\n'),
     },
   }
 }
