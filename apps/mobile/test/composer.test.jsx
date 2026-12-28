@@ -117,10 +117,12 @@ test.each([
   expect(input(field).value).toBe('')
   expect(content()).toContain('outbox.offline 1')
   expect(content()).toContain('draft')
+  await click('talk.queueActions 1')
   await click('talk.edit')
   await type('talk.editLabel', 'edited')
   await click('talk.save')
   expect(connection.outbox.list[0].text).toBe('edited')
+  await click('talk.queueActions 1')
   await click('talk.remove')
   expect(connection.outbox.list).toEqual([])
 })
@@ -211,10 +213,42 @@ const queue = {
     ],
   },
 }
+test('a queued message shows a single preview and expands without sending', async () => {
+  const text = 'First line\nSecond line'
+  const message = { id: 'one', version: '1', text, editable: true, files: ['notes.txt'] }
+  await compose({ ...ready, queue: { messages: [message] } })
+  const preview = 'talk.queued · ' + text + ' · notes.txt'
+  expect(button(preview).querySelector('[data-lines="1"]').textContent).toBe('First line Second line · notes.txt')
+  expect(findButton('talk.edit')).toBeUndefined()
+  expect(findButton('talk.remove')).toBeUndefined()
+  await click(preview)
+  expect(button(preview).textContent).toContain(text)
+  await click('talk.queueActions 1')
+  expect(button('talk.edit')).toBeDefined()
+  expect(button('talk.remove')).toBeDefined()
+  expect(findButton('talk.up')).toBeUndefined()
+  expect(live.queue).not.toHaveBeenCalled()
+})
+
+test('folding a paused queue keeps resume visible and preserves the draft', async () => {
+  await compose(queue)
+  await type(field, 'my draft')
+  await click('talk.paused · 2')
+  expect(findButton('talk.sendNow')).toBeUndefined()
+  expect(button('talk.resume')).toBeDefined()
+  await click('talk.paused · 2')
+  await click('talk.queueActions 2')
+  expect(findButton('talk.edit')).toBeUndefined()
+  expect(findButton('talk.down')).toBeUndefined()
+  expect(input(field).value).toBe('my draft')
+  expect(live.queue).not.toHaveBeenCalled()
+})
+
 test('editing a delivered queue item restores the edit below the current text', async () => {
   live.queue.mockRejectedValueOnce(new LiveError('request_gone'))
   await compose(queue)
   await type(field, 'unsent')
+  await click('talk.queueActions 1')
   await click('talk.edit')
   expect(input('talk.editLabel').value).toBe('old')
   await type('talk.editLabel', ' changed ')
@@ -233,6 +267,7 @@ test('editing a delivered queue item restores the edit below the current text', 
 test('a conflicting edit remains editable until the user cancels', async () => {
   live.queue.mockRejectedValueOnce(new LiveError('conflict'))
   await compose(queue)
+  await click('talk.queueActions 1')
   await click('talk.edit')
   await type('talk.editLabel', 'new')
   await advance(SETTLE_MS)
@@ -254,7 +289,11 @@ test.each([
   expect(content()).toContain('talk.returned')
   expect(content()).toContain('talk.held')
   await advance(SETTLE_MS)
+  const menu = !['talk.resume', 'talk.sendNow'].includes(label)
+  const more = label === 'talk.up' ? 'talk.queueActions 2' : 'talk.queueActions 1'
+  if (menu) await click(more)
   await click(label)
+  if (menu) await click(more)
   await click(label)
   expect(live.queue).toHaveBeenCalledExactlyOnceWith(session, action)
   expect(live.say).not.toHaveBeenCalled()
@@ -326,7 +365,7 @@ test('composer targets and seven-line limit survive the reduced-motion control s
   await click('attach.open')
   for (const name of ['attach.open', 'attach.photos', 'attach.files', send])
     expect(button(name).dataset.target).toBe('48')
-  expect(input(field).dataset.maxHeight).toBe('158')
+  expect(input(field).dataset.maxHeight).toBe('170')
   expect(input(field).dataset.lineHeight).toBe('22')
   await compose({ ...ready, working: true })
   expect(button('talk.stop').dataset.target).toBe('48')
@@ -334,6 +373,24 @@ test('composer targets and seven-line limit survive the reduced-motion control s
     expect.anything(),
     expect.objectContaining({ duration: 100, toValue: 1 }),
   )
+})
+
+test('wrapping a draft keeps the same top-aligned input and preserves explicit line breaks', async () => {
+  await compose()
+  const editor = input(field)
+  expect(editor.dataset.break).toBe('simple')
+  expect(editor.dataset.align).toBe('top')
+  expect(Number(editor.dataset.maxHeight) - 2 * Number(editor.dataset.padding)).toBe(
+    7 * Number(editor.dataset.lineHeight),
+  )
+  const draft = 'First line\n\n' + 'long message '.repeat(15) + 'last line'
+  await type(field, draft)
+  await compose({ ...ready, working: true })
+  expect(input(field)).toBe(editor)
+  expect(editor.value).toBe(draft)
+  await advance(SETTLE_MS)
+  await click(send)
+  expect(live.say.mock.calls[0][1]).toBe(draft)
 })
 
 test('blocked presses stay silent, then a failed stop gives one selection and one error', async () => {

@@ -35,7 +35,7 @@ export function Block({ node }: { node: RootContent }) {
   switch (node.type) {
     case 'paragraph':
       return (
-        <Text selectable>
+        <Text selectable textBreakStrategy="simple">
           <Inline nodes={node.children} />
         </Text>
       )

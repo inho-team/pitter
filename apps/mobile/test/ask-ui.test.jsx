@@ -462,6 +462,9 @@ test('chat shows observed times, copies the visible user request and files, and 
   await messageAction('talk.toTop')
   expect(scrollToIndex).toHaveBeenCalledWith({ index: 0, viewPosition: 1, animated: false })
   const user = document.querySelector('[data-row="1"]')
+  const body = [...user.querySelectorAll('span')].find((el) => el.textContent === 'Example')
+  expect(body.parentElement.textContent).not.toContain('3:04 PM')
+  expect(user.querySelector('[aria-label="talk.messageActions"]').parentElement.textContent).toContain('3:04 PM')
   setStringAsync.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('denied'))
   await messageAction('talk.copy', user)
   expect(setStringAsync).toHaveBeenCalledWith('Example\nunit.png')
@@ -484,6 +487,18 @@ test('chat shows observed times, copies the visible user request and files, and 
   await click('talk.send')
   expect(live.say).toHaveBeenCalledWith(session, '> One\n> Two\n\ndraft', [], expect.any(String))
   expect(findButton('talk.removeQuote')).toBeUndefined()
+})
+
+test('a streaming answer keeps its first paragraph mounted as lines wrap and new paragraphs arrive', async () => {
+  const answer = { kind: 'assistant', id: 'answer', text: 'First line', revision: 1 }
+  await list([answer])
+  const first = document.querySelector('[data-row="0"] span')
+  expect(first.textContent).toBe(answer.text)
+  const text = answer.text + ' more words'.repeat(20) + '\n\nNext paragraph'
+  await list([{ ...answer, text, revision: 2 }])
+  expect(document.querySelector('[data-row="0"] span')).toBe(first)
+  expect(first.textContent).toBe(text.split('\n')[0])
+  expect(content()).toContain('Next paragraph')
 })
 
 test('response start and latest use distinct targets on the same inverted list', async () => {
