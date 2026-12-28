@@ -9,11 +9,6 @@ import './game-studio.css'
 type Scene = ReturnType<typeof readScene>
 type Tests = ReturnType<typeof readTests>
 
-function useLabel() {
-  const { lang } = useI18n()
-  return (ko: string, en: string) => (lang === 'ko' ? ko : en)
-}
-
 function ImportPanel<T>({
   title,
   icon,
@@ -29,7 +24,7 @@ function ImportPanel<T>({
   load(file: File): Promise<T>
   children(value: T): ReactNode
 }) {
-  const label = useLabel()
+  const { t } = useI18n()
   const picker = useRef<HTMLInputElement>(null)
   const [entry, setEntry] = useState<{ name: string; value: T }>()
   const [busy, setBusy] = useState(false)
@@ -65,13 +60,12 @@ function ImportPanel<T>({
         />
         <button type="button" disabled={busy} onClick={() => picker.current?.click()}>
           <FolderOpen size={14} />
-          {label(accept.slice(1).toUpperCase() + ' 열기', 'Open ' + accept.slice(1).toUpperCase())}
+          {t('studio.editor.openFormat', { format: accept.slice(1).toUpperCase() })}
         </button>
       </div>
       {error && (
         <p role="alert">
-          {label('파일 형식과 용량을 확인해 주세요.', 'Check the file format and size.')} ({accept === '.png' ? 32 : 8}{' '}
-          MiB)
+          {t('studio.editor.checkTheFileFormatAndSize')} ({accept === '.png' ? 32 : 8} MiB)
         </p>
       )}
       {entry ? (
@@ -87,7 +81,7 @@ function ImportPanel<T>({
 }
 
 function Hierarchy({ scene }: { scene: Scene }) {
-  const label = useLabel()
+  const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [id, select] = useState<number>()
   const search = query.trim().toLowerCase()
@@ -98,13 +92,13 @@ function Hierarchy({ scene }: { scene: Scene }) {
   return (
     <>
       <div>
-        {scene.scene || label('장면', 'Scene')} · {scene.rows.length}
+        {scene.scene || t('studio.editor.scene')} · {scene.rows.length}
         {scene.playing !== undefined && (scene.playing ? ' · Play Mode' : ' · Edit Mode')}
       </div>
       <input
         type="search"
-        aria-label={label('오브젝트 또는 컴포넌트 찾기', 'Find object or component')}
-        placeholder={label('오브젝트 또는 컴포넌트 찾기', 'Find object or component')}
+        aria-label={t('studio.editor.findObjectOrComponent')}
+        placeholder={t('studio.editor.findObjectOrComponent')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
@@ -142,36 +136,34 @@ function Hierarchy({ scene }: { scene: Scene }) {
           ))}
         </div>
       ) : (
-        <small>{label('표시할 오브젝트가 없습니다.', 'No objects to display.')}</small>
+        <small>{t('studio.editor.noObjectsToDisplay')}</small>
       )}
     </>
   )
 }
 
 function Results({ tests }: { tests: Tests }) {
-  const label = useLabel()
+  const { t } = useI18n()
   return (
     <>
       <div className="game-summary">
         <span>
-          {label('통과', 'Passed')} {tests.passed}
+          {t('studio.editor.passed')} {tests.passed}
         </span>
         <span className={tests.failed ? 'game-error' : ''}>
-          {label('실패', 'Failed')} {tests.failed}
+          {t('studio.editor.failed')} {tests.failed}
         </span>
         <span>
-          {label('건너뜀', 'Skipped')} {tests.skipped}
+          {t('studio.editor.skipped')} {tests.skipped}
         </span>
       </div>
       {tests.failures.map(({ name, message }, i) => (
         <details key={i}>
-          <summary>{name || label('실패한 테스트', 'Failed test')}</summary>
+          <summary>{name || t('studio.editor.failedTest')}</summary>
           <pre>{message}</pre>
         </details>
       ))}
-      {tests.failed > tests.failures.length && (
-        <small>{label('일부 실패 내역은 표시되지 않습니다.', 'Some failure details are unavailable.')}</small>
-      )}
+      {tests.failed > tests.failures.length && <small>{t('studio.editor.someFailureDetailsAreUnavailable')}</small>}
     </>
   )
 }
@@ -193,14 +185,14 @@ async function readCapture(file: File) {
 }
 
 function Capture({ png }: { png: Blob }) {
-  const label = useLabel()
+  const { t } = useI18n()
   const image = useRef<HTMLImageElement>(null)
   useEffect(() => {
     const src = URL.createObjectURL(png)
     if (image.current) image.current.src = src
     return () => URL.revokeObjectURL(src)
   }, [png])
-  return <img ref={image} alt={label('Unity 카메라 캡처', 'Unity camera capture')} />
+  return <img ref={image} alt={t('studio.editor.unityCameraCapture')} />
 }
 
 function useUnityBridge() {
@@ -232,61 +224,40 @@ function useUnityBridge() {
 }
 export function GameStudio() {
   const bridge = useUnityBridge()
-  const label = useLabel()
+  const { t } = useI18n()
   return (
     <div className="game-studio">
       {bridge && <LiveUnity invoke={bridge} />}
-      {bridge && !window.pitter?.unity && (
-        <small>
-          {label(
-            '프로젝트 선택과 작업 승인은 연결된 컴퓨터에서 진행하세요.',
-            'Select the project and approve operations on the paired computer.',
-          )}
-        </small>
-      )}
+      {bridge && !window.pitter?.unity && <small>{t('studio.editor.selectTheProjectAndApproveOperations')}</small>}
       <div className="game-intro">
-        <strong>Unity · {label('로컬 검토', 'Local review')}</strong>
-        <span>
-          {label(
-            'Unity에서 플레이와 테스트를 실행한 뒤 결과 파일을 여세요. 파일은 이 화면에서만 읽습니다.',
-            'Run Play Mode and tests in Unity, then open the results here. Files stay in this view.',
-          )}
-        </span>
+        <strong>Unity · {t('studio.editor.localReview')}</strong>
+        <span>{t('studio.editor.runPlayModeAndTestsIn')}</span>
       </div>
       <div className="game-grid">
         <ImportPanel
-          title={label('장면 계층', 'Hierarchy')}
+          title={t('studio.editor.hierarchy')}
           icon={<Box size={16} />}
           accept=".json"
-          help={label(
-            'Unity에 Pitter.EditorBridge를 설치하고 Pitter › Studio › Export Scene을 선택하세요.',
-            'Install Pitter.EditorBridge in Unity and choose Pitter › Studio › Export Scene.',
-          )}
+          help={t('studio.editor.installPitterEditorbridgeInUnityAnd')}
           load={async (file) => readScene(await file.text())}
         >
           {(scene) => <Hierarchy key={scene.rows[0]?.id} scene={scene} />}
         </ImportPanel>
         <div>
           <ImportPanel
-            title={label('게임 화면', 'Game view')}
+            title={t('studio.editor.gameView')}
             icon={<Camera size={16} />}
             accept=".png"
-            help={label(
-              'Unity에서 Pitter › Studio › Capture Main Camera를 선택하면 PitterArtifacts 폴더에 PNG가 저장됩니다.',
-              'Choose Pitter › Studio › Capture Main Camera in Unity to save a PNG in PitterArtifacts.',
-            )}
+            help={t('studio.editor.choosePitterStudioCaptureMainCamera')}
             load={readCapture}
           >
             {(png) => <Capture png={png} />}
           </ImportPanel>
           <ImportPanel
-            title={label('테스트 결과', 'Test results')}
+            title={t('studio.editor.testResults')}
             icon={<FlaskConical size={16} />}
             accept=".xml"
-            help={label(
-              'Unity Test Runner에서 저장한 Edit Mode 또는 Play Mode의 NUnit XML 파일을 여세요.',
-              'Open an Edit Mode or Play Mode NUnit XML report saved by Unity Test Runner.',
-            )}
+            help={t('studio.editor.openAnEditModeOrPlay')}
             load={async (file) => readTests(await file.text())}
           >
             {(tests) => <Results tests={tests} />}
@@ -298,11 +269,10 @@ export function GameStudio() {
 }
 
 function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
-  const label = useLabel()
+  const { t } = useI18n()
   const [state, set] = useState<UnityStudioResult>()
   const [scene, setScene] = useState<Scene>()
   const [pending, setPending] = useState(false)
-  const { t } = useI18n()
   const [error, fail] = useState(false)
   useEffect(() => {
     const snapshot = window.pitter?.unitySnapshot
@@ -329,22 +299,22 @@ function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
   }, [])
   const agent = state?.agent
   const progress = {
-    waiting: label('승인을 기다리고 있습니다.', 'Waiting for approval.'),
-    running: label('실행하고 있습니다.', 'Running…'),
-    done: label('작업을 마쳤습니다.', 'Completed.'),
-    declined: label('사용자가 거절했습니다.', 'Declined.'),
-    failed: label('작업에 실패했습니다.', 'Failed.'),
+    waiting: t('studio.editor.waitingForApproval'),
+    running: t('studio.editor.running'),
+    done: t('studio.editor.completed'),
+    declined: t('studio.editor.declined'),
+    failed: t('studio.editor.failedLabel'),
   }
   const commands: Record<Exclude<UnityAction, 'activity'>, string> = {
-    choose: label('Unity 프로젝트 선택', 'Choose Unity project'),
-    status: label('연결 확인', 'Check connection'),
-    enter: label('플레이 시작', 'Enter Play Mode'),
-    exit: label('플레이 종료', 'Exit Play Mode'),
-    shot: label('카메라 캡처', 'Capture camera'),
-    hierarchy: label('계층 읽기', 'Read hierarchy'),
-    console: label('콘솔 읽기', 'Read console'),
-    EditMode: label('편집 모드 테스트', 'Edit Mode tests'),
-    PlayMode: label('플레이 모드 테스트', 'Play Mode tests'),
+    choose: t('studio.editor.chooseUnityProject'),
+    status: t('studio.editor.checkConnection'),
+    enter: t('studio.editor.enterPlayMode'),
+    exit: t('studio.editor.exitPlayMode'),
+    shot: t('studio.editor.captureCamera'),
+    hierarchy: t('studio.editor.readHierarchy'),
+    console: t('studio.editor.readConsole'),
+    EditMode: t('studio.editor.editModeTests'),
+    PlayMode: t('studio.editor.playModeTests'),
   }
   async function request(action: UnityAction) {
     setPending(true)
@@ -372,7 +342,7 @@ function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
   }
   return (
     <section className="game-live">
-      <strong>Unity · {state ? state.version : label('에디터 연결', 'Editor bridge')}</strong>
+      <strong>Unity · {state ? state.version : t('studio.editor.editorBridge')}</strong>
       <small>{state?.project}</small>
       <UnityEditView invoke={invoke} local={state?.edit} />
       {agent && (
@@ -383,16 +353,14 @@ function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
       {state?.dimensions && <small>{state.dimensions.join(' · ').toUpperCase()}</small>}
       {state?.compile && (
         <p>
-          {label('컴파일 오류', 'Compile errors')} {state.compile.errors} · {label('경고', 'Warnings')}{' '}
+          {t('studio.editor.compileErrors')} {state.compile.errors} · {t('studio.editor.warnings')}{' '}
           {state.compile.warnings}
         </p>
       )}
       {state?.build && (
         <p>
           {state.build.outputPath} ·{' '}
-          {state.build.ok
-            ? label('빌드에 성공했습니다.', 'Build succeeded.')
-            : label('빌드에 실패했습니다.', 'Build failed.')}
+          {state.build.ok ? t('studio.editor.buildSucceeded') : t('studio.editor.buildFailed')}
         </p>
       )}
       <div className="game-toolbar">
@@ -408,32 +376,25 @@ function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
             </button>
           ))}
       </div>
-      <p>
-        {label(
-          '실시간 작업은 Unity에서 Pitter › Bridge › Start를 선택하세요. 일괄 테스트를 실행하기 전에는 에디터를 닫으세요.',
-          'For live actions, choose Pitter › Bridge › Start in Unity. Close the editor before running batch tests.',
-        )}
-      </p>
+      <p>{t('studio.editor.forLiveActionsChoosePitterBridge')}</p>
       {error && <p role="alert">{t('studio.unityFailed')}</p>}
-      {pending && <p role="status">{label('Unity 응답을 기다리고 있습니다.', 'Waiting for Unity…')}</p>}
+      {pending && <p role="status">{t('studio.editor.waitingForUnity')}</p>}
       {state && <LiveResult state={state} scene={scene} />}
     </section>
   )
 }
 function LiveResult({ state, scene }: { state: UnityStudioResult; scene: Scene | undefined }) {
-  const label = useLabel()
+  const { t } = useI18n()
   return (
     <>
       {state.connected !== undefined && (
         <p>
-          {state.connected
-            ? label('브리지가 연결되었습니다.', 'Bridge connected.')
-            : state.detail || label('브리지가 연결되지 않았습니다.', 'Bridge disconnected.')}
+          {state.connected ? t('studio.editor.bridgeConnected') : state.detail || t('studio.editor.bridgeDisconnected')}
         </p>
       )}
       {state.playing !== undefined && <strong>{state.playing ? 'Play Mode' : 'Edit Mode'}</strong>}
       {scene && <Hierarchy scene={scene} />}
-      {state.image && <img alt={label('Unity 카메라 캡처', 'Unity camera capture')} src={state.image} />}
+      {state.image && <img alt={t('studio.editor.unityCameraCapture')} src={state.image} />}
       {state.tests && (
         <>
           <strong>{state.tests.platform}</strong>
@@ -443,7 +404,7 @@ function LiveResult({ state, scene }: { state: UnityStudioResult; scene: Scene |
       {state.logs && (
         <details open>
           <summary>
-            {label('콘솔', 'Console')} · {state.logs.length}
+            {t('studio.editor.console')} · {state.logs.length}
           </summary>
           {state.logs.map((entry, i) => (
             <pre key={i}>

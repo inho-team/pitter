@@ -15,22 +15,22 @@ type Props = {
   preview: (id: string) => void
   proposal?: string | undefined
 }
-const names = {
-  gain_db: '녹음 음량',
-  order: '장면 순서',
-  narration: '내레이션',
-  heading: '제목',
-  background: '배경색',
-  text: '본문',
-  camera_path: '카메라 경로',
-}
 function Field({ edit, save, busy }: { edit: StudioEdit; save: (e: StudioEdit) => void; busy: boolean }) {
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
+  const names = {
+    gain_db: t('studio.editor.recordingLevel'),
+    order: t('studio.editor.sceneOrder'),
+    narration: t('studio.editor.narration'),
+    heading: t('studio.editor.heading'),
+    background: t('studio.editor.background'),
+    text: t('studio.editor.text'),
+    camera_path: t('studio.editor.cameraPath'),
+  }
   const [value, set] = useState(edit.value)
   return (
     <div className="st-field">
       <label>
-        {ko ? names[edit.field] : edit.field === 'gain_db' ? 'Recording level' : edit.field}
+        {names[edit.field]}
         {edit.field === 'gain_db' ? (
           <>
             {' · ' + value + ' dB'}
@@ -48,15 +48,13 @@ function Field({ edit, save, busy }: { edit: StudioEdit; save: (e: StudioEdit) =
         )}
       </label>
       {edit.field === 'narration' && value !== edit.value && (
-        <small>
-          {ko ? '대본을 바꿔도 기존 녹음은 유지됩니다.' : 'Editing the script keeps the existing recording.'}
-        </small>
+        <small>{t('studio.editor.editingTheScriptKeepsTheExisting')}</small>
       )}
       {value !== edit.value && (
         <>
-          <button onClick={() => set(edit.value)}>{ko ? '취소' : 'Cancel'}</button>
+          <button onClick={() => set(edit.value)}>{t('studio.editor.cancel')}</button>
           <button className="st-primary" disabled={busy || !value.trim()} onClick={() => save({ ...edit, value })}>
-            {ko ? '저장' : 'Save'}
+            {t('studio.editor.save')}
           </button>
         </>
       )}
@@ -65,7 +63,7 @@ function Field({ edit, save, busy }: { edit: StudioEdit; save: (e: StudioEdit) =
 }
 export function Inspector({ project: p, scene, line, busy, run, seek, preview, proposal }: Props) {
   const sceneName = useSceneName()
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   const s = p.scenes[scene],
     l = p.lines[line]
   const base = { episode: p.episode, revision: p.revision }
@@ -76,11 +74,16 @@ export function Inspector({ project: p, scene, line, busy, run, seek, preview, p
     const value = s?.[field]
     if (value !== undefined) fields.push({ target: 'scene', field, index: scene, value })
   }
-  const statuses = { accepted: '승인', rejected: '거절', edited: '수정', undone: '실행 취소' }
+  const statuses = {
+    accepted: t('studio.editor.accepted'),
+    rejected: t('studio.editor.rejected'),
+    edited: t('studio.editor.edited'),
+    undone: t('studio.editor.undone'),
+  }
   return (
     <aside className="st-inspect">
       <h3>
-        {ko ? '에이전트 제안' : 'Agent proposals'} · {p.pending.length}
+        {t('studio.editor.agentProposals')} · {p.pending.length}
       </h3>
       {p.pending.map(({ id, actor, edit: e }) => {
         const target = e.target === 'scene' ? p.scenes[e.index]! : p.lines[e.index]!
@@ -95,7 +98,7 @@ export function Inspector({ project: p, scene, line, busy, run, seek, preview, p
         return (
           <article key={id}>
             <button onClick={() => seek(target.start)}>
-              {actor} · {editLabel(e, ko)}
+              {actor} · {editLabel(e, t)}
             </button>
             <button
               aria-pressed={proposal === id}
@@ -104,10 +107,10 @@ export function Inspector({ project: p, scene, line, busy, run, seek, preview, p
                 preview(id)
               }}
             >
-              {proposal === id ? (ko ? '원본 보기' : 'Original') : ko ? '미리보기' : 'Preview'}
+              {proposal === id ? t('studio.editor.original') : t('studio.editor.preview')}
             </button>
             {e.field === 'camera_path' ? (
-              <ins>{editSummary(e, p, ko)}</ins>
+              <ins>{editSummary(e, p, t)}</ins>
             ) : (
               <>
                 <del>{current}</del>
@@ -115,21 +118,21 @@ export function Inspector({ project: p, scene, line, busy, run, seek, preview, p
               </>
             )}
             <button disabled={busy} onClick={() => run({ action: 'review', ...base, id, accept: false })}>
-              {ko ? '거절' : 'Reject'}
+              {t('studio.editor.reject')}
             </button>
             <button
               className="st-primary"
               disabled={busy}
               onClick={() => run({ action: 'review', ...base, id, accept: true })}
             >
-              {ko ? '승인' : 'Accept'}
+              {t('studio.editor.accept')}
             </button>
           </article>
         )
       })}
-      {!p.pending.length && <small>{ko ? '검토할 제안이 없습니다.' : 'No pending proposals.'}</small>}
+      {!p.pending.length && <small>{t('studio.editor.noPendingProposals')}</small>}
       <h3>
-        {ko ? '속성' : 'Inspector'} · {scene + 1} {sceneName(s?.kind)}
+        {t('studio.editor.inspector')} · {scene + 1} {sceneName(s?.kind)}
       </h3>
       {s?.assets?.map((a) => (
         <small key={a}>{a}</small>
@@ -157,11 +160,11 @@ export function Inspector({ project: p, scene, line, busy, run, seek, preview, p
           )}
         </Fragment>
       ))}
-      {!!p.history.length && <h3>{ko ? '작업 이력' : 'History'}</h3>}
+      {!!p.history.length && <h3>{t('studio.editor.history')}</h3>}
       {p.history.map((h) => (
         <small key={h.id + h.time}>
-          {h.actor || (ko ? '직접 편집' : 'Manual')} · {editLabel(h.edit, ko)}
-          {h.edit.field === 'order' && ' → ' + (Number(h.edit.value) + 1)} · {ko ? statuses[h.status] : h.status}
+          {h.actor || t('studio.editor.manual')} · {editLabel(h.edit, t)}
+          {h.edit.field === 'order' && ' → ' + (Number(h.edit.value) + 1)} · {statuses[h.status]}
         </small>
       ))}
     </aside>

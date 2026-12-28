@@ -20,7 +20,7 @@ export function SceneStrip({
   seek: (time: number) => void
 }) {
   const sceneName = useSceneName()
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   const [expanded, setExpanded] = useState(false)
   const id = useId()
   const list = useRef<HTMLElement>(null)
@@ -97,12 +97,12 @@ export function SceneStrip({
         aria-controls={id}
         onClick={() => setExpanded(!expanded)}
       >
-        {ko ? '장면' : 'Scenes'} · {p.scenes.length}
-        <span>{expanded ? (ko ? '접기' : 'Collapse') : ko ? '모두 보기' : 'Show all'}</span>
+        {t('studio.editor.scenes')} · {p.scenes.length}
+        <span>{expanded ? t('studio.editor.collapse') : t('studio.editor.showAll')}</span>
       </button>
-      <nav id={id} data-expanded={expanded} className="st-scenes" ref={list} aria-label={ko ? '장면' : 'Scenes'}>
+      <nav id={id} data-expanded={expanded} className="st-scenes" ref={list} aria-label={t('studio.editor.scenes')}>
         <h3>
-          {ko ? '장면' : 'Scenes'} · {p.scenes.length}
+          {t('studio.editor.scenes')} · {p.scenes.length}
         </h3>
         {p.scenes.map((s, i) => {
           const title =

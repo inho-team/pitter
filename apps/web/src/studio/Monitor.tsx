@@ -25,7 +25,7 @@ export function Monitor({
   seek: (v: number) => void
   output: VideoJob | undefined
 }) {
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   const { url, video, picture, key, error, setError } = useMonitor(
     store,
     active,
@@ -49,28 +49,28 @@ export function Monitor({
               e.currentTarget.currentTime = at
             }}
             onTimeUpdate={(e) => seek(Math.min(p.totalSecs, e.currentTarget.currentTime))}
-            onError={() => setError(ko ? '검토본을 재생할 수 없습니다.' : 'Cannot play preview.')}
+            onError={() => setError(t('studio.editor.cannotPlayPreview'))}
           />
         ) : (
-          picture && <img alt={ko ? '엔진 미리보기' : 'Engine preview'} src={picture.src} />
+          picture && <img alt={t('studio.editor.enginePreview')} src={picture.src} />
         )}
         {error ? (
           <span role="alert">{error}</span>
         ) : (
-          !url && picture?.key !== key && <span>{ko ? '프레임을 그리는 중입니다.' : 'Drawing frame…'}</span>
+          !url && picture?.key !== key && <span>{t('studio.editor.drawingFrame')}</span>
         )}
       </div>
       {following && <Watching p={p} c={following} stop={stop} />}
       <div className="st-transport">
-        <button aria-label={ko ? '이전 프레임' : 'Previous frame'} onClick={() => seek(Math.max(0, at - step))}>
+        <button aria-label={t('studio.editor.previousFrame')} onClick={() => seek(Math.max(0, at - step))}>
           ◀
         </button>
         <output>{clock(at)}</output>
-        {proposal && <b>{ko ? '제안 미리보기' : 'Proposed edit'}</b>}
-        <button aria-label={ko ? '다음 프레임' : 'Next frame'} onClick={() => seek(Math.min(p.totalSecs, at + step))}>
+        {proposal && <b>{t('studio.editor.proposedEdit')}</b>}
+        <button aria-label={t('studio.editor.nextFrame')} onClick={() => seek(Math.min(p.totalSecs, at + step))}>
           ▶
         </button>
-        <small>{url ? 'MP4' : ko ? '렌더 후 연속 재생할 수 있습니다.' : 'Render to play continuously.'}</small>
+        <small>{url ? 'MP4' : t('studio.editor.renderToPlayContinuously')}</small>
       </div>
     </div>
   )

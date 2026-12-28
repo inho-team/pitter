@@ -30,16 +30,18 @@ function useActivity(invoke: UnityStudioBridge) {
 export function UnityEditView({ invoke, local }: { invoke: UnityStudioBridge; local: UnityEdit | undefined }) {
   const remote = useActivity(invoke)
   const [compare, setCompare] = useState('')
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   const edit = local ?? remote
   if (!edit) return null
   const before = edit.original
   const comparing = compare === edit.serial && !!before
   const frame = comparing ? before : edit
   const { phase, actor } = edit
-  const label = ko
-    ? { preview: '편집 중', failed: '적용을 확인할 수 없습니다.', applied: '적용 완료' }[phase]
-    : { preview: 'Editing', failed: 'Unconfirmed', applied: 'Applied' }[phase]
+  const label = {
+    preview: t('studio.editor.editing'),
+    failed: t('studio.editor.unconfirmed'),
+    applied: t('studio.editor.applied'),
+  }[phase]
   const hue = [...actor].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0)
   const color = 'hsl(' + hue + ' 85% 68%)'
   return (
@@ -56,7 +58,7 @@ export function UnityEditView({ invoke, local }: { invoke: UnityStudioBridge; lo
         </b>
         {phase === 'applied' && before?.jpeg && edit.jpeg && (
           <button aria-pressed={comparing} onClick={() => setCompare(comparing ? '' : edit.serial)}>
-            {comparing ? (ko ? '변경 후 보기' : 'Show after') : ko ? '변경 전 보기' : 'Show before'}
+            {comparing ? t('studio.editor.showAfter') : t('studio.editor.showBefore')}
           </button>
         )}
       </div>
@@ -64,15 +66,27 @@ export function UnityEditView({ invoke, local }: { invoke: UnityStudioBridge; lo
         {'summary' in edit ? (
           <>
             <b>
-              {ko
-                ? { create: '생성', delete: '삭제', material: '머티리얼', animation: '키프레임' }[edit.field]
-                : edit.field}
+              {
+                {
+                  create: t('studio.editor.create'),
+                  delete: t('studio.editor.delete'),
+                  material: t('studio.editor.material'),
+                  animation: t('studio.editor.animation'),
+                }[edit.field]
+              }
             </b>{' '}
             · {edit.summary}
           </>
         ) : (
           <>
-            {ko ? { position: '위치', rotation: '회전', scale: '크기' }[edit.field] : edit.field} · Local XYZ　
+            {
+              {
+                position: t('studio.editor.position'),
+                rotation: t('studio.editor.rotation'),
+                scale: t('studio.editor.scale'),
+              }[edit.field]
+            }{' '}
+            · Local XYZ　
             {xyz(edit.before)} → <b>{xyz(edit.after)}</b>
           </>
         )}
@@ -84,10 +98,10 @@ export function UnityEditView({ invoke, local }: { invoke: UnityStudioBridge; lo
 
 function CameraFrame({ frame, edit, color }: { frame: UnityFrame; edit: UnityEdit; color: string }) {
   const { actor, field, phase } = edit
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   return frame.jpeg ? (
     <div className="unity-frame">
-      <img src={'data:image/jpeg;base64,' + frame.jpeg} alt={ko ? 'Unity 메인 카메라' : 'Unity main camera'} />
+      <img src={'data:image/jpeg;base64,' + frame.jpeg} alt={t('studio.editor.unityMainCamera')} />
       {!!frame.point[2] && (
         <div
           className="unity-pointer"
@@ -116,6 +130,6 @@ function CameraFrame({ frame, edit, color }: { frame: UnityFrame; edit: UnityEdi
       )}
     </div>
   ) : (
-    <small>{ko ? '메인 카메라 화면을 가져올 수 없습니다.' : 'Main camera unavailable.'}</small>
+    <small>{t('studio.editor.mainCameraUnavailable')}</small>
   )
 }

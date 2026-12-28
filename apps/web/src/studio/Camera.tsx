@@ -19,7 +19,7 @@ export function Camera({
   start: number
   end: number
 }) {
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   const [path, setPath] = useState<CameraPath>(() => JSON.parse(edit.value))
   const [index, select] = useState(0)
   const key = path.keys[index]!
@@ -30,7 +30,7 @@ export function Camera({
   return (
     <div className="st-camera st-field">
       <label>
-        {ko ? '카메라 키프레임' : 'Camera keyframe'}
+        {t('studio.editor.cameraKeyframe')}
         <select
           value={index}
           onChange={(e) => {
@@ -50,7 +50,7 @@ export function Camera({
       </label>
       {(['eye', 'target'] as const).map((field) => (
         <div key={field}>
-          <small>{field === 'eye' ? (ko ? '위치' : 'Position') : ko ? '주시점' : 'Target'} · mm</small>
+          <small>{field === 'eye' ? t('studio.editor.positionLabel') : t('studio.editor.target')} · mm</small>
           <div className="st-axes">
             {key[field].map((v, i) => (
               <label key={i}>
@@ -71,14 +71,14 @@ export function Camera({
         </div>
       ))}
       <label>
-        {ko ? '수직 시야각' : 'Vertical field of view'} · {key.fov_y}°
+        {t('studio.editor.verticalFieldOfView')} · {key.fov_y}°
         <input type="range" min="1" max="160" value={key.fov_y} onChange={(e) => update({ fov_y: +e.target.value })} />
       </label>
       {value !== edit.value && (
         <>
-          <button onClick={() => setPath(JSON.parse(edit.value))}>{ko ? '취소' : 'Cancel'}</button>
+          <button onClick={() => setPath(JSON.parse(edit.value))}>{t('studio.editor.cancel')}</button>
           <button disabled={busy} className="st-primary" onClick={() => save({ ...edit, value })}>
-            {ko ? '저장' : 'Save'}
+            {t('studio.editor.save')}
           </button>
         </>
       )}

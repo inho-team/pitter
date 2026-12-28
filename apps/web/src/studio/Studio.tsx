@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import type { VideoJob, StudioProject, StudioRequest } from '@pitter/protocol'
 import { usePitter, type PitterStore } from '../api/store.js'
-import { useI18n } from '../i18n/index.js'
+import { useI18n, type Translate } from '../i18n/index.js'
 import { LayersIcon, UndoIcon } from '../theme/icons.js'
 import { ScenePane } from '../scene/ScenePane.js'
 import { Monitor } from './Monitor.js'
@@ -13,10 +13,9 @@ import './studio.css'
 
 type Props = { store: PitterStore; active: boolean; pick?: { id: string } | undefined }
 const folder = (path: string) => path.split(/[\\/]/).at(-2) || path
-const expandLabel = (wide: boolean, ko: boolean) => (wide ? (ko ? '축소' : 'Restore') : ko ? '넓게 보기' : 'Expand')
+const expandLabel = (wide: boolean, t: Translate) => (wide ? t('studio.editor.restore') : t('studio.editor.expand'))
 export function Studio({ store, active, pick }: Props) {
-  const { lang, t } = useI18n()
-  const ko = lang === 'ko'
+  const { t } = useI18n()
   const [pathOpen, setPathOpen] = useState(false)
   const [wide, setWide] = useState(false)
   useEffect(() => {
@@ -27,7 +26,7 @@ export function Studio({ store, active, pick }: Props) {
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
   }, [wide, active])
-  const modes = { video: ko ? '영상' : 'Video', scene: '3D', game: ko ? '게임' : 'Game' }
+  const modes = { video: t('studio.editor.video'), scene: '3D', game: t('studio.editor.game') }
   const [mode, setMode] = useState<keyof typeof modes>('video')
   const jobs = usePitter(store, (s) => s.videoJobs)
   const paths = useRecent(store, active && mode === 'video', jobs)
@@ -147,10 +146,10 @@ export function Studio({ store, active, pick }: Props) {
         ))}
         {mode === 'video' && p && form}
         <button className="st-jobs" onClick={() => store.openView('videos', t('video.title'), job?.id)}>
-          {ko ? '렌더 목록' : 'Renders'}
+          {t('studio.editor.renders')}
         </button>
         <button aria-pressed={wide} onClick={() => setWide(!wide)}>
-          {expandLabel(wide, ko)}
+          {expandLabel(wide, t)}
         </button>
       </header>
       {mode === 'game' && <GameStudio />}
@@ -238,7 +237,7 @@ function EpisodeForm({
   busy: boolean
   run: (q: StudioRequest) => void
 }) {
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   const list = useId()
   return (
     <form
@@ -257,13 +256,13 @@ function EpisodeForm({
       </datalist>
       <input
         list={list}
-        aria-label={ko ? '프로젝트 경로' : 'Episode path'}
+        aria-label={t('studio.editor.episodePath')}
         placeholder="/…/episode.json"
         value={path}
         onChange={(e) => setPath(e.target.value)}
       />
       <button className="st-primary" disabled={!path.trim() || busy}>
-        {busy ? '…' : ko ? '열기' : 'Open'}
+        {busy ? '…' : t('studio.editor.open')}
       </button>
     </form>
   )
@@ -279,7 +278,7 @@ function Launch({
   busy: boolean
   open: (path: string) => void
 }) {
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   return (
     <div className="st-launch">
       <div className="st-reel" aria-hidden="true">
@@ -287,14 +286,10 @@ function Launch({
           <i key={i} style={{ flex: n }} />
         ))}
       </div>
-      <h2>{ko ? '영상 프로젝트 열기' : 'Open a video project'}</h2>
-      <p>
-        {ko
-          ? 'Pitter 서버에 있는 episode.json의 전체 경로를 입력하세요.'
-          : 'Enter the full path to episode.json on the Pitter server.'}
-      </p>
+      <h2>{t('studio.editor.openAVideoProject')}</h2>
+      <p>{t('studio.editor.enterTheFullPathToEpisode')}</p>
       {form}
-      {!!paths.length && <h3>{ko ? '최근 프로젝트' : 'Recent projects'}</h3>}
+      {!!paths.length && <h3>{t('studio.editor.recentProjects')}</h3>}
       {paths.map((x) => (
         <button
           className="st-recent"
@@ -390,8 +385,7 @@ function EditView(props: EditProps) {
   )
 }
 function ProjectBar({ pathOpen, togglePath, p, job, run, busy, start }: EditProps) {
-  const { lang, t } = useI18n()
-  const ko = lang === 'ko'
+  const { t } = useI18n()
   const rendering = job?.status === 'running' || job?.status === 'queued'
   const base = { episode: p.episode, revision: p.revision }
   return (
@@ -401,7 +395,7 @@ function ProjectBar({ pathOpen, togglePath, p, job, run, busy, start }: EditProp
           className="st-switch"
           aria-expanded={pathOpen}
           onClick={togglePath}
-          title={ko ? '프로젝트 변경' : 'Switch project'}
+          title={t('studio.editor.switchProject')}
         >
           {folder(p.episode)} ▾
         </button>
@@ -409,22 +403,20 @@ function ProjectBar({ pathOpen, togglePath, p, job, run, busy, start }: EditProp
         <span>
           {p.fps} fps · {clock(p.totalSecs)}
         </span>
-        {p.draft && <em>{ko ? '누락된 녹음은 무음으로 재생됩니다.' : 'Missing recordings play as silence.'}</em>}
+        {p.draft && <em>{t('studio.editor.missingRecordingsPlayAsSilence')}</em>}
         <button
           disabled={busy || !p.canUndo || !!p.pending.length}
           onClick={() => void run({ action: 'undo', ...base })}
         >
           <UndoIcon size={14} />
-          {ko ? '실행 취소' : 'Undo'}
+          {t('studio.editor.undo')}
         </button>
         <button className="st-primary" disabled={busy || rendering} onClick={() => void start(p)}>
           {rendering
             ? job.progress
               ? Math.floor((100 * job.progress.frame) / job.progress.total) + '%'
               : t(`video.status.${job.status}`)
-            : ko
-              ? '검토본 렌더'
-              : 'Render preview'}
+            : t('studio.editor.renderPreview')}
         </button>
       </div>
       {job?.error && (

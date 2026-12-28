@@ -1,5 +1,5 @@
 import type { StudioEdit, StudioProject } from '@pitter/protocol'
-import { useI18n } from '../i18n/index.js'
+import { useI18n, type Translate } from '../i18n/index.js'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import './live-edits.css'
 
@@ -16,29 +16,19 @@ function Pointer() {
     </svg>
   )
 }
-export function editLabel(e: StudioEdit, ko: boolean) {
-  const names = ko
-    ? {
-        gain_db: '녹음 음량',
-        order: '장면 이동',
-        heading: '제목',
-        text: '본문',
-        camera_path: '카메라',
-        narration: '내레이션',
-        background: '배경색',
-      }
-    : {
-        gain_db: 'Level',
-        order: 'Move scene',
-        heading: 'Title',
-        text: 'Text',
-        camera_path: 'Camera',
-        narration: 'Narration',
-        background: 'Background',
-      }
+export function editLabel(e: StudioEdit, t: Translate) {
+  const names = {
+    gain_db: t('studio.editor.level'),
+    order: t('studio.editor.moveScene'),
+    heading: t('studio.editor.title'),
+    text: t('studio.editor.text'),
+    camera_path: t('studio.editor.camera'),
+    narration: t('studio.editor.narration'),
+    background: t('studio.editor.background'),
+  }
   return names[e.field] + ' ' + (e.index + 1)
 }
-export function editSummary(e: StudioEdit, p: StudioProject, ko: boolean) {
+export function editSummary(e: StudioEdit, p: StudioProject, t: Translate) {
   if (e.field === 'gain_db') return (p.lines[e.index]?.gainDb ?? 0) + ' → ' + e.value + ' dB'
   if (e.field === 'order') return e.index + 1 + ' → ' + (Number(e.value) + 1)
   if (e.field !== 'camera_path') return e.value
@@ -47,7 +37,7 @@ export function editSummary(e: StudioEdit, p: StudioProject, ko: boolean) {
     const keys = JSON.parse(e.value).keys
     const i = keys.findIndex((k: unknown, j: number) => JSON.stringify(k) !== JSON.stringify(before?.[j]))
     const key = keys[i]
-    if (i < 0 || !key) return keys.length + (ko ? '개 키프레임' : ' keyframes')
+    if (i < 0 || !key) return keys.length + t('studio.editor.keyframes')
     return (
       '#' +
       (i + 1) +
@@ -55,7 +45,7 @@ export function editSummary(e: StudioEdit, p: StudioProject, ko: boolean) {
       [key.eye?.join(', '), key.target && '→ ' + key.target.join(', '), key.fov_y + '°'].filter(Boolean).join(' ')
     )
   } catch {
-    return ko ? '카메라 경로' : 'Camera path'
+    return t('studio.editor.cameraPath')
   }
 }
 export function AgentBar({
@@ -69,7 +59,7 @@ export function AgentBar({
   follow: (c: Presence) => void
   clock: (v: number) => string
 }) {
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   const rail = useRef<HTMLDivElement>(null)
   const cursors = p.cursors ?? []
   const latest = cursors[0]?.actor
@@ -82,30 +72,24 @@ export function AgentBar({
   }, [actor, latest])
   if (!cursors.length) return null
   return (
-    <div className="st-actors" ref={rail} role="group" aria-label={ko ? '에이전트 위치' : 'Agent positions'}>
+    <div className="st-actors" ref={rail} role="group" aria-label={t('studio.editor.agentPositions')}>
       {cursors.map((c) => {
         const selected = following?.actor === c.actor
         const status = selected
-          ? ko
-            ? '따라보는 중'
-            : 'Following'
+          ? t('studio.editor.following')
           : c.proposalId
-            ? ko
-              ? '검토 대기'
-              : 'Proposed'
+            ? t('studio.editor.proposed')
             : c.draftId
-              ? ko
-                ? '편집 중'
-                : 'Editing'
+              ? t('studio.editor.editing')
               : clock(c.at)
-        const detail = c.edit ? editLabel(c.edit, ko) + ' · ' + editSummary(c.edit, p, ko) : clock(c.at)
+        const detail = c.edit ? editLabel(c.edit, t) + ' · ' + editSummary(c.edit, p, t) : clock(c.at)
         return (
           <button
             key={c.actor}
             style={color(c.actor)}
             aria-pressed={selected}
             onClick={() => follow(c)}
-            title={(selected ? (ko ? '따라보기 중지' : 'Stop following') : ko ? '따라보기' : 'Follow') + ' · ' + detail}
+            title={(selected ? t('studio.editor.stopFollowing') : t('studio.editor.follow')) + ' · ' + detail}
           >
             <Pointer />
             <div>
@@ -180,29 +164,29 @@ export function LivePointers({ p, following }: { p: StudioProject; following: Pr
   )
 }
 export function Watching({ p, c, stop }: { p: StudioProject; c: Presence; stop: () => void }) {
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   const edit = c.edit
   return (
     <div className="st-watching" style={color(c.actor)}>
       <Pointer />
       <div>
         <strong>
-          {c.actor} · {edit ? editLabel(edit, ko) : ko ? '따라보는 중' : 'Following'}{' '}
-          {c.proposalId ? (ko ? '· 검토 대기' : '· Proposed') : c.draftId ? (ko ? '· 초안' : '· Draft') : ''}
+          {c.actor} · {edit ? editLabel(edit, t) : t('studio.editor.following')}{' '}
+          {c.proposalId ? t('studio.editor.proposedLabel') : c.draftId ? t('studio.editor.draft') : ''}
         </strong>
         {edit && (
           <div aria-live="polite">
             {edit.field === 'background' && <i style={{ background: edit.value }} />}
-            {editSummary(edit, p, ko)}
+            {editSummary(edit, p, t)}
           </div>
         )}
       </div>
-      <button onClick={stop}>{ko ? '따라보기 중지' : 'Stop following'}</button>
+      <button onClick={stop}>{t('studio.editor.stopFollowing')}</button>
     </div>
   )
 }
 export function FieldDrafts({ p, edit }: { p: StudioProject; edit: StudioEdit }) {
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   return (
     <>
       {p.cursors?.map(
@@ -211,8 +195,8 @@ export function FieldDrafts({ p, edit }: { p: StudioProject; edit: StudioEdit })
           c.edit.index === edit.index && (
             <div className="st-field-draft" key={c.actor} style={color(c.actor)}>
               <Pointer />
-              <bdi>{c.actor}</bdi> · {c.proposalId ? (ko ? '검토 대기' : 'Proposed') : ko ? '편집 중' : 'Editing'}
-              <div key={c.draftId ?? c.proposalId}>{editSummary(c.edit, p, ko)}</div>
+              <bdi>{c.actor}</bdi> · {c.proposalId ? t('studio.editor.proposed') : t('studio.editor.editing')}
+              <div key={c.draftId ?? c.proposalId}>{editSummary(c.edit, p, t)}</div>
             </div>
           ),
       )}

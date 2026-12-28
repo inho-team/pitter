@@ -44,7 +44,7 @@ type TimelineProps = {
 
 function useSceneTrack({ project: p, at, seek, move, busy }: TimelineProps) {
   const sceneName = useSceneName()
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
   const last = p.scenes.at(-1)
   const fixed = last?.kind === 'title' && !p.lines.some((l) => l.start >= last.start && l.start < last.end)
   const count = p.scenes.length - Number(fixed)
@@ -106,9 +106,7 @@ function useSceneTrack({ project: p, at, seek, move, busy }: TimelineProps) {
     }
     update()
   }
-  const hint = ko
-    ? '장면을 드래그하거나 Alt 키와 좌우 방향키를 함께 눌러 순서를 바꾸세요.'
-    : 'Drag or use Alt + Left / Right to move this scene.'
+  const hint = t('studio.editor.dragOrUseAltLeftRight')
   const target = drop && p.scenes[drop.to]
   const track = (
     <div className="st-scene-track">
@@ -122,13 +120,7 @@ function useSceneTrack({ project: p, at, seek, move, busy }: TimelineProps) {
             data-movable={movable}
             data-dragging={drop?.from === i}
             title={
-              movable
-                ? hint
-                : p.pending.length
-                  ? ko
-                    ? '제안을 검토한 뒤 순서를 바꿀 수 있습니다.'
-                    : 'Review pending proposals before reordering.'
-                  : undefined
+              movable ? hint : p.pending.length ? t('studio.editor.reviewPendingProposalsBeforeReordering') : undefined
             }
             aria-keyshortcuts={movable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
             onKeyDown={(e) => {
@@ -197,20 +189,20 @@ export function Timeline(props: TimelineProps) {
     const el = scroller.current
     if (el && followTime !== undefined) el.scrollLeft = (followTime / p.totalSecs) * el.scrollWidth - el.clientWidth / 2
   }, [followTime, following?.actor, p.totalSecs, zoom])
-  const ko = useI18n().lang === 'ko'
+  const { t } = useI18n()
 
   const pct = (s: number) => (100 * s) / p.totalSecs + '%'
   const pos = (s: { start: number; end: number }) => ({ left: pct(s.start), width: pct(s.end - s.start) })
 
   return (
-    <section className="st-timeline" aria-label={ko ? '타임라인' : 'Timeline'}>
+    <section className="st-timeline" aria-label={t('studio.editor.timeline')}>
       <AgentBar p={p} following={following} follow={follow ?? ((c) => seek(c.at))} clock={clock} />
       <div className="st-labels">
         <div>
-          <button aria-label={ko ? '축소' : 'Zoom out'} disabled={zoom === 1} onClick={() => setZoom(zoom / 2)}>
+          <button aria-label={t('studio.editor.zoomOut')} disabled={zoom === 1} onClick={() => setZoom(zoom / 2)}>
             −
           </button>
-          <button aria-label={ko ? '확대' : 'Zoom in'} disabled={zoom >= 8} onClick={() => setZoom(zoom * 2)}>
+          <button aria-label={t('studio.editor.zoomIn')} disabled={zoom >= 8} onClick={() => setZoom(zoom * 2)}>
             +
           </button>
         </div>
@@ -221,13 +213,13 @@ export function Timeline(props: TimelineProps) {
             </strong>
           ) : (
             <>
-              {ko ? '영상' : 'Video'}
+              {t('studio.editor.video')}
               {enabled && <span aria-hidden="true">↔</span>}
             </>
           )}
         </div>
-        <div>{ko ? '내레이션' : 'Narration'}</div>
-        <div>{ko ? '제안' : 'Proposals'}</div>
+        <div>{t('studio.editor.narration')}</div>
+        <div>{t('studio.editor.proposals')}</div>
       </div>
       <div ref={scroller} className="st-scroll">
         <div className="st-tracks" style={{ width: 100 * zoom + '%' }}>
@@ -248,7 +240,7 @@ export function Timeline(props: TimelineProps) {
             ))}
             <input
               type="range"
-              aria-label={ko ? '재생 위치' : 'Playhead'}
+              aria-label={t('studio.editor.playhead')}
               min="0"
               max={p.totalSecs}
               step="any"

@@ -16,7 +16,10 @@ const JOINED: Record<string, string> = {
 // Changing an English message without its line in packages/protocol/src/i18n would leave Korean screens in English.
 it('has no Korean for a message that the code no longer says', () => {
   const root = fileURLToPath(new URL('../../..', import.meta.url))
-  const code = globSync(['packages/*/src/**/*.ts', 'apps/desktop/src/**/*.ts'], { cwd: root })
+  const code = globSync(
+    ['packages/*/src/**/*.ts', 'apps/desktop/src/**/*.ts', 'packages/video-engine/crates/vengine-cli/src/**/*.rs'],
+    { cwd: root },
+  )
     .filter((f) => !f.replaceAll('\\', '/').startsWith('packages/protocol/src/i18n/'))
     .map((f) => readFileSync(`${root}/${f}`, 'utf8'))
     .join('\n')
