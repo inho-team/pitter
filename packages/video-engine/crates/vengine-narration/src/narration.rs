@@ -61,10 +61,53 @@ fn load_episode(path: &Path) -> Result<Episode> {
     Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
 }
 
+fn audio_tool(name: &str, executable: Option<PathBuf>) -> Command {
+    if let Some(path) = executable {
+        return Command::new(path);
+    }
+    let cmd = Command::new(name);
+    #[cfg(unix)]
+    let cmd = with_search_path(
+        cmd,
+        &std::env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin".into()),
+        Path::new("/"),
+        std::env::home_dir().as_deref(),
+        cfg!(target_os = "macos"),
+    );
+    cmd
+}
+
+#[cfg(unix)]
+fn with_search_path(
+    mut cmd: Command,
+    path: &std::ffi::OsStr,
+    root: &Path,
+    home: Option<&Path>,
+    macos: bool,
+) -> Command {
+    let mut dirs: Vec<_> = std::env::split_paths(path).collect();
+    if macos {
+        dirs.push(root.join("opt/homebrew/bin"));
+    }
+    dirs.push(root.join("usr/local/bin"));
+    if let Some(home) = home.filter(|p| p.is_absolute() && std::env::join_paths([p]).is_ok()) {
+        dirs.push(home.join(".local/bin"));
+    }
+    if let Ok(path) = std::env::join_paths(dirs) {
+        cmd.env("PATH", path);
+    }
+    cmd
+}
+
 fn run(cmd: &mut Command, what: &str) -> Result<()> {
-    let out = cmd
-        .output()
-        .map_err(|e| Error::Audio(format!("{what} could not be started: {e}")))?;
+    let out = cmd.output().map_err(|e| {
+        let hint = if what == "whisper-cli" {
+            "Install whisper.cpp and add whisper-cli to PATH or set WHISPER_BIN to its executable."
+        } else {
+            "Install FFmpeg and add ffmpeg to PATH."
+        };
+        Error::Audio(format!("{what} could not be started: {e}. {hint}"))
+    })?;
     if !out.status.success() {
         return Err(Error::Audio(format!(
             "{what} failed: {}",
@@ -94,7 +137,7 @@ fn transcribe(wav: &Path, model: &Path) -> Result<Vec<Word>> {
     let tmp = tempfile::tempdir()?;
     let wav16 = tmp.path().join("in16k.wav");
     run(
-        Command::new("ffmpeg")
+        audio_tool("ffmpeg", None)
             .args(["-v", "error", "-y", "-i"])
             .arg(wav)
             .args(["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le"])
@@ -102,33 +145,19 @@ fn transcribe(wav: &Path, model: &Path) -> Result<Vec<Word>> {
         "ffmpeg",
     )?;
     let prefix = tmp.path().join("out");
-    let executable = std::env::var_os("WHISPER_BIN").filter(|path| !path.is_empty());
-    let mut cmd = Command::new(
-        executable
-            .as_deref()
-            .unwrap_or_else(|| "whisper-cli".as_ref()),
-    );
-    cmd.arg("-m")
-        .arg(model)
-        .args(["-l", "ko", "-ml", "1", "-sow", "-ojf", "-of"])
-        .arg(&prefix)
-        .arg("-f")
-        .arg(&wav16);
-    if let Err(Error::Audio(m)) = run(&mut cmd, "whisper-cli") {
-        if executable.is_some() || !m.contains("could not be started") {
-            return Err(Error::Audio(m));
-        }
-        run(
-            Command::new("/opt/homebrew/bin/whisper-cli")
-                .arg("-m")
-                .arg(model)
-                .args(["-l", "ko", "-ml", "1", "-sow", "-ojf", "-of"])
-                .arg(&prefix)
-                .arg("-f")
-                .arg(&wav16),
-            "whisper-cli",
-        )?;
-    }
+    let executable = std::env::var_os("WHISPER_BIN")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from);
+    run(
+        audio_tool("whisper-cli", executable)
+            .arg("-m")
+            .arg(model)
+            .args(["-l", "ko", "-ml", "1", "-sow", "-ojf", "-of"])
+            .arg(&prefix)
+            .arg("-f")
+            .arg(&wav16),
+        "whisper-cli",
+    )?;
     align::parse_whisper_json(&std::fs::read_to_string(prefix.with_extension("json"))?)
 }
 
@@ -570,4 +599,49 @@ fn same_dir(a: &Path, b: &Path) -> bool {
         }
     }
     norm(a) == norm(b)
+}
+
+#[cfg(all(test, unix))]
+mod tool_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn install(dir: &Path, label: &str) -> std::io::Result<()> {
+        std::fs::create_dir_all(dir)?;
+        let bin = dir.join("whisper-cli");
+        std::fs::write(&bin, format!("#!/bin/sh\necho {label}\n"))?;
+        std::fs::set_permissions(bin, std::fs::Permissions::from_mode(0o755))
+    }
+
+    #[test]
+    fn search_prefers_path_then_platform_folders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let home = root.join("home");
+        let bin = root.join("bin");
+        let selected = |macos| {
+            let mut cmd = with_search_path(
+                Command::new("whisper-cli"),
+                bin.as_os_str(),
+                root,
+                Some(&home),
+                macos,
+            );
+            String::from_utf8(cmd.output().unwrap().stdout).unwrap()
+        };
+        install(&home.join(".local/bin"), "linux").unwrap();
+        assert_eq!(selected(false), "linux\n");
+        install(&root.join("usr/local/bin"), "intel").unwrap();
+        assert_eq!(selected(true), "intel\n");
+        install(&root.join("opt/homebrew/bin"), "arm").unwrap();
+        assert_eq!(selected(true), "arm\n");
+        assert_eq!(selected(false), "intel\n");
+        install(&bin, "path").unwrap();
+        assert_eq!(selected(true), "path\n");
+        let mut explicit = audio_tool("whisper-cli", Some(home.join(".local/bin/whisper-cli")));
+        assert_eq!(explicit.output().unwrap().stdout, b"linux\n");
+        let mut missing = audio_tool("whisper-cli", Some(root.join("missing")));
+        let error = run(&mut missing, "whisper-cli").unwrap_err();
+        assert!(error.to_string().contains("WHISPER_BIN"));
+    }
 }

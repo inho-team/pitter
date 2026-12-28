@@ -30,7 +30,7 @@ The later `shorts` command adapts range selection, cut trimming and path handlin
 ## External programs and data used at run time
 
 - FFmpeg (the `ffmpeg` command and libraries). Uses the copy installed on the device and does not ship one.
-- `narration split`: whisper-cli and its model, sherpa-onnx, praat-parselmouth and numpy fetched with `uv`, and the 3D-Speaker speaker model (`scripts/setup-voice.sh`)
+- `narration split`: whisper-cli (set `WHISPER_BIN` to select its executable) and its model, sherpa-onnx, praat-parselmouth and numpy fetched with `uv`, and the 3D-Speaker speaker model (`scripts/setup-voice.sh`)
 - `data fetch`: Natural Earth country borders and shaded relief (public domain)
 - `data imagery`: EOX Sentinel-2 cloudless, USGS and VWorld tiles. Write the source in the scene's `credit`.
 
