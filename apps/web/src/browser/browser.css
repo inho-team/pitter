@@ -6,7 +6,7 @@
   right: 0;
   padding: 4px;
   border: 1px solid var(--line3);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--menu);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
@@ -16,8 +16,8 @@
   gap: 8px;
   min-height: 30px;
   padding: 0 8px;
-  border-radius: 6px;
-  font-size: 12.5px;
+  border-radius: 8px;
+  font-size: 13px;
   color: var(--text);
   cursor: default;
 }
@@ -60,9 +60,9 @@
   height: 20px;
   padding: 0 8px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--hover);
-  font-size: 11.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -77,10 +77,10 @@
   height: 28px;
   padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .browser-permission input:hover,
 .kr .browser-permission input:focus {
@@ -114,7 +114,7 @@
   min-width: 0;
   border: none;
   background: transparent;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
 }
 .kr .browser-strip button.text,
@@ -122,7 +122,7 @@
   flex: none;
   height: 26px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--text);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -144,11 +144,11 @@
   overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--line3);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--menu);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .browser-panel {
   width: 320px;
@@ -160,7 +160,7 @@
   width: 100%;
   min-height: 30px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 8px;
   text-align: left;
 }
 .kr .browser-menu [role^='menuitem']:disabled {
@@ -169,7 +169,7 @@
 .kr .browser-menu kbd {
   margin-left: auto;
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .kr .browser-menu hr {
@@ -192,7 +192,7 @@
   max-width: 150px;
   height: 26px;
   border: 1px solid var(--line3);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text);
   font-size: 12px;
@@ -200,7 +200,7 @@
 .kr .browser-menu .zoom {
   min-width: 46px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: 8px;
   font-variant-numeric: tabular-nums;
 }
 .kr .browser-download {
@@ -216,7 +216,7 @@
 }
 .kr .browser-download small {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -253,7 +253,7 @@
 .kr .browser-visit {
   display: flex;
   align-items: center;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .kr .browser-visit > button:first-child {
   flex: 1;
@@ -264,11 +264,11 @@
   min-height: 32px;
   padding: 0 8px;
   text-align: left;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .browser-history h3 {
   margin: 12px 8px 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -284,10 +284,10 @@
   padding: 12px 14px;
   overflow-y: auto;
   border: 1px solid var(--line3);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--menu);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .browser-ask p {
   margin: 0;
@@ -320,10 +320,10 @@
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--line3);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .browser-ask > div {
   display: flex;
@@ -334,7 +334,7 @@
   height: 28px;
   padding: 0 14px;
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: 8px;
 }
 .kr .browser-ask button.main {
   border-color: transparent;
@@ -357,8 +357,8 @@
   height: 22px;
   padding: 0 8px;
   border: 1px solid var(--line3);
-  border-radius: 6px;
-  font-size: 11.5px;
+  border-radius: 8px;
+  font-size: 12px;
 }
 .kr .browser-suggest button[data-on='true'] {
   border-color: var(--accent);
@@ -424,7 +424,7 @@
   width: 100%;
   height: 88px;
   padding: 0 10px;
-  border-radius: 10px;
+  border-radius: 12px;
   font-size: 12px;
   color: var(--text3);
 }
@@ -444,7 +444,7 @@
   justify-content: center;
   width: 20px;
   height: 20px;
-  border-radius: 5px;
+  border-radius: 4px;
   color: var(--muted);
 }
 .kr .browser-new .tiles > div:not(:hover, :focus-within) .forget {
@@ -456,7 +456,7 @@
   gap: 8px;
   min-height: 34px;
   padding: 0 8px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .browser-permission > span {
   flex: 1;
@@ -464,7 +464,7 @@
 .kr .browser-permission select {
   height: 26px;
   border: 1px solid var(--line3);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text);
   font-size: 12px;
@@ -546,8 +546,8 @@
   gap: 4px;
   height: 22px;
   padding: 0 7px;
-  border-radius: 5px;
-  font-size: 11.5px;
+  border-radius: 4px;
+  font-size: 12px;
   background: var(--hover);
 }
 .kr .browser-pick-bar {
@@ -600,7 +600,7 @@
   border-radius: 8px;
   background: #2563eb;
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
 }
 .kr .browser-note-box > b {
   position: absolute;
@@ -618,7 +618,7 @@
   overflow-y: auto;
   padding: 12px;
   border: 1px solid var(--line3);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--menu);
   color: var(--text);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
@@ -645,8 +645,8 @@
   box-sizing: border-box;
   padding: 0 6px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
-  font-size: 11.5px;
+  border-radius: 8px;
+  font-size: 12px;
 }
 .kr .browser-note-card textarea {
   box-sizing: border-box;
@@ -654,7 +654,7 @@
   flex: none;
   padding: 8px 10px;
   border: 1px solid var(--line3);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--bg);
   color: var(--text);
   font-family: inherit;
@@ -673,11 +673,11 @@
   color: var(--text4);
 }
 .kr .browser-note-kind button:first-child {
-  border-radius: 7px 0 0 7px;
+  border-radius: 8px 0 0 8px;
 }
 .kr .browser-note-kind button:last-child {
   border-left: 0;
-  border-radius: 0 7px 7px 0;
+  border-radius: 0 8px 8px 0;
 }
 .kr .browser-note-kind button[aria-checked='true'] {
   background: var(--hover);
@@ -692,8 +692,8 @@
   height: 28px;
   padding: 0 10px;
   border: 1px solid var(--line3);
-  border-radius: 7px;
-  font-size: 12.5px;
+  border-radius: 8px;
+  font-size: 13px;
 }
 .kr .browser-note-card footer button:disabled {
   opacity: 0.5;
@@ -717,7 +717,7 @@
   height: 44px;
   overflow: hidden;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .kr .browser-note-images img {
   display: block;
@@ -729,7 +729,7 @@
   position: absolute;
   top: 2px;
   right: 2px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--bg);
 }
 .kr .browser-note {
@@ -748,7 +748,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .browser-note-row {
   gap: 14px;
@@ -799,7 +799,7 @@
   max-width: calc(100% - 24px);
   padding: 5px;
   border: 1px solid var(--line3);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--menu);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
@@ -807,7 +807,7 @@
 .kr .browser-draw .tools select {
   height: 26px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 12px;
   color: var(--text3);
 }
@@ -861,7 +861,7 @@
 }
 .kr .browser-import p {
   margin: 8px 8px 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
 }
 .kr .browser-import p.bad {
@@ -877,9 +877,9 @@
   height: 30px;
   padding: 0 12px;
   border: 1px solid var(--line3);
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .browser-import footer button:disabled {
   opacity: 0.5;
@@ -889,7 +889,7 @@
   align-items: center;
   gap: 4px;
   padding-right: 4px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .kr .browser-login:hover {
   background: var(--hover);
@@ -903,7 +903,7 @@
   height: 32px;
   padding: 0 8px;
   text-align: left;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
 }
 .kr .browser-login button.text,
@@ -921,7 +921,7 @@
   align-items: center;
   gap: 8px;
   margin: 8px 8px 0;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .browser-field > span {
   flex: none;
@@ -934,10 +934,10 @@
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--line3);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .browser-reveal {
   margin: 0 8px 2px 0;
@@ -952,5 +952,5 @@
   height: 24px;
   padding: 0 8px;
   border: 1px solid var(--line3);
-  border-radius: 6px;
+  border-radius: 8px;
 }

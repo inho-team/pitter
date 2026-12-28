@@ -198,7 +198,7 @@
   position: relative;
   margin: 12px 0;
   border: 1px solid var(--chat-code-line);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--chat-code);
   overflow: hidden;
 }
@@ -438,7 +438,7 @@
   padding: 8px;
   max-height: 200px;
   overflow: auto;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--bg);
   font-size: 12px;
   color: var(--text4);
@@ -518,6 +518,24 @@
 .chat .turn-actions > .message-actions {
   margin: 0;
 }
+.kr .turn-restore {
+  height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.kr .turn-restore[data-touch='true'] {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  height: 44px;
+}
+.kr .turn-restore:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
 .kr .message-actions button {
   display: grid;
   place-items: center;
@@ -525,7 +543,7 @@
   height: 24px;
   padding: 0;
   color: inherit;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .kr .message-actions button:hover {
   color: var(--text);
@@ -556,7 +574,7 @@
   font-size: 12px;
   color: var(--text2);
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .kr .tool-expand:hover {
   background: var(--hover);
@@ -602,7 +620,7 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 12px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -645,7 +663,7 @@
   margin-left: 6px;
   border-radius: 4px;
   padding: 0 4px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 15px;
   color: var(--muted);
   border: 1px solid var(--line2);
@@ -799,7 +817,7 @@
   gap: 6px;
   padding: 4px 4px 4px 8px;
   margin-bottom: 4px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--hover);
   font-size: 12px;
   color: var(--muted);
@@ -902,7 +920,7 @@
   display: grid;
   place-items: center;
   color: var(--chat-faint);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .kr .composer-toolbar [aria-haspopup='dialog']:hover {
   background: var(--hover);
@@ -917,7 +935,7 @@
   gap: 8px;
   background: var(--menu);
   border: 1px solid var(--line3);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 6px;
   z-index: var(--z-dropdown);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);

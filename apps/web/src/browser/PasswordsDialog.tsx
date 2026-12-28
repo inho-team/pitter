@@ -91,7 +91,7 @@ export function PasswordsDialog({
     <div className="browser-history" onMouseDown={(e) => e.target === e.currentTarget && !opened && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={t('passwords')} className="browser-import browser-passwords">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8 }}>
-          <h2 style={{ flex: 1, margin: 0, fontSize: 13.5 }}>{t('passwords')}</h2>
+          <h2 style={{ flex: 1, margin: 0, fontSize: 14 }}>{t('passwords')}</h2>
           <BarButton label={t('passwords.close')} disabled={false} onClick={onClose}>
             <CloseIcon size={14} />
           </BarButton>

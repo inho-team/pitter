@@ -183,7 +183,7 @@ function registerPaneTitleTests() {
     const rect = (await header.boundingBox())!
     expect(rect.height).toBe(24)
     expect((await grid.boundingBox())!.y - rect.y).toBeCloseTo(28, 0)
-    await expect(name).toHaveCSS('font-size', '11px')
+    await expect(name).toHaveCSS('font-size', '12px')
     // 칸 제목은 본문이라 스킨이 아니라 테마의 글자색을 따른다.
     const ink = await header.evaluate((el) => getComputedStyle(el).getPropertyValue('--ch-ink').trim())
     expect(ink).toBe('#fff8ef')

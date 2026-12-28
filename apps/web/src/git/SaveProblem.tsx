@@ -33,7 +33,7 @@ export function SaveProblem({
       }}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '8px 16px' }}>
-        <span style={{ flex: '1 1 260px', fontSize: 12.5, lineHeight: 1.5 }}>{text}</span>
+        <span style={{ flex: '1 1 260px', fontSize: 13, lineHeight: 1.5 }}>{text}</span>
         {actions}
       </div>
       {below}

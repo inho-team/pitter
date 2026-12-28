@@ -7,7 +7,7 @@ import { useI18n } from '../i18n/index.js'
 const btn = {
   height: 28,
   padding: '0 10px',
-  borderRadius: 6,
+  borderRadius: 8,
   border: '1px solid var(--line2)',
   fontSize: 12,
   flex: 'none',

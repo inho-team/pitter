@@ -76,19 +76,17 @@ test('teams screen lists teams and members, row opens the session', async () => 
   expect(onSettings).toHaveBeenCalled()
 })
 
-test('pencil opens the member sheet and saves name and engine', async () => {
+test('the bot menu opens its settings and saves the changes', async () => {
   const { fake } = await setup()
-  fireEvent.click(screen.getByRole('button', { name: '서하 · Bot settings' }))
-  const sheet = screen.getByRole('dialog', { name: 'Bot settings' })
-  fireEvent.change(within(sheet).getByLabelText('Role'), { target: { value: '영상 제작' } })
-  fireEvent.change(within(sheet).getByLabelText('Name'), { target: { value: '서하2' } })
-  fireEvent.click(within(sheet).getByRole('button', { name: /Claude Code/ }))
-  fireEvent.click(within(sheet).getByRole('option', { name: /Codex/ }))
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+  fireEvent.click(screen.getByRole('button', { name: 'More: 서하' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Bot settings' }))
+  const dialog = screen.getByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText('Role'), { target: { value: '영상 제작' } })
+  fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: '서하2' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
   await flush()
-  expect(fake.teamCalls.at(-1)).toBe(
-    `patchMember:m1:${JSON.stringify({ name: '서하2', engine: 'codex', role: '영상 제작' })}`,
-  )
+  const call = fake.teamCalls.find((x) => x.startsWith('patchMember:m1:'))!
+  expect(JSON.parse(call.slice('patchMember:m1:'.length))).toMatchObject({ name: '서하2', role: '영상 제작' })
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 

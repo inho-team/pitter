@@ -62,7 +62,7 @@ export function Row({
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-        <span style={{ fontSize: 13.5, fontWeight: 500 }}>{title}</span>
+        <span style={{ fontSize: 'var(--app-size, 13px)' }}>{title}</span>
         {desc && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{desc}</span>}
       </div>
       <div style={{ marginLeft: 'auto', flex: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>{children}</div>
@@ -87,7 +87,7 @@ export function Segment<T extends string>({
       style={{
         display: 'flex',
         padding: 3,
-        borderRadius: big ? 9 : 8,
+        borderRadius: 8,
         background: 'var(--bg)',
         border: '1px solid var(--line2)',
       }}
@@ -100,7 +100,7 @@ export function Segment<T extends string>({
           style={{
             height: big ? 32 : 28,
             padding: big ? '0 14px' : '0 12px',
-            borderRadius: big ? 7 : 6,
+            borderRadius: 8,
             fontSize: big ? 13 : 12,
             background: o.value === value ? 'var(--active)' : 'transparent',
             color: o.value === value ? 'var(--text)' : 'var(--text4)',

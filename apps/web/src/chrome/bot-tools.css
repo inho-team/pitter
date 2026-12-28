@@ -16,7 +16,7 @@
 }
 .bot-tool {
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: 12px;
   min-width: 0;
 }
 .kr .bot-tool-head {
@@ -26,7 +26,7 @@
   width: 100%;
   padding: 10px 14px;
   text-align: left;
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .bot-tool-head:hover {
   background: var(--hover);
@@ -44,9 +44,9 @@
 }
 .bot-tool-state {
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   padding: 2px 7px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--hover);
   color: var(--muted);
   white-space: nowrap;
@@ -71,7 +71,7 @@
 .kr .bot-tool-versions button,
 .kr .bot-tool-actions button {
   padding: 5px 9px;
-  border-radius: 6px;
+  border-radius: 8px;
   border: 1px solid var(--line2);
   font-size: 12px;
 }
@@ -96,7 +96,7 @@
   min-width: 0;
   padding: 5px 8px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -128,7 +128,7 @@
   overscroll-behavior: contain;
   background: var(--surface);
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 12px;
   line-height: 1.5;
   tab-size: 2;

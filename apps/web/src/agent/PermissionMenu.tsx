@@ -19,7 +19,7 @@ type Props = {
 export function PermissionMenu({ modes, current, onPick, onDismiss }: Props) {
   const { t } = useI18n()
   const [confirming, setConfirming] = useState(false)
-  const note = { padding: '8px 10px', fontSize: 12.5, lineHeight: 1.5, color: 'var(--muted)' } as const
+  const note = { padding: '8px 10px', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' } as const
   if (confirming)
     return (
       <Popover label={t('perm.confirm')} width={300} align="left" onDismiss={onDismiss}>

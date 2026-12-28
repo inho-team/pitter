@@ -42,14 +42,14 @@ export function CommitDraftControl({
     minHeight: touch ? 44 : 28,
     padding: '0 9px',
     fontSize: 12,
-    borderRadius: 6,
+    borderRadius: 8,
     border: '1px solid var(--line2)',
     color: 'var(--text)',
   }
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-        <label htmlFor={field} style={{ fontSize: 11, color: 'var(--muted)' }}>
+        <label htmlFor={field} style={{ fontSize: 12, color: 'var(--muted)' }}>
           {t('git.commitMessage')}
         </label>
         {!draft && !disabled && (

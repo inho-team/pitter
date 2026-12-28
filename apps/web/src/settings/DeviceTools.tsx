@@ -214,18 +214,18 @@ function ToolList({
   const visible = new Set(filtered.slice(0, limit).map((i) => i.id))
   const instructions = () => (
     <>
-      {data.page === 'providers' && <p>{t('settings.providerInfo')}</p>}
+      {data.page === 'providers' && <p className="ui-hint">{t('settings.providerInfo')}</p>}
       {data.page === 'account' && (
-        <p>
+        <p className="ui-hint">
           {local(data.state)} · {t('settings.toolStorage')} · {local(data.storage)}
         </p>
       )}
 
       {data.page === 'mcp' && (
         <>
-          <p>{t('settings.toolFiles')}</p>
+          <p className="ui-hint">{t('settings.toolFiles')}</p>
           <div className="cleanup-actions">
-            <button disabled={busy || !!pending} onClick={() => manage({ op: 'add' })}>
+            <button className="ui-btn small primary" disabled={busy || !!pending} onClick={() => manage({ op: 'add' })}>
               {t('settings.mcpAdd')}
             </button>
             <button disabled={busy || !!pending} onClick={() => showCatalog(true)}>
@@ -243,17 +243,17 @@ function ToolList({
           </div>
         </>
       )}
-      {data.page === 'links' && <p>{t('settings.linkScope')}</p>}
-      {data.page === 'permissions' && <p>{t('settings.permissionInfo')}</p>}
-      {data.page === 'emulator' && <p>{t('settings.emulatorInfo')}</p>}
-      {data.page === 'integrations' && <p>{t('settings.servicesInfo')}</p>}
+      {data.page === 'links' && <p className="ui-hint">{t('settings.linkScope')}</p>}
+      {data.page === 'permissions' && <p className="ui-hint">{t('settings.permissionInfo')}</p>}
+      {data.page === 'emulator' && <p className="ui-hint">{t('settings.emulatorInfo')}</p>}
+      {data.page === 'integrations' && <p className="ui-hint">{t('settings.servicesInfo')}</p>}
     </>
   )
   const profileForm = () => (
     <>
       {data.page === 'profiles' && (
         <>
-          <p>{t('settings.toolManaged')}</p>
+          <p className="ui-hint">{t('settings.toolManaged')}</p>
           <form
             className="cleanup-actions"
             onSubmit={(e) => {

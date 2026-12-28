@@ -23,7 +23,7 @@
   gap: 6px;
   min-height: 30px;
   padding: 4px 10px;
-  border-radius: 5px;
+  border-radius: 4px;
   white-space: nowrap;
 }
 .kr .studio button:hover:not(:disabled) {
@@ -82,7 +82,7 @@
   flex: 1;
   border: 1px solid var(--line2);
   background: var(--bg);
-  border-radius: 5px;
+  border-radius: 4px;
   padding: 6px 9px;
   color: var(--text);
 }
@@ -184,7 +184,7 @@
   margin-bottom: 3px;
 }
 .st-scenes button span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .st-scenes button div {
@@ -220,7 +220,7 @@
   background: #14161ee6;
   color: #fff;
   padding: 7px 12px;
-  border-radius: 6px;
+  border-radius: 8px;
   max-width: 95%;
   max-height: 80%;
   overflow: auto;
@@ -330,7 +330,7 @@
 .st-ruler small {
   flex: 1;
   padding-left: 6px;
-  font: 11px monospace;
+  font: 12px monospace;
 }
 .st-ruler input {
   position: absolute;
@@ -400,7 +400,7 @@
   color: var(--green);
 }
 .kr .studio .st-tracks > div:nth-child(3) button {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 14px;
 }
 
@@ -424,14 +424,14 @@
   background: #101321c9;
   color: white;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 12px;
 }
 .st-scenes button b {
   font-size: 12px;
 }
 .st-scenes button small {
   margin-top: 3px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .st-camera select,
 .kr .studio .st-camera input {

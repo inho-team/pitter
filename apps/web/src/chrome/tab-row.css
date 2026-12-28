@@ -203,7 +203,7 @@
   justify-content: center;
   width: 26px;
   height: 26px;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--text3);
 }
 .kr .tab-split button:is(:hover, :focus-visible) {

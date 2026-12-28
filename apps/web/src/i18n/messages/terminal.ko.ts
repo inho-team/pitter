@@ -87,6 +87,7 @@ export const terminal = {
   'ports.stopYes': '끝내기',
   'ports.refused': '끝내지 않았어요: {reason}',
   'ports.elsewhere': '이 기기의 주소는 그 기기에서만 열려요.',
+  'logs.appTab': '앱 로그',
   'logs.app': 'Pitter 앱',
   'logs.source': '로그 출처',
   'logs.group.apps': '앱',

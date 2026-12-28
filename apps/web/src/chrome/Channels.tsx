@@ -133,7 +133,8 @@ export function Channels(p: Props) {
         {members.map((m) => {
           const a = memberSession(m, p.agents)
           const runs = pending.filter((r) => r.memberId === m.id)
-          const label = runs.some((r) => r.state === 'waiting')
+          const need = a?.status === 'attention' || runs.some((r) => r.state === 'waiting')
+          const label = need
             ? t('room.waiting')
             : runs.length
               ? t('room.running') + ' ' + runs.length
@@ -150,8 +151,10 @@ export function Channels(p: Props) {
               >
                 <Avatar m={m} size={22} font={11} />
                 <span>{memberLabel(m)}</span>
-                {p.toolWaiting?.has(m.id) && <i className="tool-wait" role="img" aria-label={t('tool.waiting')} />}
-                {label && <small>{label}</small>}
+                {p.toolWaiting?.has(m.id) && (
+                  <i className="tool-wait" role="img" title={t('tool.waiting')} aria-label={t('tool.waiting')} />
+                )}
+                {label && <small data-need={need || undefined}>{label}</small>}
               </button>
             </RowMenu>
           )
@@ -248,7 +251,8 @@ export function ThreadFeed({
             <span>
               <b>{member?.name ?? engineOf(a.agent).name}</b>{' '}
               <small>
-                {t(`agent.status.${a.status}`)} {space && ' · # ' + space.name}
+                <span data-need={a.status === 'attention' || undefined}>{t(`agent.status.${a.status}`)}</span>{' '}
+                {space && ' · # ' + space.name}
               </small>
               <span>{a.title}</span>
               {a.lastMessage && <span className="ch-preview">{a.lastMessage}</span>}
@@ -257,7 +261,7 @@ export function ThreadFeed({
         )
       })}
       {!chats.length && <p>{t('channel.empty')}</p>}
-      <button className="ch-create" onClick={create}>
+      <button className="ui-btn ch-create" onClick={create}>
         <PlusIcon size={16} />
         {t('tabs.newLabel')}
       </button>

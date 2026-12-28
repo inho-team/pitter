@@ -10,7 +10,7 @@
 }
 .activity-scroll h3 {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   margin: 10px 14px 4px;
 }
 .activity-row,
@@ -47,7 +47,7 @@
   margin-top: 3px;
 }
 .activity-row time {
-  font-size: 11px;
+  font-size: 12px;
 }
 .activity-action {
   border-top: 1px solid var(--line);

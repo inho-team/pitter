@@ -40,7 +40,7 @@ export function StatusBar({
   const btn = {
     height: 26,
     padding: '0 7px',
-    borderRadius: 6,
+    borderRadius: 8,
     display: 'flex',
     alignItems: 'center',
     gap: 6,
@@ -62,7 +62,7 @@ export function StatusBar({
         padding: '0 14px',
         borderTop: '1px solid var(--line)',
         background: 'var(--panel)',
-        fontSize: 11,
+        fontSize: 12,
         color: 'var(--muted)',
       }}
     >
@@ -78,7 +78,7 @@ export function StatusBar({
                 title={title}
                 aria-label={title}
                 onClick={onUsage}
-                style={{ height: 26, display: 'flex', alignItems: 'center', gap: 6, padding: '0 2px', borderRadius: 6 }}
+                style={{ height: 26, display: 'flex', alignItems: 'center', gap: 6, padding: '0 2px', borderRadius: 8 }}
               >
                 <EngineMark agent={e.engine} size={14} />
                 <span style={{ display: 'flex', alignItems: 'baseline' }}>
@@ -92,7 +92,7 @@ export function StatusBar({
                   >
                     {pct ?? '–'}
                   </span>
-                  {pct !== undefined && <span style={{ fontSize: 10, fontWeight: 500, marginLeft: 1 }}>%</span>}
+                  {pct !== undefined && <span style={{ fontSize: 12, fontWeight: 500, marginLeft: 1 }}>%</span>}
                 </span>
               </button>
             )
@@ -105,7 +105,7 @@ export function StatusBar({
             style={{
               width: 22,
               height: 22,
-              borderRadius: 6,
+              borderRadius: 8,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

@@ -3,6 +3,7 @@ import type { AgentStatus, AgentSummary } from '@pitter/protocol'
 import type { CSSProperties, ReactNode } from 'react'
 import { EngineMark } from '../agent/EngineMark.js'
 import { dotColor } from '../chrome/TabMarks.js'
+import { useI18n } from '../i18n/index.js'
 
 /** The mobile 44×44 icon button (touch target in section 5.0). */
 export function IconButton(p: {
@@ -22,7 +23,7 @@ export function IconButton(p: {
         width: 44,
         height: 44,
         flex: 'none',
-        borderRadius: 10,
+        borderRadius: 12,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -74,10 +75,18 @@ export function SessionRow({ s, onClick, indent = 0 }: { s: AgentSummary; onClic
 }
 
 export function SessionDots({ s }: { s: AgentSummary | undefined }) {
+  const { t } = useI18n()
   return (
     <>
       <Unread s={s} />
       <StatusDot status={s?.status} />
+      {s && dotColor(s.status) && (
+        <span
+          style={{ flex: 'none', fontSize: 12, color: s.status === 'attention' ? 'var(--redtext)' : 'var(--muted)' }}
+        >
+          {t(`agent.status.${s.status}`)}
+        </span>
+      )}
     </>
   )
 }

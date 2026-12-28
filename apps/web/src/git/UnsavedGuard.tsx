@@ -36,7 +36,7 @@ export function UnsavedGuard({ store }: { store: PitterStore }) {
           </>
         }
       >
-        <span style={{ fontSize: 13.5, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+        <span style={{ fontSize: 14, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
           {t('leave.body', { path: tab.path })}
         </span>
       </Frame>

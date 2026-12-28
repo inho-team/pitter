@@ -63,14 +63,17 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
   }
   return (
     <section className="work-floor" aria-label={t('work.title')}>
-      <header className="ch-head">
-        <h2 className="ch-title">{t('work.title')}</h2>
-        {!!views?.length &&
-          FILTERS.map((f) => (
-            <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {t(`work.filter.${f}`, { count: pick(f).length })}
-            </button>
-          ))}
+      <header className="ui-head">
+        <h2>{t('work.title')}</h2>
+        {!!views?.length && (
+          <div className="ui-seg">
+            {FILTERS.map((f) => (
+              <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {t(`work.filter.${f}`, { count: pick(f).length })}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
       {!views ? (
         <EmptyState className="work-pane" layout="panel" loading={!disconnected}>

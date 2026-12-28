@@ -133,6 +133,9 @@ test('changing threads releases the previous watcher and routes questions to the
     fake.emit({ v: 1, type: 'agent.snapshot', hostId: 'h1', sessionId: 'unrelated', items: [question], working: true }),
   )
   fireEvent.click(screen.getByText('Continue'))
+  // A docked question waits for the send button, so a stray click never answers it.
+  expect(fake.sent.some((m) => m.type === 'agent.answer')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: /답 보내기|Send answer/ }))
   expect(fake.sent.at(-1)).toMatchObject({
     type: 'agent.answer',
     hostId: 'h1',

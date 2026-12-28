@@ -1,5 +1,6 @@
 import { AutomationForm } from './AutomationForm.js'
 import { type AutomationOptions, type AutomationItem, type AutomationPage, type ToolChange } from '@pitter/protocol'
+import { engineOf } from '../agent/EngineMark.js'
 import { useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { usePitterSettings } from './SettingsProvider.js'
@@ -11,7 +12,7 @@ export function AutomationIntro() {
   const { t } = useI18n()
   return (
     <section className="quick-editor" data-setting="openAutomations">
-      <p>{t('settings.autoInfo')}</p>
+      <p className="ui-hint">{t('settings.autoInfo')}</p>
     </section>
   )
 }
@@ -127,7 +128,11 @@ export function AutomationPanel({
               onChange={(e) => search(e.target.value)}
             />
             {refresh}
-            <button disabled={!!pending} onClick={() => void send({ kind: 'scheduleNew' })}>
+            <button
+              className="ui-btn small primary"
+              disabled={!!pending}
+              onClick={() => void send({ kind: 'scheduleNew' })}
+            >
               {t('settings.autoCreate')}
             </button>
           </div>
@@ -141,7 +146,7 @@ export function AutomationPanel({
                   <div>
                     <strong>{i.name}</strong>
                     <small>
-                      {i.agentId} · {t(i.enabled ? 'settings.toolActive' : 'settings.toolInactive')}
+                      {engineOf(i.agentId).name} · {t(i.enabled ? 'settings.toolActive' : 'settings.toolInactive')}
                       {i.enabled &&
                         i.nextRunAt != null &&
                         ' · ' + t('settings.toolNext') + ' ' + scheduleTime(i.nextRunAt, i.timezone, lang)}
@@ -183,6 +188,7 @@ export function AutomationPanel({
                       </button>
                       {i.timing && !i.enabled && (
                         <button
+                          className="ui-btn small danger"
                           disabled={!!pending}
                           onClick={() => {
                             const edit = { kind: 'scheduleDelete' as const, ...ref }

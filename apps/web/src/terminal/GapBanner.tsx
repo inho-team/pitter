@@ -19,7 +19,7 @@ export function GapBanner({ store, hostId, terminalId }: Props) {
           flex: 'none',
           height: 24,
           padding: '0 10px',
-          borderRadius: 6,
+          borderRadius: 8,
           border: '1px solid var(--line3)',
           color: 'var(--text)',
           fontSize: 12,

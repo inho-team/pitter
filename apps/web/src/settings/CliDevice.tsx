@@ -17,7 +17,7 @@ const POLL_MS = 2000
 const btn = {
   height: 28,
   padding: '0 10px',
-  borderRadius: 6,
+  borderRadius: 8,
   border: '1px solid var(--line2)',
   fontSize: 12,
   flex: 'none',

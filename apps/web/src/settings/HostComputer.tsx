@@ -15,7 +15,7 @@ const REASONS = {
 const btn = {
   height: 28,
   padding: '0 10px',
-  borderRadius: 6,
+  borderRadius: 8,
   border: '1px solid var(--line2)',
   fontSize: 12,
   flex: 'none',
@@ -141,7 +141,7 @@ export function HostComputer({
                 minWidth: 160,
                 height: 28,
                 padding: '0 8px',
-                borderRadius: 6,
+                borderRadius: 8,
                 border: '1px solid var(--line2)',
                 background: 'var(--bg)',
                 color: 'var(--text)',

@@ -390,6 +390,7 @@ export const workspace = {
   'move.placeholder': 'Find chats, tabs, worktrees, tickets, actions',
   'move.none': 'Nothing found.',
   'move.chats': 'Chats',
+  'move.bots': 'Bots',
   'move.tabs': 'Open tabs',
   'move.spaces': 'Worktrees',
   'move.tickets': 'Tickets',

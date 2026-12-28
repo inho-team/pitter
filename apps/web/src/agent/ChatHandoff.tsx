@@ -19,6 +19,9 @@ type Props = WorktreeRef & {
   items: AgentItem[]
   agent: string
   offline: boolean
+  mobile: boolean
+  /** The bot is still answering. The button comes back when it can be used. */
+  busy: boolean
 }
 export function ChatHandoff({ data }: { data: PaneModel }) {
   const { sessionId, hostId, store, offline } = data
@@ -37,13 +40,9 @@ export function ChatHandoff({ data }: { data: PaneModel }) {
         worktreeId={data.worktreeId}
         items={data.view.items}
         agent={data.tab.agent}
-        offline={
-          offline ||
-          data.view.working ||
-          !!data.view.sending ||
-          !!data.view.queue?.messages.length ||
-          !!data.view.forced
-        }
+        offline={offline}
+        mobile={data.mobile}
+        busy={data.view.working || !!data.view.sending || !!data.view.queue?.messages.length || !!data.view.forced}
         history={data.view.history}
       />
     )
@@ -54,35 +53,39 @@ function HandoffButton(p: Props) {
   const { t } = useI18n()
   const [draft, setDraft] = useState<AgentItem[]>()
   const [loading, setLoading] = useState(false)
+  const blocked = p.offline || p.busy
   useEffect(() => {
     if (!loading) return
-    if (p.history && !p.offline && p.history.state !== 'failed') {
+    if (p.history && !blocked && p.history.state !== 'failed') {
       if (p.history.state === 'ready') p.history.load()
       return
     }
     const timer = setTimeout(() => {
       setLoading(false)
-      if (!p.offline && !p.history) setDraft(p.items)
+      if (!blocked && !p.history) setDraft(p.items)
       else p.store.notify(t('handoff.changed'))
     }, 0)
     return () => clearTimeout(timer)
-  }, [loading, p.history, p.items, p.offline, p.store, t])
+  }, [loading, p.history, p.items, blocked, p.store, t])
   return (
     <>
-      <button
-        type="button"
-        style={{ alignSelf: 'flex-end', padding: '6px 12px', color: 'var(--muted)', fontSize: 12 }}
-        disabled={p.offline || loading}
-        onClick={() => {
-          if (p.history) {
-            p.history.load()
-            setLoading(true)
-          } else setDraft(p.items)
-        }}
-      >
-        {t('handoff.menu')}
-      </button>
-      {draft !== undefined && <Preview {...p} snapshot={draft} done={() => setDraft(undefined)} />}
+      {(!p.busy || loading) && (
+        <button
+          type="button"
+          className="ui-btn small"
+          style={{ alignSelf: 'flex-end', margin: p.mobile ? 8 : 0 }}
+          disabled={blocked || loading}
+          onClick={() => {
+            if (p.history) {
+              p.history.load()
+              setLoading(true)
+            } else setDraft(p.items)
+          }}
+        >
+          {t('handoff.menu')}
+        </button>
+      )}
+      {draft !== undefined && <Preview {...p} offline={blocked} snapshot={draft} done={() => setDraft(undefined)} />}
     </>
   )
 }

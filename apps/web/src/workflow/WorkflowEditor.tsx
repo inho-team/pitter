@@ -10,15 +10,6 @@ import { Canvas } from './Canvas.js'
 import { Palette } from './Palette.js'
 import { Properties } from './Properties.js'
 import { ProcessDialog } from './ProcessDialog.js'
-const seg = (on: boolean) =>
-  ({
-    height: 28,
-    padding: '0 12px',
-    borderRadius: 7,
-    fontSize: 12.5,
-    background: on ? 'var(--active)' : 'transparent',
-    color: on ? 'var(--text)' : 'var(--text4)',
-  }) as const
 /**
  * Full-screen workflow editor (mockup sections 4.11 and 4.12).
  * 고치기 전에는 서버 값을 그대로 보이고, 고치면 사본(draft)을 든다. 저장하면 사본을 버린다.
@@ -64,19 +55,6 @@ export function WorkflowEditor(props: Props) {
         />
       )}
       {workflowCanvas(model)}
-      {ticket?.number !== undefined && p.onTicket && (
-        <button
-          style={{ ...btn, alignSelf: 'flex-start', marginLeft: 16 }}
-          onClick={() =>
-            model.guard(() => {
-              p.onClose()
-              p.onTicket?.(ticket.id)
-            })
-          }
-        >
-          {ticketKey({ number: ticket.number })}
-        </button>
-      )}
       {model.shownRun &&
         p.runLinks?.(model.shownRun, (go) =>
           model.guard(() => {
@@ -84,6 +62,21 @@ export function WorkflowEditor(props: Props) {
             go()
           }),
         )}
+      {ticket?.number !== undefined && p.onTicket && (
+        <div style={{ padding: '8px 16px', borderTop: '1px solid var(--line)', background: 'var(--panel)' }}>
+          <button
+            className="ui-btn small"
+            onClick={() =>
+              model.guard(() => {
+                p.onClose()
+                p.onTicket?.(ticket.id)
+              })
+            }
+          >
+            {model.t('wf.openTicket', { key: ticketKey({ number: ticket.number }) })}
+          </button>
+        </div>
+      )}
       {bar}
     </div>
   )
@@ -112,7 +105,7 @@ function workflowHeader(model: WorkflowEditorModel) {
     <header
       className="titlebar"
       style={{
-        height: 40,
+        height: 56,
         flex: 'none',
         display: 'flex',
         alignItems: 'center',
@@ -136,15 +129,11 @@ function workflowHeader(model: WorkflowEditorModel) {
       >
         <CloseIcon size={16} />
       </button>
-      <div style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 9, border: '1px solid var(--line2)' }}>
-        <button aria-pressed={wf.scope === 'team'} onClick={() => toScope('team')} style={seg(wf.scope === 'team')}>
+      <div className="ui-seg">
+        <button aria-pressed={wf.scope === 'team'} onClick={() => toScope('team')}>
           {t('wf.teams')}
         </button>
-        <button
-          aria-pressed={wf.scope === 'member'}
-          onClick={() => toScope('member')}
-          style={seg(wf.scope === 'member')}
-        >
+        <button aria-pressed={wf.scope === 'member'} onClick={() => toScope('member')}>
           {t('wf.agent')}
         </button>
       </div>
@@ -167,7 +156,7 @@ function workflowHeader(model: WorkflowEditorModel) {
         onChange={(e) => edit((d) => ({ ...d, name: e.target.value }))}
         style={{ ...btn, width: 220, background: 'var(--bg)', color: 'var(--text)', fontWeight: 600 }}
       />
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
         <input
           type="checkbox"
           aria-label={t('wf.on')}
@@ -261,7 +250,7 @@ function processNavigation(model: WorkflowEditorModel) {
             ＋ {t('wf.addProcess')}
           </button>
           <label
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}
             title={t('wf.followHelp')}
           >
             <input

@@ -24,22 +24,27 @@ export function Privacy({ hosts, version }: { hosts: HostSummary[]; version: str
       <ErrorLog hosts={hosts} version={version} />
       <section className="prefs-group">
         <h3 className="settings-caption">{t('settings.telemetry')}</h3>
-        <p>{t('settings.telemetryScope')}</p>
+        <p className="ui-hint">{t('settings.telemetryScope')}</p>
       </section>
       <section className="prefs-group">
         <div className="prefs-title">
           <h3 className="settings-caption">{t('settings.diagnostics')}</h3>
-          <button onClick={() => setPreview(diagnosticSnapshot(hosts, version))}>{t('settings.createReport')}</button>
+          <button className="ui-btn small" onClick={() => setPreview(diagnosticSnapshot(hosts, version))}>
+            {t('settings.createReport')}
+          </button>
         </div>
-        <p>{t('settings.diagnosticsHint')}</p>
+        <p className="ui-hint">{t('settings.diagnosticsHint')}</p>
         {preview && (
           <>
             <pre className="report-preview" tabIndex={0}>
               {preview}
             </pre>
             <div className="prefs-title">
-              <button onClick={() => setPreview('')}>{t('settings.discardReport')}</button>
+              <button className="ui-btn small" onClick={() => setPreview('')}>
+                {t('settings.discardReport')}
+              </button>
               <a
+                className="ui-btn small"
                 download="pitter-diagnostics.json"
                 href={'data:application/json;charset=utf-8,' + encodeURIComponent(preview)}
               >

@@ -34,8 +34,9 @@
 }
 .ui-hint {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
+  word-break: keep-all;
   color: var(--muted);
 }
 .ui-section + .ui-section {
@@ -103,6 +104,7 @@
 /* Beside a search box and buttons, take the height of the row. */
 :is(.cleanup-actions, .binding-tools) > .ui-compact {
   align-self: stretch;
+  align-content: stretch;
 }
 .kr :is(.cleanup-actions, .binding-tools) > .ui-compact > .ui-input.ui-pick {
   height: 100%;
@@ -165,7 +167,7 @@
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
@@ -197,7 +199,7 @@
   flex: none;
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--muted);
 }
 .kr :is(.ui-suggest, .ui-number, .ui-when) button:hover:not(:disabled) {
@@ -249,7 +251,7 @@
   max-width: min(440px, calc(100vw - 24px));
   overflow: hidden;
   border: 1px solid var(--line3);
-  border-radius: 10px;
+  border-radius: 12px;
   outline: none;
   background: var(--menu);
   color: var(--text);
@@ -302,7 +304,7 @@
   gap: 8px;
   min-height: 34px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: 8px;
   outline: none;
   cursor: pointer;
 }
@@ -426,7 +428,7 @@
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -436,7 +438,7 @@
 .kr .ui-btn.small {
   height: 28px;
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .ui-btn.primary {
   min-width: 72px;
@@ -466,7 +468,7 @@
   height: 40px;
   border-bottom: 2px solid transparent;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
 }
 .kr .ui-tabs button:hover {
@@ -485,7 +487,7 @@
 .ui-list {
   overflow: hidden;
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .ui-list > * + * {
   border-top: 1px solid var(--line);
@@ -504,7 +506,7 @@
   background: var(--hover);
 }
 .kr .ui-row:focus-visible {
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .ui-row input[type='checkbox'] {
   flex: none;
@@ -525,7 +527,7 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
   margin-top: 3px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.45;
   color: var(--muted);
@@ -599,7 +601,7 @@
 }
 .ui-more summary small {
   margin-left: 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--muted);
 }
@@ -617,7 +619,7 @@
   gap: 10px;
   padding: 12px;
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .ui-steps b {
   width: 16px;
@@ -639,10 +641,10 @@
   gap: 6px;
   min-height: 28px;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--pick);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -701,4 +703,73 @@
   .kr .ui-input {
     font-size: 16px;
   }
+}
+
+a.ui-btn {
+  text-decoration: none;
+}
+
+/* Picks one view or filter. Used in pane headers, never for tabs that open other content. */
+.ui-seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  overflow-x: auto;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+}
+.kr .ui-seg > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 4px;
+  color: var(--text4);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.kr .ui-seg.large > button {
+  height: 38px;
+  padding: 0 14px;
+}
+@media (pointer: coarse) {
+  .kr .ui-seg > button {
+    height: 38px;
+  }
+}
+.kr .ui-seg > button:hover {
+  color: var(--text);
+}
+.kr .ui-seg > button[aria-pressed='true'] {
+  background: var(--active);
+  color: var(--text);
+  font-weight: 600;
+}
+/* The first row of a pane: its name, then views, then actions on the right. */
+.kr .ui-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 56px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.kr .ui-head > :is(h1, h2, strong):first-child {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+}
+.ui-head > .ui-end {
+  margin-left: auto;
 }

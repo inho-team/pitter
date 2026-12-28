@@ -19,9 +19,9 @@ import { Sheet } from './NewTabSheet.js'
 const field: CSSProperties = {
   height: 44,
   padding: '0 12px',
-  borderRadius: 10,
-  border: '1px solid var(--line2)',
-  background: 'var(--bg)',
+  borderRadius: 8,
+  border: '1px solid var(--line3)',
+  background: 'var(--surface)',
   color: 'var(--text)',
   fontSize: 15,
   width: '100%',
@@ -110,7 +110,7 @@ export function TicketSheet(p: {
               display: 'flex',
               gap: 4,
               padding: 3,
-              borderRadius: 10,
+              borderRadius: 12,
               background: 'var(--bg)',
               border: '1px solid var(--line2)',
             }}

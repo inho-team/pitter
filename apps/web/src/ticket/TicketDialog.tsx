@@ -199,9 +199,6 @@ export function TicketDialog({
           value={d.title}
           onChange={(title) => update({ title })}
         />
-        {creating && (
-          <PromptStarter store={store} text={d.body} busy={busy} max={8000} onChange={(body) => update({ body })} />
-        )}
         <TextArea
           placeholder={creating ? t('starter.placeholder') : undefined}
           label={t('ticket.body')}
@@ -210,6 +207,9 @@ export function TicketDialog({
           value={d.body}
           onChange={(body) => update({ body })}
         />
+        {creating && (
+          <PromptStarter store={store} text={d.body} busy={busy} max={8000} onChange={(body) => update({ body })} />
+        )}
         <div className="ui-pair">
           <Select<TicketStatus>
             label={t('ticket.statusLabel')}

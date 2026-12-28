@@ -90,7 +90,7 @@ export function CommitGraph({ commits, unpushed, selected, onSelect, rowHeight =
               style={{
                 height: rowHeight,
                 padding: '0 6px',
-                borderRadius: 6,
+                borderRadius: 8,
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'center',
@@ -104,7 +104,7 @@ export function CommitGraph({ commits, unpushed, selected, onSelect, rowHeight =
             >
               <span
                 style={{
-                  fontSize: mobile ? 13.5 : 12.5,
+                  fontSize: mobile ? 14 : 13,
                   color: i === 0 ? 'var(--text)' : 'var(--text3)',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -118,7 +118,7 @@ export function CommitGraph({ commits, unpushed, selected, onSelect, rowHeight =
                   display: 'flex',
                   alignItems: 'center',
                   gap: 6,
-                  fontSize: 11,
+                  fontSize: 12,
                   color: 'var(--muted)',
                   minWidth: 0,
                 }}

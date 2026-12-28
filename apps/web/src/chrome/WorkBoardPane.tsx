@@ -154,7 +154,7 @@ export function WorkBoardPane({ store }: { store: PitterStore }) {
                   style={{
                     marginBottom: 8,
                     padding: 12,
-                    borderRadius: 9,
+                    borderRadius: 8,
                     background: 'var(--panel)',
                     border: '1px solid var(--line2)',
                     display: 'grid',
