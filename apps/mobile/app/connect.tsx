@@ -257,13 +257,13 @@ function Confirm({ target, onCancel }: { target: PairTarget; onCancel(): void })
   return (
     <View style={{ gap: GAP }}>
       <Text kind="row-title" color="strong">
-        {t('pair.confirmTitle')}
+        {t(target.group ? 'pair.confirmGroup' : 'pair.confirmTitle')}
       </Text>
       <Text kind="location" color="strong" selectable style={{ fontSize: 14, lineHeight: 20 }}>
-        {target.origin.replace(/^https:\/\//, '')}
+        {[target, ...(target.group ?? [])].map((t) => t.origin.slice(t.origin.indexOf('://') + 3)).join('\n')}
       </Text>
       <Text kind="support" color="muted">
-        {t('pair.confirmHelp')}
+        {t(target.group ? 'pair.groupHelp' : 'pair.confirmHelp')}
       </Text>
       <Field label={t('pair.name')} hint={t('pair.nameHint')} value={name} onChangeText={setName} maxLength={60} />
       <Problem>{problem}</Problem>

@@ -157,6 +157,7 @@ export function createServerRoutes(
   const stopApprovals = watchAssistant(wsDeps, approvals, (s, item) => alerter.onQuestion(s, item))
   mountApprovals(app, approvals, () => 'local')
   const external = new ExternalAccess({
+    phoneGroup: (base) => peers.phoneGroup(base),
     mountPeers: (a) => mountPeerTransport(a, peers),
     approvals,
     mountAssistants: (app) => assistantRuntime()?.mount(app),
@@ -196,7 +197,12 @@ export function createServerRoutes(
     log,
   })
   app.get('/api/v1/whoami', (c) => c.json({ kind: 'local' } satisfies WhoAmI))
-  mountPeerAdmin(app, peers, async () => (await external.status()).url)
+  mountPeerAdmin(
+    app,
+    peers,
+    async () => (await external.status()).url,
+    () => remote.sharePhoneCode(),
+  )
   mountAdminLockRoutes(app, lock)
   mountWorktreeRoutes(app, worktrees)
   mountMachineRoutes(app, hosts)

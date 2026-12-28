@@ -21,9 +21,10 @@ import { Live, type Talk } from '../state/live'
 import { Rooms, type RoomsState } from '../state/rooms'
 import { uploads } from '../state/uploads'
 import type { SessionRef } from '../state/views'
-import { channelAct, channelSkills, channels, check, claim, tree, unpair, type Credentials } from './api'
+import { channelAct, channelSkills, channels, check, tree, unpair, type Credentials } from './api'
 import { deviceVault } from './device-vault'
 import { ServerLink, type Phase } from './link'
+import { pairNewPhone, claimGroup, rollback } from './group-pair'
 import type { PairTarget } from './pair-link'
 
 type Session =
@@ -154,17 +155,16 @@ function registrations(
 ): Pick<Connection, 'addComputer' | 'removeComputer'> {
   return {
     addComputer: async (target, name) => {
-      if (!credentials || [credentials, ...alternates].some((c) => c.origin === target.origin))
-        throw Error('Already paired')
+      if (!credentials) throw Error('Already paired')
       const current = beginEdit()
-      const added = await claim(fetch, target, name)
-      const next = [...alternates, added]
+      const added = await claimGroup(target, name, [credentials, ...alternates])
+      const next = [...alternates, ...added]
       try {
         if (!current()) throw Error('Connection changed')
         beginEdit()
         await deviceVault.save({ ...credentials, alternates: next })
       } catch (e) {
-        await unpair(fetch, added).catch(() => {})
+        await rollback(added)
         throw e
       }
       setAlternates(next)
@@ -363,9 +363,9 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       addComputer: (target, name) => manage().addComputer(target, name),
       removeComputer: (origin) => manage().removeComputer(origin),
       pair: async (target, name) => {
-        const c = await claim(fetch, target, name)
-        await deviceVault.save(c)
+        const { c, others } = await pairNewPhone(target, name)
         clearSession()
+        setAlternates(others)
         setSession({ kind: 'paired', credentials: c })
       },
       leave: async () => {

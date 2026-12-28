@@ -36,6 +36,12 @@ export class OneTimeCodes<T> {
     for (const [code, { value }] of this.codes) if (when(value)) this.codes.delete(code)
   }
 
+  has(code: string) {
+    return (this.codes.get(code)?.expiresAt ?? 0) > Date.now()
+  }
+  cancel(code: string) {
+    this.codes.delete(code)
+  }
   /** Some code can still be used. */
   get live(): boolean {
     return [...this.codes.values()].some((c) => c.expiresAt >= Date.now())

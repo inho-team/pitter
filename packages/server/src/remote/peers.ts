@@ -16,9 +16,16 @@ const code = z.string().regex(/^[A-HJ-NP-Z2-9]{8}$/)
 const invite = z.strictObject({ address, code, id })
 const claim = z.strictObject({ code: z.union([code, setupCode]), id, name, target: id })
 const accepted = z.strictObject({ id, name, token: z.string().length(43) })
-const packet = z.strictObject({ cursor: z.int().nonnegative(), items: z.array(z.unknown()).max(32) })
+const phone = z.strictObject({ address, code, expiresAt: z.int().positive() })
+type Phone = z.infer<typeof phone>
+const packet = z.strictObject({
+  phone: phone.optional(),
+  cursor: z.int().nonnegative(),
+  items: z.array(z.unknown()).max(32),
+})
 const exchange = z.strictObject({
   id,
+  phone: phone.optional(),
   action: z.enum(['probe', 'unlink']).optional(),
   cursor: z.int().nonnegative(),
   items: z.array(z.unknown()).max(32),
@@ -57,6 +64,49 @@ async function post(url: string, body: unknown, signal: AbortSignal, token?: str
 }
 
 export class Peers {
+  private sharing?: { id: string; offer: Phone; live: () => boolean; cancel: () => void } | undefined
+  private incoming = new Map<string, Phone>()
+  sharePhone(
+    id: string,
+    origin?: string,
+    issue?: () => { code: string; expiresAt: number; live: () => boolean; cancel: () => void },
+  ) {
+    if (!this.links.some((l) => l.id === id)) throw Error('Unknown computer')
+    this.sharing?.cancel()
+    this.sharing = undefined
+    if (origin && issue) {
+      const { code, expiresAt, live, cancel } = issue()
+      this.sharing = { id, offer: { address: origin, code, expiresAt }, live, cancel }
+    }
+    this.tick()
+  }
+  private outgoing(id: string) {
+    const s = this.sharing
+    return s?.id === id && s.live() ? { phone: s.offer } : {}
+  }
+  private acceptPhone(id: string, p?: Phone) {
+    if (p && p.expiresAt > Date.now() && p.expiresAt <= Date.now() + 305000) this.incoming.set(id, p)
+    else this.incoming.delete(id)
+  }
+  phoneGroup(base: string) {
+    if (!address.safeParse(base).success) return []
+    const domain = new URL(base).hostname.split('.').slice(1).join('.')
+    return this.links
+      .flatMap((l) => {
+        const p = this.incoming.get(l.id)
+        if (
+          !p ||
+          !l.last ||
+          Date.now() - l.last > 15000 ||
+          p.expiresAt <= Date.now() ||
+          p.address === base ||
+          new URL(p.address).hostname.split('.').slice(1).join('.') !== domain
+        )
+          return []
+        return [p]
+      })
+      .slice(0, 7)
+  }
   private setup: PeerSetup | undefined
   private codes = new OneTimeCodes<true>()
   private links: Link[]
@@ -84,6 +134,8 @@ export class Peers {
     this.tick()
   }
   close() {
+    this.sharing?.cancel()
+    this.incoming.clear()
     this.setup = undefined
     clearInterval(this.timer)
     this.stop.abort()
@@ -110,6 +162,8 @@ export class Peers {
     }
   }
   private forget(id: string) {
+    if (this.sharing?.id === id) this.sharing.cancel()
+    this.incoming.delete(id)
     this.setup = undefined
     this.failed.delete(id)
     this.active.get(id)?.abort()
@@ -144,6 +198,8 @@ export class Peers {
         id,
         name,
         last,
+        ...(this.outgoing(id).phone ? { sharingPhone: true } : {}),
+        ...((this.incoming.get(id)?.expiresAt ?? 0) > Date.now() ? { phoneReady: true } : {}),
         ...(this.failed.has(id) || (last && Date.now() - last > 30000) ? { offline: true } : {}),
       })),
       projects: this.store.replica
@@ -223,7 +279,8 @@ export class Peers {
     }
     this.store.replica.apply(body.items)
     link.last = Date.now()
-    return this.store.replica.page(body.cursor)
+    this.acceptPhone(link.id, body.phone)
+    return { ...this.store.replica.page(body.cursor), ...this.outgoing(link.id) }
   }
   private tick() {
     if (!this.setup?.live) this.setup = undefined
@@ -256,7 +313,7 @@ export class Peers {
       const data = packet.parse(
         await this.request(
           link.address + '/api/v1/peers/exchange',
-          { id: this.store.replica.enable(), items: page.items, cursor: link.received },
+          { ...this.outgoing(link.id), id: this.store.replica.enable(), items: page.items, cursor: link.received },
           signal,
           token,
         ),
@@ -264,6 +321,7 @@ export class Peers {
       signal.throwIfAborted()
       if (!this.links.includes(link) || data.cursor < link.received) return
       this.store.replica.apply(data.items)
+      this.acceptPhone(link.id, data.phone)
       link.last = Date.now()
       if (!data.items.length && !page.items.length) break
       link.sent = page.cursor
@@ -300,7 +358,24 @@ export function mountPeerTransport(app: Hono, peers: Peers) {
     })
   }
 }
-export function mountPeerAdmin(app: Hono, peers: Peers, url: () => Promise<string | undefined>) {
+export function mountPeerAdmin(
+  app: Hono,
+  peers: Peers,
+  url: () => Promise<string | undefined>,
+  issue?: Parameters<Peers['sharePhone']>[2],
+) {
+  app.post('/api/v1/peers/phone', async (c) => {
+    const input = z.strictObject({ id, enabled: z.boolean() }).safeParse(await c.req.json().catch(() => null))
+    if (!input.success || !issue) return c.json({ code: 'invalid' }, 400)
+    const base = input.data.enabled ? await url() : undefined
+    if (input.data.enabled && !address.safeParse(base).success) return c.json({ code: 'unavailable' }, 409)
+    try {
+      peers.sharePhone(input.data.id, base, issue)
+      return c.json(peers.status())
+    } catch {
+      return c.json({ code: 'unavailable' }, 409)
+    }
+  })
   app.get('/api/v1/peers', (c) => c.json(peers.status()))
   app.post('/api/v1/peers/group', async (c) => {
     const input = z.strictObject({ enabled: z.boolean() }).safeParse(await c.req.json().catch(() => null))

@@ -15,6 +15,8 @@ export const remote = {
   'pair.addressHint': '예: mac.tail1234.ts.net:47843',
   'pair.code': '코드',
   'pair.next': '다음',
+  'pair.groupHelp': '모두 직접 관리하는 컴퓨터인지 확인하세요. 이미 등록한 컴퓨터는 그대로 두세요.',
+  'pair.confirmGroup': '아래 컴퓨터를 함께 등록할까요?',
   'pair.confirmTitle': '이 컴퓨터에 연결할까요?',
   'pair.confirmHelp': '주소가 내 컴퓨터가 맞는지 확인하세요.',
   'pair.name': '이 폰의 이름',

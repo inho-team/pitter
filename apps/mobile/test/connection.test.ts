@@ -354,3 +354,29 @@ test('a server update confirms wake and a background revocation cancels all retr
   expect(log.at(-1)).toBe('revoked')
   expect(sockets).toHaveLength(1)
 })
+
+test('group QR only permits distinct HTTPS computers in the same tailnet', () => {
+  const link = 'https://one.tail1.ts.net:47843/pair?code=ABCD2345#group='
+  const group = 'two.tail1.ts.net:47843=DEFG2345&three.tail1.ts.net:47843=ABCD6789'
+  const parsed = readPairLink(link + group)
+  expect(parsed).toEqual({
+    origin: 'https://one.tail1.ts.net:47843',
+    code: 'ABCD2345',
+    group: [
+      { origin: 'https://two.tail1.ts.net:47843', code: 'DEFG2345' },
+      { origin: 'https://three.tail1.ts.net:47843', code: 'ABCD6789' },
+    ],
+  })
+  expect(readTyped(link + group, 'ABCD2345')).toEqual(parsed)
+  for (const peer of [
+    'one.tail1.ts.net:47843',
+    'two.tail2.ts.net',
+    'evil.org',
+    '127.0.0.1',
+    'user@two.tail1.ts.net',
+    'two.tail1.ts.net:65536',
+  ]) {
+    expect(readPairLink(link + peer + '=ABCD2345')).toBe('not_pair_link')
+  }
+  expect(readPairLink(link + group + '&' + group)).toBe('not_pair_link')
+})

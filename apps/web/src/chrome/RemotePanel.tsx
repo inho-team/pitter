@@ -154,8 +154,8 @@ function pairingStatus(model: RemotePanelModel) {
             <img
               src={code.qr}
               alt={t('remote.qr')}
-              width={168}
-              height={168}
+              width={code.url?.includes('#group=') ? 280 : 168}
+              height={code.url?.includes('#group=') ? 280 : 168}
               style={{ borderRadius: 8, background: '#fff' }}
             />
           )}
@@ -171,7 +171,9 @@ function pairingStatus(model: RemotePanelModel) {
               <button onClick={() => setCode(undefined)}>{t('remote.hideCode')}</button>
             </div>
             {copy && <span role="status">{t(copy)}</span>}
-            <span style={{ fontSize: 12, color: 'var(--text4)', lineHeight: 1.5 }}>{t('remote.codeHelp')}</span>
+            <span style={{ fontSize: 12, color: 'var(--text4)', lineHeight: 1.5 }}>
+              {t(code.url?.includes('#group=') ? 'peers.phoneQR' : 'remote.codeHelp')}
+            </span>
           </div>
         </div>
       )}
