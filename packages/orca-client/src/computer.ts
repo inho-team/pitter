@@ -147,10 +147,11 @@ const NOT_SENT = new Set([
 
 /** Whether the error means the action certainly did not reach the app. */
 export function computerNotSent(e: unknown): boolean {
+  // orca message match: delivery uncertainty overrides the code. Never encourage a duplicate input.
   if (e instanceof OrcaRpcError)
     return (
-      (NOT_SENT.has(e.code) && !e.message.includes('may already have been delivered')) ||
-      /before input was delivered|nothing was raised/.test(e.message)
+      !e.detail.includes('may already have been delivered') &&
+      (NOT_SENT.has(e.code) || /before input was delivered|nothing was raised/.test(e.detail))
     )
   return !(e instanceof SendOutcomeUnknown || e instanceof UnexpectedOrcaResponse)
 }

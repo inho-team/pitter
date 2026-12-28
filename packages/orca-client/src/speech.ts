@@ -1,3 +1,4 @@
+import { speechReason } from './rpc-reasons.js'
 import { DictationRefused } from '@pitter/core-runtime/errors'
 import {
   DICTATION_RATE,
@@ -90,8 +91,10 @@ async function call<T>(
   try {
     return await callOrca(conn, method, params, shape, opts)
   } catch (e) {
-    if (e instanceof OrcaRpcError)
-      for (const r of Object.keys(REASONS)) if (e.message.includes(r)) throw new SpeechRefused(r)
+    if (e instanceof OrcaRpcError) {
+      const reason = speechReason(e, Object.keys(REASONS))
+      if (reason) throw new SpeechRefused(reason)
+    }
     throw e
   }
 }

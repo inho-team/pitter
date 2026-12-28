@@ -1,3 +1,4 @@
+import { documentRefusal, reason } from './rpc-reasons.js'
 import type {
   ChangeFileResult,
   FormatFileResult,
@@ -38,13 +39,6 @@ export type DocRefusal = 'denied' | 'too_large' | 'missing' | 'changed' | 'updat
 const DocChunkShape = z
   .object({ contentBase64: z.string(), size: z.number(), mtimeMs: z.number(), ctimeMs: z.number() })
   .passthrough()
-const DOC_REFUSALS: [RegExp, DocRefusal][] = [
-  [/doc_preview_path_unauthorized/, 'denied'],
-  [/file_too_large/, 'too_large'],
-  [/ENOENT|ENOTDIR|EISDIR|Not a regular file/, 'missing'],
-  [/changed while it was loading/, 'changed'],
-]
-
 /** Maximum number of bytes orca gives at once. */
 export const FILE_CHUNK_BYTES = 512 * 1024
 /** orca reports missing files and folders only by message, without a code. */
@@ -96,7 +90,8 @@ const unlessExists = (done: Promise<unknown>): Promise<ChangeFileResult> =>
   done.then(
     () => ({ state: 'done' }),
     (e: unknown) => {
-      if (e instanceof OrcaRpcError && e.message.endsWith('already exists in this location')) return { state: 'exists' }
+      if (e instanceof OrcaRpcError && reason(e, ['EEXIST'], /already exists in this location$/))
+        return { state: 'exists' }
       throw e
     },
   )
@@ -127,7 +122,7 @@ export const orcaFiles = {
       r = await callOrca(conn, 'files.read', { worktree: `id:${worktreeId}`, relativePath: path }, ReadShape)
     } catch (e) {
       // orca does not read binary files and refuses them with binary_file.
-      if (e instanceof OrcaRpcError && e.message.includes('binary_file'))
+      if (e instanceof OrcaRpcError && reason(e, ['binary_file'], /binary_file/))
         return { path, content: '', truncated: false, size: 0, binary: true }
       throw e
     }
@@ -170,7 +165,7 @@ export const orcaFiles = {
     const params = { worktree: `id:${worktreeId}`, relativePath: a.path, offset: a.offset, length: a.length }
     const r = await callOrca(conn, 'files.readChunk', params, ChunkShape, { timeoutMs: 30_000, signal }).catch(
       (e: unknown) => {
-        if (e instanceof OrcaRpcError && NO_FILE.test(e.message)) return undefined
+        if (e instanceof OrcaRpcError && reason(e, ['ENOENT'], NO_FILE)) return undefined
         throw e
       },
     )
@@ -204,9 +199,8 @@ export const orcaFiles = {
       return { bytes: Buffer.from(r.contentBase64, 'base64'), size: r.size, version: `${r.mtimeMs}/${r.ctimeMs}` }
     } catch (e) {
       if (!(e instanceof OrcaRpcError)) throw e
-      if (e.code === 'method_not_found') return 'update'
-      const known = DOC_REFUSALS.find(([text]) => text.test(e.message))
-      if (known) return known[1]
+      const known = documentRefusal(e)
+      if (known) return known
       throw e
     }
   },
@@ -274,7 +268,7 @@ export const orcaFiles = {
       SearchShape,
       { timeoutMs: 60_000, signal },
     ).catch((e: unknown) => {
-      if (a.regex && e instanceof OrcaRpcError && BAD_PATTERN.test(e.message)) return undefined
+      if (a.regex && e instanceof OrcaRpcError && reason(e, ['invalid_regex'], BAD_PATTERN)) return undefined
       throw e
     })
     if (!r) return { files: [], total: 0, truncated: false, badPattern: true }

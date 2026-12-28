@@ -1,3 +1,4 @@
+import { BUNDLED_ORCA_VERSION } from '../src/version.js'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import {
   callOrca,
@@ -39,6 +40,11 @@ afterAll(async () => {
 
 test('status.get gives the app version and protocol', async () => {
   const status = await callOrca(conn, 'status.get', undefined, OrcaStatusShape)
+  console.info('Orca conformance', {
+    bundled: BUNDLED_ORCA_VERSION,
+    app: status.appVersion,
+    protocol: status.runtimeProtocolVersion,
+  })
   expect(status.appVersion).toMatch(/^\d+\.\d+\.\d+/)
   expect(typeof status.runtimeProtocolVersion).toBe('number')
 })
