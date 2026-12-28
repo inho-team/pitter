@@ -1,3 +1,4 @@
+import { installMainPermissions } from './main-permissions.js'
 import { desktopUnity, listenUnity } from './unity-ipc.js'
 import { listenAssistantLock } from './assistant-lock.js'
 import { isStoreBuild } from './store-build.js'
@@ -22,6 +23,7 @@ import {
   powerSaveBlocker,
   protocol,
   screen,
+  session,
   shell,
 } from 'electron'
 import { randomBytes } from 'node:crypto'
@@ -384,6 +386,7 @@ if (primary)
     .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
 
 async function startDesktop() {
+  installMainPermissions(session.defaultSession, () => win?.webContents, origin)
   const modeItems = startupModeItems(remote, remoteFile, ko)
   const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin) : undefined
   if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)

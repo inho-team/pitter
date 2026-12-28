@@ -154,3 +154,7 @@ krill screen (local Mac, phone) ─ device WS ─► krill server (local Mac)
 ## 11. Left to the builder
 
 The detailed message format, the kind of local socket, idle time constants, and copy and icons for screens not in the mockup.
+
+## Consent scope
+
+On macOS the sharing switch plus Screen Recording consent enables unattended viewing. Accessibility also enables input. Keeping this opt-in persistent allows access when nobody is at the Mac. The confirmation explains that future connections have no local prompt. Turn sharing off to stop access or revoke the corresponding macOS permissions. Windows separately asks at the PC for viewing or control when sharing starts.
