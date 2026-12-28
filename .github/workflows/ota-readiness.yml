@@ -19,6 +19,9 @@ jobs:
           const query = `query PitterReadiness($appId: String!) {
             app { byId(appId:$appId) {
               id
+              submissions(filter:{},offset:0,limit:10) {
+                platform status androidConfig { track releaseStatus }
+              }
               androidAppCredentials(filter:{applicationIdentifier:"dev.pitter.mobile"}) {
                 googleServiceAccountKeyForSubmissions { __typename }
               }
@@ -31,3 +34,4 @@ jobs:
           if(app?.id!==PROJECT) process.exit(1)
           if(errors) process.exit(1)
           console.log('Play submission configured:',app.androidAppCredentials.some(c=>!!c.googleServiceAccountKeyForSubmissions))
+          console.log('Recent submission states:',JSON.stringify(app.submissions))
