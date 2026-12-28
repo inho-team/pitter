@@ -210,7 +210,7 @@ export const remote = {
   'screenSwitch.turnOn': '켜기',
   'screenSwitch.turnOff': '끄기',
   'screenSwitch.warn':
-    '켜면 Pitter에 들어온 사람은 이 컴퓨터를 앞에 앉은 것처럼 쓸 수 있어요. 등록한 폰도 마찬가지예요.',
+    '켜면 Pitter에 들어온 사람은 이 컴퓨터를 앞에 앉은 것처럼 쓸 수 있어요. 등록한 폰도 마찬가지예요. Mac에서 화면 기록과 손쉬운 사용을 허용하면 연결할 때마다 묻지 않고 화면을 보고 조작할 수 있어요.',
   'screenSwitch.confirmYes': '화면 켜기',
   'screenSwitch.permission':
     '그 컴퓨터에서 Pitter Screen에 {names}을 허용하세요. 권한 창이 뜨지 않으면 화면을 껐다가 몇 초 뒤 다시 켜세요.',

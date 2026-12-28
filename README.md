@@ -155,6 +155,7 @@ pitter task start --agent codex \
 Windows x64 설치본을 직접 빌드하려면 아래의 저장소와 Orca 소스를 준비한 뒤 Rust와 Visual Studio C++ 빌드 도구가 있는 환경에서 `pnpm --filter @pitter/desktop dist:win`으로 빌드합니다. 결과물은 `apps/desktop/dist/pitter-win-x64.exe`입니다. 설치 폴더의 `resources\cli\pitter.cmd`를 실행하면 앱에 포함된 Node.js를 사용합니다.
 
 - 로컬 앱을 조작하는 에이전트는 `Ctrl+Alt+Shift+F10`으로 긴급 정지합니다. 단축키를 등록할 수 없으면 조작을 시작하지 않습니다.
+- Mac에서는 화면 공유를 켜고 화면 기록을 허용하면 등록한 폰 등에서 연결할 때마다 별도 확인 없이 화면을 볼 수 있습니다. 손쉬운 사용까지 허용하면 마우스와 키보드도 조작할 수 있습니다. 원격 접근을 막으려면 설정에서 화면 보기를 끄세요.
 - Windows PC의 데몬을 새 버전으로 업데이트하고 설정에서 화면 공유를 켭니다. 연결 요청이 오면 해당 PC에서 **View only**를 선택해 기본 화면만 보여 주거나 **Allow control**을 선택해 마우스와 키보드 조작까지 허용합니다. 공유 창에서 중지할 수 있습니다.
 - Windows 11에서 저장된 비밀번호를 확인하려면 Windows Hello를 설정합니다. Chromium 브라우저가 보호하는 쿠키와 비밀번호는 직접 가져오지 않습니다.
 - 영상 엔진과 FFmpeg, FFprobe는 설치본에 들어 있습니다. 내레이션 작업에 필요한 `whisper-cli`와 `uv`, 3D 생성에 필요한 `sculta`는 별도로 설치하고 PATH에 추가합니다.

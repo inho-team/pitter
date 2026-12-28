@@ -44,6 +44,7 @@ test('turning on needs a second press after the warning, and turning off is imme
   expect(screen.getByText('화면 보기 · 꺼짐')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '켜기' }))
   expect(calls).toEqual([])
+  expect(screen.getByText(/연결할 때마다 묻지 않고/)).toBeTruthy()
   expect(screen.getByText(/앞에 앉은 것처럼 쓸 수 있어요\. 등록한 폰도 마찬가지예요\./)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '취소' }))
   expect(screen.queryByText(/앞에 앉은 것처럼/)).toBeNull()
