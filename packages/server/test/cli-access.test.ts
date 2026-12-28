@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { ticketUrl } from './socket-ticket.js'
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -48,9 +49,43 @@ async function rig(webRoot?: string) {
   return { server, file, conn, logs, send, cli, ui }
 }
 
-test('cli.json is 0600, holds no session token and is deleted at shutdown', async () => {
+function expectPrivateFile(file: string) {
+  if (process.platform !== 'win32') {
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+    return
+  }
+  // Check inherited grants too. Only the current user, SYSTEM and local Administrators are trusted.
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    $acl = Get-Acl -LiteralPath $env:PITTER_TEST_CLI_FILE
+    $sid = [Security.Principal.SecurityIdentifier]
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    if ($acl.GetOwner($sid) -ne $me) { throw 'Unexpected cli.json owner' }
+    $allowed = @($me.Value, 'S-1-5-18', 'S-1-5-32-544')
+    $grants = @($acl.GetAccessRules($true, $true, $sid) | Where-Object { $_.AccessControlType -eq 'Allow' })
+    if ($me.Value -notin $grants.IdentityReference.Value) { throw 'Missing owner grant' }
+    foreach ($grant in $grants) {
+      if ($grant.IdentityReference.Value -notin $allowed) { Write-Output $grant.FileSystemRights.ToString() }
+    }
+  `
+  const powershell = join(
+    process.env.SystemRoot ?? 'C:\\Windows',
+    'System32',
+    'WindowsPowerShell',
+    'v1.0',
+    'powershell.exe',
+  )
+  const unexpected = execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], {
+    env: { ...process.env, PITTER_TEST_CLI_FILE: file },
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+  expect(unexpected.trim(), 'cli.json grants access to unrelated principals').toBe('')
+}
+
+test('cli.json is private, holds no session token and is deleted at shutdown', async () => {
   const t = await rig()
-  expect(statSync(t.file).mode & 0o777).toBe(0o600)
+  expectPrivateFile(t.file)
   expect(t.conn).toEqual({ v: 1, url: t.server.url, token: expect.stringMatching(/^[0-9a-f]{64}$/) })
   expect(readFileSync(t.file, 'utf8')).not.toContain(TOKEN)
   expect(t.logs.join('\n')).not.toContain(t.conn.token)

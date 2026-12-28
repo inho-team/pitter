@@ -1,7 +1,9 @@
 import { mountTickets } from './cli-tickets.js'
 import { mountGoals } from './cli-goals.js'
 import { runBatch, type Templates } from './cli-batch.js'
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { readFileSync, renameSync, rmSync } from 'node:fs'
+import { createConnectionFile } from './connection-file.js'
 import { join } from 'node:path'
 import {
   MarkReview,
@@ -58,12 +60,15 @@ import { mountSceneCliRoutes, type SceneCli } from '../scenes/scene-routes.js'
 
 export const CLI_FILE = 'cli.json'
 
-/** Writes the connection details the command reads (0600). Swaps in a temporary file so a half-written file is never visible. */
+/** Writes the connection details for the current user. Swaps in a temporary file so a half-written file is never visible. */
 export function writeCliConnection(dataDir: string, c: CliConnection): void {
-  const tmp = join(dataDir, `${CLI_FILE}.${process.pid}.tmp`)
-  rmSync(tmp, { force: true })
-  writeFileSync(tmp, JSON.stringify(c), { mode: 0o600, flag: 'wx' })
-  renameSync(tmp, join(dataDir, CLI_FILE))
+  const tmp = join(dataDir, `${CLI_FILE}.${randomUUID()}.tmp`)
+  try {
+    createConnectionFile(tmp, JSON.stringify(c))
+    renameSync(tmp, join(dataDir, CLI_FILE))
+  } finally {
+    rmSync(tmp, { force: true })
+  }
 }
 
 /** Deletes it on shutdown. If another server rewrote it meanwhile, leaves it. */

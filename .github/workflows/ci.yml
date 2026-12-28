@@ -180,6 +180,7 @@ jobs:
         run: |
           pnpm --filter @pitter/daemon exec vitest run test/windows-screen.test.ts
           pnpm --filter @pitter/server exec vitest run test/video-tools.test.ts
+          pnpm --filter @pitter/server exec vitest run test/cli-access.test.ts -t 'cli.json is private'
           pnpm --filter @pitter/desktop exec vitest run test/windows-features.test.ts test/windows-control.test.ts
 
       - name: Windows 로컬 서버와 CLI 시험
