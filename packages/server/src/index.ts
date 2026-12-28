@@ -41,6 +41,8 @@ export { CalendarAuthError } from './schedule/calendar.js'
 export type { TailscaleExec, OrcaDeps }
 
 export { QuarantinedDatabase } from './storage/recovery.js'
+export { GameRegistry } from './game/registry.js'
+export { GameService } from './game/service.js'
 /** Used to check the scrcpy jar that the desktop app ships with. */
 export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from './orca/client.js'
 export type { BrowserAgents } from './browser/browser-agent.js'
@@ -147,7 +149,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
   }
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log))
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts.game))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
     devices: cliDevices,

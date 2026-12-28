@@ -89,6 +89,32 @@ fn trim_cuts(body: &mut Value, r: &Range) {
     *cuts = kept;
 }
 
+/// Match the orbit camera's short-axis framing for centered subjects. Preserve eye,
+/// target and perspective. The old vertical extent becomes the new horizontal extent.
+fn portrait_camera(body: &mut Value) {
+    fn adapt(key: &mut Value) {
+        let ratio = 16. / 9.;
+        if let Some(fov) = key["fov_y"].as_f64() {
+            let half = (fov.to_radians() * 0.5).tan() * ratio;
+            key["fov_y"] = Value::from((2. * half.atan().to_degrees()).min(160.));
+        }
+        if let Some(height) = key["ortho_height"].as_f64() {
+            key["ortho_height"] = Value::from((height * ratio).min(2e6));
+        }
+    }
+    if let Some(camera) = body.get_mut("camera") {
+        adapt(camera);
+    }
+    if let Some(keys) = body
+        .pointer_mut("/camera_path/keys")
+        .and_then(Value::as_array_mut)
+    {
+        for key in keys {
+            adapt(key);
+        }
+    }
+}
+
 /// Select lines between IDs from and to in episode ep and retime the retained scenes and audio.
 fn derive_vertical(ep: &Episode, from: &str, to: &str) -> Result<Episode> {
     let all: Vec<String> = ep.lines.iter().map(|l| l.id.clone()).collect();
@@ -137,6 +163,9 @@ fn derive_vertical(ep: &Episode, from: &str, to: &str) -> Result<Episode> {
             if sc.lines.is_empty() {
                 continue;
             }
+        }
+        if sc.kind == "model3d" && ep.format.aspect == Aspect::Wide {
+            portrait_camera(&mut sc.body);
         }
         trim_cuts(&mut sc.body, &range);
         clamp_value(&mut sc.body, &range);
@@ -277,4 +306,30 @@ pub(crate) fn run(
         serde_json::json!({"out":out,"lines":short.lines.len(),"scenes":short.scenes.len()})
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod camera_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn fixed_and_animated_cameras_keep_the_short_axis_framing() {
+        let mut body = json!({"camera":{"ortho_height":90.}, "camera_path":{"keys":[
+            {"time":0,"eye":[10,20,30],"fov_y":45.},{"time":1,"fov_y":159.}
+        ]}});
+        portrait_camera(&mut body);
+        assert_eq!(body["camera"]["ortho_height"], 160.);
+        let key = &body["camera_path"]["keys"][0];
+        assert_eq!(key["eye"], json!([10, 20, 30]));
+        let angle = key["fov_y"].as_f64().unwrap();
+        assert!(
+            ((angle.to_radians() / 2.).tan() * 9. / 16. - 22.5_f64.to_radians().tan()).abs() < 1e-6
+        );
+        assert_eq!(body["camera_path"]["keys"][1]["fov_y"], 160.);
+        let orbit = json!({"camera":{"azimuth":[-60,-25],"zoom":[1.,1.]}});
+        let mut unchanged = orbit.clone();
+        portrait_camera(&mut unchanged);
+        assert_eq!(unchanged, orbit);
+    }
 }

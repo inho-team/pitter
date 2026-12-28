@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>한국어 낭독 비교</title>
+  <style>
+    body {
+      max-width: 1040px;
+      margin: auto;
+      padding: 24px;
+      font: 16px/1.6 system-ui;
+      background: #faf9f4;
+      color: #172c28;
+    }
+    header,
+    section {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      background: #faf9f4;
+      padding: 14px 0;
+      align-items: center;
+      border-bottom: 1px solid #bbb;
+      z-index: 1;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    fieldset {
+      min-width: 0;
+    }
+    @media (max-width: 600px) {
+      body {
+        padding: 12px;
+      }
+      header {
+        font-size: 14px;
+      }
+      select,
+      input,
+      button {
+        font-size: 16px;
+        min-height: 44px;
+      }
+      header button {
+        margin-left: 0;
+      }
+    }
+    fieldset {
+      display: grid;
+      gap: 10px;
+      flex: 1 1 240px;
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    legend {
+      font-weight: bold;
+      background: #19574b;
+      color: white;
+      padding: 3px 12px;
+      border-radius: 6px;
+    }
+    select,
+    button,
+    input {
+      font: inherit;
+      border: 1px solid #aaa;
+      border-radius: 6px;
+      padding: 5px 10px;
+    }
+    button {
+      background: #19574b;
+      color: white;
+      cursor: pointer;
+      margin-left: auto;
+    }
+    select {
+      float: right;
+    }
+    audio,
+    input {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    h2 {
+      margin-top: 40px;
+    }
+  </style>
+  <h1>한국어 낭독 비교</h1>
+  <p>
+    다섯 문장마다 목소리 순서가 바뀝니다. 자연스러움과 같은 묶음 안의 목소리 일관성을 1점부터 5점까지 평가해 주세요.
+    5점이 가장 좋습니다. 발음이나 금액이 다르게 들리면 메모에 적어 주세요.
+  </p>
+  <header>
+    <label hidden id="filter"
+      ><input style="width: auto; vertical-align: middle" type="checkbox" checked />우선 검토할 문장만
+      표시합니다.</label
+    ><output></output><span role="status"></span><button>평가 내용을 내려받습니다</button>
+  </header>
+  <form></form>
+  <script>
+    const session = 'SESSION_ID'
+    const rows = CORPUS_ROWS
+    const form = document.querySelector('form')
+    const clips = []
+    const focus = new Set(FOCUS_IDS)
+    const filter = document.querySelector('#filter')
+    const toggle = filter.querySelector('input')
+    filter.hidden = !focus.size
+    const items = []
+    let group
+
+    const groups = ['숫자와 단위', '이름과 약어', '발음', '긴 문장', '감정', '대화']
+    function select(label, field, choices = ['1', '2', '3', '4', '5']) {
+      return (
+        '<label>' +
+        label +
+        '<select name="' +
+        field +
+        '"><option value="">미평가</option>' +
+        choices.map((c) => '<option>' + c + '</option>').join('') +
+        '</select></label>'
+      )
+    }
+    rows.forEach(([id, text], i) => {
+      if (i % 5 === 0) {
+        const heading = document.createElement('h2')
+        group = heading
+        heading.textContent = groups[i / 5]
+        form.append(heading)
+      }
+      const heading = document.createElement('h3')
+      heading.textContent = i + 1 + '. ' + text
+      const section = document.createElement('section')
+      form.append(heading, section)
+      items.push({ id, heading, section, group })
+      for (const label of 'ABC') {
+        const key = id + '-' + label
+        clips.push(key)
+        const card = document.createElement('fieldset')
+        card.innerHTML =
+          '<legend>' +
+          label +
+          '</legend><audio controls preload="none" src="' +
+          key +
+          '.wav"></audio>' +
+          select('자연스러움', key + '-natural') +
+          select('일관성', key + '-consistent') +
+          select('오독 여부', key + '-error', ['없음', '있음', '판단 보류']) +
+          '<label>메모<input name="' +
+          key +
+          '-note"></label>'
+        section.append(card)
+      }
+    })
+    function values() {
+      return Object.fromEntries(new FormData(form))
+    }
+    function update() {
+      const data = values()
+      const active = focus.size && toggle.checked
+      const visible = clips.filter((k) => !active || focus.has(k.slice(0, -2)))
+      const filled = visible.filter((k) => ['natural', 'consistent', 'error'].every((f) => data[k + '-' + f])).length
+      document.querySelector('output').textContent = filled + ' / ' + visible.length + '개를 평가했습니다.'
+      try {
+        localStorage.setItem(session, JSON.stringify(data))
+      } catch {
+        document.querySelector('span').textContent = '자동 저장이 꺼져 있습니다. 파일로 저장해 주세요.'
+      }
+    }
+    try {
+      const previous = JSON.parse(localStorage.getItem(session) || '{}')
+      for (const field of form.elements) if (field.name) field.value = previous[field.name] || ''
+    } catch {}
+    function show() {
+      for (const item of items) item.group.hidden = true
+      for (const { id, heading, section, group } of items) {
+        const hide = focus.size > 0 && toggle.checked && !focus.has(id)
+        heading.hidden = section.hidden = hide
+        if (!hide) group.hidden = false
+        else for (const audio of section.querySelectorAll('audio')) audio.pause()
+      }
+      update()
+    }
+    toggle.onchange = show
+    form.oninput = update
+    form.onsubmit = (e) => e.preventDefault()
+    form.addEventListener(
+      'play',
+      (e) => {
+        for (const audio of form.querySelectorAll('audio')) if (audio !== e.target) audio.pause()
+      },
+      true,
+    )
+    document.querySelector('button').onclick = () => {
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(
+        new Blob([JSON.stringify({ session, ratings: values() }, null, 2)], { type: 'application/json' }),
+      )
+      link.download = 'ratings-' + session + '.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+    }
+    show()
+  </script>
+</html>

@@ -45,6 +45,9 @@ export type ExtensionBridge = {
 declare global {
   interface Window {
     pitter?: {
+      unity?: import('@pitter/protocol').UnityStudioBridge
+      unitySnapshot?: () => Promise<import('@pitter/protocol').UnityStudioResult | null>
+      onUnityChange?: (cb: () => void) => () => void
       assistantUnlock?(): number | null
       globalVoice?: import('@pitter/protocol').VoiceBridge
       sessionToken: string

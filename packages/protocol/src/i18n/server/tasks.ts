@@ -1,6 +1,19 @@
 import type { Row } from '../lookup.js'
 
+export const videoReview: Row[] = [
+  [
+    'PATCH_REVIEW {0}: speaker consistency requires a listening check.',
+    '{0} 문장을 앞뒤 대사와 비교해 같은 목소리로 들리는지 확인해 주세요.',
+  ],
+  ['The subtitles changed. Render again.', '자막이 바뀌었습니다. 영상을 다시 렌더링해 주세요.'],
+  ['Choose a current review with synthesized audio.', '현재 대본과 합성 음성이 일치하는 검토본을 선택해 주세요.'],
+  ['The original take changed.', '원래 녹음이 바뀌었습니다.'],
+  ['Choose a sentence and change its pronunciation.', '문장을 선택하고 발음을 수정해 주세요.'],
+  ['Check the recording. Script “{0}”, transcript “{1}”.', '대본은 “{0}”입니다. “{1}” 부분을 다시 들어 보세요.'],
+]
+
 export const tasks: Row[] = [
+  ...videoReview,
   // workflows/dag.ts, workflow-routes.ts and dag-evidence.ts
   ['Choose a workflow member.', '워크플로를 담당할 팀원을 선택하세요.'],
   ['The workflow agent is unavailable.', '워크플로 에이전트를 사용할 수 없습니다.'],

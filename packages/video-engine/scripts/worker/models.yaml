@@ -1,0 +1,8 @@
+pitter:
+  base_path: D:/ComfyUI/models
+  checkpoints: checkpoints
+  diffusion_models: diffusion_models
+  loras: loras
+  text_encoders: text_encoders
+  vae: vae
+  audio_encoders: audio_encoders

@@ -6,7 +6,11 @@ import { live, liveProject } from './live-project.js'
 it.skipIf(!live)(
   'compiles an isolated empty project with an explicitly selected licensed editor',
   async () => {
-    const { a, path } = liveProject()
+    const { a, path } = liveProject({
+      'com.unity.modules.animation': '1.0.0',
+      'com.unity.modules.imageconversion': '1.0.0',
+      'com.unity.modules.jsonserialize': '1.0.0',
+    })
     expect((await a.compile(path)).ok).toBe(true)
     writeFileSync(join(path, 'Assets/Broken.cs'), 'public class Broken { public int ; }')
     const result = await a.compile(path)

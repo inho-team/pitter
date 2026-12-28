@@ -8309,6 +8309,135 @@
       {
         "type": "object",
         "properties": {
+          "action": { "type": "string", "const": "transform" },
+          "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "actor": { "type": "string", "pattern": "^[\\p{L}\\p{N}_.-]{1,32}$" },
+          "id": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+          "field": { "type": "string", "enum": ["position", "rotation", "scale"] },
+          "before": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+              { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+              { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "after": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+              { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+              { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": ["action", "path", "actor", "id", "field", "before", "after"],
+        "additionalProperties": false
+      },
+      {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+              "actor": { "type": "string", "pattern": "^[\\p{L}\\p{N}_.-]{1,32}$" },
+              "action": { "type": "string", "const": "create" },
+              "shape": {
+                "type": "string",
+                "enum": ["Cube", "Sphere", "Capsule", "Cylinder", "Plane", "Quad", "Empty"]
+              },
+              "objectName": { "type": "string", "pattern": "^[\\p{L}\\p{N}_. -]{1,64}$" },
+              "to": {
+                "type": "array",
+                "prefixItems": [
+                  { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+                  { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+                  { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "required": ["path", "actor", "action", "shape", "objectName", "to"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+              "actor": { "type": "string", "pattern": "^[\\p{L}\\p{N}_.-]{1,32}$" },
+              "id": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+              "expected": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+              "action": { "type": "string", "const": "delete" }
+            },
+            "required": ["path", "actor", "id", "expected", "action"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+              "actor": { "type": "string", "pattern": "^[\\p{L}\\p{N}_.-]{1,32}$" },
+              "id": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+              "expected": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+              "action": { "type": "string", "const": "material" },
+              "finish": {
+                "type": "array",
+                "prefixItems": [
+                  { "type": "number", "minimum": 0, "maximum": 1 },
+                  { "type": "number", "minimum": 0, "maximum": 1 }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+            },
+            "required": ["path", "actor", "id", "expected", "action", "color"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+              "actor": { "type": "string", "pattern": "^[\\p{L}\\p{N}_.-]{1,32}$" },
+              "id": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+              "expected": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+              "action": { "type": "string", "const": "animation" },
+              "track": { "type": "string", "enum": ["position", "scale", "rotation"] },
+              "time": { "type": "number", "minimum": 0, "maximum": 3600 },
+              "to": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+                      { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+                      { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["path", "actor", "id", "expected", "action", "track", "time", "to"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      {
+        "type": "object",
+        "properties": {
           "action": { "type": "string", "enum": ["detect", "status", "compile", "console", "shot", "hierarchy"] },
           "path": { "type": "string", "minLength": 1, "maxLength": 1024 }
         },
@@ -8471,6 +8600,43 @@
       "name": { "type": "string", "maxLength": 512 },
       "id": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
       "parent": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+      "stamp": { "type": "string", "maxLength": 32 },
+      "finish": { "maxItems": 2, "type": "array", "items": { "type": "number" } },
+      "tint": { "type": "string", "maxLength": 10 },
+      "keys": { "maxItems": 256, "type": "array", "items": { "type": "string", "maxLength": 150 } },
+      "position": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "rotation": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "scale": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      },
       "components": { "maxItems": 256, "type": "array", "items": { "type": "string", "maxLength": 512 } }
     },
     "required": ["name", "id", "parent", "components"],
@@ -10016,6 +10182,7 @@
           "pitter-debugging",
           "pitter-design",
           "pitter-document",
+          "pitter-game",
           "pitter-hyperplan",
           "pitter-knowledge",
           "pitter-release-check",
@@ -13836,6 +14003,632 @@
     "required": ["pid", "port"],
     "additionalProperties": false
   },
+  "StudioEdit": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "target": { "type": "string", "const": "line" },
+          "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "field": { "type": "string", "enum": ["narration", "gain_db"] },
+          "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+        },
+        "required": ["target", "index", "field", "value"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "target": { "type": "string", "const": "scene" },
+          "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "field": { "type": "string", "enum": ["heading", "background", "camera_path", "text", "order"] },
+          "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+        },
+        "required": ["target", "index", "field", "value"],
+        "additionalProperties": false
+      }
+    ]
+  },
+  "StudioProject": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "totalSecs": { "type": "number", "exclusiveMinimum": 0 },
+      "fps": { "type": "number", "exclusiveMinimum": 0 },
+      "draft": { "default": false, "type": "boolean" },
+      "lines": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "start": { "type": "number" },
+            "end": { "type": "number" },
+            "id": { "type": "string" },
+            "gainDb": { "type": "number" },
+            "peaks": { "maxItems": 128, "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 255 } },
+            "narration": { "type": "string" }
+          },
+          "required": ["start", "end", "id", "narration"]
+        }
+      },
+      "scenes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "start": { "type": "number" },
+            "end": { "type": "number" },
+            "kind": { "type": "string" },
+            "heading": { "type": "string" },
+            "background": { "type": "string" },
+            "camera_path": { "type": "string" },
+            "text": { "type": "string" },
+            "assets": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": ["start", "end", "kind"]
+        }
+      },
+      "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+      "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "seq": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "canUndo": { "type": "boolean" },
+      "cursors": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "actor": { "type": "string" },
+            "at": { "type": "number" },
+            "updatedAt": { "type": "number" },
+            "edit": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "target": { "type": "string", "const": "line" },
+                    "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "field": { "type": "string", "enum": ["narration", "gain_db"] },
+                    "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                  },
+                  "required": ["target", "index", "field", "value"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "target": { "type": "string", "const": "scene" },
+                    "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "field": { "type": "string", "enum": ["heading", "background", "camera_path", "text", "order"] },
+                    "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                  },
+                  "required": ["target", "index", "field", "value"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "draftId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "proposalId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": ["actor", "at", "updatedAt"]
+        }
+      },
+      "pending": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "actor": { "type": "string" },
+            "edit": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "target": { "type": "string", "const": "line" },
+                    "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "field": { "type": "string", "enum": ["narration", "gain_db"] },
+                    "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                  },
+                  "required": ["target", "index", "field", "value"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "target": { "type": "string", "const": "scene" },
+                    "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "field": { "type": "string", "enum": ["heading", "background", "camera_path", "text", "order"] },
+                    "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                  },
+                  "required": ["target", "index", "field", "value"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["id", "actor", "edit"]
+        }
+      },
+      "history": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "actor": { "type": "string" },
+            "edit": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "target": { "type": "string", "const": "line" },
+                    "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "field": { "type": "string", "enum": ["narration", "gain_db"] },
+                    "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                  },
+                  "required": ["target", "index", "field", "value"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "target": { "type": "string", "const": "scene" },
+                    "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "field": { "type": "string", "enum": ["heading", "background", "camera_path", "text", "order"] },
+                    "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                  },
+                  "required": ["target", "index", "field", "value"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "status": { "type": "string", "enum": ["accepted", "rejected", "edited", "undone"] },
+            "time": { "type": "number" }
+          },
+          "required": ["id", "actor", "edit", "status", "time"]
+        }
+      }
+    },
+    "required": ["totalSecs", "fps", "lines", "scenes", "episode", "revision", "seq", "canUndo", "pending", "history"]
+  },
+  "StudioRequest": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": { "action": { "type": "string", "const": "recent" } },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "move" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "from": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "to": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["action", "episode", "revision", "from", "to"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "cursor" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "actor": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "at": { "type": "number", "minimum": 0 },
+          "edit": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "target": { "type": "string", "const": "line" },
+                  "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "field": { "type": "string", "enum": ["narration", "gain_db"] },
+                  "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                },
+                "required": ["target", "index", "field", "value"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "target": { "type": "string", "const": "scene" },
+                  "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "field": { "type": "string", "enum": ["heading", "background", "camera_path", "text", "order"] },
+                  "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                },
+                "required": ["target", "index", "field", "value"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["action", "episode", "revision", "actor", "at"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "open" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 }
+        },
+        "required": ["action", "episode"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "poll" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "since": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["action", "episode"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "preview" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "at": { "type": "number", "minimum": 0 },
+          "proposal": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "draftId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": ["action", "episode", "revision", "at"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "propose" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "actor": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "edit": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "target": { "type": "string", "const": "line" },
+                  "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "field": { "type": "string", "enum": ["narration", "gain_db"] },
+                  "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                },
+                "required": ["target", "index", "field", "value"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "target": { "type": "string", "const": "scene" },
+                  "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "field": { "type": "string", "enum": ["heading", "background", "camera_path", "text", "order"] },
+                  "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                },
+                "required": ["target", "index", "field", "value"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["action", "episode", "revision", "actor", "edit"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "edit" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "edit": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "target": { "type": "string", "const": "line" },
+                  "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "field": { "type": "string", "enum": ["narration", "gain_db"] },
+                  "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                },
+                "required": ["target", "index", "field", "value"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "target": { "type": "string", "const": "scene" },
+                  "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "field": { "type": "string", "enum": ["heading", "background", "camera_path", "text", "order"] },
+                  "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                },
+                "required": ["target", "index", "field", "value"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["action", "episode", "revision", "edit"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "review" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "id": { "type": "string" },
+          "accept": { "type": "boolean" }
+        },
+        "required": ["action", "episode", "revision", "id", "accept"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "undo" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "required": ["action", "episode", "revision"],
+        "additionalProperties": false
+      }
+    ]
+  },
+  "StudioResult": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "recent": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 1024 } },
+      "project": {
+        "type": "object",
+        "properties": {
+          "totalSecs": { "type": "number", "exclusiveMinimum": 0 },
+          "fps": { "type": "number", "exclusiveMinimum": 0 },
+          "draft": { "default": false, "type": "boolean" },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "start": { "type": "number" },
+                "end": { "type": "number" },
+                "id": { "type": "string" },
+                "gainDb": { "type": "number" },
+                "peaks": {
+                  "maxItems": 128,
+                  "type": "array",
+                  "items": { "type": "number", "minimum": 0, "maximum": 255 }
+                },
+                "narration": { "type": "string" }
+              },
+              "required": ["start", "end", "id", "narration"]
+            }
+          },
+          "scenes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "start": { "type": "number" },
+                "end": { "type": "number" },
+                "kind": { "type": "string" },
+                "heading": { "type": "string" },
+                "background": { "type": "string" },
+                "camera_path": { "type": "string" },
+                "text": { "type": "string" },
+                "assets": { "type": "array", "items": { "type": "string" } }
+              },
+              "required": ["start", "end", "kind"]
+            }
+          },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "seq": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "canUndo": { "type": "boolean" },
+          "cursors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "actor": { "type": "string" },
+                "at": { "type": "number" },
+                "updatedAt": { "type": "number" },
+                "edit": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "target": { "type": "string", "const": "line" },
+                        "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        "field": { "type": "string", "enum": ["narration", "gain_db"] },
+                        "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                      },
+                      "required": ["target", "index", "field", "value"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "target": { "type": "string", "const": "scene" },
+                        "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        "field": {
+                          "type": "string",
+                          "enum": ["heading", "background", "camera_path", "text", "order"]
+                        },
+                        "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                      },
+                      "required": ["target", "index", "field", "value"],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "draftId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "proposalId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              },
+              "required": ["actor", "at", "updatedAt"]
+            }
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "actor": { "type": "string" },
+                "edit": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "target": { "type": "string", "const": "line" },
+                        "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        "field": { "type": "string", "enum": ["narration", "gain_db"] },
+                        "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                      },
+                      "required": ["target", "index", "field", "value"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "target": { "type": "string", "const": "scene" },
+                        "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        "field": {
+                          "type": "string",
+                          "enum": ["heading", "background", "camera_path", "text", "order"]
+                        },
+                        "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                      },
+                      "required": ["target", "index", "field", "value"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": ["id", "actor", "edit"]
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "actor": { "type": "string" },
+                "edit": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "target": { "type": "string", "const": "line" },
+                        "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        "field": { "type": "string", "enum": ["narration", "gain_db"] },
+                        "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                      },
+                      "required": ["target", "index", "field", "value"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "target": { "type": "string", "const": "scene" },
+                        "index": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        "field": {
+                          "type": "string",
+                          "enum": ["heading", "background", "camera_path", "text", "order"]
+                        },
+                        "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+                      },
+                      "required": ["target", "index", "field", "value"],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "status": { "type": "string", "enum": ["accepted", "rejected", "edited", "undone"] },
+                "time": { "type": "number" }
+              },
+              "required": ["id", "actor", "edit", "status", "time"]
+            }
+          }
+        },
+        "required": [
+          "totalSecs",
+          "fps",
+          "lines",
+          "scenes",
+          "episode",
+          "revision",
+          "seq",
+          "canUndo",
+          "pending",
+          "history"
+        ]
+      },
+      "image": { "type": "string" }
+    }
+  },
+  "StudioTimeline": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "totalSecs": { "type": "number", "exclusiveMinimum": 0 },
+      "fps": { "type": "number", "exclusiveMinimum": 0 },
+      "draft": { "default": false, "type": "boolean" },
+      "lines": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "start": { "type": "number" },
+            "end": { "type": "number" },
+            "id": { "type": "string" },
+            "gainDb": { "type": "number" },
+            "peaks": { "maxItems": 128, "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 255 } }
+          },
+          "required": ["start", "end", "id"]
+        }
+      },
+      "scenes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": { "start": { "type": "number" }, "end": { "type": "number" }, "kind": { "type": "string" } },
+          "required": ["start", "end", "kind"]
+        }
+      }
+    },
+    "required": ["totalSecs", "fps", "lines", "scenes"]
+  },
   "SyncProjectFork": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -15921,6 +16714,170 @@
     },
     "required": ["id", "branch", "isMain", "displayName", "terminals"]
   },
+  "UnityAction": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": ["activity", "choose", "status", "hierarchy", "enter", "exit", "shot", "console", "EditMode", "PlayMode"]
+  },
+  "UnityFrame": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "name": { "type": "string", "maxLength": 512 },
+      "point": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "destination": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "jpeg": { "type": "string", "maxLength": 700000, "pattern": "^[A-Za-z0-9+/]*={0,2}$" }
+    },
+    "required": ["name", "point", "destination", "jpeg"]
+  },
+  "UnitySceneCommand": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "actor": { "type": "string", "pattern": "^[\\p{L}\\p{N}_.-]{1,32}$" },
+          "action": { "type": "string", "const": "create" },
+          "shape": { "type": "string", "enum": ["Cube", "Sphere", "Capsule", "Cylinder", "Plane", "Quad", "Empty"] },
+          "objectName": { "type": "string", "pattern": "^[\\p{L}\\p{N}_. -]{1,64}$" },
+          "to": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+              { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+              { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": ["path", "actor", "action", "shape", "objectName", "to"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "actor": { "type": "string", "pattern": "^[\\p{L}\\p{N}_.-]{1,32}$" },
+          "id": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+          "expected": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+          "action": { "type": "string", "const": "delete" }
+        },
+        "required": ["path", "actor", "id", "expected", "action"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "actor": { "type": "string", "pattern": "^[\\p{L}\\p{N}_.-]{1,32}$" },
+          "id": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+          "expected": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+          "action": { "type": "string", "const": "material" },
+          "finish": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "number", "minimum": 0, "maximum": 1 },
+              { "type": "number", "minimum": 0, "maximum": 1 }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        },
+        "required": ["path", "actor", "id", "expected", "action", "color"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "actor": { "type": "string", "pattern": "^[\\p{L}\\p{N}_.-]{1,32}$" },
+          "id": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+          "expected": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+          "action": { "type": "string", "const": "animation" },
+          "track": { "type": "string", "enum": ["position", "scale", "rotation"] },
+          "time": { "type": "number", "minimum": 0, "maximum": 3600 },
+          "to": {
+            "anyOf": [
+              {
+                "type": "array",
+                "prefixItems": [
+                  { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+                  { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+                  { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["path", "actor", "id", "expected", "action", "track", "time", "to"],
+        "additionalProperties": false
+      }
+    ]
+  },
+  "UnityTransform": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "action": { "type": "string", "const": "transform" },
+      "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+      "actor": { "type": "string", "pattern": "^[\\p{L}\\p{N}_.-]{1,32}$" },
+      "id": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+      "field": { "type": "string", "enum": ["position", "rotation", "scale"] },
+      "before": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "after": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+          { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      }
+    },
+    "required": ["action", "path", "actor", "id", "field", "before", "after"],
+    "additionalProperties": false
+  },
   "VideoCheck": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -15930,6 +16887,16 @@
       "scenes": { "type": "number" },
       "audio": { "type": "string", "enum": ["ok", "none", "partial"] },
       "totalSecs": { "type": "number" },
+      "spans": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "prefixItems": [{ "type": "number" }, { "type": "number" }],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
       "errors": {
         "type": "array",
         "items": {
@@ -15969,6 +16936,18 @@
     },
     "required": ["episode"],
     "additionalProperties": false
+  },
+  "VideoCue": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "start": { "type": "number", "minimum": 0 },
+      "end": { "type": "number", "exclusiveMinimum": 0 },
+      "text": { "type": "string" },
+      "id": { "type": "string" },
+      "spoken": { "type": "string" }
+    },
+    "required": ["start", "end", "text"]
   },
   "VideoDraft": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -16014,10 +16993,36 @@
     "type": "object",
     "properties": {
       "id": { "type": "string" },
-      "kind": { "type": "string", "enum": ["render", "split"] },
+      "kind": { "type": "string", "enum": ["render", "split", "synthesize", "clip"] },
+      "gpuHost": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
       "episode": { "type": "string" },
       "final": { "type": "boolean" },
+      "review": {
+        "type": "object",
+        "properties": { "inputs": { "type": "string" }, "movie": { "type": "string" }, "audio": { "type": "string" } },
+        "required": ["inputs", "movie"]
+      },
+      "reviewId": { "type": "string" },
+      "clipHash": { "type": "string" },
+      "cueHash": { "type": "string" },
+      "takeHash": { "type": "string" },
+      "changedLine": { "type": "string" },
+      "speaker": { "type": "string" },
       "status": { "type": "string", "enum": ["queued", "running", "done", "failed", "canceled"] },
+      "audioDir": { "type": "string" },
+      "sentences": {
+        "type": "object",
+        "properties": {
+          "completed": { "type": "number" },
+          "total": { "type": "number" },
+          "reused": { "type": "number" }
+        },
+        "required": ["completed", "total", "reused"]
+      },
       "progress": {
         "type": "object",
         "properties": { "frame": { "type": "number" }, "total": { "type": "number" } },
@@ -16056,11 +17061,59 @@
       {
         "type": "object",
         "properties": {
+          "kind": { "type": "string", "const": "clip" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "gpuHost": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "me": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "visual": { "type": "string", "minLength": 1, "maxLength": 1200 },
+          "motion": { "type": "string", "minLength": 1, "maxLength": 1200 },
+          "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "character": { "type": "boolean" }
+        },
+        "required": ["kind", "episode", "gpuHost", "visual", "motion", "seed", "character"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "kind": { "type": "string", "const": "synthesize" },
+          "gpuHost": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "retake": {
+            "type": "object",
+            "properties": {
+              "reviewId": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "line": { "type": "string", "pattern": "^[\\w-]{1,80}$" },
+              "spoken": { "type": "string", "minLength": 1, "maxLength": 4000 }
+            },
+            "required": ["reviewId", "line", "spoken"],
+            "additionalProperties": false
+          },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "voice": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "rate": { "type": "integer", "minimum": 80, "maximum": 350 },
+          "me": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "required": ["kind", "episode"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
           "kind": { "type": "string", "const": "render" },
           "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
           "audio": { "type": "string", "minLength": 1, "maxLength": 1024 },
           "out": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "draft": { "type": "boolean" },
           "final": { "type": "boolean" },
+          "reviewId": { "type": "string", "minLength": 1, "maxLength": 128 },
           "me": { "type": "string", "minLength": 1, "maxLength": 200 }
         },
         "required": ["kind", "episode"],
@@ -16072,6 +17125,9 @@
           "kind": { "type": "string", "const": "split" },
           "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
           "take": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "line": { "type": "string", "pattern": "^[\\w-]{1,80}$" },
+          "audio": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "speaker": { "type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,79}$" },
           "me": { "type": "string", "minLength": 1, "maxLength": 200 }
         },
         "required": ["kind", "episode", "take"],
@@ -16145,6 +17201,63 @@
     "required": ["model"],
     "additionalProperties": false
   },
+  "VideoPlacementRequest": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "audioJob": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "revision": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+      "scene": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "from": { "type": "number", "minimum": 0 },
+      "fit": { "type": "string", "enum": ["cover", "contain"] },
+      "hold": { "type": "boolean" }
+    },
+    "required": ["revision", "scene", "from", "fit"],
+    "additionalProperties": false
+  },
+  "VideoProduction": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "version": { "type": "number", "const": 1 },
+      "episode": { "type": "string" },
+      "revision": { "type": "string" },
+      "viewer": { "type": "string" },
+      "shots": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": { "scene": { "type": "number" }, "lines": { "type": "array", "items": { "type": "string" } } },
+          "required": ["scene", "lines"]
+        }
+      },
+      "stages": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "title": { "type": "string" },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string" },
+                  "text": { "type": "string" },
+                  "status": { "type": "string", "enum": ["unknown", "pass", "fail", "na"] },
+                  "evidence": { "type": "string" }
+                },
+                "required": ["id", "text", "status", "evidence"]
+              }
+            }
+          },
+          "required": ["id", "title", "checks"]
+        }
+      }
+    },
+    "required": ["version", "episode", "revision", "viewer", "shots", "stages"]
+  },
   "VideoShorts": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -16175,6 +17288,19 @@
       "status": {
         "type": "object",
         "properties": {
+          "gpu": {
+            "type": "object",
+            "properties": {
+              "host": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "name": { "type": "string" }
+            },
+            "required": ["host", "name"]
+          },
+          "speech": { "type": "boolean" },
           "engine": { "type": "boolean" },
           "ffmpeg": { "type": "boolean" },
           "whisper": { "type": "boolean" },
@@ -16189,10 +17315,40 @@
           "type": "object",
           "properties": {
             "id": { "type": "string" },
-            "kind": { "type": "string", "enum": ["render", "split"] },
+            "kind": { "type": "string", "enum": ["render", "split", "synthesize", "clip"] },
+            "gpuHost": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
             "episode": { "type": "string" },
             "final": { "type": "boolean" },
+            "review": {
+              "type": "object",
+              "properties": {
+                "inputs": { "type": "string" },
+                "movie": { "type": "string" },
+                "audio": { "type": "string" }
+              },
+              "required": ["inputs", "movie"]
+            },
+            "reviewId": { "type": "string" },
+            "clipHash": { "type": "string" },
+            "cueHash": { "type": "string" },
+            "takeHash": { "type": "string" },
+            "changedLine": { "type": "string" },
+            "speaker": { "type": "string" },
             "status": { "type": "string", "enum": ["queued", "running", "done", "failed", "canceled"] },
+            "audioDir": { "type": "string" },
+            "sentences": {
+              "type": "object",
+              "properties": {
+                "completed": { "type": "number" },
+                "total": { "type": "number" },
+                "reused": { "type": "number" }
+              },
+              "required": ["completed", "total", "reused"]
+            },
             "progress": {
               "type": "object",
               "properties": { "frame": { "type": "number" }, "total": { "type": "number" } },
@@ -16233,6 +17389,19 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "gpu": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": { "type": "string" }
+        },
+        "required": ["host", "name"]
+      },
+      "speech": { "type": "boolean" },
       "engine": { "type": "boolean" },
       "ffmpeg": { "type": "boolean" },
       "whisper": { "type": "boolean" },
@@ -16240,6 +17409,12 @@
       "sculta": { "type": "boolean" }
     },
     "required": ["engine", "ffmpeg", "whisper", "uv", "sculta"]
+  },
+  "VideoTimelineRequest": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": { "audioJob": { "type": "string", "minLength": 1, "maxLength": 128 } },
+    "additionalProperties": false
   },
   "VideoWaitRequest": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -15,7 +15,7 @@ import { services } from './services.js'
 export function createHttpClient(
   base = location.origin,
   token = sessionToken(),
-  opts: { onRevoked?: () => void; gate?: UnlockGate } = {},
+  opts: { onRevoked?: () => void; gate?: UnlockGate; httpOnly?: boolean } = {},
 ): PitterClient & { dispose(): void } {
   const ctx = createTransport(base, token, opts)
   return {

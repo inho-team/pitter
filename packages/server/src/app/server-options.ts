@@ -39,6 +39,9 @@ export type PitterServerOptions = {
   cliRetryMs?: number
   /** Folder of the command bundle to install on other devices. Without it, installing is not possible. */
   cliBundle?: string
+  game?: Pick<import('../game/service.js').GameService, 'run'> & {
+    remote?: import('@pitter/protocol').UnityStudioBridge
+  }
   /** Runs the tailscale CLI. Defaults to this computer's CLI; null means none. */
   tailscale?: TailscaleExec | null
   /** Local port the Cloudflare tunnel service points to (default 47802, 0 for a free port). */

@@ -10,6 +10,9 @@ test('CSS custom properties have a declaration or a runtime provider', () => {
   const known = new Set([
     // React Aria가 팝오버에 주입한다.
     '--trigger-width',
+    // LiveEdits supplies the actor color and starting offset for each move.
+    '--agent',
+    '--from',
     // 화면 좌표와 미리 보기 크기는 레이아웃에서 계산한다.
     '--x',
     '--y',

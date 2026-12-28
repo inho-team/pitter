@@ -15,6 +15,7 @@ import { settingsGeneral } from './settings-general.en.js'
 import { settingsInput } from './settings-input.en.js'
 import { settingsProjects } from './settings-projects.en.js'
 import { settingsServices } from './settings-services.en.js'
+import { studio } from './studio.en.js'
 import { terminal } from './terminal.en.js'
 import { workflow } from './workflow.en.js'
 import { workspace } from './workspace.en.js'
@@ -59,6 +60,7 @@ export const en = {
   ...settingsInput,
   ...settingsProjects,
   ...settingsServices,
+  ...studio,
   ...terminal,
   ...workflow,
   ...workspace,

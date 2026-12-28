@@ -25,19 +25,25 @@ pub(super) struct Cache {
 }
 
 /// Adds the contents of the files that value actually refers to, relative to base, to hash.
-fn assets(value: &Value, base: &Path, hash: &mut Sha256) -> io::Result<()> {
+pub(super) fn assets(
+    review: bool,
+    value: &Value,
+    base: &Path,
+    hash: &mut Sha256,
+) -> io::Result<()> {
     match value {
         Value::Array(items) => {
             for item in items {
-                assets(item, base, hash)?;
+                assets(review, item, base, hash)?;
             }
         }
         Value::Object(fields) => {
-            if fields.contains_key("imagery")
-                || matches!(
-                    fields.get("kind").and_then(Value::as_str),
-                    Some("model3d" | "cinematic")
-                )
+            if !review
+                && (fields.contains_key("imagery")
+                    || matches!(
+                        fields.get("kind").and_then(Value::as_str),
+                        Some("model3d" | "cinematic")
+                    ))
             {
                 return Err(io::Error::other(
                     "external tiles and 3D scenes do not use the cache",
@@ -53,7 +59,7 @@ fn assets(value: &Value, base: &Path, hash: &mut Sha256) -> io::Result<()> {
                 }
             }
             for item in fields.values() {
-                assets(item, base, hash)?;
+                assets(review, item, base, hash)?;
             }
         }
         Value::String(text) => {
@@ -68,11 +74,10 @@ fn assets(value: &Value, base: &Path, hash: &mut Sha256) -> io::Result<()> {
 }
 
 /// Computes the fingerprint of the executable and theme resources for episode p.
-fn renderer(p: &Prepared) -> io::Result<Sha256> {
+pub(super) fn renderer(theme: &vengine_core::Theme) -> io::Result<Sha256> {
     let mut common = Sha256::new();
     common.update(proof::digest(&std::env::current_exe()?)?);
 
-    let theme = &p.theme;
     common.update(format!("{theme:?}"));
     for path in [
         Some(&theme.font.medium),
@@ -114,14 +119,14 @@ fn keys(p: &Prepared, inputs: &str, numbers: bool, mut common: Sha256) -> io::Re
         .collect();
     let settings = serde_json::to_value((&global, &p.credits, &spans, numbers, boxed))?;
     common.update(serde_json::to_vec(&settings)?);
-    assets(&settings, &p.base, &mut common)?;
+    assets(false, &settings, &p.base, &mut common)?;
     let mut scenes = Vec::<Key>::new();
     for (i, scene) in ep.scenes.iter().enumerate() {
         let mut hash = common.clone();
         hash.update(i.to_le_bytes());
         let value = serde_json::to_value(scene)?;
         hash.update(serde_json::to_vec(&value)?);
-        assets(&value, &p.base, &mut hash)?;
+        assets(false, &value, &p.base, &mut hash)?;
         scenes.push(hash.finalize().into());
     }
     let fps = ep.format.fps;
@@ -155,7 +160,7 @@ impl Cache {
         let root = std::env::var_os("VENGINE_SCENE_CACHE").filter(|v| !v.is_empty())?;
         let dir = PathBuf::from(root).join("vengine-frames-v1");
         let (w, h) = p.ep.format.aspect.size();
-        match fs::create_dir_all(&dir).and_then(|_| keys(p, inputs, numbers, renderer(p)?)) {
+        match fs::create_dir_all(&dir).and_then(|_| keys(p, inputs, numbers, renderer(&p.theme)?)) {
             Ok(keys) => Some(Self {
                 encoder: encoder_key(),
                 dir,

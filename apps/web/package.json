@@ -27,6 +27,7 @@
     "@internationalized/date": "^3.12.4",
     "@lezer/highlight": "^1.2.5",
     "@pitter/app-core": "workspace:*",
+    "@pitter/game-unity": "workspace:*",
     "@pitter/orca-client": "workspace:*",
     "@pitter/protocol": "workspace:*",
     "@pitter/recovery": "workspace:*",

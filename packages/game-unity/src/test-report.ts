@@ -2,6 +2,11 @@ import { SaxesParser } from 'saxes'
 import { GameTestResult, type GameTestPlatform } from '@pitter/protocol'
 import { clean } from './log-parser.js'
 export function report(xml: string, platform: GameTestPlatform, reportXml: string, durationMs: number) {
+  return GameTestResult.parse({ platform, reportXml, durationMs, ...readTests(xml) })
+}
+
+const summary = GameTestResult.pick({ passed: true, failed: true, skipped: true, failures: true })
+export function readTests(xml: string) {
   const parser = new SaxesParser()
   let totals: Record<string, string> | undefined
   const failures: GameTestResult['failures'] = []
@@ -30,10 +35,7 @@ export function report(xml: string, platform: GameTestPlatform, reportXml: strin
   })
   parser.write(xml).close()
   if (!totals) throw new Error('Missing NUnit results.')
-  return GameTestResult.parse({
-    platform,
-    reportXml,
-    durationMs,
+  return summary.parse({
     passed: Number(totals.passed),
     failed: Number(totals.failed),
     skipped: Number(totals.skipped ?? 0) + Number(totals.inconclusive ?? 0),

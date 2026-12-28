@@ -16,6 +16,7 @@ const LOCAL_ONLY = new Set([
   'pitter-browser',
   'pitter-capture',
   'pitter-design',
+  'pitter-game',
   'pitter-tools',
   'pitter-video',
 ])

@@ -15,6 +15,7 @@ import { settingsGeneral } from './settings-general.ko.js'
 import { settingsInput } from './settings-input.ko.js'
 import { settingsProjects } from './settings-projects.ko.js'
 import { settingsServices } from './settings-services.ko.js'
+import { studio } from './studio.ko.js'
 import { terminal } from './terminal.ko.js'
 import { workflow } from './workflow.ko.js'
 import { workspace } from './workspace.ko.js'
@@ -60,6 +61,7 @@ export const ko: Record<MessageKey, string> = {
   ...settingsInput,
   ...settingsProjects,
   ...settingsServices,
+  ...studio,
   ...terminal,
   ...workflow,
   ...workspace,

@@ -7,6 +7,7 @@ import { lazyPanel } from '../lazy-panel.js'
 
 const KnowledgePane = lazyPanel(() => import('../knowledge/KnowledgePane.js').then((m) => m.KnowledgePane))
 const MailPane = lazyPanel(() => import('../mail/MailPane.js').then((m) => m.MailPane))
+const Studio = lazyPanel(() => import('../studio/Studio.js').then((m) => m.Studio))
 const Videos = lazyPanel(() => import('../video/Videos.js').then((m) => m.Videos))
 const WorkBoardPane = lazyPanel(() => import('../chrome/WorkBoardPane.js').then((m) => m.WorkBoardPane))
 const WorkPane = lazyPanel(() => import('../work/WorkPane.js').then((m) => m.WorkPane))
@@ -48,6 +49,8 @@ export function ViewPane({ mobile = false, store, tab, active, owners, onTicket,
       ) : null
     case 'mail':
       return <MailPane store={store} active={active} />
+    case 'studio':
+      return <Studio store={store} active={active} pick={tab.pick} />
     case 'videos':
       return <Videos mobile={mobile} store={store} active={active} pick={tab.pick} />
     case 'knowledge':

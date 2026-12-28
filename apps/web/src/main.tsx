@@ -42,6 +42,7 @@ import './theme/tokens.css'
 import './theme/controls.css'
 import { lazyPanel } from './lazy-panel.js'
 
+const Standalone = lazyPanel(() => import('./studio/Standalone.js').then((m) => m.Standalone))
 const TerminalPane = lazyPanel(() => import('./terminal/TerminalPane.js').then((m) => m.TerminalPane))
 const BrowserPane = lazyPanel(() => import('./browser/BrowserPane.js').then((m) => m.BrowserPane))
 const MobileSpacePane = lazyPanel(() => import('./browser/MobileSpacePane.js').then((m) => m.MobileSpacePane))
@@ -312,6 +313,7 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
 
 // 폰에서 연 빌드는 홈 화면 앱(PWA)으로 설치할 수 있게 서비스 워커를 둔다.
 if (
+  location.pathname !== '/studio' &&
   shouldRegister({
     token: !!sessionToken(),
     mock,
@@ -330,9 +332,7 @@ void loadLanguage(initialLanguage).then(
     root.render(
       <StrictMode>
         <I18nProvider lang={initialLanguage}>
-          <Recovery area="root">
-            <Root />
-          </Recovery>
+          <Recovery area="root">{location.pathname === '/studio' ? <Standalone /> : <Root />}</Recovery>
         </I18nProvider>
       </StrictMode>,
     ),

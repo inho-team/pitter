@@ -74,7 +74,7 @@ fn run(cmd: &mut Command, what: &str) -> Result<()> {
     Ok(())
 }
 
-fn write_wav(samples: &[f32], path: &Path) -> Result<()> {
+pub(crate) fn write_wav(samples: &[f32], path: &Path) -> Result<()> {
     let spec = hound::WavSpec {
         channels: 1,
         sample_rate: RATE,
@@ -233,6 +233,11 @@ pub fn split_speaker(
             patched: false,
         });
     }
+    let ids: Vec<String> = lines.iter().map(|l| l.id.clone()).collect();
+    write_words(episode, Some(&ids), Some(&model))?;
+    crate::recut::repair(&samples, &mut entries, &scripts, &dir, |path, id| {
+        line_words(path, id, &model)
+    })?;
     if speaker.is_some() {
         let path = dir.join("split.json");
         let mut all: Vec<SplitEntry> = if path.exists() {
@@ -255,8 +260,6 @@ pub fn split_speaker(
         dir.join("split.json"),
         serde_json::to_string_pretty(&entries)?,
     )?;
-    let ids: Vec<String> = lines.iter().map(|l| l.id.clone()).collect();
-    write_words(episode, Some(&ids), Some(&model))?;
     Ok(low)
 }
 
@@ -316,6 +319,21 @@ pub fn slice_words(id: &str, all: &[Word], a: f32, b: f32) -> LineWords {
     }
 }
 
+pub(crate) fn line_words(path: &Path, id: &str, model: &Path) -> Result<LineWords> {
+    let words = transcribe(path, model)?
+        .into_iter()
+        .map(|w| words::Word {
+            text: w.text,
+            start: w.start,
+            end: w.end,
+        })
+        .collect();
+    Ok(LineWords {
+        id: id.to_string(),
+        words,
+    })
+}
+
 /// Measures word times with whisper for each sentence WAV (`<audio_dir>/<id>.wav`) and writes `<audio_dir>/<id>.words.json`.
 /// With `ids` None, all sentences. Returns the paths of the written files.
 pub fn write_words(
@@ -357,18 +375,7 @@ pub fn write_words(
     }
     let mut out = Vec::new();
     for id in &picked {
-        let ws = transcribe(&dir.join(format!("{id}.wav")), &model)?;
-        let lw = LineWords {
-            id: id.clone(),
-            words: ws
-                .into_iter()
-                .map(|w| words::Word {
-                    text: w.text,
-                    start: w.start,
-                    end: w.end,
-                })
-                .collect(),
-        };
+        let lw = line_words(&dir.join(format!("{id}.wav")), id, &model)?;
         out.push(words::save(&dir, &lw)?);
     }
     Ok(out)
@@ -498,6 +505,18 @@ pub struct Draft {
     pub total: f32,
 }
 
+/// Writes a silent WAV and matching word times for a single sentence.
+pub fn write_draft_line(l: &Line, dir: &Path, cps: f32) -> Result<f32> {
+    if l.id.contains(['/', '\\']) {
+        return Err(Error::Audio(format!("invalid sentence id: {}", l.id)));
+    }
+    let secs = draft_secs(&l.narration, cps);
+    let n = (secs * RATE as f32).round() as usize;
+    write_wav(&vec![0.0; n], &dir.join(format!("{}.wav", l.id)))?;
+    words::save(dir, &draft_words(&l.id, &l.narration, secs))?;
+    Ok(secs)
+}
+
 /// Writes placeholder WAVs for checking before the narration exists. For each sentence, silence of `draft_secs` length (48kHz mono 16-bit, the format that `Timeline::build` and `narration_track` read) and an estimated `<id>.words.json`.
 pub fn draft(episode: &Path, out: Option<&Path>, cps: f32) -> Result<Draft> {
     let ep = load_episode(episode)?;
@@ -517,10 +536,7 @@ pub fn draft(episode: &Path, out: Option<&Path>, cps: f32) -> Result<Draft> {
     std::fs::create_dir_all(&dir)?;
     let mut lines = Vec::new();
     for l in &ep.lines {
-        let secs = draft_secs(&l.narration, cps);
-        let n = (secs * RATE as f32).round() as usize;
-        write_wav(&vec![0.0; n], &dir.join(format!("{}.wav", l.id)))?;
-        words::save(&dir, &draft_words(&l.id, &l.narration, secs))?;
+        let secs = write_draft_line(l, &dir, cps)?;
         lines.push((l.id.clone(), secs));
     }
     let total = lines.iter().map(|(_, s)| s).sum();

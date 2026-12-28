@@ -122,6 +122,16 @@ it('rejects mismatched editor versions and invalid markers before creating an ou
   expect(existsSync(join(path, 'Builds'))).toBe(false)
 })
 
+it('keeps the Unity 6 license refresh diagnostic separate from compiler failures', () => {
+  const refresh = '[Licensing::Module] Error: Access token is unavailable; failed to update'
+  expect(parseLog(refresh)).toMatchObject({ errors: 0, warnings: 1 })
+  expect(parseLog(refresh + '\nAssets/Camera.cs(3,7): error CS1002: ; expected')).toMatchObject({
+    errors: 1,
+    warnings: 1,
+  })
+  expect(parseLog('[Licensing::Module] Error: License is not active')).toMatchObject({ errors: 1 })
+})
+
 it('distinguishes the 2D URP template from explicit hybrid projects', async () => {
   const { a, path } = example()
   writeFileSync(join(path, 'ProjectSettings/EditorSettings.asset'), '  m_DefaultBehaviorMode: 1\n')

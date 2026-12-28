@@ -14,6 +14,7 @@ import { report } from './test-report.js'
 export const VERIFIED_UNITY: string[] = ['6000.3.31f1']
 export type UnitySettings = {
   workspace: string
+  onEdit?: (edit: G.UnityEdit) => void
   editor?: Editor
   compileMs?: number
   testMs?: number
@@ -135,6 +136,70 @@ export class UnityAdapter {
     return (
       await bridge.request(p.path, 'hierarchy.read', { scene }, z.object({ nodes: G.GameSceneNode.array().max(10000) }))
     ).nodes
+  }
+  async editScene(input: G.UnitySceneCommand) {
+    const q = G.UnitySceneCommand.parse(input)
+    const { path, actor, action, ...args } = q
+    const p = await this.detectProject(path)
+    const serial = randomUUID()
+    const send = (command: string) =>
+      bridge.request(
+        p.path,
+        command,
+        {
+          ...args,
+          actor,
+          field: action,
+          revision: serial,
+          remove: action === 'animation' && q.to === null,
+        },
+        z.object({ frame: G.UnityFrame, id: z.int(), nodes: G.GameSceneNode.array().max(1) }),
+      )
+    const preview = await send('scene.preview')
+    const edit = { actor, field: action, summary: G.sceneSummary(q), serial, id: preview.id, ...preview.frame }
+    this.settings.onEdit?.({ ...edit, phase: 'preview' })
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1800))
+      const result = await send('scene.apply')
+      const node = result.nodes[0]
+      if (
+        !result.id ||
+        (action !== 'create' && result.id !== q.id) ||
+        (action === 'delete' ? node : node?.id !== result.id)
+      )
+        throw Error('Unexpected scene response.')
+      this.settings.onEdit?.({ ...edit, id: result.id, ...result.frame, original: preview.frame, phase: 'applied' })
+      return node ? { id: result.id, node } : { id: result.id }
+    } catch (e) {
+      this.settings.onEdit?.({ ...edit, phase: 'failed' })
+      throw e
+    }
+  }
+  async transform(input: G.UnityTransform) {
+    const q = G.UnityTransform.parse(input)
+    const { path, action: _action, ...edit } = q
+    const p = await this.detectProject(path)
+    const serial = randomUUID()
+    const send = async (command: string) =>
+      (
+        await bridge.request(
+          p.path,
+          command,
+          { id: q.id, field: q.field, actor: q.actor, from: q.before, to: q.after, revision: serial },
+          z.object({ frame: G.UnityFrame }),
+        )
+      ).frame
+    const frame = await send('transform.preview')
+    this.settings.onEdit?.({ ...edit, ...frame, serial, phase: 'preview' })
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1800))
+      const result = await send('transform.apply')
+      this.settings.onEdit?.({ ...edit, ...result, original: frame, serial, phase: 'applied' })
+      return { id: q.id, field: q.field, value: q.after }
+    } catch (e) {
+      this.settings.onEdit?.({ ...edit, ...frame, serial, phase: 'failed' })
+      throw e
+    }
   }
   async patchAsset(path: string, file: string, input: G.GameAssetPatch) {
     const p = await this.detectProject(path)

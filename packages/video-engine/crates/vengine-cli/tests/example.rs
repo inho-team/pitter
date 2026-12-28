@@ -343,3 +343,83 @@ fn shorts_preserves_audio_and_rejects_invalid_ranges() {
         String::from_utf8_lossy(&check.stderr)
     );
 }
+
+#[test]
+fn timeline_matches_draft_wavs_without_writing_audio() {
+    let (dir, episode, audio) = example("hello");
+    let args = ["timeline", "--episode", episode.to_str().unwrap(), "--json"];
+    let query = |args: &[&str]| {
+        let out = vengine(args);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap()
+    };
+    let draft = query(&args);
+    assert!(!dir.path().join("audio").exists());
+    assert_eq!(draft["draft"], true);
+    assert_eq!(draft["fps"], 30);
+    assert_eq!(draft["lines"][0]["id"], "n01");
+    assert_eq!(draft["scenes"][0]["kind"], "card");
+    assert_eq!(draft["scenes"][1]["start"], draft["lines"][1]["start"]);
+    assert_eq!(draft["scenes"][4]["end"], draft["totalSecs"]);
+    let mut recorded_args = args.to_vec();
+    recorded_args.extend(["--audio", audio.to_str().unwrap()]);
+    let recorded = query(&recorded_args);
+    assert_eq!(recorded["draft"], false);
+    for key in ["lines", "scenes", "totalSecs"] {
+        assert_eq!(recorded[key], draft[key]);
+    }
+}
+
+#[test]
+fn draft_frame_keeps_existing_recording_and_fills_only_missing_lines() {
+    let (dir, episode, audio) = example("hello");
+    let recorded = dir.path().join("audio");
+    std::fs::create_dir(&recorded).unwrap();
+    let first = recorded.join("n01.wav");
+    std::fs::copy(audio.join("n02.wav"), &first).unwrap();
+    let original = std::fs::read(&first).unwrap();
+    let episode = episode.to_str().unwrap();
+    let timeline = vengine(&["timeline", "--episode", episode, "--json"]);
+    assert!(timeline.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&timeline.stdout).unwrap();
+    assert_eq!(report["draft"], true);
+    let reader = hound::WavReader::open(&first).unwrap();
+    let duration = reader.duration() as f32 / reader.spec().sample_rate as f32;
+    assert_eq!(report["lines"][0]["end"], serde_json::json!(duration));
+    let png = dir.path().join("frame.png");
+    let frame = vengine(&[
+        "frame",
+        episode,
+        "--draft",
+        "--at",
+        "n02.start",
+        "--out",
+        png.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(
+        frame.status.success(),
+        "{}",
+        String::from_utf8_lossy(&frame.stderr)
+    );
+    let preview: serde_json::Value = serde_json::from_slice(&frame.stdout).unwrap();
+    assert_eq!(preview["total"], report["totalSecs"]);
+    assert!(png.is_file());
+    assert_eq!(std::fs::read(&first).unwrap(), original);
+    assert!(!recorded.join("n02.wav").exists());
+    let strict = vengine(&[
+        "timeline",
+        "--episode",
+        episode,
+        "--json",
+        "--audio",
+        recorded.to_str().unwrap(),
+    ]);
+    assert!(!strict.status.success());
+    let error: serde_json::Value = serde_json::from_slice(&strict.stdout).unwrap();
+    assert_eq!(error["ok"], false);
+}

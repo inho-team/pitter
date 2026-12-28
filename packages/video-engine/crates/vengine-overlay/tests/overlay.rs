@@ -1161,3 +1161,37 @@ fn search_types_then_replaces_query() {
     fast["cps"] = json!(0);
     assert!(msgs(json!([fast])).contains("cps"));
 }
+
+#[test]
+fn portrait_model_keeps_headline_and_caption_outside_center() {
+    use vengine_core::Overlay;
+    let f = fx();
+    let l = f.layer(json!([{ "type":"text", "screen_space":true, "text":"한가운데", "x":0.5, "y":0.13, "px":55, "align":"center", "at":0 }]), TALL).unwrap();
+    let (mut pm, mut log) = f.draw(&l, TALL, 1.0);
+    assert!((log[0].y - 1920.0 * 0.13).abs() < 4.0);
+    assert!((log[0].px - 55.).abs() < 1.);
+    let ep: Episode = serde_json::from_value(json!({
+        "channel":"test","format":{"aspect":"9:16","fps":30},
+        "lines":[{"id":"n01","narration":"몇 개일까요?"},{"id":"n02","narration":"정답입니다."}],
+        "scenes":[{"kind":"model3d","lines":["n01"]},{"kind":"card","lines":["n02"]}]
+    }))
+    .unwrap();
+    let cap = vengine_overlay::Caption::new(&ep, &f.theme).unwrap();
+    for (t, center) in [(1., 0.8), (5., 0.62)] {
+        log.clear();
+        cap.draw(
+            &mut pm,
+            &DrawCtx {
+                t,
+                frame: 0,
+                span: (0., f.tl.total),
+                size: TALL,
+                theme: &f.theme,
+                timeline: &f.tl,
+            },
+            &mut log,
+        );
+        let b = &log[0];
+        assert!((b.y + b.h / 2. - 1920. * center).abs() < 5., "{b:?}");
+    }
+}

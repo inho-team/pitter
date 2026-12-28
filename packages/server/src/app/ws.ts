@@ -194,7 +194,7 @@ export function createWsHandler(opts: WsOptions) {
     computer?.on('computer', onComputer)
     const onVideo = (snap: VideoSnapshot) => send({ v: 1, type: 'video.changed', ...snap })
     video?.on('video', onVideo)
-    const scenes = device ? undefined : opts.scenes
+    const scenes = opts.scenes
     const onScenes = (snap: SceneSnapshot) => send({ v: 1, type: 'scenes.changed', ...snap })
     scenes?.on('scenes', onScenes)
     const onKnowledge = (m: KnowledgeServerMessage) => send(m)

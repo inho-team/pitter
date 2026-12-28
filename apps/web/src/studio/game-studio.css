@@ -1,0 +1,183 @@
+.kr .game-studio {
+  container: game / inline-size;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.kr .game-intro,
+.kr .game-studio section {
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.kr .game-intro span,
+.kr .game-studio small,
+.kr .game-studio p {
+  display: block;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.kr .game-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 32%) minmax(0, 1fr);
+}
+.kr .game-grid > section {
+  border-right: 1px solid var(--line);
+}
+.kr .game-toolbar,
+.kr .game-toolbar button,
+.kr .game-summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.kr .game-toolbar {
+  margin-bottom: 12px;
+}
+.kr .game-toolbar button,
+.kr .game-studio input[type='search'] {
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 5px 9px;
+  color: var(--text);
+  background: var(--surface);
+  margin-left: auto;
+}
+.kr .game-studio input[type='search'],
+.kr .game-tree button {
+  width: 100%;
+  text-align: left;
+  box-sizing: border-box;
+}
+.kr .game-tree,
+.kr .game-studio input[type='search'],
+.kr .game-inspect,
+.kr .game-studio img,
+.kr .game-summary {
+  margin-top: 10px;
+}
+.kr .game-studio img {
+  width: 100%;
+  max-height: 55vh;
+  object-fit: contain;
+  background: #000;
+}
+.kr .game-tree {
+  max-height: 44vh;
+  overflow: auto;
+}
+.kr .game-tree button {
+  display: block;
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+.kr .game-tree button:hover,
+.kr .game-toolbar button:hover {
+  background: var(--hover);
+}
+.kr .game-tree button[aria-pressed='true'] {
+  background: var(--active);
+}
+.kr .game-inspect {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.kr .game-error,
+.kr .game-studio p[role='alert'] {
+  color: var(--redtext);
+}
+.kr .game-studio summary {
+  cursor: pointer;
+  margin-top: 8px;
+}
+.kr .game-studio pre {
+  white-space: pre-wrap;
+  user-select: text;
+  font-size: 12px;
+}
+@container game (max-width: 630px) {
+  .kr .game-grid {
+    display: block;
+  }
+  .kr .game-grid > section {
+    border-right: none;
+  }
+}
+.kr .game-live .game-toolbar {
+  margin-block: 12px;
+}
+.kr .game-live .game-toolbar button {
+  margin-left: 0;
+}
+.kr .game-live pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kr .unity-edit {
+  margin: 12px 0;
+  padding: 12px;
+  background: var(--hover);
+  border-radius: 10px;
+}
+.kr .unity-edit strong,
+.kr .unity-pointer span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: #121722;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.kr .unity-frame {
+  position: relative;
+  margin: 10px auto 0;
+  max-width: 640px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.kr .unity-frame img {
+  display: block;
+  margin: 0;
+  max-height: none;
+}
+.kr .unity-pointer,
+.kr .unity-frame i {
+  position: absolute;
+  pointer-events: none;
+  transition:
+    left 0.55s ease,
+    top 0.55s ease;
+}
+.kr .unity-pointer {
+  display: grid;
+  justify-items: start;
+  transform: translate(-4px, -4px);
+  z-index: 1;
+}
+.kr .unity-pointer span {
+  position: absolute;
+  top: auto;
+  translate: 12px 21px;
+  white-space: nowrap;
+}
+.kr .unity-frame i {
+  width: 22px;
+  height: 22px;
+  border: 2px dashed;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kr .unity-pointer {
+    transition: none;
+  }
+}

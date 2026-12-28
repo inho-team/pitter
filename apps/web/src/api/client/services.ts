@@ -157,6 +157,7 @@ export function services(
       cancel: (runId) => ctx.call(`/api/v1/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
     },
     scenes: {
+      snapshot: () => ctx.call('/api/v1/scenes'),
       kit: () => {
         kit ??= ctx.call<{ kit: string }>('/api/v1/scenes/kit').then(
           (r) => r.kit,
@@ -170,29 +171,7 @@ export function services(
       load: (name, n) => ctx.call(`/api/v1/scenes/${encodeURIComponent(name)}/source?n=${n}`),
       remove: (name) => ctx.call(`/api/v1/scenes/${encodeURIComponent(name)}`, { method: 'DELETE' }),
     },
-    video: {
-      snapshot: async () => {
-        const [status, list] = await Promise.all([
-          ctx.call<VideoStatus>('/api/v1/video/status'),
-          ctx.call<{ jobs: VideoJob[] }>('/api/v1/video/jobs'),
-        ])
-        return { status, jobs: list.jobs }
-      },
-      check: (q) => ctx.call('/api/v1/video/check', { method: 'POST', body: JSON.stringify(q) }),
-      create: async (q) =>
-        (await ctx.call<{ job: VideoJob }>('/api/v1/video/jobs', { method: 'POST', body: JSON.stringify(q) })).job,
-      cancel: async (id) =>
-        (await ctx.call<{ job: VideoJob }>(`/api/v1/video/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }))
-          .job,
-      link: async (id, name) => {
-        const link = await ctx.call<VideoLink>(`/api/v1/video/jobs/${encodeURIComponent(id)}/link`, {
-          method: 'POST',
-          body: JSON.stringify({ name }),
-        })
-        // The server returns only a path. This makes it open in windows attached to a server at another address too.
-        return { ...link, url: `${ctx.base}${link.url}` }
-      },
-    },
+    video: videoClient(ctx),
     knowledge: createKnowledgeClient(ctx.call, ctx.admin, ctx.base),
     database: databaseClient(ctx.admin),
     connections: createConnectionsClient(ctx.admin),
@@ -207,5 +186,45 @@ export function services(
       if (!r.ok) throw new ApiFailure((await r.json()) as ApiError)
       return r
     }),
+  }
+}
+
+function videoClient(ctx: Transport): PitterClient['video'] {
+  return {
+    studio: (q) => ctx.call('/api/v1/video/studio', { method: 'POST', body: JSON.stringify(q) }),
+    snapshot: async () => {
+      const [status, list] = await Promise.all([
+        ctx.call<VideoStatus>('/api/v1/video/status'),
+        ctx.call<{ jobs: VideoJob[] }>('/api/v1/video/jobs'),
+      ])
+      return { status, jobs: list.jobs }
+    },
+    check: (q) => ctx.call('/api/v1/video/check', { method: 'POST', body: JSON.stringify(q) }),
+    create: async (q) =>
+      (await ctx.call<{ job: VideoJob }>('/api/v1/video/jobs', { method: 'POST', body: JSON.stringify(q) })).job,
+    cancel: async (id) =>
+      (await ctx.call<{ job: VideoJob }>(`/api/v1/video/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }))
+        .job,
+    timeline: (id, q) =>
+      ctx.call(`/api/v1/video/jobs/${encodeURIComponent(id)}/timeline`, {
+        method: 'POST',
+        body: JSON.stringify(q),
+        signal: AbortSignal.timeout(60000),
+      }),
+    place: (id, q) =>
+      ctx.call(`/api/v1/video/jobs/${encodeURIComponent(id)}/place`, {
+        method: 'POST',
+        body: JSON.stringify(q),
+        signal: AbortSignal.timeout(60000),
+      }),
+    cues: (id) => ctx.call(`/api/v1/video/jobs/${encodeURIComponent(id)}/cues`),
+    link: async (id, name) => {
+      const link = await ctx.call<VideoLink>(`/api/v1/video/jobs/${encodeURIComponent(id)}/link`, {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      })
+      // The server returns only a path. This makes it open in windows attached to a server at another address too.
+      return { ...link, url: `${ctx.base}${link.url}` }
+    },
   }
 }

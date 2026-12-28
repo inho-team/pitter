@@ -13,6 +13,7 @@ import {
   DefaultBranchIcon,
   FileIcon,
   GearIcon,
+  LayersIcon,
   PlusIcon,
   TerminalIcon,
   TicketsIcon,
@@ -46,18 +47,8 @@ type Props = {
 export type MobileTab = 'teams' | 'tickets' | 'spaces'
 
 /** 모바일 Spaces 탭 화면(5.0.1·5.6절): 도움 필요·진행 중 묶음 → 기기 → 저장소 카드 → 워크트리 → 세션. */
-export function SpacesScreen({
-  store,
-  onOpen,
-  onNewTab,
-  onNewWorktree,
-  onRemoveWorktree,
-  onSettings,
-  gitChanges = 0,
-  onGit,
-  onFiles,
-  onTab,
-}: Props) {
+export function SpacesScreen(props: Props) {
+  const { store, onOpen, onNewTab, onNewWorktree, onRemoveWorktree, onTab } = props
   const { t } = useI18n()
   const hosts = usePitter(store, (s) => s.hosts)
   const trees = usePitter(store, (s) => s.trees)
@@ -73,7 +64,7 @@ export function SpacesScreen({
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <SpaceHeader {...{ store, onOpen, onSettings, onFiles, onGit, gitChanges }} />
+      <SpaceHeader {...props} gitChanges={props.gitChanges ?? 0} />
       <div
         style={{
           flex: 1,
@@ -371,14 +362,23 @@ function SpaceHeader({
   store: PitterStore
   onOpen(): void
   onSettings(): void
-  onFiles: Props['onFiles']
-  onGit: Props['onGit']
+  onFiles?: Props['onFiles']
+  onGit?: Props['onGit']
   gitChanges: number
 }) {
   const { t } = useI18n()
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px' }}>
       <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.spaces')}</h1>
+      <IconButton
+        label={t('studio.title')}
+        onClick={() => {
+          store.openView('studio', t('studio.title'))
+          onOpen()
+        }}
+      >
+        <LayersIcon size={20} />
+      </IconButton>
       <IconButton
         label={t('panel.workBoard')}
         onClick={() => {

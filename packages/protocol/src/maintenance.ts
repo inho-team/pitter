@@ -13,6 +13,7 @@ export const bundledSkills = [
   'pitter-debugging',
   'pitter-design',
   'pitter-document',
+  'pitter-game',
   'pitter-hyperplan',
   'pitter-knowledge',
   'pitter-release-check',

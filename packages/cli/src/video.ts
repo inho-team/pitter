@@ -1,7 +1,11 @@
+import { remote } from './video-remote.js'
+import { storyboard } from './video-storyboard.js'
 import { resolve } from 'node:path'
 import {
   isVideoJobOver,
   VIDEO_WAIT_MAX_SEC,
+  VideoCue,
+  VideoProduction,
   VideoCheck,
   VideoShorts,
   VideoDraft,
@@ -18,6 +22,7 @@ import { call } from './client.js'
 import { fields, print, query, row } from './lookup.js'
 import { READ_MS, WAIT_MARGIN_MS } from './messages.js'
 import { reporting } from './program-status.js'
+import { studio } from './studio.js'
 import type { Io } from './io.js'
 
 const One = z.object({ job: VideoJob })
@@ -62,9 +67,27 @@ function detail(j: VideoJob): string {
   return (
     fields([
       ['Job', j.id],
-      ['Kind', j.kind === 'render' ? (j.final ? 'render (final)' : 'render (review)') : 'split recording'],
+      [
+        'Kind',
+        j.kind === 'render'
+          ? j.final
+            ? 'render (final)'
+            : 'render (review)'
+          : j.kind === 'synthesize'
+            ? 'speech synthesis'
+            : j.kind === 'clip'
+              ? 'GPU clip'
+              : 'split recording',
+      ],
       ['State', stateOf(j)],
       ['Episode', j.episode],
+      ...(j.speaker ? ([['Speaker', j.speaker]] as [string, string][]) : []),
+      ...(j.audioDir ? ([['Audio', j.audioDir]] as [string, string][]) : []),
+      ...(j.sentences
+        ? ([
+            ['Sentences', j.sentences.completed + '/' + j.sentences.total + ' (' + j.sentences.reused + ' reused)'],
+          ] as [string, string][])
+        : []),
       ...(j.out ? ([['Output', j.out]] as [string, string][]) : []),
     ]) +
     (j.outputs ?? []).map((o) => `  ${flat(o.name)}  ${size(o.bytes)}\n`).join('') +
@@ -269,7 +292,7 @@ async function begin(io: Io, input: VideoJobCreate, v: { wait?: boolean; timeout
 async function render(argv: string[], io: Io): Promise<0 | 1> {
   const { values, positionals } = args(
     argv,
-    { out: text, audio: text, final: flag, wait: flag, timeout: text, json },
+    { out: text, audio: text, final: flag, 'approve-review': text, wait: flag, timeout: text, json },
     1,
   )
   return begin(
@@ -279,16 +302,92 @@ async function render(argv: string[], io: Io): Promise<0 | 1> {
       episode: at(io, positionals[0]!),
       ...optional(io, 'audio', values.audio),
       ...optional(io, 'out', values.out),
+      ...(values['approve-review'] ? { reviewId: values['approve-review'] } : {}),
       ...(values.final ? { final: true } : {}),
     },
     values,
   )
 }
 
-async function split(argv: string[], io: Io): Promise<0 | 1> {
-  const { values, positionals } = args(argv, { take: text, wait: flag, timeout: text, json }, 1)
+async function production(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(argv, { json }, 1)
+  const r = await call(io, 'POST', '/video/production', VideoProduction, { episode: at(io, positionals[0]!) }, READ_MS)
+  print(
+    io,
+    values.json,
+    r,
+    () =>
+      r.stages
+        .map((s) => s.title + ' ' + s.checks.filter((c) => c.status !== 'unknown').length + '/' + s.checks.length)
+        .join('\n') + '\nproduction.json\n',
+  )
+  return 0
+}
+async function cues(argv: string[], io: Io): Promise<0> {
+  const { values, positionals } = args(argv, { json }, 1)
+  const list = await call(io, 'GET', jobPath(positionals[0]!, '/cues'), z.array(VideoCue))
+  print(
+    io,
+    values.json,
+    list,
+    () =>
+      list
+        .map((c) => row([String(c.start), String(c.end), c.id ?? '-', flat(c.text), flat(c.spoken ?? '')]))
+        .join('') || 'No sentence timings. Render again to create them.\n',
+  )
+  return 0
+}
+
+async function retake(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(
+    argv,
+    { review: text, line: text, spoken: text, wait: flag, timeout: text, json },
+    1,
+  )
+  const reviewId = required('review', values.review)
+  jobPath(reviewId)
+  return begin(
+    io,
+    {
+      kind: 'synthesize',
+      episode: at(io, positionals[0]!),
+      retake: { reviewId, line: required('line', values.line), spoken: required('spoken', values.spoken) },
+    },
+    values,
+  )
+}
+
+async function synthesize(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(argv, { voice: text, rate: text, wait: flag, timeout: text, json }, 1)
+  const rate = values.rate === undefined ? undefined : integer('rate', values.rate, 175, 350)
+  if (rate !== undefined && rate < 80) throw new UsageError('Use a rate from 80 to 350.')
+  return begin(io, { kind: 'synthesize', episode: at(io, positionals[0]!), voice: values.voice, rate }, values)
+}
+async function patch(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(
+    argv,
+    { take: text, line: text, speaker: text, audio: text, wait: flag, timeout: text, json },
+    1,
+  )
   const take = at(io, required('take', values.take))
-  return begin(io, { kind: 'split', episode: at(io, positionals[0]!), take }, values)
+  return begin(
+    io,
+    {
+      kind: 'split',
+      episode: at(io, positionals[0]!),
+      take,
+      line: required('line', values.line),
+      speaker: values.speaker,
+      ...optional(io, 'audio', values.audio),
+    },
+    values,
+  )
+}
+
+async function split(argv: string[], io: Io): Promise<0 | 1> {
+  const { values, positionals } = args(argv, { take: text, speaker: text, wait: flag, timeout: text, json }, 1)
+  const take = at(io, required('take', values.take))
+  return begin(io, { kind: 'split', episode: at(io, positionals[0]!), take, speaker: values.speaker }, values)
 }
 
 async function jobs(argv: string[], io: Io): Promise<0> {
@@ -328,7 +427,29 @@ async function cancel(argv: string[], io: Io): Promise<0> {
 }
 
 const COMMANDS = new Map(
-  Object.entries({ status, schema, check, frame, shorts, draft, model, render, split, jobs, show, wait, cancel }),
+  Object.entries({
+    studio,
+    status,
+    schema,
+    check,
+    frame,
+    shorts,
+    draft,
+    model,
+    production,
+    remote,
+    storyboard,
+    cues,
+    retake,
+    synthesize,
+    render,
+    patch,
+    split,
+    jobs,
+    show,
+    wait,
+    cancel,
+  }),
 )
 
 /** Video engine commands. Makes videos from files on the computer that has the Pitter app. */

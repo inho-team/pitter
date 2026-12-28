@@ -18,12 +18,18 @@ namespace Pitter.EditorBridge
     internal class Command
     {
         public string command, root, file, scene, camera, before, after, revision;
-        public int width, height;
+        public int width, height, id;
+        public string field, actor, objectName, shape, expected, color, track;
+        public float time;
+        public bool remove;
+        public float[] from, to, finish;
     }
 
     [Serializable]
     internal class Response
     {
+        public int id;
+        public TransformEdit.Frame frame;
         public bool ok = true, compiling, failed, playing, changing;
         public string text, revision;
         public HierarchyReader.Node[] nodes;
@@ -84,6 +90,7 @@ namespace Pitter.EditorBridge
             listener?.Stop();
             listener = null;
             EditorApplication.update -= Pump;
+            TransformEdit.Clear();
             ConsoleCollector.Stop();
             while (Queue.TryDequeue(out _)) { }
             if (descriptor != null) BridgeFiles.Unpublish(descriptor);
@@ -171,6 +178,10 @@ namespace Pitter.EditorBridge
             if (q.root != BridgeFiles.Root) throw new InvalidOperationException();
             switch (q.command)
             {
+                case "scene.preview": return SceneEdit.Run(q, false);
+                case "scene.apply": return SceneEdit.Run(q, true);
+                case "transform.preview": return new Response { frame = TransformEdit.Run(q, false) };
+                case "transform.apply": return new Response { frame = TransformEdit.Run(q, true) };
                 case "hierarchy.read": return new Response { nodes = HierarchyReader.Read(q.scene) };
                 case "asset.read": return new Response { text = AssetPatcher.Read(q.file) };
                 case "asset.patch": return new Response { diff = AssetPatcher.Apply(q) };

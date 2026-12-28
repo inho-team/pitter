@@ -9,6 +9,7 @@ import {
   type NotesSnapshot,
   type WorkflowsSnapshot,
   type VideoJob,
+  isVideoJobOver,
   DEFAULT_ASSISTANT,
 } from '@pitter/protocol'
 import { syncAssistantTabs } from '../assistant-tab.js'
@@ -40,12 +41,15 @@ export function createData(ctx: StoreState & { actions: () => StoreActions }) {
       ...(lost && ctx.state.tabs.some((t) => t.id === ctx.state.activeTabId) ? { activeTabId: tabs.at(-1)?.id } : {}),
     })
   }
-  const putVideo = (job: VideoJob) =>
+  const putVideo = (job: VideoJob) => {
+    // A cached take can finish over the socket before the create request returns.
+    const current = ctx.state.videoJobs.find((j) => j.id === job.id)
+    if (current && (isVideoJobOver(current.status) || (current.status === 'running' && !isVideoJobOver(job.status))))
+      return
     ctx.set({
-      videoJobs: ctx.state.videoJobs.some((j) => j.id === job.id)
-        ? ctx.state.videoJobs.map((j) => (j.id === job.id ? job : j))
-        : [...ctx.state.videoJobs, job],
+      videoJobs: current ? ctx.state.videoJobs.map((j) => (j.id === job.id ? job : j)) : [...ctx.state.videoJobs, job],
     })
+  }
   /** 워크플로우 바꾸기: 돌아온 스냅샷을 건다. 실패는 알리고 다시 던진다. */
   const flowsCall = async (p: Promise<WorkflowsSnapshot>): Promise<WorkflowsSnapshot> => {
     try {

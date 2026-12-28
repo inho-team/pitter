@@ -1,0 +1,179 @@
+.st-actors {
+  position: relative;
+  align-items: stretch;
+  padding: 5px 8px;
+  scrollbar-width: thin;
+}
+.kr .studio .st-actors button {
+  flex: none;
+  max-width: min(242px, 68cqw);
+  min-height: 44px;
+  justify-content: flex-start;
+  background: color-mix(in srgb, var(--agent) 7%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--agent) 32%, transparent);
+  text-align: left;
+  line-height: 1.35;
+}
+.kr .studio .st-actors button[aria-pressed='true'] {
+  border-color: var(--agent);
+  color: var(--text);
+}
+.st-actors button > div {
+  min-width: 0;
+}
+.st-actors strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--agent);
+}
+.st-actors small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text2);
+}
+.st-activity {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-pointer {
+  flex: none;
+  width: 16px;
+  height: 19px;
+  vertical-align: middle;
+}
+.st-presence {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.st-presence[data-follow='true'] {
+  z-index: 2;
+}
+.st-live-pin {
+  display: flex;
+  align-items: start;
+  position: absolute;
+  transition:
+    left 0.32s ease-out,
+    top 0.25s ease-out;
+  filter: drop-shadow(0 1px 2px #0006);
+}
+.st-live-pin bdi {
+  background: var(--agent);
+  color: #101625;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 650;
+  max-width: 11ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border-radius: 1px 5px 5px;
+  margin: 9px 0 0 -5px;
+}
+.st-live-pin[data-end='true'] {
+  flex-direction: row-reverse;
+  transform: translateX(-100%);
+}
+.st-live-pin[data-end='true'] svg {
+  transform: scaleX(-1);
+}
+.st-live-region,
+.st-live-move {
+  position: absolute;
+  box-sizing: border-box;
+  height: 25%;
+  border: 2px solid var(--agent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--agent) 12%, transparent);
+}
+.st-live-move {
+  top: 25%;
+  border-style: dashed;
+  display: grid;
+  place-items: end center;
+  font: 600 11px monospace;
+  color: var(--agent);
+  background: var(--panel);
+  animation: st-move 0.65s ease-out;
+}
+@keyframes st-move {
+  from {
+    transform: translateX(var(--from));
+  }
+}
+.st-watching,
+.st-field-draft {
+  color: var(--agent);
+  background: color-mix(in srgb, var(--agent) 9%, var(--panel));
+  padding: 6px 9px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.st-watching {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex: none;
+}
+.st-watching > div {
+  min-width: 0;
+  flex: 1;
+}
+.st-watching > div > div,
+.st-field-draft > div {
+  color: var(--text);
+  max-height: 3em;
+  overflow: auto;
+  line-height: 1.45;
+}
+.st-watching strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-watching i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border: 1px solid currentColor;
+  vertical-align: middle;
+}
+.st-field-draft {
+  border-left: 2px solid var(--agent);
+  margin-top: 8px;
+}
+.st-field-draft > div {
+  animation: st-update 0.7s ease-out;
+}
+@keyframes st-update {
+  from {
+    background: color-mix(in srgb, var(--agent) 25%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-live-pin {
+    transition: none;
+  }
+  .st-live-move,
+  .st-field-draft > div {
+    animation: none;
+  }
+}
+@container studio (max-width:640px) {
+  .kr .studio .st-watching button {
+    min-height: 44px;
+  }
+  .st-actors {
+    scroll-snap-type: x proximity;
+  }
+  .st-actors button {
+    scroll-snap-align: start;
+  }
+}

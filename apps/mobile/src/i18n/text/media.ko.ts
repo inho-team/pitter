@@ -1,4 +1,7 @@
 export const media = {
+  'more.studio': '영상 편집, 렌더링, 3D 장면과 게임',
+  'studio.title': 'Pitter Studio',
+  'studio.failed': 'Studio를 열 수 없어요. 컴퓨터의 Pitter 버전과 연결 상태를 확인하고 새로 고침을 눌러 주세요.',
   'visual.refresh': '새로 고침',
   'visual.expand': '크게 보기',
   'visual.retry': '다시 시도',

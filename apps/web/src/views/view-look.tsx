@@ -1,5 +1,5 @@
 import type { ViewName } from '../api/store.js'
-import { BookIcon, CalendarIcon, FilmIcon, KanbanIcon, MailIcon, WorkIcon } from '../theme/icons.js'
+import { BookIcon, CalendarIcon, FilmIcon, LayersIcon, KanbanIcon, MailIcon, WorkIcon } from '../theme/icons.js'
 
 /** 작업 화면의 이름과 그림. + 메뉴, 빠른 이동, 탭이 같은 것을 쓴다. 메뉴에 보이는 순서다. */
 export const VIEWS = {
@@ -8,6 +8,7 @@ export const VIEWS = {
   board: { title: 'ticket.board', Icon: KanbanIcon },
   calendar: { title: 'cal.title', Icon: CalendarIcon },
   mail: { title: 'mail.title', Icon: MailIcon },
+  studio: { title: 'studio.title', Icon: LayersIcon },
   videos: { title: 'video.title', Icon: FilmIcon },
   knowledge: { title: 'knowledge.title', Icon: BookIcon },
 } as const satisfies Record<ViewName, unknown>

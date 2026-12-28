@@ -20,6 +20,7 @@
     "@electron/fuses": "1.8.0",
     "@pitter/app-core": "workspace:*",
     "@pitter/design": "workspace:*",
+    "@pitter/game-unity": "workspace:*",
     "@pitter/protocol": "workspace:*",
     "@pitter/server": "workspace:*",
     "@playwright/test": "^1.58.0",

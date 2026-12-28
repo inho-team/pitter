@@ -86,10 +86,86 @@ export const GameEngineStatus = z.strictObject({
   availableTargets: targets,
   detail: z.string().max(1000).optional(),
 })
+const axis = z.number().min(-1000000).max(1000000)
+const vector = z.tuple([axis, axis, axis])
+export const UnityTransform = z.strictObject({
+  action: z.literal('transform'),
+  path,
+  actor: z.string().regex(/^[\p{L}\p{N}_.-]{1,32}$/u),
+  id: z.int32().refine((v) => v !== 0),
+  field: z.enum(['position', 'rotation', 'scale']),
+  before: vector,
+  after: vector,
+})
+export type UnityTransform = z.infer<typeof UnityTransform>
+const artist = { path, actor: UnityTransform.shape.actor }
+const existing = { ...artist, id: UnityTransform.shape.id, expected: z.string().regex(/^[a-f0-9]{32}$/) }
+const factor = z.number().min(0).max(1)
+export const UnitySceneCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    ...artist,
+    action: z.literal('create'),
+    shape: z.enum(['Cube', 'Sphere', 'Capsule', 'Cylinder', 'Plane', 'Quad', 'Empty']),
+    objectName: z
+      .string()
+      .regex(/^[\p{L}\p{N}_. -]{1,64}$/u)
+      .refine((s) => s.trim() === s),
+    to: vector,
+  }),
+  z.strictObject({ ...existing, action: z.literal('delete') }),
+  z.strictObject({
+    ...existing,
+    action: z.literal('material'),
+    finish: z.tuple([factor, factor]).optional(),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  }),
+  z.strictObject({
+    ...existing,
+    action: z.literal('animation'),
+    track: z.enum(['position', 'scale', 'rotation']),
+    time: z.number().min(0).max(3600),
+    to: vector.nullable(),
+  }),
+])
+export type UnitySceneCommand = z.infer<typeof UnitySceneCommand>
+export function sceneSummary(q: UnitySceneCommand) {
+  switch (q.action) {
+    case 'create':
+      return q.shape + ' · ' + q.objectName + ' @ ' + q.to.join(', ')
+    case 'delete':
+      return '− #' + q.id
+    case 'material':
+      return q.color + (q.finish ? ' · Metallic ' + q.finish[0] + ' · Smoothness ' + q.finish[1] : '')
+    case 'animation':
+      return q.track + ' · ' + q.time + ' s · ' + (q.to?.join(', ') ?? '− key')
+  }
+}
+export const UnityFrame = z.object({
+  name: z.string().max(512),
+  point: vector,
+  destination: vector,
+  jpeg: z
+    .string()
+    .max(700000)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/),
+})
+export type UnityFrame = z.infer<typeof UnityFrame>
+export type UnityEdit = (
+  | Omit<UnityTransform, 'path' | 'action'>
+  | { actor: string; id: number; field: UnitySceneCommand['action']; summary: string }
+) &
+  UnityFrame & { original?: UnityFrame; phase: 'preview' | 'applied' | 'failed'; serial: string }
 export const GameSceneNode = z.strictObject({
   name: z.string().max(512),
   id: z.int(),
   parent: z.int(),
+  stamp: z.string().max(32).optional(),
+  finish: z.number().array().max(2).optional(),
+  tint: z.string().max(10).optional(),
+  keys: z.array(z.string().max(150)).max(256).optional(),
+  position: vector.optional(),
+  rotation: vector.optional(),
+  scale: vector.optional(),
   components: z.array(z.string().max(512)).max(256),
 })
 export const GameAssetPatch = z.strictObject({ before: z.string().max(262144), after: z.string().max(262144) })
@@ -112,6 +188,8 @@ export type GameAssetPatch = z.infer<typeof GameAssetPatch>
 export type GameAssetDiff = z.infer<typeof GameAssetDiff>
 
 export const GameCommand = z.discriminatedUnion('action', [
+  UnityTransform,
+  UnitySceneCommand,
   z.strictObject({ action: z.enum(['detect', 'status', 'compile', 'console', 'shot', 'hierarchy']), path }),
   z.strictObject({ action: z.literal('play'), path, mode: z.enum(['enter', 'exit']) }),
   z.strictObject({ action: z.literal('test'), path, platform: GameTestPlatform }),
@@ -119,3 +197,35 @@ export const GameCommand = z.discriminatedUnion('action', [
 ])
 export type GameCommand = z.infer<typeof GameCommand>
 export const GameReply = z.strictObject({ ok: z.boolean(), data: z.string().max(8388608) })
+
+/** Native desktop only. The renderer cannot supply a path or executable. */
+export const UnityAction = z.enum([
+  'activity',
+  'choose',
+  'status',
+  'hierarchy',
+  'enter',
+  'exit',
+  'shot',
+  'console',
+  'EditMode',
+  'PlayMode',
+])
+export type UnityAction = z.infer<typeof UnityAction>
+export type UnityStudioResult = {
+  project: string
+  version: string
+  edit?: UnityEdit
+  connected?: boolean
+  playing?: boolean
+  agent?: { operation: string; status: 'waiting' | 'running' | 'declined' | 'failed' | 'done' }
+  dimensions?: GameProject['dimensions']
+  build?: GameBuildResult
+  compile?: GameCompileResult
+  nodes?: GameSceneNode[]
+  image?: string
+  tests?: GameTestResult
+  logs?: GameConsoleEntry[]
+  detail?: string
+}
+export type UnityStudioBridge = (action: UnityAction) => Promise<UnityStudioResult | null>

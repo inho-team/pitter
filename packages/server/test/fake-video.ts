@@ -1,3 +1,4 @@
+import videoPipeline from '../../../docs/video-production/data/pipeline.json' with { type: 'json' }
 import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -37,7 +38,15 @@ export class FakeChild extends EventEmitter {
   }
 }
 
-export function setup(over: { store?: ReturnType<typeof tempStore>; tools?: string[]; engine?: boolean } = {}) {
+export function setup(
+  over: {
+    gpu?: import('../src/video/gpu-desktop.js').GpuDesktop
+    speak?: import('../src/video/synthesis.js').Speak
+    store?: ReturnType<typeof tempStore>
+    tools?: string[]
+    engine?: boolean
+  } = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), 'pitter-video-'))
   const bin = join(dir, 'bin')
   mkdirSync(bin)
@@ -53,6 +62,9 @@ export function setup(over: { store?: ReturnType<typeof tempStore>; tools?: stri
   let n = 0
   let clock = 1000
   const video = new VideoService({
+    pipeline: videoPipeline,
+    gpu: over.gpu,
+    speak: over.speak,
     store,
     engine,
     themesDir: join(dir, 'themes'),

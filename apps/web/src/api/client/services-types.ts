@@ -9,11 +9,18 @@ import type {
   ScheduleChange,
   ScheduleSnapshot,
   SceneSnapshot,
+  StudioRequest,
+  StudioResult,
   VideoCheck,
   VideoCheckRequest,
   VideoJob,
   VideoJobCreate,
   VideoLink,
+  VideoCue,
+  VideoTimelineRequest,
+  VideoPlacementRequest,
+  VideoClipTimeline,
+  VideoEdit,
   VideoSnapshot,
 } from '@pitter/protocol'
 import type {
@@ -125,18 +132,23 @@ export interface ServicesClient {
   /** The video engine. File paths are absolute paths on the computer running the server. */
   /** 3D scenes. The list arrives over the WebSocket (scenes.changed). */
   scenes: {
+    snapshot(): Promise<SceneSnapshot>
     /** The scene kit's code. Fetched only once. */
     kit(): Promise<string>
     load(name: string, n: number): Promise<SceneSource>
     remove(name: string): Promise<SceneSnapshot>
   }
   video: {
+    studio(q: StudioRequest): Promise<StudioResult>
     snapshot(): Promise<VideoSnapshot>
     check(q: VideoCheckRequest): Promise<VideoCheck>
     create(q: VideoJobCreate): Promise<VideoJob>
     cancel(id: string): Promise<VideoJob>
     /** An address for playing or downloading the output. Expires after a while. */
     link(id: string, name: string): Promise<VideoLink>
+    timeline(id: string, q: VideoTimelineRequest): Promise<VideoClipTimeline>
+    place(id: string, q: VideoPlacementRequest): Promise<VideoEdit>
+    cues(id: string): Promise<VideoCue[]>
   }
   knowledge: KnowledgeClient
   database: import('../database.js').DatabaseClient

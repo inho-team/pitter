@@ -20,7 +20,9 @@ fn main() -> ExitCode {
     }
     let json = matches!(
         cmd,
-        Cmd::Check { json: true, .. } | Cmd::Frame { json: true, .. }
+        Cmd::Timeline { json: true, .. }
+            | Cmd::Check { json: true, .. }
+            | Cmd::Frame { json: true, .. }
     );
     let result = match cmd {
         Cmd::Direct(_) => unreachable!(),
@@ -31,7 +33,13 @@ fn main() -> ExitCode {
             out,
             audio,
         } => cmd::shorts::run(&episode, &from, &to, &out, audio),
+        Cmd::Timeline {
+            episode,
+            audio,
+            json,
+        } => cmd::timeline::run(&episode, audio, json),
         Cmd::Render {
+            draft,
             encoder,
             episode,
             audio,
@@ -43,16 +51,18 @@ fn main() -> ExitCode {
             progress,
         } => {
             vengine_core::render::report_progress(progress);
-            vengine_core::encode::with_encoder(encoder, || {
-                render(
-                    &episode,
-                    audio,
-                    out,
-                    stills,
-                    stills_only,
-                    themes,
-                    page_numbers,
-                )
+            cmd::timeline::with_audio(&episode, audio, draft, |audio| {
+                vengine_core::encode::with_encoder(encoder, || {
+                    render(
+                        &episode,
+                        audio,
+                        out,
+                        stills,
+                        stills_only,
+                        themes,
+                        page_numbers,
+                    )
+                })
             })
         }
         Cmd::Check {
@@ -63,6 +73,7 @@ fn main() -> ExitCode {
             json,
         } => check::run(&episode, audio, deep, themes, json),
         Cmd::Frame {
+            draft,
             episode,
             at,
             out,
@@ -70,7 +81,9 @@ fn main() -> ExitCode {
             themes,
             page_numbers,
             json,
-        } => frame_cmd(&episode, &at, &out, audio, themes, page_numbers, json),
+        } => cmd::timeline::with_audio(&episode, audio, draft, |audio| {
+            frame_cmd(&episode, &at, &out, audio, themes, page_numbers, json)
+        }),
         Cmd::Schema { kind, json } => schema_cmd(kind.as_deref(), json),
         Cmd::Narration { cmd } => narration_cmd(cmd),
         Cmd::Data {

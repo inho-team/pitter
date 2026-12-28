@@ -54,6 +54,9 @@ importers:
       '@pitter/design':
         specifier: workspace:*
         version: link:../../packages/design
+      '@pitter/game-unity':
+        specifier: workspace:*
+        version: link:../../packages/game-unity
       '@pitter/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -268,6 +271,9 @@ importers:
       '@pitter/app-core':
         specifier: workspace:*
         version: link:../../packages/app-core
+      '@pitter/game-unity':
+        specifier: workspace:*
+        version: link:../../packages/game-unity
       '@pitter/orca-client':
         specifier: workspace:*
         version: link:../../packages/orca-client

@@ -96,6 +96,7 @@ export function createServerRoutes(
     chatImage,
     suggestions,
     video,
+    unityStudio: opts.game?.remote,
     scenes,
     ...(knowledge ? { knowledge } : {}),
   })
@@ -183,6 +184,8 @@ export function createServerRoutes(
     browser: { service: browser, agents: browserAgents, lent: lentTabs, picker, send: sendPicked },
     computer,
     video,
+    scenes,
+    unityStudio: opts.game?.remote,
     ...(knowledge ? { knowledge } : {}),
     tailscale: createTailscale(tailscaleExec),
     createWs: (authorize, allowedOrigins) => createWsHandler({ ...wsDeps, authorize, allowedOrigins }),

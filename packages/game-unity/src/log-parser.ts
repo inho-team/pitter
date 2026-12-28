@@ -5,6 +5,7 @@ export function clean(text: string) {
     : text
 }
 function diagnostic(raw: string) {
+  if (raw.startsWith('[Licensing::Module] Error: License is not active')) return 'error'
   if (/^\s*(?:scripts have compiler errors\b|shader error in\b)|:\s*(?:fatal )?error CS\d+\b/i.test(raw)) return 'error'
   if (/^\s*(?:fatal error|error|failed|[\w.]*exception)\b/i.test(raw)) return 'error'
   if (/\bwarning\b|^\[Licensing::Module\] Error:|^Curl error /i.test(raw)) return 'warning'

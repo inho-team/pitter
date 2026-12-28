@@ -1,3 +1,5 @@
+import videoPipeline from '../../../../docs/video-production/data/pipeline.json' with { type: 'json' }
+import { gpuDesktop } from '../video/gpu-desktop.js'
 import { BotHomes } from '../channels/bot-home.js'
 import { ChannelService } from '../channels/channels.js'
 import { chat } from '../channels/channel-chat.js'
@@ -178,8 +180,11 @@ export function createServerTools(
     }),
   )
   const video = new VideoService({
+    gpu: gpuDesktop(opts.dataDir, opts.cliBundle, opts.videoEngine, log),
+    pipeline: videoPipeline,
     store,
     engine: opts.videoEngine,
+    studioDir: join(opts.dataDir, 'video', 'studio'),
     themesDir: join(opts.dataDir, 'video', 'themes'),
     session: (me) => browserSessions.of(me),
     ...(opts.videoSpawn ? { spawn: opts.videoSpawn } : {}),

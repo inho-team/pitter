@@ -1,0 +1,82 @@
+.st-timeline {
+  flex-wrap: wrap;
+}
+.st-actors {
+  display: flex;
+  flex-basis: 100%;
+  overflow-x: auto;
+  gap: 6px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.kr .studio .st-actors button {
+  font-size: 12px;
+  color: var(--text2);
+}
+.st-actors bdi {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-drop {
+  position: absolute;
+  pointer-events: none;
+  transform: translateX(-50%);
+  background: currentColor;
+}
+.st-scene-track button[data-movable='true'] {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.st-scene-track button[data-dragging='true'] {
+  cursor: grabbing;
+  opacity: 0.6;
+}
+.st-scene-track button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.st-drop {
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  color: var(--accent);
+  box-shadow: 0 0 0 1px var(--bg);
+  z-index: 1;
+}
+.st-drop::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  border: 6px solid transparent;
+  border-top-color: currentColor;
+}
+
+@container studio (max-width: 640px) {
+  .st-timeline .st-labels {
+    width: 96px;
+  }
+  .st-timeline .st-labels > div,
+  .st-timeline .st-tracks > div {
+    height: 48px;
+  }
+  .st-timeline .st-labels > div:first-child {
+    padding: 0;
+    justify-content: center;
+  }
+  .kr .studio .st-timeline button {
+    min-height: 44px;
+  }
+  .kr .studio .st-timeline .st-labels button {
+    min-width: 44px;
+  }
+}
+.st-order-label span {
+  margin-left: 6px;
+  font-size: 16px;
+}
+.st-order-label strong {
+  color: var(--accent);
+}

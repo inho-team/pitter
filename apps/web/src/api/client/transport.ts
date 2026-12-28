@@ -23,7 +23,7 @@ export function socketMessage<T>(data: unknown): T | undefined {
 export function createTransport(
   base = location.origin,
   token = sessionToken(),
-  opts: { onRevoked?: () => void; gate?: UnlockGate } = {},
+  opts: { onRevoked?: () => void; gate?: UnlockGate; httpOnly?: boolean } = {},
 ) {
   const gate = opts.gate ?? createUnlockGate(sessionStorage)
   const listeners = new Set<(m: ServerMessage) => void>()
@@ -119,11 +119,13 @@ export function createTransport(
       timer = setTimeout(connect, cap * (0.5 + Math.random() / 2))
     }
   }
-  window.addEventListener('pageshow', probe)
-  document.addEventListener('visibilitychange', probe)
-  window.addEventListener('offline', pause)
-  window.addEventListener('online', resume)
-  connect()
+  if (!opts.httpOnly) {
+    window.addEventListener('pageshow', probe)
+    document.addEventListener('visibilitychange', probe)
+    window.addEventListener('offline', pause)
+    window.addEventListener('online', resume)
+    connect()
+  }
 
   /** One WS that receives state (JSON) and frames (binary) and sends input. */
   const frameSocket = <Status, Input>(

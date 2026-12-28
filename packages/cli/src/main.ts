@@ -22,6 +22,7 @@ process.exitCode = await run(process.argv.slice(2), {
   cwd: process.cwd(),
   // When called from a terminal without input, treats it as an empty body instead of waiting.
   stdin: async () => (process.stdin.isTTY ? '' : text(process.stdin)),
+  lines: () => createInterface({ input: process.stdin, crlfDelay: Infinity, terminal: false }),
   async confirm(phrase) {
     if (!process.stdin.isTTY || !process.stderr.isTTY || process.env.ORCA_AGENT_SESSION_ID) return false
     const rl = createInterface({ input: process.stdin, output: process.stderr })

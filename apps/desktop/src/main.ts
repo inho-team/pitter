@@ -1,3 +1,4 @@
+import { desktopUnity, listenUnity } from './unity-ipc.js'
 import { listenAssistantLock } from './assistant-lock.js'
 import { isStoreBuild } from './store-build.js'
 import { computerStop } from './computer-stop.js'
@@ -6,9 +7,9 @@ import { desktopOptions } from './desktop-options.js'
 import { bindTabSwitch } from './tab-switch.js'
 import { desktopNetwork } from './network.js'
 // Pitter desktop app. Runs the Pitter server inside main and shows the screen in one window.
-import { googleAuth } from './google-auth.js'
+import { desktopCalendar } from './desktop-calendar.js'
 import { DOC_SCHEME } from '@pitter/protocol'
-import { defaultKnowledgeDir, GoogleCalendar, startPitterServer, type PitterServer } from '@pitter/server'
+import { defaultKnowledgeDir, startPitterServer, type PitterServer } from '@pitter/server'
 import { prepareDesktopProcess } from './prepare-process.js'
 import {
   app,
@@ -23,7 +24,6 @@ import {
   screen,
   shell,
 } from 'electron'
-import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -388,34 +388,14 @@ async function startDesktop() {
   const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin) : undefined
   if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)
   if (remote) return startRemote(modeItems, update)
-  const calendar = new GoogleCalendar(
-    googleAuth({
-      file: join(app.getPath('userData'), 'google-calendar.enc'),
-      cipher: app.isPackaged ? cipher : undefined,
-      open: (url) => shell.openExternal(url),
-      ko,
-      credentials: async () => {
-        const file =
-          process.env.PITTER_GOOGLE_CLIENT_FILE ??
-          (
-            await dialog.showOpenDialog({
-              title: ko()
-                ? 'Google 데스크톱 OAuth 클라이언트 파일을 선택하세요.'
-                : 'Choose a Google desktop OAuth client file',
-              properties: ['openFile'],
-              filters: [{ name: 'Google OAuth', extensions: ['json'] }],
-            })
-          ).filePaths[0]
-        if (!file) throw new Error('Canceled')
-        return JSON.parse(readFileSync(file, 'utf8')).installed
-      },
-    }),
-  )
+  const calendar = desktopCalendar(ko, cipher)
   const caffeinate = createCaffeinate({
     blocker: powerSaveBlocker,
     ...awakeFile(join(app.getPath('userData'), 'caffeinate.json')),
   })
+  const unity = desktopUnity(ko(), () => win)
   server = await startPitterServer({
+    game: unity,
     ...computerStop(here, hidden),
     calendar,
     dataDir: app.getPath('userData'),
@@ -464,6 +444,7 @@ async function startDesktop() {
     e.returnValue = fromPitter(e) ? sessionToken : ''
   })
   listenBrowser(browser, fromPitter)
+  listenUnity(fromPitter, unity)
   listenAssistantLock(fromPitter)
   powerMonitor.on('resume', () => server?.wake())
   // The command that opens agent spaces arrives in stage 2. Only test windows take out the service to check it.

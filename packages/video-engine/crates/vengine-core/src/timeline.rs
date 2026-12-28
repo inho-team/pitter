@@ -30,9 +30,43 @@ pub struct Timeline {
     pub board_style: Option<String>,
 }
 
+// A speech-driven shot is valid only for the recording that drove the performance.
+fn check_dialogue_audio(ep: &Episode, dir: &Path) -> Result<()> {
+    use sha2::{Digest, Sha256};
+    for sc in &ep.scenes {
+        let Some(expected) = sc.body.get("dialogue_audio_sha256") else {
+            continue;
+        };
+        let [id] = sc.lines.as_slice() else {
+            return Err(Error::Timeline(
+                "dialogue_audio_sha256 requires a single sentence".into(),
+            ));
+        };
+        if sc.kind != "footage" || !ep.lines.iter().any(|l| l.id == *id) {
+            return Err(Error::Timeline(format!("invalid dialogue shot for {id}")));
+        }
+        let mut hash = Sha256::new();
+        let mut file = std::fs::File::open(dir.join(format!("{id}.wav")))
+            .map_err(|e| Error::Timeline(format!("{id}: {e}")))?;
+        std::io::copy(&mut file, &mut hash).map_err(|e| Error::Timeline(format!("{id}: {e}")))?;
+        if *expected != format!("{:x}", hash.finalize()) {
+            return Err(Error::Timeline(format!(
+                "{id}: dialogue audio changed; regenerate the shot and check lip sync"
+            )));
+        }
+    }
+    Ok(())
+}
+
 impl Timeline {
     /// Builds the timeline from the sentence order of episode ep and the recording lengths in the folder audio_dir.
     pub fn build(ep: &Episode, audio_dir: &Path) -> Result<Timeline> {
+        for (id, gain) in &ep.audio.narration_gain_db {
+            if !(-60.0..=12.0).contains(gain) {
+                return Err(Error::Audio(format!("Invalid narration gain for {id}")));
+            }
+        }
+        check_dialogue_audio(ep, audio_dir)?;
         let t = ep.timing;
         let signature = ep
             .scenes
@@ -297,6 +331,13 @@ pub fn narration_track(ep: &Episode, tl: &Timeline, audio_dir: &Path) -> Result<
     let mut out = vec![0.0f32; (tl.total * crate::wav::SAMPLE_RATE_HZ as f32).round() as usize];
     let mut next_sample = None;
     for (l, span) in ep.lines.iter().zip(&tl.lines) {
+        let db = ep
+            .audio
+            .narration_gain_db
+            .get(&l.id)
+            .copied()
+            .unwrap_or_default();
+        let gain = 10.0_f32.powf(db / 20.0);
         let samples = wav::read_mono48(&audio_dir.join(format!("{}.wav", l.id)))?;
         let at = next_sample
             .unwrap_or_else(|| (span.start * crate::wav::SAMPLE_RATE_HZ as f32).round() as usize);
@@ -308,7 +349,7 @@ pub fn narration_track(ep: &Episode, tl: &Timeline, audio_dir: &Path) -> Result<
         }
         for (i, s) in samples.iter().enumerate() {
             if let Some(o) = out.get_mut(at + i) {
-                *o = *s;
+                *o = *s * gain;
             }
         }
     }

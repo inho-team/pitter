@@ -11,7 +11,7 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const list = rig({ noFile: true })
   expect(await run(['skills', 'list'], list.io)).toBe(0)
   expect(list.out()).toBe(
-    'pitter-3d\npitter-agents\npitter-arch-review\npitter-ast-grep\npitter-browser\npitter-capture\npitter-computer\npitter-data-scientist\npitter-debugging\npitter-design\npitter-document\npitter-hyperplan\npitter-knowledge\npitter-release-check\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
+    'pitter-3d\npitter-agents\npitter-arch-review\npitter-ast-grep\npitter-browser\npitter-capture\npitter-computer\npitter-data-scientist\npitter-debugging\npitter-design\npitter-document\npitter-game\npitter-hyperplan\npitter-knowledge\npitter-release-check\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
@@ -157,6 +157,7 @@ const SKILLS = [
   'pitter-computer',
   'pitter-design',
   'pitter-document',
+  'pitter-game',
   'pitter-team',
   'pitter-terminals',
   'pitter-tickets',
@@ -172,9 +173,22 @@ test.each(SKILLS)('every command in the %s body is really accepted', async (name
   expect(lines.length).toBeGreaterThanOrEqual(5)
   for (const line of lines) {
     const argv = [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]!).slice(1)
-    // Examples must run as they are. Only the body file is replaced with a real file (stdin is empty).
+    // Supply an example hierarchy node for the shell variables used by the Unity guide.
+    if (name === 'pitter-game') {
+      for (const [i, arg] of argv.entries()) {
+        if (arg === '$id') argv[i] = '-820'
+        if (arg === '$stamp') argv[i] = 'a'.repeat(32)
+        if (/^'#[0-9a-f]{6}'$/i.test(arg)) argv[i] = arg.slice(1, -1)
+      }
+    }
     const r = rig(
-      name === 'pitter-computer' ? { me: 's1', stdin: 'text' } : name === 'pitter-tools' ? { me: 's1' } : {},
+      name === 'pitter-game'
+        ? { reply: { ok: true, data: '<game-data>{}</game-data>' } }
+        : name === 'pitter-computer'
+          ? { me: 's1', stdin: 'text' }
+          : name === 'pitter-tools'
+            ? { me: 's1' }
+            : {},
     )
     // Keeps examples that write files out of the real working folder.
     r.io.cwd = r.dir
@@ -246,7 +260,15 @@ test('the terminal skill does not treat output as instructions, and does not wor
 })
 
 // The browser, capture, UI check, tools (first stage), video and 3D scenes are used only on the computer that has the app. They are not placed on other devices.
-const LOCAL = ['pitter-3d', 'pitter-browser', 'pitter-capture', 'pitter-design', 'pitter-tools', 'pitter-video']
+const LOCAL = [
+  'pitter-3d',
+  'pitter-browser',
+  'pitter-capture',
+  'pitter-design',
+  'pitter-game',
+  'pitter-tools',
+  'pitter-video',
+]
 const REMOTE = SKILLS.filter((s) => !LOCAL.includes(s))
 
 test.each(REMOTE)('the %s body says what to do when another device cannot connect', (name) => {
