@@ -83,6 +83,7 @@ jobs:
           node-version: 26
           cache: pnpm
 
+      - run: bash scripts/test-intel-ffmpeg.sh
       - run: node scripts/release-version.mjs check
       - run: pnpm install --frozen-lockfile
 

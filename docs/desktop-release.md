@@ -45,3 +45,20 @@ If the app cannot open, follow these steps.
 Turn off automatic downloads or return to Stable until a fix is available. Release managers should withdraw the affected release and publish a higher version. Pitter never downgrades automatically.
 
 After verifying a download, Pitter retains at most two records, prioritizing the new installer and the running version. It removes an older installer only if its managed path and digest still match, and removes the directory only when empty. A manual install or a legacy hash-only receipt may have no saved installer.
+
+## Intel FFmpeg cache
+
+The Intel FFmpeg cache workflow runs on main when its setup changes and twice a week.
+Run it manually on main before cutting a tag if Homebrew or Xcode recently changed.
+The first job builds the SDK on a miss. A second Intel runner must restore and
+validate it without installing anything. Check the preparation step for elapsed
+seconds. The previous uncached Intel install took 95 minutes in
+[the v0.6.0 recovery build](https://github.com/inho-team/pitter/actions/runs/52219283286/job/161481124965).
+
+Only the Homebrew FFmpeg keg and its runtime dependencies are saved. Release
+tags read the default branch cache and never save it. The key includes the
+setup files, macOS and Xcode versions and Homebrew formula versions, revisions
+and source checksums. An unavailable or invalid SDK falls back to Homebrew
+during release. If the verification job fails, inspect the logs, remove the
+affected `intel-ffmpeg-x64-` entry from Actions caches and rerun the workflow
+on main. Apple Silicon keeps the normal Homebrew installation.
