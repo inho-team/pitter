@@ -23,6 +23,13 @@ project. Set the GitHub Actions secret `EXPO_TOKEN`. Record the installed
 production binary's full source commit in `PITTER_MOBILE_BASE_SHA` and check
 its channel and runtime before setting `PITTER_EXPO_UPDATE_ENABLED` to `true`.
 
+Android publication uses the same Firebase client as the signed AAB. Store the
+Android client JSON in the Actions secret `PITTER_ANDROID_GOOGLE_SERVICES_JSON`.
+Record the exact value of `base/assets/fingerprint` from the installed AAB in
+`PITTER_ANDROID_RUNTIME`. Verify it against the Play build number and source.
+A missing or different runtime stops publication. Check the build inputs before
+rebuilding. This workflow publishes only to Android.
+
 Publish a stable GitHub release tagged `mobile-ota-vX.Y.Z` on a reviewed main
 commit with successful push CI. Use `--latest=false` to preserve the desktop
 latest release. Main pushes, desktop releases and prereleases do not publish OTA.
