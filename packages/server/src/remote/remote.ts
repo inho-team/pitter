@@ -24,6 +24,11 @@ export class RemoteAccess extends EventEmitter {
     return this.codes.create(true)
   }
 
+  sharePhoneCode() {
+    const offer = this.createCode()
+    return { ...offer, live: () => this.codes.has(offer.code), cancel: () => this.codes.cancel(offer.code) }
+  }
+
   claim(code: string, name: string, jkt?: string): { token: string; device: DeviceSummary } {
     if (!this.codes.take(code))
       throw new ClaimRefused('The code is wrong or has expired. Show a new code on the desktop.')

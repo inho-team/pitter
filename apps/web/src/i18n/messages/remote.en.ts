@@ -6,6 +6,12 @@ export const remote = {
     'Disconnected locally. The other computer could not be reached. Remove the connection there too.',
   'peers.target': 'Share data with {target}',
   'peers.offline': 'Offline, retrying',
+  'peers.phoneQR': 'Scan to register the computers together. Typing the short code registers only this computer.',
+  'peers.phone': 'Include this computer in their phone QR code',
+  'peers.phoneStop': 'Stop sharing the code',
+  'peers.phoneReady': 'Ready. Create a new phone QR code here.',
+  'peers.phoneConfirm':
+    'Allow {name} to register one phone on this computer for five minutes? Only allow a computer you control.',
   'peers.group': 'Allow group setup for 5 minutes',
   'peers.groupStop': 'Stop group setup',
   'peers.groupActive': 'Group setup is on until {time}.',

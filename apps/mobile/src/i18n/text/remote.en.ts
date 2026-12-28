@@ -15,6 +15,8 @@ export const remote = {
   'pair.addressHint': 'Example: mac.tail1234.ts.net:47843',
   'pair.code': 'Code',
   'pair.next': 'Next',
+  'pair.groupHelp': 'Check that you control every computer listed. Existing registrations will stay as they are.',
+  'pair.confirmGroup': 'Register these computers together?',
   'pair.confirmTitle': 'Connect to this computer?',
   'pair.confirmHelp': 'Check that this address is your computer.',
   'pair.name': 'Name of this phone',

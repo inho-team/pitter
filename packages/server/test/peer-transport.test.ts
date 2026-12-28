@@ -159,3 +159,48 @@ test('claims for a different profile neither activate sync nor consume the curre
   expect(() => server.accept(valid)).toThrow('Invalid code')
   server.close()
 })
+
+test('phone codes require explicit sharing and stop working when sharing is cancelled', async () => {
+  const a = await start('ok', undefined, { secrets }, 'alpha.tail1.ts.net.')
+  const b = await start('ok', undefined, { secrets }, 'beta.tail1.ts.net.')
+  const left = await a.enable(),
+    right = await b.enable()
+  const request = fetch
+  vi.stubGlobal('fetch', (input: string, init: RequestInit) =>
+    request(String(input).replace(left.url!, 'http://127.0.0.1:' + left.port), init),
+  )
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  const { invite } = await (await a.local('/api/v1/peers/invite', send({}))).json()
+  expect((await b.local('/api/v1/peers/join', send(invite))).ok).toBe(true)
+  const qr = async () => new URL((await (await a.local('/api/v1/remote/code', send({}))).json()).url)
+  expect((await qr()).hash).toBe('')
+  const share = (enabled: boolean) => b.local('/api/v1/peers/phone', send({ id: invite.id, enabled }))
+  expect((await share(true)).ok).toBe(true)
+  await vi.waitFor(async () => expect((await qr()).hash).toContain('#group=' + new URL(right.url!).host + '='), {
+    timeout: 7500,
+    interval: 300,
+  })
+  const first = (await qr()).hash.split('=').at(-1)
+  const register = (code: string | undefined) =>
+    phoneFetch('http://127.0.0.1:' + right.port + '/api/v1/pair', send({ code, name: 'test', client: 'app' }))
+  expect((await register(first)).status).toBe(200)
+  expect((await register(first)).status).toBe(400)
+  expect((await share(true)).ok).toBe(true)
+  await vi.waitFor(
+    async () => {
+      const fresh = (await qr()).hash
+      expect(fresh).toContain('#group=')
+      expect(fresh.split('=').at(-1)).not.toBe(first)
+    },
+    { timeout: 7500, interval: 300 },
+  )
+  const code = (await qr()).hash.split('=').at(-1)
+  expect((await share(false)).ok).toBe(true)
+  const result = await phoneFetch(
+    'http://127.0.0.1:' + right.port + '/api/v1/pair',
+    send({ code, name: 'test', client: 'app' }),
+  )
+  expect(result.status).toBe(400)
+}, 15000)

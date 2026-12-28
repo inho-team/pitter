@@ -106,6 +106,7 @@ type WsHandler = {
 export type OnRoutes = (at: 'local' | 'phone', routes: readonly { method: string; path: string }[]) => void
 
 export type ExternalOptions = {
+  phoneGroup?: (base: string) => { address: string; code: string; expiresAt: number }[]
   mountPeers?: (app: Hono) => void
   mountAssistants?: (app: Hono) => void
   calendar?: CalendarService
@@ -236,6 +237,15 @@ export class ExternalAccess {
       route === 'tailscale' ? this.url : route === 'cloudflare' ? this.altUrl?.() : (this.url ?? this.altUrl?.())
     if (route !== undefined && (!base || !['tailscale', 'cloudflare'].includes(route))) return undefined
     const c = this.opts.remote.createCode()
+    const group = base && base === this.url ? this.opts.phoneGroup?.(base) : undefined
+    if (group?.length) {
+      const fragment = group.map((p) => new URL(p.address).host + '=' + p.code).join('&')
+      return {
+        ...c,
+        expiresAt: Math.min(c.expiresAt, ...group.map((p) => p.expiresAt)),
+        url: base + '/pair?code=' + c.code + '#group=' + fragment,
+      }
+    }
     return { ...c, ...(base ? { url: `${base}/pair?code=${c.code}` } : {}) }
   }
 
@@ -532,6 +542,7 @@ export function mountRemoteRoutes(app: Hono, ext: ExternalAccess, remote: Remote
     return c.json(await ext.patch(body.data))
   })
   app.post('/api/v1/remote/code', (c) => {
+    c.header('cache-control', 'no-store')
     const code = ext.pairCode(c.req.query('route'))
     if (!code)
       return c.json(

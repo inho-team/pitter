@@ -153,6 +153,18 @@ export function PeerPanel({ api, canInvite }: { api: PeerApi; canInvite: boolean
       {status?.peers.map((p) => (
         <div key={p.id} className="cleanup-actions" style={{ flexWrap: 'wrap' }}>
           <strong style={{ overflowWrap: 'anywhere' }}>{p.name}</strong>
+          {p.phoneReady && <span>{t('peers.phoneReady')}</span>}
+          {api.phone && (
+            <button
+              disabled={busy || (!p.sharingPhone && (!canInvite || p.offline))}
+              onClick={() => {
+                if (p.sharingPhone || window.confirm(t('peers.phoneConfirm', { name: p.name })))
+                  void run(async () => set(await api.phone!(p.id, !p.sharingPhone)))
+              }}
+            >
+              {t(p.sharingPhone ? 'peers.phoneStop' : 'peers.phone')}
+            </button>
+          )}
           {p.offline && <span>{t('peers.offline')}</span>}
           <span>{p.last ? t('peers.last', { time: new Date(p.last).toLocaleString(lang) }) : t('peers.wait')}</span>
           <button

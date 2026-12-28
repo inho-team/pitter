@@ -36,12 +36,13 @@ import { type UnlockGate } from '../../admin/unlock.js'
 export type PeerStatus = {
   setupUntil?: number
   notified?: boolean
-  peers: { id: string; name: string; offline?: boolean; last?: number }[]
+  peers: { id: string; name: string; offline?: boolean; last?: number; sharingPhone?: boolean; phoneReady?: boolean }[]
   projects?: { id: string; computer: string; repos: { name: string; group?: string }[] }[]
   conflicts: { kind: string; id: string; label: string; field: string; values: unknown[]; deleted: boolean }[]
 }
 export type PeerApi = {
   status(): Promise<PeerStatus>
+  phone?(id: string, enabled: boolean): Promise<PeerStatus>
   group(enabled: boolean): Promise<PeerStatus>
   invite(): Promise<{ invite: { address: string; id: string; code: string }; expiresAt: number }>
   join(offer: unknown): Promise<PeerStatus>

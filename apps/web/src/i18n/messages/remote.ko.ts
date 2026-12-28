@@ -5,6 +5,12 @@ export const remote = {
   'peers.unconfirmed': '이 컴퓨터에서 연결을 끊었어요. 상대 컴퓨터에 알리지 못했으니 그곳에서도 연결을 삭제하세요.',
   'peers.target': '{target} 컴퓨터와 데이터를 공유해요.',
   'peers.offline': '연결이 끊겨 다시 시도하고 있어요.',
+  'peers.phoneQR': '여러 컴퓨터를 한 번에 등록하려면 QR을 스캔하세요. 짧은 코드를 입력하면 이 컴퓨터만 등록돼요.',
+  'peers.phone': '상대 컴퓨터의 폰 등록 QR에 이 컴퓨터 추가',
+  'peers.phoneStop': '등록 코드 공유 중지',
+  'peers.phoneReady': '준비됐어요. 여기서 폰 등록 QR을 새로 만드세요.',
+  'peers.phoneConfirm':
+    '{name}에서 5분 동안 이 컴퓨터에 폰 한 대를 등록할 수 있게 할까요? 직접 관리하는 컴퓨터에만 허용하세요.',
   'peers.group': '5분 동안 그룹 연결 허용',
   'peers.groupStop': '그룹 연결 설정 종료',
   'peers.groupActive': '{time}까지 새 컴퓨터를 연결할 수 있어요.',
