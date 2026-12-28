@@ -3,10 +3,12 @@
 ## Publish a stable release
 
 1. Edit `version.json` at the repository root. Set `version` to the next stable version, `versionCode` to an integer higher than both the last stable tag and any Android build already distributed, and `releaseDate` to the planned publication date. Mobile store submission is tracked separately in #289.
-2. Run `node scripts/release-version.mjs sync` from the root. Review the desktop package version, the Expo version and Android version code, and the README download links and date. Run `node scripts/release-version.mjs check` to check them against the source file.
+2. Run `node scripts/release-version.mjs sync` from the root. Review the desktop package version, Expo version and Android version code. Run `node scripts/release-version.mjs check` to check them against the source file.
 3. Fetch the release tags and run `node scripts/release-version.mjs check vX.Y.Z` with the proposed tag. Both the version and the Android version code must increase. Run `pnpm check` and the platform tests, then commit the changes together for review.
 4. After approval, create and push the new tag at the reviewed commit. Never move a published tag or replace its installers. The release workflow checks the tag before building installers for Apple Silicon, Intel Mac and Windows x64. Configure the repository secrets `MAC_CERTIFICATE_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for macOS signing and notarization.
 5. Check the release notes and the four assets on GitHub Releases. Verify the SHA-256 of each installer against both `SHA256SUMS` and the GitHub asset digest. The expected filenames are `pitter-mac-arm64.dmg`, `pitter-mac-x64.dmg` and `pitter-win-x64.exe`.
+
+The README points to [the latest stable release](https://github.com/inho-team/pitter/releases/latest). Preparing a version leaves that link unchanged. After publication, open it signed out, confirm the tag and compare the available files with the list above. Check the [website downloads](https://pitter.iknow.run/#get) against the same assets. Drafts and nightly prereleases must leave the stable download page unchanged.
 
 ### Verify publication
 
@@ -18,7 +20,7 @@ The Intel step on v0.6.2 took 91 minutes and 3 seconds to prepare FFmpeg from sc
 
 See the separate [v0.5.0 and candidate comparison](desktop-comparison.md) for packaged upgrade results.
 
-Public v0.5.0 uses a Mac server. Before advertising Windows hosting, test both a clean Windows x64 installation and an upgrade from a paired v0.5.0 client using the release candidate. Follow the [independent computer checks](roadmap-validation.md#independent-computers-and-remote-clients). Changing server mode does not migrate data.
+The v0.5.0 Windows app needs a Mac server. Installers since v0.6.0 can host on Windows x64. Before each release, test both a clean Windows x64 installation and an upgrade from a paired v0.5.0 client using the release candidate. Follow the [independent computer checks](roadmap-validation.md#independent-computers-and-remote-clients). Changing server mode does not migrate data.
 
 Record the package digest and source commit for each candidate. Use separate profiles even when the version strings match. Fully quit v0.5.0, back up its data directory and test the upgrade on a disposable copy. Check ticket IDs and status after restarting the candidate. For rollback, restore the untouched backup with the matching old binary. Never open an upgraded database with the older app. Use fresh identities for [computer sync](peer-sync.md) tests.
 

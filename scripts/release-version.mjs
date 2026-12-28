@@ -22,18 +22,6 @@ const desktop = 'apps/desktop/package.json'
 const mobile = 'apps/mobile/app.json'
 const app = JSON.parse(read(desktop))
 const expo = JSON.parse(read(mobile))
-const readme = read('README.md')
-const section = /## 다운로드와 설치[\s\S]*?(?=### 설치하기 전에 준비할 것)/
-const next = readme.replace(section, (block) =>
-  block.replace(/v\d+\.\d+\.\d+/g, 'v' + version).replace(/\(\d{4}-\d\d-\d\d\)/, '(' + releaseDate + ')'),
-)
-const downloads = next.match(section)?.[0]
-if (
-  !downloads?.includes('Pitter v' + version) ||
-  !downloads.includes('/tag/v' + version + ')(' + releaseDate + ')') ||
-  !downloads.includes('/download/v' + version + '/SHA256SUMS')
-)
-  throw Error('Check README download links')
 if (command === 'sync') {
   app.version = expo.expo.version = version
   expo.expo.android.versionCode = versionCode
@@ -42,14 +30,8 @@ if (command === 'sync') {
     [mobile, expo],
   ])
     writeFileSync(file, JSON.stringify(data, null, 2) + '\n')
-  writeFileSync('README.md', next)
 } else {
-  if (
-    app.version !== version ||
-    expo.expo.version !== version ||
-    expo.expo.android.versionCode !== versionCode ||
-    next !== readme
-  )
+  if (app.version !== version || expo.expo.version !== version || expo.expo.android.versionCode !== versionCode)
     throw Error('Run node scripts/release-version.mjs sync')
   if (tag !== undefined) {
     if (tag !== 'v' + version) throw Error('Release tag mismatch: expected v' + version)
