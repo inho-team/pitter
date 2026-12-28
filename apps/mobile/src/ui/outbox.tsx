@@ -8,6 +8,7 @@ import { Full, type Letter } from '../state/outbox'
 import type { SessionRef } from '../state/views'
 import { useGo } from './columns'
 import { Button, sessionHref } from './parts'
+import { PendingActions } from './pending-actions'
 import { Text, useColors } from './theme'
 import { SIZES } from './tokens'
 import { Progress } from './uploads'
@@ -60,7 +61,8 @@ export function OutboxList({ letters, ready }: { letters: Letter[]; ready: boole
         </Text>
       )}
       <Text kind="support">{t(ready ? 'outbox.count' : 'outbox.offline', { n: letters.length })}</Text>
-      {letters.map((m) => {
+      {letters.map((m, index) => {
+        const text = [m.text, ...m.files.map((f) => f.name)].filter(Boolean).join(' · ')
         const id = m.clientId
         const busy = outbox.progress?.id === id
         const mine = edit?.id === id ? edit : undefined
@@ -74,50 +76,48 @@ export function OutboxList({ letters, ready }: { letters: Letter[]; ready: boole
               <TextInput
                 accessibilityLabel={t('talk.editLabel')}
                 multiline
+                textBreakStrategy="simple"
                 value={mine.text}
                 onChangeText={(text) => setEdit({ id, text })}
                 style={{ color: colors.strong, maxHeight: 100, minHeight: SIZES['size.touch'] }}
               />
             ) : (
-              <Text kind="support" numberOfLines={2}>
-                {[m.text, ...m.files.map((f) => f.name)].filter(Boolean).join(' · ')}
-              </Text>
-            )}
-            {!busy && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
-                {mine ? (
-                  <>
-                    <Button
-                      label={t('talk.save')}
-                      disabled={(!mine.text.trim() && !m.files.length) || textBudget(mine.text).over}
-                      onPress={() => change(id, 'edit')}
-                    />
-                    <Button
-                      label={t('talk.cancel')}
-                      onPress={() => {
-                        outbox.hold()
-                        setEdit(undefined)
-                      }}
-                    />
-                  </>
-                ) : (
-                  <>
-                    {m.state !== 'waiting' && m.state !== 'closed' && (
-                      <Button label={t('outbox.retry')} onPress={() => change(id, 'retry')} />
-                    )}
-                    {m.state !== 'unknown' && m.state !== 'closed' && (
-                      <Button
-                        label={t('talk.edit')}
-                        disabled={!!edit}
-                        onPress={() => {
-                          outbox.hold(id)
-                          setEdit({ id, text: m.text })
-                        }}
-                      />
-                    )}
-                    <Button label={t('talk.remove')} onPress={() => change(id, 'delete')} />
-                  </>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text kind="support" numberOfLines={1} style={{ flex: 1 }}>
+                  {text}
+                </Text>
+                {!busy && (
+                  <PendingActions
+                    index={index}
+                    text={text}
+                    retry={m.state !== 'waiting' && m.state !== 'closed' ? () => change(id, 'retry') : undefined}
+                    edit={
+                      !edit && m.state !== 'unknown' && m.state !== 'closed'
+                        ? () => {
+                            outbox.hold(id)
+                            setEdit({ id, text: m.text })
+                          }
+                        : undefined
+                    }
+                    remove={() => change(id, 'delete')}
+                  />
                 )}
+              </View>
+            )}
+            {!busy && mine && (
+              <View style={{ flexDirection: 'row', gap: SIZES['space.2'] }}>
+                <Button
+                  label={t('talk.save')}
+                  disabled={(!mine.text.trim() && !m.files.length) || textBudget(mine.text).over}
+                  onPress={() => change(id, 'edit')}
+                />
+                <Button
+                  label={t('talk.cancel')}
+                  onPress={() => {
+                    outbox.hold()
+                    setEdit(undefined)
+                  }}
+                />
               </View>
             )}
           </View>

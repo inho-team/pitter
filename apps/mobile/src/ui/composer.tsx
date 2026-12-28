@@ -1,8 +1,8 @@
 import { useEdge } from './columns'
 import { Delivery, RoundButton } from './composer-controls'
-import { callTargets, type AgentQueue, type QueueAction } from '@pitter/protocol'
+import { callTargets, type QueueAction } from '@pitter/protocol'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Alert, ScrollView, TextInput, View } from 'react-native'
+import { Alert, TextInput, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
@@ -10,7 +10,7 @@ import { drafts, useDraft } from '../state/device-drafts'
 import { LiveError, type Talk } from '../state/live'
 import { newId } from '../state/rooms'
 import { gate } from '../state/press'
-import { moveAction } from '../state/talk'
+import { Queue, type QueueOutcome } from './message-queue'
 import { whoIs, findSession, type SessionRef } from '../state/views'
 import { OutboxList, saveError, useLetters } from './outbox'
 import { useMessageFiles } from './text-paste'
@@ -24,6 +24,7 @@ import { useKeyboardOpen } from './use-keyboard'
 
 const TALK_INPUT_LINE = 22
 const TALK_INPUT_MAX_LINES = 7
+const TALK_INPUT_PADDING = (ROUND_CONTROL.shape.height - TALK_INPUT_LINE) / 2
 
 export const talkDraft = (s: SessionRef) => `talk/${s.hostId}/${s.sessionId}`
 export const quoteDraft = (s: SessionRef) => `quote/${talkDraft(s)}`
@@ -137,6 +138,7 @@ export function Composer({
   const insets = useSafeAreaInsets()
   const edge = useEdge()
   const keyboard = useKeyboardOpen()
+  const { fontScale = 1 } = useWindowDimensions()
   const { live, lists, phase, outbox } = useConnection()
   const letters = useLetters(session)
   const [text, setText] = useDraft(talkDraft(session))
@@ -289,15 +291,17 @@ export function Composer({
               placeholder={t('talk.placeholder')}
               placeholderTextColor={colors.muted}
               multiline
+              textBreakStrategy="simple"
               value={text}
               editable={!sending}
               {...files.input(suggest.input)}
               style={{
                 flex: 1,
                 minHeight: ROUND_CONTROL.shape.height,
-                maxHeight: TALK_INPUT_LINE * TALK_INPUT_MAX_LINES + 4,
-                marginVertical: 5,
-                paddingVertical: 6,
+                maxHeight: Math.ceil(TALK_INPUT_LINE * fontScale) * TALK_INPUT_MAX_LINES + 2 * TALK_INPUT_PADDING,
+                marginVertical: ROUND_CONTROL.inset,
+                paddingVertical: TALK_INPUT_PADDING,
+                textAlignVertical: 'top',
                 paddingHorizontal: 0,
                 borderWidth: 0,
                 backgroundColor: 'transparent',
@@ -321,132 +325,5 @@ export function Composer({
         </View>
       </View>
     </View>
-  )
-}
-
-type QueueOutcome = 'done' | 'gone' | 'failed'
-
-/** Messages the computer holds while the agent works. Editing and reordering show only when the computer supports them. */
-function Queue({
-  queue,
-  disabled,
-  onChange,
-  onOrphan,
-}: {
-  queue: AgentQueue
-  disabled: boolean
-  onChange(action: QueueAction): Promise<QueueOutcome>
-  /** The message being edited was delivered in the meantime. */
-  onOrphan(text: string): void
-}) {
-  const colors = useColors()
-  const [editing, setEditing] = useState<{ id: string; version: string; text: string }>()
-  const [saving, setSaving] = useState(false)
-  if (!queue.messages.length) return null
-  const save = async () => {
-    if (!editing || saving) return
-    setSaving(true)
-    const { id, version, text } = editing
-    const how = await onChange({ op: 'edit', messageId: id, version, text: text.trim() })
-    setSaving(false)
-    if (how === 'failed') return
-    setEditing(undefined)
-    if (how === 'gone') onOrphan(text.trim())
-  }
-  const several = !!queue.movable && queue.messages.length > 1
-  return (
-    // Limit the height and scroll inside, so many waiting messages do not cover the whole chat.
-    <ScrollView
-      style={{ maxHeight: 264, flexGrow: 0 }}
-      contentContainerStyle={{ gap: SIZES['space.2'] }}
-      keyboardShouldPersistTaps="handled"
-    >
-      {queue.paused && (
-        <>
-          <Text kind="support" color="muted">
-            {t('talk.paused')}
-          </Text>
-          <Button label={t('talk.resume')} disabled={disabled} onPress={() => void onChange({ op: 'resume' })} />
-        </>
-      )}
-      {queue.messages.map((m) => {
-        const mine = editing?.id === m.id ? editing : undefined
-        const up = moveAction(queue.messages, m.id, -1)
-        const down = moveAction(queue.messages, m.id, 1)
-        return (
-          <View key={m.id} style={{ gap: SIZES['space.1'] }}>
-            <Text kind="caption" color={m.state === 'returned' ? 'need' : 'muted'}>
-              {t(m.state === 'returned' ? 'talk.returned' : m.held ? 'talk.held' : 'talk.queued')}
-            </Text>
-            {mine ? (
-              <TextInput
-                accessibilityLabel={t('talk.editLabel')}
-                multiline
-                autoFocus
-                value={mine.text}
-                editable={!saving}
-                onChangeText={(text) => setEditing({ ...mine, text })}
-                style={{
-                  minHeight: SIZES['size.touch'],
-                  maxHeight: 120,
-                  padding: SIZES['space.3'],
-                  borderWidth: 1,
-                  borderColor: colors.lineControl,
-                  borderRadius: SIZES['radius.control'],
-                  backgroundColor: colors.card,
-                  color: colors.strong,
-                  fontSize: 16,
-                }}
-              />
-            ) : (
-              <Text kind="support" color="strong" numberOfLines={2}>
-                {[m.text, ...(m.files ?? [])].filter(Boolean).join(' · ')}
-              </Text>
-            )}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
-              {mine ? (
-                <>
-                  <Button
-                    kind="primary"
-                    label={t('talk.save')}
-                    busy={saving}
-                    disabled={disabled || (!mine.text.trim() && !m.files?.length)}
-                    onPress={() => void save()}
-                  />
-                  <Button label={t('talk.cancel')} disabled={saving} onPress={() => setEditing(undefined)} />
-                </>
-              ) : (
-                <>
-                  <Button
-                    label={t('talk.sendNow')}
-                    disabled={disabled}
-                    onPress={() => void onChange({ op: 'send', messageId: m.id })}
-                  />
-                  {m.editable && (
-                    <Button
-                      label={t('talk.edit')}
-                      disabled={disabled || !!editing}
-                      onPress={() => setEditing({ id: m.id, version: m.version, text: m.text })}
-                    />
-                  )}
-                  <Button
-                    label={t('talk.remove')}
-                    disabled={disabled}
-                    onPress={() => void onChange({ op: 'remove', messageId: m.id })}
-                  />
-                  {/* A message at either end has no button for the direction it cannot go. */}
-                  {several && up && (
-                    <Button label={t('talk.up')} disabled={disabled} onPress={() => void onChange(up)} />
-                  )}
-                  {several && down && (
-                    <Button label={t('talk.down')} disabled={disabled} onPress={() => void onChange(down)} />
-                  )}
-                </>
-              )}
-            </View>
-          </View>
-        )
-      })}
-    </ScrollView>
   )
 }

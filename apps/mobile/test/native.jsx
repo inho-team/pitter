@@ -81,12 +81,16 @@ export function Field({
   secureTextEntry,
   placeholder,
   multiline,
+  textBreakStrategy,
   defaultValue,
   style,
 }) {
   if (multiline && !secureTextEntry)
     return (
       <textarea
+        data-break={textBreakStrategy}
+        data-align={style?.textAlignVertical}
+        data-padding={style?.paddingVertical}
         data-max-height={style?.maxHeight}
         data-line-height={style?.lineHeight}
         aria-label={accessibilityLabel ?? label}

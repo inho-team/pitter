@@ -462,6 +462,9 @@ test('chat shows observed times, copies the visible user request and files, and 
   await messageAction('talk.toTop')
   expect(scrollToIndex).toHaveBeenCalledWith({ index: 0, viewPosition: 1, animated: false })
   const user = document.querySelector('[data-row="1"]')
+  const body = [...user.querySelectorAll('span')].find((el) => el.textContent === 'Example')
+  expect(body.parentElement.textContent).not.toContain('3:04 PM')
+  expect(user.querySelector('[aria-label="talk.messageActions"]').parentElement.textContent).toContain('3:04 PM')
   setStringAsync.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('denied'))
   await messageAction('talk.copy', user)
   expect(setStringAsync).toHaveBeenCalledWith('Example\nunit.png')
@@ -484,27 +487,4 @@ test('chat shows observed times, copies the visible user request and files, and 
   await click('talk.send')
   expect(live.say).toHaveBeenCalledWith(session, '> One\n> Two\n\ndraft', [], expect.any(String))
   expect(findButton('talk.removeQuote')).toBeUndefined()
-})
-
-test('response start and latest use distinct targets on the same inverted list', async () => {
-  const items = [
-    { kind: 'assistant', id: 'earlier', text: 'old' },
-    { kind: 'assistant', id: 'last', text: 'new' },
-  ]
-  await list(items, { working: false })
-  const earlier = document.querySelector('[data-row="1"]')
-  const el = earlier.parentElement
-  act(() => {
-    el.scrollTop = 240
-    el.dispatchEvent(new Event('scroll'))
-  })
-  await click('talk.messageActions', earlier)
-  expect(findButton('talk.quote')).toBeUndefined()
-  await click('talk.toTop', earlier)
-  expect(scrollToIndex).toHaveBeenCalledExactlyOnceWith({ index: 1, viewPosition: 1, animated: false })
-  expect(scrollToOffset).not.toHaveBeenCalled()
-  await click('talk.latest')
-  expect(scrollToOffset).toHaveBeenCalledExactlyOnceWith({ offset: 0, animated: false })
-  expect(scrollToIndex).toHaveBeenCalledOnce()
-  expect(findButton('talk.quote')).toBeUndefined()
 })

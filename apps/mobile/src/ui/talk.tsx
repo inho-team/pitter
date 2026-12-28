@@ -125,6 +125,8 @@ export function TalkList({
             }
           }}
           inverted
+          // Keep visible rows attached while the inverted viewport and streaming text resize together.
+          removeClippedSubviews={false}
           data={rows}
           keyExtractor={(r) => r.key}
           renderItem={({ item, index }) => (
@@ -196,18 +198,8 @@ function Handoff({ item, session }: { item: AgentItem; session: SessionRef }) {
 function UserMessage({ item, session }: { item: AgentItem; session: SessionRef }) {
   const colors = useColors()
   return (
-    <View
-      style={{
-        alignSelf: 'flex-end',
-        ...BUBBLE,
-        maxWidth: '95%',
-        paddingRight: SIZES['space.1'],
-        flexDirection: 'row',
-        alignItems: 'flex-end',
-        backgroundColor: colors.control,
-      }}
-    >
-      <View style={{ flexShrink: 1 }}>
+    <View>
+      <View style={{ ...BUBBLE, alignSelf: 'flex-end', gap: SIZES['space.1'], backgroundColor: colors.control }}>
         {!!item.images && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'] }}>
             {(item.files ?? []).slice(0, item.images).map((name, i) => (
@@ -221,7 +213,7 @@ function UserMessage({ item, session }: { item: AgentItem; session: SessionRef }
           </Text>
         )}
         {!!item.text && (
-          <Text selectable color="strong">
+          <Text selectable color="strong" textBreakStrategy="simple">
             {visibleRequest(item.text)}
           </Text>
         )}

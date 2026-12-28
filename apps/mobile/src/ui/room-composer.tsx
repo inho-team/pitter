@@ -155,6 +155,7 @@ export function RoomComposer({
           placeholder={hint}
           placeholderTextColor={colors.muted}
           multiline
+          textBreakStrategy="simple"
           value={text}
           // Do not lock the field while sending. Locking drops the keyboard and interrupts typing.
           onChangeText={write}

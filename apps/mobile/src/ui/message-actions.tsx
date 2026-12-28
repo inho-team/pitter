@@ -67,9 +67,9 @@ export function MessageActions({
   }
   return (
     <MessageMeta>
-      <View style={{ flexDirection: session ? 'column' : 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
         {item.observedAt !== undefined && (
-          <Text kind="meta" color="muted">
+          <Text kind="meta" color="muted" style={{ flexShrink: 1 }}>
             {calendar.label(item.observedAt)}
           </Text>
         )}
