@@ -229,6 +229,13 @@
   color: var(--muted);
   margin-left: 4px;
 }
+/* A labelled button in the panel head keeps its own width. The icon size above would squeeze its text. */
+.kr .tool-actions .ui-btn {
+  width: auto;
+  height: 28px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
 .workspace-heading button:hover {
   background: var(--active);
 }

@@ -1,9 +1,8 @@
 export const common = {
   'link.openFailed': 'Could not open the link.',
   'maintenance.title': 'New model · {model}',
-  'maintenance.body':
-    'Review skills, templates and bot instructions for this model? The new chat will ask for a proposed diff only.',
-  'maintenance.open': 'Open review chat',
+  'maintenance.body': 'You can check your bot instructions against the new model. Nothing changes until you review it.',
+  'maintenance.open': 'Check instructions',
   'maintenance.later': 'Later',
   'maintenance.mute': 'Don’t ask again for this model',
   'maintenance.models': 'Models',
@@ -87,6 +86,8 @@ export const common = {
   'link.asOf': 'As of {time}',
   'link.retry': 'Reconnect',
   'offline.title': 'Connection lost',
+  'offline.reach': 'Could not reach your computer',
+  'offline.last': 'Last connected: {time}',
   'offline.check': 'Check these in order',
   'offline.vpn': 'Is Tailscale on?',
   'offline.sleep': 'Is your computer awake?',

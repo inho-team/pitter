@@ -5,7 +5,7 @@ import { useCallback, useState, useMemo } from 'react'
 import { View } from 'react-native'
 import { useConnection, useRooms } from '../src/connection/provider'
 import { t } from '../src/i18n'
-import { floorRows, retainFloor, watchFloor, type FloorRow } from '../src/state/work-floor'
+import { floorRows, floorState, retainFloor, watchFloor, type FloorRow } from '../src/state/work-floor'
 import { Button, Card, Note, Waiting, Screen, openSession, openTerminal, clock } from '../src/ui/parts'
 import { Text, useColors } from '../src/ui/theme'
 
@@ -51,7 +51,7 @@ export default function Floor() {
     })
   }
   const rows = snapshot.rows
-  const matches = (f: typeof filter) => rows.filter((r) => f === 'all' || r.state === f)
+  const matches = (f: typeof filter) => rows.filter((r) => f === 'all' || floorState(r) === f)
   const visible = matches(filter)
   const preview = useFloorPreview(visible)
   return (
@@ -67,7 +67,7 @@ export default function Floor() {
           />
         ))}
       </View>
-      {!online && <Note>{t('offline.title')}</Note>}
+      {!online && !rows.length && <Note>{t('offline.title')}</Note>}
       {online && !cards ? (
         <Waiting />
       ) : online && !visible.length ? (
@@ -79,14 +79,14 @@ export default function Floor() {
   )
 }
 
-function Video({ job, offline }: { job: VideoJob; offline: boolean }) {
+function Video({ job }: { job: VideoJob }) {
   const [expanded, toggle] = useState(false)
   const p = job.progress
   return (
     <>
       <Text>
         {t(job.kind === 'render' ? 'floor.video' : 'floor.split')} ·{' '}
-        {offline ? t('offline.title') : t(job.status === 'queued' ? 'floor.queued' : 'status.work')}
+        {t(job.status === 'queued' ? 'floor.queued' : 'status.work')}
       </Text>
       {p && p.total > 0 && (
         <Text>
@@ -105,9 +105,10 @@ function Video({ job, offline }: { job: VideoJob; offline: boolean }) {
 
 function Work({ row, online, preview }: { row: FloorRow; online: boolean; preview: React.ReactNode }) {
   const colors = useColors()
-  const { state, chat, terminal, space, video } = row
+  const { chat, terminal, space, video } = row
+  const state = floorState(row)
   const need = state === 'attention'
-  const offline = !online || state === 'unknown'
+  const offline = !online || row.state === 'unknown'
   function open() {
     if (space) router.push({ pathname: '/browser/[id]', params: { id: space } })
     else if (chat && terminal) openTerminal(chat.hostId, terminal)
@@ -119,12 +120,13 @@ function Work({ row, online, preview }: { row: FloorRow; online: boolean; previe
         marginTop: 12,
         padding: 16,
         gap: 8,
-        opacity: offline ? 0.65 : 1,
+        opacity: online && offline ? 0.65 : 1,
         ...(need ? { borderColor: colors.need, borderWidth: 2 } : {}),
       }}
     >
       <Text kind="support" color={need ? 'need' : 'muted'}>
         {t(labels[state])}
+        {online && offline && state !== 'unknown' ? ' · ' + t('offline.title') : ''}
         {row.duration ? ' · ' + row.duration : ''}
       </Text>
       {chat && (
@@ -134,7 +136,7 @@ function Work({ row, online, preview }: { row: FloorRow; online: boolean; previe
       )}
       {!!row.detail && <Text>{row.detail}</Text>}
       {preview}
-      {video && <Video key={video.id} job={video} offline={offline} />}
+      {video && <Video key={video.id} job={video} />}
       {row.failed && <Text color="muted">{t('floor.failed')}</Text>}
       {chat && (
         <Button

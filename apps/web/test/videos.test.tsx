@@ -212,6 +212,10 @@ test('실패한 작업은 엔진 문구를 보이고, 도는 작업은 취소할
   expect(within(dialog).queryByRole('button', { name: 'Cancel render' })).toBeNull()
   fireEvent.click(dialog.querySelector('[data-job="bad"]')!)
   expect(within(dialog).getByLabelText('Engine output').textContent).toBe('scene 3: unknown field')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }))
+  await flush()
+  expect(fake.videoCalls).toHaveLength(2)
+  expect(fake.videoCalls[1]).toContain('render')
 })
 
 test('다른 화면에서 고른 작업으로 가고, 같은 작업을 다시 골라도 간다', async () => {

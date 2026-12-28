@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { emptyChannels, type WorkCard, type VideoJob, type BrowserSpaceView } from '@pitter/protocol'
 import { Live } from '../src/state/live'
 import { EMPTY, applyMessage } from '../src/state/lists'
-import { floorRows, retainFloor, watchFloor } from '../src/state/work-floor'
+import { floorRows, floorState, retainFloor, watchFloor } from '../src/state/work-floor'
 import { sessions } from './fixture'
 
 const ref = { hostId: 'laptop', sessionId: 'release' }
@@ -85,7 +85,15 @@ test('disconnected cards keep the last summary without counting live work or ret
   const before = floorRows(base, rooms, [{ ...card, startedAt: 1000 }], 65000)
   expect(before[0]?.duration).toBe('1:04')
   const gone = floorRows(EMPTY, rooms, [{ ...card, state: 'unknown' }], 70000)
-  expect(retainFloor(gone, before, true)).toEqual([{ ...before[0], state: 'unknown' }])
+  expect(retainFloor(gone, before, true)).toEqual([{ ...before[0], state: 'unknown', last: 'working' }])
   expect(retainFloor(before, before, false)[0]?.state).toBe('unknown')
   expect(retainFloor([], before, true)).toEqual([])
+})
+
+test('a question still counts as waiting for the person after the connection drops', () => {
+  const asked = floorRows(base, rooms, [{ ...card, state: 'attention', ask: 'Allow?' }], 1)
+  const dropped = retainFloor(asked, asked, false)
+  const again = retainFloor(dropped, dropped, false)
+  expect(dropped.map(floorState)).toEqual(['attention'])
+  expect(again.map(floorState)).toEqual(['attention'])
 })

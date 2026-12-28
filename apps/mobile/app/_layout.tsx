@@ -1,6 +1,5 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { observeAccessibility } from '../src/ui/accessibility'
-import { MaintenanceCards } from '../src/ui/maintenance'
 import { ReportHosts } from '../src/ui/bug-report'
 import { NativeRecovery } from '../src/ui/error-boundary'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
@@ -158,7 +157,6 @@ function Pages() {
             </View>
           </StripProvider>
         </ColumnsProvider>
-        {paired && <MaintenanceCards />}
         {paired && <LiveNotice />}
       </WindowInsetsProvider>
     </ReportHosts.Provider>

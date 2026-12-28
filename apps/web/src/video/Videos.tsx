@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { type PitterStore, usePitter } from '../api/store.js'
 import { useI18n, type Translate, videoText } from '../i18n/index.js'
 import { PlusIcon } from '../theme/icons.js'
+import { FailedVideo } from './FailedVideo.js'
 import { Storyboard } from './Storyboard.js'
 import './video.css'
 
@@ -374,11 +375,7 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
       <ReviewExport job={job} store={store} onStarted={onStarted} />
       {job.audioDir && <TakeReview store={store} job={job} selection={selection} load={load} onStarted={onStarted} />}
       {job.warning && <p className="video-warning">{videoText(job.warning)}</p>}
-      {job.error && (
-        <pre className="video-log" aria-label={t('video.engineSaid')}>
-          {videoText(job.error.message.trim()) || t('video.exit', { code: job.error.code ?? '-' })}
-        </pre>
-      )}
+      {job.error && <FailedVideo store={store} job={job} error={job.error} onStarted={onStarted} />}
       <dl className="video-facts">
         <dt>{t('video.episode')}</dt>
         <dd>{job.episode}</dd>

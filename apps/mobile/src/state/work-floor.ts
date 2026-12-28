@@ -32,6 +32,8 @@ const same = (a: SessionRef | undefined, b: SessionRef) => a?.hostId === b.hostI
 export type FloorRow = {
   key: string
   state: WorkState
+  /** The last confirmed state while the current one is unknown. */
+  last?: WorkState
   title: string
   detail: string
   duration?: string
@@ -135,11 +137,16 @@ export function floorRows(l: Lists, rooms: ChannelSnapshot, cards: WorkCard[], n
   return rows
 }
 
+/** What the card counts as: its state now, or the last one seen before the connection dropped. */
+export const floorState = (row: FloorRow): WorkState => (row.state === 'unknown' ? (row.last ?? 'unknown') : row.state)
+
 /** The host's session summary disappears on disconnect. Keep only cards still reported by the server. */
 export function retainFloor(rows: FloorRow[], previous: FloorRow[], online: boolean) {
   const byKey = new Map(previous.map((row) => [row.key, row]))
   return rows.map((row): FloorRow => {
     if (row.state === 'done' || (online && row.state !== 'unknown')) return row
-    return { ...(byKey.get(row.key) ?? row), state: 'unknown' }
+    const kept = byKey.get(row.key) ?? row
+    const last = kept.state === 'unknown' ? kept.last : kept.state
+    return { ...kept, state: 'unknown', ...(last ? { last } : {}) }
   })
 }

@@ -163,7 +163,7 @@ function Chat({ row, assistant, now }: Person & { now: number }) {
     (a) => a.hostId === row.session?.hostId && a.sessionId === row.session.sessionId,
   )
   const need = row.status === 'need'
-  const said = need && asks[0] ? askTitle(asks[0].item) : (row.text ?? t('bots.waiting'))
+  const said = need && asks[0] ? askTitle(asks[0].item) : (row.text ?? t(`bots.line.${row.status}`))
   const text = need && row.terminal ? `${said} ${t('bots.answerInTerminal')}` : said
   const when = row.at === undefined ? undefined : stamp(row.at, now)
   const tag = assistant ? t('bots.assistant') : row.lead ? t('bots.lead') : undefined

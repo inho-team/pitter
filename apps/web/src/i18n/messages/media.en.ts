@@ -189,6 +189,12 @@ export const media = {
   'video.errors': 'Problems',
   'video.warnings': 'Warnings',
   'video.queuedHint': 'Starts when the render before it ends.',
+  'video.failedTitle': 'Could not make the video',
+  'video.failedRender':
+    'Fix the episode file, then try again. You can also show the error below to a bot and ask it to fix the file.',
+  'video.failedOther': 'Check the error below, then start a new job.',
+  'video.again': 'Try again',
+  'video.failedDetail': 'Show the error',
   'video.engineSaid': 'Engine output',
   'video.exit': 'The engine ended with exit code {code}.',
   'video.output': 'Output',
