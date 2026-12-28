@@ -73,7 +73,7 @@ pub fn run(
     themes: Option<PathBuf>,
     json: bool,
 ) -> Result<(), Failure> {
-    let text = std::fs::read_to_string(episode)
+    let episode_bytes = vengine_core::read_episode_bytes(episode)
         .map_err(|e| Failure::Other(format!("{}: {e}", episode.display())))?;
     let mut r = Report {
         ok: false,
@@ -89,7 +89,7 @@ pub fn run(
         errors: Vec::new(),
         warnings: Vec::new(),
     };
-    match serde_json::from_str::<Episode>(&text) {
+    match serde_json::from_slice::<Episode>(&episode_bytes) {
         Err(e) => r
             .errors
             .push(Issue::new("schema", format!("JSON error: {e}"))),

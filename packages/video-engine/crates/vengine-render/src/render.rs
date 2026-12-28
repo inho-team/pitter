@@ -45,10 +45,10 @@ pub fn prepare_render(
     themes: Option<PathBuf>,
     page_numbers: bool,
 ) -> std::result::Result<Prepared, Failure> {
-    let text = std::fs::read_to_string(episode).map_err(Error::from)?;
-    let ep: Episode = serde_json::from_str(&text).map_err(Error::from)?;
+    let episode_bytes = vengine_core::read_episode_bytes(episode).map_err(Error::from)?;
+    let ep: Episode = serde_json::from_slice(&episode_bytes).map_err(Error::from)?;
     use sha2::Digest;
-    let episode_sha256 = format!("{:x}", sha2::Sha256::digest(text.as_bytes()));
+    let episode_sha256 = format!("{:x}", sha2::Sha256::digest(&episode_bytes));
     validate_episode(&ep)?;
 
     let paths = ep.paths(episode);

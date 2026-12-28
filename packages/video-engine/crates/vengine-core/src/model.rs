@@ -12,6 +12,7 @@ pub struct Episode {
     pub format: Format,
     #[serde(default)]
     pub timing: Timing,
+    #[serde(deserialize_with = "episode_lines")]
     pub lines: Vec<Line>,
     pub scenes: Vec<Scene>,
     #[serde(default)]
@@ -101,6 +102,7 @@ impl Episode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Format {
     pub aspect: Aspect,
+    #[serde(deserialize_with = "frame_rate")]
     pub fps: u32,
 }
 
@@ -152,6 +154,7 @@ impl Default for Timing {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Line {
+    #[serde(deserialize_with = "sentence_id")]
     pub id: String,
     pub narration: String,
     #[serde(default)]
@@ -478,4 +481,86 @@ pub struct Sfx {
     pub gain_db: f32,
     #[serde(default)]
     pub rights: String,
+}
+
+/// Sentence IDs form file names for both recordings and word timing files.
+pub fn valid_sentence_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 80
+        && !id.ends_with('.')
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
+}
+fn sentence_id<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    let id = String::deserialize(d)?;
+    if !valid_sentence_id(&id) {
+        return Err(serde::de::Error::custom("invalid sentence id"));
+    }
+    Ok(id)
+}
+fn frame_rate<'de, D: Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+    let fps = u32::deserialize(d)?;
+    if !(1..=120).contains(&fps) {
+        return Err(serde::de::Error::custom(
+            "choose a frame rate between 1 and 120",
+        ));
+    }
+    Ok(fps)
+}
+fn episode_lines<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Line>, D::Error> {
+    let lines = Vec::<Line>::deserialize(d)?;
+    if lines.len() > 10000 {
+        return Err(serde::de::Error::custom(
+            "an episode can contain at most 10000 sentences",
+        ));
+    }
+    Ok(lines)
+}
+/// Limit the input stream itself, even if the source grows after it is opened.
+pub fn read_episode_bytes(path: &Path) -> std::io::Result<Vec<u8>> {
+    use std::io::{Error, ErrorKind, Read};
+    const LIMIT: u64 = 8 * 1024 * 1024;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(LIMIT + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > LIMIT {
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            "Episode files must be 8 MiB or smaller.",
+        ));
+    }
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod input_limits {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn recording_names_stay_in_the_audio_folder() {
+        for id in [
+            "",
+            "..",
+            ".",
+            "../x",
+            "a/b",
+            r"a\b",
+            "C:x",
+            "a.",
+            &"x".repeat(81),
+        ] {
+            assert!(serde_json::from_value::<Line>(json!({"id":id,"narration":"hello"})).is_err());
+        }
+        assert!(valid_sentence_id("n1.2_a-3"));
+    }
+    #[test]
+    fn limits_frames_and_sentences() {
+        for fps in [0, 1, 120, 121] {
+            assert_eq!(frame_rate(json!(fps)).is_ok(), (1..=120).contains(&fps));
+        }
+        let lines = vec![json!({"id":"n1","narration":"hello"}); 10001];
+        assert!(episode_lines(serde_json::Value::Array(lines)).is_err());
+    }
 }

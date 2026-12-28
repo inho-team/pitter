@@ -1,15 +1,40 @@
 use crate::imagery::{Source, Storage, TileId, tile_url};
-use std::io::Write;
+use sha2::{Digest, Sha256};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::{COUNTRIES_FILE, SHADE_FILE};
 use vengine_core::Error;
 
-pub const COUNTRIES_URL: &str = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson";
+pub const COUNTRIES_URL: &str = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_50m_admin_0_countries.geojson";
 /// Natural Earth 1:10m shaded relief (Shaded Relief, High Res). Public domain (https://www.naturalearthdata.com/about/terms-of-use/).
 /// Used by both `shade` on flat maps and the terrain shading `relief` on the globe.
 pub const SHADE_ZIP_URL: &str = "https://naciscdn.org/naturalearth/10m/raster/SR_HR.zip";
+
+const COUNTRIES_SHA: &str = "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb";
+const ZIP_SHA: &str = "b2619fff2fc73c17152983c066adfaa25c4b626916b822bad2fae8bcd9be41a5";
+const TIFF_SHA: &str = "18d7e9171f860abd1108a5ac064946d15ad9b5b68d0644e97194e47ee4e93f5a";
+
+fn verify(path: &Path, expected: &str) -> Result<(), Error> {
+    let mut reader = std::fs::File::open(path)?;
+    let mut hash = Sha256::new();
+    let mut buf = [0u8; 16384];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buf[..n]);
+    }
+    if format!("{:x}", hash.finalize()) != expected {
+        return Err(Error::Scene(format!(
+            "Map data checksum mismatch. Remove {} and fetch the map again.",
+            path.display()
+        )));
+    }
+    Ok(())
+}
 
 #[derive(Debug, PartialEq)]
 pub enum Step {
@@ -30,33 +55,40 @@ fn run(cmd: &mut Command, what: &str) -> Result<(), Error> {
     }
 }
 
-/// Downloads `url` to `dest`. Downloads to `<dest>.part` and then renames it.
 fn curl_command(max_time: &str) -> Command {
     let mut cmd = Command::new("curl");
     cmd.args(["-q", "--connect-timeout", "10", "--max-time", max_time]);
     cmd
 }
 
-fn curl(url: &str, dest: &Path) -> Result<(), Error> {
-    let part = dest.with_extension(format!(
-        "{}.part",
-        dest.extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or_default()
-    ));
-    let r = run(
+// Keep unverified bytes out of the cache, including on interrupted downloads.
+fn fetch_file(url: &str, dest: &Path, expected: &str) -> Result<bool, Error> {
+    if dest.exists() {
+        verify(dest, expected)?;
+        return Ok(false);
+    }
+    let part = tempfile::NamedTempFile::new_in(dest.parent().unwrap_or(Path::new(".")))?;
+    run(
         curl_command("120")
-            .args(["-fL", "--retry", "2", "--retry-max-time", "180", "-o"])
-            .arg(&part)
+            .args([
+                "-fL",
+                "--proto",
+                "=https",
+                "--max-filesize",
+                "67108864",
+                "--retry",
+                "2",
+                "--retry-max-time",
+                "180",
+                "-o",
+            ])
+            .arg(part.path())
             .arg(url),
         "curl",
-    );
-    if let Err(e) = r {
-        let _ = std::fs::remove_file(&part);
-        return Err(e);
-    }
-    std::fs::rename(&part, dest)?;
-    Ok(())
+    )?;
+    verify(part.path(), expected)?;
+    part.persist_noclobber(dest).map_err(|e| e.error)?;
+    Ok(true)
 }
 
 /// Downloads the country borders and the shading raster to `dir` (usually `~/.cache/video-engine`) when they are missing.
@@ -65,38 +97,32 @@ pub fn fetch(dir: &Path) -> Result<Vec<Step>, Error> {
     std::fs::create_dir_all(dir)?;
 
     let countries = dir.join(COUNTRIES_FILE);
-    if countries.exists() {
-        steps.push(Step::Exists(countries));
+    steps.push(if fetch_file(COUNTRIES_URL, &countries, COUNTRIES_SHA)? {
+        Step::Downloaded(countries)
     } else {
-        curl(COUNTRIES_URL, &countries)?;
-        steps.push(Step::Downloaded(countries));
-    }
-
+        Step::Exists(countries)
+    });
     let tif = dir.join(SHADE_FILE);
     if tif.exists() {
+        verify(&tif, TIFF_SHA)?;
         steps.push(Step::Exists(tif));
     } else {
-        let sr = tif.parent().unwrap_or(dir).to_path_buf();
-        std::fs::create_dir_all(&sr)?;
+        let sr = tif.parent().unwrap_or(dir);
+        std::fs::create_dir_all(sr)?;
         let zip = sr.join("SR_HR.zip");
-        if !zip.exists() {
-            curl(SHADE_ZIP_URL, &zip)?;
-        }
+        fetch_file(SHADE_ZIP_URL, &zip, ZIP_SHA)?;
+        // Extract only the pinned raster to our own file. Archive paths never become destinations.
+        let part = tempfile::NamedTempFile::new_in(sr)?;
         run(
             Command::new("unzip")
-                .args(["-o", "-q"])
+                .arg("-p")
                 .arg(&zip)
-                .arg("-d")
-                .arg(&sr),
+                .arg("SR_HR.tif")
+                .stdout(part.reopen()?),
             "unzip",
         )?;
-        if !tif.exists() {
-            return Err(Error::Scene(format!(
-                "unpacked {} but {} is missing",
-                zip.display(),
-                tif.display()
-            )));
-        }
+        verify(part.path(), TIFF_SHA)?;
+        part.persist_noclobber(&tif).map_err(|e| e.error)?;
         steps.push(Step::Downloaded(tif));
     }
     Ok(steps)
@@ -396,4 +422,25 @@ fn downloads_have_both_deadlines() {
         let args: Vec<_> = cmd.get_args().map(|s| s.to_string_lossy()).collect();
         assert_eq!(args, ["-q", "--connect-timeout", "10", "--max-time", total]);
     }
+}
+
+#[test]
+fn rejects_modified_cache_before_downloading_or_unpacking() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(COUNTRIES_FILE);
+    std::fs::write(&path, b"abc").unwrap();
+    verify(
+        &path,
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    )
+    .unwrap();
+    assert!(
+        fetch(dir.path())
+            .unwrap_err()
+            .to_string()
+            .contains("checksum mismatch")
+    );
+    assert!(fetch_file(SHADE_ZIP_URL, &path, ZIP_SHA).is_err());
+    assert!(verify(&path, TIFF_SHA).is_err());
+    assert!(!COUNTRIES_URL.contains("/master/"));
 }

@@ -282,8 +282,9 @@ pub(crate) fn run(
             "The output must be a .json file.".into(),
         ]));
     }
-    let ep: Episode = serde_json::from_slice(&std::fs::read(episode).map_err(Error::from)?)
-        .map_err(Error::from)?;
+    let ep: Episode =
+        serde_json::from_slice(&vengine_core::read_episode_bytes(episode).map_err(Error::from)?)
+            .map_err(Error::from)?;
     validate_episode(&ep)?;
     let mut short = derive_vertical(&ep, from, to)?;
     validate_episode(&short)?;

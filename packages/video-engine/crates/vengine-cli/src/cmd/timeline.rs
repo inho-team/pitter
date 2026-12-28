@@ -6,8 +6,8 @@ use vengine_core::{Episode, Error, Timeline};
 use vengine_render::{Failure, validate::validate_episode};
 
 fn load(episode: &Path) -> Result<Episode, Failure> {
-    let text = std::fs::read_to_string(episode).map_err(Error::from)?;
-    let ep: Episode = serde_json::from_str(&text).map_err(Error::from)?;
+    let episode_bytes = vengine_core::read_episode_bytes(episode).map_err(Error::from)?;
+    let ep: Episode = serde_json::from_slice(&episode_bytes).map_err(Error::from)?;
     validate_episode(&ep)?;
     Ok(ep)
 }
@@ -18,7 +18,7 @@ fn draft_audio(ep: &Episode, dir: &Path) -> Result<Option<tempfile::TempDir>, Er
     let mut files = Vec::new();
     let mut missing = Vec::new();
     for line in &ep.lines {
-        if line.id.contains(['/', '\\']) {
+        if !vengine_core::valid_sentence_id(&line.id) {
             return Err(Error::Audio(format!("invalid sentence id: {}", line.id)));
         }
         let wav = format!("{}.wav", line.id);
