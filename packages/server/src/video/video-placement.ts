@@ -1,3 +1,4 @@
+import { validateEpisode, projectPath } from './project-path.js'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -69,6 +70,8 @@ async function sentences(lines: { id: string }[], dir: string, target?: string) 
 async function inputs(video: VideoService, job: VideoJob, q: VideoTimelineRequest) {
   if (job.kind !== 'clip' || job.status !== 'done' || !job.out || !job.clipHash)
     fail('Choose a completed clip with a verified checksum.')
+  validateEpisode(job.episode)
+  projectPath(job.episode, job.out)
   const movie = await optional(job.out, 32 * 1024 * 1024)
   if (!movie || digest(movie) !== job.clipHash) fail('The clip changed. Generate it again.')
   const raw = await optional(job.episode, 4_000_000)
@@ -162,7 +165,7 @@ function replace(input: Inputs, job: VideoJob, q: VideoPlacementRequest, plan: V
     lines,
     signature,
     overlays,
-    clip: join(folder, 'clip.mp4'),
+    clip: join(basename(folder), 'clip.mp4'),
     composition_sha256: job.clipHash,
     in: q.from,
     out,

@@ -67,7 +67,7 @@ test('places the clip in a separate review and keeps the script, timing, overlay
     overlays: original.scenes[1]!.overlays,
   })
   expect(copy.scenes[1].heading).toBeUndefined()
-  expect(readFileSync(copy.scenes[1].clip)).toEqual(readFileSync(clip.out!))
+  expect(readFileSync(join(dir, copy.scenes[1].clip))).toEqual(readFileSync(clip.out!))
   expect(copy.base_dir).toBe(dir)
   expect(readFileSync(join(result.audio, 'b.wav'), 'utf8')).toBe('b')
   expect(result.episode).not.toBe(episode)

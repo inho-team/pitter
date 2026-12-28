@@ -1,3 +1,4 @@
+import { projectPath, videoFile, checkQueued, shortPath } from './project-path.js'
 import { findTool, videoPath } from './video-tools.js'
 // Runs the video engine (vengine). Renders and splits are queued as jobs and run one at a time;
 // checks, previews, field lists and draft audio finish within the request. The engine is started with an argument array, without a shell.
@@ -33,7 +34,6 @@ import { production } from './production.js'
 import { staleTake } from './synthesis.js'
 import { createMedia, prepareMedia, type Media } from './video-gpu.js'
 import { failure, checkResult, parseJson } from './video-response.js'
-import { defaultOutput } from './video-output.js'
 import { readSculta, SCULTA } from './sculta.js'
 import {
   absolutePath,
@@ -139,7 +139,7 @@ export class VideoService extends EventEmitter {
   }
 
   production(path: string) {
-    const episode = this.file(path, 'episode.json')
+    const episode = videoFile(path, 'episode.json')
     try {
       if (!this.opts.pipeline) throw new Error('The offline production guide is unavailable.')
       return production(episode, this.opts.pipeline)
@@ -150,7 +150,7 @@ export class VideoService extends EventEmitter {
 
   create(input: VideoJobCreate): VideoJob {
     this.ready(input.kind === 'split')
-    const episode = this.file(input.episode, 'episode.json')
+    const episode = videoFile(input.episode, 'episode.json', input.kind === 'render' ? input.audio : undefined)
     const id = this.newId()
     let review: ReviewRun | undefined
     let args: string[]
@@ -160,7 +160,7 @@ export class VideoService extends EventEmitter {
     } else if (input.kind === 'clip' || input.kind === 'synthesize') {
       args = []
     } else {
-      args = recordingArgs(input, this.file(input.take, 'recording WAV'), episode, id)
+      args = recordingArgs(input, projectPath(episode, videoFile(input.take, 'recording WAV')), episode, id)
     }
     const media = prepareMedia(input, this.opts, this.jobs)
     const job: VideoJob = {
@@ -244,7 +244,7 @@ export class VideoService extends EventEmitter {
 
   async check(q: VideoCheckRequest): Promise<VideoCheck> {
     this.ready()
-    const args = ['check', this.file(q.episode, 'episode.json'), '--json', '--themes', this.opts.themesDir]
+    const args = ['check', videoFile(q.episode, 'episode.json', q.audio), '--json', '--themes', this.opts.themesDir]
     if (q.audio) args.push('--audio', absolutePath(q.audio, 'audio folder'))
     const stale = staleTake(q.episode, q.audio)
     if (stale) throw new VideoError('bad_request', stale)
@@ -260,7 +260,8 @@ export class VideoService extends EventEmitter {
     this.ready()
     const out = absolutePath(q.out, 'output')
     if (!out.endsWith('.png')) throw new VideoError('bad_request', 'The output must be a .png file.')
-    const args = ['frame', this.file(q.episode, 'episode.json'), '--at', q.at, '--out', out, '--json']
+    projectPath(q.episode, out)
+    const args = ['frame', videoFile(q.episode, 'episode.json', q.audio), '--at', q.at, '--out', out, '--json']
     args.push('--themes', this.opts.themesDir)
     if (q.audio) args.push('--audio', absolutePath(q.audio, 'audio folder'))
     if (q.final) args.push('--no-page-numbers')
@@ -280,8 +281,8 @@ export class VideoService extends EventEmitter {
   /** Derives a vertical episode from the inclusive sentence range in q. */
   async shorts(q: VideoShortsRequest): Promise<VideoShorts> {
     this.ready()
-    const out = absolutePath(q.out, 'output')
-    const args = ['shorts', this.file(q.episode, 'episode.json'), '--from', q.from, '--to', q.to, '--out', out]
+    const out = shortPath(q)
+    const args = ['shorts', videoFile(q.episode, 'episode.json', q.audio), '--from', q.from, '--to', q.to, '--out', out]
     if (q.audio) args.push('--audio', absolutePath(q.audio, 'audio folder'))
     const r = await this.quick(args)
     const report = VideoShorts.safeParse(parseJson(r.out))
@@ -293,7 +294,7 @@ export class VideoService extends EventEmitter {
   /** Makes draft audio for checking before narration, in draft/audio next to the episode. */
   async draft(episodePath: string): Promise<VideoDraft> {
     this.ready()
-    const episode = this.file(episodePath, 'episode.json')
+    const episode = videoFile(episodePath, 'episode.json')
     const r = await this.quick(['narration', 'draft', episode])
     if (r.code !== 0) throw new VideoError('bad_request', r.err || 'Could not make the draft audio.', r.code)
     const total = r.out.match(/wrote (\d+) draft WAVs \(([\d.]+)s in total\)/)
@@ -315,10 +316,11 @@ export class VideoService extends EventEmitter {
         'video_unavailable',
         `There is no node to run sculta (${sculta}). Node.js is required. ${looked}`,
       )
-    const model = this.file(q.model, 'model')
+    const model = videoFile(q.model, 'model')
     if (!model.endsWith('.sculta')) throw new VideoError('bad_request', 'The model must be a .sculta file.')
     const out = q.out ? absolutePath(q.out, 'output') : model.replace(/\.sculta$/, '.glb')
     if (!out.endsWith('.glb')) throw new VideoError('bad_request', 'The output must be a .glb file.')
+    projectPath(model, out)
     if (!existsSync(dirname(out))) throw new VideoError('bad_request', `No such output folder: ${dirname(out)}`)
     if (existsSync(out) && !statSync(out).isFile()) throw new VideoError('bad_request', `Output is not a file: ${out}`)
 
@@ -377,13 +379,6 @@ export class VideoService extends EventEmitter {
     requireTools(this.status(), split)
   }
 
-  private file(p: string, what: string): string {
-    const path = absolutePath(p, what)
-    if (!existsSync(path) || !statSync(path).isFile())
-      throw new VideoError('bad_request', `The ${what} file does not exist: ${p}`)
-    return path
-  }
-
   private save(job: VideoJob): void {
     this.opts.store.videoJobs.save(job.id, job, job.createdAt)
     this.emit('video', this.snapshot())
@@ -419,6 +414,13 @@ export class VideoService extends EventEmitter {
     if (!next) return
     const job = this.jobs.get(next.id)
     if (!job) return this.pump()
+    try {
+      checkQueued(job, next, this.jobs.values())
+    } catch (e) {
+      job.error = { code: null, message: String(e).slice(0, MESSAGE_MAX) }
+      this.finish(job, 'failed')
+      return this.pump()
+    }
     if (next.media) {
       const controller = new AbortController()
       this.media = { id: job.id, controller }
@@ -464,8 +466,7 @@ export class VideoService extends EventEmitter {
         this.finish(job, 'failed')
         return this.pump()
       }
-      next.out ??= defaultOutput(job, this.jobs.values())
-      next.args.splice(3, 0, '--out', next.out)
+      next.args.splice(3, 0, '--out', next.out!)
     }
     const child = this.spawnEngine(this.opts.engine!, next.args, renderEnv(this.env, next.review, next.args, next.out))
     const run: Running = { review: next.review, id: job.id, child, canceled: false, tail: [] }

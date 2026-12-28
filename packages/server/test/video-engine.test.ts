@@ -46,7 +46,7 @@ test.skipIf(!existsSync(engine))(
 
     const cli = new Hono()
     mountVideoCliRoutes(cli, video)
-    const out = join(dir, 'short/episode.json')
+    const out = join(dir, 'hello/short.json')
     const derive = () =>
       cli.request('/video/shorts', {
         method: 'POST',
@@ -57,7 +57,7 @@ test.skipIf(!existsSync(engine))(
     expect((await derive()).status).toBe(400)
     expect(await video.check({ episode: out, deep: true })).toMatchObject({ ok: true, audio: 'ok', scenes: 2 })
 
-    const png = join(dir, 'frame.png')
+    const png = join(dir, 'hello/frame.png')
     const frame = await video.frame({ episode, at: 'n04.end-0.3', out: png, audio: draft.audio })
     expect(frame).toMatchObject({ scene: 3, kind: 'chart' })
     expect(frame.totalSecs).toBeCloseTo(checked.totalSecs!, 0)

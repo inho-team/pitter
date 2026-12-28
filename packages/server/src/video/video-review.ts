@@ -1,3 +1,4 @@
+import { renderPath } from './project-path.js'
 import { staleTake } from './synthesis.js'
 import { missingSentenceAudio } from './video-audio.js'
 import { recordCues } from './video-cues.js'
@@ -106,6 +107,7 @@ export function prepareRender(input: Render, episode: string, jobs: Map<string, 
   const final = input.final === true
   const out = input.out ? absolutePath(input.out, 'output') : undefined
   if (out && !out.endsWith('.mp4')) throw new VideoError('bad_request', 'The output must be an .mp4 file.')
+  if (out) renderPath(episode, out)
   const args = ['render', episode, '--progress', '--themes', themes]
   if (input.audio) args.push('--audio', absolutePath(input.audio, 'audio folder'))
   if (input.draft) {

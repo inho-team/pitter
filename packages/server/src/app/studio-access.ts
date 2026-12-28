@@ -25,7 +25,7 @@ function grants(ttl: number) {
 // The device bearer stays in native storage. Only the initial document receives a single-use header.
 export function studioAccess(remote: Pick<RemoteAccess, 'verify' | 'list'>) {
   const tickets = grants(30),
-    sessions = grants(28800)
+    sessions = grants(1800)
   const cookie = 'pitter_studio'
   return {
     mount(app: Hono, proof: (c: Context) => Promise<string | undefined>) {
@@ -47,17 +47,25 @@ export function studioAccess(remote: Pick<RemoteAccess, 'verify' | 'list'>) {
             httpOnly: true,
             sameSite: 'Strict',
             path: '/api/v1/',
-            maxAge: 28800,
+            maxAge: 1800,
           })
         }
         await next()
       })
     },
-    authorized(c: Context) {
+    async authorized(c: Context) {
       if (c.req.header('authorization') !== undefined) return false
-      if (!/^\/api\/v1\/(video\/|scenes(?:\/|$))/.test(c.req.path)) return false
+      const { path, method } = c.req
+      const read =
+        method === 'GET' &&
+        /^\/api\/v1\/(video\/(status|jobs|unity|jobs\/[^/]+\/cues)|scenes(\/kit|\/[^/]+\/source)?)$/.test(path)
+      const preview = method === 'POST' && path === '/api/v1/video/studio'
+      if (!read && !preview) return false
       const id = sessions.read(getCookie(c, cookie) ?? '')
-      return !!id && remote.list().some((d) => d.id === id)
+      if (!id || !remote.list().some((d) => d.id === id)) return false
+      if (read) return true
+      const body = await c.req.json<{ action?: unknown }>().catch(() => null)
+      return typeof body?.action === 'string' && ['recent', 'open', 'poll', 'preview'].includes(body.action)
     },
   }
 }

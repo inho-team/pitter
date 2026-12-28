@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { setup, outputs } from './fake-video.js'
 const inputs = 'a'.repeat(64)
@@ -11,7 +11,7 @@ test('a managed export requires a specific completed review and matching audio',
   const { video, episode, children } = setup()
   const dir = dirname(episode)
   writeFileSync(join(dir, 'production.json'), '{"approved":true}')
-  const request = { kind: 'render' as const, episode, audio: '/voice' }
+  const request = { kind: 'render' as const, episode, audio: join(dir, 'voice') }
   const final = { ...request, final: true }
   expect(() => video.create(final)).toThrow(/review/i)
   const review = video.create(request)
@@ -20,7 +20,7 @@ test('a managed export requires a specific completed review and matching audio',
   outputs(children[0]!.args[4]!)
   children[0]!.err(proof(true))
   await children[0]!.exit(0)
-  expect(() => video.create({ ...approved, audio: '/other' })).toThrow(/review/i)
+  expect(() => video.create({ ...approved, audio: join(dir, 'other') })).toThrow(/review/i)
   const job = video.create(approved)
   const child = children[1]!
   expect(JSON.parse(child.env.VENGINE_REVIEW!)).toEqual({ inputs, movie, file: review.out })
@@ -40,30 +40,30 @@ test('a managed export requires a specific completed review and matching audio',
 })
 
 test('passes a selected conversation speaker to the splitter', () => {
-  const { video, episode, children, dir } = setup()
-  const take = join(dir, 'actor.wav')
+  const { video, episode, children } = setup()
+  const take = join(dirname(episode), 'actor.wav')
   writeFileSync(take, 'audio')
   video.create({ kind: 'split', episode, take, speaker: 'sp02' })
   expect(children[0]!.args).toEqual(['narration', 'split', take, episode, '--speaker', 'sp02'])
 })
 
 test('high alignment still flags a different word only for the selected speaker', async () => {
-  const { video, episode, children, dir } = setup()
-  const audio = join(dir, 'takes')
+  const { video, episode, children } = setup()
+  const audio = join(dirname(episode), 'takes')
   mkdirSync(audio)
   const lines = [
     { id: 'n01', speaker: 'sp01', narration: '저 우산.' },
     { id: 'n02', speaker: 'sp02', narration: '손잡이에 이름이 있어.' },
     { id: 'n03', speaker: 'sp02', narration: '8mm.' },
   ]
-  writeFileSync(episode, JSON.stringify({ lines, audio_dir: audio }))
+  writeFileSync(episode, JSON.stringify({ lines, audio_dir: basename(audio) }))
   writeFileSync(join(dirname(episode), 'voices.json'), JSON.stringify({ n03: { spoken: '팔 밀리미터' } }))
   writeFileSync(join(audio, 'split.json'), JSON.stringify(lines.map((l) => ({ id: l.id, score: 0.92 }))))
   for (const [i, text] of ['다른 화자', '돈잡이에 이름이 있어', '팔밀리미터!'].entries()) {
     const id = lines[i]!.id
     writeFileSync(join(audio, id + '.words.json'), JSON.stringify({ id, words: [{ text }] }))
   }
-  const take = join(dir, 'actor.wav')
+  const take = join(dirname(episode), 'actor.wav')
   writeFileSync(take, 'audio')
   const job = video.create({ kind: 'split', episode, take, speaker: 'sp02' })
   await children[0]!.exit(0)
@@ -72,11 +72,11 @@ test('high alignment still flags a different word only for the selected speaker'
 })
 
 test('late low-confidence words stay visible when the review limit is reached', async () => {
-  const { video, episode, children, dir } = setup()
-  const audio = join(dir, 'long-take')
+  const { video, episode, children } = setup()
+  const audio = join(dirname(episode), 'long-take')
   mkdirSync(audio)
   const lines = Array.from({ length: 22 }, (_, i) => ({ id: 'n' + (i + 1), narration: '네 칸입니다.' }))
-  writeFileSync(episode, JSON.stringify({ lines, audio_dir: audio }))
+  writeFileSync(episode, JSON.stringify({ lines, audio_dir: basename(audio) }))
   writeFileSync(
     join(audio, 'split.json'),
     JSON.stringify(lines.map(({ id }, i) => ({ id, score: i === 21 ? 0.6 : 0.95 }))),
@@ -84,7 +84,7 @@ test('late low-confidence words stay visible when the review limit is reached', 
   for (const { id } of lines) {
     writeFileSync(join(audio, id + '.words.json'), JSON.stringify({ id, words: [{ text: '세 칸입니다.' }] }))
   }
-  const take = join(dir, 'long.wav')
+  const take = join(dirname(episode), 'long.wav')
   writeFileSync(take, 'audio')
   const job = video.create({ kind: 'split', episode, take })
   await children[0]!.exit(0)
@@ -94,8 +94,8 @@ test('late low-confidence words stay visible when the review limit is reached', 
 })
 
 test('single recorded line uses a separate folder and exposes only the comparison pair', async () => {
-  const { video, episode, dir, children } = setup()
-  const take = join(dir, 'qwen.wav')
+  const { video, episode, children } = setup()
+  const take = join(dirname(episode), 'qwen.wav')
   writeFileSync(take, 'recording')
   const job = video.create({ kind: 'split', episode, take, speaker: 'sp02', line: 'n04' })
   const child = children[0]!
@@ -114,8 +114,8 @@ test('single recorded line uses a separate folder and exposes only the compariso
 })
 
 test('spoken numbers keep decimal points, percentages and negative signs in transcript checks', async () => {
-  const { video, episode, children, dir } = setup()
-  const audio = join(dir, 'amounts')
+  const { video, episode, children } = setup()
+  const audio = join(dirname(episode), 'amounts')
   mkdirSync(audio)
   const cases = [
     ['매출은 7.2% 늘었습니다.', '매출은 72% 늘었습니다.'],
@@ -133,14 +133,14 @@ test('spoken numbers keep decimal points, percentages and negative signs in tran
     ['-12,900원', '1만 2,900원'],
   ] as const
   const lines = cases.map(([narration], i) => ({ id: 'n' + i, narration }))
-  writeFileSync(episode, JSON.stringify({ lines, audio_dir: audio }))
+  writeFileSync(episode, JSON.stringify({ lines, audio_dir: basename(audio) }))
   writeFileSync(join(audio, 'split.json'), JSON.stringify(lines.map(({ id }) => ({ id, score: 1 }))))
   for (const [i, { id }] of lines.entries())
     writeFileSync(
       join(audio, id + '.words.json'),
       JSON.stringify({ id, words: cases[i]![1].split(' ').map((text) => ({ text })) }),
     )
-  const take = join(dir, 'money.wav')
+  const take = join(dirname(episode), 'money.wav')
   writeFileSync(take, 'audio')
   const job = video.create({ kind: 'split', episode, take })
   await children[0]!.exit(0)
