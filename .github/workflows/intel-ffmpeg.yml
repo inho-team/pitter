@@ -1,0 +1,36 @@
+name: Intel FFmpeg cache
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/actions/ffmpeg/**'
+      - '.github/workflows/intel-ffmpeg.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 19 * * 2,5'
+permissions:
+  contents: read
+concurrency:
+  group: intel-ffmpeg-warm
+  cancel-in-progress: false
+jobs:
+  warm:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ffmpeg
+        with:
+          warm: 'true'
+  verify:
+    needs: warm
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ffmpeg
+        with:
+          probe: 'true'
