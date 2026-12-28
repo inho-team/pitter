@@ -139,7 +139,7 @@ export function useShortcuts(model: OpeningModel) {
           case 'newSimulator':
             return launchSimulator('auto')
           case 'closeTab':
-            if (!leaveOverview() && current) store.leaveTab(current.id)
+            if (!leaveOverview() && current) store.requestClose(current.id)
             return
           case 'splitRight':
             if (current?.kind === 'terminal') void store.splitRight(current.id)

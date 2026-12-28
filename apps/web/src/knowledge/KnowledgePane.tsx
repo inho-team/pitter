@@ -39,6 +39,15 @@ function useDrop(can: boolean, onFiles: (files: File[]) => void) {
   return { over, handlers }
 }
 
+// A newly created topic can be ahead of the snapshot. Only reconcile on a fresh list.
+function useRemovedTopic(topics: KnowledgeTopicView[] | undefined, id: string | undefined, onRemoved: () => void) {
+  const [previous, setPrevious] = useState<KnowledgeTopicView[]>()
+  if (!topics || previous === topics) return
+  setPrevious(topics)
+  const selected = id ?? previous?.[0]?.id
+  if (selected && !topics.some((item) => item.id === selected)) onRemoved()
+}
+
 function Banners(p: { snapshot: KnowledgeSnapshot | undefined; error: unknown; onRetry(): void }) {
   const { t } = useI18n()
   const { snapshot, error } = p
@@ -145,6 +154,12 @@ export function KnowledgePane({ client }: { client: PitterClient }) {
   const [sheet, setSheet] = useState<SheetKind>()
   const files = useAddFiles(client)
   const root = useRef<HTMLElement>(null)
+
+  useRemovedTopic(snap.data?.topics, kept.topicId, () => {
+    setKept({ ...kept, topicId: topic?.id })
+    at.clear()
+    if (sheet !== 'folder' && sheet !== 'topic-new') setSheet(undefined)
+  })
 
   const pick = (topicId: string) => {
     if (topicId !== topic?.id) at.clear()

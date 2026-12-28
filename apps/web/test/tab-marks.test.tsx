@@ -1,5 +1,8 @@
+import { useShortcuts } from '../src/chrome/app/useShortcuts.js'
+import type { OpeningModel } from '../src/chrome/app/useOpening.js'
+import { defaults, saveBindings } from '../src/settings/bindings.js'
 import { beforeEach, expect, test } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TreeRepo } from '@pitter/protocol'
 import { createPitterStore, type Pane } from '../src/api/store.js'
 import { asksBefore, setAsksBefore } from '../src/chrome/close-prompts.js'
@@ -166,4 +169,19 @@ test('picking from the color row closes the menu, and picking none removes the c
   fireEvent.click(swatches[0]!)
   expect(picks).toEqual(['#ef4444', undefined])
   expect(done).toBe(2)
+})
+
+test('canceling the close shortcut keeps the pinned tab', async () => {
+  const { store, open, names } = await setup()
+  const activeTabId = open('a')
+  store.pinTab(activeTabId, true)
+  saveBindings({ ...defaults(false), closeTab: 'Control+KeyW' })
+  const model = { store, activeTabId, tabs: store.get().tabs, leaveOverview: () => false }
+  renderHook(() => useShortcuts(model as OpeningModel))
+  render(<EndTerminalGuard store={store} />)
+  fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW', ctrlKey: true })
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /Cancel|취소/ }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(names()).toEqual(['a*'])
 })

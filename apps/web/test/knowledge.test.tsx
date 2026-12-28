@@ -350,3 +350,25 @@ test('마크다운 기호와 표, 되풀이되는 글이 있어도 인용한 자
   expect(twice.marks).toEqual(['같은 글'])
   expect(marked('앞\n\n```sh\nrun it\n```\n\n뒤', 'run it').marks[0]).toContain('run it')
 })
+
+test('remote topic removal dismisses deletion and forgets the old selection', async () => {
+  const { k, changed } = await open()
+  const snapshot = await k.snapshot()
+  const first = snapshot.topics[0]!
+  const other = { ...first, id: 'topic00000000002', name: 'Other' }
+  k.snapshot = async () => snapshot
+  snapshot.topics = [first, other]
+  await changed()
+  await press(/Other/)
+  await press('주제 설정')
+  await press('주제 지우기')
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  snapshot.topics = [first]
+  await changed()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  const selected = () => document.querySelector('[data-topic][aria-current="true"]')?.getAttribute('data-topic')
+  expect(selected()).toBe(first.id)
+  snapshot.topics = [first, other]
+  await changed()
+  expect(selected()).toBe(first.id)
+})
