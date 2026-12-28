@@ -1,3 +1,4 @@
+import { useSceneName } from './scene-name.js'
 import type { StudioProject } from '@pitter/protocol'
 import { useI18n } from '../i18n/index.js'
 import { useEffect, useRef, useState } from 'react'
@@ -42,6 +43,7 @@ type TimelineProps = {
 }
 
 function useSceneTrack({ project: p, at, seek, move, busy }: TimelineProps) {
+  const sceneName = useSceneName()
   const ko = useI18n().lang === 'ko'
   const last = p.scenes.at(-1)
   const fixed = last?.kind === 'title' && !p.lines.some((l) => l.start >= last.start && l.start < last.end)
@@ -164,7 +166,7 @@ function useSceneTrack({ project: p, at, seek, move, busy }: TimelineProps) {
               if (!e.detail || !suppressClick.current) seek(s.start)
             }}
           >
-            {i + 1} · {s.kind}
+            {i + 1} · {sceneName(s.kind)}
           </button>
         )
       })}

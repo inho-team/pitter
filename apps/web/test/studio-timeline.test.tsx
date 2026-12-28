@@ -25,9 +25,9 @@ function setup() {
 
 test('keyboard moves use final indexes, keep the closing title fixed and preserve seek', () => {
   const { move, seek, rerender, project } = setup()
-  const first = screen.getByText('1 · map')
-  const last = screen.getByText('3 · photo')
-  const title = screen.getByText('4 · title')
+  const first = screen.getByText('1 · Map')
+  const last = screen.getByText('3 · Photo')
+  const title = screen.getByText('4 · Title')
   const right = { key: 'ArrowRight', altKey: true }
   fireEvent.keyDown(first, right)
   fireEvent.keyDown(last, right)
@@ -48,7 +48,7 @@ test('coincident agent positions have separate named controls that seek', () => 
 
 test('touch drag scrolls at the edge, previews the last movable slot and suppresses the generated click', () => {
   const { move, seek } = setup()
-  const first = screen.getByText('1 · map')
+  const first = screen.getByText('1 · Map')
   const track = first.parentElement!
   const scroll = track.closest<HTMLElement>('.st-scroll')!
   first.setPointerCapture = vi.fn()
@@ -68,7 +68,7 @@ test('touch drag scrolls at the edge, previews the last movable slot and suppres
 
 test('a proposal arriving during a drag cancels it and locks ordering while retaining navigation', () => {
   const { move, seek, project, rerender } = setup()
-  const first = screen.getByText('1 · map')
+  const first = screen.getByText('1 · Map')
   first.setPointerCapture = vi.fn()
   const pointer = { pointerId: 1, isPrimary: true, button: 0 }
   fireEvent.pointerDown(first, { ...pointer, clientX: 50 })
@@ -78,7 +78,7 @@ test('a proposal arriving during a drag cancels it and locks ordering while reta
   rerender(<Timeline project={{ ...project, pending }} at={0} seek={seek} move={move} busy={false} />)
   fireEvent.pointerUp(first, { ...pointer, clientX: 280 })
   fireEvent.keyDown(first, { key: 'ArrowRight', altKey: true })
-  fireEvent.click(screen.getByText('2 · card'))
+  fireEvent.click(screen.getByText('2 · Card'))
   expect(move).not.toHaveBeenCalled()
   expect(seek).toHaveBeenCalledWith(1)
 })

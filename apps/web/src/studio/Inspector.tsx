@@ -1,3 +1,4 @@
+import { useSceneName } from './scene-name.js'
 import type { StudioEdit, StudioRequest, StudioProject } from '@pitter/protocol'
 import { useI18n } from '../i18n/index.js'
 import { Camera } from './Camera.js'
@@ -63,6 +64,7 @@ function Field({ edit, save, busy }: { edit: StudioEdit; save: (e: StudioEdit) =
   )
 }
 export function Inspector({ project: p, scene, line, busy, run, seek, preview, proposal }: Props) {
+  const sceneName = useSceneName()
   const ko = useI18n().lang === 'ko'
   const s = p.scenes[scene],
     l = p.lines[line]
@@ -127,7 +129,7 @@ export function Inspector({ project: p, scene, line, busy, run, seek, preview, p
       })}
       {!p.pending.length && <small>{ko ? '검토할 제안이 없습니다.' : 'No pending proposals.'}</small>}
       <h3>
-        {ko ? '속성' : 'Inspector'} · {scene + 1} {s?.kind}
+        {ko ? '속성' : 'Inspector'} · {scene + 1} {sceneName(s?.kind)}
       </h3>
       {s?.assets?.map((a) => (
         <small key={a}>{a}</small>

@@ -1,3 +1,4 @@
+import { useSceneName } from './scene-name.js'
 import type { StudioProject } from '@pitter/protocol'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { PitterStore } from '../api/store.js'
@@ -18,6 +19,7 @@ export function SceneStrip({
   selected: number
   seek: (time: number) => void
 }) {
+  const sceneName = useSceneName()
   const ko = useI18n().lang === 'ko'
   const [expanded, setExpanded] = useState(false)
   const id = useId()
@@ -104,7 +106,10 @@ export function SceneStrip({
         </h3>
         {p.scenes.map((s, i) => {
           const title =
-            s.heading || s.text || p.lines.find((l) => l.start >= s.start && l.start < s.end)?.narration || s.kind
+            s.heading ||
+            s.text ||
+            p.lines.find((l) => l.start >= s.start && l.start < s.end)?.narration ||
+            sceneName(s.kind)
           return (
             <button key={p.revision + i} aria-current={selected === i} title={title} onClick={() => seek(s.start)}>
               <span>{String(i + 1).padStart(2, '0')}</span>
