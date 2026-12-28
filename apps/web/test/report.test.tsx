@@ -42,6 +42,13 @@ test('only the confirmed, rescanned preview leaves the error screen', () => {
 
 test.each([
   ...['ghp_', 'gho_', 'ghs_', 'ghu_', 'github_pat_', 'sk-', 'AKIA'].map((prefix) => [prefix + 'EXAMPLE123', 'token']),
+  ...['xoxb-', 'xoxp-', 'xoxa-', 'xoxr-', 'xoxs-', 'sk_live_', 'rk_live_'].map((prefix) => [
+    prefix + 'sample-value',
+    'token',
+  ]),
+  ['AIza' + 'A'.repeat(35), 'token'],
+  ['eyJ' + 'abc.def.ghi', 'token'],
+  ['aB7c'.repeat(8), 'token'],
   ['Authorization: Bearer example', 'header'],
   ['Cookie: session=example; user=test', 'header'],
   ['Set-Cookie: a=1; Path=/', 'header'],
@@ -60,6 +67,12 @@ test.each([
   ['C:\\Users\\Name\\private', 'path'],
   ...[
     'test.local',
+    'test.internal',
+    '203.0.113.4',
+    '2001:db8::1',
+    '2001:db8:0:1:2:3:4:5',
+    '::ffff:192.0.2.1',
+    'fe80::1%en0',
     'machine.team.ts.net',
     '100.64.0.1',
     '100.127.1.9',
@@ -68,6 +81,7 @@ test.each([
     '172.31.0.2',
     'fd00::1',
     'hostname=private',
+    'host=203.0.113.4',
   ].map((host) => [host, 'host']),
 ])('masks %s in both fields before constructing the URL', (raw, category) => {
   const preview = reportPreview(raw!, raw!)
@@ -76,8 +90,10 @@ test.each([
   expect(new URL(preview.url).searchParams.get('body')).toBe(preview.title)
 })
 
-test('escapes mentions without notifying users and respects public IP boundaries', () => {
-  expect(reportPreview('test', '@someone 100.128.1.1 172.32.0.1').body).toBe('@\u200bsomeone 100.128.1.1 172.32.0.1')
+test('escapes mentions without notifying users and masks public addresses without losing surrounding punctuation', () => {
+  expect(reportPreview('test', '@someone 100.128.1.1 172.32.0.1').body).toBe(
+    '@\u200bsomeone <redacted:host> <redacted:host>',
+  )
 })
 
 test('collects only bounded error codes and aggregate counts before any redaction', () => {
@@ -179,4 +195,13 @@ test('a remote panel failure reports only its area, tab kind and aggregate conne
     vi.unstubAllGlobals()
     log.clear()
   }
+})
+
+test('keeps version numbers, time stamps and public domains while masking addresses in URLs', () => {
+  const { body, counts } = reportPreview(
+    'test',
+    'v1.2.3 12:34:56 https://example.org http://[2001:db8::1]:8080/ 203.0.113.9:443',
+  )
+  expect(body).toBe('v1.2.3 12:34:56 https://example.org http://[<redacted:host>]:8080/ <redacted:host>:443')
+  expect(counts).toEqual({ host: 2 })
 })
