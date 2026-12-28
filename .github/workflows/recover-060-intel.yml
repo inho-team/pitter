@@ -1,0 +1,75 @@
+name: Pitter v0.6.0 Intel build
+on:
+  push:
+    branches: [release/recover-v060-intel]
+permissions:
+  contents: read
+jobs:
+  intel:
+    runs-on: macos-15-intel
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: f676c836b7989e09744300f1dd0e3fd96ebaf1d6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Check the release source and install dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f676c836b7989e09744300f1dd0e3fd96ebaf1d6
+          test "$(uname -m)" = x86_64
+          node scripts/release-version.mjs check
+          pnpm install --frozen-lockfile
+      - name: Install and verify FFmpeg on Intel
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/pitter-ffmpeg.log"
+          if ! brew install ffmpeg 2>&1 | tee "$log"; then
+            # This runner already provides Python's idle3.15 in /usr/local/bin.
+            grep -Fq 'Could not symlink bin/idle3.15' "$log"
+            test -L /usr/local/bin/idle3.15
+          fi
+          prefix=$(brew --prefix ffmpeg)
+          "$prefix/bin/ffmpeg" -version
+          "$prefix/bin/ffprobe" -version
+          for lib in avformat avcodec avutil swscale; do
+            test -s "$prefix/include/lib$lib/$lib.h"
+            lipo "$prefix/lib/lib$lib.dylib" -verify_arch x86_64
+          done
+      - name: Sign and notarize the Intel app and DMG
+        env:
+          CERT: ${{ secrets.MAC_CERTIFICATE_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/pitter.keychain-db"
+          cert="$RUNNER_TEMP/signing.p12"
+          password=$(openssl rand -hex 32)
+          trap 'rm -f "$cert"; security delete-keychain "$key"' EXIT
+          security create-keychain -p "$password" "$key"
+          security set-keychain-settings -lut 21600 "$key"
+          security unlock-keychain -p "$password" "$key"
+          security list-keychains -d user -s "$key"
+          security default-keychain -d user -s "$key"
+          printf '%s' "$CERT" | base64 -D > "$cert"
+          security import "$cert" -k "$key" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$cert"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$key" >/dev/null
+          xcrun notarytool store-credentials pitter --apple-id "$APPLE_ID" --team-id "$TEAM" --password "$APPLE_PASSWORD"
+          unset CERT CERT_PASSWORD APPLE_ID APPLE_PASSWORD
+          pnpm --filter @pitter/desktop dist:mac "$TEAM" pitter
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pitter-mac-x64.dmg
+          path: apps/desktop/dist/signed/pitter-mac-x64.dmg
+          if-no-files-found: error
