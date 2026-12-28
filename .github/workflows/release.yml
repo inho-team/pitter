@@ -136,6 +136,7 @@ jobs:
           path: ${{ matrix.directory }}/${{ matrix.asset }}
           if-no-files-found: error
   publish:
+    environment: desktop-update-signing
     needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
@@ -144,6 +145,23 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           merge-multiple: true
+      - name: Sign the desktop update manifest
+        env:
+          SIGNING_KEY: ${{ secrets.PITTER_UPDATE_ED25519 }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          sha256sum pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe > SHA256SUMS
+          node --input-type=module <<'NODE'
+          import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          const privateKey = createPrivateKey({ key: Buffer.from(process.env.SIGNING_KEY, 'base64'), type: 'pkcs8', format: 'der' })
+          const publicKey = createPublicKey({ key: Buffer.from('MCowBQYDK2VwAyEAsndjq115vELwLd19PyDhFYiBtUPPJxg67v+iz9L0WXE=', 'base64'), type: 'spki', format: 'der' })
+          const payload = Buffer.from('pitter-update-v1\n' + process.env.TAG + '\n' + readFileSync('SHA256SUMS', 'utf8'))
+          const signature = sign(null, payload, privateKey)
+          if (!verify(null, payload, publicKey, signature)) throw Error('Unexpected release key')
+          writeFileSync('release-note.txt', '<!-- pitter-update-v1 ' + signature.toString('base64') + ' -->\n', { flag: 'wx' })
+          NODE
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
@@ -153,9 +171,10 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             args=(--prerelease --target "$GITHUB_SHA")
           fi
-          sha256sum pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe > SHA256SUMS
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${args[@]}" --generate-notes \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${args[@]}" --generate-notes --notes-file release-note.txt \
             pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body | sed -n '1p' > published-note.txt
+          cmp release-note.txt published-note.txt
           # Verify the actual uploads for both release tracks.
           expected=$(sha256sum --binary pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS | LC_ALL=C sort)
           published=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft \

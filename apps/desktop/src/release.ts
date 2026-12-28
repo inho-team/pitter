@@ -1,4 +1,5 @@
 import type { DesktopOptions, ReleaseNote } from '@pitter/protocol'
+import { releaseText } from './update-signature.js'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 
@@ -73,7 +74,7 @@ export function preview(list: Release[], current: string, track: Track) {
   const notes: ReleaseNote[] = newer.map((r) => ({
     version: r.tag_name.slice(1),
     name: typeof r.name === 'string' ? r.name : '',
-    body: typeof r.body === 'string' ? r.body : '',
+    body: typeof r.body === 'string' ? releaseText(r.body) : '',
     published: typeof r.published_at === 'string' ? r.published_at : '',
   }))
   return { release: newer[0], notes }

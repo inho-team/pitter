@@ -8,6 +8,7 @@ import { unlinkSync } from 'node:fs'
 import { mkdtemp, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { UPDATE_NEWS } from './commands.js'
+import { authenticUpdate } from './update-signature.js'
 import { releaseHistory, rosetta, releases, updateFor, verifyDownload } from './release.js'
 
 // Downloads only in a memory session that does not mix with ordinary browser downloads.
@@ -64,6 +65,7 @@ type Update = NonNullable<ReturnType<typeof updateFor>> & {
 export type UpdateNews = DesktopUpdate
 
 export type UpdateDeps = {
+  signingPublicKey?: string
   platform?: string
   arch?: string
   ko: boolean
@@ -245,7 +247,17 @@ function updateNotifications({
   return { announce, received }
 }
 
+async function matchesFile(file: string, digest: string) {
+  try {
+    await verifyDownload(file, digest)
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function createUpdates({
+  signingPublicKey,
   ko,
   options,
   window,
@@ -304,6 +316,11 @@ export function createUpdates({
     const { release, notes } = result
     const action = releaseAction(options(), release?.published_at, manual)
     if (action === 'off') return { action }
+    if (release && !authenticUpdate(release, signingPublicKey)) {
+      candidate = undefined
+      publish()
+      throw Error('Invalid update signature')
+    }
     const target = release && updateFor(release, current, platform, arch, track, translated)
     if (!target) {
       candidate = undefined
@@ -315,13 +332,7 @@ export function createUpdates({
     manualOffer = manual
     if (manual) snooze.clear()
     const file = verified.saved(update.digest)
-    const ready =
-      file &&
-      (!manual ||
-        (await verifyDownload(file, update.digest).then(
-          () => true,
-          () => false,
-        )))
+    const ready = file && (!manual || (await matchesFile(file, update.digest)))
     if (!active(update)) return { action: 'off' as const }
     report(update, ready ? 'verified' : 'available')
     if (last?.snoozedUntil) return { action: 'off' as const }

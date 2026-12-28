@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { defaultDesktopOptions } from '@pitter/protocol'
 import { createUpdates, startUpdates, type UpdateNews } from '../src/updates.js'
+import { signedRelease, signingPublicKey } from './signed-release.js'
 import { releases } from '../src/release.js'
 
 const fake = vi.hoisted(() => ({
@@ -38,24 +39,7 @@ function setup(platform = 'darwin', payload = 'abc', result = 'completed') {
   fake.getPath.mockReturnValue(dir)
   const name = platform === 'win32' ? 'pitter-win-x64.exe' : 'pitter-mac-arm64.dmg'
   const url = releases + '/download/v1.1.0/' + name
-  const feed = vi.fn(async () =>
-    Response.json([
-      {
-        tag_name: 'v1.1.0',
-        prerelease: false,
-        draft: false,
-        body: 'Release details',
-        assets: [
-          {
-            name,
-            state: 'uploaded',
-            browser_download_url: url,
-            digest: 'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
-          },
-        ],
-      },
-    ]),
-  )
+  const feed = vi.fn(async () => Response.json([signedRelease('v1.1.0')]))
   vi.stubGlobal('fetch', feed)
   const ses = new EventEmitter()
   let saved = ''
@@ -84,6 +68,7 @@ function setup(platform = 'darwin', payload = 'abc', result = 'completed') {
   const options = { ...defaultDesktopOptions }
   const restart = () =>
     createUpdates({
+      signingPublicKey,
       platform,
       arch: 'x64',
       ko: false,
@@ -306,7 +291,7 @@ test('reset, rollback, a new version and a manual check clear Later', async () =
     expect(news.at(-1)?.snoozedUntil).toBeUndefined()
   }
   await check.act('later', '1.1.0')
-  feed.mockResolvedValueOnce(new Response((await (await feed()).text()).replaceAll('1.1.0', '1.2.0')))
+  feed.mockResolvedValueOnce(Response.json([signedRelease('v1.2.0')]))
   await check(false)
   expect(news.at(-1)?.version).toBe('1.2.0')
   expect(news.at(-1)?.snoozedUntil).toBeUndefined()
@@ -330,4 +315,13 @@ test('Windows rechecks the file after download before scheduling NSIS', async ()
   expect(fake.relaunch).not.toHaveBeenCalled()
   expect(fake.quit).not.toHaveBeenCalled()
   expect(readdirSync(dir)).not.toContain('pending-update.txt')
+})
+
+test('a missing signature invalidates the previous offer before another download', async () => {
+  const { feed, check, downloadURL } = setup()
+  await check(false)
+  feed.mockResolvedValueOnce(Response.json([{ ...signedRelease('v1.1.0'), body: 'Unsigned' }]))
+  await check(false)
+  expect(await check.act('download', '1.1.0')).toBe(false)
+  expect(downloadURL).not.toHaveBeenCalled()
 })
