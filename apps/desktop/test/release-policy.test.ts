@@ -13,7 +13,39 @@ test('all external actions are pinned with their release version', () => {
     }
   }
 })
-test('synchronizes all versions and refuses stale metadata or a different tag', () => {
+test('both download guides use the stable release page even when an installer is missing', () => {
+  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  const base = 'https://github.com/inho-team/pitter/releases/'
+  const sections = readme.split(/^## /m)
+  const guides = sections.filter((section) => section.includes('SHA256SUMS') || section.includes('- Downloads:'))
+  expect(guides).toHaveLength(2)
+  for (const guide of guides) {
+    expect(guide).toContain('](' + base + 'latest)')
+    expect(guide).not.toContain(base + 'tag/')
+  }
+  expect(readme).not.toContain(base + 'download/')
+  expect(readme).not.toContain(base + 'latest/download/')
+})
+test('a stable release needs every installer, and only nightlies become prereleases', () => {
+  const workflow = readFileSync(join(root, '.github/workflows/release.yml'), 'utf8').replaceAll('\r\n', '\n')
+  const publish = workflow.slice(workflow.indexOf('\n  publish:\n'))
+  const files = 'pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe'
+  // A missing installer fails the checksum step, so no release is created.
+  const strict = publish.indexOf('set -euo pipefail')
+  const checksums = publish.indexOf('sha256sum ' + files + ' > SHA256SUMS\n')
+  const create = publish.indexOf('gh release create')
+  expect(strict).toBeGreaterThan(0)
+  expect(checksums).toBeGreaterThan(strict)
+  expect(create).toBeGreaterThan(checksums)
+  expect(publish.slice(create)).toContain(files + ' SHA256SUMS')
+  expect(publish).toContain('needs: [version, build]')
+  expect(publish).not.toContain('--draft')
+  // The stable path keeps the default, which moves releases/latest. Prereleases never do.
+  expect(publish).toContain('args=(--verify-tag)\n')
+  expect(publish).toMatch(/== schedule \]\]; then\n\s+args=\(--prerelease --target/)
+  expect(publish.match(/--prerelease/g)).toHaveLength(1)
+})
+test('synchronizes manifests without advertising a draft or prerelease and rejects stale metadata', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'pitter-version-'))
   onTestFinished(() => rmSync(cwd, { recursive: true, force: true }))
   const run = (...args: string[]) =>
@@ -25,12 +57,13 @@ test('synchronizes all versions and refuses stale metadata or a different tag', 
     JSON.stringify({ version: '8.1.2', versionCode: 41, releaseDate: '2026-12-27' }),
   )
   expect(() => run('check')).toThrow()
+  const before = readFileSync(join(cwd, 'README.md'), 'utf8')
   run('sync')
   run('check')
   expect(() => run('check', 'v8.1.3')).toThrow(/tag mismatch/)
   expect(JSON.parse(readFileSync(join(cwd, 'apps/mobile/app.json'), 'utf8')).expo.android.versionCode).toBe(41)
   expect(JSON.parse(readFileSync(join(cwd, 'apps/desktop/package.json'), 'utf8')).version).toBe('8.1.2')
-  expect(readFileSync(join(cwd, 'README.md'), 'utf8')).toContain('/download/v8.1.2/SHA256SUMS')
+  expect(readFileSync(join(cwd, 'README.md'), 'utf8')).toBe(before)
   writeFileSync(
     join(cwd, 'version.json'),
     JSON.stringify({ version: '9007199254740992.1.2', versionCode: 42, releaseDate: '2026-12-27' }),

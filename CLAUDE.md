@@ -2,7 +2,7 @@
 
 Pitter (formerly krill) is an ADE that brings the orca apps running on each of your devices into one screen and opens them in a phone browser too. The design is in `docs/superpowers/specs/2026-12-18-krill-design.md`, analysis is in `docs/analysis/`, and plans are in `docs/superpowers/plans/`.
 
-Each desktop can run an independent server or connect as a client. A phone uses one registered server at a time. Source builds can host on macOS or Windows x64. The published v0.5.0 Windows installer is a remote client. Each server keeps a separate SQLite database. Development builds can opt into [peer sync](docs/peer-sync.md) for selected record types. Processes, permissions and credentials stay local.
+Each desktop can run an independent server or connect as a client. A phone uses one registered server at a time. Since v0.6.0, published installers can host on macOS or Windows x64. The v0.5.0 Windows installer is a remote client only. Each server keeps a separate SQLite database. Development builds can opt into [peer sync](docs/peer-sync.md) for selected record types. Processes, permissions and credentials stay local.
 
 ## UI copy
 
