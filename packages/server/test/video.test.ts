@@ -46,16 +46,16 @@ test('starts a render job with engine arguments and records the progress and the
 
 test('a publish render turns scene numbers off and writes out.publish.mp4', () => {
   const t = setup()
-  t.video.create({ kind: 'render', episode: t.episode, final: true, audio: '/a/audio' })
+  t.video.create({ kind: 'render', episode: t.episode, final: true, audio: join(dirname(t.episode), 'audio') })
   const args = t.children[0]!.args
   expect(args[4]).toBe(join(dirname(t.episode), 'out.publish.mp4'))
-  expect(args.slice(-3)).toEqual(['--audio', '/a/audio', '--no-page-numbers'])
+  expect(args.slice(-3)).toEqual(['--audio', join(dirname(t.episode), 'audio'), '--no-page-numbers'])
 })
 
 test('runs only one at a time, and the next job waits in line', async () => {
   const t = setup()
   const a = t.video.create({ kind: 'render', episode: t.episode })
-  const b = t.video.create({ kind: 'render', episode: t.episode, out: join(t.dir, 'b.mp4') })
+  const b = t.video.create({ kind: 'render', episode: t.episode, out: join(dirname(t.episode), 'b.mp4') })
   expect(t.children).toHaveLength(1)
   expect(t.video.get(b.id).status).toBe('queued')
   await t.children[0]!.exit(0)
@@ -112,7 +112,7 @@ test('a job waiting in line is cancelled without starting the engine', async () 
 
 test('exit code 3 of a split counts as done and leaves a warning', async () => {
   const t = setup()
-  const take = join(t.dir, 'take.wav')
+  const take = join(dirname(t.episode), 'take.wav')
   writeFileSync(take, '')
   const job = t.video.create({ kind: 'split', episode: t.episode, take })
   expect(t.children[0]!.args).toEqual(['narration', 'split', take, t.episode])
@@ -231,7 +231,9 @@ test('when a short command passes the time limit, ends the engine and raises an 
 
 test('a preview passes on the reason the engine refused unchanged', async () => {
   const t = setup()
-  const framing = t.video.frame({ episode: t.episode, at: 'n99.start', out: join(t.dir, 'f.png') }).catch((e) => e)
+  const framing = t.video
+    .frame({ episode: t.episode, at: 'n99.start', out: join(dirname(t.episode), 'f.png') })
+    .catch((e) => e)
   t.children[0]!.stdout.write(
     '{"ok":false,"verdict":"invalid","errors":[{"code":"validation","message":"unknown sentence id: n99"}]}\n',
   )
@@ -241,7 +243,7 @@ test('a preview passes on the reason the engine refused unchanged', async () => 
 
 test('a preview gives the resolved time, the scene and the total length', async () => {
   const t = setup()
-  const out = join(t.dir, 'f.png')
+  const out = join(dirname(t.episode), 'f.png')
   const framing = t.video.frame({ episode: t.episode, at: '2.0', out })
   t.children[0]!.stdout.write('{"ok":true,"time":2.0,"frame":60,"scene":0,"kind":"card","total":17.2}\n')
   await t.children[0]!.exit(0)
@@ -339,7 +341,7 @@ test('model: starts nothing when sculta or node is missing or a path is wrong', 
   await expect(t.video.model({ model: 'part.sculta' })).rejects.toThrow(/must be absolute/)
   await expect(t.video.model({ model: t.episode })).rejects.toThrow(/\.sculta/)
   await expect(t.video.model({ model: t.model, out: join(t.dir, 'a.obj') })).rejects.toThrow(/\.glb/)
-  await expect(t.video.model({ model: t.model, out: join(t.dir, 'none/a.glb') })).rejects.toThrow(
+  await expect(t.video.model({ model: t.model, out: join(dirname(t.model), 'none/a.glb') })).rejects.toThrow(
     /No such output folder/,
   )
   expect([...none.children, ...noNode.children, ...t.children]).toHaveLength(0)

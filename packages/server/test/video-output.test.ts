@@ -23,7 +23,7 @@ test('without sentence WAVs, the precise check and the render start name the fil
   }
   expect(() => t.video.create({ kind: 'render', episode })).toThrow(/intro\.wav/)
   expect(t.video.list()).toEqual([])
-  const audio = join(t.dir, 'draft', 'audio')
+  const audio = join(dirname(episode), 'draft', 'audio')
   mkdirSync(audio, { recursive: true })
   for (const name of ['intro.wav', 'n02.wav']) writeFileSync(join(audio, name), '')
   expect(t.video.create({ kind: 'render', episode, audio }).status).toBe('running')

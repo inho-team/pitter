@@ -1,3 +1,4 @@
+import { validateEpisode } from './project-path.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -125,6 +126,7 @@ export class Studio {
     p.seq = ++this.seq
   }
   private async load(path: string, raw: string) {
+    validateEpisode(path, raw)
     const doc = decode(raw)
     const r = await this.run(['timeline', '--episode', path, '--json'])
     const report = parseJson(r.out)
@@ -238,6 +240,7 @@ export class Studio {
     const input = proposal ? join(dirname(path), '.studio-' + randomUUID() + '.json') : path
     try {
       if (proposal) writeFileSync(input, apply(raw, proposal.edit), { flag: 'wx', mode: 0o600 })
+      validateEpisode(input)
       const out = join(dir, 'preview.png')
       const r = await this.run([
         'frame',

@@ -99,6 +99,10 @@ test('rejects traversal, ambiguous file names and malformed audio', async () => 
   })
   for (const ids of [['../a'], ['a', 'A'], ['ok']]) {
     writeFileSync(episode, JSON.stringify({ lines: ids.map((id) => ({ id, narration: '처음' })) }))
+    if (ids[0] === '../a') {
+      expect(() => video.create({ kind: 'synthesize', episode })).toThrow(/inside the project/)
+      continue
+    }
     const j = await video.wait(video.create({ kind: 'synthesize', episode }).id, 2)
     expect(j.status).toBe('failed')
     expect(j.audioDir).toBeUndefined()

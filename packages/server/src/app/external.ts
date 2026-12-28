@@ -328,7 +328,7 @@ export class ExternalAccess {
         revokePreview = revoke
       },
       auth: async (c) => {
-        if (media.allows(c) || studio.authorized(c)) return true
+        if (media.allows(c) || (await studio.authorized(c))) return true
         const jkt = await proof(c)
         if (!jkt) return false
         const d = this.opts.remote.verify(deviceToken(c.req.header('authorization'), c.req.header('cookie')), jkt)

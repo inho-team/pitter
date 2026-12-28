@@ -11,7 +11,7 @@ test('native tickets are single use, studio only and revoked with the phone', as
     access = studioAccess(remote)
   access.mount(app, async (c) => c.req.header('dpop'))
   app.get('/studio', (c) => c.text('editor'))
-  app.get('*', (c) => c.text('', access.authorized(c) ? 200 : 401))
+  app.all('*', async (c) => c.text('', (await access.authorized(c)) ? 200 : 401))
   const issue = (headers: Record<string, string>) =>
     app.request('/api/v1/video/studio-ticket', { method: 'POST', headers })
   const authorization = 'Bearer ' + token
@@ -31,6 +31,18 @@ test('native tickets are single use, studio only and revoked with the phone', as
   expect(await read('hosts')).toBe(401)
   expect(await read('video/jobs')).toBe(200)
   expect(await read('scenes')).toBe(200)
+  expect(session).toContain('Max-Age=1800')
+  const post = async (path: string, action = 'open') =>
+    (
+      await app.request('/api/v1/video/' + path, {
+        method: 'POST',
+        headers: { cookie: session.split(';')[0]! },
+        body: JSON.stringify({ action }),
+      })
+    ).status
+  for (const path of ['frame', 'model', 'jobs', 'jobs/id/cancel', 'unity']) expect(await post(path)).toBe(401)
+  expect(await post('studio', 'preview')).toBe(200)
+  expect(await post('studio', 'edit')).toBe(401)
   remote.revoke(device.id)
   expect(await read('video/jobs')).toBe(401)
 })
