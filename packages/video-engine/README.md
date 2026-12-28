@@ -65,6 +65,9 @@ The font is Pretendard from `~/Library/Fonts`; without it, text is drawn with th
 | `model3d` scenes  | A GPU (Metal). Provide models as GLB. Rendering does not need the Sculta they were made with |
 | `narration split` | whisper-cli and its model, `uv`, the speaker model (`scripts/setup-voice.sh`) |
 
+For word timing, set `WHISPER_BIN` to the path of the whisper.cpp executable to use a specific build. A nonempty setting takes precedence, even if it fails. Set `WHISPER_MODEL` separately for the model file.
+When run directly, the transcription step looks for `whisper-cli` and `ffmpeg` on PATH first. On macOS it also checks `/opt/homebrew/bin`, then `/usr/local/bin` and `~/.local/bin`. Other Unix systems check the last two folders. On Windows, add the tools to PATH.
+
 ## Structure
 
 | Crate                                                      | What it does                                        |
