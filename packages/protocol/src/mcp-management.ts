@@ -10,7 +10,43 @@ const source = z
   .max(65536)
   .refine((s) => !s.includes('\0'))
 const transport = z.enum(['http', 'command'])
-const preview = z.array(z.object({ name, transport })).min(1)
+const previewFields = { name, fingerprint: z.string().regex(/^[a-f0-9]{64}$/) }
+const previewText = z.string().max(65536)
+const reviewed = z
+  .array(
+    z.discriminatedUnion('transport', [
+      z.strictObject({
+        ...previewFields,
+        transport: z.literal('command'),
+        command: previewText.min(1),
+        args: z.array(previewText),
+        env: z.array(previewText),
+      }),
+      z.strictObject({
+        ...previewFields,
+        transport: z.literal('http'),
+        url: previewText.min(1),
+        headers: z.array(previewText),
+      }),
+    ]),
+  )
+  .min(1)
+// Accept the old wire shape so a previous client can receive a review-again error.
+// Registration compares every field with a freshly generated signed preview.
+const preview = z
+  .array(
+    z.object({
+      name,
+      transport,
+      fingerprint: previewFields.fingerprint.optional(),
+      command: previewText.optional(),
+      args: z.array(previewText).optional(),
+      env: z.array(previewText).optional(),
+      url: previewText.optional(),
+      headers: z.array(previewText).optional(),
+    }),
+  )
+  .min(1)
 const text = z
   .string()
   .max(4096)
@@ -120,7 +156,7 @@ export type McpState = {
   sessions?: z.infer<typeof McpSessions>
   restarted?: { restarted: number; skipped: number }
   health?: 'sign-in' | 'failed' | 'unconfirmed' | 'clear'
-  preview?: { servers: z.infer<typeof preview>; projects: { id: string; name: string }[] | null }
+  preview?: { servers: z.infer<typeof reviewed>; projects: { id: string; name: string }[] | null }
   details?: { version: string; keys: { key: string; configured: boolean }[] }
   login?: { routed?: boolean; token: string; authorizationUrl: string; redirectUri: string; expiresAt: number }
   loginFailed?: boolean

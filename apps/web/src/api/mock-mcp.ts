@@ -1,6 +1,28 @@
 import { mcpCatalog } from '../orca/mcp-catalog.js'
 import type { McpOperation, ToolData } from '@pitter/protocol'
 type Page = Extract<ToolData, { page: 'mcp' }>
+function mockPreview(
+  name: string,
+  config: { url?: string; command?: string; args?: string[]; env?: object; headers?: object },
+): NonNullable<Page['preview']>['servers'][number] {
+  const fingerprint = '0'.repeat(64)
+  return config.url
+    ? {
+        name,
+        transport: 'http',
+        url: config.url.split(/[?#]/)[0]!,
+        headers: Object.keys(config.headers ?? {}),
+        fingerprint,
+      }
+    : {
+        name,
+        transport: 'command',
+        command: config.command ?? name,
+        args: config.args ?? [],
+        env: Object.keys(config.env ?? {}),
+        fingerprint,
+      }
+}
 export function mockMcp(page: Page, e: McpOperation): Page {
   const projects = [
     { id: 'demo', name: 'Demo' },
@@ -49,18 +71,22 @@ export function mockMcp(page: Page, e: McpOperation): Page {
       ],
     }
   if (e.op === 'move' || e.op === 'copy')
-    return mockMcp(page, { op: 'add', source: 'mock', preview: [e.entry], workspace: 'demo' })
+    return mockMcp(page, {
+      op: 'add',
+      source: 'mock',
+      preview: [mockPreview(e.entry.name, e.entry.transport === 'http' ? { url: 'https://example.org' } : {})],
+      workspace: 'demo',
+    })
   if (e.op === 'sessions') return { ...page, sessions: { count: 3, restartable: 2, busy: 1 } }
   if (e.op === 'restart') return { ...page, restarted: { restarted: 2, skipped: 1 } }
   if (e.op === 'check') return { ...page, health: 'clear' }
   const changeServer = (): Page => {
     if (e.op === 'preview') {
       const servers: NonNullable<Page['preview']>['servers'] = e.source.startsWith('{')
-        ? Object.entries(JSON.parse(e.source).mcpServers as Record<string, { url?: string }>).map(([name, c]) => ({
-            name,
-            transport: c.url ? 'http' : 'command',
-          }))
-        : [{ name: 'custom', transport: e.source.startsWith('http') ? 'http' : 'command' }]
+        ? Object.entries(JSON.parse(e.source).mcpServers as Record<string, Parameters<typeof mockPreview>[1]>).map(
+            ([name, c]) => mockPreview(name, c),
+          )
+        : [mockPreview('custom', e.source.startsWith('http') ? { url: e.source } : { command: e.source })]
       return { ...page, preview: { projects, servers } }
     }
     if (e.op === 'add') {

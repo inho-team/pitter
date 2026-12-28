@@ -78,25 +78,57 @@ function McpSetup({ manager, back, go, nameField }: Controls) {
     <>
       {mode.op === 'add' && (
         <>
-          <label>
-            {t('settings.mcpSource')}
-            <textarea
-              rows={5}
-              maxLength={65536}
-              autoComplete="off"
-              spellCheck={false}
-              value={source}
-              readOnly={!!preview}
-              onChange={(e) => paste(e.target.value)}
-              placeholder="https://example.org/mcp"
-            />
-          </label>
+          {!preview && (
+            <label>
+              {t('settings.mcpSource')}
+              <textarea
+                rows={5}
+                maxLength={65536}
+                autoComplete="off"
+                spellCheck={false}
+                value={source}
+                onChange={(e) => paste(e.target.value)}
+                placeholder="https://example.org/mcp"
+              />
+            </label>
+          )}
           {preview ? (
             <>
               <div className="prefs-list">
                 {preview.servers.map((s) => (
-                  <div key={s.name} className="quick-row">
-                    {s.name} · {s.transport === 'http' ? 'HTTP' : t('settings.mcpCommand')}
+                  <div key={s.name} className="mcp-preview-server">
+                    <strong>{s.name}</strong>
+                    {s.transport === 'http' ? (
+                      <>
+                        <div>{t('settings.mcpAddress')}</div>
+                        <code dir="ltr">{s.url}</code>
+                        {s.headers.length > 0 && (
+                          <div>
+                            {t('settings.mcpHeaders')} · {s.headers.join(', ')}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <div>{t('settings.mcpCommand')}</div>
+                        <code dir="ltr">{s.command}</code>
+                        {s.args.length > 0 && (
+                          <>
+                            <div>{t('settings.mcpArgs')}</div>
+                            {s.args.map((arg, index) => (
+                              <div key={index}>
+                                <code dir="ltr">{JSON.stringify(arg)}</code>
+                              </div>
+                            ))}
+                          </>
+                        )}
+                        {s.env.length > 0 && (
+                          <div>
+                            {t('settings.mcpEnv')} · {s.env.join(', ')}
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
                 ))}
               </div>
