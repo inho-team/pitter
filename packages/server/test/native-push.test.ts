@@ -217,8 +217,7 @@ test('both transports and web share redaction, routing, grouping, byte limits an
     context: {
       project: 'Demo',
       branch: 'feat/push',
-      agent: 'Codex',
-      model: 'sk-private',
+      agent: 'Codex sk-private',
       summary: 'Ship? Bearer private\nLater /Users/private/a\n+ secret',
     },
   }

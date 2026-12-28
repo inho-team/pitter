@@ -99,7 +99,7 @@ export function alertTarget(a: Alert): AlertTarget {
 /** One notification. Notifications with the same tag collapse into one on the phone. */
 export type Alert = {
   kind: AlertKind
-  context?: { project?: string; branch?: string; agent?: string; model?: string; summary?: string; title?: string }
+  context?: { project?: string; branch?: string; agent?: string; summary?: string; title?: string }
   worktreeId?: string
   askId?: string
   revision?: number
@@ -356,10 +356,9 @@ export function appAlertText(lang: 'en' | 'ko', a: Alert, level: NotificationLev
     ?.split('\n')
     .slice(0, level === 'detail' ? 3 : 1)
     .join('\n')
-  const who = [c.agent, c.model].filter(Boolean).join(' ')
   return {
     title: where ? '[' + clipNotification(where, 116 - label.length) + '] ' + label : fallback.title,
-    body: clipNotification([who, preview || body].filter(Boolean).join(' · '), level === 'detail' ? 300 : 200),
+    body: clipNotification([c.agent, preview || body].filter(Boolean).join(' · '), level === 'detail' ? 300 : 200),
   }
 }
 
