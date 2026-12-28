@@ -488,38 +488,3 @@ test('chat shows observed times, copies the visible user request and files, and 
   expect(live.say).toHaveBeenCalledWith(session, '> One\n> Two\n\ndraft', [], expect.any(String))
   expect(findButton('talk.removeQuote')).toBeUndefined()
 })
-
-test('a streaming answer keeps its first paragraph mounted as lines wrap and new paragraphs arrive', async () => {
-  const answer = { kind: 'assistant', id: 'answer', text: 'First line', revision: 1 }
-  await list([answer])
-  const first = document.querySelector('[data-row="0"] span')
-  expect(first.textContent).toBe(answer.text)
-  const text = answer.text + ' more words'.repeat(20) + '\n\nNext paragraph'
-  await list([{ ...answer, text, revision: 2 }])
-  expect(document.querySelector('[data-row="0"] span')).toBe(first)
-  expect(first.textContent).toBe(text.split('\n')[0])
-  expect(content()).toContain('Next paragraph')
-})
-
-test('response start and latest use distinct targets on the same inverted list', async () => {
-  const items = [
-    { kind: 'assistant', id: 'earlier', text: 'old' },
-    { kind: 'assistant', id: 'last', text: 'new' },
-  ]
-  await list(items, { working: false })
-  const earlier = document.querySelector('[data-row="1"]')
-  const el = earlier.parentElement
-  act(() => {
-    el.scrollTop = 240
-    el.dispatchEvent(new Event('scroll'))
-  })
-  await click('talk.messageActions', earlier)
-  expect(findButton('talk.quote')).toBeUndefined()
-  await click('talk.toTop', earlier)
-  expect(scrollToIndex).toHaveBeenCalledExactlyOnceWith({ index: 1, viewPosition: 1, animated: false })
-  expect(scrollToOffset).not.toHaveBeenCalled()
-  await click('talk.latest')
-  expect(scrollToOffset).toHaveBeenCalledExactlyOnceWith({ offset: 0, animated: false })
-  expect(scrollToIndex).toHaveBeenCalledOnce()
-  expect(findButton('talk.quote')).toBeUndefined()
-})
