@@ -682,6 +682,9 @@
     "POST /api/v1/peers/join": {
       "user": "Pairing trusted computers and exchanging private workspace data"
     },
+    "POST /api/v1/peers/phone": {
+      "user": "Allow or stop a trusted computer registering a phone on this computer"
+    },
     "POST /api/v1/peers/setup": {
       "user": "Establish direct links among trusted computers"
     },
