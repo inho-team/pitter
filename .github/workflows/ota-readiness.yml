@@ -1,4 +1,4 @@
-name: Check Play internal build 6
+name: Publish verified Play internal build 6
 on:
   push:
     branches: [dev-inho/ota-readiness-580]
@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Inspect internal release
+      - name: Publish internal build 6
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           PROJECT: ${{ vars.PITTER_EXPO_PROJECT_ID }}
@@ -57,6 +57,7 @@ jobs:
             return r.status===204?null:r.json()
           }
           const edit='/'+(await play('POST','',{})).id
+          let committed=false
           try {
             const track=await play('GET',edit+'/tracks/internal')
             assert.equal(track.track,'internal')
@@ -64,5 +65,21 @@ jobs:
             const bundle=(await play('GET',edit+'/bundles')).bundles.find(b=>String(b.versionCode)==='6')
             assert.equal(bundle?.sha256?.toLowerCase(),'77224bc435df4d834233deb0c86b34aa84f87bb2fe24ce3b8083097401660333')
             console.log('Verified signed bundle 6')
-          } finally {await play('DELETE',edit)}
+            assert.equal(process.env.GITHUB_RUN_ATTEMPT,'1')
+            assert.deepEqual(track.releases.map(r=>[r.status,r.versionCodes]),[['draft',['6']],['completed',['5']]])
+            const release={...track.releases[0],status:'completed'}
+            const result=await play('PUT',edit+'/tracks/internal',{track:'internal',releases:[release]})
+            assert.deepEqual(result.releases.map(r=>[r.status,r.versionCodes]),[['completed',['6']]])
+            await play('POST',edit+':validate')
+            await play('POST',edit+':commit')
+            committed=true
+            console.log('Released internal build 6')
+          } finally {if(!committed) await play('DELETE',edit).catch(()=>{})}
+          const verify='/'+(await play('POST','',{})).id
+          try {
+            const current=await play('GET',verify+'/tracks/internal')
+            const states=current.releases.map(r=>[r.status,r.versionCodes])
+            console.log('After commit',JSON.stringify(states))
+            assert.deepEqual(states,[['completed',['6']]])
+          } finally {await play('DELETE',verify)}
           JS
