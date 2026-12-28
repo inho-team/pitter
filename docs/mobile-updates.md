@@ -43,7 +43,8 @@ The planner reports one of three results.
 
 A lockfile change limited to direct local workspace links in the desktop or web
 importer does not require a new Android binary. All mobile dependencies, shared
-packages and snapshots still have to match. Changes to the planner and its tests
+packages and snapshots still have to match. In app.json, only the version and
+Android build number can differ. Changes to the planner and its tests
 alone do not trigger an update. The installed runtime check always runs before publishing.
 
 The planner compares the installed production build to the entire release.

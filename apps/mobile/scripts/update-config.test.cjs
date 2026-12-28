@@ -80,3 +80,32 @@ test('only local links in web and desktop dependency lists can differ without a 
     }
   }
 })
+
+test('a version bump alone does not need a native release', () => {
+  const paths = ['apps/mobile/app.json', 'apps/mobile/src/index.ts']
+  const manifest = (change) => {
+    const next = structuredClone(require('../app.json'))
+    change(next.expo)
+    return JSON.stringify(next)
+  }
+  const before = manifest(() => {})
+  const bump = (expo) => {
+    expo.version = '99.0.0'
+    expo.android.versionCode += 1
+  }
+  assert.equal(planPush(paths, undefined, { before, after: manifest(bump) }), 'ready')
+  assert.equal(planPush(paths.slice(0, 1), undefined, { before, after: manifest(bump) }), 'skip')
+  assert.equal(planPush(paths), 'native')
+  for (const change of [
+    (expo) => (expo.android.permissions = ['android.permission.NEW']),
+    (expo) => (expo.android.package = 'example.other'),
+    (expo) => expo.plugins.push('new-plugin'),
+    (expo) => (expo.runtimeVersion = 'other'),
+  ]) {
+    const after = manifest((expo) => {
+      bump(expo)
+      change(expo)
+    })
+    assert.equal(planPush(paths, undefined, { before, after }), 'native')
+  }
+})
