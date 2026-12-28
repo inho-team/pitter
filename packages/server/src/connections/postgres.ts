@@ -4,6 +4,8 @@ import type { DbConnection, DbConnectionSecrets, DbResult } from '@pitter/protoc
 
 // forwardOut has already connected. Let pg negotiate TLS over that same channel.
 export function postgresOptions(c: DbConnection, s: DbConnectionSecrets, tunnel?: Duplex): ClientConfig {
+  // Never downgrade a malformed or future mode to a plaintext connection.
+  if (c.ssl !== 'verify' && c.ssl !== 'disable') throw new Error('Choose a supported TLS setting.')
   return {
     host: c.host,
     port: c.port,

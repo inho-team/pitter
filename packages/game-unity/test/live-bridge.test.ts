@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import WebSocket from 'ws'
@@ -56,6 +56,7 @@ it.skipIf(!live || process.env.PITTER_UNITY_LIVE_BRIDGE !== '1')(
         await delay(1000)
       }
       const descriptor = join(path, 'Library/Pitter/bridge.json')
+      if (process.platform !== 'win32') expect(statSync(descriptor).mode & 0o777).toBe(0o600)
       const { port } = JSON.parse(readFileSync(descriptor, 'utf8'))
       const anonymous = new WebSocket('ws://127.0.0.1:' + port + '/', { handshakeTimeout: 3000 })
       await expect(once(anonymous, 'open')).rejects.toThrow()

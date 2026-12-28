@@ -105,6 +105,8 @@ test('masks secrets, isolates SSH, keeps keychain data across reload and enforce
 test('uses a verified TLS client and a bounded prepared statement in a read only transaction', async () => {
   const { jobs, store } = setup()
   const db = await store.saveDatabase(input)
+  expect(postgresOptions({ ...db, ssl: 'disable' }, {}).ssl).toBe(false)
+  expect(() => postgresOptions({ ...db, ssl: 'unknown' } as unknown as DbConnection, {})).toThrow(/TLS/)
   expect(postgresOptions(db, input.secrets!)).toMatchObject({
     statement_timeout: 15000,
     ssl: { rejectUnauthorized: true, key: 'fixture', passphrase: 'sample' },
