@@ -103,6 +103,14 @@ test('save does not upload links, files that are not text, or folders that break
 test('run checks the approved hash, places the files and starts it in the calling folder', async () => {
   const { ran, exec } = recorder({ code: 7, timedOut: false, missing: false })
   const r = rig({ me: 's1', exec })
+  Object.assign(r.io.env, {
+    PATH: 'bin',
+    HOME: '/home/test',
+    GH_TOKEN: 'hidden',
+    PITTER_TOKEN: 'hidden',
+    NODE_OPTIONS: 'hidden',
+    UNRELATED: 'hidden',
+  })
   expect(await run(['tool', 'run', 'pr-summary', '--', '--base', 'main', '--', 'x'], r.io)).toBe(7)
   expect(r.calls[0]!.url).toBe('http://127.0.0.1:47800/cli/v1/tools/pr-summary/run?me=s1')
   const dir = join(r.dir, 'tool-cache', toolSource.hash)
@@ -113,7 +121,12 @@ test('run checks the approved hash, places the files and starts it in the callin
     argv: [join(dir, 'main.mjs'), '--quiet', '--base', 'main', '--', 'x'],
     o: { cwd: '/p/krill/src', timeoutMs: 600_000 },
   })
-  expect(ran[0]!.o.env).toMatchObject({ PITTER_TOOL_DIR: dir, PITTER_TOOL_NAME: 'pr-summary' })
+  expect(ran[0]!.o.env).toEqual({
+    PATH: 'bin',
+    HOME: '/home/test',
+    PITTER_TOOL_DIR: dir,
+    PITTER_TOOL_NAME: 'pr-summary',
+  })
   expect(readFileSync(join(dir, 'lib/util.mjs'), 'utf8')).toBe(toolFiles['lib/util.mjs'])
   expect(r.out()).toBe('')
 

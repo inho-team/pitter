@@ -61,7 +61,7 @@ Rules for the folder:
 - `name`: lowercase letters, digits and `-`, up to 40 characters, starting with a letter.
 - `run`: the program and its arguments. The first value is a program name found on `PATH`, such as `node`, `python3` or `bash`. Write the script as a path relative to the folder. No shell is involved, so pipes and `&&` do not work in `run`. Put that logic in the script.
 - UTF-8 text files only, at most 32 files and 256 KB in total. File and folder names use letters, digits, `.`, `_` and `-` and do not start with a dot.
-- No tokens, passwords or keys in the files. Read them from the environment at run time.
+- No tokens, passwords or keys in the files. The CLI passes only basic paths, temporary folders, locale, time zone, terminal settings and the tool name and folder. It omits shell secrets and runtime options. Approval shows the executable and its fixed arguments. Never pass secrets as extra arguments. The tool can read files and access the network as your user.
 - The script finds its own folder in `PITTER_TOOL_DIR`. Its working directory is wherever you ran the command, usually the worktree.
 - Use only programs and packages that are already installed. A tool cannot bring dependencies.
 

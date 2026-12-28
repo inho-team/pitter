@@ -133,6 +133,10 @@ export class BrowserAgents {
     }
   }
 
+  hasLoginAccess(id: string): boolean {
+    return this.get(id).loginAccess === true
+  }
+
   history(id: string): BrowserActivity[] {
     return [...this.get(id).log]
   }
@@ -271,6 +275,8 @@ export class BrowserAgents {
     if (allow && ask.kind === 'handoff') return this.take(id, remote)
     if (!allow) s.denied = ask
     else if (ask.kind === 'login') {
+      // A partial copy may leave cookies even if the host reports an error.
+      s.loginAccess = true
       s.copying = ask
       const n = await this.opts.browser.copyLogin('me', id, ask.site).finally(() => delete s.copying)
       if (s.ask !== ask) throw gone()

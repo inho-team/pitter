@@ -186,7 +186,8 @@ export const agent = {
   'tool.added': 'new',
   'tool.removed': 'removed',
   'tool.changed': 'changed',
-  'tool.reviewHint': 'Read the files. Once approved, the bot can run this version with its session permissions.',
+  'tool.reviewHint':
+    'The bot can add arguments to this command. Only basic settings such as paths and language are passed along. The tool can still access the same files and network as the bot.',
   'tool.approve': 'Approve v{n}',
   'tool.reject': 'Reject',
   'tool.reason': 'Reason (sent to the bot)',

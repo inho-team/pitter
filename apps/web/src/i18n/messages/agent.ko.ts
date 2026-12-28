@@ -184,7 +184,8 @@ export const agent = {
   'tool.added': '새 파일',
   'tool.removed': '지워짐',
   'tool.changed': '바뀜',
-  'tool.reviewHint': '파일을 읽고 승인하면 봇이 이 판을 실행할 수 있어요. 봇의 세션 권한으로 실행돼요.',
+  'tool.reviewHint':
+    '봇이 위 명령에 인자를 더할 수 있어요. 기본 경로와 언어 등 일부 설정만 전달하지만, 도구도 봇과 같은 권한으로 파일과 네트워크에 접근할 수 있어요.',
   'tool.approve': '{n}판 승인',
   'tool.reject': '거절',
   'tool.reason': '거절 이유(봇에게 전달)',

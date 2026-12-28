@@ -55,6 +55,7 @@ export type Space = Meta & {
   /** Taken over from a remote screen. */
   remote?: true
   /** A request that was allowed and whose sign-in is being copied. */
+  loginAccess?: boolean
   copying?: Ask
   /** Commands waiting for the state to change. */
   waiters: Set<() => void>

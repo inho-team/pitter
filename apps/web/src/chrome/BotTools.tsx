@@ -243,7 +243,9 @@ function Detail(p: {
           </button>
         ))}
       </div>
-      <code className="bot-tool-run">{version.run.join(' ')}</code>
+      <code className="bot-tool-run">
+        {version.run.map((arg) => (/^[\w./:-]+$/.test(arg) ? arg : JSON.stringify(arg))).join(' ')}
+      </code>
       {version.usage && <small>{version.usage}</small>}
       {version.state === 'rejected' && (
         <small>
