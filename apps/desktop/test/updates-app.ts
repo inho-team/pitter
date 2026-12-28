@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, session, shell } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { defaultDesktopOptions } from '@pitter/protocol'
-import { releases } from '../src/release.js'
+import { signedRelease, signingPublicKey } from './signed-release.js'
 import { createUpdates } from '../src/updates.js'
 
 const state = {
@@ -25,22 +25,7 @@ app.setPath('userData', process.env.PITTER_USER_DATA!)
 app.setPath('downloads', process.env.PITTER_USER_DATA!)
 app.on('window-all-closed', () => {})
 
-// Answers that there is a new version for this computer, in place of a signed release.
-const name =
-  process.platform === 'win32'
-    ? 'pitter-win-x64.exe'
-    : process.arch === 'x64' && !app.runningUnderARM64Translation
-      ? 'pitter-mac-x64.dmg'
-      : 'pitter-mac-arm64.dmg'
-const asset = {
-  name,
-  state: 'uploaded',
-  // The value of 'abc' served below.
-  digest: 'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
-  browser_download_url: `${releases}/download/v99.0.0/${name}`,
-}
-globalThis.fetch = async () =>
-  fail ? Response.error() : Response.json([{ tag_name: 'v99.0.0', draft: false, prerelease: false, assets: [asset] }])
+globalThis.fetch = async () => (fail ? Response.error() : Response.json([signedRelease('v99.0.0')]))
 
 app.relaunch = () => void state.opened++
 shell.showItemInFolder = () => void state.opened++
@@ -80,6 +65,7 @@ void app.whenReady().then(() => {
     release.emit('will-download', {}, item)
   }
   const check = createUpdates({
+    signingPublicKey,
     ko: true,
     options: () => ({ ...defaultDesktopOptions, automaticUpdateMode: mode }),
     window: open,

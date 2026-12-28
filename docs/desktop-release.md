@@ -73,3 +73,13 @@ and source checksums. An unavailable or invalid SDK falls back to Homebrew
 during release. If the verification job fails, inspect the logs, remove the
 affected `intel-ffmpeg-x64-` entry from Actions caches and rerun the workflow
 on main. Apple Silicon keeps the normal Homebrew installation.
+
+## Desktop update signature
+
+The first release built with this change embeds an Ed25519 public key. Previously shipped clients continue their original checks. They cannot verify this signature until they have installed a build with the key. There is no retroactive signature on v0.6.2. OS signing and notarization are separate.
+
+Only the publish job uses the desktop-update-signing environment. It allows main for scheduled builds and version tags matching v*.*.* for stable releases. The PITTER_UPDATE_ED25519 environment secret contains a base64 PKCS#8 key. Do not copy it to repository secrets, an installer or a local configuration file. Release maintainers must restrict rights to create version tags and edit workflows. Compromise of the signing job or its environment can still authorize malicious downloads.
+
+The signature covers the UTF-8 bytes of pitter-update-v1, a newline, the tag, another newline and the exact SHA256SUMS file. The lines use lowercase SHA-256, two spaces, the installer name and LF in Apple Silicon, Intel Mac and Windows x64 order. The first line of the release notes is an HTML comment carrying the versioned signature. Never remove it while editing notes. The app reconstructs those lines from uploaded digests, verifies the signature before offering the update and rechecks the downloaded bytes. A missing signature, unknown format, changed tag or altered installer digest blocks the offer. The contents of the prose notes are not signed.
+
+For planned rotation, generate the replacement offline or in memory and register it under a second environment secret. First publish a transition client that trusts both pinned public keys and still signs with v1. Give the new key a distinct marker, such as pitter-update-v2. During migration include the old marker first for old clients and use a separate transport for the new signature if both are required. After migration switch the signer and remove the old secret and trust entry. Clients that never received the transition need a manually verified installer. If the old key is compromised, disable publication, revoke its secret and distribute a trusted replacement through an independently verified channel.
