@@ -1,0 +1,9 @@
+#!/bin/sh
+# Shared guard for every tool (Codex, Claude Code, people). See .githooks/README.md.
+set -eu
+if ! command -v node >/dev/null 2>&1; then
+  echo "[agent-guard] node not found; skipping pre-commit guard." >&2
+  exit 0
+fi
+root=$(git rev-parse --show-toplevel)
+exec node "$root/scripts/agent-guard.mjs" --pre-commit
