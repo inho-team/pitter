@@ -144,3 +144,23 @@ test('cursor forwards a complete live draft from the CLI and MCP', async () => {
   expect(await run([...cli, 'mcp'], m.io)).toBe(0)
   for (const rig of [r, m]) expect(rig.calls[0]?.body).toEqual({ ...draft, action: 'cursor' })
 })
+
+test('MCP rejects malformed calls and relative episode paths without contacting the server', async () => {
+  const stdin = [
+    '{}',
+    JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'unknown' }),
+    JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: {} }),
+    tool(3, 'studio_open', { episode: 'relative/episode.json' }),
+    JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'ping' }),
+  ].join('\n')
+  const r = rig({ stdin })
+  expect(await run([...cli, 'mcp'], r.io)).toBe(0)
+  const messages = r
+    .out()
+    .trim()
+    .split('\n')
+    .map((s) => JSON.parse(s))
+  expect(messages.slice(0, 4).map((m) => m.error.code)).toEqual([-32600, -32601, -32602, -32602])
+  expect(messages[4]).toMatchObject({ id: 4, result: {} })
+  expect(r.calls).toHaveLength(0)
+})
