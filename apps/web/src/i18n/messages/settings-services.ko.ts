@@ -186,6 +186,7 @@ export const settingsServices = {
   'settings.mcpRemove': '이 기기의 모든 작업 공간과 에이전트에서 이 서버를 삭제할까요?',
   'settings.mcpReplace': '연결 대상 변경',
   'settings.mcpReplaceInfo': '주소나 명령을 바꾸면 저장된 값을 다시 입력해야 해요. 기존 값은 표시하지 않아요.',
+  'settings.mcpAddress': '연결할 주소',
   'settings.mcpCommand': '실행 파일',
   'settings.mcpArgs': '인수 한 줄에 하나씩',
   'settings.mcpHeaders': 'HTTP 헤더',

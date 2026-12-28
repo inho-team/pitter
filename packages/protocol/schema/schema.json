@@ -10372,7 +10372,13 @@
               "type": "object",
               "properties": {
                 "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" },
-                "transport": { "type": "string", "enum": ["http", "command"] }
+                "transport": { "type": "string", "enum": ["http", "command"] },
+                "fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                "command": { "type": "string", "maxLength": 65536 },
+                "args": { "type": "array", "items": { "type": "string", "maxLength": 65536 } },
+                "env": { "type": "array", "items": { "type": "string", "maxLength": 65536 } },
+                "url": { "type": "string", "maxLength": 65536 },
+                "headers": { "type": "array", "items": { "type": "string", "maxLength": 65536 } }
               },
               "required": ["name", "transport"]
             }
@@ -15637,7 +15643,13 @@
                       "type": "object",
                       "properties": {
                         "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" },
-                        "transport": { "type": "string", "enum": ["http", "command"] }
+                        "transport": { "type": "string", "enum": ["http", "command"] },
+                        "fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                        "command": { "type": "string", "maxLength": 65536 },
+                        "args": { "type": "array", "items": { "type": "string", "maxLength": 65536 } },
+                        "env": { "type": "array", "items": { "type": "string", "maxLength": 65536 } },
+                        "url": { "type": "string", "maxLength": 65536 },
+                        "headers": { "type": "array", "items": { "type": "string", "maxLength": 65536 } }
                       },
                       "required": ["name", "transport"]
                     }

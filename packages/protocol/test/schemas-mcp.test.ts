@@ -23,7 +23,13 @@ describe('mcp-management.ts', () => {
     { op: 'cancelCheck', token },
     { op: 'check', token, ...target, agent: 'claude', transport: 'http' },
     { op: 'preview', source: '{}' },
-    { op: 'add', source: '{}', preview: [{ name: 'server', transport: 'command' }] },
+    {
+      op: 'add',
+      source: '{}',
+      preview: [
+        { name: 'server', transport: 'command', command: 'node', args: [], env: [], fingerprint: 'a'.repeat(64) },
+      ],
+    },
     { op: 'files', agent: 'cursor', allowed: true },
     { op: 'remove', ...target },
     { op: 'details', ...target },
@@ -45,6 +51,7 @@ describe('mcp-management.ts', () => {
   })
   it.each([
     { op: 'unknown' },
+    { op: 'add', source: 'node test', preview: [{ name: 'server', transport: 'command', fingerprint: 'invalid' }] },
     { op: 'finish', token, query: 'x#y' },
     { op: 'cancel', token: 'invalid' },
     { op: 'preview', source: 'a\0b' },

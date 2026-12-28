@@ -1,3 +1,4 @@
+import { pasteResult, serverPreviews } from './mcp-preview.js'
 import { mcpCatalog, mcpCatalogUrl } from './mcp-catalog.js'
 import { McpFound, McpSessions } from '@pitter/protocol'
 import { isDeepStrictEqual } from 'node:util'
@@ -32,13 +33,8 @@ function check(ok: unknown): asserts ok {
   if (!ok) throw new Error('Check the MCP settings again.')
 }
 async function preview(conn: OrcaConnection, source: string) {
-  const response = await callOrca(
-    conn,
-    'mcpServers.previewPaste',
-    { source },
-    z.object({ servers: z.array(z.object({ name: s, transport: z.enum(['http', 'command']) })).min(1) }),
-  )
-  return response.servers
+  const response = await callOrca(conn, 'mcpServers.previewPaste', { source }, pasteResult)
+  return serverPreviews(source, response.servers)
 }
 async function projects(conn: OrcaConnection) {
   const list = await mcpList(conn)
@@ -265,10 +261,7 @@ async function addFromSource(conn: OrcaConnection, e: Operation<'preview' | 'add
     }
     case 'add': {
       const servers = await preview(conn, e.source)
-      check(
-        servers.length === e.preview.length &&
-          servers.every((v, i) => v.name === e.preview[i]?.name && v.transport === e.preview[i]?.transport),
-      )
+      check(isDeepStrictEqual(servers, e.preview))
       check(!e.name || servers.length === 1)
       if (e.workspace) check((await projects(conn)).some((p) => p.id === e.workspace))
       await callOrca(

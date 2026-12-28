@@ -389,3 +389,12 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+.mcp-preview-server {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mcp-preview-server code {
+  white-space: pre-wrap;
+  unicode-bidi: isolate;
+}

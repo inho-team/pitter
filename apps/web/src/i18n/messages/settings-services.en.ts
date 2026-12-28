@@ -185,6 +185,7 @@ export const settingsServices = {
   'settings.mcpRemove': 'Remove this server for all workspaces and agents on the device?',
   'settings.mcpReplace': 'Replace connection details',
   'settings.mcpReplaceInfo': 'Re-enter saved values when replacing the URL or command. Existing values stay hidden.',
+  'settings.mcpAddress': 'Server address',
   'settings.mcpCommand': 'Executable',
   'settings.mcpArgs': 'Arguments, one per line',
   'settings.mcpHeaders': 'HTTP headers',

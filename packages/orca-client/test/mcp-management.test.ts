@@ -1,3 +1,4 @@
+import { serverPreviews } from '../src/mcp-preview.js'
 import { mcpCatalog, mcpCatalogUrl, mcpCatalogId } from '../src/mcp-catalog.js'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { mcpReturnQuery, type McpOperation } from '@pitter/protocol'
@@ -40,8 +41,13 @@ beforeEach(() => {
   rpc.mockReset().mockImplementation(async (_c, _m, _p, schema) => schema.parse(responses.shift()))
 })
 test('does not register if the pasted result changed or the workspace was hidden', async () => {
-  const servers = [{ name: 'demo', transport: 'http' as const, detail: 'secret' }]
-  const e = { op: 'add' as const, source: 'https://example.org', preview: servers, workspace: 'repo' }
+  const servers = [{ name: 'demo', transport: 'http' as const, detail: 'https://example.org' }]
+  const e = {
+    op: 'add' as const,
+    source: 'https://example.org',
+    preview: serverPreviews('https://example.org', servers),
+    workspace: 'repo',
+  }
   responses.push({ servers: [{ ...servers[0], name: 'demo-2' }] })
   await expect(invoke(e)).rejects.toThrow()
   const repo = { id: 'repo', displayName: 'Demo' }
@@ -272,4 +278,39 @@ test('ignores a completion response that arrives after automatic login was cance
   await invoke({ op: 'cancel', token: login.token })
   result.resolve({ ...attempt, state: 'done', revision: 2 })
   await expect(pending).rejects.toThrow()
+})
+
+test('binds the reviewed command, arguments and hidden values to the paste', async () => {
+  const source = JSON.stringify({
+    mcpServers: { tool: { command: 'node', args: ['two words', '--token', 'private'], env: { KEY: 'hidden' } } },
+  })
+  const row = { name: 'tool', transport: 'command' as const, detail: 'node two words --token private' }
+  const preview = serverPreviews(source, [row])
+  expect(preview[0]).toMatchObject({ command: 'node', args: ['two words', '--token', '…'], env: ['KEY'] })
+  expect(JSON.stringify(preview)).not.toMatch(/private|hidden/)
+  for (const [text, detail] of [
+    [source, 'node changed'],
+    [source.replace('hidden', 'different'), row.detail],
+  ] as const) {
+    responses.push({ servers: [{ ...row, detail }] })
+    await expect(invoke({ op: 'add', source: text, preview })).rejects.toThrow()
+  }
+  expect(rpc.mock.calls.some((c) => c[1] === 'mcpServers.add')).toBe(false)
+})
+test('shows address and header names without credentials and rejects a changed destination', async () => {
+  const source = 'https://example.org/mcp?key=private'
+  const row = { name: 'url', transport: 'http' as const, url: source, headers: { Authorization: 'hidden' } }
+  const preview = serverPreviews(source, [row])
+  expect(preview[0]).toMatchObject({ headers: ['Authorization'] })
+  expect(JSON.stringify(preview)).not.toMatch(/private|hidden/)
+  responses.push({ servers: [{ ...row, url: 'https://example.com/mcp' }] })
+  await expect(invoke({ op: 'add', source, preview })).rejects.toThrow()
+  expect(rpc).toHaveBeenCalledTimes(1)
+})
+
+test('refuses a legacy name-only preview before registration', async () => {
+  const row = { name: 'demo', transport: 'command' as const }
+  responses.push({ servers: [{ ...row, detail: 'node example' }] })
+  await expect(invoke({ op: 'add', source: 'node example', preview: [row] })).rejects.toThrow()
+  expect(rpc).toHaveBeenCalledTimes(1)
 })
