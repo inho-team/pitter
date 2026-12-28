@@ -15,11 +15,34 @@ test('installable shell', async ({ page, request }) => {
   await controlled(page)
 })
 
+test('only replacing an existing worker prompts for a reload', async ({ page }) => {
+  await page.route('**/api/**', (r) => r.fulfill({ status: 401, body: '{}' }))
+  await page.goto('/?lang=en')
+  await controlled(page)
+  const notice = page.locator('.pwa-reload')
+  await expect(notice).toHaveCount(0)
+  await page.evaluate(async () => {
+    const changed = new Promise<void>((resolve) => {
+      navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true })
+    })
+    await navigator.serviceWorker.register('/sw.js?lang=ko', { scope: '/' })
+    await changed
+  })
+  await expect(notice).toHaveCount(0)
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('/sw.js?lang=ko&revision=2', { scope: '/' })
+  })
+  await expect(notice).toContainText('A new version of Pitter is ready')
+  await notice.getByRole('button', { name: 'Later' }).click()
+  await expect(notice).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add this phone' })).toBeVisible()
+})
+
 test('unreachable shows offline screen, retry reaches pairing', async ({ page }) => {
   let down = true
   await page.route('**/api/**', (r) => (down ? r.abort() : r.fulfill({ status: 401, body: '{}' })))
   await page.goto('/?lang=en')
-  await expect(page.getByText("Can't reach Pitter on your Mac")).toBeVisible()
+  await expect(page.getByText("Can't reach Pitter on the server computer")).toBeVisible()
   down = false
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('button', { name: 'Add this phone' })).toBeVisible()
@@ -33,7 +56,7 @@ test('offline reload serves cached shell and never caches api', async ({ page, c
   await page.unroute('**/api/**')
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByText("Can't reach Pitter on your Mac")).toBeVisible()
+  await expect(page.getByText("Can't reach Pitter on the server computer")).toBeVisible()
   await context.setOffline(false)
 })
 
@@ -66,5 +89,5 @@ test('Korean installation caches only shell scripts and works offline', async ({
   await page.unroute('**/api/**')
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByText('맥의 Pitter에 연결할 수 없어요')).toBeVisible()
+  await expect(page.getByText('서버 컴퓨터의 Pitter에 연결할 수 없어요')).toBeVisible()
 })

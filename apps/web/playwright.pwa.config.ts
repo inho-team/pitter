@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: url, viewport: { width: 390, height: 844 } },
   webServer: {
-    command: `pnpm build >/dev/null && pnpm preview --port ${port}`,
+    command: `pnpm build && pnpm preview --port ${port}`,
     url,
     reuseExistingServer: false,
     timeout: 60_000,

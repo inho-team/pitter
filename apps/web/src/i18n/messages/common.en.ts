@@ -1,4 +1,6 @@
 export const common = {
+  'pwa.updated': 'A new version of Pitter is ready. Reload to use it.',
+  'pwa.loadFailed': 'Part of this page could not load. Check your connection and reload.',
   'errors.connection': 'Could not reach the server. Check your connection and try again.',
   'storeError.noResponse': 'The server disconnected before it could respond. Check the session list.',
   'storeError.unknownTree': 'Cannot start the agent without a worktree.',

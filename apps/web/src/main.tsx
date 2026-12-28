@@ -34,6 +34,7 @@ import { MobileView } from './mobile/MobileView.js'
 import { SettingsProvider } from './settings/SettingsProvider.js'
 import { OfflineScreen } from './mobile/OfflineScreen.js'
 import { PairScreen } from './mobile/PairScreen.js'
+import { ReloadNotice } from './pwa/ReloadNotice.js'
 import { registerServiceWorker, shouldRegister } from './pwa/register.js'
 import { isIOS, isStandalone } from './pwa/standalone.js'
 import { shouldPhoneFit, shouldShowKeys, useCoarsePointer, useMobileLayout } from './mobile/layout.js'
@@ -312,7 +313,7 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
 }
 
 // 폰에서 연 빌드는 홈 화면 앱(PWA)으로 설치할 수 있게 서비스 워커를 둔다.
-if (
+const enablePwa =
   location.pathname !== '/studio' &&
   shouldRegister({
     token: !!sessionToken(),
@@ -321,8 +322,7 @@ if (
     remote: window.pitter?.remote === true,
     supported: 'serviceWorker' in navigator,
   })
-)
-  addEventListener('load', () => registerServiceWorker(initialLanguage))
+if (enablePwa) addEventListener('load', () => registerServiceWorker(initialLanguage))
 
 window.addEventListener('error', (event) => log.record('global', event.error))
 window.addEventListener('unhandledrejection', (event) => log.record('rejection', event.reason))
@@ -332,6 +332,7 @@ void loadLanguage(initialLanguage).then(
     root.render(
       <StrictMode>
         <I18nProvider lang={initialLanguage}>
+          <ReloadNotice workers={enablePwa ? navigator.serviceWorker : undefined} />
           <Recovery area="root">{location.pathname === '/studio' ? <Standalone /> : <Root />}</Recovery>
         </I18nProvider>
       </StrictMode>,

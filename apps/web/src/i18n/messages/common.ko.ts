@@ -1,4 +1,6 @@
 export const common = {
+  'pwa.updated': '새 버전의 Pitter가 준비됐어요. 다시 불러와서 사용하세요.',
+  'pwa.loadFailed': '화면 일부를 열지 못했어요. 연결을 확인하고 다시 불러오세요.',
   'errors.connection': '서버에 연결하지 못했어요. 연결을 확인해 주세요.',
   'storeError.noResponse': 'Pitter 서버와 연결이 끊겨 응답을 받지 못했어요. 세션 목록을 확인해 주세요.',
   'storeError.unknownTree': '워크트리를 찾을 수 없어요. 작업 공간을 다시 선택해 주세요.',
