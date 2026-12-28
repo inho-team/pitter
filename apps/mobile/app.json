@@ -27,7 +27,7 @@
         "foregroundImage": "./assets/icon-foreground.png",
         "backgroundColor": "#111827"
       },
-      "versionCode": 5
+      "versionCode": 6
     },
     "plugins": [
       "expo-router",
