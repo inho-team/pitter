@@ -1,4 +1,4 @@
-import { isPendingAsk } from '@pitter/protocol'
+import { isPendingAsk, plainPreview } from '@pitter/protocol'
 import type { AgentItem, AgentModel, PendingAsk, QueueAction, QueuedMessage } from '@pitter/protocol'
 
 export type TalkRow = { key: string; item: AgentItem } | { key: string; run: AgentItem[] }
@@ -121,6 +121,18 @@ export function turnSummary(turn: ReturnType<typeof lastTurn>, t: import('../i18
       .filter(Boolean)
       .join(' · ') || t(turn.failed ? 'talk.turnFailed' : 'talk.turnComplete')
   )
+}
+
+/** What the bot said and did in this turn before it asked. Undefined until the chat holds the question. */
+export function beforeAsk(items: AgentItem[], id: string): { said: string; steps: AgentItem[] } | undefined {
+  const at = items.findIndex((i) => i.id === id)
+  if (at < 0) return undefined
+  const before = items.slice(0, at)
+  const turn = before.slice(before.findLastIndex((i) => i.kind === 'user' && !i.childTurn) + 1)
+  return {
+    said: plainPreview(turn.findLast((i) => i.kind === 'assistant' && !!i.text)?.text ?? '', 400),
+    steps: turn.filter((i) => i.kind === 'tool'),
+  }
 }
 
 /** Mirrors AgentRelay.checkHandoff. Only live prompts can block the transfer. */

@@ -9,6 +9,7 @@ import { gate } from '../../../src/state/press'
 import { whoIs } from '../../../src/state/views'
 import { unlockReply } from '../../../src/ui/app-lock'
 import { AskCard } from '../../../src/ui/ask'
+import { AskContext } from '../../../src/ui/ask-context'
 import { Button, Card, Screen } from '../../../src/ui/parts'
 import { Text } from '../../../src/ui/theme'
 import { SIZES } from '../../../src/ui/tokens'
@@ -52,7 +53,10 @@ export default function Reply() {
     <Screen back linked title={who.name} subtitle={[who.host, who.branch].filter(Boolean).join(' · ')}>
       <View style={{ gap: SIZES['space.6'], paddingVertical: SIZES['space.6'] }}>
         {item ? (
-          <AskCard key={key} session={ref} item={item} reply={reply} />
+          <>
+            <AskCard key={key} session={ref} item={item} reply={reply} />
+            <AskContext session={ref} id={item.id} talk={talk} />
+          </>
         ) : (
           <View style={{ gap: SIZES['space.2'] }}>
             <Text kind="row-title" color="strong" accessibilityLiveRegion="polite">

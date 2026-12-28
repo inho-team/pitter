@@ -629,6 +629,7 @@ Required.
 - Variants: 줄 안: 선택지 셋까지, 시트: 위아래로 모두
 - Sending: On the full card and sheet, choosing an option only selects it. A separate button sends the answer. Only the compact row, whose choices look like buttons, answers on press
 - Finished: A question that is already closed shows its result when known and one button to the chat. It never offers a different pending question in its place
+- Context: The full card shows the reason it was given. Below the answer buttons come the last words, the steps taken and a button to the changes
 - States: default, hover, focus-visible, disabled, loading, error, success, pressed, 다른 기기에서 답함, 전달됐는지 모름
 - Token references: color.dark.accent.fill, color.light.accent.fill, color.dark.accent.on, color.light.accent.on, color.dark.bg.control, color.light.bg.control, color.dark.text.strong, color.light.text.strong, size.touch, space.2
 
@@ -963,6 +964,9 @@ Required.
 | DM | Bot 한 명과 나누는 대화. 풀어 쓸 때는 다이렉트 메시지 |
 | 활동 | 답을 기다리는 질문과 승인을 모은 화면 |
 | 컴퓨터 | pitter가 붙은 기기 |
+| 백그라운드 앱 (background app) | The Pitter daemon on a computer. Never write daemon or 데몬 on screen |
+| 맡긴 작업 (delegated work) | Work a bot hands to another agent. Never write worker or 워커 in chat |
+| 작업 위치 (work location) | Where a channel, team or ticket works. Worktree stays only on screens that manage Git worktrees |
 
 ### Locale: ko (supported)
 

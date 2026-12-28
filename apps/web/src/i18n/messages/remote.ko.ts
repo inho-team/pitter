@@ -40,8 +40,9 @@ export const remote = {
   'screen.key.search': 'Windows 검색',
   'screen.key.taskView': '작업 보기',
   'screen.starting': '화면을 여는 중…',
-  'screen.disabled': '이 컴퓨터의 화면이 꺼져 있어요. 서버 컴퓨터에서 Pitter 설정 > 데몬 · 원격에서 켜세요.',
-  'screen.unavailable': '이 컴퓨터의 화면을 볼 수 없어요. 설정 > 데몬 · 원격에서 Pitter 데몬 연결을 확인하세요.',
+  'screen.disabled': '이 컴퓨터의 화면이 꺼져 있어요. 서버 컴퓨터에서 Pitter 설정 > 기기 · 원격에서 켜세요.',
+  'screen.unavailable':
+    '이 컴퓨터의 화면을 볼 수 없어요. 설정 > 기기 · 원격에서 Pitter 백그라운드 앱 연결을 확인하세요.',
   'screen.no_screen_permission':
     '그 컴퓨터에서 화면 기록을 허용해야 해요. 시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음에서 Pitter Screen을 켜세요.',
   'screen.helper_failed': '그 컴퓨터의 화면 앱이 거듭 멈췄어요.',
@@ -215,5 +216,5 @@ export const remote = {
     '그 컴퓨터에서 Pitter Screen에 {names}을 허용하세요. 권한 창이 뜨지 않으면 화면을 껐다가 몇 초 뒤 다시 켜세요.',
   'screenSwitch.perm.screen': '화면 및 시스템 오디오 녹음',
   'screenSwitch.perm.input': '손쉬운 사용',
-  'screenSwitch.failed': '바꾸지 못했어요. 그 컴퓨터의 Pitter 데몬이 켜져 있는지 확인하세요.',
+  'screenSwitch.failed': '바꾸지 못했어요. 그 컴퓨터의 Pitter 백그라운드 앱이 켜져 있는지 확인하세요.',
 } as const

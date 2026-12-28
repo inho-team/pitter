@@ -1,4 +1,12 @@
-import type { Ticket, ChannelSnapshot, AgentSummary, ClientMessage, ServerMessage, WorkCard } from '@pitter/protocol'
+import type {
+  Ticket,
+  ChannelSnapshot,
+  AgentItem,
+  AgentSummary,
+  ClientMessage,
+  ServerMessage,
+  WorkCard,
+} from '@pitter/protocol'
 
 const EDITS = [
   { path: 'src/Header.tsx', added: 24, removed: 6 },
@@ -42,7 +50,37 @@ export function createMockWork(emit: (m: ServerMessage) => void, sessions: Agent
       })
     emit({ v: 1, type: 'work.changed', cards })
   }
-  return (m: Extract<ClientMessage, { type: 'work.watch' }>) => {
+  const approval: AgentItem = {
+    id: 'work-approval',
+    revision: 1,
+    kind: 'approval',
+    approval: {
+      state: 'pending',
+      title: 'Run this command?',
+      detail: 'pnpm test --filter upload',
+      options: [
+        { id: 'yes', label: 'Allow', intent: 'allow_once' },
+        { id: 'no', label: 'Deny', intent: 'reject_once' },
+      ],
+    },
+  }
+  const sendAsks = () =>
+    emit({
+      v: 1,
+      type: 'asks.changed',
+      asks: sessions
+        .filter((s) => s.status === 'attention')
+        .map(({ hostId, sessionId }) => ({ hostId, sessionId, item: approval })),
+    })
+  return (m: ClientMessage) => {
+    if (m.type === 'asks.watch' && m.on) sendAsks()
+    if (m.type === 'agent.approve' && m.itemId === approval.id) {
+      for (const s of sessions) if (s.hostId === m.hostId && s.sessionId === m.sessionId) s.status = 'working'
+      if (m.reqId) emit({ v: 1, type: 'agent.done', reqId: m.reqId })
+      sendAsks()
+      send()
+    }
+    if (m.type !== 'work.watch') return
     clearInterval(timer)
     if (!m.on) return
     send()

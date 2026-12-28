@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect, useState } from 'react'
 import { View } from 'react-native'
-import { useAsks, useConnection } from '../src/connection/provider'
+import { useAsks, useConnection, useTalk } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { watchAnswer } from '../src/state/push'
 import { gate } from '../src/state/press'
@@ -9,9 +9,15 @@ import { askKey, nextAsk } from '../src/state/talk'
 import { whoIs } from '../src/state/views'
 import { assistantName } from '../src/ui/names'
 import { AskCard } from '../src/ui/ask'
+import { AskContext } from '../src/ui/ask-context'
 import { Button, Note, openSession, Screen } from '../src/ui/parts'
 import { Text } from '../src/ui/theme'
 import { SIZES } from '../src/ui/tokens'
+import type { PendingAsk } from '@pitter/protocol'
+
+function Context({ ask }: { ask: PendingAsk }) {
+  return <AskContext session={ask} id={ask.item.id} talk={useTalk(ask)} />
+}
 
 /** Shows the things to answer one at a time. Once one is resolved, it moves to the next. */
 export default function Answer() {
@@ -51,6 +57,7 @@ export default function Answer() {
           </Text>
         )}
         <AskCard key={key} session={ask} item={ask.item} />
+        <Context key={`context/${key}`} ask={ask} />
         <View style={{ gap: SIZES['space.2'], marginTop: SIZES['space.4'] }}>
           {asks.length > 1 && (
             <Button

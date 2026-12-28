@@ -88,6 +88,20 @@ function Result({ outcome, offline }: { outcome: Outcome | undefined; offline: b
 
 const isAllow = (intent: string) => /allow|accept|approve|yes/i.test(intent)
 
+/** Why the bot needs this, in the words it gave. */
+function Why({ approval }: { approval: NonNullable<AgentItem['approval']> }) {
+  const lines = [
+    approval.description,
+    approval.reason && t('ask.reason', { text: approval.reason }),
+    approval.requiredPath && t('ask.path', { path: approval.requiredPath }),
+  ].filter((x) => !!x)
+  return lines.map((x) => (
+    <Text key={x} kind="support" color="muted">
+      {x}
+    </Text>
+  ))
+}
+
 function Approval({
   session,
   item,
@@ -123,6 +137,7 @@ function Approval({
       <Text kind={inline ? 'body' : 'row-title'} color="strong">
         {approval.title}
       </Text>
+      <Why approval={approval} />
       {approval.detail && <Pre wrap>{approval.detail}</Pre>}
       {a.pending ? (
         <View

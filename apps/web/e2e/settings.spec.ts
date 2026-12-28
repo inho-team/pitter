@@ -14,7 +14,7 @@ test('status bar shows usage chips and Connected AI groups the connected device'
   const region = dialog.getByRole('region').first()
   await expect(region.getByText(/Claude Code|Codex|Gemini CLI/).first()).toBeVisible()
   await expect(region).not.toContainText('@')
-  await dialog.getByRole('button', { name: 'Daemons · remote' }).click()
+  await dialog.getByRole('button', { name: 'Devices · remote' }).click()
   await expect(dialog.getByText(/Running|Connected · \d+ms/).first()).toBeVisible()
 })
 

@@ -138,6 +138,17 @@
   border: 1px solid var(--line);
   border-radius: 7px;
 }
+.kr .work-approval.chat {
+  container-type: inline-size;
+  flex: 1;
+  margin: 0 12px;
+  background: none;
+}
+.kr .work-approval .approval-header button {
+  min-height: 24px;
+  padding: 0;
+  border: none;
+}
 .kr .work-say {
   display: flex;
   flex-direction: column;

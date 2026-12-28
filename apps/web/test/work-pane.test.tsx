@@ -1,4 +1,12 @@
-import type { AgentSummary, BrowserSpaceView, Member, ServerMessage, VideoJob, WorkCard } from '@pitter/protocol'
+import type {
+  AgentSummary,
+  ApprovalRequest,
+  BrowserSpaceView,
+  Member,
+  ServerMessage,
+  VideoJob,
+  WorkCard,
+} from '@pitter/protocol'
 import { DEFAULT_PERSONALITY } from '@pitter/protocol'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
@@ -228,4 +236,42 @@ test('keeps readable file actions and compact multi-hour timers', async () => {
   expect(screen.getByText('2h 12m')).toBeTruthy()
   expect(screen.getByText('Edit src/a.ts')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Review: Open chat' })).toBeTruthy()
+})
+
+test('an approval is decided on its card, and a question still opens the chat', async () => {
+  const t = await open()
+  const other = { ...ref, sessionId: 'q' }
+  t.emit({ v: 1, type: 'work.changed', cards: [card({ state: 'attention' }), card({ ...other, state: 'attention' })] })
+  const options = [
+    { id: 'yes', label: 'Allow', intent: 'allow_once' },
+    { id: 'no', label: 'Deny', intent: 'reject_once' },
+  ]
+  const approval = { state: 'pending' as const, title: 'Run deploy?', detail: 'pnpm deploy', options }
+  const ask = { state: 'pending' as const, questions: [] }
+  const asks = [
+    { ...ref, item: { id: 'p', revision: 3, kind: 'approval' as const, approval } },
+    { ...other, item: { id: 'q', revision: 1, kind: 'question' as const, ask } },
+  ]
+  t.emit({ v: 1, type: 'asks.changed', asks })
+  expect(screen.getByText('pnpm deploy')).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /: Answer$/ })).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Deny' }).disabled).toBe(true)
+  const sent = t.fake.sent.filter((m) => m.type === 'agent.approve')
+  expect(sent).toEqual([expect.objectContaining({ ...ref, itemId: 'p', revision: 3, optionId: 'yes' })])
+  t.emit({ v: 1, type: 'asks.changed', asks: [] })
+  expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull()
+  t.close()
+  expect(t.fake.sent).toContainEqual({ v: 1, type: 'asks.watch', on: false })
+})
+test('an approval with its own review window is not offered twice', async () => {
+  const t = await open()
+  t.emit({ v: 1, type: 'work.changed', cards: [card({ state: 'attention' })] })
+  const approval = { state: 'pending' as const, title: 'Run?', options: [{ id: 'y', label: 'Allow', intent: 'allow' }] }
+  const session = { ...ref, itemId: 'p', revision: 1 }
+  const request = { id: 'r', state: 'pending', session } as unknown as ApprovalRequest
+  t.emit({ v: 1, type: 'approvals.changed', requests: [request] })
+  t.emit({ v: 1, type: 'asks.changed', asks: [{ ...ref, item: { id: 'p', revision: 1, kind: 'approval', approval } }] })
+  expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull()
+  expect(screen.getByRole('button', { name: /: Answer$/ })).toBeTruthy()
 })

@@ -46,7 +46,7 @@ test('허용한 앱만 읽고 조작하고, 폰에서 멈추고 허용한다', a
   const settings = async (on: boolean) => {
     await page.getByRole('button', { name: 'Settings' }).click()
     const dialog = page.getByRole('dialog', { name: 'Settings' })
-    await dialog.getByRole('button', { name: 'Daemons · remote' }).click()
+    await dialog.getByRole('button', { name: 'Devices · remote' }).click()
     const box = dialog.getByLabel('Allow app control')
     await expect(box).toBeEnabled({ timeout: 20_000 })
     await box.click()

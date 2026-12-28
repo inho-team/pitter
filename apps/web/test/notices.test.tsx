@@ -55,7 +55,7 @@ test('every daemon failure has Korean and English text', () => {
     expect(refusedText(e, translator('en'))).not.toMatch(/[가-힣]|original/)
   }
   const later = { code: 'internal', message: 'original', daemonFailure: 'added_later' } as unknown as ApiError
-  expect(refusedText(later, translator('ko'))).toBe('Pitter 데몬이 요청을 처리하지 못했어요.')
+  expect(refusedText(later, translator('ko'))).toBe('Pitter 백그라운드 앱이 요청을 처리하지 못했어요.')
   expect(refusedText({ code: 'internal', message: 'original' }, translator('ko'))).toBe('original')
 })
 

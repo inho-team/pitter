@@ -213,7 +213,7 @@ export const settingsGeneral = {
   'settings.pinBoth': 'Both lists',
   'settings.pinHint': 'Right-click a workspace to pin it with its children. Pins are shared with Orca on that host.',
   'settings.rightSidebarOpenByDefault': 'Open right sidebar by default',
-  'settings.rightDefaultHint': 'A manual override on this device takes precedence.',
+  'settings.rightDefaultHint': 'Applies in advanced mode. If you open or close it on this device, that choice is kept.',
   'settings.pinGroup': 'Pinned workspaces',
   'settings.pinWorkspace': 'Pin workspace',
   'settings.unpinWorkspace': 'Unpin workspace',

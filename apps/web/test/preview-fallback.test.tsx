@@ -49,7 +49,7 @@ test.each(['old.hwp', 'old.ppt', 'old.doc', 'archive.zip', 'oversize.xlsx'])(
     vi.stubGlobal('fetch', fetch)
     show(path, path.endsWith('xlsx') ? OFFICE_LIMIT + 1 : 5)
     expect(await screen.findByRole('link', { name: 'Download' })).toBeTruthy()
-    expect(screen.getByText(/Convert the file|cannot be previewed|limited to 20 MiB/)).toBeTruthy()
+    expect(screen.getByText(/Convert the file|cannot be previewed|limited to 20 MB/)).toBeTruthy()
     expect(fetch).not.toHaveBeenCalled()
   },
 )

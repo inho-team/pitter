@@ -11,7 +11,7 @@ export const files = {
   'preview.failed': '문서가 손상되었거나 보호되어 있거나 미리보기 한도를 넘었어요.',
   'preview.media': '브라우저에서 이 파일을 재생하거나 표시할 수 없어요.',
   'preview.missing': '현재 워크트리의 파일을 읽을 수 없어요.',
-  'preview.large': '오피스 문서는 20 MiB까지만 미리 볼 수 있어요.',
+  'preview.large': '오피스 문서는 20 MB까지만 미리 볼 수 있어요.',
   'preview.partial': '시트의 일부만 표시했어요.',
   'preview.current': '현재 워크트리 파일을 미리 보고 있어요.',
   'preview.fit': '화면에 맞추기',

@@ -170,7 +170,7 @@ function answers(ctx: MockContext, m: ClientMessage) {
       ctx.emit({ v: 1, type: 'agent.items', hostId: m.hostId, sessionId: m.sessionId, items, removed: [] })
     }
   }
-  if (m.type === 'work.watch') ctx.watchWork(m)
+  ctx.watchWork(m)
 }
 function queue(ctx: MockContext, m: ClientMessage) {
   if (m.type === 'agent.queue' && ctx.queue) {

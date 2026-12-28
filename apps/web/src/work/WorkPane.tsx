@@ -1,14 +1,15 @@
 import { RequestChannels, workOutcome } from '../workflow/request-runs.js'
 import { EmptyState } from '../chrome/EmptyState.js'
-import { workToolKind, type VideoJob, type WorkFile } from '@pitter/protocol'
+import { workToolKind, type AgentItem, type VideoJob, type WorkFile } from '@pitter/protocol'
 import { WorkSourceContext, type WorkSource } from './work-source-context.js'
 import { useContext, useMemo, useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
+import { ApprovalCard } from '../agent/ApprovalCard.js'
 import { EngineMark } from '../agent/EngineMark.js'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n, type Translate } from '../i18n/index.js'
 import { AgentIcon, FilmIcon } from '../theme/icons.js'
-import { useNow, useWork } from './useWork.js'
+import { useAsks, useNow, useWork } from './useWork.js'
 import { workViews, type WorkBody, type WorkView } from './work-view.js'
 import './work.css'
 
@@ -36,7 +37,19 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
   const browserSpaces = usePitter(store, (s) => s.browserSpaces)
   const videoJobs = usePitter(store, (s) => s.videoJobs)
   const cards = useWork(store.client, !disconnected)
+  const asks = useAsks(store.client, !disconnected)
+  const requests = usePitter(store, (s) => s.approvals)
   const now = useNow(15_000)
+  /** The approval to decide on the card. Requests with their own review window are decided there. */
+  const approvalOf = (v: WorkView) => {
+    const to = v.target
+    if (v.body.kind !== 'ask' || to.kind !== 'chat') return undefined
+    const mine = (r: { hostId: string; sessionId: string } | undefined) =>
+      r?.hostId === to.hostId && r.sessionId === to.sessionId
+    if (requests?.some((r) => r.state === 'pending' && mine(r.session))) return undefined
+    const item = asks.find((a) => mine(a) && a.item.approval)?.item
+    return item && { item, choose: (id: string, rev: number, option: string) => store.approve(to, id, rev, option) }
+  }
   const views = useMemo(
     () => cards && workViews({ agents, members, trees, browserSpaces, videoJobs, disconnected, owners }, cards, now),
     [cards, agents, members, trees, browserSpaces, videoJobs, disconnected, owners, now],
@@ -93,6 +106,7 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
                         source={'sessionId' in v.target ? source?.(v.target) : undefined}
                         key={v.key}
                         view={v}
+                        approval={approvalOf(v)}
                         now={now}
                         onOpen={() => open(v)}
                       />
@@ -126,13 +140,14 @@ function Card(p: {
   result: ReturnType<typeof workOutcome>
   source: ReturnType<WorkSource>
   view: WorkView
+  approval: { item: AgentItem; choose: Parameters<typeof ApprovalCard>[0]['onApprove'] } | undefined
   now: number
   onOpen(): void
 }) {
   const { t } = useI18n()
   const { view: v } = p
   const name = v.name ?? t('video.title')
-  const label = openLabel(t, v)
+  const label = p.approval ? t('work.open.chat') : openLabel(t, v)
   const answer = v.body.kind === 'ask' ? p.source?.thread : undefined
   const current = v.failed ? t('work.failed') : activity(t, v.now)
   return (
@@ -153,13 +168,26 @@ function Card(p: {
         </div>
         <Status result={p.result} view={v} now={p.now} />
       </div>
-      <div className="work-body">
-        <Body body={v.body} />
-      </div>
+      {p.approval ? (
+        <div className="work-approval chat">
+          <ApprovalCard
+            key={`${p.approval.item.id}/${p.approval.item.revision}`}
+            item={p.approval.item}
+            approval={p.approval.item.approval!}
+            disabled={false}
+            mobile={false}
+            onApprove={p.approval.choose}
+          />
+        </div>
+      ) : (
+        <div className="work-body">
+          <Body body={v.body} />
+        </div>
+      )}
       <div className="work-foot">
         <span title={current}>{current}</span>
         <button
-          data-main={v.state === 'attention' || undefined}
+          data-main={(v.state === 'attention' && !p.approval) || undefined}
           aria-label={`${name}: ${label}`}
           onClick={answer ?? p.onOpen}
         >

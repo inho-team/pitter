@@ -66,7 +66,7 @@ vi.mock('../src/connection/provider', () => ({
   useConnection: () => connection,
   useAsks: () => data.asks,
   useRooms: () => data.rooms,
-  useTalk: () => data.talk,
+  useTalk: () => data.talk ?? { phase: 'loading', items: [], working: false },
 }))
 vi.mock('../src/ui/app-lock', () => ({ CoveredModal: Modal }))
 vi.mock('../src/ui/columns', () => ({

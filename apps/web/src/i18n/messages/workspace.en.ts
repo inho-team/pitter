@@ -125,7 +125,7 @@ export const workspace = {
   'tabs.color.green': 'Green',
   'tabs.color.teal': 'Teal',
   'tabs.color.gray': 'Gray',
-  'quick.limit': 'Shorten the prompt to fit the 256 KiB limit.',
+  'quick.limit': 'Shorten the prompt to fit the 256 KB limit.',
   'quick.search': 'Search commands',
   'quick.host': 'Saved on',
   'quick.all': 'All scopes',
