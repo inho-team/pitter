@@ -8,6 +8,12 @@
 4. After approval, create and push the new tag at the reviewed commit. Never move a published tag or replace its installers. The release workflow checks the tag before building installers for Apple Silicon, Intel Mac and Windows x64. Configure the repository secrets `MAC_CERTIFICATE_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for macOS signing and notarization.
 5. Check the release notes and the four assets on GitHub Releases. Verify the SHA-256 of each installer against both `SHA256SUMS` and the GitHub asset digest. The expected filenames are `pitter-mac-arm64.dmg`, `pitter-mac-x64.dmg` and `pitter-win-x64.exe`.
 
+### Verify publication
+
+The stable and nightly jobs compare all four uploaded asset names and SHA-256 digests with the local files. An empty, missing or extra upload, an absent digest or a draft fails the job. A failed check after publication does not withdraw the release. Inspect the tag before taking recovery action. Never overwrite published installers.
+
+The Intel step on v0.6.2 took 91 minutes and 3 seconds to prepare FFmpeg from scratch. The dedicated Intel cache workflow now checks restoration on a second runner. Investigate its logs if another cold build occurs. Nightly publication uses the same installer and upload checks. Required branch checks and the separate tag eligibility policy are tracked in #613.
+
 ## Verify the Windows hosting transition
 
 See the separate [v0.5.0 and candidate comparison](desktop-comparison.md) for packaged upgrade results.

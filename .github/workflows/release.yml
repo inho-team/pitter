@@ -156,3 +156,11 @@ jobs:
           sha256sum pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe > SHA256SUMS
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${args[@]}" --generate-notes \
             pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS
+          # Verify the actual uploads for both release tracks.
+          expected=$(sha256sum --binary pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS | LC_ALL=C sort)
+          published=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft \
+            --jq 'select(.isDraft == false and (.assets | length) == 4) | .assets[] | select(.state == "uploaded" and .size > 0) | select(.digest | startswith("sha256:")) | (.digest[7:] + " *" + .name)' | LC_ALL=C sort)
+          if [[ "$expected" != "$published" ]]; then
+            echo "::error::Published assets differ from the verified installers and checksums."
+            exit 1
+          fi
