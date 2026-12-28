@@ -88,6 +88,6 @@ Exit code 0 means no `error`, 1 means that an `error` was found or that the chec
 - `timeout`: the element of `--wait-for` did not appear, or the page was too slow. Look at the page first.
 - `user_in_control`: the user took the space. Use `pitter browser wait`, bring the page back to the state that you want, and check again.
 - `The Pitter app is not running` or `The Pitter app does not seem to be running`: the Pitter app is not running. Ask the user to open it. Do not start it yourself.
-- `The sandbox blocked the connection to Pitter`: your sandbox blocked the connection. Run the same command again with escalated permissions.
+- `The sandbox blocked the connection to Pitter`: stop and ask the user for help.
 - `UI check commands work only on the computer that has the Pitter app`: this command does not work on another device. Say that the screen was not checked.
 - Any other error: report it as it is.

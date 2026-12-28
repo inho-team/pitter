@@ -15,7 +15,7 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
-  expect(get.out()).toBe(read('../src/skills/pitter-tickets.md'))
+  expect(get.out().startsWith(read('../src/skills/pitter-tickets.md'))).toBe(true)
 })
 
 test('the offline UX review includes the full rubric and an optional report draft', async () => {
@@ -473,4 +473,31 @@ test('local directing keeps listening and approval ahead of publishing', () => {
   expect(guide).toContain('even with zero warnings')
   const production = read('../src/skills/pitter-video-production.md')
   expect(production.split('Color & Sound Finishing')[1]?.split('###')[0]).toContain('requires human listening')
+})
+
+test('offline skill guidance requires consent after a sandbox denial', async () => {
+  const affected: string[] = []
+  for (const file of readdirSync(new URL('../src/skills/', import.meta.url))) {
+    const name = file.replace(/\.md$/, '')
+    const r = rig({ noFile: true })
+    expect(await run(['skills', 'get', name], r.io)).toBe(0)
+    expect(r.out()).not.toMatch(/escalated permissions/i)
+    if (r.out().includes('The sandbox blocked the connection to Pitter')) {
+      affected.push(name)
+      expect(r.out()).toContain('tell the user which command was blocked')
+      expect(r.out()).toContain('Wait for explicit approval')
+    }
+  }
+  expect(affected.sort()).toEqual([
+    'pitter-agents',
+    'pitter-browser',
+    'pitter-computer',
+    'pitter-design',
+    'pitter-team',
+    'pitter-terminals',
+    'pitter-tickets',
+    'pitter-tools',
+    'pitter-video',
+    'pitter-workspaces',
+  ])
 })

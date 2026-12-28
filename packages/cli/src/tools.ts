@@ -203,7 +203,7 @@ function place(io: Io, source: CliToolSource): string {
     writeFiles(dir, source.files)
   } catch (e) {
     throw new CliError(
-      `Cannot place the tool files (${(e as NodeJS.ErrnoException).code ?? 'unknown error'}): ${dir}. Inside a sandbox, run it again with escalated permissions.`,
+      `Cannot place the tool files (${(e as NodeJS.ErrnoException).code ?? 'unknown error'}): ${dir}. If the sandbox blocked the write, ask the user how to allow it before retrying.`,
     )
   }
   return dir

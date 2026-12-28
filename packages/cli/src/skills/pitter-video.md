@@ -148,7 +148,7 @@ Exit code 1 means that the command or the job failed, and 2 means it was used in
 
 - `Video commands work only on the computer that has the Pitter app`: you are on another device. These commands work only on the computer running the Pitter server. Tell the user.
 - `The Pitter app is not running` or `The Pitter app does not seem to be running`: the Pitter app is not running. Ask the user to open it. Do not start it yourself.
-- `The sandbox blocked the connection to Pitter`: your sandbox blocked the connection. Run the same command again with escalated permissions.
+- `The sandbox blocked the connection to Pitter`: stop and ask the user for help.
 - A message that the job did not finish because the app closed: Pitter closed during the job. Start it again.
 - Any other error: report it as it is.
 

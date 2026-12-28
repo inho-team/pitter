@@ -7,7 +7,8 @@ import { netError, rig, ticket, TOKEN } from './helpers.js'
 
 const BASE = 'http://127.0.0.1:47800/cli/v1/tickets'
 const OFF = 'The Pitter app is not running. Open the app and try again.\n'
-const SANDBOX = 'The sandbox blocked the connection to Pitter. Run the same command again with escalated permissions.\n'
+const SANDBOX =
+  'The sandbox blocked the connection to Pitter. Ask the user how to allow the connection before retrying.\n'
 
 test.each([
   [
@@ -189,7 +190,7 @@ test.each(['darwin', 'win32'] as const)('reads Pitter then krill connection info
   expect(r.calls.map((c) => c.auth)).toEqual([`Bearer ${old}`, `Bearer ${now}`])
 })
 
-test('says to escalate permissions when the sandbox blocks the connection', async () => {
+test('asks the user for help when the sandbox blocks the connection', async () => {
   const unreadable = rig()
   chmodSync(join(unreadable.dir, 'cli.json'), 0o000)
   for (const r of [unreadable, rig({ fail: netError('EPERM') }), rig({ fail: netError('EACCES') })]) {

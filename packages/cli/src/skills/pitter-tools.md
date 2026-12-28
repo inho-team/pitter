@@ -98,5 +98,5 @@ There is no command to delete or rename a tool. Ask the user to do that in Pitte
 - `The received files do not match the approved hash`: nothing ran. Report it to the user and do not retry.
 - `this device does not have the program ...`: the program in `run` is not installed here. Tell the user, or change the tool to use one that is.
 - `The Pitter app is not running` or `The Pitter app does not seem to be running`: ask the user to open the Pitter app. Do not start it yourself.
-- `The sandbox blocked the connection to Pitter` or `Cannot place the tool files`: your sandbox blocked it. Run the same command again with escalated permissions.
+- `The sandbox blocked the connection to Pitter` or `Cannot place the tool files`: stop and ask the user for help.
 - Any other error: report it as it is.

@@ -24,11 +24,12 @@ export class OutcomeUnknown extends CliError {}
 const OFF = 'The Pitter app is not running. Open the app and try again.'
 // When the app crashed and another program uses the port in the connection info left behind.
 const STRANGER = 'The Pitter app does not seem to be running (another program answered). Open the app and try again.'
-const SANDBOX = 'The sandbox blocked the connection to Pitter. Run the same command again with escalated permissions.'
+const SANDBOX =
+  'The sandbox blocked the connection to Pitter. Ask the user how to allow the connection before retrying.'
 // When a command installed on another device connects to the Pitter server.
 const AWAY =
   'Cannot connect to the Pitter server. Check that the server computer is awake, that Pitter is running, and that this device was not revoked in the Pitter settings.'
-const AWAY_SANDBOX = `${AWAY} Inside a sandbox, run the same command again with escalated permissions.`
+const AWAY_SANDBOX = `${AWAY} If the sandbox blocked the connection, ask the user how to allow it before retrying.`
 const REVOKED = 'This device was revoked. Install again from the Pitter settings.'
 const NO_REMOTE =
   'The Pitter connection info on this device is missing or damaged. Install again from the Pitter settings.'

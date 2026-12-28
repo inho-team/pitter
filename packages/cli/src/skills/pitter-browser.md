@@ -121,5 +121,5 @@ Exit code 1 means that the script or command failed, 2 means it was used incorre
 - `busy`: another script is running in this space. Wait for it or create a space.
 - `space_closed`: the space ended, or Pitter restarted. Create a new one.
 - `The Pitter app is not running` or `The Pitter app does not seem to be running`: the Pitter app is not running. Ask the user to open it. Do not start it yourself.
-- `The sandbox blocked the connection to Pitter`: your sandbox blocked the connection. Run the same command again with escalated permissions.
+- `The sandbox blocked the connection to Pitter`: stop and ask the user for help.
 - Any other error: report it as it is.
