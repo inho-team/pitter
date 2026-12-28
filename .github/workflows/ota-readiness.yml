@@ -1,4 +1,4 @@
-name: Check mobile release metadata
+name: Check Play internal build 6
 on:
   push:
     branches: [dev-inho/ota-readiness-580]
@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Verify production metadata
+      - name: Inspect internal release
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           PROJECT: ${{ vars.PITTER_EXPO_PROJECT_ID }}
@@ -23,7 +23,7 @@ jobs:
                 platform status androidConfig { track releaseStatus }
               }
               androidAppCredentials(filter:{applicationIdentifier:"dev.pitter.mobile"}) {
-                googleServiceAccountKeyForSubmissions { __typename }
+                googleServiceAccountKeyForSubmissions { keyJson }
               }
             } }
           }`
@@ -33,5 +33,36 @@ jobs:
           const app=data?.app?.byId
           if(app?.id!==PROJECT) process.exit(1)
           if(errors) process.exit(1)
-          console.log('Play submission configured:',app.androidAppCredentials.some(c=>!!c.googleServiceAccountKeyForSubmissions))
-          console.log('Recent submission states:',JSON.stringify(app.submissions))
+          import {createSign} from 'node:crypto'
+          import assert from 'node:assert/strict'
+          const keys=app.androidAppCredentials.filter(c=>c.googleServiceAccountKeyForSubmissions)
+          assert.equal(keys.length,1)
+          let key
+          try {key=JSON.parse(keys[0].googleServiceAccountKeyForSubmissions.keyJson)} catch {throw Error('Submission credential unavailable')}
+          const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url')
+          const aud='https://oauth2.googleapis.com/token'
+          const iat=Math.floor(Date.now()/1000)
+          const body=encode({alg:'RS256',typ:'JWT'})+'.'+encode({iss:key.client_email,scope:'https://www.googleapis.com/auth/androidpublisher',aud,iat,exp:iat+600})
+          const assertion=body+'.'+createSign('RSA-SHA256').update(body).sign(key.private_key,'base64url')
+          const auth=await fetch(aud,{method:'POST',redirect:'error',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion})})
+          if(!auth.ok) throw Error('Google authorization failed '+auth.status)
+          const token=(await auth.json()).access_token
+          async function play(method,path='',payload) {
+            const r=await fetch('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/dev.pitter.mobile/edits'+path,{
+              method,redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:payload?JSON.stringify(payload):undefined})
+            if(!r.ok) {
+              const err=(await r.json()).error
+              throw Error('Play '+method+' '+r.status+' '+err.status+' '+err.message.replace(/[\w.+-]+@[\w.-]+/g,'[account]').slice(0,220))
+            }
+            return r.status===204?null:r.json()
+          }
+          const edit='/'+(await play('POST','',{})).id
+          try {
+            const track=await play('GET',edit+'/tracks/internal')
+            assert.equal(track.track,'internal')
+            console.log('Internal versions',JSON.stringify(track.releases.map(r=>[r.status,r.versionCodes])))
+            const bundle=(await play('GET',edit+'/bundles')).bundles.find(b=>String(b.versionCode)==='6')
+            assert.equal(bundle?.sha256?.toLowerCase(),'77224bc435df4d834233deb0c86b34aa84f87bb2fe24ce3b8083097401660333')
+            console.log('Verified signed bundle 6')
+          } finally {await play('DELETE',edit)}
+          JS
