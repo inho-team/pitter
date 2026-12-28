@@ -41,11 +41,22 @@ function withoutDesktopLinks(lock) {
   return rest.join('\n')
 }
 
-function planPush(paths, locks) {
+// Expo leaves the display version and Android build number out of the runtime fingerprint.
+function withoutVersion(manifest) {
+  const { expo, ...rest } = JSON.parse(manifest)
+  const { version: _, android: { versionCode: __, ...android } = {}, ...app } = expo
+  return JSON.stringify({ ...rest, expo: { ...app, android } })
+}
+
+function planPush(paths, locks, manifests) {
   let bundleChanged = false
   for (const path of paths) {
     if (path === 'pnpm-lock.yaml') {
       if (!locks || withoutDesktopLinks(locks.before) !== withoutDesktopLinks(locks.after)) return 'native'
+      continue
+    }
+    if (path === 'apps/mobile/app.json') {
+      if (!manifests || withoutVersion(manifests.before) !== withoutVersion(manifests.after)) return 'native'
       continue
     }
     if (resources.has(path)) return 'native'
@@ -69,8 +80,8 @@ if (require.main === module) {
     { encoding: 'utf8' },
   )
   const paths = diff.split('\0')
-  const lock = (ref) =>
-    execFileSync('git', ['show', ref + ':pnpm-lock.yaml'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
-  const locks = paths.includes('pnpm-lock.yaml') ? { before: lock(base), after: lock(head) } : undefined
-  console.log(planPush(paths, locks))
+  const show = (ref, file) =>
+    execFileSync('git', ['show', ref + ':' + file], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+  const both = (file) => (paths.includes(file) ? { before: show(base, file), after: show(head, file) } : undefined)
+  console.log(planPush(paths, both('pnpm-lock.yaml'), both('apps/mobile/app.json')))
 }
