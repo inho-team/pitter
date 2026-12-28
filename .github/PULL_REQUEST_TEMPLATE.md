@@ -30,3 +30,5 @@ Closes #
 ## Notes / 참고
 
 <!-- Affected screens, follow-ups, known limits. / 영향받는 화면, 후속 작업, 남은 제한을 적습니다. -->
+
+<!-- After merge, follow AGENTS.md to verify the merged commit, retire the worktree and delete the unused remote branch. Report anything retained and why. -->
