@@ -1,3 +1,4 @@
+import { createPrivateToken } from './private-file.js'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { existsSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -92,9 +93,22 @@ export function read<T>(path: string, shape: z.ZodType<T>): T | undefined {
   }
 }
 
-export function save(path: string, value: unknown): void {
-  writeFileSync(`${path}.tmp`, JSON.stringify(value), { mode: 0o600 })
-  replaceFile(`${path}.tmp`, path)
+// Registration data needs a protected ACL. Ordinary screen settings are
+// written on the live viewing path and must not start PowerShell.
+function save(path: string, value: unknown): void {
+  saveAtomic(path, value, createPrivateToken)
+}
+export function saveSetting(path: string, value: unknown): void {
+  saveAtomic(path, value, (tmp, text) => writeFileSync(tmp, text, { mode: 0o600, flag: 'wx' }))
+}
+function saveAtomic(path: string, value: unknown, write: (tmp: string, text: string) => void): void {
+  const tmp = path + '.' + randomUUID() + '.tmp'
+  write(tmp, JSON.stringify(value))
+  try {
+    replaceFile(tmp, path)
+  } finally {
+    if (existsSync(tmp)) unlinkSync(tmp)
+  }
 }
 
 const BUSY = ['EPERM', 'EACCES', 'EBUSY']

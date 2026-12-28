@@ -11,24 +11,31 @@ export class ClaimRefused extends Error {}
 /** Registration codes usable once within 5 minutes. The value says what the code registers. */
 export class OneTimeCodes<T> {
   private readonly codes = new Map<string, { value: T; expiresAt: number }>()
-  private wrong = 0
+  private readonly failures = new Map<string, { count: number; until: number }>()
 
   create(value: T): { code: string; expiresAt: number } {
     let code = ''
     for (let i = 0; i < 8; i++) code += ALPHABET[randomInt(ALPHABET.length)]
     const expiresAt = Date.now() + TTL_MS
     this.codes.set(code, { value, expiresAt })
-    this.wrong = 0
+    for (const [key, item] of this.codes) if (item.expiresAt <= Date.now()) this.codes.delete(key)
     return { code, expiresAt }
   }
 
   /** If it matches, discards the code and returns the value. */
-  take(code: string): T | undefined {
+  take(code: string, source = 'local'): T | undefined {
+    const now = Date.now()
+    for (const [key, item] of this.failures) if (item.until <= now) this.failures.delete(key)
+    // Bound memory even when many distinct clients connect at once.
+    const key = this.failures.size >= 4096 && !this.failures.has(source) ? 'overflow' : source
+    const previous = this.failures.get(key)
+    if (previous && previous.count >= MAX_WRONG) return undefined
     const found = this.codes.get(code)
     this.codes.delete(code)
     if (found && found.expiresAt >= Date.now()) return found.value
-    // After 5 wrong codes, discard every live code (to prevent guessing).
-    if (++this.wrong >= MAX_WRONG) this.codes.clear()
+    // A proxy may share a socket address. Only pause that address briefly.
+    if (previous) previous.count++
+    else this.failures.set(key, { count: 1, until: now + 30_000 })
     return undefined
   }
 

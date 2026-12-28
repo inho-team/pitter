@@ -193,8 +193,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
 
   const origins = () => [`http://127.0.0.1:${port}`, `http://localhost:${port}`, ...(opts.extraOrigins ?? [])]
   const ws = createWsHandler({ ...wsDeps, authorize: (_req, url) => localTickets.take(url), allowedOrigins: origins })
-  const server = createServer(httpTimeouts, getRequestListener(app.fetch))
-  server.on('upgrade', ws.handleUpgrade)
+  const server = localListener(origins, getRequestListener(app.fetch), ws.handleUpgrade)
   port = await listen(server, opts.port ?? 47800)
   try {
     writeCliConnection(opts.dataDir, {
@@ -274,6 +273,31 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       store.close()
     },
   }
+}
+
+function localListener(
+  origins: () => string[],
+  serveLocal: ReturnType<typeof getRequestListener>,
+  upgrade: ReturnType<typeof createWsHandler>['handleUpgrade'],
+) {
+  // Validate the authority before Hono constructs a URL from it.
+  const acceptsHost = (host: string | undefined) =>
+    !!host && origins().some((o) => URL.parse(o)?.host === host.toLowerCase())
+  const server = createServer(httpTimeouts, (req, res) => {
+    if (!acceptsHost(req.headers.host)) {
+      res.writeHead(421).end()
+      return
+    }
+    serveLocal(req, res)
+  })
+  server.on('upgrade', (req, socket, head) => {
+    if (!acceptsHost(req.headers.host)) {
+      socket.destroy()
+      return
+    }
+    upgrade(req, socket, head)
+  })
+  return server
 }
 
 async function closeHttp(server: ReturnType<typeof createServer>): Promise<void> {

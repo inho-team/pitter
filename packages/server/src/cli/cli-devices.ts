@@ -37,8 +37,8 @@ export class CliDevices extends EventEmitter {
     return made
   }
 
-  claim(code: string): { token: string; hostId: string } {
-    const hostId = this.codes.take(code)
+  claim(code: string, source?: string): { token: string; hostId: string } {
+    const hostId = this.codes.take(code, source)
     if (hostId === undefined)
       throw new ClaimRefused('The code is wrong or has expired. Get a new code in Pitter settings.')
     const token = randomBytes(32).toString('base64url')

@@ -1,3 +1,4 @@
+import { request } from 'node:http'
 import { phoneFetch } from './socket-ticket.js'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
@@ -329,4 +330,25 @@ test('the routes for adding and deleting devices are in the admin API group too'
   const common = createApi({} as never, { auth: () => true, teams: { assistant: {} }, store: {} as never } as never)
   const writes = common.routes.filter((r) => /^\/api\/v1\/hosts(\/(local|:id))?$/.test(r.path) && r.method !== 'GET')
   expect(writes).toEqual([])
+})
+
+test('rejects a foreign authority and predictable new PINs', async () => {
+  const t = await start('ok')
+  const status = await new Promise<number | undefined>((resolve, reject) => {
+    request(
+      t.server.url + '/api/v1/admin-lock',
+      { headers: { host: 'untrusted.invalid', authorization: 'Bearer ' + TOKEN } },
+      (res) => {
+        res.resume()
+        resolve(res.statusCode)
+      },
+    )
+      .on('error', reject)
+      .end()
+  })
+  expect(status).toBe(421)
+  for (const pin of ['123456', '999999', '654321', '121212', '112233']) {
+    expect((await t.local('/api/v1/admin-lock/pin', { method: 'PUT', body: JSON.stringify({ pin }) })).status).toBe(400)
+  }
+  expect((await setPin(t)).status).toBe(200)
 })

@@ -10,6 +10,16 @@ export const UNLOCK_MS = 10 * 60_000
 
 /** PIN for remote administration. Set in the Mac window. */
 export const AdminPin = z.object({ pin: z.string().regex(/^\d{6,12}$/) }).strict()
+// Existing PINs remain usable for unlocking until the owner replaces them.
+export function strongAdminPin(pin: string): boolean {
+  return (
+    /^\d{6,12}$/.test(pin) &&
+    !/^(\d{1,3})\1+$/.test(pin) &&
+    !'0123456789012345678901'.includes(pin) &&
+    !'9876543210987654321098'.includes(pin) &&
+    !['112233', '121314', '123321', '5201314'].includes(pin)
+  )
+}
 export type AdminPin = z.infer<typeof AdminPin>
 
 export type Unlocked = { token: string; expiresAt: number }

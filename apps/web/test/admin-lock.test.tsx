@@ -98,6 +98,8 @@ test('in the Mac window the PIN must be entered twice the same to be set, and ca
   show(<AdminLockSection api={fake.client.adminLock} names={{}} />)
   await flush()
   await press('PIN 정하기')
+  type('새 PIN', '123456')
+  expect((screen.getByRole('button', { name: '저장' }) as HTMLButtonElement).disabled).toBe(true)
   type('새 PIN', '12345')
   type('새 PIN 다시', '12345')
   expect((screen.getByRole('button', { name: '저장' }) as HTMLButtonElement).disabled).toBe(true)

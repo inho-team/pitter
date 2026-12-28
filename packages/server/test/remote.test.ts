@@ -31,11 +31,16 @@ test('code expires after 5 minutes', () => {
   expect(() => remote.claim(code, 'iPhone')).toThrow(/code/i)
 })
 
-test('code dies after 5 wrong tries', () => {
+test('five wrong guesses throttle only the source and leave invitations usable', () => {
   const { remote } = make()
   const { code } = remote.createCode()
   for (let i = 0; i < 5; i++) expect(() => remote.claim('ZZZZZZZZ', 'x')).toThrow()
   expect(() => remote.claim(code, 'iPhone')).toThrow(/code/i)
+  const other = remote.createCode()
+  expect(remote.claim(other.code, 'second', undefined, 'other').token).toBeTruthy()
+  expect(() => remote.claim(code, 'first')).toThrow()
+  vi.advanceTimersByTime(30001)
+  expect(remote.claim(code, 'first').token).toBeTruthy()
 })
 
 test('claim stores only hash and verify finds device', () => {

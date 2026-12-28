@@ -207,7 +207,12 @@ export class CliRemote {
       const body = z.object({ code: z.string() }).safeParse(await c.req.json().catch(() => null))
       if (!body.success) return c.json({ code: 'bad_request', message: 'A code is required.' } satisfies ApiError, 400)
       try {
-        return c.json(devices.claim(body.data.code) satisfies CliClaimed)
+        return c.json(
+          devices.claim(
+            body.data.code,
+            (c.env as Partial<import('@hono/node-server').HttpBindings> | undefined)?.incoming?.socket?.remoteAddress,
+          ) satisfies CliClaimed,
+        )
       } catch (e) {
         if (!(e instanceof ClaimRefused)) throw e
         return c.json({ code: 'pairing_failed', message: e.message } satisfies ApiError, 400)

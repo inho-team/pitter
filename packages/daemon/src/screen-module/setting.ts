@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import * as z from 'zod'
-import { read, save } from '../clients.js'
+import { read, saveSetting } from '../clients.js'
 import type { ScreenPermission } from './hub.js'
 
 const Setting = z.object({ enabled: z.boolean() })
@@ -38,7 +38,7 @@ export class ScreenSetting {
   }
 
   set(on: boolean): void {
-    save(this.file, { enabled: on })
+    saveSetting(this.file, { enabled: on })
   }
 
   /** The permissions last reported by the screen app. Absent if never checked or unreadable. */
@@ -51,6 +51,6 @@ export class ScreenSetting {
   }
 
   setPermission(permission: ScreenPermission): void {
-    save(this.statusFile, permission)
+    saveSetting(this.statusFile, permission)
   }
 }
