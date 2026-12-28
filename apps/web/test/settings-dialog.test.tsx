@@ -154,13 +154,13 @@ test('daemons on a device: states are visible, managing needs an unlock', async 
   const { fake, calls } = rig({ section: 'daemons', device: true })
   await flush()
   expect(screen.getByText('Mac mini')).toBeTruthy()
-  const admin = ['Show pairing QR', '+ Connect remote computer', 'Connect Pitter daemon']
+  const admin = ['Show pairing QR', '+ Connect remote computer', 'Connect Pitter background app']
   for (const name of admin) expect(screen.queryAllByRole('button', { name })).toEqual([])
   expect(screen.queryByRole('checkbox', { name: 'Allow app control' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Unlock to manage' }))
   act(() => fake.client.unlock.gate.answer(true))
   await flush()
-  expect(screen.getAllByRole('button', { name: 'Connect Pitter daemon' })).toHaveLength(2)
+  expect(screen.getAllByRole('button', { name: 'Connect Pitter background app' })).toHaveLength(2)
   expect(screen.getAllByRole('checkbox', { name: 'Allow app control' })).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }))
   expect(calls.pairing).toBe(1)
@@ -304,14 +304,14 @@ test('검색은 두 언어를 지원하고 Esc로 먼저 검색을 지운다', a
 test('the footer reports the daemon independently of the Orca connection', async () => {
   const { ui } = rig({ section: 'daemons' })
   await flush()
-  expect(screen.getByText(/no daemon connected/)).toBeTruthy()
+  expect(screen.getByText(/no background app connected/)).toBeTruthy()
   ui.unmount()
   rig({
     section: 'daemons',
     hosts: [connectedHost({ state: 'disconnected', daemon: { state: 'connected', terminals: false } })],
   })
   await flush()
-  expect(screen.getByText(/Pitter v0\.1\.0\s+daemon connected/)).toBeTruthy()
+  expect(screen.getByText(/Pitter v0\.1\.0\s+background app connected/)).toBeTruthy()
 })
 
 test('desktop switches tracks, warns about Rosetta and renders release notes as text', async () => {

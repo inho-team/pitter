@@ -58,7 +58,7 @@ export const workflow = {
   'wf.linkWork': 'Connect a space to work with files.',
   'wf.cancelChoice': 'Cancel',
   'wf.runTree': 'Run in worktree',
-  'wf.defaultSpace': 'Team default space',
+  'wf.defaultSpace': 'Team default work location',
   'wf.missingTree': 'Disconnected · {id}',
   'wf.allStepsInfo': 'When you start from chat, all work steps use the worktree selected at approval.',
   'wf.fixSteps': 'Steps to repeat if review fails',

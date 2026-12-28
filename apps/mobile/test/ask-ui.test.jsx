@@ -491,3 +491,11 @@ test('chat shows observed times, copies the visible user request and files, and 
   expect(live.say).toHaveBeenCalledWith(session, '> One\n> Two\n\ndraft', [], expect.any(String))
   expect(findButton('talk.removeQuote')).toBeUndefined()
 })
+
+test('an approval shows the reason and the path it needs', async () => {
+  const why = { description: 'Publish the page', reason: 'The build is ready', requiredPath: '/projects/site' }
+  await card({ ...approval, approval: { ...approval.approval, ...why } })
+  expect(content()).toContain('Publish the page')
+  expect(content()).toContain('ask.reason')
+  expect(content()).toContain('ask.path')
+})

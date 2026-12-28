@@ -9,7 +9,7 @@ export const serverKorean: [en: string, ko: string][] = [
   ...connections,
   ...devices,
   ...tasks,
-  ['Terminal notes require a connected daemon.', '터미널 노트를 사용하려면 데몬에 연결해야 합니다.'],
+  ['Terminal notes require a connected daemon.', '터미널 노트를 사용하려면 백그라운드 앱에 연결해야 합니다.'],
   [
     'Choose a running parent agent in this worktree without a cycle or more than four levels.',
     '이 워크트리에서 실행 중인 부모 에이전트를 선택하세요. 순환 관계는 만들 수 없으며 깊이는 4단계까지 허용됩니다.',

@@ -38,7 +38,7 @@ const type = (code: string) => fireEvent.change(screen.getByLabelText('Pairing c
 
 test('entering the code connects, and shows the state once attached', async () => {
   const { calls, rerender } = rig()
-  fireEvent.click(screen.getByRole('button', { name: 'Connect Pitter daemon' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Connect Pitter background app' }))
   expect((screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement).disabled).toBe(true)
   type('  krill-daemon://x/y ')
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
@@ -51,7 +51,7 @@ test('entering the code connects, and shows the state once attached', async () =
 
 test('shows the reason for a failure and clears the code', async () => {
   const { state } = rig()
-  fireEvent.click(screen.getByRole('button', { name: 'Connect Pitter daemon' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Connect Pitter background app' }))
   state.fail = new ApiFailure({ code: 'daemon_refused', message: 'server text' })
   type('krill-daemon://x/y')
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
@@ -62,10 +62,10 @@ test('shows the reason for a failure and clears the code', async () => {
 
 test('shows why it was disconnected, and can connect again if unregistered', () => {
   const { rerender } = rig({ state: 'disconnected', reason: 'unreachable' })
-  expect(screen.getByText(/daemon is not reachable/)).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Connect Pitter daemon' })).toBeNull()
+  expect(screen.getByText(/background app is not reachable/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Connect Pitter background app' })).toBeNull()
   rerender({ state: 'disconnected', reason: 'unauthorized' })
-  expect(screen.getByRole('button', { name: 'Connect Pitter daemon' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Connect Pitter background app' })).toBeTruthy()
 })
 
 test('disconnecting runs after one confirmation', async () => {
@@ -87,40 +87,40 @@ test('pressing the update button shows progress and it disappears when done', as
   expect(screen.queryByText(/new version/i)).toBeNull()
   let finish = () => {}
   state.hold = new Promise((r) => (finish = r))
-  fireEvent.click(screen.getByRole('button', { name: 'Update daemon' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Update background app' }))
   await flush()
   expect(calls).toEqual(['update:h1'])
-  expect(screen.getByText('Updating the daemon…')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Update daemon' })).toBeNull()
+  expect(screen.getByText('Updating the background app…')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Update background app' })).toBeNull()
   // Stays in progress even if the connection drops briefly during the change.
   rerender({ state: 'disconnected', reason: 'unreachable', update: 'updating' })
-  expect(screen.getByText('Updating the daemon…')).toBeTruthy()
+  expect(screen.getByText('Updating the background app…')).toBeTruthy()
   expect(screen.queryByText(/not reachable/)).toBeNull()
   rerender({ state: 'connected' })
   finish()
   await flush()
-  expect(screen.queryByText('Updating the daemon…')).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Update daemon' })).toBeNull()
+  expect(screen.queryByText('Updating the background app…')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Update background app' })).toBeNull()
 })
 
 test('a failure shows the reason and a retry button', async () => {
   const { state } = rig({ state: 'connected', update: 'available' })
   state.fail = new ApiFailure({ code: 'daemon_update_failed', message: 'server text' })
-  fireEvent.click(screen.getByRole('button', { name: 'Update daemon' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Update background app' }))
   await flush()
   expect(screen.getByRole('alert').textContent).toMatch(/current version is still running/)
-  expect(screen.getByRole('button', { name: 'Update daemon' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Update background app' })).toBeTruthy()
 })
 
 test('for a daemon that needs installing, explains how', () => {
   rig({ state: 'connected', update: 'manual' })
   expect(screen.getByText(/daemon\.mjs install/)).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Update daemon' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Update background app' })).toBeNull()
 })
 
 test('a screen-only device does not use terminal wording', () => {
   const { rerender } = rig({ state: 'connected', terminals: false, screen: { enabled: false } })
-  expect(screen.getByText('Pitter daemon connected')).toBeTruthy()
+  expect(screen.getByText('Pitter background app connected')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
   expect(screen.getByText(/view this computer's screen/)).toBeTruthy()
   expect(screen.queryByText(/keep running/)).toBeNull()
@@ -161,18 +161,18 @@ test('the update notice of a screen-only device says that the screen drops brief
 
 test('when the app is the older one, says to update the app instead of showing the update button', () => {
   rig({ state: 'connected', update: 'app_older' }, 'ko')
-  expect(screen.queryByRole('button', { name: '데몬 업데이트' })).toBeNull()
-  expect(screen.getByText('데몬이 이 앱에 든 버전보다 새로워요. Pitter 앱을 업데이트하세요.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '백그라운드 앱 업데이트' })).toBeNull()
+  expect(screen.getByText('백그라운드 앱이 이 앱에 든 버전보다 새로워요. Pitter 앱을 업데이트하세요.')).toBeTruthy()
 })
 
 test.each([
-  ['daemon_update_older', '이 앱에 든 데몬이 더 오래돼서 바꾸지 않았어요. Pitter 앱을 업데이트하세요.'],
+  ['daemon_update_older', '이 앱에 든 백그라운드 앱이 더 오래돼서 바꾸지 않았어요. Pitter 앱을 업데이트하세요.'],
   ['daemon_update_reverted', '새 버전이 켜지지 않아 앞 버전으로 돌아갔어요.'],
   ['daemon_update_timeout', '새 버전이 켜졌는지 확인하지 못했어요. 잠시 뒤 상태를 다시 확인하세요.'],
 ] as const)('shows separate reasons for update failures: %s', async (code, text) => {
   const { state } = rig({ state: 'connected', update: 'available' }, 'ko')
   state.fail = new ApiFailure({ code, message: 'server text' })
-  fireEvent.click(screen.getByRole('button', { name: '데몬 업데이트' }))
+  fireEvent.click(screen.getByRole('button', { name: '백그라운드 앱 업데이트' }))
   await flush()
   expect(screen.getByRole('alert').textContent).toBe(text)
 })

@@ -125,7 +125,7 @@ export const workspace = {
   'tabs.color.green': '초록',
   'tabs.color.teal': '청록',
   'tabs.color.gray': '회색',
-  'quick.limit': '요청 내용이 256KiB를 넘었어요. 내용을 줄여 주세요.',
+  'quick.limit': '요청 내용이 256KB를 넘었어요. 내용을 줄여 주세요.',
   'quick.search': '명령 검색',
   'quick.host': '저장 기기',
   'quick.all': '모든 범위',

@@ -268,7 +268,7 @@ export const settingsServices = {
   'settings.diagnostics': '연결 진단',
   'settings.createReport': '진단 파일 만들기',
   'settings.diagnosticsHint':
-    'Pitter 버전, 기기와 데몬의 연결 상태별 개수, 검증되지 않은 기기 수를 포함해요. 내용을 확인한 뒤 파일을 저장하거나 미리보기를 폐기하세요.',
+    'Pitter 버전, 기기와 백그라운드 앱의 연결 상태별 개수, 검증되지 않은 기기 수를 포함해요. 내용을 확인한 뒤 파일을 저장하거나 미리보기를 폐기하세요.',
   'settings.discardReport': '미리보기 폐기',
   'settings.downloadReport': 'JSON 파일 저장',
   'settings.dev': '개발자 도구',

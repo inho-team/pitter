@@ -109,9 +109,9 @@ export const remote = {
   'screen.starting': 'Opening the screen.',
   'screen.reconnecting': 'Reconnecting.',
   'screen.disabled':
-    'Screen sharing is off on this computer. Turn it on in Pitter on the computer, under Settings > Daemon · Remote.',
+    'Screen sharing is off on this computer. Turn it on in Pitter on the computer, under Settings > Devices · remote.',
   'screen.unavailable':
-    'This computer’s screen cannot be shown. Check the daemon connection in Pitter on the computer, under Settings > Daemon · Remote.',
+    'This computer’s screen cannot be shown. Check the background app connection in Pitter on the computer, under Settings > Devices · remote.',
   'screen.disconnected': 'Disconnected.',
   'screen.decode_failed': 'Could not draw this computer’s screen.',
   'screen.unsupported': 'This phone cannot show computer screens. Update the phone to the latest version.',

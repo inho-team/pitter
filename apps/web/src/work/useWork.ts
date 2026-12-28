@@ -1,4 +1,4 @@
-import type { WorkCard } from '@pitter/protocol'
+import type { PendingAsk, WorkCard } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
 
@@ -15,6 +15,22 @@ export function useWork(client: PitterClient, on: boolean): WorkCard[] | undefin
     }
   }, [client, on])
   return cards
+}
+
+/** Questions and approvals waiting for an answer. Empty while disconnected, so an old request cannot be answered. */
+export function useAsks(client: PitterClient, on: boolean): PendingAsk[] {
+  const [asks, setAsks] = useState<PendingAsk[]>([])
+  useEffect(() => {
+    if (!on) return
+    const off = client.onMessage((m) => m.type === 'asks.changed' && setAsks(m.asks))
+    client.send({ v: 1, type: 'asks.watch', on: true })
+    return () => {
+      off()
+      setAsks([])
+      client.send({ v: 1, type: 'asks.watch', on: false })
+    }
+  }, [client, on])
+  return asks
 }
 
 /** Redraws text that changes as time passes. */

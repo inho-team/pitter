@@ -66,3 +66,15 @@ test('a linked channel and DM stop all Git reads without losing the previous wor
   }
   expect(panelWorkspace({ h1: [] }, ref).supportsGit).toBe(false)
 })
+
+test('without advanced mode the ticket panel starts closed and keeps the choice made here', () => {
+  localStorage.removeItem('pitter.panels.v1')
+  const view = () => renderHook(() => usePanelState({}, undefined, true, false)).result
+  const first = view()
+  expect(first.current.collapsed.right).toBe(true)
+  act(() => first.current.fold('right', false))
+  expect(first.current.collapsed.right).toBe(false)
+  expect(view().current.collapsed.right).toBe(false)
+  localStorage.removeItem('pitter.panels.v1')
+  expect(renderHook(() => usePanelState({}, undefined, true, true)).result.current.collapsed.right).toBe(false)
+})

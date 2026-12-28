@@ -317,7 +317,7 @@ export const common = {
   'mobile.admin': 'Manage',
   'mobile.admin.hosts': 'Manage devices',
   'mobile.admin.remote': 'Phone access',
-  'mobile.remoteDaemons': 'Remote daemons',
+  'mobile.remoteDaemons': 'Remote background apps',
   'mobile.remoteCount': '{count} connected',
   'mobile.push': 'Phone notifications',
   'mobile.push.unsupported': 'Not available in this browser',

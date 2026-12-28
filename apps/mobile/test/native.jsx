@@ -293,6 +293,7 @@ vi.mock('../src/ui/parts', async () => {
     Note: Panel,
     Waiting: () => <span>waiting</span>,
     openTerminal,
+    openChanges: vi.fn(),
     EDGE: 16,
   }
 })

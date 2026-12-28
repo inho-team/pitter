@@ -86,13 +86,13 @@ test('a Pitter terminal cut off from the daemon gives the reason, and orca termi
       <DaemonBanner store={store} hostId="h1" terminalId="term-1" />
     </I18nProvider>,
   )
-  expect(screen.getAllByText(/Lost connection to the Pitter daemon/)).toHaveLength(1)
+  expect(screen.getAllByText(/Lost connection to the Pitter background app/)).toHaveLength(1)
   const emit = (daemon: HostSummary['daemon']) =>
     act(() => fake.emit({ v: 1, type: 'hosts.changed', hosts: [connectedHost({ daemon })] }))
   emit({ state: 'disconnected', reason: 'unauthorized' })
   expect(screen.getByText(/no longer accepts this computer/)).toBeTruthy()
   emit({ state: 'connected' })
-  expect(screen.queryByText(/Pitter daemon/)).toBeNull()
+  expect(screen.queryByText(/Pitter background app/)).toBeNull()
 })
 
 test('desktop list: the Pitter group has no worktree row or new terminal button, and ended terminals open too', () => {

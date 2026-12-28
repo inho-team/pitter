@@ -27,7 +27,7 @@ export function registerComposerLayoutTests() {
     await page
       .locator('[data-attach-input]')
       .setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('sample') })
-    await expect(page.locator('.composer-toolbar')).toContainText('256 KiB 중 1 KiB를 사용했어요.')
+    await expect(page.locator('.composer-toolbar')).toContainText('256 KB 중 1 KB를 사용했어요.')
     await expect(box).toHaveCSS('height', '70px')
     await expect(page.locator('.transcript-viewport')).toHaveCSS('height', '188px')
     await resize(320)

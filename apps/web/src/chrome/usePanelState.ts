@@ -15,10 +15,19 @@ function read(): Partial<Record<Side, boolean>> {
   }
 }
 
-export function usePanelState(owner: object, selected: WorktreeRef | undefined, ticketsOnly = !selected) {
+export function usePanelState(
+  owner: object,
+  selected: WorktreeRef | undefined,
+  ticketsOnly = !selected,
+  /** Without advanced mode the right panel only holds tickets, so it stays closed until the person opens it. */
+  advanced = true,
+) {
   const { settings } = usePitterSettings()
   const [saved, setCollapsed] = useState(read)
-  const collapsed = { left: saved.left ?? false, right: saved.right ?? !settings.rightSidebarOpenByDefault }
+  const collapsed = {
+    left: saved.left ?? false,
+    right: saved.right ?? !(advanced && settings.rightSidebarOpenByDefault),
+  }
   const [global, setGlobal] = useState<'tickets' | 'history'>()
   const [preferred, remember] = useKept<Tool>(owner, selected, 'tool', selected ? 'files' : 'tickets')
   const rightTab = ticketsOnly ? 'tickets' : (global ?? preferred)

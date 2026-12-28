@@ -105,11 +105,11 @@ test('channel settings keep selection during search and save team locations from
     }),
   )
   await waitFor(() => expect(panel.queryByRole('searchbox')).toBeNull())
-  fireEvent.click(screen.getByRole('button', { name: 'Worktree · 1' }))
-  expect(panel.getByText('Worktrees and devices').closest('details')?.open).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Work location · 1' }))
+  expect(panel.getByText('Work locations and devices').closest('details')?.open).toBe(true)
   fireEvent.click(panel.getByRole('button', { name: 'Cancel' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Workers · 0' }))
-  expect(screen.getByRole('tab', { name: 'Workers', selected: true })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Delegated work · 0' }))
+  expect(screen.getByRole('tab', { name: 'Delegated work', selected: true })).toBeTruthy()
 })
 
 test('Escape restores the previous right tool and discards the channel draft', async () => {

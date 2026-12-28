@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { test, expect, vi } from 'vitest'
-import { content, render, route } from './native'
-import { data } from './chat-native'
+import { click, content, findButton, render, route } from './native'
+import { connection, data } from './chat-native'
 vi.mock('../src/ui/ask', () => ({ AskCard: ({ item }) => <span>{item.id}</span> }))
 test('reply selects only the requested pending card and never substitutes another one', async () => {
   const { default: Reply } = await import('../app/reply/[host]/[id]')
@@ -51,4 +51,42 @@ test('a finished question stays on screen with its result', async () => {
   expect(content()).toContain('ask.gone')
   expect(content()).toContain('ask.goneHelp')
   expect(content()).toContain('done-card')
+})
+
+test('a waiting question shows what led to it and opens the changes of its own chat', async () => {
+  const { default: Reply } = await import('../app/reply/[host]/[id]')
+  const { openChanges } = await import('../src/ui/parts')
+  route.params = { host: 'host', id: 'session', askId: 'ask' }
+  const tool = (id, input) => ({ id, kind: 'tool', tool: { name: 'Bash', input, state: 'done', output: id + ' log' } })
+  data.talk = {
+    phase: 'live',
+    items: [
+      tool('old', 'earlier turn'),
+      { id: 'u', kind: 'user', text: 'Ship it' },
+      { id: 'a', kind: 'assistant', text: 'Tests **pass**. Ready to push.' },
+      tool('t', 'pnpm test'),
+      { id: 'ask', kind: 'approval', revision: 1, approval: { state: 'pending', options: [] } },
+      tool('later', 'after the question'),
+    ],
+  }
+  await render(<Reply />)
+  expect(content()).toContain('Tests pass. Ready to push.')
+  // Without a known project there is nothing to compare.
+  expect(findButton('changes.open')).toBeUndefined()
+  await click('talk.tools 1')
+  expect(content()).toContain('t log')
+  expect(content()).not.toMatch(/old log|later log/)
+  const lists = connection.lists
+  const worktree = { id: 'w', branch: 'main', terminals: [] }
+  connection.lists = {
+    ...lists,
+    sessions: {
+      host: [{ hostId: 'host', sessionId: 'session', worktreeId: 'w', agent: 'claude', status: 'attention' }],
+    },
+    trees: { host: { repos: [{ id: 'r', name: 'app', worktrees: [worktree] }] } },
+  }
+  await render(<Reply />)
+  await click('changes.open')
+  expect(openChanges).toHaveBeenCalledWith('host', 'w')
+  connection.lists = lists
 })

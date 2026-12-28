@@ -92,10 +92,10 @@ export const settingsEditor = {
     'Applies to new regular terminals opened in Pitter on this device. Agents and running terminals are unaffected.',
   'settings.shellPlatform': 'On macOS and Linux, Pitter uses the host’s default shell.',
   'settings.shellUnavailable':
-    'Check the connection and version of Orca or the Pitter daemon to enable shell selection.',
+    'Check the connection and version of Orca or the Pitter background app to enable shell selection.',
   'settings.shellDefault': 'Device default',
   'settings.shellLabel': 'Shell for new terminals',
-  'settings.shellDaemon': 'Only shells detected by the Pitter daemon are listed.',
+  'settings.shellDaemon': 'Only shells detected by the Pitter background app are listed.',
   'settings.shellOrca':
     'Unsupported workspaces use the Orca default. PowerShell versions depend on the host installation and preferences.',
   'settings.terminalWordSeparator': 'Word separators',

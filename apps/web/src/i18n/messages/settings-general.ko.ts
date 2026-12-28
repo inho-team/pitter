@@ -213,7 +213,7 @@ export const settingsGeneral = {
   'settings.pinHint':
     '워크트리를 오른쪽 클릭해 고정하면 자식 워크트리도 함께 표시돼요. 고정 상태는 해당 기기의 Orca와 공유해요.',
   'settings.rightSidebarOpenByDefault': '오른쪽 사이드바를 기본으로 열기',
-  'settings.rightDefaultHint': '이 기기에서 직접 열거나 닫은 상태가 있으면 그 상태를 우선해요.',
+  'settings.rightDefaultHint': '고급 모드에서 적용돼요. 이 기기에서 직접 열거나 닫은 상태가 있으면 그 상태를 우선해요.',
   'settings.pinGroup': '고정 워크트리',
   'settings.pinWorkspace': '워크트리 고정',
   'settings.unpinWorkspace': '워크트리 고정 해제',

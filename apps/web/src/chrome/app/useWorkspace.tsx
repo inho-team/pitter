@@ -42,7 +42,12 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
   const { panelRef, targetName, supportsGit, rootPath } = panelWorkspace(trees, advanced ? at : undefined)
   const ticketsOnly = !advanced || (!panelRef && !welcome)
   const showGitTools = supportsGit || (welcome && !selected)
-  const { rightTab: requested, pick: setRightTab, collapsed, fold } = usePanelState(store.client, panelRef, ticketsOnly)
+  const {
+    rightTab: requested,
+    pick: setRightTab,
+    collapsed,
+    fold,
+  } = usePanelState(store.client, panelRef, ticketsOnly, advanced)
   const rightTab = !showGitTools && (requested === 'git' || requested === 'checks') ? 'files' : requested
   const disconnected = usePitter(store, (s) => s.disconnected)
   const offline = selected && (disconnected || hosts.find((h) => h.id === selected.hostId)?.state !== 'connected')

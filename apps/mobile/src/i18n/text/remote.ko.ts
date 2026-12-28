@@ -106,9 +106,9 @@ export const remote = {
   'screen.open': '화면 보기',
   'screen.starting': '화면을 여는 중이에요.',
   'screen.reconnecting': '다시 연결하는 중이에요.',
-  'screen.disabled': '이 컴퓨터의 화면이 꺼져 있어요. 컴퓨터 Pitter의 설정 > 데몬 · 원격에서 켜세요.',
+  'screen.disabled': '이 컴퓨터의 화면이 꺼져 있어요. 컴퓨터 Pitter의 설정 > 기기 · 원격에서 켜세요.',
   'screen.unavailable':
-    '이 컴퓨터의 화면을 볼 수 없어요. 컴퓨터 Pitter의 설정 > 데몬 · 원격에서 데몬 연결을 확인하세요.',
+    '이 컴퓨터의 화면을 볼 수 없어요. 컴퓨터 Pitter의 설정 > 기기 · 원격에서 백그라운드 앱 연결을 확인하세요.',
   'screen.disconnected': '연결이 끊겼어요.',
   'screen.decode_failed': '이 컴퓨터의 화면을 그리지 못했어요.',
   'screen.unsupported': '이 폰에서는 컴퓨터 화면을 볼 수 없어요. 폰을 최신 버전으로 업데이트하세요.',

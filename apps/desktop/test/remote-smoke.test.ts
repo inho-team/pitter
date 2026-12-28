@@ -79,7 +79,11 @@ test('remote mode: takes an address, registers the computer, and opens Pitter on
   await win.getByRole('button', { name: 'Add this computer' }).click()
   await win.waitForSelector('.titlebar-left', { timeout: 20_000 })
   expect(new URL(win.url()).origin).toBe(ext)
-  await expectNoTitleBar(win, ['.titlebar-left .brand-mark', '.rail button', '[data-region="right"] [role="tab"]'])
+  // The ticket panel starts closed without advanced mode.
+  await expectNoTitleBar(win, ['.titlebar-left .brand-mark', '.rail button', '[data-opener="right"]'])
+  await win.locator('[data-opener="right"]').click()
+  await win.locator('[data-region="right"] [role="tab"]').first().waitFor()
+  await expectNoTitleBar(win, ['[data-region="right"] [role="tab"]'])
   const k = await win.evaluate(() => {
     const w = (window as unknown as { pitter?: Record<string, unknown> }).pitter
     return { remote: w?.remote, token: w?.sessionToken, caffeinate: 'caffeinate' in (w ?? {}) }

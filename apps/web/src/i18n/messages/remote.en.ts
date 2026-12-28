@@ -42,9 +42,9 @@ export const remote = {
   'screen.key.taskView': 'Task view',
   'screen.starting': 'Opening the screen…',
   'screen.disabled':
-    "This computer's screen is turned off. Turn it on in Pitter on the server computer, in Settings > Daemons · remote.",
+    "This computer's screen is turned off. Turn it on in Pitter on the server computer, in Settings > Devices · remote.",
   'screen.unavailable':
-    "Can't view this computer's screen. Check the Pitter daemon connection in Settings > Daemons · remote.",
+    "Can't view this computer's screen. Check the Pitter background app connection in Settings > Devices · remote.",
   'screen.no_screen_permission':
     'Screen recording must be allowed on that computer. Turn on Pitter Screen in System Settings > Privacy & Security > Screen & System Audio Recording.',
   'screen.helper_failed': 'The screen app on that computer keeps stopping.',
@@ -219,5 +219,5 @@ export const remote = {
     'On that computer, allow Pitter Screen: {names}. If no permission prompt appears, turn the screen off, wait a few seconds and turn it on again.',
   'screenSwitch.perm.screen': 'Screen & System Audio Recording',
   'screenSwitch.perm.input': 'Accessibility',
-  'screenSwitch.failed': "Couldn't change it. Check that the Pitter daemon is running on that computer.",
+  'screenSwitch.failed': "Couldn't change it. Check that the Pitter background app is running on that computer.",
 } as const

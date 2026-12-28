@@ -12,7 +12,7 @@ export const files = {
   'preview.failed': 'The document may be damaged, protected or beyond the preview limits.',
   'preview.media': 'The browser could not decode this file.',
   'preview.missing': 'The current worktree file is unavailable.',
-  'preview.large': 'Office previews are limited to 20 MiB.',
+  'preview.large': 'Office previews are limited to 20 MB.',
   'preview.partial': 'Only part of the sheet is shown.',
   'preview.current': 'Preview shows the current worktree file.',
   'preview.fit': 'Fit',

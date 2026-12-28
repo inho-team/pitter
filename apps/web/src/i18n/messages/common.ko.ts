@@ -314,7 +314,7 @@ export const common = {
   'mobile.admin': '관리',
   'mobile.admin.hosts': '기기 관리',
   'mobile.admin.remote': '폰 접속',
-  'mobile.remoteDaemons': '원격 데몬',
+  'mobile.remoteDaemons': '원격 백그라운드 앱',
   'mobile.remoteCount': '{count}대 연결됨',
   'mobile.push': '폰 알림',
   'mobile.push.unsupported': '이 브라우저에서는 쓸 수 없어요',

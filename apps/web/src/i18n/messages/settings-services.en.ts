@@ -266,7 +266,7 @@ export const settingsServices = {
   'settings.diagnostics': 'Connection diagnostics',
   'settings.createReport': 'Create diagnostic file',
   'settings.diagnosticsHint':
-    'The file contains the Pitter version, device and daemon counts by connection state, and the number of unverified devices. Review it before saving or discarding the preview.',
+    'The file contains the Pitter version, device and background app counts by connection state, and the number of unverified devices. Review it before saving or discarding the preview.',
   'settings.discardReport': 'Discard preview',
   'settings.downloadReport': 'Save JSON file',
   'settings.dev': 'Dev tools',

@@ -42,7 +42,7 @@ test('390: 잠금을 풀고 데몬을 업데이트하고 기기를 추가한다'
   await page.getByRole('button', { name: 'Manage devices' }).tap()
   await checkAppControl(page)
   await fits(page, '[data-admin]')
-  await page.getByRole('button', { name: 'Update daemon' }).tap()
+  await page.getByRole('button', { name: 'Update background app' }).tap()
   await page.getByRole('button', { name: '+ Connect remote computer' }).tap()
   const add = page.getByRole('dialog', { name: 'Add device' })
   await add.getByLabel('Name').fill('mini')
@@ -76,7 +76,7 @@ test('390: 화면 자판이 올라와도 PIN 칸과 단추가 보인다', async 
 test('820: 태블릿 설정에서 잠금을 풀고 관리한다', async ({ page }) => {
   await open(page, 820, 1180)
   await page.getByRole('button', { name: 'Settings', exact: true }).tap()
-  await page.getByRole('button', { name: 'Daemons · remote' }).tap()
+  await page.getByRole('button', { name: 'Devices · remote' }).tap()
   await checkAppControl(page)
   await fits(page, '[role=dialog]')
   await page.getByRole('button', { name: 'Show pairing QR' }).tap()
@@ -92,7 +92,7 @@ for (const [width, height] of [
   test(`${width}: 관리 인증 만료 후 앱 조작 변경을 취소하고 다시 인증한다`, async ({ page }) => {
     await open(page, width, height)
     await page.getByRole('button', { name: 'Settings', exact: true }).tap()
-    await page.getByRole('button', { name: width === 390 ? 'Manage devices' : 'Daemons · remote' }).tap()
+    await page.getByRole('button', { name: width === 390 ? 'Manage devices' : 'Devices · remote' }).tap()
     const control = page.getByRole('checkbox', { name: 'Allow app control' }).first()
     await expect(control).toHaveCount(0)
     await unlock(page)

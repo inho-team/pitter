@@ -82,7 +82,7 @@ test('shows a failure when the state has not changed after 10 seconds', async ()
   expect(screen.getByText('바꾸는 중…')).toBeTruthy()
   act(() => void vi.advanceTimersByTime(200))
   expect(screen.getByRole('alert').textContent).toBe(
-    '바꾸지 못했어요. 그 컴퓨터의 Pitter 데몬이 켜져 있는지 확인하세요.',
+    '바꾸지 못했어요. 그 컴퓨터의 Pitter 백그라운드 앱이 켜져 있는지 확인하세요.',
   )
   expect(screen.getByText('화면 보기 · 꺼짐')).toBeTruthy()
 })
@@ -181,5 +181,5 @@ test('an open confirmation collapses when it is turned on elsewhere, and does no
 test('a phone shows that the connection is lost instead of the last value when the daemon disconnects', () => {
   rig(daemonOf({ state: 'disconnected', screen: { enabled: true } }), { phone: true })
   expect(screen.queryByText('화면 보기 · 켜짐')).toBeNull()
-  expect(screen.getByText(/Pitter 데몬에 닿지 않아요/)).toBeTruthy()
+  expect(screen.getByText(/Pitter 백그라운드 앱에 닿지 않아요/)).toBeTruthy()
 })
