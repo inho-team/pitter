@@ -55,3 +55,28 @@ test('only changes that affect the mobile bundle need automatic publication', ()
   assert.equal(planPush(['apps/mobile/app/index.tsx', 'README.md']), 'ready')
   assert.equal(planPush(['apps/mobile/assets/help.png']), 'ready')
 })
+
+test('only local links in web and desktop dependency lists can differ without a native release', () => {
+  const paths = [
+    'pnpm-lock.yaml',
+    'apps/mobile/src/index.ts',
+    'apps/mobile/scripts/update-plan.cjs',
+    'apps/mobile/scripts/update-config.test.cjs',
+  ]
+  const link =
+    "      '@pitter/game-unity':\n        specifier: workspace:*\n        version: link:../../packages/game-unity\n"
+  for (const app of ['apps/web', 'apps/desktop', 'apps/mobile', 'packages/app-core']) {
+    const before =
+      'importers:\n  ' + app + (app === 'apps/desktop' ? ':\n    devDependencies:\n' : ':\n    dependencies:\n')
+    const after = before + link
+    assert.equal(planPush(paths, { before, after }), ['apps/web', 'apps/desktop'].includes(app) ? 'ready' : 'native')
+    for (const other of [
+      after + 'snapshots:\n',
+      after.replace('workspace:*', '1.0.0'),
+      after.replace('packages/game-unity', 'packages/other'),
+      after + '  apps/mobile:\n    dependencies:\n' + link,
+    ]) {
+      assert.equal(planPush(paths, { before, after: other }), 'native')
+    }
+  }
+})
