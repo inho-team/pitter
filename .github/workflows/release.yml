@@ -102,7 +102,22 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - if: runner.os == 'macOS'
-        run: brew install ffmpeg
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/pitter-ffmpeg.log"
+          if ! brew install ffmpeg 2>&1 | tee "$log"; then
+            test "$(uname -m)" = x86_64
+            # This runner already provides Python's idle3.15 in /usr/local/bin.
+            grep -Fq 'Could not symlink bin/idle3.15' "$log"
+            test -L /usr/local/bin/idle3.15
+          fi
+          prefix=$(brew --prefix ffmpeg)
+          "$prefix/bin/ffmpeg" -version
+          "$prefix/bin/ffprobe" -version
+          for lib in avformat avcodec avutil swscale; do
+            test -s "$prefix/include/lib$lib/$lib.h"
+            lipo "$prefix/lib/lib$lib.dylib" -verify_arch "$(uname -m)"
+          done
       - if: runner.os == 'macOS'
         env:
           CERT: ${{ secrets.MAC_CERTIFICATE_BASE64 }}
