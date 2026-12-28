@@ -29,12 +29,12 @@ The later `shorts` command adapts range selection, cut trimming and path handlin
 
 ## External programs and data used at run time
 
-- FFmpeg (the `ffmpeg` command and libraries). Uses the copy installed on the device and does not ship one.
+- FFmpeg (the `ffmpeg` command and libraries). On macOS the engine uses the local installation. On Windows see `FFmpeg-NOTICE.txt` and the accompanying license files.
 - `narration split`: whisper-cli (set `WHISPER_BIN` to select its executable) and its model, sherpa-onnx, praat-parselmouth and numpy fetched with `uv`, and the 3D-Speaker speaker model (`scripts/setup-voice.sh`)
 - `data fetch`: Natural Earth country borders and shaded relief (public domain)
 - `data imagery`: EOX Sentinel-2 cloudless, USGS and VWorld tiles. Write the source in the scene's `credit`.
 
-The list and versions of the Rust dependency crates are in `Cargo.lock`.
+The installed app includes `THIRD_PARTY_LICENSES.txt` beside the video engine. Choose **Pitter → Show Video Tool Licenses** to find the file. It covers the external crates in the locked normal dependency tree of `vengine-cli` for the build target, excluding build dependencies, development dependencies and procedural macros. The source workspace and its own terms are unchanged.
 
 ## Fictional city scene
 

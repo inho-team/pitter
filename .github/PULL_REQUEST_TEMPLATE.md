@@ -4,6 +4,10 @@
 
 <!-- What changed and why, in one or two lines. / 무엇을 왜 바꿨는지 한두 줄로 적습니다. -->
 
+External contributors must propose the change in an issue first. Open a PR only after a maintainer agrees in that issue. Link the agreement below.
+
+외부 기여자는 먼저 이슈로 변경을 제안하세요. 관리자가 해당 이슈에서 동의한 뒤에만 PR을 열고 아래에 동의한 댓글의 링크를 남겨 주세요.
+
 Closes #
 <!-- Does not close an issue? Use Refs # instead. / 이슈를 닫지 않으면 Refs #로 적습니다. -->
 

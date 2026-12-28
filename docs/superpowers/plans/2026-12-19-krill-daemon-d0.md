@@ -1,5 +1,7 @@
 # D0 Windows daemon probe implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the orca Rust host for Windows, run it on the Windows host, and judge with 6 gates whether terminals survive when the daemon dies or changes.

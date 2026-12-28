@@ -5,6 +5,7 @@ import { copyFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { writeNotices } from './notices.mjs'
 import { windowsBuild } from './windows.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 if (process.platform === 'win32' || process.argv.includes('--windows')) {
@@ -25,4 +26,5 @@ const built = join(target, 'release/vengine')
 const out = join(root, 'out/bin/vengine')
 mkdirSync(dirname(out), { recursive: true })
 copyFileSync(built, out)
+writeNotices()
 console.log(`vengine sha256 ${createHash('sha256').update(readFileSync(out)).digest('hex')}`)

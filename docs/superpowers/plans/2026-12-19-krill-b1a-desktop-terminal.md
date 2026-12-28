@@ -1,5 +1,7 @@
 # B1a foundation and desktop terminal implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** With one krill app (Electron) installed on the local Mac, open and use the orca terminals of the local Mac, the remote Mac and the Windows host in real time inside the mockup's chrome (header, Spaces on the left, tab row, status bar).

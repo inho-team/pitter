@@ -68,10 +68,21 @@ beforeAll(async () => {
   }, files)
 })
 afterAll(async () => {
-  await app?.close()
-  outside?.closeAllConnections()
-  outside?.close()
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+  try {
+    // Release the document views, including the PDF renderer, before quitting Electron.
+    await app?.evaluate(() => {
+      const browser = globalThis.pitterBrowser
+      for (const page of browser.snapshot().pages) if (page.doc) browser.closePage(page.id)
+    })
+  } finally {
+    try {
+      await app?.close()
+    } finally {
+      outside?.close()
+      outside?.closeAllConnections()
+      if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+    }
+  }
 }, 20_000)
 
 const pages = () => app.evaluate(() => globalThis.pitterBrowser.snapshot().pages)

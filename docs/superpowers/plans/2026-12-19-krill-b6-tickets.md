@@ -1,5 +1,7 @@
 # B6 tickets and kanban implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Create krill's own tickets (KRL-n), view and move them in the right panel list, the kanban board and the mobile list and board, and give work to the assigned member as a ticket.

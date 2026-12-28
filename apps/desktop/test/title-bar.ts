@@ -3,6 +3,8 @@ import { expect } from 'vitest'
 
 /** Checks that there is no title bar, the top can be dragged, and selectors do not overlap the window buttons and can be clicked. */
 export async function expectNoTitleBar(win: Page, selectors: string[]): Promise<void> {
+  // The header can mount before the panel controls. Wait for every target before measuring.
+  await Promise.all(selectors.map((name) => win.locator(name).first().waitFor({ timeout: 10_000 })))
   const got = await win.evaluate((names) => {
     const region = (el: Element, pseudo?: string) => getComputedStyle(el, pseudo).getPropertyValue('-webkit-app-region')
     const probe = document.createElement('div')

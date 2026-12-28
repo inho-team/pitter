@@ -1,5 +1,7 @@
 # krill commands and skills stage 4 (other devices) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Agents on the remote Mac and the Windows host use the `krill` command and skills registered with krill on the local Mac.
