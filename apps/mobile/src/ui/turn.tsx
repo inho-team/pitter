@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { Animated, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { t } from '../i18n'
 import type { Talk } from '../state/live'
-import { elapsed, lastTurn, turnSummary } from '../state/talk'
+import { elapsed, lastTurn, toolInput, turnSummary } from '../state/talk'
 import { TALK_GRID as grid, MOTION } from './tokens'
 import { useAccessibility } from './accessibility'
 import { useFade } from './conversation-motion'
@@ -174,12 +174,13 @@ export function Run({ items, live }: { items: AgentItem[]; live: boolean }) {
           {title}
           {!!active?.input && (
             <Text kind="support" color="body">
-              {' ' + active.input}
+              {' ' + toolInput(active.input)}
             </Text>
           )}
         </Text>
+        {/* The bot often recovers by itself. Red is kept for a turn that ended in failure. */}
         {failed > 0 && (
-          <Text kind="support" color="need">
+          <Text kind="support" color="muted">
             {t('talk.failedTools', { n: failed })}
           </Text>
         )}

@@ -97,7 +97,12 @@ function screenTitle({ title, subtitle, brand, chat, back, sheet, fill, onTitle 
     <View style={{ flex: 1 }}>
       {barTitle}
       {subtitle && (
-        <Text kind={chat ? 'meta' : 'location'} color="muted" numberOfLines={2}>
+        <Text
+          kind={chat ? 'meta' : 'location'}
+          color="muted"
+          numberOfLines={chat ? 1 : 2}
+          {...(chat ? { ellipsizeMode: 'middle' as const } : {})}
+        >
           {subtitle}
         </Text>
       )}
@@ -445,14 +450,20 @@ function ConnectionBanner() {
 
 /** 목록이 아직 없을 때: 불러오는 중이거나 닿지 않는다. */
 export function Waiting() {
-  const { phase, retry } = useConnection()
+  const { phase, retry, seenAt } = useConnection()
   if (phase.kind !== 'offline') return <Note>{t('common.loading')}</Note>
   if (phase.reason !== 'unreachable')
     return <Note action={<Button label={t('link.retry')} onPress={retry} />}>{t(`fail.${phase.reason}`)}</Note>
   return (
     <View style={{ paddingVertical: SIZES['space.6'], gap: EDGE }}>
+      <View style={{ gap: SIZES['space.1'] }}>
+        <Text kind="row-title" color="strong" accessibilityRole="header">
+          {t('offline.reach')}
+        </Text>
+        {seenAt !== undefined && <Text color="muted">{t('offline.last', { time: clock(seenAt) })}</Text>}
+      </View>
       <Button kind="primary" label={t('link.retry')} onPress={retry} />
-      <Text kind="row-title" color="strong">
+      <Text kind="section" color="strong" style={{ marginTop: SIZES['space.2'] }}>
         {t('offline.check')}
       </Text>
       {(['offline.vpn', 'offline.sleep', 'offline.running'] as const).map((k, i) => (

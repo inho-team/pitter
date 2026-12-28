@@ -2,11 +2,11 @@ import type { MemoryNotice, SeenModel, MaintenanceAction } from '@pitter/protoco
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { Alert, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
 import { Button, Card } from './parts'
 import { Text } from './theme'
+import { SIZES } from './tokens'
 
 export function MaintenanceCards({ settings = false }: { settings?: boolean }) {
   const {
@@ -14,7 +14,6 @@ export function MaintenanceCards({ settings = false }: { settings?: boolean }) {
     live,
     phase,
   } = useConnection()
-  const insets = useSafeAreaInsets()
   const [busy, setBusy] = useState(false)
   if (!maintenance || phase.kind !== 'connected') return null
   const memory = settings ? undefined : maintenance.memories[0]
@@ -36,7 +35,7 @@ export function MaintenanceCards({ settings = false }: { settings?: boolean }) {
     }
   }
   return (
-    <View style={settings ? {} : { position: 'absolute', top: insets.top + 52, left: 12, right: 12 }}>
+    <View style={settings ? {} : { marginTop: SIZES['space.6'] }}>
       <Card style={{ padding: 12, gap: 8 }}>
         {settings && <Text>{t('maintenance.models')}</Text>}
         {memory ? (

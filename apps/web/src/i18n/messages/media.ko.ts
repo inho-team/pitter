@@ -188,6 +188,12 @@ export const media = {
   'video.errors': '문제',
   'video.warnings': '경고',
   'video.queuedHint': '앞의 렌더가 끝나면 시작해요.',
+  'video.failedTitle': '영상을 만들지 못했어요',
+  'video.failedRender':
+    '회차 파일을 고친 뒤 다시 만들어 보세요. 봇에게 아래 오류 내용을 보여 주고 고쳐 달라고 해도 돼요.',
+  'video.failedOther': '아래 오류 내용을 확인한 뒤 새 작업으로 다시 시작하세요.',
+  'video.again': '다시 만들기',
+  'video.failedDetail': '오류 내용 보기',
   'video.engineSaid': '엔진 출력',
   'video.exit': '엔진이 종료 코드 {code}로 끝났어요.',
   'video.output': '출력',

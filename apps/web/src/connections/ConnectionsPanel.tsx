@@ -88,7 +88,7 @@ function SshPanel({ store, onOpened, onMenu }: Props) {
   ]
   return (
     <>
-      <div className="workspace-heading">
+      <div className="workspace-heading cn-heading">
         <h2>
           {t('ssh.title')} <span>{ssh.connections.length}</span>
         </h2>

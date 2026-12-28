@@ -125,3 +125,10 @@ export function turnSummary(turn: ReturnType<typeof lastTurn>, t: import('../i18
 
 /** Mirrors AgentRelay.checkHandoff. Only live prompts can block the transfer. */
 export const handoffBlockedByAsk = (items: AgentItem[]) => items.some((item) => !item.historical && isPendingAsk(item))
+
+/** The command itself, without the shell program that runs it. The one-line row has no room for both. */
+export function toolInput(input: string): string {
+  const shell =
+    /^\s*(?:"[^"]*?\b(?:powershell|pwsh|cmd|bash|zsh|sh)(?:\.exe)?"|(?:[^\s"]*[\\/])?(?:powershell|pwsh|cmd|bash|zsh|sh)(?:\.exe)?)\s+(?:(?:-\w+|\/[cdsq])\s+)+/i
+  return input.replace(shell, '') || input
+}

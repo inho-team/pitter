@@ -79,7 +79,7 @@ export function DbPanel({ store, onOpened, onMenu }: Props) {
   }
   return (
     <>
-      <div className="workspace-heading">
+      <div className="workspace-heading cn-heading">
         <h2>PostgreSQL</h2>
         <button className="cn-icon" aria-label={t('db.new')} onClick={() => edit(null)}>
           <PlusIcon size={14} />

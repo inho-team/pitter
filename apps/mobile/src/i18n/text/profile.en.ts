@@ -42,6 +42,7 @@ export const profile = {
   'draft.brief_share': 'Brief share',
   'draft.structured_report': 'Structured report',
   'draft.error': 'Could not load or save drafts. Reload and try again.',
+  'usage.none': 'No costs recorded yet.',
   'usage.dashboard': 'Usage and cost',
   'usage.today': 'Today',
   'usage.week': '7 days',

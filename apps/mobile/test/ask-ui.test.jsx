@@ -165,11 +165,14 @@ test('a failed answer survives navigation but a new revision starts fresh', asyn
   expect(input('ask.other').value).toBe('')
   expect(button('ask.send').disabled).toBe(true)
 })
-test('a single-choice question without free text submits immediately', async () => {
+test('choosing a single answer on the full card sends nothing until the send button is pressed', async () => {
   const item = { ...ask, ask: { state: 'pending', questions: [{ id: 'q', text: 'Which?', multi: false, options }] } }
   await card(item)
-  expect(findButton('ask.send')).toBeUndefined()
+  expect(button('ask.send').disabled).toBe(true)
+  await click('Alpha')
   await click('Beta')
+  expect(live.answer).not.toHaveBeenCalled()
+  await click('ask.send')
   expect(live.answer).toHaveBeenCalledExactlyOnceWith(session, item, [{ questionId: 'q', optionIds: ['b'] }])
   expect(button('Alpha').disabled).toBe(true)
 })

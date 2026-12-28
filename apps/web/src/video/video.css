@@ -217,6 +217,25 @@
   border-radius: 8px;
   background: #000;
 }
+.kr .video-failed {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px;
+  border: 1px solid var(--redline);
+  border-radius: 8px;
+}
+.kr .video-failed p {
+  margin: 0;
+}
+.kr .video-failed details {
+  width: 100%;
+}
+.kr .video-failed summary {
+  margin-bottom: 8px;
+  color: var(--muted);
+  cursor: pointer;
+}
 .kr .video-log {
   margin: 0;
   padding: 12px 14px;

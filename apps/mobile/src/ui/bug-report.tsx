@@ -1,5 +1,5 @@
-import { createContext, useContext, useReducer, useState } from 'react'
-import { Button, Linking, Platform, Switch, Text, TextInput, View } from 'react-native'
+import { createContext, useContext, useReducer, useState, type ComponentType } from 'react'
+import { Button as SystemButton, Linking, Platform, Switch, Text, TextInput, View } from 'react-native'
 import Constants from 'expo-constants'
 import * as Clipboard from 'expo-clipboard'
 import type { HostSummary } from '@pitter/protocol'
@@ -23,7 +23,18 @@ const fieldStyle = { ...ink, borderColor: '#888', borderWidth: 1, borderRadius: 
 
 export const ReportHosts = createContext<HostSummary[] | undefined>(undefined)
 
-export function BugReport({ area, log }: { area: 'settings' | 'root' | 'screen'; log: Log }) {
+type ButtonProps = { title: string; disabled?: boolean; onPress(): void }
+
+/** The recovery screen keeps the system button, which works even when the app theme does not. */
+export function BugReport({
+  area,
+  log,
+  button: Button = SystemButton,
+}: {
+  area: 'settings' | 'root' | 'screen'
+  log: Log
+  button?: ComponentType<ButtonProps>
+}) {
   const hosts = useContext(ReportHosts)
   const [open, setOpen] = useState(false)
   const [form, dispatch] = useReducer(reportForm, emptyForm)

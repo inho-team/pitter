@@ -5,9 +5,11 @@ import { View } from 'react-native'
 import { usageOverview } from '../connection/api'
 import { useConnection } from '../connection/provider'
 import { lang, t } from '../i18n'
-import { Card, Fact, SectionTitle } from './parts'
+import { Card, EDGE, Fact, SectionTitle } from './parts'
 import { Text } from './theme'
 import { SIZES } from './tokens'
+
+const PERIODS = ['today', 'week', 'month'] as const
 
 function money(c: UsageCost) {
   return c.usd === null
@@ -17,6 +19,9 @@ function money(c: UsageCost) {
         (c.inferred ? ' ' + t('usage.estimated') : '') +
         (c.partial ? ' ' + t('usage.incomplete') : '')
 }
+type Spend = NonNullable<HostUsage['spend']>[number]
+const spent = (s: Spend) => s.recent.length > 0 || PERIODS.some((k) => s[k].usd !== null)
+
 function DeviceUsage({ usage, now }: { usage: HostUsage; now: number }) {
   return (
     <>
@@ -56,14 +61,16 @@ function DeviceUsage({ usage, now }: { usage: HostUsage; now: number }) {
           </Card>
         )
       })}
-      {usage.spend?.map((s) => (
+      {usage.spend?.filter(spent).map((s) => (
         <Card key={s.provider}>
-          <Text>{s.provider}</Text>
-          {(['today', 'week', 'month'] as const).map((k) => (
+          <Text kind="section" color="strong" style={{ paddingHorizontal: EDGE, paddingTop: SIZES['space.3'] }}>
+            {s.provider}
+          </Text>
+          {PERIODS.map((k) => (
             <Fact key={k} name={t(`usage.${k}`)} value={money(s[k])} />
           ))}
           {s.recent.map((r, i) => (
-            <Text key={i}>
+            <Text key={i} style={{ paddingHorizontal: EDGE, paddingBottom: SIZES['space.2'] }}>
               {r.label} · {r.tokens.toLocaleString()} {t('usage.countTokens')} · {money(r.cost)}
             </Text>
           ))}
@@ -105,10 +112,13 @@ export function UsageCards() {
     }, [credentials, connected, list]),
   )
   if (!connected || !hosts.length) return null
+  // Every computer answered and none has a cost yet. A failed read is not the same as no cost.
+  const none = hosts.every((h) => data[h.id] && !data[h.id]!.spend?.some(spent))
   return (
     <View style={{ gap: SIZES['space.3'] }}>
       <SectionTitle>{t('usage.dashboard')}</SectionTitle>
-      {(['today', 'week', 'month'] as const).map((k) => (
+      {none && <Text color="muted">{t('usage.none')}</Text>}
+      {(none ? [] : PERIODS).map((k) => (
         <Fact
           key={k}
           name={t(`usage.${k}`)}
@@ -121,7 +131,7 @@ export function UsageCards() {
           )}
         />
       ))}
-      <Text>{t('usage.costHint')}</Text>
+      {!none && <Text>{t('usage.costHint')}</Text>}
       {hosts.map((h) => {
         const u = data[h.id]
         return (

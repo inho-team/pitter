@@ -17,7 +17,7 @@ export function BotLine({ row, now }: { row: BotRow; now: number }) {
   const need = row.status === 'need'
   const where = [row.host, row.branch].filter(Boolean).join(' · ')
   const when = row.at === undefined ? undefined : ago(t, row.at, now)
-  const text = row.text ?? t('bots.waiting')
+  const text = row.text ?? t(`bots.line.${row.status}`)
   const open = useOpenBot(row)
   const on = useSessionOpen(row.session)
   const label = [memberLabel(row), unreadLabel(row), row.lead && t('bots.lead'), t(`status.${row.status}`), when, text]

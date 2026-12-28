@@ -1,6 +1,7 @@
 import { isPendingAsk } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect, useRef } from 'react'
+import { View } from 'react-native'
 import { useConnection, useTalk } from '../../../src/connection/provider'
 import { notificationReply } from '../../../src/connection/reply'
 import { t } from '../../../src/i18n'
@@ -8,8 +9,9 @@ import { gate } from '../../../src/state/press'
 import { whoIs } from '../../../src/state/views'
 import { unlockReply } from '../../../src/ui/app-lock'
 import { AskCard } from '../../../src/ui/ask'
-import { Button, Screen } from '../../../src/ui/parts'
+import { Button, Card, Screen } from '../../../src/ui/parts'
 import { Text } from '../../../src/ui/theme'
+import { SIZES } from '../../../src/ui/tokens'
 
 export default function Reply() {
   const { host, id, askId } = useLocalSearchParams<{ host: string; id: string; askId?: string }>()
@@ -18,10 +20,18 @@ export default function Reply() {
   const talk = useTalk(ref)
   const who = whoIs(lists, ref)
   const original = talk.items.some((i) => i.handoff?.from.sessionId === id)
-  const item =
-    talk.phase === 'live' && phase.kind === 'connected' && !original
-      ? talk.items.find((i) => isPendingAsk(i) && (!askId || i.id === askId))
-      : undefined
+  const live = talk.phase === 'live' && phase.kind === 'connected'
+  const item = live && !original ? talk.items.find((i) => isPendingAsk(i) && (!askId || i.id === askId)) : undefined
+  const past = live && askId ? talk.items.find((i) => i.id === askId && !isPendingAsk(i)) : undefined
+  // Never answer another question from an old notification. Only say that one is waiting in the chat.
+  const newer = live && !original && !item && talk.items.some(isPendingAsk)
+  const talkButton = (
+    <Button
+      label={t(newer ? 'ask.newer' : 'ask.talk')}
+      kind={item ? 'secondary' : 'primary'}
+      onPress={() => router.replace({ pathname: '/session/[host]/[id]', params: { host, id } })}
+    />
+  )
   const key = JSON.stringify([host, id, item?.id, item?.revision])
   const current = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
@@ -40,17 +50,24 @@ export default function Reply() {
   }
   return (
     <Screen back linked title={who.name} subtitle={[who.host, who.branch].filter(Boolean).join(' · ')}>
-      {item ? (
-        <AskCard key={key} session={ref} item={item} reply={reply} />
-      ) : (
-        <Text accessibilityLiveRegion="polite">
-          {t(phase.kind !== 'connected' ? 'ask.offline' : talk.phase === 'loading' ? 'common.loading' : 'ask.gone')}
-        </Text>
-      )}
-      <Button
-        label={t('ask.talk')}
-        onPress={() => router.replace({ pathname: '/session/[host]/[id]', params: { host, id } })}
-      />
+      <View style={{ gap: SIZES['space.6'], paddingVertical: SIZES['space.6'] }}>
+        {item ? (
+          <AskCard key={key} session={ref} item={item} reply={reply} />
+        ) : (
+          <View style={{ gap: SIZES['space.2'] }}>
+            <Text kind="row-title" color="strong" accessibilityLiveRegion="polite">
+              {t(phase.kind !== 'connected' ? 'ask.offline' : talk.phase === 'loading' ? 'common.loading' : 'ask.gone')}
+            </Text>
+            {live && <Text color="muted">{t(newer ? 'ask.newerHelp' : 'ask.goneHelp')}</Text>}
+          </View>
+        )}
+        {past && (
+          <Card style={{ padding: SIZES['space.4'] }}>
+            <AskCard session={ref} item={past} />
+          </Card>
+        )}
+        {talkButton}
+      </View>
     </Screen>
   )
 }

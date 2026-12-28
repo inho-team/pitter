@@ -14,11 +14,14 @@ import { AppLockCard } from '../src/ui/app-lock'
 import { UsageCards } from '../src/ui/usage'
 import { AwakeCard } from '../src/ui/awake'
 import { Button, Card, Fact, Screen, Note } from '../src/ui/parts'
-import { PrivacyLink } from '../src/ui/privacy-link'
 import { PushCard } from '../src/ui/push'
 import { SkinCard } from '../src/ui/skin'
 import { SIZES } from '../src/ui/tokens'
 import { UpdateCheck, UpdateFact } from '../src/ui/update'
+
+const ReportButton = ({ title, ...rest }: { title: string; disabled?: boolean; onPress(): void }) => (
+  <Button label={title} {...rest} />
+)
 
 export default function Settings() {
   const { session, leave, alternates = [], removeComputer } = useConnection()
@@ -78,8 +81,7 @@ export default function Settings() {
         <UpdateCheck />
         <View style={{ gap: SIZES['space.2'] }}>
           <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />
-          <PrivacyLink />
-          <BugReport area="settings" log={log} />
+          <BugReport area="settings" log={log} button={ReportButton} />
         </View>
         <HomeWorktreesCard />
         <SkinCard />

@@ -123,6 +123,8 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
                           <span
                             style={{
                               marginLeft: 'auto',
+                              flex: 'none',
+                              whiteSpace: 'nowrap',
                               padding: '1px 7px',
                               borderRadius: 4,
                               fontSize: 11,

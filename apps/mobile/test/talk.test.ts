@@ -15,6 +15,7 @@ import {
   talkGap,
   talkRows,
 } from '../src/state/talk'
+import { toolInput } from '../src/state/talk'
 import { homeOf, whoIs } from '../src/state/views'
 import { approvalItem, talks, greeting, trees } from './fixture'
 
@@ -322,4 +323,13 @@ test('handoff waits for every current question and approval, ignoring historical
       { ...first!, historical: true },
     ]),
   ).toBe(false)
+})
+
+test('a running command is shown without the shell program around it', () => {
+  expect(
+    toolInput(String.raw`"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command git push`),
+  ).toBe('git push')
+  expect(toolInput('/bin/zsh -lc pnpm test')).toBe('pnpm test')
+  expect(toolInput('pnpm test')).toBe('pnpm test')
+  expect(toolInput('bash scripts/build.sh')).toBe('bash scripts/build.sh')
 })

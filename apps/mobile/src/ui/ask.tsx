@@ -191,7 +191,8 @@ function Questions({ session, item, ask, reply, inline = false }: Props & { ask:
   const focus = useAnswerFocus(item.id)
   const drafts = readDrafts(ask.questions, saved)
   const put = (q: AgentQuestion, d: AnswerDraft) => save(JSON.stringify({ ...drafts, [q.id]: d }))
-  const instant = isInstant(ask.questions)
+  // The compact row answers on press. The full card always asks for a separate send, so a stray touch cannot answer.
+  const instant = inline && isInstant(ask.questions)
   const large = useLargeText()
   const [chosen, setChosen] = useState<string>()
   const locked = a.busy || a.offline
@@ -232,9 +233,9 @@ function Questions({ session, item, ask, reply, inline = false }: Props & { ask:
           </Text>
           {a.pending ? (
             <>
-              {(q.multi || (instant && !inline)) && (
+              {q.multi && (
                 <Text kind="support" color="muted">
-                  {t(q.multi ? 'ask.multi' : 'ask.instant')}
+                  {t('ask.multi')}
                 </Text>
               )}
               <View
@@ -248,7 +249,7 @@ function Questions({ session, item, ask, reply, inline = false }: Props & { ask:
                     key={o.id}
                     option={o}
                     multi={q.multi}
-                    chip={inline && instant}
+                    chip={instant}
                     on={instant ? a.outcome === 'sending' && chosen === o.id : drafts[q.id]!.picked.includes(o.id)}
                     disabled={locked}
                     onPress={() => pick(q, o.id)}

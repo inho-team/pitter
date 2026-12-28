@@ -42,6 +42,7 @@ export const profile = {
   'draft.brief_share': '간략 공유(1장)',
   'draft.structured_report': '정리 보고',
   'draft.error': '초안을 읽거나 저장할 수 없어요. 다시 불러온 후 시도하세요.',
+  'usage.none': '아직 비용 기록이 없어요.',
   'usage.dashboard': '사용량과 비용',
   'usage.today': '오늘',
   'usage.week': '최근 7일',

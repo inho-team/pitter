@@ -22,6 +22,7 @@ test('reply selects only the requested pending card and never substitutes anothe
   data.talk.items.pop()
   await render(<Reply />)
   expect(content()).toContain('ask.gone')
+  expect(content()).toContain('ask.newerHelp')
   expect(content()).not.toContain('first-card')
 })
 
@@ -37,4 +38,17 @@ test('a handoff marker closes the original reply even if its pending snapshot ar
   await render(<Reply />)
   expect(content()).toContain('ask.gone')
   expect(content()).not.toContain('approval')
+})
+
+test('a finished question stays on screen with its result', async () => {
+  const { default: Reply } = await import('../app/reply/[host]/[id]')
+  route.params = { host: 'host', id: 'session', askId: 'done-card' }
+  data.talk = {
+    phase: 'live',
+    items: [{ id: 'done-card', kind: 'question', revision: 2, ask: { state: 'resolved', questions: [] } }],
+  }
+  await render(<Reply />)
+  expect(content()).toContain('ask.gone')
+  expect(content()).toContain('ask.goneHelp')
+  expect(content()).toContain('done-card')
 })

@@ -19,6 +19,7 @@ import { isLive, runAsks } from '../../src/state/workflows'
 import { useGo, useOpened, useShowTab } from '../../src/ui/columns'
 import { useBotDoor } from '../../src/ui/dm'
 import { FilterButton, FilterNote } from '../../src/ui/filter'
+import { MaintenanceCards } from '../../src/ui/maintenance'
 import { FloatButton, FloatSpace, HeadSearch, HomeMark, MeButton } from '../../src/ui/head'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { OutboxLinks } from '../../src/ui/outbox'
@@ -128,6 +129,7 @@ export default function Home() {
         lists.teams && (
           <>
             {!all && !channels.length && !people.length && !worktrees.length && <Hint>{t('home.none')}</Hint>}
+            <MaintenanceCards />
             <FloatSpace />
           </>
         )
