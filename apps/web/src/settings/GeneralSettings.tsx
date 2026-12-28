@@ -14,7 +14,7 @@ import { WorkspaceModeRow } from './WorkspaceMode.js'
 import { SkinPicker } from './SkinPicker.js'
 import { UsageOverview, UsagePolicy } from './UsageOverview.js'
 import { DeviceCards } from './UsageBars.js'
-import { usePitterSettings } from './SettingsProvider.js'
+import { usePitterSettings, usePitterUsage } from './SettingsProvider.js'
 import { card, Row, Segment, type Props } from './SettingsControls.js'
 export function General({ hosts, store, focusAgentMenu = false, local, lang, onLang, client }: Props) {
   const { t } = useI18n()
@@ -222,7 +222,8 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 
 export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boolean }) {
   const { t } = useI18n()
-  const { usage, settings, patch } = usePitterSettings()
+  const { settings, patch } = usePitterSettings()
+  const { usage } = usePitterUsage()
   const live = hosts.filter((h) => h.state === 'connected')
   return (
     <>

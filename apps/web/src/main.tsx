@@ -20,9 +20,6 @@ import {
 import { useBoot, type Boot } from './api/use-boot.js'
 import { LinkProvider } from './browser/LinkProvider.js'
 import { reloadActive } from './browser/reload.js'
-import { mockScreenDeps } from './api/mock-screen.js'
-import { createMockClient } from './api/mock.js'
-import { mockChat } from './api/mock-chat.js'
 import { createPitterStore, shownPane, usePitter, type PitterStore, type PaneTab } from './api/store.js'
 import { I18nProvider, loadLanguage, pickDefaultLanguage, useI18n, type Lang } from './i18n/index.js'
 import { ConnectionWorkspace } from './connections/ConnectionWorkspace.js'
@@ -61,7 +58,7 @@ const RemoteFileView = lazyPanel(() => import('./files/RemoteFileView.js').then(
 const params = new URLSearchParams(location.search)
 const mock = params.get('mock') === '1'
 /** 가짜 화면은 H.264가 아니라서 디코더도 가짜로 바꾼다. */
-const screenDeps = mock ? { deps: mockScreenDeps } : {}
+const screenDeps: { deps?: import('./device/device-stream.js').DeviceStreamDeps } = {}
 const version = window.pitter?.appVersion ?? '0.0.0-dev'
 
 function layoutStorage(who: WhoAmI) {
@@ -86,6 +83,12 @@ const ready = (client: PitterClient, who: WhoAmI): Boot => ({
 async function boot(paired?: WhoAmI): Promise<Boot> {
   if (paired) return ready(createHttpClient(), paired)
   if (mock) {
+    const [{ createMockClient }, { mockChat }, { mockScreenDeps }] = await Promise.all([
+      import('./api/mock.js'),
+      import('./api/mock-chat.js'),
+      import('./api/mock-screen.js'),
+    ])
+    screenDeps.deps = mockScreenDeps
     const client = createMockClient(params.get('device') === '1', mockChat(params.get('chat')))
     return ready(client, await client.whoami())
   }

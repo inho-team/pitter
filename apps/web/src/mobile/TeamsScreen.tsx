@@ -9,7 +9,7 @@ import { usePitter, type PitterStore } from '../api/store.js'
 import { Avatar, MEMBER_BADGE, memberLine } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
 import { primaryUsage, clampPercent } from '../settings/appearance.js'
-import { usePitterSettings } from '../settings/SettingsProvider.js'
+import { usePitterUsage } from '../settings/SettingsProvider.js'
 import { barEngines } from '../settings/usage-text.js'
 import { GearIcon, PencilIcon, PlugIcon, WorkflowIcon } from '../theme/icons.js'
 import { IconButton } from './parts.js'
@@ -37,8 +37,7 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
   const runs = usePitter(store, (s) => s.runs)
   const editor = usePitter(store, (s) => s.editor)
   const flow = usePitter(store, (s) => s.workflows.find((w) => w.id === editor?.workflowId))
-  const settings = usePitterSettings()
-  const usage = primaryUsage(hosts, settings.usage)
+  const usage = primaryUsage(hosts, usePitterUsage().usage)
   const connected = hosts.filter((h) => h.state === 'connected').length
   const [target, setTarget] = useState<TeamTarget>()
   const [editing, setEditing] = useState<string>()

@@ -1,3 +1,4 @@
+import { usePitterUsage } from './settings/SettingsProvider.js'
 import type { ReactNode } from 'react'
 import { WorkspaceMode } from './settings/WorkspaceMode.js'
 import { isDaemonTerminal } from './api/terminal-id.js'
@@ -118,7 +119,8 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
         notify={store.notify}
       />
       {notice}
-      <StatusBar
+      <AppStatusBar
+        hosts={hosts}
         floating={who?.kind !== 'device' && floating.status}
         tools={
           <>
@@ -139,11 +141,7 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
           </>
         }
         remoteConnected={remoteConnected}
-        usage={primaryUsage(hosts, usage.usage)}
-        updatedAt={usage.usageUpdatedAt}
-        refreshing={usage.refreshing}
         onUsage={() => openSettings('ai')}
-        onRefresh={usage.refreshUsage}
         onDaemons={() => openSettings('daemons')}
         onPhone={() => setRemoteOpen(true)}
       />
@@ -152,5 +150,24 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
       <MoveDialog model={model} />
       <FileDialogs model={model} />
     </div>
+  )
+}
+
+function AppStatusBar({
+  hosts,
+  ...props
+}: { hosts: AppModel['hosts'] } & Omit<
+  React.ComponentProps<typeof StatusBar>,
+  'usage' | 'updatedAt' | 'refreshing' | 'onRefresh'
+>) {
+  const { usage, usageUpdatedAt, refreshing, refreshUsage } = usePitterUsage()
+  return (
+    <StatusBar
+      {...props}
+      usage={primaryUsage(hosts, usage)}
+      updatedAt={usageUpdatedAt}
+      refreshing={refreshing}
+      onRefresh={refreshUsage}
+    />
   )
 }
