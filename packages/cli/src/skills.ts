@@ -13,5 +13,11 @@ export const skillNames = (): string[] =>
 export const skillGuide = (asked: string): string | undefined => {
   // Stubs that are already installed call it by the old name (krill-*).
   const name = asked.replace(/^krill-/, 'pitter-')
-  return skillNames().includes(name) ? readFileSync(new URL(`${name}.md`, dir), 'utf8') : undefined
+  if (!skillNames().includes(name)) return undefined
+  const guide = readFileSync(new URL(`${name}.md`, dir), 'utf8')
+  if (!guide.includes('The sandbox blocked the connection to Pitter')) return guide
+  return (
+    guide +
+    '\nIf the sandbox blocks a command, tell the user which command was blocked and ask how to proceed. Wait for explicit approval before retrying with more permissions. Do not change sandbox settings yourself.\n'
+  )
 }
