@@ -22,7 +22,7 @@ import { toApiError } from '../shared/http.js'
 type Host = ReturnType<HostsService['gitFor']>
 const BASE = '/api/v1/hosts/:id/files'
 
-/** REST for worktree files. Requests that change something accept only relative paths (FilePath). */
+/** REST for worktree files. Only listings may use the empty root path. */
 export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
   const bad = (c: Context, message: string) => c.json({ code: 'bad_request', message } satisfies ApiError, 400)
   const missing = (c: Context) =>
@@ -51,14 +51,18 @@ export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
   app.get(`${BASE}/list`, (c) => {
     const worktree = c.req.query('worktree')
     if (!worktree) return bad(c, 'worktree is required.')
+    const path = c.req.query('path') ?? ''
+    if (path !== '' && !FilePath.safeParse(path).success)
+      return bad(c, 'worktree and a path inside the worktree are required.')
     return answer(c, () => {
       const h = hosts.gitFor(c.req.param('id'))
-      return h.files.list(h.conn, worktree, c.req.query('path') ?? '')
+      return h.files.list(h.conn, worktree, path)
     })
   })
   app.get(`${BASE}/read`, (c) => {
     const [worktree, path, id] = [c.req.query('worktree'), c.req.query('path'), c.req.param('id')]
     if (!worktree || !path) return bad(c, 'worktree and path are required.')
+    if (!FilePath.safeParse(path).success) return bad(c, 'worktree and a path inside the worktree are required.')
     return answer(c, async (): Promise<FileContent> => {
       const h = hosts.gitFor(id)
       const { version, ...file } = await h.files.read(h.conn, worktree, path)
