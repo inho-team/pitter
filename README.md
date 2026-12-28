@@ -47,7 +47,7 @@ Pitter(피터)는 여러 컴퓨터에서 돌아가는 AI 코딩 에이전트를 
 | 설치한 앱 | 서버를 실행할 수 있는 기기 | Windows 앱의 역할 |
 | --- | --- | --- |
 | [이전 버전 v0.5.0](https://github.com/inho-team/pitter/releases/tag/v0.5.0) | Apple Silicon Mac(macOS 13 이상) | Mac에 연결하는 원격 앱입니다. |
-| [v0.6.1](#다운로드와-설치) | Mac 또는 Windows x64 PC | 직접 서버를 실행하거나 다른 서버에 연결합니다. |
+| [v0.6.2](#다운로드와-설치) | Mac 또는 Windows x64 PC | 직접 서버를 실행하거나 다른 서버에 연결합니다. |
 
 기본적으로 컴퓨터마다 데이터가 분리됩니다. **컴퓨터 동기화**를 사용하려면 신뢰하는 컴퓨터끼리 Tailscale을 통해 초대를 주고받으세요. 연결된 모든 컴퓨터에 기존 티켓, 팀과 봇 설정, 채널 대화, 워크플로 정의, 프로젝트 이름, 지식 자료에서 추출한 텍스트와 답변이 전달됩니다. 다른 컴퓨터를 거쳐서도 전달되므로 초대 전에 [공유 범위와 연결 해제 방법](docs/peer-sync.md)을 확인하세요.
 
@@ -125,19 +125,19 @@ pitter task start --agent codex \
 
 ## 다운로드와 설치
 
-최신 릴리스는 [**Pitter v0.6.1**](https://github.com/inho-team/pitter/releases/tag/v0.6.1)(2026-12-28)입니다. 홈페이지의 [받기](https://pitter.iknow.run/#get) 섹션에서도 같은 파일을 받을 수 있습니다.
+최신 릴리스는 [**Pitter v0.6.2**](https://github.com/inho-team/pitter/releases/tag/v0.6.2)(2026-12-28)입니다. 홈페이지의 [받기](https://pitter.iknow.run/#get) 섹션에서도 같은 파일을 받을 수 있습니다.
 
 | 플랫폼 | 요구 사항 | 받기 | 상태 |
 | --- | --- | --- | --- |
-| **macOS** | Apple Silicon, macOS 13 이상 | [pitter-mac-arm64.dmg](https://github.com/inho-team/pitter/releases/download/v0.6.1/pitter-mac-arm64.dmg) | 공개 — Pitter 앱과 서버가 여기서 돕니다 |
-| **macOS** | Intel x64 | [pitter-mac-x64.dmg](https://github.com/inho-team/pitter/releases/download/v0.6.1/pitter-mac-x64.dmg) | Intel Mac용 설치 파일입니다. |
-| **Windows** | x64 | [pitter-win-x64.exe](https://github.com/inho-team/pitter/releases/download/v0.6.1/pitter-win-x64.exe) | 현재는 서명되지 않은 설치 파일을 제공하므로 실행 전에 경고가 나올 수 있습니다. [Microsoft Store 배포](docs/windows-store/README.md)는 준비 중입니다. |
+| **macOS** | Apple Silicon, macOS 13 이상 | [pitter-mac-arm64.dmg](https://github.com/inho-team/pitter/releases/download/v0.6.2/pitter-mac-arm64.dmg) | 공개 — Pitter 앱과 서버가 여기서 돕니다 |
+| **macOS** | Intel x64 | [pitter-mac-x64.dmg](https://github.com/inho-team/pitter/releases/download/v0.6.2/pitter-mac-x64.dmg) | Intel Mac용 설치 파일입니다. |
+| **Windows** | x64 | [pitter-win-x64.exe](https://github.com/inho-team/pitter/releases/download/v0.6.2/pitter-win-x64.exe) | 현재는 서명되지 않은 설치 파일을 제공하므로 실행 전에 경고가 나올 수 있습니다. [Microsoft Store 배포](docs/windows-store/README.md)는 준비 중입니다. |
 | **Android** | 64비트 ARM(arm64) | — | 준비 중 — Google Play를 거치지 않는 APK |
 | **iPhone · iPad** | iOS·iPadOS 16.4 이상 | — | 준비 중 — TestFlight 초대 링크 |
 
 - **macOS**: DMG를 열고 Pitter를 응용 프로그램 폴더로 옮깁니다.
 - **Windows**에서는 EXE를 실행합니다. 기존 원격 연결을 유지하거나 [로컬 서버로 전환](#설치하기-전에-준비할-것)할 수 있습니다.
-- 파일별 SHA-256은 릴리스에 첨부된 [SHA256SUMS](https://github.com/inho-team/pitter/releases/download/v0.6.1/SHA256SUMS)에 있습니다.
+- 파일별 SHA-256은 릴리스에 첨부된 [SHA256SUMS](https://github.com/inho-team/pitter/releases/download/v0.6.2/SHA256SUMS)에 있습니다.
 - If Pitter fails to start after an update, follow the [recovery instructions](docs/desktop-release.md#recover-a-previous-version).
 
 ### 설치하기 전에 준비할 것
