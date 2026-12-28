@@ -366,10 +366,10 @@ console.log(basename(await page.screenshot({ path: '${who}.png' })), await page.
     const counts = { fill: 0, click: 0, evaluate: 0 }
     for (let i = 0; i < 8; i++) {
       const impact = await inbox.locator('pre').innerText({ timeout: 5000 })
-      const action = JSON.parse(impact).do
-      expect(['fill', 'click', 'evaluate']).toContain(action)
+      expect(impact).toMatch(/^(Fill .* with\n(one|two)$|Click Save |Run this script on the page\.)/)
+      const action = impact.startsWith('Fill ') ? 'fill' : impact.startsWith('Click ') ? 'click' : 'evaluate'
       expect(await inbox.locator('p').first().innerText()).toBe(site.url + '/form')
-      counts[action as keyof typeof counts]++
+      counts[action]++
       await Promise.all([
         win.waitForResponse((r) => r.url().endsWith('/decision') && r.ok(), { timeout: 5000 }),
         inbox.getByRole('button', { name: /^(Approve once|한 번 승인)$/ }).click({ timeout: 5000 }),

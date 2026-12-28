@@ -211,3 +211,7 @@ Of "Where BT1 differs from the design" above, BT2 filled in the phone, pending m
 - Automated tests: folder checks (paths, size, non-text files, links), versions and state transitions, refusing hash mismatches, the permission table by ownership and assignment, refusing other devices, passing command arguments and exit codes, and DB migration from the previous step.
 - Screen tests: approving, rejecting, viewing differences and assigning, checked with a mock API at 390px and desktop width.
 - Tests do not touch sessions in real use or installed tools. They use only a temporary data folder and test worktrees.
+
+## Child environment and approval scope
+
+Approval covers the uploaded files and their declared command. The approval screen shows the executable and fixed arguments. The caller can append arguments at run time. The child inherits only PATH, HOME, USERPROFILE, SYSTEMROOT, WINDIR, COMSPEC, PATHEXT, TMP, TEMP, TMPDIR, LANG, LC_ALL, LC_CTYPE, TZ, TERM. The CLI sets PITTER_TOOL_DIR and PITTER_TOOL_NAME. This limits accidental disclosure of new credentials and startup hooks without depending on a list of secret names. The executable still resolves on the calling device. Its account, file access, network and standard streams are unchanged.

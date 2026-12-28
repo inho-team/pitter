@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CliConnection, type CliBrowserSpace } from '@pitter/protocol'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { Approvals } from '../src/shared/approvals.js'
 import { startPitterServer } from '../src/index.js'
 import { fakeBrowser } from './fake-browser.js'
 import { fakeOrca } from './fake-orca.js'
@@ -164,5 +165,43 @@ test('a browser submission waits for a human screen and a CLI token cannot decid
     expect(fake.calls).toEqual(before)
   } finally {
     client.ws.close()
+  }
+})
+
+test('copying a login gates browsing for the lifetime of that space', async () => {
+  const { req, create, server } = await rig()
+  const id = await create()
+  const runId = await open(await req('POST', B + '/' + id + '/runs', {}))
+  const act = (body: unknown) => req('POST', '/cli/v1/browser/runs/' + runId + '/actions', body)
+  const approval = vi.spyOn(Approvals.prototype, 'wait').mockResolvedValue('denied')
+  try {
+    const url = 'https://example.com/'
+    server.browser.openPage(id, url)
+    await act({ page: 'p1', action: { do: 'snapshot' } })
+    expect(approval).not.toHaveBeenCalled()
+    expect((await req('POST', B + '/' + id + '/login', { site: 'example.com' })).status).toBe(200)
+    const ask = server.browser.snapshot().spaces[0]!.ask!.id
+    expect((await req('POST', '/api/v1/browser/spaces/' + id + '/answer', { ask, allow: true }, TOKEN)).status).toBe(
+      200,
+    )
+    const { spaces } = (await (await req('GET', B + '?me=s1')).json()) as { spaces: CliBrowserSpace[] }
+    const page = spaces[0]!.pages[0]!.page
+    for (const body of [
+      { open: url },
+      { read: url },
+      { page, action: { do: 'snapshot' } },
+      { page, action: { do: 'goto', url } },
+      { close: page },
+    ]) {
+      expect(await (await act(body)).json()).toMatchObject({ code: 'denied' })
+    }
+    expect(approval).toHaveBeenCalledTimes(5)
+    expect(approval.mock.calls[2]?.[0]).toMatchObject({
+      summary: 'Use your signed-in browser',
+      impact: 'Read page content and controls.',
+    })
+    expect(approval.mock.calls[3]?.[0].impact).toBe('Go to ' + url)
+  } finally {
+    approval.mockRestore()
   }
 })

@@ -82,16 +82,23 @@ export function mountBrowserCliRoutes(
       const run = c.req.param('runId')
       const space = runs.get(run)
       if (!space) throw new BrowserError('run_ended', 'This run has ended.')
-      if ('action' in v && requiresReview(v.action.do)) {
-        const inspect = () => agents.space(space).pages.find((p) => p.page === v.page)
-        const target = inspect()?.url
+      const signedIn = agents.hasLoginAccess(space)
+      if (signedIn || ('action' in v && requiresReview(v.action.do))) {
+        const page = 'action' in v ? v.page : 'close' in v ? v.close : undefined
+        const inspect = () => ({
+          action: v,
+          signedIn: agents.hasLoginAccess(space),
+          page: agents.space(space).pages.find((p) => p.page === page),
+        })
+        const target = 'open' in v ? v.open : 'read' in v ? v.read : inspect().page?.url
+        const description = describeAction(v)
         if (
           !target ||
           (await approvals?.wait({
             operation: 'browser.submit',
-            summary: v.action.do,
+            summary: signedIn ? 'Use your signed-in browser' : 'Use the browser',
             target,
-            impact: JSON.stringify(v.action),
+            impact: description,
             signal: c.req.raw.signal,
             inspect,
           })) !== 'approved' ||
@@ -116,4 +123,78 @@ function requiresReview(action: string) {
     'back',
     'hover',
   ].includes(action)
+}
+
+// The approval digest binds the original action separately from its display.
+function displayTarget(target: string) {
+  const name = /^loc=role:[\w-]+\[name=(.+)\]$/.exec(target)?.[1]
+  if (name) return name
+  if (target.startsWith('text=')) return target.slice(5)
+  if (target.startsWith('loc=') || target.startsWith('@')) return 'the selected element'
+  return target
+}
+
+function describeAction(input: CliBrowserAct): string {
+  if ('open' in input) return 'Open this address in a new tab.'
+  if ('read' in input) return 'Read the text at this address.'
+  if ('close' in input) return 'Close this tab.'
+  const a = input.action
+  switch (a.do) {
+    case 'goto':
+      return 'Go to ' + a.url
+    case 'back':
+      return 'Go back to the previous page.'
+    case 'reload':
+      return 'Reload the page.'
+    case 'snapshot':
+      return 'Read page content and controls.' + (a.within ? ' Within ' + displayTarget(a.within) : '')
+    case 'screenshot':
+      return a.full ? 'Capture the entire page.' : 'Capture the visible page.'
+    case 'waitForText':
+      return 'Watch for this text to ' + (a.gone ? 'disappear' : 'appear') + '\n' + a.text
+    case 'waitForSelector':
+      return 'Watch for a page element to ' + (a.gone ? 'disappear.' : 'appear.')
+    case 'waitForURL':
+      return 'Check whether the page reaches ' + a.url
+    case 'evaluate':
+      return 'Run this script on the page. It can read or change your data.\n' + a.code
+    case 'dialog':
+      return (a.accept ? 'Accept the dialog.' : 'Dismiss the dialog.') + (a.text ? '\n' + a.text : '')
+    default:
+      return describeInput(a)
+  }
+}
+
+function describeInput(
+  a: Extract<
+    import('@pitter/protocol').BrowserPageAction,
+    { do: 'click' | 'hover' | 'fill' | 'press' | 'select' | 'scroll' | 'drag' | 'upload' }
+  >,
+): string {
+  switch (a.do) {
+    case 'click':
+      return (a.button === 'right' ? 'Right-click ' : 'Click ') + displayTarget(a.target) + ' (' + (a.count ?? 1) + '×)'
+    case 'hover':
+      return 'Move the pointer over ' + displayTarget(a.target)
+    case 'fill':
+      return 'Fill ' + displayTarget(a.target) + ' with\n' + a.text
+    case 'press':
+      return 'Press ' + a.keys + (a.target ? ' on ' + displayTarget(a.target) : '')
+    case 'select':
+      return 'Select in ' + displayTarget(a.target) + '\n' + a.values.join('\n')
+    case 'scroll':
+      return (
+        'Scroll ' +
+        (a.target ? displayTarget(a.target) : 'the page') +
+        ' by ' +
+        (a.dx ?? 0) +
+        ' horizontally and ' +
+        (a.dy ?? 0) +
+        ' vertically.'
+      )
+    case 'drag':
+      return 'Drag ' + displayTarget(a.from) + ' to ' + displayTarget(a.to)
+    case 'upload':
+      return 'Send these files to ' + displayTarget(a.target) + '\n' + a.paths.join('\n')
+  }
 }

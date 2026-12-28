@@ -183,6 +183,16 @@ function writeFiles(root: string, files: ToolFiles): void {
   }
 }
 
+// Avoid passing credentials and runtime hooks. Filesystem access is unchanged.
+function toolEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const allowed = new Set(
+    'PATH HOME USERPROFILE SYSTEMROOT WINDIR COMSPEC PATHEXT TMP TEMP TMPDIR LANG LC_ALL LC_CTYPE TZ TERM'.split(' '),
+  )
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => allowed.has(process.platform === 'win32' ? name.toUpperCase() : name)),
+  )
+}
+
 /** Places the approved version on the device. If what is there differs by even one character, deletes it and writes it again. */
 function place(io: Io, source: CliToolSource): string {
   const root = io.env.PITTER_TOOL_CACHE || join(io.home, '.pitter', 'tools')
@@ -318,7 +328,7 @@ export async function tool(
       const own = fixed.map((a) => (Object.hasOwn(r.files, a) ? join(dir, ...a.split('/')) : a))
       const done = await exec(program, [...own, ...rest], {
         cwd: io.cwd,
-        env: { ...io.env, PITTER_TOOL_DIR: dir, PITTER_TOOL_NAME: r.name },
+        env: { ...toolEnvironment(io.env), PITTER_TOOL_DIR: dir, PITTER_TOOL_NAME: r.name },
         timeoutMs: timeoutS * 1000,
       })
       if (done.missing) throw new CliError(`${name}: this device does not have the program ${program}.`)
