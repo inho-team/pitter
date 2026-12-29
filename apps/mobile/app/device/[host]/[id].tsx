@@ -10,7 +10,7 @@ import { DeviceView, useDevice } from '../../../src/ui/device-view'
 import { KeyButton } from '../../../src/ui/key-row'
 import { Button, Screen } from '../../../src/ui/parts'
 import { Text } from '../../../src/ui/theme'
-import { SIZES } from '../../../src/ui/tokens'
+import { FIXED, SIZES } from '../../../src/ui/tokens'
 import { TypeSink, type TypeSinkHandle } from '../../../src/ui/type-sink'
 import { useKeyboardOpen } from '../../../src/ui/use-keyboard'
 
@@ -93,11 +93,11 @@ function Page({ host, id, name }: { host: string; id: string; name: string }) {
         </RemoteFooter>
       }
     >
-      <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <View style={{ flex: 1, backgroundColor: FIXED.screen }}>
         <DeviceView page={device.page} />
         {!live && (
           <RemoteCover>
-            <Text accessibilityLiveRegion="polite" style={{ color: '#F2F2F0', textAlign: 'center' }}>
+            <Text accessibilityLiveRegion="polite" style={{ color: FIXED.onScreen, textAlign: 'center' }}>
               {cover(device.view)}
             </Text>
             {(state === 'error' || state === 'disconnected') && (

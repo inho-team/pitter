@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { EmptyState } from '../chrome/EmptyState.js'
 import {
   channelAccess,
@@ -70,7 +71,7 @@ export function SkillsTab(p: { source: ProfileSource; memberId: string; profile:
     let alive = true
     skills().then(
       (x) => alive && setCatalog(x),
-      (e) => alive && setError(e instanceof Error ? e.message : String(e)),
+      (e) => alive && setError(errorMessage(e)),
     )
     return () => {
       alive = false

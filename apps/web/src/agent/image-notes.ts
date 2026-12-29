@@ -95,7 +95,7 @@ function encodePng(canvas: HTMLCanvasElement) {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((png) => {
       if (png) resolve(png)
-      else reject(new Error('The marked image could not be encoded.'))
+      else reject(new Error('image_encoding_failed'))
     }, 'image/png')
   })
 }
@@ -105,7 +105,7 @@ const maxPngBytes = 3.75 * 1024 * 1024
 export async function drawNotes(source: ImageBitmapSource, sourceSize: Size, notes: readonly Note[]): Promise<Blob> {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas drawing is unavailable.')
+  if (!ctx) throw new Error('canvas_unavailable')
 
   let size = imageSize(sourceSize.width, sourceSize.height)
   try {
@@ -128,7 +128,7 @@ export async function drawNotes(source: ImageBitmapSource, sourceSize: Size, not
       const png = await encodePng(canvas)
       if (png.size <= maxPngBytes) return png
     }
-    throw new Error('The marked image is too large to send.')
+    throw new Error('image_too_large')
   } finally {
     canvas.width = canvas.height = 0
   }

@@ -1,30 +1,16 @@
 import { observeStart, observeOption } from './model-usage.js'
 import { readAgent } from './agent-read.js'
 import { explain } from '../hosts/engine-router.js'
-import type { HeldFiles } from '../agents/agent-files.js'
-import type { AgentRelay } from '../agents/agent-relay.js'
-import type { AgentStatusWatcher } from '../agents/agent-status.js'
-import type { HostsService } from '../hosts/hosts-service.js'
-import type { TeamsService } from '../teams/teams.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
+import type { WsOptions } from './ws-options.js'
 import { quickPromptFits, memberOf, composeFirstMessage, profileSection, type ClientMessage } from '@pitter/protocol'
 import type { Viewer } from '../terminals/terminal-relay.js'
 import { agentPermissionModes } from '@pitter/core-runtime/agent-permissions'
 import { withCalls } from './calls.js'
 import { sendWithFiles, routedStart } from '../agents/agent-files.js'
 
-export type AgentWsOptions = {
-  terminals?: import('../terminals/terminals.js').Terminals
-  receipts: import('../agents/send-receipts.js').SendReceipts
-  pickWrites: Map<string, Promise<void>>
-  rememberCodex(): boolean
-  hosts: HostsService
-  agents: AgentRelay
-  watcher: AgentStatusWatcher
-  teams: TeamsService
-  deps: OrcaDeps
-  files: HeldFiles
-}
+type ChoiceSettings = Pick<WsOptions, 'pickWrites' | 'rememberCodex'>
+export type AgentWsOptions = ChoiceSettings &
+  Pick<WsOptions, 'leases' | 'receipts' | 'hosts' | 'agents' | 'watcher' | 'teams' | 'deps' | 'files' | 'terminals'>
 
 type AgentMessage = Extract<ClientMessage, { type: `agent.${string}` }>
 type AgentTarget = ReturnType<typeof agentTarget>
@@ -98,7 +84,6 @@ async function startTerminal(
     terminalId: handle,
     ...(pick || warning ? { warning: [pick?.notice, warning].filter(Boolean).join(' · ') } : {}),
   })
-  return
 }
 async function resumeTerminal(
   opts: AgentWsOptions,
@@ -120,7 +105,6 @@ async function resumeTerminal(
   if (a.type === 'agent.terminal')
     opts.terminals?.resume.remember(a.hostId, handle, summary.worktreeId, summary.agent, provider.id)
   send({ v: 1, type: 'agent.terminalOpened', reqId: a.reqId, hostId: a.hostId, terminalId: handle })
-  return
 }
 
 /** Adds information about the teams and members the user called with @ to the text. */
@@ -225,7 +209,7 @@ async function createChat(
     if (main && opts.watcher.find(main.hostId, main.sessionId)) opts.teams.addWork(member.id, made)
     else opts.teams.bindSession(member.id, made)
   }
-  return
+  return { sessionId }
 }
 
 async function startAgent(
@@ -309,6 +293,8 @@ async function startAgent(
         result.warning = [pick.notice, result.warning].filter(Boolean).join(' · ')
       }
       send({ v: 1, type: 'agent.terminalLaunched', reqId: a.reqId, hostId: a.hostId, ...result })
+      // Claude receives a draft. Other engines submit the prompt even when delivery cannot be confirmed.
+      if ((pick?.agent ?? a.agent) !== 'claude') return { sessionId: result.terminalId, terminal: true as const }
       return
     }
     case 'agent.startTerminal':
@@ -364,18 +350,39 @@ async function configureAgent(
   }
 }
 
-export async function handleAgent(opts: AgentWsOptions, viewer: Viewer, m: ClientMessage, deviceId: string | null) {
+export async function handleAgent(
+  opts: AgentWsOptions,
+  viewer: Viewer,
+  m: ClientMessage,
+  who: import('./ws-options.js').WsIdentity,
+  connected: () => boolean,
+) {
   if (!m.type.startsWith('agent.')) return
   const a = m as AgentMessage
   const target = agentTarget(opts, a.hostId)
+  const current = () => connected() && opts.hosts.connection(a.hostId) === target.conn
   switch (a.type) {
     case 'agent.assistant':
+      // The private assistant folder has its own singleton and is never a project launch target.
+      await startAgent(opts, viewer, target, a)
+      return
     case 'agent.create':
+      // Reject exhausted routes before queueing. routedStart checks policy again at dispatch.
+      opts.hosts.router?.pick(a.hostId, a.agent, a.model, Boolean(a.handoff) || a.pinned)
+      return opts.leases.dispatch(a, current, () => startAgent(opts, viewer, target, a))
     case 'agent.launchTerminal':
     case 'agent.startTerminal':
+      return opts.leases.dispatch(a, current, () => startAgent(opts, viewer, target, a))
     case 'agent.forkTerminal':
-    case 'agent.terminal':
-      return startAgent(opts, viewer, target, a)
+    case 'agent.terminal': {
+      const place = opts.watcher.find(a.hostId, a.sessionId)
+      if (!place?.worktreeId) throw new Error('Open the conversation again before continuing in a terminal.')
+      return opts.leases.dispatch(
+        place,
+        () => current() && opts.watcher.find(a.hostId, a.sessionId)?.worktreeId === place.worktreeId,
+        () => startAgent(opts, viewer, target, a),
+      )
+    }
     case 'agent.toolOutput':
     case 'agent.skills':
     case 'agent.commands':
@@ -385,7 +392,7 @@ export async function handleAgent(opts: AgentWsOptions, viewer: Viewer, m: Clien
     case 'agent.setOption':
       return configureAgent(opts, viewer, target, a)
     default:
-      return controlAgent(opts, viewer, target, a, deviceId)
+      return controlAgent(opts, viewer, target, a, who.kind === 'device' ? who.id : null, current)
   }
 }
 
@@ -422,6 +429,7 @@ async function controlAgent(
     }
   >,
   deviceId: string | null,
+  current: () => boolean,
 ) {
   const { send } = viewer
   switch (a.type) {
@@ -433,21 +441,29 @@ async function controlAgent(
       return
     case 'agent.send':
       await opts.receipts.run(deviceId, a, () => {
-        opts.hosts.router?.check(a.hostId, a.sessionId)
-        return sendWithFiles(
-          opts.deps,
-          opts.agents,
-          target,
-          a.sessionId,
-          userMessage(opts, a),
-          opts.files.take(a.files),
-          !a.immediate,
-        )
+        opts.agents.handoffs.writable(a.hostId, a.sessionId)
+        const deliver = () => {
+          opts.agents.handoffs.writable(a.hostId, a.sessionId)
+          opts.hosts.router?.check(a.hostId, a.sessionId)
+          return sendWithFiles(
+            opts.deps,
+            opts.agents,
+            target,
+            a.sessionId,
+            userMessage(opts, a),
+            opts.files.take(a.files),
+            !a.immediate,
+          )
+        }
+        if (opts.teams.assistant.matches(a.hostId, a.sessionId)) return deliver()
+        return opts.leases.follow(a.hostId, a.sessionId, current, deliver)
       })
       if (a.reqId) send({ v: 1, type: 'agent.done', reqId: a.reqId })
       return
     case 'agent.retryLimit':
-      await opts.agents.retryLimit(viewer, a.hostId, a.sessionId, a.itemId)
+      await opts.leases.follow(a.hostId, a.sessionId, current, () =>
+        opts.agents.retryLimit(viewer, a.hostId, a.sessionId, a.itemId),
+      )
       send({ v: 1, type: 'agent.done', reqId: a.reqId })
       return
     case 'agent.stop':

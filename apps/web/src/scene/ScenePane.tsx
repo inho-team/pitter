@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { Scene } from '@pitter/protocol'
 import type { SceneFrameMessage, SceneSource, View } from '@pitter/scene'
 import { useEffect, useRef, useState } from 'react'
@@ -53,7 +54,7 @@ function SceneView({ store, scene, active }: { store: PitterStore; scene: Scene;
         const id = ++ids.current
         setFrames((fs) => [...fs.filter((f) => f.ready), { id, n: want, kit, source, ready: false }])
       },
-      (e: unknown) => fail(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => fail(errorMessage(e)),
     )
     return () => {
       gone = true

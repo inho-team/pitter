@@ -1,3 +1,4 @@
+import { UNLOCK_HEADER } from '@pitter/protocol'
 import type {
   CalendarChange,
   CalendarEvent,
@@ -15,10 +16,11 @@ import { call, RequestFailed, type Credentials, type Fetch } from './api'
 
 /** Creates, edits and deletes tickets. The changed list also arrives over the connection. */
 export function tickets(doFetch: Fetch, c: Credentials) {
-  const send = async (method: string, path: string, body?: unknown): Promise<TicketsSnapshot> => {
+  const send = async (method: string, path: string, body?: unknown, unlock?: string): Promise<TicketsSnapshot> => {
     const v = await call(doFetch, c.origin, `/api/v1/tickets${path}`, {
       method,
       token: c.token,
+      ...(unlock && { headers: { [UNLOCK_HEADER]: unlock } }),
       ...(body === undefined ? {} : { body }),
     })
     if (typeof v !== 'object' || v === null || !Array.isArray((v as TicketsSnapshot).tickets))
@@ -26,6 +28,7 @@ export function tickets(doFetch: Fetch, c: Credentials) {
     return v as TicketsSnapshot
   }
   return {
+    start: (id: string, token: string) => send('POST', `/${encodeURIComponent(id)}/start?delegate=1`, undefined, token),
     create: (input: TicketInput) => send('POST', '', input),
     patch: (id: string, patch: TicketPatch) => send('PATCH', `/${encodeURIComponent(id)}`, patch),
     remove: (id: string) => send('DELETE', `/${encodeURIComponent(id)}`),

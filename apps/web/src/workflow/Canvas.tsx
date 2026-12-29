@@ -3,7 +3,7 @@ import { useRef, useState, type DragEvent, type PointerEvent } from 'react'
 import type { MessageKey } from '../i18n/en.js'
 import { branchLabel } from './labels.js'
 import { useI18n } from '../i18n/index.js'
-import { BadgePill, NodeIcon, STEP_BADGE, isBackLabel } from './kinds.js'
+import { BadgePill, NodeIcon, runBadge, isBackLabel } from './kinds.js'
 
 export const NODE_W = 200
 export const NODE_H = 64
@@ -19,6 +19,7 @@ type Props = {
   edges: WorkflowEdge[]
   members: Member[]
   steps: Record<string, RunStep>
+  queued?: boolean
   selection: Selection
   onSelect(s: Selection): void
   onMove(id: string, x: number, y: number): void
@@ -105,7 +106,7 @@ export function Canvas(p: Props) {
                 <path
                   d={d}
                   fill="none"
-                  stroke={back ? '#F2685E' : sel ? 'var(--accent)' : 'var(--line4)'}
+                  stroke={back ? 'var(--redtext)' : sel ? 'var(--accent)' : 'var(--line4)'}
                   strokeWidth={sel ? 2.4 : 1.6}
                   strokeDasharray={back ? '5 4' : undefined}
                 />
@@ -151,7 +152,7 @@ export function Canvas(p: Props) {
                 fontSize: 11,
                 fontWeight: 600,
                 background: 'var(--bg)',
-                border: `1px solid ${back ? '#F2685E' : 'var(--line2)'}`,
+                border: `1px solid ${back ? 'var(--redtext)' : 'var(--line2)'}`,
                 color: back ? 'var(--redtext)' : 'var(--green)',
                 pointerEvents: 'none',
               }}
@@ -215,7 +216,7 @@ export function Canvas(p: Props) {
               )}
               {step && (
                 <span style={{ position: 'absolute', top: -9, right: 10 }}>
-                  <BadgePill badge={STEP_BADGE[step]} label={t(STEP_BADGE[step].key as MessageKey)} />
+                  <BadgePill badge={runBadge(step, p.queued)} label={t(runBadge(step, p.queued).key as MessageKey)} />
                 </span>
               )}
               <span data-port="in" style={port('left')} />

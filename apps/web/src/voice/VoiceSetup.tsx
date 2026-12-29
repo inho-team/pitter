@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { SpeechModel, SpeechSetup } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import { popButton, Popover } from '../agent/Popover.js'
@@ -93,7 +94,7 @@ export function VoiceModels({
       const next = await fn()
       if (mounted.current) onChange(next)
     } catch (e) {
-      if (mounted.current) onError(e instanceof Error ? e.message : String(e))
+      if (mounted.current) onError(errorMessage(e))
     } finally {
       if (mounted.current) {
         setBusy(false)

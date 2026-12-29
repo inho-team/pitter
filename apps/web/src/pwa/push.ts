@@ -82,7 +82,7 @@ export async function enablePush(env: PushEnv, api: PushApi, lang: 'en' | 'ko'):
   }
   sub ??= await env.subscribe({ userVisibleOnly: true, applicationServerKey: key })
   const j = sub.toJSON()
-  if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth) throw new Error('push subscription has no keys')
+  if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth) throw new Error('missing_push_keys')
   const s = await api.subscribe({ endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth }, lang })
   return s.subscribed ? 'on' : 'off'
 }

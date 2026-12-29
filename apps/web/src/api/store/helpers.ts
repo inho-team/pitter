@@ -26,7 +26,7 @@ import {
   type Scene,
   type TreeRepo,
 } from '@pitter/protocol'
-import { serverText } from '../../i18n/index.js'
+import { errorMessage } from '../api-failure.js'
 
 export class PaneMemory {
   readonly delivery = new TerminalDelivery()
@@ -122,7 +122,7 @@ export const noticeOf = (e: Pick<ApiError, 'message' | 'orcaMethod' | 'daemonFai
   const daemonFailure = daemonFailureIn(e)
   return {
     id: newId('n'),
-    message: e.code === 'orca_error' ? '' : serverText(e.message),
+    message: e.code === 'orca_error' ? '' : errorMessage(e.message),
     ...(e.code === 'orca_error' ? { orcaFailed: true } : {}),
     ...(e.orcaMethod && e.code === 'orca_unexpected_response' ? { orcaMethod: e.orcaMethod } : {}),
     ...(daemonFailure ? { daemonFailure } : {}),

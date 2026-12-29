@@ -184,7 +184,10 @@ export const devices: Row[] = [
   ['Change project settings one at a time.', '프로젝트 설정을 한 번에 하나씩 변경하세요.'],
   // hosts/settings-routes.ts
   ['The settings are not in the right format.', '설정 형식이 맞지 않다.'],
-  ['This setting can be changed only in Pitter on the Mac.', '이 설정은 맥의 Pitter에서만 바꿀 수 있다.'],
+  [
+    'This setting can be changed only in Pitter on the server computer.',
+    '이 설정은 서버 컴퓨터의 Pitter에서만 바꿀 수 있어요.',
+  ],
   ['Check the usage query.', '사용량 조회 조건을 확인해 주세요.'],
   ['Could not read usage from the device.', '기기에서 사용량을 읽지 못했습니다.'],
   ['The dictation settings are not valid.', '잘못된 받아쓰기 설정입니다.'],
@@ -295,16 +298,22 @@ export const devices: Row[] = [
   ['This origin is not allowed.', '허용하지 않은 출처다.'],
   ['The passkey value is not valid.', '패스키 값이 맞지 않다.'],
   [
-    'This will disconnect the connection you are using. You can turn it on again only on the Mac.',
-    '지금 쓰는 접속이 끊긴다. 맥북에서만 다시 켤 수 있다.',
+    'You will be disconnected. You can reconnect only from Pitter on the server computer.',
+    '지금 쓰는 연결이 끊겨요. 서버 컴퓨터의 Pitter에서만 다시 연결할 수 있어요.',
   ],
   // remote/admin-lock.ts
-  ['The PIN is locked. Unlock it in Pitter on the Mac.', 'PIN이 잠겼다. 맥북 Pitter에서 푼다.'],
+  [
+    'The PIN is locked. Unlock it in Pitter on the server computer.',
+    'PIN이 잠겼어요. 서버 컴퓨터의 Pitter에서 풀어 주세요.',
+  ],
   ['The PIN is wrong.', 'PIN이 맞지 않다.'],
   ["This device's registration was revoked.", '등록이 해제된 기기다.'],
   ['This passkey is not registered on this device.', '이 기기에 등록하지 않은 패스키다.'],
   ['The time to verify has passed. Try again.', '확인할 시간이 지났다. 다시 시도한다.'],
-  ['Set the remote admin PIN in Pitter on the Mac first.', '맥북 Pitter에서 원격 관리 PIN을 먼저 정한다.'],
+  [
+    'Set the remote admin PIN in Pitter on the server computer first.',
+    '서버 컴퓨터의 Pitter에서 원격 관리 PIN을 먼저 정해 주세요.',
+  ],
   // remote/cloudflare.ts
   [
     'The host name, team name, AUD tag and tunnel token are all required to turn it on.',

@@ -47,7 +47,7 @@ function workbook(bytes: Uint8Array) {
     const mini = { fat: view(chain(u32(60), u32(64) * unit)), root: chain(field(116), field(120)) }
     return chain(field(i + 116), size, mini)
   }
-  throw new Error('No workbook')
+  throw new Error('missing_workbook')
 }
 
 function rk(n: number) {
@@ -94,7 +94,7 @@ export function xls(bytes: Uint8Array) {
     requireSafe(at + 4 + length <= data.length)
     const record = data.subarray(at + 4, at + 4 + length)
     const v = view(record)
-    if (type === 0x2f) throw new Error('Encrypted')
+    if (type === 0x2f) throw new Error('encrypted')
     if (type === 0x85 && record[5] === 0)
       names.set(v.getUint32(0, true), label(record, 8, record[6]!, !!(record[7]! & 1)))
     if (type === 0xfc) shared = strings(record)

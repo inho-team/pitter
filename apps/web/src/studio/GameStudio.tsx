@@ -33,7 +33,7 @@ function ImportPanel<T>({
     setError(false)
     setBusy(true)
     try {
-      if (file.size > (accept === '.png' ? 32 : 8) * 1024 ** 2) throw new Error('File too large')
+      if (file.size > (accept === '.png' ? 32 : 8) * 1024 ** 2) throw new Error('file_too_large')
       setEntry({ name: file.name, value: await load(file) })
     } catch {
       setError(true)
@@ -178,7 +178,7 @@ async function readCapture(file: File) {
     header.getUint32(16) > 4096 ||
     header.getUint32(20) > 4096
   )
-    throw new Error('Invalid capture')
+    throw new Error('invalid_capture')
   const png = file.slice(0, file.size, 'image/png')
   const image = await createImageBitmap(png)
   image.close()

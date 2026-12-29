@@ -6,7 +6,7 @@ import { usageOverview } from '../connection/api'
 import { useConnection } from '../connection/provider'
 import { lang, t } from '../i18n'
 import { Card, EDGE, Fact, SectionTitle } from './parts'
-import { Text } from './theme'
+import { Text, useColors } from './theme'
 import { SIZES } from './tokens'
 
 const PERIODS = ['today', 'week', 'month'] as const
@@ -23,6 +23,7 @@ type Spend = NonNullable<HostUsage['spend']>[number]
 const spent = (s: Spend) => s.recent.length > 0 || PERIODS.some((k) => s[k].usd !== null)
 
 function DeviceUsage({ usage, now }: { usage: HostUsage; now: number }) {
+  const colors = useColors()
   return (
     <>
       {dashboardEngines(usage.engines).map((e) => {
@@ -39,12 +40,12 @@ function DeviceUsage({ usage, now }: { usage: HostUsage; now: number }) {
                 <Text>
                   {t(`usage.${w.kind}`)} · {Math.round(w.usedPercent)}%
                 </Text>
-                <View style={{ height: 5, backgroundColor: '#8884' }}>
+                <View style={{ height: 5, backgroundColor: colors.lineSubtle }}>
                   <View
                     style={{
                       height: 5,
                       width: `${Math.max(0, Math.min(100, w.usedPercent))}%`,
-                      backgroundColor: w.usedPercent >= 85 ? '#c87819' : '#258560',
+                      backgroundColor: w.usedPercent >= 85 ? colors.need : colors.done,
                     }}
                   />
                 </View>

@@ -1,9 +1,9 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { CloudflareStatus, DeviceSummary, PairCode, RemoteSettingsPatch, RemoteStatus } from '@pitter/protocol'
 import QRCode from 'qrcode'
 import { useEffect, useState, useRef, useCallback, useId } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import type { PitterClient } from '../api/client.js'
-import { ApiFailure } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 
 export type RemotePanelProps = {
@@ -15,8 +15,7 @@ export type RemotePanelProps = {
 }
 
 /** 화면에 보일 오류. 사용자가 취소한 것은 보이지 않는다. */
-export const msg = (e: unknown) =>
-  isDeclined(e) ? undefined : e instanceof ApiFailure ? e.error.message : (e as Error).message
+export const msg = (e: unknown) => (isDeclined(e) ? undefined : errorMessage(e))
 
 function useNow(expiresAt?: number) {
   const [now, setNow] = useState(() => Date.now())

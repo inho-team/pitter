@@ -193,7 +193,7 @@ function roomDetails(model: RoomViewModel) {
   )
 }
 
-function roomLog(model: RoomViewModel, title: string) {
+export function roomLog(model: RoomViewModel, title: string) {
   const { p, thread, t, dm, lead, log, lines, stickRef, scrolled, messages, byThread, isShown, openThread } = model
   const line = (msg: ChannelMessage) => messageLine(model, msg)
   return (
@@ -257,7 +257,7 @@ function roomLog(model: RoomViewModel, title: string) {
   )
 }
 
-function roomComposer(model: RoomViewModel, title: string) {
+export function roomComposer(model: RoomViewModel, title: string) {
   const { r, members, room, thread, t, dm, participants, lead, busy, error, input, invited, menu, messages, at, send } =
     model
   const root = messages.find((m) => m.id === thread)

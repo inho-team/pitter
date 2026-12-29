@@ -117,6 +117,7 @@ export class ChannelFlows {
     text: string,
     cancel: AbortSignal,
     update: (id: string, waiting: boolean) => void,
+    queue?: (waiting: boolean) => void,
   ) {
     const signal = AbortSignal.any([cancel, this.signal])
     signal.throwIfAborted()
@@ -131,7 +132,12 @@ export class ChannelFlows {
     }
     signal.addEventListener('abort', detach, { once: true })
     try {
-      if (!lease.held) await lease.ready
+      if (!lease.held) {
+        queue?.(true)
+        await lease.ready
+        signal.throwIfAborted()
+        queue?.(false)
+      }
       signal.throwIfAborted()
       return await this.runWork(
         m,
@@ -139,6 +145,7 @@ export class ChannelFlows {
         text,
         signal,
         (id, waiting) => {
+          lease.sessionId = id
           sessionId = id
           update(id, waiting)
         },

@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { PitterStore } from '../api/store.js'
 import { requestWorkflowEdit } from './RoomWorkflows.js'
 import { type RoomReader } from './RoomText.js'
@@ -39,8 +40,6 @@ export type Props = {
 }
 
 export type RoomViewProps = Props & { firstUse?: { connect(): void; ticket(): void; phone(): void } | undefined }
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 function useRoomMessages(p: RoomViewProps) {
   const { rooms: r, members, spaces } = p
@@ -251,7 +250,7 @@ export function useRoomView(props: RoomViewProps) {
       stickRef.current = true
       requestAnimationFrame(() => input.current?.focus())
     } catch (e) {
-      setError(errorText(e))
+      setError(errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -269,7 +268,7 @@ export function useRoomView(props: RoomViewProps) {
         workspace: space && { hostId: space.hostId, worktreeId: space.worktreeId },
       })
     } catch (e) {
-      setError(errorText(e))
+      setError(errorMessage(e))
     }
   }
 

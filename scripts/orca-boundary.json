@@ -293,7 +293,6 @@
   "packages/server/src/agents/usage-worker.ts import ../orca/orca-deps.js": 1,
   "packages/server/src/app/agent-read.ts import ../orca/client.js": 1,
   "packages/server/src/app/agent-views.ts import ../orca/orca-deps.js": 1,
-  "packages/server/src/app/agent-ws.ts import ../orca/orca-deps.js": 1,
   "packages/server/src/app/cli-sweep.ts import ../orca/client.js": 1,
   "packages/server/src/app/cli-work.ts import ../orca/orca-deps.js": 1,
   "packages/server/src/app/forward-routes.ts import ../orca/orca-deps.js": 1,

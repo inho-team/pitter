@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { layers } from '../theme/layers.js'
 import type { FoundText, TextMatch } from '@pitter/protocol'
 import { Fragment, useEffect, useRef, useState } from 'react'
@@ -53,7 +54,7 @@ export function FindDialog(p: {
         position: 'fixed',
         inset: 0,
         zIndex: layers.dialog,
-        background: 'rgba(0,0,0,.5)',
+        background: 'var(--dialog-scrim)',
         padding: 'min(10vh, 80px) 24px 24px',
         display: 'flex',
         alignItems: 'flex-start',
@@ -73,7 +74,7 @@ export function FindDialog(p: {
           borderRadius: 14,
           background: 'var(--menu)',
           border: '1px solid var(--line3)',
-          boxShadow: '0 24px 60px rgba(0,0,0,.45)',
+          boxShadow: 'var(--dialog-shadow)',
           overflow: 'hidden',
         }}
       >
@@ -281,7 +282,7 @@ function useFileSearch(p: Parameters<typeof FindDialog>[0]) {
           key,
           items: [],
           truncated: false,
-          error: e instanceof Error ? e.message : String(e),
+          error: errorMessage(e),
         }))
         .then((r) => {
           if (stop.signal.aborted) return

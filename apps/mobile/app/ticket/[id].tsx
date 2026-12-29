@@ -1,22 +1,31 @@
-import { TICKET_STATUSES, type Ticket, type TicketPatch } from '@pitter/protocol'
+import { GitHubPullRequestUrl, KOREAN_TEXT, TICKET_STATUSES, type Ticket, type TicketPatch } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect, useMemo, useState } from 'react'
-import { View } from 'react-native'
+import { Linking, View } from 'react-native'
+import { Problem, UnlockCard } from '../../src/ui/knowledge-parts'
+import { useWork, type Act } from '../../src/ui/use-work'
 import { RequestFailed } from '../../src/connection/api'
 import { tickets as ticketsApi } from '../../src/connection/planning'
 import { useConnection } from '../../src/connection/provider'
-import { t } from '../../src/i18n'
+import { lang, t } from '../../src/i18n'
 import { drafts } from '../../src/state/device-drafts'
-import { EMPTY_FORM, formOf, formProblem, inputOf, patchOf, ticketView, type TicketForm } from '../../src/state/tickets'
+import {
+  EMPTY_FORM,
+  formOf,
+  formProblem,
+  inputOf,
+  patchOf,
+  ticketView,
+  type TicketForm,
+  type TicketView,
+} from '../../src/state/tickets'
 import { PromptStarter } from '../../src/ui/prompt-starter'
 import { Choice, Field } from '../../src/ui/field'
-import { Button, Card, Note, Screen, SectionTitle, Waiting } from '../../src/ui/parts'
+import { Button, Card, Note, Screen, SectionTitle, Waiting, sessionHref } from '../../src/ui/parts'
 import { Text } from '../../src/ui/theme'
 import { SIZES } from '../../src/ui/tokens'
 
 const NEW = 'new'
-/** The unsent text on the new-task screen. */
-const NEW_DRAFT = 'new'
 
 // Switching servers remounts this screen and discards the local form.
 function useTicketServer(form: TicketForm | undefined, busy: boolean) {
@@ -27,7 +36,10 @@ function useTicketServer(form: TicketForm | undefined, busy: boolean) {
 function problemOf(e: unknown): string {
   if (!(e instanceof RequestFailed)) throw e
   if (e.reason === 'unreachable') return t('ticket.offline')
-  return t('ticket.failed', { detail: e.detail ?? '' }).trim()
+  // RequestFailed already translated the detail. Only show fixed messages from the active language.
+  const detail = e.detail
+  const known = detail && KOREAN_TEXT.some(([en, ko]) => !en.includes('{') && detail === (lang === 'ko' ? ko : en))
+  return known ? t('ticket.failed', { detail }) : t('ticket.tryAgain')
 }
 
 function useTicketEditor(id: string) {
@@ -62,7 +74,8 @@ function useTicketEditor(id: string) {
 /** One ticket. Change its status and assigned Bot, edit it, delete it, or hand it to a Bot. If id is new, it creates one. */
 export default function TicketScreen() {
   const { id, roomId } = useLocalSearchParams<{ id: string; roomId?: string }>()
-  const { lists, view, api, form, setForm, busy, problem, off, run, patch } = useTicketEditor(id)
+  const { lists, view, api, form, setForm, busy, problem, off: unavailable, run, patch } = useTicketEditor(id)
+  const { handoff, off, editingBlocked } = useHandoff(busy, unavailable)
   const [removing, setRemoving] = useState(false)
   const alert = !!problem && (
     <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
@@ -135,14 +148,6 @@ export default function TicketScreen() {
 
   const { ticket } = view
   const members = lists.teams?.members ?? []
-  const hand = () => {
-    if (!ticket.assigneeId) return
-    // If the new-task screen has unsent text, keep it and append.
-    const now = drafts.get(NEW_DRAFT).trim()
-    // Pressing twice for the same ticket adds it only once.
-    if (!now.includes(view.prompt)) drafts.set(NEW_DRAFT, [now, view.prompt].filter(Boolean).join('\n\n'))
-    router.push({ pathname: '/new', params: { member: ticket.assigneeId } })
-  }
   return (
     <Screen back linked title={view.key} subtitle={t(`tickets.${ticket.status}`)}>
       <View style={{ gap: SIZES['space.2'] }}>
@@ -157,13 +162,17 @@ export default function TicketScreen() {
         <Text selectable color={ticket.body.trim() ? 'body' : 'muted'}>
           {ticket.body.trim() || t('ticket.noBody')}
         </Text>
+        <PullRequest link={ticket.link} />
         <Comments ticket={ticket} />
+        <Dispatch ticket={ticket} />
+        <Problem>{handoff.problem}</Problem>
+        <UnlockCard act={handoff} />
         {alert}
       </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SIZES['space.2'], marginTop: SIZES['space.4'] }}>
-        {view.assignee && <Button kind="primary" label={t('ticket.hand', { name: view.assignee })} onPress={hand} />}
-        <Button label={t('ticket.edit')} disabled={busy} onPress={() => setForm(formOf(ticket))} />
+        <Handoff view={view} api={api} off={off} handoff={handoff} />
+        <Button label={t('ticket.edit')} disabled={editingBlocked} onPress={() => setForm(formOf(ticket))} />
         <Button label={t('ticket.remove')} disabled={off} onPress={() => setRemoving(true)} />
       </View>
       {removing && (
@@ -229,6 +238,80 @@ export default function TicketScreen() {
   )
 }
 
+function Dispatch({ ticket }: { ticket: Ticket }) {
+  if (!ticket.dispatch || ticket.thread || ticket.session) return null
+  return <Note>{t(`ticket.dispatch.${ticket.dispatch}`)}</Note>
+}
+
+function useHandoff(busy: boolean, unavailable: boolean) {
+  const handoff = useWork(() => t('ticket.checkStart'))
+  const pending = handoff.busy || handoff.locked
+  useTicketServer(undefined, pending)
+  return { handoff, off: unavailable || pending, editingBlocked: busy || pending }
+}
+
+function Handoff({
+  view,
+  api,
+  off,
+  handoff,
+}: {
+  view: TicketView
+  api: ReturnType<typeof ticketsApi> | undefined
+  off: boolean
+  handoff: Act
+}) {
+  const { lists } = useConnection()
+  const { ticket } = view
+  const thread = (target: NonNullable<Ticket['thread']>) =>
+    router.push({ pathname: '/room/[id]', params: { id: target.roomId, thread: target.threadId } })
+  const activeRun = lists.workflows?.runs.find(
+    (r) => r.ticketId === ticket.id && (r.status === 'running' || r.status === 'waiting'),
+  )
+  const hand = () => {
+    if (off || !api || !ticket.assigneeId) return
+    handoff.admin(async (token) => {
+      const snapshot = await api.start(ticket.id, token)
+      const updated = snapshot.tickets.find((item) => item.id === ticket.id)
+      if (updated?.thread) thread(updated.thread)
+      else if (updated?.session) router.push(sessionHref(updated.session))
+      else if (!updated?.dispatch && !updated?.runId) throw new RequestFailed('refused')
+    })
+  }
+  const starting = ticket.dispatch === 'waiting' || ticket.dispatch === 'starting'
+  return ticket.thread ? (
+    <Button label={t('room.thread')} onPress={() => thread(ticket.thread!)} />
+  ) : ticket.session ? (
+    <Button label={t('room.session')} onPress={() => router.push(sessionHref(ticket.session!))} />
+  ) : activeRun ? (
+    <Button
+      label={t('flow.open')}
+      onPress={() => router.push({ pathname: '/run/[id]', params: { id: activeRun.id } })}
+    />
+  ) : view.assignee && ticket.status !== 'done' && !starting ? (
+    <Button kind="primary" label={t('ticket.hand', { name: view.assignee })} disabled={off} onPress={hand} />
+  ) : null
+}
+
+function PullRequest({ link }: { link: string }) {
+  const action = useWork(() => t('ticket.prError'))
+  if (!GitHubPullRequestUrl.safeParse(link).success) return null
+  return (
+    <>
+      <Button
+        label={t('ticket.openPr', { number: link.slice(link.lastIndexOf('/') + 1) })}
+        busy={action.busy}
+        onPress={() =>
+          action.run(async () => {
+            await Linking.openURL(link)
+          })
+        }
+      />
+      <Problem>{action.problem}</Problem>
+    </>
+  )
+}
+
 function TicketBody({
   creating,
   busy,
@@ -256,6 +339,7 @@ function TicketBody({
 }
 
 function Comments({ ticket }: { ticket: Ticket }) {
+  const seen = new Set([ticket.link])
   return (
     <>
       {!!ticket.comments?.length && (
@@ -263,12 +347,19 @@ function Comments({ ticket }: { ticket: Ticket }) {
           {t('ticket.comments')}
         </Text>
       )}
-      {ticket.comments?.map((c) => (
-        <Text key={c.id} selectable>
-          {c.authorName && c.authorName + ' · '}
-          {c.body}
-        </Text>
-      ))}
+      {ticket.comments?.map((c) => {
+        const first = !seen.has(c.body)
+        seen.add(c.body)
+        return (
+          <View key={c.id}>
+            <Text selectable>
+              {c.authorName && c.authorName + ' · '}
+              {c.body}
+            </Text>
+            {first && <PullRequest link={c.body} />}
+          </View>
+        )
+      })}
     </>
   )
 }

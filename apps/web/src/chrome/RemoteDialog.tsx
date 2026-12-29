@@ -32,7 +32,7 @@ export function RemoteDialog({ onClose, ...panel }: Props) {
         position: 'fixed',
         inset: 0,
         zIndex: layers.dialog,
-        background: 'rgba(0,0,0,.5)',
+        background: 'var(--dialog-scrim)',
         padding: 24,
         display: 'flex',
         alignItems: 'center',
@@ -51,7 +51,7 @@ export function RemoteDialog({ onClose, ...panel }: Props) {
           borderRadius: 14,
           background: 'var(--menu)',
           border: '1px solid var(--line3)',
-          boxShadow: '0 24px 60px rgba(0,0,0,.45)',
+          boxShadow: 'var(--dialog-shadow)',
         }}
       >
         <div

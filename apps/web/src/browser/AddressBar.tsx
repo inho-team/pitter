@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import {
   browserFailureIn,
   addressOf,
@@ -46,7 +47,7 @@ export function browserErrorText(e: unknown, t: Translate): string {
     }
   const failure = e instanceof ApiFailure ? browserFailureIn(e.error) : undefined
   if (failure) return t(`browser.fail.${failure}`)
-  return e instanceof Error ? e.message : String(e)
+  return errorMessage(e)
 }
 
 /** An empty new tab. A new window opened without an address is filled in by its opener, so it does not count as empty. */

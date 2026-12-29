@@ -25,10 +25,12 @@ const failure = (more: object, code: ApiErrorCode = 'internal') =>
   new ApiFailure({ code, message: ORIGINAL, ...more } as ConstructorParameters<typeof ApiFailure>[0])
 
 test.each(['ko', 'en'] as const)('shows every page action failure in the screen language (%s)', (lang) => {
+  render(<I18nProvider lang={lang}>{null}</I18nProvider>)
   const t = translator(lang)
   for (const browserFailure of BrowserFailure.options) own(lang, browserErrorText(failure({ browserFailure }), t))
-  expect(browserErrorText(failure({ browserFailure: 'added_later' }), t)).toBe(ORIGINAL)
-  expect(browserErrorText(failure({}), t)).toBe(ORIGINAL)
+  const fallback = lang === 'ko' ? t('errors.failed') : ORIGINAL
+  expect(browserErrorText(failure({ browserFailure: 'added_later' }), t)).toBe(fallback)
+  expect(browserErrorText(failure({}), t)).toBe(fallback)
 })
 
 test.each(['ko', 'en'] as const)('shows every SFTP failure in the screen language (%s)', (lang) => {

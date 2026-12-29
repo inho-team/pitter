@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { PromptProfileField } from './PromptProfileField.js'
 import { layers } from '../theme/layers.js'
@@ -62,7 +63,7 @@ export function MemberDialog(props: Props) {
       await profile.save()
       onClose()
     } catch (e) {
-      if (source) setError(e instanceof Error ? e.message : String(e))
+      if (source) setError(errorMessage(e))
       setBusy(false)
     }
   }

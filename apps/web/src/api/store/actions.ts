@@ -23,6 +23,7 @@ export interface StoreActions {
     pinned?: boolean,
   ) => boolean | Promise<boolean>
   leaveTab: (tabId: string, next?: 'close' | 'read') => void
+  hasWorktree: (ref: WorktreeRef) => boolean
   hasRoom: (roomId: string) => boolean
   syncRooms: (next?: Room[] | undefined) => void
   splitTab: (tab: string, edge: DropEdge, target?: string) => void

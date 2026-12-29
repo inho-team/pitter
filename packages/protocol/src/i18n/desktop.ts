@@ -8,8 +8,8 @@ export const desktopKorean: [en: string, ko: string][] = [
   ['Could not open the route to the device: {0}', '기기로 가는 길을 열지 못했다: {0}'],
   ['The previous one has not finished yet.', '앞의 것이 아직 끝나지 않았다.'],
   [
-    'Saved logins could not be opened yet. Answer the dialog on the Mac, then approve again.',
-    '저장한 로그인을 아직 열지 못했다. 맥의 확인 창에 답한 뒤 다시 승인한다.',
+    'Saved logins are still opening. Check for a prompt on the server computer, then approve again.',
+    '저장한 로그인을 여는 중이에요. 서버 컴퓨터에서 확인 창이 떴는지 살펴본 뒤 다시 승인해 주세요.',
   ],
   ['Not an agent page: {0}', '에이전트 페이지가 아니다: {0}'],
   ['Not my page: {0}', '내 페이지가 아니다: {0}'],

@@ -47,7 +47,7 @@ export function PromptSheet({
         position: 'fixed',
         inset: 0,
         zIndex: layers.modal,
-        background: 'rgba(0,0,0,.55)',
+        background: 'var(--sheet-scrim)',
         display: 'flex',
         alignItems: 'flex-end',
         justifyContent: 'center',

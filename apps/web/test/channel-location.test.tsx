@@ -78,7 +78,16 @@ function fixture(ref: ChannelRef | null = null, context?: 'prior' | 'ambiguous')
           },
         ]}
         workflows={[
-          { id: 'w', name: 'Implement', scope: 'team', ownerId: 'team', nodes: [], edges: [], on: true, updatedAt: 1 },
+          {
+            id: 'w',
+            name: 'Implement',
+            scope: 'team',
+            ownerId: 'team',
+            nodes: [],
+            edges: [],
+            on: true,
+            updatedAt: 1,
+          },
         ]}
         spaces={list}
         dmLocations={{ get: () => undefined, choose: vi.fn() }}
@@ -98,6 +107,10 @@ function fixture(ref: ChannelRef | null = null, context?: 'prior' | 'ambiguous')
   )
   const { rerender } = render(view())
   const button = screen.getByRole('button', { name: /Implement/ })
+  const picker = screen.getByText('Change location').closest('details')!
+  expect(picker.open).toBe(false)
+  fireEvent.click(screen.getByText('Change location'))
+  expect(picker.open).toBe(true)
   const select = screen.getByRole<HTMLSelectElement>('combobox')
   const pick = (label: string) =>
     fireEvent.change(select, {
@@ -117,7 +130,7 @@ test.each([null, { hostId: 'local', worktreeId: 'gone' }])(
 )
 test('another worktree sends both IDs and clears the fresh flag', () => {
   const { act, button, pick } = fixture()
-  pick('Start in a new worktree')
+  pick('Start in a separate folder')
   fireEvent.click(button)
   expect(act).toHaveBeenLastCalledWith({ ...choose, workspace: undefined, fresh: true })
   pick('Other / main')

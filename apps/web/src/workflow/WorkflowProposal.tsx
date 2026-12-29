@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { WorkflowEditorModel } from './use-workflow-editor.js'
 
 export function workflowRules(model: WorkflowEditorModel) {
@@ -96,7 +97,7 @@ export function proposalForm(model: WorkflowEditorModel) {
               setQuery('')
               setNotice(t('wf.reviewSave'))
             } catch (err) {
-              setNotice(err instanceof Error ? err.message : t('wf.checkRequest'))
+              setNotice(err instanceof Error ? errorMessage(err) : t('wf.checkRequest'))
             } finally {
               setBusy(false)
             }

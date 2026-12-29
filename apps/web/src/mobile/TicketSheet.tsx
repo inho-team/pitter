@@ -11,13 +11,20 @@ import {
   type TicketStatus,
 } from '@pitter/protocol'
 import { useState, type ReactNode } from 'react'
-import { useI18n } from '../i18n/index.js'
+import { useI18n, type Translate } from '../i18n/index.js'
 import { useTicketDraft, type TicketDraft } from '../ticket/TicketDialog.js'
 import { TicketSpaces } from '../ticket/TicketSpaces.js'
 import { Sheet } from './NewTabSheet.js'
 
 /** The mobile ticket sheet (not in the mockup, so designed here). Same fields as the desktop dialog; status is a four-part segment. */
 import type { PitterStore } from '../api/store.js'
+function actionLabel(t: Translate, ticket: Ticket | undefined, assignee: Member | undefined) {
+  if (!ticket) return
+  if (ticket.thread) return t('room.thread')
+  if (ticket.session) return t('room.details')
+  if (assignee) return t('ticket.startWith', { name: assignee.name })
+}
+
 export function TicketSheet(p: {
   store?: PitterStore
   ticket?: Ticket
@@ -38,6 +45,7 @@ export function TicketSheet(p: {
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const assignee = p.members.find((m) => m.id === d.assigneeId)
+  const action = actionLabel(t, p.ticket, assignee)
   const run = (fn: () => Promise<void>, after: () => void) => {
     setBusy(true)
     fn().then(after, () => setBusy(false))
@@ -144,9 +152,10 @@ export function TicketSheet(p: {
           )}
         </div>
         <TicketLinks ticket={p.ticket} />
+        <Dispatch ticket={p.ticket} />
         <TicketComments store={p.store} ticket={p.ticket} />
         {p.ticket && <TicketSpaces ticket={p.ticket} spaces={p.spaces ?? []} onOpen={openSpace} />}
-        {p.ticket && assignee && (
+        {action && (
           <ActionButton
             disabled={busy || !clean.title || p.gone}
             onClick={() =>
@@ -161,7 +170,7 @@ export function TicketSheet(p: {
             size="touch"
             style={{ flex: 'none' }}
           >
-            {t('ticket.startWith', { name: assignee.name })}
+            {action}
           </ActionButton>
         )}
         <div style={{ display: 'flex', gap: 8 }}>
@@ -188,4 +197,10 @@ export function TicketSheet(p: {
       </div>
     </Sheet>
   )
+}
+
+function Dispatch({ ticket }: { ticket: Ticket | undefined }) {
+  const { t } = useI18n()
+  if (!ticket?.dispatch || ticket.thread || ticket.session) return null
+  return <p role="status">{t(`ticket.dispatch.${ticket.dispatch}`)}</p>
 }

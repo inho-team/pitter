@@ -310,6 +310,7 @@ function workflowCanvas(model: WorkflowEditorModel) {
             edges={cur.edges}
             members={p.members}
             steps={shownRun?.steps ?? {}}
+            queued={!!shownRun?.queued}
             selection={selection}
             onSelect={setSelection}
             onMove={(id, x, y) => patchNode(id, { x, y })}

@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { layers } from '../theme/layers.js'
 import {
@@ -53,7 +54,7 @@ export function ConnectionDialog({ store, id }: { store: PitterStore; id?: strin
       void store.loadConnections()
       close()
     } catch (e) {
-      if (!isDeclined(e)) setError(e instanceof Error ? e.message : String(e))
+      if (!isDeclined(e)) setError(errorMessage(e))
       setBusy(false)
     }
   }

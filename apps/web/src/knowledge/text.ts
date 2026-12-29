@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { KnowledgeSpot } from '@pitter/protocol'
 import { useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
@@ -16,7 +17,7 @@ const BY_CODE: Partial<Record<string, MessageKey>> = {
 export function errorText(t: Translate, e: unknown, conflict?: MessageKey): string {
   if (e instanceof ApiFailure) {
     const key = e.error.code === 'conflict' ? conflict : BY_CODE[e.error.code]
-    return key ? t(key) : e.message
+    return key ? t(key) : errorMessage(e)
   }
   return t('knowledge.error.offline')
 }

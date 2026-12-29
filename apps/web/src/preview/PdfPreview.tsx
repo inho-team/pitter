@@ -52,7 +52,7 @@ export default function PdfPreview({ grant, fail }: PreviewProps) {
           viewport.width * viewport.height <= 24_000_000 &&
           Math.max(viewport.width, viewport.height) <= 16384
         ))
-          throw new Error('Page too large')
+          throw new Error('page_too_large')
         target.width = viewport.width
         target.height = viewport.height
         const render = p.render({ canvas: target, viewport })

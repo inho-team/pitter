@@ -26,19 +26,24 @@ export function useRooms(store: PitterStore) {
   useEffect(() => {
     let disposed = false
     let timer: ReturnType<typeof setTimeout>
+    let generation = 0
     async function refresh() {
+      clearTimeout(timer)
+      const current = ++generation
       try {
         const next = await client.channels.list(revision.current)
-        if (disposed) return
+        if (disposed || current !== generation) return
         if (next) accept(next)
         setError(false)
       } catch {
-        if (!disposed) setError(true)
+        if (!disposed && current === generation) setError(true)
       }
-      if (!disposed) timer = setTimeout(() => void refresh(), document.hidden ? 8000 : 1600)
+      if (!disposed && current === generation) timer = setTimeout(() => void refresh(), document.hidden ? 8000 : 1600)
     }
     void refresh()
+    const off = client.onReconnect(() => void refresh())
     return () => {
+      off()
       disposed = true
       clearTimeout(timer)
     }

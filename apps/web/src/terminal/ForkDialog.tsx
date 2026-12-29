@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { Copy, GitFork, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -58,7 +59,7 @@ export function ForkDialog({ store, pane, source, done }: Props) {
       setRequestId(code === 'request_gone' || (!replay && code !== 'outcome_unknown') ? '' : id)
       if (code === 'request_gone') setError(t('wt.createGone'))
       else if (code === 'outcome_unknown') setError(t('wt.createUnknown'))
-      else setError(String(e instanceof Error ? e.message : e))
+      else setError(errorMessage(e))
     })
     if (!made) return
     setCreated(true)
@@ -90,7 +91,7 @@ export function ForkDialog({ store, pane, source, done }: Props) {
     try {
       await action()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorMessage(e))
     } finally {
       busy.current = false
       setSending(false)

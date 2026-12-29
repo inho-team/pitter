@@ -64,7 +64,7 @@ export function MaintenanceCards({
               background: 'var(--panel)',
               border: '1px solid var(--line)',
               borderRadius: 12,
-              boxShadow: '0 6px 24px #0002',
+              boxShadow: 'var(--card-shadow)',
             }
       }
     >

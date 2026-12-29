@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { LogLine, LogSource } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
@@ -42,7 +43,7 @@ export function useLog(client: PitterClient, source: LogSource, on: boolean) {
         next(EVERY_MS)
       } catch (e) {
         if (!live) return
-        setState((s) => ({ ...s, loaded: true, error: e instanceof Error ? e.message : String(e) }))
+        setState((s) => ({ ...s, loaded: true, error: errorMessage(e) }))
         next(RETRY_MS)
       }
     }

@@ -7,7 +7,7 @@ const base64Of = async (blob: Blob): Promise<string> => {
   const url = await new Promise<string>((ok, no) => {
     const r = new FileReader()
     r.onload = () => ok(String(r.result))
-    r.onerror = () => no(r.error ?? new Error('Could not read the image'))
+    r.onerror = () => no(r.error ?? new Error('image_read_failed'))
     r.readAsDataURL(blob)
   })
   return url.slice(url.indexOf(',') + 1)

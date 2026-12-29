@@ -11,7 +11,13 @@ export function channelStatus(job: ChannelRun, runs: WorkflowRun[]) {
   const flow = job.flow
   if (!flow) return job.state
   const run = only(runs.filter((r) => r.id === flow.runId && r.workflowId === flow.id))
-  return run?.status === 'canceled' || run?.status === 'failed' || run?.status === 'done' ? run.status : job.state
+  if (!run) return job.state
+  // Channel polls and workflow snapshots can arrive in either order. Never reopen a finished request.
+  if (run.status === 'waiting' || run.status === 'running') {
+    if (job.state === 'done' || job.state === 'failed') return job.state
+    if (run.queued) return 'queued'
+  }
+  return run.status
 }
 
 type Ref = { hostId: string; sessionId: string }

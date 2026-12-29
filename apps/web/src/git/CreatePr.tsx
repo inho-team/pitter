@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { DraftButton } from './DraftButton.js'
 import type { CreatedReview, GitBranch, GitHubRepo } from '@pitter/protocol'
 import { useEffect, useId, useState } from 'react'
@@ -97,7 +98,7 @@ export function CreatePr(p: {
     } catch (e) {
       // Only when the server refused the request is it certain that nothing was created.
       const refused = e instanceof ApiFailure && e.error.code === 'bad_request'
-      r = refused ? { state: 'failed', reason: 'validation', message: e.message } : { state: 'unknown' }
+      r = refused ? { state: 'failed', reason: 'validation', message: errorMessage(e) } : { state: 'unknown' }
     }
     if (r.state === 'created' || r.state === 'exists') {
       p.onDone()

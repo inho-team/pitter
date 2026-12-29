@@ -84,7 +84,7 @@ test('when sending fails, keeps the text and files and reports it only once', as
   await flush()
   const { reqId } = last('agent.send')!
   await act(async () => fake.emit({ v: 1, type: 'error', reqId: reqId!, code: 'internal', message: 'It is full' }))
-  expect(store.get().notices.map((n) => n.message)).toEqual(['It is full'])
+  expect(store.get().notices.map((n) => n.message)).toEqual(['작업을 완료하지 못했어요.'])
   expect(box().value).toBe('Please look')
   expect(screen.getByText('b.pdf')).toBeTruthy()
   expect(button('보내기')).toHaveProperty('disabled', false)
@@ -146,7 +146,7 @@ test('when the device refuses, the shown permission stays', async () => {
     fake.emit({ v: 1, type: 'error', reqId: reqId!, code: 'bad_request', message: 'not available' }),
   )
   expect(button(/^권한/).getAttribute('aria-label')).toBe('권한 항상 묻기')
-  expect(store.get().notices.map((n) => n.message)).toEqual(['not available'])
+  expect(store.get().notices.map((n) => n.message)).toEqual(['작업을 완료하지 못했어요.'])
 })
 
 test('the permission chosen in a new chat goes into the first send', async () => {

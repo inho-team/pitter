@@ -1,8 +1,8 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { layers } from '../theme/layers.js'
 import { useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
-import { ApiFailure } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 import { DialogFrame } from '../theme/DialogFrame.js'
 import { Field } from '../theme/form.js'
@@ -27,7 +27,7 @@ export function AddHostDialog({ hasLocal, onClose, onAdd, onConnectLocal }: Prop
       await f()
       onClose()
     } catch (e) {
-      if (!isDeclined(e)) setError(e instanceof ApiFailure ? e.error.message : (e as Error).message)
+      if (!isDeclined(e)) setError(errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -35,7 +35,7 @@ export function AddHostDialog({ hasLocal, onClose, onAdd, onConnectLocal }: Prop
   return (
     <DialogFrame title={t('add.title')} maxWidth={460} zIndex={layers.dialog} onClose={onClose}>
       <form
-        className="ui-form"
+        className="ui-form add-host-form"
         onSubmit={(e) => {
           e.preventDefault()
           void run(() => onAdd(name.trim(), code.trim()))

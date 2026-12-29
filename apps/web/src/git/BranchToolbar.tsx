@@ -131,7 +131,7 @@ function MoreActions({ model }: { model: GitPanelBodyModel }) {
             padding: 6,
             display: 'grid',
             gap: 4,
-            boxShadow: '0 8px 24px rgba(0,0,0,.22)',
+            boxShadow: 'var(--toolbar-shadow)',
           }}
         >
           <button
