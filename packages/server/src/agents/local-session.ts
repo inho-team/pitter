@@ -142,10 +142,7 @@ export class LocalSessions {
   }
 
   list(hostId: string): AgentSummary[] {
-    return [...this.history.sessions.values()]
-      .filter((s) => s.summary.hostId === hostId && s.phase !== 'closed')
-      .map((s) => ({ ...s.summary }))
-      .sort((a, b) => b.updatedAt - a.updatedAt)
+    return this.history.list(hostId)
   }
 
   async available() {
@@ -174,8 +171,8 @@ export class LocalSessions {
     return this.history.image(sessionId, itemId, index)
   }
 
-  created(m: Create) {
-    ask(m.permissionMode)
+  admitted(m: Create | Send) {
+    if (m.type === 'agent.create') ask(m.permissionMode)
     return this.replay(m, request(m))
   }
 

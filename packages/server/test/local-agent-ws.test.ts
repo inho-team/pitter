@@ -189,16 +189,20 @@ test('edits a queued message once across duplicate sends and resumes the same ch
   }
 }, 20000)
 
-test('a second project chat waits for the first chat to release the folder', async () => {
+test('a reconnect recovers the second chat after queued turns release the folder', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lease-ws-'))
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'lease-project-')))
   const first = Promise.withResolvers<void>()
+  const second = Promise.withResolvers<void>()
+  const third = Promise.withResolvers<void>()
   const calls: string[] = []
   const { desk, base, hostId, server, auth, close } = await connect(dir, async (t) => {
     calls.push(t.text)
-    t.connected('thread-' + calls.length)
+    t.connected(t.providerId ?? 'thread-' + calls.length)
     t.started('turn-' + calls.length)
     if (t.text === 'first') await first.promise
+    if (t.text === 'queued') await second.promise
+    if (t.text === 'second') await third.promise
   })
   try {
     await server.openLocalProject!(root)
@@ -207,15 +211,31 @@ test('a second project chat waits for the first chat to release the folder', asy
     const create = { type: 'agent.create', hostId, worktreeId, agent: 'codex' } as const
     desk.send({ ...create, reqId: 'a', text: 'first' })
     await vi.waitFor(() => expect(calls).toEqual(['first']))
-    desk.send({ ...create, reqId: 'b', text: 'second' })
+    const sessionId = desk.ofType('agent.created')[0]!.sessionId
+    const queued = { type: 'agent.send', hostId, sessionId, reqId: 'q', text: 'queued' } as const
+    desk.send(queued)
+    await vi.waitFor(() => expect(desk.ofType('agent.done')).toHaveLength(1))
+    const next = { ...create, reqId: 'b', text: 'second' }
+    desk.send(next)
     desk.send({ ...create, reqId: 'a', text: 'first' })
     await vi.waitFor(() => expect(desk.ofType('agent.created').map((m) => m.reqId)).toEqual(['a', 'a']))
     expect(calls).toEqual(['first'])
+    desk.ws.close()
+    await vi.waitFor(() => expect(desk.ws.readyState).toBe(3))
+    const again = await screen(server.url)
+    again.send(next)
     first.resolve()
-    await vi.waitFor(() => expect(calls).toEqual(['first', 'second']))
-    expect(desk.ofType('error')).toEqual([])
+    await vi.waitFor(() => expect(calls).toEqual(['first', 'queued']))
+    second.resolve()
+    await vi.waitFor(() => expect(calls).toEqual(['first', 'queued', 'second']))
+    again.send(queued)
+    await vi.waitFor(() => expect(again.ofType('agent.done')[0]?.reqId).toBe('q'))
+    expect(again.ofType('error')).toEqual([])
+    expect(again.ofType('agent.created')).toHaveLength(1)
   } finally {
     first.resolve()
+    second.resolve()
+    third.resolve()
     await close()
   }
 }, 20000)

@@ -135,6 +135,10 @@ export class AgentStatusWatcher extends EventEmitter {
   }
 
   /** Whether the current subscription has delivered the session list. Right after connecting, orca may still be restoring chats. */
+  get synchronousChatStatus() {
+    return !!this.opts.local
+  }
+
   ready(hostId: string): boolean {
     return this.subs.get(hostId)?.ready ?? false
   }

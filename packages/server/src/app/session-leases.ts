@@ -6,7 +6,7 @@ import type { Store } from '../storage/store.js'
 
 type Session = NonNullable<Ticket['session']> & { terminal?: true }
 type Ref = Pick<Session, 'hostId' | 'worktreeId'>
-type Watcher = Partial<Pick<AgentStatusWatcher, 'terminalStatus'>> &
+type Watcher = Partial<Pick<AgentStatusWatcher, 'terminalStatus' | 'synchronousChatStatus'>> &
   Pick<AgentStatusWatcher, 'ready' | 'find' | 'reconcile'> & {
     on(event: 'agents', listener: () => void): void
     off(event: 'agents', listener: () => void): void
@@ -211,7 +211,8 @@ export class SessionLeases {
       }
       // A missed first update or reconnect must not look like a completed turn.
       const elapsed = Date.now() - owner.since
-      const idle = status === 'idle' && (owner.seen || elapsed >= 30000)
+      const local = !owner.session.terminal && this.watcher.synchronousChatStatus
+      const idle = status === 'idle' && (local || owner.seen || elapsed >= 30000)
       const gone = owner.missingSince !== undefined && Date.now() - owner.missingSince >= 30000
       if (idle || gone || (owner.missingSince === undefined && elapsed >= 3600000)) {
         owner.lease.release()

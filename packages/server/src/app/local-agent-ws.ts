@@ -39,16 +39,8 @@ export async function localAgent(
       return send({ v: 1, type: 'agent.created', reqId: a.reqId, hostId, sessionId })
     }
     case 'agent.send':
-      await opts.leases.follow(hostId, a.sessionId, connected, () =>
-        sessions.send(
-          a.reqId ? { ...a, reqId: requestId(a.reqId) } : a,
-          () => opts.files.take(a.files),
-          () => prompt.next(a),
-        ),
-      )
-      break
     case 'agent.queue':
-      await sessions.changeQueue(a, (text) => prompt.next({ ...a, type: 'agent.send', text }))
+      await follow(local, opts, a, prompt, connected, requestId)
       break
     case 'agent.stop':
       if (!local.attached(hostId, a.sessionId, viewer))
@@ -114,9 +106,9 @@ async function createOnce(
   admissions.set(local, pending)
   const key = JSON.stringify([message.hostId, message.reqId])
   const { sessions } = local
-  const previous = pending.get(key)
-  if (previous) await previous
-  const prior = sessions.created(message)
+  // An expired socket cannot decide whether a reconnected caller is still current.
+  while (pending.has(key)) await pending.get(key)!.catch(() => undefined)
+  const prior = sessions.admitted(message)
   if (prior) return prior
   const start = opts.leases.dispatch(message, connected, async () => {
     const sessionId = await sessions.create(
@@ -129,10 +121,38 @@ async function createOnce(
   pending.set(key, start)
   try {
     await start
-    const id = sessions.created(message)
+    const id = sessions.admitted(message)
     if (!id) throw new Error('Open the conversation again before sending another message.')
     return id
   } finally {
     pending.delete(key)
+  }
+}
+
+async function follow(
+  local: LocalViews,
+  opts: AgentWsOptions,
+  a: Extract<Message, { type: 'agent.send' | 'agent.queue' }>,
+  prompt: Prompt,
+  connected: () => boolean,
+  requestId: (id: string) => string,
+) {
+  const { sessions } = local
+  const { hostId } = a
+  if (a.type === 'agent.send') {
+    const message = a.reqId ? { ...a, reqId: requestId(a.reqId) } : a
+    if (sessions.admitted(message)) return
+    await opts.leases.follow(hostId, a.sessionId, connected, () =>
+      sessions.send(
+        message,
+        () => opts.files.take(a.files),
+        () => prompt.next(a),
+      ),
+    )
+  } else {
+    const apply = () => sessions.changeQueue(a, (text) => prompt.next({ ...a, type: 'agent.send', text }))
+    if (a.action.op === 'send' || a.action.op === 'resume')
+      await opts.leases.follow(hostId, a.sessionId, connected, apply)
+    else await apply()
   }
 }

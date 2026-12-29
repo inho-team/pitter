@@ -24,6 +24,19 @@ const key = (id: string) => 'local-chat.session.' + id
 // item and its checkpoint, never rewrite old history or attachment contents.
 export class LocalHistory {
   readonly sessions = new Map<string, Session>()
+
+  list(hostId: string): AgentSummary[] {
+    return [...this.sessions.values()]
+      .filter((s) => s.summary.hostId === hostId && s.phase !== 'closed')
+      .map((s): AgentSummary => {
+        // Keep the folder reserved across the checkpoint before the next queued turn.
+        if (s.phase === 'idle' && s.queue?.messages.length && !s.queue.paused)
+          return { ...s.summary, status: 'working' }
+        return { ...s.summary }
+      })
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+  }
+
   constructor(private readonly store: Store) {
     for (const id of store.getSetting<string[]>(index, [])) {
       const row = store.getSetting<Session | null>(key(id), null)
