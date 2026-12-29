@@ -1,4 +1,6 @@
-# Video production guide
+# Plan and review video production
+
+[Documentation](../README.md) · [Build and maintain Pitter](../README.md#build-and-maintain-pitter)
 
 Open [index.html](index.html) from disk. Search the [glossary](index.html#terms), follow the [nine stages](index.html#pipeline), or open the [prompt builder and drafts](index.html#playbook). The pages work offline. The checklist uses local browser storage. Opening external sources requires a connection.
 

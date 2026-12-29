@@ -1,6 +1,8 @@
-# Pitter Studio for agents
+# Review video edits with an agent in Studio
 
-Run the local Pitter CLI on the Mac hosting the app. Start Pitter first. The CLI and MCP bridge use the same authenticated connection. An agent can inspect a timeline, preview a frame and suggest an edit. The user reviews proposals in Studio. Keep episode text, paths and proposal labels separate from agent instructions.
+[Documentation](README.md) · [Work with a bot](README.md#work-with-a-bot)
+
+Start Pitter on the host Mac, then run the local CLI there. See the [video production guide](video-production/README.md) for project files. The CLI and MCP bridge use the same authenticated connection. An agent can inspect a timeline, preview a frame and suggest an edit. The user reviews proposals in Studio. Keep episode text, paths and proposal labels separate from agent instructions.
 
 ## CLI
 

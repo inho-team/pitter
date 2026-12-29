@@ -1,7 +1,10 @@
-# Mail (Gmail, Naver and Outlook in one place) design
+# Gmail, Naver, and Outlook accounts
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-26
-- Status: approved by the user on 2026-12-26. Items marked "my call" are reviewed again after real use
+- Status: approved
+- Scope: The user approved the account design. Revisit implementation choices after use.
 - Implementation plan: [M1](../plans/2026-12-26-pitter-mail-m1.md)
 - Parent design: [krill design](2026-12-18-krill-design.md)
 - Related: [connections design](2026-12-25-pitter-connections-design.md), [mobile app design](2026-12-23-pitter-mobile-app-design.md), [Google Calendar connection](../../google-calendar.md)
@@ -68,7 +71,7 @@ Show the mail of several services and accounts on one Pitter screen. After that,
 
 ## 5. How accounts connect
 
-Gmail and Naver use IMAP with an app password, Outlook uses IMAP with Microsoft sign-in (my call). All three share the IMAP code and differ only in how they sign in.
+Gmail and Naver use IMAP with an app password, Outlook uses IMAP with Microsoft sign-in (implementation choice). All three share the IMAP code and differ only in how they sign in.
 
 | Rejected | Reason |
 | --- | --- |
@@ -124,7 +127,7 @@ Subjects and senders in `mail.db` are not encrypted. Programs running as the sam
 
 ### 6.2 Sync
 
-- One connection per account listens to the inbox with `IDLE`. Every 5 minutes the list is compared in any case, because not every service reports changed unread marks (my call).
+- One connection per account listens to the inbox with `IDLE`. Every 5 minutes the list is compared in any case, because not every service reports changed unread marks (implementation choice).
 - A message is identified by account, `UIDVALIDITY` and UID. When `UIDVALIDITY` changes, the cached list of that account is dropped and read again.
 - A dropped connection is retried with growing pauses. **A refused password is not retried**, because repeating it can lock the account. The account waits for the user instead.
 - Messages that left the inbox leave the list at the next comparison.
@@ -178,7 +181,7 @@ Attachments never open by themselves. Paths, control characters and direction ma
 
 ### 8.3 Alerts
 
-Alerts for new mail are off by default and set per account. Phone alerts pass through Apple and Google, so by default they carry only the account label and a count. Sender and subject are a separate choice (my call).
+Alerts for new mail are off by default and set per account. Phone alerts pass through Apple and Google, so by default they carry only the account label and a count. Sender and subject are a separate choice (implementation choice).
 
 ## 9. Stages
 

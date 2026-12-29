@@ -1,7 +1,11 @@
-# krill design (restart edition, draft)
+# Original product scope
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-18
-- Status: historical draft. The [approved mobile design](2026-12-23-pitter-mobile-app-design.md) supersedes the PWA-only decision.
+- Status: historical draft
+- Scope: The [native mobile design](2026-12-23-pitter-mobile-app-design.md) supersedes the original PWA-only decision.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Sources: [docs/analysis/](../../analysis/README.md), especially 01 (mockup spec), 02 and 03 (orca), 06 (t3code), 09 (desktop stack measurements)
 
 ## 1. Intent
@@ -10,7 +14,7 @@ krill is an ADE (Agent Development Environment) for one person. The actual work 
 
 The previous krill built its own daemon, PTY and agent engine in Rust, and its desktop GUI (gpui) could not reproduce the user's mockup. This time the engine is left to orca, and the screens are built with the same web technology (React) as the mockup.
 
-## 2. Goals, non-goals, anti-goals
+## 2. Goals and limits
 
 **Goals**
 - Reproduce the user's mockup ("krill ADE layout improvements", [01-design-mockup.md](../../analysis/01-design-mockup.md)) exactly on desktop and mobile.
@@ -94,12 +98,12 @@ local Mac: krill desktop (Electron)
 3. **Web server:** serves the static web UI files and the krill API (WebSocket). It uses a light Node HTTP framework (Hono, for example).
 4. **Authentication:** section 6.2.
 5. **krill's own state:** one SQLite database. The first bundle stores only connection details and device tokens. Teams, tickets and workflows are added in later bundles.
-- Closing the app window leaves the server in the menu bar (tray), still accepting phone connections (my call). Quit from the menu to stop it completely.
+- Closing the app window leaves the server in the menu bar (tray), still accepting phone connections (implementation choice). Quit from the menu to stop it completely.
 
 ### 5.3 Web UI (TypeScript, React, Vite)
 - Port the mockup's `Main` (desktop) and `Mobile` components to React + TypeScript. Tokens, sizes and copy follow [01-design-mockup.md](../../analysis/01-design-mockup.md).
 - Fonts: bundle the mockup's fonts (Inter, Noto Sans KR, JetBrains Mono, OFL) in the app (user decision). The 700 weight, which the mockup synthesized, is also included as a real font file.
-- Languages: support both Korean and English (user decision). The mockup copy (English) is the source for the English version, and the Korean version is written new. It can be changed in settings and follows the OS language by default (my call).
+- Languages: support both Korean and English (user decision). The mockup copy (English) is the source for the English version, and the Korean version is written new. It can be changed in settings and follows the OS language by default (implementation choice).
 - The terminal renderer is xterm.js. The first frame of an orca terminal subscription (`serialized` in `type: 'scrollback'`) is in xterm's serialization format, so it replays as is (confirmed in B0).
 - The desktop or mobile layout is chosen by width (same app).
 
@@ -173,7 +177,7 @@ apps/web               React web UI (Vite)
 docs/                  analysis and design (Korean)
 ```
 
-They are tied together as a pnpm workspace (my call). Code rules (lint, type check, comment language, check scripts) and the project `CLAUDE.md` are decided and approved separately after B0 and before B1 starts.
+They are tied together as a pnpm workspace (implementation choice). Code rules (lint, type check, comment language, check scripts) and the project `CLAUDE.md` are decided and approved separately after B0 and before B1 starts.
 
 ## 9. Verification
 

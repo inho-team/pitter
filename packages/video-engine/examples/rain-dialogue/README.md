@@ -1,5 +1,7 @@
 # Rain at the bus stop
 
+[Documentation](../../../../docs/README.md) · [Video engine](../../README.md)
+
 This is an editable Korean dialogue test with two siblings, six lines and five shots. The scene cuts to the listener. It does not generate speech-driven mouths. Use a fresh copy of this directory, a matching Pitter server and CLI, FFmpeg and the [Windows worker](../../scripts/worker/README.md). The commands below use the selected worker's device UUID and Windows worktree ID. They write local test files only.
 
 ## Choose the shots

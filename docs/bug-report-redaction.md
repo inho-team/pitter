@@ -1,7 +1,10 @@
-# Public bug report review (#437)
+# Review a bug report before posting
 
-Both title and body are scanned before preview and again after edits. Each
-replacement contributes to the count under its existing category.
+[Documentation](README.md) · [Build and maintain Pitter](README.md#build-and-maintain-pitter)
+
+Before you [report a problem](contributing.md), check the full preview and review each attachment yourself. Pitter scans the title and body before preview and after edits. The count for each category includes every replacement.
+
+## What the preview masks
 
 | Category | What is masked |
 | --- | --- |
@@ -10,6 +13,8 @@ replacement contributes to the count under its existing category.
 | Hosts | Public and private IPv4 and IPv6, localhost, local network names, Tailscale names and explicit host or device fields |
 | Personal information | Home paths, email, phone numbers, identity numbers and payment card numbers that pass the checksum |
 | Mentions | An invisible separator prevents notifications |
+
+## What to check yourself
 
 Ordinary website addresses and device names in free text may remain. They
 can help identify the affected service but can also identify a person or

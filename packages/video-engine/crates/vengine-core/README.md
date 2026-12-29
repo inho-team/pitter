@@ -1,5 +1,7 @@
 # Production modules
 
+[Documentation](../../../../docs/README.md) · [Video engine](../../README.md)
+
 `vengine_core` places scenes and audio according to the episode, timeline and theme. It keeps the existing `audio`, `wav`, `encode`, `Encoder` and `Error` paths.
 
 - `vengine-error` provides the production error type and has no dependency inside the engine.

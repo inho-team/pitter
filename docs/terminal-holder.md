@@ -1,5 +1,7 @@
 # How local terminals survive a daemon update
 
+[Documentation](README.md) · [Connect devices](README.md#connect-devices)
+
 [Issue 408](https://github.com/inho-team/pitter/issues/408) covers terminals that the Pitter daemon creates on the same computer. New Windows and Mac daemon installations support terminals by default. With `--no-terminals`, the daemon shares the screen only. Existing Orca sessions keep their original owner. An SSH connection has no remote holder, so a lost connection ends the session with `ssh_lost`.
 
 ## Process lifetime

@@ -1,7 +1,10 @@
-# Pitter: stopping and closing other sessions, design and result
+# Stopping and closing sessions
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: implemented. Assigned as work that does not wait for separate design approval
+- Status: implemented
+- Scope: The assigned work proceeded without a separate design approval.
 - Previous step: [stopping and cleaning up handed-out work](2026-12-25-pitter-task-stop-design.md), [its result](../../analysis/51-o1-task-stop.md)
 
 ## Intent
@@ -56,7 +59,7 @@ The SQLite table `session_marks` (DB version 7) keeps the latest 500 entries of 
 
 No new skill was made; a section was added to `pitter-agents`. `session list`, `show` and `read`, which find the target, are already in those instructions, and they are commands that must be used before stopping. Every session always reads skill descriptions, so adding one costs everyone. Discovery was solved by putting `stop, interrupt, cancel, kill, end or close another agent` in the installed description.
 
-## Checks
+## Verification
 
 With `packages/server/scripts/session-check.ts`, stop and close were each done once on one newly opened Claude chat in a test repository on the local Mac. The test worktree is deleted at the end. Existing sessions were not used.
 

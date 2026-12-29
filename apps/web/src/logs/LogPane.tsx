@@ -6,6 +6,7 @@ import { tabTitle } from '../chrome/TabRow.js'
 import { useI18n } from '../i18n/index.js'
 import { useLog } from './useLog.js'
 import './logs.css'
+import { DebugTools } from './DebugTools.js'
 
 export const deviceSource = (deviceId: string): LogSource => ({ kind: 'device', deviceId })
 export const deviceLabel = (d: Pick<EmulatorDeviceSummary, 'platform' | 'name'>) =>
@@ -15,7 +16,17 @@ export const deviceLabel = (d: Pick<EmulatorDeviceSummary, 'platform' | 'name'>)
 const sourceKey = (s: LogSource) => (s.kind === 'device' ? s.deviceId : s.kind === 'page' ? `page:${s.pageId}` : 'app')
 
 /** The log tab: views the recent lines of one source. */
-export function LogPane({ store, tab, active }: { store: PitterStore; tab: LogTab; active: boolean }) {
+type Props = { store: PitterStore; tab: LogTab; active: boolean }
+export function LogPane({ local, ...props }: Props & { local?: boolean }) {
+  const debug = props.store.client.debug
+  if (!local || !debug) return <Logs {...props} />
+  return (
+    <DebugTools {...props} debug={debug}>
+      {(active) => <Logs {...props} active={active} />}
+    </DebugTools>
+  )
+}
+function Logs({ store, tab, active }: Props) {
   const { t } = useI18n()
   const [level, setLevel] = useState<LogLevel>('debug')
   const [query, setQuery] = useState('')
