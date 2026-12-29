@@ -40,7 +40,9 @@ export type Props = {
 }
 
 export type RoomViewProps = Props & {
-  firstUse?: { connect?: (() => void) | undefined; ticket(): void; phone(): void } | undefined
+  firstUse?:
+    | { hasTicket: boolean; connect?: (() => void) | undefined; ticket(): void; phone(): void }
+    | undefined
 }
 
 function useRoomMessages(p: RoomViewProps) {

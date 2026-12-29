@@ -13,6 +13,7 @@ export function ChannelHead({ model }: { model: AppModel }) {
     setOverview,
     setRemoteOpen,
     activateTab,
+    members,
     tickets,
     setTicketAt,
     talking,
@@ -38,8 +39,11 @@ export function ChannelHead({ model }: { model: AppModel }) {
           {...roomProps}
           {...headEnds}
           firstUse={
-            who?.kind !== 'device' && !tickets.length && rooms.loaded && !rooms.data.rooms.length
+            who?.kind !== 'device' &&
+            rooms.loaded &&
+            (!members.length || !rooms.data.messages.length)
               ? {
+                  hasTicket: tickets.length > 0,
                   connect: firstFolder ? () => void openFolder().catch(store.notify) : undefined,
                   ticket: () => setTicketAt({}),
                   phone: () => setRemoteOpen(true),

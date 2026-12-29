@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { DesktopApp } from '../src/App.js'
 import { AgentPane } from '../src/agent/AgentPane.js'
@@ -226,7 +226,14 @@ test.each(['darwin', 'win32'] as const)(
       act(() => fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [], available: ids }))
     available([])
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Start a local chat' }).disabled).toBe(true)
-    available(['claude', 'codex', 'antigravity'])
+    expect(screen.getByRole<HTMLProgressElement>('progressbar', { name: 'Setup progress' }).value).toBe(0)
+    const refresh = vi.fn(async () => {
+      available(['claude', 'codex', 'antigravity'])
+    })
+    fake.client.recheckAgents = refresh
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+    await waitFor(() => expect(refresh).toHaveBeenCalledWith('h1'))
+    expect(screen.getByRole<HTMLProgressElement>('progressbar', { name: 'Setup progress' }).value).toBe(1)
     expect(screen.getByText(/Claude Code, Codex, Antigravity/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Start a local chat' }))
     expect(openLocalProject).toHaveBeenCalledOnce()

@@ -7,11 +7,22 @@ export function hosts(
   ctx: Transport,
 ): Pick<
   PitterClient,
-  'listHosts' | 'tree' | 'daemon' | 'adminLock' | 'unlock' | 'cliDevices' | 'computer' | 'worktrees'
+  | 'listHosts'
+  | 'tree'
+  | 'recheckAgents'
+  | 'daemon'
+  | 'adminLock'
+  | 'unlock'
+  | 'cliDevices'
+  | 'computer'
+  | 'worktrees'
 > {
   return {
     listHosts: () => ctx.call('/api/v1/hosts'),
     tree: (id) => ctx.call(`/api/v1/hosts/${encodeURIComponent(id)}/tree`),
+    recheckAgents: async (id) => {
+      await ctx.admin(ctx.host(id) + '/recheck-agents', { method: 'POST' })
+    },
     daemon: {
       register: (name, code) =>
         ctx.admin('/api/v1/hosts/daemon', { method: 'POST', body: JSON.stringify({ name, code }) }),

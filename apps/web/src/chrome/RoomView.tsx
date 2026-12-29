@@ -41,8 +41,12 @@ export function RoomView(props: RoomViewProps) {
                   <span>{t('room.startBot')}</span>
                 </>
               )}
-              <button onClick={p.firstUse.ticket}>{t('ticket.new')}</button>
-              <span>{t('room.startTicket')}</span>
+              {!p.firstUse.hasTicket && (
+                <>
+                  <button onClick={p.firstUse.ticket}>{t('ticket.new')}</button>
+                  <span>{t('room.startTicket')}</span>
+                </>
+              )}
               {p.firstUse.connect && (
                 <>
                   <button onClick={p.firstUse.connect}>{t('add.folder')}</button>

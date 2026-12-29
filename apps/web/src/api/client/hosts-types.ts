@@ -52,6 +52,7 @@ export interface HostsClient {
   dispose?(): void
   listHosts(): Promise<HostSummary[]>
   tree(hostId: string): Promise<TreeRepo[]>
+  recheckAgents?(id: string): Promise<void>
   /** Attaches and detaches the Pitter daemon on a device. */
   daemon: {
     register(name: string, code: string): Promise<HostSummary>
