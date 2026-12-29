@@ -1,5 +1,5 @@
 import { accessSync, constants, statSync } from 'node:fs'
-import { isAbsolute } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { spawn, type IPty } from 'node-pty'
 import { encodeData, encodeReply, FrameDecoder } from './frame.js'
 
@@ -13,6 +13,7 @@ type Command = { id: number; ptyId: number } & (
 const terminals = new Map<number, IPty>()
 const decoder = new FrameDecoder(true)
 const windows = process.platform === 'win32'
+let job: { close(): void } | undefined
 let paused = false
 let stopping = false
 
@@ -35,6 +36,14 @@ function start(cmd: Extract<Command, { op: 'spawn' }>) {
   if (isAbsolute(file)) {
     if (!statSync(file).isFile()) throw new Error('Invalid shell')
     accessSync(file, constants.X_OK)
+  }
+  if (windows) {
+    // This process owns one non-inheritable job handle. Assign before ConPTY starts any descendants.
+    if (job) throw new Error('Terminal already exists')
+    const { Job } = require(join(__dirname, '../prebuilds', `win32-${process.arch}`, 'win-job.node'))
+    const owner = new Job({ killOnClose: true, allowBreakaway: false })
+    job = owner
+    owner.assign(process.pid)
   }
   const pty = spawn(file, args, {
     cwd,
@@ -74,23 +83,10 @@ function start(cmd: Extract<Command, { op: 'spawn' }>) {
       if (announced || Date.now() < deadline) return
       clearInterval(timer)
       terminals.delete(ptyId)
-      terminate(pty)
+      if (!windows) pty.kill('SIGKILL')
       send(encodeReply({ id, ok: false, error: 'Timed out starting the shell' }))
     }, 10)
   if (paused) pty.pause()
-}
-
-function terminate(pty: IPty) {
-  if (!windows) return pty.kill('SIGKILL')
-  // node-pty defers kill until the first output. Abort the pending ConPTY connection even for silent shells.
-  if ('_isReady' in pty && !pty._isReady && '_agent' in pty) {
-    const agent = pty._agent
-    if (agent && typeof agent === 'object' && 'kill' in agent && typeof agent.kill === 'function') {
-      agent.kill()
-      return
-    }
-  }
-  pty.kill()
 }
 
 function command(cmd: Command) {
@@ -104,7 +100,7 @@ function command(cmd: Command) {
     } else if (op === 'terminateJob') {
       if (pty && pty.pid !== cmd.shellPid) throw new Error('Shell PID changed')
     } else if (op === 'dispose') {
-      if (pty) terminate(pty)
+      if (!windows) pty?.kill('SIGKILL')
     } else if (op !== 'ping') throw new Error('Unknown driver command')
     send(encodeReply({ id, ok: true, payload: op === 'ping' ? { pong: true, pid: process.pid } : {} }))
   } catch (error) {
@@ -114,11 +110,16 @@ function command(cmd: Command) {
 
 function shutdown() {
   if (stopping) return
+  // Closing the worker closes its job handle, including for silent or not-yet-connected shells.
+  if (windows) {
+    job?.close()
+    process.exit(0)
+  }
   stopping = true
   process.stdin.destroy()
   for (const pty of terminals.values()) {
     pty.resume()
-    terminate(pty)
+    pty.kill('SIGKILL')
   }
   setTimeout(() => process.exit(0), 2000).unref()
 }

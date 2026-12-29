@@ -4,6 +4,7 @@ import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 import { CONOUT_WORKER, PTY_DRIVER } from '../src/install/pty-files.js'
+import { jobAddon } from '../scripts/pty.mjs'
 import { nativeFiles } from './native-files.js'
 import { readCurrent, writeCurrent } from '../src/install/current.js'
 import { install, stopLauncher, uninstall } from '../src/install/install.js'
@@ -21,6 +22,8 @@ import { connectTo, daemonFile } from './installed.js'
 
 type OnFinished = (fn: () => Promise<void> | void) => void
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
+const JOB = 'bin/prebuilds/win32-x64/win-job.node'
+const addon = await jobAddon('win32-x64')
 const DLL = 'bin/prebuilds/win32-x64/conpty/conpty.dll'
 
 /** A fake daemon that sends ready as soon as it starts. */
@@ -40,6 +43,7 @@ function makePack(dir: string, files: Record<string, string | Buffer>) {
     [CONOUT_WORKER]: 'worker',
     'bin/package.json': '{"type":"commonjs"}',
     ...nativeFiles('win32-x64'),
+    [JOB]: addon,
     'NOTICE.md': 'notice',
     ...rest,
   }
@@ -190,6 +194,7 @@ test('a first install registers the task and waits until the daemon is running',
   expect(current.app).toBe(sha256(stub('a')).slice(0, 12))
   expect(await askLauncher(w.root)).toMatchObject({ ...current, ready: true })
   const at = join(w.root, 'runtime', current.runtime)
+  expect(sha256(readFileSync(join(at, JOB)))).toBe(sha256(addon))
   expect(readFileSync(join(at, PTY_DRIVER), 'utf8')).toBe('driver')
   expect(readFileSync(join(at, 'NOTICE.md'), 'utf8')).toBe('notice')
   expect(existsSync(join(at, 'daemon.mjs'))).toBe(false)
@@ -225,6 +230,14 @@ test('stops if a native hash differs from the pinned value', async ({ onTestFini
   )
   expect(existsSync(w.root)).toBe(false)
   expect(w.calls).toEqual([])
+})
+
+test('rejects a substituted job addon even when its manifest matches', async ({ onTestFinished }) => {
+  const w = world(onTestFinished)
+  await expect(w.install(w.pack('p', { 'node.exe': 'unused', [JOB]: 'changed' }))).rejects.toThrow(
+    'Unverified terminal file',
+  )
+  expect(existsSync(w.root)).toBe(false)
 })
 
 test('installing twice keeps registrations and terminal records', async ({ onTestFinished }) => {

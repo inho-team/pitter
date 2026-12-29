@@ -12,16 +12,23 @@ type Command = { id: number; op: string; ptyId: number; token?: string; startBuf
 >
 type Terminal = { session: HostSession; tail: RawTail; exitCode?: number }
 
-/** The native PTY driver runs on private stdio. EOF disposes its shells even after a holder crash. */
-export async function runHolder(dir: string, binary: string, idleMs: number): Promise<void> {
-  const { endpoint, tokenPath } = hostAddress(dir)
-  const token = readFileSync(tokenPath, 'utf8').trim()
-  if (!token) throw new Error('Missing holder token')
+function startDriver(binary: string) {
   const child = spawn(process.execPath, [binary], {
     stdio: ['pipe', 'pipe', 'ignore'],
     windowsHide: true,
   })
   const driver = HostClient.stdio(child.stdout, child.stdin)
+  child.once('error', () => driver.destroy())
+  child.stdout.once('end', () => driver.destroy())
+  return driver
+}
+
+/** The native PTY driver runs on private stdio. EOF disposes its shells even after a holder crash. */
+export async function runHolder(dir: string, binary: string, idleMs: number): Promise<void> {
+  const { endpoint, tokenPath } = hostAddress(dir)
+  const token = readFileSync(tokenPath, 'utf8').trim()
+  if (!token) throw new Error('Missing holder token')
+  const workers = new Map<number, HostClient>()
   const terminals = new Map<number, Terminal>()
   let nextPtyId = 1
   let controller: Socket | undefined
@@ -37,12 +44,11 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
     clearTimeout(idle)
     server.close()
     controller?.end()
-    child.stdin.end()
+    shared?.destroy()
+    for (const worker of workers.values()) worker.destroy()
   }
-  child.once('exit', stop)
-  child.once('error', stop)
-  driver.once('close', stop)
-  await driver.call({ op: 'ping' })
+  const shared = process.platform === 'win32' ? undefined : openDriver()
+  await flushDrivers()
   server.listen(endpoint)
   server.on('error', stop)
 
@@ -60,21 +66,53 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
   }
   reconsider()
 
-  driver.on('data', (ptyId, bytes) => {
-    const t = terminals.get(ptyId)
-    if (!t) return
-    t.tail.push(bytes)
-    if (!buffered.has(ptyId) && controller) {
-      if (!controller.write(encodeData(ptyId, bytes))) driver.waitForDrain(controller)
-    }
-  })
-  driver.on('exit', (ptyId, exitCode) => {
+  function flushDrivers() {
+    if (shared) return shared.call({ op: 'ping' })
+    return Promise.all(
+      Array.from(workers, async ([ptyId, worker]) => {
+        try {
+          await worker.call({ op: 'ping' })
+        } catch (error) {
+          // A terminal can exit while its final input is being flushed.
+          if (workers.get(ptyId) === worker) throw error
+        }
+      }),
+    )
+  }
+
+  function openDriver(owner?: number) {
+    const driver = startDriver(binary)
+    if (owner !== undefined) workers.set(owner, driver)
+    driver.once('close', () => {
+      if (owner === undefined) return stop()
+      if (workers.get(owner) === driver) exited(owner, 1)
+    })
+    driver.on('data', (ptyId, bytes) => {
+      const t = terminals.get(ptyId)
+      if (!t) return
+      t.tail.push(bytes)
+      if (!buffered.has(ptyId) && controller) {
+        if (!controller.write(encodeData(ptyId, bytes))) driver.waitForDrain(controller)
+      }
+    })
+    driver.on('exit', exited)
+    return driver
+  }
+
+  function release(ptyId: number) {
+    const worker = workers.get(ptyId)
+    workers.delete(ptyId)
+    worker?.destroy()
+  }
+
+  function exited(ptyId: number, exitCode: number) {
+    release(ptyId)
     const t = terminals.get(ptyId)
     if (!t) return
     t.exitCode = exitCode
     if (!buffered.has(ptyId)) controller?.write(encodeReply({ event: 'exit', ptyId, exitCode }))
     reconsider()
-  })
+  }
 
   function accept(socket: Socket) {
     const decoder = new FrameDecoder(true)
@@ -88,7 +126,8 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
         for (const frame of decoder.push(chunk)) {
           if (frame.kind === 'data') {
             if (socket !== controller) return void socket.destroy()
-            driver.write(frame.ptyId, frame.data)
+            const driver = shared ?? workers.get(frame.ptyId)
+            driver?.write(frame.ptyId, frame.data)
           } else {
             const cmd = frame.value as Command
             if (socket !== controller) {
@@ -121,14 +160,42 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
     })
   }
 
-  function hello(): HostHello {
-    const sessions = []
-    const exitedSessions = []
-    for (const [key, t] of terminals) {
-      if (t.exitCode === undefined) sessions.push(t.session)
-      else exitedSessions.push({ ptyId: key, exitCode: t.exitCode })
+  async function forward(cmd: Command, reply: (payload: unknown) => void) {
+    const { id: _id, op, ptyId, ...args } = cmd
+    if (op === 'spawn') {
+      if (draining || !Number.isInteger(ptyId) || terminals.has(ptyId) || workers.has(ptyId))
+        throw new Error('Holder cannot accept this terminal')
+      nextPtyId = Math.max(nextPtyId, ptyId + 1)
     }
-    return { pid: process.pid, holder: true, draining, nextPtyId, sessions, exitedSessions }
+    const driver = shared ?? (op === 'spawn' ? openDriver(ptyId) : workers.get(ptyId))
+    if (!driver) {
+      if (op === 'dispose') terminals.delete(ptyId)
+      else if (op !== 'terminateJob') throw new Error('Unknown terminal')
+      return reply({})
+    }
+    await driver
+      .call<{ pid: number }>({ op, ptyId, ...args }, (payload) => {
+        if (op === 'spawn') {
+          const { cols, rows, meta } = args as Pick<HostSession, 'cols' | 'rows' | 'meta'>
+          terminals.set(ptyId, {
+            session: { ptyId, pid: payload.pid, cols, rows, meta, isAlive: true },
+            tail: new RawTail(),
+          })
+        }
+        if (op === 'resize') {
+          const t = terminals.get(ptyId)
+          if (t) Object.assign(t.session, { cols: args.cols, rows: args.rows })
+        }
+        if (op === 'dispose') {
+          terminals.delete(ptyId)
+          release(ptyId)
+        }
+        reply(payload)
+      })
+      .catch((error) => {
+        if (op === 'spawn' && workers.get(ptyId) === driver) release(ptyId)
+        throw error
+      })
   }
 
   async function handle(socket: Socket, cmd: Command) {
@@ -136,7 +203,7 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
     const reply = (payload: unknown) => socket.write(encodeReply({ id, ok: true, payload }))
     try {
       if (op === 'hello') {
-        reply(hello())
+        reply(hello(terminals, draining, nextPtyId))
       } else if (op === 'getReplayBuffer') {
         const t = terminals.get(ptyId)
         if (!t) throw new Error('Unknown terminal')
@@ -149,8 +216,11 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
       } else if (op === 'drain') {
         draining = args.enabled !== false
         reply({})
+      } else if (op === 'ping') {
+        await flushDrivers()
+        reply({ pong: true, pid: process.pid })
       } else if (op === 'detach' || op === 'shutdown') {
-        await driver.call({ op: 'ping' })
+        await flushDrivers()
         reply({})
         socket.end()
         if (op === 'shutdown') stop()
@@ -158,28 +228,20 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
         if (terminals.get(ptyId)?.exitCode !== undefined) terminals.delete(ptyId)
         reply({})
       } else {
-        if (op === 'spawn') {
-          if (draining || terminals.has(ptyId)) throw new Error('Holder cannot accept this terminal')
-          nextPtyId = Math.max(nextPtyId, ptyId + 1)
-        }
-        await driver.call<{ pid: number }>({ op, ptyId, ...args }, (payload) => {
-          if (op === 'spawn') {
-            const { cols, rows, meta } = args as Pick<HostSession, 'cols' | 'rows' | 'meta'>
-            terminals.set(ptyId, {
-              session: { ptyId, pid: payload.pid, cols, rows, meta, isAlive: true },
-              tail: new RawTail(),
-            })
-          }
-          if (op === 'resize') {
-            const t = terminals.get(ptyId)
-            if (t) Object.assign(t.session, { cols: args.cols, rows: args.rows })
-          }
-          if (op === 'dispose') terminals.delete(ptyId)
-          reply(payload)
-        })
+        await forward(cmd, reply)
       }
     } catch (e) {
       socket.write(encodeReply({ id, ok: false, error: (e as Error).message }))
     }
   }
+}
+
+function hello(terminals: Map<number, Terminal>, draining: boolean, nextPtyId: number): HostHello {
+  const sessions = []
+  const exitedSessions = []
+  for (const [key, t] of terminals) {
+    if (t.exitCode === undefined) sessions.push(t.session)
+    else exitedSessions.push({ ptyId: key, exitCode: t.exitCode })
+  }
+  return { pid: process.pid, holder: true, draining, nextPtyId, sessions, exitedSessions }
 }

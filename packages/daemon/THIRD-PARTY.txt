@@ -9,6 +9,9 @@ node-pty (PTY driver and native helpers), https://github.com/microsoft/node-pty
   Copyright (c) 2016-2017, Daniel Imms
   Copyright (c) 2018, Microsoft Corporation
 
+@seydx/win-job 0.1.0 (Windows job objects), https://github.com/seydx/win-job
+  Copyright (c) 2026 seydx <hi@seydx.dev>
+
 Microsoft ConPTY (conpty.dll, OpenConsole.exe), https://github.com/microsoft/terminal
   Copyright (c) Microsoft Corporation. All rights reserved.
 

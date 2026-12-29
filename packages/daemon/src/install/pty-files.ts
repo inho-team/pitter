@@ -1,4 +1,4 @@
-// Prebuilt files from the node-pty tarball pinned by pnpm-lock.yaml.
+// Prebuilt files from node-pty and the Windows job addon pinned in scripts/pty.mjs.
 export const PTY_DRIVER = 'bin/lib/pty.cjs'
 export const CONOUT_WORKER = 'bin/lib/worker/conoutSocketWorker.js'
 export const PTY_HASHES: Record<string, Record<string, string>> = {
@@ -17,6 +17,7 @@ export const PTY_HASHES: Record<string, Record<string, string>> = {
     'bin/prebuilds/linux-x64/pty.node': 'ab8de5ac0377b2695852c17189389aec041b1f3cb5ad5d7c6ad0dd3ae1c4df8d',
   },
   'win32-arm64': {
+    'bin/prebuilds/win32-arm64/win-job.node': 'afaa17e15988f7c10742ea263391a69ec063f48e36e2d073699cea01e7a1bdcc',
     'bin/prebuilds/win32-arm64/conpty/OpenConsole.exe':
       '7fa560be0c9b6c81db5d1b855a4a6e0f3ee5a2ea75d36eebb3ae44443b8d4866',
     'bin/prebuilds/win32-arm64/conpty/conpty.dll': 'b3a9f975c51d5b9b96d290bf784e990e3f85203b063c21614457353f566266ff',
@@ -25,6 +26,7 @@ export const PTY_HASHES: Record<string, Record<string, string>> = {
       'fa3c4bfecd09698ac116040826c9253e0da7b0f6ccc5c6a6c0098bedfc813e11',
   },
   'win32-x64': {
+    'bin/prebuilds/win32-x64/win-job.node': 'e8505da2480bf402cc14321995e26fa2973612216c9086d0b3f86c3426461738',
     'bin/prebuilds/win32-x64/conpty/OpenConsole.exe':
       '7f68c840226505004215c0b82d4e502c24b5bc3f4b93c4baaaa19bd679c0def8',
     'bin/prebuilds/win32-x64/conpty/conpty.dll': '3319b484b80bb53d1f4d0a9eb0ea60fd0f61da69db7280ca43b84215f19245ff',
