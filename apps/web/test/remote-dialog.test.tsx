@@ -306,3 +306,20 @@ test('only the local window can create a computer invitation or connect to anoth
   expect(remove).toHaveBeenCalledWith('desk')
   expect(screen.queryByText('Office PC')).toBeNull()
 })
+
+test('practice approval is available after pairing and can be retried after a connection failure', async () => {
+  const fake = fakeClient()
+  const practice = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ ok: true })
+  fake.client.remote.practice = practice
+  render(
+    <I18nProvider lang="en">
+      <RemoteDialog client={fake.client} local onClose={() => {}} />
+    </I18nProvider>,
+  )
+  const button = await screen.findByRole('button', { name: 'Practice phone approval' })
+  fireEvent.click(button)
+  expect(await screen.findByText('Check your connection or answer the pending request, then try again.')).toBeTruthy()
+  fireEvent.click(button)
+  expect(await screen.findByText('Open Pitter on your phone and choose either answer.')).toBeTruthy()
+  expect(practice).toHaveBeenLastCalledWith('en')
+})

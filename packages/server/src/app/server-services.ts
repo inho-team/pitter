@@ -1,5 +1,6 @@
 import { retireAccess } from '../storage/upgrade-owner.js'
 import { configureMcp } from '../hosts/local-mcp.js'
+import { AgentUsage } from '../hosts/agent-usage.js'
 import { resolveBotRoot } from '../channels/bot-home.js'
 import { LocalSessions } from '../agents/local-session.js'
 import { claudeProvider } from '../agents/local-claude.js'
@@ -187,6 +188,7 @@ export function createServerServices(opts: PitterServerOptions, upgrade = false)
     log,
     (line, notify) => workflows.emit('notice', line, notify),
   )
+  usage.ledger = new AgentUsage(store, (line) => workflows.emit('notice', line, false))
   hosts.router = usage
   hosts.spend = usageSpend(hosts, watcher, deps, saved, teams, workflows)
   return {
@@ -220,5 +222,6 @@ export function createServerServices(opts: PitterServerOptions, upgrade = false)
     work,
     chatImage,
     usage,
+    sessions,
   }
 }

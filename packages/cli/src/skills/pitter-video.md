@@ -119,6 +119,8 @@ pitter video show 4f9d922d5c9a
 pitter video cancel 4f9d922d5c9a
 ```
 
+A review that the user starts in chat with `/render-video <project folder>` appears in this same job list after approval. Use `show` or `wait` with its ID instead of starting another render. Report the local output path. The user can download the file directly from the thread. Approval covers that review copy only.
+
 Cancel only jobs that you started, unless the user asks.
 
 ## Split a narration recording

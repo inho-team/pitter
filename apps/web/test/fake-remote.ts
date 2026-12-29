@@ -126,6 +126,7 @@ export function fakeRemote() {
       disable: async () => ({}),
     },
     remote: {
+      practice: async () => ({ ok: true }),
       status: async () => remote.status,
       patch: async (p) => {
         remoteCalls.push(`patch:${JSON.stringify(p)}`)

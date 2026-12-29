@@ -14,6 +14,38 @@ export const videoReview: Row[] = [
 
 export const tasks: Row[] = [
   ...videoReview,
+  ['The request changed. Review it and try again.', '요청이 바뀌었어요. 내용을 확인하고 다시 시도해 주세요.'],
+  [
+    'Enter a side, symbol, whole quantity and price, like /paper-trade buy DEMO 3 12.30.',
+    '/paper-trade buy DEMO 3 12.30처럼 매수 또는 매도, 종목 기호, 정수 수량, 가격을 입력해 주세요.',
+  ],
+  ['Simulate a purchase', '모의 매수를 진행할까요?'],
+  ['Simulate a sale', '모의 매도를 진행할까요?'],
+  [
+    'Choose a unique project folder name from Videos and try again.',
+    '영상에서 이름이 중복되지 않는 프로젝트 폴더를 선택하고 다시 시도해 주세요.',
+  ],
+  ['Send this request to a single bot.', '봇 한 명에게만 요청을 보내 주세요.'],
+  [
+    'The request was not approved. Send a new request to try again.',
+    '요청이 승인되지 않았어요. 다시 시도하려면 새 요청을 보내 주세요.',
+  ],
+  ['This simulation sends no order.', '실제 주문은 전송하지 않아요.'],
+  ['Simulated purchase completed', '모의 매수를 마쳤어요.'],
+  ['Simulated sale completed', '모의 매도를 마쳤어요.'],
+  ['Render a review copy', '검토용 영상을 만들까요?'],
+  [
+    'Save a new MP4 in this project without publishing it.',
+    '새 MP4 파일을 이 프로젝트에 저장해요. 영상은 게시하지 않아요.',
+  ],
+  ['The project changed. Review it and try again.', '프로젝트가 바뀌었어요. 내용을 확인하고 다시 시도해 주세요.'],
+  ['Wait for the current video job to finish and try again.', '진행 중인 영상 작업이 끝나면 다시 시도해 주세요.'],
+  ['The render was canceled.', '렌더링을 취소했어요.'],
+  ['Your review copy is ready. Open Videos to watch it.', '검토용 영상을 만들었어요. 영상에서 확인해 주세요.'],
+  [
+    'Could not render the review copy. Check the project in Videos and try again.',
+    '검토용 영상을 만들 수 없어요. 영상에서 프로젝트를 확인하고 다시 시도해 주세요.',
+  ],
   // workflows/dag.ts, workflow-routes.ts and dag-evidence.ts
   ['Choose a workflow member.', '워크플로를 담당할 팀원을 선택하세요.'],
   ['The workflow agent is unavailable.', '워크플로 에이전트를 사용할 수 없습니다.'],

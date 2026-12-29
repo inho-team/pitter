@@ -69,6 +69,9 @@ export class LocalSessions {
     }
   }
 
+  meter(...args: Parameters<LocalHistory['meter']>) {
+    this.history.meter(...args)
+  }
   subscribe(fn: (event: Event) => void) {
     this.listeners.add(fn)
     return () => {

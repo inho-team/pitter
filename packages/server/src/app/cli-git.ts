@@ -1,5 +1,6 @@
 import { mountArchive } from './cli-archive.js'
 import { mountProjectCli } from '../cli/cli-projects.js'
+import { mountAgentUsage } from './cli-usage.js'
 import { localGameCli } from '../game/game-routes.js'
 import { localGame } from './local-game.js'
 import type { Forwards } from '../browser/forward.js'
@@ -43,6 +44,7 @@ export function localCli(
   for (const path of [
     '/archive/*',
     '/export',
+    '/agent-usage',
     '/git/*',
     '/templates',
     '/forwards',
@@ -69,6 +71,7 @@ export function localCli(
   })
   if (deps.disabled) mountProjectCli(app, hosts, approveLocalProject)
   if (cli.trendsRoutes) app.route('/trends', cli.trendsRoutes)
+  if (hosts.router?.ledger) mountAgentUsage(app, hosts.router.ledger, cli.approvals)
   if (forwards) mountForwards(app, cli.lookup, forwards)
   if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)
   app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts))

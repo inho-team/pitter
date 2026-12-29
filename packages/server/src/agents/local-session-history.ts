@@ -1,5 +1,6 @@
 import { storedVisual } from './local-visuals.js'
 import { saveUsage, trackingUsage } from '../hosts/local-usage.js'
+import type { AgentUsage } from '../hosts/agent-usage.js'
 import { randomUUID } from 'node:crypto'
 import { cleanChatTitle, type ClientMessage } from '@pitter/protocol'
 import type { prepareFiles } from './local-session-files.js'
@@ -132,6 +133,33 @@ export class LocalHistory {
     return this.complete(s.automation, s.summary.sessionId, { status, turnId: s.turnId, text })
   }
 
+  private account?: (session: Session, items: AgentItem[]) => void
+  meter(
+    ledger: AgentUsage,
+    describe: (
+      host: string,
+      session: string,
+      tree: string,
+    ) => { bot?: { id: string; name: string } | undefined; project?: { id: string; name: string } | undefined },
+  ) {
+    // Count only provider dispatches. Editing or removing queued text costs no allowance.
+    this.account = ({ summary, userId, phase, usage }, items) => {
+      const request = 'local:' + userId
+      const user = items.find((i) => i.id === userId && i.kind === 'user' && i.revision === 1)
+      if (user && phase === 'opening') {
+        const labels = describe(summary.hostId, summary.sessionId, summary.worktreeId)
+        ledger.reserve({ ...labels, request, inputBytes: Buffer.byteLength(user.text ?? '') })
+      }
+      const turn = items.find((i) => i.kind === 'turn')
+      if (turn && phase === 'idle')
+        ledger.complete(
+          request,
+          turn.label === 'completed' ? 'success' : turn.label === 'interrupted' ? 'cancellation' : 'failure',
+          usage && trackingUsage(this.store, summary.agent) ? usage : undefined,
+        )
+    }
+  }
+
   save(s: Session, items: AgentItem[], receipt?: Receipt, images?: AgentImage[]) {
     const id = s.summary.sessionId
     const prefix = key(id)
@@ -149,6 +177,7 @@ export class LocalHistory {
       }
     }
     this.store.transaction(() => {
+      if (items.length) this.account?.(s, items)
       if (!this.sessions.has(id)) this.store.setSetting(index, [...this.sessions.keys(), id])
       const track = !s.usage || trackingUsage(this.store, s.summary.agent)
       this.store.setSetting(prefix, track ? checkpoint : { ...checkpoint, usage: undefined })
