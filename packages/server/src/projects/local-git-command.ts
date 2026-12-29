@@ -1,8 +1,7 @@
 import { execFile } from 'node:child_process'
-import { constants, lstatSync, realpathSync } from 'node:fs'
-import { open } from 'node:fs/promises'
-import { isAbsolute, join } from 'node:path'
-import { FilePath } from '@pitter/protocol'
+import { realpathSync } from 'node:fs'
+import { isAbsolute } from 'node:path'
+import { target, readBytes } from './local-files-path.js'
 
 export const maxFile = 4 * 1024 * 1024
 export const tooLarge = Symbol('tooLarge')
@@ -11,12 +10,6 @@ export const utf8 = (bytes: Buffer) => new TextDecoder('utf-8', { fatal: true, i
 export const lines = (text: string) => text.replace(/\n$/, '').split('\n').filter(Boolean)
 export const fields = (text: string) => text.split('\0').slice(0, -1)
 export const failed = () => new Error('Could not finish the Git operation. Refresh the project and try again.')
-
-export function fileName(path: string) {
-  if (!FilePath.safeParse(path).success || /[\\:]/.test(path) || path.split('/').some((p) => /^\.git[ .]*$/i.test(p)))
-    throw failed()
-  return path
-}
 
 export function commitId(id: string) {
   if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(id)) throw failed()
@@ -35,47 +28,28 @@ export class Repository {
   }
 
   file(path: string, directory = false) {
-    let current = this.cwd
-    const parts = fileName(path).split('/')
-    for (const [index, part] of parts.entries()) {
-      current = join(current, part)
-      const info = lstatSync(current, { throwIfNoEntry: false })
-      if (!info) continue
-      const last = index === parts.length - 1
-      if (info.isSymbolicLink() || !(last ? info.isFile() || (directory && info.isDirectory()) : info.isDirectory()))
-        throw failed()
-    }
-    return current
+    const { file, info } = target(this.cwd, path)
+    if (!directory && info?.isDirectory()) throw failed()
+    return file
   }
 
   async working(path: string): Promise<Contents> {
-    const file = this.file(path)
-    const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | constants.O_NONBLOCK).catch(
-      (err: NodeJS.ErrnoException) => {
-        if (err.code === 'ENOENT') return
-        throw failed()
-      },
-    )
-    if (!handle) return Buffer.alloc(0)
-    try {
-      const info = await handle.stat()
-      if (!info.isFile()) throw failed()
-      if (info.size > maxFile) return tooLarge
-      const buffer = Buffer.alloc(info.size + 1)
-      const { bytesRead } = await handle.read(buffer)
-      if (bytesRead !== info.size) throw failed()
-      return buffer.subarray(0, bytesRead)
-    } finally {
-      await handle.close()
-    }
+    const { info } = target(this.cwd, path)
+    if (!info) return Buffer.alloc(0)
+    if (!info.isFile()) throw failed()
+    if (info.size > maxFile) return tooLarge
+    const data = readBytes(this.cwd, { path, offset: 0, length: maxFile })
+    if (!data || data.bytes.length !== info.size || data.size !== info.size) throw failed()
+    return data.bytes
   }
 
   async blob(ref: string, path: string): Promise<Contents> {
-    const target = ref + ':' + fileName(path)
-    const size = await this.optional('cat-file', '-s', target)
+    this.file(path, true)
+    const object = ref + ':' + path
+    const size = await this.optional('cat-file', '-s', object)
     if (!size) return Buffer.alloc(0)
     if (Number(size) > maxFile) return tooLarge
-    return this.run(['cat-file', 'blob', target])
+    return this.run(['cat-file', 'blob', object])
   }
 
   async head() {

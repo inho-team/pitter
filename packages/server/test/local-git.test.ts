@@ -7,6 +7,9 @@ import {
   rmSync,
   mkdirSync,
   symlinkSync,
+  linkSync,
+  chmodSync,
+  statSync,
   existsSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -188,4 +191,75 @@ it('blocks implicit transfers and lets a project hook veto a commit', async () =
   await git.act(null, 'w', { op: 'stage', paths: ['one.txt'] })
   await expect(git.act(null, 'w', { op: 'commit', message: 'Blocked' })).rejects.toThrow()
   expect(run('show', 'HEAD:one.txt')).toBe('old\nline')
+}, 30000)
+
+it('refuses linked file contents in the working tree, index, history and discard preview', async () => {
+  const { root, file, git, run } = fixture()
+  const outside = join(root, 'external')
+  writeFileSync(outside, 'outside the project')
+  rmSync(file('one.txt'))
+  linkSync(outside, file('one.txt'))
+  const head = run('rev-parse', 'HEAD')
+  const path = 'one.txt'
+  await expect(git.diff(null, 'w', path, false)).rejects.toThrow()
+  await expect(git.diff(null, 'w', path, true)).rejects.toThrow()
+  await expect(git.blame(null, 'w', path)).rejects.toThrow()
+  await expect(git.compareDiff(null, 'w', { mergeBase: head, head, path })).rejects.toThrow()
+  await expect(git.act(null, 'w', { op: 'stage', paths: [path] })).rejects.toThrow()
+  expect(await discardable(git, null, 'w')).toEqual([])
+  expect(run('show', ':one.txt')).toBe('old\nline')
+  expect(readFileSync(outside, 'utf8')).toBe('outside the project')
+}, 30000)
+
+it('refuses metadata aliases and reserved names even for absent files', async () => {
+  const { git } = fixture()
+  for (const path of [
+    'GIT~1/config',
+    '.git./config',
+    'nested/.git/config',
+    'aux.txt',
+    '.pitter-save-example',
+    '.g\u200cit/config',
+  ]) {
+    await expect(git.diff(null, 'w', path, false)).rejects.toThrow()
+  }
+}, 30000)
+
+it.each(['--assume-unchanged', '--skip-worktree'])(
+  'preserves edits hidden by %s when discarding staged changes',
+  async (flag) => {
+    const { git, run, write, file } = fixture()
+    write('one.txt', 'staged')
+    run('add', 'one.txt')
+    run('update-index', flag, 'one.txt')
+    write('one.txt', 'unreviewed local edit')
+    const files = await git.discardPreview('w')
+    expect(files.map((f) => f.area)).toEqual(['staged'])
+    expect(await git.discardChecked('w', files)).toEqual({ kept: ['one.txt'] })
+    expect(readFileSync(file('one.txt'), 'utf8')).toBe('unreviewed local edit')
+    expect(run('show', ':one.txt')).toBe('old\nline')
+  },
+  30000,
+)
+
+it.skipIf(process.platform === 'win32')(
+  'preserves an executable bit ignored by Git',
+  async () => {
+    const { git, run, file, write } = fixture()
+    run('config', 'core.fileMode', 'false')
+    write('one.txt', 'staged')
+    run('add', 'one.txt')
+    chmodSync(file('one.txt'), 0o755)
+    expect(await git.discardChecked('w', await git.discardPreview('w'))).toEqual({ kept: ['one.txt'] })
+    expect(statSync(file('one.txt')).mode & 0o100).toBe(0o100)
+  },
+  30000,
+)
+
+it('discards a staged change when the working bytes and mode match the index', async () => {
+  const { git, run, file, write } = fixture()
+  write('one.txt', 'staged')
+  run('add', 'one.txt')
+  expect(await git.discardChecked('w', await git.discardPreview('w'))).toEqual({ kept: [] })
+  expect(readFileSync(file('one.txt'), 'utf8')).toBe('old\nline\n')
 }, 30000)

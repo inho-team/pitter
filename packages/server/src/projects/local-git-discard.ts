@@ -29,6 +29,20 @@ function stamp(git: Repository, path: string) {
   return stat ? [stat.ino, stat.ctimeNs, stat.size, stat.mode].join('/') : null
 }
 
+// Status can omit edits to assume-unchanged and skip-worktree entries.
+function matchesIndex(git: Repository, path: string, bytes: Buffer, entry?: string) {
+  if (!entry) return false
+  const [, mode, , oid] = entry.split(' ')
+  const stat = lstatSync(git.file(path), { throwIfNoEntry: false })
+  if (!stat) return mode === '000000'
+  if (mode !== (stat.mode & 0o100 ? '100755' : '100644') || !oid) return false
+  const actual = createHash(oid.length === 64 ? 'sha256' : 'sha1')
+    .update('blob ' + bytes.length + '\0')
+    .update(bytes)
+    .digest('hex')
+  return actual === oid
+}
+
 async function fingerprint(git: Repository, change: GitChange, head: string | null, index: Map<string, string>) {
   const before = stamp(git, change.path)
   if (change.oldPath) git.file(change.oldPath)
@@ -37,7 +51,10 @@ async function fingerprint(git: Repository, change: GitChange, head: string | nu
   const hash = createHash('sha256')
     .update(JSON.stringify([head, change, index.get(change.path), before]))
     .update(bytes)
-  return { ...change, token: hash.digest('hex') }
+  return {
+    file: { ...change, token: hash.digest('hex') },
+    matches: change.area !== 'staged' || matchesIndex(git, change.path, bytes, index.get(change.path)),
+  }
 }
 
 export async function preview(git: Repository) {
@@ -46,7 +63,7 @@ export async function preview(git: Repository) {
   for (const c of changes) {
     if (c.conflict) continue
     const file = await fingerprint(git, c, head, index).catch(() => undefined)
-    if (file) files.push(file)
+    if (file) files.push(file.file)
   }
   return files
 }
@@ -57,7 +74,9 @@ function preserveWorking(
   names: string[],
   files: DiscardRequest['files'],
   changes: GitChange[],
+  matches: boolean,
 ) {
+  if (!matches && !files.some((f) => f.path === names[0] && f.area !== 'staged')) return true
   const recreated =
     missing && existsSync(git.file(missing)) && !files.some((f) => f.area === 'untracked' && f.path === missing)
   return (
@@ -95,16 +114,17 @@ export async function discardChecked(git: Repository, files: DiscardRequest['fil
   const reviewed = new Map<string, string | null>()
   for (const f of files) {
     const c = changes.find((c) => c.path === f.path && c.area === f.area && !c.conflict)
-    if (c) reviewed.set(c.path, stamp(git, c.path))
-    if (!c || (await fingerprint(git, c, head, index).catch(() => undefined))?.token !== f.token)
-      throw new DiscardChanged(await preview(git))
+    if (!c) throw new DiscardChanged(await preview(git))
+    reviewed.set(c.path, stamp(git, c.path))
+    const result = await fingerprint(git, c, head, index).catch(() => undefined)
+    if (!result || result.file.token !== f.token) throw new DiscardChanged(await preview(git))
     if (c.area === 'untracked') clean.push(c.path)
     else if (c.area === 'unstaged') restore.push(c.path)
     else {
       const names = c.oldPath ? [c.path, c.oldPath] : [c.path]
       const missing = c.oldPath ?? (c.status === 'D' ? c.path : undefined)
       if (missing) reviewed.set(missing, stamp(git, missing))
-      if (preserveWorking(git, missing, names, files, changes)) {
+      if (preserveWorking(git, missing, names, files, changes, result.matches)) {
         kept.push(c.path)
         unstage.push(...names)
       } else if (!head) {
