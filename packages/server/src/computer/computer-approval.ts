@@ -14,6 +14,7 @@ export type Grant = {
   /** Value used to launch an app that is not running. */
   launch?: string
   used: number
+  intervention?: symbol
   busy: number
   live: boolean
   /** Elements last read per window (number → kind and name). Used to show on the card what will be pressed. */

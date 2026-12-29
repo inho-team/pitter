@@ -12,7 +12,7 @@ export class HostNotFound extends Error {
 /** Cannot be read or sent. 504 means it is unknown whether it was processed. The command shows the text as is. */
 export class LookupError extends Error {
   constructor(
-    readonly status: 400 | 403 | 404 | 502 | 504,
+    readonly status: 400 | 403 | 404 | 409 | 502 | 504,
     message: string,
     cause?: unknown,
   ) {

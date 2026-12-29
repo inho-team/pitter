@@ -115,6 +115,7 @@ export class CliMessages {
         400: 'The chat already exists',
         403: 'The chat was created, but the first text could not be sent',
         404: 'The chat was created, but the first text could not be sent',
+        409: 'The chat was created, but the first text could not be sent',
         502: 'The chat was created, but the first text could not be sent',
       }[e.status]
       throw new LookupError(e.status, `${what} (session ${sessionId}). ${e.message}`)

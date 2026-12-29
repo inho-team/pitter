@@ -26,6 +26,10 @@ Every command takes `--host` for another device. Without it, the command works o
 
 `use` and `--front` wait up to 100 seconds, so give your shell tool at least two minutes. Exit code 3 means that the user has not answered yet. Tell the user in your conversation that a card is waiting in Pitter, and run the same command again to keep waiting; it does not make a second card. After a few minutes, report what is pending and end your turn: when the user answers, Pitter sends a message to this chat.
 
+## Ask the user to take over
+
+When sign-in, a verification challenge, a private entry or a system dialog needs the user, run `pitter computer handover --app com.apple.Numbers --reason "Please finish signing in"` with the approved app ID. Describe the step in the user's language without passwords, codes or other private details. The user can take control in the live viewer and return it when finished. Exit code 3 here means wait. Never repeat this request, switch tools to bypass it or attempt to return control yourself. When the user returns control, read the screen again before deciding whether the interrupted action still needs to run. Request permission again if it expired.
+
 ## Permissions and emergency stop
 
 Device owners can block an app, allow reads, or allow control for a limited time. You cannot inspect or edit these rules. Request the access you need with `use` as usual. If a screenshot is withheld during secure input or because a sensitive window may be visible, continue only with permitted text or wait for the user. Never try another capture route.

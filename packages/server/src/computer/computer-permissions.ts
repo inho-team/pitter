@@ -338,6 +338,15 @@ export abstract class ComputerPermissions extends EventEmitter {
     this.changed()
   }
 
+  protected interruptActions(host: string) {
+    for (const g of this.grants.values()) {
+      if (g.at.hostId !== host) continue
+      g.intervention = Symbol()
+      g.fronts.clear()
+    }
+    for (const p of this.asks.values()) if (p.front && p.ask.hostId === host) this.settle(p, 'gone')
+  }
+
   protected drop(g: Grant): void {
     g.live = false
     this.grants.delete(g.key)

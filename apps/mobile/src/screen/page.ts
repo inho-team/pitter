@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // The computer screen that runs in the in-app WebView. scripts/build-screen.mts bundles it into one file in page.generated.ts.
 // The app holds the connection and only passes frames. Here H.264 is decoded and drawn, and gestures become input.
-import type { ScreenInput } from '@pitter/protocol'
+import type { ScreenInput, ScreenStatus } from '@pitter/protocol'
 import type { ScreenHandlers } from '@pitter/app-core/streams'
 import { browserDeps, canDecodeH264 } from '@pitter/app-core/device-stream'
 import { createScreenStream, type ScreenStream } from '@pitter/app-core/screen-stream'
@@ -27,6 +27,27 @@ let stream: ScreenStream | undefined
 let handlers: ScreenHandlers | undefined
 let size = { width: 16, height: 9 }
 let allowed = false
+const point = document.createElement('span')
+point.id = 'point'
+stage.append(point)
+let activity: ScreenStatus['control']
+let animation: Animation | undefined
+function positionPoint() {
+  if (activity?.x === undefined || activity.y === undefined) return
+  const box = canvas.getBoundingClientRect()
+  point.style.left = `${box.left + box.width * activity.x}px`
+  point.style.top = `${box.top + box.height * activity.y}px`
+}
+function indicate(next?: ScreenStatus['control']) {
+  if (next?.state === 'idle') return
+  animation?.cancel()
+  activity = next
+  point.style.display = 'none'
+  if (next?.state !== 'ai' || next.x === undefined || next.y === undefined) return
+  positionPoint()
+  point.style.display = 'block'
+  animation = point.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 850, fill: 'forwards' })
+}
 
 /** Fits the screen into its area, keeping the ratio. Zoom goes on top of that. */
 function layout() {
@@ -35,6 +56,7 @@ function layout() {
   canvas.style.width = `${size.width * scale}px`
   canvas.style.height = `${size.height * scale}px`
   for (const act of gestures.resize(box)) apply(act)
+  positionPoint()
 }
 
 const bytes = (b64: string): ArrayBuffer => {
@@ -93,6 +115,7 @@ function apply(act: Act) {
   if (act.kind === 'view') {
     const { scale, x, y } = act.view
     canvas.style.transform = `translate(${x}px,${y}px) scale(${scale})`
+    positionPoint()
     return post({ type: 'zoom', on: scale > 1 })
   }
   if (act.kind === 'wheel') {
@@ -141,13 +164,16 @@ window.pitterScreen = (m) => {
     case 'open':
       return open()
     case 'status':
+      indicate(m.status.state === 'live' ? (m.status.control ?? { state: 'idle' }) : undefined)
       return handlers?.status(m.status)
     case 'frame':
       return handlers?.frame(bytes(m.data))
     case 'stale':
+      indicate()
       drawn = false
       return stream?.markStale()
     case 'close':
+      indicate()
       stream?.close()
       stream = undefined
       return

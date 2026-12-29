@@ -241,6 +241,7 @@ export type PitterState = {
   browserLogin?: BrowserLoginState | undefined
   /** 앱 조작 카드와 허용(computer.changed). */
   computerGuard?: 'secure' | 'armed' | 'unarmed' | 'remote' | undefined
+  computerControls: NonNullable<import('@pitter/protocol').ComputerSnapshot['controls']>
   computerPaused: boolean
   computerAsks: ComputerAsk[]
   computerUses: ComputerUse[]

@@ -40,6 +40,9 @@ export function mountComputerCliRoutes(cli: Hono, computer: ComputerControl): vo
   on('status', CliComputerTarget.omit({ app: true }).partial(), (q, by) => computer.status(q, by))
   on('apps', CliComputerTarget.omit({ app: true }), (q, by) => computer.apps(q, by))
   on('use', CliComputerUse, (q, by, signal) => computer.use(q, by, signal))
+  on('handover', CliComputerTarget.extend({ reason: z.string().trim().min(1).max(500) }), (q, by) =>
+    computer.handover(q, by),
+  )
   on('open', CliComputerTarget, (q, by) => computer.open(q, by))
   on('windows', CliComputerTarget, (q, by) => computer.windows(q, by))
   on('read', CliComputerLook, (q, by) => computer.read(q, by))

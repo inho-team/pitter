@@ -13428,6 +13428,18 @@
       { "type": "object", "properties": { "type": { "type": "string", "const": "release" } }, "required": ["type"] },
       {
         "type": "object",
+        "properties": { "type": { "type": "string", "const": "takeover" } },
+        "required": ["type"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": { "type": { "type": "string", "const": "handover" } },
+        "required": ["type"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
         "properties": {
           "type": { "type": "string", "const": "ack" },
           "frames": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
@@ -13455,6 +13467,19 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "control": {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string", "enum": ["idle", "ai", "user", "other", "waiting"] },
+          "app": { "type": "string" },
+          "action": { "type": "string" },
+          "target": { "type": "string", "maxLength": 200 },
+          "reason": { "type": "string" },
+          "x": { "type": "number", "minimum": 0, "maximum": 1 },
+          "y": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "required": ["state"]
+      },
       "type": { "type": "string", "const": "status" },
       "state": { "type": "string", "enum": ["starting", "live", "error"] },
       "code": { "type": "string", "enum": ["no_screen_permission", "helper_failed"] },

@@ -96,13 +96,7 @@ export function connectEvents(ctx: StoreContext) {
         ctx.pendingOpens.delete(m.reqId)
         break
       case 'computer.changed':
-        ctx.set({
-          computerGuard: m.guard,
-          computerPaused: m.paused === true,
-          computerAsks: m.asks,
-          computerUses: m.uses,
-          agents: Object.fromEntries(Object.keys(ctx.state.agents).map((id) => [id, ctx.marked(id, m.asks)])),
-        })
+        computer(ctx, m)
         break
       case 'agents.changed': {
         const offline = ctx.state.hosts.some((h) => h.id === m.hostId && h.state !== 'connected')
@@ -209,6 +203,17 @@ export function connectEvents(ctx: StoreContext) {
       for (const l of ctx.terminalListeners) l(m)
   }
   return onMessage
+}
+
+function computer(ctx: StoreContext, m: Extract<ServerMessage, { type: 'computer.changed' }>) {
+  ctx.set({
+    computerGuard: m.guard,
+    computerControls: m.controls ?? [],
+    computerPaused: m.paused === true,
+    computerAsks: m.asks,
+    computerUses: m.uses,
+    agents: Object.fromEntries(Object.keys(ctx.state.agents).map((id) => [id, ctx.marked(id, m.asks)])),
+  })
 }
 
 function reconnect(ctx: StoreContext) {

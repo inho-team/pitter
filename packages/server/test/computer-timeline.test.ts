@@ -53,7 +53,10 @@ test('stops, refusals, unanswered requests, handovers, secure input and partial 
   const n = on('Numbers')
   const page = () => c.timeline.page({ hostId: mac, sessionId: 's1' }).events
   await c.open(n, me)
-  c.timeline.handOver({ hostId: mac, sessionId: 's1' })
+  await c.handover({ ...n, reason: 'Please confirm' }, me)
+  const viewer = Symbol()
+  expect(c.control.take(mac, viewer)).toBe(true)
+  expect(c.control.give(mac, viewer)).toBe(true)
   world.guard = 'secure'
   await expect(c.act({ ...n, action: { kind: 'key', key: 'cmd+x' } }, me, signal)).rejects.toThrow()
   world.guard = 'armed'

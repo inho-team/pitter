@@ -253,6 +253,10 @@ export type ComputerUse = {
   Where
 
 export type ComputerSnapshot = {
+  controls?: (NonNullable<import('./screen.js').ScreenStatus['control']> & {
+    hostId: string
+    session?: { hostId: string; sessionId: string }
+  })[]
   guard?: CliComputerStatus['guard']
   paused?: boolean
   asks: ComputerAsk[]

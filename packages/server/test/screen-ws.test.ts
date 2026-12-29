@@ -115,11 +115,11 @@ async function watch(url: string, origin: string, opts: WebSocket.ClientOptions 
 }
 
 /** Starts only screenSocket. Attached at `/quick`, it is asked every 50 ms whether it is alive. */
-async function bare(open: () => WebSocket | undefined, computer?: Parameters<typeof screenSocket>[4]) {
+async function bare(open: () => WebSocket | undefined, computer?: Parameters<typeof screenSocket>[4], host = '') {
   const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' })
   await new Promise((ok) => wss.once('listening', ok))
   wss.on('connection', (ws, req) =>
-    screenSocket(ws, open, () => false, req.url === '/quick' ? 50 : undefined, computer),
+    screenSocket(ws, open, () => false, req.url === '/quick' ? 50 : undefined, computer, host),
   )
   onTestFinished(() => {
     for (const c of wss.clients) c.terminate()
@@ -477,4 +477,37 @@ test('emergency stop releases held input, keeps video live and blocks new input 
   await api('/computer/resume', 'POST')
   a.send(CLICK)
   await until(() => launcher.last.count('pointer') === 2)
+})
+
+test('viewer input waits for the active segment and only the owner can return the host', async () => {
+  const { c, allowed, world, on, me, signal, mac } = await control()
+  await allowed()
+  const { open, tries } = await slowDaemon()
+  const { watch } = await bare(open, c, mac)
+  const client = await watch()
+  await until(() => tries.length === 1)
+  const daemon = await tries[0]!.accept()
+  const got: ScreenInput[] = []
+  daemon.on('message', (raw) => got.push(JSON.parse(String(raw))))
+  daemon.send(JSON.stringify({ type: 'status', state: 'live', canControl: true, width: 800, height: 600 }))
+  await client.live()
+  const state = () => client.statuses.at(-1)?.control?.state
+  world.act = async () => {
+    await until(() => state() === 'ai')
+    client.send(CLICK)
+    client.send({ type: 'takeover' })
+    client.send(SHIFT)
+    client.send({ type: 'ack', frames: 1 })
+    await until(() => got.some((input) => input.type === 'ack'))
+    expect(got.every((input) => input.type === 'release' || input.type === 'ack')).toBe(true)
+  }
+  await expect(c.act({ ...on('Numbers'), action: { kind: 'type', text: 'abc' } }, me, signal)).rejects.toMatchObject({
+    status: 409,
+  })
+  await until(() => state() === 'user')
+  client.send(CLICK)
+  await until(() => got.some((input) => input.type === 'pointer'))
+  client.send({ type: 'handover' })
+  await until(() => !state() || state() === 'idle')
+  expect(world.sent).toHaveLength(1)
 })

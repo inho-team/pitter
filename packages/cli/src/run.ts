@@ -120,6 +120,7 @@ export const USAGE = `Usage:
   pitter browser handoff <space> --reason "reason" [--json]
   pitter browser wait <space> [--timeout seconds] [--json]
   pitter browser finish <space> [--keep] [--json]
+  pitter computer handover --app app --reason "what the user needs to do" [--host device] [--json]
   pitter computer status [--host device] [--json]
   pitter computer stop|resume (local user confirmation required)
   pitter computer apps [--host device] [--json]

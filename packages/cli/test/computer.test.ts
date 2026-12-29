@@ -285,3 +285,17 @@ test('status shows permissions, lock, guard and chat grants in text and JSON', a
   expect(r.out()).toContain('computer:read')
   expect(JSON.parse((await go('status --json', { replies: [() => status] })).out())).toEqual(status)
 })
+
+test('handover asks a human to finish a private step and waits without retrying', async () => {
+  const r = await go(`handover ${A} --host mac --reason "Confirm sign-in" --json`, { reply: { waiting: true } })
+  expect(r.code).toBe(3)
+  expect(r.calls).toHaveLength(1)
+  expect(r.calls[0]).toMatchObject({
+    url: expect.stringMatching(/\/computer\/handover$/),
+    body: { ...on, host: 'mac', reason: 'Confirm sign-in' },
+  })
+  expect(JSON.parse(r.out())).toEqual({ waiting: true })
+  expect(r.err()).toMatch(/wait/i)
+  expect((await go(`handover ${A}`)).code).toBe(2)
+  expect((await go('handover --reason "Confirm sign-in"')).code).toBe(2)
+})

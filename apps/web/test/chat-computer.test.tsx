@@ -180,3 +180,21 @@ test('future app access includes the host, pending request and expiry', async ()
   await click('30분 동안 조작 허용')
   expect(change).toEqual({ host: 'h2', rule: { appId: where.app.id, askId: 'c1', mode: 'exec-allow', minutes: 30 } })
 })
+
+test('the handover request opens the target screen only from the requesting chat', async () => {
+  const t = await rig()
+  const request = { state: 'waiting' as const, hostId: 'h1', session: where.session, reason: 'Finish sign in' }
+  t.push({ controls: [{ ...request, session: { hostId: 'h1', sessionId: 's2' } }] })
+  expect(screen.queryByText(/Finish sign in/)).toBeNull()
+  act(() =>
+    t.fake.emit({
+      v: 1,
+      type: 'hosts.changed',
+      hosts: [connectedHost({ daemon: { state: 'connected', screen: { enabled: true } } })],
+    }),
+  )
+  t.push({ controls: [request] })
+  expect(screen.getByText(/Finish sign in/)).toBeTruthy()
+  await click('개입하기')
+  expect(t.store.get().tabs).toContainEqual(expect.objectContaining({ kind: 'screen', hostId: 'h1' }))
+})

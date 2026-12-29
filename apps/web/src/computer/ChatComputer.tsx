@@ -1,6 +1,7 @@
 import type { ComputerAsk } from '@pitter/protocol'
 import { useState } from 'react'
-import { usePitter, type PitterStore } from '../api/store.js'
+import { ActivityLabel, takeFromChat } from '../screen/ScreenActivity.js'
+import { canWatchScreen, usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 
 import { ActionHistory } from './ActionHistory.js'
@@ -43,6 +44,10 @@ function Controls({
   const { t } = useI18n()
   const paused = usePitter(store, (s) => s.computerPaused)
   const allAsks = usePitter(store, (s) => s.computerAsks)
+  const hosts = usePitter(store, (s) => s.hosts)
+  const controls = usePitter(store, (s) => s.computerControls).filter(
+    (item) => item.session?.hostId === hostId && item.session.sessionId === sessionId && item.state !== 'idle',
+  )
   const allUses = usePitter(store, (s) => s.computerUses)
   /** The answer sent. The card disappears when the server sends a new list. */
   const [busy, setBusy] = useState<string>()
@@ -51,7 +56,7 @@ function Controls({
   const asks = allAsks.filter(mine)
   const uses = allUses.filter(mine)
   if (paused) return <ComputerPause store={store} />
-  if (!asks.length && !uses.length) return null
+  if (!asks.length && !uses.length && !controls.length) return null
 
   const run = (id: string, work: Promise<void>) => {
     setBusy(id)
@@ -97,6 +102,21 @@ function Controls({
         gap: 8,
       }}
     >
+      {controls.map((item) => {
+        const take = item.state === 'waiting' || item.state === 'ai'
+        return (
+          <div key={item.hostId} style={line}>
+            <ActivityLabel activity={item} />
+            {canWatchScreen(hosts.find((h) => h.id === item.hostId)) ? (
+              <button style={button} onClick={() => (take ? takeFromChat(store, item) : store.openScreen(item.hostId))}>
+                {t(take ? 'screen.takeover' : 'screen.watch')}
+              </button>
+            ) : (
+              <span>{t('screen.direct')}</span>
+            )}
+          </div>
+        )
+      })}
       {allowed.size > 0 && (
         <div style={line}>
           <div style={{ flex: 1, minWidth: 0 }}>

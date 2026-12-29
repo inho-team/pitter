@@ -6,7 +6,8 @@ import { useI18n } from '../i18n/index.js'
 import type { MessageKey } from '../i18n/en.js'
 import { MonitorIcon } from '../theme/icons.js'
 import { SHORTCUTS, WINDOWS_SHORTCUTS } from './screen-input.js'
-import { useScreen, type ScreenState } from './use-screen.js'
+import { ScreenActivity, ActivityPointer } from './ScreenActivity.js'
+import { acceptsInput, useScreen, type ScreenState } from './use-screen.js'
 
 /** The guidance that covers the screen. Absent when live. */
 const NOTES: Record<Exclude<ScreenState, 'live'>, MessageKey> = {
@@ -58,6 +59,8 @@ export function ScreenPane(props: ScreenPaneProps) {
     stageRef,
     windows,
     state,
+    activity,
+    transfer,
     viewOnly,
     privacy,
     size,
@@ -122,6 +125,7 @@ export function ScreenPane(props: ScreenPaneProps) {
         </div>
       )}
       <ScreenPrivacy status={state === 'live' ? privacy : undefined} />
+      <ScreenActivity activity={activity} transfer={transfer} />
       {viewOnly && (
         <div
           style={{
@@ -135,7 +139,7 @@ export function ScreenPane(props: ScreenPaneProps) {
             borderBottom: '1px solid var(--line)',
           }}
         >
-          {t(labels.viewOnlyKey)}
+          {t(activity && activity.state !== 'idle' ? 'screen.direct' : labels.viewOnlyKey)}
         </div>
       )}
       <div
@@ -184,6 +188,7 @@ export function ScreenPane(props: ScreenPaneProps) {
             cursor: control ? 'none' : 'default',
           }}
         />
+        <ActivityPointer live={state === 'live'} activity={activity} fit={fit} />
         {state !== 'live' && (
           <div
             style={{
@@ -226,7 +231,7 @@ function useScreenControls({ store, tab, active, mobile = false, deps }: ScreenP
   const resolved = useMemo(() => deps ?? browserDeps(), [deps])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
-  const { windows, state, viewOnly, privacy, size, keys, pointer, reopen } = useScreen({
+  const { windows, state, activity, transfer, viewOnly, privacy, size, keys, pointer, reopen } = useScreen({
     store,
     hostId: tab.hostId,
     active,
@@ -238,7 +243,7 @@ function useScreenControls({ store, tab, active, mobile = false, deps }: ScreenP
   const [stageSize, setStageSize] = useState<Size>()
   // A hidden pane may lose focus without a blur event.
   if (!active && focused) setFocused(false)
-  const control = state === 'live' && !viewOnly
+  const control = state === 'live' && !viewOnly && acceptsInput(activity)
   /** Also blocks keys while control is about to be possible, so a Cmd+W during a brief drop does not close a Pitter tab. */
   const captures = control || state === 'starting' || state === 'reconnecting'
 
@@ -336,6 +341,8 @@ function useScreenControls({ store, tab, active, mobile = false, deps }: ScreenP
     stageRef,
     windows,
     state,
+    activity,
+    transfer,
     viewOnly,
     privacy,
     size,

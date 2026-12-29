@@ -453,7 +453,7 @@ export class ScreenHub {
   }
 
   private input(w: Watching, i: ScreenInput): void {
-    if (!this.watching.has(w)) return
+    if (!this.watching.has(w) || i.type === 'takeover' || i.type === 'handover') return
     const run = this.run
     if (i.type !== 'ack') {
       if (run?.hello?.screen && run.hello.input) this.tell(run, i)

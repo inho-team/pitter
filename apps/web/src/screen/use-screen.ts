@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { canWatchScreen, type PitterState, type PitterStore } from '../api/store.js'
 import type { Size } from '../device/device-input.js'
 import { canDecodeH264, type DeviceStreamDeps } from '../device/device-stream.js'
+import { consumeTakeover } from './ScreenActivity.js'
 import { ScreenKeys, ScreenPointer } from './screen-input.js'
 import { createScreenStream, type ScreenLost, type ScreenStream } from './screen-stream.js'
 
@@ -24,6 +25,9 @@ export type ScreenState =
   | 'decode_failed'
   | 'unsupported'
   | NonNullable<ScreenStatus['code']>
+
+export const acceptsInput = (activity: ScreenStatus['control']) =>
+  !activity || activity.state === 'idle' || activity.state === 'user'
 
 const isMac = () => navigator.platform.startsWith('Mac')
 
@@ -75,6 +79,9 @@ class ScreenControls {
   attach(stream: ScreenStream | undefined): void {
     this.stream = stream
   }
+  transfer(type: 'takeover' | 'handover') {
+    this.stream?.send({ type })
+  }
   allow(on: boolean): void {
     if (this.on && !on) this.keys.release()
     this.on = on
@@ -102,6 +109,8 @@ export function useScreen(opts: {
   const visible = useDocumentVisible() && opts.active
   const [state, setState] = useState<ScreenState>('starting')
   const [privacy, setPrivacy] = useState<ScreenStatus>()
+  const [activity, setActivity] = useState<ScreenStatus['control']>()
+  const [canTransfer, setCanTransfer] = useState(false)
   const [viewOnly, setViewOnly] = useState(false)
   const [size, setSize] = useState<Size>()
   const [epoch, setEpoch] = useState(0)
@@ -136,7 +145,12 @@ export function useScreen(opts: {
     /** Decided again whenever the state or the image changes. */
     const update = () => {
       const live = drawn && status?.state === 'live'
-      controls.allow(live && status?.canControl !== false)
+      const current = live ? status?.control : undefined
+      const enabled = live && status?.canControl === true
+      setActivity(current)
+      setCanTransfer(enabled)
+      controls.allow(live && status?.canControl !== false && acceptsInput(current))
+      if (live && consumeTakeover(store, hostId, current) && enabled) controls.transfer('takeover')
       setViewOnly(live && status?.canControl === false)
       if (live) setState('live')
       else if (status?.state === 'error') setState(status.code ?? 'helper_failed')
@@ -233,6 +247,11 @@ export function useScreen(opts: {
   return {
     windows,
     state: unsupported ? 'unsupported' : state,
+    activity: state === 'live' ? activity : undefined,
+    transfer:
+      state === 'live' && canTransfer
+        ? () => controls.transfer(activity?.state === 'user' ? 'handover' : 'takeover')
+        : undefined,
     viewOnly,
     privacy,
     size,

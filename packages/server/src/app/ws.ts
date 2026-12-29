@@ -135,7 +135,7 @@ export function createWsHandler(opts: WsOptions) {
           if (daemon) daemonScreens.set(ws, daemon)
           return daemon
         }
-        screenSocket(ws, open, gone, undefined, opts.computer)
+        screenSocket(ws, open, gone, undefined, opts.computer, url.searchParams.get('host') ?? '')
       } else session(ws, who)
     })
   }

@@ -325,14 +325,7 @@ export function createCliRoutes(
   cli.onError((e, c) => {
     if (e instanceof DraftBusy) return c.json({ code: 'draft_busy', message: e.message }, 409)
     if (e instanceof LookupError) {
-      const code = {
-        400: 'bad_request',
-        403: 'forbidden',
-        404: 'not_found',
-        502: 'orca_error',
-        504: 'outcome_unknown',
-      } as const
-      return c.json({ code: code[e.status], message: e.message } satisfies ApiError, e.status)
+      return c.json({ code: lookupCode[e.status], message: e.message } satisfies ApiError, e.status)
     }
     const { status, body: b } = toApiError(e)
     return c.json(b, status)
@@ -452,3 +445,12 @@ const upTo = (max: number, s: string | undefined) => {
   const n = /^\d+$/.test(s ?? '') ? Number(s) : 0
   return n >= 1 && n <= max ? n : undefined
 }
+
+const lookupCode = {
+  400: 'bad_request',
+  403: 'forbidden',
+  404: 'not_found',
+  409: 'conflict',
+  502: 'orca_error',
+  504: 'outcome_unknown',
+} as const

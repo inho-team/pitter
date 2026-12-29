@@ -8,6 +8,7 @@ import { chord, codeOf, typed, withMods, type Mod } from '../../src/screen/typin
 import type { ScreenState } from '../../src/state/screen'
 import { KeyButton } from '../../src/ui/key-row'
 import { Button, Screen } from '../../src/ui/parts'
+import { ScreenActivity } from '../../src/ui/ScreenActivity'
 import { ScreenView, useScreen } from '../../src/ui/screen-view'
 import { Text } from '../../src/ui/theme'
 import { FIXED, SIZES } from '../../src/ui/tokens'
@@ -91,13 +92,14 @@ function Page({ host }: { host: string }) {
       subtitle={t('screen.name')}
       footer={
         <RemoteFooter keyboard={keyboard}>
+          <ScreenActivity view={screen.view} transfer={screen.transfer} />
           {viewOnly && (
             <Text
               kind="support"
               color="muted"
               style={{ paddingHorizontal: SIZES['space.4'], paddingVertical: SIZES['space.2'] }}
             >
-              {t('screen.viewOnly')}
+              {t(screen.view.activity && screen.view.activity.state !== 'idle' ? 'screen.direct' : 'screen.viewOnly')}
             </Text>
           )}
           <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false}>

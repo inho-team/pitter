@@ -236,3 +236,86 @@ test('an unavailable device check or a stop during the check prevents launch', a
   await expect(open()).rejects.toThrow(/stopped/)
   expect(world.launched).toEqual([])
 })
+
+test('one viewer takes over between segments, keeps the grant and must return control before another action', async () => {
+  const { c, allowed, world, me, on, signal, mac } = await control()
+  await allowed()
+  const owner = Symbol()
+  const other = Symbol()
+  const releases: string[] = []
+  c.on('release-input', (host) => releases.push(host))
+  world.act = async () => {
+    expect(c.control.input(mac, owner)).toBe(false)
+    expect(c.control.take(mac, owner)).toBe(true)
+    expect(c.control.input(mac, owner)).toBe(false)
+    expect(c.control.take(mac, other)).toBe(false)
+  }
+  const type = () => c.act({ ...on('Numbers'), action: { kind: 'type', text: 'AB' } }, me, signal)
+  await expect(type()).rejects.toMatchObject({ status: 409 })
+  expect(world.sent).toHaveLength(1)
+  expect(releases).toContain(mac)
+  expect(c.control.input(mac, owner)).toBe(true)
+  expect(c.control.input(mac, other)).toBe(false)
+  await expect(type()).rejects.toMatchObject({ status: 409 })
+  await expect(c.open(on('Numbers'), me)).rejects.toMatchObject({ status: 409 })
+  expect(c.control.give(mac, other)).toBe(false)
+  expect(c.control.give(mac, owner)).toBe(true)
+  world.act = async () => {}
+  expect((await type()).state).toBe('sent')
+  c.pause()
+  expect(c.control.take(mac, owner)).toBe(false)
+})
+
+test('handover waits for a viewer and a chat stop cancels the request even after disconnect', async () => {
+  const { c, allowed, me, on, mac } = await control()
+  await allowed()
+  const owner = Symbol()
+  await expect(c.handover({ ...on('Numbers'), reason: 'Confirm on screen' }, me)).resolves.toEqual({ waiting: true })
+  expect(c.control.status(mac)).toMatchObject({ state: 'waiting', reason: 'Confirm on screen' })
+  expect(c.control.input(mac, owner)).toBe(false)
+  expect(c.control.take(mac, owner)).toBe(true)
+  c.control.disconnected(mac, owner)
+  expect(c.control.input(mac, owner)).toBe(false)
+  await expect(c.open(on('Numbers'), me)).rejects.toMatchObject({ status: 409 })
+  c.stop({ hostId: mac, sessionId: 's1' })
+  expect(c.control.status(mac)).toEqual({ state: 'idle' })
+  expect(c.control.take(mac, owner)).toBe(false)
+  expect(c.snapshot().controls).toBeUndefined()
+})
+
+test('activity identifies the button without broadcasting the window title, field value or input', async () => {
+  const { c, allowed, me, on, mac, world, signal } = await control()
+  await allowed()
+  const app = on('Numbers')
+  await c.read({ ...app, shot: false }, me)
+  const seen: unknown[] = []
+  world.act = async () => {
+    seen.push(c.control.status(mac, Symbol()))
+    expect(JSON.stringify(c.snapshot().controls)).not.toMatch(/secret|private input/)
+  }
+  await c.act({ ...app, action: { kind: 'click', element: 1 } }, me, signal)
+  await c.act({ ...app, action: { kind: 'set', element: 2, text: 'private input' } }, me, signal)
+  expect(seen[0]).toMatchObject({ state: 'ai', target: 'button Save' })
+  expect(JSON.stringify(seen)).not.toMatch(/secret|private input/)
+})
+
+test('handing over invalidates pending foreground approvals without revoking app permission', async () => {
+  const { c, allowed, me, on, mac, card, world, signal } = await control()
+  await allowed()
+  const app = on('Numbers')
+  const pending = c.act(
+    { ...app, action: { kind: 'key', key: 'A' }, front: { reason: 'focus', timeoutMs: 5000 } },
+    me,
+    signal,
+  )
+  const ask = await card()
+  const rejected = expect(pending).rejects.toMatchObject({ status: 409 })
+  await c.handover({ ...app, reason: 'Confirm on screen' }, me)
+  const owner = Symbol()
+  expect(c.control.take(mac, owner)).toBe(true)
+  expect(c.control.give(mac, owner)).toBe(true)
+  expect(() => c.answer(ask.id, true)).toThrow('ended')
+  await rejected
+  expect(world.sent).toEqual([])
+  await expect(c.open(app, me)).resolves.toMatchObject({ opened: false })
+})

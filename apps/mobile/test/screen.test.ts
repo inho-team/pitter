@@ -302,3 +302,39 @@ test('computers whose screens can be viewed', () => {
   expect(canWatchScreen({ ...host, daemon: { state: 'disconnected', screen: { enabled: true } } })).toBe(false)
   expect(canWatchScreen({ ...host, daemon: { state: 'connected', screen: { enabled: true } } })).toBe(true)
 })
+
+test('control changes require a live picture and the server confirms the owner before input', () => {
+  const { session, last, status } = rig()
+  session.start()
+  session.fromPage({ type: 'ready', h264: true })
+  const show = (state: string, canControl = true) =>
+    status({
+      state: 'live',
+      canControl,
+      control: { state, app: 'Example', action: 'click', target: 'button Save', x: 0.4, y: 0.5 },
+    })
+  show('ai')
+  session.transfer()
+  expect(last().sent).toEqual([])
+  session.fromPage({ type: 'drawn', width: 800, height: 600 })
+  expect(session.view.activity).toMatchObject({ state: 'ai', target: 'button Save', x: 0.4, y: 0.5 })
+  session.send([{ type: 'text', text: 'blocked' }])
+  session.transfer()
+  expect(last().sent).toEqual(['{"type":"takeover"}'])
+  show('user')
+  session.send([{ type: 'text', text: 'allowed' }])
+  session.transfer()
+  expect(last().sent.slice(1)).toEqual(['{"type":"text","text":"allowed"}', '{"type":"handover"}'])
+  show('other')
+  expect(last().sent.at(-1)).toBe('{"type":"release"}')
+  const before = last().sent.length
+  session.transfer()
+  show('waiting', false)
+  session.transfer()
+  expect(last().sent).toHaveLength(before)
+  show('waiting')
+  session.transfer()
+  expect(last().sent.at(-1)).toBe('{"type":"takeover"}')
+  session.stop()
+  expect(session.view.activity).toBeUndefined()
+})
