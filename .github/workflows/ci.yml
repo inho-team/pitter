@@ -208,7 +208,7 @@ jobs:
       - name: 매매 엔진 검사
         run: pnpm check:engine
 
-      - name: 터미널 데몬 시험(호스트를 빌드한다)
+      - name: Test the terminal daemon
         run: pnpm --filter @pitter/daemon test
         env:
           VITEST_MAX_WORKERS: '1'

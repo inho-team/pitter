@@ -1,7 +1,8 @@
 // Makes the check bundle (out/krill-d1-win.zip) for Windows PCs that cannot run vitest.
-//   node scripts/pack-check.mjs <orca-terminal-host.exe taken from orca 1.4.314>
+//   node scripts/pack-check.mjs
 //   node scripts/pack-check.mjs --local   Makes only the folder (out/check) to run directly on this device
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { bundlePty } from './pty.mjs'
+import { mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,9 +28,8 @@ await rm(pack, { recursive: true, force: true })
 mkdirSync(join(pack, 'bin'), { recursive: true })
 if (local) {
   await bundle()
-  const name = process.platform === 'win32' ? 'orca-terminal-host.exe' : 'orca-terminal-host'
-  copyFileSync(join(root, 'out/host', process.platform, name), join(pack, 'bin', name))
+  await bundlePty(pack)
 } else {
-  const [versions] = await Promise.all([addWindowsFiles(pack, process.argv[2]), bundle()])
+  const [versions] = await Promise.all([addWindowsFiles(pack), bundlePty(pack, 'win32-x64'), bundle()])
   await zipPack(pack, versions, join(root, 'out/krill-d1-win.zip'))
 }

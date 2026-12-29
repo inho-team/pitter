@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { readCurrent, writeCurrent } from '../src/install/current.js'
-import { runLauncher } from '../src/install/launcher.js'
+import { installRuntime, sha256 } from '../src/install/install.js'
+import { runLauncher, terminalArgs } from '../src/install/launcher.js'
 import { endpointOf, holdLauncher, launcherId } from '../src/install/launcher-status.js'
 import { logFile } from '../src/install/log-file.js'
 import { cleanup, conptyDllPath, hostBinary, sleep, isAlive, testDir, waitFor } from './helpers.js'
@@ -333,4 +334,34 @@ test('a stopped left by an interrupted replacement is cleared at the next start'
   void launch()
   await waitFor(() => expect(starts()).toEqual(['a']))
   expect(readCurrent(root)).toEqual({ runtime: 'r', app: 'a' })
+})
+
+test('rollback selects only the intact Windows runtime that shipped with the previous app', ({ onTestFinished }) => {
+  const root = testDir()
+  onTestFinished(() => cleanup(root))
+  const pack = join(root, 'pack')
+  mkdirSync(join(pack, 'bin/conpty'), { recursive: true })
+  const files: Record<string, string> = {}
+  for (const name of [
+    'bin/previous.exe',
+    'bin/conpty/conpty.dll',
+    'bin/conpty/OpenConsole.exe',
+    'launcher.mjs',
+    'node.exe',
+  ]) {
+    writeFileSync(join(pack, name), name)
+    files[name] = sha256(name)
+  }
+  const at = join(root, 'runtime', installRuntime(root, pack, files))
+  expect(terminalArgs(at, 'win32')).toEqual([
+    '--binary',
+    join(at, 'bin/previous.exe'),
+    '--conpty',
+    join(at, 'bin/conpty/conpty.dll'),
+  ])
+  writeFileSync(join(at, 'bin/previous.exe'), 'replaced')
+  expect(() => terminalArgs(at, 'win32')).toThrow('has changed')
+  mkdirSync(join(at, 'bin/lib'))
+  writeFileSync(join(at, 'bin/lib/pty.cjs'), 'new')
+  expect(terminalArgs(at, 'win32')).toEqual(['--binary', join(at, 'bin/lib/pty.cjs')])
 })

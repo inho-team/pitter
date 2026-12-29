@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 import { Clients } from './clients.js'
 import { startDaemon } from './daemon.js'
 import { readCurrent } from './install/current.js'
-import { HOST_SHA256 } from './install/host-sha256.js'
+import { PTY_DRIVER } from './install/pty-files.js'
 import { install, openTerminals, uninstall, type Exec } from './install/install.js'
 import { askLauncher } from './install/launcher-status.js'
 import { installMac, uninstallMac } from './install/mac.js'
@@ -168,7 +168,7 @@ export async function main(argv: string[]): Promise<void> {
 
   switch (command) {
     case 'serve': {
-      const conptyDllPath = values.conpty ?? (win ? join(here, 'bin', 'conpty', 'conpty.dll') : undefined)
+      const conptyDllPath = values.conpty
       const log = (line: string) => console.log(`${new Date().toISOString()} ${line}`)
       const build = buildOf(readFileSync(fileURLToPath(import.meta.url)))
       let daemon: Awaited<ReturnType<typeof startDaemon>> | undefined
@@ -188,11 +188,9 @@ export async function main(argv: string[]): Promise<void> {
         dir,
         build,
         // When handling only the screen, the terminal host is not started.
-        ...(values['no-terminals']
-          ? {}
-          : { binary: values.binary ?? join(here, 'bin', win ? 'orca-terminal-host.exe' : 'orca-terminal-host') }),
+        ...(values['no-terminals'] ? {} : { binary: driverPath(here, values.binary) }),
         ...(conptyDllPath ? { conptyDllPath } : {}),
-        ...screenLauncher(dir, values['no-terminals']),
+        ...screenLauncher(dir),
         port,
         log,
         // The launcher starts <install folder>\\app\\<version>\\daemon.mjs.
@@ -258,7 +256,6 @@ async function manage(
   await install({
     ...common,
     pack: here,
-    hostSha256: HOST_SHA256,
     userId: `${USERDOMAIN}\\${USERNAME}`,
     conhost: join(system32, 'conhost.exe'),
   })
@@ -267,24 +264,34 @@ If this is the first time, make a pairing code with the command below and paste 
   .\\node.exe daemon.mjs pair`)
 }
 
-/** The daemon on a Mac handles only the screen, not terminals. It is turned on and off in Pitter's settings. */
 export const MAC_INSTALLED = `Installed and running. It starts by itself at every login.
 If this is the first time, make a pairing code with the command below and paste it into Pitter under Settings > Daemons · remote.
   ./runtime/node daemon.mjs pair
 Screen viewing is off. Turn it on in Pitter under Settings > Daemons · remote, and if a permission prompt appears on this Mac, allow it.`
 
-/** On a Mac only the screen is handled, so there are no terminals to end. */
-async function manageMac(command: 'install' | 'uninstall', here: string, flags: { data?: boolean }): Promise<void> {
+async function manageMac(
+  command: 'install' | 'uninstall',
+  here: string,
+  flags: { data?: boolean; yes?: boolean },
+): Promise<void> {
   if (command === 'uninstall') {
     if (flags.data) throw new Error('--data cannot be used on a Mac. The data folder is always kept')
-    await uninstallMac({ home: homedir(), exec: runFile })
+    await uninstallMac({ home: homedir(), exec: runFile, yes: flags.yes })
     return console.log('Removed')
   }
   await installMac({ from: here, home: homedir(), exec: runFile })
   console.log(MAC_INSTALLED)
 }
 
-function screenLauncher(dir: string, noTerminals?: boolean) {
+function screenLauncher(dir: string) {
   if (win) return { screen: windowsLauncher(dir) }
-  return mac && noTerminals ? { screen: macLauncher(runFile) } : {}
+  return mac ? { screen: macLauncher(runFile) } : {}
+}
+
+function driverPath(here: string, binary?: string) {
+  const bundled = join(here, 'runtime', PTY_DRIVER)
+  const path = binary ?? (mac && existsSync(bundled) ? bundled : join(here, PTY_DRIVER))
+  if (!path.endsWith('.cjs') || !existsSync(path))
+    throw new Error('To use terminals, run the latest daemon installer on this computer.')
+  return path
 }
