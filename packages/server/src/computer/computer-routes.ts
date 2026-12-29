@@ -4,6 +4,7 @@ import {
   CliComputerTarget,
   CliComputerUse,
   CliComputerWait,
+  ComputerPolicyChange,
   ComputerAnswer,
   ComputerStop,
   HostComputerEnable,
@@ -80,8 +81,32 @@ export function mountComputerRoutes(app: Hono, computer: ComputerControl): void 
 }
 
 /** A device's app control settings are registered only in the admin API. */
-export function mountComputerSettingRoutes(app: Hono, links: ComputerLinks): void {
+export function mountComputerSettingRoutes(
+  app: Hono,
+  links: ComputerLinks,
+  computer: ComputerControl,
+  actor: string,
+): void {
   const path = '/api/v1/hosts/:id/computer'
+  const policy = '/api/v1/hosts/:id/computer/policies'
+  app.get(policy, (c) => reply(c, () => links.policyList(c.req.param('id'))))
+  app.post(policy, async (c) => {
+    const parsed = ComputerPolicyChange.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return bad(c, 'Check the app rule and try again.')
+    const host = c.req.param('id')
+    const input = parsed.data
+    return reply(c, () => {
+      const askId = 'askId' in input ? input.askId : undefined
+      if (askId) {
+        computer.sweep()
+        const ask = computer.snapshot().asks.find((a) => a.id === askId)
+        if (!ask || ask.kind !== 'use' || ask.hostId !== host || ask.app.id.toLowerCase() !== input.appId.toLowerCase())
+          throw new LookupError(404, 'This request has already ended.')
+      }
+      links.updatePolicy(host, input, actor)
+      if (askId) computer.answer(askId, input.mode !== 'deny')
+    })
+  })
   app.get(path, (c) => reply(c, () => links.status(c.req.param('id'))))
   app.post(path, async (c) => {
     const q = HostComputerEnable.safeParse(await c.req.json().catch(() => null))

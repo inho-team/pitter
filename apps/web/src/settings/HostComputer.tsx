@@ -1,4 +1,5 @@
 import { ActionButton } from '../theme/ActionButton.js'
+import { AppPolicies } from './AppPolicies.js'
 import { errorMessage } from '../api/api-failure.js'
 import type { HostComputer as Status, HostSummary } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
@@ -22,7 +23,7 @@ export function HostComputer({
   api,
 }: {
   host: HostSummary
-  api: Pick<PitterClient['computer'], 'status' | 'enable' | 'disable'>
+  api: Pick<PitterClient['computer'], 'status' | 'enable' | 'disable' | 'policy' | 'policies'>
 }) {
   const { t } = useI18n()
   const [status, setStatus] = useState<Status>()
@@ -117,6 +118,7 @@ export function HostComputer({
         <span>{t('hostComputer.allow')}</span>
       </label>
       <span style={note}>{t('hostComputer.meaning')}</span>
+      {api.policy && api.policies && <AppPolicies key={host.id} host={host.id} api={api} />}
       {pairing && status?.pair && (
         <>
           <span style={note}>{t('hostComputer.help')}</span>

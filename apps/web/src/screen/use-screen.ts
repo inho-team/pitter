@@ -101,6 +101,7 @@ export function useScreen(opts: {
   const unsupported = windows ? !deps.createImageBitmap : !canDecodeH264(deps)
   const visible = useDocumentVisible() && opts.active
   const [state, setState] = useState<ScreenState>('starting')
+  const [privacy, setPrivacy] = useState<ScreenStatus>()
   const [viewOnly, setViewOnly] = useState(false)
   const [size, setSize] = useState<Size>()
   const [epoch, setEpoch] = useState(0)
@@ -177,6 +178,7 @@ export function useScreen(opts: {
             stream.markStale()
           }
           status = next
+          setPrivacy(next)
           if (!drawn && next.width && next.height) resize(next.width, next.height)
           update()
         },
@@ -232,6 +234,7 @@ export function useScreen(opts: {
     windows,
     state: unsupported ? 'unsupported' : state,
     viewOnly,
+    privacy,
     size,
     keys: controls.keys,
     pointer: controls.pointer,

@@ -48,6 +48,8 @@ export const remote = {
   'screen.helper_failed': '그 컴퓨터의 화면 앱이 거듭 멈췄어요.',
   'screen.decode_failed': '이 컴퓨터의 화면을 그리지 못했어요.',
   'screen.unsupported': '이 브라우저에서는 컴퓨터 화면을 볼 수 없어요.',
+  'screen.masked': '민감한 창 {n}개를 가렸어요.',
+  'screen.secure': '보안 입력 중에는 AI가 조작할 수 없어요.',
   'screen.viewOnly':
     '보기만 돼요. 조작하려면 그 컴퓨터의 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 Pitter Screen을 켜세요.',
   'screen.inputOn': '입력이 이 컴퓨터로 가요',

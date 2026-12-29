@@ -251,6 +251,15 @@ test('a phone has to open the lock to see and change the device switch', async (
   await t.ui('PUT', '/api/v1/admin-lock/pin', { pin: '482913' })
   const { body } = await t.phone<Unlocked>('POST', '/api/v1/unlock/pin', { pin: '482913' })
   const unlocked = { [UNLOCK_HEADER]: body.token }
+  const policy = path + '/policies'
+  const rule = { appId: 'com.example.test', mode: 'read' }
+  for (const method of ['GET', 'POST']) {
+    const payload = method === 'GET' ? undefined : rule
+    expect((await t.phone(method, policy, payload)).status).toBe(403)
+    expect((await t.ui(method, policy, payload, t.cliToken)).status).toBe(401)
+  }
+  expect((await t.phone('POST', policy, rule, unlocked)).status).toBe(200)
+  expect(await t.phone('GET', policy, undefined, unlocked)).toMatchObject({ status: 200, body: { rules: [rule] } })
   expect(await t.phone('POST', path, {}, unlocked)).toEqual({ status: 200, body: { on: true } })
   expect((await t.ui<HostComputer>('GET', path)).body).toEqual({ on: true })
   expect(await t.phone('DELETE', path, undefined, unlocked)).toEqual({ status: 200, body: {} })

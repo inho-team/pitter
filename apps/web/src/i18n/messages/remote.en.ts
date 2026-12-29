@@ -50,6 +50,8 @@ export const remote = {
   'screen.helper_failed': 'The screen app on that computer keeps stopping.',
   'screen.decode_failed': "Couldn't draw this computer's screen.",
   'screen.unsupported': "This browser can't show computer screens.",
+  'screen.masked': 'Sensitive windows hidden: {n}.',
+  'screen.secure': 'Secure input is active. AI control is off.',
   'screen.viewOnly':
     'View only. To control it, turn on Pitter Screen on that computer in System Settings > Privacy & Security > Accessibility.',
   'screen.inputOn': 'Typing goes to this computer',

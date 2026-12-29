@@ -96,3 +96,100 @@ public class HeldInput {
   },
   15000,
 )
+
+test.skipIf(process.platform !== 'win32')(
+  'Windows masks synthetic pixels before encoding and withholds unstable frames',
+  () => {
+    // Keep the production enumeration, matching and painting code. Stub only OS queries.
+    const methods = windowsForm
+      .match(/  public class Mask [\s\S]*?(?=  void CaptureFrame\()/)?.[0]
+      ?.replace(/^  \[DllImport[^\n]+$/gm, '')
+      .replace('System.Diagnostics.Process.GetProcessById(pid)', 'new ProcessStub(this)')
+    if (!methods || /DllImport|CopyFromScreen|System\.Diagnostics|extern /.test(methods)) {
+      throw new Error('Could not isolate Windows masking from the desktop')
+    }
+    expect(windowsForm).toMatch(
+      /int count=PaintFrame\(g,delegate \{ g\.CopyFromScreen\([^;]+; \}\);[\s\S]*?image\.Save\(/,
+    )
+    const source = `
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+
+public class MaskFixture {
+  Rectangle bounds = new Rectangle(-100,50,96,64);
+  string app = "Vault.Helper", title = "News";
+  int scenario, pass;
+  class ProcessStub : IDisposable {
+    readonly MaskFixture fixture;
+    public ProcessStub(MaskFixture f) { fixture=f; }
+    public string ProcessName { get { return fixture.app; } }
+    public void Dispose() {}
+  }
+  bool EnumWindows(Visitor visit,IntPtr unused) {
+    pass++;
+    if((scenario==1 && pass==1) || (scenario==2 && pass==2)) return false;
+    if((scenario==3 && pass==1) || (scenario==4 && pass==2)) return true;
+    return visit(new IntPtr(scenario==5 ? pass : 1),unused);
+  }
+  bool IsWindowVisible(IntPtr w) { return true; }
+  bool IsIconic(IntPtr w) { return false; }
+  uint GetWindowThreadProcessId(IntPtr w,out int pid) { pid=9; return 1; }
+  int GetWindowText(IntPtr w,System.Text.StringBuilder text,int max) {
+    string value = scenario==8 && pass==2 ? "Bank.*" : title;
+    text.Append(value,0,Math.Min(value.Length,max-1));
+    return text.Length;
+  }
+  bool GetWindowRect(IntPtr w,out Rect r) {
+    int x=scenario==6 && pass==2 ? -59 : -60;
+    r=new Rect {left=x,top=74,right=x+8,bottom=82};
+    return scenario!=7;
+  }
+  ${methods}
+
+  void Check(int change,string process,string caption,int expected) {
+    scenario=change;
+    pass=0;
+    app=process;
+    title=caption;
+    using(var image=new Bitmap(bounds.Width,bounds.Height)) {
+      using(var g=Graphics.FromImage(image)) {
+        int count=PaintFrame(g,delegate {
+          if(pass!=1) throw new Exception("Missing initial check");
+          g.Clear(Color.Red);
+        });
+        if(pass!=2 || count!=(expected==0?0:1)) throw new Exception("Bad report "+change);
+      }
+      for(int y=0;y<image.Height;y++) for(int x=0;x<image.Width;x++) {
+        bool covered=expected==2 || (expected==1 && x>=24 && x<64 && y>=8 && y<48);
+        if(image.GetPixel(x,y).ToArgb()!=(covered?Color.Black:Color.Red).ToArgb())
+          throw new Exception("Bad pixel "+change+" "+process+" "+x+","+y);
+      }
+    }
+  }
+  public string Verify() {
+    masks=new Mask[] {new Mask {appId="VAULT.*"},new Mask {appId="Browser",title="Bank.*"}};
+    Check(0,"Vault","",1);
+    Check(0,"vAuLt.Helper","News",1);
+    Check(0,"Vaulting","",0);
+    Check(0,"Browser","Banking",0);
+    Check(0,"BROWSER","My BANK.* page",1);
+    Check(0,"Browser","",1);
+    Check(0,"Browser",new string('x',4096),1);
+    // Failed enumeration before/after, appearing/disappearing, replacement, movement, failed bounds.
+    for(int change=1;change<=7;change++) Check(change,"Vault","",2);
+    Check(8,"Browser","News",2);
+    return "ok";
+  }
+}
+`
+    const script = `$ErrorActionPreference='Stop'\nAdd-Type -ReferencedAssemblies System.Drawing,System.Core -TypeDefinition @'\n${source}\n'@\n(New-Object MaskFixture).Verify()`
+    const output = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+      { encoding: 'utf8', windowsHide: true },
+    )
+    expect(output.trim()).toBe('ok')
+  },
+  15000,
+)

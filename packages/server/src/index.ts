@@ -182,7 +182,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     mountTaskBoard(a, tasks, saved)
     mountDelegation(a, saved, (host, id) => isChat(watcher.find(host, id)))
     mountHostAdminRoutes(a, wsDeps, log)
-    mountComputerSettingRoutes(a, computerLinks)
+    mountComputerSettingRoutes(a, computerLinks, computer, a === app ? 'local admin' : 'remote admin')
     mountRemoteRoutes(a, external, remote)
     mountDaemonRoutes(a, hosts, daemons)
     mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)

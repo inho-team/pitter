@@ -198,7 +198,10 @@ test('ignores unknown input and keeps the connection', async () => {
   for (const bad of ['{broken', 'null', '{"type":"unknown"}', JSON.stringify({ ...CLICK, x: 2 })]) a.ws.send(bad)
   a.send(CLICK)
   await until(() => launcher.last.count('pointer') === 1)
-  expect(launcher.last.got).toEqual([{ type: 'start' }, CLICK])
+  expect(launcher.last.got).toEqual([
+    { type: 'start', masks: expect.arrayContaining([{ appId: 'credentialuibroker' }]) },
+    CLICK,
+  ])
   expect(a.closed).toEqual([])
 })
 
@@ -283,7 +286,10 @@ test('a daemon that starts with the screen already on does not request permissio
   await a.live()
   a.ws.close()
   await until(() => launcher.last.count('release') === 1)
-  expect(launcher.last.got).toEqual([{ type: 'start' }, { type: 'release' }])
+  expect(launcher.last.got).toEqual([
+    { type: 'start', masks: expect.arrayContaining([{ appId: 'credentialuibroker' }]) },
+    { type: 'release' },
+  ])
   expect(launcher.starts).toBe(1)
 })
 

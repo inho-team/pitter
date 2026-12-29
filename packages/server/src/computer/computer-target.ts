@@ -6,6 +6,7 @@ import {
   type OrcaComputerState,
   type OrcaApp,
   type OrcaComputer,
+  type OrcaConnection,
   type ComputerTarget,
 } from '../orca/client.js'
 import {
@@ -17,6 +18,7 @@ import {
 } from '@pitter/protocol'
 import { LookupError } from '../shared/errors.js'
 import { appToLaunch } from './computer-apps.js'
+export type { OrcaConnection, OrcaComputer }
 type Seen = { last?: number | null; seen: Map<number | null, Map<number, string>> }
 type Known = { app: ComputerAppRef; launch?: string }
 type Found = Known & { pids: number[] }

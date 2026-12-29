@@ -168,3 +168,15 @@ test('a read card cannot promise launch or input, and a global stop exposes user
   await click('요청을 다시 받아요')
   expect(t.fake.computerCalls).toEqual(['pause', 'resume'])
 })
+
+test('future app access includes the host, pending request and expiry', async () => {
+  const t = await rig()
+  let change: unknown
+  t.store.client.computer.policy = async (host, rule) => {
+    change = { host, rule }
+  }
+  t.push({ asks: [useAsk()] })
+  fireEvent.click(screen.getByText('앞으로 이 앱에 적용'))
+  await click('30분 동안 조작 허용')
+  expect(change).toEqual({ host: 'h2', rule: { appId: where.app.id, askId: 'c1', mode: 'exec-allow', minutes: 30 } })
+})
