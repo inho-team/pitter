@@ -47,3 +47,19 @@ test('the current window can switch modes when storage is unavailable', () => {
   fireEvent.click(toggle)
   expect(toggle.checked).toBe(true)
 })
+
+test('the board capture enables advanced mode without changing the saved preference', () => {
+  const url = window.location.href
+  localStorage.setItem('pitter.advancedMode', 'false')
+  try {
+    history.replaceState(null, '', '/?mock=1&advanced=1')
+    const capture = setup()
+    expect(capture.toggle.checked).toBe(true)
+    capture.unmount()
+    expect(localStorage.getItem('pitter.advancedMode')).toBe('false')
+    history.replaceState(null, '', '/?advanced=1')
+    expect(setup().toggle.checked).toBe(false)
+  } finally {
+    history.replaceState(null, '', url)
+  }
+})
