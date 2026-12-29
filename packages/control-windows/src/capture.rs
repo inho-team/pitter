@@ -16,7 +16,7 @@ pub unsafe fn capture(h: HWND) -> Option<Value> {
     if count == 0 || count > 16_777_216 || IsIconic(h).as_bool() {
         return None;
     }
-    let info = BITMAPINFO {
+    let mut info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: width as i32,
@@ -39,15 +39,27 @@ pub unsafe fn capture(h: HWND) -> Option<Value> {
         if old.is_invalid() {
             return None;
         }
-        let size = count as usize * 4;
-        std::ptr::write_bytes(ptr.cast::<u8>(), 0, size);
-        let printed = PrintWindow(h, dc, PRINT_WINDOW_FLAGS(2)).as_bool();
-        let _ = GdiFlush();
-        SelectObject(dc, old);
-        if !printed {
+        // Keep the DIB memory owned by GDI and copy into an initialized Rust buffer.
+        let cleared = PatBlt(dc, 0, 0, width as i32, height as i32, BLACKNESS).as_bool();
+        let printed = cleared && PrintWindow(h, dc, PRINT_WINDOW_FLAGS(2)).as_bool();
+        let flushed = GdiFlush().as_bool();
+        let restored = SelectObject(dc, old);
+        if !printed || !flushed || restored.is_invalid() {
             return None;
         }
-        let pixels = std::slice::from_raw_parts(ptr.cast::<u8>(), size);
+        let mut pixels = vec![0u8; count as usize * 4];
+        let rows = GetDIBits(
+            dc,
+            bitmap,
+            0,
+            height,
+            Some(pixels.as_mut_ptr().cast()),
+            &mut info,
+            DIB_RGB_COLORS,
+        );
+        if rows != height as i32 {
+            return None;
+        }
         if pixels.chunks_exact(4).all(|p| p[..3] == pixels[..3]) {
             return None;
         }
