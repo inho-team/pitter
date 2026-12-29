@@ -1,18 +1,20 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { gpuDesktop } from '../src/video/gpu-desktop.js'
 
 const clip = { kind: 'clip', visual: 'City', motion: 'Pan', character: false, seed: 42 } as const
-function worker() {
+function worker(packaged = false) {
   const root = mkdtempSync(join(tmpdir(), 'gpu-test-'))
   onTestFinished(() => rmSync(root, { recursive: true, force: true }))
   const file = join(root, 'video', 'worker.json')
   mkdirSync(join(root, 'video'))
   const host = '11111111-1111-4111-8111-111111111111'
   const logs: string[] = []
-  const load = () => gpuDesktop(root, root, undefined, (m) => logs.push(m))
+  const node = packaged ? join(root, 'bundled node') : undefined
+  if (node) symlinkSync(process.execPath, node)
+  const load = () => gpuDesktop(root, root, undefined, (m) => logs.push(m), node)
   const out = join(root, 'result.mp4')
   const setup = () => {
     writeFileSync(file, JSON.stringify({ host, name: 'Test', worktreeId: 'test-id' }))
@@ -22,6 +24,8 @@ function worker() {
  import {readFileSync,writeFileSync,existsSync} from 'node:fs'
  import {createHash} from 'node:crypto'
  const args=process.argv.slice(2)
+ writeFileSync(new URL(args.includes('--cancel') ? 'cancel.json' : 'run.json', import.meta.url),
+   JSON.stringify({node:process.argv0, electron:process.env.ELECTRON_RUN_AS_NODE}))
  if(args.includes('--cancel'))console.log(JSON.stringify({status:'cancelled'}))
  else{
  const out=args[args.indexOf('--out')+1]
@@ -38,7 +42,8 @@ function worker() {
     )
     return load()!
   }
-  return { file, logs, load, out, setup }
+  const launcher = (action: string) => JSON.parse(readFileSync(join(root, action + '.json'), 'utf8'))
+  return { file, logs, load, out, setup, launcher, node }
 }
 
 test('desktop requires local worker configuration and verifies the returned file', async () => {
@@ -54,11 +59,14 @@ test('desktop requires local worker configuration and verifies the returned file
 })
 
 test('aborting a running clip requests cancellation and discards a late receipt', async () => {
-  const { setup, logs, out } = worker()
+  // Node preserves the launcher path in argv0. Windows symlinks may require elevation.
+  const { setup, logs, out, launcher, node } = worker(process.platform !== 'win32')
   const controller = new AbortController()
   const result = expect(setup().run({ ...clip, seed: 1 }, out, controller.signal)).rejects.toThrow(/verified result/)
   await vi.waitFor(() => expect(existsSync(out)).toBe(true), { timeout: 4000 })
   controller.abort()
   await result
   expect(logs).toContain('GPU cancellation: cancelled')
+  expect(launcher('run')).toEqual({ node: node ?? process.execPath })
+  expect(launcher('cancel')).toEqual({ node: node ?? process.execPath })
 })
