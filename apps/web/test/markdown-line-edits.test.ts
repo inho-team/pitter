@@ -188,3 +188,17 @@ describe('composer source offsets', () => {
     expect(enter('# 예시\n+ [ ] \n  ```js\n다음|')).toBeNull()
   })
 })
+
+it.each(['1. ', '- '])('keeps the tab spanning the %s list prefix when outdenting code', (marker) => {
+  const text = marker + '~~~\n\t  code'
+  const from = text.indexOf('\t') + 1
+  const end = text.length
+  expect(markdownKeyEdit(text, end, end, 'Tab', true)).toEqual({
+    changes: [{ from, to: from + 2, text: '' }],
+    selection: { start: end - 2, end: end - 2 },
+  })
+})
+
+it('outdents selected code lines after mixed list prefixes', () => {
+  expect(shiftTab('1. ~~~\n« \t  한글\n   \tcode\n\t글»\n   ~~~')).toBe('1. ~~~\n« \t한글\n   code\n\t글»\n   ~~~')
+})

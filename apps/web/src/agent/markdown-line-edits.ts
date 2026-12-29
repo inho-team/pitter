@@ -1,4 +1,11 @@
-import { leadingSpace, mapOffset, markdownRows, type MarkdownRow, type MarkdownTextChange } from './markdown-lines.js'
+import {
+  columns,
+  leadingSpace,
+  mapOffset,
+  markdownRows,
+  type MarkdownRow,
+  type MarkdownTextChange,
+} from './markdown-lines.js'
 import { changeLevel, continueList } from './markdown-list-items.js'
 export type { MarkdownTextChange } from './markdown-lines.js'
 export type MarkdownTextEdit = { changes: MarkdownTextChange[]; selection: { start: number; end: number } }
@@ -8,6 +15,17 @@ function edit(changes: MarkdownTextChange[] | null, start: number, end = start):
   if (!changes?.length) return null
   changes.sort((a, b) => a.from - b.from)
   return { changes, selection: { start: mapOffset(changes, start), end: mapOffset(changes, end) } }
+}
+
+// A tab crossing the list boundary belongs to the protected prefix in full.
+function containerLength(space: string, container: number) {
+  let column = 0
+  let length = 0
+  while (length < space.length && column < container) {
+    column += columns(space[length]!, column)
+    length++
+  }
+  return length
 }
 
 function tabCode(rows: MarkdownRow[], first: MarkdownRow, start: number, end: number, shift: boolean) {
@@ -22,7 +40,7 @@ function tabCode(rows: MarkdownRow[], first: MarkdownRow, start: number, end: nu
       changes.push({ from: row.line.start, to: row.line.start, text: '  ' })
       continue
     }
-    const protect = row.block!.container
+    const protect = containerLength(row.space, row.block!.container)
     const amount = /^(?:\t| {1,2})/.exec(row.space.slice(protect))?.[0].length
     if (amount) {
       const from = row.line.start + protect
