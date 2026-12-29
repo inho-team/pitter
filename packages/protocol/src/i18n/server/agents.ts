@@ -397,13 +397,17 @@ export const agents: Row[] = [
   ['The result of this step could not be confirmed.', '이 단계의 결과를 확인할 수 없습니다.'],
   ['This request was already handled.', '이미 처리된 요청입니다.'],
   ['The procedure changed. Make the request again.', '업무 절차가 바뀌었습니다. 다시 요청해 주세요.'],
-  ['A re-review can only run in the original worktree.', '원래 워크트리에서만 재검수할 수 있습니다.'],
+  ['Choose a project folder.', '프로젝트 폴더를 선택하세요.'],
+  [
+    'Check the original project folder and request the review again.',
+    '처음 검수한 프로젝트 폴더를 확인한 뒤 다시 검수를 요청하세요.',
+  ],
   ['The re-review request was canceled.', '재검수 요청을 취소했습니다.'],
   ['The assignee changed.', '담당자가 바뀌었습니다.'],
   ['User', '사용자'],
   [
-    'Another task is using this worktree. Waiting for its turn.',
-    '이 워크트리에서 다른 작업이 진행 중이에요. 차례가 되면 시작할게요.',
+    'Another task is using this folder. Your request is queued.',
+    '이 폴더에서 다른 작업이 진행 중이에요. 차례가 되면 요청하신 작업을 시작할게요.',
   ],
   [
     'Another task is using this worktree. Try again later.',
@@ -413,8 +417,8 @@ export const agents: Row[] = [
   ['Check the ticket and assignee.', '티켓과 담당자를 확인하세요.'],
   ['Ticket pickup unavailable.', '지금은 티켓을 시작할 수 없어요.'],
   [
-    'Worktree creation could not be confirmed. Check the worktree list before retrying.',
-    '워크트리가 만들어졌는지 확인할 수 없어요. 다시 시도하기 전에 목록을 확인하세요.',
+    'Could not confirm whether the new folder was created. Check the project folders before trying again.',
+    '새 폴더가 만들어졌는지 확인할 수 없어요. 다시 시도하기 전에 프로젝트 폴더 목록을 확인하세요.',
   ],
   ['Choose a worktree to run in.', '실행할 워크트리를 선택하세요.'],
   ['The run was canceled.', '실행이 취소됐습니다.'],
