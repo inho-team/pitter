@@ -13,7 +13,10 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "node scripts/lint-korean.mjs && oxlint && node scripts/lint-cycles.mjs && node scripts/lint-limits.mjs && node scripts/lint-server-folders.mjs && node scripts/lint-type-escapes.mjs",
     "format": "prettier --write .",
-    "test": "pnpm -r test",
+    "test": "node scripts/test-affected.mjs",
+    "test:affected": "node scripts/test-affected.mjs",
+    "test:all": "pnpm -r test",
+    "check:static": "pnpm -r typecheck && pnpm lint && prettier --check .",
     "check:engine": "node engine/ops/check.mjs",
     "check": "pnpm -r typecheck && pnpm lint && prettier --check . && pnpm -r test && pnpm check:engine"
   },

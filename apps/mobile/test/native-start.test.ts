@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import { DEFAULT_SKIN } from '@pitter/protocol'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import ko from '../locales/ko.json'
 import { SKIN_PALETTES } from '../src/ui/tokens'
 
@@ -91,6 +91,27 @@ test.each([
   ['preview', 'production'],
 ])('%s uses %s APNs', (profile, mode) => {
   expect(introspect(profile)._internal.modResults.ios.entitlements['aps-environment']).toBe(mode)
+})
+
+test.each([
+  ['development', 'production', 'development'],
+  ['preview', 'development', 'production'],
+  ['production', 'development', 'production'],
+])('%s replaces the previous APNs entitlement and preserves other capabilities', (profile, previous, expected) => {
+  const load = createRequire(import.meta.url)
+  const configure = load('../app.config.js')
+  const base = load('../app.json').expo
+  const entitlements = {
+    'aps-environment': previous,
+    'com.apple.developer.associated-domains': ['applinks:example.org'],
+  }
+  vi.stubEnv('EAS_BUILD_PROFILE', profile)
+  try {
+    const result = configure({ config: { ...base, ios: { ...base.ios, entitlements } } })
+    expect(result.ios.entitlements).toEqual({ ...entitlements, 'aps-environment': expected })
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })
 
 test('production blocks legacy storage, overlays and microphone permissions', () => {
