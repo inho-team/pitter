@@ -46,7 +46,7 @@ test('trends covers settings changes and human-readable results', async () => {
       news: [{ title: 'A story', source: 'Example', url: 'https://example.com/story' }],
     }],
   }
-  const request = vi.fn(async (url: URL | RequestInfo, init?: RequestInit) =>
+  const request = vi.fn(async (url: URL | RequestInfo, _init?: RequestInit) =>
     Response.json(String(url).includes('/trends/items') ? items : state),
   )
   t.io.fetch = request
