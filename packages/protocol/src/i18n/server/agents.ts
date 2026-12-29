@@ -2,6 +2,13 @@ import type { Row } from '../lookup.js'
 
 export const agents: Row[] = [
   ['Check the country and trend settings, then try again.', '국가와 트렌드 설정을 확인한 후 다시 시도하세요.'],
+  ['Check the app rule and try again.', '앱 규칙을 확인하고 다시 시도하세요.'],
+  ['This app is always blocked.', '이 앱은 항상 차단됩니다.'],
+  ['Remove an app rule before adding another.', '기존 앱 규칙을 삭제한 후 새 규칙을 추가하세요.'],
+  ['This app permission is blocked.', '이 앱에 대한 권한이 차단되었습니다.'],
+  ['This app allows read-only access.', '이 앱은 읽기만 허용합니다.'],
+  ['Secure keyboard input is active. Screenshot withheld.', '보안 입력 중이라 화면 캡처를 보류했습니다.'],
+  ['A sensitive window may be visible. Screenshot withheld.', '민감한 창이 보일 수 있어 화면 캡처를 보류했습니다.'],
   ['Check the conversation summary.', '대화 요약을 확인하세요.'],
   ['Check for duplicate or missing memories.', '같은 기억이 있거나 삭제된 기억인지 확인하세요.'],
   ['Check the memory entry or review saved memories.', '입력한 내용이나 저장한 기억을 확인하세요.'],

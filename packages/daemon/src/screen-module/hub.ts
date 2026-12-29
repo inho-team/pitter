@@ -1,9 +1,16 @@
+import { Hello } from './hello.js'
 import { createPrivateToken } from '../private-file.js'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { chmodSync, lstatSync, mkdirSync, unlinkSync } from 'node:fs'
 import { createServer, type Server, type Socket } from 'node:net'
 import { join, resolve } from 'node:path'
-import { DEVICE_FRAME_HEADER, decodeDeviceFrame, type ScreenInput, type ScreenStatus } from '@pitter/protocol'
+import {
+  DEVICE_FRAME_HEADER,
+  decodeDeviceFrame,
+  type ScreenMasks,
+  type ScreenInput,
+  type ScreenStatus,
+} from '@pitter/protocol'
 import * as z from 'zod'
 import { Lag } from './lag.js'
 import { encodeWire, WireReader, type WireKind } from './wire.js'
@@ -20,18 +27,11 @@ const CLOSED = 1001
 const MAX_SOCKET_PATH = 103
 
 const Auth = z.object({ type: z.literal('auth'), token: z.string() })
-const Hello = z.object({
-  type: z.literal('hello'),
-  v: z.literal(1),
-  screen: z.boolean(),
-  input: z.boolean(),
-  width: z.number().int().min(0),
-  height: z.number().int().min(0),
-})
-type Hello = z.infer<typeof Hello>
-
 type ToApp =
-  Exclude<ScreenInput, { type: 'ack' }> | { type: 'start' | 'keyframe' | 'request' } | { type: 'hold'; on: boolean }
+  | Exclude<ScreenInput, { type: 'ack' }>
+  | { type: 'start'; masks?: ScreenMasks }
+  | { type: 'keyframe' | 'request' }
+  | { type: 'hold'; on: boolean }
 
 /**
  * Starts and ends the screen app. Both must limit their own time and always finish.
@@ -159,11 +159,14 @@ export class ScreenHub {
     this.server = server
   }
 
-  add(viewer: Viewer): { input(i: ScreenInput): void; remove(): void } {
-    if (this.closed) {
+  private masks: ScreenMasks | undefined
+  add(viewer: Viewer, masks?: ScreenMasks): { input(i: ScreenInput): void; remove(): void } {
+    const changed = JSON.stringify(masks) !== JSON.stringify(this.masks)
+    if (this.closed || (changed && this.watching.size > 0)) {
       viewer.close(CLOSED)
       return { input: () => undefined, remove: () => undefined }
     }
+    this.masks = masks
     const alone = this.watching.size === 0
     const w: Watching = {
       viewer,
@@ -176,7 +179,10 @@ export class ScreenHub {
     this.watching.add(w)
     // The macOS permission check can return an old value inside a running app. Restart it to check, as long as that does not cut off anyone viewing.
     const hello = this.run?.hello
-    this.ensureRun(hello !== undefined && (!hello.screen || (alone && !hello.input && !this.o.launcher.localConsent)))
+    this.ensureRun(
+      (changed && !!this.run?.started) ||
+        (hello !== undefined && (!hello.screen || (alone && !hello.input && !this.o.launcher.localConsent))),
+    )
     this.showStatus()
     const run = this.run
     if (run?.hello?.screen) {
@@ -410,9 +416,9 @@ export class ScreenHub {
 
   /** After `start`, the app sends a configuration and a keyframe as the first frame. */
   private startCapture(run: Run): void {
-    if (run.started) return
+    if (run.started || (this.masks && !run.hello?.privacy)) return
     run.started = true
-    this.tell(run, { type: 'start' })
+    this.tell(run, { type: 'start', ...(this.masks ? { masks: this.masks } : {}) })
   }
 
   // ── Screens ──
@@ -421,10 +427,19 @@ export class ScreenHub {
     if (this.failed) return { type: 'status', state: 'error', code: 'helper_failed' }
     const hello = this.run?.hello
     if (!hello) return { type: 'status', state: 'starting' }
+    if (this.masks && !hello.privacy) return { type: 'status', state: 'error', code: 'helper_failed' }
     if (!hello.screen) return { type: 'status', state: 'error', code: 'no_screen_permission' }
     // The size of a monitor that is off is unknown. The app wakes it and sends hello again.
     if (hello.width === 0 || hello.height === 0) return { type: 'status', state: 'starting' }
-    return { type: 'status', state: 'live', width: hello.width, height: hello.height, canControl: hello.input }
+    return {
+      type: 'status',
+      state: 'live',
+      width: hello.width,
+      height: hello.height,
+      canControl: hello.input,
+      ...(hello.masked ? { masked: hello.masked } : {}),
+      ...(hello.secure ? { secure: true } : {}),
+    }
   }
 
   private showStatus(): void {

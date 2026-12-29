@@ -131,7 +131,7 @@ export function createWsHandler(opts: WsOptions) {
         browserSocket(ws, opts.screens!, q.get('page'), gone, q.get('cursor') === '1', device, q.get('files') === '1')
       } else if (screenPath) {
         const open = () => {
-          const daemon = opts.daemons.openScreen(url.searchParams.get('host') ?? '')
+          const daemon = protectedScreen(opts, ws, url.searchParams.get('host') ?? '')
           if (daemon) daemonScreens.set(ws, daemon)
           return daemon
         }
@@ -440,4 +440,14 @@ function localPreference(
   if (remote) return
   if (m.type === 'terminal.parent') return opts.terminals.setParent(m.hostId, m.terminalId, m.parentId)
   return opts.terminals.preference(m.hostId, m.terminalId, m.setting, m.enabled)
+}
+
+function protectedScreen(opts: WsOptions, ws: WebSocket, host: string) {
+  const daemon = opts.daemons.openScreen(host, opts.computer?.masks(host))
+  const refresh = (id: string) => {
+    if (host === id) daemon?.terminate()
+  }
+  opts.computer?.on('mask', refresh)
+  ws.once('close', () => opts.computer?.off('mask', refresh))
+  return daemon
 }

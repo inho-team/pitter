@@ -69,6 +69,10 @@ export function repositories(db: DatabaseSync, sync: import('./replica.js').Repl
     assistant: records<AssistantBinding>(db, 'assistant'),
     assistantHome: records<string>(db, 'assistant_home'),
     daemons: records<unknown>(db, 'daemons'),
+    computerPolicies: records<{ hostId: string; rules: import('@pitter/protocol').ComputerPolicy[] }>(
+      db,
+      'computer_app_policies',
+    ),
     computerLinks: records<unknown>(db, 'computer_links'),
     cliDevices: records<unknown>(db, 'cli_devices'),
     cliTerminals: records<unknown>(db, 'cli_terminals'),

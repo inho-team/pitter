@@ -204,6 +204,12 @@
     "GET /api/v1/hosts/:id/cli-updates": {
       "todo": "P5"
     },
+    "GET /api/v1/hosts/:id/computer/policies": {
+      "user": "Only administrators can view app permissions and masking rules"
+    },
+    "POST /api/v1/hosts/:id/computer/policies": {
+      "user": "Only administrators can change app permissions and masking rules"
+    },
     "GET /api/v1/hosts/:id/computer": {
       "todo": "P5"
     },

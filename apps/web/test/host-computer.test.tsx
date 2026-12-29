@@ -127,3 +127,28 @@ test('cancelling the unlock shows no error, and pressing reads again', async () 
   expect(screen.queryByRole('alert')).toBeNull()
   expect(box().checked).toBe(true)
 })
+
+test('edit a temporary app permission and remove it', async () => {
+  const policy = vi.fn(async () => {})
+  const api = {
+    policy,
+    policies: async () => ({
+      apps: [],
+      rules: [{ appId: 'com.example.app', mode: 'exec-allow' as const, until: Date.now() + 60000 }],
+    }),
+    status: async () => ({ on: true }),
+    enable: async () => ({ on: true }),
+    disable: async () => ({}),
+  }
+  render(
+    <I18nProvider lang="ko">
+      <HostComputer host={connectedHost()} api={api} />
+    </I18nProvider>,
+  )
+  await press(screen.getByText('앱 권한'))
+  await press(await screen.findByText(/com.example.app/))
+  await press(screen.getByText('권한 저장'))
+  expect(policy).toHaveBeenCalledWith('h1', { mode: 'exec-allow', minutes: 30, appId: 'com.example.app' })
+  await press(screen.getByText('삭제'))
+  expect(policy).toHaveBeenCalledWith('h1', { mode: 'remove', appId: 'com.example.app' })
+})

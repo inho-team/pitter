@@ -87,6 +87,9 @@ export function hosts(
       },
     },
     computer: {
+      policies: (id) => ctx.admin(`${ctx.host(id)}/computer/policies`),
+      policy: (id, rule) =>
+        ctx.admin(`${ctx.host(id)}/computer/policies`, { method: 'POST', body: JSON.stringify(rule) }),
       global: (action) => ctx.call('/api/v1/computer/' + action, { method: 'POST' }),
       answer: (id, allow) =>
         ctx.call(`/api/v1/computer/asks/${encodeURIComponent(id)}/answer`, {

@@ -59,6 +59,7 @@ export function ScreenPane(props: ScreenPaneProps) {
     windows,
     state,
     viewOnly,
+    privacy,
     size,
     keys,
     reopen,
@@ -73,6 +74,7 @@ export function ScreenPane(props: ScreenPaneProps) {
     onKey,
   } = useScreenControls(props)
 
+  const inputOn = focused && control
   // ── Layout ──
   const fit = stageSize ? containRect(stageSize, size ?? DEFAULT_SCREEN) : undefined
 
@@ -100,9 +102,7 @@ export function ScreenPane(props: ScreenPaneProps) {
         >
           <MonitorIcon size={15} style={{ color: 'var(--accent)' }} />
           <span style={{ fontSize: 13, fontWeight: 600, ...ellipsis }}>{tab.title}</span>
-          {focused && control && (
-            <span style={{ fontSize: 11.5, color: 'var(--muted)', ...ellipsis }}>{t('screen.inputOn')}</span>
-          )}
+          {inputOn && <span style={{ fontSize: 11.5, color: 'var(--muted)', ...ellipsis }}>{t('screen.inputOn')}</span>}
           <div style={{ flex: 1 }} />
           {labels.shortcuts.map(({ id, codes }) => (
             <button
@@ -121,6 +121,7 @@ export function ScreenPane(props: ScreenPaneProps) {
           ))}
         </div>
       )}
+      <ScreenPrivacy status={state === 'live' ? privacy : undefined} />
       {viewOnly && (
         <div
           style={{
@@ -157,7 +158,7 @@ export function ScreenPane(props: ScreenPaneProps) {
           justifyContent: 'center',
           overflow: 'hidden',
           background: 'var(--bg)',
-          border: mobile ? 'none' : `2px solid ${focused && control ? 'var(--accent)' : 'transparent'}`,
+          border: mobile ? 'none' : `2px solid ${inputOn ? 'var(--accent)' : 'transparent'}`,
           borderRadius: 0,
           outline: 'none',
         }}
@@ -225,7 +226,7 @@ function useScreenControls({ store, tab, active, mobile = false, deps }: ScreenP
   const resolved = useMemo(() => deps ?? browserDeps(), [deps])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
-  const { windows, state, viewOnly, size, keys, pointer, reopen } = useScreen({
+  const { windows, state, viewOnly, privacy, size, keys, pointer, reopen } = useScreen({
     store,
     hostId: tab.hostId,
     active,
@@ -336,6 +337,7 @@ function useScreenControls({ store, tab, active, mobile = false, deps }: ScreenP
     windows,
     state,
     viewOnly,
+    privacy,
     size,
     keys,
     reopen,
@@ -349,4 +351,14 @@ function useScreenControls({ store, tab, active, mobile = false, deps }: ScreenP
     onPointer,
     onKey,
   }
+}
+
+function ScreenPrivacy({ status: privacy }: { status: import('@pitter/protocol').ScreenStatus | undefined }) {
+  const { t } = useI18n()
+  if (!privacy?.masked && !privacy?.secure) return null
+  return (
+    <div role="status" style={{ fontSize: 12, padding: '6px 12px', color: 'var(--text3)' }}>
+      {privacy.masked ? t('screen.masked', { n: privacy.masked }) : ''} {privacy.secure ? t('screen.secure') : ''}
+    </div>
+  )
 }

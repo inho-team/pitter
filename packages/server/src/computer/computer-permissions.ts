@@ -1,7 +1,8 @@
-import { type Grant, type ReviewAction } from './computer-approval.js'
+import { free } from './computer-reservation.js'
+import { type Grant } from './computer-approval.js'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { OrcaRpcError, type OrcaApp, type OrcaComputer, type OrcaConnection } from '../orca/client.js'
+import { OrcaRpcError, type OrcaApp, type OrcaConnection } from '../orca/client.js'
 import {
   flat,
   type CliComputerAct,
@@ -14,11 +15,11 @@ import {
   type ComputerSnapshot,
 } from '@pitter/protocol'
 import { allow, type At, type CliCaller } from '../callers/cli-caller.js'
-import { type CliLookup } from '../callers/cli-lookup.js'
+import type { Chat, Pending, Denied, Outcome, ComputerControlOptions, Work } from './computer-types.js'
+export type { Chat, ComputerGuard, ComputerControlOptions, Work } from './computer-types.js'
 import { LookupError } from '../shared/errors.js'
 import { find, describe, same } from './computer-target.js'
-import { blockedApp, isBrowser } from './computer-apps.js'
-import { type ComputerLinks } from './computer-links.js'
+import { blockedApp, isBrowser, matches } from './computer-apps.js'
 
 import { computerFailure } from './computer-errors.js'
 /** How long an unused permission or an unanswered request stays. */
@@ -29,47 +30,10 @@ const FRONT_MS = 5 * 60_000
 const RESUME_MS = 5000
 const ROOTS_MAX = 500
 
-export type Chat = { hostId: string; sessionId: string }
-type Outcome = 'allowed' | 'denied' | 'gone'
-type Pending = {
-  ask: ComputerAsk
-  key: string
-  made: number
-  launch?: string
-  /** front: the action to allow. */
-  front?: { grant: Grant; print: string }
-  outcome?: Outcome
-  waiters: Set<() => void>
-}
-type Denied = Pick<Grant, 'access' | 'id' | 'key' | 'chat' | 'at' | 'app' | 'launch'>
-/** The pids if the app is running, or the value to launch it with if not. */
-type Found = { app: ComputerAppRef; pids: number[]; launch?: string }
-export type Work = { chat: Chat; at: At; conn: OrcaConnection; platform: string; found: Found; key: string }
-
 const chatKey = (c: Chat) => `${c.hostId}\0${c.sessionId}`
 export const refuse = (message: string) => new LookupError(403, message)
 const STOPPED = 'The user stopped this. Do not continue another way; ask the user whether you may go on.'
 export const DENIED = 'The user refused. Do not use another way; ask the user.'
-export type ComputerGuard = {
-  confirm?(action: 'stop' | 'resume'): Promise<boolean>
-  state(): 'armed' | 'unarmed' | 'secure'
-  watch(stop: () => void): () => void
-}
-export type ComputerControlOptions = {
-  approvals: ReviewAction
-  guard?: ComputerGuard | undefined
-  links: ComputerLinks
-  lookup: Pick<CliLookup, 'pick'>
-  computer: OrcaComputer
-  /** Session ID sent by the command → the ID shown in the list. */
-  root(hostId: string, me: string): Promise<string>
-  chats: { has(hostId: string, sessionId: string): boolean; ready(hostId: string): boolean }
-  tell(chat: Chat, text: string): Promise<void>
-  log(line: string): void
-  now?: () => number
-  pollMs?: number
-}
-
 export abstract class ComputerPermissions extends EventEmitter {
   private readonly grants = new Map<string, Grant>()
   private readonly denied = new Map<string, Denied>()
@@ -90,6 +54,7 @@ export abstract class ComputerPermissions extends EventEmitter {
     this.syncGuard()
     o.links.on('enabled', this.enabled)
     o.links.on('off', this.disabled)
+    o.links.on('policy', this.policyChanged)
     this.timer = setInterval(() => this.sweep(), 60_000)
     this.timer.unref()
   }
@@ -139,7 +104,18 @@ export abstract class ComputerPermissions extends EventEmitter {
     this.changed()
   }
 
-  private guard(hostId: string) {
+  private readonly policyChanged = (host: string, id: string, keep: string | undefined, masksChanged: boolean) => {
+    const applies = (h: string, app: ComputerAppRef) => h === host && matches(id, app.id.toLowerCase())
+    for (const g of this.grants.values()) if (applies(g.at.hostId, g.app)) this.drop(g)
+    for (const p of this.asks.values())
+      if (p.ask.id !== keep && applies(p.ask.hostId, p.ask.app)) this.settle(p, 'gone')
+    if (masksChanged) this.emit('mask', host)
+    this.changed()
+  }
+  masks(host: string) {
+    return this.o.links.policies.masks(host)
+  }
+  protected guard(hostId: string) {
     return this.o.links.isLocal(hostId) ? (this.o.guard?.state() ?? 'unarmed') : 'remote'
   }
 
@@ -166,9 +142,12 @@ export abstract class ComputerPermissions extends EventEmitter {
   }
 
   async use(q: CliComputerUse, caller: CliCaller, signal: AbortSignal): Promise<CliComputerUsed> {
-    const { chat, at, found, key } = await this.work(q, caller)
+    const work = await this.work(q, caller)
+    const { chat, at, found, key } = work
     const access = q.access ?? 'computer:read'
     const done = (state: 'allowed' | 'waiting') => ({ ...at, app: found.app, running: found.pids.length > 0, state })
+    const policy = this.o.links.policies.resolve(at.hostId, found.app.id, this.now())
+    if (policy?.mode === 'read' && access === 'computer:exec') throw refuse('This app allows read-only access.')
     const grant = this.grants.get(key)
     if (grant && (grant.access === 'computer:exec' || access === 'computer:read')) {
       grant.used = this.now()
@@ -179,7 +158,38 @@ export abstract class ComputerPermissions extends EventEmitter {
     // An agent that asks again without knowing it was stopped is told first.
     if (this.stopped.get(key) === false) throw this.missing(key)
     this.stopped.delete(key)
-    this.free(key, chat, at, found.app)
+    free(this.grants, this.asks, key, chat, at, found.app)
+    if (this.autoGrant(work, access, policy?.mode)) return done('allowed')
+    const p = this.askUse(work, q)
+    const outcome = await this.answered(p, q.timeoutMs, signal)
+    if (outcome === 'denied') throw refuse(DENIED)
+    if (outcome === 'gone' || (outcome === 'allowed' && !this.grants.has(key))) throw this.missing(key)
+    if (outcome === 'allowed') this.checkPolicy(at.hostId, found.app.id, access)
+    return done(outcome)
+  }
+
+  private autoGrant(work: Work, access: 'computer:read' | 'computer:exec', mode: string | undefined) {
+    const { chat, at, key, found } = work
+    // A Windows process-name rule must never authorize a caller-supplied executable path.
+    if (
+      (mode === 'read' || mode === 'exec-allow') &&
+      !(work.platform === 'win32' && found.launch && access === 'computer:exec')
+    ) {
+      this.grant({
+        access,
+        key,
+        chat,
+        at,
+        app: found.app,
+        ...(found.launch && work.platform !== 'win32' ? { launch: found.launch } : {}),
+      })
+      this.changed()
+      return true
+    }
+    return false
+  }
+  private askUse({ chat, at, found, key }: Work, q: CliComputerUse) {
+    const access = q.access ?? 'computer:read'
     let p = [...this.asks.values()].find((x) => x.key === key && x.ask.kind === 'use')
     if (p && p.ask.kind === 'use' && p.ask.access !== access) throw refuse('Another permission request is pending.')
     if (!p) {
@@ -198,13 +208,14 @@ export abstract class ComputerPermissions extends EventEmitter {
       })
       if (found.launch) p.launch = found.launch
     }
-    const outcome = await this.answered(p, q.timeoutMs, signal)
-    if (outcome === 'denied') throw refuse(DENIED)
-    if (outcome === 'gone' || (outcome === 'allowed' && !this.grants.has(key))) throw this.missing(key)
-    return done(outcome)
+    return p
+  }
+  protected autoExec(g: Grant) {
+    return g.policy?.mode === 'exec-allow' && (g.policy.until ?? 0) > this.now()
   }
 
   protected execute(g: Grant) {
+    if (g.policy?.mode === 'exec-allow' && !this.autoExec(g)) throw this.missing(g.key)
     if (g.access !== 'computer:exec') throw refuse('Read-only permission. Request computer:exec with use --exec.')
     this.checkInput(g.at.hostId)
   }
@@ -218,7 +229,11 @@ export abstract class ComputerPermissions extends EventEmitter {
       ...(this.o.links.localEnabled() ? { guard: this.o.guard?.state() ?? 'unarmed' } : {}),
       asks: [...this.asks.values()].map((p) => p.ask),
       uses: [
-        ...[...this.grants.values()].map((g) => ({ ...row(g), state: 'allowed' as const })),
+        ...[...this.grants.values()].map((g) => ({
+          ...row(g),
+          ...(g.policy ? { policy: g.policy } : {}),
+          state: 'allowed' as const,
+        })),
         ...[...this.denied.values()].map((d) => ({ ...row(d), state: 'denied' as const })),
       ],
     }
@@ -230,13 +245,16 @@ export abstract class ComputerPermissions extends EventEmitter {
     if (!p) throw new LookupError(404, 'This request has already ended.')
     const { ask, key, front } = p
     const { hostId, host, app, session } = ask
-    const access = ask.kind === 'use' ? (ask.access ?? 'computer:read') : 'computer:exec'
+    const mode = this.o.links.policies.resolve(hostId, app.id, this.now())?.mode
+    const access =
+      ask.kind === 'use' ? (mode === 'read' ? 'computer:read' : (ask.access ?? 'computer:read')) : 'computer:exec'
+    if (ok) this.checkPolicy(hostId, app.id, access)
     if (front) {
       if (ok) front.grant.fronts.set(front.print, this.now() + FRONT_MS)
       else front.grant.noFronts.add(front.print)
     } else if (ok)
       this.grant({ access, key, chat: session, at: { hostId, host }, app, ...(p.launch ? { launch: p.launch } : {}) })
-    else {
+    else if (mode !== 'deny') {
       const launch = p.launch ? { launch: p.launch } : {}
       this.denied.set(key, { access, id: randomUUID(), key, chat: session, at: { hostId, host }, app, ...launch })
     }
@@ -272,7 +290,8 @@ export abstract class ComputerPermissions extends EventEmitter {
     const d = [...this.denied.values()].find((x) => x.id === id)
     if (!d) throw new LookupError(404, 'This refusal has already ended.')
     this.sweep()
-    this.free(d.key, d.chat, d.at, d.app)
+    this.checkPolicy(d.at.hostId, d.app.id, d.access)
+    free(this.grants, this.asks, d.key, d.chat, d.at, d.app)
     this.denied.delete(d.key)
     this.grant(d)
     this.changed()
@@ -293,7 +312,8 @@ export abstract class ComputerPermissions extends EventEmitter {
 
   sweep(): void {
     const old = this.now() - IDLE_MS
-    for (const g of this.grants.values()) if (!g.busy && g.used <= old) this.drop(g)
+    for (const g of this.grants.values())
+      if ((!g.busy && g.used <= old) || (g.policy?.mode === 'exec-allow' && !this.autoExec(g))) this.drop(g)
     for (const p of this.asks.values()) if (p.made <= old) this.settle(p, 'gone')
     this.changed()
   }
@@ -301,6 +321,7 @@ export abstract class ComputerPermissions extends EventEmitter {
   close(): void {
     this.o.links.off('enabled', this.enabled)
     this.o.links.off('off', this.disabled)
+    this.o.links.off('policy', this.policyChanged)
     this.unwatch?.()
     clearInterval(this.timer)
     for (const t of this.telling.values()) clearTimeout(t)
@@ -333,7 +354,9 @@ export abstract class ComputerPermissions extends EventEmitter {
     const old = this.grants.get(d.key)
     if (old) this.drop(old)
     this.stopped.delete(d.key)
+    const policy = this.o.links.policies.resolve(d.at.hostId, d.app.id, this.now())
     this.grants.set(d.key, {
+      ...(policy ? { policy: { mode: policy.mode, ...(policy.until ? { until: policy.until } : {}) } } : {}),
       id: randomUUID(),
       key: d.key,
       access: d.access,
@@ -422,6 +445,7 @@ export abstract class ComputerPermissions extends EventEmitter {
     this.sweep()
     const why = blockedApp(found.app.id, platform)
     if (why) throw refuse(`${found.app.name} cannot be controlled. ${why}.`)
+    this.checkPolicy(at.hostId, found.app.id)
     const key = `${chatKey(chat)}\0${at.hostId}\0${found.app.id.toLowerCase()}`
     clearTimeout(this.telling.get(key))
     this.telling.delete(key)
@@ -458,6 +482,11 @@ export abstract class ComputerPermissions extends EventEmitter {
 
   // Checking permission
 
+  private checkPolicy(host: string, app: string, access?: string) {
+    const mode = this.o.links.policies.resolve(host, app, this.now())?.mode
+    if (mode === 'deny' || (mode === 'read' && access === 'computer:exec'))
+      throw refuse('This app permission is blocked.')
+  }
   protected granted(key: string): Grant {
     const g = this.grants.get(key)
     if (!g) throw this.missing(key)
@@ -474,23 +503,6 @@ export abstract class ComputerPermissions extends EventEmitter {
     return refuse(
       'You have no permission for this app (it ends after 30 minutes without use). Ask with pitter computer use.',
     )
-  }
-
-  /** Reserve both the root chat and the target app while approval is pending. */
-  private free(key: string, chat: Chat, at: At, app: ComputerAppRef): void {
-    const other = (k: string, owner: Chat) => k !== key && chatKey(owner) === chatKey(chat)
-    if (
-      [...this.grants.values()].some((g) => other(g.key, g.chat)) ||
-      [...this.asks.values()].some((p) => other(p.key, p.ask.session))
-    )
-      throw refuse('This chat already uses or requested another app. Stop app control in this chat first.')
-    const taken = (k: string, x: { hostId: string; app: ComputerAppRef }) =>
-      k !== key && x.hostId === at.hostId && same(x.app.id, app.id)
-    if (
-      [...this.grants.values()].some((g) => taken(g.key, { hostId: g.at.hostId, app: g.app })) ||
-      [...this.asks.values()].some((p) => taken(p.key, p.ask))
-    )
-      throw refuse(`Another chat is using ${app.name} on ${at.host}, or asked for it first.`)
   }
 
   protected frontOk(g: Grant, print: string): boolean {

@@ -402,7 +402,10 @@ test('drops unknown input and leaves nothing in the logs', async () => {
   a.ws.send(Buffer.from(JSON.stringify(SHIFT))) // there is no binary input
   a.send(CLICK)
   await until(() => launcher.last.count('pointer') === 1)
-  expect(launcher.last.got).toEqual([{ type: 'start' }, CLICK])
+  expect(launcher.last.got).toEqual([
+    { type: 'start', masks: expect.arrayContaining([{ appId: 'com.apple.securityagent' }]) },
+    CLICK,
+  ])
   expect(a.closed).toEqual([])
   expect([...logs, ...serverLogs].join('\n')).not.toContain(secret)
 })

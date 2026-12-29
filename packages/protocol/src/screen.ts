@@ -32,6 +32,11 @@ export const ScreenInput = z.discriminatedUnion('type', [
 ])
 export type ScreenInput = z.infer<typeof ScreenInput>
 
+export const ScreenMasks = z
+  .array(z.strictObject({ appId: z.string().min(1).max(128), title: z.string().min(1).max(96).optional() }))
+  .min(1)
+  .max(128)
+export type ScreenMasks = z.infer<typeof ScreenMasks>
 export const ScreenStatus = z.object({
   type: z.literal('status'),
   state: z.enum(['starting', 'live', 'error']),
@@ -39,6 +44,8 @@ export const ScreenStatus = z.object({
   width: z.number().int().optional(),
   height: z.number().int().optional(),
   canControl: z.boolean().optional(),
+  masked: z.int().nonnegative().optional(),
+  secure: z.boolean().optional(),
 })
 export type ScreenStatus = z.infer<typeof ScreenStatus>
 

@@ -28,6 +28,8 @@ Every command takes `--host` for another device. Without it, the command works o
 
 ## Permissions and emergency stop
 
+Device owners can block an app, allow reads, or allow control for a limited time. You cannot inspect or edit these rules. Request the access you need with `use` as usual. If a screenshot is withheld during secure input or because a sensitive window may be visible, continue only with permitted text or wait for the user. Never try another capture route.
+
 Check `pitter computer status [--json]` for the device, lock, permissions, emergency stop and chat grants. A read grant covers windows, read, screenshots and wait. Execution requires a local computer with the emergency key armed. On macOS, secure keyboard input suspends execution. Never work around a refusal. The user can press Control+Option+Command+Escape on macOS or Ctrl+Alt+Shift+F10 on Windows, or stop all chats in Pitter. Only the user can resume. Local user commands `pitter computer stop` and `pitter computer resume` require desktop confirmation. Resuming never restores grants.
 
 ## Read

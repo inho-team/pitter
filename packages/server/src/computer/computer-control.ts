@@ -1,3 +1,4 @@
+import { screenshotReason } from './computer-policy.js'
 import { reviewAction, type Grant } from './computer-approval.js'
 import {
   computerNotSent,
@@ -70,7 +71,15 @@ export class ComputerControl extends ComputerPermissions {
       apps: apps.flatMap((a) => {
         if (!a.id || seen.has(`${a.id}\0${a.pid}`)) return []
         seen.add(`${a.id}\0${a.pid}`)
-        return [{ ...refOf(a, platform), pid: a.pid, blocked: blockedApp(a.id, platform) !== undefined }]
+        return [
+          {
+            ...refOf(a, platform),
+            pid: a.pid,
+            blocked:
+              blockedApp(a.id, platform) !== undefined ||
+              this.o.links.policies.resolve(at.hostId, a.id)?.mode === 'deny',
+          },
+        ]
       }),
     }
   }
@@ -104,8 +113,20 @@ export class ComputerControl extends ComputerPermissions {
     const w = await this.work(q, caller)
     const g = this.granted(w.key)
     const t = target(w, q.window)
-    const s = await this.run(w, g, 'read', () => this.o.computer.read(w.conn, t, { element: q.element, shot: q.shot }))
-    return view(w, g, s, q.find)
+    const check = () =>
+      screenshotReason(
+        w,
+        () => this.guard(w.at.hostId),
+        this.masks(w.at.hostId),
+        () => this.list(w.at, w.conn),
+      )
+    const before = q.shot ? await check() : undefined
+    const s = await this.run(w, g, 'read', () =>
+      this.o.computer.read(w.conn, t, { element: q.element, shot: q.shot && !before }),
+    )
+    const reason = before ?? (q.shot ? await check() : undefined)
+    if (!g.live) throw this.missing(g.key)
+    return view(w, g, reason ? { ...s, shot: null, shotFailed: reason } : s, q.find)
   }
 
   /** Reads again until the condition holds. Waits even if the app or window does not exist yet. */
@@ -170,7 +191,7 @@ export class ComputerControl extends ComputerPermissions {
       // A fresh read while the card was open may have renumbered the elements.
       if (describe(g, q.action, window).print !== print) throw new LookupError(400, READ_AGAIN)
     } else if (g.mustFront.has(kind)) throw refuse(SELF_FRONT)
-    await reviewAction(this.o.approvals, g, q, window, signal)
+    if (!this.autoExec(g)) await reviewAction(this.o.approvals, g, q, window, signal)
     await this.checkDevice(g)
     const t = { ...target(w, window), ...(q.front ? { front: true } : {}) }
     const ready = () => {
