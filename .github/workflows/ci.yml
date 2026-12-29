@@ -114,6 +114,7 @@ jobs:
       - run: pnpm check
         # Keep overlapping suites from starving the child processes used by CLI and Electron tests.
         env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
           VITEST_MAX_WORKERS: '2'
           npm_config_workspace_concurrency: '2'
           PITTER_COVERAGE: '1'
