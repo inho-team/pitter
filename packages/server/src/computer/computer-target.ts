@@ -175,7 +175,13 @@ export async function sendAction(
 /** Screen text returned at a time. */
 const TREE_MAX = 20_000
 const WINDOWS_MAX = 8
-export function view(w: { at: At }, g: Known & Seen, s: OrcaComputerState, find?: string): CliComputerView {
+export function view(
+  w: { at: At },
+  g: Known & Seen,
+  s: OrcaComputerState,
+  find?: string,
+  includeShot = false,
+): CliComputerView {
   const els = treeElements(s.treeText)
   g.seen.delete(s.window.id)
   g.seen.set(s.window.id, new Map(els.map((e) => [e.index, e.label])))
@@ -191,7 +197,8 @@ export function view(w: { at: At }, g: Known & Seen, s: OrcaComputerState, find?
     shown,
     cut,
     partial: s.partial,
-    shot: s.shot,
-    ...(s.shotFailed ? { shotFailed: s.shotFailed } : {}),
+    // Never forward unsolicited images or image errors from act, wait or a text-only read.
+    shot: includeShot ? s.shot : null,
+    ...(includeShot && s.shotFailed ? { shotFailed: s.shotFailed } : {}),
   }
 }

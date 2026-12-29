@@ -90,6 +90,17 @@ export function hosts(
       policies: (id) => ctx.admin(`${ctx.host(id)}/computer/policies`),
       policy: (id, rule) =>
         ctx.admin(`${ctx.host(id)}/computer/policies`, { method: 'POST', body: JSON.stringify(rule) }),
+      timeline: {
+        page: (chat, limit) =>
+          ctx.call('/api/v1/computer/timeline?' + new URLSearchParams({ ...chat, limit: String(limit) })),
+        clear: (chat) =>
+          ctx.admin('/api/v1/computer/timeline?' + (chat ? new URLSearchParams({ ...chat }).toString() : 'all=1'), {
+            method: 'DELETE',
+          }),
+        retain: (hostId, days) =>
+          ctx.admin('/api/v1/computer/timeline', { method: 'PATCH', body: JSON.stringify({ hostId, days }) }),
+        clean: () => ctx.admin('/api/v1/computer/timeline/clean', { method: 'POST' }),
+      },
       global: (action) => ctx.call('/api/v1/computer/' + action, { method: 'POST' }),
       answer: (id, allow) =>
         ctx.call(`/api/v1/computer/asks/${encodeURIComponent(id)}/answer`, {

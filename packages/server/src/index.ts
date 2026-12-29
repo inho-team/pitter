@@ -1,5 +1,6 @@
 export { GoogleAuthError } from './connections/drive-routes.js'
 import { trendRoutes } from './trends/trends-routes.js'
+import { mountTimelineAdmin } from './computer/timeline-routes.js'
 import { localPreviewPath } from './git/local-preview.js'
 import { mountDelegation, removeDelegation } from './tasks/delegation.js'
 import { mountTaskBoard } from './tasks/task-board.js'
@@ -179,6 +180,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   // The Mac window and phones use the same admin API. On phones it sits behind the extra lock.
   watcher.on('removed', removeDelegation(saved))
   const mountAdmin = (a: Hono) => {
+    mountTimelineAdmin(a, computer.timeline)
     mountTaskBoard(a, tasks, saved)
     mountDelegation(a, saved, (host, id) => isChat(watcher.find(host, id)))
     mountHostAdminRoutes(a, wsDeps, log)

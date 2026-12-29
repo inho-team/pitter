@@ -96,6 +96,15 @@ export interface HostsClient {
   computer: {
     policies?(hostId: string): Promise<import('@pitter/protocol').ComputerPolicies>
     policy?(hostId: string, change: import('@pitter/protocol').ComputerPolicyChange): Promise<void>
+    timeline?: {
+      page(
+        chat: import('@pitter/protocol').TimelineChat,
+        limit: number,
+      ): Promise<import('@pitter/protocol').TimelinePage>
+      clear(chat?: import('@pitter/protocol').TimelineChat): Promise<void>
+      retain(hostId: string, days: number): Promise<void>
+      clean(): Promise<void>
+    }
     global(action: 'pause' | 'resume'): Promise<void>
     answer(askId: string, allow: boolean): Promise<void>
     /** Turns a refusal into permission. */

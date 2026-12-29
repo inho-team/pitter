@@ -63,7 +63,7 @@ export function createServerTools(
     saved,
     usage,
   } = services
-  const { approvals, runner, botName, alerter } = flows
+  const { approvals, runner, alerter } = flows
   const phoneFit = new PhoneFit({
     resize: (hostId, terminalId, size) => terminals.fit(hostId, terminalId, size),
     settings: () => phoneSettings(store),
@@ -158,6 +158,7 @@ export function createServerTools(
   const lookup = new CliLookup(hosts, log)
   const computerLinks = new ComputerLinks(store, hosts, deps, log)
   const computer = new ComputerControl({
+    dataDir: opts.dataDir,
     approvals,
     guard: opts.computerGuard,
     links: computerLinks,
@@ -172,13 +173,7 @@ export function createServerTools(
       void (await deps.sendToAgent(hosts.connection(hostId), { id: sessionId, text, requestId: randomUUID() })),
     log,
   })
-  watcher.on('agents', (hostId: string) => computer.onAgents(hostId))
-  computer.on('computer', ({ asks }: ComputerSnapshot) =>
-    alerter.onComputer(asks, ({ hostId, sessionId }) => {
-      const s = watcher.find(hostId, sessionId)
-      return s && (botName(s) ?? s.title)
-    }),
-  )
+  observeControl(computer, services, flows)
   const video = new VideoService({
     gpu: gpuDesktop(opts.dataDir, opts.cliBundle, opts.videoEngine, log),
     pipeline: videoPipeline,
@@ -248,4 +243,14 @@ export const isChat = (s: AgentSummary | undefined) => !!s && s.terminalId === u
 
 function articleOptions(files: KnowledgeFiles | undefined) {
   return files ? { article: publicArticle({ file: files.reader, spawn: files.spawnReader }) } : {}
+}
+
+function observeControl(computer: ComputerControl, { watcher }: ServerServices, { alerter, botName }: ServerWorkflows) {
+  watcher.on('agents', (hostId: string) => computer.onAgents(hostId))
+  computer.on('computer', ({ asks }: ComputerSnapshot) =>
+    alerter.onComputer(asks, ({ hostId, sessionId }) => {
+      const s = watcher.find(hostId, sessionId)
+      return s && (botName(s) ?? s.title)
+    }),
+  )
 }
