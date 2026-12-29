@@ -1,8 +1,8 @@
 # Pitter project rules
 
-Pitter (formerly krill) is an ADE that brings the orca apps running on each of your devices into one screen and opens them in a phone browser too. The design is in `docs/superpowers/specs/2026-12-18-krill-design.md`, analysis is in `docs/analysis/`, and plans are in `docs/superpowers/plans/`.
+Pitter is a local-first environment for working with AI. Start in chat. A bot can outline a video or review code in a connected project. The [video engine](packages/video-engine/README.md) renders prepared scenes and narration. The [trading engine](engine/ARCHITECTURE.md) has core types and a CLI. Treat the [trading workflows](docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md) as proposals until implemented and released. See the [first chat](README.md#english), [mobile design](docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md), [analysis](docs/analysis/) and [plan archive](docs/superpowers/plans/).
 
-Each desktop can run an independent server or connect as a client. A phone uses one registered server at a time. Since v0.6.0, published installers can host on macOS or Windows x64. The v0.5.0 Windows installer is a remote client only. Each server keeps a separate SQLite database. Development builds can opt into [peer sync](docs/peer-sync.md) for selected record types. Processes, permissions and credentials stay local.
+Each desktop can run an independent server or connect as a client. A phone uses one registered server at a time. Check [server support by installer](README.md#메인-컴퓨터가-필요한가요). Each server keeps a separate SQLite database. Development builds can opt into [peer sync](docs/peer-sync.md) for selected record types. Processes, permissions and credentials stay local.
 
 ## UI copy
 
@@ -12,10 +12,11 @@ Text the user sees follows the rules in [AGENTS.md](AGENTS.md), shared with Code
 
 ## Language
 
-- Write everything in the repository in English: code, comments, tests, error messages, docs, commit messages, and pull requests.
-- Korean is allowed only in the Korean locale tables (such as `apps/web/src/i18n/ko.ts`) and in code, data, or tests that must handle Korean input. Keep those strings as small as the case needs.
+- Keep the [Korean guide](README.md) and [English quick start](README.md#english) in the same README. Update both in the same change when setup, chat, or contribution instructions change. Share the installer table and link to GitHub Releases for current builds. Check both sets of links and match translated actions to the locale tables.
+- Outside those localized sections, use English for code, comments, tests, error messages, docs, commit messages, and pull requests.
+- Outside the README, Korean is allowed only in the Korean locale tables (such as `apps/web/src/i18n/ko.ts`) and in code, data, or tests that must handle Korean input. Keep those strings as small as the case needs.
 - A message that the server words for the screen also needs its Korean line in `packages/protocol/src/i18n`. The web and phone apps look it up when their language is Korean. The CLI and logs stay in English.
-- Older files still contain Korean and are being translated package by package. Do not add more. When you change a Korean comment or message, translate it.
+- Older files still contain Korean and are being translated package by package. Keep new Korean text within the exceptions above. When you change a Korean comment or message, translate it.
 
 ## Secrets and personal data
 
@@ -34,20 +35,20 @@ This repository is public. Treat every pushed commit as permanently published.
 - Names in code (`@pitter/*` packages, types, functions) are `pitter` too. On a branch that split off before this change, run `node scripts/rename-internal.mjs`, commit, and then merge main.
 - The command is `pitter`, skills are `pitter-*`, environment variables are `PITTER_*`, and the message marker is `[pitter]`. Keep accepting the `krill` command, `KRILL_*`, `krill: 끝냄`, and the old cookies so that existing installations keep working. Do not rename `krill.mjs` inside the bundle sent to other devices.
 - The app identifier is `dev.pitter.desktop`, the data folder is `Pitter`, the keychain name is `Pitter 2` (never shown on screen), and the database is `pitter.db`. The first launch copies the `krill` folder. Files locked with the keys of the old names (`Pitter`, `krill`) are resealed with the new key, and then the old keychain items are deleted. Do not delete the old folder.
-- The daemon (`dev.krill.daemon`), `krill Screen`, the folders of both daemons, and the command folders on other devices (`krill-cli`, `krill\cli`) are still `krill`. Installations and permissions depend on these names, so change them only by following the stages in the [internal rename design](docs/superpowers/specs/2026-12-24-pitter-internal-rename-design.md).
+- The daemon (`dev.krill.daemon`), `krill Screen`, the folders of both daemons, and the command folders on other devices (`krill-cli`, `krill\cli`) are still `krill`. Installations and permissions depend on these names, so change them only by passing the [upgrade and rollback checks](docs/identifier-compatibility.md) for the stages in the [internal rename design](docs/superpowers/specs/2026-12-24-pitter-internal-rename-design.md).
 
 ## Repository layout
 
 | Path | Role |
 | --- | --- |
-| `packages/protocol` | krill API types (shared by server and UI, zod) |
+| `packages/protocol` | Pitter API types (shared by server and UI, zod) |
 | `packages/orca-client` | orca connector (orca MIT code plus conformance tests, attribution in `NOTICE.md`) |
 | `packages/cli` | `pitter` command, agent skill bodies, and installable stubs |
 | `packages/daemon` | Windows terminal daemon and screen sharing on Windows and macOS (orca Rust host plus sessions and history, attribution in `NOTICE.md`) |
 | `packages/screen-mac` | `krill Screen` Mac app (Swift, screen capture and input, started by the daemon) |
 | `packages/video-engine` | `vengine` video engine (Rust, makes an MP4 from scene JSON and sentence WAVs, attribution in `NOTICE.md`) |
 | `packages/scene` | 3D scene kit (Three.js, documents and messages for the isolated frame, built-in places) |
-| `packages/server` | krill server (web server, translation, SQLite) |
+| `packages/server` | Pitter server (web server, translation, SQLite) |
 | `apps/desktop` | Electron app (runs the server in main, tray) |
 | `apps/web` | React web UI (Vite) |
 | `engine/` | `pitter-trade` trading engine (Rust workspace, structure in `engine/ARCHITECTURE.md`) |
@@ -69,7 +70,7 @@ This repository is public. Treat every pushed commit as permanently published.
 ## orca
 
 - orca code is MIT. Keep the pinned commit and license notice for imported code in `packages/orca-client/NOTICE.md`.
-- Do not start an `orca serve` just for krill. Attach to the running orca app by pairing.
+- Do not start an `orca serve` just for Pitter. Attach to the running orca app by pairing.
 - Tests must not touch orca sessions in real use. Conformance tests create only test repositories, worktrees, and terminals, and delete them when they finish.
 - Cleanup scripts print their targets before deleting. Delete only when the id ends with the test path and it is not the main worktree.
 
@@ -82,4 +83,4 @@ This repository is public. Treat every pushed commit as permanently published.
 
 `pnpm lint` checks file length, function length, and complexity against the ceilings in `scripts/lint-limits.json`. Run `node scripts/lint-limits.mjs --ratchet` (or `--prune`) after reducing violations. Both commands lower ceilings and drop obsolete entries. New violations fail.
 
-If an existing exception must grow, run `node scripts/lint-limits.mjs --raise '<exact key>'` and include a separate line in the PR description starting with `--raise <exact key>: ` followed by the reason. Each approved increase requires removing another exception in the same PR. CI checks committed ceilings against the base commit and limits production to 171 entries and tests and scripts combined to 26. Keep the kind field generated from the file path. Use `node --test scripts/lint-limits.test.mjs` to check the matching rules.
+If an existing exception must grow, run `node scripts/lint-limits.mjs --raise '<exact key>'` and include a separate line in the PR description starting with `--raise <exact key>: ` followed by the reason. Each approved increase requires removing another exception in the same PR. CI checks committed ceilings against the base commit and enforces the production and combined test and script caps in [the lint rules](scripts/lint-limit-rules.mjs). Keep the kind field generated from the file path. Use `node --test scripts/lint-limits.test.mjs` to check the matching rules.

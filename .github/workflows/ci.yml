@@ -86,6 +86,7 @@ jobs:
       - run: bash scripts/test-intel-ffmpeg.sh
       - run: node scripts/release-version.mjs check
       - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/orca-archive
 
       - name: Check generated protocol schemas and released compatibility
         run: |
@@ -109,7 +110,7 @@ jobs:
         with:
           workspaces: engine
 
-      - run: node --test scripts/orca-boundary.test.mjs scripts/coverage.test.mjs scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
+      - run: node --test scripts/conformance-ci.test.mjs scripts/release-ci.test.mjs scripts/orca-boundary.test.mjs scripts/coverage.test.mjs scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
       - run: pnpm check
         # Keep overlapping suites from starving the child processes used by CLI and Electron tests.
         env:
@@ -141,6 +142,9 @@ jobs:
             packages/video-engine/out/target
           key: video-engine-${{ runner.os }}-${{ hashFiles('packages/video-engine/Cargo.lock', 'packages/video-engine/rust-toolchain.toml') }}
 
+      - name: Check video engine license notices
+        run: node --test packages/video-engine/scripts/notices.test.mjs
+
       - name: 영상 엔진 포맷 검사
         working-directory: packages/video-engine
         run: cargo fmt --all --check
@@ -171,6 +175,7 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/orca-archive
 
       - run: pnpm --filter @pitter/orca-client bundle
 
@@ -195,7 +200,10 @@ jobs:
       # 매매 엔진(engine/)의 Rust 빌드를 캐시한다. 버전은 engine/rust-toolchain.toml이 정한다.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: engine
+          workspaces: |
+            engine
+            packages/video-engine -> out/target
+          key: ${{ hashFiles('packages/video-engine/scripts/windows.mjs', '.github/workflows/ci.yml', 'pnpm-lock.yaml') }}
 
       - name: 매매 엔진 검사
         run: pnpm check:engine
@@ -250,6 +258,7 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/orca-archive
 
       - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium-headless-shell
       - run: pnpm smoke:e2e

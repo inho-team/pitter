@@ -1,5 +1,7 @@
 # krill B4 teams, members and Needs you Implementation Plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build mockup sections 4.0.3 (Agents tab teams and members), 4.6 (member settings), 4.10 (new team), 5.1 (mobile teams), 5.9 (mobile member settings) and 5.14 (mobile new team), and the header Needs you, with real data.

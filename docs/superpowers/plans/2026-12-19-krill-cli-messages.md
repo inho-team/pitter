@@ -1,5 +1,7 @@
 # krill command and skills stage 3-1 (starting sessions, messages) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Agents on the local Mac exchange messages with other agents through `krill session start`, `send`, `wait`, `read` and the `krill-agents` skill.

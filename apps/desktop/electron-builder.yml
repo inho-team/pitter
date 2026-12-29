@@ -2,6 +2,7 @@
 # Windows x64 builds are unsigned (dist:win).
 appId: dev.pitter.desktop
 productName: Pitter
+afterPack: ./scripts/check-video-notices.mjs
 directories:
   output: dist
   buildResources: build
@@ -33,6 +34,10 @@ extraResources:
     to: knowledge/NOTICE.md
   - from: out/mail/NOTICE.md
     to: mail/NOTICE.md
+  - from: ../../packages/video-engine/NOTICE.md
+    to: video/NOTICE.md
+  - from: ../../packages/video-engine/out/THIRD_PARTY_LICENSES.txt
+    to: video/THIRD_PARTY_LICENSES.txt
 mac:
   target: dir
   extraResources:

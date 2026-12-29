@@ -1,3 +1,6 @@
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { MenuLine } from '@pitter/protocol'
 import type { MenuItemConstructorOptions } from 'electron'
 import { expect, test, vi } from 'vitest'
@@ -86,4 +89,19 @@ test('capture includes the startup choice in the requested language for both men
   const capture = captureMenus(false, (ko) => [{ label: ko ? '다른 컴퓨터에 연결…' : 'Connect to Another Computer…' }])
   expect(capture('app', 'en')[0]!.items!.map((item) => item.label)).toContain('Connect to Another Computer…')
   expect(capture('tray', 'ko').map((item) => item.label)).toContain('다른 컴퓨터에 연결…')
+})
+
+test('the app menu shows licenses only when the video tool notices ship with the app', () => {
+  const resourcesPath = mkdtempSync(join(tmpdir(), 'video-menu-'))
+  try {
+    vi.stubGlobal('process', Object.create(process, { resourcesPath: { value: resourcesPath } }))
+    const labels = () => captureMenus(false)('app', 'en')[0]!.items!.map((item) => item.label)
+    expect(labels()).not.toContain('Show Video Tool Licenses')
+    mkdirSync(join(resourcesPath, 'video'))
+    writeFileSync(join(resourcesPath, 'video', 'THIRD_PARTY_LICENSES.txt'), 'Licenses')
+    expect(labels().slice(0, 2)).toEqual(['About Pitter', 'Show Video Tool Licenses'])
+  } finally {
+    vi.unstubAllGlobals()
+    rmSync(resourcesPath, { recursive: true, force: true })
+  }
 })
