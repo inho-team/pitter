@@ -27,7 +27,7 @@
 }
 .kr .move-group {
   padding: 10px 10px 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -37,14 +37,14 @@
   gap: 12px;
   min-height: 34px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: 8px;
   font-size: 13px;
   cursor: pointer;
 }
 .kr .move-item[aria-selected='true'] {
   background: var(--hover);
   box-shadow: inset 2px 0 var(--accent);
-  border-radius: 0 7px 7px 0;
+  border-radius: 0 8px 8px 0;
 }
 .kr .move-title,
 .kr .move-detail {
@@ -64,7 +64,7 @@
 }
 .kr .move-kind {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 @media (pointer: coarse) {

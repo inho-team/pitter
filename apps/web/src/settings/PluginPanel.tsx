@@ -40,8 +40,11 @@ export function PluginPanel({
   const [pending, ask] = useState<{ edit: PluginEdit; label: string }>()
   const [invalid, fail] = useState(false)
   const { review, logs } = page
+  const removes = (edit: PluginEdit) =>
+    edit.kind === 'pluginCatalogRemove' || (edit.kind === 'pluginAction' && edit.action === 'remove')
   const button = (label: string, edit: PluginEdit, name = '') => (
     <button
+      className={removes(edit) ? 'ui-btn small danger' : undefined}
       onClick={() => {
         if (!ToolChange.safeParse(edit).success) {
           fail(true)

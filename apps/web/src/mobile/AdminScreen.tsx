@@ -43,7 +43,7 @@ export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
         <IconButton label={t('mobile.back')} onClick={onBack}>
           <BackIcon size={20} />
         </IconButton>
-        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>{t(`mobile.admin.${kind}`)}</h1>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>{t(`mobile.admin.${kind}`)}</h1>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 16px 24px' }}>
         {kind === 'hosts' ? (

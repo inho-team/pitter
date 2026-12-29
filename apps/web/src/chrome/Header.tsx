@@ -26,7 +26,7 @@ export function BrandRow(p: {
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
-            fontSize: 11.5,
+            fontSize: 12,
             color: 'var(--muted)',
           }}
         >

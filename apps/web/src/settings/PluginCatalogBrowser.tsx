@@ -47,7 +47,7 @@ export function PluginCatalogBrowser({
     }
   }
   return (
-    <details className="plugin-browse" data-setting="pluginBrowse">
+    <details className="ui-more plugin-browse" data-setting="pluginBrowse">
       <summary>{t('settings.pluginBrowse')}</summary>
       {catalog.fetchedAt != null && (
         <small>{t('settings.pluginFetched', { time: new Date(catalog.fetchedAt).toLocaleString(lang) })}</small>

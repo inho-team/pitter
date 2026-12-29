@@ -15,7 +15,7 @@ export function UsageLimit({
   const [state, setState] = useState<'busy' | 'sent' | 'failed'>()
   const when = item.resetsAt ? formatDateTime(item.resetsAt, lang) : t('limit.unknown')
   return (
-    <aside style={{ border: '1px solid var(--line)', padding: 12, borderRadius: 10 }}>
+    <aside style={{ border: '1px solid var(--line)', padding: 12, borderRadius: 12 }}>
       <strong>{t('limit.title', { engine: item.engine ?? '' })}</strong>
       <div>{t('limit.reset', { when })}</div>
       <div>{t(`limit.${state === 'sent' ? 'sent' : (item.recovery ?? 'off')}`)}</div>

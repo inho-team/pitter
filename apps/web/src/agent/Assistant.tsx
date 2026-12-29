@@ -91,7 +91,7 @@ export function DefaultBotRow({
       style={{ alignItems: 'flex-start' }}
     >
       {open}
-      {onEdit && (
+      {onEdit && !large && (
         <button
           aria-label={t('team.memberSettings')}
           title={t('team.memberSettings')}
@@ -110,7 +110,7 @@ const tag = (large?: boolean): CSSProperties => ({
   flex: 'none',
   padding: large ? '1px 7px' : '1px 6px',
   borderRadius: 4,
-  fontSize: large ? 11 : 10.5,
+  fontSize: 12,
   fontWeight: 600,
   lineHeight: large ? '16px' : '15px',
 })

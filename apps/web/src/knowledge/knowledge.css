@@ -43,19 +43,6 @@
 :where(.kn) :where(h1, h2, h3, p) {
   margin: 0;
 }
-.kn-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 10px 20px;
-  border-bottom: 1px solid var(--line);
-}
-.kn-head h1 {
-  flex: 1;
-  font-size: 16px;
-  font-weight: 600;
-}
 .kn-banner {
   flex: none;
   display: flex;
@@ -368,7 +355,7 @@
   margin: 0 2px;
   padding: 0 6px;
   border: 1px solid var(--line4);
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
@@ -393,7 +380,7 @@
   gap: 4px;
   padding: 1px 8px;
   border: 1px solid var(--amberline);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--amberbg);
   color: var(--text);
   font-weight: 600;
@@ -415,7 +402,6 @@
 }
 .kn-sent summary {
   width: fit-content;
-  cursor: pointer;
 }
 .kn-sent ul {
   margin: 4px 0 0;
@@ -590,7 +576,7 @@ div.kn-mark {
   display: grid;
   place-items: center;
   border: 2px dashed var(--accent);
-  border-radius: 10px;
+  border-radius: 12px;
   background: color-mix(in srgb, var(--panel) 88%, transparent);
   font-size: 15px;
   font-weight: 600;

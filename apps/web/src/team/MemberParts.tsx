@@ -7,7 +7,7 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick(): void; 
         height: 28,
         padding: '0 12px',
         borderRadius: 999,
-        fontSize: 12.5,
+        fontSize: 13,
         border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
         background: on ? 'var(--active)' : 'transparent',
         color: on ? 'var(--text)' : 'var(--text4)',
@@ -21,7 +21,7 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick(): void; 
 export function Seg<T extends string>(p: { label: string; value: T; options: [T, string][]; onPick(v: T): void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 11, color: 'var(--muted)' }}>{p.label}</span>
+      <span style={{ fontSize: 12, color: 'var(--muted)' }}>{p.label}</span>
       <div
         style={{
           display: 'flex',
@@ -39,7 +39,7 @@ export function Seg<T extends string>(p: { label: string; value: T; options: [T,
             style={{
               flex: 1,
               height: 26,
-              borderRadius: 6,
+              borderRadius: 8,
               fontSize: 12,
               background: v === p.value ? 'var(--active)' : 'transparent',
               color: v === p.value ? 'var(--text)' : 'var(--text4)',

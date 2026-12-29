@@ -9,7 +9,7 @@ import {
 import { useI18n } from '../i18n/index.js'
 import { GlobeIcon } from '../theme/icons.js'
 import { spacesOf } from './TicketSpaces.js'
-import { LIST_ORDER, TagPill, assigneeDot, assigneeOf } from './tags.js'
+import { BotState, LIST_ORDER, TagPill, assigneeOf } from './tags.js'
 
 import { TicketEdits } from './room-tickets.js'
 import { TaskBoard } from './TaskBoard.js'
@@ -48,7 +48,7 @@ export function TicketsPanel({ store, tickets, members, agents, spaces = [], onN
         if (list.length === 0) return null
         return (
           <section key={status}>
-            <h3 style={{ margin: 0, padding: '16px 10px 8px', fontSize: 11.5, fontWeight: 600, color: 'var(--muted)' }}>
+            <h3 style={{ margin: 0, padding: '16px 10px 8px', fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}>
               {t(`ticket.status.${status}`)} <span style={{ fontWeight: 400 }}>{list.length}</span>
             </h3>
             {list.map((k) => {
@@ -61,11 +61,11 @@ export function TicketsPanel({ store, tickets, members, agents, spaces = [], onN
                     onClick={() => onOpen(k.id)}
                     style={{
                       width: '100%',
-                      padding: '12px 10px',
+                      padding: '10px 10px 4px',
                       borderRadius: 8,
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: 9,
+                      gap: 6,
                       textAlign: 'left',
                     }}
                   >
@@ -87,7 +87,7 @@ export function TicketsPanel({ store, tickets, members, agents, spaces = [], onN
                         display: 'flex',
                         alignItems: 'center',
                         gap: 8,
-                        fontSize: 11,
+                        fontSize: 12,
                         color: 'var(--muted)',
                         width: '100%',
                       }}
@@ -99,20 +99,15 @@ export function TicketsPanel({ store, tickets, members, agents, spaces = [], onN
                           <GlobeIcon size={13} />
                         </span>
                       )}
-                      <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                        <span
-                          aria-hidden="true"
-                          style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: '50%',
-                            flex: 'none',
-                            background: assigneeDot(m, agents),
-                          }}
-                        />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {m?.name ?? t('ticket.unassigned')}
-                        </span>
+                      <span
+                        style={{
+                          marginLeft: 'auto',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {store ? <BotState m={m} agents={agents} /> : (m?.name ?? t('ticket.unassigned'))}
                       </span>
                     </span>
                   </button>

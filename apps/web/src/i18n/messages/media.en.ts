@@ -200,5 +200,6 @@ export const media = {
   'video.output': 'Output',
   'video.files': 'Files',
   'video.download': 'Download',
+  'video.chatRetry': 'Could not update this render. Open Videos and try again.',
   'video.cancel': 'Cancel render',
 } as const

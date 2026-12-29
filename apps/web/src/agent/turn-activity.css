@@ -7,7 +7,7 @@
 }
 .turn-activity section {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface);
   padding: 6px 12px;
   overflow-wrap: anywhere;
@@ -54,5 +54,5 @@
   overflow: auto;
   padding: 8px;
   background: var(--bg);
-  border-radius: 6px;
+  border-radius: 8px;
 }

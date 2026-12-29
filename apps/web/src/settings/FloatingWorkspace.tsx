@@ -72,7 +72,7 @@ function useFloatingPanel(
     setPending(true)
     try {
       if (kind === 'browser') await store.openBrowser()
-      else store.openLog({ kind: 'app' }, t('logs.app'))
+      else store.openLog({ kind: 'app' }, t('logs.appTab'))
       const current = store.get()
       const tab = current.tabs.find((x) => x.id === current.activeTabId)
       if (tab?.kind === (kind === 'browser' ? 'browser' : 'log')) show(tab.id)
@@ -356,7 +356,11 @@ function floatingSettings(panel: ReturnType<typeof useFloatingPanel>, spaces: Sp
         layout={options.floatingTerminalNewTabMenuLayout}
         save={(floatingTerminalNewTabMenuLayout) => update({ floatingTerminalNewTabMenuLayout })}
       />
-      {!space && <p role="status">{t('settings.floatMissing')}</p>}
+      {!space && (
+        <p className="ui-hint" role="status">
+          {t('settings.floatMissing')}
+        </p>
+      )}
       {error && <p role="alert">{t('settings.floatError')}</p>}
     </section>
   )

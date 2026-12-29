@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { GearIcon, CalendarIcon, KanbanIcon } from '../theme/icons.js'
-import { LIST_ORDER, TagPill, assigneeDot, assigneeOf } from '../ticket/tags.js'
+import { LIST_ORDER, TagPill, BotState, assigneeOf } from '../ticket/tags.js'
 import { BoardScreen } from './BoardScreen.js'
 import { IconButton } from './parts.js'
 import { BottomTabs, type MobileTab } from './SpacesScreen.js'
@@ -46,19 +46,7 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
     filter === 'mine' ? !!assigneeOf(k, members) : filter === 'unassigned' ? !assigneeOf(k, members) : true,
   )
   const chip = (f: Filter, label: string) => (
-    <button
-      key={f}
-      aria-pressed={filter === f}
-      onClick={() => setFilter(f)}
-      style={{
-        padding: '6px 12px',
-        borderRadius: 999,
-        fontSize: 13,
-        background: filter === f ? 'var(--active)' : 'transparent',
-        border: filter === f ? '1px solid transparent' : '1px solid var(--line2)',
-        color: filter === f ? 'var(--text)' : 'var(--text4)',
-      }}
-    >
+    <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
       {label}
     </button>
   )
@@ -80,8 +68,8 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
           <GearIcon size={19} />
         </IconButton>
       </div>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 96px' }}>
-        <div style={{ display: 'flex', gap: 6, padding: '0 8px 8px' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 20px 96px' }}>
+        <div className="ui-seg large" style={{ marginBottom: 8 }}>
           {chip('all', t('mobile.filterAll'))}
           {chip('mine', t('mobile.filterMine'))}
           {chip('unassigned', t('mobile.filterUnassigned'))}
@@ -89,7 +77,7 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
         <RoomFilter store={store} members={members} value={current} setRoom={setRoom} />
         <TaskBoard store={store} tickets={tickets} onOpen={(id) => setSheet({ id })} />
         {shown.length === 0 && (
-          <p style={{ padding: '14px 8px', fontSize: 13, color: 'var(--muted)' }}>
+          <p style={{ padding: '14px 0', fontSize: 13, color: 'var(--muted)' }}>
             {t('ticket.empty')}{' '}
             <button className="ui-btn" onClick={() => setSheet({})}>
               {t('ticket.create')}
@@ -101,7 +89,7 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
           if (list.length === 0) return null
           return (
             <section key={status}>
-              <div className="lbl" style={{ padding: '14px 8px 6px' }}>
+              <div className="lbl" style={{ padding: '14px 0 6px' }}>
                 {`${t(`ticket.status.${status}`)} · ${list.length}`}
               </div>
               {list.map((k) => (
@@ -170,11 +158,8 @@ function TicketCard({ k, onOpen, store }: { k: Ticket; onOpen(): void; store: Pi
         <span className="mono">{ticketKey(k)}</span>
         <TagPill tag={k.tag} style={{ padding: '1px 7px' }} />
         <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 5 }}>
-          <span
-            aria-hidden="true"
-            style={{ width: 6, height: 6, borderRadius: '50%', background: assigneeDot(m, agents) }}
-          />
           {m?.name ?? t('ticket.unassigned')}
+          <BotState m={m} agents={agents} />
         </span>
       </span>
     </button>
@@ -220,7 +205,7 @@ function RoomFilter({
         color: 'var(--text)',
         background: 'var(--bg)',
         border: '1px solid var(--line2)',
-        borderRadius: 10,
+        borderRadius: 12,
         padding: '0 10px',
       }}
     >

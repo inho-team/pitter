@@ -123,7 +123,7 @@ export function HostState({ host, now }: { host: HostSummary; now: number }) {
     display: 'flex',
     alignItems: 'center',
     gap: 6,
-    fontSize: 11,
+    fontSize: 12,
   } as const
   if (host.state !== 'connected' && host.alwaysOn === false) return <QuietHost host={host} />
   if (host.state === 'connecting')
@@ -146,7 +146,7 @@ export function HostState({ host, now }: { host: HostSummary; now: number }) {
           style={{
             padding: '1px 6px',
             borderRadius: 4,
-            fontSize: 10.5,
+            fontSize: 12,
             fontWeight: 600,
             lineHeight: '15px',
             background: 'var(--tagamber)',

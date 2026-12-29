@@ -54,6 +54,7 @@ export function ThreadPrompts({ model }: { model: RoomViewModel }) {
   const requests = usePitter(store, (s) => s.approvals)
   const agents = usePitter(store, (s) => s.agents)
   const sources = new Map<string, Source>()
+  const channelRuns = new Set<string>()
   const flows = new Set<string>()
   function add(source: Source) {
     const host = hosts.find((h) => h.id === source.hostId)
@@ -71,6 +72,7 @@ export function ThreadPrompts({ model }: { model: RoomViewModel }) {
   }
   for (const msg of messages) {
     for (const run of jobs.get(msg.id) ?? []) {
+      channelRuns.add(run.id)
       if (run.flow) flows.add(run.flow.runId)
       if (run.state !== 'waiting' || run.choices) continue
       for (const w of run.workers ?? []) if (w.asks) add({ ...w, label: w.title })
@@ -85,7 +87,8 @@ export function ThreadPrompts({ model }: { model: RoomViewModel }) {
   return (
     <>
       {requests?.map((r) =>
-        r.state === 'pending' && r.run && flows.has(r.run) ? (
+        r.state === 'pending' &&
+        ((r.run && flows.has(r.run)) || (r.channelRunId && channelRuns.has(r.channelRunId))) ? (
           <InlineReview key={r.id} request={r} offline={offline} />
         ) : null,
       )}

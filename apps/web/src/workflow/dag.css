@@ -22,7 +22,7 @@
 .dag textarea,
 .dag select {
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--panel);
   padding: 6px 10px;
   color: var(--text);

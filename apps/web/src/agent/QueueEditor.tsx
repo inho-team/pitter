@@ -79,7 +79,7 @@ export function Action(p: {
         fontWeight: caption ? 500 : undefined,
         padding: caption ? '0 6px' : bare ? 0 : p.mobile ? '0 12px' : '0 8px',
         borderRadius: 8,
-        fontSize: p.mobile ? 13.5 : 12,
+        fontSize: p.mobile ? 14 : 12,
         whiteSpace: 'nowrap',
         color: p.primary ? 'var(--chat-primary-text)' : 'var(--chat-muted)',
         background: p.primary ? 'var(--chat-primary)' : undefined,

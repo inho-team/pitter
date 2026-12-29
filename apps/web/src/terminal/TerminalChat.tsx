@@ -372,7 +372,7 @@ function TerminalComposer({
         align={key === 'model' ? 'right' : 'left'}
         onDismiss={() => setOption(null)}
       >
-        <div style={{ padding: '6px 8px', fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5 }}>
+        <div style={{ padding: '6px 8px', fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>
           {t(target.agent === 'codex' ? 'term.typeOption' : 'term.pasteOption')}
         </div>
         <button

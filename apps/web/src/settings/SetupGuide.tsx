@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/index.js'
 import type { SettingsSection } from './SettingsNav.js'
 import { usePitterSettings } from './SettingsProvider.js'
 
-type Progress = { launch: boolean; projects: boolean; integrations: boolean }
+type Progress = { noAgent: boolean; launch: boolean; projects: boolean; integrations: boolean }
 export function SetupGuide({
   id,
   client,
@@ -27,9 +27,11 @@ export function SetupGuide({
       ([launch, projects, services]) => {
         if (!live) return
         const p: Partial<Progress> = {}
-        if (launch.status === 'fulfilled')
+        if (launch.status === 'fulfilled') {
           p.launch = launch.value.agents.some((a) => a.enabled && a.id === launch.value.defaultAgent)
-        if (projects.status === 'fulfilled') p.projects = projects.value.length >= 2
+          p.noAgent = !launch.value.agents.some((a) => a.enabled)
+        }
+        if (projects.status === 'fulfilled') p.projects = projects.value.length >= 1
         if (services.status === 'fulfilled' && services.value.page === 'integrations') {
           const list = services.value.items
           if (list.some((i) => i.state === 'configured')) p.integrations = true
@@ -44,12 +46,13 @@ export function SetupGuide({
     }
   }, [id, client, attempt])
   const steps = [
-    ['launch', 'guideAgent', progress.launch],
+    ['launch', !loading && progress.noAgent ? 'guideNoAgent' : 'guideAgent', progress.launch],
     ['projects', 'guideProjects', progress.projects],
     ['notifications', 'guideNotifications', !notify.dnd && (notify.needsYou || notify.workDone)],
     ['integrations', 'guideServices', progress.integrations],
   ] as const
-  const completed = steps.filter((s) => s[2]).length
+  const required = steps.slice(0, 2)
+  const completed = required.filter((s) => s[2]).length
   return (
     <section className="quick-editor">
       <div className="cleanup-actions">
@@ -58,8 +61,8 @@ export function SetupGuide({
           t('settings.toolWait')
         ) : (
           <>
-            <progress value={completed} max={steps.length} aria-label={t('settings.guideProgress')} />
-            {completed} / {steps.length}
+            <progress value={completed} max={required.length} aria-label={t('settings.guideProgress')} />
+            {completed} / {required.length}
           </>
         )}
         <button

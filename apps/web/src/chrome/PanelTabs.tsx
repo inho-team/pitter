@@ -48,7 +48,7 @@ export function PanelTabs<T extends string>({
             {tab.label}
             {tab.count !== undefined && (
               <span
-                style={{ fontSize: 11, fontWeight: 500, color: tab.countColor ?? 'var(--muted)', whiteSpace: 'nowrap' }}
+                style={{ fontSize: 12, fontWeight: 500, color: tab.countColor ?? 'var(--muted)', whiteSpace: 'nowrap' }}
               >
                 {tab.count}
               </span>

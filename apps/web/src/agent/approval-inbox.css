@@ -1,4 +1,5 @@
 .approval-inbox {
+  box-sizing: border-box;
   position: fixed;
   right: 16px;
   bottom: max(16px, env(safe-area-inset-bottom));
@@ -27,7 +28,7 @@
 .approval-inbox button {
   padding: 8px;
   background: var(--active);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .approval-inbox time {
   color: var(--text2);

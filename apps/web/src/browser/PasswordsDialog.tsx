@@ -100,7 +100,7 @@ export function PasswordsDialog({
         className="ui-dialog browser-import browser-passwords"
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8 }}>
-          <h2 style={{ flex: 1, margin: 0, fontSize: 13.5 }}>{t('passwords')}</h2>
+          <h2 style={{ flex: 1, margin: 0, fontSize: 14 }}>{t('passwords')}</h2>
           <BarButton label={t('passwords.close')} disabled={false} onClick={onClose}>
             <CloseIcon size={14} />
           </BarButton>

@@ -208,7 +208,7 @@
 }
 .room-intro h2 {
   margin: 0 0 10px;
-  font-size: 24px;
+  font-size: 22px;
   overflow-wrap: anywhere;
 }
 .room-welcome {
@@ -230,7 +230,7 @@
 }
 .room-start h2 {
   grid-column: 1 / -1;
-  font-size: 19px;
+  font-size: 18px;
   color: var(--text);
   margin: 0 0 4px;
 }
@@ -254,11 +254,6 @@
   align-items: center;
   gap: 5px;
   min-height: 30px;
-}
-.kr .room-meta .room-space {
-  background: var(--active);
-  border-radius: 8px;
-  padding: 0 8px;
 }
 .room-team-choice {
   margin: 0 24px 8px;
@@ -303,7 +298,7 @@
   padding: 6px 12px;
   color: var(--blue);
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--panel);
 }
 .kr .room-choices button:hover {

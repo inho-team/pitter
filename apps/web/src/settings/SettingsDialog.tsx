@@ -12,6 +12,7 @@ import { DevTools } from './DevTools.js'
 import { Advanced } from './Advanced.js'
 import { ToolPage } from '@pitter/protocol'
 import { FontPanel } from './FontPanel.js'
+import { FirstChat } from './FirstChat.js'
 import { SetupGuide } from './SetupGuide.js'
 import { DeviceTools } from './DeviceTools.js'
 import { QuickCommands } from './QuickCommands.js'
@@ -190,6 +191,7 @@ function SettingsPages({
         {import.meta.env.DEV && section === 'dev' && props.local && <DevTools />}
         {section === 'desktop' && props.local && <DesktopPanel />}
         {section === 'advanced' && <Advanced />}
+        {section === 'guide' && props.local && <FirstChat {...props} />}
         {section === 'mobileAccess' && props.local && <MobileAccess client={props.client} />}
         {section === 'general' && props.store && <MaintenanceCards store={props.store} settings onClose={onClose} />}
         {section === 'general' && <General {...props} />}
@@ -266,7 +268,7 @@ function SettingsPages({
             ...ToolPage.options,
             'review',
             'taskFilters',
-            'guide',
+            ...(!props.firstChat && hosts.some((h) => h.state === 'connected') ? ['guide'] : []),
             'quick',
             'cleanup',
             'launch',
@@ -277,7 +279,7 @@ function SettingsPages({
           ].includes(section) && (
             <DevicePicker
               hosts={hosts}
-              id={deviceId}
+              id={deviceId ?? hosts.find((h) => h.state === 'connected')?.id}
               setSelected={selectDevice}
               scope={
                 section === 'history'

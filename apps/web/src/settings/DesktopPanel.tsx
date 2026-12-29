@@ -103,7 +103,9 @@ export function DesktopPanel() {
   )
   return (
     <>
-      <h3 className="settings-caption">{t('settings.display')}</h3>
+      <div className="prefs-title">
+        <h3 className="settings-caption">{t('settings.display')}</h3>
+      </div>
       <div className="prefs-list">
         {(['showTitlebarAppName', 'reduceVisualEffects'] as const).map((key) => (
           <label data-setting={key} key={key}>
@@ -129,7 +131,9 @@ export function DesktopPanel() {
       </div>
       {powerSettings()}
       <UpdateSettings state={state} busy={busy} change={change} />
-      {(!api || (state && !state.canCheck)) && <p>{t(api ? 'settings.packagedOnly' : 'settings.desktopOnly')}</p>}
+      {(!api || (state && !state.canCheck)) && (
+        <p className="ui-hint">{t(api ? 'settings.packagedOnly' : 'settings.desktopOnly')}</p>
+      )}
       {(failed || awake.failed) && <p role="alert">{t('settings.desktopError')}</p>}
     </>
   )
@@ -257,7 +261,9 @@ function UpdateSettings({
   )
   return (
     <>
-      <h3 className="settings-caption">{t('settings.updateSection')}</h3>
+      <div className="prefs-title">
+        <h3 className="settings-caption">{t('settings.updateSection')}</h3>
+      </div>
       {state?.rosetta && <p role="status">{t('settings.rosetta')}</p>}
       {updateSettings()}
       {preview()}

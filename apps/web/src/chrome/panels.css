@@ -28,7 +28,7 @@
   justify-content: center;
   flex: none;
   color: var(--muted);
-  border-radius: 7px;
+  border-radius: 8px;
   width: 28px;
   height: 28px;
   -webkit-app-region: no-drag;
@@ -51,7 +51,7 @@
   margin-left: auto;
 }
 .tool-count {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   color: var(--text3);
@@ -87,7 +87,7 @@
   direction: rtl;
   text-align: left;
   color: var(--muted);
-  font-size: calc(var(--app-size, 13px) - 2px);
+  font-size: calc(var(--app-size, 13px) - 1px);
   -webkit-app-region: no-drag;
 }
 .tool-path:hover {
@@ -173,7 +173,7 @@
 .sort-workspaces:has(:focus-visible),
 .sort-workspaces:hover {
   background: var(--active);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .workspace-tree {
   flex: 1 1 0;
@@ -182,7 +182,7 @@
 }
 .workspace-tree [data-kind='worktree'] {
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 8px;
   margin-block: 2px;
 }
 .workspace-tree [data-selected='true'] {
@@ -193,7 +193,7 @@
 }
 .work-age {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
   color: var(--muted);
 }
@@ -224,7 +224,7 @@
   margin: 0;
 }
 .workspace-heading h2 span {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--muted);
   margin-left: 4px;
@@ -295,7 +295,7 @@
   gap: 10px;
   text-align: left;
   padding: 10px;
-  border-radius: 7px;
+  border-radius: 8px;
 }
 .recent-tabs-shade button span {
   overflow: hidden;
@@ -311,7 +311,7 @@
   align-items: center;
   gap: 3px;
   flex: none;
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--text4);
@@ -336,7 +336,7 @@
   width: 100%;
   min-width: 0;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 6px;
 }
 .past-sessions article {

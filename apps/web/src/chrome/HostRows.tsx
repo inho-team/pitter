@@ -17,7 +17,7 @@ const rowButton = {
   height: 22,
   marginRight: 4,
   flex: 'none',
-  borderRadius: 5,
+  borderRadius: 4,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -108,7 +108,7 @@ export function hostRows(model: SpacesTreeModel, { host, list, activity, pinned 
                 </span>
                 <span
                   className="mono"
-                  style={{ marginLeft: 'auto', flex: 'none', fontSize: 11, color: 'var(--muted)' }}
+                  style={{ marginLeft: 'auto', flex: 'none', fontSize: 12, color: 'var(--muted)' }}
                 >
                   {t('space.repos', { count: nodes.length })}
                 </span>
@@ -233,14 +233,14 @@ function repositoryRows(model: HostTree, { repo, roots, moved }: RepoNode) {
             {moved.length > 0 && (
               <span
                 title={t('space.movedHint', { names: moved.map((w) => w.displayName).join(', ') })}
-                style={{ ...ellipsis, fontSize: 11, color: 'var(--muted)' }}
+                style={{ ...ellipsis, fontSize: 12, color: 'var(--muted)' }}
               >
                 {t('space.moved', { count: moved.length })}
               </span>
             )}
           </span>
           {!krill && (
-            <span className="mono" style={{ marginLeft: 'auto', flex: 'none', fontSize: 11, color: 'var(--muted)' }}>
+            <span className="mono" style={{ marginLeft: 'auto', flex: 'none', fontSize: 12, color: 'var(--muted)' }}>
               {t('space.trees', { count: repo.worktrees.length })}
             </span>
           )}
@@ -370,8 +370,8 @@ function worktreeRows(
               height: 24,
               padding: '0 6px',
               marginRight: 2,
-              borderRadius: 5,
-              fontSize: 11,
+              borderRadius: 4,
+              fontSize: 12,
               color: 'var(--text4)',
             }}
           >
@@ -432,7 +432,7 @@ function worktreeLabel(
             maxWidth: '45%',
             padding: '0 5px',
             borderRadius: 4,
-            fontSize: 10.5,
+            fontSize: 12,
             lineHeight: '16px',
             background: 'var(--taggray)',
             color: 'var(--text4)',
@@ -470,7 +470,7 @@ function worktreeLabel(
         </time>
       ) : null}
       {wt.isMain && (
-        <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)', flex: 'none' }}>
+        <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--muted)', flex: 'none' }}>
           {t('space.default')}
         </span>
       )}

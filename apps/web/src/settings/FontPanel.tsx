@@ -87,7 +87,7 @@ export function FontPanel() {
         </label>
       </div>
       <div className="prefs-title">
-        <small>{t('settings.fontFallback')}</small>
+        <p className="ui-hint">{t('settings.fontFallback')}</p>
         <button
           disabled={!loaded || fontKeys.every((k) => s[k] === DEFAULT_SETTINGS[k])}
           onClick={() => void patch(pickFonts(DEFAULT_SETTINGS))}

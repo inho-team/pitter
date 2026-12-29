@@ -168,6 +168,7 @@ export function PluginCatalog({
         {page.enabled && (
           <>
             <button
+              className="ui-btn small primary"
               onClick={() => {
                 fail(false)
                 choose('catalog')
@@ -183,7 +184,7 @@ export function PluginCatalog({
         )}
       </div>
       {page.enabled && (
-        <details data-setting="pluginDev">
+        <details className="ui-more" data-setting="pluginDev">
           <summary>{t('settings.pluginDev')}</summary>
           <p>{t('settings.pluginDevNotice')}</p>
           <label>
@@ -305,7 +306,9 @@ function CatalogSources({ draft }: { draft: PluginDraft }) {
     <>
       {page.enabled && (
         <>
-          <strong>{t('settings.pluginCatalog')}</strong>
+          <div className="prefs-title">
+            <h3 className="settings-caption">{t('settings.pluginCatalog')}</h3>
+          </div>
           <div className="prefs-list">
             {page.catalogs.map((c) => (
               <div key={JSON.stringify([c.id, c.ref, c.url])} className="quick-row tool-row">

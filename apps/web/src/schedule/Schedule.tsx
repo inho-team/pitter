@@ -1,3 +1,4 @@
+import { PlusIcon } from '../theme/icons.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { SnoozeMenu } from '../team/ReminderControls.js'
 import { scheduleEditor } from './ScheduleEditor.js'
@@ -13,7 +14,8 @@ import { Planner } from './Planner.js'
 
 export function Schedule(props: Props) {
   const model = useSchedule(props)
-  const { close, active, onAutomations, t, data, draft, error, setError, setRetry, google, cancel } = model
+  const { close, active, onAutomations, t, data, draft, error, setError, setRetry, google, cancel, view, setView } =
+    model
   const retryButton = error && !data && (
     <ActionButton
       size="small"
@@ -26,16 +28,23 @@ export function Schedule(props: Props) {
     </ActionButton>
   )
   const head = (
-    <div className="sc-head">
+    <>
       <strong>{t('cal.title')}</strong>
+      <nav className="ui-seg">
+        {(['month', 'week', 'dailyView'] as const).map((v) => (
+          <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
+            {t(`cal.${v}`)}
+          </button>
+        ))}
+      </nav>
+      <small>{data?.zone}</small>
       {google.button}
       {onAutomations && (
         <ActionButton size="small" data-screen="automations" onClick={onAutomations}>
           {t('settings.openAutomations')}
         </ActionButton>
       )}
-      <small>{data?.zone}</small>
-    </div>
+    </>
   )
   const list = scheduleList(model)
   const editor = scheduleEditor(model)
@@ -49,7 +58,7 @@ export function Schedule(props: Props) {
           zIndex={layers.modal}
           onClose={cancel}
           alert={error}
-          head={head}
+          head={<div className="sc-head">{head}</div>}
           footer={retryButton}
         >
           {list}
@@ -59,7 +68,7 @@ export function Schedule(props: Props) {
   return (
     <>
       <section className="sc-pane" aria-label={t('cal.title')}>
-        <header>{head}</header>
+        <header className="ui-head sc-head">{head}</header>
         {error && !draft && (
           <div role="alert" className="ui-alert">
             {error} {retryButton}
@@ -227,7 +236,6 @@ function scheduleList(model: ScheduleModel) {
     setDraft,
     setError,
     view,
-    setView,
     quick,
     setQuick,
     group,
@@ -253,13 +261,6 @@ function scheduleList(model: ScheduleModel) {
       <div className="sc">
         {google.panel}
         <div className="sc-tools">
-          <nav>
-            {(['month', 'week', 'dailyView'] as const).map((v) => (
-              <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
-                {t(`cal.${v}`)}
-              </button>
-            ))}
-          </nav>
           <input
             className="ui-input"
             aria-label={t('cal.quick')}
@@ -278,7 +279,7 @@ function scheduleList(model: ScheduleModel) {
         <div className={'sc-body sc-' + view + '-view'}>
           <section>
             <Planner day={day} today={today} view={view} setDay={setDay} visible={visible} jobs={jobs} move={move} />
-            <nav>
+            <nav className="ui-seg">
               {(['all', 'personal', 'tickets', 'agent'] as const).map((f) => (
                 <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
                   {f !== 'all' && <i className={f} />}
@@ -318,7 +319,8 @@ function scheduleList(model: ScheduleModel) {
                   setDraft(blank(day))
                 }}
               >
-                + {t('cal.new')}
+                <PlusIcon size={14} />
+                {t('cal.new')}
               </ActionButton>
               {google.connected && (
                 <button
