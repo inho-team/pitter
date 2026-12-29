@@ -200,6 +200,13 @@ async function run(turn: ProviderTurn) {
     if (turn.signal.aborted || child.stdin.destroyed || child.stdin.writableEnded) throw failure()
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n')
   }
+  function observe(params: unknown) {
+    const event = z.object({ sessionId: z.uuid(), update: z.unknown() }).parse(params)
+    observedId ??= event.sessionId
+    if (event.sessionId !== observedId || (sessionId && event.sessionId !== sessionId)) throw failure()
+    checkMode(event.update)
+    if (active && !turn.signal.aborted) update(event.update)
+  }
   async function request(method: string, params: object) {
     const id = ++seq
     send({ id, method, params })
@@ -212,11 +219,7 @@ async function run(turn: ProviderTurn) {
         return msg.result
       }
       if (msg.method === 'session/update' && msg.id === undefined) {
-        const event = z.object({ sessionId: z.uuid(), update: z.unknown() }).parse(msg.params)
-        observedId ??= event.sessionId
-        if (event.sessionId !== observedId || (sessionId && event.sessionId !== sessionId)) throw failure()
-        checkMode(event.update)
-        if (active && !turn.signal.aborted) update(event.update)
+        observe(msg.params)
       } else if (msg.method === 'session/request_permission' && msg.id !== undefined && active) {
         if (z.object({ sessionId: z.uuid() }).parse(msg.params).sessionId !== sessionId) throw failure()
         if (answered.has(msg.id)) throw failure()
