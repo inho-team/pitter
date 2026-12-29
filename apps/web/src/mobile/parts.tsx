@@ -18,18 +18,8 @@ export function IconButton(p: {
       title={p.label}
       disabled={p.disabled}
       onClick={p.onClick}
-      style={{
-        width: 44,
-        height: 44,
-        flex: 'none',
-        borderRadius: 10,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: 'var(--text3)',
-        ...p.style,
-        ...(p.disabled ? { opacity: 0.45 } : {}),
-      }}
+      className="ui-tool touch"
+      style={p.style}
     >
       {p.children}
     </button>

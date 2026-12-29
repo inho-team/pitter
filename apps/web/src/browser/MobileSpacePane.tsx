@@ -187,17 +187,8 @@ function Tool(p: { label: string; disabled?: boolean; pressed?: boolean; onClick
       onPointerDown={(e) => e.preventDefault()}
       onMouseDown={(e) => e.preventDefault()}
       onClick={p.onClick}
-      style={{
-        flex: 1,
-        height: 44,
-        borderRadius: 10,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: p.pressed ? 'var(--accent)' : 'var(--text3)',
-        background: p.pressed ? 'var(--line)' : 'var(--surface)',
-        opacity: p.disabled ? 0.45 : 1,
-      }}
+      className="ui-tool touch"
+      style={{ flex: 1 }}
     >
       {p.children}
     </button>

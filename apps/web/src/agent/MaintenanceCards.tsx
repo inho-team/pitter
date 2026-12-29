@@ -1,9 +1,9 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { reviewDraft, type SeenModel, type MemoryNotice, type MaintenanceAction } from '@pitter/protocol'
 import { useState } from 'react'
 import { usePitter, worktreeOptions, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { layers } from '../theme/layers.js'
-import { ghostBtn, primaryBtn } from '../team/DialogFrame.js'
 
 export function MaintenanceCards({
   store,
@@ -72,35 +72,39 @@ export function MaintenanceCards({
       {memory ? (
         <>
           <p>{t(memory.changed ? 'maintenance.changed' : 'maintenance.large', { name: memory.name })}</p>
-          <button style={primaryBtn} disabled={busy} onClick={() => act(memory, 'backup', true)}>
+          <ActionButton variant="primary" disabled={busy} onClick={() => act(memory, 'backup', true)}>
             {t('maintenance.backup')}
-          </button>
-          <button style={ghostBtn} disabled={busy} onClick={() => act(memory, 'dismiss')}>
+          </ActionButton>
+          <ActionButton disabled={busy} onClick={() => act(memory, 'dismiss')}>
             {t('maintenance.later')}
-          </button>
+          </ActionButton>
         </>
       ) : (
         models.map((m) => (
           <div key={m.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8 }}>
             <strong>{settings ? m.id : t('maintenance.title', { model: m.id })}</strong>
             {!settings && <p>{t('maintenance.body')}</p>}
-            <button style={primaryBtn} disabled={busy || !(m.place ?? fallback)} onClick={() => act(m, 'later', true)}>
+            <ActionButton
+              variant="primary"
+              disabled={busy || !(m.place ?? fallback)}
+              onClick={() => act(m, 'later', true)}
+            >
               {t('maintenance.open')}
-            </button>
+            </ActionButton>
             {settings ? (
               m.status === 'muted' && (
-                <button style={ghostBtn} disabled={busy} onClick={() => act(m, 'new')}>
+                <ActionButton disabled={busy} onClick={() => act(m, 'new')}>
                   {t('maintenance.unmute')}
-                </button>
+                </ActionButton>
               )
             ) : (
               <>
-                <button style={ghostBtn} disabled={busy} onClick={() => act(m, 'later')}>
+                <ActionButton disabled={busy} onClick={() => act(m, 'later')}>
                   {t('maintenance.later')}
-                </button>
-                <button style={ghostBtn} disabled={busy} onClick={() => act(m, 'muted')}>
+                </ActionButton>
+                <ActionButton disabled={busy} onClick={() => act(m, 'muted')}>
                   {t('maintenance.mute')}
-                </button>
+                </ActionButton>
               </>
             )}
           </div>

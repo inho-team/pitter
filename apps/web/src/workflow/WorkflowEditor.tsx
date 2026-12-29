@@ -1,5 +1,5 @@
 import { proposalForm, workflowRules } from './WorkflowProposal.js'
-import { btn, type Props, useWorkflowEditor, type WorkflowEditorModel } from './use-workflow-editor.js'
+import { type Props, useWorkflowEditor, type WorkflowEditorModel } from './use-workflow-editor.js'
 import { layers } from '../theme/layers.js'
 import { FOLLOWUP_LIMIT, labelEdge, ticketKey } from '@pitter/protocol'
 import type { NodeKind } from '@pitter/protocol'
@@ -10,15 +10,6 @@ import { Canvas } from './Canvas.js'
 import { Palette } from './Palette.js'
 import { Properties } from './Properties.js'
 import { ProcessDialog } from './ProcessDialog.js'
-const seg = (on: boolean) =>
-  ({
-    height: 28,
-    padding: '0 12px',
-    borderRadius: 7,
-    fontSize: 12.5,
-    background: on ? 'var(--active)' : 'transparent',
-    color: on ? 'var(--text)' : 'var(--text4)',
-  }) as const
 /**
  * Full-screen workflow editor (mockup sections 4.11 and 4.12).
  * 고치기 전에는 서버 값을 그대로 보이고, 고치면 사본(draft)을 든다. 저장하면 사본을 버린다.
@@ -66,7 +57,8 @@ export function WorkflowEditor(props: Props) {
       {workflowCanvas(model)}
       {ticket?.number !== undefined && p.onTicket && (
         <button
-          style={{ ...btn, alignSelf: 'flex-start', marginLeft: 16 }}
+          className="ui-btn small"
+          style={{ alignSelf: 'flex-start', marginLeft: 16 }}
           onClick={() =>
             model.guard(() => {
               p.onClose()
@@ -112,7 +104,8 @@ function workflowHeader(model: WorkflowEditorModel) {
     <header
       className="titlebar"
       style={{
-        height: 40,
+        minHeight: 40,
+        flexWrap: 'wrap',
         flex: 'none',
         display: 'flex',
         alignItems: 'center',
@@ -125,26 +118,16 @@ function workflowHeader(model: WorkflowEditorModel) {
         aria-label={t('wf.close')}
         title={t('wf.close')}
         onClick={close}
-        style={{
-          width: 32,
-          height: 32,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 8,
-        }}
+        className="ui-close"
+        style={{ marginLeft: 0 }}
       >
         <CloseIcon size={16} />
       </button>
       <div style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 9, border: '1px solid var(--line2)' }}>
-        <button aria-pressed={wf.scope === 'team'} onClick={() => toScope('team')} style={seg(wf.scope === 'team')}>
+        <button aria-pressed={wf.scope === 'team'} onClick={() => toScope('team')} className="ui-tool text-tool">
           {t('wf.teams')}
         </button>
-        <button
-          aria-pressed={wf.scope === 'member'}
-          onClick={() => toScope('member')}
-          style={seg(wf.scope === 'member')}
-        >
+        <button aria-pressed={wf.scope === 'member'} onClick={() => toScope('member')} className="ui-tool text-tool">
           {t('wf.agent')}
         </button>
       </div>
@@ -152,7 +135,7 @@ function workflowHeader(model: WorkflowEditorModel) {
         aria-label={t('wf.owner')}
         value={wf.ownerId}
         onChange={(e) => owner(wf.scope, e.target.value)}
-        style={{ ...btn, background: 'var(--bg)', color: 'var(--text)' }}
+        className="ui-input small inline"
       >
         {owners.map((o) => (
           <option key={o.id} value={o.id}>
@@ -165,7 +148,8 @@ function workflowHeader(model: WorkflowEditorModel) {
         value={cur.name}
         maxLength={64}
         onChange={(e) => edit((d) => ({ ...d, name: e.target.value }))}
-        style={{ ...btn, width: 220, background: 'var(--bg)', color: 'var(--text)', fontWeight: 600 }}
+        className="ui-input small"
+        style={{ width: 220 }}
       />
       <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
         <input
@@ -184,7 +168,7 @@ function workflowHeader(model: WorkflowEditorModel) {
       )}
       <span style={{ flex: 1 }} />
       {leave && (
-        <button onClick={leave} style={{ ...btn, color: 'var(--redtext)' }}>
+        <button onClick={leave} className="ui-btn small danger">
           {t('wf.discard')}
         </button>
       )}
@@ -193,21 +177,11 @@ function workflowHeader(model: WorkflowEditorModel) {
         onClick={() => void p.onRun().catch(() => {})}
         disabled={dirty || blocked.length > 0}
         title={dirty ? t('wf.saveFirst') : undefined}
-        style={btn}
+        className="ui-btn small"
       >
         {t('wf.testRun')}
       </button>
-      <button
-        onClick={save}
-        disabled={!dirty || busy}
-        style={{
-          ...btn,
-          border: 'none',
-          background: 'var(--accent-fill)',
-          color: 'var(--accent-on)',
-          fontWeight: 600,
-        }}
-      >
+      <button onClick={save} disabled={!dirty || busy} className="ui-btn primary small">
         {t('wf.save')}
       </button>
     </header>
@@ -238,7 +212,8 @@ function processNavigation(model: WorkflowEditorModel) {
           <select
             aria-label={t('wf.processes')}
             value={wf.id}
-            style={{ ...btn, background: 'var(--bg)', color: 'var(--text)', maxWidth: 320 }}
+            className="ui-input small inline"
+            style={{ maxWidth: 'min(100%,320px)' }}
             onChange={(e) => {
               const id = e.target.value
               guard(() => p.onSelectProcess?.(id))
@@ -253,7 +228,7 @@ function processNavigation(model: WorkflowEditorModel) {
             ))}
           </select>
           <button
-            style={{ ...btn, color: 'var(--purple)', fontWeight: 600 }}
+            className="ui-btn small"
             disabled={dirty}
             title={dirty ? t('wf.saveFirst') : undefined}
             onClick={() => setCreating(true)}
@@ -275,7 +250,8 @@ function processNavigation(model: WorkflowEditorModel) {
             {t('wf.followAuto', { n: FOLLOWUP_LIMIT })}
           </label>
           <button
-            style={{ ...btn, color: cur.chatRule?.trim() ? 'var(--purple)' : 'var(--text)' }}
+            className="ui-btn small"
+            style={{ color: cur.chatRule?.trim() ? 'var(--purple)' : 'var(--text)' }}
             aria-expanded={rules}
             onClick={() => setRules(!rules)}
           >
@@ -284,7 +260,8 @@ function processNavigation(model: WorkflowEditorModel) {
           </button>
           {wf.process && (
             <button
-              style={{ ...btn, marginLeft: 'auto', color: 'var(--redtext)' }}
+              className="ui-btn small danger"
+              style={{ marginLeft: 'auto' }}
               disabled={dirty || wf.on || runs.some((r) => ['running', 'waiting'].includes(r.status))}
               onClick={() => (remove ? void p.onRemoveProcess?.().catch(() => setRemove(false)) : setRemove(true))}
             >
@@ -292,7 +269,7 @@ function processNavigation(model: WorkflowEditorModel) {
             </button>
           )}
           {remove && (
-            <button style={btn} onClick={() => setRemove(false)}>
+            <button className="ui-btn small" onClick={() => setRemove(false)}>
               {t('member.cancel')}
             </button>
           )}
@@ -388,7 +365,7 @@ function workflowCanvas(model: WorkflowEditorModel) {
                   )}
                 </span>
               )}
-              <button onClick={() => removeEdge(edge.id)} style={{ ...btn, color: 'var(--redtext)' }}>
+              <button onClick={() => removeEdge(edge.id)} className="ui-btn small danger">
                 {t('wf.removeEdge')}
               </button>
             </aside>

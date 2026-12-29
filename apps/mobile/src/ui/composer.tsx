@@ -134,6 +134,7 @@ export function Composer({
   talk: Talk
   reply?: ReturnType<typeof useDraft>
 }) {
+  const [focused, focus] = useState(false)
   const colors = useColors()
   const insets = useSafeAreaInsets()
   const edge = useEdge()
@@ -265,7 +266,7 @@ export function Composer({
           style={{
             borderRadius: SIZES['radius.floating'],
             borderWidth: 1,
-            borderColor: colors.lineControl,
+            borderColor: focused ? colors.accentText : colors.lineControl,
             backgroundColor: colors.raised,
             boxShadow: ELEVATION.floating,
           }}
@@ -287,6 +288,10 @@ export function Composer({
               />
             </View>
             <TextInput
+              onFocus={() => focus(true)}
+              onBlur={() => focus(false)}
+              cursorColor={colors.accentText}
+              underlineColorAndroid="transparent"
               accessibilityLabel={t('talk.placeholder')}
               placeholder={t('talk.placeholder')}
               placeholderTextColor={colors.muted}

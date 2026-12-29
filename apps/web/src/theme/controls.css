@@ -12,10 +12,10 @@
 }
 /* The look of a select that its screen does not style. */
 .kr :where(select) {
-  height: 32px;
+  height: var(--ui-small);
   padding: 0 10px;
-  border: 1px solid var(--line3);
-  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
   background: var(--surface);
   color: var(--text);
   font-size: inherit;
@@ -28,6 +28,7 @@
 .kr
   :where(
     textarea,
+    select,
     input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'])
   ):focus-visible {
   outline: 2px solid var(--accent);

@@ -14,7 +14,7 @@ import { Icon, type IconName } from './icons'
 import { why } from './room'
 import { useSuggest } from './suggest'
 import { Text, useColors } from './theme'
-import { PRESS, SIZES } from './tokens'
+import { PRESS, ROUND_CONTROL, SIZES } from './tokens'
 
 /** Who receives the draft. Empty when someone is called by name, because they receive it. */
 function useReceiver(room: Room | undefined, root: ChannelMessage | undefined, text: string): string | undefined {
@@ -41,6 +41,7 @@ export function RoomComposer({
   /** Bot id for a DM. */
   dm?: string | undefined
 }) {
+  const [focused, focus] = useState(false)
   const colors = useColors()
   const insets = useSafeAreaInsets()
   const edge = useEdge()
@@ -118,7 +119,7 @@ export function RoomComposer({
         borderWidth: 1,
         borderBottomWidth: 0,
         marginHorizontal: -1,
-        borderColor: colors.lineSubtle,
+        borderColor: focused ? colors.accentText : colors.lineControl,
         borderTopLeftRadius: SIZES['radius.panel'],
         borderTopRightRadius: SIZES['radius.panel'],
         backgroundColor: colors.raised,
@@ -150,6 +151,10 @@ export function RoomComposer({
         )}
         {suggest.list}
         <TextInput
+          onFocus={() => focus(true)}
+          onBlur={() => focus(false)}
+          cursorColor={colors.accentText}
+          underlineColorAndroid="transparent"
           ref={input}
           accessibilityLabel={hint}
           placeholder={hint}
@@ -243,11 +248,7 @@ function Tool({
     >
       <View
         style={{
-          width: 40,
-          height: 40,
-          borderRadius: 20,
-          alignItems: 'center',
-          justifyContent: 'center',
+          ...ROUND_CONTROL.shape,
           backgroundColor: lit ? colors.accentFill : colors.control,
         }}
       >

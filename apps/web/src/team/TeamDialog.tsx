@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { layers } from '../theme/layers.js'
 import { memberLabel } from '@pitter/protocol'
 import { TEAM_COLORS, TEAM_WORKFLOWS, type Member, type Team, type TeamInput } from '@pitter/protocol'
@@ -10,7 +11,7 @@ import { ChevronDown } from '../theme/icons.js'
 import { TextArea, TextInput } from '../theme/field.js'
 import { FieldGroup, Tabs } from '../theme/form.js'
 import { Select } from '../theme/pick.js'
-import { DialogFrame } from './DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 
 const TeamWorkflow = lazyPanel(() => import('./TeamWorkflow.js').then((m) => m.TeamWorkflow))
 
@@ -88,29 +89,26 @@ export function TeamDialog({
       footer={
         <>
           {team && onDelete && (
-            <button
+            <ActionButton
               onClick={() => (confirm ? void onDelete().then(onClose, () => undefined) : setConfirm(true))}
-              className="ui-btn danger"
+              variant="danger"
               style={{ marginRight: 'auto' }}
             >
               {confirm ? t('teamDlg.deleteConfirm', { name: team.name }) : t('teamDlg.delete')}
-            </button>
+            </ActionButton>
           )}
-          <button onClick={onClose} className="ui-btn">
-            {t('member.cancel')}
-          </button>
+          <ActionButton onClick={onClose}>{t('member.cancel')}</ActionButton>
           {onCreateAndEdit && (
-            <button
+            <ActionButton
               disabled={!onCreateAndEdit || !d.name.trim() || busy}
               onClick={() => onCreateAndEdit && save(onCreateAndEdit)}
-              className="ui-btn"
             >
               {t(team ? 'room.editFlow' : 'teamDlg.createAndEdit')}
-            </button>
+            </ActionButton>
           )}
-          <button disabled={!d.name.trim() || busy} onClick={() => save()} className="ui-btn primary">
+          <ActionButton disabled={!d.name.trim() || busy} onClick={() => save()} variant="primary">
             {team ? t('member.save') : t('teamDlg.create')}
-          </button>
+          </ActionButton>
         </>
       }
     >
@@ -356,9 +354,9 @@ function TeamMembers({
         <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={quiet}>{t('teamDlg.noMembers')}</span>
           {onNewMember && (
-            <button onClick={onNewMember} className="ui-btn small">
+            <ActionButton onClick={onNewMember} size="small">
               {t('teamDlg.newMember')}
-            </button>
+            </ActionButton>
           )}
         </span>
       )}

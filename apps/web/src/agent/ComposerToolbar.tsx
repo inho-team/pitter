@@ -117,6 +117,7 @@ export function ComposerToolbar(p: Controls) {
         <div ref={more} style={{ position: 'relative' }}>
           <button
             type="button"
+            className="ui-tool composer-more"
             aria-label={t('agent.moreControls')}
             aria-haspopup="dialog"
             aria-expanded={open}

@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import {
   DEFAULT_PROFILE,
   type BrowserImportDone,
@@ -133,8 +134,8 @@ export function ImportDialog({
     return { ...got, extensions: await importExtensions({ source: sourceId, from: profileId, into }) }
   }
   return (
-    <div className="browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={t('browser.import')} className="browser-import">
+    <div className="ui-backdrop browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={t('browser.import')} className="ui-dialog browser-import">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8 }}>
           <h2 style={{ flex: 1, margin: 0, fontSize: 13.5 }}>{t('browser.import')}</h2>
           <BarButton label={t('browser.importClose')} disabled={false} onClick={onClose}>
@@ -232,13 +233,13 @@ function ImportFooter({
           if (f) onFile(f)
         }}
       />
-      <button type="button" disabled={busy} onClick={() => file.current?.click()}>
+      <ActionButton type="button" disabled={busy} onClick={() => file.current?.click()}>
         {t('browser.importFile')}
-      </button>
+      </ActionButton>
       {onImport && (
-        <button type="button" disabled={busy || !ready} onClick={onImport}>
+        <ActionButton variant="primary" type="button" disabled={busy || !ready} onClick={onImport}>
           {t(busy ? 'browser.importing' : 'browser.importDo')}
-        </button>
+        </ActionButton>
       )}
     </footer>
   )

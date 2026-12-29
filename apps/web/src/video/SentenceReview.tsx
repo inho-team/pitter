@@ -122,7 +122,7 @@ export function SentenceReview({ store, job, player, onStarted }: Props) {
               <label className="video-label">
                 {t('video.pronunciation')}
                 <input
-                  className="video-input"
+                  className="ui-input video-input"
                   value={spoken}
                   maxLength={4000}
                   disabled={busy}
@@ -132,7 +132,7 @@ export function SentenceReview({ store, job, player, onStarted }: Props) {
               <p className="video-note">{t('video.retakeHint')}</p>
               <div className="video-actions">
                 <button
-                  className="video-ghost"
+                  className="ui-btn video-ghost"
                   type="button"
                   disabled={busy || !spoken.trim() || spoken.trim() === cue.spoken}
                   onClick={() => void retake()}
@@ -176,10 +176,10 @@ export function TakePlayer({
       {line && (
         <div className="video-actions">
           <span className="video-label">{line}</span>
-          <button className="video-ghost" aria-pressed={label === 'video.before'} onClick={() => load(before)}>
+          <button className="ui-btn video-ghost" aria-pressed={label === 'video.before'} onClick={() => load(before)}>
             {t('video.before')}
           </button>
-          <button className="video-ghost" aria-pressed={label === 'video.after'} onClick={() => load(after)}>
+          <button className="ui-btn video-ghost" aria-pressed={label === 'video.after'} onClick={() => load(after)}>
             {t('video.after')}
           </button>
         </div>
@@ -222,7 +222,7 @@ export function ReviewExport({
   }
   return (
     <div className="video-actions">
-      <button className="video-ghost" disabled={busy} onClick={() => void approve()}>
+      <button className="ui-btn video-ghost" disabled={busy} onClick={() => void approve()}>
         {t('video.approveReview')}
       </button>
       {error && (

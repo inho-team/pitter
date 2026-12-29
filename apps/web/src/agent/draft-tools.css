@@ -1,6 +1,6 @@
 /* Keep draft actions beside permissions when the model and both buttons fit. */
 .composer-toolbar > .draft-tools > .ui-btn {
-  height: 28px;
+  min-height: var(--ui-small);
   padding-inline: 8px;
   font-size: 12px;
 }

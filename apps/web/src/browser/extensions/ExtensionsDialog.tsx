@@ -1,3 +1,4 @@
+import { ActionButton } from '../../theme/ActionButton.js'
 import { DEFAULT_PROFILE, type BrowserProfile, type ExtensionInfo, type ExtensionList } from '@pitter/protocol'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ExtensionBridge } from '../../api/client.js'
@@ -72,8 +73,8 @@ export function ExtensionsDialog({
   const off = busy !== undefined
   const turnOff = turnOffText(busy === 'use', sure === 'use')
   return (
-    <div className="browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={t('extensions')} className="browser-import">
+    <div className="ui-backdrop browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={t('extensions')} className="ui-dialog browser-import">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8 }}>
           <h2 style={{ flex: 1, margin: 0, fontSize: 13.5 }}>{t('extensions')}</h2>
           <BarButton label={t('extensions.close')} disabled={false} onClick={onClose}>
@@ -113,14 +114,14 @@ export function ExtensionsDialog({
             <p>{t('extensions.offNote')}</p>
             <p>{t('extensions.diskNote')}</p>
             <footer>
-              <button
+              <ActionButton
                 type="button"
-                className="main"
+                variant="primary"
                 disabled={off}
                 onClick={() => void run({ do: 'use', profile, on: true }, 'use')}
               >
                 {t(busy === 'use' ? 'extensions.turningOn' : 'extensions.turnOn')}
-              </button>
+              </ActionButton>
             </footer>
           </>
         )}
@@ -163,7 +164,8 @@ export function ExtensionsDialog({
             </ul>
             <p>{t('extensions.diskNote')}</p>
             <footer>
-              <button
+              <ActionButton
+                variant="danger"
                 type="button"
                 disabled={off}
                 style={{ marginRight: 'auto' }}
@@ -174,11 +176,11 @@ export function ExtensionsDialog({
                 }}
               >
                 {t(turnOff)}
-              </button>
-              <button type="button" disabled={off} onClick={() => void run({ do: 'unpacked', profile }, 'add')}>
+              </ActionButton>
+              <ActionButton type="button" disabled={off} onClick={() => void run({ do: 'unpacked', profile }, 'add')}>
                 {t('extensions.unpacked')}
-              </button>
-              <button
+              </ActionButton>
+              <ActionButton
                 type="button"
                 disabled={off}
                 onClick={() => {
@@ -187,7 +189,7 @@ export function ExtensionsDialog({
                 }}
               >
                 {t('extensions.store')}
-              </button>
+              </ActionButton>
             </footer>
           </>
         )}

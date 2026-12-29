@@ -1,8 +1,8 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import type { FileContent } from '@pitter/protocol'
 import type { ReactNode } from 'react'
 import type { Draft } from '../api/drafts.js'
 import { useI18n } from '../i18n/index.js'
-import { ghostBtn, primaryBtn } from '../team/DialogFrame.js'
 import { DiffView } from './DiffView.js'
 
 /** Why saving failed, and the choices. Until one is chosen, neither the file on disk nor my text changes. */
@@ -47,28 +47,28 @@ export function SaveProblem({
   if (conflict.reason === 'missing')
     return box(
       t('file.missing'),
-      <button disabled={!!draft.saving} onClick={onMine} style={primaryBtn}>
+      <ActionButton disabled={!!draft.saving} onClick={onMine} variant="primary">
         {t('file.recreate')}
-      </button>,
+      </ActionButton>,
     )
   if (conflict.reason === 'in-place')
     return box(
       t('rf.inPlace'),
-      <button disabled={!!draft.saving} onClick={onMine} style={ghostBtn}>
+      <ActionButton disabled={!!draft.saving} onClick={onMine}>
         {t('rf.inPlaceSave')}
-      </button>,
+      </ActionButton>,
     )
   const { disk } = conflict
   return box(
     `${t('file.changed')} ${t(remote ? 'rf.changedLegend' : 'file.changedLegend')}`,
     <>
-      <button disabled={!!draft.saving} onClick={() => onDisk(disk)} style={ghostBtn}>
+      <ActionButton disabled={!!draft.saving} onClick={() => onDisk(disk)}>
         {t(remote ? 'rf.takeServer' : 'file.takeDisk')}
-      </button>
+      </ActionButton>
       {disk.version !== undefined && (
-        <button disabled={!!draft.saving} onClick={onMine} style={primaryBtn}>
+        <ActionButton disabled={!!draft.saving} onClick={onMine} variant="primary">
           {t('file.takeMine')}
-        </button>
+        </ActionButton>
       )}
     </>,
     !disk.binary && (

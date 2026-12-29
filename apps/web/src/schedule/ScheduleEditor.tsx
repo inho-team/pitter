@@ -1,9 +1,10 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { layers } from '../theme/layers.js'
 import { calendarTrigger, ticketKey } from '@pitter/protocol'
 import type { ScheduleItem } from '@pitter/protocol'
 import { useState } from 'react'
 import { useI18n } from '../i18n/index.js'
-import { DialogFrame } from '../team/DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { TextArea, TextInput } from '../theme/field.js'
 import { Select, Suggest } from '../theme/pick.js'
 import { DateField, TimeInput } from '../theme/when.js'
@@ -179,10 +180,10 @@ export function scheduleEditor(model: ScheduleModel) {
         footer={
           <>
             {draft.id && !existing?.locked && (
-              <button
+              <ActionButton
                 type="button"
                 disabled={busy}
-                className="ui-btn danger"
+                variant="danger"
                 style={{ marginRight: 'auto' }}
                 onClick={() => {
                   const target = existing ?? data.items.find((item) => item.id === draft.id)
@@ -199,22 +200,22 @@ export function scheduleEditor(model: ScheduleModel) {
                 }}
               >
                 {t('cal.delete')}
-              </button>
+              </ActionButton>
             )}
-            <button type="button" className="ui-btn" onClick={cancel}>
+            <ActionButton type="button" onClick={cancel}>
               {t('add.cancel')}
-            </button>
+            </ActionButton>
             {!existing?.locked && (
-              <button
+              <ActionButton
                 form="sc-form"
-                className="ui-btn primary"
+                variant="primary"
                 // Rejects both an empty date and one with a half-typed year (0202-12-26).
                 disabled={busy || !draft.title.trim() || draft.date < '1000'}
               >
                 {external
                   ? t('cal.googleSave')
                   : t(draft.workflowId || draft.memberId ? 'cal.automationSave' : 'member.save')}
-              </button>
+              </ActionButton>
             )}
           </>
         }

@@ -1,7 +1,8 @@
+import { Input } from './controls'
 import type { BrowserPage } from '@pitter/protocol'
 import * as Clipboard from 'expo-clipboard'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
-import { ScrollView, TextInput, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { t } from '../i18n'
 import { hostOf, type BrowserState, type Point } from '../state/browser'
 import type { SessionRef } from '../state/views'
@@ -17,10 +18,9 @@ import { TypeSink, type TypeSinkHandle } from './type-sink'
 
 /** The current address. While I am in control, it can be edited to go elsewhere. */
 export function Address({ page, editable, onGo }: { page: BrowserPage; editable: boolean; onGo(url: string): void }) {
-  const colors = useColors()
   const [text, setText] = useState(page.url)
   return (
-    <TextInput
+    <Input
       accessibilityLabel={t('browser.address')}
       value={text}
       onChangeText={setText}
@@ -33,16 +33,6 @@ export function Address({ page, editable, onGo }: { page: BrowserPage; editable:
       keyboardType="url"
       returnKeyType="go"
       numberOfLines={1}
-      style={{
-        minHeight: SIZES['size.touch'],
-        paddingHorizontal: SIZES['space.3'],
-        borderWidth: 1,
-        borderColor: editable ? colors.lineControl : colors.lineSubtle,
-        borderRadius: SIZES['radius.control'],
-        backgroundColor: colors.card,
-        color: editable ? colors.strong : colors.muted,
-        fontSize: 16,
-      }}
     />
   )
 }
