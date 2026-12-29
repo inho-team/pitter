@@ -1,7 +1,11 @@
-# krill commands and skills, stage 6-1: chat visuals and Markdown
+# Chat visuals and Markdown (stage 6-1)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-20
-- Status: approved (user, 2026-12-20)
+- Status: approved
+- Scope: The design covers inline media and Markdown in agent messages.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Previous stage: [stage 5 handing out work](2026-12-20-krill-cli-tasks-design.md)
 - Next: 6-2 computer control (separate design)
 
@@ -102,7 +106,7 @@ A visual is code written by an agent. The design assumes the agent may be tricke
 
 Remaining risk: a short text could be carried in the request that fetches a script from an allowed address. This is the same level as orca, and such a visual cannot read local images or krill information, so it is accepted.
 
-## My calls
+## Implementation choices
 
 - No new skill is created. The skill orca provides is enough.
 - Syntax coloring, math and Mermaid code blocks are not included. Diagrams can be drawn as visuals, and coloring makes the screen bundle much larger.

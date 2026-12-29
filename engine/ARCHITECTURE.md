@@ -1,6 +1,8 @@
 # Engine structure (pitter-trade)
 
-A map that lets an AI find the place to change without reading large files. The working folder is `engine/` (Rust workspace, `crates/*`). The design is in the [trading engine design](../docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md).
+[Documentation](../docs/README.md) · [Implementation references](../docs/README.md#implementation-references)
+
+The Rust workspace in `engine/` contains shared types, errors, and a CLI. The [trading proposal](../docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md) describes planned workflows.
 
 ## Crates
 

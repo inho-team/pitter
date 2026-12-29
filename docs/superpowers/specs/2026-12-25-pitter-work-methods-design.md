@@ -1,7 +1,10 @@
-# Pitter work methods design
+# Work methods (W1)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: implemented (W1). On 2026-12-25 the user decided "let's analyze oh my teams and pstack and adopt them as Pitter's way of working". "My calls" below are confirmed after real use
+- Status: implemented
+- Scope: W1 adapts Oh My Teams and pstack at the user's request. Revisit the implementation choices after use.
 - Basis: [analysis of oh my teams and pstack](../../analysis/50-omt-pstack-work-methods.md)
 - Previous step: [handing out work design](2026-12-20-krill-cli-tasks-design.md)
 
@@ -53,7 +56,7 @@ Everything goes in one set of instructions. The bundle sent to other devices car
 - `pitter-team` has the agent read `pitter-work` and contains the sentences on checking results, branches, merge permission and approval.
 - The existing tests actually run the review command example added to `pitter-team`.
 
-## My calls
+## Implementation choices
 
 Decided without asking the user. They can change after use.
 

@@ -1,6 +1,12 @@
-# Moving internal names from krill to pitter
+# Migration from krill to Pitter
 
-User decision (2026-12-24): change all remaining internal names too. The ticket number `KRL-n` stays, so that existing links and records do not break.
+[Design records](README.md) · [Documentation](../../README.md)
+
+- Date: 2026-12-24
+- Status: decision
+- Scope: The user chose to migrate internal names on 2026-12-24. Check [identifier compatibility](../../identifier-compatibility.md) before changing stored names.
+
+The original decision retained `KRL-n` ticket numbers to preserve links and records. Current [ticket keys](../../../packages/protocol/src/ticket.ts) use `PIT-n`. The [CLI parser](../../../packages/protocol/src/cli.ts) also accepts legacy keys.
 
 ## Principles
 

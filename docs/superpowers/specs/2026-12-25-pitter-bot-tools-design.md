@@ -1,7 +1,10 @@
-# Bot-made tools design
+# Tools created by bots
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: approved (user, 2026-12-25). BT1 and BT2 implemented. "My calls" are looked at again through use
+- Status: partially implemented
+- Scope: The user approved the design. BT1 and BT2 were implemented. Review the remaining implementation choices after use.
 - Related: [team agent requirements](2026-12-20-krill-agent-requirements.md), [commands stage 4, other devices](2026-12-20-krill-cli-remote-design.md)
 
 ## Intent
@@ -156,7 +159,7 @@ Registered devices (phones) use the same screens.
 - **Only people approve**: the approval path is only in the screen API and not in the command paths. The text given to bots does not say how to approve either.
 - **Records**: who uploaded and approved and when stays on the version. Runs are not recorded (they are in the agent session's record).
 
-## My calls (open to review)
+## implementation choices (open to review)
 
 1. **While an edited version is pending, the previous approved version keeps running.** Its content was approved, so risk does not increase, and the work of other bots it is assigned to does not stop. To stop it right away, the user turns the tool off.
 2. **Only text files are accepted.** Approval means something only if the user can read everything on screen. Executables and archives are not accepted. Packages it needs are whatever is installed on the device when it runs.
@@ -206,7 +209,7 @@ Of "Where BT1 differs from the design" above, BT2 filled in the phone, pending m
 - On the phone, only requests with the admin lock released can approve, reject, turn off, delete, assign, go back and hand over. The server decides, and the web screen opens the unlock window. The native app has no tools screen yet.
 - The pending mark is a dot next to the bot's name in the channel list. The mark on the profile button was not added.
 
-## Tests
+## Verification
 
 - Automated tests: folder checks (paths, size, non-text files, links), versions and state transitions, refusing hash mismatches, the permission table by ownership and assignment, refusing other devices, passing command arguments and exit codes, and DB migration from the previous step.
 - Screen tests: approving, rejecting, viewing differences and assigning, checked with a mock API at 390px and desktop width.

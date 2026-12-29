@@ -1,7 +1,10 @@
-# 3D tab design
+# Interactive 3D scenes
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: approved (user, 2026-12-25). Scenes load without approval, place names and coordinates are sent to OpenStreetMap services, and it is built in the order S1 to S4. The remaining "my call" items are looked at again through use
+- Status: approved
+- Scope: Scenes load without a prompt. OpenStreetMap services receive place names and coordinates. The approved sequence runs from S1 through S4.
 - Prototype: [`spikes/city3d`](../../../spikes/city3d/README.md)
 - Related: [chat visuals design](2026-12-20-krill-chat-visuals-design.md), [bot-made tools design](2026-12-25-pitter-bot-tools-design.md), [mobile app design](2026-12-23-pitter-mobile-app-design.md)
 
@@ -67,7 +70,7 @@ Agent     (finds the place, gets the map, uploads the scene, captures it to chec
 └───────────────────────────────────────────────────────────────┘
 ```
 
-- A scene uploaded for the first time opens as a tab but does not change the tab in view. The tab gets a new scene mark (my call).
+- A scene uploaded for the first time opens as a tab but does not change the tab in view. The tab gets a new scene mark (implementation choice).
 - When a new version arrives, it switches while keeping the camera position. If the new version fails, the current one stays and the reason is shown.
 - **Capture scene** attaches the current view to the chat composer. You do not have to describe "this building here" in words.
 - **3D scenes** in the new tab menu opens past scenes, renames them and deletes them.
@@ -115,7 +118,7 @@ export default ({ THREE, scene, city, onFrame }) => {
 
 - `name` is lowercase letters, digits and `-`, up to 40 characters. Uploading under the same name makes a new version of that scene.
 - Without `place`, it starts from an empty scene. Use this for product models or data visualization.
-- Up to 64 files, 20MB in total. Only `json`, `js`, `png`, `jpg`, `webp` and `glb` are accepted. Paths outside the folder and symbolic links are refused (my call).
+- Up to 64 files, 20MB in total. Only `json`, `js`, `png`, `jpg`, `webp` and `glb` are accepted. Paths outside the folder and symbolic links are refused (implementation choice).
 - `kit` is the major version of the kit. It goes up on incompatible changes, and the previous version of the kit also stays in the app to open old scenes.
 - For models taken from elsewhere, write the source and terms of use in `credits` in `scene.json`. They appear with the tab's credits.
 
@@ -130,7 +133,7 @@ export default ({ THREE, scene, city, onFrame }) => {
 | `pitter scene pull <scene> [--to folder]` | Downloads the files of the latest version |
 | `pitter scene list` | Scene list |
 
-- Unlike bot tools, `save` needs no approval. Tools run on the user's computer, but scenes run only in an isolated frame (my call).
+- Unlike bot tools, `save` needs no approval. Tools run on the user's computer, but scenes run only in an isolated frame (implementation choice).
 - Only the user deletes, on screen.
 - A `pitter-3d` skill is added. It covers the order of work, how to use the kit, and the instruction to always check with `shot` after uploading and fix problems.
 
@@ -155,7 +158,7 @@ agent ─ pitter scene ─► server: scene storage · places and maps ─► ma
 | `apps/web` | `SceneTab` and `ScenePane`, the scene list |
 | `apps/desktop` | Ships the kit in the app |
 
-- Information about scenes and versions is in `pitter.db`, and files are in `scenes/` in the data folder. Scenes remain when a worktree is deleted. Up to 10 versions are kept per scene (my call).
+- Information about scenes and versions is in `pitter.db`, and files are in `scenes/` in the data folder. Scenes remain when a worktree is deleted. Up to 10 versions are kept per scene (implementation choice).
 - The kit is read only when a 3D tab first opens. It does not affect how fast the app starts.
 - Uploads by agents on other devices open in S2. The S1 commands work only on the computer with the Pitter app, like `pitter video`. Scenes are stored on the computer running Pitter, and the viewing device does the drawing.
 
@@ -163,7 +166,7 @@ agent ─ pitter scene ─► server: scene storage · places and maps ─► ma
 
 - Buildings and roads come from OpenStreetMap's Overpass, as in the prototype. Place names are looked up with OpenStreetMap's Nominatim. Only place names or coordinates are sent to these two.
 - Fetched maps are kept and reused. The same request is not repeated, and requests are sent one at a time.
-- The radius is at most 1.2km (my call). Larger areas are decided after looking at performance.
+- The radius is at most 1.2km (implementation choice). Larger areas are decided after looking at performance.
 - The result states the number of buildings without a height. The agent does not present estimated heights as fact.
 
 ## Safety
@@ -180,9 +183,9 @@ Remaining risk: a heavy scene can use a lot of GPU. The limits below reduce this
 
 ## Performance
 
-- Tabs that are not visible stop drawing. After 5 minutes the frame is unloaded and only the camera position is remembered (my call).
+- Tabs that are not visible stop drawing. After 5 minutes the frame is unloaded and only the camera position is remembered (implementation choice).
 - If it stays below 40fps, the resolution is lowered. This is how the prototype does it.
-- On battery it is limited to 30fps (my call).
+- On battery it is limited to 30fps (implementation choice).
 
 ## Phone
 
@@ -203,7 +206,7 @@ After each stage, use it in the installed app before moving on.
 
 The priority of hills, overpasses and cars that obey signals is decided after using S2.
 
-## Tests
+## Verification
 
 - Isolation: scenes that try to reach cookies, the parent screen, storage, the network or another address are all blocked.
 - Storage: exceeding limits, paths outside the folder, symbolic links and disallowed files are refused. A failed save does not change the previous version.

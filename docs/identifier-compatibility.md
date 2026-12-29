@@ -1,6 +1,8 @@
-# Legacy identifier audit
+# Check legacy identifiers before migration
 
-Keep the compatibility names in the [rename plan](superpowers/specs/2026-12-24-pitter-internal-rename-design.md) until the corresponding upgrade and rollback both pass. Review hits with `git grep -in krill -- apps packages scripts`. Separate active labels from identifiers, fixtures, and historical text before editing.
+[Documentation](README.md) · [Build and maintain Pitter](README.md#build-and-maintain-pitter)
+
+Keep the compatibility names in the [rename design](superpowers/specs/2026-12-24-pitter-internal-rename-design.md) until the corresponding upgrade and rollback both pass. Review hits with `git grep -in krill -- apps packages scripts`. Separate active labels from identifiers, fixtures, and historical text before editing.
 
 | Classification | Evidence | Action |
 | --- | --- | --- |

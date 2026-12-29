@@ -1,14 +1,18 @@
-# krill B5 PWA design (short version)
+# Progressive web app (B5)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-19
-- Status: approved by the user (2026-12-19)
+- Status: approved
+- Scope: This decision covers the web client. The [native app](2026-12-23-pitter-mobile-app-design.md) has a separate design.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Parent design: [2026-12-18-krill-design.md](2026-12-18-krill-design.md), section 7
 
 ## Intent
 
 On the phone, use krill as an app installed on the home screen (PWA) instead of a browser tab. Away from home, connect to the external address from B1c (`https://<mac>.ts.net:47843`) with Tailscale turned on on the phone, as now (user decision). The PWA is also the base for the later web push bundle (iPhone web push works only in home screen apps).
 
-## Goals, non-goals, anti-goals
+## Goals and limits
 
 - **Goals:** add to the home screen in iOS Safari and Android Chrome, open in a standalone window (no address bar), register the device and use the current mobile screens as they are.
 - **Non-goals:** a path in without Tailscale (done in the Cloudflare access bundle), web push (web push bundle), working offline.

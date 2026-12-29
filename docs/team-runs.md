@@ -1,6 +1,8 @@
-# Experimental agent team runs
+# Run an experimental agent team
 
-Use a team run when two agents need to share discoveries about the same contract. For independent work, use ordinary tasks. For an ordered implementation, review and repair, use task dependencies or a workflow.
+[Documentation](README.md) · [Work with a bot](README.md#work-with-a-bot)
+
+Use an experimental team run when two agents need to share findings about the same interface. For independent work, use ordinary tasks. For an ordered implementation, review and repair, use task dependencies or a workflow.
 
 ## Enable a run
 

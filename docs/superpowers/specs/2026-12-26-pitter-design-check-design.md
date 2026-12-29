@@ -1,7 +1,10 @@
-# UI check engine design (U1)
+# UI checks (U1)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-26
-- Status: approved (user, 2026-12-26). The seven rules and their levels, and the first target (the fake API screens of Pitter web), were approved. "My calls" are looked at again through use
+- Status: approved
+- Scope: Approval covers seven rules, their severity levels, and the first test target, Pitter web screens with a fake API.
 - Plan: [UI check engine U1 implementation plan](../plans/2026-12-26-pitter-design-check.md)
 - Basis: code and rules of OmD (oh-my-design-cli) 2.0.6, `cb2a4bfd` on `origin/main`
 - Related: [browser design](2026-12-19-krill-browser-design.md), [3D tab design](2026-12-25-pitter-3d-tab-design.md), [work methods design](2026-12-25-pitter-work-methods-design.md)
@@ -179,7 +182,7 @@ Colors are read from Core v2 `` - **name**: `value` `` lines, from tables whose 
 - Addresses, text and selectors are not left in server logs.
 - The rule that blocks Pitter's ports is not lifted.
 
-## My calls
+## Implementation choices
 
 Decided without asking the user. They can change after use.
 
@@ -193,7 +196,7 @@ Decided without asking the user. They can change after use.
 | No wording check is included | It has nothing to do with rendering, and trying it showed that even the grouping has to be worked out again first |
 | The command name is `design` | U3 and U4 go under the same name |
 
-## Tests
+## Verification
 
 - Judging: for each rule, test values that must be caught, values that must not be caught, and boundary values. Disabled buttons, links inside sentences, ellipses and horizontally scrolling boxes must not be caught.
 - Measuring: measure HTML with one planted problem each in a real Electron space and see that only the planted ones come out.

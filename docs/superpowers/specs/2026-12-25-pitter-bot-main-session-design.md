@@ -1,6 +1,10 @@
-# Separating a bot's main conversation from assigned work (M6)
+# Main conversations and work sessions (M6)
 
-Status: implemented in `feat/bot-main-session`. This also keeps "Ending a work session keeps the agent's main session" from the [requirements](2026-12-20-krill-agent-requirements.md) for bots other than the assistant. The assistant was [decided separately](2026-12-25-pitter-assistant-as-bot-design.md).
+[Design records](README.md) · [Documentation](../../README.md)
+
+- Date: 2026-12-25
+- Status: implemented
+- Scope: The implementation on `feat/bot-main-session` preserves the [main session](2026-12-20-krill-agent-requirements.md) when work ends. See the [assistant decision](2026-12-25-pitter-assistant-as-bot-design.md).
 
 ## Problem
 
@@ -29,7 +33,7 @@ A bot had only one session field (`Member.session`). The conversation the user w
 - Calling with `@` and `pitter session start --member` stay the same. If a main conversation is open, they say to send it there. Whether requests from other agents are also separated from the main conversation is decided after use.
 - On the web, a bot's direct messages (DM) keep the current way of opening a session per thread. The phone's DMs were also changed to match the web by a user decision on 2026-12-26. On the phone, the main conversation opens from the top row of the DM screen and from the bot screen. If pitter on the computer does not know channels, the phone's DM opens the main conversation as before.
 
-## Tests
+## Verification
 
 - Even with the main conversation open and idle, an assigned step finishes only when its own session finishes. The next step goes to that session, and the next run to a new session.
 - Recording assigned work leaves the main conversation unchanged. When the main conversation changes, the previous one stays in `works`.

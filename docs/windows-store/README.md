@@ -1,4 +1,6 @@
-# Windows Store release checklist
+# Validate a Windows Store package
+
+[Documentation](../README.md) · [Build and maintain Pitter](../README.md#build-and-maintain-pitter)
 
 **Validation only.** There is no public Store link or approved Partner Center identity yet. Never install, sign, submit or redistribute the CI artifact. It uses the temporary package name `Pitter.Validation`, publisher `CN=ms` and publisher display name `Pitter Validation`. A successful build establishes package structure only.
 
