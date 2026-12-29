@@ -17,6 +17,8 @@ files:
   - '!out/mail/NOTICE.md'
   - package.json
 extraResources:
+  - from: ../../packages/game-unity/unity/Pitter.EditorBridge
+    to: unity/Pitter.EditorBridge
   - from: ../web/dist
     to: web
   - from: assets
@@ -47,8 +49,6 @@ extraResources:
 mac:
   target: dir
   extraResources:
-    - from: ../../packages/game-unity/unity/Pitter.EditorBridge
-      to: unity/Pitter.EditorBridge
     # Official Node that runs the pitter command, and its license (downloaded by scripts/node.mjs). The app's executable does not run as Node.
     - from: out/node
       to: node
