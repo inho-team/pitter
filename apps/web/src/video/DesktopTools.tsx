@@ -40,7 +40,7 @@ export function DesktopTools({ gpu, episode, disabled, start }: Props) {
       <div className="video-desktop-fields">
         <label className="video-label">
           {t('video.task')}
-          <select className="video-input" value={task} onChange={(e) => setTask(e.target.value)}>
+          <select className="ui-input video-input" value={task} onChange={(e) => setTask(e.target.value)}>
             <option value="speech">{t('video.kind.synthesize')}</option>
             <option value="clip">{t('video.kind.clip')}</option>
           </select>
@@ -50,7 +50,7 @@ export function DesktopTools({ gpu, episode, disabled, start }: Props) {
             <label className="video-label">
               {t('video.visual')}
               <textarea
-                className="video-input"
+                className="ui-input video-input"
                 maxLength={1200}
                 value={visual}
                 onChange={(e) => setVisual(e.target.value)}
@@ -59,7 +59,7 @@ export function DesktopTools({ gpu, episode, disabled, start }: Props) {
             <label className="video-label">
               {t('video.motion')}
               <textarea
-                className="video-input"
+                className="ui-input video-input"
                 maxLength={1200}
                 value={motion}
                 onChange={(e) => setMotion(e.target.value)}
@@ -68,7 +68,7 @@ export function DesktopTools({ gpu, episode, disabled, start }: Props) {
             <label className="video-label">
               {t('video.seed')}
               <input
-                className="video-input"
+                className="ui-input video-input"
                 inputMode="numeric"
                 value={seed}
                 onChange={(e) => setSeed(e.target.value)}
@@ -85,7 +85,7 @@ export function DesktopTools({ gpu, episode, disabled, start }: Props) {
         ) : (
           <label className="video-label">
             {t('video.qwenVoice')}
-            <select className="video-input" value={voice} onChange={(e) => setVoice(e.target.value)}>
+            <select className="ui-input video-input" value={voice} onChange={(e) => setVoice(e.target.value)}>
               {['Sohee', 'Ryan', 'Aiden'].map((name) => (
                 <option key={name}>{name}</option>
               ))}
@@ -94,7 +94,7 @@ export function DesktopTools({ gpu, episode, disabled, start }: Props) {
         )}
         <p className="video-note">{t(clip ? 'video.clipHint' : 'video.speechHint')}</p>
         <div className="video-actions">
-          <button type="button" className="video-primary" disabled={disabled || (clip && !valid)} onClick={create}>
+          <button type="button" className="ui-btn primary" disabled={disabled || (clip && !valid)} onClick={create}>
             {t(clip ? 'video.makeClip' : 'video.makeSpeech')}
           </button>
         </div>
@@ -112,11 +112,16 @@ export function VoiceControls({ disabled, onStart }: { disabled: boolean; onStar
       <label className="video-label" htmlFor={id + '-voice'}>
         {t('video.voice')}
       </label>
-      <input id={id + '-voice'} className="video-input" value={voice} onChange={(e) => setVoice(e.target.value)} />
+      <input
+        id={id + '-voice'}
+        className="ui-input video-input"
+        value={voice}
+        onChange={(e) => setVoice(e.target.value)}
+      />
       <div className="video-actions">
         <button
           type="button"
-          className="video-ghost"
+          className="ui-btn video-ghost"
           disabled={disabled || !voice.trim()}
           onClick={() => onStart(voice.trim())}
         >

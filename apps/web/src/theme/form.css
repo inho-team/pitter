@@ -1,3 +1,20 @@
+@import './dialog.css';
+@import './tools.css';
+
+:root {
+  --ui-height: 36px;
+  --ui-small: 32px;
+  --ui-radius: 8px;
+}
+@media (pointer: coarse) {
+  :root {
+    --ui-height: 44px;
+    --ui-small: 44px;
+  }
+}
+.kr {
+  --ui-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
 /* Fields, buttons, sections, and lists shared by dialogs and settings. Colors come only from skin tokens. */
 .ui-form {
   display: grid;
@@ -63,43 +80,91 @@
   font-weight: 500;
   color: var(--muted);
 }
-.kr .ui-input {
-  width: 100%;
+/* Native settings rows keep their own widths. Exclude the bare inputs inside composite controls. */
+.kr .ui-input,
+.kr
+  :is(.prefs-list, .project-field, .quick-editor, .cleanup-form, .task-filters)
+  :where(
+    input:not([type]),
+    input:is(
+      [type='text'],
+      [type='number'],
+      [type='search'],
+      [type='password'],
+      [type='time'],
+      [type='datetime-local']
+    ),
+    textarea,
+    select
+  ):not(:where(.ui-input, .ui-input *, .field-box *, .ui-search *, [multiple], [size])) {
   min-width: 0;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid var(--line3);
-  border-radius: 8px;
+  max-width: 100%;
+  height: var(--ui-small);
+  padding: 0 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
   background: var(--surface);
   color: var(--text);
-  font: inherit;
+  font-weight: 400;
+  font-size: 13px;
+  box-sizing: border-box;
+  &::placeholder {
+    color: var(--muted);
+  }
+  &:hover:not(:disabled, [data-disabled]) {
+    border-color: var(--text4);
+  }
+  &:is(:focus-within, [aria-expanded='true']):not(:disabled) {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+    border-color: var(--accent);
+    box-shadow: var(--ui-ring);
+  }
+  &:is([aria-invalid='true'], :user-invalid, [data-invalid]) {
+    border-color: var(--redtext);
+    outline-color: var(--redtext);
+  }
+  &:is([data-disabled], :disabled) {
+    opacity: 0.55;
+  }
+  &:is(textarea) {
+    height: auto;
+    padding: 10px 12px;
+    line-height: 1.55;
+    resize: vertical;
+  }
+  @media (pointer: coarse) {
+    font-size: 16px;
+  }
+}
+.kr .ui-input {
+  width: 100%;
+  height: var(--ui-height);
+  padding-inline: 12px;
+  font-family: inherit;
   font-size: 14px;
+}
+.kr .ui-input.mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+.kr .ui-input.small {
+  height: var(--ui-small);
+  padding-inline: 10px;
+  font-size: 13px;
 }
 .kr textarea.ui-input {
   display: block;
-  height: auto;
   min-height: 84px;
-  padding: 10px 12px;
-  line-height: 1.55;
-  resize: vertical;
-}
-.kr .ui-input::placeholder {
-  color: var(--muted);
 }
 /* A select in a settings row. Outranks the button styles of the panels around it. */
 .ui-compact {
   max-width: 100%;
 }
 .kr .ui-compact > .ui-input.ui-pick {
-  min-width: 120px;
-  height: 32px;
+  min-width: min(120px, 100%);
+  height: var(--ui-small);
   padding: 0 10px;
-  border: 1px solid var(--line3);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
   font-size: var(--app-size, 13px);
-  font-weight: 400;
 }
 /* Beside a search box and buttons, take the height of the row. */
 :is(.cleanup-actions, .binding-tools) > .ui-compact {
@@ -110,14 +175,8 @@
   height: 100%;
   min-height: 32px;
 }
-.kr .ui-input:hover:not(:disabled) {
-  border-color: var(--line4);
-}
-.kr .ui-input:is(:focus, :focus-within, [aria-expanded='true']):not(:disabled) {
-  outline: none;
-  border-color: var(--accent);
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--accent);
+.kr .ui-input:where(select, button):enabled {
+  cursor: pointer;
 }
 .kr textarea.ui-input {
   /* Grows with the text, then scrolls inside before it pushes the dialog. */
@@ -240,9 +299,6 @@
   background: var(--accent-fill);
   color: var(--accent-on);
 }
-.kr .ui-input:is([data-disabled], :disabled) {
-  opacity: 0.55;
-}
 /* Lists and calendars opened from a field, above any dialog. */
 .kr.ui-pop {
   display: flex;
@@ -302,14 +358,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 34px;
+  min-height: var(--ui-height);
   padding: 0 10px;
   border-radius: 8px;
   outline: none;
   cursor: pointer;
 }
 .ui-option[data-focused] {
-  background: var(--hover);
+  background: var(--active);
+  box-shadow: inset 3px 0 var(--accent);
 }
 .ui-option[data-selected] {
   font-weight: 600;
@@ -416,44 +473,70 @@
   background: var(--accent-fill);
   color: var(--accent-on);
 }
-.kr .ui-btn {
+/* Settings action rows can contain controls supplied by a child panel. */
+.kr :is(.ui-btn, :where(.cleanup-actions) > button:where(:not(.ui-input, .icon-btn))) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   flex: none;
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--line3);
-  border-radius: 8px;
+  min-height: var(--ui-height);
+  max-width: 100%;
+  padding: 4px 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
   background: var(--surface);
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
 }
-.kr .ui-btn:hover:not(:disabled) {
+.kr :is(.ui-btn, :where(.cleanup-actions) > button:where(:not(.ui-input, .icon-btn))):hover:not(:disabled) {
   background: var(--hover);
+  border-color: var(--text4);
 }
-.kr .ui-btn.small {
-  height: 28px;
-  padding: 0 10px;
+.kr .ui-btn.small,
+.kr .cleanup-actions > button:where(:not(.ui-input, .icon-btn, .ui-btn)) {
+  min-height: var(--ui-small);
+  padding-inline: 10px;
   font-size: 13px;
 }
-.kr .ui-btn.primary {
-  min-width: 72px;
+.kr .ui-btn.touch {
+  flex: 1;
+  min-height: 48px;
+  font-size: 15px;
+}
+.kr .ui-input.touch {
+  min-height: 44px;
+  font-size: 16px;
+}
+.kr .ui-btn.primary,
+.kr .ui-btn.primary:hover {
+  min-width: min(72px, 100%);
   border-color: transparent;
   background: var(--accent-fill);
   color: var(--accent-on);
 }
-.kr .ui-btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-fill) 88%, var(--text));
+.kr .ui-btn.primary:enabled:hover {
+  box-shadow:
+    0 1px 4px rgb(0 0 0 / 22%),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent-on) 24%, transparent);
 }
 .kr .ui-btn.danger {
   color: var(--redtext);
 }
 .kr .ui-btn.danger:hover:not(:disabled) {
   background: var(--redbg);
+  border-color: var(--redtext);
+}
+.kr :is(.ui-btn, .ui-close):enabled:active {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.kr :is(.ui-btn, .ui-close):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .ui-tabs {
   display: flex;
@@ -691,6 +774,7 @@
 }
 .ui-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 @media (pointer: coarse) {
@@ -700,7 +784,9 @@
   .kr .ui-tokens button {
     min-height: 44px;
   }
-  .kr .ui-input {
+  .kr .ui-input,
+  .kr .ui-input.small,
+  .kr .ui-compact > .ui-input.ui-pick {
     font-size: 16px;
   }
 }
@@ -772,4 +858,17 @@ a.ui-btn {
 }
 .ui-head > .ui-end {
   margin-left: auto;
+}
+/* Keep the pairing actions above the iPhone keyboard without shrinking the controls. */
+@media (pointer: coarse) {
+  .ui-frame:has(.add-host-form) .ui-dialog-head {
+    padding-block: 8px;
+  }
+  .ui-form.add-host-form {
+    padding-block: 8px;
+    gap: 8px;
+  }
+  .add-host-form .ui-field {
+    gap: 4px;
+  }
 }

@@ -1,5 +1,5 @@
 import { Select } from '../theme/pick.js'
-import type { PluginListing } from '../orca/plugin-catalog.js'
+import type { PluginListing } from '@pitter/core-runtime/plugin-catalog'
 import type { PluginPage } from '@pitter/protocol'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/index.js'

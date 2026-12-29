@@ -4,7 +4,7 @@ export const profile = {
   'privacy.failed': 'Could not open the browser. Read the policy in the app or copy this address.',
   'privacy.pair': 'Connecting to a computer',
   'privacy.pairBody':
-    'Pitter pairs with a computer you choose without a Pitter account. The phone sends the pairing code and device name to that computer. Messages, attachments, commands and remote input travel to the computer to perform your requests. Its operator and the agents or services you use there may have access to this content.',
+    'Pitter pairs with a computer you choose without a Pitter account. The phone sends the pairing code and device name to that computer. Messages, attachments, commands and remote input travel to the computer to perform your requests. Its operator and the agents or services you use there may have access to this content. An optional GitHub sign-in is kept in secure storage on the computer. Paired devices load its avatar from GitHub. Direct reports publish your masked title, text and GitHub username. Disconnect GitHub in Settings.',
   'privacy.storage': 'On this device',
   'privacy.storageBody':
     'The phone keeps the computer address, device name and access token in system secure storage. The app can also save drafts, unsaved file edits, preferences, temporary files and error reports locally. Copies you share with other apps are subject to their policies.',
@@ -183,7 +183,7 @@ export const profile = {
   'options.failed': 'Not changed. {detail}',
   'options.unknown': 'We can’t tell if it changed. The current values were read again.',
   'options.retry': 'Read again',
-  'home.search': 'Find channels, Bots, worktrees',
+  'home.search': 'Find channels, Bots, work locations',
   'home.channels': 'Channels',
   'home.dms': 'Direct messages',
   'home.worktrees': 'Worktrees',

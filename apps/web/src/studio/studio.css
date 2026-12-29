@@ -16,17 +16,17 @@
   font: inherit;
   color: inherit;
 }
-.kr .studio button {
+.kr .studio button:not(.ui-btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-height: 30px;
   padding: 4px 10px;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   white-space: nowrap;
 }
-.kr .studio button:hover:not(:disabled) {
+.kr .studio button:hover:not(:disabled, .ui-btn) {
   background: var(--hover);
 }
 .kr .studio button:is([aria-pressed='true'], [aria-current='true']) {
@@ -36,15 +36,6 @@
 .kr .studio button:disabled {
   opacity: 0.5;
   cursor: default;
-}
-.kr .studio button.st-primary {
-  background: var(--accent-fill);
-  color: var(--accent-on);
-  font-weight: 600;
-}
-.kr .studio button.st-primary:hover:not(:disabled) {
-  background: var(--accent-fill);
-  filter: brightness(1.1);
 }
 .st-toolbar,
 .st-top,
@@ -77,7 +68,10 @@
 .st-toolbar .st-path {
   margin-left: 10px;
 }
-.kr .studio :is(.st-path input, .st-field textarea) {
+.kr .studio .st-path input {
+  flex: 1;
+}
+.kr .studio .st-field textarea {
   min-width: 0;
   flex: 1;
   border: 1px solid var(--line2);

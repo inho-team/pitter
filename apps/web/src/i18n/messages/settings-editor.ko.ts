@@ -39,7 +39,7 @@ export const settingsEditor = {
   'settings.pitterFirst': 'Pitter 우선',
   'settings.terminalFirst': '터미널 우선',
   'settings.terminalRendering': '렌더링',
-  'settings.gpuHint': '자동 모드에서는 하드웨어 가속을 사용할 수 없거나 Gemini를 실행하면 기본 표시 방식으로 전환해요.',
+  'settings.gpuHint': '자동 모드에서는 하드웨어 가속을 사용할 수 없으면 기본 표시 방식으로 전환해요.',
   'settings.imagesHint': 'SIXEL과 iTerm2 이미지 형식을 지원해요.',
   'settings.ligaturesHint': '자동 모드에서는 첫 번째 글꼴에 따라 연산자를 합자로 표시해요.',
   'settings.terminalLineHeight': '줄 높이',

@@ -1,5 +1,5 @@
 import { useEdge } from './columns'
-import { isPending, type ChannelRun } from '@pitter/protocol'
+import { isPending, ticketKey, type ChannelRun } from '@pitter/protocol'
 import { router } from 'expo-router'
 import { memo, useState } from 'react'
 import { FlatList, Pressable, View } from 'react-native'
@@ -166,6 +166,16 @@ const Line = memo(function Line({ line, roomId, door }: { line: RoomLine; roomId
             {t('room.recorded', { names: lost })}
           </Text>
         )}
+        {message.id === message.threadId &&
+          lists.tickets
+            ?.filter((ticket) => ticket.thread?.roomId === roomId && ticket.thread.threadId === message.id)
+            .map((ticket) => (
+              <Link
+                key={ticket.id}
+                label={[ticketKey(ticket), ticket.title, t(`tickets.${ticket.status}`)].join(' · ')}
+                onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: ticket.id } })}
+              />
+            ))}
         {line.runs.map((r) => (
           <Run key={r.run.id} line={r} />
         ))}
@@ -350,11 +360,13 @@ function Run({ line }: { line: RunLine }) {
 function Choices({ run }: { run: ChannelRun }) {
   const colors = useColors()
   const { lists, rooms } = useConnection()
-  const [where, setWhere] = useState<SpaceRef>()
+  const [where, setWhere] = useState<SpaceRef | 'fresh'>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
   const all = places(lists)
-  const place = all.find((p) => p.hostId === where?.hostId && p.worktreeId === where.worktreeId)
+  const fresh = where === 'fresh'
+  const place = !fresh ? all.find((p) => p.hostId === where?.hostId && p.worktreeId === where.worktreeId) : undefined
+  const lost = !!where && !fresh && !place
   const needsPlace = !run.recheck && (run.choices ?? []).some((c) => c.work)
   const choose = (workflowId: string | null, work: boolean) => {
     if (busy || !gate.tap()) return
@@ -365,7 +377,8 @@ function Choices({ run }: { run: ChannelRun }) {
         kind: 'choose',
         runId: run.id,
         workflowId,
-        ...(work && place ? { workspace: { hostId: place.hostId, worktreeId: place.worktreeId } } : {}),
+        ...(work && fresh && !run.recheck ? { fresh: true } : {}),
+        ...(work && place && !run.recheck ? { workspace: { hostId: place.hostId, worktreeId: place.worktreeId } } : {}),
       })
       .catch((e: unknown) => setProblem(why(e)))
       .finally(() => setBusy(false))
@@ -405,8 +418,19 @@ function Choices({ run }: { run: ChannelRun }) {
   )
   return (
     <View style={{ gap: SIZES['space.2'] }}>
-      {needsPlace && <PlacePicker label={t('room.where')} all={all} place={place} onPick={setWhere} />}
-      {needsPlace && !place && (
+      {needsPlace && (
+        <PlacePicker
+          label={t('room.where')}
+          all={all}
+          place={place}
+          onPick={setWhere}
+          disabled={busy}
+          none={t('room.auto')}
+          {...(lost && { unavailable: t('room.pickWhere') })}
+          fresh={{ selected: fresh, choose: () => setWhere('fresh') }}
+        />
+      )}
+      {needsPlace && lost && (
         <Text kind="support" color="muted">
           {t('room.needWhere')}
         </Text>
@@ -429,7 +453,7 @@ function Choices({ run }: { run: ChannelRun }) {
             c.approval ? 'shield' : 'flow',
             serverText(c.name),
             c.approval ? t('room.approval') : '',
-            busy || (!!c.work && !run.recheck && !place),
+            busy || (!!c.work && !run.recheck && lost),
             () => choose(c.id, !!c.work),
           ),
         )}

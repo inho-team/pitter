@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { errorMessage } from '../api/api-failure.js'
 import { formatDateTime, type CliDevice as Device, type CliInstall, type HostSummary } from '@pitter/protocol'
 import { useCallback, useEffect, useState } from 'react'
@@ -14,14 +15,6 @@ const REASONS = {
 /** How often to ask whether it was registered while the install command is shown. */
 const POLL_MS = 2000
 
-const btn = {
-  height: 28,
-  padding: '0 10px',
-  borderRadius: 8,
-  border: '1px solid var(--line2)',
-  fontSize: 12,
-  flex: 'none',
-} as const
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
 const row = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const
 
@@ -138,14 +131,14 @@ export function CliDevice({ host, api }: { host: HostSummary; api: PitterClient[
           </span>
         )}
         {!shown && (
-          <button style={btn} disabled={busy} onClick={() => void install()}>
+          <ActionButton size="small" disabled={busy} onClick={() => void install()}>
             {t(device ? 'cliDevice.reinstall' : 'cliDevice.install')}
-          </button>
+          </ActionButton>
         )}
         {device && ask !== 'revoke' && (
-          <button style={btn} disabled={busy} onClick={() => setAsk('revoke')}>
+          <ActionButton size="small" disabled={busy} onClick={() => setAsk('revoke')}>
             {t('cliDevice.revoke')}
-          </button>
+          </ActionButton>
         )}
       </div>
       {shown && (
@@ -162,18 +155,18 @@ export function CliDevice({ host, api }: { host: HostSummary; api: PitterClient[
               >
                 {shown[os]}
               </code>
-              <button style={btn} onClick={() => void copy(shown[os])}>
+              <ActionButton size="small" onClick={() => void copy(shown[os])}>
                 {t(copied === shown[os] ? 'cliDevice.copied' : 'cliDevice.copy')}
-              </button>
+              </ActionButton>
             </div>
           ))}
         </>
       )}
       {locked && (
         <div style={row}>
-          <button style={btn} disabled={busy} onClick={() => void check()}>
+          <ActionButton size="small" disabled={busy} onClick={() => void check()}>
             {t('lock.recheck')}
-          </button>
+          </ActionButton>
         </div>
       )}
       {device && (
@@ -190,12 +183,16 @@ export function CliDevice({ host, api }: { host: HostSummary; api: PitterClient[
       {ask && (
         <div style={row}>
           <span style={note}>{t(ask === 'revoke' ? 'cliDevice.revokeConfirm' : 'cliDevice.everywhereConfirm')}</span>
-          <button style={btn} disabled={busy} onClick={() => void (ask === 'revoke' ? revoke() : everywhere(true))}>
+          <ActionButton
+            size="small"
+            disabled={busy}
+            onClick={() => void (ask === 'revoke' ? revoke() : everywhere(true))}
+          >
             {t(ask === 'revoke' ? 'cliDevice.revokeYes' : 'cliDevice.everywhereYes')}
-          </button>
-          <button style={btn} disabled={busy} onClick={() => setAsk(undefined)}>
+          </ActionButton>
+          <ActionButton size="small" disabled={busy} onClick={() => setAsk(undefined)}>
             {t('add.cancel')}
-          </button>
+          </ActionButton>
         </div>
       )}
       {error && (

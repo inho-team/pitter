@@ -35,13 +35,19 @@ export function ExitCard({ store, pane, lost = false }: { store: PitterStore; pa
       <strong>{t(lost ? 'ssh.lost' : 'term.exited')}</strong>
       <span>{t(lost ? 'ssh.lostDetail' : 'term.exitedDetail')}</span>
       <div>
-        <button onClick={() => store.closeTerminal(pane)}>{t('term.dismiss')}</button>
+        <button className="ui-btn small" onClick={() => store.closeTerminal(pane)}>
+          {t('term.dismiss')}
+        </button>
         {available && (
-          <button className="primary" disabled={busy} onClick={() => restart(true)}>
+          <button className="ui-btn small primary" disabled={busy} onClick={() => restart(true)}>
             {t('term.resume')}
           </button>
         )}
-        <button className={available ? undefined : 'primary'} disabled={busy} onClick={() => restart(false)}>
+        <button
+          className={available ? 'ui-btn small' : 'ui-btn small primary'}
+          disabled={busy}
+          onClick={() => restart(false)}
+        >
           {t(isSshTerminal(pane.terminalId) ? 'ssh.again' : 'term.restart')}
         </button>
       </div>

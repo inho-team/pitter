@@ -35,3 +35,11 @@ test('the command that makes the installer builds the engine first', () => {
   )
   expect(readFileSync(join(desktopDir, 'electron-builder.yml'), 'utf8').split(/\r?\nwin:/)[1]).toContain('to: video')
 })
+
+test('Mac and Windows installers ship the video credits and generated Rust notices', () => {
+  const shared = readFileSync(join(desktopDir, 'electron-builder.yml'), 'utf8').split(/\r?\nmac:/)[0]!
+  expect(shared).toMatch(/from: ..\/..\/packages\/video-engine\/NOTICE.md\s+to: video\/NOTICE.md/)
+  expect(shared).toMatch(
+    /from: ..\/..\/packages\/video-engine\/out\/THIRD_PARTY_LICENSES.txt\s+to: video\/THIRD_PARTY_LICENSES.txt/,
+  )
+})

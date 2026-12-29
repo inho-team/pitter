@@ -59,7 +59,7 @@ export function SidePanel({ side, mode, open, width, label, onClose, children }:
       <div
         data-drawer-backdrop
         onClick={onClose}
-        style={{ position: 'absolute', inset: 0, zIndex: layers.drawer, background: 'rgba(0,0,0,.45)' }}
+        style={{ position: 'absolute', inset: 0, zIndex: layers.drawer, background: 'var(--drawer-scrim)' }}
       />
       <aside
         data-region={side}
@@ -76,7 +76,7 @@ export function SidePanel({ side, mode, open, width, label, onClose, children }:
           [side]: 0,
           zIndex: layers.overlay,
           width: DRAWER[side],
-          boxShadow: '0 12px 32px rgba(0,0,0,.5)',
+          boxShadow: 'var(--status-pop-shadow)',
         }}
       >
         <Recovery area={side}>{children}</Recovery>

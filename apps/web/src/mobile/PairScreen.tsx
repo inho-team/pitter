@@ -1,6 +1,6 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { WhoAmI } from '@pitter/protocol'
 import { useState } from 'react'
-import { ApiFailure } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 import { BrandMark } from '../theme/BrandMark.js'
 import { UI_FONT } from '../theme/fonts.js'
@@ -82,7 +82,7 @@ export function PairScreen({ code: initial = '', claim, onDone, installHint = fa
           setError(undefined)
           claim(code, name.trim())
             .then(onDone)
-            .catch((err: unknown) => setError(err instanceof ApiFailure ? err.error.message : (err as Error).message))
+            .catch((err: unknown) => setError(errorMessage(err)))
             .finally(() => setBusy(false))
         }}
         style={{ display: 'flex', flexDirection: 'column', gap: 14 }}

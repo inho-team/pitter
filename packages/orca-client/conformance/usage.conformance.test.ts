@@ -16,7 +16,7 @@ test('accounts.list is read as usage per engine', async () => {
   const engines = await orcaUsage.get(conn)
   expect(engines.length).toBeGreaterThan(0)
   for (const e of engines) {
-    expect(['claude', 'codex', 'antigravity', 'gemini']).toContain(e.engine)
+    expect(['claude', 'codex', 'antigravity']).toContain(e.engine)
     expect(['ok', 'unavailable', 'error']).toContain(e.status)
     for (const w of e.windows) expect(w.usedPercent).toBeGreaterThanOrEqual(0)
   }

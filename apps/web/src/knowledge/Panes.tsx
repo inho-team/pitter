@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import type { KnowledgeSource, KnowledgeSpot, KnowledgeTopicView } from '@pitter/protocol'
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { PitterClient } from '../api/client.js'
@@ -93,9 +94,9 @@ export function Panes(p: Props) {
             />
           </>
         )}
-        <button className="kn-btn kn-primary kn-narrow kn-to-talk" onClick={() => setPane('talk')}>
+        <ActionButton variant="primary" className="kn-narrow kn-to-talk" onClick={() => setPane('talk')}>
           {t('knowledge.toTalk', { topic: topic.name })}
-        </button>
+        </ActionButton>
       </aside>
       <section className="kn-talk" aria-label={t('knowledge.ask')}>
         <Talk

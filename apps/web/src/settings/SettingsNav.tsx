@@ -1,6 +1,6 @@
 import type { Translate } from '../i18n/tables.js'
 import { usePitterSettings } from './SettingsProvider.js'
-import { mcpCatalog } from '../orca/mcp-catalog.js'
+import { mcpCatalog } from '@pitter/core-runtime/mcp-catalog'
 import { encodingKeywords } from './diff-encoding.js'
 import { actions, actionLabel, localOnly } from './bindings.js'
 import { hostPreferenceKeys, type PreferenceKey } from '@pitter/protocol'
@@ -159,7 +159,7 @@ function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate,
     ].some((s) => s.includes(q))
   )
     return title
-  if (id === 'ai' && ['claude', 'codex', 'gemini', 'antigravity'].some((s) => s.includes(q))) return title
+  if (id === 'ai' && ['claude', 'codex', 'antigravity', 'agy'].some((s) => s.includes(q))) return title
 }
 
 function searchSettings(
@@ -304,6 +304,7 @@ function searchSettings(
           return []
         const match = matches(id)
         const entries: Entry[] = match ? [{ id, match }] : []
+        if (id === 'general' && match === t('settings.advancedMode')) entries[0]!.target = 'advancedMode'
         addPreferences(id, entries)
         addDirectLinks(id, entries)
         addCommands(id, entries)

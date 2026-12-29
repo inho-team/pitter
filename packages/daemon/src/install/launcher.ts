@@ -1,6 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { basename, join, relative } from 'node:path'
+import { PTY_DRIVER } from './pty-files.js'
 import { changeCurrent, readCurrent, resume, type Current } from './current.js'
 import { holdLauncher, type LauncherStatus } from './launcher-status.js'
 import { logFile } from './log-file.js'
@@ -22,7 +24,6 @@ export type LauncherOptions = {
   args?: string[]
 }
 
-const win = process.platform === 'win32'
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const same = (a: Current, b: Current) => a.runtime === b.runtime && a.app === b.app && !a.stopped === !b.stopped
 
@@ -125,9 +126,7 @@ function start(opts: LauncherOptions, { runtime, app }: Current, write: (data: B
       'serve',
       '--dir',
       opts.dataDir,
-      '--binary',
-      join(at, 'bin', win ? 'orca-terminal-host.exe' : 'orca-terminal-host'),
-      ...(win ? ['--conpty', join(at, 'bin', 'conpty', 'conpty.dll')] : []),
+      ...terminalArgs(at),
       ...(opts.args ?? []),
     ],
     { stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true },
@@ -150,4 +149,38 @@ function start(opts: LauncherOptions, { runtime, app }: Current, write: (data: B
     clearTimeout(timer)
   }
   return { child, exited, stop, isReady: () => ready }
+}
+
+// A rollback launches the previous daemon with the files that shipped in its own runtime.
+export function terminalArgs(at: string, platform = process.platform): string[] {
+  const driver = join(at, PTY_DRIVER)
+  if (!existsSync(driver)) {
+    if (platform === 'darwin' && existsSync(join(at, 'node'))) return ['--no-terminals']
+    const dll = join(at, 'bin/conpty/conpty.dll')
+    if (platform === 'win32' && existsSync(dll)) {
+      const binary = previousDriver(at)
+      return ['--binary', binary, '--conpty', dll]
+    }
+  }
+  return ['--binary', driver]
+}
+
+// Earlier runtimes had a single executable under bin/. Check the complete content-addressed
+// runtime before using it so that an added or substituted executable can never be selected.
+function previousDriver(at: string): string {
+  const names = readdirSync(at, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => relative(at, join(e.parentPath, e.name)).replaceAll('\\', '/'))
+    .sort()
+  const binaries = names.filter((name) => /^bin\/[^/]+\.exe$/i.test(name))
+  const digest = createHash('sha256')
+  for (const name of names) {
+    const hash = createHash('sha256')
+      .update(readFileSync(join(at, name)))
+      .digest('hex')
+    digest.update(`${hash} ${name}\n`)
+  }
+  if (binaries.length !== 1 || digest.digest('hex').slice(0, 12) !== basename(at))
+    throw new Error('The previous terminal installation has changed. Run the daemon installer again.')
+  return join(at, binaries[0]!)
 }

@@ -1,3 +1,4 @@
+import { FIXED } from './tokens'
 import { BugReport } from './bug-report'
 import * as Clipboard from 'expo-clipboard'
 import { Component, useState, type ReactNode } from 'react'
@@ -40,11 +41,13 @@ function ErrorScreen({ root, retry }: { root: boolean; retry(): void }) {
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState(false)
   return (
-    <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12, backgroundColor: '#fff', flexGrow: 1 }}>
-      <Text accessibilityRole="header" style={{ color: '#111', fontSize: 20 }}>
+    <ScrollView
+      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12, backgroundColor: FIXED.recovery, flexGrow: 1 }}
+    >
+      <Text accessibilityRole="header" style={{ color: FIXED.recoveryInk, fontSize: 20 }}>
         Pitter
       </Text>
-      <Text style={{ color: '#111' }}>{t(root ? 'errors.root' : 'errors.panel')}</Text>
+      <Text style={{ color: FIXED.recoveryInk }}>{t(root ? 'errors.root' : 'errors.panel')}</Text>
       <View>
         <Button title={t(root ? 'errors.reload' : 'errors.retry')} onPress={retry} />
         {!root && (
@@ -82,12 +85,12 @@ function ErrorScreen({ root, retry }: { root: boolean; retry(): void }) {
               setOpen(false)
             }}
           />
-          <Text selectable style={{ color: '#111' }}>
+          <Text selectable style={{ color: FIXED.recoveryInk }}>
             {JSON.stringify(log.read(), null, 2)}
           </Text>
         </>
       )}
-      {failed && <Text style={{ color: '#111' }}>{t('errors.failed')}</Text>}
+      {failed && <Text style={{ color: FIXED.recoveryInk }}>{t('errors.failed')}</Text>}
     </ScrollView>
   )
 }

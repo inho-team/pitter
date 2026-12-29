@@ -36,9 +36,17 @@ export function DraftTools({ model }: { model: ComposerModel }) {
   const { t, p } = model
   const [open, setOpen] = useState(false)
   return (
-    <div className="draft-tools" style={{ fontSize: 12, minWidth: 0 }}>
-      <button type="button" className="ui-btn small" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {t('stash.title')}
+    <div className="draft-tools" style={{ fontSize: 12, minWidth: 0, paddingInline: 6 }}>
+      <button
+        aria-label={t('stash.title')}
+        title={t('stash.title')}
+        type="button"
+        className="ui-btn small"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="draft-full">{t('stash.title')}</span>
+        <span className="draft-short">{t('stash.short')}</span>
       </button>
       {p.compareStore && p.hostId && p.worktreeId && (
         <CompareModels

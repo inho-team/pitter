@@ -196,8 +196,8 @@
   }
 }
 .kr .room-compose .room-send {
-  background: var(--ch-selected);
-  color: var(--ch-on);
+  background: var(--accent-fill);
+  color: var(--accent-on);
   margin-left: auto;
   padding: 0 10px;
   border-radius: 8px;

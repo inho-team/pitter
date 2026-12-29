@@ -48,8 +48,7 @@ export function RemoteFileView({ store, tab }: { store: PitterStore; tab: Remote
         </div>
         {draft && (
           <button
-            className="rf-button"
-            data-primary
+            className="ui-btn small primary"
             disabled={!!draft.saving || !!draft.conflict || !unsaved(draft)}
             onClick={() => void store.saveDraft(tab.id)}
           >

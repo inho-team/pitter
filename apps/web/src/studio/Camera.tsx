@@ -77,7 +77,7 @@ export function Camera({
       {value !== edit.value && (
         <>
           <button onClick={() => setPath(JSON.parse(edit.value))}>{t('studio.editor.cancel')}</button>
-          <button disabled={busy} className="st-primary" onClick={() => save({ ...edit, value })}>
+          <button disabled={busy} className="st-primary ui-btn small primary" onClick={() => save({ ...edit, value })}>
             {t('studio.editor.save')}
           </button>
         </>

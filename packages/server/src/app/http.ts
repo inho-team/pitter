@@ -106,7 +106,7 @@ export function mountHostAdminRoutes(
     }
   })
   app.post('/api/v1/hosts/local', async (c) => {
-    const name = ((await c.req.json().catch(() => ({}))) as { name?: string }).name?.trim() || 'This Mac'
+    const name = ((await c.req.json().catch(() => ({}))) as { name?: string }).name?.trim() || 'This computer'
     try {
       return c.json(await hosts.addLocal(name))
     } catch (e) {

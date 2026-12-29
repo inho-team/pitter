@@ -67,6 +67,7 @@ public final class WireReader {
 /// JSON the daemon sends to the app.
 public enum Message: Equatable {
   case start, keyframe, request
+  case protectedStart([ScreenMask])
   case hold(Bool)
   case input(Input)
 
@@ -76,13 +77,13 @@ public enum Message: Equatable {
 }
 
 extension Message: Decodable {
-  private enum Key: CodingKey { case type, on, x, y, buttons, clicks, dx, dy, code, down, mods, text }
+  private enum Key: CodingKey { case type, masks, on, x, y, buttons, clicks, dx, dy, code, down, mods, text }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: Key.self)
     func get<T: Decodable>(_ key: Key) throws -> T { try c.decode(T.self, forKey: key) }
     switch try get(.type) as String {
-    case "start": self = .start
+    case "start": self = c.contains(.masks) ? .protectedStart(try get(.masks)) : .start
     case "keyframe": self = .keyframe
     case "request": self = .request
     case "hold": self = .hold(try get(.on))

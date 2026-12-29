@@ -447,6 +447,7 @@ export class CliTasks {
       return new LookupError(e.status, `${what}. ${e.message}${how}`)
     }
     const { sessionId, agent, model, effort } = t
+    const permissionMode = agent === 'antigravity' ? 'ask' : t.permissionMode
     const worktreeId = t.worktreeId!
     try {
       const made = await this.messages.openChat(to, {
@@ -455,7 +456,7 @@ export class CliTasks {
         agent,
         ...(model ? { model } : {}),
         ...(effort ? { effort } : {}),
-        ...(t.permissionMode ? { permissionMode: t.permissionMode } : {}),
+        ...(permissionMode ? { permissionMode } : {}),
       })
       // A chat that already existed was checked by the earlier request or has been sent text.
       if (made) await this.preflight.checkEffort(to, t)

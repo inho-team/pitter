@@ -1,6 +1,6 @@
 import { layers } from '../theme/layers.js'
 import { Pin } from 'lucide-react'
-import { useEffect, useState, useRef, useLayoutEffect, type ReactNode } from 'react'
+import { useId, useEffect, useState, useRef, useLayoutEffect, type ReactNode } from 'react'
 import type { AgentStatus, BrowserPage, Connection, Member } from '@pitter/protocol'
 import type { Tab } from '../api/store.js'
 import type { PitterClient } from '../api/client.js'
@@ -129,6 +129,8 @@ function RenameField({ name, onDone }: { name: string; onDone(title: string | un
 export function TabRow(props: Props) {
   const { tabs, members = [], activeTabId, onActivate, onNewTab, onContextMenu, menu, site } = props
   const { t } = useI18n()
+  const prefix = useId()
+  const tabIds = tabs.map((tab, i) => (tab.id === props.renaming ? undefined : `${prefix}-tab-${i}`))
   const [moreOpen, setMoreOpen] = useState(false)
   const longPress = useLongPress((x, y, el) => el.dataset.tab && onContextMenu?.(el.dataset.tab, x, y))
   const menuOpen = menu !== null
@@ -204,15 +206,22 @@ export function TabRow(props: Props) {
       {props.start}
       {overflow && arrow(true)}
       <div
-        role="tablist"
-        aria-label={t('tabs.list')}
         ref={strip}
         className="tab-strip"
         onDragLeave={(e) => {
           if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDrop(undefined)
         }}
       >
-        {renderTabs(props, strip, longPress, drop, setDrop, resetDrag, t)}
+        {/* Keep close buttons and rename fields outside the accessible list of selectable tabs. */}
+        {tabIds.some(Boolean) && (
+          <div
+            style={{ position: 'absolute' }}
+            role="tablist"
+            aria-label={t('tabs.list')}
+            aria-owns={tabIds.filter(Boolean).join(' ')}
+          />
+        )}
+        {renderTabs(props, strip, longPress, drop, setDrop, resetDrag, t, tabIds)}
       </div>
       {overflow && arrow(false)}
       <div ref={add} className="tab-add" onMouseDown={(e) => e.stopPropagation()}>
@@ -260,7 +269,7 @@ export function TabRow(props: Props) {
                 borderRadius: 10,
                 background: 'var(--menu)',
                 border: '1px solid var(--line3)',
-                boxShadow: '0 12px 32px rgba(0,0,0,.5)',
+                boxShadow: 'var(--status-pop-shadow)',
               }}
             >
               {tabs.map((tab) => (
@@ -329,6 +338,7 @@ function renderTabs(
   setDrop: (drop: { id: string; after: boolean } | undefined) => void,
   resetDrag: () => void,
   t: Translate,
+  tabIds: (string | undefined)[],
 ) {
   const {
     tabs,
@@ -343,7 +353,7 @@ function renderTabs(
     site,
     bells = {},
   } = props
-  return tabs.map((tab) => {
+  return tabs.map((tab, index) => {
     const on = tab.id === activeTabId
     const preview = isPreview(tab, !!props.onKeepFile)
     const name = tabTitle(tab) || t('browser.newTab')
@@ -401,6 +411,7 @@ function renderTabs(
           <RenameField name={name} onDone={(title) => props.onRename?.(tab.id, title)} />
         ) : (
           <button
+            id={tabIds[index]}
             role="tab"
             aria-description={preview ? t('tabs.preview') : undefined}
             data-preview={preview || undefined}

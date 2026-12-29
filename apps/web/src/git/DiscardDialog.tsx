@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { DiscardableChange, GitChange } from '@pitter/protocol'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiFailure, type PitterClient } from '../api/client.js'
@@ -35,7 +36,7 @@ export function DiscardDialog(p: {
     () =>
       client.git.discardable(hostId, worktreeId).then(
         (r) => setFiles(r.files),
-        (e: unknown) => setError((e as Error).message),
+        (e: unknown) => setError(errorMessage(e)),
       ),
     [client, hostId, worktreeId],
   )
@@ -71,7 +72,7 @@ export function DiscardDialog(p: {
     } catch (e) {
       p.onDone()
       const known = e instanceof ApiFailure && e.error.code !== 'outcome_unknown'
-      setError(known ? e.message : t('discard.unknown'))
+      setError(known ? errorMessage(e) : t('discard.unknown'))
       await load()
     } finally {
       setBusy(false)

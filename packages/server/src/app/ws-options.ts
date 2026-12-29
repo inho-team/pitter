@@ -29,6 +29,7 @@ import type { KnowledgeService } from '../knowledge/knowledge.js'
 export type WsOptions = {
   approvals?: import('../shared/approvals.js').Approvals
   onBell?: (hostId: string, terminalId: string) => void
+  leases: import('./session-leases.js').SessionLeases
   receipts: import('../agents/send-receipts.js').SendReceipts
   pickWrites: Map<string, Promise<void>>
   rememberCodex(): boolean

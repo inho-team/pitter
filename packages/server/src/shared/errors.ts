@@ -1,6 +1,8 @@
 import { RpcFailure, SendOutcomeUnknown, InvalidReply } from '@pitter/core-runtime/errors'
 import type { DaemonFailure } from '@pitter/protocol'
 
+export class ProjectAccessDenied extends Error {}
+
 export class HostNotFound extends Error {
   constructor(id: string) {
     super(`No such device: ${id}`)

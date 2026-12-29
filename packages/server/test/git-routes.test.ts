@@ -317,3 +317,27 @@ test('a worktree removed between lookup and status returns a safe error', async 
   expect(r.status).toBe(404)
   expect(await r.json()).toEqual({ code: 'worktree_gone', message: expect.not.stringContaining('selector_not_found') })
 })
+
+test('file reads and listings reject invalid paths before contacting Orca', async () => {
+  const { get, fake } = await rig()
+  for (const method of ['read', 'list']) {
+    for (const path of ['../other', '.git/config', '/outside', 'C:\\outside', 'a\0b']) {
+      const res = await get('/files/' + method + '?' + new URLSearchParams({ worktree: WT, path }))
+      expect(res.status).toBe(400)
+    }
+  }
+  expect(fake.agentCalls.filter((c) => c.method.startsWith('files.'))).toEqual([])
+})
+
+test('only a directory listing can omit the path or use an empty path for the root', async () => {
+  const { get, fake } = await rig()
+  for (const suffix of ['', '&path=']) {
+    const query = '?worktree=' + encodeURIComponent(WT) + suffix
+    expect((await get('/files/read' + query)).status).toBe(400)
+    expect((await get('/files/list' + query)).status).toBe(200)
+  }
+  expect(fake.agentCalls.filter((c) => c.method.startsWith('files.'))).toEqual([
+    { method: 'files.list', args: [WT, ''] },
+    { method: 'files.list', args: [WT, ''] },
+  ])
+})

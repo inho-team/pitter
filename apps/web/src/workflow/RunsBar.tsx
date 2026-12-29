@@ -3,7 +3,7 @@ import type { WorkflowRun, WorkflowNode } from '@pitter/protocol'
 import type { MessageKey } from '../i18n/en.js'
 import { useI18n, type Translate, reviewReply, serverText } from '../i18n/index.js'
 import { useNow } from '../settings/useNow.js'
-import { BadgePill, RUN_BADGE } from './kinds.js'
+import { BadgePill, runBadge } from './kinds.js'
 
 type Props = {
   nodes: WorkflowNode[]
@@ -69,7 +69,7 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
         >
           <span style={{ fontFamily: 'var(--mono, monospace)', color: 'var(--text3)' }}>#{r.number}</span>
           {r.space && <span title={r.space.hostId}>{r.space.worktreeId.split(/[\\/]/).at(-1)}</span>}
-          <BadgePill badge={RUN_BADGE[r.status]} label={t(RUN_BADGE[r.status].key as MessageKey)} />
+          <BadgePill badge={runBadge(r.status, r.queued)} label={t(runBadge(r.status, r.queued).key as MessageKey)} />
           <span>
             {t('wf.runMeta', {
               trigger: r.kind === 'dag' ? 'DAG · ' + t(`dag.${r.phase}`) : triggerLabel(t, r.trigger),

@@ -25,6 +25,7 @@ import {
   PASSWORD_UNFILLED,
   NETWORK_GET,
   NETWORK_SET,
+  OPEN_LOCAL_PROJECT,
   OPEN_PREVIEW,
   DESKTOP_GET,
   DESKTOP_PATCH,
@@ -58,7 +59,7 @@ const onCommand = (cb: (cmd: DesktopCommand) => void) => {
   return () => ipcRenderer.removeListener(COMMAND_CHANNEL, listener)
 }
 
-/** Turns notifications sent by orca's extension bundle (channels in shared/browser/extensions/*-types.ts) into Pitter's terms. */
+/** Converts extension host notifications to the events the desktop window consumes. */
 const EXTENSION_NEWS: Record<string, (v: unknown) => ExtensionNews> = {
   'browserExtensions:changed': () => ({ kind: 'list' }),
   'browserExtensions:toolbarChanged': (v) => ({ kind: 'bar', profileId: (v as { profileId: string }).profileId }),
@@ -195,6 +196,7 @@ if (location.protocol === 'file:') {
     unity: (action: string) => ipcRenderer.invoke(UNITY_STUDIO, action),
     unitySnapshot: () => ipcRenderer.invoke(UNITY_SNAPSHOT),
     onUnityChange: (cb: () => void) => listen(UNITY_CHANGED, cb),
+    ...(arg('pitter-projects') === '1' ? { openLocalProject: () => ipcRenderer.invoke(OPEN_LOCAL_PROJECT) } : {}),
     openPreview: (request: unknown) => ipcRenderer.invoke(OPEN_PREVIEW, request),
     /** Path on this computer of a dropped or copied file. Empty string if it did not come from a file. */
     filePath: (file: File) => webUtils.getPathForFile(file),

@@ -1,4 +1,4 @@
-import { DEFAULT_PERSONALITY, type Member, type Ticket } from '@pitter/protocol'
+import { emptyChannels, DEFAULT_PERSONALITY, type Member, type Ticket } from '@pitter/protocol'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
@@ -150,4 +150,23 @@ test('a comment survives closing and reopening a ticket sheet', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   open()
   expect(screen.getByText('Checked on phone')).toBeTruthy()
+})
+
+test('delegates from the phone and returns to the ticket list from its thread', async () => {
+  const { fake, onOpen } = await setup()
+  const thread = { roomId: 'dm:m1', threadId: 'msg' }
+  const start = vi.fn(async () => ({ tickets: [{ ...fake.tickets.tickets[0]!, thread }] }))
+  fake.client.tickets.start = start
+  fake.client.channels.list = async () => ({
+    ...emptyChannels(),
+    messages: [{ ...thread, author: null, name: '', id: 'msg', targets: ['m1'], text: 'Original', at: 1 }],
+  })
+  fireEvent.click(screen.getByText('Ticket 40'))
+  fireEvent.click(screen.getByText('Start with Seoha'))
+  await flush()
+  expect(start).toHaveBeenCalledWith('k40', true)
+  expect(await screen.findByText('Original')).toBeTruthy()
+  expect(onOpen).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Tickets' }))
+  expect(screen.getByText('Ticket 40')).toBeTruthy()
 })

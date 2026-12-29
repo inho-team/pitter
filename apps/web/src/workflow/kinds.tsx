@@ -43,6 +43,10 @@ export const RUN_BADGE: Record<RunStatus, Badge> = {
   canceled: { bg: 'var(--taggray)', fg: 'var(--text4)', key: 'wf.run.canceled' },
 }
 
+export function runBadge(status: RunStatus | RunStep, queued?: boolean): Badge {
+  if (queued && status === 'waiting') return { ...STEP_BADGE.running, key: 'room.queued' }
+  return status === 'skipped' ? STEP_BADGE.skipped : RUN_BADGE[status]
+}
 export function BadgePill({ badge, label }: { badge: Badge; label: string }) {
   return (
     <span
@@ -75,7 +79,7 @@ export function NodeIcon({ node, members, size = 28 }: { node: WorkflowNode; mem
         flex: 'none',
         borderRadius: m ? '50%' : size * 0.28,
         background: m ? m.color : `color-mix(in srgb, ${GROUP_COLOR[g]} 18%, transparent)`,
-        color: m ? '#fff' : GROUP_COLOR[g],
+        color: m ? 'var(--avatar-on)' : GROUP_COLOR[g],
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { useEffect, useState } from 'react'
 import type { PaneModel } from './use-agent-pane.js'
 export function useStop(data: PaneModel) {
@@ -26,8 +27,9 @@ export function useStop(data: PaneModel) {
           if (!id) data.store.notify(data.t('control.accepted'))
         },
         (e: Error) => {
-          setMessage(e.message)
-          data.store.notify(e.message)
+          const text = errorMessage(e)
+          setMessage(text)
+          data.store.notify(text)
         },
       )
       .finally(() => setRequest((current) => (current === key ? undefined : current)))
@@ -43,7 +45,7 @@ export function useStop(data: PaneModel) {
         {(request || stopping) && !view.forced && (
           <div role="status">
             {data.t('control.stopping', { seconds })}
-            {stopping?.force && !tab.assistant && (
+            {stopping?.force && !data.local && !tab.assistant && (
               <button
                 type="button"
                 disabled={request === stopping.id || data.offline}

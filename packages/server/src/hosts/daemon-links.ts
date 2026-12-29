@@ -1,3 +1,4 @@
+import type { ScreenMasks } from '@pitter/protocol'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
@@ -191,15 +192,21 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
    * Attaches to the daemon's screen anew. undefined if no daemon is registered. Revoking the registration cuts this connection too.
    * The receiver must listen for 'error' right away. The error text contains the address, so it is not logged.
    */
-  openScreen(hostId: string): WebSocket | undefined {
+  openScreen(hostId: string, masks?: ScreenMasks): WebSocket | undefined {
     const found = this.live.get(hostId)
     if (!found) return undefined
     const { link, screens } = found
     const ws = new WebSocket(`ws://${link.address}:${link.port}/v1/screen`, {
-      headers: { authorization: `Bearer ${link.token}` },
+      headers: { authorization: `Bearer ${link.token}`, ...(masks ? { 'x-pitter-privacy': '1' } : {}) },
       handshakeTimeout: REQUEST_MS,
       perMessageDeflate: false,
     })
+    if (masks) {
+      ws.once('upgrade', (res) => {
+        if (res.headers['x-pitter-privacy'] !== '1') ws.terminate()
+      })
+      ws.once('open', () => ws.send(JSON.stringify(masks)))
+    }
     screens.add(ws)
     ws.once('close', () => screens.delete(ws))
     return ws

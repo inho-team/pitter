@@ -1,5 +1,7 @@
 # krill B2 Git and Files panels implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Fill the Git and Files tabs of the right panel and the mobile Changes screen as in the mockup (sections 4.0.5, 4.4 and 5.7), so that krill handles the changes, commits, branches and files of the selected worktree.

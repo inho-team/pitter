@@ -248,6 +248,7 @@ vi.mock('expo-router', () => ({
   DarkTheme: { colors: {} },
   ThemeProvider: Box,
   usePathname: () => route.path,
+  useRootNavigationState: () => ({ key: route.ready === false ? undefined : 'root' }),
   useNavigation: () => ({ isFocused: () => true }),
   useLocalSearchParams: () => route.params,
   useFocusEffect: (cb) => useEffect(cb, [cb]),
@@ -299,6 +300,7 @@ vi.mock('../src/ui/parts', async () => {
 })
 // Preserve interpolated values so the tests can distinguish e.g. remove actions for two different files.
 vi.mock('../src/i18n', () => ({
+  serverText: (text) => text,
   lang: 'en',
   asking: (_, names) => names.join(', '),
   ago: () => 'earlier',
@@ -312,7 +314,7 @@ beforeEach(() => {
   vi.stubGlobal('React', React)
   vi.stubGlobal('__DEV__', false)
   appState.currentState = 'active'
-  Object.assign(route, { params: {}, path: '/', width: 390 })
+  Object.assign(route, { params: {}, path: '/', width: 390, ready: true })
   root = createRoot(document.body)
 })
 afterEach(() => {

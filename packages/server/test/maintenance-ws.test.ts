@@ -7,6 +7,12 @@ test('maintenance observes the engine default once and a successful model switch
   await t.until((m) => m.type === 'maintenance.changed' && m.state.models[0]?.id === 'claude-default')
   t.send({ type: 'maintenance.action', id: 'claude-default', action: 'later', reqId: 'later' })
   await t.until((m) => m.type === 'agent.done' && m.reqId === 'later')
+  // Finish the first turn before launching another session in the same folder.
+  await t.until(() => t.fake.statusSubs.length > 0)
+  const sink = t.fake.statusSubs[0]!.sink
+  const first = { hostId: t.hostId, worktreeId: 'wt-1', sessionId: 'sess-new', agent: 'claude', title: 'first' }
+  sink.onSnapshot([{ ...first, status: 'working', updatedAt: 1 }])
+  sink.onStatus({ ...first, status: 'idle', updatedAt: 2 })
   t.send({ ...message, reqId: 'second' })
   await t.until((m) => m.type === 'agent.created' && m.reqId === 'second')
   t.send({

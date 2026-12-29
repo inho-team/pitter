@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, onTestFinished, test } from 'vitest'
+import { setInterval } from 'node:timers/promises'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { run } from '../src/run.js'
 import type { Exec } from '../src/tools.js'
 import { rig, toolFiles, toolFolder, toolRow, toolSource } from './helpers.js'
@@ -290,11 +291,22 @@ test.skipIf(process.platform === 'win32').each(['ignore', 'exit'])(
         if (role === 'exit') process.exit(0)
       })
       // Bound both processes even if the executor fails to kill them.
-      setTimeout(() => process.exit(9), 6000)
+      setTimeout(() => process.exit(9), 11000)
       if (role !== 'child') spawn(process.execPath, [process.argv[1], 'child'])
+      else writeFileSync('ready', '')
     `)
+    // Wait for both TERM handlers on a real interval. Vitest expect.poll advances fake timers.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const result = run(['tool', 'run', 'pr-summary', '--timeout', '1', '--', mode], r.io)
+    for await (const _ of setInterval(50, undefined, { signal: AbortSignal.timeout(5000) })) {
+      if (existsSync(join(r.dir, 'ready'))) break
+    }
     const start = Date.now()
-    expect(await run(['tool', 'run', 'pr-summary', '--timeout', '1', '--', mode], r.io)).toBe(1)
+    vi.setTimerTickMode('interval')
+    expect(await result).toBe(1)
     expect(r.err()).toContain('stopped because it did not finish within 1 seconds')
     expect(Date.now() - start).toBeLessThan(5500)
     for (const role of [mode, 'child']) {

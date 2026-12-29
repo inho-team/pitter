@@ -1,4 +1,4 @@
-/** orca-terminal-host pty-bridge-v1 frame: [u32 BE length][u8 kind][content] */
+/** Holder frame: [u32 BE length][u8 kind][content] */
 const HEADER = 5
 const MAX_PAYLOAD = 16 * 1024 * 1024
 const CMD_JSON = 0x01

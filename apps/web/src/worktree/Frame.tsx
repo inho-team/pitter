@@ -1,8 +1,9 @@
+import { ActionButton } from '../theme/ActionButton.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { layers } from '../theme/layers.js'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { Sheet } from '../mobile/NewTabSheet.js'
-import { DialogFrame, ghostBtn, input, primaryBtn } from '../team/DialogFrame.js'
 
 /** The frame of worktree dialogs. A bottom sheet on phones, a centered dialog on wide screens. */
 export function Frame(p: { title: string; phone: boolean; onClose(): void; children: ReactNode; footer: ReactNode }) {
@@ -24,10 +25,6 @@ export function Frame(p: { title: string; phone: boolean; onClose(): void; child
 
 const body = { display: 'flex', flexDirection: 'column', gap: 14 } as const
 
-/** A font size at which iOS does not zoom the page on focus. */
-export const fieldOf = (phone: boolean): CSSProperties =>
-  phone ? { ...input, height: 44, borderRadius: 10, fontSize: 16, boxSizing: 'border-box' } : input
-
 export function Button(p: {
   phone: boolean
   kind?: 'primary' | 'danger'
@@ -37,19 +34,15 @@ export function Button(p: {
   children: ReactNode
 }) {
   return (
-    <button
+    <ActionButton
       disabled={p.disabled}
       autoFocus={p.autoFocus}
       onClick={p.onClick}
-      style={{
-        ...(p.kind ? primaryBtn : ghostBtn),
-        ...(p.kind === 'danger' ? { background: '#C9382E', color: '#fff' } : {}),
-        ...(p.phone ? { flex: 1, height: 48, borderRadius: 12, fontSize: 15 } : {}),
-        opacity: p.disabled ? 0.45 : 1,
-      }}
+      variant={p.kind}
+      size={p.phone ? 'touch' : undefined}
     >
       {p.children}
-    </button>
+    </ActionButton>
   )
 }
 

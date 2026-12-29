@@ -154,17 +154,22 @@ test('when turned on, frames arrive and input reaches the app', async () => {
   expect(launcher.last.got.find((m) => m.type === 'pointer')).toEqual(CLICK)
 })
 
-test('turning it off while viewing closes it with 4403 within 2 seconds, and the app socket closes too', async () => {
-  const { launcher, setting, watch, refused } = await start({ on: true })
-  const [a, b] = [await watch(), await watch()]
-  for (const w of [a, b]) await w.live()
-  setting.set(false)
-  await until(() => a.closed.length + b.closed.length === 2 && launcher.last.closed, 2000)
-  expect([a.closed, b.closed]).toEqual([[4403], [4403]])
-  await until(() => launcher.stops === 1)
-  expect(await refused()).toBe(403)
-  expect(launcher.starts).toBe(1)
-})
+// Other clients set up token ACLs synchronously on Windows. Keep that work outside the two-second window.
+test(
+  'turning it off while viewing closes it with 4403 within 2 seconds, and the app socket closes too',
+  { concurrent: false },
+  async () => {
+    const { launcher, setting, watch, refused } = await start({ on: true })
+    const [a, b] = [await watch(), await watch()]
+    for (const w of [a, b]) await w.live()
+    setting.set(false)
+    await until(() => a.closed.length + b.closed.length === 2 && launcher.last.closed, 2000)
+    expect([a.closed, b.closed]).toEqual([[4403], [4403]])
+    await until(() => launcher.stops === 1)
+    expect(await refused()).toBe(403)
+    expect(launcher.starts).toBe(1)
+  },
+)
 
 test('input sent after turning it off does not reach the app', async () => {
   const { launcher, setting, watch, refused } = await start({ on: true })
@@ -193,7 +198,10 @@ test('ignores unknown input and keeps the connection', async () => {
   for (const bad of ['{broken', 'null', '{"type":"unknown"}', JSON.stringify({ ...CLICK, x: 2 })]) a.ws.send(bad)
   a.send(CLICK)
   await until(() => launcher.last.count('pointer') === 1)
-  expect(launcher.last.got).toEqual([{ type: 'start' }, CLICK])
+  expect(launcher.last.got).toEqual([
+    { type: 'start', masks: expect.arrayContaining([{ appId: 'credentialuibroker' }]) },
+    CLICK,
+  ])
   expect(a.closed).toEqual([])
 })
 
@@ -278,7 +286,10 @@ test('a daemon that starts with the screen already on does not request permissio
   await a.live()
   a.ws.close()
   await until(() => launcher.last.count('release') === 1)
-  expect(launcher.last.got).toEqual([{ type: 'start' }, { type: 'release' }])
+  expect(launcher.last.got).toEqual([
+    { type: 'start', masks: expect.arrayContaining([{ appId: 'credentialuibroker' }]) },
+    { type: 'release' },
+  ])
   expect(launcher.starts).toBe(1)
 })
 

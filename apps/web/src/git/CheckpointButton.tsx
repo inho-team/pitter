@@ -51,7 +51,13 @@ export function CheckpointButton({
   const selected = result?.selected
   return (
     <>
-      <button className={look} data-touch={phone} disabled={busy} onClick={start}>
+      <button
+        className={look}
+        data-touch={phone}
+        style={{ minHeight: phone ? 44 : undefined }}
+        disabled={busy}
+        onClick={start}
+      >
         {t(name)}
       </button>
       {open && (

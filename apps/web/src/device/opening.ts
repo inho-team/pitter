@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { DeviceListResponse, EmulatorDeviceSummary, EmulatorPreferences, EmulatorTarget } from '@pitter/protocol'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { PitterStore } from '../api/store.js'
@@ -68,7 +69,7 @@ export function useDeviceOpening(store: PitterStore, hostId: string | undefined,
         if (live) resolve(hostId, list)
       },
       (e: unknown) => {
-        if (live) show({ hostId, error: e instanceof Error ? e.message : String(e) })
+        if (live) show({ hostId, error: errorMessage(e) })
       },
     )
     return () => {

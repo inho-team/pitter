@@ -23,6 +23,7 @@ export type QueueListProps = {
   ref?: Ref<{ sendHead(): void }>
   queue: AgentQueue
   agent: string
+  waitForReply?: boolean
   working: boolean
   tight?: boolean
   mobile: boolean
@@ -39,6 +40,7 @@ export function useQueueList({
   ref,
   queue,
   agent,
+  waitForReply,
   working,
   tight,
   mobile,
@@ -175,6 +177,7 @@ export function useQueueList({
   return {
     queue,
     agent,
+    waitForReply,
     working,
     mobile,
     disabled,

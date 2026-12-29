@@ -77,7 +77,6 @@ export function cleanAlert(a: Alert, level: NotificationLevel): Alert {
       branch: first(c.branch),
       title: first(c.title),
       agent: first(c.agent),
-      model: first(c.model),
       summary: maskPreview(c.summary, true)
         .split('\n', level === 'summary' ? 1 : 3)
         .join('\n'),

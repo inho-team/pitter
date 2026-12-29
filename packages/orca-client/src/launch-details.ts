@@ -1,3 +1,4 @@
+import { agentNames } from '@pitter/core-runtime/agent-names'
 import { createHmac, randomBytes } from 'node:crypto'
 import { LaunchPermission, LaunchAgent, LaunchDetailEdit, type LaunchDetails } from '@pitter/protocol'
 import * as z from 'zod'
@@ -18,7 +19,7 @@ const response = z.object({
 const key = randomBytes(32)
 export function launchDetails(input: unknown, id: string): LaunchDetails {
   const agent = LaunchAgent.parse(id)
-  if (!Object.hasOwn(orca.TUI_AGENT_DISPLAY_NAMES, agent)) throw new Error('Unsupported agent.')
+  if (!Object.hasOwn(agentNames, agent)) throw new Error('Unsupported agent.')
   const { settings: s } = response.parse(input)
   const command = s.agentCmdOverrides?.[agent] ?? ''
   const args = s.agentChoices?.userArgs?.[agent] ?? ''

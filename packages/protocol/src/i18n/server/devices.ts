@@ -1,6 +1,24 @@
 import type { Row } from '../lookup.js'
 
 export const devices: Row[] = [
+  ['Choose a regular file inside the project folder.', '프로젝트 폴더 안에 있는 일반 파일을 선택하세요.'],
+  [
+    'Could not reach GitHub. Check the connection and try again.',
+    'GitHub에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.',
+  ],
+  [
+    'Review the masked report and confirm before submitting.',
+    '민감한 정보를 가린 제보 내용을 확인하고 등록에 동의해 주세요.',
+  ],
+  ['Connect your GitHub account and review the report again.', 'GitHub 계정을 연결하고 제보 내용을 다시 확인하세요.'],
+  [
+    'This report was already submitted. Check GitHub before trying again.',
+    '이미 보낸 제보입니다. 다시 시도하기 전에 GitHub에서 확인하세요.',
+  ],
+  [
+    'You have reached the hourly report limit. Try again later.',
+    '시간당 제보 한도에 도달했습니다. 잠시 후 다시 시도하세요.',
+  ],
   // teams/maintenance.ts
   ['Memory notice expired.', '메모리 정리 알림이 만료되었습니다.'],
   ['Invalid bot folder.', '봇 폴더를 확인해 주세요.'],
@@ -83,6 +101,15 @@ export const devices: Row[] = [
   ['The branch or repository changed after it was reviewed.', '확인한 뒤 브랜치나 저장소가 바뀌었다.'],
   ['Invalid worktree status.', '워크트리 상태가 올바르지 않습니다.'],
   ['This worktree is not in the list.', '이 워크트리는 목록에 없다.'],
+  ['Choose the project folder again.', '프로젝트 폴더를 다시 선택하세요.'],
+  ['Check the project folder and branch and try again.', '프로젝트 폴더와 브랜치를 확인하고 다시 시도하세요.'],
+  ['Review the local setup commands again.', '이 컴퓨터에 저장한 준비 명령을 다시 검토하세요.'],
+  [
+    'The branch was created. Check the setup commands before running them again.',
+    '브랜치를 만들었습니다. 준비 명령을 확인한 뒤 다시 실행하세요.',
+  ],
+  ['Create the branch on the computer that holds the project.', '프로젝트가 있는 컴퓨터에서 브랜치를 만드세요.'],
+  ['Remove the folder on the computer that holds the project.', '프로젝트가 있는 컴퓨터에서 폴더를 삭제하세요.'],
   // git/worktree-routes.ts
   ['repo is required.', 'repo가 필요하다.'],
   ['A name and a base branch are required.', '이름과 기준 브랜치가 필요하다.'],
@@ -157,7 +184,10 @@ export const devices: Row[] = [
   ['Change project settings one at a time.', '프로젝트 설정을 한 번에 하나씩 변경하세요.'],
   // hosts/settings-routes.ts
   ['The settings are not in the right format.', '설정 형식이 맞지 않다.'],
-  ['This setting can be changed only in Pitter on the Mac.', '이 설정은 맥의 Pitter에서만 바꿀 수 있다.'],
+  [
+    'This setting can be changed only in Pitter on the server computer.',
+    '이 설정은 서버 컴퓨터의 Pitter에서만 바꿀 수 있어요.',
+  ],
   ['Check the usage query.', '사용량 조회 조건을 확인해 주세요.'],
   ['Could not read usage from the device.', '기기에서 사용량을 읽지 못했습니다.'],
   ['The dictation settings are not valid.', '잘못된 받아쓰기 설정입니다.'],
@@ -268,16 +298,22 @@ export const devices: Row[] = [
   ['This origin is not allowed.', '허용하지 않은 출처다.'],
   ['The passkey value is not valid.', '패스키 값이 맞지 않다.'],
   [
-    'This will disconnect the connection you are using. You can turn it on again only on the Mac.',
-    '지금 쓰는 접속이 끊긴다. 맥북에서만 다시 켤 수 있다.',
+    'You will be disconnected. You can reconnect only from Pitter on the server computer.',
+    '지금 쓰는 연결이 끊겨요. 서버 컴퓨터의 Pitter에서만 다시 연결할 수 있어요.',
   ],
   // remote/admin-lock.ts
-  ['The PIN is locked. Unlock it in Pitter on the Mac.', 'PIN이 잠겼다. 맥북 Pitter에서 푼다.'],
+  [
+    'The PIN is locked. Unlock it in Pitter on the server computer.',
+    'PIN이 잠겼어요. 서버 컴퓨터의 Pitter에서 풀어 주세요.',
+  ],
   ['The PIN is wrong.', 'PIN이 맞지 않다.'],
   ["This device's registration was revoked.", '등록이 해제된 기기다.'],
   ['This passkey is not registered on this device.', '이 기기에 등록하지 않은 패스키다.'],
   ['The time to verify has passed. Try again.', '확인할 시간이 지났다. 다시 시도한다.'],
-  ['Set the remote admin PIN in Pitter on the Mac first.', '맥북 Pitter에서 원격 관리 PIN을 먼저 정한다.'],
+  [
+    'Set the remote admin PIN in Pitter on the server computer first.',
+    '서버 컴퓨터의 Pitter에서 원격 관리 PIN을 먼저 정해 주세요.',
+  ],
   // remote/cloudflare.ts
   [
     'The host name, team name, AUD tag and tunnel token are all required to turn it on.',

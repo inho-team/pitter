@@ -1,3 +1,4 @@
+import { channelContext } from './replica-channels.js'
 import { replica } from './replica.js'
 import { hosts } from './hosts.js'
 import { devices } from './devices.js'
@@ -52,6 +53,8 @@ export function openStore(dataDir: string): Store {
       ...settings(db, sync),
       ...tables,
       replica: sync,
+      saveChannels: sync.localChannels,
+      channelContext: (msg) => channelContext(db, msg),
       ...tx,
       close: () => db.close(),
     }

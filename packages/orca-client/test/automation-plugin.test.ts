@@ -87,6 +87,7 @@ test('does not register if the automation target is archived or on another devic
     { repoId: 'remote' },
     { repoId: 'hidden' },
     { agentId: 'missing' },
+    { agentId: 'gemini' },
     { workspace: { ...draft.workspace, id: 'old' } },
   ]) {
     responses.push(repos, trees)
@@ -95,6 +96,11 @@ test('does not register if the automation target is archived or on another devic
     ).rejects.toThrow()
   }
   expect(rpc.mock.calls.some((c) => c[1] === 'automation.create')).toBe(false)
+})
+test('prevents re-enabling an automation for a retired agent on an older device', async () => {
+  responses.push({ ...jobs, automations: [{ ...job, agentId: 'gemini' }] })
+  await expect(tools.change(conn, { kind: 'schedule', ...automationRef, enabled: true })).rejects.toThrow()
+  expect(rpc.mock.calls.map((c) => c[1])).toEqual(['automation.list'])
 })
 test('does not save recurrence rules that Orca rejects, and sends only the edited schedule fields', async () => {
   const base = { kind: 'scheduleUpdate', ...automationRef } as const

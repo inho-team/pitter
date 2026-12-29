@@ -1,11 +1,12 @@
 import { PlusIcon } from '../theme/icons.js'
+import { ActionButton } from '../theme/ActionButton.js'
 import { SnoozeMenu } from '../team/ReminderControls.js'
 import { scheduleEditor } from './ScheduleEditor.js'
 import { blank, type Props, useSchedule, type ScheduleModel } from './use-schedule.js'
 import { layers } from '../theme/layers.js'
 import { ticketKey } from '@pitter/protocol'
 import type { ScheduleItem } from '@pitter/protocol'
-import { DialogFrame } from '../team/DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { Select } from '../theme/pick.js'
 import './schedule.css'
 
@@ -16,15 +17,15 @@ export function Schedule(props: Props) {
   const { close, active, onAutomations, t, data, draft, error, setError, setRetry, google, cancel, view, setView } =
     model
   const retryButton = error && !data && (
-    <button
-      className="ui-btn small"
+    <ActionButton
+      size="small"
       onClick={() => {
         setError('')
         setRetry((n) => n + 1)
       }}
     >
       {t('cal.retry')}
-    </button>
+    </ActionButton>
   )
   const head = (
     <>
@@ -39,9 +40,9 @@ export function Schedule(props: Props) {
       <small>{data?.zone}</small>
       {google.button}
       {onAutomations && (
-        <button className="ui-btn small" data-screen="automations" onClick={onAutomations}>
+        <ActionButton size="small" data-screen="automations" onClick={onAutomations}>
           {t('settings.openAutomations')}
-        </button>
+        </ActionButton>
       )}
     </>
   )
@@ -271,9 +272,9 @@ function scheduleList(model: ScheduleModel) {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing && quick.trim()) preview()
             }}
           />
-          <button disabled={!quick.trim()} className="ui-btn" onClick={preview}>
+          <ActionButton disabled={!quick.trim()} variant="primary" onClick={preview}>
             {t('cal.preview')}
-          </button>
+          </ActionButton>
         </div>
         <div className={'sc-body sc-' + view + '-view'}>
           <section>
@@ -309,8 +310,9 @@ function scheduleList(model: ScheduleModel) {
           <section>
             <nav>
               <strong>{format(date, { month: 'short', day: 'numeric', weekday: 'short' })}</strong>
-              <button
-                className="ui-btn small primary"
+              <ActionButton
+                size="small"
+                variant="primary"
                 aria-label={t('cal.new')}
                 onClick={() => {
                   setError('')
@@ -319,7 +321,7 @@ function scheduleList(model: ScheduleModel) {
               >
                 <PlusIcon size={14} />
                 {t('cal.new')}
-              </button>
+              </ActionButton>
               {google.connected && (
                 <button
                   aria-label={t('cal.googleNew')}

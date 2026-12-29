@@ -209,7 +209,7 @@ export function useComposer(props: ComposerProps) {
     else p.onStop()
   }
   const input = useTextPaste(p, draft, sending, setNote, attach)
-  const ready = hasDraft && !p.busy && !sending && !input.over
+  const ready = hasDraft && !(p.waitForTurn && p.working) && !p.busy && !sending && !input.over
   const send = (queue: boolean) => {
     if (!ready) return
     setNote(undefined)

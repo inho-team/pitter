@@ -12,7 +12,7 @@ import {
   SceneRefused,
   type CliSceneSaved,
   type CliSceneSource,
-  type Scene,
+  Scene,
   type SceneFiles,
   type SceneManifest,
   type SceneSnapshot,
@@ -23,12 +23,13 @@ import type { Store } from '../storage/store.js'
 /** Why a scene cannot be handled. status is the HTTP status. */
 export class SceneError extends Error {
   constructor(
-    readonly code: 'bad_request' | 'not_found',
+    readonly code: 'bad_request' | 'not_found' | 'internal',
     message: string,
   ) {
     super(message)
   }
-  get status(): 400 | 404 {
+  get status(): 400 | 404 | 500 {
+    if (this.code === 'internal') return 500
     return this.code === 'not_found' ? 404 : 400
   }
 }
@@ -48,14 +49,41 @@ const last = (s: Scene) => s.versions.at(-1)!
 
 /** The `scenes` event announces that the list changed. */
 export class SceneService extends EventEmitter {
-  private readonly scenes: Map<string, Scene>
+  private catalog?: Map<string, Scene>
   private readonly now: () => number
 
   constructor(private readonly o: ScenesOptions) {
     super()
     this.setMaxListeners(0)
     this.now = o.now ?? Date.now
-    this.scenes = new Map(o.store.scenes.list().map((s) => [s.name, s]))
+  }
+
+  private get scenes(): Map<string, Scene> {
+    if (this.catalog) return this.catalog
+    try {
+      const catalog = new Map<string, Scene>()
+      for (const record of this.o.store.scenes.list()) {
+        const scene = Scene.parse(record)
+        catalog.set(scene.name, scene)
+      }
+      this.catalog = catalog
+      return catalog
+    } catch {
+      this.o.log('Could not load the scene catalog.')
+      throw new SceneError('internal', 'Could not load the scenes. Try again.')
+    }
+  }
+
+  /** Sending an empty list on failure would close open tabs. A refresh or reconnect retries the read. */
+  sendInitial(send: (snapshot: SceneSnapshot) => void): void {
+    let snapshot: SceneSnapshot
+    try {
+      snapshot = this.snapshot()
+    } catch (error) {
+      if (error instanceof SceneError && error.code === 'internal') return
+      throw error
+    }
+    send(snapshot)
   }
 
   get available(): boolean {

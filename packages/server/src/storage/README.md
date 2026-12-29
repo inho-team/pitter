@@ -1,6 +1,6 @@
 # Pitter's SQLite storage
 
-The server opens a single `pitter.db` in the user data folder. Hosts, devices and settings are managed in `hosts.ts`, `devices.ts` and `settings.ts`. Other features use the dedicated tables registered in `repositories.ts`. Lists are read in `created_at` and `id` order, as before.
+The server opens a single `pitter.db` in the user data folder. Hosts, devices and settings are managed in `hosts.ts`, `devices.ts` and `settings.ts`. Other features use the dedicated tables registered in `repositories.ts`. Repository lists use `created_at` and then `rowid` to preserve insertion order within a millisecond.
 
 ## Changing the schema
 
@@ -18,3 +18,13 @@ If SQLite reports corruption during the startup check, Pitter moves the database
 ## Saving several changes together
 
 Run writes on the same connection synchronously inside `store.transaction`. Do not nest transactions or wait for network responses. When several services are involved, as in deleting a member, the calling service opens the transaction and synchronous listeners use the same connection. Notifications to the screen and in-memory updates happen after the commit. When changed state must be read inside the transaction, pass a function that restores the arrays on failure as the second argument.
+
+## Version 12 storage and query plans
+
+The migration moves each message in `pitter.channels.v1` (or its older `krill.channels.v1` key) into `channel_messages`. The setting retains rooms, runs, sessions, profiles and the revision. The original snapshot is in the pre-upgrade backup. Duplicate message IDs abort the migration so an older entry cannot be silently replaced. Restoring the backup also restores the old replica cursors.
+
+The channel service loads history on startup and after remote changes. Local posts pass only the appended messages to storage. Peer batches upsert the messages they changed. The ten preceding posts for a bot prompt come from a room and thread range. Local history keeps insertion order. Synced history orders by timestamp and ID so equal timestamps agree across peers.
+
+The synthetic fixture in `test/channel-storage.test.ts` uses 1,000 messages with 1,024 ASCII characters each. Its original JSON is 1,148,856 bytes. Appending one such message to an otherwise unchanged fixture would write 1,150,007 bytes of JSON in version 11. Version 12 writes 63 bytes of metadata and a 1,150-byte message. These are serialized payload sizes, excluding SQLite pages, indexes, the journal and optional replica data. The test uses triggers to detect writes of unchanged history.
+
+The repository SQL orders whole lists, while status and assignee filters run in memory. Indexes cover creation order for tickets, workflow runs, tasks, notes and knowledge answers, and the maximum ticket number used during sync. The test checks `EXPLAIN QUERY PLAN` for ticket ordering, numbering and the synced thread range.

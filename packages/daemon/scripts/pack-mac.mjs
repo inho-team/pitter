@@ -2,7 +2,7 @@
 //   node scripts/pack-mac.mjs
 // Install from the unpacked folder with `./runtime/node daemon.mjs install`.
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { renameSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -46,8 +46,9 @@ function screenApp() {
 await rm(at, { recursive: true, force: true })
 mkdirSync(runtime, { recursive: true })
 screenApp()
-await Promise.all([node(), bundleApp()])
-copyFileSync(join(root, 'out/app/daemon.mjs'), join(pack, 'daemon.mjs'))
-copyFileSync(join(root, 'out/app/launcher.mjs'), join(runtime, 'launcher.mjs'))
+await Promise.all([node(), bundleApp(runtime, 'darwin-arm64')])
+for (const name of ['pty.node', 'spawn-helper'])
+  execFileSync('codesign', ['--verify', '--strict', join(runtime, 'bin/prebuilds/darwin-arm64', name)])
+renameSync(join(runtime, 'daemon.mjs'), join(pack, 'daemon.mjs'))
 for (const f of ['NOTICE.md', 'THIRD-PARTY.txt']) copyFileSync(join(root, f), join(runtime, f))
 await zipPack(pack, { node: NODE }, join(root, 'out/krill-mac.zip'), at, 'krill-mac')

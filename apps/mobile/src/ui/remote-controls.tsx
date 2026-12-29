@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useColors } from './theme'
-import { SIZES } from './tokens'
+import { FIXED, SIZES } from './tokens'
 export function RemoteFooter({ keyboard, children }: { keyboard: boolean; children: ReactNode }) {
   const colors = useColors()
   const insets = useSafeAreaInsets()
@@ -34,7 +34,7 @@ export function RemoteCover({ children }: { children: ReactNode }) {
         justifyContent: 'center',
         gap: SIZES['space.3'],
         padding: SIZES['space.6'],
-        backgroundColor: 'rgba(0,0,0,0.62)',
+        backgroundColor: FIXED.screenCover,
       }}
     >
       {children}

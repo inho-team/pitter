@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { GitStatus, ReviewCheck, ReviewStatus } from '@pitter/protocol'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { PitterClient } from '../api/client.js'
@@ -81,7 +82,7 @@ function createReviewWatcher(client: PitterClient, hostId: string, worktreeId: s
     } catch (e) {
       if (my !== run) return
       // If running checks were being watched, does not stop because of one failed read.
-      set({ ...snap, loading: false, error: e instanceof Error ? e.message : String(e) })
+      set({ ...snap, loading: false, error: errorMessage(e) })
     }
     if (polling) timer = setTimeout(tick, CHECKS_POLL_MS)
   }

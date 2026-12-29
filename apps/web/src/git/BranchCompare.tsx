@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ChangeList } from './ChangeList.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import type { GitBranch, GitCompare } from '@pitter/protocol'
@@ -41,7 +42,7 @@ export function BranchCompare(p: {
         if (!live) return
         setResponse({ key, result: r })
       },
-      (e: unknown) => live && setResponse({ key, error: (e as Error).message }),
+      (e: unknown) => live && setResponse({ key, error: errorMessage(e) }),
     )
     return () => {
       live = false

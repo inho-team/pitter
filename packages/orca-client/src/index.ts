@@ -65,6 +65,7 @@ export {
   agentProviderSession,
   agentCommands,
   workspaceSkills,
+  archivePage,
   olderAgentPage,
   readToolOutput,
   clearAgentSession,

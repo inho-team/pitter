@@ -3,6 +3,7 @@ import { Personal, SummaryError } from './personal.js'
 import { randomUUID } from 'node:crypto'
 import {
   profileInstructions,
+  isRetiredAgent,
   DEFAULT_ASSISTANT,
   type ApprovedSummary,
   type AssistantBinding,
@@ -11,7 +12,7 @@ import {
 } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 
-type Storage = Pick<Store, 'assistant' | 'assistantHome' | 'getSetting' | 'setSetting'>
+type Storage = Pick<Store, 'assistant' | 'assistantHome' | 'getSetting' | 'setSetting' | 'transaction'>
 const PROFILE = 'assistant.profile'
 const PAST = 'assistant.past'
 /** How many past conversations are remembered so they can be reopened. */
@@ -39,6 +40,24 @@ export class Assistant {
     const saved = store.getSetting<AssistantBot | null>(PROFILE, null)
     this.profile = saved ? { ...base, ...saved } : DEFAULT_ASSISTANT
     this.before = store.getSetting<AssistantBinding[]>(PAST, [])
+    const retired = isRetiredAgent(this.profile.engine)
+    if (retired || isRetiredAgent(this.profile.promptProfile ?? '')) {
+      store.transaction(() => {
+        if (isRetiredAgent(this.profile.promptProfile ?? '')) this.profile.promptProfile = 'antigravity'
+        if (retired) {
+          this.profile.engine = 'antigravity'
+          delete this.profile.model
+          delete this.profile.effort
+          if (this.binding) {
+            this.before.unshift(this.binding)
+            store.setSetting(PAST, this.before)
+            store.assistant.delete('main')
+            this.binding = undefined
+          }
+        }
+        store.setSetting(PROFILE, this.profile)
+      })
+    }
   }
   get session() {
     return this.binding

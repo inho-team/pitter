@@ -263,7 +263,7 @@ export const settingsServices = {
   'settings.privacy': 'Privacy and diagnostics',
   'settings.telemetry': 'Anonymous usage data',
   'settings.telemetryScope':
-    'Diagnostics are never sent automatically. Opening GitHub with your consent shares the preview. It becomes public only when you submit the issue there. Manage usage sharing in Orca on each connected device.',
+    'Diagnostics are never sent automatically. Opening GitHub with your consent shares the preview. You can submit on GitHub or connect GitHub and publish here. A direct report includes your masked title, preview and GitHub username. Manage usage sharing in Orca on each connected device.',
   'settings.diagnostics': 'Connection diagnostics',
   'settings.createReport': 'Create diagnostic file',
   'settings.diagnosticsHint':

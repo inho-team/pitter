@@ -126,6 +126,8 @@ export function reviewSources(w: Pick<Workflow, 'nodes' | 'edges'>, id: string, 
 }
 
 type RunRecord = {
+  /** Every active step is waiting for a shared resource. No operator action is required. */
+  queued?: true
   space?: { hostId: string; worktreeId: string }
   reworks?: { review: string; target: string; issue: string }[]
   followUp?: { from: string; to: string; number: number }

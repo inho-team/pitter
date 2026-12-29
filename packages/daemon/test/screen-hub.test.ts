@@ -400,3 +400,40 @@ test.skipIf(win)('removes only a socket left by the previous daemon, then opens'
 test.skipIf(win)('gives a clear error if the socket path is too long', () => {
   expect(() => screenEndpoint(`/tmp/${'a'.repeat(100)}`)).toThrow('Screen socket path too long')
 })
+
+test('a helper without masking support receives no capture request', async () => {
+  const { hub, launcher } = await setup()
+  launcher.hello = { privacy: false }
+  let failed = false
+  hub.add(
+    {
+      send(data) {
+        if (!(data instanceof Uint8Array) && data.state === 'error') failed = true
+      },
+      close() {},
+    },
+    [{ appId: 'sensitive' }],
+  )
+  await until(() => failed)
+  expect(launcher.last.count('start')).toBe(0)
+})
+test('privacy updates carry counts, never app identifiers or window titles', async () => {
+  const { hub, launcher, logs } = await setup()
+  const statuses: unknown[] = []
+  const masks = [{ appId: 'sensitive', title: 'private sample' }]
+  hub.add(
+    {
+      send(data) {
+        statuses.push(data)
+      },
+      close() {},
+    },
+    masks,
+  )
+  await until(() => launcher.helpers[0]?.count('start') === 1)
+  expect(launcher.last.got[0]).toEqual({ type: 'start', masks })
+  launcher.last.hello({ masked: 2, secure: true })
+  await until(() => statuses.length >= 3)
+  expect(statuses.at(-1)).toMatchObject({ state: 'live', canControl: true, masked: 2, secure: true })
+  expect(JSON.stringify({ statuses, logs })).not.toContain('private sample')
+})

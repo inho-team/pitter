@@ -1,3 +1,4 @@
+import { tabTarget } from '../chrome/panel-routing.js'
 import { startAgentSource } from '../terminal/start-agents.js'
 import { Recovery } from '../errors/recovery.js'
 import { preferred } from '../device/opening.js'
@@ -97,9 +98,11 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
             }}
             onClose={() => setSheetFor(undefined)}
             onTerminal={() => {
+              if (!navigation.canLaunch(sheetFor)) return
               void store.openTerminal(sheetFor, worktreeTitle(store, sheetFor)).then(done, store.notify)
             }}
             onStartAgent={(agent) => {
+              if (!navigation.canLaunch(sheetFor)) return
               setSheetFor(undefined)
               void store.launchAgent(sheetFor, agent, preferences).then(done, store.notify)
             }}
@@ -194,6 +197,14 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
   const selected = usePitter(store, (s) => s.selectedWorktree)
   const git = useGit(store.client, screen === 'spaces' ? selected : undefined, { onError: store.notify })
   const [sheetFor, setSheetFor] = useState<WorktreeRef | undefined>()
+  const canLaunch = (at: WorktreeRef) => {
+    if (store.hasWorktree(at) && store.get().hosts.some((h) => h.id === at.hostId && h.state === 'connected'))
+      return true
+    setSheetFor(undefined)
+    goTab('spaces')
+    store.notify(new Error(t('menu.noWorktree')))
+    return false
+  }
   const preferences = usePitterSettings().settings
   const emulators = preferences.emulatorByHost
   const emulator = sheetFor ? (emulators[sheetFor.hostId] ?? {}) : {}
@@ -227,8 +238,9 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
 
   const inSession = screen === 'session' && tabs.length > 0
   const openSheet = () => {
-    const ref = store.get().selectedWorktree
-    if (!ref) return store.notify(new Error(t('menu.noWorktree')))
+    const state = store.get()
+    const ref = state.activeTabId && tabTarget(state, state.activeTabId)
+    if (!ref || !store.hasWorktree(ref)) return goTab('spaces')
     setSheetFor(ref)
   }
   const done = () => {
@@ -266,6 +278,7 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
     inset,
     inSession,
     openSheet,
+    canLaunch,
     done,
   }
 }

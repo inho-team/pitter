@@ -1,0 +1,141 @@
+/* Icon actions keep the footprint of their toolbar. Text commands use ui-btn small. */
+.kr .ui-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  width: var(--tool-size, 28px);
+  height: var(--tool-size, 28px);
+  color: var(--text3);
+  border-radius: var(--ui-radius);
+  -webkit-app-region: no-drag;
+}
+.kr .ui-tool.composer-more {
+  --tool-size: 26px;
+}
+.kr .ui-tool.touch {
+  --tool-size: 44px;
+}
+.kr .ui-tool.text-tool {
+  width: auto;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.kr .ui-tool.danger {
+  color: var(--redtext);
+}
+
+.kr .ui-tool[aria-busy='true'] {
+  color: var(--accent);
+}
+
+/* Only toolbar controls participate. Menus, dialogs, and nested form controls own their states. */
+.kr
+  :is(
+    .ui-tool,
+    .quick-trigger,
+    .terminal-switch,
+    .terminal-split,
+    .tab-action,
+    .fold-panel,
+    .tool-strip > button,
+    .tool-strip [role='tab'],
+    .tool-actions > button,
+    .space-tools > button,
+    .message-actions > button,
+    .queue-tools > button,
+    .queue-extra > button,
+    .change-actions > button,
+    .room-compose-tools > button:not(.room-send),
+    .composer-toolbar > button:not([type='submit']),
+    .bot-tool-actions > button,
+    .binding-tools > button,
+    .browser-pick-bar > button,
+    .extension-bar > button,
+    .st-toolbar > button,
+    .st-transport > button
+  ):not(.ui-btn, .ui-input, .st-primary, [data-primary]) {
+  border-radius: var(--ui-radius);
+  &:enabled:hover {
+    background-color: var(--hover);
+    color: var(--text);
+  }
+  &:is([aria-pressed='true'], [aria-selected='true'], [aria-expanded='true']) {
+    color: var(--accent);
+    background-color: var(--active);
+  }
+  &:enabled:active {
+    background-color: var(--active);
+  }
+  &.danger:enabled:hover {
+    color: var(--redtext);
+    background: var(--redbg);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  &:disabled {
+    cursor: default;
+  }
+}
+.kr .ui-btn:not(.primary)[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--active);
+}
+.kr .ui-btn.small.tight {
+  min-width: 0;
+  padding-inline: 6px;
+  font-size: 12px;
+}
+.kr .ui-input.small.inline {
+  width: auto;
+  max-width: 100%;
+}
+.kr .ui-btn.overlay {
+  color: inherit;
+  border-color: currentColor;
+  background: transparent;
+}
+.kr .ui-btn.overlay:enabled:hover {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.kr .ui-address {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: none;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--surface);
+}
+.kr .ui-address:has(input:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: var(--ui-ring);
+}
+.kr .ui-address input::placeholder {
+  color: var(--muted);
+}
+/* The overlay and the navigation bar have their own contrasting foreground. */
+.kr :is(.media-tools, .ch-actions) > :is(button, a) {
+  border-radius: var(--ui-radius);
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+  &:active {
+    background-color: color-mix(in srgb, currentColor 16%, transparent);
+  }
+}
+@media (pointer: coarse) {
+  .kr .ui-tool {
+    --tool-size: 44px;
+  }
+  .kr .ui-address input {
+    font-size: 16px;
+  }
+}

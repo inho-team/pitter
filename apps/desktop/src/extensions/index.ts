@@ -1,4 +1,4 @@
-// Chrome extensions. orca's extension bundle (extensions.mjs) is loaded and run only for profiles that turn it on.
+// Load the extension host only when a profile uses extensions.
 // Electron runs extensions only in sessions kept on disk, so for those profiles cookies and site data stay on disk.
 import { ExtensionAct, type ExtensionInfo, type ExtensionList, type ExtensionReply } from '@pitter/protocol'
 import { dialog, Menu, type BrowserWindow, type DownloadItem, type Session, type WebContents } from 'electron'
@@ -14,6 +14,20 @@ const EXPECT_MS = 1000
 const WEB_STORE = 'https://chromewebstore.google.com/'
 const PARTITION = /^persist:pitter-browser-[\w-]+$/
 
+function scopeAction(a: ExtensionAct, partitions: Saved['partitions']) {
+  if (a.do !== 'remove' && a.do !== 'reload' && a.do !== 'review') return a
+  if (a.profile !== undefined) return { ...a, profile: a.profile }
+  // Older windows sent only the extension id, which may be installed in several profiles.
+  const profiles = Object.keys(partitions)
+  return profiles.length === 1 ? { ...a, profile: profiles[0]! } : undefined
+}
+
+/** The answer when extensions are not running. */
+function offReply(what: ExtensionAct['do']): ExtensionReply {
+  if (what === 'bar' || what === 'menu') return null
+  return what === 'panels' ? [] : { ok: false, why: 'off' }
+}
+
 function readSaved(file: string): Saved {
   const none: Saved = { partitions: {}, enabled: {}, pinned: {} }
   let text: string
@@ -25,7 +39,13 @@ function readSaved(file: string): Saved {
   }
   const v = JSON.parse(text) as Partial<Saved>
   const parts = Object.entries(v.partitions ?? {})
-  if (!parts.every(([, p]) => typeof p === 'string' && PARTITION.test(p))) throw new Error('Unknown format')
+  if (
+    !parts.every(
+      ([id, p]) => typeof p === 'string' && PARTITION.test(p) && p.startsWith('persist:pitter-browser-' + id + '-'),
+    ) ||
+    new Set(parts.map(([, p]) => p.toLowerCase())).size !== parts.length
+  )
+    throw new Error('Unknown format')
   return { partitions: Object.fromEntries(parts), enabled: v.enabled ?? {}, pinned: v.pinned ?? {} }
 }
 
@@ -125,7 +145,7 @@ export function createExtensions(o: ExtensionsWants) {
       throw e
     }))
 
-  const partitionOf = (profile: string): string | undefined => saved.partitions[profile]
+  const partitionOf = (id: string) => (Object.hasOwn(saved.partitions, id) ? saved.partitions[id] : undefined)
   /** If the bundle cannot be read, just open pages without extensions. */
   const running = async (): Promise<ExtensionEngine | undefined> => load().catch(() => undefined)
 
@@ -181,14 +201,9 @@ export function createExtensions(o: ExtensionsWants) {
       if (a.do === 'use') await use(a.profile, a.on)
       else o.openTab({ profile: a.profile, url: WEB_STORE, active: true })
       return { ok: true }
-    } catch (e) {
-      return { ok: false, why: 'other', error: e instanceof Error ? e.message : String(e) }
+    } catch {
+      return { ok: false, why: 'other' }
     }
-  }
-  /** The answer when extensions are not running. */
-  const offReply = (what: ExtensionAct['do']): ExtensionReply => {
-    if (what === 'bar' || what === 'menu') return null
-    return what === 'panels' ? [] : { ok: false, why: 'off' }
   }
   const pickFolder = async (): Promise<string | undefined> => {
     const w = o.window()
@@ -203,7 +218,9 @@ export function createExtensions(o: ExtensionsWants) {
   const act = async (raw: unknown, screen: WebContents): Promise<ExtensionReply> => {
     const parsed = ExtensionAct.safeParse(raw)
     if (!parsed.success) return { ok: false, why: 'other' }
-    const a = parsed.data
+    const a = scopeAction(parsed.data, saved.partitions)
+    if (!a) return { ok: false, why: 'no_profile' }
+    if ('profile' in a && !/^[\w-]{1,100}$/.test(a.profile)) return { ok: false, why: 'other' }
     if (a.do === 'list') return list(a.profile)
     if (a.do === 'use' || a.do === 'import' || a.do === 'storePage') return setUp(a, screen)
     const needsProfile = 'profile' in a && !partitionOf(a.profile)

@@ -1,6 +1,13 @@
 import { uiText } from '../../i18n/server-text.js'
 import type { Pane, WorktreeRef } from '../store-types.js'
-import { type TerminalConversation, type TerminalBinding, type AgentItem, type ServerMessage } from '@pitter/protocol'
+import {
+  isRetiredAgent,
+  type Member,
+  type TerminalConversation,
+  type TerminalBinding,
+  type AgentItem,
+  type ServerMessage,
+} from '@pitter/protocol'
 import { newId } from './helpers.js'
 import type { StoreContext } from './context.js'
 
@@ -8,11 +15,12 @@ export function conversationActions(ctx: StoreContext) {
   return {
     launchTerminalAgent: async (
       ref: WorktreeRef,
-      agent: 'claude' | 'codex' | 'gemini',
+      agent: Member['engine'],
       text: string,
       model?: string,
       effort?: string,
     ) => {
+      if (isRetiredAgent(agent)) throw new Error(uiText('agent.retired'))
       if (ctx.state.disconnected) throw new Error(uiText('storeError.serverLost'))
       const reqId = newId('req')
       const result = ctx.request(reqId)
@@ -45,7 +53,7 @@ export function conversationActions(ctx: StoreContext) {
     /** 같은 대화를 CLI로 이어 가는 터미널 탭을 연다. */
     openAgentTerminal: (tabId: string, fork = false) => {
       const tab = ctx.agentTab(tabId)
-      if (!tab?.sessionId) return
+      if (!tab?.sessionId || isRetiredAgent(tab.agent)) return
       const reqId = newId('req')
       const opened = ctx.request(reqId)
       ctx.client.send({

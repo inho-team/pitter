@@ -1,3 +1,4 @@
+import { UNLOCK_HEADER } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
 import { schedule, tickets, workflows } from '../src/connection/planning'
 import { usageOverview, RequestFailed } from '../src/connection/api'
@@ -64,4 +65,14 @@ test('usage is read-only, encodes the device and rejects a different host', asyn
   expect(fetch.mock.calls[0]?.[1]?.method ?? 'GET').toBe('GET')
   expect(fetch.mock.calls[0]?.[1]).not.toHaveProperty('body')
   await expect(usageOverview(fetch, credentials, 'other')).rejects.toBeInstanceOf(RequestFailed)
+})
+
+test('delegation starts the original ticket with the current unlock token', async () => {
+  const data = { tickets: [{ id: 'a/b', thread: { roomId: 'dm:bot', threadId: 'r' } }] }
+  const fetch = response(data)
+  await expect(tickets(fetch, credentials).start('a/b', 'temporary')).resolves.toEqual(data)
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    'https://host.test/api/v1/tickets/a%2Fb/start?delegate=1',
+    expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ [UNLOCK_HEADER]: 'temporary' }) }),
+  )
 })

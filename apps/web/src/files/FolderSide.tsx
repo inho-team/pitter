@@ -147,7 +147,7 @@ export function FolderSide(p: Props) {
       </header>
       <div className="rf-path">
         <button
-          className="rf-icon"
+          className="ui-tool"
           disabled={!listing?.parent}
           aria-label={t('rf.up')}
           title={t('rf.up')}
@@ -156,7 +156,7 @@ export function FolderSide(p: Props) {
           <ArrowUpIcon size={14} />
         </button>
         <PathField key={listing?.path ?? ''} path={listing?.path ?? ''} label={t('rf.path')} onGo={(x) => void go(x)} />
-        <button className="rf-icon" aria-label={t('rf.reload')} title={t('rf.reload')} onClick={() => void reload()}>
+        <button className="ui-tool" aria-label={t('rf.reload')} title={t('rf.reload')} onClick={() => void reload()}>
           <RefreshIcon size={14} />
         </button>
         <label className="rf-hidden">
@@ -289,7 +289,7 @@ function PathField({ path, label, onGo }: { path: string; label: string; onGo(pa
   const [typed, setTyped] = useState(path)
   return (
     <input
-      className="mono rf-input"
+      className="ui-input small mono rf-input"
       aria-label={label}
       value={typed}
       autoCapitalize="off"

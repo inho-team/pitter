@@ -63,3 +63,8 @@ export function reportForm(state: Form, action: Action): Form {
 export function canOpen(state: Form) {
   return !!state.preview && state.consent && (!state.preview.long || state.copied === state.preview)
 }
+
+/** The visible credit is appended after masking so only the account owner can be mentioned. */
+export function creditedReport(preview: Pick<Preview, 'body' | 'title'>, login: string) {
+  return { title: preview.title, body: preview.body + '\n\nReported via @' + login, login, consent: true as const }
+}

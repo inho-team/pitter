@@ -1,3 +1,4 @@
+import { TrendsPanel } from './TrendsPanel.js'
 import { layers } from '../theme/layers.js'
 import type { ReviewPlugin } from './plugin-suggestions.js'
 import { UsageHistory } from './UsageHistory.js'
@@ -25,7 +26,7 @@ import { PreferencePanel } from './PreferencePanel.js'
 import { ClosePrompts } from './ClosePrompts.js'
 import { MaintenanceCards } from '../agent/MaintenanceCards.js'
 import { QuickSettings } from './QuickSettings.js'
-import { useReturnFocus } from '../knowledge/use-focus.js'
+import { trapTab, useReturnFocus } from '../knowledge/use-focus.js'
 import { useEscape } from '../theme/useEscape.js'
 import { useEffect, useState, useRef } from 'react'
 import { useI18n } from '../i18n/index.js'
@@ -79,36 +80,19 @@ export function SettingsDialog(props: DialogProps) {
   return (
     <div
       ref={root}
+      onKeyDown={trapTab}
       role="presentation"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: layers.nested,
-        background: 'rgba(0,0,0,.5)',
-        padding: 32,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
+      className="ui-backdrop"
+      style={{ zIndex: layers.nested }}
     >
       <div
+        className="ui-dialog"
         role="dialog"
         data-touch={touch || undefined}
         aria-modal="true"
         aria-label={t('settings.title')}
-        style={{
-          width: '100%',
-          maxWidth: 1040,
-          height: '100%',
-          maxHeight: 760,
-          display: 'flex',
-          overflow: 'hidden',
-          borderRadius: 14,
-          background: 'var(--panel)',
-          border: '1px solid var(--line3)',
-          boxShadow: '0 24px 60px rgba(0,0,0,.45)',
-        }}
+        style={{ width: '100%', maxWidth: 1040, height: '100%', maxHeight: 760, display: 'flex', overflow: 'hidden' }}
       >
         <nav
           className="settings-sidebar"
@@ -152,29 +136,9 @@ export function SettingsDialog(props: DialogProps) {
           </span>
         </nav>
         <section style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              padding: '16px 24px',
-              borderBottom: '1px solid var(--line)',
-            }}
-          >
-            <span style={{ fontSize: 17, fontWeight: 600 }}>{t(`settings.${section}`)}</span>
-            <button
-              aria-label={t('add.close')}
-              onClick={onClose}
-              style={{
-                marginLeft: 'auto',
-                width: touch ? 44 : 32,
-                height: 32,
-                borderRadius: 8,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--muted)',
-              }}
-            >
+          <div className="ui-dialog-head">
+            <h2 className="ui-dialog-title">{t(`settings.${section}`)}</h2>
+            <button type="button" className="ui-close" aria-label={t('add.close')} onClick={onClose}>
               <CloseIcon size={14} stroke={2.4} />
             </button>
           </div>
@@ -287,8 +251,13 @@ function SettingsPages({
     return (
       <>
         {' '}
-        {section === 'launch' && props.local && <PreferencePanel page="launch" />}
-        {section === 'automations' && props.local && <AutomationIntro />}
+        {props.local && (
+          <>
+            {section === 'launch' && <PreferencePanel page="launch" />}
+            {section === 'automations' && <AutomationIntro />}
+            {section === 'trends' && <TrendsPanel client={props.client.trends} />}
+          </>
+        )}
         {section === 'fonts' && <FontPanel />}
         {section === 'shortcuts' && <Shortcuts key={destination?.name} local={props.local} />}
         {section === 'ai' && <ConnectedAI hosts={hosts} local={props.local} />}

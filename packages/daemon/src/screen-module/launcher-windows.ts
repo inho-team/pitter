@@ -123,6 +123,9 @@ export function windowsLauncher(dir: string): ScreenLauncher {
           void finish()
         }
       })
+      let masked = 0
+      const hello = () =>
+        send({ type: 'hello', v: 1, screen: true, input: control, width, height, privacy: true, masked })
       const lines = createInterface({ input: child.stdout })
       lines.on('line', (line) => {
         if (closing) return
@@ -135,12 +138,17 @@ export function windowsLauncher(dir: string): ScreenLauncher {
           }
           return
         }
+        if (/^masked [0-9]+$/.test(line)) {
+          masked = Number(line.slice(7))
+          hello()
+          return
+        }
         const size = /^size (\d+) (\d+) ([01])$/.exec(line)
         if (size) {
           width = Number(size[1])
           height = Number(size[2])
           control = size[3] === '1'
-          send({ type: 'hello', v: 1, screen: true, input: control, width, height })
+          hello()
           return
         }
         if (!width || socket.writableNeedDrain) return

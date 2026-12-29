@@ -1,6 +1,12 @@
 import { uiText } from '../../i18n/server-text.js'
-import type { QueueOutcome, AgentOptions } from '../store-types.js'
-import { type AgentAnswer, type AnswerOutcome, type PermissionMode, type QueueAction } from '@pitter/protocol'
+import type { AgentTab, QueueOutcome, AgentOptions } from '../store-types.js'
+import {
+  isRetiredAgent,
+  type AgentAnswer,
+  type AnswerOutcome,
+  type PermissionMode,
+  type QueueAction,
+} from '@pitter/protocol'
 import { ApiFailure } from '../client.js'
 import { paneKey } from '../../terminal/pane-layout.js'
 import { newId } from './helpers.js'
@@ -19,7 +25,92 @@ function reserveDecision(ctx: StoreContext, key: string) {
   }
 }
 
+function canSend(ctx: StoreContext, tab: AgentTab) {
+  return (
+    !isRetiredAgent(tab.agent) &&
+    tab.pendingText === undefined &&
+    !ctx.state.disconnected &&
+    !ctx.state.hosts.some((h) => h.id === tab.hostId && h.state !== 'connected')
+  )
+}
+
+function localDelivery(ctx: StoreContext) {
+  const attempts = new Map<string, { id: string; content: string; sending: boolean; held?: string[] }>()
+  const fileIds = new WeakMap<File, string>()
+  function fileId(file: File) {
+    const id = fileIds.get(file) ?? crypto.randomUUID()
+    fileIds.set(file, id)
+    return id
+  }
+  return (
+    tab: AgentTab,
+    text: string,
+    files: File[],
+    post: (held?: string[], reqId?: string) => Promise<boolean>,
+    failed: (e: unknown) => boolean,
+  ) => {
+    const tabId = tab.id
+    const previous = attempts.get(tabId)
+    if (previous?.sending) return false
+    for (const key of attempts.keys()) if (!ctx.agentTab(key)) attempts.delete(key)
+    const content = JSON.stringify([
+      tab.hostId,
+      tab.worktreeId,
+      tab.memberId,
+      tab.permissionMode,
+      tab.sessionId,
+      tab.agent,
+      tab.model,
+      tab.effort,
+      text,
+      files.map(fileId),
+    ])
+    const attempt = previous?.content === content ? previous : { id: crypto.randomUUID(), content, sending: true }
+    attempt.sending = true
+    attempts.set(tabId, attempt)
+    if (!tab.sessionId) ctx.patchTab(tabId, { pendingText: text })
+    const send = async () => {
+      if (files.length && !attempt.held) {
+        const held = await Promise.all(files.map((f) => ctx.client.holdFile(f)))
+        attempt.held = held.map((h) => h.id)
+      }
+      const timer = setTimeout(() => {
+        const pending = ctx.pendingAgent.get(attempt.id)
+        ctx.pendingAgent.delete(attempt.id)
+        pending?.reject(new Error(uiText('storeError.noResponse')))
+      }, 60000)
+      try {
+        return await post(attempt.held, attempt.id)
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    const sent = send()
+    return sent.then(
+      (ok) => {
+        attempts.delete(tabId)
+        return ok
+      },
+      (error: unknown) => {
+        attempt.sending = false
+        if (error instanceof ApiFailure && error.error.code !== 'outcome_unknown') attempts.delete(tabId)
+        return failed(error)
+      },
+    )
+  }
+}
+
+function waitForReply(ctx: StoreContext, reqId: string) {
+  const done = ctx.request(reqId)
+  const timer = setTimeout(() => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.noResponse'))), 30000)
+  return done.finally(() => {
+    clearTimeout(timer)
+    ctx.pendingAgent.delete(reqId)
+  })
+}
+
 export function sendActions(ctx: StoreContext) {
+  const deliver = localDelivery(ctx)
   return {
     sendAgent: (
       tabId: string,
@@ -30,23 +121,17 @@ export function sendActions(ctx: StoreContext) {
       handoff?: import('@pitter/protocol').HandoffRequest,
     ): boolean | Promise<boolean> => {
       const tab = ctx.agentTab(tabId)
-      if (
-        !tab ||
-        tab.pendingText !== undefined ||
-        ctx.state.disconnected ||
-        ctx.state.hosts.some((h) => h.id === tab.hostId && h.state !== 'connected')
-      )
-        return false
+      if (!tab || !canSend(ctx, tab)) return false
       if (!tab.sessionId && !tab.assistant && !tab.worktreeId) {
         ctx.notify(new Error(uiText('storeError.unknownTree')))
         return false
       }
       if (tab.sessionId) ctx.agentSessions.get(paneKey({ hostId: tab.hostId, terminalId: tab.sessionId }))?.resume?.()
+      const local = ctx.state.hosts.some((h) => h.id === tab.hostId && h.localChat)
       const delivery = queue ? {} : { immediate: true as const }
-      const post = (held?: string[]): Promise<boolean> => {
-        const reqId = newId('req')
+      const post = (held?: string[], reqId = newId('req')): Promise<boolean> => {
         const extra = { reqId, text, ...(held ? { files: held } : {}) }
-        const done = ctx.request(reqId)
+        const done = waitForReply(ctx, reqId)
         const picks = {
           ...(tab.permissionMode ? { permissionMode: tab.permissionMode } : {}),
           ...(pinned ? { pinned: true } : {}),
@@ -104,11 +189,9 @@ export function sendActions(ctx: StoreContext) {
         ctx.notify(e)
         return false
       }
+      if (local) return deliver(tab, text, files, post, failed)
       if (!files.length) {
-        if (tab.sessionId) {
-          ctx.client.send({ v: 1, type: 'agent.send', hostId: tab.hostId, sessionId: tab.sessionId, ...delivery, text })
-          return true
-        }
+        if (tab.sessionId) return post().catch(failed)
         ctx.patchTab(tabId, { pendingText: text })
         void post().catch(failed)
         return true
@@ -183,7 +266,7 @@ export function sendActions(ctx: StoreContext) {
       const tab = typeof target === 'string' ? ctx.agentTab(target) : target
       if (!tab?.sessionId || ctx.state.disconnected) return 'failed'
       const reqId = newId('req')
-      const done = ctx.request(reqId)
+      const done = waitForReply(ctx, reqId)
       const { hostId, sessionId } = tab
       ctx.client.send({ v: 1, type: 'agent.answer', reqId, hostId, sessionId, itemId, revision, answers })
       try {
@@ -204,7 +287,7 @@ export function sendActions(ctx: StoreContext) {
       const tab = ctx.agentTab(tabId)
       if (!tab?.sessionId || ctx.state.disconnected) return 'failed'
       const reqId = newId('req')
-      const done = ctx.request(reqId)
+      const done = waitForReply(ctx, reqId)
       ctx.client.send({ v: 1, type: 'agent.queue', reqId, hostId: tab.hostId, sessionId: tab.sessionId, action })
       try {
         await done
@@ -266,7 +349,7 @@ function optionActions(ctx: StoreContext) {
         return false
       }
       const reqId = newId('req')
-      const done = ctx.request(reqId)
+      const done = waitForReply(ctx, reqId)
       ctx.client.send({
         v: 1,
         type: 'agent.setOption',
@@ -293,7 +376,7 @@ function optionActions(ctx: StoreContext) {
           return false
         }
         const reqId = newId('req')
-        const done = ctx.request(reqId)
+        const done = waitForReply(ctx, reqId)
         ctx.client.send({
           v: 1,
           type: 'agent.setOption',

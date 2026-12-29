@@ -1,4 +1,4 @@
-import type { TicketStatus } from '@pitter/protocol'
+import type { Ticket, TicketStatus } from '@pitter/protocol'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { TicketSheet } from './TicketSheet.js'
@@ -8,6 +8,7 @@ export function TicketSheetAt(p: {
   roomId?: string | undefined
   store: PitterStore
   at: { id?: string; status?: TicketStatus }
+  onThread(thread: NonNullable<Ticket['thread']>): void
   onClose(): void
   onLeave(): void
 }) {
@@ -18,11 +19,11 @@ export function TicketSheetAt(p: {
   const members = usePitter(store, (s) => s.members)
   const spaces = usePitter(store, (s) => s.browserSpaces)
   const start = (ticketId: string) => {
-    const r = store.startTicket(ticketId)
+    const r = store.startTicket(ticketId, p.onThread)
     if (r === 'no-assignee') return store.notify(new Error(t('ticket.noAssignee')))
     if (r === 'no-worktree') return store.notify(new Error(t('menu.noWorktree')))
     if (r === 'busy') return store.notify(new Error(t('ticket.busy')))
-    p.onLeave()
+    if (ticket?.session && !ticket.thread) p.onLeave()
   }
   return (
     <TicketSheet

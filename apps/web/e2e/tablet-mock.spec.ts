@@ -31,12 +31,19 @@ test('820: the middle takes the full width without the rail, and opening a termi
 
 test('820: uses Git in the right drawer, which docks when rotation makes it wide', async ({ page }) => {
   await open(page, 820, 1180)
+  await page.getByRole('button', { name: 'Open left panel' }).tap()
+  await page
+    .getByRole('dialog', { name: 'Left panel' })
+    .getByRole('button', { name: /zsh · st/ })
+    .tap()
+  await expect(page.locator('.xterm')).toBeVisible()
   await page.getByRole('button', { name: 'Open right panel' }).tap()
   await page.getByRole('tab', { name: /^Git/ }).tap()
   await expect(page.getByRole('dialog', { name: 'Right panel' })).toBeVisible()
   await page.setViewportSize({ width: 1180, height: 820 })
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('[data-drawer-backdrop]')).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: /^Git/ })).toHaveAttribute('aria-selected', 'true')
   expect(await width(page, '[data-region="right"]')).toBe(291)
 })
 

@@ -24,7 +24,7 @@ export function remoteApi(ctx: MockContext): Pick<PitterClient, 'onMessage' | 'o
           available: [
             'claude',
             'codex',
-            'gemini',
+            'antigravity',
             ...(typeof location !== 'undefined' && new URLSearchParams(location.search).has('manyAgents')
               ? ['opencode', 'grok', ...Array.from({ length: 20 }, (_, i) => 'extra-' + i)]
               : []),

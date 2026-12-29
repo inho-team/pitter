@@ -61,8 +61,6 @@
   color: var(--redtext);
   user-select: text;
 }
-.kr .scene-bar button,
-.kr .scene-bar select,
 .kr .scene-problem button,
 .kr .scene-list li > button:not(.scene-open) {
   height: 28px;

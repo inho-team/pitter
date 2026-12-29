@@ -1,207 +1,129 @@
-// Ported from Orca's composer editing rules. The source and license are in apps/web/NOTICE.md.
 import {
   columns,
-  fencedLines,
-  fencedLineStarts,
-  leadingSpace,
-  lineAt,
+  markdownRows,
   parseListItem,
-  type Line,
+  type MarkdownRow,
   type ListItem,
   type MarkdownTextChange,
 } from './markdown-lines.js'
 
-function nextMarker(item: ListItem): string {
-  const { ordered } = item
-  const marker = ordered
-    ? `${String(ordered.number + 1).padStart(ordered.digits, '0')}${ordered.delimiter}`
-    : item.bullet
-  return `${item.indent}${marker} ${item.task ? '[ ] ' : ''}`
-}
+type Entry = MarkdownRow & { item: ListItem }
+type Edits = MarkdownTextChange[]
+const spaces = (width: number) => ' '.repeat(Math.max(0, width))
+const code = (row: MarkdownRow) => row.block && row.line !== row.block.open
 
-// Numbers inside code samples are not counted as list items.
-function* itemsAbove(text: string, line: Line): Generator<ListItem> {
-  const code = fencedLineStarts(text.slice(0, line.start))
-  for (let start = line.start; start > 0;) {
-    const above = lineAt(text, start - 1)
-    start = above.start
-
-    const item = code.has(above.start) ? null : parseListItem(above.text)
-    if (item) {
-      yield item
-    } else if (above.text.trim() !== '' && !/^[ \t]/.test(above.text) && !code.has(above.start)) {
-      return
-    }
-  }
-}
-
-function parentItem(text: string, line: Line, width: number): ListItem | null {
-  if (width === 0) {
-    return null
-  }
-  for (const above of itemsAbove(text, line)) {
-    if (above.width < width) {
-      return above
-    }
+function previous(rows: MarkdownRow[], entry: Entry, parent: boolean) {
+  for (let j = entry.index - 1; j >= 0; j--) {
+    const row = rows[j]!
+    if (code(row) || !row.line.text.trim() || row.width > entry.width) continue
+    if (row.width === entry.width && parent) continue
+    if (!row.item && row.width > 0) continue
+    if (!row.item || (!parent && row.width !== entry.width)) return null
+    return row as Entry
   }
   return null
 }
 
-function* linesUnder(text: string, line: Line, width: number): Generator<[Line, number]> {
-  for (const { line: below, block } of fencedLines(text, line.start)) {
-    if (below.start === line.start) {
-      continue
-    }
-    if (block && block.open.start !== below.start) {
-      yield [below, Infinity]
-      continue
-    }
-    if (below.text.trim() === '') {
-      continue
-    }
-    const indent = columns(leadingSpace(below.text))
-    if (indent <= width) {
-      return
-    }
-    yield [below, indent]
+function counter(item: ListItem, n: number) {
+  return String(n).padStart(item.ordered!.digits, '0')
+}
+
+function continuation(item: ListItem) {
+  const marker = item.ordered ? counter(item, item.ordered.number + 1) + item.ordered.delimiter : item.bullet
+  return item.indent + marker + (item.task ? ' [ ] ' : ' ')
+}
+
+// Move only the prefix. The body can contain attachment ranges that must survive the edit.
+function move(rows: MarkdownRow[], entry: Entry, changes: Edits, indent: string, digits?: string) {
+  const { line, item, index } = entry
+  const length = item.indent.length + (digits === undefined ? 0 : item.ordered!.digits)
+  const prefix = indent + (digits ?? '')
+  if (line.text.slice(0, length) !== prefix) changes.push({ from: line.start, to: line.start + length, text: prefix })
+  const moved = parseListItem(prefix + line.text.slice(length))
+  const delta = moved ? moved.contentColumn - item.contentColumn : columns(indent) - entry.width
+  if (!delta) return moved
+  for (let j = index + 1; j < rows.length; j++) {
+    const child = rows[j]!
+    if (!child.line.text.trim() && (!code(child) || !child.space)) continue
+    if (child.width <= entry.width && !code(child)) break
+    const from = child.line.start
+    changes.push({ from, to: from + child.space.length, text: spaces(child.width + delta) })
+  }
+  return moved
+}
+
+function renumber(rows: MarkdownRow[], start: number, level: ListItem, n: number, changes: Edits, width = level.width) {
+  if (!level.ordered) return
+  for (let j = start; j < rows.length; j++) {
+    const row = rows[j]!
+    if (code(row) || !row.line.text.trim() || row.width > level.width) continue
+    if (row.width !== level.width || row.item?.ordered?.delimiter !== level.ordered.delimiter) break
+    move(rows, row as Entry, changes, spaces(width), counter(row.item, n++))
   }
 }
 
-// When the number gains a digit, as from 9 to 10, child items move along too.
-function renumberFollowing(
-  text: string,
-  line: Line,
-  item: ListItem | null,
-  next = (item?.ordered?.number ?? 0) + 2,
-  indentDelta = 0,
-): MarkdownTextChange[] {
-  const delimiter = item?.ordered?.delimiter
-  if (!item || !delimiter) {
-    return []
-  }
-  const changes: MarkdownTextChange[] = []
-  for (const [below, indent] of linesUnder(text, line, item.width - 1)) {
-    if (indent > item.width) {
-      continue
-    }
-    const sibling = parseListItem(below.text)
-    if (sibling?.ordered?.delimiter !== delimiter) {
-      break
-    }
-    const number = String(next++).padStart(sibling.ordered.digits, '0')
-    const shifted = indentDelta === 0 ? sibling.indent : shiftIndent(below, indentDelta).text
-    const { change, contentColumn } = rewriteMarker(below, sibling, shifted, number)
-    if (change.text !== text.slice(change.from, change.to)) {
-      changes.push(change)
-    }
+export function listLineBreak(text: string, caret: number): Edits | null {
+  return continueList([...markdownRows(text)], caret)
+}
 
-    changes.push(...shiftChildren(text, below, sibling.width, contentColumn - sibling.contentColumn))
-  }
+export function continueList(rows: MarkdownRow[], caret: number): Edits | null {
+  const row = rows.find((r) => r.line.end >= caret)
+  if (!row?.item || caret < row.line.start + row.item.contentStart) return null
+  const empty = !row.line.text.slice(row.item.contentStart).trim()
+  const level = empty ? previous(rows, row as Entry, true)?.item : row.item
+  const changes = [
+    {
+      from: empty ? row.line.start : caret,
+      to: empty ? row.line.end : caret,
+      text: (empty ? '' : '\n') + (level ? continuation(level) : ''),
+    },
+  ]
+  if (level?.ordered) renumber(rows, row.index + 1, level, level.ordered.number + 2, changes)
   return changes
 }
 
-function shiftChildren(text: string, line: Line, width: number, delta: number): MarkdownTextChange[] {
-  if (delta === 0) {
-    return []
-  }
-
-  const moved = [...linesUnder(text, line, width)].filter(([below]) => below.text !== '')
-  return moved.map(([below]) => shiftIndent(below, delta))
+export function indentListItem(text: string, caret: number, outdent: boolean): Edits | null {
+  return changeLevel([...markdownRows(text)], caret, outdent)
 }
 
-type Rewrite = { change: MarkdownTextChange; contentColumn: number }
-
-function rewriteMarker(line: Line, item: ListItem, indent: string, number: string): Rewrite {
-  const replaced = line.text.slice(0, item.indent.length + (number ? (item.ordered?.digits ?? 0) : 0))
-  const head = indent + number
-  const rewritten = parseListItem(head + line.text.slice(replaced.length))
-  return {
-    change: { from: line.start, to: line.start + replaced.length, text: head },
-
-    contentColumn: rewritten?.contentColumn ?? item.contentColumn + columns(head) - columns(replaced),
-  }
+export function changeLevel(rows: MarkdownRow[], caret: number, outdent: boolean): Edits | null {
+  const entry = rows.find((r) => r.line.end >= caret) as Entry | undefined
+  if (!entry?.item || code(entry)) return null
+  const anchor = previous(rows, entry, outdent)
+  const changes: Edits = []
+  if (outdent && entry.width) promote(rows, entry, anchor?.item, changes)
+  else if (!outdent && anchor) nest(rows, entry, anchor, changes)
+  return changes.length ? changes : null
 }
 
-function shiftIndent(line: Line, delta: number): MarkdownTextChange {
-  const space = leadingSpace(line.text)
-
-  const kept = Math.max(columns(space) + delta, 0)
-  return { from: line.start, to: line.start + space.length, text: ' '.repeat(kept) }
+function nest(rows: MarkdownRow[], entry: Entry, anchor: Entry, changes: Edits) {
+  const { item, index } = entry
+  let child: MarkdownRow | undefined
+  for (let j = anchor.index + 1; j < index; j++) {
+    const row = rows[j]!
+    if (!code(row) && row.item && (!child || child.width >= row.width)) child = row
+  }
+  const indent = child?.space ?? anchor.space + spaces(anchor.item.contentColumn - anchor.width)
+  move(
+    rows,
+    entry,
+    changes,
+    indent,
+    item.ordered
+      ? String(child?.item?.ordered?.delimiter === item.ordered.delimiter ? child.item.ordered.number + 1 : 1)
+      : undefined,
+  )
+  if (item.ordered) renumber(rows, index + 1, item, item.ordered.number, changes)
 }
 
-// An empty item ends the current level; otherwise the next item is created.
-export function listLineBreak(text: string, caret: number): MarkdownTextChange[] | null {
-  const line = lineAt(text, caret)
-  const item = parseListItem(line.text)
-
-  if (!item || caret < line.start + item.contentStart) {
-    return null
-  }
-  if (line.text.slice(item.contentStart).trim() !== '') {
-    return [{ from: caret, to: caret, text: `\n${nextMarker(item)}` }, ...renumberFollowing(text, line, item)]
-  }
-
-  const parent = parentItem(text, line, item.width)
-  return [
-    { from: line.start, to: line.end, text: parent ? nextMarker(parent) : '' },
-    ...renumberFollowing(text, line, parent),
-  ]
-}
-
-type Move = { rewrite: Rewrite; renumbered: MarkdownTextChange[] }
-
-export function indentListItem(text: string, caret: number, outdent: boolean): MarkdownTextChange[] | null {
-  const line = lineAt(text, caret)
-  const item = parseListItem(line.text)
-  const move = item && (outdent ? outdentItem(text, line, item) : indentItem(text, line, item))
-  if (!item || !move) {
-    return null
-  }
-  const { change, contentColumn } = move.rewrite
-  return [change, ...shiftChildren(text, line, item.width, contentColumn - item.contentColumn), ...move.renumbered]
-}
-
-function indentItem(text: string, line: Line, item: ListItem): Move | null {
-  let child: ListItem | undefined
-  for (const above of itemsAbove(text, line)) {
-    if (above.width < item.width) {
-      break
-    }
-    if (above.width > item.width) {
-      child = child && child.width <= above.width ? child : above
-      continue
-    }
-
-    const continues = child?.ordered && child.ordered.delimiter === item.ordered?.delimiter
-    return {
-      rewrite: rewriteMarker(
-        line,
-        item,
-        child?.indent ?? above.indent + ' '.repeat(above.contentColumn - above.width),
-        item.ordered ? String(continues ? child!.ordered!.number + 1 : 1) : '',
-      ),
-      renumbered: renumberFollowing(text, line, item, item.ordered?.number),
-    }
-  }
-
-  return null
-}
-
-function outdentItem(text: string, line: Line, item: ListItem): Move | null {
-  if (item.indent === '') {
-    return null
-  }
-  const parent = parentItem(text, line, item.width)
-  const continues = parent?.ordered && parent.ordered.delimiter === item.ordered?.delimiter
+function promote(rows: MarkdownRow[], entry: Entry, parent: ListItem | undefined, changes: Edits) {
+  const { item, index } = entry
   const indent = parent?.indent ?? item.indent.replace(/^(?:\t| {1,2})/, '')
-  const number = continues ? String(parent!.ordered!.number + 1) : ''
-  const rewrite = rewriteMarker(line, item, indent, number)
-  return {
-    rewrite,
-    renumbered: [
-      ...renumberFollowing(text, line, continues ? parent : null),
-
-      ...renumberFollowing(text, line, item, 1, rewrite.contentColumn - item.width),
-    ],
+  const ordered = parent?.ordered && parent.ordered.delimiter === item.ordered?.delimiter ? parent.ordered : null
+  const digits = ordered ? String(ordered.number + 1) : undefined
+  const promoted = move(rows, entry, changes, indent, digits)
+  if (parent && ordered) renumber(rows, index + 1, parent, ordered.number + 2, changes)
+  if (item.ordered) {
+    renumber(rows, index + 1, item, 1, changes, promoted?.contentColumn)
   }
 }

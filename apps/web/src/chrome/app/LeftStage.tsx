@@ -20,6 +20,12 @@ import { type MenuItem } from '../tab-menu.js'
 import { worktreeTitle } from './shared.js'
 import { type AppModel } from './model.js'
 
+function channelProjects({ advanced, spaces, hosts }: AppModel) {
+  if (advanced) return spaces
+  if (!window.pitter?.openLocalProject) return []
+  return spaces.filter((s) => hosts.some((h) => h.isLocal && h.id === s.hostId))
+}
+
 function useNavigation(model: AppModel) {
   const [expanded, setExpanded] = useState(() => {
     try {
@@ -79,7 +85,6 @@ export function LeftStage({ model }: { model: AppModel }) {
     selectTarget,
     opening,
     chooseChannel,
-    spaces,
     workAgents,
     browserSpaces,
     teams,
@@ -114,7 +119,7 @@ export function LeftStage({ model }: { model: AppModel }) {
           />
           {leftTab === 'spaces' ? (
             <Channels
-              spaces={model.advanced ? spaces : []}
+              spaces={channelProjects(model)}
               chats={chats}
               agents={workAgents}
               members={bots}

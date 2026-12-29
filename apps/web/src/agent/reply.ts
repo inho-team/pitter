@@ -1,110 +1,75 @@
 import type { AgentItem } from '@pitter/protocol'
-// Sends text in the same form as Orca's quotes. The source and license are in apps/web/NOTICE.md.
 import { fencedLines } from './markdown-lines.js'
+
 export type ReplyTarget = { id: string; author: 'user' | 'agent'; excerpt: string }
-/** Quote length: enough to identify the message without resending it. */
 export const NATIVE_CHAT_REPLY_EXCERPT_MAX = 500
+const mine = '> Replying to my earlier message:'
+const theirs = '> Replying to the earlier message from '
 
-const AGENT_HEAD = /^> Replying to the earlier message from (.+):$/
-const OWN_HEAD = '> Replying to my earlier message:'
-
-/** The message's own words: an earlier reply's quote, fence delimiters and prose markers are left out. */
-function nativeChatReplyOwnWords(text: string): string {
-  const own = readQuote(text)?.rest ?? text
-  const lines: string[] = []
-  for (const { line, block, closes } of fencedLines(own.replaceAll('\r\n', '\n'))) {
-    if (closes || block?.open.start === line.start) {
-      continue
-    }
-    const words = block ? line.text : line.text.replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+)/, '')
-    if (lines.length > 0) {
-      lines.push(words)
-    } else if (words.trim()) {
-      lines.push(block ? words : words.trimStart())
-    }
-  }
-  return lines.join('\n').trimEnd()
-}
-
-/** The message's own words up to the cap, counted in characters; a cut one ends in "…" within it. */
 export function replyExcerpt(text: string): string {
-  const trimmed = nativeChatReplyOwnWords(text)
-  const characters = Array.from(trimmed)
-  if (characters.length <= NATIVE_CHAT_REPLY_EXCERPT_MAX) {
-    return trimmed
+  const source = (readQuote(text)?.rest ?? text).replaceAll('\r\n', '\n')
+  const lines: string[] = []
+  for (const { line, block, closes } of fencedLines(source)) {
+    if (closes || line === block?.open) continue
+    const body = block ? line.text : line.text.replace(/^[ \t]{0,3}(?:>[ \t]?|(?:#{1,6}|[-*+])[ \t]+)/, '')
+    if (!lines.length && !body.trim()) continue
+    lines.push(!lines.length && !block ? body.trimStart() : body)
   }
-  return `${characters
-    .slice(0, NATIVE_CHAT_REPLY_EXCERPT_MAX - 1)
-    .join('')
-    .trimEnd()}…`
+  const chars = Array.from(lines.join('\n').trimEnd())
+  if (chars.length > NATIVE_CHAT_REPLY_EXCERPT_MAX) chars.splice(NATIVE_CHAT_REPLY_EXCERPT_MAX - 1, chars.length, '…')
+  return chars.join('')
 }
 
-/** The text a reply sends: a quote of the message it answers, written for the agent, then the user's words. */
 export function replyText(text: string, target: ReplyTarget | undefined, agentLabel: string): string {
-  if (!target) {
-    return text
-  }
-  const quoted = target.excerpt
-    .split(/\r?\n/)
-    .map((line) => (line.trim() ? `> ${line}` : '>'))
-    .join('\n')
-  const head =
-    target.author === 'agent'
-      ? `> Replying to the earlier message from ${agentLabel.replace(/[\r\n]/g, ' ')}:`
-      : OWN_HEAD
-  const body = text.trim()
-  return body ? `${head}\n${quoted}\n\n${text}` : `${head}\n${quoted}`
+  if (!target) return text
+  const heading = target.author === 'user' ? mine : theirs + agentLabel.replace(/[\r\n]/g, ' ') + ':'
+  const quote = target.excerpt.split(/\r?\n/).map((line) => (line.trim() ? '> ' + line : '>'))
+  return [heading, ...quote].join('\n') + (text.trim() ? '\n\n' + text : '')
 }
 
-/** A sent reply's quote, read back so the user's own bubble can show it compactly. `rest` is the
- *  user's words exactly as typed. */
 export function readQuote(
   text: string,
 ): { author: 'agent' | 'user'; label: string | null; excerpt: string; rest: string } | null {
-  // Most messages are not replies; skip the split on every row render.
-  if (!text.startsWith('> Replying to ')) {
-    return null
+  const first = text.indexOf('\n')
+  if (first < 0) return null
+  const heading = text.slice(0, first).replace(/\r$/, '')
+  const label = heading.startsWith(theirs) && heading.endsWith(':') ? heading.slice(theirs.length, -1) : null
+  if (!label && heading !== mine) return null
+  let at = first + 1
+  const body: string[] = []
+  while (text[at] === '>') {
+    const newline = text.indexOf('\n', at)
+    const end = newline < 0 ? text.length : newline
+    body.push(
+      text
+        .slice(at + 1, end)
+        .replace(/^[ \t]/, '')
+        .replace(/\r$/, ''),
+    )
+    at = end + 1
   }
-  const lines = text.split(/\r?\n/)
-  const agentHead = AGENT_HEAD.exec(lines[0] ?? '')
-  if (!agentHead && lines[0] !== OWN_HEAD) {
-    return null
-  }
-  let end = 1
-  while (end < lines.length && lines[end]!.startsWith('>')) {
-    end += 1
-  }
-  // A reply always carries a quote line (a bare ">" for an empty one); a heading alone is just text.
-  if (end === 1) {
-    return null
-  }
-  const excerpt = lines
-    .slice(1, end)
-    .map((line) => line.replace(/^>\s?/, ''))
-    .join('\n')
-    // Keeps a first code line's indentation.
-    .replace(/^(?:[^\S\n]*\n)+/, '')
-    .trimEnd()
-  // The words exactly as sent, line endings included, after the one blank line the format adds.
-  let offset = 0
-  for (let line = 0; line < end; line += 1) {
-    const next = text.indexOf('\n', offset)
-    offset = next === -1 ? text.length : next + 1
-  }
+  if (!body.length) return null
   return {
-    author: agentHead ? 'agent' : 'user',
-    label: agentHead?.[1] ?? null,
-    excerpt,
-    rest: text.slice(offset).replace(/^\r?\n/, ''),
+    author: label ? 'agent' : 'user',
+    label,
+    excerpt: body
+      .join('\n')
+      .replace(/^(?:[ \t]*\n)+/, '')
+      .trimEnd(),
+    rest: text.slice(at).replace(/^\r?\n/, ''),
   }
 }
 
 export function replyTarget(item: AgentItem): ReplyTarget {
   return { id: item.id, author: item.kind === 'user' ? 'user' : 'agent', excerpt: replyExcerpt(item.text ?? '') }
 }
+
 export function revealMessage(root: HTMLElement | null, id: string) {
-  const target = Array.from(root?.querySelectorAll<HTMLElement>('[data-message-id]') ?? []).find(
-    (e) => e.dataset.messageId === id,
-  )
-  target?.scrollIntoView({ block: 'start' })
+  if (!root) return
+  for (const el of root.querySelectorAll<HTMLElement>('[data-message-id]')) {
+    if (el.dataset.messageId === id) {
+      el.scrollIntoView({ block: 'start' })
+      return
+    }
+  }
 }

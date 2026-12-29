@@ -8,6 +8,7 @@ import type { Hono } from 'hono'
 import type { SettingsStore } from '../hosts/settings-routes.js'
 
 const key = 'pitter.schedule'
+const tickKey = 'pitter.schedule.lastMinute'
 function read(store: SettingsStore): ScheduleSnapshot {
   return {
     ...store.getSetting(key, { revision: 0, items: [] }),
@@ -51,6 +52,7 @@ export function mountSchedule(
       return c.json({ code: 'bad_request', message: 'Could not find the member to schedule.' }, 400)
     const next = changeSchedule(state, change, randomUUID)
     if (!next) return c.json({ code: 'conflict', message: 'The schedule was changed on another device.' }, 409)
+    if (!state.items.length) store.setSetting(tickKey, Math.floor(Date.now() / 60000))
     store.setSetting(key, next)
     return c.json(next)
   })
@@ -69,19 +71,34 @@ export function remind(
   const sent = store.getSetting<string[]>('pitter.schedule.sent', [])
   const { items } = read(store)
   assistantAlerts(store, date, time, items, notify, now, triggers, sources)
+  const minute = Math.floor(now.getTime() / 60000)
+  const last = store.getSetting<number>(tickKey, minute - 1)
+  const missed = (at: string) => {
+    if (!at || at >= time || last >= minute - 1) return false
+    const scheduled = new Date(now)
+    scheduled.setHours(Number(at.slice(0, 2)), Number(at.slice(3)), 0, 0)
+    if (scheduled.toTimeString().slice(0, 5) !== at) return false
+    const slot = Math.floor(scheduled.getTime() / 60000)
+    return slot > last && slot >= minute - 60 && slot < minute
+  }
   const due = items.filter(
     (x) =>
       (x.alert || x.workflowId || x.memberId) &&
-      x.time === time &&
+      (x.time === time || missed(x.time)) &&
       occurs(x, date) &&
       !x.done.includes(date) &&
       !sent.includes(date + x.id),
   )
+  if (due.length)
+    store.setSetting('pitter.schedule.sent', [
+      ...sent.filter((s) => s.startsWith(date)),
+      ...due.map((x) => date + x.id),
+    ])
+  if (last !== minute && items.length) store.setSetting(tickKey, minute)
   if (!due.length) return
-  store.setSetting('pitter.schedule.sent', [...sent.filter((s) => s.startsWith(date)), ...due.map((x) => date + x.id)])
   const muted = snoozes(store, now.getTime())
   for (const x of due) {
-    if (x.alert && !muted['event:' + x.id]) notify(time + ' · ' + x.title)
+    if (x.alert && !muted['event:' + x.id]) notify((x.time === time ? time : x.time + ' → ' + time) + ' · ' + x.title)
     if ((x.workflowId || x.memberId) && run) {
       try {
         run(x)

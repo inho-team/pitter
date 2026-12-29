@@ -40,7 +40,7 @@ export function BranchMenu(p: {
         borderRadius: 10,
         background: 'var(--menu)',
         border: '1px solid var(--line3)',
-        boxShadow: '0 12px 32px rgba(0,0,0,.35)',
+        boxShadow: 'var(--popover-shadow)',
       }}
     >
       <div style={{ padding: '4px 8px 6px', fontSize: 11, fontWeight: 600, color: 'var(--muted)' }}>

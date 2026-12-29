@@ -1,9 +1,10 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { VideoClipTimeline, VideoJob, VideoEdit } from '@pitter/protocol'
 import { useState, useEffect } from 'react'
 import { type PitterStore, usePitter } from '../api/store.js'
 import { useI18n, videoText } from '../i18n/index.js'
 type Props = { job: VideoJob; store: PitterStore; onStarted: (id: string) => void }
-const message = (e: unknown) => videoText(e instanceof Error ? e.message : String(e))
+const message = (e: unknown) => errorMessage(e, videoText)
 
 export function ClipPlacement(props: Props) {
   const { job, store } = props
@@ -86,7 +87,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
       <label className="video-label">
         {t('video.placementAudio')}
         <select
-          className="video-input"
+          className="ui-input video-input"
           disabled={locked}
           value={audioJob}
           onChange={(e) => {
@@ -111,7 +112,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
               <button
                 type="button"
                 key={i}
-                className="video-ghost"
+                className="ui-btn video-ghost"
                 disabled={!s.selectable || locked}
                 aria-pressed={i === scene}
                 onClick={() => {
@@ -126,7 +127,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
           <label className="video-label">
             {t('video.clipFrom')}
             <input
-              className="video-input"
+              className="ui-input video-input"
               disabled={locked}
               type="number"
               min="0"
@@ -142,7 +143,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
           <label className="video-label">
             {t('video.clipFit')}
             <select
-              className="video-input"
+              className="ui-input video-input"
               disabled={locked}
               value={contain ? 'contain' : 'cover'}
               onChange={(e) => setContain(e.target.value === 'contain')}
@@ -158,7 +159,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
             </label>
           )}
           <button
-            className="video-primary"
+            className="ui-btn primary"
             type="button"
             disabled={!span || !valid || (needsHold && !hold) || busy}
             onClick={() => void render()}
@@ -175,7 +176,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
           {!edit && (
             <button
               type="button"
-              className="video-ghost"
+              className="ui-btn video-ghost"
               onClick={() => {
                 reset()
                 reload(retry + 1)

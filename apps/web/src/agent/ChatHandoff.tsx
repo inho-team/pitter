@@ -71,6 +71,8 @@ function HandoffButton(p: Props) {
     <>
       {(!p.busy || loading) && (
         <button
+          aria-label={t('handoff.menu')}
+          title={t('handoff.menu')}
           type="button"
           className="ui-btn small"
           style={{ alignSelf: 'flex-end', margin: p.mobile ? 8 : 0 }}
@@ -82,7 +84,8 @@ function HandoffButton(p: Props) {
             } else setDraft(p.items)
           }}
         >
-          {t('handoff.menu')}
+          <span className="draft-full">{t('handoff.menu')}</span>
+          <span className="draft-short">{t('handoff.short')}</span>
         </button>
       )}
       {draft !== undefined && <Preview {...p} offline={blocked} snapshot={draft} done={() => setDraft(undefined)} />}

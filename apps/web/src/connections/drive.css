@@ -1,0 +1,75 @@
+.drive {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.cn-list.drive {
+  padding: 12px;
+}
+.drive-actions,
+.drive-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.drive :is(input:not([hidden]), select, button, a) {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 9px;
+  min-height: 34px;
+  max-width: 100%;
+}
+.drive input:not([hidden]) {
+  min-width: 100px;
+  flex: 1;
+}
+.drive button:hover,
+.drive a:hover {
+  background: var(--hover);
+}
+.drive button:disabled {
+  opacity: 0.55;
+}
+.drive-files {
+  max-height: 34dvh;
+  overflow-y: auto;
+  min-height: 50px;
+}
+.drive-row {
+  padding: 3px 0;
+  flex-wrap: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.drive-row button {
+  border: 0;
+  display: grid;
+  text-align: left;
+}
+.drive-row button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.drive-row small {
+  color: var(--muted);
+}
+.drive summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+.drive details .drive-actions {
+  margin-top: 8px;
+}
+@media (max-width: 640px) {
+  .drive :is(button, select, input:not([hidden])) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

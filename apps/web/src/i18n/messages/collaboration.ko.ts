@@ -17,6 +17,7 @@ export const collaboration = {
   'room.recordOnly': '{names} · 작업 위치가 없어요. 파일 작업을 맡기면 어디에서 할지 먼저 물어봐요.',
   'room.recorded': '{names}에게는 작업 위치가 없어 전달하지 않았어요.',
   'room.start': '무엇부터 할까요?',
+  'room.startBot': '첫 봇의 이름과 역할을 정하세요.',
   'room.startChannel': '팀이나 봇을 선택해 대화를 시작하세요.',
   'room.startTicket': '할 일을 기록하고 진행 상황을 관리해요.',
   'room.startMac': '이 컴퓨터의 Orca에 연결해 파일과 터미널을 사용해요.',

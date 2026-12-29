@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { expect, test, vi } from 'vitest'
-import { advance, Box, button, click, content, Empty, input, render, route, type } from './native'
+import { advance, Box, button, click, content, Empty, input, render, route, router, type } from './native'
 import { connection } from './chat-native'
 import { hosts, members, teams, trees } from './fixture'
 
@@ -15,6 +15,7 @@ const files = {
 }
 vi.mock('../src/ui/use-files', () => ({
   useFiles: () => files,
+  fileProblem: vi.fn(),
   useTextFile: () => ({ doc: { state: 'ready', lines: ['first', 'second'], more: false } }),
 }))
 vi.mock('../src/ui/use-git', () => ({ useGit: () => undefined }))
@@ -150,4 +151,19 @@ test('screen keeps the pressable title, navigation and footer in order', async (
   expect(content()).toContain('FilemainBodySave')
   await click('File, main')
   expect(onTitle).toHaveBeenCalledOnce()
+})
+
+test.each([
+  ['diff', () => import('../app/diff/[host]/[id]'), '/changes/[host]/[id]'],
+  ['edit', () => import('../app/edit/[host]/[id]'), '/files/[host]/[id]'],
+  ['file', () => import('../app/file/[host]/[id]'), '/files/[host]/[id]'],
+  ['server-edit', () => import('../app/server-edit/[id]'), '/server-files/[id]'],
+])('%s without a file path lets the reader choose a file', async (name, load, pathname) => {
+  const { default: Page } = await load()
+  const params = name === 'server-edit' ? { id: 'server' } : { host: 'pc', id: 'tree' }
+  route.params = params
+  await render(<Page />)
+  expect(content()).toContain('files.missingPath')
+  await click(name === 'diff' ? 'detail.changes' : 'files.open')
+  expect(router.replace).toHaveBeenCalledWith({ pathname, params })
 })

@@ -221,14 +221,9 @@
   font-variant-numeric: tabular-nums;
 }
 .kr .browser-history {
-  position: fixed;
-  inset: 0;
   z-index: var(--z-modal);
-  display: flex;
   align-items: flex-start;
-  justify-content: center;
   padding: 10vh 16px 16px;
-  background: rgba(0, 0, 0, 0.45);
 }
 .kr .browser-history > div {
   display: flex;
@@ -237,10 +232,6 @@
   width: min(640px, 100%);
   max-height: 75vh;
   padding: 12px;
-  border: 1px solid var(--line3);
-  border-radius: 12px;
-  background: var(--menu);
-  color: var(--text);
 }
 .kr .browser-history ul {
   flex: 1;
@@ -803,25 +794,6 @@
   background: var(--menu);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
-.kr .browser-draw .tools button,
-.kr .browser-draw .tools select {
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 8px;
-  font-size: 12px;
-  color: var(--text3);
-}
-.kr .browser-draw .tools select {
-  border: 1px solid var(--line3);
-  background: var(--surface);
-}
-.kr .browser-draw .tools button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
-  color: var(--text);
-}
-.kr .browser-draw .tools button:disabled {
-  opacity: 0.4;
-}
 .kr .browser-draw .tools .color {
   padding: 0 4px;
 }
@@ -831,10 +803,6 @@
   height: 14px;
   border: 1px solid var(--line3);
   border-radius: 50%;
-}
-.kr .browser-draw .tools .go {
-  background: var(--accent-fill);
-  color: var(--accent-on);
 }
 .kr .browser-draw .tools i {
   width: 1px;
@@ -868,21 +836,11 @@
   color: var(--redtext);
 }
 .kr .browser-import footer {
+  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin: 12px 8px 0;
-}
-.kr .browser-import footer button {
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--line3);
-  border-radius: 8px;
-  color: var(--text);
-  font-size: 13px;
-}
-.kr .browser-import footer button:disabled {
-  opacity: 0.5;
 }
 .kr .browser-login {
   display: flex;
@@ -930,14 +888,6 @@
 }
 .kr .browser-field input {
   flex: 1;
-  min-width: 0;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--line3);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
 }
 .kr .browser-reveal {
   margin: 0 8px 2px 0;

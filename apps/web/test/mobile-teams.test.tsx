@@ -37,7 +37,10 @@ const team = (over: Partial<Team> = {}): Team => ({
 async function setup() {
   const fake = fakeClient({ hosts: [connectedHost()] })
   fake.teams.teams = [team()]
-  fake.teams.members = [member(), member({ id: 'm2', name: '도윤', engine: 'codex', session: undefined })]
+  fake.teams.members = [
+    member({ model: 'opus' }),
+    member({ id: 'm2', name: '도윤', engine: 'codex', session: undefined }),
+  ]
   const store = createPitterStore(fake.client)
   store.start()
   await flush()
@@ -83,10 +86,17 @@ test('the bot menu opens its settings and saves the changes', async () => {
   const dialog = screen.getByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Role'), { target: { value: '영상 제작' } })
   fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: '서하2' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: /Claude Code/ }))
+  fireEvent.click(screen.getByRole('option', { name: /Antigravity/ }))
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
   await flush()
   const call = fake.teamCalls.find((x) => x.startsWith('patchMember:m1:'))!
-  expect(JSON.parse(call.slice('patchMember:m1:'.length))).toMatchObject({ name: '서하2', role: '영상 제작' })
+  expect(JSON.parse(call.slice('patchMember:m1:'.length))).toMatchObject({
+    name: '서하2',
+    role: '영상 제작',
+    engine: 'antigravity',
+    model: null,
+  })
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 

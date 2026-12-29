@@ -6,12 +6,10 @@ import { useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { assistantBot } from '../src/state/views'
 import { TEAM_CSS } from '../src/ui/bot-forms'
-import { assistantName } from '../src/ui/names'
+import { agentName, assistantName } from '../src/ui/names'
 import { Button, Card, Face, Note, Row, Screen, SectionTitle, Waiting } from '../src/ui/parts'
 import { Text } from '../src/ui/theme'
 import { SIZES } from '../src/ui/tokens'
-
-const AGENTS: Record<string, string> = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }
 
 function Dot({ color }: { color: string }) {
   return <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: color }} />
@@ -40,14 +38,14 @@ export default function Bots() {
                 <Row
                   {...hold}
                   first
-                  label={`${assistantName(lists)}, ${AGENTS[bot.engine] ?? bot.engine}`}
+                  label={`${assistantName(lists)}, ${agentName(bot.engine)}`}
                   onPress={() => router.push({ pathname: '/bot/[id]', params: { id: bot.id } })}
                 >
                   <Dot color={bot.color} />
                   <View style={{ flex: 1 }}>
                     <Text color="strong">{assistantName(lists)}</Text>
                     <Text kind="support" color="muted">
-                      {[AGENTS[bot.engine] ?? bot.engine, bot.model].filter(Boolean).join(' · ')}
+                      {[agentName(bot.engine), bot.model].filter(Boolean).join(' · ')}
                     </Text>
                   </View>
                 </Row>
@@ -65,14 +63,14 @@ export default function Bots() {
                 <Row
                   {...hold}
                   first={i === 0}
-                  label={[memberLabel(m), AGENTS[m.engine] ?? m.engine].filter(Boolean).join(', ')}
+                  label={[memberLabel(m), agentName(m.engine)].filter(Boolean).join(', ')}
                   onPress={() => router.push({ pathname: '/bot/[id]', params: { id: m.id } })}
                 >
                   <Face name={m.name} iconId={m.iconId} color={m.color} size={32} />
                   <View style={{ flex: 1 }}>
                     <Text color="strong">{memberLabel(m)}</Text>
                     <Text kind="support" color="muted">
-                      {AGENTS[m.engine] ?? m.engine}
+                      {agentName(m.engine)}
                     </Text>
                   </View>
                 </Row>

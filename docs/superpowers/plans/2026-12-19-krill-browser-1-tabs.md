@@ -1,5 +1,7 @@
 # krill browser stage 1 (tabs and spaces) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Use the web in browser tabs in the center pane, keep agent spaces alive when the window is closed, and make page processes go away when a space is closed.

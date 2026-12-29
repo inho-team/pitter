@@ -15,23 +15,13 @@
   font-size: 12px;
 }
 .kr .quick-dialog {
-  --base: var(--deep);
-  --field: var(--deep-raised);
-  background: var(--base);
-  color: var(--text);
+  --base: var(--menu);
+  --field: var(--panel);
   padding: 0;
-  border: 1px solid var(--line3);
-  border-radius: 12px;
   width: min(896px, 100vw - 32px);
   margin: auto;
-  box-shadow: 0 16px 54px #0004;
-  font:
-    400 14px/20px 'Geist Variable',
-    system-ui,
-    sans-serif;
-}
-.quick-dialog::backdrop {
-  background: rgb(0 0 0 / 48%);
+  font: inherit;
+  font-size: 14px;
 }
 .quick-dialog form {
   display: flex;
@@ -83,13 +73,7 @@
   min-width: 0;
   font-weight: 500;
 }
-.kr .quick-dialog :is(input:not([type='checkbox']), button:not(.ui-pick)) {
-  padding: 7px 12px;
-  font: inherit;
-  color: inherit;
-  border-radius: 8px;
-}
-.kr .quick-dialog :is(input:not([type='checkbox']), .quick-options, section) {
+.kr .quick-dialog :is(.quick-options, section) {
   border: 1px solid var(--line3);
   min-width: 0;
   background: var(--field);
@@ -101,6 +85,8 @@
 }
 .kr .quick-options button {
   padding: 4px 10px;
+  border-radius: 8px;
+  min-height: calc(var(--ui-height) - 6px);
   font-size: 13px;
   color: var(--muted);
 }
@@ -161,13 +147,6 @@
   border-top: 1px solid var(--line3);
   padding: 12px 16px;
 }
-.kr .quick-dialog button:disabled {
-  opacity: 0.45;
-}
-.kr .quick-dialog button[type='submit'] {
-  background: var(--text);
-  color: var(--base);
-}
 .quick-dialog [role='alert'] {
   color: var(--redtext);
 }
@@ -190,7 +169,7 @@
   border-radius: 50%;
 }
 .quick-enter input[role='switch']:checked {
-  background: var(--text);
+  background: var(--accent-fill);
 }
 .quick-enter input[role='switch']:checked::before {
   transform: translateX(14px);

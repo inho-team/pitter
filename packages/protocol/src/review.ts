@@ -1,3 +1,4 @@
+import { isRetiredAgent } from './engines.js'
 import * as z from 'zod'
 
 const NoteText = z.string().trim().min(1).max(8000)
@@ -34,7 +35,15 @@ export const SendToAgent = z
     worktree: z.string().min(1),
     to: z.union([
       z.object({ sessionId: z.string().min(1) }).strict(),
-      z.object({ agent: z.string().min(1).max(40) }).strict(),
+      z
+        .object({
+          agent: z
+            .string()
+            .min(1)
+            .max(40)
+            .refine((id) => !isRetiredAgent(id)),
+        })
+        .strict(),
     ]),
     text: z.string().trim().min(1).max(200_000),
     /** Notes included in this text. They are marked as sent only if they match the text the screen saw. */

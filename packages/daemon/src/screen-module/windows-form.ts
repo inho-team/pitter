@@ -77,12 +77,76 @@ public class PitterScreen : Form {
     bounds=Screen.PrimaryScreen.Bounds;
     Console.WriteLine("size "+bounds.Width+" "+bounds.Height+" "+(control?"1":"0"));
   }
+  int masked=0;
+  public class Mask { public string appId { get; set; } public string title { get; set; } }
+  Mask[] masks=new Mask[0];
+  delegate bool Visitor(IntPtr window, IntPtr unused);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Visitor visitor,IntPtr arg);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr w);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out int pid);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr w,System.Text.StringBuilder title,int max);
+  struct Rect { public int left,top,right,bottom; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w,out Rect r);
+  bool Sensitive(IntPtr w,string app) {
+    foreach(var rule in masks) {
+      string id=rule.appId.ToLowerInvariant();
+      if(id.EndsWith(".*")) {
+        string root=id.Substring(0,id.Length-2);
+        if(app!=root && !app.StartsWith(root+".",StringComparison.Ordinal)) continue;
+      } else if(app!=id) continue;
+      if(String.IsNullOrEmpty(rule.title)) return true;
+      var name=new System.Text.StringBuilder(4096);
+      int length=GetWindowText(w,name,name.Capacity);
+      if(length==0 || length>=name.Capacity-1 || name.ToString().IndexOf(rule.title,StringComparison.OrdinalIgnoreCase)>=0) return true;
+    }
+    return false;
+  }
+  Dictionary<IntPtr,Rectangle> Hidden() {
+    var result=new Dictionary<IntPtr,Rectangle>();
+    if(masks.Length==0) return result;
+    bool ok=EnumWindows(delegate(IntPtr w,IntPtr unused) {
+      if(!IsWindowVisible(w)||IsIconic(w)) return true;
+      try {
+        int pid;
+        Rect r;
+        if(GetWindowThreadProcessId(w,out pid)==0 || !GetWindowRect(w,out r)) return false;
+        var box=Rectangle.FromLTRB(r.left,r.top,r.right,r.bottom);
+        if(!box.IntersectsWith(bounds)) return true;
+        using(var p=System.Diagnostics.Process.GetProcessById(pid)) {
+          if(Sensitive(w,p.ProcessName.ToLowerInvariant())) {
+            box.Offset(-bounds.X,-bounds.Y);
+            box.Inflate(16,16);
+            result.Add(w,box);
+          }
+        }
+        return true;
+      } catch { return false; }
+    },IntPtr.Zero);
+    return ok?result:null;
+  }
+  int PaintFrame(Graphics g,Action copy) {
+    var before=Hidden();
+    copy();
+    var after=Hidden();
+    if(before==null || after==null || before.Count!=after.Count) {
+      g.Clear(Color.Black);
+      return Math.Max(1,after==null?0:after.Count);
+    }
+    foreach(var entry in after) {
+      Rectangle old;
+      if(!before.TryGetValue(entry.Key,out old) || old!=entry.Value) { g.Clear(Color.Black); break; }
+      g.FillRectangle(Brushes.Black,entry.Value);
+    }
+    return after.Count;
+  }
   void CaptureFrame() {
     if (Screen.PrimaryScreen.Bounds!=bounds) ResizeScreen();
     using(var image=new Bitmap(bounds.Width,bounds.Height))
     using(var g=Graphics.FromImage(image))
     using(var bytes=new MemoryStream()) {
-      g.CopyFromScreen(bounds.Location,Point.Empty,bounds.Size);
+      int count=PaintFrame(g,delegate { g.CopyFromScreen(bounds.Location,Point.Empty,bounds.Size); });
+      if(count!=masked) { masked=count; Console.WriteLine("masked "+count); }
       var pos=Cursor.Position;
       Cursors.Default.Draw(g,new Rectangle(pos.X-bounds.X,pos.Y-bounds.Y,24,24));
       image.Save(bytes,ImageFormat.Jpeg);
@@ -97,7 +161,10 @@ public class PitterScreen : Form {
           if (line==null || IsDisposed) break;
           var m=json.Deserialize<Dictionary<string,object>>(line);
           var type=(string)m["type"];
-          if (type=="start") started=true;
+          if (type=="start") {
+            if(m.ContainsKey("masks")) masks=json.ConvertToType<Mask[]>(m["masks"]);
+            started=true;
+          }
           else if (type=="hold") paused=(bool)m["on"];
           else if (accepted && control) InputMessage(type,m);
           await System.Threading.Tasks.Task.Yield();

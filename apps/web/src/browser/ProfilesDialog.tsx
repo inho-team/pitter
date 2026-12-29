@@ -51,8 +51,8 @@ export function ProfilesDialog({
     void p.then(done, (e: unknown) => setFailed(browserErrorText(e, t)))
   }
   return (
-    <div className="browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={t('browser.profiles')}>
+    <div className="ui-backdrop browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ui-dialog" role="dialog" aria-modal="true" aria-label={t('browser.profiles')}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8 }}>
           <h2 style={{ flex: 1, margin: 0, fontSize: 14 }}>{t('browser.profiles')}</h2>
           <BarButton label={t('browser.profilesClose')} disabled={false} onClick={onClose}>

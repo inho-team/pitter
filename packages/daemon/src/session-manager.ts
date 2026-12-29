@@ -224,7 +224,7 @@ export class SessionManager {
     const entry = this.get(id)
     const { alive, ptyId, pid } = entry.saved
     if (alive && ptyId) {
-      // On Windows, ends even the children in the Job. On other OSes it does nothing.
+      // Keep the ownership check and disposal separate for existing holders.
       await this.host(entry.saved).call({ op: 'terminateJob', ptyId, shellPid: pid })
       await this.host(entry.saved).call({ op: 'dispose', ptyId })
     }

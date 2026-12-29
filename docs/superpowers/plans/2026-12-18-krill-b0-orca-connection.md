@@ -1,5 +1,7 @@
 # B0 orca connection verification implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** With Node scripts, attach to the running orca apps on the local Mac and the remote Mac, actually check terminal subscription, input, resizing, the phone viewer and one native chat message, and settle the assumptions in sections 5.1, 5.3 and 6.4 of the design.

@@ -1,3 +1,4 @@
+import { MissingFile } from '../../../src/ui/missing-file'
 import type { GitDiff } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
@@ -30,7 +31,19 @@ function diffSubtitle(path: string, isStaged: boolean, view: DiffView | undefine
 }
 
 export default function Diff() {
-  const { host, id, path, staged } = useLocalSearchParams<{ host: string; id: string; path: string; staged?: string }>()
+  const { host, id, path, staged } = useLocalSearchParams<{
+    host: string
+    id: string
+    path?: string
+    staged?: string
+  }>()
+  if (typeof path !== 'string' || !path.trim()) return <MissingFile host={host} id={id} changes />
+  return (
+    <Page key={`${host}/${id}/${path}/${staged}`} host={host} id={id} path={path} {...(staged ? { staged } : {})} />
+  )
+}
+
+function Page({ host, id, path, staged }: { host: string; id: string; path: string; staged?: string }) {
   const source = useGit(host, id)
   const insets = useSafeAreaInsets()
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' })

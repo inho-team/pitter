@@ -10,7 +10,6 @@ import { Avatar, MEMBER_BADGE, memberLine } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
 import { primaryUsage, clampPercent } from '../settings/appearance.js'
 import { usePitterUsage } from '../settings/SettingsProvider.js'
-import { barEngines } from '../settings/usage-text.js'
 import { GearIcon, PlugIcon, WorkflowIcon } from '../theme/icons.js'
 import { IconButton } from './parts.js'
 import { BottomTabs, type MobileTab } from './SpacesScreen.js'
@@ -244,7 +243,7 @@ function UsageCard({
         gap: 16,
       }}
     >
-      {barEngines(usage?.engines ?? []).map((e) => {
+      {usage?.engines.map((e) => {
         const w = e.status === 'ok' ? e.windows[0] : undefined
         return (
           <span key={e.engine} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

@@ -195,24 +195,12 @@
   color: var(--muted);
 }
 .prefs-list input[type='number'] {
-  width: 85px;
-  min-width: 120px;
-  max-width: 100%;
-  height: 32px;
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  padding: 0 8px;
-  font-size: 13px;
-  background: var(--bg);
-  color: var(--text);
+  width: 120px;
 }
 .prefs-list input:is([type='checkbox'], [type='radio']) {
   accent-color: var(--accent);
   width: 16px;
   height: 16px;
-}
-.prefs-list input[type='number']:disabled {
-  opacity: 0.65;
 }
 
 [data-terminal][data-hide-pointer] .xterm,
@@ -269,15 +257,11 @@
   flex: 1;
   min-width: 0;
 }
-.prefs-list input:is([type='text'], [type='time']),
-.project-field input {
-  max-width: 100%;
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
-  height: 32px;
-  padding: 0 8px;
+.project-field input[type='color'] {
+  height: var(--ui-small);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--surface);
 }
 .cleanup-form {
   font-size: var(--app-size, 13px);
@@ -290,11 +274,6 @@
   border-bottom: 1px solid var(--line);
 }
 .cleanup-form input[type='number'] {
-  color: var(--text);
-  background: var(--bg);
-  border-radius: 8px;
-  border: 1px solid var(--line2);
-  padding: 6px;
   width: 90px;
 }
 .cleanup-actions {
@@ -303,64 +282,4 @@
   gap: 10px;
   flex-wrap: wrap;
   margin-top: 12px;
-}
-
-/* Actions beside a setting. A plain button takes this look; `ui-btn` picks its own. */
-.kr :is(.prefs-title, .binding-row, .project-field, .quick-row, .cleanup-actions) button:where(:not([class])) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex: none;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--line3);
-  border-radius: 8px;
-  color: var(--text2);
-  font-size: 13px;
-  font-weight: 500;
-}
-.kr
-  :is(.prefs-title, .binding-row, .project-field, .quick-row, .cleanup-actions)
-  button:where(:not([class])):hover:not(:disabled) {
-  background: var(--hover);
-}
-.kr :is(.prefs-title, .binding-row, .project-field, .quick-row, .cleanup-actions) button:where(:not([class])):disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.kr .cleanup-actions button:where(:not([class])) {
-  min-height: 32px;
-}
-.kr .cleanup-actions .ui-btn.small {
-  height: 32px;
-}
-.quick-editor > .ui-hint {
-  margin: 0 0 12px;
-}
-.prefs-group > :is(.ui-hint, .notice-samples) {
-  margin: 8px 2px 0;
-}
-.prefs-group > .settings-caption {
-  margin: 5px 2px 0;
-}
-.prefs-group > .ui-btn + .ui-btn {
-  margin-left: 8px;
-}
-.prefs-list + .ui-hint {
-  margin: 8px 2px 0;
-}
-.prefs-list .prefs-days {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 12px 16px;
-  border-block: 1px solid var(--line);
-}
-.prefs-list :is(.tool-agents, .prefs-days) label {
-  justify-content: flex-start;
-  gap: 6px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
 }

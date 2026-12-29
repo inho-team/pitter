@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import type { FoundText } from '@pitter/protocol'
-import type { OrcaFiles } from './orca/fixtures.js'
+import type { OrcaFiles } from '../../../packages/server/test/mobile-fixtures.js'
 
 const quiet = { stdio: 'ignore' } as const
 

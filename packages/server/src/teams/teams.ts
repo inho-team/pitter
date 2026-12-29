@@ -6,6 +6,7 @@ import { Assistant } from './assistant.js'
 import { randomUUID } from 'node:crypto'
 import {
   ASSISTANT_ID,
+  isRetiredAgent,
   DEFAULT_PERSONALITY,
   MEMBER_COLORS,
   BOT_ICON_COUNT,
@@ -73,14 +74,23 @@ export class TeamsService extends EventEmitter {
     this.assistant = new Assistant(store, () => this.changed(), profiles, this.goals)
     this.teams = store.teams.list()
     this.members = store.members.list()
-    if (this.members.some((m) => m.iconId === undefined)) {
+    const needsUpdate = (m: Member) =>
+      m.iconId === undefined || isRetiredAgent(m.engine) || isRetiredAgent(m.promptProfile ?? '')
+    if (this.members.some(needsUpdate)) {
       const used = this.usedIcons()
       this.changeTogether(() => {
         this.members = this.members.map((m) => {
-          if (m.iconId !== undefined) return m
-          const iconId = drawIcon(used)
-          used.add(iconId)
-          const updated = { ...m, iconId }
+          if (!needsUpdate(m)) return m
+          const updated = { ...m, iconId: m.iconId ?? drawIcon(used) }
+          used.add(updated.iconId)
+          if (isRetiredAgent(m.promptProfile ?? '')) updated.promptProfile = 'antigravity'
+          if (isRetiredAgent(m.engine)) {
+            updated.engine = 'antigravity'
+            delete updated.model
+            delete updated.effort
+            if (m.session) updated.works = [m.session, ...(m.works ?? [])]
+            delete updated.session
+          }
           this.saveMember(updated)
           return updated
         })

@@ -1,3 +1,5 @@
+import { DrivePanel } from './DrivePanel.js'
+import { errorMessage } from '../api/api-failure.js'
 import { EmptyState } from '../chrome/EmptyState.js'
 import type { Connection, ConnectionTerminal } from '@pitter/protocol'
 import { DbPanel } from './DbPanel.js'
@@ -36,16 +38,17 @@ export function ConnectionsPanel(props: Props) {
   const ssh = usePitter(store, (s) => s.ssh.connections.length)
   const db = usePitter(store, (s) => s.databases.length)
   const key = 'pitter.connection-tab'
-  const [active, pick] = useState<'ssh' | 'db'>(() => (localStorage.getItem(key) === 'db' ? 'db' : 'ssh'))
+  const [active, pick] = useState<'ssh' | 'db' | 'drive'>(() => (localStorage.getItem(key) === 'db' ? 'db' : 'ssh'))
   useEffect(() => {
     void store.loadDatabases().catch(store.notify)
   }, [store])
   return (
     <>
-      <PanelTabs<'ssh' | 'db'>
+      <PanelTabs<'ssh' | 'db' | 'drive'>
         tabs={[
           { id: 'ssh', label: 'SSH · SFTP', count: ssh },
           { id: 'db', label: 'DB', count: db },
+          { id: 'drive', label: 'Drive' },
         ]}
         active={active}
         onPick={(id) => {
@@ -53,7 +56,13 @@ export function ConnectionsPanel(props: Props) {
           localStorage.setItem(key, id)
         }}
       />
-      {active === 'db' ? <DbPanel {...props} /> : <SshPanel {...props} />}
+      {active === 'drive' ? (
+        <DrivePanel store={store} />
+      ) : active === 'db' ? (
+        <DbPanel {...props} />
+      ) : (
+        <SshPanel {...props} />
+      )}
     </>
   )
 }
@@ -209,7 +218,7 @@ function RemoveDialog({ store, c, onClose }: { store: PitterStore; c: Connection
       await store.removeConnection(c.id)
       onClose()
     } catch (e) {
-      if (!isDeclined(e)) setError(e instanceof Error ? e.message : String(e))
+      if (!isDeclined(e)) setError(errorMessage(e))
       setBusy(false)
     }
   }

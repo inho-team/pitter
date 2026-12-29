@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import type { KnowledgeAnswer, KnowledgeSentence, KnowledgeSpot } from '@pitter/protocol'
 import { Markdown } from '../agent/LazyMarkdown.js'
 import type { KnowledgeClient } from '../api/knowledge.js'
@@ -42,13 +43,13 @@ export function Answer(p: {
         <p className="kn-wait">
           <span className="kn-spin" aria-hidden="true" />
           {t('knowledge.answer.running')}
-          <button
-            className="kn-btn kn-small"
+          <ActionButton
+            size="small"
             disabled={busy}
             onClick={() => void run(async () => void (await p.client.cancel(a.id)))}
           >
             {t('knowledge.answer.cancel')}
-          </button>
+          </ActionButton>
         </p>
       )}
       <Problem>{error}</Problem>
@@ -60,9 +61,9 @@ export function Answer(p: {
             <span className="kn-bad">{t(`knowledge.answer.error.${a.error ?? 'internal'}`)}</span>
           )}
           {p.onRetry && (
-            <button className="kn-btn kn-small" onClick={p.onRetry}>
+            <ActionButton size="small" onClick={p.onRetry}>
               {t('knowledge.answer.again')}
-            </button>
+            </ActionButton>
           )}
         </p>
       )}

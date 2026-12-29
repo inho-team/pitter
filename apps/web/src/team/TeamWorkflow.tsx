@@ -100,11 +100,7 @@ function WorkflowFields({
   const [busy, setBusy] = useState(false)
   const runs = usePitter(store, (s) => s.runs)
   const dirty = name !== flow.name || rule !== (flow.chatRule ?? '')
-  const { bar } = useRunPanel(
-    { workflow: flow, runs, onDecide: store.decideRun, onCancelRun: store.cancelRun },
-    dirty,
-    {},
-  )
+  const { bar } = useRunPanel({ workflow: flow, runs, onDecide: store.decideRun, onCancelRun: store.cancelRun }, dirty)
   const act = async (run: () => Promise<void>) => {
     setBusy(true)
     try {

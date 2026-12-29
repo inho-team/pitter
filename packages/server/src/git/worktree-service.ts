@@ -1,3 +1,5 @@
+import { localCheck, mergedLocal, isMerged } from '../projects/local-removal.js'
+import { projectGit, type LocalProjects } from '../projects/local-projects.js'
 import { isolatedKey, leased, reserveRemoval, teamWorktrees } from '../storage/team-worktrees.js'
 import {
   needsForce,
@@ -13,7 +15,7 @@ import {
 } from '@pitter/protocol'
 import { TidyResources } from './tidy-resources.js'
 import { settled } from '../shared/errors.js'
-import { hashContents, sha256 } from './git-contents.js'
+import { hashContents, sha256 } from '../projects/git-contents.js'
 import { isDaemonTerminal } from '../hosts/daemon-links.js'
 import type { NotesService } from './notes.js'
 import type { HostsService } from '../hosts/hosts-service.js'
@@ -49,8 +51,13 @@ export class WorktreeService {
   ) {
     this.resources = new TidyResources(hosts, deps, recordBranch, Date.now, undefined, store)
   }
+  isLocalProject(id: string) {
+    return !!this.hosts.localProjects?.(id)
+  }
   readonly resources: TidyResources
   async refs(hostId: string, repoId: string, query: string): Promise<BaseRefs> {
+    const local = this.hosts.localProjects?.(hostId)
+    if (local) return local.refs(repoId, query)
     const conn = this.hosts.connection(hostId)
     const [defaultRef, refs, repos] = await Promise.all([
       this.deps.defaultBaseRef(conn, repoId),
@@ -68,6 +75,8 @@ export class WorktreeService {
   }
 
   async create(hostId: string, a: CreateWorktree): Promise<CreatedWorktree> {
+    const local = this.hosts.localProjects?.(hostId)
+    if (local) return local.create(a, local.hooks.approved(a))
     const { replay = false, ...rest } = a
     if (!replay && a.setup && a.setup !== 'skip') {
       const preview = await this.deps.projectPreferences
@@ -99,6 +108,11 @@ export class WorktreeService {
   async pin(hostId: string, worktree: string, pinned: boolean) {
     if (!(await this.hosts.repoOf(hostId, worktree)))
       throw new WorktreeRefused('not_found', 'This worktree is not in the list.')
+    const local = this.hosts.localProjects?.(hostId)
+    if (local) {
+      local.pin(worktree, pinned)
+      return { pinned }
+    }
     await this.deps.pinWorktree(this.hosts.connection(hostId), worktree, pinned)
     this.hosts.emit('tree', hostId)
     return { pinned }
@@ -106,6 +120,8 @@ export class WorktreeService {
 
   /** Worktrees that are merged and can be cleaned up. Gives only those in the screen's list. */
   async merged(hostId: string): Promise<TidyCandidate[]> {
+    const local = this.hosts.localProjects?.(hostId)
+    if (local) return (await mergedLocal(local)).filter((w) => !this.busy(hostId, w.worktreeId))
     const [found, tree] = await Promise.all([
       this.deps.mergedWorktrees(this.hosts.connection(hostId)),
       this.hosts.tree(hostId),
@@ -130,10 +146,17 @@ export class WorktreeService {
   }
 
   async checkRemoval(hostId: string, worktreeId: string): Promise<RemovalCheck> {
+    const local = this.hosts.localProjects?.(hostId)
+    if (local) return (await localCheck(local, worktreeId, this.busy(hostId, worktreeId))).check
     return (await this.check(hostId, await this.removable(hostId, worktreeId))).check
   }
 
   async sweepReady(hostId: string, id: string, head?: string) {
+    const local = this.hosts.localProjects?.(hostId)
+    if (local) {
+      const result = await localCheck(local, id, this.busy(hostId, id))
+      return result.safe && (!head || head === result.tree.head)
+    }
     const wt = await this.removable(hostId, id)
     const { safe, head: actual } = await this.check(hostId, wt)
     return safe && (!head || actual === head)
@@ -158,7 +181,43 @@ export class WorktreeService {
     }
   }
 
+  private busy(hostId: string, id: string) {
+    return (
+      leased(this.store, hostId, id) ||
+      teamWorktrees(this.store, hostId).has(id) ||
+      this.runs().some(
+        (r) => r.space?.hostId === hostId && r.space.worktreeId === id && ['running', 'waiting'].includes(r.status),
+      )
+    )
+  }
+
+  private async removeLocal(
+    local: LocalProjects,
+    hostId: string,
+    a: RemoveWorktree,
+    sweep?: { head?: string },
+  ): Promise<RemovedWorktree> {
+    const { tree, check, safe } = await localCheck(local, a.worktree, this.busy(hostId, a.worktree))
+    if (!safe || !tree.created || check.token !== a.token || a.force || (sweep?.head && sweep.head !== tree.head))
+      throw new WorktreeChanged(check)
+    const repo = await local.repository(tree.repoId)
+    if (
+      repo.path === tree.path ||
+      ((a.merged || sweep) && !(await isMerged(repo.path, tree.head, tree.created.baseBranch)))
+    )
+      throw new WorktreeChanged(check)
+    const latest = await localCheck(local, a.worktree, this.busy(hostId, a.worktree))
+    if (!latest.safe || latest.check.token !== a.token) throw new WorktreeChanged(latest.check)
+    await projectGit(repo.path, 'worktree', 'remove', '--', tree.path)
+    local.forget(tree.id)
+    this.notes.dropWorktree(hostId, tree.id)
+    this.hosts.moveCard(hostId, { worktree: tree.id, status: null })
+    return { state: 'removed', branch: 'kept', scriptSkipped: true }
+  }
+
   private async removeReserved(hostId: string, a: RemoveWorktree, sweep?: { head?: string }): Promise<RemovedWorktree> {
+    const local = this.hosts.localProjects?.(hostId)
+    if (local) return this.removeLocal(local, hostId, a, sweep)
     const wt = await this.removable(hostId, a.worktree)
     const { check, head, safe } = await this.check(hostId, wt)
     if (sweep && (!safe || (sweep.head && sweep.head !== head) || a.force || !a.merged))

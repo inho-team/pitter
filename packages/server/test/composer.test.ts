@@ -21,6 +21,9 @@ async function open(over: Parameters<typeof startTestServer>[0] = {}, caps = CAP
   const hostId = added.body.id as string
   Object.assign(t.fake.conns[0]!.state, { capabilities: caps })
   const ui = await screen(t.server.url)
+  t.fake.statusSubs[0]!.sink.onSnapshot([
+    { hostId, sessionId: 's1', worktreeId: 'wt-1', agent: 'claude', title: 'chat', status: 'idle', updatedAt: 1 },
+  ])
   const hold = async (name: string, text: string) =>
     (await call('POST', `/api/v1/files?name=${encodeURIComponent(name)}`, text)).body.id as string
   const did = (...m: string[]) =>

@@ -1,3 +1,4 @@
+import { agentNames } from '@pitter/core-runtime/agent-names'
 import { UnexpectedOrcaResponse } from './expect-shape.js'
 import { LaunchEdit, type LaunchModelMenu } from '@pitter/protocol'
 import * as z from 'zod'
@@ -27,10 +28,7 @@ const listing = z.object({
 })
 export type Listing = z.infer<typeof listing>
 export async function readListing(conn: OrcaConnection, agent: string, refresh = false) {
-  if (
-    !Object.hasOwn(orca.TUI_AGENT_DISPLAY_NAMES, agent) ||
-    !orca.getAgentSessionOptionLaunchCatalog(agent)?.modelApply.launchArgs
-  )
+  if (!Object.hasOwn(agentNames, agent) || !orca.getAgentSessionOptionLaunchCatalog(agent)?.modelApply.launchArgs)
     return
   // Opening the settings screen does not start a new CLI. The list is refreshed on the device only when requested directly.
   const params = refresh ? { agent, waitForListing: true } : { agent, savedOnly: true }

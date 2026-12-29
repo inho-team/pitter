@@ -1,4 +1,4 @@
-import { ApiFailure } from '../api/api-failure.js'
+import { ApiFailure, errorMessage } from '../api/api-failure.js'
 import { uiText } from '../i18n/server-text.js'
 import type { GitAction, GitActionResult, GitBranch, GitHistory, GitStatus } from '@pitter/protocol'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
@@ -25,7 +25,6 @@ function isMissing(e: unknown) {
     (e.error.code === 'worktree_gone' || (e.error.code === 'orca_error' && /\bselector_not_found\b/.test(e.message)))
   )
 }
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
  * Reads and holds the git state of one worktree.
@@ -57,13 +56,14 @@ function createGitWatcher(client: PitterClient, ref: WorktreeRef | undefined, op
       onGone?.(ref)
       return
     }
-    if (message(e) !== lastError) {
+    const message = errorMessage(e)
+    if (message !== lastError) {
       snap = {
         ...snap,
-        error: e instanceof ApiFailure && e.error.code === 'orca_error' ? uiText('error.orcaFailed') : message(e),
+        error: e instanceof ApiFailure && e.error.code === 'orca_error' ? uiText('error.orcaFailed') : message,
       }
       for (const l of listeners) l()
-      lastError = message(e)
+      lastError = message
       onError?.(e)
     }
   }

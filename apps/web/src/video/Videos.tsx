@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ClipPlacement } from './ClipPlacement.js'
 import { DesktopTools, VoiceControls } from './DesktopTools.js'
 import { ReviewExport, SentenceReview, TakePlayer } from './SentenceReview.js'
@@ -32,7 +33,7 @@ const percent = (j: VideoJob) =>
       : 0
 const size = (bytes: number) =>
   bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
-const message = (e: unknown) => videoText(e instanceof Error ? e.message : String(e))
+const message = (e: unknown) => errorMessage(e, videoText)
 
 function cancelText(t: Translate, j: VideoJob) {
   return t(j.gpuHost && j.kind !== 'render' ? 'video.cancelGpu' : 'video.cancel')
@@ -198,7 +199,7 @@ function NewRender(p: { store: PitterStore; status: VideoStatus | null; onStarte
       </label>
       <input
         id={`${id}-ep`}
-        className="video-input"
+        className="ui-input video-input"
         value={episode}
         placeholder="/path/to/episode.json"
         spellCheck={false}
@@ -239,10 +240,10 @@ function NewRender(p: { store: PitterStore; status: VideoStatus | null; onStarte
       )}
       <div className="video-actions">
         {why && <span className="video-why">{why}</span>}
-        <button type="button" className="video-ghost" disabled={disabled} onClick={() => void check()}>
+        <button type="button" className="ui-btn video-ghost" disabled={disabled} onClick={() => void check()}>
           {busy === 'check' ? t('video.checking') : t('video.check')}
         </button>
-        <button type="submit" className="video-primary" disabled={disabled || !result?.ok}>
+        <button type="submit" className="ui-btn primary" disabled={disabled || !result?.ok}>
           {busy === 'start' ? t('video.starting') : t('video.start')}
         </button>
       </div>
@@ -393,7 +394,7 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
               <span>{o.name}</span>
               {job.audioDir && (
                 <button
-                  className="video-ghost"
+                  className="ui-btn video-ghost"
                   aria-label={t('video.listen') + ' ' + o.name}
                   onClick={() => void load(o.name)}
                 >
@@ -402,7 +403,7 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
               )}
               <span className="video-note">{size(o.bytes)}</span>
               <button
-                className="video-ghost"
+                className="ui-btn video-ghost"
                 aria-label={`${t('video.download')} ${o.name}`}
                 onClick={() => void save(o.name)}
               >
@@ -419,7 +420,7 @@ function Detail({ store, job, onStarted }: { onStarted: (id: string) => void; st
       )}
       {!isVideoJobOver(job.status) && (
         <div className="video-actions">
-          <button className="video-ghost" disabled={busy} onClick={() => void cancel()}>
+          <button className="ui-btn video-ghost" disabled={busy} onClick={() => void cancel()}>
             {cancelText(t, job)}
           </button>
         </div>
@@ -450,7 +451,7 @@ function TakeReview({
       <TakePlayer selection={selection} load={load} line={job.changedLine} />
       <div className="video-actions">
         <button
-          className="video-ghost"
+          className="ui-btn video-ghost"
           disabled={busy}
           onClick={async () => {
             setBusy(true)

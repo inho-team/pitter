@@ -1,5 +1,7 @@
 # krill browser stage 2 (reading and acting) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Agents read and operate pages of their own space with the `krill browser` command and scripts, and the user can watch that space on the krill screen and end it.

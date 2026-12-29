@@ -1,11 +1,11 @@
-import { suggestionRules, type PluginListing, type SuggestionOptions } from '../orca/plugin-catalog.js'
+import { suggestionRules, type PluginListing, type SuggestionOptions } from '@pitter/core-runtime/plugin-catalog'
 import type { PluginPage } from '@pitter/protocol'
 import { createContext, useSyncExternalStore } from 'react'
 import { fetchListings, fetchRevocations, type CatalogSource } from './plugin-catalog.js'
 
 export type ReviewPlugin = { host: string; catalog: string; id: string; extension: string; editorOnly: boolean }
 export const ReviewContext = createContext<((item: ReviewPlugin) => void) | undefined>(undefined)
-type Rules = Awaited<ReturnType<typeof suggestionRules>>
+type Rules = typeof suggestionRules
 type Cache = {
   rules: Rules
   options: SuggestionOptions
@@ -41,7 +41,7 @@ function sameSource(a?: CatalogSource, b?: CatalogSource) {
 }
 
 export async function syncSuggestions(host: string, page: PluginPage, signal: AbortSignal) {
-  const rules = await suggestionRules()
+  const rules = suggestionRules
   if (signal.aborted) return
   const prev = byHost.get(host)
   let options = prev?.options

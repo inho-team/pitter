@@ -31,6 +31,7 @@ const slowRoutes = new Set([
   'hosts/local',
   'files',
   'calendar/connect',
+  'drive/connect',
   'channels/draft',
   'templates/refine',
   'knowledge/ask',

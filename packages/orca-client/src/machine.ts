@@ -1,3 +1,4 @@
+import { isRetiredAgent } from '@pitter/protocol'
 import type {
   CliUpdate,
   CliUpdates,
@@ -159,15 +160,18 @@ export const orcaMachine = {
     })
     return {
       supported: true,
-      updates: r.updates.map((u) => ({
-        agent: u.agent,
-        installed: u.installedVersion,
-        latest: u.latestVersion,
-        how: howOf(u),
-      })),
+      updates: r.updates
+        .filter((u) => !isRetiredAgent(u.agent))
+        .map((u) => ({
+          agent: u.agent,
+          installed: u.installedVersion,
+          latest: u.latestVersion,
+          how: howOf(u),
+        })),
     }
   },
   runUpdate: async (conn: OrcaConnection, agent: string): Promise<RunCliUpdateResult> => {
+    if (isRetiredAgent(agent)) throw new Error('Unsupported agent.')
     const r = await callOrca(conn, 'agentCliUpdate.run', { agent }, RunShape, { timeoutMs: 15 * 60_000 })
     return r.ok ? { state: 'done' } : { state: 'failed', output: r.output }
   },

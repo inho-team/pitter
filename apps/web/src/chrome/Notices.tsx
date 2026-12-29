@@ -1,24 +1,8 @@
 import type { Notice, NoticeTone } from '../api/store.js'
-import { useI18n, type Translate } from '../i18n/index.js'
+import { noticeText } from '../i18n/server-text.js'
+import { useI18n } from '../i18n/index.js'
 import { AlertIcon, BellIcon, CloseIcon } from '../theme/icons.js'
 import './notices.css'
-
-// Connection errors orca gives only in English. Shown as is, they do not make clear what to do.
-const LINK_ERRORS = [
-  [
-    /could not connect to the remote orca runtime|timed out connecting to the remote orca runtime/i,
-    'error.link.connect',
-  ],
-  [/remote orca runtime rejected the pairing token/i, 'error.link.pairing'],
-  [/timed out waiting for the remote orca runtime|remote orca runtime stopped/i, 'error.link.timeout'],
-  [/remote orca runtime closed the connection|remote runtime connection closed/i, 'error.link.closed'],
-] as const
-
-/** The text for a notice. Known connection errors are put in the UI language; the rest stay as received. */
-export function noticeText(message: string, t: Translate): string {
-  const known = LINK_ERRORS.find(([pattern]) => pattern.test(message))
-  return known ? t(known[1]) : message
-}
 
 const LABEL = {
   success: 'settings.devSuccess',

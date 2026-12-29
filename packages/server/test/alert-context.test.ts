@@ -51,9 +51,9 @@ test('observed tree and the current question or result identify a session withou
   })
   expect(sent.find((x) => x.session?.sessionId === 'done')).toMatchObject({
     turnId: 'turn',
-    context: { agent: 'claude', model: 'opus', summary: 'Tests passed' },
+    context: { agent: 'claude', summary: 'Tests passed' },
   })
-  expect(JSON.stringify(sent)).not.toMatch(/secret|rm -rf/)
+  expect(JSON.stringify(sent)).not.toMatch(/secret|rm -rf|opus/)
 })
 
 test('a slow older lookup cannot replace the latest session in a shared worktree', async () => {

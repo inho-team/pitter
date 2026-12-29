@@ -29,3 +29,17 @@ test('tells ordinary lists in the draft from note numbers, and includes position
   expect(lastNumber('9. list\n' + text + '\n\n7. list')).toBe(3)
   expect(notesText('mockup.png', notes, true)).toContain('[box x=10%, y=25%, width=20%, height=50%]')
 })
+
+test('clips before testing drag distance and keeps a one-axis drag at the threshold', () => {
+  expect(markFromDrag({ x: 1.5, y: 0.45 }, { x: 0.999, y: 0.451 })).toEqual({ kind: 'pin', x: 1, y: 0.45 })
+  const line = markFromDrag({ x: 0.01, y: 1 }, { x: 0, y: 1 })
+  expect(line).toEqual({ kind: 'box', x: 0, y: 1, width: 0.01, height: 0 })
+  expect(moveMark(line, 1, -2)).toEqual({ ...line, x: 0.99, y: 0 })
+})
+
+test('projects pins above and to the right of the tip, and boxes at their first visible corner', () => {
+  const center = { x: 0.5, y: 0.5 }
+  expect(badgePoint({ kind: 'pin', ...center }, 400, 200, 10)).toEqual({ x: 208, y: 89 })
+  expect(badgePoint({ kind: 'box', ...center, width: 0.2, height: 0.4 }, 400, 200, 10)).toEqual({ x: 200, y: 100 })
+  expect(imageSize(1, 6000)).toEqual({ width: 1, height: 2000 })
+})

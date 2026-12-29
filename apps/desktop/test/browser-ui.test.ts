@@ -240,6 +240,7 @@ test('a picked element gets a card, notes are numbered, and the text and images 
   await command(/New Browser Tab|새 브라우저 탭/)
   await address().fill(`${site.url}/pick`)
   await address().press('Enter')
+  await expect.poll(async () => (await placed()).map((p) => p.title)).toEqual(['Pick'])
   const pane = win.locator('[data-active-pane]')
   const button = pane.getByRole('button', { name: 'Pick an element to send' })
   await button.click()
@@ -247,7 +248,15 @@ test('a picked element gets a card, notes are numbered, and the text and images 
   const pick = async (x: number, y: number, shift = false) => {
     await expect.poll(async () => (await placed()).length).toBe(1)
     await expect.poll(() => button.getAttribute('aria-pressed')).toBe('true')
-    await new Promise((r) => setTimeout(r, 700))
+    // The toolbar state can arrive before the page is attached and holding mouse presses.
+    await expect
+      .poll(() =>
+        app.evaluate(({ webContents }) => {
+          const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/pick'))
+          return wc?.debugger.isAttached() && wc.listenerCount('before-mouse-event') > 0
+        }),
+      )
+      .toBe(true)
     const key = (type: 'keyDown' | 'keyUp') =>
       app.evaluate(
         ({ webContents }, t) =>

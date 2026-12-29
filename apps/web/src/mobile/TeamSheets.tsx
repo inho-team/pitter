@@ -1,40 +1,18 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { memberLabel, ENGINES, TEAM_WORKFLOWS, type Member, type Team, type TeamInput } from '@pitter/protocol'
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { EngineMark } from '../agent/EngineMark.js'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown } from '../theme/icons.js'
-import { fieldLabel } from '../team/DialogFrame.js'
 import { Sheet } from './NewTabSheet.js'
 
-const ENGINE_SUB: Record<Member['engine'], string> = { claude: 'Anthropic', codex: 'OpenAI', gemini: 'Google' }
-
-const field: CSSProperties = {
-  height: 44,
-  padding: '0 12px',
-  borderRadius: 12,
-  border: '1px solid var(--line2)',
-  background: 'var(--bg)',
-  color: 'var(--text)',
-  fontSize: 15,
-  width: '100%',
-  boxSizing: 'border-box',
-}
-const btn = (primary: boolean): CSSProperties => ({
-  flex: 1,
-  height: 48,
-  borderRadius: 12,
-  fontSize: 15,
-  fontWeight: 600,
-  border: primary ? 'none' : '1px solid var(--line2)',
-  background: primary ? 'var(--accent-fill)' : 'transparent',
-  color: primary ? 'var(--accent-on)' : 'var(--text)',
-})
+const ENGINE_SUB: Record<Member['engine'], string> = { claude: 'Anthropic', codex: 'OpenAI', antigravity: 'Google' }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={fieldLabel}>{label}</span>
+      <span className="ui-label">{label}</span>
       {children}
     </label>
   )
@@ -44,12 +22,12 @@ function Buttons(p: { ok: string; disabled: boolean; onOk(): void; onCancel(): v
   const { t } = useI18n()
   return (
     <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-      <button onClick={p.onCancel} style={btn(false)}>
+      <ActionButton onClick={p.onCancel} size="touch">
         {t('member.cancel')}
-      </button>
-      <button disabled={p.disabled} onClick={p.onOk} style={{ ...btn(true), opacity: p.disabled ? 0.5 : 1 }}>
+      </ActionButton>
+      <ActionButton disabled={p.disabled} onClick={p.onOk} variant="primary" size="touch">
         {p.ok}
-      </button>
+      </ActionButton>
     </div>
   )
 }
@@ -96,7 +74,7 @@ export function MemberSheet(p: {
           <Avatar m={{ name: name || '?', color: 'var(--muted2)' }} size={44} font={18} />
         </div>
         <Field label={t('member.name')}>
-          <input value={name} onChange={(e) => setName(e.target.value)} style={field} />
+          <input value={name} onChange={(e) => setName(e.target.value)} className="ui-input touch" />
         </Field>
         <Field label={t('member.role')}>
           <input
@@ -104,11 +82,11 @@ export function MemberSheet(p: {
             maxLength={60}
             placeholder={t('member.roleHint')}
             onChange={(e) => setRole(e.target.value)}
-            style={field}
+            className="ui-input touch"
           />
         </Field>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={fieldLabel}>{t('member.engine')}</span>
+          <span className="ui-label">{t('member.engine')}</span>
           <div
             style={{ borderRadius: 12, border: '1px solid var(--line2)', background: 'var(--bg)', overflow: 'hidden' }}
           >
@@ -193,12 +171,12 @@ export function NewTeamSheet(p: { members: Member[]; onCreate(input: TeamInput):
             required
             placeholder={t('teamDlg.nameHint')}
             onChange={(e) => setName(e.target.value)}
-            style={field}
+            className="ui-input touch"
           />
         </Field>
         {!name.trim() && <span style={quiet}>{t('teamDlg.nameNeeded')}</span>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={fieldLabel}>{t('teamDlg.members')}</span>
+          <span className="ui-label">{t('teamDlg.members')}</span>
           {p.members.length === 0 && <span style={quiet}>{t('teamDlg.noMembers')}</span>}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
             {p.members.map((m) => {
@@ -228,7 +206,7 @@ export function NewTeamSheet(p: { members: Member[]; onCreate(input: TeamInput):
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span style={fieldLabel}>{t('teamDlg.workflow')}</span>
+          <span className="ui-label">{t('teamDlg.workflow')}</span>
           {TEAM_WORKFLOWS.map((w) => (
             <button
               key={w}

@@ -1,3 +1,4 @@
+export const OPEN_LOCAL_PROJECT = 'pitter:project:open'
 export const OPEN_PREVIEW = 'open-preview-file'
 /** main → screen commands (menu and shortcuts). */
 export type DesktopCommand =
@@ -47,7 +48,7 @@ export const NETWORK_SET = 'pitter:network:set'
 export const PASSWORDS = 'pitter:browser:passwords'
 export const PASSWORD_OFFERS = 'pitter:browser:passwords:offers'
 export const PASSWORD_UNFILLED = 'pitter:browser:passwords:unfilled'
-/** screen → main: manages extensions. main → screen: bring this tab forward. Other notifications keep orca's channel names. */
+/** screen → main: manages extensions. main → screen: bring this tab forward. */
 export const EXTENSIONS = 'pitter:browser:extensions'
 export const EXTENSION_SHOW = 'pitter:browser:extensions:show'
 export const DESKTOP_GET = 'pitter:desktop:get'

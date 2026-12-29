@@ -162,3 +162,43 @@ describe('markdown line edits', () => {
     expect(tab('«```\na»')).toBeNull()
   })
 })
+
+describe('composer source offsets', () => {
+  it('keeps the caret before Korean text while both list levels change numbering', () => {
+    const text = '9. 가\n   1. 나\n   2. 다\n10. 라'
+    const at = text.indexOf('나')
+    const plan = markdownKeyEdit(text, at, at, 'Tab', true)!
+    expect(plan.changes).toEqual([
+      { from: 5, to: 9, text: '10' },
+      { from: 13, to: 17, text: '    1' },
+      { from: 21, to: 23, text: '11' },
+    ])
+    const next = applyMarkdownTextEdit(text, plan)
+    expect(next).toBe('9. 가\n10. 나\n    1. 다\n11. 라')
+    expect(plan.selection).toEqual({ start: next.indexOf('나'), end: next.indexOf('나') })
+  })
+  it('leaves a composition update and a multiline paste to the input field', () => {
+    expect(markdownReturnEdit('- 하', '- 한', 3)).toBeNull()
+    expect(markdownReturnEdit('- 한', '- 한\n글\n둘', 7)).toBeNull()
+    expect(markdownReturnEdit('- 하', '- 한\n', 4)).toBeNull()
+    expect(returnResult('- 한', '- 한\n', 4)).toEqual({ text: '- 한\n- ', caret: 6 })
+  })
+  it('uses the existing tab prefix and keeps a code example inside its item', () => {
+    expect(tab('\t- 한\n\t- 글|')).toBe('\t- 한\n\t  - 글|')
+    expect(enter('# 예시\n+ [ ] \n  ```js\n다음|')).toBeNull()
+  })
+})
+
+it.each(['1. ', '- '])('keeps the tab spanning the %s list prefix when outdenting code', (marker) => {
+  const text = marker + '~~~\n\t  code'
+  const from = text.indexOf('\t') + 1
+  const end = text.length
+  expect(markdownKeyEdit(text, end, end, 'Tab', true)).toEqual({
+    changes: [{ from, to: from + 2, text: '' }],
+    selection: { start: end - 2, end: end - 2 },
+  })
+})
+
+it('outdents selected code lines after mixed list prefixes', () => {
+  expect(shiftTab('1. ~~~\n« \t  한글\n   \tcode\n\t글»\n   ~~~')).toBe('1. ~~~\n« \t한글\n   code\n\t글»\n   ~~~')
+})

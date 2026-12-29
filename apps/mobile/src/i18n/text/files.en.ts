@@ -56,6 +56,8 @@ export const files = {
   'conflict.abortBody': 'This goes back to where it started. Edits made to resolve conflicts are lost.',
   'conflict.noAbort':
     'This computer could not tell which operation it is, so it cannot be aborted here. Use a terminal.',
+  'files.missingComputer': 'This computer is no longer available. Choose another computer or reconnect it.',
+  'files.missingPath': 'This link does not specify a file. Choose a file from the list.',
   'files.open': 'Browse files',
   'files.find': 'Find',
   'files.findHint': 'Name or text',

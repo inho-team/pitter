@@ -57,7 +57,7 @@ test('only consented, available and fresh engines can receive one handoff', () =
     routing: {
       session: 90,
       weekly: 85,
-      order: ['claude', 'codex', 'gemini'] as EngineUsage['engine'][],
+      order: ['claude', 'codex', 'antigravity'] as EngineUsage['engine'][],
       consent: true,
       notify: true,
     },
@@ -70,14 +70,14 @@ test('only consented, available and fresh engines can receive one handoff', () =
     g.set('h', [
       ...claude(85),
       { engine: 'codex', status: 'ok', updatedAt: now, windows: [{ kind: 'session', usedPercent: pct }] },
-      { engine: 'gemini', status: 'ok', updatedAt: now, windows: [{ kind: 'session', usedPercent: 10 }] },
+      { engine: 'antigravity', status: 'ok', updatedAt: now, windows: [{ kind: 'session', usedPercent: 10 }] },
     ])
   set(40)
   expect(g.route('h', 'claude', ['codex'])).toMatchObject({ agent: 'codex' })
   expect(() => g.route('h', 'claude', [])).toThrow()
   expect(() => g.route('h', 'claude', ['codex'], true)).toThrow()
   set(90)
-  expect(() => g.route('h', 'claude', ['codex', 'gemini'])).toThrow()
+  expect(() => g.route('h', 'claude', ['codex', 'antigravity'])).toThrow()
   s.routing.consent = false
   set(40)
   expect(() => g.route('h', 'claude', ['codex'])).toThrow()

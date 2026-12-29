@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { ArchiveLink } from '../worktree/ArchiveReview.js'
 import { PromptStarter } from '../agent/PromptStarter.js'
 import type { PitterStore } from '../api/store.js'
@@ -15,7 +16,7 @@ import {
 import { useState } from 'react'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
-import { DialogFrame } from '../team/DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { TextArea, TextInput } from '../theme/field.js'
 import { Select, Suggest } from '../theme/pick.js'
 import { KNOWN_TAGS } from './tags.js'
@@ -93,14 +94,14 @@ function TicketAction({
   if (!ticket) return null
   if (ticket.session || ticket.thread)
     return (
-      <button className="ui-btn" disabled={disabled} onClick={open}>
+      <ActionButton disabled={disabled} onClick={open}>
         {t('dag.open')}
-      </button>
+      </ActionButton>
     )
   return assignee ? (
-    <button className="ui-btn" disabled={disabled} onClick={start}>
+    <ActionButton disabled={disabled} onClick={start}>
       {t('ticket.startWith', { name: assignee.name })}
-    </button>
+    </ActionButton>
   ) : null
 }
 
@@ -152,17 +153,17 @@ export function TicketDialog({
         <>
           {ticket &&
             (confirm ? (
-              <button
-                className="ui-btn danger"
+              <ActionButton
+                variant="danger"
                 onClick={() => run(onDelete, onClose)}
                 style={{ borderColor: 'var(--redtext)' }}
               >
                 {t('ticket.deleteConfirm', { key: ticketKey(ticket) })}
-              </button>
+              </ActionButton>
             ) : (
-              <button className="ui-btn danger" onClick={() => setConfirm(true)}>
+              <ActionButton variant="danger" onClick={() => setConfirm(true)}>
                 {t('ticket.delete')}
-              </button>
+              </ActionButton>
             ))}
           <span style={{ flex: 1 }} />
           <TicketAction
@@ -180,12 +181,10 @@ export function TicketDialog({
               )
             }
           />
-          <button onClick={onClose} className="ui-btn">
-            {t('member.cancel')}
-          </button>
-          <button disabled={cannotSave} onClick={() => run(() => onSave(clean), onClose)} className="ui-btn primary">
+          <ActionButton onClick={onClose}>{t('member.cancel')}</ActionButton>
+          <ActionButton disabled={cannotSave} onClick={() => run(() => onSave(clean), onClose)} variant="primary">
             {ticket || gone ? t('member.save') : t('ticket.create')}
-          </button>
+          </ActionButton>
         </>
       }
     >

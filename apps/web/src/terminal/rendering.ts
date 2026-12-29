@@ -1,7 +1,7 @@
 import { ImageAddon } from '@xterm/addon-image'
 import type { Terminal, IDisposable } from '@xterm/xterm'
 import type { PitterSettings } from '@pitter/protocol'
-import { resolveTerminalLigaturesEnabled } from './orca/terminal-ligatures.js'
+import { resolveTerminalLigaturesEnabled } from './font-features.js'
 
 let accelerated: boolean | undefined
 function supportsAcceleration() {
@@ -85,7 +85,6 @@ export function createRendering(term: Terminal, el: HTMLElement, answered: () =>
       ligatures: PitterSettings['terminalLigatures'],
       font: string,
       gpu: PitterSettings['terminalGpuAcceleration'],
-      title: string,
       inline: boolean,
     ) {
       setImages(inline)
@@ -96,7 +95,7 @@ export function createRendering(term: Terminal, el: HTMLElement, answered: () =>
         joiner = undefined
       }
       if (term.element) term.element.style.fontVariantLigatures = enabled ? 'normal' : 'none'
-      void changeRenderer(gpu === 'auto' && /\bgemini\b/i.test(title) ? 'off' : gpu)
+      void changeRenderer(gpu)
     },
     dispose() {
       revision++

@@ -13,3 +13,11 @@ test('code stays inside the quote after hidden characters are removed, and emoji
   })
   expect(terminalQuote('', '\u200b\u2066')).toEqual({ quote: '', removed: 2 })
 })
+
+test('quotes keep script shaping and emoji joiners while removing unrelated selectors and tags', () => {
+  const text = 'ب‌ت 👩🏽‍💻 漢\u{e0100} a\u{e0100} b\u{e0062}'
+  expect(terminalQuote('shell', text)).toEqual({
+    quote: '> shell\n> ```\n> ب‌ت 👩🏽‍💻 漢\u{e0100} a b\n> ```\n\n',
+    removed: 2,
+  })
+})

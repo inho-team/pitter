@@ -1,5 +1,5 @@
 import { isOrcaTerminal } from '../api/terminal-id.js'
-import { addressOf } from '@pitter/protocol'
+import { addressOf, isRetiredAgent } from '@pitter/protocol'
 import { paneHint } from '../terminal/pane-shortcuts.js'
 import type { PitterStore, Pane, Tab } from '../api/store.js'
 import type { Translate } from '../i18n/index.js'
@@ -19,12 +19,15 @@ export type MenuItem = {
  * End terminal ends pane. If not given, it is the last pane (desktop shows every pane).
  */
 export function tabMenuItems(store: PitterStore, tab: Tab, t: Translate, pane?: Pane): MenuItem[] {
-  if (tab.kind === 'agent' && tab.assistant) return []
-  if (tab.kind === 'agent')
+  if (tab.kind === 'agent') {
+    if (tab.assistant) return []
+    const close = { label: t('tabs.closeSession'), danger: true, run: () => store.closeAgentSession(tab.id) }
+    if (isRetiredAgent(tab.agent) || store.get().hosts.some((h) => h.id === tab.hostId && h.localChat)) return [close]
     return [
       { label: t('tabs.openInTerminal'), disabled: !tab.sessionId, run: () => store.openAgentTerminal(tab.id) },
-      { label: t('tabs.closeSession'), danger: true, run: () => store.closeAgentSession(tab.id) },
+      close,
     ]
+  }
   if (tab.kind === 'browser') {
     const page = store.get().browserPages[tab.pageId]
     const web = !!page && /^https?:/.test(page.url)

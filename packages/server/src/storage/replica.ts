@@ -1,10 +1,24 @@
-import { channelsAt, changes, persistChannels, receiveChannel } from './replica-channels.js'
-import { emptyChannels, type ChannelSnapshot } from '@pitter/protocol'
+import { replicaHistory } from './replica-history.js'
+import { channelState, channelsAt, changes, persistChannels, receiveChannel } from './replica-channels.js'
+import { isRetiredAgent, type ChannelSnapshot } from '@pitter/protocol'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { DatabaseSync } from 'node:sqlite'
 import { decode, edit, tables, merge, visible, type Document, type Kind, type Row } from './replica-state.js'
 import type { transactions } from './transactions.js'
+
+// A full local replacement can remove or reorder rows. Keep the longest prefix already in rowid order.
+function localPrefix(db: DatabaseSync, prior: Map<string, unknown>, next: ChannelSnapshot) {
+  const remove = db.prepare('DELETE FROM channel_messages WHERE id=?')
+  let index = 0
+  for (const id of prior.keys()) {
+    if (id === next.messages[index]?.id) index++
+    else {
+      remove.run(id)
+      prior.delete(id)
+    }
+  }
+}
 
 function ticketNumber(db: DatabaseSync) {
   const next = Number(
@@ -40,7 +54,15 @@ function materialize(db: DatabaseSync, doc: Document) {
       runId: old.runId,
       dispatch: old.dispatch,
     })
-  if (kind === 'members') Object.assign(row, { session: old.session, works: old.works, effort: old.effort })
+  if (kind === 'members') {
+    Object.assign(row, { session: old.session, works: old.works, effort: old.effort })
+    if (isRetiredAgent(String(row.promptProfile))) row.promptProfile = 'antigravity'
+    if (isRetiredAgent(String(row.engine))) {
+      row.engine = 'antigravity'
+      delete row.model
+      delete row.effort
+    }
+  }
   if (kind === 'teams') row.defaultSpace = old.defaultSpace ?? null
   if (kind === 'workflows') {
     const { graph, ...shared } = row
@@ -54,17 +76,9 @@ function materialize(db: DatabaseSync, doc: Document) {
 }
 
 export function replica(db: DatabaseSync, tx: ReturnType<typeof transactions>) {
-  const get = db.prepare('SELECT doc FROM replica_state WHERE kind=? AND id=?')
-  const save = db.prepare('INSERT OR REPLACE INTO replica_state(kind,id,doc) VALUES (?,?,?)')
+  const { read, write, page, documents, compact } = replicaHistory(db, tx)
   const listeners = new Set<(changed: Set<Kind>) => void>()
-  const read = (kind: Kind, id: string): Document | undefined => {
-    const row = get.get(kind, id)
-    return row ? (JSON.parse(String(row.doc)) as Document) : undefined
-  }
   let identity = String(db.prepare('SELECT author FROM replica_identity').get()?.author ?? '')
-  function write(doc: Document) {
-    save.run(doc.kind, doc.id, JSON.stringify(doc))
-  }
   function enable() {
     if (identity) return identity
     const author = randomUUID()
@@ -77,7 +91,7 @@ export function replica(db: DatabaseSync, tx: ReturnType<typeof transactions>) {
           write(edit(author, kind, String(row.id), undefined, value))
         }
       }
-      changes(emptyChannels(), channelsAt(db), (kind, id, row) => write(edit(author, kind, id, undefined, row)))
+      changes(channelsAt(db), (kind, id, row) => write(edit(author, kind, id, undefined, row)))
     })
     identity = author
     for (const listener of listeners) listener(new Set())
@@ -102,11 +116,21 @@ export function replica(db: DatabaseSync, tx: ReturnType<typeof transactions>) {
         action()
       })
   }
-  function localChannels(next: ChannelSnapshot, commit: () => void) {
-    if (!identity) return commit()
+  function localChannels(next: ChannelSnapshot, appendedFrom?: number) {
     const action = () => {
-      changes(channelsAt(db), next, (kind, id, row) => local(kind, id, JSON.stringify(row), () => {}))
-      commit()
+      const delta = { ...next, messages: next.messages.slice(appendedFrom) }
+      if (appendedFrom === undefined) {
+        // Compatibility for explicit snapshots. The channel service already knows its committed prefix.
+        const prior = new Map(channelsAt(db).messages.map((m) => [m.id, m]))
+        if (new Set(next.messages.map((m) => m.id)).size !== next.messages.length)
+          throw Error('Duplicate message ID in channel history')
+        if (!identity) localPrefix(db, prior, next)
+        delta.messages = next.messages.filter((m) => !isDeepStrictEqual(prior.get(m.id), m))
+      }
+      if (identity) {
+        changes(delta, (kind, id, row) => local(kind, id, JSON.stringify(row), () => {}))
+      }
+      persistChannels(db, delta)
     }
     if (db.isTransaction) action()
     else
@@ -114,44 +138,39 @@ export function replica(db: DatabaseSync, tx: ReturnType<typeof transactions>) {
         action()
       })
   }
-  function page(cursor: number) {
-    const items: Document[] = []
-    let bytes = 0
-    for (const row of db
-      .prepare('SELECT seq,doc FROM replica_state WHERE seq>? ORDER BY seq LIMIT 32')
-      .iterate(cursor)) {
-      const text = String(row.doc)
-      bytes += Buffer.byteLength(text)
-      if (items.length && bytes > 4 * 1024 * 1024) break
-      items.push(JSON.parse(text) as Document)
-      cursor = Number(row.seq)
-    }
-    return { cursor, items }
-  }
-  function documents(kind: Kind) {
-    return db
-      .prepare('SELECT doc FROM replica_state WHERE kind=?')
-      .all(kind)
-      .map((row) => JSON.parse(String(row.doc)) as Document)
-  }
   function publish(kind: 'topics' | 'sources' | 'chunks' | 'projects', id: string, value?: Row) {
     local(kind, id, JSON.stringify(value), () => {})
   }
-  function apply(batch: unknown[]) {
+  function apply(batch: unknown[], isolate = false) {
+    let rejected = 0
     if (!identity || batch.length > 32) throw Error('Invalid replica batch')
     const changed = new Set<Kind>()
     tx.transaction(() => {
       let channels: ChannelSnapshot | undefined
       for (const item of batch) {
-        const incoming = decode(item)
+        let incoming: Document
+        try {
+          incoming = decode(item)
+        } catch (error) {
+          if (!isolate) throw error
+          rejected++
+          continue
+        }
         const previous = read(incoming.kind, incoming.id)
-        const next = previous ? decode(merge(previous, incoming)) : incoming
+        let next: Document
+        try {
+          next = previous ? decode(merge(previous, incoming)) : incoming
+        } catch (error) {
+          if (!isolate) throw error
+          rejected++
+          continue
+        }
         if (isDeepStrictEqual(previous, next)) continue
         write(next)
         if (previous && next.deleted === previous.deleted && isDeepStrictEqual(visible(previous), visible(next)))
           continue
         if (next.kind === 'rooms' || next.kind === 'messages') {
-          channels ??= channelsAt(db)
+          channels ??= channelState(db)
           receiveChannel(channels, next.kind, next.id, visible(next))
         } else materialize(db, next)
         changed.add(next.kind)
@@ -159,6 +178,7 @@ export function replica(db: DatabaseSync, tx: ReturnType<typeof transactions>) {
       if (channels) persistChannels(db, channels)
     })
     if (changed.size) for (const listener of listeners) listener(changed)
+    return rejected
   }
   type Conflict = { kind: Kind; id: string; label: string; field: string; values: unknown[]; deleted: boolean }
   let cached: { seq: number; conflicts: Conflict[] } | undefined
@@ -196,6 +216,7 @@ export function replica(db: DatabaseSync, tx: ReturnType<typeof transactions>) {
     localChannels,
     page,
     apply,
+    compact,
     conflicts,
     ownsWorkflow,
     onChange: (fn: (changed: Set<Kind>) => void) => listeners.add(fn),

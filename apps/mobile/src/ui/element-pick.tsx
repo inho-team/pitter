@@ -23,7 +23,7 @@ import { KeyButton } from './key-row'
 import { Problem } from './knowledge-parts'
 import { Button } from './parts'
 import { Text } from './theme'
-import { SIZES } from './tokens'
+import { FIXED, SIZES } from './tokens'
 import { useKeyboardOpen } from './use-keyboard'
 import { useWork } from './use-work'
 
@@ -250,7 +250,7 @@ function ElementFace({
           source={{ uri: `data:image/png;base64,${element.image}` }}
           accessibilityLabel={t('pick.image')}
           resizeMode="contain"
-          style={{ width: '100%', height: 120, borderRadius: SIZES['radius.control'], backgroundColor: '#fff' }}
+          style={{ width: '100%', height: 120, borderRadius: SIZES['radius.control'], backgroundColor: FIXED.preview }}
         />
       )}
       {name}

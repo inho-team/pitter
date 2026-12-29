@@ -56,9 +56,20 @@ beforeAll(async () => {
   })
 })
 afterAll(async () => {
-  await app?.close()
-  await site?.close()
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+  try {
+    // Release the suite's open tabs before Electron starts shutting down their renderers.
+    await app?.evaluate(() => {
+      const browser = globalThis.pitterBrowser
+      for (const page of browser.snapshot().pages) if (browser.myPage(page.id)) browser.closePage(page.id)
+    })
+  } finally {
+    try {
+      await app?.close()
+    } finally {
+      await site?.close()
+      if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+    }
+  }
 })
 
 export const page = (id: string) =>

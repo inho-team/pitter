@@ -1,3 +1,5 @@
+import { channelKey } from './replica-channels.js'
+import type { ChannelSnapshot } from '@pitter/protocol'
 import type { DatabaseSync } from 'node:sqlite'
 
 // Version 0 is a DB that used docs, or a new empty DB. Keep released steps and only add the next one.
@@ -133,6 +135,41 @@ function version11(db: DatabaseSync) {
   )`)
 }
 
+function version12(db: DatabaseSync) {
+  db.exec(`CREATE TABLE channel_messages (
+    id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL CHECK(json_valid(value)),
+    room_id TEXT GENERATED ALWAYS AS (json_extract(value,'$.roomId')) VIRTUAL NOT NULL,
+    thread_id TEXT GENERATED ALWAYS AS (json_extract(value,'$.threadId')) VIRTUAL NOT NULL,
+    at INTEGER GENERATED ALWAYS AS (json_extract(value,'$.at')) VIRTUAL NOT NULL
+  );
+  CREATE INDEX channel_thread ON channel_messages(room_id,thread_id,at,id);
+  CREATE INDEX channel_local ON channel_messages(room_id,thread_id);
+  CREATE INDEX channel_time ON channel_messages(at,id);
+  CREATE INDEX IF NOT EXISTS tickets_number ON tickets(number);
+  CREATE INDEX IF NOT EXISTS replica_compactable ON replica_state(seq)
+    WHERE json_extract(doc,'$.deleted')=1 AND json_extract(doc,'$.fields')='{}';
+  CREATE TABLE replica_deletions (
+    seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, id TEXT NOT NULL, clock TEXT NOT NULL CHECK(json_valid(clock)), UNIQUE(kind,id)
+  )`)
+  for (const table of ['tickets', 'tasks', 'workflow_runs', 'notes', 'knowledge_answers'])
+    db.exec(`CREATE INDEX IF NOT EXISTS ${table}_created ON ${table}(created_at)`)
+  // Older installations may still have the pre-rename key. The current key wins, as below.
+  const row = db
+    .prepare('SELECT value FROM settings WHERE key IN (?,?) ORDER BY key DESC LIMIT 1')
+    .get(channelKey, 'krill.channels.v1')
+  if (!row) return
+  const { messages, ...state } = JSON.parse(String(row.value)) as ChannelSnapshot
+  const insert = db.prepare('INSERT INTO channel_messages(id,value) VALUES(?,?)')
+  for (const message of messages) insert.run(message.id, JSON.stringify(message))
+  db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run(channelKey, JSON.stringify(state))
+}
+
+// Per-host app rules never replicate to another computer.
+function version13(db: DatabaseSync) {
+  db.exec(`CREATE TABLE computer_app_policies(
+ id TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL CHECK(json_valid(value)),created_at INTEGER NOT NULL)`)
+}
+
 const migrations = [
   version1,
   version2,
@@ -145,6 +182,8 @@ const migrations = [
   version9,
   version10,
   version11,
+  version12,
+  version13,
 ]
 export function migrationVersion(db: DatabaseSync) {
   const version = Number(db.prepare('PRAGMA user_version').get()!.user_version)

@@ -22,9 +22,9 @@ describe('extensions.ts', () => {
     { do: 'storePage', profile },
     { do: 'unpacked', profile },
     { do: 'enable', profile, id, on: false },
-    { do: 'remove', id },
-    { do: 'reload', id },
-    { do: 'review', id },
+    { do: 'remove', profile, id },
+    { do: 'reload', profile, id },
+    { do: 'review', profile, id },
     { do: 'options', profile, id },
     { do: 'bar', page },
     { do: 'pin', profile, id, on: true },
@@ -40,13 +40,19 @@ describe('extensions.ts', () => {
     expect(ExtensionAct.safeParse(action).data).toEqual(action)
     expect(ExtensionAct.safeParse({ ...action, extra: 1 }).success).toBe(false)
   })
+  it.each(['remove', 'reload', 'review'])('accepts legacy %s requests without a profile', (op) => {
+    const action = { do: op, id }
+    expect(ExtensionAct.safeParse(action).data).toEqual(action)
+  })
   it('covers every extension action', () => {
     expect(actions.map((a) => a.do).sort()).toEqual(ExtensionAct.options.map((o) => o.shape.do.value).sort())
   })
   it.each([
     { do: 'unknown' },
     { do: 'list' },
-    { do: 'remove', id: 'z'.repeat(32) },
+    { do: 'remove', id, profile: '' },
+    { do: 'reload', id, profile: 'a'.repeat(101) },
+    { do: 'remove', profile, id: 'z'.repeat(32) },
     { do: 'press', page, id, anchor: { ...anchor, width: -1 } },
   ])('rejects %j', (action) => expect(ExtensionAct.safeParse(action).success).toBe(false))
 })

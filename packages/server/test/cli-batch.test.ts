@@ -187,7 +187,7 @@ test('goal and profile batch reads use fixed routes and respect local-only previ
     { cmd: 'goal show', args: { goal: 'g1' } },
     { cmd: 'goal resume', args: { goal: 'g1' } },
     { cmd: 'profile list' },
-    { cmd: 'profile show', args: { id: 'gemini' } },
+    { cmd: 'profile show', args: { id: 'antigravity' } },
     { cmd: 'profile effective', args: { member: 'm&x' } },
     { cmd: 'goal resume', args: { goal: 'g1', run: true } },
     { cmd: 'profile show', args: { id: '../gpt' } },
@@ -200,7 +200,7 @@ test('goal and profile batch reads use fixed routes and respect local-only previ
     '/goals/g1',
     '/goals/g1/resume',
     '/profiles',
-    '/profiles/gemini',
+    '/profiles/antigravity',
     '/profiles/effective?member=m%26x',
   ])
   expect(read.mock.calls.every(([, init]) => !init.method || init.method === 'GET')).toBe(true)
@@ -208,6 +208,6 @@ test('goal and profile batch reads use fixed routes and respect local-only previ
   expect(result.results.slice(9).every((x) => !x.ok && x.error.code === 'not_allowed')).toBe(true)
   read.mockClear()
   const remote = await runBatch({ ops: ops.slice(0, 6) }, read, caller, new AbortController().signal)
-  expect(read.mock.calls.map(([path]) => path)).toEqual(['/profiles', '/profiles/gemini'])
+  expect(read.mock.calls.map(([path]) => path)).toEqual(['/profiles', '/profiles/antigravity'])
   expect(remote.results.filter((x) => !x.ok && x.error.code === 'forbidden')).toHaveLength(4)
 })

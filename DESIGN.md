@@ -1,4 +1,4 @@
-# pitter Design System
+# Pitter Design System
 
 <!-- design-md:section experience -->
 ## 1. 경험
@@ -6,7 +6,9 @@
 <!-- design-md:claim scope kind=product-surface lang=ko -->
 ### Scope
 
-여러 컴퓨터에서 AI 에이전트를 돌리는 개발자가 폰에서 Bot의 일을 보고, 답하고, 컴퓨터를 조작하는 앱
+This system describes the native iOS and Android app in `apps/mobile`. People check a bot's work, reply, and control a connected computer. All clients share section 6's terminology and the skin names. Desktop navigation uses the brand colors. Native navigation uses the head colors.
+
+The type roles and 12px minimum below apply to the native app. [Web and desktop typography](#web-and-desktop-typography) covers the Electron window, browsers, and the phone PWA.
 <!-- design-md:claim-end -->
 
 <!-- design-md:claim primary-tasks kind=user-outcomes count=4 lang=ko -->
@@ -415,6 +417,8 @@ Required.
 
 ### Type roles
 
+The following roles, assets, and rules describe the native app.
+
 | Role | Usage | Family | Size | Weight | Line height |
 |---|---|---|---|---|---|
 | screen-title | 화면 제목. iOS Title 2, Android headlineSmall에 맞춘다 | iOS: SF Pro와 Apple SD Gothic Neo. Android: Roboto와 기기의 한글 글꼴 | 22px | 600 | 1.27 |
@@ -440,7 +444,7 @@ Required.
 | Asset | Kind | Source status | License status | Source | Notes |
 |---|---|---|---|---|---|
 | system-ui-fonts | font | official | not-required | iOS와 Android가 제공하는 시스템 글꼴 | 앱 파일에 넣지 않고 시스템 이름으로 부른다 |
-| jetbrains-mono | font | licensed-sourced | verified | @fontsource/jetbrains-mono | SIL Open Font License 1.1. 400과 500만 넣는다 |
+| jetbrains-mono | font | licensed-sourced | verified | @fontsource/jetbrains-mono | The [native terminal](apps/mobile/scripts/build-terminal.mts) embeds Latin 400 and 500 under SIL Open Font License 1.1. |
 
 ### Rules
 
@@ -457,6 +461,24 @@ Required.
 - 12px보다 작은 글자를 쓰지 않는다.
 
 - 영어 대문자만으로 된 라벨을 쓰지 않는다.
+
+### Web and desktop typography
+
+[Web font imports](apps/web/src/theme/fonts.ts) supply these weights. The mockup simulated bold. The app includes real 700 faces so browsers can render bold without synthesizing strokes.
+
+| Asset | Fontsource package | Bundled weights |
+| --- | --- | --- |
+| Inter | `@fontsource/inter` | 400, 500, 600, 700 |
+| Noto Sans KR | `@fontsource/noto-sans-kr` | 400, 500, 600, 700 |
+| JetBrains Mono | `@fontsource/jetbrains-mono` | 400, 500, 700 |
+
+Unless the user overrides the family, the interface tries Inter, Apple SD Gothic Neo, Noto Sans KR, then system and generic sans-serif fonts. Use the following exceptions when reviewing existing web CSS and inline styles. Keep new body text at least 12px. Check labels and controls at 200% zoom before extending an exception.
+
+| Size | Existing web use | Examples |
+| --- | --- | --- |
+| 9px and 9.5px | Counts over icons | [Extension badge](apps/web/src/browser/extensions/extensions.css), [phone change count](apps/web/src/mobile/SpacesScreen.tsx) |
+| 10px and 10.5px | Compact indicators, symbols, and short status labels | [Pane header](apps/web/src/terminal/pane-header.css), [status bar](apps/web/src/chrome/StatusBar.tsx), [workflow palette](apps/web/src/workflow/Palette.tsx) |
+| 11px and 11.5px | Secondary text, dense lists, review controls, and notes | [Change rows](apps/web/src/git/change-row.css), [agent panel](apps/web/src/chrome/AgentsPanel.tsx), [review bar](apps/web/src/git/ReviewBar.tsx), [notes](apps/web/src/git/NoteCard.tsx) |
 
 <!-- design-md:section components-states -->
 ## 4. 컴포넌트와 상태

@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { Select } from '../theme/pick.js'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { quickPromptFits, type SavedQuickCommand, type TerminalQuickCommand } from '@pitter/protocol'
@@ -130,7 +131,7 @@ export function QuickDialog({
   return (
     <dialog
       ref={dialog}
-      className="quick-dialog"
+      className="ui-dialog quick-dialog"
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
@@ -154,7 +155,13 @@ export function QuickDialog({
         <header>
           <h3>{title}</h3>
           <p>{t('quick.desc')}</p>
-          <button type="button" disabled={saving} aria-label={t('add.cancel')} onClick={() => done()}>
+          <button
+            className="ui-close"
+            type="button"
+            disabled={saving}
+            aria-label={t('add.cancel')}
+            onClick={() => done()}
+          >
             <X size={16} />
           </button>
         </header>
@@ -162,7 +169,13 @@ export function QuickDialog({
           <div className="quick-top">
             <label>
               {t('quick.label')}
-              <input required maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
+              <input
+                className="ui-input"
+                required
+                maxLength={80}
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+              />
             </label>
             <div className="quick-options">
               {[false, true].map((value) => (
@@ -218,12 +231,12 @@ export function QuickDialog({
           {failed && <p role="alert">{t('quick.failed')}</p>}
         </fieldset>
         <footer>
-          <button type="button" disabled={saving} onClick={() => done()}>
+          <ActionButton type="button" disabled={saving} onClick={() => done()}>
             {t('add.cancel')}
-          </button>
-          <button type="submit" disabled={disabled}>
+          </ActionButton>
+          <ActionButton variant="primary" type="submit" disabled={disabled}>
             {t('file.save')}
-          </button>
+          </ActionButton>
         </footer>
       </form>
     </dialog>

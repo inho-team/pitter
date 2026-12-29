@@ -38,7 +38,7 @@ export const settingsEditor = {
   'settings.pitterFirst': 'Pitter first',
   'settings.terminalFirst': 'Terminal first',
   'settings.terminalRendering': 'Rendering',
-  'settings.gpuHint': 'Auto uses the standard renderer for Gemini or when hardware acceleration is unavailable.',
+  'settings.gpuHint': 'Auto uses the standard renderer when hardware acceleration is unavailable.',
   'settings.imagesHint': 'Supports SIXEL and iTerm2 images.',
   'settings.ligaturesHint': 'Auto joins operators based on the first font family.',
   'settings.terminalLineHeight': 'Line height',

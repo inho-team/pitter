@@ -1,20 +1,24 @@
 import { app, dialog, shell } from 'electron'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { confirmDrive } from './drive-confirm.js'
 import { GoogleCalendar } from '@pitter/server'
-import { googleAuth } from './google-auth.js'
+import { calendarScope, driveScope, googleAuth } from './google-auth.js'
 import type { Cipher } from './login-store.js'
 
-export function desktopCalendar(ko: () => boolean, cipher: Cipher | undefined) {
-  return new GoogleCalendar(
+export function desktopGoogle(ko: () => boolean, cipher: Cipher | undefined) {
+  const login = (scope: typeof driveScope | typeof calendarScope) =>
     googleAuth({
-      file: join(app.getPath('userData'), 'google-calendar.enc'),
+      scope,
+      file: join(app.getPath('userData'), scope === driveScope ? 'google-drive.enc' : 'google-calendar.enc'),
       cipher: app.isPackaged ? cipher : undefined,
       open: (url) => shell.openExternal(url),
       ko,
       credentials: async () => {
         const file =
-          process.env.PITTER_GOOGLE_CLIENT_FILE ??
+          (scope === driveScope
+            ? process.env.PITTER_GOOGLE_DRIVE_CLIENT_FILE
+            : process.env.PITTER_GOOGLE_CLIENT_FILE) ??
           (
             await dialog.showOpenDialog({
               title: ko()
@@ -27,6 +31,9 @@ export function desktopCalendar(ko: () => boolean, cipher: Cipher | undefined) {
         if (!file) throw new Error('Canceled')
         return JSON.parse(readFileSync(file, 'utf8')).installed
       },
-    }),
-  )
+    })
+  return {
+    calendar: new GoogleCalendar(login(calendarScope)),
+    drive: process.platform === 'darwin' ? { ...login(driveScope), confirm: confirmDrive(ko) } : undefined,
+  }
 }

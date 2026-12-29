@@ -1,6 +1,19 @@
 {
-  "todo": 206,
+  "todo": 204,
   "calls": {
+    "GET /api/v1/trends": { "command": "trends list" },
+    "GET /api/v1/trends/items": { "command": "trends show" },
+    "POST /api/v1/trends": { "command": "trends on" },
+    "GET /api/v1/github": { "user": "Reviewing the account used for public reports" },
+    "GET /api/v1/github/login": { "user": "Checking GitHub sign-in" },
+    "POST /api/v1/github/login": { "user": "Connecting a personal GitHub account" },
+    "DELETE /api/v1/github/login": { "user": "Canceling GitHub sign-in" },
+    "DELETE /api/v1/github": { "user": "Disconnecting a GitHub account" },
+    "POST /api/v1/reports": { "user": "Consenting to a public report" },
+    "GET /api/v1/computer/timeline": { "user": "Only the user can review app control history" },
+    "DELETE /api/v1/computer/timeline": { "user": "Only the user can erase app control history" },
+    "PATCH /api/v1/computer/timeline": { "user": "Only the user controls retention of app control history" },
+    "POST /api/v1/computer/timeline/clean": { "user": "Only the user can clean up expired history" },
     "POST /api/v1/db-connections/:id/cancel": {
       "user": "Only the user manages database credentials and runs or cancels SQL"
     },
@@ -195,6 +208,12 @@
     "GET /api/v1/hosts/:id/cli-updates": {
       "todo": "P5"
     },
+    "GET /api/v1/hosts/:id/computer/policies": {
+      "user": "Only administrators can view app permissions and masking rules"
+    },
+    "POST /api/v1/hosts/:id/computer/policies": {
+      "user": "Only administrators can change app permissions and masking rules"
+    },
     "GET /api/v1/hosts/:id/computer": {
       "todo": "P5"
     },
@@ -301,10 +320,10 @@
       "screen": "Data for drawing images and text on the screen"
     },
     "GET /api/v1/hosts/:id/worktrees/merged": {
-      "todo": "P2"
+      "command": "worktree merged"
     },
     "GET /api/v1/hosts/:id/worktrees/refs": {
-      "todo": "P2"
+      "command": "worktree refs"
     },
     "GET /api/v1/hosts/:id/worktrees/removal": {
       "todo": "P2"
@@ -609,6 +628,21 @@
     },
     "POST /api/v1/calendar/events": {
       "todo": "P5"
+    },
+    "POST /api/v1/drive/close": {
+      "screen": "Closing the phone Drive view"
+    },
+    "POST /api/v1/drive/connect": {
+      "user": "Signing in to Google Drive"
+    },
+    "POST /api/v1/drive/disconnect": {
+      "user": "Disconnecting Google Drive"
+    },
+    "POST /api/v1/drive/files": {
+      "command": "drive ls"
+    },
+    "POST /api/v1/drive/open": {
+      "screen": "Opening the Drive view after unlocking the phone"
     },
     "POST /api/v1/channels": {
       "todo": "P3"
@@ -1280,6 +1314,9 @@
     },
     "App menu › About Pitter": {
       "todo": "P5"
+    },
+    "App menu › Show Video Tool Licenses": {
+      "screen": "Reveals the bundled license file in Finder or File Explorer"
     },
     "App menu › Check for updates": {
       "user": "Replacing and restarting the running app"

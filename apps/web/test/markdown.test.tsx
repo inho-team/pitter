@@ -23,7 +23,14 @@ test('bold text followed by a Korean particle', () =>
 test('tables and tasks', () => {
   const c = html('| a | b |\n|---|---|\n| 1 | 2 |\n\n- [x] done')
   expect(c.querySelector('[data-scroll-x] table')).not.toBeNull()
+  expect(screen.getByRole('checkbox', { name: 'done' })).toHaveProperty('checked', true)
   expect(c.querySelector('input[type=checkbox]')).toHaveProperty('disabled', true)
+})
+
+test('each nested task is named by its own text', () => {
+  html('- [ ] Publish **release**\n  - [x] Check links')
+  expect(screen.getByRole('checkbox', { name: 'Publish release' })).toHaveProperty('checked', false)
+  expect(screen.getByRole('checkbox', { name: 'Check links' })).toHaveProperty('checked', true)
 })
 
 test('headings, nested lists, quotes, strikethrough and rules', () => {

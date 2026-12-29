@@ -66,15 +66,7 @@
   color: var(--accent);
 }
 .task-filters input[type='search'] {
-  height: 34px;
-  min-width: 0;
-  max-width: 100%;
   flex: 1 1 150px;
-  border-radius: 8px;
-  border: 1px solid var(--line2);
-  background: var(--bg);
-  color: var(--text);
-  padding: 0 10px;
 }
 .task-filters .task-list {
   max-height: min(40vh, 360px);
@@ -319,12 +311,6 @@
 }
 .shell-profile textarea {
   width: min(100%, 280px);
-  resize: vertical;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  padding: 8px;
 }
 .shell-profile .cleanup-actions {
   padding: 8px 16px 12px;

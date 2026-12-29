@@ -54,13 +54,19 @@ test('disabled mode blocks pairing and reconnects only the saved daemon', async 
   onTestFinished(() => server.close())
   expect(connect).not.toHaveBeenCalled()
   expect(await (await api(server.url, '/local', {})).json()).toMatchObject({
-    message: 'Orca connections are disabled.',
+    isLocal: true,
+    state: 'connected',
   })
   expect(pair).not.toHaveBeenCalled()
   expect((await api(server.url, '', { name: 'test', pairingCode: 'sample' })).status).toBe(400)
   const desk = await screen(server.url)
   await vi.waitFor(() =>
-    expect(desk.ofType('hosts.changed').at(-1)?.hosts[0]).toMatchObject({
+    expect(
+      desk
+        .ofType('hosts.changed')
+        .at(-1)
+        ?.hosts.find((h) => h.id === host.id),
+    ).toMatchObject({
       state: 'disconnected',
       daemon: { state: 'connected' },
     }),

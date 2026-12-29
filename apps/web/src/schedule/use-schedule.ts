@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { displayWorkflow } from '../workflow/template-labels.js'
 import { occurs, quickEvent } from '@pitter/protocol'
 import type { ScheduleItem, CalendarEvent, ScheduleSnapshot, ScheduleChange } from '@pitter/protocol'
@@ -243,7 +244,7 @@ export function useSchedule(props: Props) {
         setDraft(undefined)
         setData(undefined)
         setRetry((n) => n + 1)
-      } else setError(e instanceof Error ? e.message : t('cal.error'))
+      } else setError(e instanceof Error ? errorMessage(e) : t('cal.error'))
     } finally {
       setBusy(false)
     }

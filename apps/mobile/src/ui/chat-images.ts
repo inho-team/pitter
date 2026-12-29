@@ -27,7 +27,7 @@ async function limited(load: () => Promise<Picture>, signal: AbortSignal) {
   if (running >= 2) await new Promise<void>((start) => waiting.push(start))
   else running++
   try {
-    if (signal.aborted) throw new Error('Image cancelled')
+    if (signal.aborted) throw new Error('image_cancelled')
     return await load()
   } finally {
     const next = waiting.shift()
@@ -38,7 +38,7 @@ async function limited(load: () => Promise<Picture>, signal: AbortSignal) {
 
 async function download(source: Chat, at: SessionRef, item: string, index: number, signal: AbortSignal) {
   const response = await source.image(at, item, index, signal)
-  if (!response.ok || signal.aborted) throw new Error('Image unavailable')
+  if (!response.ok || signal.aborted) throw new Error('image_unavailable')
   if (!directory?.exists) {
     const folder = new Directory(Paths.cache, 'chat-previews')
     folder.create({ overwrite: true })
@@ -51,7 +51,7 @@ async function download(source: Chat, at: SessionRef, item: string, index: numbe
     await original.write(response.data, { encoding: 'base64' })
     thumb = new File(await smallerPhoto(original.uri, 192))
     await thumb.move(new File(directory, id + '.jpg'))
-    if (signal.aborted) throw new Error('Image cancelled')
+    if (signal.aborted) throw new Error('image_cancelled')
     return { original, thumb, bytes: original.size + thumb.size }
   } catch (error) {
     remove(original)

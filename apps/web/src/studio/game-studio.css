@@ -41,14 +41,7 @@
 .kr .game-toolbar {
   margin-bottom: 12px;
 }
-.kr .game-toolbar button,
-.kr .game-studio input[type='search'] {
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  font-size: 12px;
-  padding: 5px 9px;
-  color: var(--text);
-  background: var(--surface);
+.kr .game-toolbar button {
   margin-left: auto;
 }
 .kr .game-studio input[type='search'],

@@ -5,18 +5,19 @@
 <h1 align="center">Pitter</h1>
 
 <p align="center">
-  <strong>여러 컴퓨터의 에이전트를 한 화면에서 보고, 폰으로 답합니다.</strong>
+  <strong>Pitter는 내 컴퓨터에서 AI와 함께 일하는 로컬 우선 작업 환경입니다.</strong>
 </p>
 
 <p align="center">
-  맥북, 맥미니, Windows PC에서 일하는 Claude Code와 Codex를 한 창에 모으는 개발 환경(ADE)입니다.<br>
-  티켓으로 일을 맡기고, 에이전트가 물어보면 어디에 있든 폰에서 답하세요.
+  채팅에서 봇에게 영상 구성을 부탁하거나 코드 검토를 맡기세요.<br>
+  여러 컴퓨터에서 진행하는 작업을 한 창에서 보고 폰으로 답할 수 있습니다.
 </p>
 
 <p align="center">
+  <a href="#english">English</a> · <a href="#첫-대화">첫 대화</a> ·
   <a href="https://pitter.iknow.run">홈페이지</a> ·
   <a href="https://github.com/inho-team/pitter/releases/latest">최신 릴리스</a> ·
-  <a href="docs/superpowers/specs/2026-12-18-krill-design.md">설계 문서</a> ·
+  <a href="docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md">모바일 앱 설계</a> ·
   <a href="https://github.com/inho-team/pitter/issues">이슈</a>
 </p>
 
@@ -36,18 +37,26 @@
 
 ## Pitter란
 
-Pitter(피터)는 여러 컴퓨터에서 돌아가는 AI 코딩 에이전트를 한 화면에 모으고, 에이전트가 멈춰 물어볼 때 어디서든 폰으로 답하게 해 주는 개인용 **ADE(Agent Development Environment)** 입니다.
+Pitter(피터)는 컴퓨터에 대화와 설정을 저장합니다. 사용하는 AI 서비스에는 요청 내용이 전달될 수 있습니다. 에이전트가 실행되는 기기에서 [Orca](https://github.com/stablyai/orca)를 켜고 Pitter에 연결하면 프로젝트의 파일과 터미널을 사용할 수 있습니다.
 
-- 터미널·에이전트·워크트리를 실제로 실행하는 일은 각 컴퓨터에서 켜 둔 [Orca](https://github.com/stablyai/orca) 앱이 맡고, Pitter는 페어링으로 그 Orca들을 한 목록에 모읍니다. Windows 터미널은 Pitter 데몬이 직접 쥡니다.
+- 지금은 채팅에서 글을 쓰거나 코드를 검토할 수 있습니다. [영상 엔진](packages/video-engine/README.md)은 준비한 장면과 내레이션으로 MP4를 만듭니다.
+- [매매 엔진](engine/ARCHITECTURE.md)에는 기본 자료형과 명령줄 도구가 있습니다. 전략 백테스트와 자동 주문은 [설계 초안](docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md)에 있는 계획입니다.
 
-### 메인 컴퓨터가 필요한가요?
+## 첫 대화
 
-Check your installed version before choosing which computer to leave on. Each computer running a server keeps its own data.
+1. [데스크톱 앱을 설치](#다운로드와-설치)하고 사용할 에이전트에 로그인하세요. 이 컴퓨터에서 Orca를 켠 뒤 Pitter에서 **이 컴퓨터 연결**을 선택하세요.
+2. **채널 만들기**를 선택하세요. 봇이 없으면 **봇 추가**로 에이전트를 설정한 뒤 다시 **채널 만들기**를 여세요.
+3. 채널 이름을 입력하고 봇을 하나 선택하세요. 담당자와 작업 위치를 확인한 뒤 **저장**을 누르세요.
+4. “비 오는 날 동네 책방을 소개하는 30초 영상의 장면 세 개를 제안해 주세요.”라고 보내세요. 같은 채널에 답이 오면 “첫 장면의 내레이션을 한 문장으로 써 주세요.”라고 이어서 요청하세요.
+
+## 메인 컴퓨터가 필요한가요?
+
+계속 켜 둘 컴퓨터를 고르기 전에 설치한 앱의 버전을 확인하세요.
 
 | 설치한 앱 | 서버를 실행할 수 있는 기기 | Windows 앱의 역할 |
 | --- | --- | --- |
-| [v0.5.0](https://github.com/inho-team/pitter/releases/tag/v0.5.0) | Apple Silicon Mac (macOS 13+) | Connects to a Mac server. |
-| v0.6.0 and later | Mac or Windows x64 PC | Hosts a server or connects to another computer. |
+| [v0.5.0](https://github.com/inho-team/pitter/releases/tag/v0.5.0) | Apple Silicon Mac (macOS 13+) | Mac 서버에 연결합니다. |
+| v0.6.0 이상 | Mac 또는 Windows x64 PC | 서버를 실행하거나 다른 컴퓨터에 연결합니다. |
 
 기본적으로 컴퓨터마다 데이터가 분리됩니다. **컴퓨터 동기화**를 사용하려면 신뢰하는 컴퓨터끼리 Tailscale을 통해 초대를 주고받으세요. 연결된 모든 컴퓨터에 기존 티켓, 팀과 봇 설정, 채널 대화, 워크플로 정의, 프로젝트 이름, 지식 자료에서 추출한 텍스트와 답변이 전달됩니다. 다른 컴퓨터를 거쳐서도 전달되므로 초대 전에 [공유 범위와 연결 해제 방법](docs/peer-sync.md)을 확인하세요.
 
@@ -65,7 +74,7 @@ Check your installed version before choosing which computer to leave on. Each co
 | [일 맡기기](https://pitter.iknow.run/#work) | Bot과 티켓으로 할 일을 맡기는 방법 |
 | [워크플로](https://pitter.iknow.run/#flow) | 티켓 상태나 정한 시각으로 시작하는 되풀이 순서 |
 | [연결 방식](https://pitter.iknow.run/#connect) | 서버 컴퓨터, 다른 컴퓨터, 폰·태블릿의 연결 |
-| [스킨](https://pitter.iknow.run/#skins) | 스킨 5종과 밝은·어두운 테마 |
+| [스킨](https://pitter.iknow.run/#skins) | 스킨 6종과 밝은·어두운 테마 |
 | [명령](https://pitter.iknow.run/#agents) | 에이전트가 쓰는 `pitter` 명령 |
 | [받기](https://pitter.iknow.run/#get) | 다운로드와 설치 전 준비물 |
 
@@ -121,11 +130,11 @@ pitter task start --agent codex \
 - **영상** — [`packages/video-engine`](packages/video-engine/README.md)(Rust, `vengine`)이 장면 JSON과 문장별 내레이션 WAV로 MP4와 자막(SRT)을 렌더링합니다. GLB 3D 모델 장면과 지도 장면을 지원합니다.
 - **지식** — 자료를 넣고 물으면 근거가 된 원문과 함께 답합니다.
 - **Google 캘린더** — 서버 컴퓨터에서 Google 계정을 연결하면 기본 캘린더 일정을 Pitter에서 보고 수정합니다. → [docs/google-calendar.md](docs/google-calendar.md)
-- **스킨 5종** — Pitter, 그래파이트, 자두, 바다, 숲. 스킨마다 밝은 테마와 어두운 테마가 있고, 컴퓨터와 폰에서 따로 고릅니다.
+- **스킨**은 주황, 남색, 보라색, 흰색, 검정색, 파랑색 중에서 고릅니다. 스킨마다 밝은 테마와 어두운 테마가 있고, 컴퓨터와 폰에서 따로 고릅니다.
 
 ## 다운로드와 설치
 
-Open the [latest stable release](https://github.com/inho-team/pitter/releases/latest) and choose the installer for your computer under **Assets**. If your installer is missing, that release does not include a build for your computer.
+[최신 안정 버전](https://github.com/inho-team/pitter/releases/latest)의 **Assets**에서 컴퓨터에 맞는 설치 파일을 고르세요. 목록에 해당 파일이 없으면 그 버전에서는 해당 기기용 설치 파일을 제공하지 않습니다.
 
 | Platform | Requirements | File to look for | Installation notes |
 | --- | --- | --- | --- |
@@ -135,13 +144,13 @@ Open the [latest stable release](https://github.com/inho-team/pitter/releases/la
 | **Android** | 64비트 ARM(arm64) | — | 준비 중 — Google Play를 거치지 않는 APK |
 | **iPhone · iPad** | iOS·iPadOS 16.4 이상 | — | 준비 중 — TestFlight 초대 링크 |
 
-- Compare the SHA-256 of your download with the entry in `SHA256SUMS` from the same release before installing.
-- On Windows, run the EXE. You can keep an existing remote connection or [host a server on this PC](#설치하기-전에-준비할-것).
-- If Pitter fails to start after an update, follow the [recovery instructions](docs/desktop-release.md#recover-a-previous-version).
+- 설치 전에 다운로드한 파일의 SHA-256 값이 같은 릴리스의 `SHA256SUMS`에 있는 값과 일치하는지 확인하세요.
+- Windows에서는 EXE 파일을 실행하세요. 기존 원격 연결을 유지하거나 [이 컴퓨터에서 서버를 실행](#설치하기-전에-준비할-것)할 수 있습니다.
+- 업데이트한 뒤 Pitter가 열리지 않으면 [이전 버전으로 복구하는 방법](docs/desktop-release.md#recover-a-previous-version)을 확인하세요.
 
 ### 설치하기 전에 준비할 것
 
-- After a new installation, the first launch starts a local server on macOS or Windows x64.
+- macOS나 Windows x64에 새로 설치하면 앱을 처음 열 때 로컬 서버가 시작됩니다.
 - v0.5.0에서 업데이트해도 기존 Windows 앱에 서버 주소가 저장돼 있으면 원격 연결을 유지합니다. 작업 표시줄의 Pitter 아이콘을 우클릭한 뒤 **이 컴퓨터에서 서버 실행**을 선택하고 앱을 완전히 종료한 다음 다시 엽니다. Mac에서는 Pitter 메뉴를 사용합니다.
 - **다른 컴퓨터에 연결**을 선택하면 다음 실행부터 원격 모드로 열립니다. 서버별 데이터는 따로 보관되며 자동으로 복사되지 않습니다. 환경 변수 `PITTER_REMOTE=1`은 원격 모드를, `PITTER_REMOTE=0`은 로컬 모드를 우선합니다.
 - **컴퓨터마다 [Orca](https://github.com/stablyai/orca) 앱** — 에이전트가 일할 컴퓨터에 Orca를 설치하고 켜 둡니다.
@@ -151,7 +160,7 @@ Open the [latest stable release](https://github.com/inho-team/pitter/releases/la
 
 ### Windows에서 로컬 기능을 사용하려면
 
-Windows x64 설치본을 직접 빌드하려면 아래의 저장소와 Orca 소스를 준비한 뒤 Rust와 Visual Studio C++ 빌드 도구가 있는 환경에서 `pnpm --filter @pitter/desktop dist:win`으로 빌드합니다. 결과물은 `apps/desktop/dist/pitter-win-x64.exe`입니다. 설치 폴더의 `resources\cli\pitter.cmd`를 실행하면 앱에 포함된 Node.js를 사용합니다.
+Windows x64 설치본을 직접 빌드하려면 [저장소와 의존성을 준비](#설치와-검사)한 뒤 Rust와 Visual Studio C++ 빌드 도구가 있는 환경에서 `pnpm --filter @pitter/desktop dist:win`으로 빌드합니다. 결과물은 `apps/desktop/dist/pitter-win-x64.exe`입니다. 설치 폴더의 `resources\cli\pitter.cmd`를 실행하면 앱에 포함된 Node.js를 사용합니다.
 
 - 로컬 앱을 조작하는 에이전트는 `Ctrl+Alt+Shift+F10`으로 긴급 정지합니다. 단축키를 등록할 수 없으면 조작을 시작하지 않습니다.
 - Mac에서는 화면 공유를 켜고 화면 기록을 허용하면 등록한 폰 등에서 연결할 때마다 별도 확인 없이 화면을 볼 수 있습니다. 손쉬운 사용까지 허용하면 마우스와 키보드도 조작할 수 있습니다. 원격 접근을 막으려면 설정에서 화면 보기를 끄세요.
@@ -223,30 +232,31 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 | `pnpm check:engine` | 매매 엔진(`engine/`) 형식·lint·시험·층 규칙 |
 | `swift test --package-path packages/screen-mac` | macOS 화면 앱 시험 |
 
-개별 패키지 시험은 `pnpm --filter <패키지> test`, 전체 시험은 `pnpm test`입니다. `pnpm check`의 데스크톱 시험은 폰 화면용 Chromium을 쓰므로 먼저 `pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell`이 필요합니다. 개발 규칙은 [CLAUDE.md](CLAUDE.md), 디자인 시스템은 [DESIGN.md](DESIGN.md)에 있습니다.
+개별 패키지 시험은 `pnpm --filter <패키지> test`, 전체 시험은 `pnpm test`입니다. `pnpm check`의 데스크톱 시험은 폰 화면용 Chromium을 쓰므로 먼저 `pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell`이 필요합니다. 개발 규칙은 [CLAUDE.md](CLAUDE.md), 네이티브 앱의 디자인과 웹·데스크톱의 글꼴 기준은 [DESIGN.md](DESIGN.md)에 있습니다.
 
 ## 프라이버시와 로컬 우선
 
 각 컴퓨터가 자신의 Pitter 서버를 실행할 수 있습니다. 원격 앱과 폰은 한 번에 한 서버에 연결합니다.
 
 - Pitter는 기본적으로 `127.0.0.1:47800`에서만 요청을 받습니다. 데이터베이스와 설정은 Windows에서는 `%APPDATA%\Pitter`에, macOS에서는 `~/Library/Application Support/Pitter`에 저장합니다.
-- **진단 정보는 자동으로 보내지 않습니다.** 진단 파일은 사용자가 직접 만들어 저장합니다. 버그 제보에서 민감정보를 가린 미리보기를 확인하고 동의한 뒤 GitHub에서 열면 미리보기 그대로 전달됩니다. 긴 본문은 직접 복사해 붙여 넣습니다. GitHub에서 직접 이슈를 등록할 때만 내용과 첨부 파일이 공개됩니다. 연결한 Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 관리합니다.
+- **진단 정보는 자동으로 보내지 않습니다.** 진단 파일은 사용자가 직접 만들어 저장합니다. 버그 제보에서 민감정보를 가린 미리보기를 확인하고 동의한 뒤 GitHub에서 열면 미리보기 그대로 전달됩니다. 긴 본문은 직접 복사해 붙여 넣습니다. GitHub에서 등록하면 내용과 첨부 파일이 공개됩니다. [GitHub 계정 연결](docs/github-account.md)을 설정한 서버에서는 앱에서 바로 공개 이슈를 등록할 수도 있습니다. 이때 민감한 정보를 가린 제목과 본문, GitHub 사용자 이름이 공개됩니다. 연결한 Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 관리합니다.
 - **접속은 내 사설망으로.** 폰과 원격 모드의 데스크톱 앱은 Tailscale 주소로 서버에 접속합니다(원하면 Cloudflare Tunnel). 등록은 서버에 뜬 일회용 코드로 한 번만 하고, 기기 토큰은 SHA-256 해시만 저장하며, 등록은 서버에서 언제든 해제합니다. PIN·패스키(Face ID·지문) 잠금은 기기와 접속 관리, 로그인된 브라우저 열기 등 일부 작업에만 적용됩니다. 등록된 폰은 잠금을 풀지 않고도 터미널에서 명령을 실행하고 파일을 쓰거나 삭제할 수 있습니다. 폰을 잃어버리면 서버 컴퓨터에서 즉시 해당 기기의 등록을 해제하세요.
-- **푸시는 Apple·Google로 직접.** 알림은 서버 컴퓨터의 Pitter가 사용자가 넣은 키로 APNs·FCM에 직접 보냅니다. 알림에는 종류와 Bot 이름, 화면을 가리키는 내부 ID만 싣고 대화 제목·질문·명령·파일 이름·사이트 주소는 보내지 않습니다 → [docs/phone-notifications.md](docs/phone-notifications.md)
+- **푸시는 Apple·Google로 직접.** 알림은 서버 컴퓨터의 Pitter가 사용자가 넣은 키로 APNs·FCM에 직접 보냅니다. 기본 설정에서는 프로젝트와 브랜치, 질문이나 결과의 한 줄 요약이 포함될 수 있습니다. 민감한 작업을 할 때는 [알림 미리보기 범위](docs/phone-notifications.md#what-apple-and-google-can-see)를 최소로 설정하세요.
 - **Google 캘린더도 내 OAuth 클라이언트로.** 사용자가 만든 데스크톱 OAuth 클라이언트로 연결하고, 연결 정보는 Electron의 `safeStorage`로 암호화합니다 → [docs/google-calendar.md](docs/google-calendar.md)
 - **장면 코드는 격리.** 에이전트가 만든 3D 장면은 Pitter의 화면·로그인·파일·네트워크에 닿지 못하는 틀에서 돕니다.
 
 ## 기여와 이슈
 
-- 버그와 제안은 [이슈](https://github.com/inho-team/pitter/issues)로 남겨 주세요. 풀 리퀘스트는 `main`에서 딴 브랜치로 올리고, 커밋 전에 `pnpm check`를 통과시켜 주세요.
-- 문서와 커밋 메시지는 한국어로 씁니다. 커밋 형식은 `영역(범위): 한국어 요약`입니다.
-- 설계는 [docs/superpowers/specs](docs/superpowers/specs), 구현 계획은 [docs/superpowers/plans](docs/superpowers/plans), 조사 결과는 [docs/analysis](docs/analysis)에 있습니다.
+- [버그 제보 양식](https://github.com/inho-team/pitter/issues/new?template=bug_report.yml)에 버전, 운영체제, 화면, 재현 순서와 예상한 결과, 실제 결과를 적어 주세요. 본문과 첨부 파일에서 개인정보와 인증 정보를 지워 주세요.
+- [기능 제안](https://github.com/inho-team/pitter/issues/new)에는 하려는 일과 필요한 동작을 적어 주세요. 외부 기여자는 먼저 이슈로 변경을 제안하세요. 관리자가 해당 이슈에서 동의한 뒤에만 PR을 열어 주세요. [권리 유보 안내](RIGHTS.md)와 [기여 안내](docs/contributing.md)를 참고하세요.
+- [구현 계획](docs/superpowers/plans/)의 체크박스는 작성 당시의 기록입니다. [보안](docs/security-review/NOTICE.md), [릴리스](docs/release-compliance/NOTICE.md), [아키텍처](docs/architecture/NOTICE.md) 자료는 검토할 때 쓰는 참고 목록입니다. 감사 결과나 법률 의견을 제공하지 않습니다.
 
 ## 라이선스
 
 별도 조건이 적용되는 경우를 제외하고 Pitter 자체 코드, 문서, 자산에 대한 모든 권리를 유보합니다. 소스 공개로 추가 사용 권한을 부여하지 않습니다. 자세한 내용은 [권리 유보 안내](RIGHTS.md)를 참고하세요. [매매 엔진](engine/Cargo.toml)은 `UNLICENSED` 표기를 유지하며, 제3자 코드와 자산에는 기존 라이선스와 고지가 적용됩니다.
 
 - [packages/orca-client/NOTICE.md](packages/orca-client/NOTICE.md) — Orca(MIT) 클라이언트 코드
+- [packages/core-runtime/NOTICE.md](packages/core-runtime/NOTICE.md)에는 Orca에서 가져온 공통 코드의 출처가 있습니다.
 - [packages/daemon/NOTICE.md](packages/daemon/NOTICE.md) — Orca 터미널 호스트, ConPTY, t3code 참고
 - [packages/video-engine/NOTICE.md](packages/video-engine/NOTICE.md) — 비공개 저장소 `inho-team/videos`에서 가져온 영상 엔진
 - [packages/cli/NOTICE.md](packages/cli/NOTICE.md) — pstack, oh-my-teams(MIT) 참고
@@ -258,10 +268,29 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 
 ## English
 
-Pitter is a personal, local-first Agent Development Environment (ADE) that brings the AI coding agents running on your Macs and Windows PCs into one window and lets you answer them from your phone. It pairs with the Orca app on each machine instead of replacing it and has no vendor cloud. Since v0.6.0 it can host its server on macOS or Windows x64. The v0.5.0 Windows app only connects to a Mac server. Upgrading from v0.5.0 preserves existing remote connections. Independent servers can opt into [peer sync](docs/peer-sync.md). The mobile app can switch among separately registered servers. Live processes stay on their original computer. Tickets, Bots, workflows, a `pitter` CLI for agent-to-agent delegation, browser and computer control, 3D scenes, and a Rust video engine (`vengine`) are built in.
+[한국어 안내](#pitter란) · [Website](https://pitter.iknow.run) · [Mobile design](docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md)
 
-- Website: [pitter.iknow.run](https://pitter.iknow.run)
-- Downloads: Check **Assets** on the [latest stable release](https://github.com/inho-team/pitter/releases/latest) for available desktop installers and checksums.
+Pitter is a local-first environment for working with AI. Chat with a bot to plan a video or review code. Each computer keeps its own data. Your chosen AI service can receive your requests. You can answer from a paired phone or [sync selected records](docs/peer-sync.md) between trusted computers.
+
+The [video engine](packages/video-engine/README.md) renders prepared scenes and narration to MP4. The [trading engine](engine/ARCHITECTURE.md) includes core types and a CLI. Backtesting and automated orders are [planned workflows](docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md).
+
+### Start your first chat
+
+1. Choose a desktop installer under **Assets** in the [latest stable release](https://github.com/inho-team/pitter/releases/latest). Check the [installer table](#다운로드와-설치) and verify your download against the same release's `SHA256SUMS`.
+2. Install Pitter. A fresh desktop installation starts a local server. An upgrade keeps an existing remote connection. Sign in to your agent and open [Orca](https://github.com/stablyai/orca) on this computer. In Pitter, select **Connect this computer**.
+3. Select **Create channel**. If you have no bots, choose **Add bot**, configure an agent, and reopen **Create channel**.
+4. Name the channel, choose a bot, check the lead and work location, and select **Save**.
+5. Send "Suggest three scenes for a 30-second video about a neighborhood bookshop on a rainy day." When the bot replies in the channel, ask "Write one sentence of narration for the first scene."
+
+### Reports and proposals
+
+Use the [bug form](https://github.com/inho-team/pitter/issues/new?template=bug_report.yml) or [propose a feature](https://github.com/inho-team/pitter/issues/new). Remove private data from reports and attachments. External contributors must propose changes in an issue first. Open a pull request only after a maintainer agrees in that issue. See the [contribution guide](docs/contributing.md).
+
+[Plans](docs/superpowers/plans/) record past work. The [review guides](docs/knowledge-lookup.md#review-guides) are checklists. They provide no audit results or legal opinions.
+
+### Daily search trends for video research
+
+Open **Settings → Daily search trends** or ask a bot in a channel or direct message. All countries start off. Run `pitter trends list`, enable a country with `pitter trends on KR`, then use `pitter trends summary` or `pitter trends show --geo KR --purpose video --json` after the next minute check. Stop with `pitter trends off KR`. See the [source limitations and privacy notes](docs/superpowers/specs/2026-12-29-daily-search-trends.md) and `pitter skills get pitter-trends`.
 
 ### License
 

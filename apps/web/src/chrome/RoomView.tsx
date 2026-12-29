@@ -30,8 +30,17 @@ export function RoomView(props: RoomViewProps) {
           {p.firstUse && !r.error ? (
             <div className="room-start">
               <h2>{t('room.start')}</h2>
-              <button onClick={() => r.edit({})}>{t('room.new')}</button>
-              <span>{t('room.startChannel')}</span>
+              {p.members.length ? (
+                <>
+                  <button onClick={() => r.edit({})}>{t('room.new')}</button>
+                  <span>{t('room.startChannel')}</span>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => p.editMember('new')}>{t('left.addMember')}</button>
+                  <span>{t('room.startBot')}</span>
+                </>
+              )}
               <button onClick={p.firstUse.ticket}>{t('ticket.new')}</button>
               <span>{t('room.startTicket')}</span>
               <button onClick={p.firstUse.connect}>{t('empty.connectThisMac')}</button>
@@ -184,7 +193,7 @@ function roomDetails(model: RoomViewModel) {
   )
 }
 
-function roomLog(model: RoomViewModel, title: string) {
+export function roomLog(model: RoomViewModel, title: string) {
   const { p, thread, t, dm, lead, log, lines, stickRef, scrolled, messages, byThread, isShown, openThread } = model
   const line = (msg: ChannelMessage) => messageLine(model, msg)
   return (
@@ -248,7 +257,7 @@ function roomLog(model: RoomViewModel, title: string) {
   )
 }
 
-function roomComposer(model: RoomViewModel, title: string) {
+export function roomComposer(model: RoomViewModel, title: string) {
   const { r, members, room, thread, t, dm, participants, lead, busy, error, input, invited, menu, messages, at, send } =
     model
   const root = messages.find((m) => m.id === thread)

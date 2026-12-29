@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import {
   DEFAULT_PROFILE,
   type BrowserProfile,
@@ -88,8 +89,16 @@ export function PasswordsDialog({
     await load()
   }
   return (
-    <div className="browser-history" onMouseDown={(e) => e.target === e.currentTarget && !opened && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={t('passwords')} className="browser-import browser-passwords">
+    <div
+      className="ui-backdrop browser-history"
+      onMouseDown={(e) => e.target === e.currentTarget && !opened && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('passwords')}
+        className="ui-dialog browser-import browser-passwords"
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8 }}>
           <h2 style={{ flex: 1, margin: 0, fontSize: 14 }}>{t('passwords')}</h2>
           <BarButton label={t('passwords.close')} disabled={false} onClick={onClose}>
@@ -141,9 +150,9 @@ export function PasswordsDialog({
             {all && all.state !== 'ready' && <p>{t(`passwords.state.${all.state}`)}</p>}
             {all?.state === 'broken' && (
               <footer>
-                <button type="button" onClick={() => void run({ do: 'startOver', profile })}>
+                <ActionButton type="button" onClick={() => void run({ do: 'startOver', profile })}>
                   {t('passwords.startOver')}
-                </button>
+                </ActionButton>
               </footer>
             )}
             {all?.state === 'ready' && (
@@ -279,7 +288,8 @@ function SavedLogins({
       <p>{t(`passwords.check.${all.check}`)}</p>
       <footer>
         {all.logins.length > 0 && (
-          <button
+          <ActionButton
+            variant="danger"
             type="button"
             style={{ marginRight: 'auto' }}
             onBlur={() => onSure(false)}
@@ -290,7 +300,7 @@ function SavedLogins({
             }}
           >
             {t(sure ? 'passwords.removeAllSure' : 'passwords.removeAll')}
-          </button>
+          </ActionButton>
         )}
         <input
           ref={file}
@@ -304,12 +314,12 @@ function SavedLogins({
             if (f) onCsv(f)
           }}
         />
-        <button type="button" onClick={() => file.current?.click()}>
+        <ActionButton type="button" onClick={() => file.current?.click()}>
           {t('passwords.csv')}
-        </button>
-        <button type="button" onClick={onAdd}>
+        </ActionButton>
+        <ActionButton variant="primary" type="button" onClick={onAdd}>
           {t('passwords.add')}
-        </button>
+        </ActionButton>
       </footer>
     </>
   )
@@ -358,6 +368,7 @@ function LoginForm({
       <label className="browser-field">
         <span>{t('passwords.site')}</span>
         <input
+          className="ui-input small"
           {...plain}
           maxLength={2048}
           autoFocus={!login}
@@ -369,7 +380,7 @@ function LoginForm({
       </label>
       <label className="browser-field">
         <span>{t('passwords.user')}</span>
-        <input {...plain} value={username} onChange={(e) => setUsername(e.target.value)} />
+        <input className="ui-input small" {...plain} value={username} onChange={(e) => setUsername(e.target.value)} />
       </label>
       <div style={{ display: 'flex', alignItems: 'end' }}>
         <label className="browser-field" style={{ flex: 1 }}>
@@ -377,7 +388,7 @@ function LoginForm({
           <input
             {...plain}
             type={visible ? 'text' : 'password'}
-            className={visible ? 'mono' : undefined}
+            className={visible ? 'ui-input small mono' : 'ui-input small'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -393,25 +404,26 @@ function LoginForm({
       </div>
       <label className="browser-field">
         <span>{t('passwords.note')}</span>
-        <input {...plain} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input className="ui-input small" {...plain} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <footer>
         {login && (
-          <button
+          <ActionButton
+            variant="danger"
             type="button"
             style={{ marginRight: 'auto' }}
             onBlur={() => setSure(false)}
             onClick={() => (sure ? onRemove(login.id) : setSure(true))}
           >
             {t(sure ? 'passwords.removeSure' : 'passwords.remove')}
-          </button>
+          </ActionButton>
         )}
-        <button type="button" onClick={onCancel}>
+        <ActionButton type="button" onClick={onCancel}>
           {t('passwords.back')}
-        </button>
-        <button type="submit" disabled={!password || !site.trim()}>
+        </ActionButton>
+        <ActionButton variant="primary" type="submit" disabled={!password || !site.trim()}>
           {t('passwords.save')}
-        </button>
+        </ActionButton>
       </footer>
     </form>
   )

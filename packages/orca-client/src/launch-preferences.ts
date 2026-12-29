@@ -1,9 +1,9 @@
+import { agentNames } from '@pitter/core-runtime/agent-names'
 import { chatPermissions, changeChatPermission } from './chat-permissions.js'
 import { modelMenu, readListing, optionPatch, type Listing } from './launch-models.js'
 import { details, changeDetails } from './launch-details.js'
-import { LaunchEdit, type LaunchState } from '@pitter/protocol'
+import { isRetiredAgent, LaunchEdit, type LaunchState } from '@pitter/protocol'
 import * as z from 'zod'
-import { orca } from './orca-runtime.js'
 import { callOrca, type OrcaConnection } from './rpc.js'
 const choices = z.object({
   model: z.string().optional(),
@@ -19,9 +19,9 @@ const response = z.object({
 export function launchState(input: unknown, selected?: string, catalog?: Listing): LaunchState {
   const { settings: s } = response.parse(input)
   return {
-    defaultAgent: s.defaultTuiAgent,
+    defaultAgent: s.defaultTuiAgent && isRetiredAgent(s.defaultTuiAgent) ? null : s.defaultTuiAgent,
     canChoose: !!s.agentChoices,
-    agents: Object.entries(orca.TUI_AGENT_DISPLAY_NAMES).map(([id, name]) => {
+    agents: Object.entries(agentNames).map(([id, name]) => {
       const choice = s.agentChoices?.defaults[id]
       return {
         id,
@@ -71,7 +71,7 @@ const terminalLaunch = z.object({
   warning: z.string().optional(),
 })
 export async function startTerminalAgent(conn: OrcaConnection, worktreeId: string, agent: string) {
-  if (!Object.hasOwn(orca.TUI_AGENT_DISPLAY_NAMES, agent)) throw new Error('Unsupported agent.')
+  if (!Object.hasOwn(agentNames, agent)) throw new Error('Unsupported agent.')
   const result = await callOrca(
     conn,
     'agent.launch',

@@ -96,7 +96,7 @@ test('a profile without extensions shows only the switch to turn them on; turnin
   fireEvent.click(await screen.findByRole('button', { name: 'My extension 지우기' }))
   expect(t.calls.some((a) => a.do === 'remove')).toBe(false)
   fireEvent.click(button('My extension 지우기'))
-  expect(t.calls).toContainEqual({ do: 'remove', id: ID })
+  expect(t.calls).toContainEqual({ do: 'remove', profile: 'default', id: ID })
   await act(async () => {})
   fireEvent.click(button('이 프로필에서 그만 쓰기'))
   expect(on).toBe(true)

@@ -1,7 +1,8 @@
+import { Input } from './controls'
 import type { BrowserPage } from '@pitter/protocol'
 import * as Clipboard from 'expo-clipboard'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
-import { ScrollView, TextInput, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { t } from '../i18n'
 import { hostOf, type BrowserState, type Point } from '../state/browser'
 import type { SessionRef } from '../state/views'
@@ -12,15 +13,14 @@ import { FileSheet } from './file-sheet'
 import { KeyButton } from './key-row'
 import { Button } from './parts'
 import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { FIXED, SIZES } from './tokens'
 import { TypeSink, type TypeSinkHandle } from './type-sink'
 
 /** The current address. While I am in control, it can be edited to go elsewhere. */
 export function Address({ page, editable, onGo }: { page: BrowserPage; editable: boolean; onGo(url: string): void }) {
-  const colors = useColors()
   const [text, setText] = useState(page.url)
   return (
-    <TextInput
+    <Input
       accessibilityLabel={t('browser.address')}
       value={text}
       onChangeText={setText}
@@ -33,16 +33,6 @@ export function Address({ page, editable, onGo }: { page: BrowserPage; editable:
       keyboardType="url"
       returnKeyType="go"
       numberOfLines={1}
-      style={{
-        minHeight: SIZES['size.touch'],
-        paddingHorizontal: SIZES['space.3'],
-        borderWidth: 1,
-        borderColor: editable ? colors.lineControl : colors.lineSubtle,
-        borderRadius: SIZES['radius.control'],
-        backgroundColor: colors.card,
-        color: editable ? colors.strong : colors.muted,
-        fontSize: 16,
-      }}
     />
   )
 }
@@ -60,10 +50,10 @@ function Cover({ state, onReopen }: { state: Exclude<BrowserState, 'live'>; onRe
         alignItems: 'center',
         justifyContent: 'center',
         gap: SIZES['space.3'],
-        backgroundColor: 'rgba(0,0,0,0.62)',
+        backgroundColor: FIXED.screenCover,
       }}
     >
-      <Text accessibilityLiveRegion="polite" style={{ color: '#F2F2F0', textAlign: 'center' }}>
+      <Text accessibilityLiveRegion="polite" style={{ color: FIXED.onScreen, textAlign: 'center' }}>
         {t(`browser.${state}`)}
       </Text>
       {state === 'lost' && <Button label={t('browser.reopen')} onPress={onReopen} />}
@@ -127,7 +117,7 @@ export function LivePage({
   const notice = file ? t('browser.file') : noPaste ? t('browser.noPaste') : undefined
   return (
     <>
-      <View style={{ flex: 1, backgroundColor: '#000' }} onLayout={(e) => setBox(e.nativeEvent.layout)}>
+      <View style={{ flex: 1, backgroundColor: FIXED.screen }} onLayout={(e) => setBox(e.nativeEvent.layout)}>
         <DeviceView page={web.page} />
         {state !== 'live' && <Cover state={state} onReopen={web.reopen} />}
       </View>

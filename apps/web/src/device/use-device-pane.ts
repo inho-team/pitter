@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { type DeviceStatus } from '@pitter/protocol'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePitter, type DeviceTab, type PitterStore } from '../api/store.js'
@@ -53,6 +54,11 @@ function useDeviceSession({ store, tab, active, mobile = false, deps }: DevicePa
   const [openError, setOpenError] = useState<string>()
   const [notice, setNotice] = useState<string>()
   const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1500)
+    return () => clearTimeout(timer)
+  }, [copied])
   const [confirming, setConfirming] = useState(false)
   const [typing, setTyping] = useState(false)
   const [more, setMore] = useState(false)
@@ -140,7 +146,7 @@ function useDeviceSession({ store, tab, active, mobile = false, deps }: DevicePa
         if (!alive) return
         // If the server cannot be reached while reconnecting, tries again shortly.
         if (retries.current > 0) return retryLater()
-        setOpenError(e instanceof Error ? e.message : String(e))
+        setOpenError(errorMessage(e))
         setStatus({ type: 'status', state: 'error' })
       },
     )
@@ -273,10 +279,10 @@ export function useDevicePane(props: DevicePaneProps) {
     wheel.current?.roll(unturnPoint(at, turn), unturnDelta({ x: -d.x, y: -d.y }, turn))
   }
   const copyId = () => {
-    void navigator.clipboard?.writeText(orcaIdOf(tab.deviceId)).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    })
+    void navigator.clipboard?.writeText(orcaIdOf(tab.deviceId)).then(
+      () => setCopied(true),
+      () => setCopied(false),
+    )
   }
   const shutdown = () => {
     setConfirming(false)

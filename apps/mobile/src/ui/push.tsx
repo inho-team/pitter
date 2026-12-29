@@ -1,8 +1,8 @@
 import { notificationChannels, notificationLevels, type NotificationLevel, type AppPushStatus } from '@pitter/protocol'
 import * as Notifications from 'expo-notifications'
-import { router, useFocusEffect, usePathname, type Href } from 'expo-router'
+import { router, useFocusEffect, usePathname, useRootNavigationState, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Linking, Platform, View } from 'react-native'
+import { Alert, AppState, Linking, Platform, View } from 'react-native'
 import { notificationDecision } from '../connection/approvals'
 import { appPush } from '../connection/push'
 import { RequestFailed } from '../connection/api'
@@ -64,6 +64,26 @@ function usePushApi() {
   return useMemo(() => (c ? appPush(fetch, c) : undefined), [c])
 }
 
+function usePushTap() {
+  const response = Notifications.useLastNotificationResponse()
+  const ready = useRootNavigationState()?.key
+  const [tap, setTap] = useState<Notifications.NotificationResponse | null>(null)
+  useEffect(() => {
+    if (platform !== 'android' || !ready) return
+    // Android can deliver the intent before React resumes. Read the native copy
+    // again in case the response event was missed while the app was suspended.
+    const refresh = () => {
+      setTap(
+        AppState.currentState === 'active' ? (Notifications.getLastNotificationResponse() ?? response ?? null) : null,
+      )
+    }
+    const subscription = AppState.addEventListener('change', refresh)
+    refresh()
+    return () => subscription.remove()
+  }, [ready, response])
+  return platform === 'android' ? ready && tap : response
+}
+
 /** Renews the registration on every connection and opens the screen of a tapped notification. Rendered only on a connected phone. */
 export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   const { phase, session, lists } = useConnection()
@@ -72,7 +92,7 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   const handled = useRef<string>('')
   const api = usePushApi()
   const path = usePathname()
-  const tapped = Notifications.useLastNotificationResponse()
+  const tapped = usePushTap()
   const connected = phase.kind === 'connected'
   useEffect(
     () => () => {
@@ -100,6 +120,7 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
     if (!opensPath(action, path)) return
     const key = JSON.stringify([tapped.notification.request.identifier, action, path, tapped.notification.date])
     if (handled.current === key) return
+    router.navigate((payload?.kind === 'needsYou' ? path.replace(/^\/session\//, '/reply/') : path) as Href)
     handled.current = key
     Notifications.clearLastNotificationResponse()
     if (platform === 'ios' && path.startsWith('/approval/') && (action === 'approve' || action === 'deny')) {
@@ -115,7 +136,6 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
           failed,
         )
     }
-    router.navigate((payload?.kind === 'needsYou' ? path.replace(/^\/session\//, '/reply/') : path) as Href)
   }, [tapped, connected, session, locked, lists.teams])
   return null
 }

@@ -17,6 +17,7 @@ export const collaboration = {
   'room.recordOnly': '{names} · No work location. Bots ask where to work before starting file work.',
   'room.recorded': 'Not delivered to {names} because no work location was assigned.',
   'room.start': 'Where would you like to start?',
+  'room.startBot': 'Choose a name and role for your first bot.',
   'room.startChannel': 'Choose teams or bots to start a conversation.',
   'room.startTicket': 'Track a task and its progress.',
   'room.startMac': 'Connect to Orca on this computer to use files and terminals.',

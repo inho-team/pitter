@@ -1,11 +1,11 @@
+import { errorMessage } from '../api/api-failure.js'
 import { DraftButton } from './DraftButton.js'
 import type { CreatedReview, GitBranch, GitHubRepo } from '@pitter/protocol'
 import { useEffect, useId, useState } from 'react'
 import { ApiFailure } from '../api/client.js'
 import type { PitterStore, WorktreeRef } from '../api/store.js'
 import { useI18n, type Translate } from '../i18n/index.js'
-import { fieldLabel } from '../team/DialogFrame.js'
-import { Button, CloseButton, fieldOf, Frame } from '../worktree/Frame.js'
+import { Button, CloseButton, Frame } from '../worktree/Frame.js'
 
 function commitSummary(base: string, commits: number | null | undefined, t: Translate) {
   return (
@@ -98,7 +98,7 @@ export function CreatePr(p: {
     } catch (e) {
       // Only when the server refused the request is it certain that nothing was created.
       const refused = e instanceof ApiFailure && e.error.code === 'bad_request'
-      r = refused ? { state: 'failed', reason: 'validation', message: e.message } : { state: 'unknown' }
+      r = refused ? { state: 'failed', reason: 'validation', message: errorMessage(e) } : { state: 'unknown' }
     }
     if (r.state === 'created' || r.state === 'exists') {
       p.onDone()
@@ -124,7 +124,6 @@ export function CreatePr(p: {
     ]),
   ].filter((b) => b !== branch)
   const size = p.phone ? 20 : 15
-  const field = fieldOf(p.phone)
   const label = { display: 'flex', flexDirection: 'column', gap: 6 } as const
   const fact = { fontSize: 13.5, overflowWrap: 'anywhere' } as const
   return (
@@ -143,21 +142,21 @@ export function CreatePr(p: {
     >
       <span style={{ fontSize: 13.5, lineHeight: 1.5 }}>{t(p.push ? 'pr.leadPush' : 'pr.lead')}</span>
       <div style={label}>
-        <span style={fieldLabel}>{t('pr.repo')}</span>
+        <span className="ui-label">{t('pr.repo')}</span>
         <span className="mono" style={fact}>
           {repo.host && repo.host !== 'github.com' ? `${repo.host}/` : ''}
           {repo.owner}/{repo.repo}
         </span>
       </div>
       <div style={label}>
-        <span style={fieldLabel}>{t('pr.branch')}</span>
+        <span className="ui-label">{t('pr.branch')}</span>
         <span className="mono" style={fact}>
           {branch}
         </span>
       </div>
       <label style={label}>
-        <span style={fieldLabel}>{t('pr.base')}</span>
-        <select value={base} disabled={state !== 'edit'} onChange={(e) => setBase(e.target.value)} style={field}>
+        <span className="ui-label">{t('pr.base')}</span>
+        <select value={base} disabled={state !== 'edit'} onChange={(e) => setBase(e.target.value)} className="ui-input">
           {!base && <option value="" />}
           {bases.map((b) => (
             <option key={b}>{b}</option>
@@ -165,31 +164,24 @@ export function CreatePr(p: {
         </select>
       </label>
       <label style={label}>
-        <span style={fieldLabel}>{t('pr.name')}</span>
+        <span className="ui-label">{t('pr.name')}</span>
         <input
           value={text.title}
           maxLength={250}
           disabled={state !== 'edit'}
           onChange={(e) => setTitle(e.target.value)}
-          style={field}
+          className="ui-input"
         />
       </label>
       <label htmlFor={id} style={label}>
-        <span style={fieldLabel}>{t('pr.body')}</span>
+        <span className="ui-label">{t('pr.body')}</span>
         <textarea
           id={id}
           rows={6}
           value={text.body}
           disabled={state !== 'edit'}
           onChange={(e) => setBody(e.target.value)}
-          style={{
-            ...field,
-            height: 'auto',
-            padding: '8px 12px',
-            lineHeight: 1.5,
-            resize: 'vertical',
-            fontFamily: 'inherit',
-          }}
+          className="ui-input"
         />
       </label>
       <DraftButton

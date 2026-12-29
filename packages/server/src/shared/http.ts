@@ -11,7 +11,7 @@ import {
   InvalidReply,
 } from '@pitter/core-runtime/errors'
 import type { ApiError } from '@pitter/protocol'
-import { DaemonRequestFailed, HostNotFound } from './errors.js'
+import { DaemonRequestFailed, HostNotFound, ProjectAccessDenied } from './errors.js'
 
 export function sameToken(given: string | undefined, expected: string): boolean {
   if (!given) return false
@@ -33,7 +33,8 @@ export function missingGitTarget(e: unknown) {
 }
 
 /** Turns an error into an ApiError for the screen. Input values such as pairing codes are left out. */
-export function toApiError(e: unknown): { status: 400 | 404 | 502 | 500; body: ApiError } {
+export function toApiError(e: unknown): { status: 400 | 403 | 404 | 502 | 500; body: ApiError } {
+  if (e instanceof ProjectAccessDenied) return { status: 403, body: { code: 'forbidden', message: e.message } }
   if (e instanceof HostNotFound) return { status: 404, body: { code: 'host_not_found', message: e.message } }
   if (e instanceof InvalidReply)
     return { status: 502, body: { code: 'orca_unexpected_response', message: e.message, orcaMethod: e.method } }

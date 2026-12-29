@@ -1,3 +1,5 @@
+import { errorMessage } from '../api/api-failure.js'
+import { ActionButton } from '../theme/ActionButton.js'
 import { layers } from '../theme/layers.js'
 import {
   canSaveConnection,
@@ -13,7 +15,7 @@ import { useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
-import { DialogFrame } from '../team/DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { TextArea, TextInput } from '../theme/field.js'
 import { FieldGroup } from '../theme/form.js'
 import { Select, Suggest } from '../theme/pick.js'
@@ -52,7 +54,7 @@ export function ConnectionDialog({ store, id }: { store: PitterStore; id?: strin
       void store.loadConnections()
       close()
     } catch (e) {
-      if (!isDeclined(e)) setError(e instanceof Error ? e.message : String(e))
+      if (!isDeclined(e)) setError(errorMessage(e))
       setBusy(false)
     }
   }
@@ -66,12 +68,10 @@ export function ConnectionDialog({ store, id }: { store: PitterStore; id?: strin
       {...(error ? { alert: error } : {})}
       footer={
         <>
-          <button className="ui-btn" onClick={close}>
-            {t('member.cancel')}
-          </button>
-          <button className="ui-btn primary" disabled={!ok} onClick={() => void save()}>
+          <ActionButton onClick={close}>{t('member.cancel')}</ActionButton>
+          <ActionButton variant="primary" disabled={!ok} onClick={() => void save()}>
             {t('ssh.save')}
-          </button>
+          </ActionButton>
         </>
       }
     >

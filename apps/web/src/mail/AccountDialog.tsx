@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { layers } from '../theme/layers.js'
 import { TAB_COLORS } from '@pitter/protocol/connection'
 import type { MailAccount, MailProvider } from '@pitter/protocol/mail'
@@ -6,7 +7,7 @@ import type { MailClient } from '../api/mail.js'
 import '../connections/connections.css'
 import { useReturnFocus } from '../connections/use-return-focus.js'
 import { useI18n } from '../i18n/index.js'
-import { DialogFrame } from '../team/DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { TextInput } from '../theme/field.js'
 import { FieldGroup } from '../theme/form.js'
 import { needsPassword, reasonOf, reasonText } from './reason.js'
@@ -87,21 +88,19 @@ export function AccountDialog({ client, accounts, before, onClose, onDone }: Pro
       footer={
         <>
           {before && (
-            <button
-              className="ui-btn danger"
+            <ActionButton
+              variant="danger"
               style={{ marginRight: 'auto' }}
               disabled={busy}
               onClick={() => setRemoving(true)}
             >
               {t('mail.remove')}
-            </button>
+            </ActionButton>
           )}
-          <button className="ui-btn" onClick={onClose}>
-            {t('add.cancel')}
-          </button>
-          <button className="ui-btn primary" disabled={!ok} onClick={save}>
+          <ActionButton onClick={onClose}>{t('add.cancel')}</ActionButton>
+          <ActionButton variant="primary" disabled={!ok} onClick={save}>
             {t(busy ? 'mail.checking' : before ? 'mail.saveAccount' : 'mail.connect')}
-          </button>
+          </ActionButton>
         </>
       }
     >
@@ -220,12 +219,12 @@ function RemoveDialog(p: {
       {...(p.error ? { alert: p.error } : {})}
       footer={
         <>
-          <button className="ui-btn" autoFocus onClick={p.onBack}>
+          <ActionButton autoFocus onClick={p.onBack}>
             {t('add.cancel')}
-          </button>
-          <button className="ui-btn danger" disabled={p.busy} onClick={p.onRemove}>
+          </ActionButton>
+          <ActionButton variant="danger" disabled={p.busy} onClick={p.onRemove}>
             {t('mail.remove')}
-          </button>
+          </ActionButton>
         </>
       }
     >

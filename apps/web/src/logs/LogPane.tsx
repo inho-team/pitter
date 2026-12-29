@@ -25,7 +25,12 @@ export function LogPane({ store, tab, active }: { store: PitterStore; tab: LogTa
     <div className="log-pane">
       <div className="log-bar">
         <SourcePicker store={store} tab={tab} active={active} />
-        <select aria-label={t('logs.level')} value={level} onChange={(e) => setLevel(e.target.value as LogLevel)}>
+        <select
+          className="ui-input small inline"
+          aria-label={t('logs.level')}
+          value={level}
+          onChange={(e) => setLevel(e.target.value as LogLevel)}
+        >
           {LOG_LEVELS.map((l) => (
             <option key={l} value={l}>
               {t(`logs.level.${l}`)}
@@ -34,6 +39,7 @@ export function LogPane({ store, tab, active }: { store: PitterStore; tab: LogTa
         </select>
         <input
           type="search"
+          className="ui-input small inline"
           aria-label={t('logs.find')}
           placeholder={t('logs.find')}
           value={query}
@@ -54,7 +60,7 @@ export function LogPane({ store, tab, active }: { store: PitterStore; tab: LogTa
             {t('logs.system')}
           </label>
         )}
-        <button aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
+        <button className="ui-btn small" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
           {t(paused ? 'logs.resume' : 'logs.pause')}
         </button>
       </div>
@@ -111,7 +117,7 @@ function SourcePicker({ store, tab, active }: { store: PitterStore; tab: LogTab;
   const terminals = tabs.filter((x) => x.kind === 'terminal')
   return (
     <select
-      className="log-source"
+      className="ui-input small inline log-source"
       aria-label={t('logs.source')}
       value={key}
       // Makes simulators started in the meantime appear.
@@ -205,8 +211,14 @@ function LogLines({
       </div>
       <div className="log-foot">
         <span>{t('logs.memory')}</span>
-        {!follow && <button onClick={() => setFollow(true)}>{t('logs.latest')}</button>}
-        <button onClick={clear}>{t('logs.clear')}</button>
+        {!follow && (
+          <button className="ui-btn small" onClick={() => setFollow(true)}>
+            {t('logs.latest')}
+          </button>
+        )}
+        <button className="ui-btn small" onClick={clear}>
+          {t('logs.clear')}
+        </button>
       </div>
     </>
   )

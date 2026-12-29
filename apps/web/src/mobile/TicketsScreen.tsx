@@ -10,6 +10,7 @@ import { LIST_ORDER, TagPill, BotState, assigneeOf } from '../ticket/tags.js'
 import { BoardScreen } from './BoardScreen.js'
 import { IconButton } from './parts.js'
 import { BottomTabs, type MobileTab } from './SpacesScreen.js'
+import { TicketThread } from './TicketThread.js'
 import { TicketSheetAt } from './TicketSheetAt.js'
 
 type Props = {
@@ -38,7 +39,9 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
   const [filter, setFilter] = useState<Filter>('all')
   const [calendar, setCalendar] = useState(false)
   const [board, setBoard] = useState(false)
+  const [thread, setThread] = useState<Ticket['thread']>()
   const [sheet, setSheet] = useState<{ id?: string; status?: TicketStatus }>()
+  if (thread) return <TicketThread store={store} thread={thread} back={() => setThread(undefined)} onOpen={onOpen} />
   const shown = tickets.filter((k) =>
     filter === 'mine' ? !!assigneeOf(k, members) : filter === 'unassigned' ? !assigneeOf(k, members) : true,
   )
@@ -110,6 +113,7 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
       )}
       {sheet && (
         <TicketSheetAt
+          onThread={setThread}
           store={store}
           at={sheet}
           roomId={scope.roomId}

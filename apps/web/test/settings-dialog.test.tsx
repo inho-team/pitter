@@ -34,7 +34,7 @@ const macUsage: HostUsage = {
       ],
     },
     { engine: 'codex', status: 'ok', windows: [{ kind: 'weekly', usedPercent: 100 }] },
-    { engine: 'gemini', status: 'unavailable', windows: [] },
+    { engine: 'antigravity', status: 'unavailable', windows: [] },
   ],
 }
 
@@ -118,7 +118,7 @@ test('menu switches sections', async () => {
 test('connected AI: cards per host, failing host shows its error only', async () => {
   rig({ section: 'ai' })
   await flush()
-  expect(screen.getByText('Unknown 8')).toBeTruthy()
+  expect(screen.getByText('Unknown 6')).toBeTruthy()
   const mac = screen.getByRole('region', { name: 'MacBook' })
   expect(within(mac).getByText('Claude Code')).toBeTruthy()
   expect(within(mac).getByText('5-hour limit')).toBeTruthy()
@@ -203,7 +203,7 @@ function bar(usage?: HostUsage) {
   return calls
 }
 
-test('status bar chips: rounded first window, red at 80%, unused Gemini CLI hidden', () => {
+test('status bar chips: rounded first window, red at 80%', () => {
   const calls = bar(macUsage)
   const c = screen.getByRole('button', { name: /^Claude Code/ })
   expect(c.textContent).toBe('62%')
@@ -214,8 +214,6 @@ test('status bar chips: rounded first window, red at 80%, unused Gemini CLI hidd
       .querySelector('[data-pct]')
       ?.getAttribute('style'),
   ).toContain('var(--redtext)')
-  // 로그인하지 않은 Gemini CLI는 상태 표시줄에서 뺀다.
-  expect(screen.queryByRole('button', { name: /^Gemini CLI/ })).toBeNull()
   fireEvent.click(c)
   fireEvent.click(screen.getByRole('button', { name: 'Refresh usage · updated 1m ago' }))
   fireEvent.click(screen.getByLabelText('2 remote devices connected'))
@@ -349,6 +347,20 @@ test('desktop switches tracks, warns about Rosetta and renders release notes as 
   expect(screen.queryByText(/Nightly builds arrive/)).toBeNull()
 })
 
+test('changing the fallback engine clears model IDs from the previous engine', async () => {
+  rig({ section: 'ai' })
+  await flush()
+  const name = 'Try another model on the same engine first'
+  fireEvent.click(screen.getByRole('checkbox', { name }))
+  const from = screen.getByLabelText<HTMLInputElement>('Current model ID')
+  const to = screen.getByLabelText<HTMLInputElement>('Fallback model ID')
+  fireEvent.change(from, { target: { value: 'opus' } })
+  fireEvent.change(to, { target: { value: 'haiku' } })
+  fireEvent.change(screen.getByRole('combobox', { name }), { target: { value: 'antigravity' } })
+  expect(from.value).toBe('')
+  expect(to.value).toBe('')
+})
+
 test('the dashboard requires renewed consent after reordering providers', async () => {
   const { fake } = rig({ section: 'ai' })
   await flush()
@@ -364,7 +376,7 @@ test('the dashboard requires renewed consent after reordering providers', async 
       routing: {
         session: 90,
         weekly: 85,
-        order: ['codex', 'claude', 'antigravity', 'gemini'],
+        order: ['codex', 'claude', 'antigravity'],
         consent: false,
         notify: true,
       },

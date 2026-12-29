@@ -294,6 +294,9 @@ test('in Codex, a value chosen by hand is saved only after it is allowed, and th
     t.send({ ...create, reqId: 'off' })
     await t.until((m) => m.type === 'agent.created' && m.reqId === 'off')
     expect(writes()).toEqual([])
+    const first = { hostId: t.hostId, worktreeId: 'wt-1', sessionId: 'sess-new', agent: 'codex', title: 'first' }
+    t.fake.statusSubs[0]!.sink.onSnapshot([{ ...first, status: 'working', updatedAt: 1 }])
+    t.fake.statusSubs[0]!.sink.onStatus({ ...first, status: 'idle', updatedAt: 2 })
     const response = await fetch(t.server.url + '/api/v1/settings', {
       method: 'PATCH',
       headers: { ...t.auth, 'content-type': 'application/json' },
@@ -350,7 +353,7 @@ test('handing off terminal work opens only available agents in a new terminal', 
       model: 'opus',
       effort: 'high',
     }
-    t.send({ ...req, reqId: 'missing', agent: 'gemini' })
+    t.send({ ...req, reqId: 'missing', agent: 'antigravity' })
     await t.until((m) => m.type === 'error' && m.reqId === 'missing')
     t.send({ ...req, reqId: 'ok', agent: 'claude' })
     expect(await t.until((m) => m.type === 'agent.terminalLaunched')).toMatchObject({
@@ -431,6 +434,12 @@ test('tickets and steps the assistant takes are done in separately opened sessio
   const creates = () => t.fake.agentCalls.filter((c) => c.method === 'create')
   await t.until(() => creates().length === 2)
   expect(creates()[1]!.args[0]).toMatchObject({ worktreeId: 'wt-1', agent: 'codex', effort: 'high' })
+  // Finish the workflow before taking the same location for a new turn.
+  const step = { ...main, worktreeId: 'wt-1', agent: 'codex', title: 'step' }
+  for (const sub of t.fake.statusSubs) {
+    sub.sink.onStatus({ ...step, status: 'working', updatedAt: 2 })
+    sub.sink.onStatus({ ...step, status: 'idle', updatedAt: 3 })
+  }
   // The same goes for a session opened directly with the assistant, such as starting a ticket.
   t.send({
     type: 'agent.create',

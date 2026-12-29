@@ -27,10 +27,6 @@ export function agoText(t: Translate, ms: number): string {
   return t('time.hourAgo', { n: Math.floor(min / 60) })
 }
 
-/** The engines to show in a narrow row. An unused Gemini CLI only takes up space, so it is left out (it stays in settings). */
-export const barEngines = (engines: EngineUsage[]): EngineUsage[] =>
-  engines.filter((e) => e.engine !== 'gemini' || e.status !== 'unavailable')
-
 /** Status bar chip tooltip: `Claude Code · 5-hour limit 62% · Weekly limit 41%`. */
 export function chipTitle(t: Translate, e: EngineUsage): string {
   const name = t(`engine.${e.engine}`)

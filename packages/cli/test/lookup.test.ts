@@ -246,3 +246,16 @@ test('Ctrl-C aborts the held forward connection and unregisters the handler', as
   expect(aborted).toBe(true)
   expect(process.listeners('SIGINT')).toEqual(before)
 })
+
+test('worktree inspection encodes filters, prints candidates and requires explicit IDs', async () => {
+  const reply = { defaultRef: 'main', refs: ['topic/a'] }
+  const r = rig({ reply })
+  expect(await run(['worktree', 'refs', '--host', 'a/b', '--repo', 'r&1', '--query', 'topic/', '--json'], r.io)).toBe(0)
+  expect(r.calls[0]?.url).toMatch(/\/git\/refs\?host=a%2Fb&repo=r%261&query=topic%2F$/)
+  expect(JSON.parse(r.out())).toEqual(reply)
+  const item = { worktreeId: 'w1', name: 'work', repo: 'r', branch: 'feature' }
+  expect(await print(['worktree', 'merged', '--host', 'h'], { reply: [item] })).toBe('r  work  feature  w1\n')
+  const missingHost = rig()
+  expect(await run(['worktree', 'merged'], missingHost.io)).toBe(2)
+  expect(missingHost.calls).toHaveLength(0)
+})

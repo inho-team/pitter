@@ -10,7 +10,7 @@ test.skip(
 const mac = process.platform === 'darwin'
 const mod = mac ? 'Meta' : 'Control'
 const rows = (page: Page) => page.locator('.xterm-rows:visible').last()
-const tabs = (page: Page) => page.getByRole('tablist', { name: 'Open tabs' }).getByRole('tab')
+const tabs = (page: Page) => page.locator('.tab-strip').getByRole('tab')
 
 async function newTab(page: Page, mark: string) {
   const before = await tabs(page).count()

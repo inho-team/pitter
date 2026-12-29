@@ -52,29 +52,6 @@
 }
 
 /* 단추와 글 */
-.kn .kn-btn {
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.kn .kn-small {
-  height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
-}
-.kn .kn-btn:hover:not(:disabled) {
-  background: var(--hover);
-}
-.kn .kn-primary,
-.kn .kn-primary:hover:not(:disabled) {
-  border-color: transparent;
-  background: var(--accent-fill);
-  color: var(--accent-on);
-  font-weight: 600;
-}
 .kn .kn-icon {
   flex: none;
   display: flex;
@@ -91,7 +68,7 @@
 .kn .kn-delete {
   color: var(--redtext);
 }
-.kn div > .kn-delete:not(.kn-btn) {
+.kn div > .kn-delete:not(.ui-btn) {
   margin-right: auto;
   height: 36px;
   font-size: 13px;
@@ -227,14 +204,6 @@
 .kn .kn-search input[type='search'] {
   flex: 1;
   min-width: 0;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  background: var(--bg);
-}
-.kn .kn-search form .kn-btn {
-  height: 34px;
 }
 .kn-hits {
   margin-top: 8px;
@@ -289,7 +258,7 @@
   border-color: var(--amberline);
   background: var(--amberbg);
 }
-.kn-talk-head > .kn-btn {
+.kn-talk-head > .ui-btn {
   margin-left: auto;
 }
 .kn-threads {
@@ -301,14 +270,6 @@
 .kn select {
   flex: 1;
   min-width: 0;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
 }
 .kn-talk-head .kn-warn {
   flex-basis: 100%;
@@ -552,7 +513,7 @@ div.kn-mark {
 .kn-sheet {
   padding: 20px;
 }
-.kn-sheet .kn-btn {
+.kn-sheet .ui-btn {
   align-self: flex-start;
 }
 .kn-way + .kn-way {
@@ -660,7 +621,6 @@ div.kn-mark {
   }
 }
 @media (pointer: coarse) {
-  .kn .kn-btn,
   .kn .kn-icon {
     min-width: 40px;
     min-height: 40px;

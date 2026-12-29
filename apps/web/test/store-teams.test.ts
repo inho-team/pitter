@@ -1,7 +1,7 @@
 import { DEFAULT_PERSONALITY, type Member, type Team } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
-import { connectedHost, fakeClient, summary } from './fake-client.js'
+import { connectedHost, fakeClient, summary, sampleTree } from './fake-client.js'
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 const member = (over: Partial<Member> = {}): Member => ({
@@ -31,7 +31,7 @@ const team = (over: Partial<Team> = {}): Team => ({
 })
 
 async function setup(teams: Team[] = [team()], members: Member[] = [member()]) {
-  const fake = fakeClient({ hosts: [connectedHost()] })
+  const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
   fake.teams.teams = teams
   fake.teams.members = members
   const store = createPitterStore(fake.client)
@@ -74,15 +74,16 @@ test('openMember attaches the live session', async () => {
   expect(store.get().tabs[0]).toMatchObject({ title: 'Seoha' })
 })
 
-test('openMember without a session opens a member draft tab in the selected worktree, first send carries memberId', async () => {
+test('openMember without a session opens a member draft tab in an explicit worktree, first send carries memberId', async () => {
   const { fake, store } = await setup()
-  store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-1' })
-  store.openMember('m1')
+  store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' })
+  expect(store.openMember('m1')).toBe('no-worktree')
+  store.openMember('m1', { hostId: 'h1', worktreeId: 'wt-tabs' })
   const tab = store.get().tabs[0]!
   expect(tab).toMatchObject({
     kind: 'agent',
     hostId: 'h1',
-    worktreeId: 'wt-1',
+    worktreeId: 'wt-tabs',
     agent: 'claude',
     model: 'opus',
     title: 'Seoha',
@@ -106,4 +107,15 @@ test('mutations apply the returned snapshot', async () => {
   await store.createTeam({ name: 'Docs', color: 'green' })
   expect(fake.teamCalls).toEqual(['createTeam:{"name":"Docs","color":"green"}'])
   expect(store.get().teams.map((t) => t.name)).toEqual(['Docs'])
+})
+
+test('ambiguous team locations and deleted folders never borrow another tab selection', async () => {
+  const { store } = await setup([
+    team({ defaultSpace: { hostId: 'h1', worktreeId: 'wt-main' } }),
+    team({ id: 't2', defaultSpace: { hostId: 'h1', worktreeId: 'wt-tabs' } }),
+  ])
+  store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' })
+  expect(store.openMember('m1')).toBe('no-worktree')
+  expect(store.openMember('m1', { hostId: 'h1', worktreeId: 'deleted' })).toBe('no-worktree')
+  expect(store.get().tabs).toHaveLength(0)
 })

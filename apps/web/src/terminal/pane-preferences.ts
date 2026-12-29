@@ -3,8 +3,8 @@ import type { Terminal } from '@xterm/xterm'
 import { terminalPalette } from './xterm-theme.js'
 import type { Pane, TerminalTab, PitterStore } from '../api/store.js'
 import { usePaneKeys } from '../settings/bindings.js'
-import { attachTerminalMouseWheelMultiplier } from './orca/pane-terminal-mouse-wheel.js'
-import { stripTerminalSelectionGutter } from './orca/terminal-selection-gutter.js'
+import { attachTerminalMouseWheelMultiplier } from './wheel.js'
+import { stripTerminalSelectionGutter } from './terminal-quote.js'
 import type { PitterSettings } from '@pitter/protocol'
 import { createRendering } from './rendering.js'
 type Value<T> = Exclude<T, 'default'>
@@ -73,23 +73,8 @@ export function usePanePreferences(
   }, [settings, mobile, light, hostId, terminalId, store, ref, termRef])
   const { terminalLigatures, terminalGpuAcceleration, terminalInlineImages } = settings
   useEffect(() => {
-    rendering.current?.update(
-      terminalLigatures,
-      font.fontFamily,
-      terminalGpuAcceleration,
-      pane.title,
-      terminalInlineImages,
-    )
-  }, [
-    store,
-    hostId,
-    terminalId,
-    terminalLigatures,
-    terminalGpuAcceleration,
-    terminalInlineImages,
-    font.fontFamily,
-    pane.title,
-  ])
+    rendering.current?.update(terminalLigatures, font.fontFamily, terminalGpuAcceleration, terminalInlineImages)
+  }, [store, hostId, terminalId, terminalLigatures, terminalGpuAcceleration, terminalInlineImages, font.fontFamily])
   return { ref, termRef, palette, optionsRef, rendering, registerShortcut, latest }
 }
 export function attachPreferences(

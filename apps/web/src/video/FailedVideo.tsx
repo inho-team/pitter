@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { VideoJob } from '@pitter/protocol'
 import { useState } from 'react'
 import type { PitterStore } from '../api/store.js'
@@ -32,7 +33,7 @@ export function FailedVideo({
       })
       onStarted(next.id)
     } catch (e) {
-      setProblem(videoText(e instanceof Error ? e.message : String(e)))
+      setProblem(errorMessage(e, videoText))
     } finally {
       setBusy(false)
     }
@@ -42,7 +43,7 @@ export function FailedVideo({
       <strong>{t('video.failedTitle')}</strong>
       <p>{t(render ? 'video.failedRender' : 'video.failedOther')}</p>
       {render && (
-        <button className="video-primary" disabled={busy} onClick={() => void again()}>
+        <button className="ui-btn primary" disabled={busy} onClick={() => void again()}>
           {t('video.again')}
         </button>
       )}

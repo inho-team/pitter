@@ -62,7 +62,10 @@ export function mountSettingsRoutes(
         LOCAL_PREFERENCES.some((k) => k in body.data))
     )
       return c.json(
-        { code: 'bad_request', message: 'This setting can be changed only in Pitter on the Mac.' } satisfies ApiError,
+        {
+          code: 'bad_request',
+          message: 'This setting can be changed only in Pitter on the server computer.',
+        } satisfies ApiError,
         400,
       )
     const next = mergeSettings(readSettings(store), body.data)

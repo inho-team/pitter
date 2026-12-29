@@ -1,10 +1,10 @@
+import { errorMessage } from '../api/api-failure.js'
 import { isWorktreeName, type SetupChoice, type SetupPreview, type BaseRefs } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import { ApiFailure } from '../api/client.js'
 import type { PitterStore, WorktreeRef } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
-import { fieldLabel } from '../team/DialogFrame.js'
-import { Button, CloseButton, fieldOf, Frame } from './Frame.js'
+import { Button, CloseButton, Frame } from './Frame.js'
 
 /** The repository to create the new worktree in. */
 export type RepoAt = { hostId: string; repoId: string; repoName: string }
@@ -48,7 +48,6 @@ export function NewWorktreeDialog(p: {
     locked,
     send,
   } = creation
-  const field = fieldOf(phone)
   const creationOptions = () => (
     <>
       {policy && !query && base && (
@@ -130,7 +129,7 @@ export function NewWorktreeDialog(p: {
       <span style={{ fontSize: 13, color: 'var(--muted)' }}>{p.at.repoName}</span>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={fieldLabel}>{t('wt.name')}</span>
+          <span className="ui-label">{t('wt.name')}</span>
           <input
             autoFocus
             value={name}
@@ -145,7 +144,7 @@ export function NewWorktreeDialog(p: {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing && ready && !locked) void send(false)
             }}
-            style={field}
+            className="ui-input"
           />
         </label>
         {trimmed !== '' && !isWorktreeName(trimmed) && (
@@ -165,14 +164,12 @@ export function NewWorktreeDialog(p: {
 
 function BranchFields({ creation }: { creation: ReturnType<typeof useWorktreeCreation> }) {
   const { phone, t, base, setBase, query, setQuery, refs, locked, loading, show, choose } = creation
-  const field = fieldOf(phone)
   return (
     <>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={fieldLabel}>{t('wt.base')}</span>
+          <span className="ui-label">{t('wt.base')}</span>
           <input
-            className="mono"
             value={query ?? base}
             disabled={locked || loading}
             autoCapitalize="off"
@@ -182,7 +179,7 @@ function BranchFields({ creation }: { creation: ReturnType<typeof useWorktreeCre
             placeholder={base || (refs ? t('wt.pickBase') : t('wt.loadingBase'))}
             onFocus={() => setQuery('')}
             onChange={(e) => setQuery(e.target.value)}
-            style={field}
+            className="ui-input mono"
           />
         </label>
         {query !== undefined && !locked && (
@@ -281,7 +278,7 @@ function useWorktreeCreation(p: Parameters<typeof NewWorktreeDialog>[0]) {
             setRefs(r)
             if (query === undefined) setBase((b) => b || (r.projectRef ?? r.defaultRef ?? ''))
           },
-          (e: unknown) => live && setError((e as Error).message),
+          (e: unknown) => live && setError(errorMessage(e)),
         ),
       query ? SEARCH_MS : 0,
     )
@@ -333,7 +330,7 @@ function useWorktreeCreation(p: Parameters<typeof NewWorktreeDialog>[0]) {
       if (code === 'outcome_unknown') fail(t('wt.createUnknown'), 'unknown')
       else if (code === 'request_gone') fail(t('wt.createGone'), 'editing')
       // Not being able to confirm does not mean it was not created.
-      else fail((e as Error).message, replay ? 'unknown' : 'editing')
+      else fail(errorMessage(e), replay ? 'unknown' : 'editing')
     }
   }
 

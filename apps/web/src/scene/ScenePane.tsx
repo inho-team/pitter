@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { Scene } from '@pitter/protocol'
 import type { SceneFrameMessage, SceneSource, View } from '@pitter/scene'
 import { useEffect, useRef, useState } from 'react'
@@ -53,7 +54,7 @@ function SceneView({ store, scene, active }: { store: PitterStore; scene: Scene;
         const id = ++ids.current
         setFrames((fs) => [...fs.filter((f) => f.ready), { id, n: want, kit, source, ready: false }])
       },
-      (e: unknown) => fail(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => fail(errorMessage(e)),
     )
     return () => {
       gone = true
@@ -134,11 +135,18 @@ function SceneView({ store, scene, active }: { store: PitterStore; scene: Scene;
         </div>
       )}
       <div className="scene-bar">
-        <button disabled={!shown} onClick={() => shown && sends.current.get(shown.id)?.({ kind: 'home' })}>
+        <button
+          className="ui-btn small"
+          disabled={!shown}
+          onClick={() => shown && sends.current.get(shown.id)?.({ kind: 'home' })}
+        >
           {t('scene.home')}
         </button>
-        <button onClick={() => void pane.current?.requestFullscreen?.().catch(() => {})}>{t('scene.full')}</button>
+        <button className="ui-btn small" onClick={() => void pane.current?.requestFullscreen?.().catch(() => {})}>
+          {t('scene.full')}
+        </button>
         <select
+          className="ui-input small inline"
           aria-label={t('scene.version')}
           value={want}
           onChange={(e) => {
@@ -154,7 +162,9 @@ function SceneView({ store, scene, active }: { store: PitterStore; scene: Scene;
             </option>
           ))}
         </select>
-        <button onClick={() => store.openScene(undefined, t('scene.list'))}>{t('scene.list')}</button>
+        <button className="ui-btn small" onClick={() => store.openScene(undefined, t('scene.list'))}>
+          {t('scene.list')}
+        </button>
         <span className="scene-fps">{shown && fps !== undefined ? `${Math.round(fps)}fps` : ''}</span>
       </div>
     </div>

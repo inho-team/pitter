@@ -1,18 +1,23 @@
-// Follows Orca's buildProcessBoundaryGround. The source and MIT notice are in NOTICE.md.
-// Preserves the normal screen's history and cursor position without sending characters to the shell.
-const kitty = '\x1b[<99u\x1b[=0u'
-const mouse = [9, 1000, 1002, 1003, 1006, 1016, 1005, 1015].map((n) => '\x1b[?' + n + 'l').join('')
+const csi = '\x1b['
+const saveCursor = '\x1b7'
+const restoreKeyboard = csi + '<99u' + csi + '=0u'
+const mouseTracking = [9, 1000, 1002, 1003]
+const coordinateFormats = [1006, 1016, 1005, 1015]
 
 export function resetInputModes(conpty: boolean) {
-  // Clears the Kitty state left separately on both screens and keeps ConPTY's focus reporting.
-  return (
-    '\x1b[?2026l' +
-    kitty +
-    '\x1b7\x1b[?1049l' +
-    mouse +
-    (conpty ? '' : '\x1b[?1004l') +
-    '\x1b[?2004l\x1b[?1l\x1b[?66l\x1b[?25h\x1b[0 q' +
-    kitty +
-    '\x1b[>4m\x1b[0m\x1b[?7h\x1b7'
-  )
+  // Save both cursors: leaving the alternate screen restores the shell's cursor.
+  const disable = [1049, ...mouseTracking, ...coordinateFormats, ...(conpty ? [] : [1004]), 2004, 1, 66]
+  return [
+    csi + '?2026l',
+    restoreKeyboard,
+    saveCursor,
+    ...disable.map((mode) => csi + '?' + mode + 'l'),
+    csi + '?25h',
+    csi + '0 q',
+    restoreKeyboard,
+    csi + '>4m',
+    csi + '0m',
+    csi + '?7h',
+    saveCursor,
+  ].join('')
 }

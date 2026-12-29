@@ -1,3 +1,6 @@
+import { errorMessage } from '../api/api-failure.js'
+import { ActionButton } from '../theme/ActionButton.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { layers } from '../theme/layers.js'
 import type { ReviewNote } from '@pitter/protocol'
 import { useState } from 'react'
@@ -5,7 +8,6 @@ import { engineOf } from '../agent/EngineMark.js'
 import { ApiFailure } from '../api/client.js'
 import { usePitter, type PitterStore, type WorktreeRef } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
-import { DialogFrame, fieldLabel, ghostBtn, input, primaryBtn } from '../team/DialogFrame.js'
 
 const NONE: never[] = []
 
@@ -64,7 +66,7 @@ export function SendToAgent({
         ({ sessionId }) => setState({ at: 'sent', sessionId }),
         (e: unknown) => {
           const unknown = !(e instanceof ApiFailure) || e.error.code === 'outcome_unknown'
-          setFailed(unknown ? t('send.unknown') : t('send.failed', { message: e.message }))
+          setFailed(unknown ? t('send.unknown') : t('send.failed', { message: errorMessage(e) }))
           setState({ at: 'edit' })
         },
       )
@@ -79,20 +81,18 @@ export function SendToAgent({
         onClose={onClose}
         footer={
           <>
-            <button onClick={onClose} style={ghostBtn}>
-              {t('pick.close')}
-            </button>
-            <button
+            <ActionButton onClick={onClose}>{t('pick.close')}</ActionButton>
+            <ActionButton
               autoFocus
               onClick={() => {
                 onClose()
                 store.attachAgent(hostId, state.sessionId)
                 onOpened?.()
               }}
-              style={primaryBtn}
+              variant="primary"
             >
               {t('pick.open')}
-            </button>
+            </ActionButton>
           </>
         }
       >
@@ -109,12 +109,10 @@ export function SendToAgent({
       onClose={onClose}
       footer={
         <>
-          <button onClick={onClose} style={ghostBtn}>
-            {t('member.cancel')}
-          </button>
-          <button disabled={!ready} onClick={send} style={{ ...primaryBtn, opacity: ready ? 1 : 0.5 }}>
+          <ActionButton onClick={onClose}>{t('member.cancel')}</ActionButton>
+          <ActionButton disabled={!ready} onClick={send} variant="primary">
             {t(state.at === 'busy' ? 'send.busy' : 'pick.send')}
-          </button>
+          </ActionButton>
         </>
       }
     >
@@ -123,12 +121,8 @@ export function SendToAgent({
           <p style={{ margin: 0, fontSize: 13, color: 'var(--redtext)' }}>{t('send.none')}</p>
         ) : (
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={fieldLabel}>{t('send.to')}</span>
-            <select
-              value={to?.key ?? ''}
-              onChange={(e) => setPicked(e.target.value)}
-              style={{ ...input, fontSize: 16 }}
-            >
+            <span className="ui-label">{t('send.to')}</span>
+            <select value={to?.key ?? ''} onChange={(e) => setPicked(e.target.value)} className="ui-input">
               {!to && <option value="">{t('pick.choose')}</option>}
               {options.map((o) => (
                 <option key={o.key} value={o.key}>
@@ -139,14 +133,8 @@ export function SendToAgent({
           </label>
         )}
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={fieldLabel}>{t('send.text')}</span>
-          <textarea
-            className="mono"
-            rows={14}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            style={{ ...input, height: 'auto', padding: '8px 12px', lineHeight: 1.5, fontSize: 13, resize: 'vertical' }}
-          />
+          <span className="ui-label">{t('send.text')}</span>
+          <textarea rows={14} value={text} onChange={(e) => setText(e.target.value)} className="ui-input mono" />
         </label>
         {failed && (
           <p role="alert" style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: 'var(--redtext)' }}>

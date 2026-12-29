@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ArchiveReview } from './ArchiveReview.js'
 import type { ReactNode } from 'react'
 import {
@@ -196,7 +197,7 @@ function TidyDialog(p: {
         if (!alive.current) return
         await store.client.worktrees.checkRemoval(w.hostId, w.worktreeId).then(
           (c) => put(w, checked(w, c)),
-          (e: unknown) => put(w, { error: (e as Error).message }),
+          (e: unknown) => put(w, { error: errorMessage(e) }),
         )
       }
     })()

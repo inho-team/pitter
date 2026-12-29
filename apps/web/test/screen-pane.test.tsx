@@ -401,3 +401,14 @@ test('a late picture after an error does not reset the reconnect delay', async (
 })
 
 registerScreenInputTests()
+
+test('masked window and secure input indicators preserve the human viewer', async () => {
+  const { conn } = await setup()
+  goLive(conn())
+  act(() => conn().handlers.status({ ...live, masked: 2, secure: true }))
+  expect(state()).toBe('live')
+  expect(screen.getByRole('status').textContent).toContain('민감한 창 2개')
+  expect(screen.getByRole('status').textContent).toContain('보안 입력')
+  act(() => conn().handlers.status(live))
+  expect(screen.queryByRole('status')).toBeNull()
+})

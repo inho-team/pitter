@@ -4,6 +4,7 @@ import { LookupError } from '../shared/errors.js'
 import { describe } from './computer-target.js'
 
 export type Grant = {
+  policy?: Pick<import('@pitter/protocol').ComputerPolicy, 'mode' | 'until'>
   access: ComputerAccess
   id: string
   key: string

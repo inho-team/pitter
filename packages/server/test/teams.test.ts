@@ -187,3 +187,27 @@ test('기존 봇과 새 봇의 아이콘이 겹치지 않고 재시작 후에도
   teams.patchMember(added.id, { name: '수정' })
   expect(new TeamsService(store).member(added.id).iconId).toBe(first)
 })
+
+test('a retired engine starts fresh while its conversation links and bot settings survive restart', () => {
+  const store = tempStore()
+  const session = { hostId: 'mac', worktreeId: 'home', sessionId: 'before' }
+  const older = { ...session, sessionId: 'older' }
+  const legacy = { ...DEFAULT_ASSISTANT, engine: 'gemini', promptProfile: 'gemini', name: 'Robin', model: 'previous' }
+  store.members.save('bot', { ...legacy, id: 'bot', iconId: 2, session, works: [older] } as never, 1)
+  store.setSetting('assistant.profile', legacy)
+  store.assistant.save('main', session, 1)
+  store.setSetting('assistant.past', [older])
+  for (let i = 0; i < 2; i++) {
+    const teams = new TeamsService(store)
+    for (const m of [teams.member('bot'), teams.assistant.bot]) {
+      expect(m).toMatchObject({ name: 'Robin', engine: 'antigravity', promptProfile: 'antigravity' })
+      expect(m.model).toBeUndefined()
+      expect(m.effort).toBeUndefined()
+    }
+    expect(teams.member('bot').session).toBeUndefined()
+    expect(teams.member('bot').works).toEqual([session, older])
+    expect(teams.assistant.session).toBeUndefined()
+    expect(teams.assistant.past).toEqual([session, older])
+    expect(teams.assistant.first('next').agent).toBe('antigravity')
+  }
+})

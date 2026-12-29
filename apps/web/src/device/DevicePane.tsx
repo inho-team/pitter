@@ -68,10 +68,10 @@ export function DevicePane(props: DevicePaneProps) {
           }}
         >
           <span style={{ flex: 1, color: 'var(--text3)' }}>{t('device.shutdownWarn')}</span>
-          <button onClick={() => setConfirming(false)} style={smallBtn}>
+          <button onClick={() => setConfirming(false)} className="ui-btn small">
             {t('device.cancel')}
           </button>
-          <button onClick={shutdown} style={{ ...smallBtn, background: '#F2685E', color: '#1A1408', border: 'none' }}>
+          <button onClick={shutdown} className="ui-btn small danger">
             {t('device.shutdownNow')}
           </button>
         </div>
@@ -160,7 +160,7 @@ function deviceToolbar(model: DevicePaneModel) {
   const { tab, mobile, t, unsupported, status, typing, more, setMore, keysRef, live, compact } = model
   const { hardware, rotateButton, extraButtons } = hardwareButtons(model)
   const toolbar = (
-    <ToolSize.Provider value={mobile ? 40 : 28}>
+    <ToolSize.Provider value={mobile ? 44 : 28}>
       <div
         role="toolbar"
         aria-label={tab.title}
@@ -281,9 +281,9 @@ function deviceStage(model: DevicePaneModel) {
           position: 'relative',
           padding: bezel,
           borderRadius: radius.outer,
-          background: '#0B0B0C',
+          background: 'var(--device-bezel)',
           border: `1px solid ${typing && live ? 'var(--accent)' : 'var(--line3)'}`,
-          boxShadow: '0 18px 48px rgba(0,0,0,.45)',
+          boxShadow: 'var(--device-shadow)',
           ...(fit ? {} : { height: '100%', aspectRatio: `${aspect.width} / ${aspect.height}`, maxWidth: '100%' }),
         }}
       >
@@ -310,7 +310,7 @@ function deviceStage(model: DevicePaneModel) {
                 }
               : { width: fit ? fit.width : '100%', height: fit ? fit.height : '100%' }),
             borderRadius: radius.inner,
-            background: '#000',
+            background: 'var(--screen-bg)',
             touchAction: 'none',
             userSelect: 'none',
             WebkitUserSelect: 'none',
@@ -332,8 +332,8 @@ function deviceStage(model: DevicePaneModel) {
               padding: 16,
               textAlign: 'center',
               // Sits on a dark device screen regardless of the theme.
-              background: 'rgba(0,0,0,.62)',
-              color: '#ECECEE',
+              background: 'var(--screen-scrim)',
+              color: 'var(--screen-ink)',
               fontSize: 13,
               wordBreak: 'keep-all',
               overflowWrap: 'anywhere',
@@ -341,10 +341,7 @@ function deviceStage(model: DevicePaneModel) {
           >
             <span role="status">{overlay.text}</span>
             {overlay.reopen && (
-              <button
-                onClick={reopen}
-                style={{ ...smallBtn, height: 32, padding: '0 14px', color: 'inherit', border: '1px solid #6A6A6E' }}
-              >
+              <button onClick={reopen} className="ui-btn small overlay">
                 {t('device.reopen')}
               </button>
             )}
@@ -398,7 +395,7 @@ function SideButtons({ frame }: { frame: DeviceFrame }) {
         width: frame.button,
         height: b.height,
         // The device frame is black regardless of the theme.
-        background: '#4B4B4B',
+        background: 'var(--device-button)',
         borderRadius: b.side === 'left' ? '2px 0 0 2px' : '0 2px 2px 0',
       }}
     />
@@ -407,15 +404,6 @@ function SideButtons({ frame }: { frame: DeviceFrame }) {
 
 /** Tool button size: larger on phones for fingers. */
 const ToolSize = createContext(28)
-
-const smallBtn = {
-  height: 28,
-  padding: '0 10px',
-  borderRadius: 6,
-  border: '1px solid var(--line2)',
-  fontSize: 12.5,
-  color: 'var(--text)',
-} as const
 
 function ToolButton(p: {
   label: string
@@ -435,19 +423,8 @@ function ToolButton(p: {
       disabled={p.disabled}
       {...(p.pressed !== undefined ? { 'aria-pressed': p.pressed } : {})}
       onClick={p.onClick}
-      style={{
-        width: size,
-        height: size,
-        flex: 'none',
-        borderRadius: 6,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: p.danger ? 'var(--redtext)' : 'var(--text3)',
-        background: p.pressed ? 'var(--line)' : 'transparent',
-        opacity: p.disabled ? 0.4 : 1,
-        cursor: p.disabled ? 'default' : 'pointer',
-      }}
+      className={p.danger ? 'ui-tool danger' : 'ui-tool'}
+      style={{ width: size, height: size }}
     >
       {p.children}
     </button>

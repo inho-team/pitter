@@ -5,7 +5,15 @@ import { encodeDeviceFrame } from '@pitter/protocol'
 import { screenEndpoint, type ScreenLauncher } from '../src/screen-module/hub.js'
 import { encodeWire, WireReader } from '../src/screen-module/wire.js'
 
-export type Hello = { screen: boolean; input: boolean; width: number; height: number }
+export type Hello = {
+  privacy?: boolean
+  masked?: number
+  secure?: boolean
+  screen: boolean
+  input: boolean
+  width: number
+  height: number
+}
 const GRANTED: Hello = { screen: true, input: true, width: 1920, height: 1080 }
 
 /** Connects to the socket in place of `krill Screen`, collects the JSON it receives and sends the frames it is told to. */
@@ -35,7 +43,7 @@ export class FakeHelper {
     this.raw(encodeWire(1, Buffer.from(JSON.stringify(value))))
   }
   hello(hello: Partial<Hello> = {}): void {
-    this.json({ type: 'hello', v: 1, ...GRANTED, ...hello })
+    this.json({ type: 'hello', v: 1, privacy: true, ...GRANTED, ...hello })
   }
   /** Sends one frame per kind. */
   frames(...kinds: (1 | 2 | 3 | 4)[]): void {

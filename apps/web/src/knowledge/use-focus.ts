@@ -26,10 +26,13 @@ const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex=
 
 /** 맨 위 창 안에서만 Tab이 돈다. */
 export function trapTab(e: KeyboardEvent<HTMLElement>): void {
-  if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return
+  if (e.defaultPrevented || e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return
   const dialog = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1)
   const all = [...(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(
-    (el) => !el.matches(':disabled') && (el.checkVisibility?.() ?? true),
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.matches(':disabled, [inert] *') &&
+      (el.checkVisibility?.({ visibilityProperty: true }) ?? true),
   )
   const edge = e.shiftKey ? all[0] : all.at(-1)
   const inside = dialog?.contains(document.activeElement)

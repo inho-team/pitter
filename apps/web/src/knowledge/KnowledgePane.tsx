@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { Spinner } from '../chrome/EmptyState.js'
 import type { KnowledgeSnapshot, KnowledgeTopicView } from '@pitter/protocol'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
@@ -56,9 +57,9 @@ function Banners(p: { snapshot: KnowledgeSnapshot | undefined; error: unknown; o
       {error !== undefined && (
         <div className="kn-banner">
           <Problem>{errorText(t, error)}</Problem>
-          <button className="kn-btn kn-small" onClick={p.onRetry}>
+          <ActionButton size="small" onClick={p.onRetry}>
             {t('knowledge.retry')}
-          </button>
+          </ActionButton>
         </div>
       )}
       {snapshot && !snapshot.available && <p className="kn-banner kn-warn">{t('knowledge.error.unavailable')}</p>}
@@ -188,18 +189,18 @@ export function KnowledgePane({ client }: { client: PitterClient }) {
       >
         <div className="ui-head">
           <h1>{t('knowledge.title')}</h1>
-          <button className="ui-btn small ui-end" onClick={() => setSheet('folder')}>
+          <ActionButton size="small" className="ui-end" onClick={() => setSheet('folder')}>
             {t('knowledge.folder')}
-          </button>
+          </ActionButton>
         </div>
         <Banners snapshot={snap.data} error={snap.error} onRetry={snap.reload} />
         {snap.data && !topic && (
           <div className="kn-first">
             <strong>{t('knowledge.first')}</strong>
             <p>{t('knowledge.firstHint')}</p>
-            <button className="kn-btn kn-primary" onClick={() => setSheet('topic-new')}>
+            <ActionButton variant="primary" onClick={() => setSheet('topic-new')}>
               {t('knowledge.topic.new')}
-            </button>
+            </ActionButton>
           </div>
         )}
         {snap.data && topic && (

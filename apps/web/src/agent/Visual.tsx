@@ -200,7 +200,7 @@ export function BigView({
         inset: 0,
         zIndex: layers.modal,
         padding: mobile ? 0 : 24,
-        background: 'rgba(0,0,0,.5)',
+        background: 'var(--dialog-scrim)',
         color: 'var(--text)',
         fontFamily: UI_FONT,
       }}

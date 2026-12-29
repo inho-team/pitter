@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir, userInfo } from 'node:os'
 import { join, delimiter } from 'node:path'
 import { ChannelError, profileSection, type PromptProfile, type Member } from '@pitter/protocol'
@@ -59,18 +59,7 @@ export async function chat(
       if (effort) args.push('-c', 'model_reasoning_effort=' + JSON.stringify(effort))
       args.push('-')
     } else {
-      const policy = join(cwd, 'chat.toml')
-      await writeFile(policy, '[[rule]]\ndecision = "deny"\npriority = 999\n')
-      args.push(
-        '--admin-policy',
-        policy,
-        '--extensions',
-        'none',
-        '--allowed-mcp-server-names',
-        'none',
-        '--prompt',
-        'Respond in text only.',
-      )
+      throw new ChannelError('Choose Claude or Codex for text-only conversations.')
     }
     return await new Promise<string>((resolve, reject) => {
       const child = execFile(

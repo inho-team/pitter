@@ -1,0 +1,21 @@
+name: Prepare Orca source
+description: Reuse the pinned source archive across runs and verify it before use.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/orca-source.tar.gz
+        key: orca-archive-${{ runner.os }}-${{ hashFiles('scripts/orca-source.mjs') }}
+    - name: Check the archive and configure the build
+      shell: bash
+      run: |
+        node --input-type=module <<'NODE'
+        import { appendFileSync, existsSync, renameSync } from 'node:fs'
+        import { join } from 'node:path'
+        import { download, verifyArchive } from './scripts/orca-source.mjs'
+        const file = join(process.env.RUNNER_TEMP, 'orca-source.tar.gz')
+        if (!existsSync(file)) renameSync(await download(process.env.RUNNER_TEMP), file)
+        await verifyArchive(file)
+        appendFileSync(process.env.GITHUB_ENV, `PITTER_ORCA_ARCHIVE=${file}\n`)
+        NODE

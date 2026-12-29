@@ -1,7 +1,6 @@
 import * as z from 'zod'
 
 // Chrome extensions. These only pass between the desktop app and its window, never over the server's HTTP.
-// The shapes follow shared/browser/extensions/*-types.ts in orca.
 
 export type ExtensionInfo = {
   id: string
@@ -115,9 +114,9 @@ export const ExtensionAct = z.discriminatedUnion('do', [
   /** main opens a dialog to let the user choose the folder. */
   z.object({ do: z.literal('unpacked'), profile }).strict(),
   z.object({ do: z.literal('enable'), profile, id, on: z.boolean() }).strict(),
-  z.object({ do: z.literal('remove'), id }).strict(),
-  z.object({ do: z.literal('reload'), id }).strict(),
-  z.object({ do: z.literal('review'), id }).strict(),
+  z.object({ do: z.literal('remove'), profile: profile.optional(), id }).strict(),
+  z.object({ do: z.literal('reload'), profile: profile.optional(), id }).strict(),
+  z.object({ do: z.literal('review'), profile: profile.optional(), id }).strict(),
   z.object({ do: z.literal('options'), profile, id }).strict(),
   z.object({ do: z.literal('bar'), page }).strict(),
   z.object({ do: z.literal('pin'), profile, id, on: z.boolean() }).strict(),

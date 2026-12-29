@@ -189,7 +189,9 @@ test('keeps the repository scope and input mode of quick commands, and rejects i
     scope: { type: 'repo', repoId: 'r' },
   }
   const prompt = { id: 'b', label: 'Question', action: 'agent-prompt', agent: 'codex', prompt: 'check' }
-  expect(QuickList.parse({ terminalQuickCommands: [shell, prompt] })).toEqual([
+  expect(
+    QuickList.parse({ terminalQuickCommands: [shell, prompt, { ...prompt, id: 'old', agent: 'gemini' }] }),
+  ).toEqual([
     { id: 'a', value: { kind: 'shell', label: 'Command', text: 'echo one', repoId: 'r', enter: false } },
     { id: 'b', value: { kind: 'agent', label: 'Question', agent: 'codex', text: 'check' } },
   ])

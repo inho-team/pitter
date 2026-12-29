@@ -34,6 +34,7 @@ export function skinTokens(skin: Skin, theme: Theme): Record<`--${string}`, stri
     '--line2': ink(0.155),
     '--line3': ink(0.19),
     '--line4': ink(0.27),
+    '--ui-line': readableColor(ink(0.38), [c.canvas, surfaces['--panel'], surfaces['--menu'], c.card], 3),
     '--text': text(c.strong),
     '--text2': text(c.body),
     '--text3': text(ink(0.835)),

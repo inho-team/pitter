@@ -58,8 +58,8 @@ export function SiteSettings({
   const mine = sites?.find((s) => s.origin === here)?.answers ?? {}
   const others = sites?.filter((s) => s.origin !== here) ?? []
   return (
-    <div className="browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={t('browser.permissions')}>
+    <div className="ui-backdrop browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ui-dialog" role="dialog" aria-modal="true" aria-label={t('browser.permissions')}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8 }}>
           <h2 style={{ flex: 1, margin: 0, fontSize: 14 }}>{t('browser.permissions')}</h2>
           <BarButton label={t('browser.permissionsClose')} disabled={false} onClick={onClose}>

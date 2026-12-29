@@ -77,9 +77,9 @@
 }
 .kr .tab-close {
   position: absolute;
-  right: 8px;
-  width: 16px;
-  height: 16px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
   border-radius: 4px;
 }
 [data-active='false']:not(:hover):not(:focus-within) .tab-close {
@@ -135,8 +135,6 @@
     height: 34px;
   }
   .kr .tab-close {
-    width: 24px;
-    height: 24px;
     right: 2px;
   }
 }

@@ -5,7 +5,7 @@ import {
   newVisualChannel,
   readVisualMessage,
   visualThemeMessage,
-} from '../orca/visual-frame.js'
+} from '@pitter/core-runtime/visual-frame'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { onThemeChange, readVisualTheme } from './visual-theme.js'
 

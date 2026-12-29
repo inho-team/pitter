@@ -1,0 +1,257 @@
+.audit-launch,
+.audit-dialog button,
+.audit-dialog label,
+.audit-dialog nav,
+.audit-dialog header,
+.audit-dialog article small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.audit-launch,
+.audit-dialog button,
+.audit-dialog summary,
+.audit-dialog label,
+.audit-dialog select {
+  min-height: 44px;
+  cursor: pointer;
+}
+.audit-launch {
+  margin: 0 auto;
+  padding: 0 14px;
+  font-size: 13px;
+  color: var(--text3);
+}
+.audit-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  background: #0007;
+  display: grid;
+  place-items: center;
+}
+.audit-dialog {
+  width: min(720px, 92vw);
+  max-height: 90dvh;
+  box-sizing: border-box;
+  background: var(--menu);
+  color: var(--text);
+  border: 1px solid var(--line2);
+  border-radius: 16px;
+  box-shadow: 0 20px 80px #0004;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.audit-dialog button {
+  min-width: 44px;
+  justify-content: center;
+  border-radius: 8px;
+  padding: 0 10px;
+}
+.audit-dialog button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.audit-dialog button:hover:not(:disabled),
+.audit-dialog button[aria-current] {
+  background: var(--surface);
+}
+.audit-dialog button[aria-current] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.audit-dialog header,
+.audit-dialog nav {
+  justify-content: space-between;
+}
+.audit-dialog header {
+  padding: 8px 14px 8px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.audit-dialog header > strong {
+  font-size: 18px;
+  margin-right: auto;
+}
+.audit-dialog header label {
+  font-size: 13px;
+}
+.audit-dialog article,
+.audit-dialog p {
+  padding: 0 20px 14px;
+  overflow-wrap: anywhere;
+}
+.audit-dialog article,
+.audit-dialog details {
+  border-top: 1px solid var(--line);
+}
+.audit-dialog article {
+  touch-action: pan-y;
+}
+.audit-dialog article strong {
+  font-size: 16px;
+}
+.audit-dialog article small {
+  margin-top: 10px;
+  color: var(--text3);
+}
+.audit-dialog svg {
+  flex: none;
+}
+.audit-list {
+  min-height: 135px;
+  max-height: 42dvh;
+  overflow: auto;
+  padding: 8px 12px;
+}
+.audit-list button {
+  width: 100%;
+  text-align: left;
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: auto 18px 1fr auto auto;
+  gap: 12px;
+}
+.audit-list span {
+  overflow-wrap: anywhere;
+}
+.audit-list small,
+.audit-list time,
+.audit-dialog nav span,
+.audit-dialog summary {
+  color: var(--text3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.audit-list b {
+  font-size: 12px;
+  font-weight: 600;
+}
+.audit-list button[data-problem='true'] b,
+.audit-dialog .danger {
+  color: var(--redtext);
+}
+.audit-dialog details {
+  padding: 0 20px;
+}
+.audit-dialog summary {
+  line-height: 44px;
+}
+.audit-dialog fieldset {
+  border: 0;
+  padding: 0 0 10px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.audit-dialog select {
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  padding: 0 8px;
+}
+@media (max-width: 620px) {
+  .audit-dialog {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .audit-dialog header > strong {
+    font-size: 15px;
+  }
+  .audit-list {
+    max-height: none;
+    flex: 1;
+  }
+  .audit-list button {
+    grid-template-columns: auto 16px 1fr auto;
+    gap: 6px;
+    padding: 8px;
+    font-size: 13px;
+  }
+  .audit-list time {
+    font-size: 12px;
+  }
+  .audit-list small {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .audit-list b {
+    grid-column: 4;
+    grid-row: 1/3;
+  }
+  .audit-list span,
+  .audit-list svg {
+    grid-row: 1/3;
+  }
+}
+.audit-image-controls {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-top: 8px;
+}
+.audit-image-controls input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--accent);
+}
+.audit-image-controls button {
+  color: var(--accent);
+  border: 1px solid var(--line2);
+}
+.audit-image-controls button[aria-pressed='true'] {
+  background: var(--active);
+}
+.audit-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.audit-pair figure {
+  margin: 0;
+}
+.audit-pair figcaption {
+  font-size: 13px;
+  line-height: 28px;
+  color: var(--text3);
+}
+.audit-pair img {
+  display: block;
+  background: var(--surface);
+  object-fit: contain;
+  width: 100%;
+  height: min(23dvh, 200px);
+  border-radius: 8px;
+}
+@media (min-width: 621px) {
+  .audit-pair[data-overlay='true'] {
+    grid-template-columns: 1fr;
+  }
+  .audit-pair[data-overlay='true'] figure {
+    grid-area: 1/1;
+  }
+  .audit-pair[data-overlay='true'] figure + figure {
+    text-align: right;
+  }
+}
+@media (max-width: 620px) {
+  .audit-image-controls {
+    display: none;
+  }
+  .audit-pair {
+    grid-template-columns: 1fr;
+  }
+  .audit-pair img {
+    height: min(17dvh, 160px);
+    opacity: 1 !important;
+  }
+}

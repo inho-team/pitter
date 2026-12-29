@@ -26,6 +26,17 @@ test('the assistant rejects permission escalation and recalls only relevant fact
     await until('error', 'escalate')
     client.send({ type: 'agent.send', hostId, sessionId, reqId: 'recall', text: 'Atlas?' })
     await until('agent.done', 'recall')
+    t.fake.statusSubs[0]!.sink.onSnapshot([
+      {
+        hostId,
+        sessionId: 'elsewhere',
+        worktreeId: 'wt-1',
+        agent: 'codex',
+        title: 'chat',
+        status: 'idle',
+        updatedAt: 1,
+      },
+    ])
     client.send({ type: 'agent.send', hostId, sessionId: 'elsewhere', reqId: 'ordinary', text: 'Atlas?' })
     await until('agent.done', 'ordinary')
     const sent = t.fake.agentCalls.filter((c) => c.method === 'send')

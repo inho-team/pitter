@@ -53,6 +53,7 @@ export function ComposerActions({ tools, p, sending, ready, hasDraft, attach, co
   } as const
   const shrink = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } as const
   const permissionAction = () =>
+    p.onPermissionClick &&
     (!p.terminalDraft || p.terminalPermissions) && (
       <div style={{ position: p.terminalDraft ? 'static' : 'relative' }} onMouseDown={(e) => e.stopPropagation()}>
         <button
