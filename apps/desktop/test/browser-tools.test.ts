@@ -344,8 +344,15 @@ test('shows the icon and the address of the hovered link, zooms with the wheel, 
     const send = (deltaY: number, modifiers: string[]) =>
       emitter.emit('before-mouse-event', { preventDefault: () => {} }, { type: 'mouseWheel', deltaY, modifiers })
     send(-10, [])
-    // One turn of the wheel changes only one step.
-    for (let i = 0; i < 5; i++) send(-10, ['control'])
+    // One turn of the wheel changes only one step, even if CI pauses the process mid-burst.
+    const now = Date.now
+    const at = now()
+    try {
+      Date.now = () => at
+      for (let i = 0; i < 5; i++) send(-10, ['control'])
+    } finally {
+      Date.now = now
+    }
   })
   await expect.poll(async () => (await page(id))?.zoom).toBe(110)
   await act(id, { do: 'zoom', to: 'reset' })
