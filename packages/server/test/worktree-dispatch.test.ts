@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Ticket, CliTask, ChannelSnapshot } from '@pitter/protocol'
 import { expect, test, vi, onTestFinished } from 'vitest'
+import { SessionLeases } from '../src/app/session-leases.js'
+import { TicketsService } from '../src/teams/tickets.js'
 import { startPitterServer } from '../src/index.js'
 import type { OpenAgent } from '../src/orca/client.js'
 import { screen, TOKEN } from './helpers.js'
@@ -395,3 +397,36 @@ test.each(['agent.create', 'agent.launchTerminal', 'agent.startTerminal'] as con
     }
   },
 )
+
+test.each(['cancel', 'new run', 'session', 'new state'])('queued ticket release: %s', async (mode) => {
+  const f = await fixture()
+  await f.make('Auto')
+  f.sink().onSnapshot([f.status('working')])
+  const id = await f.make()
+  const acquire = vi.spyOn(SessionLeases.prototype, 'acquire')
+  const dispatch = vi.spyOn(TicketsService.prototype, 'dispatchState')
+  onTestFinished(() => {
+    acquire.mockRestore()
+    dispatch.mockRestore()
+  })
+  await f.start(id)
+  expect((await f.ticket(id)).dispatch).toBe('waiting')
+  const result = acquire.mock.results.at(-1)
+  const tickets = dispatch.mock.contexts.at(-1)
+  if (result?.type !== 'return' || !(tickets instanceof TicketsService)) throw new Error('Missing queued pickup')
+  const lease = result.value
+  lease.release()
+  // A newer event can land before the released waiter resumes.
+  if (mode === 'new run') tickets.dispatchState(id, { runId: 'new', dispatch: 'waiting' })
+  if (mode === 'session')
+    tickets.dispatchState(id, { dispatch: 'waiting', session: { ...f.workspace, sessionId: 'new' } })
+  if (mode === 'new state') tickets.dispatchState(id, { dispatch: 'blocked' })
+  const before = tickets.find(id)
+  await lease.ready
+  if (mode === 'cancel') {
+    expect((await f.ticket(id)).dispatch).toBe('failed')
+    await f.start(id)
+    expect((await f.ticket(id)).dispatch).toBe('waiting')
+  } else expect(await f.ticket(id)).toEqual(before)
+  expect(f.launches).toEqual(['wt-1'])
+})
