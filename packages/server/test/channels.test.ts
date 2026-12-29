@@ -390,16 +390,17 @@ test.each(['/recheck', '/재검수'])('%s starts from the review in the original
   for (const request of [root, t.post(command, root.id)]) {
     await t.channels(request)
     await vi.waitFor(async () => expect((await t.channels()).runs.at(-1)?.choices?.[0]?.id).toBe(w.id))
-    const action = { kind: 'choose', runId: (await t.channels()).runs.at(-1)!.id, workflowId: w.id, workspace: t.ref }
+    const action = { kind: 'choose', runId: (await t.channels()).runs.at(-1)!.id, workflowId: w.id }
     if (request !== root)
-      expect(
-        (await t.request('channels', { ...action, workspace: { ...t.ref, worktreeId: 'different' } })).status,
-      ).toBe(400)
-    await t.channels(action)
+      for (const change of [{ workspace: { ...t.ref, worktreeId: 'different' } }, { fresh: true }])
+        expect((await t.request('channels', { ...action, ...change })).status).toBe(400)
+    // The phone confirms the existing request without sending a folder selection.
+    await t.channels(request !== root && command === '/recheck' ? action : { ...action, workspace: t.ref })
     await vi.waitFor(async () => expect((await t.channels()).runs.at(-1)?.state).toBe('done'))
   }
   const data = await t.channels()
   expect(t.opened).toHaveLength(5)
+  expect(data.runs.at(-1)?.ref).toEqual(t.ref)
   expect(data.sessions.map((s) => s.memberId)).toEqual([t.lead.id, t.other.id, t.other.id, t.lead.id, t.other.id])
   expect(data.messages.at(-1)?.text).toContain('Re-review passed')
   expect(t.sent.get(t.opened[3]!)).toContain('Decimal handling error')
