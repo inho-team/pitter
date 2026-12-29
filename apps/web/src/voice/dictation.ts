@@ -1,4 +1,4 @@
-import { silenceMonitor } from '../orca/dictation.js'
+import { silenceMonitor } from '@pitter/core-runtime/dictation'
 import { DICTATION_RATE } from '@pitter/protocol'
 import type { PitterClient } from '../api/client.js'
 import type { Record } from './recorder.js'

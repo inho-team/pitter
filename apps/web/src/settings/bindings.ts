@@ -1,4 +1,4 @@
-import { agentNames } from '../orca/agent-names.js'
+import { agentNames } from '@pitter/core-runtime/agent-names'
 import type { Translate } from '../i18n/index.js'
 import { useMemo, useSyncExternalStore, useRef, useLayoutEffect, useCallback } from 'react'
 

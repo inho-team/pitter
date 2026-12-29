@@ -1,4 +1,4 @@
-import { encodeMonoWav, silenceMonitor } from '../orca/dictation.js'
+import { encodeMonoWav, silenceMonitor } from '@pitter/core-runtime/dictation'
 import { DICTATION_RATE, type SpeechSetup } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import type { PitterClient } from '../api/client.js'

@@ -1,5 +1,5 @@
 import { ProjectTerms } from '@pitter/protocol'
-import { spellingPass } from '../orca/dictation.js'
+import { spellingPass } from '@pitter/core-runtime/dictation'
 
 export const languages = ['auto', 'ko', 'en', 'de', 'es', 'fr', 'it', 'pt', 'nl', 'ru', 'ja', 'zh', 'yue'] as const
 export type Vocabulary = { terms: ProjectTerms; language: (typeof languages)[number]; removeFillers: boolean }

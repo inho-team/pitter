@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type OrcaGit, OrcaRpcError } from './orca/fixtures.js'
+import { type OrcaGit, OrcaRpcError } from '../../../packages/server/test/mobile-fixtures.js'
 import type { GitChange, GitChangeStatus } from '@pitter/protocol'
 
 function seedRepository(root: string) {

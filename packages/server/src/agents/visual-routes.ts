@@ -1,4 +1,4 @@
-import { buildVisualDocument, newVisualChannel } from '../orca/visual-frame.js'
+import { buildVisualDocument, newVisualChannel } from '@pitter/core-runtime/visual-frame'
 import { VisualPageRequest, type AgentImage, type AgentVisualPage, type ApiError } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import type { HostsService } from '../hosts/hosts-service.js'
