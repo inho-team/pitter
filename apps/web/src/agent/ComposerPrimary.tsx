@@ -14,6 +14,7 @@ function useSendTitle(p: ComposerProps) {
   return [
     shortcut === 'enter' ? t('agent.send') : t('agent.send') + ' (' + keys[shortcut] + ')',
     p.working &&
+      !p.waitForTurn &&
       !p.terminalDraft &&
       t(settings.chatQueueFollowUps ? 'settings.sendNowHint' : 'settings.queueHint', { key: alternate }),
   ]
@@ -42,7 +43,7 @@ export function ComposerPrimary({
   const label = preview
     ? t(preview === 'queue' ? 'queue.enqueue' : preview === 'head' ? 'queue.sendHead' : 'queue.send')
     : undefined
-  const stops = p.working && !hasDraft && !preview
+  const stops = p.working && (p.waitForTurn || !hasDraft) && !preview
   return (
     <button
       data-composer-action={stops ? 'stop' : 'send'}

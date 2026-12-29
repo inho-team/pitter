@@ -37,6 +37,7 @@ function useSession(data: PaneProps & { mobile: boolean }) {
   const tree = usePitter(store, (s) =>
     worktreeId ? s.trees[hostId]?.flatMap((r) => r.worktrees).find((w) => w.id === worktreeId) : undefined,
   )
+  const host = usePitter(store, (s) => s.hosts.find((h) => h.id === hostId))
   const visible = useChatVisible()
   const reading = active && visible
   const wantsSuggestions = reading && loaded && settings.nativeChatPromptSuggestions
@@ -156,6 +157,8 @@ function useSession(data: PaneProps & { mobile: boolean }) {
     settings,
     loaded,
     tree,
+    local: !!host?.localChat,
+    canDelegate: !!host && !host.localChat,
     reading,
     wantsSuggestions,
     currentSession,
@@ -274,6 +277,7 @@ function useControls(data: ReturnType<typeof useSession>) {
   const [picking, setPicking] = useState(false)
   const [forking, setForking] = useState(false)
   const canFork =
+    !data.local &&
     loaded &&
     settings.nativeChatContinueInTerminalButton &&
     sessionId &&

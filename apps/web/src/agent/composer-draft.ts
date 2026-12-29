@@ -31,6 +31,7 @@ export type ComposerProps = CommandSource & {
   /** The engine name shown on screen (Claude Code and so on). */
   agentName: string
   working: boolean
+  waitForTurn?: boolean
   escapeStops?: boolean
   /** The session is being created, so nothing can be sent. */
   busy?: boolean
@@ -47,7 +48,7 @@ export type ComposerProps = CommandSource & {
   permission?: string
   /** The menu above the permission button (null when closed). */
   permissionMenu: ReactNode
-  onPermissionClick(): void
+  onPermissionClick: (() => void) | undefined
   voice: VoiceSource
   /** Widens the touch area on narrow screens. */
   compact?: boolean

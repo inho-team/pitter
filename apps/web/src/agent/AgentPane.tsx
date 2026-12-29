@@ -92,7 +92,7 @@ function Messages(data: PaneModel) {
         enabled={!!sessionId && reading && !offline && loaded && settings.nativeChatLinkPreviews}
       >
         <AgentItems
-          retryLimit={(itemId) => store.retryLimit(data.tabId, itemId)}
+          {...(!data.local && { retryLimit: (itemId: string) => store.retryLimit(data.tabId, itemId) })}
           checkpoint={
             sessionId && worktreeId && !offline
               ? (turnId) => (
@@ -212,7 +212,7 @@ function Controls(data: PaneModel) {
   return (
     <>
       <div ref={dock} className="chat-dock" data-prompts={pending.length || undefined}>
-        {view.queue && (
+        {!data.local && view.queue && (
           <QueueList
             ref={queueControls}
             queue={view.queue}
@@ -296,7 +296,9 @@ function composerDetails(data: PaneModel) {
     recallItems: view.items.length ? transcript : undefined,
     suggestion: wantsSuggestions && !menuOpen && !view.queue?.messages.length ? view.promptSuggestion : undefined,
     details: tree ? [tree.displayName, tree.branch].filter(Boolean).join('  ·  ') : undefined,
-    fixedModel: !!tab.assistant && !sessionId,
+    fixedModel: data.local || (!!tab.assistant && !sessionId),
+    waitForTurn: data.local,
+    onPermissionClick: data.local ? undefined : () => data.toggle('permission'),
     agentName: tab.assistant ? assistantName(tab.title, t) : tab.memberId ? tab.title : engineOf(tab.agent).name,
     working: !offline && !ended && !!(view.working || view.sending || view.stopping),
     escapeStops: active && pending.length === 0,
@@ -333,8 +335,8 @@ function Input(data: PaneModel) {
 function ChatInput(data: PaneModel) {
   const [pinned, setPinned] = useState(false)
   const control = useStop(data)
-  const local = data.store.get().hosts.some((h) => h.id === data.hostId && h.localChat)
   const {
+    local,
     store,
     tab,
     active,
@@ -400,10 +402,9 @@ function ChatInput(data: PaneModel) {
             />
           ) : null
         }
-        onPermissionClick={() => toggle('permission')}
         voice={voice}
         compact={mobile}
-        {...(view.queue && canSendHead(view.queue, tab.agent, view.working) && active && !pending.length
+        {...(!local && view.queue && canSendHead(view.queue, tab.agent, view.working) && active && !pending.length
           ? { onSendHead: () => queueControls.current?.sendHead() }
           : {})}
         onSend={(text, files, queue) => {
@@ -433,7 +434,7 @@ export function AgentPane(props: PaneProps) {
       className="chat"
       style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
     >
-      <DelegationPanel data={data} />
+      {data.canDelegate && <DelegationPanel data={data} />}
       {data.view.items.map(
         (i) =>
           i.handoff && (
@@ -462,7 +463,7 @@ export function AgentPane(props: PaneProps) {
             </details>
           ),
       )}
-      {(mobile || data.tab.comparison) && <ChatHandoff data={data} />}
+      {!data.local && (mobile || data.tab.comparison) && <ChatHandoff data={data} />}
       {canFork && (
         <button
           type="button"

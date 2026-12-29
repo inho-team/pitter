@@ -20,11 +20,14 @@ export type MenuItem = {
  */
 export function tabMenuItems(store: PitterStore, tab: Tab, t: Translate, pane?: Pane): MenuItem[] {
   if (tab.kind === 'agent' && tab.assistant) return []
-  if (tab.kind === 'agent')
+  if (tab.kind === 'agent') {
+    const close = { label: t('tabs.closeSession'), danger: true, run: () => store.closeAgentSession(tab.id) }
+    if (store.get().hosts.some((h) => h.id === tab.hostId && h.localChat)) return [close]
     return [
       { label: t('tabs.openInTerminal'), disabled: !tab.sessionId, run: () => store.openAgentTerminal(tab.id) },
-      { label: t('tabs.closeSession'), danger: true, run: () => store.closeAgentSession(tab.id) },
+      close,
     ]
+  }
   if (tab.kind === 'browser') {
     const page = store.get().browserPages[tab.pageId]
     const web = !!page && /^https?:/.test(page.url)
