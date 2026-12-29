@@ -239,3 +239,27 @@ test('a reconnect recovers the second chat after queued turns release the folder
     await close()
   }
 }, 20000)
+
+test('an immediate provider failure still identifies the new chat but never resubmits it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'failed-ws-'))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'failed-project-')))
+  const run = vi.fn(async (turn: ProviderTurn) => {
+    turn.connected('thread')
+    throw new Error('lost acknowledgement')
+  })
+  const { desk, base, hostId, server, auth, close } = await connect(dir, run)
+  try {
+    await server.openLocalProject!(root)
+    const tree = (await (await fetch(base + '/tree', { headers: auth })).json()) as TreeRepo[]
+    const worktreeId = tree[0]!.worktrees[0]!.id
+    const message = { type: 'agent.create', hostId, worktreeId, agent: 'codex', reqId: 'once', text: 'hello' } as const
+    desk.send(message)
+    await vi.waitFor(() => expect(desk.ofType('agent.created')).toHaveLength(1))
+    expect(desk.ofType('error')).toEqual([])
+    desk.send(message)
+    await vi.waitFor(() => expect(desk.ofType('error')[0]?.reqId).toBe('once'))
+    expect(run).toHaveBeenCalledTimes(1)
+  } finally {
+    await close()
+  }
+})

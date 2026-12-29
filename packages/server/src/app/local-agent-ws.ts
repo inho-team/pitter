@@ -110,18 +110,18 @@ async function createOnce(
   while (pending.has(key)) await pending.get(key)!.catch(() => undefined)
   const prior = sessions.admitted(message)
   if (prior) return prior
+  let id: string | undefined
   const start = opts.leases.dispatch(message, connected, async () => {
-    const sessionId = await sessions.create(
+    id = await sessions.create(
       message,
       () => opts.files.take(message.files),
       () => prompt.first(message),
     )
-    return { sessionId }
+    return { sessionId: id }
   })
   pending.set(key, start)
   try {
     await start
-    const id = sessions.admitted(message)
     if (!id) throw new Error('Open the conversation again before sending another message.')
     return id
   } finally {
