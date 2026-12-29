@@ -4,6 +4,14 @@ import { driveFolder, type DriveItem, type DriveQuery } from '@pitter/protocol'
 import { DriveService } from '../src/connections/drive-service.js'
 import { driveFiles, mountDrive } from '../src/connections/drive-routes.js'
 
+test('without a Drive provider, file requests stay unavailable', async () => {
+  const app = new Hono()
+  mountDrive(app, undefined)
+  const response = await app.request('/api/v1/drive/files', { method: 'POST' })
+  expect(response.status).toBe(404)
+  expect(await response.json()).toMatchObject({ code: 'not_found' })
+})
+
 function fixture() {
   const folder = (id: string): DriveItem => ({ id, name: id, mimeType: driveFolder, version: '1' })
   const doc = (id: string, parent: string): DriveItem => ({
@@ -122,12 +130,20 @@ test('upload streams into a Google session without returning the session URL or 
   expect(writes).toEqual(['hello'])
   expect(await res.text()).not.toMatch(/fixture|private|upload_id/)
 })
-test.each([401, 403, 429, 503])('does not leak an upstream %i error', async (status) => {
+test.each([
+  [400, 400, 'bad_request'],
+  [401, 403, 'forbidden'],
+  [403, 403, 'forbidden'],
+  [429, 502, 'internal'],
+  [503, 502, 'internal'],
+] as const)('maps upstream %i without leaking the response', async (status, expected, code) => {
   const { request, send } = fixture()
   request.mockResolvedValueOnce(new Response('private', { status }))
   const r = await send({ action: 'ls', id: 'root' }, '/api/v1/drive/files')
-  expect(r.ok).toBe(false)
-  expect(await r.text()).not.toContain('private')
+  expect(r.status).toBe(expected)
+  const body = await r.text()
+  expect(body).not.toContain('private')
+  expect(JSON.parse(body)).toMatchObject({ code })
 })
 test('an agent cannot redirect uploads by ID, alias, metadata injection or shortcut', async () => {
   const { items, app, grant, confirm, writes, send } = fixture()
