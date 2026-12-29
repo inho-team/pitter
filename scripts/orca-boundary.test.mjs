@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import { globSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { inventory } from './orca-boundary.mjs'
 import { commit, download, verifyArchive } from './orca-source.mjs'
 
 test('rejects unexpected build inputs before extraction', async () => {
@@ -60,16 +61,47 @@ test('bounds Orca retries, honors Retry-After and fails fast on permanent errors
 })
 
 const root = new URL('../', import.meta.url)
-const workspace = '{apps,packages}/*'
-const sources = globSync(['scripts/**/*', workspace + '/*', workspace + '/{src,test,tests,scripts,e2e,app}/**/*'], {
-  cwd: root,
-}).map((file) => file.replaceAll('\\', '/'))
+const buffers = new Map()
+const actual = inventory(fileURLToPath(root), { sources: buffers })
+const sources = [...buffers.keys()]
+
+test('Orca dependencies match the reviewed file, kind, literal and occurrence count', () => {
+  const expected = JSON.parse(readFileSync(new URL('./orca-boundary.json', import.meta.url), 'utf8'))
+  assert.deepEqual(actual, expected)
+})
+
+test('detects new edges inside reviewed files and native hosts under unrelated names', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'orca-boundary-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const adapter = 'packages/server/src/orca/client.ts'
+  mkdirSync(join(root, 'packages/server/src/orca'), { recursive: true })
+  mkdirSync(join(root, '.github/workflows'), { recursive: true })
+  const source = "export * from '@pitter/orca-client'\n"
+  writeFileSync(join(root, adapter), source)
+  const key = adapter + ' import @pitter/orca-client'
+  assert.deepEqual(inventory(root, { files: [adapter] }), { [key]: 1 })
+  writeFileSync(join(root, adapter), source.repeat(2) + "import('../orca/new.js')")
+  writeFileSync(
+    join(root, '.github/workflows/setup.yml'),
+    'uses: ./.github/actions/orca-archive\nrun: curl https://codeload.github.com/stablyai/orca/tar.gz/main\n',
+  )
+  writeFileSync(join(root, 'helper'), Buffer.from('MZ\0native/orca-terminal-host/src/main.rs\0'))
+  writeFileSync(join(root, 'install.sh'), 'orca pair --json\n')
+  assert.deepEqual(inventory(root, { files: [adapter, '.github/workflows/setup.yml', 'helper', 'install.sh'] }), {
+    [key]: 2,
+    [adapter + ' import ../orca/new.js']: 1,
+    '.github/workflows/setup.yml fetch .github/actions/orca-archive': 1,
+    '.github/workflows/setup.yml fetch https://codeload.github.com/stablyai/orca/tar.gz/main': 1,
+    'helper embedded orca-terminal-host': 1,
+    'install.sh cli orca': 1,
+  })
+})
 
 test('only adapter code depends directly on the vendor package', () => {
   const violations = []
   for (const file of sources) {
     if (!/\.[cm]?[jt]sx?$/.test(file) || file.startsWith('packages/orca-client/')) continue
-    const code = readFileSync(new URL(file, root), 'utf8')
+    const code = buffers.get(file).toString()
     const adapter = /^(?:apps\/(?:web|mobile)|packages\/server)\/src\/orca\//.test(file)
     const fixture = file === 'apps/mobile/scripts/orca/fixtures.ts'
     const conformance = /^(?:apps\/web\/e2e|packages\/server\/scripts)\/orca\//.test(file)
@@ -85,7 +117,7 @@ test('workspace dependencies stay in packages with adapters', () => {
   const client = JSON.parse(readFileSync(new URL('packages/orca-client/package.json', root), 'utf8'))
   const consumers = []
   for (const file of sources.filter((name) => name.endsWith('/package.json'))) {
-    const pkg = JSON.parse(readFileSync(new URL(file, root), 'utf8'))
+    const pkg = JSON.parse(buffers.get(file).toString())
     if (
       ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].some(
         (key) => pkg[key]?.[client.name],
@@ -99,7 +131,7 @@ test('workspace dependencies stay in packages with adapters', () => {
 test('default build inputs and workflows do not require a reference checkout', () => {
   for (const file of [
     'package.json',
-    ...globSync('.github/workflows/*.{yaml,yml}', { cwd: root }),
+    ...sources.filter((file) => file.startsWith('.github/workflows/')),
     ...sources.filter((name) => name.endsWith('/package.json') || /(?:^|\/)scripts\/.*\.[cm]?[jt]s$/.test(name)),
   ])
     assert.doesNotMatch(
@@ -115,27 +147,4 @@ test('common runtime stays independent of the adapter and its generated bundles'
     const source = readFileSync(new URL(file, base), 'utf8')
     assert.doesNotMatch(source, /['"][^'"]*(?:orca-client|orca-source\/|orca-runtime|\.\.\/out\/)/, file)
   }
-})
-
-test('only reviewed adapters can use non-shared Orca sources', () => {
-  const dir = new URL('packages/orca-client/src/', root)
-  const actual = globSync('**/*.ts', { cwd: dir }).flatMap((file) =>
-    Array.from(
-      readFileSync(join(fileURLToPath(dir), file), 'utf8').matchAll(/['"]orca-source\/(?!shared\/)([^'"]+)['"]/g),
-      (m) => file + ' ' + m[1],
-    ),
-  )
-  assert.deepEqual(actual.sort(), [
-    'dictation.orca.ts main/speech/model-catalog',
-    'dictation.orca.ts renderer/src/components/settings/voice/voice-microphone-test-wav',
-    'orca.ts main/browser/network/tunnels/browser-network-tunnel-client',
-    'orca.ts main/browser/network/tunnels/browser-network-tunnel-stream-state',
-    'orca.ts main/browser/network/tunnels/remote-browser-socks-upstream',
-    'orca.ts main/emulator/android/h264-sps-picture-size',
-    'orca.ts main/emulator/android/scrcpy-control-protocol',
-    'orca.ts main/emulator/android/scrcpy-device-clipboard',
-    'orca.ts main/emulator/android/scrcpy-input-queue',
-    'orca.ts main/emulator/android/scrcpy-video-frame-parser',
-    'orca.ts main/emulator/avcc-frame-parser',
-  ])
 })

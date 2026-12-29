@@ -1,5 +1,4 @@
 import { emptyChannels, type ChannelSnapshot, type ChannelMessage, type Room } from '@pitter/protocol'
-import { isDeepStrictEqual } from 'node:util'
 import type { DatabaseSync } from 'node:sqlite'
 import * as z from 'zod'
 
@@ -33,17 +32,36 @@ export const channelSchemas = {
   }),
 }
 
-export function channelsAt(db: DatabaseSync): ChannelSnapshot {
+export function channelState(db: DatabaseSync): ChannelSnapshot {
   const row = db.prepare('SELECT value FROM settings WHERE key=?').get(channelKey)
-  return row ? JSON.parse(String(row.value)) : emptyChannels()
+  return row ? { ...JSON.parse(String(row.value)), messages: [] } : emptyChannels()
+}
+
+export function channelsAt(db: DatabaseSync) {
+  const state = channelState(db)
+  // Unsynced histories keep insertion order. Peers need the same tie-breaker regardless of arrival order.
+  const order = db.prepare('SELECT 1 FROM replica_identity').get() ? 'at,id' : 'rowid'
+  for (const row of db.prepare(`SELECT value FROM channel_messages ORDER BY ${order}`).iterate())
+    state.messages.push(JSON.parse(String(row.value)))
+  return state
+}
+
+export function channelContext(db: DatabaseSync, msg: ChannelMessage) {
+  const synced = !!db.prepare('SELECT 1 FROM replica_identity').get()
+  const query = synced
+    ? 'AND (at,id)<(?,?) ORDER BY at DESC,id DESC'
+    : 'AND rowid<(SELECT rowid FROM channel_messages WHERE id=?) ORDER BY rowid DESC'
+  return db
+    .prepare(`SELECT value FROM channel_messages WHERE room_id=? AND thread_id=? ${query} LIMIT 10`)
+    .all(msg.roomId, msg.threadId, ...(synced ? [msg.at, msg.id] : [msg.id]))
+    .reverse()
+    .map((row) => JSON.parse(String(row.value)) as ChannelMessage)
 }
 
 export function changes(
-  before: ChannelSnapshot,
   next: ChannelSnapshot,
   put: (kind: 'rooms' | 'messages', id: string, value: Record<string, unknown>) => void,
 ) {
-  const prior = new Map(before.messages.map((m) => [m.id, m]))
   for (const { id, name, leadId, teamIds, botIds, participants } of next.rooms) {
     put('rooms', id, {
       name,
@@ -55,9 +73,7 @@ export function changes(
       },
     })
   }
-  for (const m of next.messages) {
-    if (!isDeepStrictEqual(prior.get(m.id), m)) put('messages', m.id, m)
-  }
+  for (const m of next.messages) put('messages', m.id, m)
 }
 
 export function receiveChannel(
@@ -90,6 +106,9 @@ export function receiveChannel(
   s.revision++
 }
 export function persistChannels(db: DatabaseSync, s: ChannelSnapshot) {
-  s.messages.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
-  db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run(channelKey, JSON.stringify(s))
+  const { messages, ...state } = s
+  const upsert = db.prepare(`INSERT INTO channel_messages(id,value) VALUES(?,?)
+    ON CONFLICT(id) DO UPDATE SET value=excluded.value WHERE value<>excluded.value`)
+  for (const message of messages) upsert.run(message.id, JSON.stringify(message))
+  db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run(channelKey, JSON.stringify(state))
 }

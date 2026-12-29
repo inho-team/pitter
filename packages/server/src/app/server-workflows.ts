@@ -97,30 +97,34 @@ export function createServerWorkflows(
   const prWatch = watchReviews(hosts, deps, alerter.onChecks.bind(alerter))
   const stopLocalWork = opts.onLocalWork && watchLocalWork(hosts, watcher, opts.onLocalWork)
   const receipts = new SendReceipts(store)
-  const stopUsageWorker = startUsageWorker({
-    store,
-    hosts,
-    watcher,
-    agents,
-    deps,
-    receipts,
-    log,
-    enabled: () => readSettings(store).usage.autoResume === true,
-    lang,
-    notice: (text) => workflows.emit('notice', text, true),
-  })
-  const readUsage = usageReader(
-    hosts,
-    () => readSettings(store).usage.alert80 && (push.has() || !!opts.onAlert),
-    () => runner.dag.running() || workflows.list().some((w) => w.on) || kibitzerEnabled(store),
-    (id, name, engines) => alerter.onUsage(id, name, engines),
-    log,
-  )
-  const usagePoll = setInterval(() => readUsage(), opts.usagePollMs ?? 5 * 60_000)
-  usagePoll.unref()
-  // When a device attaches or a workflow is turned on, read once without waiting for the next round.
-  hosts.on('hosts', () => readUsage(true))
-  workflows.on('workflows', () => readUsage(true))
+  let stopUsageWorker: () => void = () => {}
+  let usagePoll: ReturnType<typeof setInterval> | undefined
+  if (!deps.disabled) {
+    stopUsageWorker = startUsageWorker({
+      store,
+      hosts,
+      watcher,
+      agents,
+      deps,
+      receipts,
+      log,
+      enabled: () => readSettings(store).usage.autoResume === true,
+      lang,
+      notice: (text) => workflows.emit('notice', text, true),
+    })
+    const readUsage = usageReader(
+      hosts,
+      () => readSettings(store).usage.alert80 && (push.has() || !!opts.onAlert),
+      () => runner.dag.running() || workflows.list().some((w) => w.on) || kibitzerEnabled(store),
+      (id, name, engines) => alerter.onUsage(id, name, engines),
+      log,
+    )
+    usagePoll = setInterval(() => readUsage(), opts.usagePollMs ?? 5 * 60_000)
+    usagePoll.unref()
+    // When a device attaches or a workflow is turned on, read once without waiting for the next round.
+    hosts.on('hosts', () => readUsage(true))
+    workflows.on('workflows', () => readUsage(true))
+  }
   services.saved.detached = (lease, session) => leases.track(lease, session)
   const running = (id: string) =>
     workflows.snapshot().runs.some((r) => r.ticketId === id && ['running', 'waiting'].includes(r.status))

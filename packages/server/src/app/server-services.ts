@@ -59,7 +59,7 @@ export function createServerServices(opts: PitterServerOptions) {
     if (kinds.has('tickets')) tickets.reload()
     if (kinds.has('workflows')) workflows.reload()
   })
-  const peers = new Peers(store, opts.secrets)
+  const peers = new Peers(store, opts.secrets, undefined, log)
   const botTools = new BotTools(store, Date.now, (id) => teams.snapshot().members.find((m) => m.id === id)?.name)
   teams.on('memberDeleted', (id: string) => {
     botTools.dropOwner(id)
@@ -111,7 +111,7 @@ export function createServerServices(opts: PitterServerOptions) {
   })
   daemons.on('state', (id) => watcher.refresh(id))
   daemons.on('sessions', (id) => watcher.refresh(id))
-  hosts.on('hosts', (list) => watcher.sync(list))
+  if (!deps.disabled) hosts.on('hosts', (list) => watcher.sync(list))
   hosts.on('hidden', (id: string) => watcher.rehide(id))
   const views = createAgentViews({ store, teams, deps, hosts, watcher, log, clientId: PITTER_CLIENT_ID })
   const { agents, suggestions, asks, saved, work, chatImage } = views

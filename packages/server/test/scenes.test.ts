@@ -27,8 +27,28 @@ function setup(kit = true) {
   const store = tempStore()
   let clock = 100
   const make = () => new SceneService({ store, dir: join(dir, 'scenes'), kitDir, log: () => {}, now: () => clock++ })
-  return { dir: join(dir, 'scenes'), store, scenes: make(), make }
+  return { dir: join(dir, 'scenes'), kitDir, store, scenes: make(), make }
 }
+
+test('reading the scene catalog waits for first use and retries after a failed read', async () => {
+  const t = setup()
+  t.scenes.save(folder())
+  const read = vi.spyOn(t.store.scenes, 'list').mockImplementationOnce(() => {
+    throw new Error('private storage detail')
+  })
+  const service = t.make()
+  expect(service.available).toBe(true)
+  expect(read).not.toHaveBeenCalled()
+  const web = new Hono()
+  mountSceneRoutes(web, service)
+  const failed = await web.request('/api/v1/scenes')
+  expect(failed.status).toBe(500)
+  expect(await failed.text()).not.toContain('private storage detail')
+  const retry = await web.request('/api/v1/scenes')
+  expect(await retry.json()).toMatchObject({ available: true, scenes: [{ name: 'snow' }] })
+  expect(service.source('snow').n).toBe(1)
+  expect(read).toHaveBeenCalledTimes(2)
+})
 
 test('uploading under the same name makes a new version, and the same content does not add one', () => {
   const t = setup()
@@ -118,11 +138,14 @@ test('a screen only reads and deletes, and a command only uploads and fetches', 
   expect(t.make().list()).toEqual([])
 })
 
-test('an app without the kit says it is unavailable', () => {
+test('a missing scene kit can be restored without restarting the server', () => {
   const t = setup(false)
   expect(t.scenes.snapshot().available).toBe(false)
   expect(() => t.scenes.kit()).toThrow('no 3D scene kit')
   expect(() => t.scenes.save(folder())).toThrow('no 3D scene kit')
+  writeFileSync(join(t.kitDir, 'kit.js'), 'export const kit = 1')
+  expect(t.scenes.snapshot().available).toBe(true)
+  expect(t.scenes.save(folder()).n).toBe(1)
 })
 
 /** A fake browser space that really fetches the document. */

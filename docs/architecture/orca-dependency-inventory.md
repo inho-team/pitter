@@ -8,6 +8,48 @@
 | B | 2 | The domain owner exposes a narrow adapter for Orca RPC, formats or transport. Reject unknown responses explicitly. |
 | C | 3 | Remove redundant setup or stale references once the replacement is verified. Keep the feature. |
 
+## Exit criteria at bf4e24d49
+
+Use the [exit plan](../superpowers/plans/2026-12-29-pitter-orca-exit.md) for landing order. The earlier baseline below records the extraction history. Match each field in the server adapter table by name. The fixture and acceptance check in each row apply to every field in that group. A replacement must pass the same check on a machine without Orca. Record unsupported cases before removing any behavior.
+
+| Owner and field group | Destination | Fixture and observable result |
+| --- | --- | --- |
+| Transport, local identity | E02 | Start an empty server profile twice. One local ID survives both starts without a code. Keep a saved legacy ID separate even when names match. |
+| Transport, pairing and lifecycle | E10 | Pair two test computers. Reconnect without replaying input. Revoke access and reject the saved peer. Keep privileged grants separate. |
+| Terminals, lifecycle and streams | E03, E10 | Use a shell that prints a numbered UTF-8 marker. Replay scrollback, change the title, close it, and check the exit status. Repeat remotely. |
+| Terminals, agent launch and attachments | E08 | Launch a terminal provider with a quoted filename and initial prompt. Read the file once and preserve the working folder. |
+| Terminals, size negotiation | E10 | Use phone.conformance.test.ts as the reference. Fit to 40 columns, send input, restore desktop size, and retain the session. |
+| Repositories, projects and trees, worktree operations, Git, review and files | E07 | Use a dirty checkout, a second branch, and a plain folder. Compare status, diff, reviews, search results, and file bytes. Refuse removal of a busy checkout. |
+| Agents, creation and subscriptions, messages, permissions and media | E08 | Use agent.conformance.test.ts and a fixture attachment. Check two replies in order, queue edits, model selection, tool denial, cancellation, and resume after restart. |
+| Agents, notification transcript tail | E06, E08 | Disconnect mid-turn. Reconcile event IDs and import history without duplicate notifications. |
+| Settings, tools and preferences, usage, host status, voice | E11 | Save scoped preferences, reopen the project, and check effective values. Compare provider quota, ports, and transcription with fixed responses. |
+| Control, privileged connection | E11 | Deny control on a paired computer. Confirm input fails until separately granted and stops after revocation. |
+| Devices, tunnels, emulator, ADB and scrcpy | E11 | Mirror a test emulator, send input, close the tunnel, and verify no further frames or commands arrive. |
+| CLI and automation callers | E09 | Submit the same ticket twice through the installed CLI and a workflow. Check one task and one reply in the selected conversation. |
+| Web and mobile bundles, composer, visual frames, icons and terminal ports | E04 | Render the same partial transcript and edit an attachment on both clients. Compare content and keyboard behavior. Audit apps/web/NOTICE.md and packages/core-runtime/NOTICE.md. |
+| Desktop browser and extension imports | E05 | Install a test extension in one browser profile. Check popup behavior and isolation after restart. |
+| Daemon packaging and status parsing | E03 | Compare the signed Windows installation and the Mac installation. Inspect the executable that owns the terminal and verify status changes. |
+| Source resolver, cached bundles, CI, mobile updates, installer inputs and CLI skills | E13 | Start from an empty cache with upstream access blocked. Inspect the lockfile, subprocesses, downloads, generated bundles, unpacked installers, and installed command examples. Keep provenance notices. |
+
+### Data ownership
+
+Pitter stores host IDs and connection records in SQLite. The connection record can contain credentials. Never export it. Pitter also owns its saved settings, tickets, and links between records. A host ID alone cannot reconstruct a remote project. Read paths, branch state, live sessions, history, and media on the owning computer while it is reachable. Treat missing pages or attachment bytes as incomplete exports. E06 records those gaps. E12 compares the staged import to the export and requires a new grant for remote commands.
+
+### Review a dependency change
+
+The existing CI boundary job compares the checkout to [the reviewed counts](../../scripts/orca-boundary.json). Each entry records a file, a reference kind, a literal, and its occurrence count. Inspect every changed entry. Remove counts with the callers they describe. Do not approve an increase by regenerating the file without reviewing its cause.
+
+This check scans Git files and nonignored additions. It skips generated pages and prose outside CLI stubs. It can recognize renamed binaries with known internal markers. It cannot prove the origin of stripped binaries, detect every computed import, or distinguish a comment from a call. Review package contents and runtime traces separately in E13.
+
+### Reproduce the baseline
+
+Run the following checks in a clean checkout with a frozen install. Use an isolated profile for each mode. Keep device names, credentials, and transcript content out of reports.
+
+- Run `node --test scripts/orca-boundary.test.mjs` for the build and import checks.
+- In packages/server, run `pnpm exec vitest run test/{orca-disabled,ssh-terminals,ws-phone,phone-fit,local-pairing,terminal-chat,terminals,approval-phone}.test.ts`. The SSH tests use a loopback fixture. The disabled-mode test reconnects a simulated daemon and rejects an unknown folder.
+- With a paired test host, list repositories, worktrees, agents, open chats, and terminals. Run the phone and chat scenarios only in a disposable test repository. Keep the pairing data in the development profile.
+- With `PITTER_ORCA=off`, start a fresh server twice. At this revision the host list stays empty and adding the local computer fails both times. Existing daemon sessions and SSH have separate paths. A successful boot alone does not prove local execution.
+
 ## Running and building
 
 Use `PITTER_ORCA=off` before launch or `startPitterServer({ ...options, orcaEnabled: false })`. An explicit option takes precedence. With no configuration the server still starts without a paired device and retains automatic reconnect for existing installations. Disabling connections keeps stored device identities, blocks new pairings, suspends control connections and exposes daemon sessions by folder. Opening another shell in such a folder requires a matching session on the same daemon. An empty daemon has no discoverable folder. SSH connections have their own host keys and credentials.
