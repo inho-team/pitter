@@ -224,7 +224,7 @@ export function createWsHandler(opts: WsOptions) {
     if (browser) onPages(browser.snapshot())
     if (computer) onComputer(computer.snapshot())
     if (video) onVideo(video.snapshot())
-    if (scenes) onScenes(scenes.snapshot())
+    if (scenes) scenes.sendInitial(onScenes)
     if (knowledge) onKnowledge(knowledge.message())
     for (const h of opts.watcher.hosts()) {
       onAgents(h, opts.watcher.list(h), opts.watcher.available(h))

@@ -45,6 +45,7 @@ export const tasks: Row[] = [
   // scenes/scene-shot.ts
   ['The first screen did not appear within {0} seconds.', '{0}초 안에 첫 화면이 나오지 않았다.'],
   // scenes/scenes.ts
+  ['Could not load the scenes. Try again.', '장면 목록을 불러오지 못했어요. 다시 시도해 주세요.'],
   ['Map © OpenStreetMap contributors', '지도 © OpenStreetMap 기여자'],
   ['{0} has no version {1}.', '{0}에 {1}판이 없다.'],
   ['Could not read the files of {0} version {1}.', '{0} {1}판의 파일을 읽을 수 없다.'],
