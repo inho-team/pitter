@@ -456,8 +456,7 @@ function handleError(e: unknown, io: Io, group?: string) {
     return 0
   }
   if (e instanceof UsageError) {
-    if (!group) io.err(USAGE)
-    else reportUsage(e, io)
+    reportUsage(e, io, group ? undefined : USAGE)
     return 2
   }
   if (e instanceof CliError) {
