@@ -1,3 +1,4 @@
+import { localWork } from '../agents/local-work.js'
 import videoPipeline from '../../../../docs/video-production/data/pipeline.json' with { type: 'json' }
 import { gpuDesktop } from '../video/gpu-desktop.js'
 import { BotHomes } from '../channels/bot-home.js'
@@ -59,7 +60,6 @@ export function createServerTools(
     terminals,
     relay,
     watcher,
-    agents,
     saved,
     usage,
   } = services
@@ -112,12 +112,17 @@ export function createServerTools(
     const works = runs.flatMap((r) => r.sessions?.findLast((s) => s.memberId === member?.id) ?? [])
     return works.at(-1) ?? member?.session
   }
+  const deliver = (hostId: string, id: string, text: string, requestId: string) => {
+    const message = { id, text, requestId }
+    const local = localWork(hosts, hostId)
+    return local ? local.sendToAgent(message) : deps.sendToAgent(hosts.connection(hostId), message)
+  }
   const browserSessions = new BrowserSessions({
     local: () => hosts.summaries().find((h) => h.isLocal)?.id,
-    root: async (hostId, me) => deps.agentRoot(hosts.connection(hostId), me),
+    root: (hostId, me) => hosts.agentRoot(hostId, me),
     isChat: (hostId, sessionId) => !!watcher.find(hostId, sessionId),
     assignee: ticketSession,
-    send: async (hostId, id, text, requestId) => deps.sendToAgent(hosts.connection(hostId), { id, text, requestId }),
+    send: deliver,
     changed: () => {
       browser.refresh()
       video.refresh()
@@ -142,19 +147,7 @@ export function createServerTools(
   const uploads = new BrowserUploads(browser, join(opts.dataDir, 'browser-uploads'), (ids) => files.take(ids))
   const screens = new BrowserScreens(browser, browserAgents, lentTabs, uploads)
   const picker = new RemotePicker(browser, browserAgents, lentTabs)
-  /** Sends an element picked in the browser to an open chat. */
-  const sendPicked = async ({ hostId, sessionId, text, images = [] }: BrowserSend) => {
-    if (!watcher.find(hostId, sessionId))
-      throw new BrowserError('session_gone', 'That chat is closed or does not exist.')
-    if (images.length && !hosts.capabilities(hostId).includes('agent-session.attachments.v1'))
-      throw new BrowserError('no_images', 'orca on this device cannot receive chat images. Send it without the image.')
-    const paths: string[] = []
-    for (const [i, base64] of images.entries()) {
-      const name = `pitter-page-${i + 1}.png`
-      paths.push(await deps.uploadAgentImage(hosts.connection(hostId), { sessionId, name, base64 }))
-    }
-    await agents.send(hostId, sessionId, text, paths)
-  }
+  const sendPicked = sendSelection(services)
   const lookup = new CliLookup(hosts, log)
   const computerLinks = new ComputerLinks(store, hosts, deps, log)
   const computer = new ComputerControl({
@@ -164,13 +157,12 @@ export function createServerTools(
     links: computerLinks,
     lookup,
     computer: deps.computer,
-    root: async (hostId, me) => deps.agentRoot(hosts.connection(hostId), me),
+    root: (hostId, me) => hosts.agentRoot(hostId, me),
     chats: {
       has: (hostId, sessionId) => isChat(watcher.find(hostId, sessionId)),
       ready: (hostId) => watcher.ready(hostId),
     },
-    tell: async ({ hostId, sessionId }, text) =>
-      void (await deps.sendToAgent(hosts.connection(hostId), { id: sessionId, text, requestId: randomUUID() })),
+    tell: async ({ hostId, sessionId }, text) => void (await deliver(hostId, sessionId, text, randomUUID())),
     log,
   })
   observeControl(computer, services, flows)
@@ -253,4 +245,32 @@ function observeControl(computer: ComputerControl, { watcher }: ServerServices, 
       return s && (botName(s) ?? s.title)
     }),
   )
+}
+
+function sendSelection({ hosts, watcher, deps, agents }: ServerServices) {
+  /** Sends an element picked in the browser to an open chat. */
+  return async ({ hostId, sessionId, text, images = [] }: BrowserSend) => {
+    if (!watcher.find(hostId, sessionId))
+      throw new BrowserError('session_gone', 'That chat is closed or does not exist.')
+    const local = localWork(hosts, hostId)
+    if (local) {
+      hosts.router?.check(hostId, sessionId)
+      const files = images.map((base64, i) => ({
+        name: `pitter-page-${i + 1}.png`,
+        bytes: Buffer.from(base64, 'base64'),
+      }))
+      return local.sessions.send(
+        { v: 1, type: 'agent.send', hostId, sessionId, text, reqId: randomUUID(), files: files.map((f) => f.name) },
+        () => files,
+      )
+    }
+    if (images.length && !hosts.capabilities(hostId).includes('agent-session.attachments.v1'))
+      throw new BrowserError('no_images', 'orca on this device cannot receive chat images. Send it without the image.')
+    const paths: string[] = []
+    for (const [i, base64] of images.entries()) {
+      const name = `pitter-page-${i + 1}.png`
+      paths.push(await deps.uploadAgentImage(hosts.connection(hostId), { sessionId, name, base64 }))
+    }
+    await agents.send(hostId, sessionId, text, paths)
+  }
 }

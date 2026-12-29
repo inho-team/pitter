@@ -381,7 +381,7 @@ export function rig(
     env: {
       PITTER_USER_DATA: dir,
       PITTER_TOOL_CACHE: join(dir, 'tool-cache'),
-      ...(opts.me === undefined ? {} : { ORCA_AGENT_SESSION_ID: opts.me }),
+      ...(opts.me === undefined ? {} : { PITTER_AGENT_SESSION_ID: opts.me }),
     },
     home: '/nonexistent',
     platform: 'darwin',

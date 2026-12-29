@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
-import { teamHooks } from '../src/tasks/team-git.js'
+import { teamHooks, remoteBases } from '../src/tasks/team-git.js'
 import { TeamRuns } from '../src/tasks/team-runs.js'
 import { tempStore } from './temp-store.js'
 
@@ -22,7 +22,8 @@ function fixture() {
         GIT_ALLOW_PROTOCOL: 'file',
         GIT_CONFIG_NOSYSTEM: '1',
         GIT_CONFIG_GLOBAL: join(dir, 'no-config'),
-        ORCA_AGENT_SESSION_ID: session,
+        PITTER_AGENT_SESSION_ID: session === 'member' ? '' : session,
+        ORCA_AGENT_SESSION_ID: session === 'lead' ? 'stale' : session,
       },
     }).trim()
   git(dir, '', 'init', '-q', '-b', 'integration', cwd)
@@ -134,3 +135,24 @@ test('overlapping teams keep independent guards and reject a merge before applyi
   await runs.stop('h', 'b', b.id)
   expect(readFileSync(hook, 'utf8')).toBe('replaced by owner')
 }, 30000)
+
+test('protects the remote default even when the lead has a topic checked out', async () => {
+  const { cwd, remote, git } = fixture()
+  git(cwd, '', 'remote', 'add', 'origin', remote)
+  git(cwd, '', 'switch', '-c', 'feature')
+  await expect(remoteBases(cwd)).rejects.toMatchObject({ status: 403 })
+  git(cwd, '', 'fetch', 'origin')
+  git(cwd, '', 'remote', 'set-head', 'origin', 'integration')
+  const bases = await remoteBases(cwd)
+  expect(bases).toEqual(['integration'])
+  const runs = new TeamRuns(tempStore(), async () => {})
+  runs.start(
+    'h',
+    'lead',
+    [{ id: 'task', session: 'member', worktree: 'worker' }],
+    {},
+    { dirs: [await teamHooks(cwd)], bases, caller: 'lead' },
+  )
+  git(cwd, '', 'commit', '--allow-empty', '-qm', 'change')
+  expect(() => git(cwd, 'member', 'push', 'origin', 'HEAD:integration')).toThrow(/Pitter team run/)
+})

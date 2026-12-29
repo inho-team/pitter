@@ -1,6 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { automationChat, automationRequest, request, waitForAutomation } from './local-automation.js'
+import type { AutomationChat, AutomationMessage, AutomationWait } from '../hosts/local-session-port.js'
+import { randomUUID } from 'node:crypto'
 import { isAbsolute } from 'node:path'
-import { cleanChatTitle } from '@pitter/protocol'
 import type {
   AgentImage,
   AgentItem,
@@ -12,7 +13,7 @@ import type {
 import type { Store } from '../storage/store.js'
 import type { LocalProvider, ProviderTurn } from './local-provider.js'
 import { cleanupFiles, prepareFiles, type TakeFiles } from './local-session-files.js'
-import { terminalItems, LocalHistory, type Session, type Receipt } from './local-session-history.js'
+import { opening, terminalItems, LocalHistory, type Session, type Receipt } from './local-session-history.js'
 import { editQueue, enqueue, publicQueue } from './local-queue.js'
 
 type Target = { hostId: string; sessionId: string }
@@ -21,6 +22,7 @@ type Create = Command<'agent.create'>
 type Send = Command<'agent.send'>
 type Event = Extract<AgentServerMessage, { type: 'agent.items' | 'agent.ended' }>
 type Options = {
+  dataDir?: string
   store: Store
   providers: LocalProvider[]
   resolve: (hostId: string, worktreeId: string) => string | Promise<string>
@@ -37,69 +39,16 @@ const changed = 'This request has already ended or changed.'
 const busy = 'Wait for the current reply or stop it before sending another message.'
 const interrupted = 'The reply was interrupted. Check what changed before starting a new chat.'
 const failed = 'The message could not be sent. Check your sign-in and try again.'
-const hash = (values: unknown[]) => createHash('sha256').update(JSON.stringify(values)).digest('hex')
 function ask(mode?: string) {
   if (mode !== undefined && mode !== 'ask')
     throw new Error('Auto-approval is not available on this device or account. Choose another permission.')
 }
 
-function request(m: Create | Send) {
-  if (!m.reqId) return
-  const create = m.type === 'agent.create'
-  const key = 'local-chat.request.' + hash([m.hostId, m.type, create ? null : m.sessionId, m.reqId])
-  const choices = create ? [m.agent, m.worktreeId, m.model, m.effort, m.memberId] : []
-  return { key, digest: hash([m.text, m.files ?? [], ...choices]) }
-}
 function control(s: Session) {
   const { hostId, sessionId } = s.summary
   const working = s.phase === 'opening' || s.phase === 'sending' || s.phase === 'running'
   return { hostId, sessionId, working, ...(working ? { startedAt: s.startedAt, turnId: s.turnId ?? s.userId } : {}) }
 }
-function opening(
-  m: Create | Send,
-  old: Session | undefined,
-  sessionId: string,
-  cwd: string,
-  files: ReturnType<typeof prepareFiles>,
-) {
-  const at = Date.now()
-  const { agent, worktreeId, model, effort } = m.type === 'agent.create' ? m : old!.summary
-  const summary: AgentSummary = {
-    hostId: m.hostId,
-    sessionId,
-    agent,
-    worktreeId,
-    status: 'working',
-    updatedAt: at,
-    title: old?.summary.title ?? cleanChatTitle(m.text) ?? files.paths[0]?.name ?? agent,
-    model,
-    effort,
-    lastMessage: m.text.slice(0, 512),
-  }
-  const s: Session = {
-    summary,
-    cwd,
-    phase: 'opening',
-    queue: old?.queue,
-    providerId: old?.providerId,
-    tempId: files.tempId,
-    startedAt: at,
-    userId: randomUUID(),
-    count: old?.count ?? 0,
-    lastEvent: old?.lastEvent ?? 0,
-  }
-  const user: AgentItem = {
-    kind: 'user',
-    id: s.userId,
-    turnId: s.userId,
-    observedAt: at,
-    revision: 1,
-    text: m.text,
-    ...(files.paths.length ? { files: files.paths.map((f) => f.name), images: files.images.length } : {}),
-  }
-  return { s, user }
-}
-
 export class LocalSessions {
   private readonly history: LocalHistory
   private readonly listeners = new Set<(e: Event) => void>()
@@ -152,6 +101,13 @@ export class LocalSessions {
     return available.flat()
   }
 
+  // A prompt keeps its identity while the provider assigns its own turn id.
+  state(hostId: string, sessionId: string) {
+    const s = this.get({ hostId, sessionId })
+    const { working } = control(s)
+    return { working, fence: 0, ...(working ? { turnId: s.userId } : {}) }
+  }
+
   snapshot(hostId: string, sessionId: string): Extract<AgentServerMessage, { type: 'agent.snapshot' }> {
     const s = this.get({ hostId, sessionId })
     return {
@@ -176,6 +132,28 @@ export class LocalSessions {
     return this.replay(m, request(m))
   }
 
+  async ensureAutomation(m: AutomationChat) {
+    ask(m.permissionMode)
+    await this.validateModel(m)
+    const { cwd } = await this.ready(m)
+    const existing = this.history.sessions.has(m.sessionId) ? this.get(m) : undefined
+    const session = automationChat(m, cwd, existing)
+    if (!existing) this.update(session, [])
+    return { ...this.get(m).summary }
+  }
+
+  async submitAutomation(m: AutomationMessage) {
+    const req = automationRequest(m)
+    const { hostId, sessionId, text } = m
+    await this.submit({ v: 1, type: 'agent.send', hostId, sessionId, text }, undefined, undefined, req)
+    return { sessionId, status: this.history.receipt(req.key)!.admission! }
+  }
+
+  async waitAutomation(m: AutomationWait) {
+    if (this.disposed) throw new Error(changed)
+    return waitForAutomation(this.history, m)
+  }
+
   async create(m: Create, take?: TakeFiles, text?: () => string) {
     ask(m.permissionMode)
     return this.submit(m, take, text)
@@ -190,12 +168,11 @@ export class LocalSessions {
     if (!old) return
     if (old.digest !== req.digest) throw new Error(changed)
     const s = this.get({ hostId: m.hostId, sessionId: old.sessionId })
-    if (s.phase === 'uncertain') throw new Error(interrupted)
+    if (s.phase === 'uncertain' && !old.admission) throw new Error(interrupted)
     return old.sessionId
   }
 
-  private async submit(m: Create | Send, take?: TakeFiles, text?: () => string) {
-    const req = request(m)
+  private async submit(m: Create | Send, take?: TakeFiles, text?: () => string, req = request(m)) {
     const prior = this.replay(m, req)
     if (prior) return prior
     if (m.type === 'agent.send' && this.enqueueIfBusy(m, req, text)) return m.sessionId
@@ -224,8 +201,8 @@ export class LocalSessions {
     if (s.phase === 'idle' && (!s.queue?.messages.length || m.immediate)) return false
     if (m.immediate) throw new Error(busy)
     if (m.files?.length) throw new Error('Wait for the current reply before sending files.')
-    const queue = enqueue(s.queue, m.text, text ?? (() => m.text))
-    this.update({ ...s, queue }, [], req && { ...req, sessionId: m.sessionId })
+    const queue = enqueue(s.queue, m.text, text ?? (() => m.text), req?.admission ? req.key : undefined)
+    this.update({ ...s, queue }, [], req && { ...req, sessionId: m.sessionId, admission: req.admission && 'queued' })
     return true
   }
 
@@ -251,7 +228,7 @@ export class LocalSessions {
     const messages = s.queue.messages.filter((m) => m.id !== message.id)
     const queue = { messages, paused: !!selected && s.queue.paused && messages.length > 0 }
     const send: Send = { v: 1, type: 'agent.send', hostId, sessionId, text: message.text }
-    this.start(provider, cwd, send, { ...s, queue }, message.prompt)
+    this.start(provider, cwd, send, { ...s, queue }, message.prompt, undefined, undefined, message.automation)
   }
 
   private start(
@@ -262,10 +239,12 @@ export class LocalSessions {
     prompt: string,
     take?: TakeFiles,
     req?: ReturnType<typeof request>,
+    automation = req?.admission ? req.key : undefined,
   ) {
     const sessionId = old?.summary.sessionId ?? randomUUID()
     const files = prepareFiles(take)
     const { s, user } = opening(m, old, sessionId, cwd, files)
+    s.automation = automation
     const active: Active = {
       controller: new AbortController(),
       items: new Map(),
@@ -325,6 +304,7 @@ export class LocalSessions {
     try {
       current()
       await provider.run({
+        dataDir: this.options.dataDir,
         sessionId,
         model,
         effort,
@@ -404,11 +384,13 @@ export class LocalSessions {
       {
         ...s,
         queue: label !== 'completed' && s.queue?.messages.length ? { ...s.queue, paused: true } : s.queue,
+        automation: undefined,
         tempId: undefined,
         phase: reason === interrupted ? 'uncertain' : 'idle',
         summary: { ...s.summary, status: 'idle' },
       },
       terminalItems(s, items, label, reason),
+      this.history.terminalReceipt(s, items, label, reason === interrupted),
     )
   }
 
@@ -522,6 +504,7 @@ export class LocalSessions {
 
   dispose() {
     this.disposed = true
+    this.history.cancelWaits()
     this.listeners.clear()
     for (const active of this.active.values()) {
       active.controller.abort()

@@ -9,7 +9,6 @@ export abstract class RunState {
   protected abstract pump(): void
   protected abstract execute(l: Live, n: WorkflowNode): void
   protected readonly lives = new Map<string, Live>()
-  protected readonly every = new Map<string, number>()
   /** Run id → event chain depth (0 when a person starts it). */
   protected readonly chains = new Map<string, number>()
 

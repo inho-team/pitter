@@ -1,6 +1,5 @@
 import type { ChannelRef } from '@pitter/protocol'
-import type { OrcaConnection } from '../orca/client.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
+import type { ProjectPorts } from '../projects/project-ports.js'
 
 // Keep only changed ranges, never whole unrelated worktree files in the shared snapshot.
 function excerpt(before: string, after: string) {
@@ -24,14 +23,14 @@ function excerpt(before: string, after: string) {
   return ['@@ ' + (start + 1) + ' @@', block(a, endA, '-'), block(b, endB, '+')].join('\n')
 }
 
-export function dagEvidence(git: OrcaDeps['git'], connect: (hostId: string) => OrcaConnection) {
+export function dagEvidence(connect: (hostId: string) => Pick<ProjectPorts, 'git' | 'conn'>) {
   return async ({ hostId, worktreeId }: ChannelRef, answer: string) => {
     const files = answer.match(/^DAG_FILES: *(\[.*\]) *$/m)?.[1]
     if (!files) return ''
     try {
       const paths: unknown = JSON.parse(files)
       if (!Array.isArray(paths) || !paths.length) return ''
-      const conn = connect(hostId)
+      const { conn, git } = connect(hostId)
       const { changes } = await git.status(conn, worktreeId)
       const selected = changes.filter((c) => paths.includes(c.path))
       const parts: string[] = []

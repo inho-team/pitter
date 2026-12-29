@@ -23,7 +23,7 @@ import { fields, print, query, row } from './lookup.js'
 import { READ_MS, WAIT_MARGIN_MS } from './messages.js'
 import { reporting } from './program-status.js'
 import { studio } from './studio.js'
-import type { Io } from './io.js'
+import { agentSessionId, type Io } from './io.js'
 
 const One = z.object({ job: VideoJob })
 const Many = z.object({ jobs: z.array(VideoJob) })
@@ -275,7 +275,7 @@ async function begin(io: Io, input: VideoJobCreate, v: { wait?: boolean; timeout
   if (v.timeout !== undefined && !v.wait) throw new UsageError('Use --timeout together with --wait.')
   // Reports usage errors before creating the job.
   integer('timeout', v.timeout, WAIT_DEFAULT_S, WAIT_MAX_S)
-  const me = io.env.ORCA_AGENT_SESSION_ID
+  const me = agentSessionId(io.env)
   const r = await call(io, 'POST', '/video/jobs', One, { ...input, ...(me ? { me } : {}) }, READ_MS)
   if (v.wait) return until(io, r.job.id, v.timeout, v.json)
   print(

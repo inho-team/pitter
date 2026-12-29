@@ -28,7 +28,7 @@ import {
   WAIT_MAX_S,
 } from './messages.js'
 import { reporting, type Report } from './program-status.js'
-import type { Io } from './io.js'
+import { agentSessionId, type Io } from './io.js'
 
 const Started = z.object({ started: CliTaskStarted })
 const One = z.object({ task: CliTask })
@@ -80,7 +80,7 @@ function taskPath(id: string, rest = ''): string {
 }
 
 /** The calling chat. The server decides whether it is the chat that handed out the work. */
-const me = (io: Io) => (io.env.ORCA_AGENT_SESSION_ID ? { me: io.env.ORCA_AGENT_SESSION_ID } : {})
+const me = (io: Io) => ({ me: agentSessionId(io.env) })
 
 const place = (t: CliTask): [string, string][] => [
   ['Device', t.host],
@@ -357,7 +357,7 @@ async function retry(argv: string[], io: Io): Promise<0> {
   const model = filled('model', values.model)
   const effort = filled('effort', values.effort)
   const file = filled('body-file', values['body-file'])
-  const session = io.env.ORCA_AGENT_SESSION_ID
+  const session = agentSessionId(io.env)
   const input = {
     requestId: values.retry === undefined ? io.uuid() : requestId(values.retry),
     ...(file === undefined ? {} : { body: await bodyText(file, io, 'The body is empty, so nothing was handed out.') }),

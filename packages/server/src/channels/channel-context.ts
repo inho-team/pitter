@@ -16,7 +16,7 @@ export type Options = {
   workflows: WorkflowsService
   store: SettingsStore & Partial<Pick<import('../storage/types.js').Store, 'saveChannels' | 'channelContext'>>
   members: () => Member[]
-  hosts: Pick<HostsService, 'connection' | 'router'>
+  hosts: Pick<HostsService, 'connection' | 'router'> & Partial<Pick<HostsService, 'localSessions' | 'localProjects'>>
   deps: Pick<OrcaDeps, 'createEmptyAgentSession' | 'sendToAgent' | 'waitForAgent' | 'readAgent' | 'stopAgent'>
   allowed: (hostId: string, engine: Member['engine']) => boolean
   /** Tool guide for the bot of a worktree session. */

@@ -32,7 +32,7 @@ export async function localAgent(
   const requestId = (id: string) => local.requestId(viewer, device, id)
   switch (a.type) {
     case 'agent.create': {
-      if (a.handoff) return unsupported()
+      if (privateTarget(a)) return unsupported()
       const message = { ...a, reqId: requestId(a.reqId) }
       const sessionId = await createOnce(local, opts, message, connected, prompt)
       prompt.bind(a, sessionId)
@@ -127,6 +127,10 @@ async function createOnce(
   } finally {
     pending.delete(key)
   }
+}
+
+function privateTarget(a: Extract<Message, { type: 'agent.create' }>) {
+  return !!a.handoff || a.worktreeId.startsWith('bot::')
 }
 
 async function follow(

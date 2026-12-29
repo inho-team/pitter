@@ -1,3 +1,4 @@
+import { localWork } from '../agents/local-work.js'
 import { randomUUID } from 'node:crypto'
 import type { AgentLoad } from '../orca/client.js'
 import {
@@ -189,7 +190,9 @@ export class CliSessions {
   /** Text and background work left over. Unknown if it cannot be read. This must not prevent the stop. */
   private async left(to: Target): Promise<Left> {
     const { hosts, deps } = this.opts
-    const load: Partial<AgentLoad> = await deps.agentLoad(hosts.connection(to.hostId), to.sessionId).catch(() => ({}))
+    const load: Partial<AgentLoad> = await (
+      localWork(hosts, to.hostId)?.agentLoad(to.sessionId) ?? deps.agentLoad(hosts.connection(to.hostId), to.sessionId)
+    ).catch(() => ({}))
     return { queued: load.queued ?? null, background: load.background ?? null }
   }
 
@@ -200,10 +203,17 @@ export class CliSessions {
       .pick(host)
       .filter((h) => h.state === 'connected')
       .map(async (h) => {
-        const conn = hosts.connection(h.id)
-        // An unknown chat fails here.
-        await deps.agentRoot(conn, id)
-        if ((await deps.agentPlaces(conn, id)) !== 0) throw new Error('still open')
+        const local = localWork(hosts, h.id)
+        if (local) {
+          const closed = this.opts.store.sessionMarks
+            .list()
+            .some((m) => m.hostId === h.id && m.sessionId === id && m.act === 'close' && m.done)
+          if (!closed || (await local.agentPlaces(id))) throw new Error('No confirmed close')
+        } else {
+          const conn = hosts.connection(h.id)
+          await deps.agentRoot(conn, id)
+          if ((await deps.agentPlaces(conn, id)) !== 0) throw new Error('still open')
+        }
         return { hostId: h.id, host: h.name }
       })
     return await Promise.any(asks).catch(() => undefined)

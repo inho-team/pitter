@@ -27,7 +27,7 @@ import { call, CliError, OutcomeUnknown } from './client.js'
 import { print, query } from './lookup.js'
 import { here } from './here.js'
 import { reporting, type Report } from './program-status.js'
-import type { Io } from './io.js'
+import { agentSessionId, type Io } from './io.js'
 
 const Sent = z.object({ sent: CliSent })
 const Wait = z.object({ wait: CliWait })
@@ -69,7 +69,7 @@ export async function message(values: Common, io: Io): Promise<CliSend> {
 
 /** The caller of the command. */
 async function sender(io: Io): Promise<CliSender> {
-  const me = io.env.ORCA_AGENT_SESSION_ID
+  const me = agentSessionId(io.env)
   return { ...(me ? { me } : {}), here: await here(io.cwd) }
 }
 

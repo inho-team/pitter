@@ -7,7 +7,7 @@ import { delimiter, isAbsolute, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import * as z from 'zod'
 import type { AgentItem } from '@pitter/protocol'
-import type { LocalProvider, ProviderTurn } from './local-provider.js'
+import { providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
 
 const failure = () => new Error('Could not continue the conversation. Check the last reply before trying again.')
 
@@ -164,6 +164,7 @@ async function run(turn: ProviderTurn) {
     throw failure()
   const child = spawn(path, profile.args, {
     cwd: turn.cwd,
+    env: providerEnvironment(turn),
     stdio: ['pipe', 'pipe', 'ignore'],
     windowsHide: true,
   })

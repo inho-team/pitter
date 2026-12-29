@@ -10,7 +10,8 @@ import {
   type Member,
 } from '@pitter/protocol'
 import type { HostsService } from '../hosts/hosts-service.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
+import type { Options } from './channel-context.js'
+import { channelWork } from './channel-work.js'
 import { chat } from './channel-chat.js'
 import { explain } from '../hosts/engine-router.js'
 
@@ -45,8 +46,7 @@ export async function botChat(
 }
 
 export async function openBot(
-  hosts: Pick<HostsService, 'router' | 'connection'>,
-  deps: Pick<OrcaDeps, 'createEmptyAgentSession'>,
+  { hosts, deps }: Options,
   m: Member,
   place: ChannelRef,
   home: boolean,
@@ -72,13 +72,16 @@ export async function openBot(
     ...(effort ? { effort } : {}),
     ...(pick ? { usageNotice: pick.notice } : {}),
   }
-  await deps.createEmptyAgentSession(hosts.connection(hostId), {
+  const work = channelWork({ hosts, deps }, hostId)
+  await work.createEmptyAgentSession({
     sessionId: session.sessionId,
     agent,
     worktreeId,
     model,
     permissionMode:
-      agent === 'antigravity' || pick || (home && !run.ref) ? 'ask' : channelAccess(m.engine, profile?.access),
+      'sessions' in work || agent === 'antigravity' || pick || (home && !run.ref)
+        ? 'ask'
+        : channelAccess(m.engine, profile?.access),
     effort,
   })
   hosts.router?.announce(hostId, pick)

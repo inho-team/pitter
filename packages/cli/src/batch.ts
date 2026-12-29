@@ -11,7 +11,7 @@ import * as z from 'zod'
 import { args, bodyText, json, text, UsageError } from './args.js'
 import { call } from './client.js'
 import { here } from './here.js'
-import type { Io } from './io.js'
+import { agentSessionId, type Io } from './io.js'
 import { plan } from './plan.js'
 import { skillGuide, skillNames } from './skills.js'
 
@@ -77,7 +77,7 @@ export async function batch(argv: string[], io: Io) {
       'POST',
       '/batch',
       BatchResponse,
-      { ops, me: io.env.ORCA_AGENT_SESSION_ID || undefined, here: location },
+      { ops, me: agentSessionId(io.env), here: location },
       65000,
     )
     results.push(...response.results)

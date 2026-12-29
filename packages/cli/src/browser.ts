@@ -10,7 +10,7 @@ import { args, key, bodyText, filled, flat, json, text, UsageError } from './arg
 import { runScript } from './browser-script.js'
 import { call, CliError, hold } from './client.js'
 import { print, query } from './lookup.js'
-import type { Io } from './io.js'
+import { agentSessionId, type Io } from './io.js'
 
 const One = z.object({ space: CliBrowserSpace })
 const Many = z.object({ spaces: z.array(CliBrowserSpace) })
@@ -44,7 +44,7 @@ function spaceId(s: string): string {
 }
 
 export async function browser(command: string | undefined, argv: string[], io: Io): Promise<0 | 1 | 3> {
-  const me = io.env.ORCA_AGENT_SESSION_ID
+  const me = agentSessionId(io.env)
   switch (command) {
     case 'create': {
       const { values } = args(argv, { name: text, ticket: text, login: text, json }, 0)

@@ -69,6 +69,8 @@ export function remind(
   const date = dayOf(now)
   const time = now.toTimeString().slice(0, 5)
   const sent = store.getSetting<string[]>('pitter.schedule.sent', [])
+  // The sent list retains one local date. A delayed tick must not replace it with an older day.
+  if (sent.some((key) => key.slice(0, 10) > date)) return
   const { items } = read(store)
   assistantAlerts(store, date, time, items, notify, now, triggers, sources)
   const minute = Math.floor(now.getTime() / 60000)

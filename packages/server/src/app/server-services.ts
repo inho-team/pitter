@@ -1,3 +1,4 @@
+import { resolveBotRoot } from '../channels/bot-home.js'
 import { LocalSessions } from '../agents/local-session.js'
 import { claudeProvider } from '../agents/local-claude.js'
 import { antigravityProvider } from '../agents/local-antigravity.js'
@@ -103,11 +104,13 @@ export function createServerServices(opts: PitterServerOptions) {
   })
   const sessions = deps.disabled
     ? new LocalSessions({
+        dataDir: opts.dataDir,
         store,
         providers: opts.localProviders ?? [codexProvider(), claudeProvider(), antigravityProvider()],
         resolve: (hostId, worktreeId) => {
           const projects = hosts.localProjects(hostId)
           if (!projects) throw new Error('Choose the project folder again.')
+          if (opts.botsDir && worktreeId.startsWith('bot::')) return resolveBotRoot(opts.botsDir, worktreeId)
           return projects.root(worktreeId)
         },
       })
