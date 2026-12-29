@@ -105,12 +105,17 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
   )
 }
 
-function localGuide({ hosts, who, agentsAvailable, changeSection, store }: AppModel) {
+function localGuide({ hosts, who, trees, agentsAvailable, changeSection, store }: AppModel) {
   const host = hosts.find((h) => h.isLocal && h.localChat && h.state === 'connected')
   const open = window.pitter?.openLocalProject
   if (!host || !open || who?.kind === 'device' || window.pitter?.remote) return
   const available = agentsAvailable[host.id]
   return {
+    hasFolder: !!trees[host.id]?.length,
+    refresh: async () => {
+      if (!store.client.recheckAgents) throw new Error()
+      await store.client.recheckAgents(host.id)
+    },
     checking: available === undefined,
     agents: (available ?? []).map((id) => engineOf(id).name),
     open: () => {

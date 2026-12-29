@@ -10,6 +10,7 @@ export function hosts(
   | 'listHosts'
   | 'tree'
   | 'addHost'
+  | 'recheckAgents'
   | 'addLocalHost'
   | 'removeHost'
   | 'daemon'
@@ -24,6 +25,9 @@ export function hosts(
     tree: (id) => ctx.call(`/api/v1/hosts/${encodeURIComponent(id)}/tree`),
     addHost: (name, pairingCode) =>
       ctx.admin('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name, pairingCode }) }),
+    recheckAgents: async (id) => {
+      await ctx.admin(ctx.host(id) + '/recheck-agents', { method: 'POST' })
+    },
     addLocalHost: (name) => ctx.admin('/api/v1/hosts/local', { method: 'POST', body: JSON.stringify({ name }) }),
     removeHost: async (id) => {
       await ctx.admin(`/api/v1/hosts/${encodeURIComponent(id)}`, { method: 'DELETE' })
