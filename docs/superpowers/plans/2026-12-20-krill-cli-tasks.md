@@ -1,5 +1,7 @@
 # krill commands and skills stage 5 (handing out work) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** An agent hands work to other agents with `krill task` and the `krill-team` skill, and gets news in its own chat once when it ends.

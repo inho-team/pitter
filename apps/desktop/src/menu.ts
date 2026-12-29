@@ -1,4 +1,6 @@
-import { BrowserWindow, Menu, type BaseWindow, type MenuItemConstructorOptions } from 'electron'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { BrowserWindow, Menu, shell, type BaseWindow, type MenuItemConstructorOptions } from 'electron'
 import type { DesktopCommand } from './commands.js'
 
 /** The app name shown on screen. app.name picks the keychain item and is never shown (old-key.ts). */
@@ -6,6 +8,15 @@ export const APP_TITLE = 'Pitter'
 
 const reloadWindow = (w: BaseWindow | undefined) => {
   if (w instanceof BrowserWindow) w.reload()
+}
+
+function videoLicenses(ko: boolean): MenuItemConstructorOptions[] {
+  if (!process.resourcesPath) return []
+  const file = join(process.resourcesPath, 'video', 'THIRD_PARTY_LICENSES.txt')
+  if (!existsSync(file)) return []
+  return [
+    { label: ko ? '영상 도구 라이선스 보기' : 'Show Video Tool Licenses', click: () => shell.showItemInFolder(file) },
+  ]
 }
 
 /** App menu entries. The page handles ⌃` itself, because a menu shortcut would swallow the keydown. */
@@ -29,6 +40,7 @@ export function menuTemplate(
       label: APP_TITLE,
       submenu: [
         { role: 'about', label: L('Pitter에 관하여', 'About Pitter') },
+        ...videoLicenses(ko),
         ...(opts.update ? [{ label: L('업데이트 확인…', 'Check for Updates…'), click: opts.update }] : []),
         ...(opts.update?.rollback
           ? [{ label: L('이전 버전 설치본 열기…', 'Open Previous Installer…'), click: opts.update.rollback }]

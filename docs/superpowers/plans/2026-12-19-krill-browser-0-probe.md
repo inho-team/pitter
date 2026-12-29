@@ -1,5 +1,7 @@
 # krill browser stage 0 (probe) plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Before building the krill browser, check six uncertain points, including Google sign-in, with real Electron.

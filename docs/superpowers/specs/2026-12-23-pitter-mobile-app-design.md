@@ -1,10 +1,10 @@
-# pitter mobile app design (iPhone, Android, tablets)
+# Pitter mobile app design (iPhone, Android, tablets)
 
 - Date: 2026-12-23
 - Status: final (user approval, recorded 2026-12-24). The design system is `DESIGN.md` at the root (section 2)
 - Parent design: [krill design](2026-12-18-krill-design.md)
 - Changes: the PWA choice in the [remote parity design](2026-12-20-krill-remote-parity-design.md). Section 12 lists what has to change
-- Name: users see the name pitter. krill, which remains in existing documents and code, refers to the same product
+- Name: users see the name Pitter. krill, which remains in existing documents and code, refers to the same product
 
 ## 1. Intent
 
@@ -159,7 +159,7 @@ Registered devices are now checked with an httpOnly cookie. The app sends its de
 
 ### 6.2 Push
 
-Decided on 2026-12-25. The server on the computer sends directly to APNs and FCM. The two companies' servers and the lock screen see only the kind of notification and the bot name. Conversation titles, questions, commands, file names and sites are not sent. Where to put the keys is in [Send notifications to the phone app](../../phone-notifications.md).
+The server on the computer sends directly to APNs and FCM. [Issue 441](https://github.com/inho-team/pitter/issues/441) supersedes the original restriction to notification kind and bot name. The [notification guide](../../phone-notifications.md#what-apple-and-google-can-see) describes Minimal, Summary (the default), and Detail. Summary can include a project, branch, and one line of a question or result.
 
 When building answers from notifications (A5b), check the following.
 

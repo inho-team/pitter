@@ -1,5 +1,7 @@
 # B1c mobile screens, external access and phone-size terminal implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A phone browser attaches to krill through a Tailscale address (device registration with a one-time code) and uses the session list, terminals (phone size) and agent tabs, and the desktop can see the phone-size state and undo it.

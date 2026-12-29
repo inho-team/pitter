@@ -87,7 +87,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ port: number; 
   }
   /** Follows the setting changed by the `screen` command. */
   const syncScreen = () => {
-    if (!hub) return
+    if (!hub || closing) return
     const on = setting.get()
     if (on === screenOn) return
     screenOn = on
@@ -210,8 +210,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ port: number; 
     setInterval(() => ping(false), opts.pingMs ?? PING_MS),
     setInterval(() => ping(true), opts.pingMs ?? SCREEN_PING_MS),
   ]
+  const stopWatching = hub && setting.watch(syncScreen, () => screenOn)
   const revoked = setInterval(() => {
-    syncScreen()
     try {
       for (const [ws, { clientId }] of open) {
         if (ws.readyState !== ws.OPEN || clients.has(clientId)) continue
@@ -227,6 +227,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ port: number; 
     close: async () => {
       closing = true
       for (const timer of pings) clearInterval(timer)
+      stopWatching?.()
       clearInterval(revoked)
       for (const ws of open.keys()) ws.terminate()
       http.closeAllConnections()

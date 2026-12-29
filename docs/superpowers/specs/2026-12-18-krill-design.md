@@ -1,7 +1,7 @@
 # krill design (restart edition, draft)
 
 - Date: 2026-12-18
-- Status: draft (not yet approved by the user)
+- Status: historical draft. The [approved mobile design](2026-12-23-pitter-mobile-app-design.md) supersedes the PWA-only decision.
 - Sources: [docs/analysis/](../../analysis/README.md), especially 01 (mockup spec), 02 and 03 (orca), 06 (t3code), 09 (desktop stack measurements)
 
 ## 1. Intent
@@ -22,7 +22,7 @@ The previous krill built its own daemon, PTY and agent engine in Rust, and its d
 **Non-goals**
 - krill building its own engine to run terminals, PTYs or agents. orca does that. Windows terminals are an exception (see the [daemon design](2026-12-19-krill-daemon-design.md)). SSH terminals to servers without the orca app are also an exception: the server holds the SSH session itself, and the other server opens the PTY ([connections design](2026-12-25-pitter-connections-design.md), user decision 2026-12-25).
 - Running a separate orca daemon (`orca serve`) just for krill. It attaches to the orca app that is already running (user decision).
-- A native mobile app. Phones and tablets use a web app (PWA) installed on the home screen (reconfirmed by the user 2026-12-20).
+- Superseded on 2026-12-24. The original scope covered only a PWA. The [mobile design](2026-12-23-pitter-mobile-app-design.md) adds native apps alongside it.
 - A Linux desktop app (on hold, as decided before).
 
 **Anti-goals (count as failure even if everything runs)**

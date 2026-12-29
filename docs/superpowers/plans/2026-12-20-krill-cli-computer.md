@@ -1,5 +1,7 @@
 # Computer control (`krill computer`) Implementation Plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** An agent in a krill chat reads and operates only the app windows the user allowed, through `krill computer`.

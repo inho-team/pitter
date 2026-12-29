@@ -1,5 +1,7 @@
 # D1 krill daemon session engine implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build terminal sessions, reattaching, screen state and records in `packages/daemon`. Screen and input continue even if the daemon is killed.

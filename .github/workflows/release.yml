@@ -15,6 +15,7 @@ on:
       APPLE_TEAM_ID:
         required: true
 permissions:
+  actions: read
   contents: read
 concurrency:
   group: desktop-release-${{ github.sha }}
@@ -53,6 +54,11 @@ jobs:
             404) echo "tag=$tag" >> "$GITHUB_OUTPUT" ;;
             *) echo "Release lookup failed (HTTP $status)" >&2; exit 1 ;;
           esac
+      - name: Verify main CI for this release commit
+        if: steps.version.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-ci.mjs
   build:
     needs: version
     if: needs.version.outputs.tag != ''

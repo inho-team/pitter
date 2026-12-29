@@ -1,5 +1,7 @@
 # krill commands and skills stage 6-1 (chat visuals and Markdown) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Show visuals an agent put in its answer isolated at that place in the krill chat, and show text answers as Markdown. The same in the Mac window and on the phone.

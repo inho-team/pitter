@@ -280,7 +280,10 @@ test('cannot open a new window without a user press, and one press opens only on
 test('asks for each kind of permission over the page, and remembers opening other apps only when chosen', async ({
   onTestFinished,
 }) => {
-  const id = await openMine(`${site.url}/?t=perm`)
+  // A saved refusal suppresses future prompts on the same origin, even after the page is closed.
+  const origin = await startSite()
+  onTestFinished(() => origin.close())
+  const id = await openMine(`${origin.url}/?t=perm`)
   onTestFinished(() => closeMine(id))
   await loaded(id)
   await bridge(`(b) => b.place('${id}', { x: 300, y: 100, width: 400, height: 300 })`)
@@ -297,7 +300,7 @@ test('asks for each kind of permission over the page, and remembers opening othe
   const media = (c: string) =>
     run<string>('perm', `navigator.mediaDevices.getUserMedia(${c}).then(() => 'ok', (e) => e.name)`)
   const geo = `new Promise((r) => navigator.geolocation.getCurrentPosition(() => r(0), (e) => r(e.code)))`
-  const from = site.url
+  const from = origin.url
   // Trying to open another app without a press does not even ask.
   await run('perm', `location.href = 'krill-test-a:hello'`)
   await new Promise((r) => setTimeout(r, 200))

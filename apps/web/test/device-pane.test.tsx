@@ -156,10 +156,13 @@ test('copy device id button copies orca id', async () => {
   const writeText = vi.fn(async () => {})
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   await setup()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy device id' }))
   })
   expect(writeText).toHaveBeenCalledWith('UDID-1')
+  cleanup()
+  expect(vi.getTimerCount()).toBe(0)
 })
 
 test('shutdown asks confirm twice', async () => {

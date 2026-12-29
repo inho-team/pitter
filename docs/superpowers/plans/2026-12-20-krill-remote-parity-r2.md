@@ -1,5 +1,7 @@
 # krill remote parity R2 (additional lock and remote management) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Unlock with a PIN, Face ID or fingerprint on phones and tablets, and do all the device and access management that so far worked only in the krill window on the local Mac.

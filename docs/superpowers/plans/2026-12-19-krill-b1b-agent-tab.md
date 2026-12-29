@@ -1,5 +1,7 @@
 # B1b agent tab implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Inside the krill app, start structured agent sessions (native chat, Claude Code and Codex) of orca on each device, send follow-ups, approve, stop and choose models, and see and attach to running sessions per device in the Agents panel on the left.
