@@ -23,7 +23,7 @@ const member: Member = {
   personality: DEFAULT_PERSONALITY,
 }
 
-async function fixture(home = false, gate?: Promise<void>) {
+async function fixture(home = false, gate?: Promise<void>, members = [member]) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'pitter-channel-')))
   const dir = join(root, 'bots')
   const project = join(root, 'project')
@@ -60,7 +60,7 @@ async function fixture(home = false, gate?: Promise<void>) {
     const homes = new BotHomes({ dir, hosts, deps: { botFolder: remote } })
     const service = new ChannelService({
       teams: () => [],
-      members: () => [member],
+      members: () => members,
       runner: {} as never,
       workflows: Object.assign(new EventEmitter(), { list: () => [] }) as never,
       store,
@@ -180,4 +180,43 @@ it('keeps an interrupted turn unconfirmed across restart and never resends it', 
   await vi.waitFor(() => expect(service.snapshot().runs[0]?.state).toBe('unknown'))
   expect(t.reopen().service.snapshot().messages).toHaveLength(1)
   expect(t.run).toHaveBeenCalledOnce()
+})
+
+it('lets two bots answer together from separate homes while keeping their shared delegation target', async () => {
+  const gate = Promise.withResolvers<void>()
+  const members = [member, { ...member, id: 'reviewer', name: 'Reviewer' }]
+  const t = await fixture(true, gate.promise, members)
+  const participants = members.map(({ id }) => ({ memberId: id, ref: t.ref }))
+  t.service.act({ kind: 'room', room: { name: 'review', leadId: member.id, participants } })
+  const roomId = t.service.snapshot().rooms[0]!.id
+  const id = randomUUID()
+  try {
+    t.service.act({ kind: 'post', roomId, id, text: '@all review' })
+    await vi.waitFor(() => expect(t.run).toHaveBeenCalledTimes(2), { timeout: 3000 })
+    expect(t.run.mock.calls.map(([turn]) => turn.cwd).sort()).toEqual(members.map((m) => join(t.dir, m.id)))
+    expect(t.service.snapshot().runs.map((r) => r.ref)).toEqual([t.ref, t.ref])
+    t.service.act({ kind: 'post', roomId, id: randomUUID(), threadId: id, text: '@Editor later' })
+    expect(t.service.snapshot().runs[2]?.state).toBe('queued')
+  } finally {
+    gate.resolve()
+  }
+  await vi.waitFor(() => expect(t.service.snapshot().runs.map((r) => r.state)).toEqual(['done', 'done', 'done']))
+  expect(t.service.snapshot().sessions).toHaveLength(2)
+})
+
+it('serializes project turns when neither bot can open a home', async () => {
+  const gate = Promise.withResolvers<void>()
+  const other = { ...member, id: 'reviewer', name: 'Reviewer' }
+  const t = await fixture(true, gate.promise, [member, other])
+  vi.spyOn(t.homes, 'open').mockResolvedValue(undefined)
+  try {
+    t.service.act(t.post)
+    t.service.act({ ...t.post, roomId: 'dm:reviewer', id: randomUUID() })
+    await vi.waitFor(() => expect(t.run).toHaveBeenCalledOnce())
+    expect(t.service.snapshot().runs[1]?.state).toBe('queued')
+  } finally {
+    gate.resolve()
+  }
+  await vi.waitFor(() => expect(t.service.snapshot().runs.map((r) => r.state)).toEqual(['done', 'done']))
+  expect(t.run.mock.calls.map(([turn]) => turn.cwd)).toEqual([t.project, t.project])
 })
