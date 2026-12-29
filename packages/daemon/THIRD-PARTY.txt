@@ -1,4 +1,4 @@
-The following software is distributed with the krill daemon under the MIT License.
+The following software is distributed with the pitter daemon under the MIT License.
 The Node.js license is in NODE-LICENSE.txt.
 
 Orca (historical terminal protocol and status vocabulary), https://github.com/stablyai/orca
