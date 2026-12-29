@@ -1,3 +1,4 @@
+import { localWork } from '../agents/local-work.js'
 import { bindTerminal } from './task-terminal.js'
 import type { CliTaskStart } from '@pitter/protocol'
 import type { At } from '../callers/cli-caller.js'
@@ -31,7 +32,9 @@ export class TaskPreflight {
 
   /** Whether the device has that agent. Finding out after creating the worktree would leave an empty worktree behind. */
   async knows(at: At, agent: string): Promise<void> {
-    const all = await this.deps.listAgents(this.hosts.connection(at.hostId)).catch((e: unknown) => {
+    const all = await (
+      localWork(this.hosts, at.hostId)?.listAgents() ?? this.deps.listAgents(this.hosts.connection(at.hostId))
+    ).catch((e: unknown) => {
       throw this.messages.failed(at, e, 'Could not read the agent list')
     })
     if (!all.includes(agent))
@@ -49,7 +52,8 @@ export class TaskPreflight {
     if (!from) throw new LookupError(404, `No such worktree: ${worktreeId}`)
     const baseBranch = q.base ?? from.branch
     if (!baseBranch) throw new LookupError(400, 'This worktree has no branch. Set the base with --base.')
-    const left = await this.deps.git.status(this.hosts.connection(hostId), worktreeId).then(
+    const { git, conn } = this.hosts.gitFor(hostId)
+    const left = await git.status(conn, worktreeId).then(
       (s) => new Set(s.changes.map((c) => c.path)).size,
       () => null,
     )
@@ -58,16 +62,17 @@ export class TaskPreflight {
 
   /** If the list from before the new chat has the model, check the effort first. The list sometimes comes back empty, so check again after creating the chat. */
   async offers(at: At, worktreeId: string, agent: string, model: string, effort: string): Promise<void> {
-    const models = await this.deps
-      .agentModelCatalog(this.hosts.connection(at.hostId), agent, worktreeId)
-      .catch(() => [])
+    const models = await (
+      localWork(this.hosts, at.hostId)?.models(agent) ??
+      this.deps.agentModelCatalog(this.hosts.connection(at.hostId), agent, worktreeId)
+    ).catch(() => [])
     const efforts = models.find((m) => m.id === model)?.efforts.map((e) => e.value) ?? []
     if (efforts.length && !efforts.includes(effort)) throw noEffort(at, model, effort, efforts)
   }
 
   /** Whether the created chat started with that effort. orca accepts unknown values without an error. If not, closes the chat and fails. */
   async checkEffort(to: At, t: SavedTask): Promise<void> {
-    if (!t.effort || !t.model) return
+    if (!t.effort || !t.model || localWork(this.hosts, to.hostId)) return
     const conn = this.hosts.connection(to.hostId)
     try {
       const o = await this.deps.agentOptions(conn, t.sessionId).catch((e: unknown) => {
@@ -80,5 +85,17 @@ export class TaskPreflight {
       await this.deps.closeAgentSession(conn, t.sessionId).catch(() => undefined)
       throw e
     }
+  }
+
+  async sameName(hostId: string, repoId: string, name: string): Promise<string> {
+    const list = await this.hosts.worktrees(hostId).catch(() => undefined)
+    if (!list)
+      return 'Check with pitter worktree list whether a worktree with the same name exists, then hand it out again.'
+    const found = list.worktrees.find(
+      (w) => w.repoId === repoId && (w.branch === name || w.path.split(/[\\/]/).at(-1) === name),
+    )
+    return found
+      ? `A worktree with the same name exists. Check it, then hand out the work with --worktree "${found.id}".`
+      : 'There is no worktree with the same name. Hand it out as a new request without --retry.'
   }
 }

@@ -1,3 +1,4 @@
+import { channelWork, waitForTurn } from './channel-work.js'
 import { preferences } from './worktree-resolver.js'
 import { WorktreeLease } from '../storage/team-worktrees.js'
 import { Personal } from '../teams/personal.js'
@@ -134,7 +135,7 @@ export class ChannelService {
   }
   /** Checks a task a bot starts and decides the worker's permission. Changes nothing for sessions that are not a bot's. */
   worker(owner: { hostId: string | undefined; sessionId: string | null }, to: ChannelRef, agent: string) {
-    if (this.data.sessions.some((s) => s.home && sameResource(s, to)))
+    if (to.worktreeId.startsWith('bot::') || this.data.sessions.some((s) => s.home && sameResource(s, to)))
       throw new LookupError(400, 'Workers cannot run in a bot folder. Choose where to work with --worktree or --from.')
     const s = this.data.sessions.find((x) => x.home && x.hostId === owner.hostId && x.sessionId === owner.sessionId)
     if (!s) return undefined
@@ -144,6 +145,7 @@ export class ChannelService {
     // Pass the permission the user gave the bot only to the linked worktree.
     const ref = this.data.runs.findLast((r) => r.sessionId === s.sessionId)?.ref
     if (!engine || !ref || !sameResource(ref, to)) return undefined
+    if (this.o.hosts.localProjects?.(to.hostId)) return 'ask'
     return channelAccess(engine, this.data.profiles.find((p) => p.memberId === s.memberId)?.access)
   }
   private pump() {
@@ -290,7 +292,6 @@ export class ChannelService {
     const msg = s.messages.find((m) => m.id === run.messageId)!
     if (!resume) this.defaultRef(run)
     const ref = run.ref
-    const { deps } = this.o
     let lease: WorktreeLease | undefined
     let sent = resume
     let settled = false
@@ -319,11 +320,12 @@ export class ChannelService {
         run.sessionId = session.sessionId
         this.save()
         sent = true
-        await deps.sendToAgent(this.o.hosts.connection(session.hostId), {
+        const receipt = await channelWork(this.o, session.hostId).sendToAgent({
           id: session.sessionId,
           requestId: run.id,
           text: withNotice(session, makePrompt(!!home, session.hostId + '/' + session.sessionId)),
         })
+        if (receipt.sessionId !== session.sessionId) throw new Error()
       }
       const at = this.resumedSession(run, ref, session)
       if (lease) lease.sessionId = at.sessionId
@@ -358,6 +360,7 @@ export class ChannelService {
   ): Promise<ChannelSession | undefined> {
     const s = this.data
     const { hostId } = place
+    if (!home && place.worktreeId.startsWith('bot::')) throw new ChannelError('Choose a project folder.')
     const known = s.sessions.find(
       (b) =>
         !isRetiredAgent(b.agent) &&
@@ -375,7 +378,7 @@ export class ChannelService {
       return known
     }
     const profile = s.profiles.find((p) => p.memberId === m.id)
-    const session = await openBot(this.o.hosts, this.o.deps, m, place, home, msg, run, profile)
+    const session = await openBot(this.o, m, place, home, msg, run, profile)
     if (this.stopped) return undefined
     s.sessions.push(session)
     return session
@@ -389,13 +392,11 @@ export class ChannelService {
     news = false,
     settled?: () => void,
   ) {
-    const { deps } = this.o
-    const conn = this.o.hosts.connection(at.hostId)
+    const work = channelWork(this.o, at.hostId)
     while (!this.stopped) {
-      const result = await deps.waitForAgent(conn, { requestId, timeoutMs: 10000 })
+      const result = await waitForTurn(work, at.sessionId, requestId)
       if (this.stopped) return undefined
       if (result.status === 'timed_out') {
-        if (result.sessionId && result.sessionId !== at.sessionId) throw new Error()
         this.show(run, result.blockedOn ? 'waiting' : 'running')
         continue
       }
@@ -403,7 +404,11 @@ export class ChannelService {
       // A report can be merged into one turn with other queued messages.
       if (result.status !== 'done' || (result.shared && !news)) throw new Error()
       if (result.outcome !== 'success') throw new ChannelError('The run was canceled or failed. Check the run history.')
-      const { entries } = await deps.readAgent(conn, { id: at.sessionId, limit: 80 })
+      if ('sessions' in work) {
+        if (!result.answer?.trim()) throw new Error()
+        return { answer: result.answer.slice(0, 24000), shortened: result.answer.length > 24000 }
+      }
+      const { entries } = await work.readAgent({ id: at.sessionId, limit: 80 })
       if (this.stopped) return undefined
       const said = answerTo(entries, marker)
       if (!said) throw new Error()

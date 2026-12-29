@@ -129,10 +129,21 @@ export class WorkflowsService extends EventEmitter {
     return this.changed()
   }
 
+  claimInterval(id: string, node: string, now: number, interval: number) {
+    if (!this.store.replica.ownsWorkflow(id)) return false
+    const key = 'workflow.interval.' + JSON.stringify([id, node])
+    const last = this.store.getSetting<number | null>(key, null)
+    if (last !== null && now - last < interval) return false
+    this.store.setSetting(key, now)
+    return last !== null
+  }
+
   claimDaily(id: string, node: string, minute: string) {
     if (!this.store.replica.ownsWorkflow(id)) return false
     const key = 'workflow.daily.' + JSON.stringify([id, node])
-    if (this.store.getSetting<string>(key, '') === minute) return false
+    const previous = this.store.getSetting<string>(key, '')
+    // Older stores use unpadded month and day numbers.
+    if (minute.localeCompare(previous, 'en', { numeric: true }) <= 0) return false
     this.store.setSetting(key, minute)
     return true
   }

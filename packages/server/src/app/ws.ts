@@ -181,7 +181,7 @@ export function createWsHandler(opts: WsOptions) {
     const onNotice = (text: string) => send({ v: 1, type: 'workflow.notice', text })
     opts.workflows.on('notice', onNotice)
 
-    const stopAlerts = opts.approvals?.watch((requests) => send({ v: 1, type: 'approvals.changed', requests }))
+    const stopAlerts = opts.approvals?.watch((requests) => send({ v: 1, type: 'approvals.changed', requests }), !device)
     const { browser, computer, video, knowledge } = opts
     const onPages = (snap: BrowserSnapshot) =>
       send({

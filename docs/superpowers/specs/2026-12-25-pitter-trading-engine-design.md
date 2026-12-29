@@ -1,7 +1,10 @@
-# Pitter trading engine design (charts, strategies, alerts, automated trading)
+# Charts, strategies, alerts, and automated trading
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: draft (before user approval). Only the decisions in section 2 were made by the user; the rest are proposals. T0 results were added on 2026-12-25
+- Status: draft
+- Scope: Only section 2 records user decisions. The rest remains proposed. T0 results were added on 2026-12-25. Check the [implemented crates](../../../engine/ARCHITECTURE.md).
 - Parent design: [krill design](2026-12-18-krill-design.md)
 - Test results: [T0 throwaway tests](../../analysis/49-t0-trading-probe.md)
 - Implementation plan: [T1](../plans/2026-12-25-pitter-trade-t1.md)
@@ -31,7 +34,7 @@ Decided by the user on 2026-12-25. The last two rows were decided after seeing t
 
 **What is not decided yet** is gathered in section 12.
 
-## 3. Goals, non-goals, anti-goals
+## 3. Goals and limits
 
 **Goals**
 - One strategy file runs with the same code in backtests, paper trading and real orders.

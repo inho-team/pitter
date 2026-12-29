@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline/promises'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { text } from 'node:stream/consumers'
+import { agentSessionId } from './io.js'
 import { run } from './run.js'
 
 // Finishes the work even if the receiving side closes first, as with `| head`. A request being sent is not cut off.
@@ -24,7 +25,7 @@ process.exitCode = await run(process.argv.slice(2), {
   stdin: async () => (process.stdin.isTTY ? '' : text(process.stdin)),
   lines: () => createInterface({ input: process.stdin, crlfDelay: Infinity, terminal: false }),
   async confirm(phrase) {
-    if (!process.stdin.isTTY || !process.stderr.isTTY || process.env.ORCA_AGENT_SESSION_ID) return false
+    if (!process.stdin.isTTY || !process.stderr.isTTY || agentSessionId(process.env)) return false
     const rl = createInterface({ input: process.stdin, output: process.stderr })
     try {
       return (await rl.question('Type ' + JSON.stringify(phrase) + ' to confirm: ')) === phrase

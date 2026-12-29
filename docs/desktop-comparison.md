@@ -1,4 +1,8 @@
-# Desktop comparison on 2026-12-27
+# Desktop upgrade comparison on 2026-12-27
+
+[Documentation](README.md) · [Build and maintain Pitter](README.md#build-and-maintain-pitter)
+
+For current install options, see [desktop setup](desktop.md). This comparison records a past release candidate.
 
 The public files came from [v0.5.0](https://github.com/inho-team/pitter/releases/tag/v0.5.0). Both matched the published SHA-256 sums and the release asset digests. The candidate came from [PR 403](https://github.com/inho-team/pitter/pull/403). These checks used disposable profiles. They did not change the release channel.
 

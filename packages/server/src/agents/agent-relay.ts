@@ -83,8 +83,7 @@ export class AgentRelay {
   recovery?: UsageRecovery
   updateUsage(hostId: string, sessionId: string) {
     const e = this.entries.get(key(hostId, sessionId))
-    if (!e) return
-    const items = this.recovery?.observe(hostId, sessionId, e.items, e.working, false)
+    const items = e && this.recovery?.observe(hostId, sessionId, e.items, e.working, false)
     if (items?.length) this.publishItems(hostId, sessionId, items)
   }
   private publishItems(hostId: string, sessionId: string, items: AgentItem[]) {
@@ -187,6 +186,7 @@ export class AgentRelay {
   }
 
   state(hostId: string, sessionId: string): { fence: number; turnId?: string; working: boolean } {
+    if (this.local) return this.local.sessions.state(hostId, sessionId)
     const e = this.entries.get(key(hostId, sessionId))
     return {
       fence: e?.fence ?? this.loose.get(key(hostId, sessionId)) ?? 0,

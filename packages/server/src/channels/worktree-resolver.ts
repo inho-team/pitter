@@ -11,7 +11,7 @@ import type { OrcaDeps } from '../orca/orca-deps.js'
 import { randomUUID } from 'node:crypto'
 
 export type Inventory = {
-  hosts: Pick<HostsService, 'summaries' | 'worktrees' | 'connection'>
+  hosts: Pick<HostsService, 'summaries' | 'worktrees' | 'connection'> & Partial<Pick<HostsService, 'localProjects'>>
   base: OrcaDeps['defaultBaseRef']
   create: OrcaDeps['createWorktree']
 }
@@ -69,7 +69,7 @@ async function resolveSource(
   fresh: boolean,
   save: () => void,
 ) {
-  const { hosts, create } = inventory
+  const { hosts } = inventory
   const hostId = source?.hostId ?? singleHost(hosts)
   if (!hostId) throw missing()
   const { repos, worktrees, truncated } = await hosts.worktrees(hostId).catch(() => {
@@ -83,7 +83,7 @@ async function resolveSource(
   const candidates = repos.filter((x) => !x.folderOnly && !x.hidden && (!from || x.id === from.repoId))
   const repo = candidates[0]
   if (!repo || candidates.length !== 1 || truncated) throw missing()
-  const baseBranch = repo.worktreeBaseRef || (await inventory.base(hosts.connection(hostId), repo.id).catch(() => null))
+  const baseBranch = repo.worktreeBaseRef || (await defaultBranch(inventory, hostId, repo.id))
   if (!baseBranch) throw missing()
   const root = 'chat-' + run.id.replace(/[^a-z0-9-]/gi, '').slice(0, 8) + '-' + new Date().toISOString().slice(0, 10)
   let name = root
@@ -98,21 +98,25 @@ async function resolveSource(
   if (request.hostId !== hostId || request.repoId !== repo.id) throw missing()
   save()
   const { repoId, name: branch, baseBranch: base, requestId } = request
-  const made = await create(hosts.connection(hostId), {
-    repoId,
-    name: branch,
-    baseBranch: base,
-    requestId,
-    setup: 'skip',
-    replay,
-  }).catch(() => {
-    throw new ChannelError('Worktree creation could not be confirmed. Check the worktree list before retrying.')
-  })
+  const args = { repoId, name: branch, baseBranch: base, requestId, setup: 'skip' as const, replay }
+  const made = await createBranch(inventory, hostId, args)
   if (made.baseChanged) throw missing()
-  return { hostId, worktreeId: made.id }
+  return { hostId, worktreeId: 'worktreeId' in made ? made.worktreeId : made.id }
 }
 
 function singleHost(hosts: Inventory['hosts']) {
   const connected = hosts.summaries().filter((h) => h.state === 'connected')
   return connected.length === 1 ? connected[0]?.id : undefined
+}
+
+async function defaultBranch({ hosts, base }: Inventory, hostId: string, repoId: string) {
+  if (hosts.localProjects?.(hostId)) return null
+  return base(hosts.connection(hostId), repoId).catch(() => null)
+}
+
+async function createBranch({ hosts, create }: Inventory, hostId: string, args: Parameters<Inventory['create']>[1]) {
+  const local = hosts.localProjects?.(hostId)
+  return (local ? local.create(args) : create(hosts.connection(hostId), args)).catch(() => {
+    throw new ChannelError('Worktree creation could not be confirmed. Check the worktree list before retrying.')
+  })
 }

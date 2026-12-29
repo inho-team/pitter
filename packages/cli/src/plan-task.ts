@@ -4,7 +4,7 @@ import { CLI_WAIT_SLICE_MS, CliTask, CliTaskStarted, CliWorktree, inPlanScope, t
 import * as z from 'zod'
 import { call, CliError } from './client.js'
 import { here } from './here.js'
-import type { Io } from './io.js'
+import { agentSessionId, type Io } from './io.js'
 import { query } from './lookup.js'
 import { execute, git, review, type Run, type Wave } from './plan-store.js'
 
@@ -71,7 +71,7 @@ export async function assign(run: Run, step: PlanStep, w: Wave, current: CliWork
         agent: 'codex',
         host: current.hostId,
         ...(tree ? { worktreeId: tree } : { fresh }),
-        from: { here: await here(io.cwd), me: io.env.ORCA_AGENT_SESSION_ID },
+        from: { here: await here(io.cwd), me: agentSessionId(io.env) },
       },
       280000,
     )
@@ -102,7 +102,7 @@ async function waitTask(io: Io, w: Wave, current: CliWorktree) {
       'POST',
       '/tasks/' + w.task + '/wait',
       z.object({ task: CliTask, timedOut: z.boolean() }),
-      { timeoutMs: CLI_WAIT_SLICE_MS, me: io.env.ORCA_AGENT_SESSION_ID },
+      { timeoutMs: CLI_WAIT_SLICE_MS, me: agentSessionId(io.env) },
       CLI_WAIT_SLICE_MS + 15000,
     )
     if (task.id !== w.task || task.worktreeId !== w.tree || task.hostId !== current.hostId)

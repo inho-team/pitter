@@ -1,4 +1,6 @@
+import { attachPullRequest, pullRequestLink } from '../ticket-pr.js'
 import { randomUUID } from 'node:crypto'
+import { sha256 } from '../../projects/git-contents.js'
 import { WorktreeLease } from '../../storage/team-worktrees.js'
 import {
   REWORK_LIMIT,
@@ -158,6 +160,7 @@ export abstract class AgentSteps extends RunState {
       a.prMarker = '[PR request ' + randomUUID() + ']'
       text += '\n' + a.prMarker
     }
+    const requestId = sha256(JSON.stringify(['workflow', l.run.id, n.id, l.visits.get(n.id)]))
     const send = () => {
       delete a.queued
       l.run.steps[n.id] = 'running'
@@ -205,6 +208,7 @@ export abstract class AgentSteps extends RunState {
                   l.run.steps[n.id] = waiting ? 'waiting' : 'running'
                   this.save(l)
                 },
+                requestId,
                 (waiting) => {
                   if (l.done || l.active.get(n.id) !== a) return
                   a.awaitingLease = waiting
@@ -238,7 +242,16 @@ export abstract class AgentSteps extends RunState {
           })
         return
       }
-      this.dispatch(l, n, m, a, prompt, ref ?? null, !!team || !!n.config.workspace || !!this.ticket(l)?.workspace)
+      this.dispatch(
+        l,
+        n,
+        m,
+        a,
+        prompt,
+        requestId,
+        ref ?? null,
+        !!team || !!n.config.workspace || !!this.ticket(l)?.workspace,
+      )
     }
     l.lastMember = m.id
     l.run.steps[n.id] = 'running'
@@ -262,6 +275,7 @@ export abstract class AgentSteps extends RunState {
     m: Member,
     a: Extract<Active, { kind: 'agent' }>,
     prompt: string,
+    requestId: string,
     ref: { hostId: string; worktreeId: string } | null,
     /** A step given to a team runs in the team's space. A session opened elsewhere is not continued. */
     fixed: boolean,
@@ -270,7 +284,7 @@ export abstract class AgentSteps extends RunState {
     const here = !fixed || (open?.hostId === ref?.hostId && open?.worktreeId === ref?.worktreeId)
     const dispatch = () => {
       a.sending = true
-      return this.o.agents.dispatch(m, ref, prompt, here ? open : undefined)
+      return this.o.agents.dispatch(m, ref, prompt, here ? open : undefined, requestId)
     }
     const perform = async () => {
       const place = here && open ? open : ref
@@ -313,7 +327,7 @@ export abstract class AgentSteps extends RunState {
       return dispatch()
     }
     void perform()
-      .then((s) => {
+      .then(async (s) => {
         a.sending = false
         if (l.done) {
           if (a.lease) this.o.detached?.(a.lease, s)
@@ -326,11 +340,30 @@ export abstract class AgentSteps extends RunState {
         const sessions = (l.run.sessions ??= [])
         if (!sessions.some((x) => x.sessionId === s.sessionId && x.nodeId === n.id))
           sessions.push({ ...s, memberId: m.id, nodeId: n.id })
-        if (!l.done) this.save(l)
+        const result = this.o.agents.result?.(s.hostId, requestId, a.deadline - this.o.now())
+        a.receipt = !!result
+        if (result && this.o.agents.status(s.hostId, s.sessionId) === 'attention') {
+          a.waiting = true
+          l.run.steps[n.id] = 'waiting'
+        }
+        this.save(l)
+        if (!result) return
+        const answer = await result
+        if (l.done || l.active.get(n.id) !== a) return
+        if (a.prMarker && l.run.ticketId) {
+          const link = pullRequestLink(answer)
+          if (link) attachPullRequest(this.o, l.run.ticketId, l.run.id, link)
+        }
+        this.complete(l, n.id)
+        this.save(l)
+        this.pump()
       })
       .catch((e: Error) => {
+        if (l.done) {
+          if (a.sending) a.lease?.release()
+          return
+        }
         a.sending = false
-        if (l.done) return a.lease?.release()
         this.fail(l, n.id, e.message)
         this.save(l)
       })

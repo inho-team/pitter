@@ -1,5 +1,7 @@
 # Local Unity adapter
 
+[Documentation](../../docs/README.md) · [Implementation references](../../docs/README.md#implementation-references)
+
 The local desktop Studio uses the adapter through a native project picker and a separate confirmation for each action. Only the authenticated local CLI can request agent actions. Paired Studio clients can request the named editor operations. The Mac approves remote selection and each operation separately. Only the result of that operation is returned. The agent CLI and game skill remain local. Run the contract tests with `VITEST_MAX_WORKERS=2 pnpm --filter @pitter/game-unity test`. The tests create disposable 2D, 3D and hybrid projects with a fake editor. The optional compile smoke test requires a licensed editor, `PITTER_UNITY_LIVE_TEST=1`, `PITTER_UNITY_PATH` and `PITTER_UNITY_VERSION` outside CI. Only record an editor in `VERIFIED_UNITY` after live verification.
 
 ## Local agent access

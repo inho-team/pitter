@@ -1,3 +1,5 @@
+import { channelWork } from './channel-work.js'
+import { sha256 } from '../projects/git-contents.js'
 import { preferences, resolveWorktree } from './worktree-resolver.js'
 import { WorktreeLease } from '../storage/team-worktrees.js'
 import { written } from './bot-turn.js'
@@ -117,6 +119,7 @@ export class ChannelFlows {
     text: string,
     cancel: AbortSignal,
     update: (id: string, waiting: boolean) => void,
+    requestId: string = randomUUID(),
     queue?: (waiting: boolean) => void,
   ) {
     const signal = AbortSignal.any([cancel, this.signal])
@@ -144,6 +147,7 @@ export class ChannelFlows {
         ref,
         text,
         signal,
+        requestId,
         (id, waiting) => {
           lease.sessionId = id
           sessionId = id
@@ -166,34 +170,35 @@ export class ChannelFlows {
     ref: { hostId: string; worktreeId: string },
     text: string,
     signal: AbortSignal,
+    stepId: string,
     update: (id: string, waiting: boolean) => void,
     settled: () => void,
   ) {
     const { hostId, worktreeId } = ref
-    const { deps } = this.o
+    if (worktreeId.startsWith('bot::')) throw new ChannelError('Choose a project folder.')
     if (!this.o.allowed(hostId, m.engine)) throw new ChannelError('Check the usage settings.')
     const pick = botPick(this.o.hosts.router, hostId, m)
-    const conn = this.o.hosts.connection(hostId)
+    const work = channelWork(this.o, hostId)
     const profile = this.data.profiles.find((p) => p.memberId === m.id)
-    const sessionId = 'pitter-' + randomUUID(),
-      requestId = randomUUID(),
+    const requestId = 'sessions' in work ? stepId : randomUUID()
+    const sessionId = 'pitter-' + ('sessions' in work ? sha256(JSON.stringify([m.id, requestId])) : randomUUID()),
       marker = '[pitter:' + requestId + ']'
     signal.throwIfAborted()
-    await deps.createEmptyAgentSession(conn, {
+    await work.createEmptyAgentSession({
       sessionId,
       agent: pick?.agent ?? m.engine,
       worktreeId,
       model: pick ? pick.model : m.model,
-      permissionMode: pick ? 'ask' : (channelAccess(m.engine, profile?.access) ?? 'ask'),
+      permissionMode: 'sessions' in work || pick ? 'ask' : (channelAccess(m.engine, profile?.access) ?? 'ask'),
       effort: pick || m.engine === 'antigravity' ? undefined : profile?.effort || m.effort,
     })
     this.o.hosts.router?.announce(hostId, pick)
     text = explain(text, pick)
-    const stop = stopOnAbort(deps, conn, sessionId, signal)
+    const stop = stopOnAbort(work, sessionId, signal)
     try {
       update(sessionId, false)
       signal.throwIfAborted()
-      const delivery = await deps.sendToAgent(conn, {
+      const delivery = await work.sendToAgent({
         id: sessionId,
         requestId,
         text: composeFirstMessage(
@@ -209,7 +214,7 @@ export class ChannelFlows {
         ),
       })
       if (delivery.sessionId !== sessionId) throw new ChannelError("The run's session changed.")
-      return await waitForWorkflowReport(deps, conn, sessionId, requestId, marker, signal, update, settled)
+      return await waitForWorkflowReport(work, sessionId, requestId, marker, signal, update, settled)
     } finally {
       signal.removeEventListener('abort', stop)
     }

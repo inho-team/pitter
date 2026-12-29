@@ -19,7 +19,7 @@ import * as z from 'zod'
 import { args, filled, flat, integer, json, noControl, required, text, UsageError } from './args.js'
 import { call, CliError, OutcomeUnknown } from './client.js'
 import { print, row } from './lookup.js'
-import type { Io } from './io.js'
+import { agentSessionId, type Io } from './io.js'
 
 /** Set longer than the time the server takes to find the app (20 seconds) and operate it (30 seconds). If it were shorter, the action could happen after the command gave up. */
 const MARGIN_MS = 60_000
@@ -244,7 +244,7 @@ function on(values: Values, me: string) {
 }
 
 export async function computer(command: string | undefined, argv: string[], io: Io): Promise<0 | 1 | 3> {
-  const me = io.env.ORCA_AGENT_SESSION_ID ?? ''
+  const me = agentSessionId(io.env) ?? ''
   const mine = () => {
     if (!me) throw new CliError('Only an agent running in an open chat in Pitter or orca can use app control.')
     return me

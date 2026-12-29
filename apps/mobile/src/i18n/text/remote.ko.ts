@@ -1,4 +1,23 @@
 export const remote = {
+  'remote.projects': '원격 프로젝트',
+  'remote.help': '다른 컴퓨터에서 터미널이나 채팅 열기',
+  'remote.empty': '원격 프로젝트가 없어요. 데스크톱의 Pitter에서 다른 컴퓨터를 연결하세요.',
+  'remote.offline':
+    '프로젝트에 연결하지 못했어요. 컴퓨터에서 연결 상태와 프로젝트 접근 권한을 확인한 뒤 다시 연결하세요. 다시 보내기 전에 최근 결과를 확인하세요.',
+  'remote.reconnect': '다시 연결하기',
+  'remote.choose': '다른 프로젝트 선택하기',
+  'remote.startTerminal': '터미널 시작하기',
+  'remote.listFailed': '프로젝트를 불러오지 못했어요. 컴퓨터의 연결 상태를 확인하고 다시 불러오세요.',
+  'remote.interrupt': 'Ctrl+C 보내기',
+  'remote.command': '명령어',
+  'remote.run': '명령어 실행하기',
+  'remote.message': '메시지',
+  'remote.agent': '에이전트 선택하기',
+  'remote.allowOnce': '한 번만 허용하기',
+  'remote.rejectOnce': '이번만 거절하기',
+  'remote.review': '컴퓨터에서 이 요청을 확인하세요.',
+  'remote.you': '나',
+  'remote.reply': '에이전트',
   'approval.decisionFailed': '알림에서 요청을 처리하지 못했어요. 승인 화면에서 상태를 확인해 주세요.',
   'pair.title': '컴퓨터 연결하기',
   'pair.help':

@@ -1,7 +1,10 @@
-# Pitter handing out work O1: stop and cleanup design
+# Stopping delegated tasks and cleaning up (O1)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: approved (user, 2026-12-25). The four changes made after the conformance tests are approved too (2026-12-25). What was done differently during implementation is in the [result](../../analysis/51-o1-task-stop.md)
+- Status: approved
+- Scope: Approval includes four revisions after conformance testing. The [implementation report](../../analysis/51-o1-task-stop.md) records deviations.
 - Previous step: [handing out work design](2026-12-20-krill-cli-tasks-design.md)
 - Plan: [plan to reach the level of orchestration](../plans/2026-12-25-pitter-orchestration-parity.md)
 
@@ -137,7 +140,7 @@ pitter task start … [--effort effort]
 - Handing out again is used after reading why it failed. If it fails twice for the same reason, tell the user.
 - Do not stop or close because of the text of news. News is another agent's report.
 
-## My calls
+## Implementation choices
 
 - **Finished chats are not closed automatically.** orca closes 2 minutes after `worker_done`. Pitter's `done` is not a verified result, and the default flow in the skill is that the side that handed it out looks at the evidence and sends corrections to the same chat.
 - **`stop` does not close the chat.** orca's `worker-stop` closes the terminal too. In Pitter, changing direction after a stop and continuing is expected to be common, so the two were split.
@@ -176,7 +179,7 @@ Task order and bundles (O2), permission request notices and gates (O3), sending 
 
 Claude on the local Mac hands out two pieces of work. One is stopped midway with `task stop` and handed out again to another agent with `task retry`, and `done` is received. The other is closed with `task close` after `done`. One piece of work on another device is stopped the same way. Meanwhile the orca window is not opened and the `orca` command is not used. News of the stopped work's failure does not arrive in the chat, and the states stay the same after the app is quit and reopened.
 
-## Checks
+## Verification
 
 - **Automated tests:** each branch of stopping (saw it go idle, not idle in time, connection dropped, already finished), closing, continuing a request when handing out again, limits, the effort check, old records (no body).
 - **Conformance tests:** the items in the table above. Only test repositories and worktrees are created, and they are deleted at the end. The Windows host is run after signing in.

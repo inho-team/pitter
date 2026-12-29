@@ -1,7 +1,11 @@
-# krill Windows terminal daemon design
+# Windows terminal daemon
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-19
-- Status: approved by the user (2026-12-19)
+- Status: approved
+- Scope: See [terminal recovery](../../terminal-holder.md) for the later process model.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Sources: source analysis of orca `2bff2a6317e7cfbd7edc011fe96d4649975b696e`, herdr-core `8789776`, t3code `c567c1a`, wmux(openwong2kim) `29dd0de`, swe-mux `d6747b7`. Results of running on Windows are in the [D0 test results](../../analysis/24-d0-windows-daemon.md)
 
 ## 1. Intent
@@ -15,7 +19,7 @@ This design changes two decisions in the [krill design](2026-12-18-krill-design.
 
 "Do not run an `orca serve` just for krill" still holds. The host is not `orca serve` but a separate executable that only holds terminals.
 
-## 2. Goals, non-goals, anti-goals
+## 2. Goals and limits
 
 **Goals**
 - On Windows, terminals created by krill survive quitting the krill app, a daemon crash and a daemon update.

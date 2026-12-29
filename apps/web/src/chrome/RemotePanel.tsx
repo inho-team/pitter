@@ -1,3 +1,4 @@
+import { ExecutionPanel } from './ExecutionPanel.js'
 import { PeerPanel } from './PeerPanel.js'
 import { msg, type RemotePanelProps, useRemotePanel, type RemotePanelModel } from './use-remote-panel.js'
 import { Select } from '../theme/pick.js'
@@ -330,6 +331,7 @@ function LocalSettings({
   return (
     <>
       {client.remote.peers && <PeerPanel api={client.remote.peers} canInvite={!!status?.url} />}
+      {client.remote.execution && <ExecutionPanel api={client.remote.execution} canInvite={!!status?.url} />}
       <AdminLockSection api={client.adminLock} names={Object.fromEntries(devices.map((d) => [d.id, d.name]))} />
     </>
   )

@@ -1,7 +1,10 @@
-# Connections (SSH, SFTP, FTP, DB, Windows remote) design
+# SSH, file transfer, databases, and Windows remote access
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: approved (user, 2026-12-25). "My calls" are looked at again through use
+- Status: approved
+- Scope: Review implementation choices after use. See [database permissions](../../connection-trust.md).
 - Implementation plans: [C1](../plans/2026-12-25-pitter-connections-c1.md), [C2 draft](../plans/2026-12-25-pitter-connections-c2.md)
 - Parent design: [krill design](2026-12-18-krill-design.md), [long-term roadmap](2026-12-23-krill-roadmap.md)
 - Related: [screen module design](2026-12-19-krill-screen-design.md), [remote parity design](2026-12-20-krill-remote-parity-design.md)
@@ -26,7 +29,7 @@ What differs from existing features is that this deals with counterparts that ha
 | Entry point | A "Connections" button is added to the left icon rail |
 | Left side of the file panes | Folders on Pitter devices |
 
-## 3. Goals, non-goals, anti-goals
+## 3. Goals and limits
 
 **Goals**
 
@@ -40,8 +43,8 @@ What differs from existing features is that this deals with counterparts that ha
 
 - Running agents and worktrees on SSH devices (user decision).
 - Connections that start from the remote Mac or the Windows host (user decision). Use an SSH tunnel when needed.
-- Agents using SSH or DBs through the `pitter` command. Decided after using the screens (my call).
-- RDP sound, printers and drive mapping (my call, for the first bundle).
+- Agents using SSH or DBs through the `pitter` command. Decided after using the screens (implementation choice).
+- RDP sound, printers and drive mapping (implementation choice, for the first bundle).
 
 **Anti-goals**
 
@@ -90,7 +93,7 @@ Screens (Mac window, phone, tablet) ─ Pitter API (WS, HTTP) ─► Pitter serv
 ```
 
 - The server makes all connections. Screens know only Pitter formats. Driver and protocol formats do not leak to the screens (the same as the rule that keeps orca formats only in `packages/orca-client`).
-- Code for each protocol goes in a new package, `packages/connections` (my call). The server loads this package only when needed.
+- Code for each protocol goes in a new package, `packages/connections` (implementation choice). The server loads this package only when needed.
 - Phones and tablets use the same connections through the server. Files uploaded from and downloaded to the phone pass through the server.
 - When the local Mac sleeps, connections drop. This is the same as other features today.
 
@@ -101,18 +104,18 @@ Screens (Mac window, phone, tablet) ─ Pitter API (WS, HTTP) ─► Pitter serv
 - A private key is stored by pointing to a file path or by pasting it. Whether `ssh-agent` and reading `~/.ssh/config` are supported is checked in C1.
 - For the host key, the fingerprint is shown and accepted on the first connection. If it changes, the connection stops and the old and new fingerprints are shown together.
 - Creating a connection or changing a secret on the phone requires releasing the admin lock. Stored secrets are never shown again on any screen.
-- The entry point is a new "Connections" button in the left icon rail (my call). Pressing it shows the list by group in the left panel, and opening a connection creates a tab in the center.
+- The entry point is a new "Connections" button in the left icon rail (implementation choice). Pressing it shows the list by group in the left panel, and opening a connection creates a tab in the center.
 
 ### 5.2 SSH terminal
 
 - Opening a connection creates a terminal tab. Splitting, fonts and fitting to phone size are the same as existing terminal tabs.
-- The server collects the output of the SSH channel and gives it to screens that attach late. Whether to keep the session when the screen closes or to disconnect is a setting (my call, disconnect by default).
+- The server collects the output of the SSH channel and gives it to screens that attach late. Whether to keep the session when the screen closes or to disconnect is a setting (implementation choice, disconnect by default).
 - One connection can use several terminals and SFTP together (one SSH connection, several channels).
 - Port forwarding (local → remote) is used first for DB tunnels. A feature to create it directly on screen is decided later.
 
 ### 5.3 Files (SFTP, FTP, FTPS)
 
-- Two panes, like WinSCP. The left is a folder on a Pitter device and the right is the remote server (my call). On the phone one pane is shown at a time, and files on the phone can be uploaded or files downloaded to the phone.
+- Two panes, like WinSCP. The left is a folder on a Pitter device and the right is the remote server (implementation choice). On the phone one pane is shown at a time, and files on the phone can be uploaded or files downloaded to the phone.
 - Operations: list, upload, download, new folder, rename, delete, change permissions (SFTP), open, edit and save.
 - Transfers are shown as a queue and can be stopped or restarted. If the same name exists, it asks whether to overwrite. Deleting shows the targets first.
 - Saving happens only if the remote file has not changed since it was opened (comparing modified time and size). If it has changed, it asks.
@@ -129,18 +132,18 @@ The screen consists of a structure tree on the left, and a SQL editor and result
 | Stage 3 | Comparing the structure of two DBs and making scripts to align them, data comparison, stored procedure debugger (only for types whose DB offers debugging) |
 
 - Each driver implements "read structure, run, cancel, convert types" with the same interface. Screens do not need to know the type.
-- Results are read 500 rows at a time by default (my call). To see more, the next batch is requested.
+- Results are read 500 rows at a time by default (implementation choice). To see more, the next batch is requested.
 - Each connection has "Read only" and "PROD" marks. PROD connections stand out with a color on the tab, and statements that change data are confirmed before running.
 - `UPDATE` and `DELETE` without `WHERE`, `DROP` and `TRUNCATE` show the target and ask for confirmation on any connection.
 - MongoDB and Redis are not table structures. MongoDB gets its own view of collections and documents (JSON), and Redis its own key tree and views by type.
-- SQLite is a file. Only files on the local Mac and copies fetched over SFTP are opened (my call). Opening files on other devices directly is not decided.
+- SQLite is a file. Only files on the local Mac and copies fetched over SFTP are opened (implementation choice). Opening files on other devices directly is not decided.
 - Unused connections are closed after a set time, and unused drivers are not loaded.
 
 ### 5.5 Windows remote
 
 - **RDP:** the server connects over RDP, receives the screen and draws it on the web screen. Input reuses the screen module's handling (releasing held keys, Korean/English toggle, dragging).
 - **Screen module S4:** follows the [screen module design](2026-12-19-krill-screen-design.md) as is. This document sets only the order.
-- Both methods appear as one kind of tab. The only difference is how they connect (my call).
+- Both methods appear as one kind of tab. The only difference is how they connect (implementation choice).
 - RDP is the most uncertain part of this document. How to draw it in a browser and how fast it is are unknown, so a throwaway test comes first (the same procedure as when the screen module measured noVNC and dropped it).
 
 ## 6. Library candidates
@@ -173,7 +176,7 @@ The license of every new dependency is checked, and if code is copied in, it is 
 | **C7** | RDP: test → implementation | Connect to a Windows PC, write in Korean and move windows |
 | **S4** | Screen module for Windows | The conditions in the screen module design |
 
-- The user approved the order and splitting the DB types into C3 and C4 (2026-12-25). Putting DB stage 3 in C6 is my call.
+- The user approved the order and splitting the DB types into C3 and C4 (2026-12-25). Putting DB stage 3 in C6 is implementation choice.
 - Debuggers work differently in each DB (some types need an extension or a dedicated package). The first task of C6 checks which types work, and for types that do not, the button is disabled and the reason shown.
 - Each bundle is installed and used, and the plan for the next one is settled after feedback.
 - Each bundle builds the phone and tablet screens together. The completion criteria in section 4 of the roadmap (checks, 390, 820 and 1440 widths, simulator and emulator, result document) are used as they are.

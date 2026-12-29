@@ -2,6 +2,7 @@ import { GitHubRepo, type CliWorktree, type PlanStep } from '@pitter/protocol'
 import * as z from 'zod'
 import { requireOutsideTeam } from './agent-team.js'
 import { call, CliError, teamEnabled } from './client.js'
+import { agentSessionId } from './io.js'
 import { execute, git, type Run, type Wave } from './plan-store.js'
 import { clean } from './plan-task.js'
 import { linkTicket, reference } from './issue.js'
@@ -9,7 +10,7 @@ import { sweepHost } from './sweep.js'
 
 // A plan may have waited for checks or approval while its caller joined a team.
 async function recheckDelivery(io: Run['io']) {
-  const me = io.env.ORCA_AGENT_SESSION_ID
+  const me = agentSessionId(io.env)
   if (me && teamEnabled(io, true)) await requireOutsideTeam(io, me)
 }
 

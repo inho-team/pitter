@@ -32,14 +32,8 @@ export class HostsService extends EventEmitter {
   parentOf?: (host: string, id: string) => string | undefined
   spend?: (host: string) => Promise<import('@pitter/protocol').UsageSpend[]>
   router?: import('./engine-router.js').EngineRouter
-  localSessions?: {
-    list(hostId: string): import('@pitter/protocol').AgentSummary[]
-    snapshot(
-      hostId: string,
-      sessionId: string,
-    ): Extract<import('@pitter/protocol').AgentServerMessage, { type: 'agent.snapshot' }>
-    dispose(): void
-  }
+  localSessions?: import('./local-session-port.js').LocalSessionPort
+  localTerminals?: (host: string) => Promise<Session[]>
   private projects: LocalProjects | undefined
   private ports: ProjectPorts | undefined
   localProjects(id: string) {
@@ -336,9 +330,14 @@ export class HostsService extends EventEmitter {
   async tree(id: string): Promise<TreeRepo[]> {
     const local = this.localProjects(id)
     if (local) {
-      const tree = await local.tree()
+      const [tree, sessions] = await Promise.all([local.tree(), this.localTerminals?.(id)])
       const board = this.board(id)
-      for (const repo of tree) for (const w of repo.worktrees) if (board.has(w.id)) w.board = board.get(w.id)!
+      for (const repo of tree)
+        for (const w of repo.worktrees) {
+          if (board.has(w.id)) w.board = board.get(w.id)!
+          if (sessions)
+            w.terminals = sessions.filter((s) => s.worktreeId === w.id && s.cwd === w.rootPath).map(daemonTerminal)
+        }
       return tree
     }
     this.requireHost(id)

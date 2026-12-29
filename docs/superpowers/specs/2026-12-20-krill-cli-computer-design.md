@@ -1,7 +1,11 @@
-# krill commands and skills, stage 6-2: computer control
+# Computer control commands (stage 6-2)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-20
-- Status: approach A approved (user, 2026-12-20). Items marked "my call" are open to review
+- Status: approved
+- Scope: The user approved approach A. Other implementation choices remain open.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Previous stages: [use from other devices](2026-12-20-krill-cli-remote-design.md), [handing out work](2026-12-20-krill-cli-tasks-design.md), [chat visuals](2026-12-20-krill-chat-visuals-design.md)
 
 ## Intent
@@ -54,7 +58,7 @@ Read from the orca code and confirmed on the three devices as the first implemen
 
 The device row in settings has an **Allow app control** switch. It is off by default and can be changed only in the window on the local Mac.
 
-- **A separate connection just for control (my call).** The current connection stays as it is, and one more connection with the control right is stored for the device. Only control commands use it.
+- **A separate connection just for control (implementation choice).** The current connection stays as it is, and one more connection with the control right is stored for the device. Only control commands use it.
 - **This computer:** turning it on makes krill do the pairing too.
 - **Another device:** a line to run on that device, `orca pair --address <that device's address> --grant-desktop-control --json`, and a code field appear. The address is that of the current connection.
 - Two things are checked before saving: whether it is the orca of the same device (comparing the device public key with the current connection; confirmed on real devices that pairing again gives the same value), and whether the app list can be read. If either fails, nothing is saved and the reason is shown.
@@ -73,18 +77,18 @@ The device row in settings has an **Allow app control** switch. It is off by def
 
 - The card appears above the input of the chat that asked. It adds to the Needs you count, and pressing that opens the chat. It also shows on the phone, can be answered there, and sends a notification. The reason is text written by the agent.
 - The unit of permission is **chat + device + app**. It covers every window of that app.
-- A permission ends when the chat is closed or stopped, the device switch is turned off, krill is restarted, or it is unused for 30 minutes. An unanswered card also disappears after 30 minutes. Nothing is saved to disk (my call).
-- After a denial, that chat cannot ask for the same app again. If the user changes their mind, they switch it to allowed on the label above the chat (my call).
-- Only one chat uses an app. If another chat is using it, the request is refused without showing a card (my call).
+- A permission ends when the chat is closed or stopped, the device switch is turned off, krill is restarted, or it is unused for 30 minutes. An unanswered card also disappears after 30 minutes. Nothing is saved to disk (implementation choice).
+- After a denial, that chat cannot ask for the same app again. If the user changes their mind, they switch it to allowed on the label above the chat (implementation choice).
+- Only one chat uses an app. If another chat is using it, the request is refused without showing a card (implementation choice).
 - Answers are possible only on a screen. The command token cannot answer.
-- If no command is waiting when the answer comes and no next command arrives within 5 seconds, krill sends that chat a text with the answer. This works like browser approvals and also reaches chats on other devices (my call).
-- The app list (names and whether they are running) can be seen without permission. Window titles, content, captures and starting apps need permission (my call).
+- If no command is waiting when the answer comes and no next command arrives within 5 seconds, krill sends that chat a text with the answer. This works like browser approvals and also reaches chats on other devices (implementation choice).
+- The app list (names and whether they are running) can be seen without permission. Window titles, content, captures and starting apps need permission (implementation choice).
 
 **How to decide whose app it is:** the server finds the app name from the command in the app list, resolves it to a bundle ID (process name on Windows), checks the permission with that value and then calls orca with `pid:`. If a name matches several apps, it does not pick one and lists the candidates.
 
-**Apps that are off (my call):** they can be requested only by bundle ID on macOS and by executable path on Windows. The card shows "Not running now" and that value. After approval, `open` starts it, and if the started app's ID differs from the request or it is a blocked app, the permission ends and no content is given.
+**Apps that are off (implementation choice):** they can be requested only by bundle ID on macOS and by executable path on Windows. The card shows "Not running now" and that value. After approval, `open` starts it, and if the started app's ID differs from the request or it is a blocked app, the permission ends and no content is given.
 
-**Apps that are always blocked (my call):** krill keeps its own list.
+**Apps that are always blocked (implementation choice):** krill keeps its own list.
 
 | App | Reason |
 | --- | --- |
@@ -106,9 +110,9 @@ When an action cannot be done in the background, orca refuses without sending an
 
 - The card shows the action and reason and says "Takes over the screen and keyboard for a moment".
 - The permission covers that one action only. It does not replace the app permission.
-- **Late answers (my call):** the permission is tied not to the element number but to the kind of action and the element's content (its kind and name, or the coordinates if coordinates were used), and it can be used for 5 minutes after the answer. If the number has expired, the agent reads again and sends to the same element, and no new card appears. The permission remains only when orca has answered for certain that it sent nothing.
-- **When an app comes to the front by itself (my call):** the result says so, and from then on the same kind of action on the same app in that chat requires `--front`. An app coming to the front when it is started is only reported.
-- If there is text to type, the card shows only the number of characters (my call).
+- **Late answers (implementation choice):** the permission is tied not to the element number but to the kind of action and the element's content (its kind and name, or the coordinates if coordinates were used), and it can be used for 5 minutes after the answer. If the number has expired, the agent reads again and sends to the same element, and no new card appears. The permission remains only when orca has answered for certain that it sent nothing.
+- **When an app comes to the front by itself (implementation choice):** the result says so, and from then on the same kind of action on the same app in that chat requires `--front`. An app coming to the front when it is started is only reported.
+- If there is text to type, the card shows only the number of characters (implementation choice).
 - On the Windows host, this card appears often for coordinate clicks and key input.
 
 ## Commands
@@ -135,10 +139,10 @@ krill computer drag --app <app> (--from n --to n | --from-at x,y --to-at x,y)
 - **Text is accepted only from standard input.** It does not stay in the command history.
 - **Exit codes:** 0 done, 1 not done (denied or error), 3 waiting for the user's answer. `use` and `--front` wait up to 100 seconds and end with 3. Running the same command again keeps waiting without making a new card.
 - **A capture is taken only with `--shot`.** It arrives as JPEG, is saved with 0600 in a temporary folder on the calling device, and the path is printed. Files older than an hour are deleted at the next run. Coordinates are relative to the window, not the capture size, and the command reports the scale as well.
-- **After an action, the changed screen elements are printed.** orca's "changed lines only" feature is not used, because reading it requires each command to remember the previous screen (my call). Long output is cut and points to `--find`.
+- **After an action, the changed screen elements are printed.** orca's "changed lines only" feature is not used, because reading it requires each command to remember the previous screen (implementation choice). Long output is cut and points to `--find`.
 - **Results are stated in three ways:** confirmed (read back and matched), sent but not confirmed, failed. orca's reason is included, and something not confirmed is not written as a success.
 - If the connection drops after sending, it says it is not known whether the action was handled. It does not resend by itself.
-- orca blocks shortcuts that end an app or the login, such as `Cmd+Q`. There is no option to allow them (my call).
+- orca blocks shortcuts that end an app or the login, such as `Cmd+Q`. There is no option to allow them (implementation choice).
 
 ## Who can use it
 
@@ -191,7 +195,7 @@ Only the device, app, kind of action, result and time are left in the server log
 | `packages/cli` | The `computer` command, saving captures, the skill |
 | `apps/web` | The settings switch and pairing, cards, the controlling label (desktop and phone) |
 
-## Checks
+## Verification
 
 - **First task (real devices):** on the three devices, pairing with the control right, the shape of IDs in the app list (including Windows), whether captures come over RPC and their size, and how to confirm it is the same device. If the facts differ, fix the design and tell the user.
 - **Automated tests:** refusing every command without permission, app name and ID that disagree, always-blocked apps, 0 actions after a stop, chat ended, 30 minutes, restart, one app with two chats, a different ID after starting an app that was off, `--front` once only and late answers, after an app comes to the front by itself, refusing answers with the command token, no content in logs.

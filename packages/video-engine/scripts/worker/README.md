@@ -1,5 +1,7 @@
 # Local Windows video tools
 
+[Documentation](../../../../docs/README.md) · [Video engine](../../README.md)
+
 Use a dedicated folder, for example D:\PitterVideo. The launcher expects an existing Python 3.12 virtual environment in .venv, ComfyUI in ComfyUI, and Ollama on PATH. Place start.ps1, storyboard.py and models.yaml in that folder. Create temp, logs, hf-cache, torch-cache and ollama-models alongside them. Do not move the existing shared model weights.
 
 The launcher uses loopback only. It leaves existing listeners alone. Verify the model list and device name before scheduling a job. Do not forward the ports to the LAN.
