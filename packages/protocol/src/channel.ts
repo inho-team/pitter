@@ -6,12 +6,12 @@ import type { Member, Team } from './team.js'
 const id = z.string().min(1).max(256)
 const ref = z.object({ hostId: id, worktreeId: id }).strict()
 export type ChannelRef = z.infer<typeof ref>
-const access = z.enum(['ask', 'accept-edits', 'auto'])
-export type ChannelAccess = z.infer<typeof access>
+export const ChannelAccess = z.enum(['ask', 'accept-edits', 'auto'])
+export type ChannelAccess = z.infer<typeof ChannelAccess>
 
 /** Exposes only the permission range allowed in channels, out of what Orca supports for each engine. */
 export const channelAccessModes: Record<Member['engine'], readonly ChannelAccess[]> = {
-  claude: access.options,
+  claude: ChannelAccess.options,
   codex: ['ask', 'auto'],
   antigravity: ['ask'],
 }
@@ -63,7 +63,7 @@ export const ChannelAction = z.discriminatedUnion('kind', [
         )
         .max(16)
         .optional(),
-      access: access.optional(),
+      access: ChannelAccess.optional(),
       memberId: id,
       effort: z.string().trim().max(50),
       limit: z.number().int().min(1).max(16),
