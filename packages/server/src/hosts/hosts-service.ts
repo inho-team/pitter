@@ -14,6 +14,7 @@ import type { HostConnectionLike, OrcaDeps } from '../orca/orca-deps.js'
 import type { Store, StoredHost } from '../storage/store.js'
 import { disabledReason } from '../orca/adapter.js'
 import { HostNotFound } from '../shared/errors.js'
+import { localIdentity } from './local-identity.js'
 import { HostUptime } from './uptime.js'
 
 type Live = { uptime: HostUptime; stored: StoredHost; conn: HostConnectionLike; treeSig?: string; hidden?: string[] }
@@ -26,6 +27,7 @@ export class HostsService extends EventEmitter {
   parentOf?: (host: string, id: string) => string | undefined
   spend?: (host: string) => Promise<import('@pitter/protocol').UsageSpend[]>
   router?: import('./engine-router.js').EngineRouter
+  private local: HostSummary | undefined
   private readonly live = new Map<string, Live>()
   /** Daemon terminal list last announced per device (compared without titles, which change often). */
   private readonly daemonSigs = new Map<string, string>()
@@ -51,7 +53,9 @@ export class HostsService extends EventEmitter {
   }
 
   start(): void {
-    for (const h of this.store.listHosts()) this.track(h)
+    if (this.deps.disabled) this.local = { ...localIdentity(this.store), isLocal: true, state: 'connected' }
+    for (const h of this.store.listHosts()) this.track(this.local ? { ...h, isLocal: false } : h)
+    if (this.local) this.emit('hosts', this.summaries())
     this.poller = setInterval(() => void this.pollTrees(), this.treePollMs)
     this.poller.unref?.()
   }
@@ -60,10 +64,11 @@ export class HostsService extends EventEmitter {
     if (this.poller) clearInterval(this.poller)
     for (const l of this.live.values()) l.conn.stop()
     this.live.clear()
+    this.local = undefined
   }
 
   summaries(): HostSummary[] {
-    return [...this.live.values()].map(({ stored, conn, uptime }) => {
+    const saved = [...this.live.values()].map(({ stored, conn, uptime }) => {
       const daemon = this.daemons?.get(stored.id)
       const update = this.daemons?.updateState(stored.id)
       return {
@@ -83,6 +88,7 @@ export class HostsService extends EventEmitter {
           : {}),
       }
     })
+    return this.local ? [{ ...this.local }, ...saved] : saved
   }
 
   requireHost(id: string): void {
@@ -225,6 +231,7 @@ export class HostsService extends EventEmitter {
   }
 
   async addLocal(name: string): Promise<HostSummary> {
+    if (this.local) return { ...this.local }
     return await this.addFromCode(name, await this.deps.localPairingCode(), true)
   }
 
@@ -259,6 +266,7 @@ export class HostsService extends EventEmitter {
   }
 
   async tree(id: string): Promise<TreeRepo[]> {
+    if (this.local?.id === id) return []
     this.requireHost(id)
     const sessions = this.daemonSessions(id).map((s) => ({ ...s, parent: this.parentOf?.(id, s.id) }))
     // Daemon terminals work even when the orca app is off.

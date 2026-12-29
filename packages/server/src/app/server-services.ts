@@ -111,7 +111,7 @@ export function createServerServices(opts: PitterServerOptions) {
   })
   daemons.on('state', (id) => watcher.refresh(id))
   daemons.on('sessions', (id) => watcher.refresh(id))
-  hosts.on('hosts', (list) => watcher.sync(list))
+  if (!deps.disabled) hosts.on('hosts', (list) => watcher.sync(list))
   hosts.on('hidden', (id: string) => watcher.rehide(id))
   const views = createAgentViews({ store, teams, deps, hosts, watcher, log, clientId: PITTER_CLIENT_ID })
   const { agents, suggestions, asks, saved, work, chatImage } = views
