@@ -131,7 +131,7 @@ export function QueueList(props: QueueListProps) {
 
 function queueActions(model: QueueListModel, m: QueuedMessage, locked: boolean) {
   const { queue, agent, working, mobile, visible, t, setMenu, edit, setEdit, press } = model
-  const action = rowSend(queue, m, agent, working)
+  const action = model.waitForReply && working ? 'wait' : rowSend(queue, m, agent, working)
   const send = action !== 'wait' && (
     <Action
       mobile={mobile}

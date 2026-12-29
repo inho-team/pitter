@@ -47,6 +47,9 @@ export async function localAgent(
         () => prompt.next(a),
       )
       break
+    case 'agent.queue':
+      await sessions.changeQueue(a, (text) => prompt.next({ ...a, type: 'agent.send', text }))
+      break
     case 'agent.stop':
       if (!local.attached(hostId, a.sessionId, viewer))
         throw new Error('This is not a record of the open conversation.')
@@ -56,7 +59,7 @@ export async function localAgent(
       await opts.agents.respond(a)
       break
     case 'agent.setOption':
-      sessions.setOption(a)
+      await sessions.setOption(a)
       break
     case 'agent.close':
       return sessions.close(a)
@@ -72,21 +75,27 @@ export async function localAgent(
     case 'agent.skills':
       return send({ ...a, type: 'agent.skillsResult', catalog: { commands: [], pending: false } })
     case 'agent.options':
-      return viewer.send(options(opts, a))
+      return viewer.send(await options(opts, local, a))
     default:
       return unsupported()
   }
   if (a.reqId) send({ v: 1, type: 'agent.done', reqId: a.reqId })
 }
 
-function options(opts: AgentWsOptions, a: Extract<Message, { type: 'agent.options' }>): AgentServerMessage {
+async function options(
+  opts: AgentWsOptions,
+  local: LocalViews,
+  a: Extract<Message, { type: 'agent.options' }>,
+): Promise<AgentServerMessage> {
   const { hostId } = a
   const s = a.sessionId && opts.watcher.find(hostId, a.sessionId)
   if (a.sessionId && !s) throw new Error('This is not a record of the open conversation.')
+  const agent = s ? s.agent : a.agent
+  const models = agent ? await local.sessions.models(agent) : []
   const current = {
     permissionMode: 'ask',
     ...(s && s.model ? { model: s.model } : {}),
     ...(s && s.effort ? { effort: s.effort } : {}),
   }
-  return { v: 1, type: 'agent.optionsResult', reqId: a.reqId, current, permissionModes: ['ask'], models: [] }
+  return { v: 1, type: 'agent.optionsResult', reqId: a.reqId, current, permissionModes: ['ask'], models }
 }

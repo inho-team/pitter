@@ -32,6 +32,7 @@ export type ComposerProps = CommandSource & {
   agentName: string
   working: boolean
   waitForTurn?: boolean
+  queueOnly?: boolean
   escapeStops?: boolean
   /** The session is being created, so nothing can be sent. */
   busy?: boolean

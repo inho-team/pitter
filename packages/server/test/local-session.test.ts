@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, it, vi, onTestFinished } from 'vitest'
-import type { AgentItem, AgentServerMessage } from '@pitter/protocol'
+import type { AgentItem, AgentServerMessage, QueueAction } from '@pitter/protocol'
 import { LocalSessions } from '../src/agents/local-session.js'
 import type { ProviderTurn } from '../src/agents/local-provider.js'
 import { openStore } from '../src/storage/store.js'
@@ -36,7 +36,12 @@ const approval: AgentItem = {
 function fixture(run: (turn: ProviderTurn) => Promise<void>) {
   const root = mkdtempSync(join(tmpdir(), 'chat-test-'))
   const resolve = vi.fn((_hostId: string, _worktreeId: string) => root)
-  const provider = { id: 'fixture', available: vi.fn(async () => true), run: vi.fn(run) }
+  const provider = {
+    id: 'fixture',
+    models: async () => [{ id: 'selected', label: 'Selected', efforts: [], isDefault: true }],
+    available: vi.fn(async () => true),
+    run: vi.fn(run),
+  }
   let store = openStore(root)
   const open = () => new LocalSessions({ store, resolve, providers: [provider] })
   let owner = open()
@@ -98,7 +103,13 @@ it('commits one local submission even on competing sockets and resumes the same 
   const next = restart()
   expect(await next.create(create)).toBe(id)
   await expect(next.create({ ...create, text: 'conflict' })).rejects.toThrow()
-  next.setOption({ ...target(id), type: 'agent.setOption', key: 'model', value: 'selected' })
+  await expect(
+    next.setOption({ ...target(id), type: 'agent.setOption', key: 'model', value: 'unknown' }),
+  ).rejects.toThrow()
+  await expect(
+    next.setOption({ ...target(id), type: 'agent.setOption', key: 'effort', value: 'unknown' }),
+  ).rejects.toThrow()
+  await next.setOption({ ...target(id), type: 'agent.setOption', key: 'model', value: 'selected' })
   await next.send(send(id))
   await next.send(send(id))
   expect(provider.run).toHaveBeenCalledTimes(2)
@@ -165,7 +176,7 @@ it('stops only the requested turn and permits a follow-up after confirmed interr
   })
   const id = await owner.create(create)
   const stop = { ...target(id), type: 'agent.stop' as const, turnId: 'one' }
-  await expect(owner.send(send(id))).rejects.toThrow(/Wait/)
+  await expect(owner.send({ ...send(id), immediate: true })).rejects.toThrow(/Wait/)
   expect(() => owner.stop({ ...stop, turnId: 'old' })).toThrow()
   owner.stop(stop)
   expect(() => owner.stop(stop)).toThrow()
@@ -263,4 +274,175 @@ it('requires a new submission after opening failed before the provider received 
   await owner.send(send(id))
   expect(provider.run).toHaveBeenCalledTimes(2)
   expect(owner.snapshot('host', id).items.at(-1)?.label).toBe('completed')
+})
+
+const decorate = (text: string) => 'private: ' + text
+function change(owner: LocalSessions, id: string, action: QueueAction) {
+  return owner.changeQueue({ ...target(id), action }, decorate)
+}
+
+it('dispatches the latest queue in order, hides decorated text and deduplicates original requests', async () => {
+  const done = Promise.withResolvers<void>()
+  const checking = Promise.withResolvers<void>()
+  const available = Promise.withResolvers<boolean>()
+  const { owner, provider, restart } = fixture(async (t) => {
+    begin(t, t.text.replace('private: ', ''))
+    if (!t.providerId) await done.promise
+  })
+  const id = await owner.create(create)
+  const events: AgentServerMessage[] = []
+  owner.subscribe((e) => events.push(e))
+  const queue = () => owner.snapshot('host', id).queue!
+  const first = send(id)
+  const second = { ...first, text: 'second', reqId: 'second' }
+  const third = { ...first, text: 'third', reqId: 'third' }
+  const expand = vi.fn(() => decorate(first.text))
+  await Promise.all([owner.send(first, undefined, expand), owner.send(first, undefined, expand)])
+  expect(expand).toHaveBeenCalledOnce()
+  await owner.send(second, undefined, () => decorate(second.text))
+  await owner.send(third)
+  expect(events.at(-1)).toMatchObject({ working: true, queue: queue() })
+  expect(queue()).toMatchObject({
+    movable: true,
+    paused: false,
+    messages: [
+      { text: 'continue', editable: true, state: 'waiting', held: false },
+      { text: 'second' },
+      { text: 'third' },
+    ],
+  })
+  const [a, b, c] = queue().messages
+  expect(provider.run).toHaveBeenCalledOnce()
+  await expect(change(owner, id, { op: 'send', messageId: a!.id })).rejects.toThrow(/Wait/)
+  provider.available.mockImplementationOnce(() => {
+    checking.resolve()
+    return available.promise
+  })
+  done.resolve()
+  await checking.promise
+  const edit = { op: 'edit', messageId: a!.id, version: a!.version, text: 'revised' } as const
+  await change(owner, id, edit)
+  expect(queue().messages[0]!.version).not.toBe(a!.version)
+  await expect(change(owner, id, edit)).rejects.toThrow()
+  await expect(change(owner, id, { op: 'move', messageId: a!.id, anchorId: a!.id, side: 'after' })).rejects.toThrow()
+  await change(owner, id, { op: 'move', messageId: b!.id, anchorId: a!.id, side: 'before' })
+  await change(owner, id, { op: 'remove', messageId: c!.id })
+  await owner.send(third)
+  expect(queue().messages.map((m) => m.text)).toEqual(['second', 'revised'])
+  available.resolve(true)
+  await vi.waitFor(() =>
+    expect(owner.snapshot('host', id).items.at(-1)).toMatchObject({ label: 'completed', turnId: 'revised' }),
+  )
+  expect(provider.run.mock.calls.map(([t]) => t.text)).toEqual(['hello', decorate('second'), decorate('revised')])
+  expect(JSON.stringify(events)).not.toContain('private: ')
+  expect(queue().messages).toEqual([])
+  const next = restart()
+  await next.send(first)
+  await next.send(second)
+  await next.send(third)
+  expect(provider.run).toHaveBeenCalledTimes(3)
+  expect(
+    next
+      .snapshot('host', id)
+      .items.filter((i) => i.kind === 'user')
+      .map((i) => i.text),
+  ).toEqual(['hello', 'second', 'revised'])
+})
+
+it('pauses after a stop and resumes only once after restart', async () => {
+  const { owner, provider, restart } = fixture(async (t) => {
+    begin(t)
+    if (!t.providerId)
+      await new Promise((_resolve, reject) => t.signal.addEventListener('abort', () => reject(t.signal.reason)))
+  })
+  const id = await owner.create(create)
+  await owner.send(send(id), undefined, () => decorate('continue'))
+  owner.stop({ ...target(id), type: 'agent.stop' })
+  await vi.waitFor(() => expect(owner.snapshot('host', id).queue?.paused).toBe(true))
+  const next = restart()
+  expect(next.snapshot('host', id).queue).toMatchObject({ paused: true, messages: [{ text: 'continue' }] })
+  await next.send(send(id))
+  expect(provider.run).toHaveBeenCalledOnce()
+  await Promise.allSettled([change(next, id, { op: 'resume' }), change(next, id, { op: 'resume' })])
+  expect(provider.run.mock.calls.map(([t]) => t.text)).toEqual(['hello', decorate('continue')])
+  expect(next.snapshot('host', id).queue).toMatchObject({ paused: false, messages: [] })
+})
+
+it('keeps the remaining queue paused across a crash and never repeats an uncertain request', async () => {
+  const done = Promise.withResolvers<void>()
+  const { owner, provider, restart } = fixture(async (t) => {
+    begin(t)
+    if (!t.providerId) await done.promise
+    else await t.approve(approval)
+  })
+  const id = await owner.create(create)
+  await owner.send(send(id))
+  await owner.send({ ...send(id), reqId: 'last', text: 'last' })
+  done.resolve()
+  await vi.waitFor(() => expect(owner.list('host')[0]?.status).toBe('attention'))
+  const next = restart()
+  expect(next.snapshot('host', id).queue).toMatchObject({ paused: true, messages: [{ text: 'last' }] })
+  await expect(change(next, id, { op: 'resume' })).rejects.toThrow(/interrupted/)
+  await expect(next.send(send(id))).rejects.toThrow(/interrupted/)
+  expect(provider.run).toHaveBeenCalledTimes(2)
+})
+
+it('leaves queued text intact on a failed root check and permits manual dispatch of one paused message', async () => {
+  const done = Promise.withResolvers<void>()
+  const { owner, provider, resolve, root } = fixture(async (t) => {
+    begin(t)
+    if (!t.providerId) await done.promise
+  })
+  const id = await owner.create(create)
+  await owner.send(send(id))
+  await owner.send({ ...send(id), reqId: 'last', text: 'last' })
+  resolve.mockReturnValueOnce(join(root, 'different'))
+  done.resolve()
+  const queue = () => owner.snapshot('host', id).queue!
+  await vi.waitFor(() => expect(queue().paused).toBe(true))
+  expect(provider.run).toHaveBeenCalledOnce()
+  await change(owner, id, { op: 'send', messageId: queue().messages[1]!.id })
+  expect(provider.run.mock.calls.map(([t]) => t.text)).toEqual(['hello', 'last'])
+  expect(queue()).toMatchObject({ paused: true, messages: [{ text: 'continue' }] })
+})
+
+it('bounds the queue and refuses attachments and steering before consuming files or decorating them', async () => {
+  const { owner } = fixture(async (t) => {
+    begin(t)
+    await t.approve(approval)
+  })
+  const id = await owner.create(create)
+  const files = vi.fn(() => [])
+  const expand = vi.fn(() => 'hidden')
+  await expect(owner.send({ ...send(id), files: ['one'] }, files, expand)).rejects.toThrow(/files/)
+  await expect(owner.send({ ...send(id), immediate: true }, files, expand)).rejects.toThrow(/Wait/)
+  expect(files).not.toHaveBeenCalled()
+  expect(expand).not.toHaveBeenCalled()
+  await expect(owner.send({ ...send(id), text: 'a'.repeat(256 * 1024) })).rejects.toThrow(/full/)
+  for (let i = 0; i < 32; i++) await owner.send({ ...send(id), reqId: String(i) })
+  await expect(owner.send(send(id))).rejects.toThrow(/full/)
+  expect(owner.snapshot('host', id).queue?.messages).toHaveLength(32)
+})
+
+it('pauses on restart between turns and fences the old availability check', async () => {
+  const done = Promise.withResolvers<void>()
+  const checking = Promise.withResolvers<void>()
+  const available = Promise.withResolvers<boolean>()
+  const { owner, provider, restart } = fixture(async (t) => {
+    begin(t)
+    if (!t.providerId) await done.promise
+  })
+  const id = await owner.create(create)
+  await owner.send(send(id))
+  provider.available.mockImplementationOnce(() => {
+    checking.resolve()
+    return available.promise
+  })
+  done.resolve()
+  await checking.promise
+  const next = restart()
+  available.resolve(true)
+  expect(next.snapshot('host', id).queue).toMatchObject({ paused: true, messages: [{ text: 'continue' }] })
+  await change(next, id, { op: 'resume' })
+  expect(provider.run.mock.calls.map(([t]) => t.text)).toEqual(['hello', 'continue'])
 })

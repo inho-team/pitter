@@ -1,4 +1,4 @@
-import type { AgentItem } from '@pitter/protocol'
+import type { AgentItem, AgentModel } from '@pitter/protocol'
 
 export type ProviderTurn = {
   cwd: string
@@ -21,6 +21,7 @@ export type ProviderTurn = {
 export interface LocalProvider {
   readonly id: string
   available(): Promise<boolean>
+  models?(): Promise<AgentModel[]>
   // Resolve only at the end of the turn. The session owner enforces ask mode.
   run(turn: ProviderTurn): Promise<void>
 }

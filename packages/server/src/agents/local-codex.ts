@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { realpath } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
+import type { AgentModel } from '@pitter/protocol'
 import type { LocalProvider, ProviderTurn } from './local-provider.js'
 import { CodexItems } from './local-codex-items.js'
 
@@ -27,6 +28,19 @@ const envelope = z.object({
   result: z.unknown().optional(),
 })
 type Message = z.infer<typeof envelope>
+const modelPage = z.object({
+  data: z.array(
+    z.object({
+      model: identifier.max(256),
+      displayName: identifier,
+      hidden: z.boolean(),
+      isDefault: z.boolean(),
+      defaultReasoningEffort: identifier,
+      supportedReasoningEfforts: z.array(z.object({ reasoningEffort: identifier.max(64) })),
+    }),
+  ),
+  nextCursor: identifier.nullish(),
+})
 const threadResult = z.object({
   thread: z.object({ id: identifier, status: z.object({ type: z.literal('idle') }), cwd: identifier }),
   cwd: identifier,
@@ -126,6 +140,32 @@ class AppServer {
     const result = await this.request('account/read', { refreshToken: false })
     const { account } = parse(z.object({ account: z.object({}).nullable() }), result)
     if (!account) throw new Error('Codex sign-in required')
+  }
+
+  async models() {
+    const models = new Map<string, AgentModel>()
+    const cursors = new Set<string>()
+    let cursor: string | null | undefined
+    do {
+      const page = parse(modelPage, await this.request('model/list', { cursor, includeHidden: false }))
+      for (const entry of page.data) {
+        if (entry.hidden) continue
+        const efforts = entry.supportedReasoningEfforts.map(({ reasoningEffort: value }) => ({ value, label: value }))
+        models.set(entry.model, {
+          id: entry.model,
+          label: entry.displayName,
+          isDefault: entry.isDefault,
+          defaultEffort: efforts.find((e) => e.value === entry.defaultReasoningEffort)?.value,
+          efforts,
+        })
+      }
+      cursor = page.nextCursor
+      if (cursor) {
+        if (cursors.has(cursor) || cursors.size >= 50) throw new Error('Invalid model list')
+        cursors.add(cursor)
+      }
+    } while (cursor)
+    return [...models.values()]
   }
 
   async connect(turn: ProviderTurn) {
@@ -234,6 +274,17 @@ export function codexProvider(): LocalProvider {
         () => true,
         () => false,
       ),
+    async models() {
+      const server = new AppServer()
+      try {
+        await server.initialize()
+        return await server.models()
+      } catch {
+        return []
+      } finally {
+        server.close()
+      }
+    },
     run: execute,
   }
 }

@@ -139,3 +139,52 @@ test('a local project chat keeps its image, approval and session across screens 
     await next.close()
   }
 }, 20000)
+
+test('edits a queued message once across duplicate sends and resumes the same chat', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'queue-ws-'))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'queue-project-')))
+  const first = Promise.withResolvers<void>()
+  const calls: string[] = []
+  const { desk, base, hostId, server, auth, close } = await connect(dir, async (t) => {
+    calls.push(t.text)
+    t.connected(t.providerId ?? 'same')
+    t.started('turn-' + calls.length)
+    if (!t.providerId) await first.promise
+  })
+  try {
+    await server.openLocalProject!(root)
+    const tree = (await (await fetch(base + '/tree', { headers: auth })).json()) as TreeRepo[]
+    desk.send({
+      type: 'agent.create',
+      reqId: 'start',
+      hostId,
+      worktreeId: tree[0]!.worktrees[0]!.id,
+      agent: 'codex',
+      text: 'first',
+    })
+    await vi.waitFor(() => expect(desk.ofType('agent.created')).toHaveLength(1))
+    const ref = { hostId, sessionId: desk.ofType('agent.created')[0]!.sessionId }
+    desk.send({ type: 'agent.attach', ...ref, reqId: 'attach' })
+    await vi.waitFor(() => expect(desk.ofType('agent.snapshot')).toHaveLength(1))
+    const msg = { type: 'agent.send', ...ref, reqId: 'duplicate', text: 'second' } as const
+    desk.send(msg)
+    desk.send(msg)
+    await vi.waitFor(() => expect(desk.ofType('agent.done')).toHaveLength(2))
+    const queued = desk.ofType('agent.items').at(-1)?.queue?.messages
+    expect(queued).toHaveLength(1)
+    const { id, version } = queued![0]!
+    desk.send({
+      type: 'agent.queue',
+      ...ref,
+      reqId: 'edit',
+      action: { op: 'edit', messageId: id, version: version!, text: 'revised' },
+    })
+    await vi.waitFor(() => expect(desk.ofType('agent.done').at(-1)?.reqId).toBe('edit'))
+    first.resolve()
+    await vi.waitFor(() => expect(calls).toEqual(['first', 'revised']))
+    expect(desk.ofType('error')).toEqual([])
+  } finally {
+    first.resolve()
+    await close()
+  }
+}, 20000)

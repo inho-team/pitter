@@ -1,6 +1,12 @@
 import type { Row } from '../lookup.js'
 
 export const agents: Row[] = [
+  ['Wait for the current reply before sending files.', '현재 답변이 끝난 뒤에 파일을 보내세요.'],
+  [
+    'The queue is full. Remove a message or wait for one to be sent.',
+    '대기열이 가득 찼습니다. 메시지를 하나 삭제하거나 전송될 때까지 기다리세요.',
+  ],
+  ['Enter a message before saving.', '저장하려면 메시지를 입력하세요.'],
   ['Apply these changes?', '이 변경 사항을 적용할까요?'],
   ['Run this command?', '이 명령을 실행할까요?'],
   ['Allow once', '한 번 허용'],

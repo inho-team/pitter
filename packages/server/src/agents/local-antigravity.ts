@@ -1,4 +1,5 @@
-import { spawn } from 'node:child_process'
+import { promisify } from 'node:util'
+import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { access, constants } from 'node:fs/promises'
 import { delimiter, isAbsolute, join } from 'node:path'
@@ -9,26 +10,16 @@ import type { LocalProvider, ProviderTurn } from './local-provider.js'
 
 const failure = () => new Error('Could not continue the conversation. Check the last reply before trying again.')
 
-const profiles = {
-  gemini: {
-    command: 'gemini',
-    args: ['--acp', '--approval-mode', 'default'],
-    agent: z.object({ name: z.literal('gemini-cli') }),
-    allow: 'proceed_once',
-    deny: 'cancel',
-  },
-  antigravity: {
-    command: 'agy',
-    args: ['acp'],
-    agent: z.object({ name: z.literal('Antigravity ACP Server'), version: z.literal('1.6.4') }),
-    allow: 'allow',
-    deny: 'deny',
-  },
+const profile = {
+  command: 'agy',
+  args: ['acp'],
+  agent: z.object({ name: z.literal('Antigravity ACP Server'), version: z.literal('1.6.4') }),
+  allow: 'allow',
+  deny: 'deny',
 } as const
-type Provider = keyof typeof profiles
 
-async function executable(provider: Provider) {
-  const { command } = profiles[provider]
+async function executable() {
+  const { command } = profile
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {
     if (!isAbsolute(dir)) continue
     const path = join(dir, process.platform === 'win32' ? command + '.exe' : command)
@@ -71,12 +62,12 @@ const permission = z.object({
   toolCall: tool.extend({ title: z.string().min(1) }),
   options: z.array(z.object({ kind: z.string(), optionId: z.string(), name: z.string().min(1) })),
 })
-async function decision(provider: Provider, turn: ProviderTurn, turnId: string, params: unknown) {
+async function decision(turn: ProviderTurn, turnId: string, params: unknown) {
   const { toolCall, options } = permission.parse(params)
   const once = options.filter(
     (o) =>
-      (o.kind === 'allow_once' && o.optionId === profiles[provider].allow) ||
-      (o.kind === 'reject_once' && o.optionId === profiles[provider].deny),
+      (o.kind === 'allow_once' && o.optionId === profile.allow) ||
+      (o.kind === 'reject_once' && o.optionId === profile.deny),
   )
   const cancelled = { outcome: { outcome: 'cancelled' } }
   if (once.length !== 2 || new Set(options.map((o) => o.optionId)).size !== options.length) return cancelled
@@ -145,7 +136,7 @@ const mode = z.object({ currentModeId: z.literal('default') })
 const options = z
   .array(z.object({ id: z.string(), currentValue: z.unknown() }))
   .refine((entries) => entries.every((entry) => entry.id !== 'mode' || entry.currentValue === 'default'))
-const opened = z.object({ sessionId: z.uuid().optional(), modes: mode, configOptions: options.optional() })
+const opened = z.object({ sessionId: z.uuid(), modes: mode, configOptions: options.optional() })
 function checkMode(update: unknown) {
   const { sessionUpdate } = z.object({ sessionUpdate: z.string() }).parse(update)
   if (sessionUpdate === 'current_mode_update') mode.parse(update)
@@ -165,10 +156,9 @@ const completed = z.object({
     .optional(),
 })
 
-async function run(provider: Provider, turn: ProviderTurn) {
-  const profile = profiles[provider]
-  if (provider === 'antigravity' && turn.effort !== undefined) throw failure()
-  const path = await executable(provider)
+async function run(turn: ProviderTurn) {
+  if (turn.effort !== undefined) throw failure()
+  const path = await executable()
   if (!path || turn.signal.aborted || (turn.providerId !== undefined && !z.uuid().safeParse(turn.providerId).success))
     throw failure()
   const child = spawn(path, profile.args, {
@@ -222,7 +212,7 @@ async function run(provider: Provider, turn: ProviderTurn) {
         if (z.object({ sessionId: z.uuid() }).parse(msg.params).sessionId !== sessionId) throw failure()
         if (answered.has(msg.id)) throw failure()
         answered.add(msg.id)
-        const result = await decision(provider, turn, turnId, msg.params)
+        const result = await decision(turn, turnId, msg.params)
         send({ id: msg.id, result })
       } else if (msg.id !== undefined) throw failure()
     }
@@ -232,11 +222,9 @@ async function run(provider: Provider, turn: ProviderTurn) {
     profile.agent.parse(info.agentInfo)
     const params = { cwd: turn.cwd, mcpServers: [], sessionId }
     const response = opened.parse(await request(sessionId ? 'session/load' : 'session/new', params))
-    // Gemini can acknowledge session/load without echoing the UUID. Antigravity echoes it.
-    if (provider === 'antigravity' && !response.sessionId) throw failure()
-    if (sessionId && response.sessionId && response.sessionId !== sessionId) throw failure()
+    if (sessionId && response.sessionId !== sessionId) throw failure()
     sessionId ??= response.sessionId
-    if (!sessionId || (observedId && observedId !== sessionId)) throw failure()
+    if (observedId && observedId !== sessionId) throw failure()
     turn.connected(sessionId)
     // Let replay notifications drain before accepting updates for this prompt.
     await request('session/set_mode', { sessionId, modeId: 'default' })
@@ -282,14 +270,32 @@ async function run(provider: Provider, turn: ProviderTurn) {
   }
 }
 
-function acpProvider(id: Provider): LocalProvider {
-  return { id, available: async () => !!(await executable(id)), run: (turn) => run(id, turn) }
-}
-
-export function geminiProvider(): LocalProvider {
-  return acpProvider('gemini')
-}
-
 export function antigravityProvider(): LocalProvider {
-  return acpProvider('antigravity')
+  return {
+    id: 'antigravity',
+    available: async () => !!(await executable()),
+    run,
+    async models() {
+      const path = await executable()
+      if (!path) return []
+      const execute = promisify(execFile)
+      const opts = { windowsHide: true, timeout: 15000 }
+      try {
+        const version = await execute(path, ['--version'], opts)
+        profile.agent.shape.version.parse(version.stdout.trim())
+        const { stdout } = await execute(path, ['models'], opts)
+        return stdout
+          .trimEnd()
+          .split(/\r?\n/)
+          .map((line) => {
+            const [id, label] = z
+              .tuple([z.string().regex(/^[\w][\w.-]{0,255}$/), z.string().min(1)])
+              .parse(line.split('\t'))
+            return { id, label, isDefault: false, efforts: [] }
+          })
+      } catch {
+        return []
+      }
+    },
+  }
 }

@@ -212,10 +212,11 @@ function Controls(data: PaneModel) {
   return (
     <>
       <div ref={dock} className="chat-dock" data-prompts={pending.length || undefined}>
-        {!data.local && view.queue && (
+        {view.queue && (
           <QueueList
             ref={queueControls}
             queue={view.queue}
+            waitForReply={data.local}
             agent={tab.agent}
             working={view.working}
             tight={tight}
@@ -296,8 +297,9 @@ function composerDetails(data: PaneModel) {
     recallItems: view.items.length ? transcript : undefined,
     suggestion: wantsSuggestions && !menuOpen && !view.queue?.messages.length ? view.promptSuggestion : undefined,
     details: tree ? [tree.displayName, tree.branch].filter(Boolean).join('  ·  ') : undefined,
-    fixedModel: data.local || (!!tab.assistant && !sessionId),
-    waitForTurn: data.local,
+    fixedModel: !!tab.assistant && !sessionId,
+    waitForTurn: data.local && !view.queue,
+    queueOnly: data.local,
     onPermissionClick: data.local ? undefined : () => data.toggle('permission'),
     agentName: tab.assistant ? assistantName(tab.title, t) : tab.memberId ? tab.title : engineOf(tab.agent).name,
     working: !offline && !ended && !!(view.working || view.sending || view.stopping),
@@ -415,7 +417,7 @@ function ChatInput(data: PaneModel) {
           }
           if (command) return handleMemory(store, command, data.t)
           if (settings.nativeChatScrollToLatestOnSend) stick.follow()
-          return store.sendAgent(tab.id, text, files, queue, pinned)
+          return store.sendAgent(tab.id, text, files, local || queue, pinned)
         }}
         stopping={control.waiting}
         onStop={() => control.stop()}

@@ -14,7 +14,7 @@ function useSendTitle(p: ComposerProps) {
   return [
     shortcut === 'enter' ? t('agent.send') : t('agent.send') + ' (' + keys[shortcut] + ')',
     p.working &&
-      !p.waitForTurn &&
+      !p.queueOnly &&
       !p.terminalDraft &&
       t(settings.chatQueueFollowUps ? 'settings.sendNowHint' : 'settings.queueHint', { key: alternate }),
   ]

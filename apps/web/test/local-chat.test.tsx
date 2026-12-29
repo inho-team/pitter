@@ -77,7 +77,7 @@ async function chat(localChat?: true) {
     </I18nProvider>,
   )
   await act(() => new Promise((r) => setTimeout(r, 0)))
-  const snapshot = (working: boolean) =>
+  const snapshot = (working: boolean, queue = false) =>
     act(() =>
       fake.emit({
         v: 1,
@@ -86,6 +86,7 @@ async function chat(localChat?: true) {
         sessionId: 's1',
         items: [{ id: 'u', revision: 1, kind: 'user', text: 'Show changes' }],
         working,
+        ...(queue ? { queue: { paused: false, messages: [] } } : {}),
       }),
     )
   snapshot(false)
@@ -114,4 +115,14 @@ test('legacy mobile chat retains terminal and handoff controls', async () => {
   expect(actions).toContain('tabs.openInTerminal')
   for (const label of ['Fork in terminal', 'Automatic delegation', 'Hand off to agent'])
     expect(screen.getByText(label)).toBeTruthy()
+})
+
+test('a local session with a queue accepts a follow-up without interrupting the current reply', async () => {
+  const { fake, snapshot } = await chat(true)
+  snapshot(true, true)
+  const box = screen.getByRole('textbox')
+  fireEvent.change(box, { target: { value: 'Once you finish' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  expect(fake.sent.at(-1)).toMatchObject({ type: 'agent.send', text: 'Once you finish' })
+  expect(fake.sent.at(-1)).not.toHaveProperty('immediate')
 })

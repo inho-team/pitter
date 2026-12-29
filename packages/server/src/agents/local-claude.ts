@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { homedir } from 'node:os'
 import { dirname } from 'node:path'
 import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
@@ -17,44 +18,55 @@ const ready = z.object({
   response: z.object({
     request_id: z.literal('init'),
     subtype: z.literal('success'),
-    response: z.object({ claude_code_version: z.literal(version), current_permission_mode: z.literal('default') }),
+    response: z.object({
+      claude_code_version: z.literal(version),
+      current_permission_mode: z.literal('default'),
+      models: z.unknown().optional(),
+    }),
   }),
 })
 
+const initialize = { type: 'control_request', request_id: 'init', request: { subtype: 'initialize' } }
+const modelId = z
+  .string()
+  .max(256)
+  .regex(/^[\w][\w.\-:[\]]*$/)
+const effortLevel = z.enum(['low', 'medium', 'high', 'xhigh', 'max'])
+const catalog = z.array(
+  z.object({
+    value: modelId,
+    displayName: z.string().min(1),
+    supportsEffort: z.boolean().optional(),
+    supportedEffortLevels: z.array(z.string()).optional(),
+  }),
+)
+const baseOptions = [
+  '--print',
+  '--verbose',
+  '--input-format',
+  'stream-json',
+  '--output-format',
+  'stream-json',
+  '--include-partial-messages',
+  '--restricted',
+  '--strict-mcp-config',
+  '--disable-slash-commands',
+  '--permission-mode',
+  'manual',
+  '--permission-prompts',
+  'host',
+  '--permission-prompt-tool',
+  'stdio',
+  '--settings',
+  JSON.stringify({ permissions: { ask: ['Write', 'Edit'] } }),
+  '--tools',
+  tools.join(','),
+]
+
 function options(turn: ProviderTurn, id: string) {
-  const args = [
-    '--print',
-    '--verbose',
-    '--input-format',
-    'stream-json',
-    '--output-format',
-    'stream-json',
-    '--include-partial-messages',
-    '--restricted',
-    '--strict-mcp-config',
-    '--disable-slash-commands',
-    '--permission-mode',
-    'manual',
-    '--permission-prompts',
-    'host',
-    '--permission-prompt-tool',
-    'stdio',
-    '--settings',
-    JSON.stringify({ permissions: { ask: ['Write', 'Edit'] } }),
-    '--tools',
-    tools.join(','),
-    turn.providerId === undefined ? '--session-id' : '--resume',
-    id,
-  ]
-  if (turn.model)
-    args.push(
-      '--model',
-      z
-        .string()
-        .regex(/^[\w][\w.\-:[\]]*$/)
-        .parse(turn.model),
-    )
-  if (turn.effort) args.push('--effort', z.enum(['low', 'medium', 'high', 'xhigh', 'max']).parse(turn.effort))
+  const args = [...baseOptions, turn.providerId === undefined ? '--session-id' : '--resume', id]
+  if (turn.model) args.push('--model', modelId.parse(turn.model))
+  if (turn.effort) args.push('--effort', effortLevel.parse(turn.effort))
   // The owner creates a private directory containing only this turn's files.
   if (turn.files[0]) args.push('--add-dir', dirname(turn.files[0].path))
   return args
@@ -94,7 +106,7 @@ async function run(command: string, turn: ProviderTurn) {
   let sent = false
   const timeout = setTimeout(stop, 30_000)
   try {
-    send({ type: 'control_request', request_id: 'init', request: { subtype: 'initialize' } })
+    send(initialize)
     for await (const line of lines) {
       turn.signal.throwIfAborted()
       const frame: unknown = JSON.parse(line)
@@ -142,6 +154,32 @@ export function claudeProvider(command = 'claude'): LocalProvider {
         return JSON.parse(auth.stdout)?.loggedIn === true
       } catch {
         return false
+      }
+    },
+    async models() {
+      try {
+        if (!(await this.available())) return []
+        const result = execute(command, [...baseOptions, '--no-session-persistence'], {
+          cwd: homedir(),
+          windowsHide: true,
+          timeout: 15000,
+        })
+        result.child.stdin?.on('error', () => result.child.stdin?.destroy()).end(JSON.stringify(initialize) + '\n')
+        const { models } = ready.parse(JSON.parse((await result).stdout)).response.response
+        return catalog
+          .parse(models)
+          .map(({ value: id, displayName: label, supportsEffort, supportedEffortLevels }) => ({
+            id,
+            label,
+            isDefault: id === 'default',
+            efforts: supportsEffort
+              ? (supportedEffortLevels ?? [])
+                  .filter((value) => effortLevel.safeParse(value).success)
+                  .map((value) => ({ value, label: value }))
+              : [],
+          }))
+      } catch {
+        return []
       }
     },
     run: (turn) => run(command, turn),

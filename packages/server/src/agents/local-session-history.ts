@@ -1,7 +1,9 @@
 import type { AgentImage, AgentItem, AgentSummary } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
+import type { LocalQueue } from './local-queue.js'
 
 export type Session = {
+  queue?: LocalQueue
   summary: AgentSummary
   cwd: string
   providerId?: string
@@ -25,7 +27,10 @@ export class LocalHistory {
   constructor(private readonly store: Store) {
     for (const id of store.getSetting<string[]>(index, [])) {
       const row = store.getSetting<Session | null>(key(id), null)
-      if (row) this.sessions.set(id, row)
+      if (row) {
+        const queue = store.getSetting<LocalQueue | null>(key(id) + '.queue', null)
+        this.sessions.set(id, queue ? { ...row, queue } : row)
+      }
     }
   }
 
@@ -51,9 +56,12 @@ export class LocalHistory {
     const prefix = key(id)
     const next = { ...s, lastEvent: s.lastEvent + 1, summary: { ...s.summary, updatedAt: Date.now() } }
     const updates = items.map((item) => ({ ...item, sequence: item.sequence ?? ++next.count }))
+    const { queue, ...checkpoint } = next
+    const queueChanged = this.sessions.get(id)?.queue !== queue
     this.store.transaction(() => {
       if (!this.sessions.has(id)) this.store.setSetting(index, [...this.sessions.keys(), id])
-      this.store.setSetting(prefix, next)
+      this.store.setSetting(prefix, checkpoint)
+      if (queueChanged) this.store.setSetting(prefix + '.queue', queue ?? null)
       if (receipt) this.store.setSetting(receipt.key, receipt)
       if (s.usage && s.turnId && items.some((i) => i.kind === 'turn'))
         this.store.setSetting(prefix + '.usage.' + s.userId, { turnId: s.turnId, ...s.usage })
@@ -61,6 +69,6 @@ export class LocalHistory {
       images?.forEach((image, n) => this.store.setSetting(prefix + '.image.' + s.userId + '.' + n, image))
     })
     this.sessions.set(id, next)
-    return { next, updates }
+    return { next, updates, queueChanged }
   }
 }
