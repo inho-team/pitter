@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 // Includes strings embedded in a native executable or unpacked asar. Licenses and
 // old setting values may still mention the former product by name.
 const marker =
-  /@pitter\/orca-client|orca-(?:terminal-host|client|source|runtime|entry|archive|extension-api|content-script-api)\b|PITTER_ORCA\w*|ORCA_(?:AGENT_SESSION_ID|CHAT_SCRATCH_DIR)|\borca\.(?:app|cmd|exe)\b|orca\.dev\/|github\.com\/stablyai\/orca\/(?:archive|releases)|(?:import|require|spawn|execFile)\s*\(\s*['"`]orca(?:['"`/]|\.js)/i
+  /@pitter\/orca-client|orca-(?:terminal-host|client|source|runtime|entry|archive|extension-api|content-script-api)\b|PITTER_ORCA\w*|ORCA_(?:AGENT_SESSION_ID|CHAT_SCRATCH_DIR)|\borca\.(?:app|cmd|exe)\b|orca\.dev\/|github\.com\/stablyai\/orca\/(?:archive|releases)|\b(?:(?:import|from)\s*|(?:import|require|(?:spawn|execFile|exec)(?:Sync)?)\s*\(\s*)['"`]orca(?:['"`/\s]|\.js)/i
 export function checkContent(name, data) {
   const match = marker.exec(data)
   if (match) throw new Error('Retired component in ' + name + ' (' + match[0] + ')')
