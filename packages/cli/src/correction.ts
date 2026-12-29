@@ -20,19 +20,29 @@ const shell = (argv: string[]) => ['pitter', ...argv.map(quote)].join(' ')
 
 export function withCorrection(argv: string[], io: Io, dispatch: (a: string[], io: Io) => Promise<number>) {
   const clean: string[] = []
+  let invalid = false
   let json = io.env.PITTER_ERROR_JSON === '1'
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--') {
       clean.push(...argv.slice(i))
       break
     }
-    if (argv[i] === '--error=json' || (argv[i] === '--error' && argv[i + 1] === 'json')) {
-      json = true
-      if (argv[i] === '--error') i++
-    } else clean.push(argv[i]!)
+    const arg = argv[i]!
+    if (arg === '--error' || arg.startsWith('--error=')) {
+      const value = arg === '--error' ? argv[++i] : arg.slice('--error='.length)
+      if (value === 'json') json = true
+      else invalid = true
+    } else clean.push(arg)
   }
   const command = [3, 2, 1].map((n) => clean.slice(0, n).join(' ')).find((k) => Object.hasOwn(CLI_RISK, k)) ?? ''
-  return context.run({ argv: clean, io, json, command, risk: cliRisk(command, clean) }, () => dispatch(clean, io))
+  return context.run({ argv: clean, io, json, command, risk: cliRisk(command, clean) }, () => {
+    if (!invalid) return dispatch(clean, io)
+    reportUsage(
+      new UsageError('Invalid value for --error. Expected json.', { field: '--error', expected: ['json'] }),
+      io,
+    )
+    return Promise.resolve(2)
+  })
 }
 
 function retry(ctx: Context, changes: Map<number, string>) {
@@ -114,12 +124,13 @@ export function numericValue(name: string, value: string) {
   })
 }
 
-export function reportUsage(e: UsageError, io: Io) {
+export function reportUsage(e: UsageError, io: Io, help?: string) {
   const ctx = context.getStore()!
   const { argv, command } = ctx
   const details = { ...e.details }
   let message = e.message
-  if (!command && argv.length) {
+  if (!ctx.json && help) return io.err(help)
+  if (!command && argv.length && !details.field) {
     const groups = Object.keys(CLI_RISK).map((k) => k.split(' ')[0]!)
     const group = groups.includes(argv[0]!)
     const got = argv[group ? 1 : 0]
@@ -140,7 +151,13 @@ export function reportUsage(e: UsageError, io: Io) {
   if (ctx.json)
     io.out(
       JSON.stringify({
-        error: { code: 'usage', message: flat(message), fixed: false, command: 'pitter ' + command, ...details },
+        error: {
+          code: 'usage',
+          message: flat(message),
+          fixed: false,
+          command: command ? 'pitter ' + command : 'pitter',
+          ...details,
+        },
       }) + '\n',
     )
   else io.err(flat(message) + '\n' + (details.hint ? 'hint: ' + details.hint + '\n' : ''))
