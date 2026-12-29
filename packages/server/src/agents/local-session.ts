@@ -174,6 +174,11 @@ export class LocalSessions {
     return this.history.image(sessionId, itemId, index)
   }
 
+  created(m: Create) {
+    ask(m.permissionMode)
+    return this.replay(m, request(m))
+  }
+
   async create(m: Create, take?: TakeFiles, text?: () => string) {
     ask(m.permissionMode)
     return this.submit(m, take, text)

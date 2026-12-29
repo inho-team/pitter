@@ -188,3 +188,34 @@ test('edits a queued message once across duplicate sends and resumes the same ch
     await close()
   }
 }, 20000)
+
+test('a second project chat waits for the first chat to release the folder', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lease-ws-'))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'lease-project-')))
+  const first = Promise.withResolvers<void>()
+  const calls: string[] = []
+  const { desk, base, hostId, server, auth, close } = await connect(dir, async (t) => {
+    calls.push(t.text)
+    t.connected('thread-' + calls.length)
+    t.started('turn-' + calls.length)
+    if (t.text === 'first') await first.promise
+  })
+  try {
+    await server.openLocalProject!(root)
+    const tree = (await (await fetch(base + '/tree', { headers: auth })).json()) as TreeRepo[]
+    const worktreeId = tree[0]!.worktrees[0]!.id
+    const create = { type: 'agent.create', hostId, worktreeId, agent: 'codex' } as const
+    desk.send({ ...create, reqId: 'a', text: 'first' })
+    await vi.waitFor(() => expect(calls).toEqual(['first']))
+    desk.send({ ...create, reqId: 'b', text: 'second' })
+    desk.send({ ...create, reqId: 'a', text: 'first' })
+    await vi.waitFor(() => expect(desk.ofType('agent.created').map((m) => m.reqId)).toEqual(['a', 'a']))
+    expect(calls).toEqual(['first'])
+    first.resolve()
+    await vi.waitFor(() => expect(calls).toEqual(['first', 'second']))
+    expect(desk.ofType('error')).toEqual([])
+  } finally {
+    first.resolve()
+    await close()
+  }
+}, 20000)

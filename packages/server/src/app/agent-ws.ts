@@ -1,4 +1,4 @@
-import { checkRetired, resumeCommand } from './agent-resume.js'
+import { checkRetired, requireAssistantApproval, resumeCommand } from './agent-resume.js'
 import { localAgent } from './local-agent-ws.js'
 import { observeStart, observeOption } from './model-usage.js'
 import { readAgent } from './agent-read.js'
@@ -122,10 +122,6 @@ function calling(
     ...(self ? { self } : {}),
     open: (hostId, sessionId) => !!opts.watcher.find(hostId, sessionId),
   })
-}
-
-function requireAssistantApproval(mode: string | undefined) {
-  if (mode && mode !== 'ask') throw new Error('The assistant requires approval mode.')
 }
 
 function checkPermissionChange(opts: AgentWsOptions, host: string, id: string, mode: string) {
@@ -378,8 +374,9 @@ export async function handleAgent(
   if (!m.type.startsWith('agent.')) return
   const a = m as AgentMessage
   checkRetired(opts.watcher, a)
+  const deviceId = who.kind === 'device' ? who.id : null
   if (opts.agents.local)
-    return localAgent(opts.agents.local, opts, viewer, a, deviceId, {
+    return localAgent(opts.agents.local, opts, viewer, a, deviceId, connected, {
       first: (m) => firstPrompt(opts, m).memberText(m),
       bind: (m, id) => bindMember(opts, m, id),
       next: (m) => userMessage(opts, m),
@@ -417,7 +414,7 @@ export async function handleAgent(
     case 'agent.setOption':
       return configureAgent(opts, viewer, target, a)
     default:
-      return controlAgent(opts, viewer, target, a, who.kind === 'device' ? who.id : null, current)
+      return controlAgent(opts, viewer, target, a, deviceId, current)
   }
 }
 

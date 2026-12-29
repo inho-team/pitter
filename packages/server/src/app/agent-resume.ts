@@ -34,3 +34,7 @@ export function resumeCommand(agent: string, providerId: string, fork = false): 
   if (agent === 'codex') return `codex resume ${providerId}`
   return undefined
 }
+
+export function requireAssistantApproval(mode: string | undefined) {
+  if (mode && mode !== 'ask') throw new Error('The assistant requires approval mode.')
+}

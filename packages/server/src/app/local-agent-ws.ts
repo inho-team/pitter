@@ -3,7 +3,7 @@ import type { Viewer } from '../terminals/terminal-relay.js'
 import type { LocalViews } from '../agents/local-views.js'
 import type { WsOptions } from './ws-options.js'
 
-type AgentWsOptions = Pick<WsOptions, 'agents' | 'watcher' | 'hosts' | 'files'>
+type AgentWsOptions = Pick<WsOptions, 'agents' | 'watcher' | 'hosts' | 'files' | 'leases'>
 
 type Message = Extract<ClientMessage, { type: `agent.${string}` }>
 type Prompt = {
@@ -22,6 +22,7 @@ export async function localAgent(
   viewer: Viewer,
   a: Message,
   device: string | null,
+  connected: () => boolean,
   prompt: Prompt,
 ) {
   const { hostId } = a
@@ -32,19 +33,18 @@ export async function localAgent(
   switch (a.type) {
     case 'agent.create': {
       if (a.handoff) return unsupported()
-      const sessionId = await sessions.create(
-        { ...a, reqId: requestId(a.reqId) },
-        () => opts.files.take(a.files),
-        () => prompt.first(a),
-      )
+      const message = { ...a, reqId: requestId(a.reqId) }
+      const sessionId = await createOnce(local, opts, message, connected, prompt)
       prompt.bind(a, sessionId)
       return send({ v: 1, type: 'agent.created', reqId: a.reqId, hostId, sessionId })
     }
     case 'agent.send':
-      await sessions.send(
-        a.reqId ? { ...a, reqId: requestId(a.reqId) } : a,
-        () => opts.files.take(a.files),
-        () => prompt.next(a),
+      await opts.leases.follow(hostId, a.sessionId, connected, () =>
+        sessions.send(
+          a.reqId ? { ...a, reqId: requestId(a.reqId) } : a,
+          () => opts.files.take(a.files),
+          () => prompt.next(a),
+        ),
       )
       break
     case 'agent.queue':
@@ -98,4 +98,41 @@ async function options(
     ...(s && s.effort ? { effort: s.effort } : {}),
   }
   return { v: 1, type: 'agent.optionsResult', reqId: a.reqId, current, permissionModes: ['ask'], models }
+}
+
+// A reconnect can repeat a request while the original is waiting for a folder.
+// Wait for that admission, then verify the saved request contents before replying.
+const admissions = new WeakMap<LocalViews, Map<string, Promise<void>>>()
+async function createOnce(
+  local: LocalViews,
+  opts: AgentWsOptions,
+  message: Extract<Message, { type: 'agent.create' }>,
+  connected: () => boolean,
+  prompt: Prompt,
+) {
+  const pending = admissions.get(local) ?? new Map<string, Promise<void>>()
+  admissions.set(local, pending)
+  const key = JSON.stringify([message.hostId, message.reqId])
+  const { sessions } = local
+  const previous = pending.get(key)
+  if (previous) await previous
+  const prior = sessions.created(message)
+  if (prior) return prior
+  const start = opts.leases.dispatch(message, connected, async () => {
+    const sessionId = await sessions.create(
+      message,
+      () => opts.files.take(message.files),
+      () => prompt.first(message),
+    )
+    return { sessionId }
+  })
+  pending.set(key, start)
+  try {
+    await start
+    const id = sessions.created(message)
+    if (!id) throw new Error('Open the conversation again before sending another message.')
+    return id
+  } finally {
+    pending.delete(key)
+  }
 }
