@@ -1,7 +1,11 @@
-# krill commands and skills, stage 3-2: terminals
+# Terminal commands (stage 3-2)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-19
-- Status: command scope and where input is allowed (A) approved (user, 2026-12-19). "My calls" below are open to review
+- Status: approved
+- Scope: Approval covers the command scope and option A for input. Other implementation choices remain open.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Previous stage: [stage 3-1 messages design](2026-12-19-krill-cli-messages-design.md)
 
 ## Intent
@@ -82,7 +86,7 @@ It holds the rules the command cannot enforce.
 - Close terminals when you are done. If you leave one open, tell the user.
 - Do not start agents in a terminal. Open a chat with `krill-agents`.
 
-## My calls
+## Implementation choices
 
 - `--interrupt` is included. Restarting a dev server needs Ctrl+C. Without it, the terminal would have to be closed and created again.
 - A terminal where an agent has started cannot be closed, even if it was created by the command. The user may have started the agent there, and closing it would cut off the work. The user can close it on the screen.

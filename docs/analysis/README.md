@@ -1,8 +1,8 @@
-# Analysis documents
+# Analysis and verification records
 
 See also the [survey of Orca settings and the current porting status](orca-settings/README.md).
 
-These documents analyze the user's design mockup and the reference repositories, written before redesigning krill from scratch (2026-12-18).
+The first records cover the original mockup and reference repositories under the former name `krill`. Later entries describe implementation checks at specific revisions. For current instructions, use the [documentation index](../README.md). See also the [design records](../superpowers/specs/README.md).
 
 ## Evidence rules
 
@@ -14,6 +14,7 @@ These documents analyze the user's design mockup and the reference repositories,
 
 | Document | Contents |
 | --- | --- |
+| [Terminal grid and history](terminal-grid-and-history.md) | Output ordering, observation, and recovery |
 | [01-design-mockup.md](01-design-mockup.md) | Specification of the 29 screens in the user's mockup "krill ADE layout improvements" (tokens, px, text and states per screen, open questions) |
 | [02-orca-architecture.md](02-orca-architecture.md) | orca architecture and 10 features to bring over (git, browser, bot, cli, orchestration, browser use, computer use, agent usage, cli update, caffeinate) |
 | [03-orca-ux.md](03-orca-ux.md) | orca UI and UX (shell structure, status glyphs, chat cover, palette, review flow, mobile) |

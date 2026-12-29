@@ -1,4 +1,8 @@
-# Desktop releases and recovery
+# Publish or recover a desktop release
+
+[Documentation](README.md) · [Build and maintain Pitter](README.md#build-and-maintain-pitter)
+
+To restore an installation, go to [Recover a previous version](#recover-a-previous-version). For release preparation, complete the [acceptance checks](roadmap-validation.md).
 
 ## Publish a stable release
 

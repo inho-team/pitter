@@ -1,7 +1,10 @@
-# Bots hand out work from their own folder
+# Delegation from a bot's folder
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-26
-- Status: approved by the user on 2026-12-26, implemented on `feat/bot-workers`
+- Status: implemented
+- Scope: The user approved the design on 2026-12-26. The record identifies `feat/bot-workers` as the implementation branch.
 - Related: [handing out tasks](2026-12-20-krill-cli-tasks-design.md), [main chat and tasks](2026-12-25-pitter-bot-main-session-design.md), [bot tools](2026-12-25-pitter-bot-tools-design.md)
 
 ## Intent

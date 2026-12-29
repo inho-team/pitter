@@ -1,4 +1,6 @@
-# Offline UI and UX review
+# Review UI and UX offline
+
+[Documentation](../README.md) · [Build and maintain Pitter](../README.md#build-and-maintain-pitter)
 
 Open either local HTML file in a browser. Both guides include their own data, styles and scripts. Searching works offline. Following an external source link requires a connection. The scorecard saves entries in the browser, so keep private content out of notes.
 

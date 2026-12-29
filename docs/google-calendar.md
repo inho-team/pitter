@@ -1,8 +1,10 @@
 # Connect Google Calendar to Pitter
 
+[Documentation](README.md) · [Work with a bot](README.md#work-with-a-bot)
+
 On the computer running the Pitter server, you can connect the primary calendar of one Google account. Once connected, devices paired with this server can also see that calendar and edit its events. Check your registered devices before you connect.
 
-## First connection
+## Connect an account
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), choose the project to use and enable the Google Calendar API.
 2. In Google Auth Platform, set up the app's consent screen and audience. If you are testing an external app, add the account you will connect as a test user.
@@ -10,7 +12,11 @@ On the computer running the Pitter server, you can connect the primary calendar 
 4. In Pitter on the server computer, choose **Tickets → Schedule → Google Calendar → Connect Google account**. Select the downloaded file and approve access in your default browser. Finish the approval within 3 minutes, in a browser on the computer running the Pitter server. Connect each server separately. Computer sync does not transfer OAuth credentials.
 5. Go back to Pitter and check that the events in your primary calendar appear. If another device already had the schedule open, return to that window or reopen the screen.
 
-Of the [Google Calendar scopes](https://developers.google.com/workspace/calendar/api/auth), Pitter requests `calendar.events.owned`, which reads and writes events on calendars you own. It only reads from and saves to the primary calendar. The installed app encrypts the connection details with Electron's safeStorage. In a development build you must reconnect after closing the app. In a development environment, set `PITTER_GOOGLE_CLIENT_FILE` to the path of the desktop client JSON to skip choosing the file.
+Of the [Google Calendar scopes](https://developers.google.com/workspace/calendar/api/auth), Pitter requests `calendar.events.owned`, which reads and writes events on calendars you own. It only reads from and saves to the primary calendar.
+
+## Credentials on each computer
+
+The installed app encrypts the connection details with Electron's safeStorage. In a development build you must reconnect after closing the app. In a development environment, set `PITTER_GOOGLE_CLIENT_FILE` to the path of the desktop client JSON to skip choosing the file.
 
 ## Manage events
 

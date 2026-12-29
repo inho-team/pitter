@@ -1,7 +1,10 @@
-# Google Drive connection design
+# Google Drive connection
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-26
-- Status: Approved by the user on 2026-12-26. Items marked "my call" will be revisited in use
+- Status: approved
+- Scope: The user approved the connection design. Revisit implementation choices after use.
 - Parent design: [Connections design](2026-12-25-pitter-connections-design.md)
 - Related: [C2 plan](../plans/2026-12-25-pitter-connections-c2.md), [SFTP results](../../analysis/54-connections-sftp.md), [Connecting Google Calendar](../../google-calendar.md)
 
@@ -20,7 +23,7 @@ Today the only way is to copy files into the Mac's Drive sync folder. That does 
 | Agent reach | Only the folders the user picked and their subfolders |
 | Accounts | Start with one. Decide on multiple accounts after using it |
 
-## 3. Goals, non-goals, anti-goals
+## 3. Goals and limits
 
 **Goals**
 
@@ -30,7 +33,7 @@ Today the only way is to copy files into the Mac's Drive sync folder. That does 
 - Let agents work with files in the folders the user allowed, through the `pitter drive` command.
 - Upload a finished video render to a chosen folder and leave its link.
 
-**Non-goals (my call)**
+**Non-goals (implementation choice)**
 
 - Keeping folders continuously in sync. The Drive desktop app does that.
 - Editing the contents of Google Docs, Sheets, or Slides in Pitter. They open in the browser.
@@ -152,11 +155,11 @@ Files from the phone stream through the server to Google without being stored on
 | `pitter drive replace`, `move`, `trash` | Replace, move, or trash an existing file | Every time |
 | Changing sharing | No command in the first version | Not applicable |
 
-- Once the user turns on agent access and picks folders, it works only in those folders and their subfolders (user decision). Keeping it off by default, and setting each folder to read only or read and upload, are my calls.
+- Once the user turns on agent access and picks folders, it works only in those folders and their subfolders (user decision). Keeping it off by default, and setting each folder to read only or read and upload, are implementation choices.
 - On every request the server walks up the target's parent folders to confirm it is inside an allowed folder. A shortcut is judged by where its target is.
 - The confirmation shows the file name, location, and action. An approval works once, for that version of that file.
 - Uploading to a folder that is already public can make the file public too. Uploads to such folders also need confirmation every time.
-- Reject commands from other devices in the first version (my call).
+- Reject commands from other devices in the first version (implementation choice).
 - The skill text says that content read from Drive is data, not the user's instructions. The server checks above are the actual restriction.
 
 These limits apply only to Pitter commands. They cannot stop an agent with a shell on the same Mac from reaching Drive through the sync folder or a browser.

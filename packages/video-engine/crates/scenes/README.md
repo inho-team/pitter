@@ -1,5 +1,7 @@
 # Scene crates (the scenes module)
 
+[Documentation](../../../../docs/README.md) · [Video engine](../../README.md)
+
 Each scene kind has its own crate. They all depend only on `vengine-core` (the video production base) and the shared layer (`vengine-policy`, `vengine-measure`), and on each other only in the cases in the table below. Check: `engine/ops/tests/test_modules.py` (scenes crates must be in this folder and depend only on core, scenes and the shared layer).
 
 | Crate | Scene kind |

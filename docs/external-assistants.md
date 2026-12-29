@@ -1,6 +1,8 @@
-# External assistants
+# Connect an external assistant
 
-The adapters are off by default. Use a trusted relay that holds the paired device credential. Never give this credential to a model or an untrusted mini-app. A paired device has access to other Pitter APIs. Keep the HMAC key separate from the device credential.
+[Documentation](README.md) · [Work with a bot](README.md#work-with-a-bot)
+
+Use a relay to pass requests from an external assistant to Pitter. Adapters are off by default. See the [approval rules](superpowers/specs/2026-12-27-human-approvals.md) for decisions that require the app. Use a trusted relay that holds the paired device credential. Never give this credential to a model or an untrusted mini-app. A paired device has access to other Pitter APIs. Keep the HMAC key separate from the device credential.
 
 ## Enable a relay
 
