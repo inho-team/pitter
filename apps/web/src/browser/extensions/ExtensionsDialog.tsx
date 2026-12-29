@@ -226,14 +226,14 @@ function Row(p: {
         {x.loadError && <small className="bad">{t('extensions.loadError', { error: x.loadError })}</small>}
         <div className="acts">
           {x.heldUpdateVersion &&
-            button(t('extensions.review'), t('extensions.review'), () => p.run({ do: 'review', id: x.id }))}
+            button(t('extensions.review'), t('extensions.review'), () => p.run({ do: 'review', profile, id: x.id }))}
           {x.hasOptionsPage &&
             x.enabled &&
             button(t('extensions.options'), t('extensions.options'), () => p.run({ do: 'options', profile, id: x.id }))}
           {x.source === 'unpacked' &&
-            button(t('extensions.reload'), t('extensions.reload'), () => p.run({ do: 'reload', id: x.id }))}
+            button(t('extensions.reload'), t('extensions.reload'), () => p.run({ do: 'reload', profile, id: x.id }))}
           {button(t(p.sure ? 'extensions.removeSure' : 'extensions.remove'), t('extensions.remove'), () =>
-            p.sure ? p.run({ do: 'remove', id: x.id }) : p.onSure(true),
+            p.sure ? p.run({ do: 'remove', profile, id: x.id }) : p.onSure(true),
           )}
         </div>
       </div>

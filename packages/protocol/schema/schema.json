@@ -8030,6 +8030,7 @@
         "type": "object",
         "properties": {
           "do": { "type": "string", "const": "remove" },
+          "profile": { "type": "string", "minLength": 1, "maxLength": 100 },
           "id": { "type": "string", "pattern": "^[a-p]{32}$" }
         },
         "required": ["do", "id"],
@@ -8039,6 +8040,7 @@
         "type": "object",
         "properties": {
           "do": { "type": "string", "const": "reload" },
+          "profile": { "type": "string", "minLength": 1, "maxLength": 100 },
           "id": { "type": "string", "pattern": "^[a-p]{32}$" }
         },
         "required": ["do", "id"],
@@ -8048,6 +8050,7 @@
         "type": "object",
         "properties": {
           "do": { "type": "string", "const": "review" },
+          "profile": { "type": "string", "minLength": 1, "maxLength": 100 },
           "id": { "type": "string", "pattern": "^[a-p]{32}$" }
         },
         "required": ["do", "id"],

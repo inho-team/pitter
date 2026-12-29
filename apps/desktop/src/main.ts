@@ -127,18 +127,6 @@ if (!primary) app.quit()
 // Can be registered only before the app is ready. Files can be read only in the preview session.
 protocol.registerSchemesAsPrivileged([
   { scheme: DOC_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
-  // Address that extension workers use to talk to orca's bundle. The name and values are exactly those in orca's browser-extension-api-scheme.ts.
-  {
-    scheme: 'orca-extension-api',
-    privileges: {
-      standard: true,
-      secure: true,
-      supportFetchAPI: true,
-      corsEnabled: true,
-      stream: true,
-      allowServiceWorkers: true,
-    },
-  },
 ])
 
 let server: PitterServer | undefined

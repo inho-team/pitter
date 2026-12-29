@@ -5,25 +5,24 @@ import type { BrowserWindow, Input, Menu, Session, WebContents } from 'electron'
 import { expect, test, vi, onTestFinished } from 'vitest'
 import { matches, pressesMenu } from '../src/extensions/accelerator.js'
 import { createExtensions } from '../src/extensions/index.js'
-import {
-  browserManager as tabs,
-  browserSessionRegistry as registry,
-  createBrowserTabInRenderer,
-  kindOf,
-  hostOf,
-  setHost,
-  setLoader,
-  translateMain,
-} from '../src/extensions/orca-shims.js'
+import { createEngine } from '../src/extensions/engine.js'
+import { makeEntry, permits, localUrl, type Profile } from '../src/extensions/model.js'
+import { tabList } from '../src/extensions/tabs.js'
+import { storeId, verifyPackage } from '../src/extensions/store.js'
+import { session, ipcMain } from 'electron'
 import type { ExtensionHost } from '../src/extensions/types.js'
 
-vi.mock('electron', () => ({}))
+vi.mock('electron', () => ({
+  session: { fromPartition: vi.fn() },
+  ipcMain: { handle: vi.fn(), removeHandler: vi.fn() },
+}))
 const profile = { id: 'work', partition: 'persist:pitter-browser-work-123', label: 'Work' }
 function connect() {
-  const guest = { id: 1 } as WebContents
-  const screen = { id: 2, getType: () => 'window' } as WebContents
+  const guest = { id: 1, session: {} as Session, getURL: () => 'https://example.test/' } as WebContents
+  const screen = { id: 2, send: vi.fn(), getType: () => 'window' } as unknown as WebContents
   const openTab = vi.fn(() => 'new')
   const host: ExtensionHost = {
+    dir: '',
     files: '',
     home: '',
     quiet: true,
@@ -43,48 +42,79 @@ function connect() {
     ko: () => true,
     openTab,
   }
-  setHost(host)
-  return { guest, screen, openTab }
+  return { guest, screen, openTab, host }
 }
 
-test('unloaded tabs retain their workspace but no longer identify a live guest', async () => {
-  const { guest, screen, openTab } = connect()
-  expect(kindOf(guest)).toBe('webview')
-  expect(hostOf(guest)).toBe(screen)
-  expect(kindOf(screen)).toBe('window')
-  expect(hostOf(screen)).toBeUndefined()
-  expect(tabs.getRendererContextForGuest(1)).toEqual({ browserPageId: 'live', renderer: screen })
-  expect(tabs.getGuestWebContentsId('asleep')).toBeNull()
-  expect(tabs.getWorkspaceIdForPage('asleep')).toBe('asleep')
-  expect(tabs.getPageIdsOfTab('closed')).toEqual([])
-  expect(tabs.getWebContentsIdByTabId()).toEqual(new Map([['live', 1]]))
-  expect(tabs.getTabIdForWebContentsId(1)).toBe('live')
-  expect(tabs.getOwningTabIdForGuestWebContentsId(2)).toBeNull()
-  await expect(
-    createBrowserTabInRenderer(null, 'data:text/html,', undefined, 'work', undefined, false),
-  ).resolves.toEqual({ browserPageId: 'new' })
+test('sleeping tabs remain visible only in their own profile and new tabs cannot navigate to data URLs', () => {
+  const { host, guest, openTab } = connect()
+  const tabs = tabList(host)
+  const p = { ...profile, ses: guest.session } as Profile
+  const e = makeEntry('reader', '', { name: 'Reader', version: '1', manifest_version: 3 }, 'unpacked')
+  expect(tabs.all(p, e).map(({ tab }) => tab.discarded)).toEqual([false, true])
+  expect(tabs.all(p, e)[0]?.tab).not.toHaveProperty('url')
+  expect(tabs.all({ ...p, id: 'other' }, e)).toEqual([])
+  tabs.invoke(p, e, 'tabs.create', { url: 'data:text/html,', active: false })
   expect(openTab).toHaveBeenCalledWith({ profile: 'work', url: 'about:blank', active: false })
 })
 
-test('session attachment is idempotent, tracks reactivation and rejects unknown profiles', async () => {
-  connect()
-  let current: Session | null = null
-  const attach = vi.fn(() => (current = {} as Session))
-  const trackIdle = vi.fn()
-  setLoader({ attach, sessionFor: () => current, trackIdle })
-  expect(registry.listProfiles()).toEqual([{ ...profile, scope: 'isolated', source: null }])
-  expect(registry.resolveKnownPartition('work')).toBe(profile.partition)
-  expect(registry.profileIdForPartition(profile.partition)).toBe('work')
-  expect(await registry.attachExtensions('gone')).toBe(false)
-  expect(await registry.attachExtensions('work')).toBe(true)
-  expect(await registry.attachExtensions('work')).toBe(true)
-  expect(attach).toHaveBeenCalledExactlyOnceWith(registry.getProfile('work'), ['reader'])
-  expect(registry.profileIdForSession(attach.mock.results[0]!.value)).toBe('work')
-  const again = trackIdle.mock.calls[0]![2]
-  current = null
-  expect(await again()).toBe(true)
-  expect(attach).toHaveBeenCalledTimes(2)
-  expect(translateMain('extensions.importFailed', 'failed', { browser: 'Demo' })).toContain('Demo의 확장 프로그램')
+test('a profile attaches once, rejects blocked permissions and unloads its extension', async () => {
+  const { host, screen, guest } = connect()
+  const dir = mkdtempSync(join(tmpdir(), 'extension-'))
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+  const id = 'a'.repeat(32)
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ manifest_version: 3, version: '1', name: 'Test' }))
+  const removeExtension = vi.fn()
+  const ses = Object.assign(guest.session, {
+    storagePath: dir,
+    registerPreloadScript: vi.fn(),
+    unregisterPreloadScript: vi.fn(),
+    serviceWorkers: { on: vi.fn(), off: vi.fn() },
+    extensions: { loadExtension: vi.fn(async () => ({ id, name: 'Test', version: '1' })), removeExtension },
+  })
+  vi.mocked(session.fromPartition).mockReturnValue(ses)
+  const engine = createEngine(host)
+  engine.start()
+  await Promise.all([engine.ready(profile.partition), engine.ready(profile.partition)])
+  expect(session.fromPartition).toHaveBeenCalledExactlyOnceWith(profile.partition)
+  const blocked = join(dir, 'blocked')
+  mkdirSync(blocked)
+  writeFileSync(
+    join(blocked, 'manifest.json'),
+    JSON.stringify({ manifest_version: 3, version: '1', name: 'Not supported', permissions: ['nativeMessaging'] }),
+  )
+  expect(await engine.act({ do: 'folder', profile: 'work', path: blocked }, screen)).toMatchObject({ ok: false })
+  expect(ses.extensions.loadExtension).not.toHaveBeenCalled()
+  expect(await engine.act({ do: 'folder', profile: 'work', path: dir }, screen)).toMatchObject({ ok: true })
+  const call = vi.mocked(ipcMain.handle).mock.calls[0]![1]
+  const invoke = (session: Session, method: string) =>
+    call(
+      { sender: { session }, senderFrame: { url: localUrl(id, 'popup.html') } } as Electron.IpcMainInvokeEvent,
+      method,
+      [],
+    )
+  expect(() => invoke(ses, 'menu.create')).toThrow('Permission denied')
+  expect(() => invoke({} as Session, 'tabs.query')).toThrow('Permission denied')
+  expect(await engine.act({ do: 'enable', profile: 'other', id, on: false }, screen)).toEqual({
+    ok: false,
+    why: 'other',
+  })
+  expect(removeExtension).not.toHaveBeenCalled()
+  expect(await engine.act({ do: 'enable', profile: 'work', id, on: false }, screen)).toEqual({ ok: true })
+  expect(removeExtension).toHaveBeenCalledExactlyOnceWith(id)
+  expect(() => invoke(ses, 'tabs.query')).toThrow('Permission denied')
+  await engine.close()
+})
+
+test('host permissions cannot be extended to a similar domain, another scheme or another extension', () => {
+  const manifest = { name: 'Reader', version: '1', manifest_version: 3, host_permissions: ['https://*.example.test/*'] }
+  expect(permits(manifest, 'https://www.example.test/')).toBe(true)
+  expect(permits(manifest, 'https://notexample.test/')).toBe(false)
+  expect(permits(manifest, 'http://www.example.test/')).toBe(false)
+  expect(() => localUrl('a', 'chrome-extension://b/')).toThrow()
+  const id = 'a'.repeat(32)
+  expect(storeId('https://chromewebstore.google.com/detail/reader/' + id)).toBe(id)
+  expect(storeId('https://example.test/' + id)).toBeUndefined()
+  expect(() => verifyPackage(Buffer.alloc(12), id)).toThrow()
 })
 
 test('menu roles and explicit accelerators take precedence only with exact modifiers', () => {

@@ -58,7 +58,7 @@ const onCommand = (cb: (cmd: DesktopCommand) => void) => {
   return () => ipcRenderer.removeListener(COMMAND_CHANNEL, listener)
 }
 
-/** Turns notifications sent by orca's extension bundle (channels in shared/browser/extensions/*-types.ts) into Pitter's terms. */
+/** Converts extension host notifications to the events the desktop window consumes. */
 const EXTENSION_NEWS: Record<string, (v: unknown) => ExtensionNews> = {
   'browserExtensions:changed': () => ({ kind: 'list' }),
   'browserExtensions:toolbarChanged': (v) => ({ kind: 'bar', profileId: (v as { profileId: string }).profileId }),

@@ -11,7 +11,7 @@ const files = fileURLToPath(new URL('./fixtures/', import.meta.url))
 const bundle = (ext: Extensions) => ext.engine() as ExtensionEngine & { host: ExtensionHost; events: unknown[] }
 const id = 'a'.repeat(32)
 
-test('enabling, restarting and disabling a profile persists only its own lists and rotates the partition', async () => {
+function extensionFixture() {
   const { dir, p } = setup('user')
   const screen = p.view.webContents
   const move = vi.fn(async (_profile: string, swap: () => Promise<void>) => swap())
@@ -31,6 +31,11 @@ test('enabling, restarting and disabling a profile persists only its own lists a
       panels: vi.fn(),
       panelKeys: vi.fn(),
     })
+  return { start, screen, dir, move }
+}
+
+test('enabling, restarting and disabling a profile persists only its own lists and rotates the partition', async () => {
+  const { start, screen, dir, move } = extensionFixture()
   const first = start()
   const use = { do: 'use', profile: 'work', on: true }
   const request = { do: 'import', profile: 'work', source: 'chrome', from: 'empty' }
@@ -61,6 +66,41 @@ test('enabling, restarting and disabling a profile persists only its own lists a
   expect(second.partitionOf('work')).not.toEqual(partition)
   await second.close()
   expect(bundle(second).events.at(-1)).toBe('close')
+})
+
+test.each(['remove', 'reload', 'review'])('legacy %s requires a single extension profile', async (op) => {
+  const { start, screen } = extensionFixture()
+  const ext = start()
+  const act = (a: object) => ext.act(a, screen)
+  const action = { do: op, id }
+  expect(await act(action)).toEqual({ ok: false, why: 'no_profile' })
+  expect(ext.engine()).toBeUndefined()
+  expect(await act({ do: 'use', profile: 'work', on: true })).toEqual({ ok: true })
+  expect(await act(action)).toEqual({ ok: true })
+  const { events } = bundle(ext)
+  expect(events.at(-1)).toEqual({ ...action, profile: 'work' })
+  expect(await act({ do: 'use', profile: 'other', on: true })).toEqual({ ok: true })
+  const count = events.length
+  expect(await act(action)).toEqual({ ok: false, why: 'no_profile' })
+  expect(await act({ ...action, profile: 'off' })).toMatchObject({ ok: false })
+  expect(events).toHaveLength(count)
+  expect(await act({ ...action, profile: 'other' })).toEqual({ ok: true })
+  expect(events.at(-1)).toEqual({ ...action, profile: 'other' })
+})
+
+test('invalid profile paths cannot start extensions or trigger legacy actions', async () => {
+  const {
+    runtime: { ext },
+    p,
+  } = setup('user', files)
+  for (const profile of ['../work', 'a\\b', '.', 'work/name', 'work name']) {
+    for (const action of [
+      { do: 'use', on: true },
+      { do: 'remove', id },
+    ])
+      expect(await ext.act({ ...action, profile }, p.view.webContents)).toEqual({ ok: false, why: 'other' })
+  }
+  expect(ext.engine()).toBeUndefined()
 })
 
 test('lazy startup replays attached tabs and distinguishes a sleeping tab from a closed tab', async () => {

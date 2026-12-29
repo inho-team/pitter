@@ -259,7 +259,7 @@ function One(p: {
         onClick={() => {
           if (!sure) return setSure(true)
           p.onDone()
-          p.run(api.act({ do: 'remove', id }))
+          p.run(api.act({ do: 'remove', profile, id }))
         }}
       >
         {t(sure ? 'extensions.removeSure' : 'extensions.remove')}
