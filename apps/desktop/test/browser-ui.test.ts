@@ -243,19 +243,27 @@ test('a picked element gets a card, notes are numbered, and the text and images 
   await expect.poll(async () => (await placed()).map((p) => p.title)).toEqual(['Pick'])
   const pane = win.locator('[data-active-pane]')
   const button = pane.getByRole('button', { name: 'Pick an element to send' })
+  // The normal wheel handler stays attached even when only the note numbers are being painted.
+  const inputState = () =>
+    app.evaluate(({ webContents }) => {
+      const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/pick'))!
+      return {
+        attached: wc.debugger.isAttached(),
+        mouse: wc.listenerCount('before-mouse-event'),
+        keys: wc.listenerCount('before-input-event'),
+      }
+    })
+  const idle = await inputState()
   await button.click()
-  /** Presses once ready to pick. The debugger attaches after the previous picking and numbering end. */
   const pick = async (x: number, y: number, shift = false) => {
     await expect.poll(async () => (await placed()).length).toBe(1)
     await expect.poll(() => button.getAttribute('aria-pressed')).toBe('true')
-    // The toolbar state can arrive before the page is attached and holding mouse presses.
+    // Wait for both the picker and its Shift tracker. A released picker may still swallow mouse-up.
     await expect
-      .poll(() =>
-        app.evaluate(({ webContents }) => {
-          const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/pick'))
-          return wc?.debugger.isAttached() && wc.listenerCount('before-mouse-event') > 0
-        }),
-      )
+      .poll(async () => {
+        const active = await inputState()
+        return active.attached && active.mouse > idle.mouse && active.keys > idle.keys
+      })
       .toBe(true)
     const key = (type: 'keyDown' | 'keyUp') =>
       app.evaluate(
