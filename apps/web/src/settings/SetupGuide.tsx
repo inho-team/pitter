@@ -56,15 +56,7 @@ export function SetupGuide({
   return (
     <section className="quick-editor">
       <div className="cleanup-actions">
-        <strong>{t('settings.guideProgress')}</strong>
-        {loading ? (
-          t('settings.toolWait')
-        ) : (
-          <>
-            <progress value={completed} max={required.length} aria-label={t('settings.guideProgress')} />
-            {completed} / {required.length}
-          </>
-        )}
+        <GuideProgress loading={loading} completed={completed} total={required.length} />
         <button
           disabled={loading}
           onClick={() => {
@@ -95,5 +87,22 @@ export function SetupGuide({
         ))}
       </div>
     </section>
+  )
+}
+
+export function GuideProgress({ loading, completed, total }: { loading: boolean; completed: number; total: number }) {
+  const { t } = useI18n()
+  return (
+    <>
+      <strong>{t('settings.guideProgress')}</strong>
+      {loading ? (
+        t('settings.toolWait')
+      ) : (
+        <>
+          <progress value={completed} max={total} aria-label={t('settings.guideProgress')} />
+          {completed} / {total}
+        </>
+      )}
+    </>
   )
 }
