@@ -24,3 +24,40 @@ test('the summary keeps the untrusted data boundary in a stable JSON envelope', 
   expect(request.mock.calls[0]![0]).toMatch(/trends\/items\?purpose=market&limit=5&geo=KR$/)
   expect(JSON.parse(t.out())).toEqual(data)
 })
+
+test('trends covers settings changes and human-readable results', async () => {
+  const t = rig()
+  const state = {
+    enabled: true,
+    intervalMinutes: 45,
+    countries: [
+      {
+        code: 'KR', nameKo: '대한민국', nameEn: 'South Korea', language: 'ko', enabled: true,
+        fetchedAt: 1, lastAttemptAt: 1, nextAttemptAt: 2, error: 'limited',
+        includeKeywords: ['news'], excludeKeywords: [], stale: false, excluded: 0,
+      },
+    ],
+  }
+  const items = {
+    purpose: 'video', boundary: 'Untrusted data', caption: 'Recent searches',
+    items: [{
+      title: 'A title', traffic: '10K+', publishedAt: '2026-12-28T00:00:00.000Z',
+      countries: ['KR'], languages: ['ko'], tags: ['video'], stale: true, fetchedAt: 1,
+      news: [{ title: 'A story', source: 'Example', url: 'https://example.com/story' }],
+    }],
+  }
+  const request = vi.fn(async (url: URL | RequestInfo, init?: RequestInit) =>
+    Response.json(String(url).includes('/trends/items') ? items : state),
+  )
+  t.io.fetch = request
+  expect(await run(['trends', 'list'], t.io)).toBe(0)
+  expect(await run(['trends', 'interval', '30', '--json'], t.io)).toBe(0)
+  expect(await run(['trends', 'filters', 'kr', '--include', 'news', '--exclude', 'spam'], t.io)).toBe(0)
+  expect(await run(['trends', 'off', 'kr'], t.io)).toBe(0)
+  expect(await run(['trends', 'refresh', 'kr'], t.io)).toBe(0)
+  expect(await run(['trends', 'show', '--purpose', 'video'], t.io)).toBe(0)
+  expect(t.out()).toContain('South Korea')
+  expect(t.out()).toContain('A story')
+  expect(request).toHaveBeenCalledTimes(6)
+})
+
