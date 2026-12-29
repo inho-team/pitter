@@ -35,3 +35,22 @@ test('archive reads the tail without subscribing and rejects another session', a
   expect(calls).toEqual([{ method: 'agentSession.history', params: { direction: 'tail', sessionId: 's', limit: 200 } }])
   await expect(archivePage({}, 'other')).rejects.toThrow()
 })
+
+test('archives generated image references from both tail and older pages without exposing paths', async () => {
+  const { archivePage } = await import('../src/agent-stream.js')
+  const { imagePath } = await import('../src/chat-image.js')
+  const path = '/private/agent-session-attachments/s/generated.png'
+  const blocks = [{ type: 'text', text: 'Generated' }, { type: 'image-ref', path }, { type: 'image-ref' }]
+  const items = [{ itemId: 'answer', sequence: 1, body: { kind: 'message', role: 'assistant', blocks } }]
+  reply = {
+    providerSession: { id: 'p1' },
+    page: { sessionId: 's', items, hasOlder: false, epoch: 'a', direction: 'before' },
+  }
+  for (const cursor of [undefined, { epoch: 'a', sequence: 2 }]) {
+    const page = await archivePage({}, 's', cursor)
+    expect(page.items[0]).toMatchObject({ id: 'answer', images: 2 })
+    expect(imagePath(page.items[0], 0)).toBe(path)
+    expect(imagePath(page.items[0], 1)).toBe('')
+    expect(JSON.stringify(page)).not.toContain(path)
+  }
+})

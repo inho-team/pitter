@@ -1,3 +1,4 @@
+import { withImages } from './chat-image.js'
 import { olderTranscript, transcriptPage } from './transcript-page.js'
 import type { PromptSuggestion, AgentCommands, AgentHistoryCursor, AgentItem, AgentSummary } from '@pitter/protocol'
 import { parseQueue, type QueueState } from './agent-queue.js'
@@ -300,6 +301,22 @@ export async function openAgentStream(
   return { close: () => sub.close() }
 }
 
+// The chat UI maps image refs only for user messages. Export also needs generated images.
+// Keep missing paths as slots so a failed read becomes an explicit attachment gap.
+function archiveItems(raw: unknown[], items: AgentItem[]) {
+  // transcriptPage may drop the prefix before a context clear.
+  const offset = raw.length - items.length
+  return items.map((item, i) => {
+    const row = raw[offset + i]
+    if (!isObj(row) || !isObj(row.body) || !Array.isArray(row.body.blocks)) return item
+    const refs = row.body.blocks.filter(isObj).filter((b) => b.type === 'image-ref')
+    return withImages(
+      item,
+      refs.map((b) => (typeof b.path === 'string' ? b.path : '')),
+    )
+  })
+}
+
 /** Use only after a live status subscription confirms the session host is running. */
 export async function archivePage(conn: OrcaConnection, sessionId: string, cursor?: AgentHistoryCursor) {
   const method = 'agentSession.history'
@@ -311,7 +328,7 @@ export async function archivePage(conn: OrcaConnection, sessionId: string, curso
   const page = cursor ? olderTranscript(p, sessionId, cursor) : transcriptPage(p)
   const provider = result.providerSession
   return {
-    items: page.items,
+    items: archiveItems(p.items, page.items),
     older: page.older,
     providerId: isObj(provider) && typeof provider.id === 'string' ? provider.id : undefined,
     incomplete:

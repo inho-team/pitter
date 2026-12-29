@@ -27,7 +27,10 @@ test('exports through the local CLI, retries after reconnection and verifies off
   r.io.cwd = r.dir
   r.io.fetch = async (input, init) => app.request(new URL(String(input)).pathname.replace('/cli/v1', ''), init)
   const page = vi.spyOn(backend, 'archivePage').mockResolvedValue({
-    items: [{ kind: 'user', revision: 1, id: 'a', text: 'test', files: ['a.png'], images: 1 }],
+    items: [
+      { kind: 'user', revision: 1, id: 'a', text: 'test', files: ['a.png'], images: 1 },
+      { kind: 'assistant', revision: 1, id: 'answer', text: 'Generated', images: 1 },
+    ],
     providerId: 'p',
     older: undefined,
     incomplete: false,
@@ -55,7 +58,7 @@ test('exports through the local CLI, retries after reconnection and verifies off
     f.hosts.start()
     expect(await run(['export', 'chats', 'second'], r.io)).toBe(0)
     const second = records('second')
-    expect(second.at(-1)).toMatchObject({ complete: true, chats: 2, gaps: 0, attachments: 2 })
+    expect(second.at(-1)).toMatchObject({ complete: true, chats: 2, gaps: 0, attachments: 4 })
     expect(
       second
         .filter((row) => row.type === 'chat')
@@ -66,6 +69,12 @@ test('exports through the local CLI, retries after reconnection and verifies off
     const offline = command({ noFile: true })
     expect(await run(['export', 'verify', join(r.dir, 'second')], offline.io)).toBe(0)
     expect(offline.calls).toEqual([])
+    image.mockImplementation((item) => (item?.id === 'answer' ? undefined : 'from-history'))
+    expect(await run(['export', 'chats', 'missing'], r.io)).toBe(1)
+    const missing = records('missing')
+    expect(missing.at(-1)).toMatchObject({ complete: false, attachments: 2, gaps: 2 })
+    expect(missing).toContainEqual(expect.objectContaining({ type: 'gap', reason: 'attachment', itemId: 'answer' }))
+    expect(await run(['export', 'verify', join(r.dir, 'missing')], offline.io)).toBe(1)
   } finally {
     page.mockRestore()
     image.mockRestore()
