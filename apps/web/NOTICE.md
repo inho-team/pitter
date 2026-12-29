@@ -95,7 +95,7 @@ SOFTWARE.
 
 ## Geist
 
-Geist 1.802, used for the approval card, was taken unmodified from `src/renderer/src/assets/fonts/Geist-Variable.woff2` in Orca 791edad3a27.
+The approval card uses Geist 1.802 from [Vercel’s geist 1.8.2 package](https://registry.npmjs.org/geist/-/geist-1.8.2.tgz), file `dist/fonts/geist-sans/Geist-Variable.woff2` (SHA-256 `206f01ed08e05c98a51daa7472331c3c71bbb8c1f9d55ea8c70074f3c528a706`). This file is identical to the copy previously sourced from Orca `791edad3a27`. The original notice follows.
 
 ```
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
@@ -196,7 +196,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Terminal search box font
 
-`src/renderer/src/assets/fonts/Geist-Variable.woff2` from Orca `791edad3a27` is used unmodified. The copyright notice and the full text of the SIL Open Font License 1.1 are in [Geist-OFL.txt](src/theme/fonts/Geist-OFL.txt).
+The terminal search box uses the same unmodified [Geist font](#geist) as the approval card. [Geist-OFL.txt](src/theme/fonts/Geist-OFL.txt) reproduces the package’s `LICENSE.txt`, including the Vercel and basement.studio copyright notice and the SIL Open Font License 1.1.
 
 ## Material Icon Theme
 
