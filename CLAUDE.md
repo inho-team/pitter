@@ -58,7 +58,7 @@ This repository is public. Treat every pushed commit as permanently published.
 ## Code
 
 - TypeScript `strict`. Lint with oxlint, format with prettier, test with vitest.
-- `pnpm check` (type check, lint, format, tests) must pass before you commit.
+- Use `pnpm test` during development. Before committing, run `pnpm check:static` and let the [pre-commit hook](.githooks/README.md) run affected tests. If the hook is not installed, run `pnpm test:affected --staged` after staging. All checks must pass. CI runs the full `pnpm check`.
 - The web UI does not know orca formats. Keep code that handles orca responses in `packages/orca-client` only.
 - Do not silently ignore an unknown orca response. Raise an error that names the method and describes the received value, with any secrets removed.
 - When you add a screen feature, add its command and skill too, and record it in `scripts/cli-parity.json`. Without a command, give the reason under `user` (only the user may do it) or `screen` (it has no meaning outside the screen), or list it under `todo` if it is not built yet.

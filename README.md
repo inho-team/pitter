@@ -232,7 +232,11 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 | `pnpm check:engine` | 매매 엔진(`engine/`) 형식·lint·시험·층 규칙 |
 | `swift test --package-path packages/screen-mac` | macOS 화면 앱 시험 |
 
-개별 패키지 시험은 `pnpm --filter <패키지> test`, 전체 시험은 `pnpm test`입니다. `pnpm check`의 데스크톱 시험은 폰 화면용 Chromium을 쓰므로 먼저 `pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell`이 필요합니다. 개발 규칙은 [CLAUDE.md](CLAUDE.md), 네이티브 앱의 디자인과 웹·데스크톱의 글꼴 기준은 [DESIGN.md](DESIGN.md)에 있습니다.
+`pnpm test`는 스테이징한 변경, 아직 스테이징하지 않은 변경과 새 파일을 기준으로 영향을 받는 패키지를 검사합니다. 공통 설정이 바뀌거나 영향 범위를 판단할 수 없으면 전체 패키지를 검사합니다. `pnpm test --dry-run`으로 실행할 명령을 미리 확인할 수 있습니다. 개별 패키지는 `pnpm --filter <패키지> test`로, 전체 패키지는 `pnpm test:all`로 검사합니다.
+
+커밋 전에는 `pnpm check:static`을 실행하세요. [커밋 전 훅](.githooks/README.md)은 스테이징된 경로를 기준으로 검사 대상을 정하고 작업 폴더의 파일로 테스트합니다. 훅을 설치하지 않았다면 스테이징 후 `pnpm test:affected --staged`를 실행하세요.
+
+`pnpm check`의 데스크톱 시험은 폰 화면용 Chromium을 쓰므로 먼저 `pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell`이 필요합니다. 개발 규칙은 [CLAUDE.md](CLAUDE.md), 네이티브 앱의 디자인과 웹·데스크톱의 글꼴 기준은 [DESIGN.md](DESIGN.md)에 있습니다.
 
 ## 프라이버시와 로컬 우선
 
