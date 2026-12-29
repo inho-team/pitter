@@ -6,4 +6,8 @@ if ! command -v node >/dev/null 2>&1; then
   exit 0
 fi
 root=$(git rev-parse --show-toplevel)
-exec node "$root/scripts/agent-guard.mjs" --pre-commit
+node "$root/scripts/agent-guard.mjs" --pre-commit
+if [ "${AGENT_GUARD_SKIP:-}" = 1 ] || git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+  exit 0
+fi
+exec node "$root/scripts/test-affected.mjs" --staged
