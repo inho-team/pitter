@@ -1,5 +1,5 @@
 {
-  "todo": 206,
+  "todo": 204,
   "calls": {
     "POST /api/v1/db-connections/:id/cancel": {
       "user": "Only the user manages database credentials and runs or cancels SQL"
@@ -301,10 +301,10 @@
       "screen": "Data for drawing images and text on the screen"
     },
     "GET /api/v1/hosts/:id/worktrees/merged": {
-      "todo": "P2"
+      "command": "worktree merged"
     },
     "GET /api/v1/hosts/:id/worktrees/refs": {
-      "todo": "P2"
+      "command": "worktree refs"
     },
     "GET /api/v1/hosts/:id/worktrees/removal": {
       "todo": "P2"

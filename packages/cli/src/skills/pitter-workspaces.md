@@ -49,6 +49,8 @@ pitter session list --worktree "<worktree ID>"
 
 On the Pitter computer, use `worktree status` with `todo`, `progress`, `review`, `done` or `none` to change or clear a board card. PRs never move cards automatically.
 
+From the computer running Pitter, use `pitter worktree refs --host deviceID --repo repositoryID [--query text] --json` to inspect base branches. Use `pitter worktree merged --host deviceID --json` to list cleanup candidates. Both require exact IDs. Neither deletes anything. Check local changes and active sessions before considering removal.
+
 `--host` takes a device name or ID and works with `worktree list`, `session list` and `session show`. If two devices share a name, use the ID. A worktree ID is the whole value, including the path. Quote it. Two devices can have the same worktree ID, so add `--host` when you filter by one. Repositories hidden in Orca are left out of `worktree list`, but their agents still appear in `session list`.
 
 ## Devices that could not be read

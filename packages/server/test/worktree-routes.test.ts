@@ -361,3 +361,16 @@ test('a stale merged card cannot bypass a fresh Orca preview', async () => {
   expect(r.called('removeWorktree')).toEqual([])
   expect(r.called('machine.stopPort')).toEqual([])
 })
+
+test('local CLI inspection requires its own token and queries the same branch and merge lists', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'inspect-'))
+  const { server, id, auth, get, called } = await rig({}, { dataDir })
+  const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8')) as { token: string }
+  const cli = (path: string, headers = { authorization: 'Bearer ' + token }) =>
+    fetch(server.url + '/cli/v1/git/' + path, { headers })
+  expect((await cli('merged?host=' + id, auth)).status).toBe(401)
+  expect((await cli('refs?host=' + id)).status).toBe(400)
+  expect(await (await cli('refs?host=' + id + '&repo=repo-1&query=ma')).json()).toMatchObject({ defaultRef: 'main' })
+  expect(called('searchBaseRefs')).toEqual([['repo-1', 'ma']])
+  expect(await (await cli('merged?host=' + id)).json()).toEqual(await (await get('/merged')).json())
+})

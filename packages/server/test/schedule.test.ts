@@ -94,3 +94,60 @@ test('runs only workflows scheduled apart from the alert, once per occurrence, a
     rmSync(dir, { recursive: true })
   }
 })
+
+test('the first tick after restart catches up once within the hour without crossing midnight', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'calendar-gap-'))
+  let store = openStore(dir)
+  try {
+    const sent: string[] = []
+    const runs: string[] = []
+    const tick = (now: Date) =>
+      remind(
+        store,
+        now,
+        (text) => sent.push(text),
+        (x) => runs.push(x.id!),
+      )
+    store.setSetting('pitter.schedule', {
+      revision: 1,
+      items: [
+        { ...item, id: 'meeting', memberId: 'agent' },
+        { ...item, id: 'job', time: '09:31', workflowId: 'flow', alert: false },
+        { ...item, id: 'expired', time: '09:29' },
+        { ...item, id: 'done', done: ['2026-03-31'] },
+        { ...item, id: 'yesterday', date: '2026-03-30', time: '23:58', end: '', repeat: 'once' },
+      ],
+    })
+    tick(new Date(2026, 2, 30, 23, 57, 59))
+    tick(new Date(2026, 2, 31, 0, 0, 1))
+    expect(sent).toEqual([])
+    tick(new Date(2026, 2, 31, 9, 28, 59))
+    store.close()
+    store = openStore(dir)
+    tick(new Date(2026, 2, 31, 10, 30, 1))
+    tick(new Date(2026, 2, 31, 10, 30, 16))
+    expect(sent).toEqual(['09:30 → 10:30 · Meeting'])
+    expect(runs).toEqual(['meeting', 'job'])
+  } finally {
+    store.close()
+    rmSync(dir, { recursive: true })
+  }
+})
+
+test('an event on a minute boundary is sent once even if the next tick is late', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'calendar-boundary-'))
+  const store = openStore(dir)
+  try {
+    const sent: string[] = []
+    store.setSetting('pitter.schedule', { revision: 1, items: [{ ...item, id: 'boundary' }] })
+    const tick = (minute: number, second: number) =>
+      remind(store, new Date(2026, 2, 31, 9, minute, second), (text) => sent.push(text))
+    tick(29, 59)
+    tick(30, 1)
+    tick(32, 1)
+    expect(sent).toEqual(['09:30 · Meeting'])
+  } finally {
+    store.close()
+    rmSync(dir, { recursive: true })
+  }
+})
