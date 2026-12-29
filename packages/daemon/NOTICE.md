@@ -1,19 +1,9 @@
 # Attribution notices
 
-Pitter's [terminal holder](../../docs/terminal-holder.md) uses orca's unmodified `native/orca-terminal-host` as its native PTY driver over private standard input and output.
+Pitter's [terminal holder](../../docs/terminal-holder.md) runs a private Node.js process with [node-pty](https://github.com/microsoft/node-pty) 1.2.0-beta.19 (MIT). The lockfile pins the npm archive. Packaging and installation check the platform binaries against the SHA-256 digests in `src/install/pty-files.ts`. Windows uses the bundled Microsoft ConPTY DLL and OpenConsole executable. macOS uses the Unix PTY addon and spawn helper.
 
-- Repository: https://github.com/stablyai/orca
-- Pinned commit: `2bff2a6317e7cfbd7edc011fe96d4649975b696e`
-- License: MIT, Copyright (c) 2026 Lovecast Inc.
-
-The tests build the pinned host with Cargo using the verified [source archive](../orca-client/NOTICE.md) and its Cargo.lock (`scripts/build-host.mjs`). An explicit `KRILL_ORCA_CLONE` still selects a local checkout after commit and host status checks. The MIT license text is included in [THIRD-PARTY.txt](THIRD-PARTY.txt). On Windows with Smart App Control turned on, the signed binary from the official v1.4.314 release (SHA-256 `7d09889dfd6c7591670164f37d14d2f675e4d6ba0c8190e122da3e66a9f61eb3`) is used. Executables are not committed to the repository.
-
-The Windows tests use Microsoft ConPTY (`conpty.dll`, `OpenConsole.exe`, MIT) from npm `node-pty` 1.2.0-beta.19.
-
-The parsing of the agent status signal (OSC 7501) (`packages/protocol/src/program-status.ts` and `src/program-status.ts`) is based on `src/shared/program-status/protocol.ts` and `records.ts` from the same pinned orca commit. Pitter aggregates active subagent states and progress percentages for each terminal.
+The terminal status vocabulary (OSC 7501) and compatibility with earlier terminal sessions follow [Orca](https://github.com/stablyai/orca) at commit `2bff2a6317e7cfbd7edc011fe96d4649975b696e` (MIT, Copyright (c) 2026 Lovecast Inc.). THIRD-PARTY.txt retains that attribution.
 
 The scheduled task that starts at login (`src/install/task-xml.ts`) follows the setup of t3code (https://github.com/pingdotgg/t3code, commit `c567c1a`, MIT, Copyright (c) 2026 T3 Tools Inc.).
 
-The install bundle (`scripts/pack-install.mjs`) includes the licenses of the orca host, official Node.js, Microsoft ConPTY and the npm packages bundled into `daemon.mjs`, as `THIRD-PARTY.txt` and `NODE-LICENSE.txt`.
-
-The Mac install bundle (`scripts/pack-mac.mjs`) includes the licenses of official Node.js and the npm packages bundled into `daemon.mjs`, in the same files. It does not contain the orca host or ConPTY.
+Both installers include THIRD-PARTY.txt and NODE-LICENSE.txt. The Windows bundle includes Microsoft ConPTY. The Mac bundle includes the screen app.

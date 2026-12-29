@@ -3,6 +3,8 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
+import { CONOUT_WORKER, PTY_DRIVER } from '../src/install/pty-files.js'
+import { nativeFiles } from './native-files.js'
 import { readCurrent, writeCurrent } from '../src/install/current.js'
 import { install, stopLauncher, uninstall } from '../src/install/install.js'
 import { runLauncher } from '../src/install/launcher.js'
@@ -19,7 +21,7 @@ import { connectTo, daemonFile } from './installed.js'
 
 type OnFinished = (fn: () => Promise<void> | void) => void
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
-const HOST = 'bin/orca-terminal-host.exe'
+const DLL = 'bin/prebuilds/win32-x64/conpty/conpty.dll'
 
 /** A fake daemon that sends ready as soon as it starts. */
 const stub = (name: string) => `// ${name}
@@ -34,9 +36,10 @@ function makePack(dir: string, files: Record<string, string | Buffer>) {
   const all: Record<string, string | Buffer> = {
     'launcher.mjs': 'launcher',
     'daemon.mjs': stub('a'),
-    [HOST]: 'host',
-    'bin/conpty/conpty.dll': 'dll',
-    'bin/conpty/OpenConsole.exe': 'console',
+    [PTY_DRIVER]: 'driver',
+    [CONOUT_WORKER]: 'worker',
+    'bin/package.json': '{"type":"commonjs"}',
+    ...nativeFiles('win32-x64'),
     'NOTICE.md': 'notice',
     ...rest,
   }
@@ -136,8 +139,8 @@ function world(onFinished: OnFinished) {
     beforeCreate: (fn: () => void) => (onCreate = fn),
     serve: (status: object) => (serving = status),
     pack: (name: string, files: Record<string, string | Buffer> = {}) => makePack(join(base, name), files),
-    install: (pack: string, hostSha256 = sha256('host')) =>
-      install({ ...common, pack, hostSha256, userId: 'PC\\user', conhost: 'C:\\Windows\\System32\\conhost.exe' }),
+    install: (pack: string) =>
+      install({ ...common, pack, userId: 'PC\\user', conhost: 'C:\\Windows\\System32\\conhost.exe' }),
     uninstall: (opts: { data?: boolean; yes?: boolean } = {}) => uninstall({ ...common, ...opts }),
   }
 }
@@ -187,7 +190,7 @@ test('a first install registers the task and waits until the daemon is running',
   expect(current.app).toBe(sha256(stub('a')).slice(0, 12))
   expect(await askLauncher(w.root)).toMatchObject({ ...current, ready: true })
   const at = join(w.root, 'runtime', current.runtime)
-  expect(readFileSync(join(at, HOST), 'utf8')).toBe('host')
+  expect(readFileSync(join(at, PTY_DRIVER), 'utf8')).toBe('driver')
   expect(readFileSync(join(at, 'NOTICE.md'), 'utf8')).toBe('notice')
   expect(existsSync(join(at, 'daemon.mjs'))).toBe(false)
   expect(element(w.tasks.get('krill-daemon')!, 'Arguments')).toContain(join(at, 'launcher.mjs'))
@@ -198,7 +201,7 @@ test('a first install registers the task and waits until the daemon is running',
 test('changes nothing if the hash of a bundled file differs from the manifest', async ({ onTestFinished }) => {
   const w = world(onTestFinished)
   const pack = w.pack('p', { 'node.exe': 'unused' })
-  writeFileSync(join(pack, 'bin/conpty/conpty.dll'), 'changed')
+  writeFileSync(join(pack, DLL), 'changed')
   await expect(w.install(pack)).rejects.toThrow('conpty.dll')
   const missing = w.pack('q', { 'node.exe': 'unused' })
   const manifest = JSON.parse(readFileSync(join(missing, 'manifest.json'), 'utf8')) as {
@@ -215,10 +218,10 @@ test('changes nothing if the hash of a bundled file differs from the manifest', 
   expect(w.calls).toEqual([])
 })
 
-test('stops if the host hash differs from the pinned value', async ({ onTestFinished }) => {
+test('stops if a native hash differs from the pinned value', async ({ onTestFinished }) => {
   const w = world(onTestFinished)
-  await expect(w.install(w.pack('p', { 'node.exe': 'unused' }), sha256('another host'))).rejects.toThrow(
-    'verified terminal host',
+  await expect(w.install(w.pack('p', { 'node.exe': 'unused', [DLL]: 'changed' }))).rejects.toThrow(
+    'Unverified terminal file',
   )
   expect(existsSync(w.root)).toBe(false)
   expect(w.calls).toEqual([])

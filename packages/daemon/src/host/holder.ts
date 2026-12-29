@@ -17,7 +17,7 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
   const { endpoint, tokenPath } = hostAddress(dir)
   const token = readFileSync(tokenPath, 'utf8').trim()
   if (!token) throw new Error('Missing holder token')
-  const child = spawn(binary, process.platform === 'win32' ? ['--kill-on-close-job'] : [], {
+  const child = spawn(process.execPath, [binary], {
     stdio: ['pipe', 'pipe', 'ignore'],
     windowsHide: true,
   })

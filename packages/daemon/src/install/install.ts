@@ -19,15 +19,15 @@ import { DAEMON_PORT } from '../protocol.js'
 import { readIfExists } from '../session-log.js'
 import { changeCurrent, readCurrent, rename, type Current } from './current.js'
 import { askLauncher, LAUNCHER_ID, type LauncherStatus } from './launcher-status.js'
+import { PTY_DRIVER, PTY_HASHES, CONOUT_WORKER } from './pty-files.js'
 import { TASK_NAME, taskMark, taskXml } from './task-xml.js'
 import { installApp, pruneApps } from './update.js'
 
 export type Exec = (args: string[]) => Promise<string>
 type Common = { root: string; dataDir: string; schtasks: Exec; log(line: string): void }
 
-const HOST = 'bin/orca-terminal-host.exe'
 const APP = 'daemon.mjs'
-const REQUIRED = ['node.exe', 'launcher.mjs', APP, HOST, 'bin/conpty/conpty.dll', 'bin/conpty/OpenConsole.exe']
+const REQUIRED = ['node.exe', 'launcher.mjs', APP, PTY_DRIVER, CONOUT_WORKER, 'bin/package.json']
 /** The 30 seconds the launcher waits for a new daemon, plus time to close the previous daemon and roll back. */
 const READY_MS = 60_000
 const STOP_MS = 30_000
@@ -88,12 +88,10 @@ async function goBack(
 }
 
 /** Installs only after verifying every file in the bundle. If it is running, switches to the new version while keeping the terminals. */
-export async function install(
-  opts: Common & { pack: string; hostSha256: string; userId: string; conhost: string },
-): Promise<void> {
+export async function install(opts: Common & { pack: string; userId: string; conhost: string }): Promise<void> {
   const { root, pack, schtasks, log } = opts
   const files = readPack(pack)
-  if (files[HOST] !== opts.hostSha256) throw new Error('Not installing because this is not the verified terminal host')
+  verifyPty(files, 'win32-x64')
   const task = await findTask(root, schtasks)
   if (task === 'other') throw new Error(`Not installing because another scheduled task is named ${TASK_NAME}`)
 
@@ -336,7 +334,7 @@ export function removeRoot(root: string, log: (line: string) => void): void {
 }
 
 /** Ends a host that remains after the daemon closed. Its shells end with it. */
-async function stopHost(dataDir: string): Promise<void> {
+export async function stopHost(dataDir: string): Promise<void> {
   for (const dir of hostDirs(dataDir)) await stopGeneration(dir)
 }
 
@@ -369,4 +367,18 @@ export async function stopServing(tailscale: Exec): Promise<void> {
   }
   if (status.TCP?.[DAEMON_PORT]?.TCPForward === `127.0.0.1:${DAEMON_PORT}`)
     await tailscale(['serve', `--tcp=${DAEMON_PORT}`, 'off'])
+}
+
+export function verifyPty(files: Record<string, string>, target: string) {
+  const hashes = PTY_HASHES[target]
+  if (!hashes) throw new Error('Unsupported terminal platform')
+  for (const [name, expected] of Object.entries(hashes))
+    if (files[name] !== expected) throw new Error(`Unverified terminal file: ${name}`)
+  for (const name of Object.keys(files))
+    if (
+      name.startsWith('bin/') &&
+      ![PTY_DRIVER, CONOUT_WORKER, 'bin/package.json'].includes(name) &&
+      !Object.hasOwn(hashes, name)
+    )
+      throw new Error(`Unexpected terminal file: ${name}`)
 }

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { HostClient } from '../src/host/client.js'
@@ -14,6 +14,7 @@ import {
   hostBinary,
   isAlive,
   printLine,
+  root,
   sleep,
   testDir,
   testShell,
@@ -111,6 +112,17 @@ test('after holder loss restores the checkpoint and newer output without rerunni
 }) => {
   const dir = testDir()
   onTestFinished(() => cleanup(dir))
+  mkdirSync(dir, { mode: 0o700 })
+  const address = hostAddress(dir)
+  writeFileSync(address.tokenPath, randomBytes(32).toString('hex'), { mode: 0o600 })
+  const child = spawn(
+    process.execPath,
+    [join(root, 'out/app/daemon.mjs'), '--pitter-holder', dir, hostBinary, '15000'],
+    { stdio: 'ignore', windowsHide: true },
+  )
+  const ready = await HostClient.connect({ ...address, startBuffered: false })
+  expect(ready.hello.pid).toBe(child.pid)
+  ready.destroy()
   const options = { dir, binary: hostBinary, conptyDllPath, onHostLost: () => {} }
   const a = await SessionManager.open(options)
   onTestFinished(() => a.destroy())
@@ -131,7 +143,11 @@ test('after holder loss restores the checkpoint and newer output without rerunni
   await waitFor(() => expect(text).toContain('latest-42'))
   await a.detach()
   const holder = await waitFor(() => HostClient.connect({ ...hostAddress(dir), startBuffered: false }))
-  await holder.call({ op: 'shutdown' })
+  expect(holder.hello.pid).toBe(child.pid)
+  const shell = holder.hello.sessions[0]!.pid
+  expect(isAlive(shell)).toBe(true)
+  child.kill('SIGTERM')
+  await waitFor(() => expect(isAlive(shell)).toBe(false))
   await waitFor(() => expect(isAlive(holder.hello.pid)).toBe(false))
   const b = await SessionManager.open(options)
   onTestFinished(() => b.destroy())
@@ -149,21 +165,12 @@ test('after holder loss restores the checkpoint and newer output without rerunni
   expect(restored).toContain('latest-42')
 })
 
-test('adopts a terminal from the legacy native listener and retires it only after exit', async ({ onTestFinished }) => {
+test('adopts a terminal from the unversioned holder and retires it only after exit', async ({ onTestFinished }) => {
   const dir = testDir()
-  mkdirSync(dir, { mode: 0o700 })
   onTestFinished(() => cleanup(dir))
-  const address = hostAddress(dir)
-  writeFileSync(address.tokenPath, randomBytes(32).toString('hex'), { mode: 0o600 })
-  const legacy = spawn(
-    hostBinary,
-    ['--listen', address.endpoint, '--token-file', address.tokenPath, '--idle-timeout-ms', '15000'],
-    { cwd: dir, stdio: 'ignore', windowsHide: true },
-  )
+  const address = await startHost({ dir, binary: hostBinary, idleTimeoutMs: 15000 })
   const ready = await HostClient.connect({ ...address, startBuffered: false })
-  expect(ready.hello.pid).toBe(legacy.pid)
-  // Release the readiness probe without waiting for a reply on the closing native pipe.
-  // The real handover below still exercises SessionManager.detach().
+  const { pid } = ready.hello
   ready.destroy()
   const lost: string[] = []
   const options = { dir, binary: hostBinary, conptyDllPath, onHostLost: (reason: string) => lost.push(reason) }
@@ -182,9 +189,9 @@ test('adopts a terminal from the legacy native listener and retires it only afte
   })
   next.write(second.id, 'exit 8' + ENTER)
   await waitFor(() => expect(next.list().find((s) => s.id === second.id)).toMatchObject({ alive: false, exitCode: 8 }))
-  expect(legacy.exitCode).toBeNull()
+  expect(isAlive(pid)).toBe(true)
   next.write(first.id, 'exit 7' + ENTER)
-  await waitFor(() => expect(legacy.exitCode).toBe(0))
+  await waitFor(() => expect(isAlive(pid)).toBe(false))
   expect(next.list().find((s) => s.id === first.id)).toMatchObject({ alive: false, exitCode: 7 })
   expect(lost).toEqual([])
 })

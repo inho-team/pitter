@@ -16,6 +16,9 @@ import {
 import { readCurrent, rename, writeCurrent } from './current.js'
 import {
   INSTALLED,
+  openTerminals,
+  stopHost,
+  verifyPty,
   installRuntime,
   pruneRuntimes,
   readPack,
@@ -26,6 +29,7 @@ import {
   stopServing,
   untilReady,
 } from './install.js'
+import { PTY_DRIVER } from './pty-files.js'
 import { askLauncher } from './launcher-status.js'
 import { escapeXml } from './task-xml.js'
 import { installApp, pruneApps } from './update.js'
@@ -42,7 +46,14 @@ const APP = 'daemon.mjs'
 const SCREEN_LOG = 'screen.log'
 const STAGED = 'screen.new'
 const RETIRED = 'screen.old'
-const REQUIRED = [APP, 'runtime/node', 'runtime/launcher.mjs', `${BUNDLE}/${INFO}`, `${BUNDLE}/${EXE}`]
+const REQUIRED = [
+  APP,
+  'runtime/' + PTY_DRIVER,
+  'runtime/node',
+  'runtime/launcher.mjs',
+  `${BUNDLE}/${INFO}`,
+  `${BUNDLE}/${EXE}`,
+]
 /** Longer than the time launchd waits between asking it to end and killing it. */
 const UNLOAD_MS = 30_000
 const LOAD_MS = 10_000
@@ -72,7 +83,7 @@ export function agentPlists(p: { home: string; runtime: string }): { daemon: str
     // A launcher that ended because of stopped (exit code 0) is not started again.
     daemon: plist(
       DAEMON_LABEL,
-      [join(at, 'node'), join(at, 'launcher.mjs'), root, '--no-terminals'],
+      [join(at, 'node'), join(at, 'launcher.mjs'), root],
       `  <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>
@@ -128,6 +139,7 @@ export async function installMac(o: {
   const at = places(home)
   const { root, dataDir } = at
   const files = readPack(from, REQUIRED, BUNDLE)
+  verifyPty(under(files, 'runtime/'), 'darwin-arm64')
   const foreign = [...LABELS.map(at.plist), at.app].find((path) => existsSync(path) && !isOurs(path))
   if (foreign) throw new Error(`Not installing because this was not created by Pitter: ${foreign}`)
 
@@ -139,7 +151,7 @@ export async function installMac(o: {
   const old = readCurrent(root)
   const runtime = installRuntime(root, join(from, 'runtime'), under(files, 'runtime/'))
   const app = installApp(root, readFileSync(join(from, APP)), files[APP]!)
-  const now = { runtime, app, ...(old && old.app !== app ? { previous: old.app } : {}) }
+  const now = { runtime, app, ...(old && old.app !== app ? { previous: old.app, previousRuntime: old.runtime } : {}) }
 
   const installed = readIfExists(join(at.app, EXE))
   // Changing even one byte loses the permissions. If it is the same, leave it alone.
@@ -187,11 +199,19 @@ Where to allow: System Settings > Privacy & Security > ${SCREEN_PERMISSION_PLACE
 }
 
 /** Ends the daemon and deletes only the installed files. First reports what will be unloaded and deleted. Registrations and the on/off state are kept. */
-export async function uninstallMac(o: { home: string; exec: Exec; log?: Log; unloadMs?: number }): Promise<void> {
+export async function uninstallMac(o: {
+  home: string
+  exec: Exec
+  log?: Log
+  unloadMs?: number
+  yes?: boolean
+}): Promise<void> {
   const { home, exec, log = console.log, unloadMs = UNLOAD_MS } = o
   const at = places(home)
   const { root, dataDir } = at
   refuseSelf(root)
+  const count = openTerminals(dataDir)
+  if (count && !o.yes) throw new Error(`This will end open terminals: ${count}. Add --yes to remove anyway`)
   const ours = (path: string) => {
     if (!existsSync(path) || isOurs(path)) return true
     log(`Leaving this as it is because Pitter did not create it: ${path}`)
@@ -207,6 +227,7 @@ export async function uninstallMac(o: { home: string; exec: Exec; log?: Log; unl
   if (removeApp) log('Deleting: permission records of Pitter Screen')
 
   await stopAgents({ root, exec, log, unloadMs }, labels)
+  await stopHost(dataDir)
   // macOS finds the app by bundle ID, so do this before deleting the app.
   if (removeApp && !(await resetPermissions(exec, log)))
     log(`Permission records of Pitter Screen may remain. Clear them in System Settings or run the commands below

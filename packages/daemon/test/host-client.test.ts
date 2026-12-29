@@ -71,3 +71,41 @@ test.skipIf(win)('reports right away that the socket path is too long', async ()
   const dir = join(testDir(), 'x'.repeat(100))
   await expect(startHost({ binary: hostBinary, dir, idleTimeoutMs: 2000 })).rejects.toThrow('Host socket path too long')
 })
+
+test('the driver owns the shell, rejects a stale PID and reaps the shell on holder shutdown', async ({
+  onTestFinished,
+}) => {
+  const host = await start(onTestFinished)
+  const client = await echo(host, host.dir, onTestFinished)
+  await client.call({ op: 'detach' })
+  const attached = await waitFor(() => HostClient.connect({ ...host, startBuffered: false }))
+  onTestFinished(() => attached.destroy())
+  const { pid, ptyId } = attached.hello.sessions[0]!
+  expect(pid).toBeGreaterThan(0)
+  expect(pid).not.toBe(attached.hello.pid)
+  await expect(attached.call({ op: 'terminateJob', ptyId, shellPid: process.pid })).rejects.toThrow('Shell PID changed')
+  expect(isAlive(pid)).toBe(true)
+  await attached.call({ op: 'shutdown' }).catch(() => undefined)
+  await waitFor(() => expect(isAlive(pid)).toBe(false))
+})
+
+test.skipIf(win)('split UTF-8, resize and ordered output survive a detach during input', async ({ onTestFinished }) => {
+  const host = await start(onTestFinished)
+  const client = await echo(host, host.dir, onTestFinished)
+  await client.call({ op: 'resize', ptyId: 1, cols: 93, rows: 33 })
+  const input = Buffer.from("stty size; printf '%s%s\\n' '한글' '-once'; exit 6\n")
+  const cut = input.indexOf('한') + 1
+  client.write(1, input.subarray(0, cut))
+  await client.call({ op: 'detach' })
+  const next = await waitFor(() => HostClient.connect({ ...host, startBuffered: false }))
+  onTestFinished(() => next.destroy())
+  const output: Buffer[] = []
+  next.on('data', (_, data) => output.push(data))
+  let code: number | undefined
+  next.on('exit', (_, exitCode) => (code = exitCode))
+  next.write(1, input.subarray(cut))
+  await waitFor(() => expect(code).toBe(6))
+  const text = Buffer.concat(output).toString()
+  expect(text).toMatch(/33 93\r?\n한글-once/)
+  expect(text.match(/한글-once/g)).toHaveLength(1)
+})

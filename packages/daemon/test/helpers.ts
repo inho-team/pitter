@@ -1,8 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -15,27 +13,14 @@ import type { Checkpoint, SessionInfo, Shell } from '../src/index.js'
 
 export const win = process.platform === 'win32'
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-export const hostBinary = join(
-  root,
-  'out/host',
-  process.platform,
-  win ? 'orca-terminal-host.exe' : 'orca-terminal-host',
-)
-/** The check bundle (windows-check) has no node_modules, so the path is given in an environment variable. */
-export const conptyDllPath = win ? (process.env.KRILL_CONPTY_DLL ?? findConpty()) : undefined
+export const hostBinary = join(root, 'out/app/bin/lib/pty.cjs')
+export const conptyDllPath = win ? join(root, 'out/app/bin/prebuilds/win32-x64/conpty/conpty.dll') : undefined
 
 /** global-setup bundles driver.ts here. */
 export const driverFiles: { script: string; binary: string; conptyDllPath?: string } = {
   script: join(root, 'out/test/driver.mjs'),
   binary: hostBinary,
   ...(conptyDllPath ? { conptyDllPath } : {}),
-}
-
-/** Microsoft ConPTY from npm node-pty. */
-function findConpty(): string {
-  const base = join(dirname(createRequire(import.meta.url).resolve('node-pty/package.json')), 'third_party/conpty')
-  const [version] = readdirSync(base)
-  return join(base, version!, 'win10-x64/conpty.dll')
 }
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))

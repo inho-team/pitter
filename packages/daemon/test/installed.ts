@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import WebSocket from 'ws'
 import { Clients } from '../src/clients.js'
 import { writeCurrent } from '../src/install/current.js'
 import type { FromDaemon, Session } from '../src/protocol.js'
 import { Screen } from '../src/screen.js'
-import { cleanup, conptyDllPath, hostBinary, plainText, root as packageRoot, testDir, waitFor } from './helpers.js'
+import { cleanup, plainText, root as packageRoot, testDir, waitFor } from './helpers.js'
 
 type OnFinished = (fn: () => Promise<void> | void) => void
 
@@ -21,11 +21,11 @@ export function installed(onFinished: OnFinished, app = 'a') {
   onFinished(() => cleanup(dataDir).then(() => cleanup(base)))
   mkdirSync(join(root, 'app', app), { recursive: true })
   writeFileSync(join(root, 'app', app, 'daemon.mjs'), daemonFile())
+  cpSync(join(packageRoot, 'out/app/bin'), join(root, 'runtime/r/bin'), { recursive: true })
   writeCurrent(root, { runtime: 'r', app })
 
   const launch = () => {
-    const args = ['--port', '0', '--no-tailscale', '--binary', hostBinary]
-    if (conptyDllPath) args.push('--conpty', conptyDllPath)
+    const args = ['--port', '0', '--no-tailscale']
     const child = spawn(process.execPath, [join(packageRoot, 'out/app/launcher.mjs'), root, ...args], {
       stdio: ['ignore', 'ignore', 'inherit'],
       windowsHide: true,

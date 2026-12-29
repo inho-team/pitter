@@ -444,6 +444,9 @@ importers:
       '@xterm/headless':
         specifier: 6.0.0
         version: 6.0.0
+      node-pty:
+        specifier: 1.2.0-beta.19
+        version: 1.2.0-beta.19
       ws:
         specifier: ^8.23.2
         version: 8.23.4
@@ -457,9 +460,6 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
-      node-pty:
-        specifier: 1.2.0-beta.19
-        version: 1.2.0-beta.19
 
   packages/design:
     dependencies:
