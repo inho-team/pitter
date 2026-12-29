@@ -216,7 +216,7 @@ export class ChannelService {
     }
     const lease = new WorktreeLease(this.o.store, run.ref, this.abort.signal)
     if (!lease.held) {
-      run.reason = 'Another task is using this worktree. Waiting for its turn.'
+      run.reason = 'Another task is using this folder. Your request is queued.'
       this.save()
       await lease.ready
       delete run.reason

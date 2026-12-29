@@ -27,7 +27,7 @@ export function preferences(o: { teams: () => Team[] }, data: ChannelSnapshot, r
   )
 }
 
-const missing = () => new ChannelError('Choose a worktree to run in.')
+const missing = () => new ChannelError('Choose a project folder.')
 // A missing default can only be skipped when the host returned a complete inventory.
 async function existingDefault(hosts: Inventory['hosts'], defaults: ChannelRef[]) {
   const lists = new Map<string, Awaited<ReturnType<typeof hosts.worktrees>>>()
@@ -99,7 +99,9 @@ async function resolveSource(
   const projects = hosts.localProjects(hostId)
   if (!projects) throw missing()
   const made = await projects.create(args).catch(() => {
-    throw new ChannelError('Worktree creation could not be confirmed. Check the worktree list before retrying.')
+    throw new ChannelError(
+      'Could not confirm whether the new folder was created. Check the project folders before trying again.',
+    )
   })
   if (made.baseChanged) throw missing()
   return { hostId, worktreeId: made.worktreeId }
