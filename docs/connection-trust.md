@@ -1,4 +1,8 @@
-# Database and Unity access
+# Database and Unity permissions
+
+[Documentation](README.md) · [Connect devices](README.md#connect-devices)
+
+Check the permissions on each connection before sharing access. Database roles determine which statements can run. The [Unity adapter](../packages/game-unity/README.md) can execute project code.
 
 ## PostgreSQL
 

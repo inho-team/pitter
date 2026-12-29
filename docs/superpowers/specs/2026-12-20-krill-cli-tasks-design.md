@@ -1,7 +1,11 @@
-# krill commands and skills, stage 5: handing out work
+# Task delegation commands (stage 5)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-20
-- Status: approved (user, 2026-12-20)
+- Status: approved
+- Scope: See [delegation examples](../../README.md#delegate-work-with-the-cli) for the current command name.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Previous stages: [stage 3-1 messages design](2026-12-19-krill-cli-messages-design.md), [stage 4 other devices design](2026-12-20-krill-cli-remote-design.md)
 
 ## Intent
@@ -142,7 +146,7 @@ A new skill, `krill-team`, is created. It guides the side that hands out work. E
 
 `krill-agents` is for exchanging one question, and `krill-team` is for work that must return a result.
 
-## My calls
+## Implementation choices
 
 - There are no report or question commands; the last answer is used. Even when Codex takes the work, it does not stop at a sandbox approval, and it works on devices without the `krill` command.
 - krill does not delete new worktrees. They may hold unmerged work.

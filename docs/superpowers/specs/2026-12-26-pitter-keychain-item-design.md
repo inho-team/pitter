@@ -1,7 +1,10 @@
-# Moving the keychain item
+# Keychain migration
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-26
-- Status: approved by the user (2026-12-26) and implemented with option A. Notarization of a public build is not checked yet
+- Status: implemented
+- Scope: The user approved option A. The original check excluded notarization of a public build.
 - Related: "Keychain protection" in the [remaining work ledger](../plans/2026-12-24-pitter-remaining-work.md), [internal rename](2026-12-24-pitter-internal-rename-design.md)
 - Basis: `origin/main` at `ac794b66`, and measurements with test programs and test items (macOS 27.2, 2026-12-26)
 
@@ -117,7 +120,7 @@ Logins and passwords have to be entered again after a rollback. The user accepte
 
 Old items inside backups made outside the app, such as Time Machine, cannot be deleted.
 
-## Checks
+## Verification
 
 A packaged and signed app was started with an isolated data folder. The items were named `Pitter Test`, and test Electron apps signed with the same identifier played the older and the next release.
 

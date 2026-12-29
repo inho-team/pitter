@@ -1,7 +1,10 @@
-# Work floor design
+# Work floor
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-26
-- Status: approved (user, 2026-12-26). Stage 1 is implemented in `feat/work-floor`. It has not been checked with real agents yet
+- Status: partially implemented
+- Scope: The user approved the design. Stage 1 was implemented on `feat/work-floor`. The original checks excluded live agents.
 - Related: [handing out work design](2026-12-20-krill-cli-tasks-design.md), [a bot's main conversation and assigned work](2026-12-25-pitter-bot-main-session-design.md), [video engine design](2026-12-25-pitter-video-engine-design.md), [browser design](2026-12-19-krill-browser-design.md)
 
 ## Intent
@@ -120,7 +123,7 @@ The card format is `WorkCard` in `packages/protocol/src/work.ts`, the watcher is
 | 2. Livelier | Preview while rendering, browser screen with a cursor at the place really clicked, native phone screen | Decided after using stage 1 |
 | 3. Watching again | Play back work records at higher speed and export them as video. The speed is written on screen | Designed separately. How to hide secrets in names, paths and commands is decided first |
 
-## Tests
+## Verification
 
 - With no screen watching, there are 0 subscriptions. Even with two screens watching, each session has one subscription.
 - The 13th session gets only its state. When an earlier session finishes, it changes to a subscription.

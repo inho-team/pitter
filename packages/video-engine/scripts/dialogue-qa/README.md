@@ -1,5 +1,7 @@
 # Review a dialogue take locally
 
+[Documentation](../../../../docs/README.md) · [Video engine](../../README.md)
+
 Run these commands from this directory on a Mac with a current Swift toolchain and Python 3.10+. Use the silent 16 fps S2V source and its matching untrimmed 48 kHz mono WAV before editing. Both files must start at zero. Avoid edited or rotated footage, audio containing music and multi-person shots.
 
 ```sh

@@ -1,8 +1,8 @@
 # Pitter project rules
 
-Pitter is a local-first environment for working with AI. Start in chat. A bot can outline a video or review code in a connected project. The [video engine](packages/video-engine/README.md) renders prepared scenes and narration. The [trading engine](engine/ARCHITECTURE.md) has core types and a CLI. Treat the [trading workflows](docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md) as proposals until implemented and released. See the [first chat](README.md#english), [mobile design](docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md), [analysis](docs/analysis/) and [plan archive](docs/superpowers/plans/).
+Pitter is a local-first app for working with AI bots in chat. Start with the [first chat](README.md#start-your-first-chat) and [documentation index](docs/README.md). Keep planned [trading workflows](docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md) separate from [implemented crates](engine/ARCHITECTURE.md).
 
-Each desktop can run an independent server or connect as a client. A phone uses one registered server at a time. Check [server support by installer](README.md#메인-컴퓨터가-필요한가요). Each server keeps a separate SQLite database. Development builds can opt into [peer sync](docs/peer-sync.md) for selected record types. Processes, permissions and credentials stay local.
+Each desktop can [run a server or connect to one](docs/desktop.md). A phone uses one registered server at a time. Each server has its own SQLite database. Optional [computer sync](docs/peer-sync.md) shares selected records. Processes, permissions, and credentials stay local.
 
 ## UI copy
 
@@ -39,26 +39,12 @@ This repository is public. Treat every pushed commit as permanently published.
 
 ## Repository layout
 
-| Path | Role |
-| --- | --- |
-| `packages/protocol` | Pitter API types (shared by server and UI, zod) |
-| `packages/orca-client` | orca connector (orca MIT code plus conformance tests, attribution in `NOTICE.md`) |
-| `packages/cli` | `pitter` command, agent skill bodies, and installable stubs |
-| `packages/daemon` | Windows terminal daemon and screen sharing on Windows and macOS (orca Rust host plus sessions and history, attribution in `NOTICE.md`) |
-| `packages/screen-mac` | `krill Screen` Mac app (Swift, screen capture and input, started by the daemon) |
-| `packages/video-engine` | `vengine` video engine (Rust, makes an MP4 from scene JSON and sentence WAVs, attribution in `NOTICE.md`) |
-| `packages/scene` | 3D scene kit (Three.js, documents and messages for the isolated frame, built-in places) |
-| `packages/server` | Pitter server (web server, translation, SQLite) |
-| `apps/desktop` | Electron app (runs the server in main, tray) |
-| `apps/web` | React web UI (Vite) |
-| `engine/` | `pitter-trade` trading engine (Rust workspace, structure in `engine/ARCHITECTURE.md`) |
-| `spikes/` | Throwaway experiment records (not checked) |
-| `docs/references/` | Reference source clones (not committed) |
+Use the [repository layout](docs/development.md#repository-layout) to locate packages. Update that table when a package moves or changes responsibility.
 
 ## Code
 
 - TypeScript `strict`. Lint with oxlint, format with prettier, test with vitest.
-- Use `pnpm test` during development. Before committing, run `pnpm check:static` and let the [pre-commit hook](.githooks/README.md) run affected tests. If the hook is not installed, run `pnpm test:affected --staged` after staging. All checks must pass. CI runs the full `pnpm check`.
+- [Set up the checks](docs/development.md#run-checks) and use `pnpm test` during development. Before committing, run `pnpm check:static` and let the [pre-commit hook](.githooks/README.md) run affected tests. If the hook is not installed, run `pnpm test:affected --staged` after staging. All checks must pass. CI runs the full `pnpm check`.
 - The web UI does not know orca formats. Keep code that handles orca responses in `packages/orca-client` only.
 - Do not silently ignore an unknown orca response. Raise an error that names the method and describes the received value, with any secrets removed.
 - When you add a screen feature, add its command and skill too, and record it in `scripts/cli-parity.json`. Without a command, give the reason under `user` (only the user may do it) or `screen` (it has no meaning outside the screen), or list it under `todo` if it is not built yet.

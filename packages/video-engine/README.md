@@ -1,6 +1,8 @@
 # Video engine (vengine)
 
-Makes an MP4, subtitles (SRT) and audio tracks from scene JSON (`episode.json`) and one narration WAV per sentence. The Pitter server runs it as a child process. The origin and the changes made after taking the code are in [NOTICE.md](NOTICE.md).
+[Documentation](../../docs/README.md) · [Implementation references](../../docs/README.md#implementation-references)
+
+The Pitter server runs `vengine` to render an MP4, SRT subtitles, and audio tracks. Supply a scene file (`episode.json`) and one narration WAV per sentence. See [source and license notices](NOTICE.md).
 
 ## Build and test
 
@@ -32,6 +34,10 @@ Exit codes: 0 success, 1 error, 2 validation failure, 3 low match when splitting
 `render --progress` writes `{"type":"progress","frame":n,"total":N}` to standard error at most once a second.
 
 ## Examples
+
+- [Render a camera cutaway](examples/camera-cutaway/README.md) or [compare horizontal and vertical puzzle edits](examples/painted-cube/README.md).
+- [Inspect a milling sequence](examples/milling-studio/README.md) or [edit a dialogue scene](examples/rain-dialogue/README.md).
+- [Set up a Windows worker](scripts/worker/README.md), [compare narration takes](scripts/voice-review/README.md), or [review dialogue timing](scripts/dialogue-qa/README.md).
 
 ```sh
 V=packages/video-engine/out/bin/vengine
@@ -69,6 +75,8 @@ For word timing, set `WHISPER_BIN` to the path of the whisper.cpp executable to 
 When run directly, the transcription step looks for `whisper-cli` and `ffmpeg` on PATH first. On macOS it also checks `/opt/homebrew/bin`, then `/usr/local/bin` and `~/.local/bin`. Other Unix systems check the last two folders. On Windows, add the tools to PATH.
 
 ## Structure
+
+See [production modules](crates/vengine-core/README.md), [scene crates](crates/scenes/README.md), and [render caching](crates/vengine-render/README.md) for implementation details.
 
 | Crate                                                      | What it does                                        |
 | ---------------------------------------------------------- | --------------------------------------------------- |

@@ -3,7 +3,7 @@ import { deviceFetch } from '../api/client/proof.js'
 import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react'
 import { sessionToken } from '../api/client.js'
 import { usePitter, type PitterStore } from '../api/store.js'
-import { useI18n } from '../i18n/index.js'
+import { serverText, useI18n } from '../i18n/index.js'
 import './approval-inbox.css'
 
 export async function decideRequest(request: ApprovalRequest, decision: 'approve' | 'deny') {
@@ -83,10 +83,10 @@ function Review({ request, offline, dismiss }: { request: ApprovalRequest; offli
       {request.state === 'pending' ? (
         <>
           <strong>
-            {t('approval.review')} · {request.summary}
+            {t('approval.review')} · {serverText(request.summary)}
           </strong>
           <p dir="auto">{request.target}</p>
-          <pre dir="auto">{request.impact}</pre>
+          <pre dir="auto">{request.impact.startsWith('- ') ? request.impact : serverText(request.impact)}</pre>
           <time>{t('approval.expiresAt', { time: formatDateTime(request.expiresAt, lang) })}</time>
           {failed && <p role="alert">{t('approval.error')}</p>}
           <div>

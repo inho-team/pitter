@@ -1,10 +1,14 @@
 # Review a pasted MCP server
 
-In Settings, paste an address, a command or an MCP configuration and select
-Review servers. Check the destination or the program and arguments before
-adding it. The review shows environment and header names without their values.
-Use Edit to return to the original input. Treat the input itself as private.
-Check command arguments for sensitive data before sharing your screen.
+[Documentation](README.md) · [Work with a bot](README.md#work-with-a-bot)
+
+Keep the pasted configuration private. Check command arguments for sensitive data before sharing your screen.
+
+1. In **Settings**, paste an address, a command, or an MCP configuration.
+2. Select **Review servers**. Inspect the destination or the program and its arguments. The preview shows environment and header names without values.
+3. Choose **Edit** to correct the input or **Add** to use the reviewed configuration.
+
+## When to review again
 
 The host resolves names and transport first. Older hosts supply a single
 command line or URL as the detail. When it matches a pasted JSON entry,
