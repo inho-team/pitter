@@ -27,8 +27,8 @@ describe('channel.ts', () => {
     expect(channelAccess('claude', 'accept-edits')).toBe('accept-edits')
     expect(channelAccess('codex', 'accept-edits')).toBe('ask')
     expect(channelAccess('codex', 'auto')).toBe('auto')
-    expect(channelAccess('gemini', 'auto')).toBe('ask')
-    expect(channelAccess('gemini', undefined)).toBeUndefined()
+    expect(channelAccess('antigravity', 'auto')).toBe('ask')
+    expect(channelAccess('antigravity', undefined)).toBeUndefined()
   })
   it('ChannelAction limits participants', () => {
     expect(

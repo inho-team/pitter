@@ -1,3 +1,4 @@
+import { isRetiredAgent } from './engines.js'
 import * as z from 'zod'
 import { CliSender } from './cli.js'
 import { gitName, oneLine } from './cli-input.js'
@@ -46,7 +47,10 @@ export const CliTaskStart = z
     requestId: z.uuid(),
     title: oneLine(200).refine((s) => s.trim() !== '', 'The title is empty.'),
     body,
-    agent: z.string().min(1),
+    agent: z
+      .string()
+      .min(1)
+      .refine((id) => !isRetiredAgent(id)),
     model: oneLine(200).optional(),
     /** Reasoning effort. Given together with a model. */
     effort: oneLine(100).optional(),
@@ -76,7 +80,11 @@ export const CliTaskRetry = z
   .object({
     requestId: z.uuid(),
     body: body.optional(),
-    agent: z.string().min(1).optional(),
+    agent: z
+      .string()
+      .min(1)
+      .refine((id) => !isRetiredAgent(id))
+      .optional(),
     model: oneLine(200).optional(),
     effort: oneLine(100).optional(),
     from: CliSender,

@@ -322,7 +322,7 @@ test('a phone has no device settings route and cannot change settings meant only
     expect((await phone(`/api/v1/hosts/${id}/${path}`)).status, path).toBe(404)
   for (const path of ['preferences', 'speech/settings', 'device-tools'])
     expect((await phone(`/api/v1/hosts/${id}/${path}`, 'PATCH', {})).status, path).toBe(404)
-  const startAgentLayout = { order: ['codex', 'claude'], hidden: ['gemini'] }
+  const startAgentLayout = { order: ['codex', 'claude'], hidden: ['antigravity'] }
   expect((await phone('/api/v1/settings', 'PATCH', { startAgentLayout })).status).toBe(200)
   expect(await (await t.local('/api/v1/settings')).json()).toMatchObject({ startAgentLayout })
   for (const key of LOCAL_PREFERENCES) {
@@ -350,7 +350,7 @@ test('phone can create teams, members and tickets and move tickets', async () =>
       body: JSON.stringify(body),
     })
   expect((await post('/api/v1/teams', { name: 'QA', color: 'green' })).status).toBe(200)
-  const m = (await (await post('/api/v1/members', { name: 'Harin', engine: 'gemini' })).json()) as {
+  const m = (await (await post('/api/v1/members', { name: 'Harin', engine: 'antigravity' })).json()) as {
     members: { id: string }[]
   }
   const r = await post('/api/v1/tickets', { title: 'Check GUI', assigneeId: m.members[0]!.id })

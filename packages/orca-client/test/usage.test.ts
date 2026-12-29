@@ -53,7 +53,7 @@ test('also carries the session and monthly windows, in order', () => {
   expect(r[0]!.windows[0]).toEqual({ kind: 'session', usedPercent: 28.4, resetsAt: 1 })
 })
 
-test('carries Antigravity usage separately from Gemini CLI', () => {
+test('ignores a retired provider alongside Antigravity', () => {
   const r = parseUsage(
     raw({
       gemini: { provider: 'gemini', session: null, weekly: null, updatedAt: 0, error: null, status: 'unavailable' },
@@ -67,7 +67,7 @@ test('carries Antigravity usage separately from Gemini CLI', () => {
       },
     }),
   )
-  expect(r.map((e) => e.engine)).toEqual(['antigravity', 'gemini'])
+  expect(r.map((e) => e.engine)).toEqual(['antigravity'])
   expect(r[0]!.windows).toEqual([
     { kind: 'session', usedPercent: 25, resetsAt: 1 },
     { kind: 'weekly', usedPercent: 17, resetsAt: 2 },
@@ -85,13 +85,20 @@ test('error and unavailable engines carry only the error, and updatedAt 0 is lef
         error: 'GET … failed: 401 Unauthorized',
         status: 'error',
       },
-      gemini: { provider: 'gemini', session: null, weekly: null, updatedAt: 0, error: null, status: 'unavailable' },
+      antigravity: {
+        provider: 'antigravity',
+        session: null,
+        weekly: null,
+        updatedAt: 0,
+        error: null,
+        status: 'unavailable',
+      },
       opencodeGo: { provider: 'opencode-go', status: 'unavailable' },
     }),
   )
   expect(r).toEqual([
     { engine: 'codex', status: 'error', error: 'GET … failed: 401 Unauthorized', updatedAt: 9, windows: [] },
-    { engine: 'gemini', status: 'unavailable', windows: [] },
+    { engine: 'antigravity', status: 'unavailable', windows: [] },
   ])
 })
 
@@ -118,7 +125,7 @@ test('masks emails in error messages', () => {
 })
 
 test('skips the null usage of a provider that is not logged in and shows other providers', () => {
-  expect(parseUsage(raw({ claude: null, codex: null, antigravity: null, gemini: null }))).toEqual([])
+  expect(parseUsage(raw({ claude: null, codex: null, antigravity: null }))).toEqual([])
   expect(parseUsage(raw({ claude: null, codex: { status: 'ok', weekly }, antigravity: null }))).toEqual([
     {
       engine: 'codex',

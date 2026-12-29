@@ -31,15 +31,20 @@ function HistoryHeader(data: PaneModel) {
   return (
     <>
       {' '}
-      {!offline && !ended && !view.working && view.items.length === 0 && tab.pendingText === undefined && (
-        <div style={{ color: 'var(--muted)', textAlign: 'center', paddingTop: 40 }}>
-          {sessionId && !currentSession?.view
-            ? t('agent.connecting')
-            : tab.assistant
-              ? t('assistant.welcome')
-              : t('agent.empty')}
-        </div>
-      )}
+      {!data.retired &&
+        !offline &&
+        !ended &&
+        !view.working &&
+        view.items.length === 0 &&
+        tab.pendingText === undefined && (
+          <div style={{ color: 'var(--muted)', textAlign: 'center', paddingTop: 40 }}>
+            {sessionId && !currentSession?.view
+              ? t('agent.connecting')
+              : tab.assistant
+                ? t('assistant.welcome')
+                : t('agent.empty')}
+          </div>
+        )}
       {!view.history && items[0]?.historical && <div className="history-start">{t('agent.historyStart')}</div>}
       {view.history && (
         <button
@@ -61,29 +66,14 @@ function HistoryHeader(data: PaneModel) {
     </>
   )
 }
+function retryAction(data: PaneModel) {
+  if (data.retired || data.local) return {}
+  return { retryLimit: (itemId: string) => data.store.retryLimit(data.tabId, itemId) }
+}
 function Messages(data: PaneModel) {
-  const {
-    store,
-    hostId,
-    worktreeId,
-    active,
-    mobile,
-    view,
-    ended,
-    offline,
-    transcript,
-    sessionId,
-    settings,
-    loaded,
-    reading,
-    readTool,
-    onApprove,
-    onAnswer,
-    visuals,
-    review,
-    items,
-    marker,
-  } = data
+  const { store, hostId, worktreeId, active, mobile, view, ended, offline, transcript } = data
+  const { sessionId, settings, loaded, reading, readTool } = data
+  const { onApprove, onAnswer, visuals, review, items, marker } = data
   return (
     <ToolOutputContext.Provider value={readTool}>
       <PreviewScope
@@ -92,7 +82,7 @@ function Messages(data: PaneModel) {
         enabled={!!sessionId && reading && !offline && loaded && settings.nativeChatLinkPreviews}
       >
         <AgentItems
-          {...(!data.local && { retryLimit: (itemId: string) => store.retryLimit(data.tabId, itemId) })}
+          {...retryAction(data)}
           checkpoint={
             sessionId && worktreeId && !offline
               ? (turnId) => (
@@ -116,7 +106,7 @@ function Messages(data: PaneModel) {
           visuals={visuals}
           onApprove={onApprove}
           onAnswer={onAnswer}
-          offline={offline || !!ended}
+          offline={data.retired || offline || !!ended}
         />
       </PreviewScope>
     </ToolOutputContext.Provider>
@@ -156,12 +146,12 @@ function History(data: PaneModel) {
   return (
     <>
       {tab.assistant && active && <TodayCard store={store} />}
-      <VoiceChoice {...data} />
+      {!data.retired && <VoiceChoice {...data} />}
       <ChatFiles store={store} hostId={hostId} worktreeId={active && !offline ? worktreeId : undefined}>
         <Transcript
           jumpStart={!offline && !ended && view.history?.state !== 'loading' ? view.history?.jump : undefined}
           navigationRef={navigation}
-          reply={reply}
+          {...(!data.retired && { reply })}
           items={transcript}
           scroller={scroller}
           log={log}
@@ -465,7 +455,7 @@ export function AgentPane(props: PaneProps) {
             </details>
           ),
       )}
-      {!data.local && (mobile || data.tab.comparison) && <ChatHandoff data={data} />}
+      {!data.retired && !data.local && (mobile || data.tab.comparison) && <ChatHandoff data={data} />}
       {canFork && (
         <button
           type="button"
@@ -490,8 +480,16 @@ export function AgentPane(props: PaneProps) {
         </button>
       )}
       <History {...data} />
-      {sessionId && <ChatComputer store={store} hostId={hostId} sessionId={sessionId} mobile={mobile} />}
-      <Controls {...data} />
+      {!data.retired && sessionId && (
+        <ChatComputer store={store} hostId={hostId} sessionId={sessionId} mobile={mobile} />
+      )}
+      {data.retired ? (
+        <div role="status" style={{ padding: '12px 16px', textAlign: 'center', color: 'var(--muted)' }}>
+          {t('agent.retired')}
+        </div>
+      ) : (
+        <Controls {...data} />
+      )}
     </div>
   )
 }

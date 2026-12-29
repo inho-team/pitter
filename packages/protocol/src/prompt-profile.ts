@@ -1,6 +1,7 @@
 import * as z from 'zod'
+import { ENGINES } from './engines.js'
 
-export const PromptProfileId = z.enum(['claude', 'gpt', 'gemini', 'deepseek', 'glm', 'kimi', 'grok', 'generic'])
+export const PromptProfileId = z.enum(['claude', 'gpt', 'antigravity', 'deepseek', 'glm', 'kimi', 'grok', 'generic'])
 export type PromptProfileId = z.infer<typeof PromptProfileId>
 export const ProfileAdapter = z
   .string()
@@ -10,10 +11,10 @@ export const PromptProfile = z.strictObject({
   id: PromptProfileId,
   version: z.number().int().positive(),
   match: z.strictObject({
-    engines: z.array(z.enum(['claude', 'codex', 'gemini'])).optional(),
+    engines: z.array(z.enum(ENGINES)).optional(),
     modelPrefixes: z.array(z.string().min(1)).optional(),
   }),
-  instructionFile: z.enum(['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']),
+  instructionFile: z.enum(['CLAUDE.md', 'AGENTS.md']),
   adapter: ProfileAdapter,
   toolNotes: z.string().optional(),
   hash: z.string(),
@@ -28,7 +29,7 @@ export type ProfileTarget = {
 export const familyMatches = {
   claude: { engines: ['claude'], modelPrefixes: ['claude-'] },
   gpt: { engines: ['codex'], modelPrefixes: ['gpt-', 'o3', 'o4'] },
-  gemini: { engines: ['gemini'], modelPrefixes: ['gemini-'] },
+  antigravity: { engines: ['antigravity'] },
   deepseek: { modelPrefixes: ['deepseek'] },
   glm: { modelPrefixes: ['glm'] },
   kimi: { modelPrefixes: ['kimi'] },

@@ -21,7 +21,6 @@ export const agentNames: Readonly<Record<string, string>> = {
   'prime-agent': 'Prime Agent',
   qoder: 'Qoder CLI',
   'qoder-cn': 'Qoder CLI China',
-  gemini: 'Gemini',
   antigravity: 'Antigravity',
   aider: 'Aider',
   goose: 'Goose',

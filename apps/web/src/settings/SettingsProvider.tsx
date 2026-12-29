@@ -5,6 +5,7 @@ import {
   formatDateTime,
   DEFAULT_SETTINGS,
   mergeSettings,
+  usageEngines,
   type HostSummary,
   type HostUsage,
   type PitterSettings,
@@ -211,7 +212,10 @@ export function SettingsProvider({
       void Promise.all(
         list.map((id) =>
           client.usage(id, refresh).then(
-            (u): [string, HostUsage | Error] => [id, u],
+            (u): [string, HostUsage | Error] => [
+              id,
+              { ...u, engines: u.engines.filter((row) => usageEngines.includes(row.engine)) },
+            ],
             (e: unknown): [string, HostUsage | Error] => [id, e instanceof Error ? e : new Error(errorMessage(e))],
           ),
         ),

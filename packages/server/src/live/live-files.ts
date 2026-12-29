@@ -11,7 +11,7 @@ type Listen = (
 const native: Listen = (path, listener) =>
   watch(path, { recursive: true, persistent: false }, (_event, file) => listener(file))
 const valid = /^[\w][\w.-]{0,127}$/
-const guidance = /^(?:AGENTS|CLAUDE|GEMINI|MEMORY)\.md$/
+const guidance = /^(?:AGENTS|CLAUDE|MEMORY)\.md$/
 const denied =
   /^(?:permissions?|permissionMode|approvals?|assistant-approvals|channelAccess|admin-lock|mcp(?:-management)?|rrule|settings|automation)(?:\.|$)/i
 function identify(root: Root, path: string): LiveChange | undefined {

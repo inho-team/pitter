@@ -28,7 +28,7 @@ test('profile data cannot alter permission or approval settings', () => {
 
 test('review families use actual models before engines and ignore manual prompt choices', () => {
   expect(modelFamily({ engine: 'claude', model: 'gateway/GPT-5', promptProfile: 'kimi' })).toBe('gpt')
-  expect(modelFamily({ engine: 'codex', model: 'vendor:gemini-3' })).toBe('gemini')
+  expect(modelFamily({ engine: 'antigravity' })).toBe('antigravity')
   expect(modelFamily({ engine: 'codex', model: 'glm-5' })).toBe('glm')
   expect(modelFamily({ engine: 'codex' })).toBe('gpt')
   expect(modelFamily({ engine: 'claude' })).toBe('claude')

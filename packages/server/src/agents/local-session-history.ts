@@ -72,3 +72,18 @@ export class LocalHistory {
     return { next, updates, queueChanged }
   }
 }
+
+export function terminalItems(s: Session, items: AgentItem[], label: string, reason?: string) {
+  const updates: AgentItem[] = []
+  for (const item of items) {
+    const revision = item.revision + 1
+    if (item.approval?.state === 'pending')
+      updates.push({ ...item, revision, historical: true, approval: { ...item.approval, state: 'resolved' } })
+    if (item.tool?.state === 'running')
+      updates.push({ ...item, revision, tool: { ...item.tool, state: 'interrupted' } })
+  }
+  const turnId = s.turnId ?? s.userId
+  if (reason) updates.push({ kind: 'status', revision: 1, id: 'status:' + s.userId, turnId, text: reason })
+  updates.push({ kind: 'turn', id: 'turn:' + s.userId, turnId, label, revision: 1 })
+  return updates
+}

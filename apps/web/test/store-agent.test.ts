@@ -233,6 +233,17 @@ test('pending agent requests fail after websocket reconnect', async () => {
   expect(types(fake.sent).filter((t) => t === 'agent.create')).toHaveLength(2)
 })
 
+test('stale launch choices cannot start a retired agent or redirect to a different agent', async () => {
+  const { fake, store } = await setup()
+  const ref = { hostId: 'h1', worktreeId: 'wt-main' }
+  await expect(
+    store.launchAgent(ref, 'gemini', { agentDefaultSurface: 'terminal', nativeChatProviders: {} }),
+  ).rejects.toThrow()
+  expect(() => store.startAgent(ref, 'gemini')).toThrow()
+  expect(store.get().tabs).toHaveLength(0)
+  expect(types(fake.sent)).not.toContain('agent.startTerminal')
+})
+
 test('a new tab applies its own choice before the shared run location', async () => {
   const { fake, store } = await setup()
   const ref = { hostId: 'h1', worktreeId: 'wt-main' }

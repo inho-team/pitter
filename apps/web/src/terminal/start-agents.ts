@@ -1,10 +1,12 @@
-import type { NewTabMenuLayout } from '@pitter/protocol'
+import { ENGINES, isRetiredAgent, type NewTabMenuLayout } from '@pitter/protocol'
 
-export const MENU_AGENTS = ['claude', 'codex', 'gemini'] as const
+export const MENU_AGENTS = ENGINES
 
 export function startAgents(available: string[], layout: NewTabMenuLayout, recent: string[]) {
   const valid = new Set(
-    available.filter((id) => /^[a-z0-9-]{1,40}$/.test(id) && !['constructor', 'prototype'].includes(id)),
+    available.filter(
+      (id) => !isRetiredAgent(id) && /^[a-z0-9-]{1,40}$/.test(id) && !['constructor', 'prototype'].includes(id),
+    ),
   )
   const order = [...new Set([...layout.order, ...MENU_AGENTS, ...[...valid].sort()])].filter((id) => valid.has(id))
   const automatic = !layout.order.length && !layout.hidden.length

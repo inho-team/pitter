@@ -431,6 +431,7 @@ export const agent = {
   'queue.orphan': 'The message was sent or changed while you were editing. Your text is in the message box',
   'agent.diff': 'Changed {path}',
   'agent.turn': 'Turn {state}',
+  'agent.retired': 'This agent is no longer available. Start a new chat with another agent.',
   'agent.empty': 'Start the conversation below.',
   'agent.rail': 'Your messages',
   'agent.tick': 'Message {index} of {count} · {text}',

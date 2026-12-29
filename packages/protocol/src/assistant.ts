@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { currentEngine } from './engines.js'
 import { DEFAULT_PERSONALITY, MemberPatch, type AssistantBot, type Member } from './team.js'
 
 /** The assistant's base instructions. The user can see them but not edit them. Each app appends the assistant's settings and the user's text after this. */
@@ -33,9 +34,15 @@ export const DEFAULT_ASSISTANT: AssistantBot = {
 }
 
 /** Edits the assistant's settings. It cannot be put in a team. */
-export const AssistantPatch = MemberPatch.omit({ teamIds: true })
+export const AssistantPatch = MemberPatch.in
+  .omit({ teamIds: true })
   .extend({ effort: z.string().trim().max(40).nullable().optional() })
   .strict()
+  .transform(({ engine, ...fields }) => ({
+    ...fields,
+    ...(engine && { engine: currentEngine(engine) }),
+    ...(engine === 'gemini' && { model: null, effort: null }),
+  }))
 export type AssistantPatch = z.infer<typeof AssistantPatch>
 
 // Also accepts the sentence and markers from before the rename, so that saved old conversations can still be read.

@@ -159,7 +159,7 @@ function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate,
     ].some((s) => s.includes(q))
   )
     return title
-  if (id === 'ai' && ['claude', 'codex', 'gemini', 'antigravity'].some((s) => s.includes(q))) return title
+  if (id === 'ai' && ['claude', 'codex', 'antigravity', 'agy'].some((s) => s.includes(q))) return title
 }
 
 function searchSettings(

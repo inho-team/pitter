@@ -1,3 +1,4 @@
+import { isRetiredAgent } from './engines.js'
 import { PROGRAM_STATES } from './program-status.js'
 import { oneLine } from './cli-input.js'
 import * as z from 'zod'
@@ -163,7 +164,11 @@ export type CliSend = z.infer<typeof CliSend>
 
 export const CliStart = CliSend.extend({
   /** Left empty when member is given, since that member's engine is used. */
-  agent: z.string().min(1).optional(),
+  agent: z
+    .string()
+    .min(1)
+    .refine((id) => !isRetiredAgent(id))
+    .optional(),
   /** Opens it as a member. The server applies the instructions and model and binds the session to the member. */
   member: z.string().min(1).optional(),
   worktreeId: z.string().min(1),

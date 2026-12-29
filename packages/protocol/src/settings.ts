@@ -1,3 +1,4 @@
+import { currentEngine, ENGINES, isRetiredAgent, StoredEngine } from './engines.js'
 import { AgentId } from './agent.js'
 import { ColorFields, defaultTerminalColors } from './terminal-colors.js'
 import { DEFAULT_PREFERENCES, PreferenceFields } from './preferences.js'
@@ -31,26 +32,36 @@ const Notify = z.object({
     })
     .optional(),
 })
-export const usageEngines = ['claude', 'codex', 'antigravity', 'gemini'] as const
+export const usageEngines = ENGINES
 const threshold = z.number().int().min(1).max(100)
-const Routing = z.strictObject({
-  session: threshold,
-  weekly: threshold,
-  order: z
-    .array(z.enum(usageEngines))
-    .min(2)
-    .max(4)
-    .refine((v) => new Set(v).size === v.length),
-  consent: z.boolean(),
-  notify: z.boolean(),
-  model: z
-    .strictObject({
-      engine: z.enum(usageEngines),
-      from: z.string().trim().min(1).max(120),
-      to: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/),
-    })
-    .optional(),
-})
+const Routing = z
+  .strictObject({
+    session: threshold,
+    weekly: threshold,
+    order: z
+      .array(StoredEngine)
+      .min(2)
+      .max(4)
+      .refine((v) => new Set(v).size === v.length && new Set(v.map(currentEngine)).size >= 2),
+    consent: z.boolean(),
+    notify: z.boolean(),
+    model: z
+      .strictObject({
+        engine: StoredEngine,
+        from: z.string().trim().min(1).max(120),
+        to: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/),
+      })
+      .optional(),
+  })
+  .transform(({ session, weekly, order, consent, notify, model }) => ({
+    session,
+    weekly,
+    order: [...new Set(order.map(currentEngine))],
+    // An old routing choice does not authorize sending work to a different agent.
+    consent: consent && !order.includes('gemini'),
+    notify,
+    ...(model && model.engine !== 'gemini' && { model: { ...model, engine: model.engine } }),
+  }))
 export type UsageRouting = z.infer<typeof Routing>
 const Usage = z.object({
   routing: Routing.optional(),
@@ -106,13 +117,21 @@ const Fields = {
   checkAgentCliUpdates: z.boolean(),
   terminalShortcutPolicy: z.enum(['pitter-first', 'terminal-first']),
   agentDefaultSurface: z.enum(['chat', 'terminal']),
-  nativeChatProviders: z.record(
-    AgentId.refine((id) => !['constructor', 'prototype'].includes(id)),
-    z.boolean(),
-  ),
+  nativeChatProviders: z
+    .record(
+      AgentId.refine((id) => !['constructor', 'prototype'].includes(id)),
+      z.boolean(),
+    )
+    .transform(({ gemini, ...providers }) => {
+      if (gemini !== undefined) providers.antigravity ??= gemini
+      return providers
+    }),
   emulatorByHost: emulators,
   newTabMenuLayout: NewTabMenuLayout,
-  startAgentLayout: NewTabMenuLayout,
+  startAgentLayout: NewTabMenuLayout.transform(({ order, hidden }) => ({
+    order: order.filter((id) => !isRetiredAgent(id)),
+    hidden: hidden.filter((id) => !isRetiredAgent(id)),
+  })),
   appRailAutoHide: z.boolean(),
   skin: z.enum(SKINS),
   fileIconTheme: z.enum(['material', 'mono']),
@@ -138,7 +157,7 @@ const SnapshotNotify = Notify.extend({
 })
 export const PitterSettings = z.object({
   ...Fields,
-  startAgentLayout: NewTabMenuLayout.default(() => ({ order: [], hidden: [] })),
+  startAgentLayout: Fields.startAgentLayout.default(() => ({ order: [], hidden: [] })),
   fileIconTheme: Fields.fileIconTheme.default('material'),
   notify: SnapshotNotify,
   usage: Usage,
@@ -251,7 +270,7 @@ export type UsageWindow = {
 
 /** Usage of the engines logged in on one device. Personal information such as the account email is not carried. */
 export type EngineUsage = {
-  engine: 'claude' | 'codex' | 'antigravity' | 'gemini'
+  engine: (typeof usageEngines)[number]
   status: 'ok' | 'unavailable' | 'error'
   plan?: string
   error?: string

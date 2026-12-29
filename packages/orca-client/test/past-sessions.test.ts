@@ -15,8 +15,10 @@ test('scopes discovery to the selected workspace and discards foreign rows and p
     modifiedAt: '2026-01-01T00:00:00Z',
     messageCount: 2,
   }
+  const past = { ...row, agent: 'gemini', sessionId: 'old', filePath: '/store/old' }
   vi.mocked(callOrca).mockResolvedValueOnce({
     sessions: [
+      past,
       { ...row, previewMessages: [{ text: 'private' }] },
       { ...row, executionHostId: 'runtime:other' },
       { ...row, cwd: '/repo-hidden' },
@@ -24,7 +26,7 @@ test('scopes discovery to the selected workspace and discards foreign rows and p
     ],
   })
   const rows = await listPastSessions({}, '/repo', false)
-  expect(rows).toEqual([row])
+  expect(rows).toEqual([past, row])
   expect(callOrca).toHaveBeenCalledWith(
     {},
     'aiVault.listSessions',
@@ -33,7 +35,7 @@ test('scopes discovery to the selected workspace and discards foreign rows and p
     expect.anything(),
   )
   vi.mocked(callOrca).mockResolvedValueOnce({ outcome: 'rejected' })
-  expect(await deletePastSession({}, rows[0]!)).toBe(false)
+  expect(await deletePastSession({}, rows[1]!)).toBe(false)
   expect(callOrca).toHaveBeenLastCalledWith(
     {},
     'aiVault.deleteSession',

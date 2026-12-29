@@ -193,3 +193,16 @@ test('each of three computers can go offline in turn without blocking the other 
     }
   }
 })
+
+test('a member synced by an older device starts with the current engine and its own model defaults', () => {
+  const a = node()
+  const b = node()
+  const { id } = a.teams.createMember({ name: 'Robin', engine: 'codex', model: 'previous', promptProfile: 'gpt' })
+    .members[0]!
+  const doc = a.sync.read('members', id)!
+  doc.fields.engine![0]!.value = 'gemini'
+  doc.fields.promptProfile![0]!.value = 'gemini'
+  b.sync.apply([doc])
+  expect(b.teams.member(id)).toMatchObject({ name: 'Robin', engine: 'antigravity', promptProfile: 'antigravity' })
+  expect(b.teams.member(id).model).toBeUndefined()
+})

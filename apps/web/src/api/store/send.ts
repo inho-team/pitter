@@ -1,6 +1,12 @@
 import { uiText } from '../../i18n/server-text.js'
 import type { AgentTab, QueueOutcome, AgentOptions } from '../store-types.js'
-import { type AgentAnswer, type AnswerOutcome, type PermissionMode, type QueueAction } from '@pitter/protocol'
+import {
+  isRetiredAgent,
+  type AgentAnswer,
+  type AnswerOutcome,
+  type PermissionMode,
+  type QueueAction,
+} from '@pitter/protocol'
 import { ApiFailure } from '../client.js'
 import { paneKey } from '../../terminal/pane-layout.js'
 import { newId } from './helpers.js'
@@ -21,6 +27,7 @@ function reserveDecision(ctx: StoreContext, key: string) {
 
 function canSend(ctx: StoreContext, tab: AgentTab) {
   return (
+    !isRetiredAgent(tab.agent) &&
     tab.pendingText === undefined &&
     !ctx.state.disconnected &&
     !ctx.state.hosts.some((h) => h.id === tab.hostId && h.state !== 'connected')

@@ -1,4 +1,4 @@
-import type { PermissionMode } from '@pitter/protocol'
+import { isRetiredAgent, type PermissionMode } from '@pitter/protocol'
 import { randomUUID } from 'node:crypto'
 import { orca } from './orca-runtime.js'
 
@@ -14,12 +14,14 @@ export type SessionPicks = {
 }
 
 /** Options for a new session. If no model was chosen, keeps the device's default model and only adds the permission. */
-export function createOptions(a: SessionPicks) {
+export function createOptions(a: SessionPicks & { agent: string }) {
+  if (isRetiredAgent(a.agent)) throw new Error('Unsupported agent.')
   const options: Record<string, string> = {}
   if (a.model) options.model = a.model
   if (a.effort) options.effort = a.effort
   const replaces = Object.keys(options).length > 0
-  if (a.permissionMode) options.permissionMode = a.permissionMode
+  if (a.agent === 'antigravity') options.permissionMode = 'ask'
+  else if (a.permissionMode) options.permissionMode = a.permissionMode
   return {
     ...(replaces ? { optionsMode: 'replace-model-selection' as const } : {}),
     ...(Object.keys(options).length ? { options } : {}),

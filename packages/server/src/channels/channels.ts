@@ -6,6 +6,7 @@ import { calledSkills, guidance } from './bot-skills.js'
 import { randomUUID } from 'node:crypto'
 import {
   applyChannelAction,
+  isRetiredAgent,
   type ChannelAction,
   memoryCommand,
   PersonalChange,
@@ -272,6 +273,7 @@ export class ChannelService {
   }
   private async location(run: ChannelRun, m: Member, resume: boolean) {
     const session = resume ? this.data.sessions.find((x) => x.sessionId === run.sessionId) : undefined
+    if (session && isRetiredAgent(session.agent)) throw new ChannelError('Start a new conversation with this bot.')
     const home = resume ? session?.home : await this.o.homes?.open(m, run.ref ? [run.ref] : [])
     if (run.ticketId && !home) throw new ChannelError('Connect the bot folder to delegate this ticket.')
     const lease = this.stopped ? undefined : await this.acquire(run, !!home)
@@ -358,6 +360,7 @@ export class ChannelService {
     const { hostId } = place
     const known = s.sessions.find(
       (b) =>
+        !isRetiredAgent(b.agent) &&
         !b.workflowRun &&
         !!b.home === home &&
         b.roomId === msg.roomId &&

@@ -7,7 +7,7 @@ import type { SavedTask } from '../storage/records.js'
 import type { TaskStore } from '../tasks/task-store.js'
 import { judgment } from './judge.js'
 
-export const models = { claude: 'claude-haiku-5-5', codex: 'gpt-5-mini', gemini: 'gemini-2.5-flash-lite' }
+export const models = { claude: 'claude-haiku-5-5', codex: 'gpt-5-mini' }
 type Engine = keyof typeof models
 type Options = {
   store: Store
@@ -25,8 +25,13 @@ type Budget = { day: string; tokens: number; at: number; tasks: string[] }
 const policyKey = 'kibitzer.policy'
 const budgetKey = 'kibitzer.budget'
 
+function readPolicy(store: Store) {
+  const saved = store.getSetting<Policy>(policyKey, { engine: null, dailyTokens: 0, member: [], task: [] })
+  return saved.engine && !Object.hasOwn(models, saved.engine) ? { ...saved, engine: null } : saved
+}
+
 export function kibitzerEnabled(store: Store) {
-  return !!store.getSetting<Policy | undefined>(policyKey, undefined)?.engine
+  return !!readPolicy(store).engine
 }
 
 export class Kibitzer {
@@ -34,7 +39,7 @@ export class Kibitzer {
   private working = new Map<string, Set<string>>()
   private pending?: AbortController
   constructor(private o: Options) {
-    this.policy = o.store.getSetting<Policy>(policyKey, { engine: null, dailyTokens: 0, member: [], task: [] })
+    this.policy = readPolicy(o.store)
     o.watcher.on('agents', this.agents)
   }
   stop() {

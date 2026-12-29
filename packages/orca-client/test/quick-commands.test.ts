@@ -26,8 +26,9 @@ test('saves only one command and keeps prompts of other projects', async () => {
   }
   rpc
     .mockResolvedValueOnce({ terminalQuickCommands: [prompt] })
-    .mockResolvedValueOnce({ terminalQuickCommands: [prompt, row] })
+    .mockResolvedValueOnce({ terminalQuickCommands: [prompt, row, { ...prompt, id: 'old', agent: 'gemini' }] })
   const result = await orcaQuickCommands.change(conn, { before: null, next: terminal })
+  expect(result.agents.map((a) => a.id)).not.toContain('gemini')
   expect(result.items).toEqual([
     { id: 'p', label: 'Review', kind: 'agent', agent: 'codex', projectId: 'one', text: 'review' },
     terminal,

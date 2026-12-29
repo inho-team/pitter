@@ -37,7 +37,10 @@ const team = (over: Partial<Team> = {}): Team => ({
 async function setup() {
   const fake = fakeClient({ hosts: [connectedHost()] })
   fake.teams.teams = [team()]
-  fake.teams.members = [member(), member({ id: 'm2', name: '도윤', engine: 'codex', session: undefined })]
+  fake.teams.members = [
+    member({ model: 'opus' }),
+    member({ id: 'm2', name: '도윤', engine: 'codex', session: undefined }),
+  ]
   const store = createPitterStore(fake.client)
   store.start()
   await flush()
@@ -83,11 +86,11 @@ test('pencil opens the member sheet and saves name and engine', async () => {
   fireEvent.change(within(sheet).getByLabelText('Role'), { target: { value: '영상 제작' } })
   fireEvent.change(within(sheet).getByLabelText('Name'), { target: { value: '서하2' } })
   fireEvent.click(within(sheet).getByRole('button', { name: /Claude Code/ }))
-  fireEvent.click(within(sheet).getByRole('option', { name: /Codex/ }))
+  fireEvent.click(within(sheet).getByRole('option', { name: /Antigravity/ }))
   fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
   await flush()
   expect(fake.teamCalls.at(-1)).toBe(
-    `patchMember:m1:${JSON.stringify({ name: '서하2', engine: 'codex', role: '영상 제작' })}`,
+    `patchMember:m1:${JSON.stringify({ name: '서하2', engine: 'antigravity', role: '영상 제작', model: null })}`,
   )
   expect(screen.queryByRole('dialog')).toBeNull()
 })

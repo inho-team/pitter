@@ -29,6 +29,7 @@ const ref = { hostId: 'mini', worktreeId: 'r::/p/app' }
 function setup(
   reply: (text: string) => string,
   saved?: { data: Map<string, unknown>; tasks: SavedTask[]; log: ReadEntry[] },
+  member = bot,
 ) {
   const log = saved?.log ?? []
   const tasks = saved?.tasks ?? []
@@ -44,7 +45,7 @@ function setup(
   const workflows = Object.assign(new EventEmitter(), { list: () => [] })
   const service = new ChannelService({
     teams: () => [],
-    members: () => [bot],
+    members: () => [member],
     runner: {} as never,
     workflows: workflows as never,
     store: {
@@ -230,12 +231,12 @@ test('creates the bot folder and keeps its memory and edited settings', async ()
   expect(read('CLAUDE')).toContain('# Bot folder')
   expect(read('AGENTS')).not.toContain('claude v1]')
   writeFileSync(join(dir, 'b1', 'CLAUDE.md'), 'User notes')
-  await homes.open({ ...bot, engine: 'gemini' })
-  expect(read('GEMINI')).toContain('gemini v1]')
+  await homes.open({ ...bot, engine: 'antigravity' })
+  expect(read('AGENTS')).toContain('antigravity v1]')
   expect(read('CLAUDE')).toBe('User notes')
   await homes.open({ ...bot, engine: 'codex' })
   expect(read('AGENTS')).toContain('gpt v1]')
-  expect(read('GEMINI')).toContain('gemini v1]')
+  expect(read('AGENTS')).not.toContain('antigravity v1]')
   const memory = join(dir, 'b1', 'MEMORY.md')
   writeFileSync(memory, 'The user likes short answers')
   const file = join(dir, 'b1', '.claude', 'settings.local.json')
@@ -287,4 +288,20 @@ test.each([
   writeFileSync(file, raw)
   expect(await homes.open(bot, [{ hostId: 'mac', worktreeId: 'app' }])).toEqual({ hostId: 'mac', worktreeId: 'home' })
   expect(readFileSync(file, 'utf8')).toBe(raw)
+})
+
+test('the next bot turn opens a new approval-only chat and keeps the old thread', async () => {
+  const before = setup(() => 'previous')
+  const thread = before.post('start')
+  await vi.waitFor(() => expect(before.answers()).toEqual(['previous']))
+  before.service.close()
+  const saved = before.disk.data.get('pitter.channels.v1') as ChannelSnapshot
+  const previous = saved.sessions[0]!
+  Object.assign(previous, { agent: 'gemini' })
+  saved.profiles.push({ memberId: bot.id, access: 'auto', effort: 'high', limit: 2 })
+  const next = setup(() => 'continued', { ...before.disk, tasks: [], log: [] }, { ...bot, engine: 'antigravity' })
+  next.post('continue', ref, thread)
+  await vi.waitFor(() => expect(next.answers()).toEqual(['previous', 'continued']))
+  expect(next.opened).toMatchObject([{ agent: 'antigravity', permissionMode: 'ask', effort: undefined }])
+  expect(next.now().sessions.at(-1)?.sessionId).not.toBe(previous.sessionId)
 })

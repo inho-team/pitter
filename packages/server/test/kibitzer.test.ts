@@ -1,16 +1,15 @@
 import { EventEmitter } from 'node:events'
 import { expect, test, vi } from 'vitest'
 import type { AgentSummary } from '@pitter/protocol'
-import { Kibitzer } from '../src/kibitzer/service.js'
+import { Kibitzer, kibitzerEnabled } from '../src/kibitzer/service.js'
 import { TaskStore } from '../src/tasks/task-store.js'
 import { tempStore } from './temp-store.js'
 
 const line = 'Check rollback coverage'
 const lesson = { op: 'add', scope: 'repo', target: 'r1', when: 'migration', text: line, evidence: '#42' } as const
 const enable = { op: 'enable', engine: 'claude', dailyTokens: 50000 } as const
-function rig() {
-  const store = tempStore(),
-    tasks = new TaskStore(store),
+function rig(store = tempStore()) {
+  const tasks = new TaskStore(store),
     watcher = new EventEmitter()
   let now = Date.UTC(2026, 2, 1)
   const chat = vi.fn(async (_model: unknown, _effort: string, prompt: string) => {
@@ -281,4 +280,15 @@ test('the chat relay shows the exact submitted reminder to both current and late
     expect(viewer.send).toHaveBeenCalledWith(expect.objectContaining({ items: [expect.objectContaining({ text })] }))
     relay.detachAll(viewer)
   }
+})
+
+test('retired reminder settings do not transfer permission to a different provider', async () => {
+  const store = tempStore()
+  store.setSetting('kibitzer.policy', { engine: 'gemini', dailyTokens: 50000, member: [], task: [] })
+  const r = rig(store)
+  expect(kibitzerEnabled(store)).toBe(false)
+  expect(r.service.change({ op: 'status' })).toMatchObject({ engine: null, model: null })
+  r.service.change(lesson)
+  await r.fire()
+  expect(r.chat).not.toHaveBeenCalled()
 })

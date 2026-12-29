@@ -1,3 +1,4 @@
+import { checkRetired, resumeCommand } from './agent-resume.js'
 import { localAgent } from './local-agent-ws.js'
 import { observeStart, observeOption } from './model-usage.js'
 import { readAgent } from './agent-read.js'
@@ -127,6 +128,12 @@ function requireAssistantApproval(mode: string | undefined) {
   if (mode && mode !== 'ask') throw new Error('The assistant requires approval mode.')
 }
 
+function checkPermissionChange(opts: AgentWsOptions, host: string, id: string, mode: string) {
+  if (opts.teams.assistant.owns(host, id)) requireAssistantApproval(mode)
+  if (mode !== 'ask' && opts.watcher.find(host, id)?.agent === 'antigravity')
+    throw new Error('This agent requires approval mode.')
+}
+
 function handoffSource(opts: AgentWsOptions, viewer: Viewer, a: Extract<AgentMessage, { type: 'agent.create' }>) {
   const source = a.handoff && opts.watcher.find(a.hostId, a.handoff.sessionId)
   if (a.handoff) {
@@ -183,13 +190,14 @@ async function createChat(
   const { send } = viewer
   const source = handoffSource(opts, viewer, a)
   const { member, memberText } = firstPrompt(opts, a)
+  const permissionMode = a.agent === 'antigravity' ? 'ask' : a.permissionMode
   const first = {
     worktreeId: a.worktreeId,
     agent: a.agent,
     text: memberText(a),
     ...(a.model ? { model: a.model } : {}),
     ...(a.effort ? { effort: a.effort } : {}),
-    ...(a.permissionMode ? { permissionMode: a.permissionMode } : {}),
+    ...(permissionMode ? { permissionMode } : {}),
   }
   const release = opts.agents.handoffs.reserve(a.hostId, source?.sessionId)
   const { sessionId, fence, pick } = await routedStart(
@@ -294,7 +302,6 @@ async function startAgent(
       if (!opts.watcher.available(a.hostId).includes(a.agent))
         throw new Error('This agent is not available on this device.')
       const pick = opts.hosts.router?.pick(a.hostId, a.agent, a.model, a.agent === 'claude', true)
-      if (pick?.agent === 'antigravity') throw new Error('Select a supported terminal agent.')
       const result = await opts.deps.launchTerminalAgent(
         conn,
         capabilities,
@@ -343,8 +350,7 @@ async function configureAgent(
       return
     }
     case 'agent.setOption':
-      if (a.key === 'permissionMode' && opts.teams.assistant.owns(a.hostId, a.sessionId))
-        requireAssistantApproval(a.value)
+      if (a.key === 'permissionMode') checkPermissionChange(opts, a.hostId, a.sessionId, a.value)
       opts.agents.handoffs.writable(a.hostId, a.sessionId)
       await opts.deps.setAgentOption(conn, a.sessionId, opts.agents.state(a.hostId, a.sessionId).fence, a.key, a.value)
       if (a.key === 'model') observeOption(opts, a.hostId, a.sessionId, a.value)
@@ -371,6 +377,7 @@ export async function handleAgent(
 ) {
   if (!m.type.startsWith('agent.')) return
   const a = m as AgentMessage
+  checkRetired(opts.watcher, a)
   if (opts.agents.local)
     return localAgent(opts.agents.local, opts, viewer, a, deviceId, {
       first: (m) => firstPrompt(opts, m).memberText(m),
@@ -516,17 +523,4 @@ async function controlAgent(
       await opts.deps.closeAgentSession(target.conn, a.sessionId)
       return
   }
-}
-
-/** Builds the CLI resume command from the provider session id (the same way orca's view in terminal does). */
-export function resumeCommand(agent: string, providerId: string, fork = false): string | undefined {
-  if (!/^[A-Za-z0-9._:][A-Za-z0-9._:-]{0,199}$/.test(providerId)) return undefined
-  if (fork) {
-    if (agent === 'codex') return `codex fork ${providerId}`
-    if (agent === 'claude' || agent === 'grok') return `${agent} --resume ${providerId} --fork-session`
-    return undefined
-  }
-  if (agent === 'claude') return `claude --resume ${providerId}`
-  if (agent === 'codex') return `codex resume ${providerId}`
-  return undefined
 }

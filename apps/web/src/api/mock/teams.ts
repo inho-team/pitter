@@ -72,7 +72,7 @@ export function mockTeams(): TeamsSnapshot {
       session: { hostId: 'mac', worktreeId: 'k-1', sessionId: 'a1' },
     }),
     m('m2', '태오', '#4B76D1', 'Build engineer', 'claude'),
-    m('m3', '하린', '#348F63', 'QA', 'gemini'),
+    m('m3', '하린', '#348F63', 'QA', 'antigravity'),
     m('m4', '민재', '#8455C9', 'Backend developer', 'claude'),
     m('m5', '도윤', '#5B6675', 'Windows engineer', 'codex', {
       session: { hostId: 'mini', worktreeId: 's-main', sessionId: 'a2' },

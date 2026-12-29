@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import type { OpenAgent, OrcaConnection, OrcaTerminal } from '../orca/client.js'
-import { cleanChatTitle, type AgentSummary, type HostSummary } from '@pitter/protocol'
+import { cleanChatTitle, isRetiredAgent, type AgentSummary, type HostSummary } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 
 type ScreenListener = (hostId: string, sessions: AgentSummary[], available: string[]) => void
@@ -221,7 +221,7 @@ export class AgentStatusWatcher extends EventEmitter {
         .listAgents(conn)
         .then((agents) => {
           if (!live()) return
-          sub.available = agents
+          sub.available = agents.filter((agent) => !isRetiredAgent(agent))
           this.publish(hostId)
         })
         .catch((e) => {

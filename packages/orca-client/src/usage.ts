@@ -1,11 +1,10 @@
 import { usageHistory } from './usage-history.js'
-import type { EngineUsage, UsageWindow } from '@pitter/protocol'
+import { usageEngines, type EngineUsage, type UsageWindow } from '@pitter/protocol'
 import * as z from 'zod'
 import { expectShape } from './expect-shape.js'
 import { callOrca, type OrcaConnection } from './rpc.js'
 
 const METHOD = 'accounts.list'
-const ENGINES = ['claude', 'codex', 'antigravity', 'gemini'] as const
 
 const WindowShape = z
   .object({
@@ -29,9 +28,7 @@ const LimitShape = z
 const OptionalLimit = LimitShape.nullish()
 const AccountsShape = z
   .object({
-    rateLimits: z
-      .object({ claude: OptionalLimit, codex: OptionalLimit, antigravity: OptionalLimit, gemini: OptionalLimit })
-      .passthrough(),
+    rateLimits: z.object({ claude: OptionalLimit, codex: OptionalLimit, antigravity: OptionalLimit }).passthrough(),
   })
   .passthrough()
 
@@ -51,7 +48,7 @@ function toWindow(kind: UsageWindow['kind'], w: z.infer<typeof WindowShape>): Us
 export function parseUsage(raw: unknown): EngineUsage[] {
   const { rateLimits } = expectShape(METHOD, raw, AccountsShape)
   const out: EngineUsage[] = []
-  for (const engine of ENGINES) {
+  for (const engine of usageEngines) {
     const l = rateLimits[engine]
     if (!l) continue
     const windows: UsageWindow[] = []

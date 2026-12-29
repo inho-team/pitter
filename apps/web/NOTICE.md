@@ -6,7 +6,7 @@ The following logos come directly from [lobe-icons](https://github.com/lobehub/l
 
 - `src/agent/EngineMark.tsx` contains the Claude and OpenAI paths.
 - `src/agent/engine-icons/glyphs.tsx` adapts the SVGs for Grok, OpenCode, GitHub Copilot, Kimi, Cursor, Hermes Agent, Goose, Kilo Code, Xiaomi MiMo, Qwen, Cline and Qoder to inherit the text color. OpenCode 2 and Qoder CLI China share their respective engines' marks.
-- `src/agent/engine-icons/` contains the Antigravity, Gemini, Kiro, CodeBuddy, Devin, Meta (Muse) and DeepSeek (DeepSeek Harness) SVGs.
+- `src/agent/engine-icons/` contains the Antigravity, Kiro, CodeBuddy, Devin, Meta (Muse) and DeepSeek (DeepSeek Harness) SVGs.
 
 The other three marks in `glyphs.tsx` are scaled to a 24 × 24 viewBox and use the text color for their foregrounds.
 

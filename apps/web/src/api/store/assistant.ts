@@ -1,7 +1,7 @@
 import { uiText } from '../../i18n/server-text.js'
 import type { AgentTab, WorktreeRef } from '../store-types.js'
 import { type PitterSettings } from '@pitter/protocol'
-import { mainSession, memberSession } from '@pitter/protocol'
+import { isRetiredAgent, mainSession, memberSession } from '@pitter/protocol'
 import { assistantLook } from '../assistant-tab.js'
 import { newId } from './helpers.js'
 import type { StoreContext } from './context.js'
@@ -62,6 +62,7 @@ export function assistantActions(ctx: StoreContext) {
       agent: string,
       preferences: Pick<PitterSettings, 'agentDefaultSurface' | 'nativeChatProviders'>,
     ): Promise<void> => {
+      if (isRetiredAgent(agent)) throw new Error(uiText('agent.retired'))
       const chat = preferences.nativeChatProviders[agent] ?? preferences.agentDefaultSurface === 'chat'
       if (chat || ctx.state.hosts.some((h) => h.id === ref.hostId && h.localChat)) {
         ctx.actions().startAgent(ref, agent)
@@ -85,6 +86,7 @@ export function assistantActions(ctx: StoreContext) {
     },
     /** 고른 워크트리에 새 에이전트 탭을 연다. 세션은 첫 보내기 때 만든다. */
     startAgent: (ref: WorktreeRef, agent: string, quote?: string, review?: { model?: string | undefined }) => {
+      if (isRetiredAgent(agent)) throw new Error(uiText('agent.retired'))
       const tab: AgentTab = {
         id: newId('tab'),
         kind: 'agent',

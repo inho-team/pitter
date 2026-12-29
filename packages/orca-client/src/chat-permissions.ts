@@ -1,4 +1,11 @@
-import { ChangeChatPermission, LaunchPermission, PermissionMode, type ChatPermissions } from '@pitter/protocol'
+import { agentNames } from '@pitter/core-runtime/agent-names'
+import {
+  isRetiredAgent,
+  ChangeChatPermission,
+  LaunchPermission,
+  PermissionMode,
+  type ChatPermissions,
+} from '@pitter/protocol'
 import * as z from 'zod'
 import { orca } from './orca-runtime.js'
 import { callOrca, type OrcaConnection } from './rpc.js'
@@ -25,17 +32,19 @@ export async function chatPermissions(conn: OrcaConnection): Promise<ChatPermiss
   return {
     kind: 'agents',
     rows: orca.PERMISSION_CHOICE_AGENTS.flatMap((agent) => {
+      if (isRetiredAgent(agent)) return []
       const value = orca.resolveNewChatPermissionForSettings(agent, settings)
-      return value
-        ? [
-            {
-              agent,
-              name: orca.TUI_AGENT_DISPLAY_NAMES[agent] ?? agent,
-              choice: LaunchPermission.parse(value.choice),
-              fellBackFrom: PermissionMode.nullable().parse(value.fellBackFrom),
-            },
-          ]
-        : []
+      if (!value) return []
+      const choice = LaunchPermission.parse(value.choice)
+      const fallback = agent === 'antigravity' && choice !== 'ask'
+      return [
+        {
+          agent,
+          name: agentNames[agent] ?? agent,
+          choice: fallback ? 'ask' : choice,
+          fellBackFrom: fallback && choice !== 'own' ? choice : PermissionMode.nullable().parse(value.fellBackFrom),
+        },
+      ]
     }),
   }
 }

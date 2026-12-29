@@ -8,7 +8,6 @@ import { NewTabMenu } from '../src/terminal/NewTabMenu.js'
 const names = {
   claude: 'Claude Code',
   codex: 'Codex',
-  gemini: 'Gemini CLI',
   antigravity: 'Antigravity',
   grok: 'Grok',
   opencode: 'OpenCode',
@@ -47,11 +46,17 @@ test.each([{ Menu: NewTabMenu }, { Menu: NewTabSheet }])(
   ({ Menu }) => {
     const { container, getByRole } = render(
       <I18nProvider lang="en">
-        <Menu available={Object.keys(names)} onTerminal={vi.fn()} onStartAgent={vi.fn()} onClose={vi.fn()} />
+        <Menu
+          available={[...Object.keys(names), 'gemini']}
+          onTerminal={vi.fn()}
+          onStartAgent={vi.fn()}
+          onClose={vi.fn()}
+        />
       </I18nProvider>,
     )
-    expect(container.querySelector('[data-engine="antigravity"]')).toBeNull()
+    expect(container.querySelector('[data-engine="antigravity"]')).toBeTruthy()
     fireEvent.click(getByRole('button', { name: /^Show \d+ hidden agents$/ }))
+    expect(container.querySelector('[data-engine="gemini"]')).toBeNull()
     for (const [id, name] of Object.entries(names)) {
       const mark = container.querySelector(`[data-engine="${id}"][aria-hidden="true"]`)
       expect(mark?.querySelector('svg[viewBox="0 0 24 24"], img[alt=""][src]'), id).toBeTruthy()

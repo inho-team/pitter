@@ -73,23 +73,8 @@ export function usePanePreferences(
   }, [settings, mobile, light, hostId, terminalId, store, ref, termRef])
   const { terminalLigatures, terminalGpuAcceleration, terminalInlineImages } = settings
   useEffect(() => {
-    rendering.current?.update(
-      terminalLigatures,
-      font.fontFamily,
-      terminalGpuAcceleration,
-      pane.title,
-      terminalInlineImages,
-    )
-  }, [
-    store,
-    hostId,
-    terminalId,
-    terminalLigatures,
-    terminalGpuAcceleration,
-    terminalInlineImages,
-    font.fontFamily,
-    pane.title,
-  ])
+    rendering.current?.update(terminalLigatures, font.fontFamily, terminalGpuAcceleration, terminalInlineImages)
+  }, [store, hostId, terminalId, terminalLigatures, terminalGpuAcceleration, terminalInlineImages, font.fontFamily])
   return { ref, termRef, palette, optionsRef, rendering, registerShortcut, latest }
 }
 export function attachPreferences(

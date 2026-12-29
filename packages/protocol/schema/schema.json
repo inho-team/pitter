@@ -164,14 +164,22 @@
     "properties": {
       "promptProfile": {
         "anyOf": [
-          { "type": "string", "enum": ["claude", "gpt", "gemini", "deepseek", "glm", "kimi", "grok", "generic"] },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["claude", "gpt", "antigravity", "deepseek", "glm", "kimi", "grok", "generic"]
+              },
+              { "type": "string", "const": "gemini" }
+            ]
+          },
           { "type": "null" }
         ]
       },
       "name": { "type": "string", "minLength": 1, "maxLength": 64 },
       "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
       "role": { "type": "string", "maxLength": 60 },
-      "engine": { "type": "string", "enum": ["claude", "codex", "gemini"] },
+      "engine": { "type": "string", "enum": ["claude", "codex", "antigravity", "gemini"] },
       "model": { "anyOf": [{ "type": "string", "maxLength": 120 }, { "type": "null" }] },
       "personality": {
         "type": "object",
@@ -5840,7 +5848,7 @@
           "reqId": { "type": "string", "minLength": 1 },
           "hostId": { "type": "string", "minLength": 1 },
           "worktreeId": { "type": "string", "minLength": 1 },
-          "agent": { "type": "string", "enum": ["claude", "codex", "gemini"] },
+          "agent": { "type": "string", "enum": ["claude", "codex", "antigravity", "gemini"] },
           "text": { "type": "string", "minLength": 1, "maxLength": 262144 },
           "model": { "type": "string", "minLength": 1, "maxLength": 256 },
           "effort": { "type": "string", "minLength": 1, "maxLength": 64 }
@@ -8074,17 +8082,20 @@
       "profile": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "enum": ["claude", "gpt", "gemini", "deepseek", "glm", "kimi", "grok", "generic"] },
+          "id": {
+            "type": "string",
+            "enum": ["claude", "gpt", "antigravity", "deepseek", "glm", "kimi", "grok", "generic"]
+          },
           "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
           "match": {
             "type": "object",
             "properties": {
-              "engines": { "type": "array", "items": { "type": "string", "enum": ["claude", "codex", "gemini"] } },
+              "engines": { "type": "array", "items": { "type": "string", "enum": ["claude", "codex", "antigravity"] } },
               "modelPrefixes": { "type": "array", "items": { "type": "string", "minLength": 1 } }
             },
             "additionalProperties": false
           },
-          "instructionFile": { "type": "string", "enum": ["CLAUDE.md", "AGENTS.md", "GEMINI.md"] },
+          "instructionFile": { "type": "string", "enum": ["CLAUDE.md", "AGENTS.md"] },
           "adapter": { "type": "string", "maxLength": 8000 },
           "toolNotes": { "type": "string" },
           "hash": { "type": "string" }
@@ -9810,7 +9821,7 @@
         "type": "object",
         "properties": {
           "op": { "type": "string", "const": "enable" },
-          "engine": { "type": "string", "enum": ["claude", "codex", "gemini"] },
+          "engine": { "type": "string", "enum": ["claude", "codex"] },
           "dailyTokens": { "type": "integer", "exclusiveMinimum": 0, "maximum": 1000000 }
         },
         "required": ["op", "engine", "dailyTokens"],
@@ -10782,13 +10793,21 @@
     "type": "object",
     "properties": {
       "name": { "type": "string", "minLength": 1, "maxLength": 64 },
-      "engine": { "type": "string", "enum": ["claude", "codex", "gemini"] },
+      "engine": { "type": "string", "enum": ["claude", "codex", "antigravity", "gemini"] },
       "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
       "role": { "type": "string", "maxLength": 60 },
       "model": { "anyOf": [{ "type": "string", "maxLength": 120 }, { "type": "null" }] },
       "promptProfile": {
         "anyOf": [
-          { "type": "string", "enum": ["claude", "gpt", "gemini", "deepseek", "glm", "kimi", "grok", "generic"] },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["claude", "gpt", "antigravity", "deepseek", "glm", "kimi", "grok", "generic"]
+              },
+              { "type": "string", "const": "gemini" }
+            ]
+          },
           { "type": "null" }
         ]
       },
@@ -10816,14 +10835,22 @@
     "properties": {
       "promptProfile": {
         "anyOf": [
-          { "type": "string", "enum": ["claude", "gpt", "gemini", "deepseek", "glm", "kimi", "grok", "generic"] },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["claude", "gpt", "antigravity", "deepseek", "glm", "kimi", "grok", "generic"]
+              },
+              { "type": "string", "const": "gemini" }
+            ]
+          },
           { "type": "null" }
         ]
       },
       "name": { "type": "string", "minLength": 1, "maxLength": 64 },
       "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
       "role": { "type": "string", "maxLength": 60 },
-      "engine": { "type": "string", "enum": ["claude", "codex", "gemini"] },
+      "engine": { "type": "string", "enum": ["claude", "codex", "antigravity", "gemini"] },
       "model": { "anyOf": [{ "type": "string", "maxLength": 120 }, { "type": "null" }] },
       "personality": {
         "type": "object",
@@ -11816,7 +11843,6 @@
         "additionalProperties": false
       },
       "startAgentLayout": {
-        "default": { "order": [], "hidden": [] },
         "type": "object",
         "properties": {
           "order": {
@@ -12622,17 +12648,20 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
-      "id": { "type": "string", "enum": ["claude", "gpt", "gemini", "deepseek", "glm", "kimi", "grok", "generic"] },
+      "id": {
+        "type": "string",
+        "enum": ["claude", "gpt", "antigravity", "deepseek", "glm", "kimi", "grok", "generic"]
+      },
       "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
       "match": {
         "type": "object",
         "properties": {
-          "engines": { "type": "array", "items": { "type": "string", "enum": ["claude", "codex", "gemini"] } },
+          "engines": { "type": "array", "items": { "type": "string", "enum": ["claude", "codex", "antigravity"] } },
           "modelPrefixes": { "type": "array", "items": { "type": "string", "minLength": 1 } }
         },
         "additionalProperties": false
       },
-      "instructionFile": { "type": "string", "enum": ["CLAUDE.md", "AGENTS.md", "GEMINI.md"] },
+      "instructionFile": { "type": "string", "enum": ["CLAUDE.md", "AGENTS.md"] },
       "adapter": { "type": "string", "maxLength": 8000 },
       "toolNotes": { "type": "string" },
       "hash": { "type": "string" }
@@ -12643,7 +12672,7 @@
   "PromptProfileId": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
-    "enum": ["claude", "gpt", "gemini", "deepseek", "glm", "kimi", "grok", "generic"]
+    "enum": ["claude", "gpt", "antigravity", "deepseek", "glm", "kimi", "grok", "generic"]
   },
   "PushSubscribeInput": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

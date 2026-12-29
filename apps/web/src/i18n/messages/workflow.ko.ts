@@ -85,7 +85,6 @@ export const workflow = {
   'engine.claude': 'Claude Code',
   'engine.codex': 'Codex',
   'engine.antigravity': 'Antigravity',
-  'engine.gemini': 'Gemini CLI',
   'wf.age.min': '{n}분',
   'wf.age.hour': '{n}시간',
   'wf.age.day': '{n}일',

@@ -82,5 +82,4 @@ export function refinementModel(
   const agents = available(host.id)
   if (agents?.includes('codex')) return { host: host.id, engine: 'codex' as const, model: 'gpt-5.4-mini' }
   if (agents?.includes('claude')) return { host: host.id, engine: 'claude' as const, model: 'haiku' }
-  if (agents?.includes('gemini')) return { host: host.id, engine: 'gemini' as const, model: 'gemini-3.8-flash' }
 }
