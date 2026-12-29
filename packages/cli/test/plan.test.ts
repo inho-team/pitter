@@ -146,7 +146,7 @@ test('joining a team during approval prevents a previously started plan from mer
   expect(await f.cmd('run', '--ship'), f.err()).toBe(3)
   const file = join(f.dir, 'cli.json')
   writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), agentTeam: true }))
-  f.io.env.ORCA_AGENT_SESSION_ID = 'lead'
+  f.io.env.PITTER_AGENT_SESSION_ID = 'lead'
   let active = false
   const fetch = f.io.fetch
   f.io.fetch = async (input, init) =>

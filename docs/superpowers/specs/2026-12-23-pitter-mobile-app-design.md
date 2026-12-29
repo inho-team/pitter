@@ -1,14 +1,17 @@
-# Pitter mobile app design (iPhone, Android, tablets)
+# Native app for phones and tablets
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-23
-- Status: final (user approval, recorded 2026-12-24). The design system is `DESIGN.md` at the root (section 2)
+- Status: final
+- Scope: The user approved the design on 2026-12-24. See the [design system](../../../DESIGN.md) for visual and interaction rules.
 - Parent design: [krill design](2026-12-18-krill-design.md)
 - Changes: the PWA choice in the [remote parity design](2026-12-20-krill-remote-parity-design.md). Section 12 lists what has to change
 - Name: users see the name Pitter. krill, which remains in existing documents and code, refers to the same product
 
 ## 1. Intent
 
-The user is a developer who runs AI agents on several computers of their own. Even away from the computer, they **control all of their computers** from a phone or tablet: answer agents that are stuck, open files of any format, edit and commit.
+Developers can use a phone or tablet to answer agents, open files, edit code, and commit changes across their computers.
 
 The phone is not where the work runs but where it is controlled from. This is the same as in the remote parity design. What changes is that it is a native app instead of a web app.
 
@@ -34,7 +37,7 @@ All decided by the user on 2026-12-23.
 
 **State of the design system.** [`DESIGN.md`](../../../DESIGN.md) at the repository root is the reference. The text the user approved is kept as is. It could not go through omd's adoption process: the adoption tool accepts only English section titles, and it refused because three checks recorded as not passed differed from the tool's own calculation. So it is treated as an ordinary document, not one managed by omd.
 
-## 3. Goals, non-goals, anti-goals
+## 3. Goals and limits
 
 **Goals**
 - For everything that works on the desktop, the app has a way to do the same.
@@ -195,6 +198,8 @@ Type the new PIN twice ──►  saves it and opens remote input again
 - A registered phone already uses terminals without a PIN. The PIN protects only the admin screens. If a phone is lost, removing its registration comes first.
 
 ## 8. Freezing and deleting the mobile web
+
+This migration proposal describes the intended transition. The [repository layout](../../development.md#repository-layout) still includes the web client.
 
 | When | What to do |
 | --- | --- |

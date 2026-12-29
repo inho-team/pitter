@@ -1,7 +1,11 @@
-# krill long-term roadmap: finishing work without going back to the orca window
+# Completing work outside the Orca window
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-23
-- Status: draft (not yet approved by the user)
+- Status: draft
+- Scope: The roadmap records proposed milestones against the baseline below.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Based on: krill `main` `eb44b7d` (0.4.1), installed orca 1.4.318, reference source `stablyai/orca@2bff2a6317e7`
 - Parent design: [krill design](2026-12-18-krill-design.md)
 - Detailed design: [design for finishing work (M1–M5)](2026-12-23-krill-finish-work-design.md)

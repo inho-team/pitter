@@ -1,14 +1,18 @@
-# Agent status in krill daemon terminals: design
+# Agent status in daemon terminals
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-20
-- Status: the method and the look were approved by the user (2026-12-20). Items marked "builder's call" were decided in this document
+- Status: approved
+- Scope: Approval covers the method and presentation. The author chose the remaining implementation details.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Sources: `src/shared/program-status/` and `src/main/agent-hooks/README.md` in orca `2bff2a6`, [daemon design](2026-12-19-krill-daemon-design.md)
 
 ## 1. Intent
 
 Today only orca's agent chats show a status. Make it possible to see right away, on the local Mac and the phone, whether Claude Code and Codex running in krill daemon terminals are working, need attention or have finished.
 
-## 2. Goals, non-goals, anti-goals
+## 2. Goals and limits
 
 **Goals**
 - Terminal tabs show the same colored dot as chat tabs.

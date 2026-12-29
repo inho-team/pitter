@@ -157,7 +157,13 @@ function partition() {
     setProxy: vi.fn(),
     cookies: new EventEmitter(),
     protocol: { handle: vi.fn() },
-    webRequest: { onBeforeRequest: vi.fn(), onBeforeSendHeaders: vi.fn() },
+    webRequest: {
+      onBeforeRequest: vi.fn(),
+      onBeforeSendHeaders: vi.fn(),
+      onCompleted: vi.fn(),
+      onErrorOccurred: vi.fn(),
+      onBeforeRedirect: vi.fn(),
+    },
     setPermissionRequestHandler: vi.fn(),
     setPermissionCheckHandler: vi.fn(),
     setDevicePermissionHandler: vi.fn(),
@@ -421,4 +427,70 @@ test('a user tab records its own console source and suppresses events after clos
   expect(wc.close).toHaveBeenCalledOnce()
   wc.emit('console-message', message)
   expect(events.console).toHaveBeenCalledOnce()
+})
+
+test('network capture is opt-in, scoped to the live tab, and forgets pending requests on stop', () => {
+  const { api, runtime, p, wc } = setup('user')
+  const { webRequest } = partition()
+  runtime.sessionOf(p.jar, p.owner)
+  const before = webRequest.onBeforeRequest.mock.calls[0]![0]
+  const complete = webRequest.onCompleted.mock.calls[0]![0]
+  const debug = (action: 'start' | 'read' | 'stop') => api.debugNetwork!(p.id, action)
+  const request = {
+    id: 1,
+    webContents: wc,
+    method: 'POST',
+    timestamp: 10,
+    uploadData: ['private'],
+    url: 'https://user:password@example.test/private?key=private#private',
+  }
+  const traceId = 'a'.repeat(32)
+  const response = {
+    ...request,
+    timestamp: 42,
+    statusCode: 201,
+    responseHeaders: { 'Set-Cookie': ['private'], Traceparent: [`00-${traceId}-bbbbbbbbbbbbbbbb-01`] },
+  }
+  before(request, vi.fn())
+  expect(debug('start')).toEqual({ active: true, network: [] })
+  complete(response)
+  before({ ...request, webContents: {} }, vi.fn())
+  complete(response)
+  expect(debug('read').network).toEqual([])
+  before(request, vi.fn())
+  complete(response)
+  before(request, vi.fn())
+  expect(debug('stop')).toEqual({
+    active: false,
+    network: [{ origin: site, method: 'POST', durationMs: 32, status: 201, traceId }],
+  })
+  debug('start')
+  complete(response)
+  expect(debug('read').network).toEqual([])
+  runtime.forget(p)
+  runtime.pages.set(p.id, p)
+  expect(debug('read').active).toBe(false)
+})
+
+test('network history caps pending and completed requests and discards unsafe values', () => {
+  const { api, runtime, p, wc } = setup('user')
+  const { webRequest } = partition()
+  runtime.sessionOf(p.jar, p.owner)
+  const before = webRequest.onBeforeRequest.mock.calls[0]![0]
+  const redirect = webRequest.onBeforeRedirect.mock.calls[0]![0]
+  const fail = webRequest.onErrorOccurred.mock.calls[0]![0]
+  const d = { webContents: wc, method: 'SECRET', timestamp: 1, url: site }
+  api.debugNetwork!(p.id, 'start')
+  for (let id = 0; id <= 200; id++) before({ ...d, id }, vi.fn())
+  fail({ ...d, id: 0 })
+  expect(api.debugNetwork!(p.id, 'read').network).toEqual([])
+  for (let id = 1; id <= 200; id++) fail({ ...d, id, error: 'private' })
+  before({ ...d, id: 201 }, vi.fn())
+  redirect({ ...d, id: 201, statusCode: 302, responseHeaders: { traceparent: ['invalid'] } })
+  const rows = api.debugNetwork!(p.id, 'read').network!
+  expect(rows).toHaveLength(200)
+  expect(rows[0]).toEqual({ origin: site, method: 'OTHER', durationMs: 0, status: 0 })
+  expect(rows.at(-1)).toEqual({ origin: site, method: 'OTHER', durationMs: 0, status: 302 })
+  p.owner = 'agent'
+  expect(() => api.debugNetwork!(p.id, 'start')).toThrow()
 })

@@ -20,6 +20,15 @@ export function createHttpClient(
   const ctx = createTransport(base, token, opts)
   return {
     dispose: ctx.dispose,
+    ...(token
+      ? {
+          debug: (request: import('@pitter/protocol').DebugRequest) =>
+            ctx.call<import('@pitter/protocol').DebugReply>('/api/v1/debug', {
+              method: 'POST',
+              body: JSON.stringify(request),
+            }),
+        }
+      : {}),
     ...hosts(ctx),
     ...ctx.socket,
     ...devices(ctx),

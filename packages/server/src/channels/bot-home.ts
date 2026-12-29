@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { lstat, readFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, readFile, realpath, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { botInstructions, BOT_RULES, type ChannelRef, type Member, type ProfileTarget } from '@pitter/protocol'
 import { z } from 'zod'
@@ -8,6 +8,29 @@ import type { HostsService } from '../hosts/hosts-service.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 import { PromptProfiles } from '../teams/prompt-profiles.js'
 import { LOOKS } from './bot-turn.js'
+import { sha256 } from '../projects/git-contents.js'
+
+async function ownedDirectory(path: string) {
+  const s = await lstat(path, { bigint: true })
+  if (!s.isDirectory() || (process.getuid && s.uid !== BigInt(process.getuid()))) throw new Error('Invalid bot folder.')
+  return s.dev + ':' + s.ino
+}
+
+async function botRoot(dir: string, id: string) {
+  const parent = await ownedDirectory(dir)
+  const folder = join(dir, id)
+  const child = await ownedDirectory(folder)
+  const path = await realpath(folder)
+  return { path, worktreeId: 'bot::' + id + ':' + sha256(JSON.stringify([path, parent, child])) }
+}
+
+export async function resolveBotRoot(dir: string, worktreeId: string) {
+  const id = /^bot::([\w-]+):[0-9a-f]{64}$/.exec(worktreeId)?.[1]
+  if (!id) throw new Error('Invalid bot folder.')
+  const root = await botRoot(dir, id)
+  if (root.worktreeId !== worktreeId) throw new Error('Invalid bot folder.')
+  return root.path
+}
 
 /** Allowed without asking: the bot's memory, task texts, and commands that manage and read workers. The rest follows the bot's permission setting. */
 const CLAUDE_SETTINGS = {
@@ -85,30 +108,34 @@ export class BotHomes {
       dir: string
       profiles?: PromptProfiles
       teams?: Pick<import('../teams/teams.js').TeamsService, 'profiles' | 'maintenance'>
-      hosts: Pick<HostsService, 'connection' | 'summaries' | 'worktrees'>
+      hosts: Pick<HostsService, 'connection' | 'summaries' | 'worktrees'> & Partial<Pick<HostsService, 'localProjects'>>
       deps: Pick<OrcaDeps, 'botFolder'>
     },
   ) {}
 
-  /** Undefined when the orca app on this computer is not connected. */
+  /** Undefined when this computer is unavailable. */
   async open(m: Pick<Member, 'id' | 'name'> & ProfileTarget, sees: ChannelRef[] = []): Promise<ChannelRef | undefined> {
     const local = this.local()
     if (!local) return undefined
     if (!/^[\w-]+$/.test(m.id)) throw new Error('The bot ID cannot be used as a folder name.')
     const path = join(this.o.dir, m.id)
-    await mkdir(join(path, 'tasks'), { recursive: true, mode: 0o700 })
-    await mkdir(join(path, '.claude'), { recursive: true, mode: 0o700 })
+    const managed = this.o.hosts.localProjects?.(local.id)
+    for (const folder of [this.o.dir, path, join(path, 'tasks'), join(path, '.claude')]) {
+      await mkdir(folder, { recursive: true, mode: 0o700 })
+      await ownedDirectory(folder)
+    }
+    const root = managed && (await botRoot(this.o.dir, m.id))
     const profile = (this.o.teams?.profiles ?? this.o.profiles ?? new PromptProfiles()).resolve(m)
     await Promise.all([
       replaceGuide(join(path, profile.instructionFile), botInstructions(profile)),
       ...(profile.instructionFile === 'AGENTS.md' ? [] : [once(join(path, 'AGENTS.md'), BOT_RULES)]),
       once(join(path, 'MEMORY.md'), '# Memory\n'),
-      once(join(path, '.claude', 'settings.json'), JSON.stringify(CLAUDE_SETTINGS, null, 2) + '\n'),
+      !managed && once(join(path, '.claude', 'settings.json'), JSON.stringify(CLAUDE_SETTINGS, null, 2) + '\n'),
     ])
     await this.reach(m, sees)
     const place = {
       hostId: local.id,
-      worktreeId: await this.o.deps.botFolder(this.o.hosts.connection(local.id), path, m.name),
+      worktreeId: root?.worktreeId ?? (await this.o.deps.botFolder(this.o.hosts.connection(local.id), path, m.name)),
     }
     this.o.teams?.maintenance.bot(m, place)
     return place
@@ -121,7 +148,7 @@ export class BotHomes {
   async reach(m: Pick<Member, 'id'>, refs: ChannelRef[]): Promise<void> {
     const local = this.local()
     const ids = new Set(refs.filter((r) => r.hostId === local?.id).map((r) => r.worktreeId))
-    if (!local || !ids.size) return
+    if (!local || !ids.size || this.o.hosts.localProjects?.(local.id)) return
     const { worktrees } = await this.o.hosts.worktrees(local.id)
     const paths = worktrees.filter((w) => ids.has(w.id)).map((w) => w.path)
     // Several threads can call this at once, so do not await between the read and the write.

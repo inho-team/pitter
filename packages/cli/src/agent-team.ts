@@ -2,7 +2,7 @@ import { TeamRequest } from '@pitter/protocol'
 import * as z from 'zod'
 import { args, bodyText, json, required, text, UsageError } from './args.js'
 import { call, CliError } from './client.js'
-import type { Io } from './io.js'
+import { agentSessionId, type Io } from './io.js'
 
 export const teamHelp = `
   pitter agent-team start --member taskID [--member taskID ...] [--minutes 1..60] [--turns 1..100]
@@ -24,7 +24,7 @@ function appliesSweep([group, command, ...rest]: string[]) {
 }
 
 export async function restrictTeamDelivery(argv: string[], io: Io) {
-  const me = io.env.ORCA_AGENT_SESSION_ID
+  const me = agentSessionId(io.env)
   if (!me) return
   const [group, command] = argv
   const restricted =
@@ -120,7 +120,7 @@ async function parse(raw: string[], io: Io) {
   throw new UsageError('Unknown team run command.')
 }
 export async function agentTeam(argv: string[], io: Io) {
-  const q = TeamRequest.safeParse({ me: io.env.ORCA_AGENT_SESSION_ID, action: await parse(argv, io) })
+  const q = TeamRequest.safeParse({ me: agentSessionId(io.env), action: await parse(argv, io) })
   if (!q.success) throw new UsageError('Check team run arguments and limits.')
   const response = await call(io, 'POST', '/agent-team', reply, q.data, 40000)
   io.out(JSON.stringify(response.result) + '\n')

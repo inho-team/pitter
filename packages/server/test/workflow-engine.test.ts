@@ -272,6 +272,9 @@ test('Schedule every day at 09:00 runs only once in that minute', async () => {
   r.engine.tick(new Date(2026, 11, 19, 9, 1, 0).getTime())
   await flush()
   expect(r.notices).toEqual(['morning'])
+  r.engine.tick(new Date(2026, 11, 20, 9, 0, 5).getTime())
+  r.engine.tick(at)
+  expect(r.notices).toEqual(['morning', 'morning'])
 })
 
 test('a cancel closes the run as canceled and ignores agent states after that', async () => {

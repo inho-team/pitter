@@ -1,3 +1,4 @@
+import { sha256 } from '../projects/git-contents.js'
 import { ticketProgress } from './ticket-progress.js'
 import {
   DagAction,
@@ -240,12 +241,21 @@ export class DagScheduler {
         live,
         t.id,
         async (signal) => {
-          const answer = await this.o.work!(member, space, prompt, signal, (sessionId) => {
-            if (signal.aborted || t.state !== 'working' || t.sessionId === sessionId) return
-            t.sessionId = sessionId
-            ;(run.sessions ??= []).push({ ...space, sessionId, nodeId: t.id, memberId: member.id })
-            this.save(run)
-          })
+          const attempt = run.sessions?.filter((s) => s.nodeId === t.id).length ?? 0
+          const requestId = sha256(JSON.stringify(['dag', run.id, t.id, attempt]))
+          const answer = await this.o.work!(
+            member,
+            space,
+            prompt,
+            signal,
+            (sessionId) => {
+              if (signal.aborted || t.state !== 'working' || t.sessionId === sessionId) return
+              t.sessionId = sessionId
+              ;(run.sessions ??= []).push({ ...space, sessionId, nodeId: t.id, memberId: member.id })
+              this.save(run)
+            },
+            requestId,
+          )
           if (!answer.trim() || answer.trimStart().startsWith('[중단]'))
             throw new Error(answer.trim() || 'No task report.')
           const diff = await this.o.evidence?.(space, answer)

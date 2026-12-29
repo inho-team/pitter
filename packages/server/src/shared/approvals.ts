@@ -3,6 +3,7 @@ import { approvalRisk, ApprovalDecision, type ApprovalPreview, type ApprovalRequ
 import type { Context, Hono } from 'hono'
 
 type Plan = Pick<ApprovalRequest, 'summary' | 'target' | 'impact' | 'session' | 'run'> & {
+  localOnly?: boolean
   inspect?: () => unknown
   operation: string
   workspace?: { hostId: string; worktreeId: string }
@@ -18,6 +19,7 @@ const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(valu
 
 /** In-memory grants die with the operation. Nothing is replayed on reconnect or restart. */
 export class Approvals {
+  private local = new WeakSet<ApprovalRequest>()
   private history = new Map<string, ApprovalRequest>()
   private entries = new Map<string, Entry>()
   private listeners = new Set<(requests: ApprovalRequest[]) => void>()
@@ -25,10 +27,12 @@ export class Approvals {
     private notify: (id: string, quick: boolean, session?: ApprovalRequest['session']) => void,
     private workspace: (ref: NonNullable<Plan['workspace']>) => Promise<unknown>,
   ) {}
-  watch(listener: (requests: ApprovalRequest[]) => void) {
-    this.listeners.add(listener)
-    listener(this.pending())
-    return () => this.listeners.delete(listener)
+  watch(listener: (requests: ApprovalRequest[]) => void, desktop = false) {
+    const receive = (requests: ApprovalRequest[]) =>
+      listener(desktop ? requests : requests.filter((r) => !this.local.has(r)))
+    this.listeners.add(receive)
+    receive(this.pending())
+    return () => this.listeners.delete(receive)
   }
   private pending() {
     return Array.from(this.entries.values(), (e) => e.request)
@@ -39,7 +43,7 @@ export class Approvals {
     for (const l of this.listeners) l(requests)
   }
   async wait(plan: Plan): Promise<ApprovalRequest['state']> {
-    const { operation, workspace, signal, inspect, ...details } = plan
+    const { operation, workspace, signal, inspect, localOnly, ...details } = plan
     const risk = approvalRisk(operation)
     if (!details.target.trim() || !details.impact.trim() || signal.aborted) return 'stale'
     const snapshot = async () =>
@@ -57,6 +61,7 @@ export class Approvals {
       state: 'pending',
       expiresAt: Date.now() + 600000,
     }
+    if (localOnly) this.local.add(request)
     return new Promise((resolve) => {
       const abort = () => finish('stale')
       const finish = (state: ApprovalRequest['state']) => {
@@ -75,12 +80,14 @@ export class Approvals {
       signal.addEventListener('abort', abort, { once: true })
       this.entries.set(id, { request, tokens: new Map(), snapshot, finish })
       this.publish()
-      this.notify(id, quick, request.session)
+      if (!localOnly) this.notify(id, quick, request.session)
     })
   }
   preview(id: string, device: string): ApprovalPreview | undefined {
     const e = this.entries.get(id)
-    if (!e) return this.history.get(id)
+    const request = e?.request ?? this.history.get(id)
+    if (request && this.local.has(request) && device !== 'local') return
+    if (!e) return request
     if (Date.now() >= e.request.expiresAt) e.finish('expired')
     if (e.request.state !== 'pending') return { ...e.request }
     const token = e.tokens.get(device) ?? randomUUID()

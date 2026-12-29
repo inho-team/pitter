@@ -30,6 +30,10 @@ extraResources:
     to: cli
   - from: out/daemon/daemon.mjs
     to: daemon/daemon.mjs
+  - from: out/daemon/bin
+    to: daemon/bin
+  - from: ../../packages/daemon/THIRD-PARTY.txt
+    to: daemon/THIRD-PARTY.txt
   - from: out/knowledge/NOTICE.md
     to: knowledge/NOTICE.md
   - from: out/mail/NOTICE.md

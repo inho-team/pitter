@@ -234,6 +234,7 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
         <Stack.Screen name="knowledge" />
         <Stack.Screen name="knowledge/[topic]" />
         <Stack.Screen name="source/[id]" />
+        <Stack.Screen name="remote-projects" />
         <Stack.Screen name="connections" />
         <Stack.Screen name="server-files/[id]" />
         <Stack.Screen name="server-edit/[id]" />

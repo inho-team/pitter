@@ -14,6 +14,7 @@
     "DELETE /api/v1/computer/timeline": { "user": "Only the user can erase app control history" },
     "PATCH /api/v1/computer/timeline": { "user": "Only the user controls retention of app control history" },
     "POST /api/v1/computer/timeline/clean": { "user": "Only the user can clean up expired history" },
+    "GET /api/v1/execution/available": { "user": "Only the user chooses a paired computer for remote execution" },
     "POST /api/v1/db-connections/:id/cancel": {
       "user": "Only the user manages database credentials and runs or cancels SQL"
     },
@@ -628,6 +629,9 @@
     },
     "POST /api/v1/calendar/events": {
       "todo": "P5"
+    },
+    "POST /api/v1/debug": {
+      "command": "debug"
     },
     "POST /api/v1/drive/close": {
       "screen": "Closing the phone Drive view"

@@ -402,6 +402,11 @@ async function startDesktop() {
     sessionToken,
     webRoot: webRoot(),
     daemonFile: daemonFile(),
+    daemonNode: join(
+      app.isPackaged ? process.resourcesPath : here,
+      app.isPackaged ? 'node' : process.platform === 'win32' ? 'native/windows' : 'native',
+      process.platform === 'win32' ? 'node.exe' : 'node',
+    ),
     // Keeps test runs from touching this Mac's tailscale settings or the installed app's external port.
     ...(hidden ? { tailscale: null, externalPort: 0, cloudflarePort: 0, browsersHome } : {}),
     scrcpyJarPath: scrcpyJarPath({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, here }),

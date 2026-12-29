@@ -110,8 +110,8 @@ export type OnRoutes = (at: 'local' | 'phone', routes: readonly { method: string
 export type ExternalOptions = {
   phoneGroup?: (base: string) => { address: string; code: string; expiresAt: number }[]
   mountPeers?: (app: Hono) => void
-  mountAssistants?: (app: Hono) => void
   mountReports?: (app: Hono, deviceOf: (c: Context) => string) => void
+  mountDeviceTools?: ((app: Hono) => void)[]
   calendar?: CalendarService
   drive?: DriveService
   store: Store
@@ -411,8 +411,8 @@ export class ExternalAccess {
     )
     media.mount(app, deviceOf)
     tickets.mount(app, (c) => ({ kind: 'device', id: deviceOf(c) }))
-    this.opts.mountAssistants?.(app)
     this.opts.mountReports?.(app, deviceOf)
+    for (const mount of this.opts.mountDeviceTools ?? []) mount(app)
     app.get('/api/v1/whoami', (c) => c.json(this.who(this.device(c)!.name)))
     // A device can only revoke its own registration. Others are revoked in /devices after opening the admin lock.
     app.delete('/api/v1/pair', (c) => {

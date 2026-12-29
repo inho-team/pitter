@@ -1,5 +1,7 @@
 # Implementation plan archive
 
+[Documentation](../../README.md) · [Design records](../specs/README.md) · [Analysis](../../analysis/README.md)
+
 These plans preserve the task lists and decisions available when each author wrote them. An empty box does not establish that work remains. A check mark does not establish that a feature shipped. Consult the [product guide](../../../README.md), [release notes](https://github.com/inho-team/pitter/releases), and [acceptance checks](../../roadmap-validation.md) for current behavior and verification.
 
 ## Historical plans with no recorded completions

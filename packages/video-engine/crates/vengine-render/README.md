@@ -1,5 +1,7 @@
 # Using the scene cache while revising an episode
 
+[Documentation](../../../../docs/README.md) · [Video engine](../../README.md)
+
 A default render neither reads nor writes the cache. When you revise the same episode repeatedly, set `VENGINE_SCENE_CACHE=/absolute/path/to/revision-cache` in `.env` at the repository root and the production pipeline uses it. When you run the CLI directly, set the environment variable of the same name. The cache holds unpublished video and text information, so use a local folder that only you can access.
 
 ```sh

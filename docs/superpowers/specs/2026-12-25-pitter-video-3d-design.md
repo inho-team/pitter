@@ -1,7 +1,10 @@
-# Pitter 3D scene design
+# 3D scenes in rendered video
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: D1, D2 and D3 implemented
+- Status: implemented
+- Scope: The record covers D1, D2, and D3. See the [rendering examples](../../../packages/video-engine/README.md#examples).
 - Previous design: [video engine design](2026-12-25-pitter-video-engine-design.md). This continues the 3D left there under "Not done this time".
 - Original: `engine/crates/vengine-3d` in the private repository `inho-team/videos` (commit `1157b625`)
 
@@ -170,7 +173,7 @@ The `pitter-video` skill gets the 3D procedure: read `sculta spec`, write the mo
 | GLB or node is missing | A `parts[i]` error from `check`. Nodes are checked with `check --deep` |
 | GPU cannot be used | Render failure and the engine's message |
 
-## My calls
+## Implementation choices
 
 - **`stages` goes inside a part.** Having a separate part per stage and hiding them hits the limit of 128 and makes the JSON long.
 - **The engine does not compute the color of cut faces.** Sculta already leaves it as a material.

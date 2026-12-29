@@ -8,19 +8,19 @@ import { AskWatcher } from '../agents/asks.js'
 type Services = Pick<WsOptions, 'hosts' | 'deps' | 'agents' | 'watcher' | 'teams' | 'log'>
 
 export function approvalService(
-  { deps, hosts }: Pick<Services, 'deps' | 'hosts'>,
+  { hosts }: Pick<Services, 'hosts'>,
   notify: (id: string, quick: boolean, session?: ApprovalRequest['session']) => void,
 ) {
   return new Approvals(notify, async ({ hostId, worktreeId }) => {
-    const conn = hosts.connection(hostId)
-    const status = await deps.git.status(conn, worktreeId).catch((e: unknown) => {
+    const { conn, git } = hosts.gitFor(hostId)
+    const status = await git.status(conn, worktreeId).catch((e: unknown) => {
       if (missingGitTarget(e)) throw new Error(missingWorktree.message)
       throw e
     })
     if (status.incomplete) throw new Error('Incomplete workspace snapshot')
     const hash = createHash('sha256').update(JSON.stringify(status))
     for (const change of status.changes) {
-      const diff = await deps.git.diff(conn, worktreeId, change.path, change.area === 'staged')
+      const diff = await git.diff(conn, worktreeId, change.path, change.area === 'staged')
       if (diff.kind !== 'text') throw new Error('Incomplete diff')
       hash.update(JSON.stringify(diff))
     }
@@ -69,6 +69,8 @@ export function watchAssistant(
     if (signal.aborted || !include(session)) return
     const choice = state === 'approved' ? allow : deny
     if (!choice) return
+    if (hosts.localSessions && hosts.localProjects(hostId))
+      return hosts.localSessions.approve({ v: 1, type: 'agent.approve', ...session, optionId: choice.id })
     const fence = agents.approvalFence(hostId, sessionId, item.id, item.revision)
     await deps.respondApproval(hosts.connection(hostId), sessionId, fence, {
       itemId: item.id,

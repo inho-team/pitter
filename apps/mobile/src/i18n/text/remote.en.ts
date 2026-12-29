@@ -1,4 +1,23 @@
 export const remote = {
+  'remote.projects': 'Remote projects',
+  'remote.help': 'Open a terminal or chat on another computer',
+  'remote.empty': 'No remote projects yet. Connect another computer in Pitter on your desktop.',
+  'remote.offline':
+    'Could not reach the project. Check the connection and project access on your computer, then reconnect. Check the latest output before sending again.',
+  'remote.reconnect': 'Reconnect',
+  'remote.choose': 'Choose another project',
+  'remote.startTerminal': 'Start terminal',
+  'remote.listFailed': 'Could not load projects. Check your computer’s connection and reload.',
+  'remote.interrupt': 'Send Ctrl+C',
+  'remote.command': 'Command',
+  'remote.run': 'Run command',
+  'remote.message': 'Message',
+  'remote.agent': 'Choose an agent',
+  'remote.allowOnce': 'Allow once',
+  'remote.rejectOnce': 'Reject once',
+  'remote.review': 'Review this request on the computer.',
+  'remote.you': 'You',
+  'remote.reply': 'Agent',
   'approval.decisionFailed': 'Could not process the notification action. Check the request on the approval screen.',
   'pair.title': 'Connect a computer',
   'pair.help':
