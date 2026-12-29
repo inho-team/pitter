@@ -191,6 +191,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
     mountCloudflareRoutes(a, cloudflare)
   }
+  mountLocalSetup(app, wsDeps)
   mountAdmin(app)
   opts.onRoutes?.('local', app.routes)
   external.setAdmin(mountAdmin, cloudflare)
@@ -335,4 +336,18 @@ function publishCli(dataDir: string, port: number, cliToken: string, team: boole
       `could not write the pitter command connection details: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}`,
     )
   }
+}
+
+function mountLocalSetup(
+  app: Hono,
+  { hosts, watcher }: Pick<import('./app/ws-options.js').WsOptions, 'hosts' | 'watcher'>,
+) {
+  // The desktop setup guide may recheck its own installed providers. Never expose this on remote or CLI routes.
+  app.post('/api/v1/hosts/:id/recheck-agents', async (c) => {
+    const id = c.req.param('id')
+    if (!hosts.summaries().some((h) => h.id === id && h.isLocal && h.localChat && h.state === 'connected'))
+      return c.json({ code: 'not_found', message: 'Connect this computer and try again.' }, 404)
+    await watcher.reconcile(id)
+    return c.json({ ok: true })
+  })
 }
