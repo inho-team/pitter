@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import type { WorkflowRun, Workflow } from '@pitter/protocol'
 import { useI18n } from '../i18n/index.js'
 import { DagPanel, type DagControls } from './DagPanel.js'
@@ -18,7 +18,7 @@ function firstRun(runs: WorkflowRun[]): string | undefined {
   return (runs.find((r) => r.need) ?? [...runs].sort((a, b) => b.number - a.number)[0])?.id
 }
 
-export function useRunPanel(p: Options, dirty: boolean, btn: CSSProperties) {
+export function useRunPanel(p: Options, dirty: boolean) {
   const { t } = useI18n()
   const wf = p.workflow
   const [runId, setRunId] = useState<string | undefined>(p.initialRun)
@@ -38,7 +38,7 @@ export function useRunPanel(p: Options, dirty: boolean, btn: CSSProperties) {
     setDagView('detail')
   }
   const startButton = p.dag && (
-    <button style={btn} disabled={dirty} onClick={() => setDagView('new')}>
+    <button className="ui-btn small" disabled={dirty} onClick={() => setDagView('new')}>
       {t('dag.new')}
     </button>
   )

@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/index.js'
-import { input } from '../team/DialogFrame.js'
 import { trapTab } from '../knowledge/use-focus.js'
 import { useAdvancedMode } from '../settings/WorkspaceMode.js'
 import { useEscape } from '../theme/useEscape.js'
@@ -45,11 +44,11 @@ export function QuickMove({ items, onClose }: { items: MoveItem[]; onClose(): vo
   return (
     <div
       role="presentation"
-      className="move-back"
+      className="ui-backdrop move-back"
       onKeyDown={trapTab}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div role="dialog" aria-modal="true" aria-label={t('move.title')} className="move-box">
+      <div role="dialog" aria-modal="true" aria-label={t('move.title')} className="ui-dialog move-box">
         <div className="move-field">
           <input
             autoFocus
@@ -78,7 +77,7 @@ export function QuickMove({ items, onClose }: { items: MoveItem[]; onClose(): vo
               else return
               e.preventDefault()
             }}
-            style={input}
+            className="ui-input"
           />
         </div>
         {found.length === 0 && (

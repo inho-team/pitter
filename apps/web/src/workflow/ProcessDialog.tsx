@@ -1,8 +1,9 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { layers } from '../theme/layers.js'
 import { useState } from 'react'
 import type { Member, Team, WorkflowInput, WorkflowNode } from '@pitter/protocol'
 import { useI18n, type Translate } from '../i18n/index.js'
-import { DialogFrame } from '../team/DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { TextArea, TextInput } from '../theme/field.js'
 import { Section } from '../theme/form.js'
 import { Select, type OptionGroup } from '../theme/pick.js'
@@ -110,11 +111,9 @@ export function ProcessDialog(p: Props) {
       onClose={p.onClose}
       footer={
         <>
-          <button className="ui-btn" onClick={p.onClose}>
-            {t('member.cancel')}
-          </button>
-          <button
-            className="ui-btn primary"
+          <ActionButton onClick={p.onClose}>{t('member.cancel')}</ActionButton>
+          <ActionButton
+            variant="primary"
             disabled={
               busy ||
               !name.trim() ||
@@ -124,7 +123,7 @@ export function ProcessDialog(p: Props) {
             onClick={() => void create()}
           >
             {t('wf.createProcess')}
-          </button>
+          </ActionButton>
         </>
       }
     >
@@ -177,9 +176,9 @@ export function ProcessDialog(p: Props) {
                     onChange={(who) => put(i, { who })}
                   />
                   {steps.length > 1 && (
-                    <button className="ui-btn small" onClick={() => setSteps(steps.filter((_, j) => i !== j))}>
+                    <ActionButton size="small" onClick={() => setSteps(steps.filter((_, j) => i !== j))}>
                       {t('wf.deleteStep')}
-                    </button>
+                    </ActionButton>
                   )}
                 </div>
                 <TextArea
@@ -192,9 +191,9 @@ export function ProcessDialog(p: Props) {
               </li>
             ))}
           </ol>
-          <button className="ui-btn" disabled={steps.length >= 59} onClick={() => setSteps([...steps, next()])}>
+          <ActionButton disabled={steps.length >= 59} onClick={() => setSteps([...steps, next()])}>
             + {t('wf.addTask')}
-          </button>
+          </ActionButton>
         </Section>
       </div>
     </DialogFrame>

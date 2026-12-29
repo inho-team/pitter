@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { ComputerPause } from '../computer/ChatComputer.js'
 import type { PitterStore } from '../api/store.js'
 import type { HostSummary } from '@pitter/protocol'
@@ -31,13 +32,6 @@ const card = {
 export function DaemonsPanel({ store, hosts, local, client, onPairing, onConnectRemote }: Props) {
   const { t } = useI18n()
   const [open, setOpen] = useState(() => local || !!client.unlock.gate.token())
-  const btn = {
-    height: 32,
-    padding: '0 12px',
-    borderRadius: 6,
-    border: '1px solid var(--line2)',
-    fontSize: 12.5,
-  } as const
   return (
     <div style={card}>
       {store && open && <ComputerPause store={store} />}
@@ -99,13 +93,13 @@ export function DaemonsPanel({ store, hosts, local, client, onPairing, onConnect
       })}
       {open ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '14px 16px' }}>
-          <button onClick={onConnectRemote} style={btn}>
+          <ActionButton onClick={onConnectRemote} size="small">
             {t('settings.connectRemote')}
-          </button>
+          </ActionButton>
           {onPairing && (
-            <button onClick={onPairing} style={btn}>
+            <ActionButton onClick={onPairing} size="small">
               {t('settings.pairingQr')}
-            </button>
+            </ActionButton>
           )}
         </div>
       ) : (

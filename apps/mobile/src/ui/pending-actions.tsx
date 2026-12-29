@@ -1,9 +1,10 @@
+import { toolSurface } from './controls'
 import { useState } from 'react'
 import { Pressable } from 'react-native'
 import { t } from '../i18n'
 import { IconButton } from './buttons'
 import { Sheet } from './sheet'
-import { Text } from './theme'
+import { Text, useColors } from './theme'
 import { SIZES } from './tokens'
 
 export function PendingActions({
@@ -64,6 +65,7 @@ export function Action({
   onPress(): void
   danger?: boolean
 }) {
+  const colors = useColors()
   return (
     <Pressable
       accessibilityRole="button"
@@ -71,10 +73,8 @@ export function Action({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: SIZES['size.touch'],
-        justifyContent: 'center',
-        paddingHorizontal: 12,
-        opacity: pressed || disabled ? 0.5 : 1,
+        ...toolSurface(colors, pressed, disabled),
+        paddingHorizontal: SIZES['space.3'],
       })}
     >
       <Text kind="support" color={danger ? 'need' : 'accentText'}>

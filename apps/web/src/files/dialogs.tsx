@@ -4,8 +4,8 @@ import { useState, type ReactNode } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import { useReturnFocus } from '../connections/use-return-focus.js'
 import { useI18n } from '../i18n/index.js'
-import { DialogFrame } from '../team/DialogFrame.js'
-import { Button, CloseButton, fieldOf } from '../worktree/Frame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
+import { Button, CloseButton } from '../worktree/Frame.js'
 import { useFailureText } from './failure.js'
 import { modeText, sizeText } from './listing.js'
 
@@ -110,7 +110,7 @@ export function NameDialog(p: {
             e.target.setSelectionRange(0, dot > 0 ? dot : p.name.length)
           }}
           onChange={(e) => setName(e.target.value)}
-          style={fieldOf(false)}
+          className="ui-input"
         />
         {bad && <span className="cn-hint">{t('rf.badName')}</span>}
       </label>
@@ -220,11 +220,11 @@ export function RemoveDialog(p: {
           <span className="cn-label">{t('rf.removeType', { name: need })}</span>
           <input
             autoFocus
-            className="mono"
+
             value={typed}
             {...plain}
             onChange={(e) => setTyped(e.target.value)}
-            style={fieldOf(false)}
+            className="ui-input mono"
           />
         </label>
       )}

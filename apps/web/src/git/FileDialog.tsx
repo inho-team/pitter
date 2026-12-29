@@ -4,7 +4,7 @@ import { ApiFailure } from '../api/client.js'
 import { isUnder, usePitter, type PitterStore, type WorktreeRef } from '../api/store.js'
 import { unsaved } from '../api/drafts.js'
 import { useI18n } from '../i18n/index.js'
-import { Button, CloseButton, fieldOf, Frame } from '../worktree/Frame.js'
+import { Button, CloseButton, Frame } from '../worktree/Frame.js'
 
 /** The action. For creation, path is the folder to create in ('' at the top); otherwise it is the selected item. */
 export type FileTask = { op: 'new' | 'newFolder' | 'rename' | 'delete'; path: string; folder: boolean }
@@ -132,7 +132,7 @@ export function FileDialog(p: {
           <span style={{ ...line, overflowWrap: 'anywhere' }}>{label}</span>
           <input
             autoFocus
-            className="mono"
+
             value={typed}
             disabled={busy}
             autoCapitalize="off"
@@ -148,7 +148,7 @@ export function FileDialog(p: {
             }}
             onChange={(e) => setTyped(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && void run()}
-            style={fieldOf(false)}
+            className="ui-input mono"
           />
           {op !== 'delete' && (
             <span style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--muted)' }}>

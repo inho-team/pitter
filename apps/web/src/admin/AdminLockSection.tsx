@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import type { AdminLockStatus } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
@@ -5,13 +6,6 @@ import { useI18n } from '../i18n/index.js'
 import { strongAdminPin } from '@pitter/protocol'
 import { pinInput } from './pin.js'
 
-const btn = {
-  height: 30,
-  padding: '0 12px',
-  borderRadius: 8,
-  border: '1px solid var(--line2)',
-  color: 'var(--text)',
-} as const
 const row = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, minHeight: 36 } as const
 const note = { flex: 1, minWidth: 200, fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5 } as const
 const field = { ...pinInput, style: { ...pinInput.style, height: 36, fontSize: 14 } } as const
@@ -57,13 +51,13 @@ export function AdminLockSection({ api, names }: { api: PitterClient['adminLock'
       {status && step === 'idle' && (
         <div style={row}>
           <span style={note}>{t(status.pinSet ? 'lock.isSet' : 'lock.isNotSet')}</span>
-          <button style={btn} onClick={() => go('set')}>
+          <ActionButton size="small" onClick={() => go('set')}>
             {t(status.pinSet ? 'lock.change' : 'lock.set')}
-          </button>
+          </ActionButton>
           {status.pinSet && (
-            <button style={btn} onClick={() => go('clear')}>
+            <ActionButton size="small" onClick={() => go('clear')}>
               {t('lock.remove')}
-            </button>
+            </ActionButton>
           )}
         </div>
       )}
@@ -97,24 +91,24 @@ export function AdminLockSection({ api, names }: { api: PitterClient['adminLock'
             onChange={(e) => setAgain(e.target.value)}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button type="button" style={btn} onClick={() => go('idle')}>
+            <ActionButton type="button" size="small" onClick={() => go('idle')}>
               {t('add.cancel')}
-            </button>
-            <button type="submit" style={btn} disabled={busy || !strongAdminPin(pin)}>
+            </ActionButton>
+            <ActionButton type="submit" size="small" disabled={busy || !strongAdminPin(pin)}>
               {t('lock.save')}
-            </button>
+            </ActionButton>
           </div>
         </form>
       )}
       {step === 'clear' && (
         <div style={row}>
           <span style={note}>{t('lock.removeConfirm')}</span>
-          <button style={btn} disabled={busy} onClick={() => run(() => api.clearPin())}>
+          <ActionButton size="small" disabled={busy} onClick={() => run(() => api.clearPin())}>
             {t('lock.removeYes')}
-          </button>
-          <button style={btn} onClick={() => go('idle')}>
+          </ActionButton>
+          <ActionButton size="small" onClick={() => go('idle')}>
             {t('add.cancel')}
-          </button>
+          </ActionButton>
         </div>
       )}
       {locked.map((d) => (
@@ -122,9 +116,9 @@ export function AdminLockSection({ api, names }: { api: PitterClient['adminLock'
           <span style={{ ...note, color: 'var(--redtext)' }}>
             {t('lock.deviceLocked', { name: names[d.id] ?? d.id })}
           </span>
-          <button style={btn} disabled={busy} onClick={() => run(() => api.reset(d.id))}>
+          <ActionButton size="small" disabled={busy} onClick={() => run(() => api.reset(d.id))}>
             {t('lock.reset')}
-          </button>
+          </ActionButton>
         </div>
       ))}
       {error && (

@@ -91,10 +91,10 @@ export function FilePreview({ store, tab, alternate, sourceFirst, children }: Pr
       <div className="preview-bar">
         {alternate && (
           <>
-            <button aria-pressed={preview} onClick={() => set(true)}>
+            <button className="ui-btn small" aria-pressed={preview} onClick={() => set(true)}>
               {t('file.preview')}
             </button>
-            <button aria-pressed={!preview} onClick={() => set(false)}>
+            <button className="ui-btn small" aria-pressed={!preview} onClick={() => set(false)}>
               {t(diff ? 'preview.changes' : 'preview.source')}
             </button>
           </>
@@ -103,12 +103,22 @@ export function FilePreview({ store, tab, alternate, sourceFirst, children }: Pr
           {mediaType(path)} {grant && ' · ' + sizeText(grant.size)}
         </span>
         {grant && (
-          <a download={path.split('/').at(-1)} referrerPolicy="no-referrer" href={grant.url + '?download=1'}>
+          <a
+            className="ui-btn small"
+            download={path.split('/').at(-1)}
+            referrerPolicy="no-referrer"
+            href={grant.url + '?download=1'}
+          >
             {t('preview.download')}
           </a>
         )}
         {open && (
-          <button disabled={!local || !viewerKind(path)} title={t('preview.openFailed')} onClick={() => void launch()}>
+          <button
+            className="ui-btn small"
+            disabled={!local || !viewerKind(path)}
+            title={t('preview.openFailed')}
+            onClick={() => void launch()}
+          >
             {t('preview.open')}
           </button>
         )}

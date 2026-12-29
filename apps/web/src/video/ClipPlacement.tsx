@@ -86,7 +86,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
       <label className="video-label">
         {t('video.placementAudio')}
         <select
-          className="video-input"
+          className="ui-input video-input"
           disabled={locked}
           value={audioJob}
           onChange={(e) => {
@@ -111,7 +111,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
               <button
                 type="button"
                 key={i}
-                className="video-ghost"
+                className="ui-btn video-ghost"
                 disabled={!s.selectable || locked}
                 aria-pressed={i === scene}
                 onClick={() => {
@@ -126,7 +126,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
           <label className="video-label">
             {t('video.clipFrom')}
             <input
-              className="video-input"
+              className="ui-input video-input"
               disabled={locked}
               type="number"
               min="0"
@@ -142,7 +142,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
           <label className="video-label">
             {t('video.clipFit')}
             <select
-              className="video-input"
+              className="ui-input video-input"
               disabled={locked}
               value={contain ? 'contain' : 'cover'}
               onChange={(e) => setContain(e.target.value === 'contain')}
@@ -158,7 +158,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
             </label>
           )}
           <button
-            className="video-primary"
+            className="ui-btn primary"
             type="button"
             disabled={!span || !valid || (needsHold && !hold) || busy}
             onClick={() => void render()}
@@ -175,7 +175,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
           {!edit && (
             <button
               type="button"
-              className="video-ghost"
+              className="ui-btn video-ghost"
               onClick={() => {
                 reset()
                 reload(retry + 1)

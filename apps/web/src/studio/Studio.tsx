@@ -255,13 +255,14 @@ function EpisodeForm({
         ))}
       </datalist>
       <input
+        className="ui-input small"
         list={list}
         aria-label={t('studio.editor.episodePath')}
         placeholder="/…/episode.json"
         value={path}
         onChange={(e) => setPath(e.target.value)}
       />
-      <button className="st-primary" disabled={!path.trim() || busy}>
+      <button className="st-primary ui-btn small primary" disabled={!path.trim() || busy}>
         {busy ? '…' : t('studio.editor.open')}
       </button>
     </form>
@@ -411,7 +412,7 @@ function ProjectBar({ pathOpen, togglePath, p, job, run, busy, start }: EditProp
           <UndoIcon size={14} />
           {t('studio.editor.undo')}
         </button>
-        <button className="st-primary" disabled={busy || rendering} onClick={() => void start(p)}>
+        <button className="st-primary ui-btn small primary" disabled={busy || rendering} onClick={() => void start(p)}>
           {rendering
             ? job.progress
               ? Math.floor((100 * job.progress.frame) / job.progress.total) + '%'

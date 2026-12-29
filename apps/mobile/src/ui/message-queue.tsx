@@ -1,6 +1,7 @@
+import { Input } from './controls'
 import type { AgentQueue, QueueAction } from '@pitter/protocol'
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { t } from '../i18n'
 import { moveAction } from '../state/talk'
 import { IconButton } from './buttons'
@@ -88,7 +89,7 @@ export function Queue({
               <View key={m.id} style={header ? divider : undefined}>
                 {mine ? (
                   <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
-                    <TextInput
+                    <Input
                       accessibilityLabel={t('talk.editLabel')}
                       multiline
                       textBreakStrategy="simple"
@@ -96,13 +97,7 @@ export function Queue({
                       value={mine.text}
                       editable={!saving}
                       onChangeText={(text) => setEditing({ ...mine, text })}
-                      style={{
-                        minHeight: SIZES['size.touch'],
-                        maxHeight: 120,
-                        textAlignVertical: 'top',
-                        color: colors.strong,
-                        fontSize: 16,
-                      }}
+                      style={{ maxHeight: 120 }}
                     />
                     <View style={[row, { justifyContent: 'flex-end' }]}>
                       <Action label={t('talk.cancel')} disabled={saving} onPress={() => setEditing(undefined)} />

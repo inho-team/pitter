@@ -1,4 +1,4 @@
-import { btn, type WorkflowEditorModel } from './use-workflow-editor.js'
+import type { WorkflowEditorModel } from './use-workflow-editor.js'
 
 export function workflowRules(model: WorkflowEditorModel) {
   const { t, rules, cur, edit } = model
@@ -105,16 +105,17 @@ export function proposalForm(model: WorkflowEditorModel) {
           <input
             aria-label={t('wf.editChat')}
             maxLength={2000}
-            style={{ ...btn, flex: 1, minWidth: 80, background: 'var(--bg)', color: 'var(--text)' }}
+            className="ui-input small"
+            style={{ flex: 1, minWidth: 80 }}
             placeholder={t('wf.editExample')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button style={btn} disabled={busy || !query.trim()}>
+          <button className="ui-btn small" disabled={busy || !query.trim()}>
             {t('wf.proposeChanges')}
           </button>
           <button
-            style={btn}
+            className="ui-btn small"
             type="button"
             disabled={busy || !history.length}
             onClick={() => {

@@ -133,7 +133,7 @@ export function FilesPane({ store, tab }: { store: PitterStore; tab: FilesTab })
           actions={localActions}
           tools={(picked) => (
             <button
-              className="rf-button"
+              className="ui-btn small tight"
               disabled={!picked.length || !remote.listing}
               onClick={() => transfer('local', pathsOf('local', picked))}
             >
@@ -152,11 +152,15 @@ export function FilesPane({ store, tab }: { store: PitterStore; tab: FilesTab })
           actions={remoteActions}
           tools={(picked) => (
             <>
-              <button className="rf-button" disabled={!remote.listing} onClick={() => setDialog({ kind: 'folder' })}>
+              <button
+                className="ui-btn small tight"
+                disabled={!remote.listing}
+                onClick={() => setDialog({ kind: 'folder' })}
+              >
                 {t('rf.newFolder')}
               </button>
               <button
-                className="rf-button"
+                className="ui-btn small tight"
                 disabled={!picked.length || !local.listing}
                 onClick={() => transfer('remote', pathsOf('remote', picked))}
               >

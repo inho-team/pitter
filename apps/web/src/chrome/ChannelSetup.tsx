@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { CheckIcon, CloseIcon } from '../theme/icons.js'
 import { useEscape } from '../theme/useEscape.js'
 import './channel-setup.css'
@@ -5,7 +6,7 @@ import { layers } from '../theme/layers.js'
 import { channelRoster, type ChannelRef, type Member, type Room, type Team } from '@pitter/protocol'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
-import { DialogFrame } from '../team/DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { TextInput } from '../theme/field.js'
 import { FieldGroup } from '../theme/form.js'
 import { Select } from '../theme/pick.js'
@@ -89,16 +90,14 @@ export function Configure(p: Props & { room: Room | undefined; onClose?: () => v
       alert={overLimit ? t('room.rosterLimit') : error}
       footer={
         <>
-          <button className="ui-btn" onClick={close}>
-            {t('member.cancel')}
-          </button>
-          <button
-            className="ui-btn primary"
+          <ActionButton onClick={close}>{t('member.cancel')}</ActionButton>
+          <ActionButton
+            variant="primary"
             disabled={busy || overLimit || !name.trim() || !refs.has(lead)}
             onClick={() => void save()}
           >
             {t('room.save')}
-          </button>
+          </ActionButton>
         </>
       }
     >
@@ -118,15 +117,14 @@ export function Configure(p: Props & { room: Room | undefined; onClose?: () => v
           />
         )}
         {!members.length && (
-          <button
-            className="ui-btn"
+          <ActionButton
             onClick={() => {
               close()
               p.editMember('new')
             }}
           >
             {t('left.addMember')}
-          </button>
+          </ActionButton>
         )}
         <Select
           label={t('room.lead')}
@@ -198,9 +196,9 @@ function SettingsPanel({ title, alert, onClose, children, footer }: Omit<FramePr
     <section className="channel-settings" aria-label={title}>
       <header>
         <strong>{title}</strong>
-        <button className="ui-btn" aria-label={t('add.close')} onClick={onClose}>
+        <ActionButton aria-label={t('add.close')} onClick={onClose}>
           <CloseIcon size={15} />
-        </button>
+        </ActionButton>
       </header>
       <div className="channel-fields">{children}</div>
       {alert && (

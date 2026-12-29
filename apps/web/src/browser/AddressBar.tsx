@@ -186,17 +186,7 @@ export function AddressBar(props: AddressBarProps) {
           else if (page.doc && draft === undefined) run(api.reload(pageId))
           else if (address.trim()) go(address)
         }}
-        style={{
-          position: 'relative',
-          flex: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '6px 10px',
-          border: '1px solid var(--line2)',
-          borderRadius: 8,
-          background: 'var(--surface)',
-        }}
+        className="ui-address field-box"
       >
         <NavButtons api={api} page={page} run={run} />
         <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
@@ -220,8 +210,7 @@ export function AddressBar(props: AddressBarProps) {
               border: 'none',
               outline: 'none',
               background: 'transparent',
-              fontSize: 12,
-              color: 'var(--text4)',
+              color: 'var(--text)',
             }}
           />
           {link && !focused && (
@@ -273,17 +262,7 @@ export function BarButton(p: {
       aria-pressed={p.pressed}
       disabled={p.disabled}
       onClick={p.onClick}
-      style={{
-        width: 22,
-        height: 22,
-        flex: 'none',
-        borderRadius: 5,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: p.busy || p.pressed ? 'var(--accent)' : 'var(--muted)',
-        opacity: p.disabled ? 0.45 : 1,
-      }}
+      className="ui-tool"
     >
       {p.children}
     </button>

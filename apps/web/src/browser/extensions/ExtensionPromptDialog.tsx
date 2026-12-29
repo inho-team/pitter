@@ -1,3 +1,4 @@
+import { ActionButton } from '../../theme/ActionButton.js'
 import type { ExtensionPrompt } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import type { ExtensionBridge } from '../../api/client.js'
@@ -41,8 +42,13 @@ function Prompt({ of: p, onAnswer }: { of: ExtensionPrompt; onAnswer(ok: boolean
     ? t('extensions.prompt.installMany', { n: many.length })
     : t(`extensions.prompt.${p.kind}`, { name: p.name })
   return (
-    <div className="browser-history">
-      <div role="alertdialog" aria-modal="true" aria-label={title} className="browser-import extension-prompt">
+    <div className="ui-backdrop browser-history">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={title}
+        className="ui-dialog browser-import extension-prompt"
+      >
         <h2>
           <ExtensionIcon src={p.iconDataUrl} size={28} />
           {title}
@@ -82,12 +88,12 @@ function Prompt({ of: p, onAnswer }: { of: ExtensionPrompt; onAnswer(ok: boolean
         {p.kind !== 'uninstall' && needsLogin(p.permissions) && <p>{t('extensions.unsupported')}</p>}
         {p.kind === 'install' && p.profileLabel && <p>{t('extensions.prompt.profile', { name: p.profileLabel })}</p>}
         <footer>
-          <button type="button" autoFocus onClick={() => onAnswer(false)}>
+          <ActionButton type="button" autoFocus onClick={() => onAnswer(false)}>
             {t('extensions.prompt.no')}
-          </button>
-          <button type="button" className="main" onClick={() => onAnswer(true)}>
+          </ActionButton>
+          <ActionButton type="button" variant="primary" onClick={() => onAnswer(true)}>
             {t(`extensions.prompt.${p.kind}Yes`)}
-          </button>
+          </ActionButton>
         </footer>
       </div>
     </div>

@@ -114,7 +114,7 @@ export function ScreenPane(props: ScreenPaneProps) {
                 keys.press([...codes], !windows && id === 'hangul')
                 stageRef.current?.focus({ preventScroll: true })
               }}
-              style={buttonStyle}
+              className="ui-btn small tight"
             >
               {t(`screen.key.${id}`)}
             </button>
@@ -207,16 +207,7 @@ export function ScreenPane(props: ScreenPaneProps) {
               {t(labels.notes[state])}
             </span>
             {REOPENABLE.has(state) && (
-              <button
-                onClick={reopen}
-                style={{
-                  ...buttonStyle,
-                  height: 32,
-                  padding: '0 14px',
-                  color: 'inherit',
-                  border: '1px solid currentColor',
-                }}
-              >
+              <button onClick={reopen} className="ui-btn small overlay">
                 {t('device.reopen')}
               </button>
             )}
@@ -228,17 +219,6 @@ export function ScreenPane(props: ScreenPaneProps) {
 }
 
 const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
-
-const buttonStyle = {
-  flex: 'none',
-  height: 26,
-  padding: '0 9px',
-  borderRadius: 6,
-  border: '1px solid var(--line2)',
-  fontSize: 12,
-  whiteSpace: 'nowrap',
-  color: 'var(--text3)',
-} as const
 
 function useScreenControls({ store, tab, active, mobile = false, deps }: ScreenPaneProps) {
   const { t } = useI18n()

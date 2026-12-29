@@ -1,3 +1,5 @@
+import { Input } from '../src/ui/controls'
+import { useColors } from '../src/ui/theme'
 import { HomeWorktreesCard } from '../src/ui/home-worktrees-card'
 import { haptics } from '../src/ui/haptics'
 import { HapticsCard } from '../src/ui/haptics-card'
@@ -24,6 +26,7 @@ const ReportButton = ({ title, ...rest }: { title: string; disabled?: boolean; o
 )
 
 export default function Settings() {
+  const colors = useColors()
   const { session, leave, alternates = [], removeComputer } = useConnection()
   const [busy, setBusy] = useState(false)
   if (session.kind !== 'paired') return null
@@ -81,7 +84,7 @@ export default function Settings() {
         <UpdateCheck />
         <View style={{ gap: SIZES['space.2'] }}>
           <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />
-          <BugReport area="settings" log={log} button={ReportButton} />
+          <BugReport area="settings" log={log} button={ReportButton} appearance={{ input: Input, colors }} />
         </View>
         <HomeWorktreesCard />
         <SkinCard />

@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { PromptProfileField } from './PromptProfileField.js'
 import { layers } from '../theme/layers.js'
 import type { MemberDraft } from './member-draft.js'
@@ -17,7 +18,7 @@ import {
   type BotProfile,
   type ProfileSource,
 } from './BotProfile.js'
-import { DialogFrame } from './DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { EngineFields, InstructionsField, NameFields, PersonalityField, TeamField } from './MemberFields.js'
 
 type Props = {
@@ -82,24 +83,22 @@ export function MemberDialog(props: Props) {
         <>
           {assistant?.footer}
           {member && onDelete && (
-            <button
-              className="ui-btn danger"
+            <ActionButton
+              variant="danger"
               onClick={() => (confirm ? void onDelete().then(onClose, () => undefined) : setConfirm(true))}
             >
               {confirm ? t('member.deleteConfirm', { name: member.name }) : t('member.delete')}
-            </button>
+            </ActionButton>
           )}
           <span style={{ marginRight: 'auto' }} />
-          <button className="ui-btn" onClick={onClose}>
-            {t('member.cancel')}
-          </button>
-          <button
-            className="ui-btn primary"
+          <ActionButton onClick={onClose}>{t('member.cancel')}</ActionButton>
+          <ActionButton
+            variant="primary"
             disabled={!d.name.trim() || busy || !profile.valid}
             onClick={() => void save()}
           >
             {t('member.save')}
-          </button>
+          </ActionButton>
         </>
       }
     >
@@ -155,8 +154,7 @@ function Head({
       </div>
       <div className="ui-actions">
         {source && (
-          <button
-            className="ui-btn"
+          <ActionButton
             onClick={() => {
               onClose()
               source.openRoom('dm:' + member.id)
@@ -164,11 +162,10 @@ function Head({
           >
             <ChatIcon size={14} />
             {t('bot.message')}
-          </button>
+          </ActionButton>
         )}
         {!assistant && (
-          <button
-            className="ui-btn"
+          <ActionButton
             disabled={!onWorkflow}
             onClick={() => {
               onClose()
@@ -177,7 +174,7 @@ function Head({
           >
             <WorkflowIcon size={14} />
             {t('member.editWorkflow')}
-          </button>
+          </ActionButton>
         )}
       </div>
     </div>

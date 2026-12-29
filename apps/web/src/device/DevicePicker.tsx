@@ -1,10 +1,11 @@
+import { ActionButton } from '../theme/ActionButton.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { layers } from '../theme/layers.js'
 import type { DeviceListResponse, EmulatorDeviceSummary } from '@pitter/protocol'
 import { useState, type ReactNode } from 'react'
 import { useDeviceOpening } from './opening.js'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
-import { DialogFrame, ghostBtn, input } from '../team/DialogFrame.js'
 import { PhoneIcon } from '../theme/icons.js'
 
 /** The official tools for creating and starting emulators. Pitter does not install them itself. */
@@ -40,18 +41,14 @@ export function DevicePicker({
       maxWidth={440}
       zIndex={layers.dialog}
       onClose={onClose}
-      footer={
-        <button onClick={onClose} style={ghostBtn}>
-          {t('device.cancel')}
-        </button>
-      }
+      footer={<ActionButton onClick={onClose}>{t('device.cancel')}</ActionButton>}
     >
       <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         {hosts.some((h) => !h.isLocal) && (
           <label>
             {t('hostPrefs.device')}
             <select
-              style={input}
+              className="ui-input"
               value={hostId ?? ''}
               onChange={(e) => {
                 select(e.target.value)
@@ -85,7 +82,7 @@ export function DevicePicker({
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label={t('device.pick.search')}
                 placeholder={t('device.pick.search')}
-                style={{ ...input, width: '100%' }}
+                className="ui-input"
               />
             )}
             <Group
@@ -119,12 +116,7 @@ function NoSdk() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
       <Muted>{t('device.noSdk')}</Muted>
-      <a
-        href={STUDIO_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{ ...ghostBtn, display: 'flex', alignItems: 'center', color: 'var(--text)', textDecoration: 'none' }}
-      >
+      <a href={STUDIO_URL} target="_blank" rel="noopener noreferrer" className="ui-btn">
         {t('device.getStudio')}
       </a>
     </div>

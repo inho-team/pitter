@@ -54,8 +54,8 @@ export function HistoryDialog({
     )
   const day = (at: number) => new Date(at).toLocaleDateString(lang, { dateStyle: 'full' })
   return (
-    <div className="browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={t('browser.history')}>
+    <div className="ui-backdrop browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ui-dialog" role="dialog" aria-modal="true" aria-label={t('browser.history')}>
         <div className="browser-strip" style={{ marginTop: 0 }}>
           <input
             ref={input}

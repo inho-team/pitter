@@ -42,7 +42,7 @@ export function FailedVideo({
       <strong>{t('video.failedTitle')}</strong>
       <p>{t(render ? 'video.failedRender' : 'video.failedOther')}</p>
       {render && (
-        <button className="video-primary" disabled={busy} onClick={() => void again()}>
+        <button className="ui-btn primary" disabled={busy} onClick={() => void again()}>
           {t('video.again')}
         </button>
       )}

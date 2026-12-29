@@ -1,3 +1,4 @@
+import { toolSurface } from './controls'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Pressable, ScrollView, View, type PressableProps } from 'react-native'
 import { t } from '../i18n'
@@ -31,7 +32,6 @@ const MORE = [
 ]
 
 const REPEAT_MS = 70
-const TOUCH = SIZES['size.touch']
 
 /** The key row below the terminal (key-row in DESIGN.md). */
 export function KeyRow({
@@ -136,13 +136,8 @@ export function KeyButton({
       {...rest}
       style={({ pressed }) => ({
         flexGrow: 1,
-        minWidth: TOUCH,
-        minHeight: TOUCH,
+        ...toolSurface(colors, pressed, !!rest.disabled, on),
         paddingHorizontal: SIZES['space.1'],
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: SIZES['radius.control'],
-        backgroundColor: on || pressed ? colors.control : 'transparent',
       })}
     >
       <Text kind="location" color={on ? 'accentText' : 'strong'} style={{ fontSize: 14, lineHeight: 20 }}>

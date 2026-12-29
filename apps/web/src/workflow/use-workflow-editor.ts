@@ -19,14 +19,6 @@ import { type Selection } from './Canvas.js'
 import type { DagControls } from './DagPanel.js'
 import { useRunPanel } from './useRunPanel.js'
 
-export const btn = {
-  height: 32,
-  padding: '0 12px',
-  borderRadius: 8,
-  fontSize: 12.5,
-  border: '1px solid var(--line2)',
-} as const
-
 export type Props = {
   spaces?: { hostId: string; worktreeId: string; label: string }[]
   request?: string
@@ -80,7 +72,7 @@ export function useWorkflowEditor(p: Props) {
     chatRule: wf.chatRule,
   }
   const dirty = draft !== null
-  const { runs, shownRun, assigneeId, panel, bar, startButton } = useRunPanel(p, dirty, btn)
+  const { runs, shownRun, assigneeId, panel, bar, startButton } = useRunPanel(p, dirty)
   const blocked = unrunnable(wf)
   const blockedNow = unrunnable(cur)
 

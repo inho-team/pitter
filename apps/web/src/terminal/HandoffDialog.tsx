@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { HandoffPicker, type Destination } from './HandoffPicker.js'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
@@ -213,7 +214,7 @@ export function HandoffDialog(props: Props) {
   return (
     <dialog
       ref={dialog}
-      className="fork-dialog handoff-dialog"
+      className="ui-dialog fork-dialog handoff-dialog"
       aria-label={t('handoff.title')}
       onKeyDown={(e) => e.stopPropagation()}
       onCancel={(e) => {
@@ -223,7 +224,7 @@ export function HandoffDialog(props: Props) {
     >
       <header>
         <h3>{t('handoff.title')}</h3>
-        <button type="button" disabled={launching} aria-label={t('add.cancel')} onClick={done}>
+        <button className="ui-close" type="button" disabled={launching} aria-label={t('add.cancel')} onClick={done}>
           <X size={16} />
         </button>
       </header>
@@ -232,7 +233,7 @@ export function HandoffDialog(props: Props) {
         <>
           <p role="alert">{t('handoff.check')}</p>
           <footer>
-            <button
+            <ActionButton
               type="button"
               onClick={() =>
                 void Promise.resolve()
@@ -242,9 +243,10 @@ export function HandoffDialog(props: Props) {
               }
             >
               {t('fork.copyDraft')}
-            </button>
+            </ActionButton>
             {recovery.handle && (
-              <button
+              <ActionButton
+                variant="primary"
                 type="button"
                 onClick={() => {
                   done()
@@ -252,7 +254,7 @@ export function HandoffDialog(props: Props) {
                 }}
               >
                 {t('handoff.open')}
-              </button>
+              </ActionButton>
             )}
           </footer>
         </>
@@ -274,6 +276,7 @@ export function HandoffDialog(props: Props) {
           <label>
             {t('handoff.context')}
             <select
+              className="ui-input"
               disabled={pending || !initial}
               value={full ? 'full' : 'latest'}
               onChange={(e) => {
@@ -291,21 +294,21 @@ export function HandoffDialog(props: Props) {
           {preview !== undefined && (
             <label>
               {t('handoff.preview')}
-              <textarea readOnly rows={8} value={preview} />
+              <textarea className="ui-input" readOnly rows={8} value={preview} />
             </label>
           )}
           {full && <p>{t('handoff.cost')}</p>}
           {(!agents.length || error) && <p role="alert">{error || t('handoff.none')}</p>}
           <footer>
-            <button type="button" disabled={pending || !initial} onClick={() => void start(true)}>
+            <ActionButton type="button" disabled={pending || !initial} onClick={() => void start(true)}>
               {t('handoff.preview')}
-            </button>
-            <button type="button" disabled={launching} onClick={done}>
+            </ActionButton>
+            <ActionButton type="button" disabled={launching} onClick={done}>
               {t('add.cancel')}
-            </button>
-            <button type="button" disabled={!ready()} onClick={() => void start()}>
+            </ActionButton>
+            <ActionButton variant="primary" type="button" disabled={!ready()} onClick={() => void start()}>
               {t(slow ? 'handoff.pending' : 'handoff.start')}
-            </button>
+            </ActionButton>
           </footer>
         </>
       )}

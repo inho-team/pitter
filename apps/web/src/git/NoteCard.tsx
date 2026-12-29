@@ -1,8 +1,8 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import type { ReviewNote } from '@pitter/protocol'
 import { useState } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { UI_FONT } from '../theme/fonts.js'
-import { ghostBtn, input, primaryBtn } from '../team/DialogFrame.js'
 import { lineLabel, type NoteSpot } from './notes.js'
 
 /** Stays within the visible width even when a wide diff is scrolled sideways. */
@@ -63,24 +63,14 @@ export function NoteEditor(p: {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save()
               if (e.key === 'Escape' && !e.nativeEvent.isComposing) p.onCancel()
             }}
-            style={{
-              ...input,
-              height: 'auto',
-              padding: '8px 12px',
-              lineHeight: 1.5,
-              fontFamily: 'inherit',
-              fontSize: 16,
-              resize: 'vertical',
-            }}
+            className="ui-input"
           />
         </label>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button onClick={p.onCancel} style={ghostBtn}>
-            {t('member.cancel')}
-          </button>
-          <button disabled={!ready} onClick={save} style={{ ...primaryBtn, opacity: ready ? 1 : 0.5 }}>
+          <ActionButton onClick={p.onCancel}>{t('member.cancel')}</ActionButton>
+          <ActionButton disabled={!ready} onClick={save} variant="primary">
             {t('note.save')}
-          </button>
+          </ActionButton>
         </div>
       </div>
     </div>
