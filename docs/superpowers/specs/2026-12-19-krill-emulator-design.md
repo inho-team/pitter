@@ -1,7 +1,11 @@
-# krill simulator and emulator pane design
+# Simulator and emulator pane
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-19
-- Status: approved by the user (2026-12-19)
+- Status: approved
+- Scope: The pane connects to device tools on the host. See [desktop setup](../../desktop.md#set-up-optional-tools).
+- Product name: This record uses `krill`, the former name of Pitter.
 - Parent design: [2026-12-18-krill-design.md](2026-12-18-krill-design.md)
 - Sources: two probes on 2026-12-19 ("Confirmed" below). The probe code is in `spikes/emulator-probe/` and `spikes/emulator-tunnel/` (throwaway tests, not committed)
 
@@ -11,7 +15,7 @@ View an app under development in an iOS simulator or Android emulator in krill's
 
 Later, orca's emulator code is to be moved into krill so that it runs without orca (user's plan). So this time too, krill owns the Android screen path itself (user decision 2026-12-19, "number 2").
 
-## 2. Goals, non-goals, anti-goals
+## 2. Goals and limits
 
 **Goals**
 - Pick a device from the center `+` menu to open a "device" tab. The tab shows the device screen live, and you control it with taps, swipes, the keyboard and hardware buttons.
@@ -77,14 +81,14 @@ Web (Mac window, phone) ──krill WS (video, input)──▶ krill server (loc
 - **Open a device:** `POST /api/v1/hosts/:id/devices/:deviceId/open`.
   - It is not tied to a worktree (user decision 2026-12-19). `worktree` is not passed to `emulator.attach`, so that machine's orca window stays as it is and the active device of its orca worktree does not change.
   - iOS: `emulator.attach { device, backend: 'ios' }` → open the returned port through the tunnel.
-  - Android: if the device is off, try starting it with orca `emulator.attach { device, backend: 'android' }`. orca waits inside attach until booting finishes (up to 180 seconds), so krill sets the attach RPC limit to 240 seconds, the same as orca's `EMULATOR_ATTACH_RPC_TIMEOUT_MS` (iOS too). "Start it in orca on that device" (`android_boot_refused`) is shown only when orca answers with a failure; timeouts and connection errors stay `open_failed` (final fix, 2026-12-19). My call: orca has no hidden terminal, so the fallback path would leave a terminal in the user's orca.
+  - Android: if the device is off, try starting it with orca `emulator.attach { device, backend: 'android' }`. orca waits inside attach until booting finishes (up to 180 seconds), so krill sets the attach RPC limit to 240 seconds, the same as orca's `EMULATOR_ATTACH_RPC_TIMEOUT_MS` (iOS too). "Start it in orca on that device" (`android_boot_refused`) is shown only when orca answers with a failure; timeouts and connection errors stay `open_failed` (final fix, 2026-12-19). implementation choice: orca has no hidden terminal, so the fallback path would leave a terminal in the user's orca.
   - Before Android scrcpy, check `getprop sys.boot_completed` through tunnel adb every 1 second and keep the state `starting` (or `reconnecting` when reconnecting) until it is 1. Past 180 seconds, it is `error`/`boot_timeout`. This prevents the `open_failed` that happened when a booting device was reopened and the scrcpy server ended right away (final fix).
 - **Screen session:** each device has one session, shared by the screens viewing it. The session (tunnel stream, scrcpy) closes 1 minute after the last screen closes. The serve-sim helper and the device are left as they are. Closing the tab does not turn the device off.
-- **Turning a device off (my call):** Off in the toolbar turns off the device itself. Both iOS and Android call orca `emulator.shutdown` (for Android, orca runs `adb emu kill` on that machine). `emu kill` connects to the emulator console port (5554 and so on), so krill cannot send it directly through the 5037 tunnel (Task 6 decision). Task 6 used `shell:reboot -p` over tunnel adb, but in the final measurements a quickboot AVD saved the shutting-down screen as its snapshot, and the next boot read that snapshot and got stuck at adb `offline` (2026-12-19). So `reboot -p` is used only when orca answers with a failure (for example, that orca cannot find the SDK). If no running emulator is found, it reports 404 `not_found` (it does not pretend to have turned it off). A confirm button has to be pressed once more, and it says that orca panes and agents using the device are also cut off. krill does not call `emulator.kill` (which stops only the helper).
+- **Turning a device off (implementation choice):** Off in the toolbar turns off the device itself. Both iOS and Android call orca `emulator.shutdown` (for Android, orca runs `adb emu kill` on that machine). `emu kill` connects to the emulator console port (5554 and so on), so krill cannot send it directly through the 5037 tunnel (Task 6 decision). Task 6 used `shell:reboot -p` over tunnel adb, but in the final measurements a quickboot AVD saved the shutting-down screen as its snapshot, and the next boot read that snapshot and got stuck at adb `offline` (2026-12-19). So `reboot -p` is used only when orca answers with a failure (for example, that orca cannot find the SDK). If no running emulator is found, it reports 404 `not_found` (it does not pretend to have turned it off). A confirm button has to be pressed once more, and it says that orca panes and agents using the device are also cut off. krill does not call `emulator.kill` (which stops only the helper).
 - **Video relay:** sent as binary messages on the krill WS.
   - iOS: one JPEG at a time.
   - Android: H.264 packets and configuration (SPS and PPS).
-  - Bandwidth (my call): Android starts with scrcpy `max_size` 1024 for phones and 1600 for desktop, at a bitrate of 4Mbps (screens share one session, so the first screen that opened it decides). iOS MJPEG is sent as serve-sim gives it (it drops to 4fps on a still screen). If this is not enough on LTE, the next bundle considers recompressing on the server.
+  - Bandwidth (implementation choice): Android starts with scrcpy `max_size` 1024 for phones and 1600 for desktop, at a bitrate of 4Mbps (screens share one session, so the first screen that opened it decides). iOS MJPEG is sent as serve-sim gives it (it drops to 4fps on a still screen). If this is not enough on LTE, the next bundle considers recompressing on the server.
   - Only "one latest frame" waits per screen, so a slow screen drops the frames in between. H.264 is dropped until a keyframe.
   - No keyframe is requested after dropping. scrcpy 2.4 control messages have no keyframe request. Instead, a newly attached screen gets the last config + keyframe + the deltas after it, which the session holds, right away. A screen that dropped a delta stops until the next keyframe. scrcpy's keyframe interval is based on frame count, so on a still screen it can stop for up to about 5 seconds (Task 4 observation, Task 6 decision 2026-12-19).
   - The tunnel window is refilled (`settleRead`) when the server has received a frame and put it in the queue. Whatever the screen speed, server memory is bounded to a few frames per device.

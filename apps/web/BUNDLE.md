@@ -1,5 +1,7 @@
 # Initial web bundle (#307)
 
+[Documentation](../../docs/README.md) · [Implementation references](../../docs/README.md#implementation-references)
+
 Measured on 2026-12-27 with Node 26.13.1 and Vite 8.4.4. The baseline was
 `6b044d08` with the #328 translation modules applied. Both builds used
 `PITTER_E2E_PORT=34307 pnpm --filter @pitter/web build`. Sizes below are
