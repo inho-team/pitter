@@ -1,11 +1,24 @@
 // The part of Orca that tells code blocks and lists apart, needed for quoting and editing. The source is in NOTICE.md.
+
 export type Line = { start: number; end: number; text: string }
+export type MarkdownTextChange = { from: number; to: number; text: string }
+export type ListItem = {
+  indent: string
+  width: number
+  bullet: string
+  ordered: { number: number; digits: number; delimiter: string } | null
+  task: boolean
+  contentStart: number
+  contentColumn: number
+}
+export type FencedBlock = { fence: { marker: string; column: number }; open: Line; container: number }
+type FencedLine = { line: Line; index: number; block: FencedBlock | null; closes: boolean }
+export type MarkdownRow = FencedLine & { item: ListItem | null; space: string; width: number }
 
 export function lineAt(text: string, offset: number): Line {
-  // lastIndexOf clamps -1 to 0, which would find a newline at the very start.
-  const start = offset === 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1
-  const newline = text.indexOf('\n', offset)
-  const end = newline === -1 ? text.length : newline
+  const start = offset > 0 ? text.lastIndexOf('\n', offset - 1) + 1 : 0
+  const lf = text.indexOf('\n', Math.max(offset, 0))
+  const end = lf < 0 ? text.length : lf
   return { start, end, text: text.slice(start, end) }
 }
 
@@ -13,169 +26,100 @@ export function leadingSpace(text: string): string {
   return /^[ \t]*/.exec(text)![0]
 }
 
-// Tabs stop every four columns, as Markdown counts them.
 export function columns(space: string, from = 0): number {
-  let column = from
-  for (const char of space) {
-    column = char === '\t' ? column + 4 - (column % 4) : column + 1
-  }
-  return column - from
+  let col = from
+  for (const ch of space) col += ch === '\t' ? 4 - (col % 4) : 1
+  return col - from
 }
 
-/** A fence's marker (```` ``` ```` or `~~~`, three or more) and the column it starts at. */
-type Fence = { marker: string; column: number }
-
-/** An opening fence, at the start of a line or of a list item's text on it. */
-function openingFence(line: string): Fence | null {
-  const match = /^([ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?)(`{3,}|~{3,})(.*)$/.exec(line)
-  // A backtick fence's info string has no backtick, so ```x``` on one line is inline code.
-  if (!match || (match[2]![0] === '`' && match[3]!.includes('`'))) {
-    return null
-  }
-  return { marker: match[2]!, column: columns(match[1]!) }
-}
-
-/** A closer may sit three columns into its container, or as deep as its opening fence. */
-function closesFence(line: string, open: Fence, container: number): boolean {
-  const match = /^([ \t]*)(`{3,}|~{3,})[ \t]*$/.exec(line)
-  return (
-    match !== null &&
-    match[2]![0] === open.marker[0] &&
-    match[2]!.length >= open.marker.length &&
-    columns(match[1]!) <= Math.max(open.column, container + 3)
-  )
-}
-
-/** A list item's marker and where its text starts. */
-export type ListItem = {
-  indent: string
-  width: number
-  bullet: string
-  ordered: { number: number; digits: number; delimiter: string } | null
-  task: boolean
-  /** Where the item's text starts: after its marker, spacing and checkbox. */
-  contentStart: number
-  /** The column a nested item's marker moves to. */
-  contentColumn: number
-}
-
-// `* * *` and `- - -` are rules, not items.
-const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
+const thematicBreak = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
+const heading = /^ {0,3}#{1,6}(?:[ \t]|$)/
 
 export function parseListItem(line: string): ListItem | null {
-  const match = /^([ \t]*)(?:([-*+])|(\d{1,9})([.)]))([ \t]+)/.exec(line)
-  if (!match || THEMATIC_BREAK.test(line)) {
-    return null
-  }
-  const [head, indent = '', bullet, digits = '', delimiter = '', space = ''] = match
-  const task = /^\[[ xX]\](?:[ \t]+|$)/.exec(line.slice(head.length))
+  const token = /^([ \t]*)(?:([-+*])|(\d{1,9})([.)]))([ \t]+)/.exec(line)
+  if (!token || thematicBreak.test(line)) return null
+  const [, indent = '', bullet = '', digits = '', delimiter = '', gap = ''] = token
   const width = columns(indent)
   const markerEnd = width + (bullet ? 1 : digits.length + 1)
-  const padding = columns(space, markerEnd)
+  const padding = columns(gap, markerEnd)
+  const box = /^\[[ xX]\](?:[ \t]+|$)/.exec(line.slice(token[0].length))
   return {
     indent,
     width,
-    bullet: bullet ?? '',
+    bullet,
     ordered: digits ? { number: Number(digits), digits: digits.length, delimiter } : null,
-    task: Boolean(task),
-    contentStart: head.length + (task ? task[0].length : 0),
-    // Wider padding than four columns starts indented code, so the content sits one past the marker.
-    contentColumn: markerEnd + (padding >= 1 && padding <= 4 ? padding : 1),
+    task: !!box,
+    contentStart: token[0].length + (box?.[0].length ?? 0),
+    contentColumn: markerEnd + (padding > 4 ? 1 : padding),
   }
 }
 
-export type FencedBlock = {
-  fence: Fence
-  open: Line
-  /** The column the text of the list item holding the block starts at; 0 outside a list. */
-  container: number
+function opening(line: Line, item: ListItem | null, container: number): FencedBlock | null {
+  const offset = item && !item.task ? item.contentStart : leadingSpace(line.text).length
+  const match = /^(`{3,}|~{3,})(.*)$/.exec(line.text.slice(offset))
+  if (!match || (match[1]![0] === '`' && match[2]!.includes('`'))) return null
+  return { fence: { marker: match[1]!, column: columns(line.text.slice(0, offset)) }, container, open: line }
 }
 
-type OpenItem = Pick<ListItem, 'width' | 'contentColumn'>
-function listContext(items: OpenItem[], line: Line, blank: boolean, paragraph: boolean, indent: number) {
-  const listed = blank ? null : parseListItem(line.text)
-  // A new list may break into a paragraph only with a non-empty item, numbered 1 when ordered.
-  const item: ListItem | null =
-    listed &&
-    paragraph &&
-    !items.some((open) => open.width === listed.width) &&
-    ((listed.ordered && listed.ordered.number !== 1) || line.text.slice(listed.contentStart).trim() === '')
-      ? null
-      : listed
-  while (!blank && items.length > 0 && items.at(-1)!.contentColumn > (item?.width ?? indent)) {
-    items.pop()
-  }
-  if (item) {
-    items.push(item)
-  }
-  const container = items.at(-1)?.contentColumn ?? 0
-  return { item, container }
+function closing(block: FencedBlock, width: number, body: string) {
+  const { marker, column } = block.fence
+  return width <= Math.max(column, block.container + 3) && body.startsWith(marker) && /^(?:`+|~+)[ \t]*$/.test(body)
 }
 
-function codeFence(line: Line, indent: number, container: number) {
-  // A Python traceback can underline a call with ~~~~^^ in indented code.
-  let fence = openingFence(line.text)
-  if (fence?.marker[0] === '~' && indent >= container + 4 && /^[ \t]*~{3,}\^[~^]*[ \t]*$/.test(line.text)) {
-    fence = null
-  }
-  return fence
+function startsList(line: Line, item: ListItem, paragraph: boolean) {
+  if (!paragraph) return true
+  if (item.ordered && item.ordered.number !== 1) return false
+  return !!line.text.slice(item.contentStart).trim()
 }
 
-type FencedLine = { line: Line; index: number; block: FencedBlock | null; closes: boolean }
-
-/** Every line from `from` with the fenced code block it opens, continues or closes. A block opened
- *  in a list item ends with the item, at the first non-blank line indented less than its text. */
-export function* fencedLines(text: string, from = 0): Generator<FencedLine> {
-  // The list items open at the line, innermost last.
-  const items: OpenItem[] = []
+// Keep the list ancestry in visual columns. All source positions stay in textarea offsets.
+export function* markdownRows(text: string, from = 0): Generator<MarkdownRow> {
   let block: FencedBlock | null = null
-  // Whether the line above is paragraph text, which only some list items may interrupt.
-  let paragraph = false
-  for (let start = from, index = 0; start <= text.length; index++) {
-    const line = lineAt(text, start)
-    start = line.end + 1
-    const blank = line.text.trim() === ''
-    const indent = columns(leadingSpace(line.text))
-    if (block && !blank && indent < block.container) {
-      block = null
+  let paragraph: boolean = false
+  const parents: number[] = []
+  let index = 0
+  for (let start = lineAt(text, from).start; start <= text.length;) {
+    const lf = text.indexOf('\n', start)
+    const end = lf < 0 ? text.length : lf
+    const line = { start, end, text: text.slice(start, end) }
+    const space = leadingSpace(line.text)
+    const width = columns(space)
+    const body = line.text.slice(space.length)
+    const item = parseListItem(line.text)
+    const blank = !body.trim()
+    if (!blank) {
+      while (parents.length && parents.at(-1)! > width) parents.pop()
+      if (block && width < block.container) block = null
     }
-    if (block) {
-      const closes = closesFence(line.text, block.fence, block.container)
-      yield { line, index, block, closes }
-      block = closes ? null : block
-      paragraph = false
-      continue
+    const closes = !!block && closing(block, width, body)
+    if (!block) {
+      if (item && startsList(line, item, paragraph)) parents.push(item.contentColumn)
+      block = opening(line, item, parents.at(-1) ?? 0)
+      paragraph = !blank && !block && !parents.length && !heading.test(line.text) && !thematicBreak.test(line.text)
     }
-    const { item, container } = listContext(items, line, blank, paragraph, indent)
-    const fence = codeFence(line, indent, container)
-    block = fence && { fence, open: line, container }
-    paragraph =
-      !blank && !item && !fence && !THEMATIC_BREAK.test(line.text) && !/^ {0,3}#{1,6}(?:[ \t]|$)/.test(line.text)
-    yield { line, index, block, closes: false }
+    yield { line, index, block, closes, item, space, width }
+    if (closes) block = null
+    index++
+    start = end + 1
   }
 }
 
-export type MarkdownTextChange = { from: number; to: number; text: string }
-export function mapOffset(changes: readonly MarkdownTextChange[], offset: number): number {
-  let shift = 0
-  for (const change of changes) {
-    if (change.from > offset) {
-      break
-    }
-    if (change.to > offset) {
-      return change.from + shift + change.text.length
-    }
-    shift += change.text.length - (change.to - change.from)
-  }
-  return offset + shift
+export function* fencedLines(text: string, from = 0): Generator<FencedLine> {
+  for (const { line, index, block, closes } of markdownRows(text, from)) yield { line, index, block, closes }
 }
 
 export function fencedLineStarts(text: string): Set<number> {
-  const starts = new Set<number>()
-  for (const { line, block } of fencedLines(text)) {
-    if (block && block.open.start !== line.start) {
-      starts.add(line.start)
-    }
+  const result = new Set<number>()
+  for (const { line, block } of markdownRows(text)) if (block && line !== block.open) result.add(line.start)
+  return result
+}
+
+export function mapOffset(changes: readonly MarkdownTextChange[], offset: number): number {
+  let delta = 0
+  for (const { from, to, text } of changes) {
+    if (offset < from) break
+    if (offset <= to) return from + delta + text.length
+    delta += text.length - (to - from)
   }
-  return starts
+  return offset + delta
 }

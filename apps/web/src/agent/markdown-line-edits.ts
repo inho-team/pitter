@@ -1,116 +1,48 @@
 // Ported from Orca's composer editing rules. The source and license are in apps/web/NOTICE.md.
-import { indentListItem, listLineBreak } from './markdown-list-items.js'
-import {
-  columns,
-  fencedLines,
-  type FencedBlock,
-  leadingSpace,
-  lineAt,
-  mapOffset,
-  type MarkdownTextChange,
-} from './markdown-lines.js'
-
+import { leadingSpace, mapOffset, markdownRows, type MarkdownRow, type MarkdownTextChange } from './markdown-lines.js'
+import { changeLevel, continueList } from './markdown-list-items.js'
 export type { MarkdownTextChange } from './markdown-lines.js'
-
-export type MarkdownTextEdit = {
-  changes: MarkdownTextChange[]
-
-  selection: { start: number; end: number }
-}
-
-const INDENT = '  '
-
-function codeBlockAt(text: string, offset: number): FencedBlock | null {
-  const target = lineAt(text, offset).start
-  for (const { line, block, closes } of fencedLines(text)) {
-    if (line.start === target) {
-      return closes ? null : block
-    }
-  }
-  return null
-}
-
-// Leaving two blank lines at the end of an unclosed code block closes it with the same marker that opened it.
-function codeLineBreak(text: string, start: number, end: number, block: FencedBlock) {
-  const line = lineAt(text, start)
-  const above = line.start > block.open.start ? lineAt(text, line.start - 1) : null
-
-  const fenceIndent = ' '.repeat(block.fence.column)
-  if (
-    start === end &&
-    above &&
-    above.start > block.open.start &&
-    above.text.trim() === '' &&
-    text.slice(line.start).trim() === ''
-  ) {
-    const close = `\n${fenceIndent}${block.fence.marker}\n`
-    return [{ from: above.start - 1, to: text.length, text: close }]
-  }
-  const indent = line.start === block.open.start ? fenceIndent : leadingSpace(text.slice(line.start, start))
-  return [{ from: start, to: end, text: `\n${indent}` }]
-}
-
-function containerPrefix(line: string, column: number): number {
-  const space = leadingSpace(line)
-  let length = 0
-  while (length < space.length && columns(space.slice(0, length)) < column) {
-    length++
-  }
-  return length
-}
-
-function indentCode(text: string, start: number, end: number, block: FencedBlock, outdent: boolean) {
-  // If the selection ends at the very start of the next line, that line is not indented.
-  const stop = end > start && lineAt(text, end).start === end ? end - 1 : end
-  const first = lineAt(text, start)
-  const last = stop === start ? block : codeBlockAt(text, stop)
-  if (first.start === block.open.start || last?.open.start !== block.open.start) {
-    return null
-  }
-  if (start === end && !outdent) {
-    return [{ from: start, to: start, text: INDENT }]
-  }
-  const changes: MarkdownTextChange[] = []
-  for (let line = first; ; line = lineAt(text, line.end + 1)) {
-    const kept = outdent ? containerPrefix(line.text, block.container) : 0
-    const cut = outdent ? (/^(?: {1,2}|\t)/.exec(line.text.slice(kept))?.[0].length ?? 0) : 0
-    if (cut > 0 || (!outdent && line.text !== '')) {
-      const from = line.start + kept
-      changes.push({ from, to: from + cut, text: outdent ? '' : INDENT })
-    }
-    if (line.end >= stop) {
-      return changes
-    }
-  }
-}
-
+export type MarkdownTextEdit = { changes: MarkdownTextChange[]; selection: { start: number; end: number } }
 export type MarkdownKey = 'Enter' | 'Tab' | 'ArrowDown' | 'ArrowRight'
 
-function exitTrailingCodeBlock(
-  text: string,
-  start: number,
-  end: number,
-  key: 'ArrowDown' | 'ArrowRight',
-  shift: boolean,
-): MarkdownTextEdit | null {
-  if (shift || start !== end) {
-    return null
-  }
-  const line = lineAt(text, start)
-  if (line.end !== text.length || (key === 'ArrowRight' && start !== line.end)) {
-    return null
-  }
-  for (const entry of fencedLines(text)) {
-    if (entry.line.start === line.start) {
-      return entry.closes
-        ? {
-            changes: [{ from: text.length, to: text.length, text: '\n' }],
-            selection: { start: text.length + 1, end: text.length + 1 },
-          }
-        : null
+function edit(changes: MarkdownTextChange[] | null, start: number, end = start): MarkdownTextEdit | null {
+  if (!changes?.length) return null
+  changes.sort((a, b) => a.from - b.from)
+  return { changes, selection: { start: mapOffset(changes, start), end: mapOffset(changes, end) } }
+}
+
+function tabCode(rows: MarkdownRow[], first: MarkdownRow, start: number, end: number, shift: boolean) {
+  if (!shift && start === end) return edit([{ from: start, to: start, text: '  ' }], start)
+  const changes: MarkdownTextChange[] = []
+  for (let j = first.index; j < rows.length; j++) {
+    const row = rows[j]!
+    if (j > first.index && row.line.start >= end) break
+    if (row.closes || row.block !== first.block) return null
+    if (!row.line.text) continue
+    if (!shift) {
+      changes.push({ from: row.line.start, to: row.line.start, text: '  ' })
+      continue
+    }
+    const protect = row.block!.container
+    const amount = /^(?:\t| {1,2})/.exec(row.space.slice(protect))?.[0].length
+    if (amount) {
+      const from = row.line.start + protect
+      changes.push({ from, to: from + amount, text: '' })
     }
   }
-  return null
+  return edit(changes, start, end)
+}
+
+function breakCode(text: string, row: MarkdownRow, start: number, end: number, previous?: MarkdownRow) {
+  const { block, line } = row
+  if (!block) return null
+  const { column, marker } = block.fence
+  const indent = ' '.repeat(column)
+  if (start === end && previous && !previous.line.text.trim() && !line.text.trim() && !text.slice(end).trim()) {
+    return edit([{ from: previous.line.start - 1, to: text.length, text: '\n' + indent + marker + '\n' }], start)
+  }
+  const padding = line === block.open ? indent : leadingSpace(text.slice(line.start, start))
+  return edit([{ from: start, to: end, text: '\n' + padding }], start)
 }
 
 export function markdownKeyEdit(
@@ -120,44 +52,43 @@ export function markdownKeyEdit(
   key: MarkdownKey,
   shift: boolean,
 ): MarkdownTextEdit | null {
-  if (key === 'ArrowDown' || key === 'ArrowRight') {
-    return exitTrailingCodeBlock(text, start, end, key, shift)
+  const selected = end !== start
+  const arrow = key === 'ArrowDown' || key === 'ArrowRight'
+  if (arrow && (shift || selected || (key === 'ArrowRight' && start !== text.length))) return null
+  const rows = [...markdownRows(text)]
+  const row = rows.find((r) => r.line.end >= start)
+  if (!row) return null
+  if (arrow) {
+    if (!row.closes || row.line.end !== text.length) return null
+    return edit([{ from: text.length, to: text.length, text: '\n' }], text.length)
   }
-  const block = codeBlockAt(text, start)
-  let changes: MarkdownTextChange[] | null = null
-  if (block) {
-    changes = key === 'Tab' ? indentCode(text, start, end, block, shift) : codeLineBreak(text, start, end, block)
-  } else if (start === end && (key === 'Tab' || shift)) {
-    changes = key === 'Tab' ? indentListItem(text, start, shift) : listLineBreak(text, start)
+  if (row.closes) return null
+  if (row.block) {
+    if (key === 'Enter') return breakCode(text, row, start, end, rows[row.index - 1])
+    return row.line === row.block.open ? null : tabCode(rows, row, start, end, shift)
   }
-  if (!changes?.length) {
-    return null
-  }
-  changes.sort((a, b) => a.from - b.from)
-  return { changes, selection: { start: mapOffset(changes, start), end: mapOffset(changes, end) } }
+  if (selected) return null
+  if (key === 'Tab') return edit(changeLevel(rows, start, shift), start)
+  return shift ? edit(continueList(rows, start), start) : null
 }
 
 export function applyMarkdownTextEdit(text: string, { changes }: MarkdownTextEdit): string {
-  let result = ''
-  let copied = 0
+  const parts: string[] = []
+  let pos = 0
   for (const change of changes) {
-    result += text.slice(copied, change.from) + change.text
-    copied = change.to
+    parts.push(text.slice(pos, change.from), change.text)
+    pos = change.to
   }
-  return result + text.slice(copied)
+  return parts.join('') + text.slice(pos)
 }
 
 export function markdownReturnEdit(before: string, after: string, caret: number): MarkdownTextEdit | null {
-  if (after.length !== before.length + 1) {
-    return null
+  if (after.length !== before.length + 1) return null
+  for (const at of [caret, caret - 1]) {
+    if (after[at] === '\n' && after.slice(0, at) + after.slice(at + 1) === before) {
+      const plan = markdownKeyEdit(before, at, at, 'Enter', true)
+      return plan && applyMarkdownTextEdit(before, plan) !== after ? plan : null
+    }
   }
-  const at = [caret, caret - 1].find(
-    (offset) => after[offset] === '\n' && after === `${before.slice(0, offset)}\n${before.slice(offset)}`,
-  )
-  const edit = at === undefined ? null : markdownKeyEdit(before, at, at, 'Enter', true)
-  if (!edit) {
-    return null
-  }
-  const text = applyMarkdownTextEdit(before, edit)
-  return text === after ? null : edit
+  return null
 }
