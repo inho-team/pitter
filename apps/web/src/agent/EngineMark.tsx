@@ -1,4 +1,4 @@
-import { copilot, grok, omp, opencode } from './engine-icons/glyphs.js'
+import * as marks from './engine-icons/glyphs.js'
 import type { CSSProperties, ReactNode } from 'react'
 
 const file = (href: string, background?: string) => (
@@ -14,8 +14,6 @@ const path = (fill: string, d: string) => (
     <path d={d} />
   </svg>
 )
-
-const qoder = file(new URL('./engine-icons/qoder-cn.png', import.meta.url).href)
 
 /** Engine names and actual logos (attribution notice in `apps/web/NOTICE.md`). Multi-color logos are kept as files. */
 export const ENGINES: Record<string, { name: string; icon: ReactNode }> = {
@@ -39,28 +37,31 @@ export const ENGINES: Record<string, { name: string; icon: ReactNode }> = {
     icon: file(new URL('./engine-icons/antigravity.svg', import.meta.url).href),
   },
   gemini: { name: 'Gemini CLI', icon: file(new URL('./engine-icons/gemini.svg', import.meta.url).href) },
-  grok: { name: 'Grok', icon: grok },
-  opencode: { name: 'OpenCode', icon: opencode },
-  opencode2: { name: 'OpenCode 2', icon: opencode },
-  omp: { name: 'OMP', icon: omp },
-  copilot: { name: 'GitHub Copilot', icon: copilot },
-  kimi: { name: 'Kimi', icon: file(new URL('./engine-icons/kimi.png', import.meta.url).href) },
-  cursor: { name: 'Cursor', icon: file(new URL('./engine-icons/cursor.png', import.meta.url).href) },
-  hermes: { name: 'Hermes', icon: file(new URL('./engine-icons/hermes.png', import.meta.url).href, '#fff') },
-  kiro: { name: 'Kiro', icon: file(new URL('./engine-icons/kiro.png', import.meta.url).href) },
-  goose: { name: 'Goose', icon: file(new URL('./engine-icons/goose.png', import.meta.url).href) },
-  aug: { name: 'Auggie', icon: file(new URL('./engine-icons/aug.png', import.meta.url).href, '#fff') },
-  kilo: { name: 'Kilocode', icon: file(new URL('./engine-icons/kilo.svg', import.meta.url).href) },
-  'mimo-code': { name: 'MiMo Code', icon: file(new URL('./engine-icons/mimo-code.png', import.meta.url).href) },
-  droid: { name: 'Droid', icon: file(new URL('./engine-icons/droid.svg', import.meta.url).href) },
-  'qwen-code': { name: 'Qwen Code', icon: file(new URL('./engine-icons/qwen-code.png', import.meta.url).href) },
-  cline: { name: 'Cline', icon: file(new URL('./engine-icons/cline.png', import.meta.url).href) },
-  devin: { name: 'Devin', icon: file(new URL('./engine-icons/devin.png', import.meta.url).href) },
-  codebuddy: { name: 'CodeBuddy', icon: file(new URL('./engine-icons/codebuddy.png', import.meta.url).href) },
-  muse: { name: 'Muse', icon: file(new URL('./engine-icons/muse.png', import.meta.url).href, '#fff') },
-  dsh: { name: 'DeepSeek Harness', icon: file(new URL('./engine-icons/dsh.png', import.meta.url).href, '#fff') },
-  'qoder-cn': { name: 'Qoder CLI China', icon: qoder },
-  qoder: { name: 'Qoder', icon: qoder },
+  grok: { name: 'Grok', icon: marks.grok },
+  opencode: { name: 'OpenCode', icon: marks.opencode },
+  opencode2: { name: 'OpenCode 2', icon: marks.opencode },
+  omp: { name: 'OMP', icon: marks.omp },
+  copilot: { name: 'GitHub Copilot', icon: marks.copilot },
+  kimi: { name: 'Kimi', icon: marks.kimi },
+  cursor: { name: 'Cursor', icon: marks.cursor },
+  hermes: { name: 'Hermes', icon: marks.hermes },
+  kiro: { name: 'Kiro', icon: file(new URL('./engine-icons/kiro-color.svg', import.meta.url).href) },
+  goose: { name: 'Goose', icon: marks.goose },
+  aug: { name: 'Auggie', icon: marks.aug },
+  kilo: { name: 'Kilocode', icon: marks.kilo },
+  'mimo-code': { name: 'MiMo Code', icon: marks.mimo },
+  droid: { name: 'Droid', icon: marks.droid },
+  'qwen-code': { name: 'Qwen Code', icon: marks.qwen },
+  cline: { name: 'Cline', icon: marks.cline },
+  devin: { name: 'Devin', icon: file(new URL('./engine-icons/devin-color.svg', import.meta.url).href) },
+  codebuddy: { name: 'CodeBuddy', icon: file(new URL('./engine-icons/codebuddy-color.svg', import.meta.url).href) },
+  muse: { name: 'Muse', icon: file(new URL('./engine-icons/meta-color.svg', import.meta.url).href, '#fff') },
+  dsh: {
+    name: 'DeepSeek Harness',
+    icon: file(new URL('./engine-icons/deepseek-color.svg', import.meta.url).href, '#fff'),
+  },
+  'qoder-cn': { name: 'Qoder CLI China', icon: marks.qoder },
+  qoder: { name: 'Qoder', icon: marks.qoder },
 }
 
 export function engineOf(agent: string): { name: string; icon?: ReactNode } {

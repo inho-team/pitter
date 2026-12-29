@@ -1,13 +1,28 @@
 # Source notices
 
-The engine logos (Claude, OpenAI, Antigravity, Gemini) come from `@lobehub/icons-static-svg` 1.107.0 of lobe-icons (https://github.com/lobehub/lobe-icons). The Claude and OpenAI logos are included as paths in `src/agent/EngineMark.tsx`, and the rest as files in `src/agent/engine-icons/`.
+## Engine logos
 
-The logos are trademarks of their respective companies. They are used only to show which engine is meant. The lobe-icons license is below.
+The following logos come directly from [lobe-icons](https://github.com/lobehub/lobe-icons) via the npm package `@lobehub/icons-static-svg` 1.107.0.
+
+- `src/agent/EngineMark.tsx` contains the Claude and OpenAI paths.
+- `src/agent/engine-icons/glyphs.tsx` adapts the SVGs for Grok, OpenCode, GitHub Copilot, Kimi, Cursor, Hermes Agent, Goose, Kilo Code, Xiaomi MiMo, Qwen, Cline and Qoder to inherit the text color. OpenCode 2 and Qoder CLI China share their respective engines' marks.
+- `src/agent/engine-icons/` contains the Antigravity, Gemini, Kiro, CodeBuddy, Devin, Meta (Muse) and DeepSeek (DeepSeek Harness) SVGs.
+
+The other three marks in `glyphs.tsx` are scaled to a 24 × 24 viewBox and use the text color for their foregrounds.
+
+- Auggie and Droid use `ProviderIcon-augment.svg` and `ProviderIcon-factory.svg` from [CodexBar](https://github.com/steipete/CodexBar/tree/4fe80b9893462a85ea3a472f76afdcba2d913a27/Sources/CodexBar/Resources).
+- OMP uses [Oh My Pi’s icon.svg](https://github.com/can1357/oh-my-pi/blob/33ee0cb3c94fe5e0ed623d199b7e2e6ec551b90a/assets/icon.svg).
+
+The logos are trademarks of their respective companies. They are used only to show which engine is meant. All three sources use the MIT license below.
 
 ```
 MIT License
 
 Copyright (c) 2023 LobeHub
+Copyright (c) 2026 Peter Steinberger
+Copyright (c) 2025 Mario Zechner
+Copyright (c) 2025-2026 Can Bölük
+Copyright (c) 2026 Stencil Labs, Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -28,9 +43,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Orca engine logos
+## Historical attribution for replaced engine logos
 
-The additional engine logos in `src/agent/engine-icons/` are from [Orca](https://github.com/stablyai/orca/tree/2bff2a6317e7cfbd7edc011fe96d4649975b696e) commit `2bff2a6317e7cfbd7edc011fe96d4649975b696e`, the local reference used for the catalog described against `b052ccd`. The Orca MIT license below applies.
+Earlier versions of `src/agent/engine-icons/` used logos from [Orca](https://github.com/stablyai/orca/tree/2bff2a6317e7cfbd7edc011fe96d4649975b696e) commit `2bff2a6317e7cfbd7edc011fe96d4649975b696e`, the local reference used for the catalog described against `b052ccd`. The Orca MIT license below applies.
 
 - `src/shared/agent-icons/` supplied the unmodified PNG files for aug, cline, codebuddy, cursor, devin, dsh, goose, hermes, kimi, kiro, mimo-code, muse, qoder-cn and qwen-code.
 - `src/renderer/src/components/agent/icons/agent-icon-glyphs.tsx` supplied the Grok, OpenCode, OMP, GitHub Copilot and Kilocode glyphs. They were adapted to a 24 × 24 viewBox in `glyphs.tsx` and `kilo.svg`. The Copilot glyph is from Primer Octicons via Orca.
