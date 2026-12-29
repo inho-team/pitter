@@ -17,7 +17,14 @@ const OFF = ['serve', '--https=47844', 'off']
 function bundle() {
   const dir = mkdtempSync(join(tmpdir(), 'krill bundle-'))
   mkdirSync(join(dir, 'skills'))
-  for (const s of ['pitter-tickets', 'pitter-browser', 'pitter-capture', 'pitter-design'])
+  for (const s of [
+    'pitter-tickets',
+    'pitter-browser',
+    'pitter-capture',
+    'pitter-design',
+    'pitter-drive',
+    'pitter-trends',
+  ])
     mkdirSync(join(dir, 'stubs', s), { recursive: true })
   for (const [f, s] of Object.entries({
     'pitter.mjs': '// command',
@@ -27,10 +34,14 @@ function bundle() {
     'skills/pitter-browser.md': '# Browser',
     'skills/pitter-capture.md': '# Capture',
     'skills/pitter-design.md': '# UI check',
+    'skills/pitter-drive.md': '# Drive',
+    'skills/pitter-trends.md': '# Trends',
     'stubs/pitter-tickets/SKILL.md': 'Guide',
     'stubs/pitter-browser/SKILL.md': 'Guide',
     'stubs/pitter-capture/SKILL.md': 'stub',
     'stubs/pitter-design/SKILL.md': 'Guide',
+    'stubs/pitter-drive/SKILL.md': 'Guide',
+    'stubs/pitter-trends/SKILL.md': 'Guide',
     'install.sh': "url='__PITTER_URL__'",
     'install.ps1': "$url = '__PITTER_URL__'",
   }))
@@ -83,7 +94,13 @@ async function start(
     })
     const text = await r.text()
     const json = text.startsWith('{') ? (JSON.parse(text) as Record<string, unknown>) : {}
-    return { status: r.status, text, json, version: r.headers.get('x-pitter-cli') }
+    return {
+      status: r.status,
+      text,
+      json,
+      cache: r.headers.get('cache-control'),
+      version: r.headers.get('x-pitter-cli'),
+    }
   }
   const ui = (method: string, path: string, body?: unknown) => ask(server.url, TOKEN, method, path, body)
   const serves = () => runs.filter((r) => r[0] === 'serve')
@@ -115,11 +132,20 @@ test('opens when a code is made, and closes when there is neither a registration
   })
   const base = t.base()
   const claimed = await t.ask(base, undefined, 'POST', '/claim', { code: made.code })
+  expect(claimed.cache).toBe('no-store')
   expect(claimed.json).toEqual({ token: expect.any(String), hostId: mini })
   expect(await t.devices()).toEqual([
     { hostId: mini, createdAt: expect.any(Number), lastUsedAt: null, everywhere: false },
   ])
-  expect((await t.ask(base, undefined, 'POST', '/claim', { code: made.code })).status).toBe(400)
+  expect(await t.ask(base, undefined, 'POST', '/claim', { code: made.code })).toMatchObject({
+    status: 400,
+    cache: 'no-store',
+  })
+  expect(await t.ask(base, undefined, 'GET', '/cli/v1/hosts')).toMatchObject({ status: 401, cache: 'no-store' })
+  expect(await t.ask(base, String(claimed.json.token), 'GET', '/cli/v1/hosts')).toMatchObject({
+    status: 200,
+    cache: 'no-store',
+  })
   expect(t.logs.join('\n')).not.toMatch(new RegExp(`${made.code}|${String(claimed.json.token)}`))
 
   expect((await t.ui('DELETE', `/api/v1/hosts/${mini}/cli`)).status).toBe(200)
