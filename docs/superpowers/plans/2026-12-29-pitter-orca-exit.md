@@ -23,7 +23,7 @@ Land E01 first. Then branch E02, E03, E04, E05, and E06 independently from updat
 ## Rules for every PR
 
 - Start each PR in its own clean worktree. Check its dependency and file scope against the table. Record the main SHA, candidate SHA, fixture, OS, tool versions, commands, redacted output, and result with the PR.
-- Run the changed packages' unit tests and type checks. Drive CLIs in a shell and the installed desktop app through UI automation. Use Mobile MCP on the latest iOS simulator and Android emulator builds for affected flows. Check saved state after relaunch. Require operator review of interaction changes before merge.
+- Run the changed packages' unit tests and type checks. Drive CLIs in a shell and the installed desktop app through UI automation. Use Mobile MCP on the latest iOS simulator and Android emulator builds for affected flows. Check saved state after relaunch. The operator authorized sequential merges after verification and CI pass, including interaction changes.
 - Measure main first on the same machine with the same fixture. Use one warmup and 20 measured repetitions per build. Record monotonic timestamps at the actions and outcomes below. Fail if candidate p95 exceeds main p95 by more than 15%. For new flows use the named equivalent operation on main. Use local fixtures for timings so provider response time stays out of the comparison. For builds use the median of three clean runs with identical dependency caches. These are proposed limits. Missing evidence blocks the PR.
 - Keep the current release usable until E12. Select one owner per session. Never retry an uncertain write through a different backend. Restrict incomplete paths to development builds. Delete each superseded caller when its replacement passes. Keep the old reader only through the export release. Do not ship a permanent backend switch.
 
@@ -43,6 +43,8 @@ Land E01 first. Then branch E02, E03, E04, E05, and E06 independently from updat
 - [ ] Perf. Time launch to the first usable device list against main with a saved local device.
 
 ## E03. Replace the native terminal host
+
+Windows distribution is on hold as of 2026-12-29. Keep Windows functional tests, process cleanup checks and packaging in CI. Before publishing any Windows build, verify the signatures of the package and native modules and install it with Smart App Control enabled. This release check remains open after merge.
 
 - [ ] Check the E03 row. Keep daemon session ownership, scrollback, and reconnect. Use a maintained PTY implementation with ConPTY on Windows and a Unix PTY on macOS. Qualify node-pty first. Replace the copied status parser. Remove the pinned host build and signed executable input.
 - [ ] Unit. Exercise split UTF-8 frames, resize, exit, replay, and interrupted writes. Require ordered output with no duplicate input.
