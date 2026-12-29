@@ -121,7 +121,13 @@ export class WorktreeService {
   /** Worktrees that are merged and can be cleaned up. Gives only those in the screen's list. */
   async merged(hostId: string): Promise<TidyCandidate[]> {
     const local = this.hosts.localProjects?.(hostId)
-    if (local) return (await mergedLocal(local)).filter((w) => !this.busy(hostId, w.worktreeId))
+    if (local) {
+      const candidates = await mergedLocal(local)
+      const terminals = await this.liveLocalTerminals(hostId)
+      return candidates.filter(
+        (w) => !this.busy(hostId, w.worktreeId) && !terminals.some((s) => s.worktreeId === w.worktreeId),
+      )
+    }
     const [found, tree] = await Promise.all([
       this.deps.mergedWorktrees(this.hosts.connection(hostId)),
       this.hosts.tree(hostId),
@@ -145,16 +151,40 @@ export class WorktreeService {
     return candidates
   }
 
+  private async liveLocalTerminals(hostId: string) {
+    try {
+      return ((await this.hosts.localTerminals?.(hostId)) ?? []).filter((s) => s.alive)
+    } catch {
+      throw new WorktreeRefused(
+        'bad_request',
+        'Could not confirm the folder is idle. Check for running servers and terminals before trying again.',
+      )
+    }
+  }
+
+  private async reviewLocal(local: LocalProjects, hostId: string, id: string, removing = false) {
+    const terminals = (await this.liveLocalTerminals(hostId)).filter((s) => s.worktreeId === id).length
+    if (removing && terminals)
+      throw new WorktreeRefused('bad_request', 'Close the terminal using this folder before removing it.')
+    const result = await localCheck(local, id, this.busy(hostId, id), terminals)
+    if (removing && result.occupied)
+      throw new WorktreeRefused(
+        'bad_request',
+        'Could not confirm the folder is idle. Check for running servers and terminals before trying again.',
+      )
+    return result
+  }
+
   async checkRemoval(hostId: string, worktreeId: string): Promise<RemovalCheck> {
     const local = this.hosts.localProjects?.(hostId)
-    if (local) return (await localCheck(local, worktreeId, this.busy(hostId, worktreeId))).check
+    if (local) return (await this.reviewLocal(local, hostId, worktreeId)).check
     return (await this.check(hostId, await this.removable(hostId, worktreeId))).check
   }
 
   async sweepReady(hostId: string, id: string, head?: string) {
     const local = this.hosts.localProjects?.(hostId)
     if (local) {
-      const result = await localCheck(local, id, this.busy(hostId, id))
+      const result = await this.reviewLocal(local, hostId, id)
       return result.safe && (!head || head === result.tree.head)
     }
     const wt = await this.removable(hostId, id)
@@ -197,7 +227,7 @@ export class WorktreeService {
     a: RemoveWorktree,
     sweep?: { head?: string },
   ): Promise<RemovedWorktree> {
-    const { tree, check, safe } = await localCheck(local, a.worktree, this.busy(hostId, a.worktree))
+    const { tree, check, safe } = await this.reviewLocal(local, hostId, a.worktree, true)
     if (!safe || !tree.created || check.token !== a.token || a.force || (sweep?.head && sweep.head !== tree.head))
       throw new WorktreeChanged(check)
     const repo = await local.repository(tree.repoId)
@@ -206,7 +236,7 @@ export class WorktreeService {
       ((a.merged || sweep) && !(await isMerged(repo.path, tree.head, tree.created.baseBranch)))
     )
       throw new WorktreeChanged(check)
-    const latest = await localCheck(local, a.worktree, this.busy(hostId, a.worktree))
+    const latest = await this.reviewLocal(local, hostId, a.worktree, true)
     if (!latest.safe || latest.check.token !== a.token) throw new WorktreeChanged(latest.check)
     await projectGit(repo.path, 'worktree', 'remove', '--', tree.path)
     local.forget(tree.id)
