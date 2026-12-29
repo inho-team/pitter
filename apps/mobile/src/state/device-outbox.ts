@@ -3,7 +3,7 @@ import { utf8Bytes } from '@pitter/protocol'
 import { chat, type Credentials } from '../connection/api'
 import { heldId, type Picked } from './attach'
 import { deviceStorage } from './device-storage'
-import type { Letter, OutboxStore, SavedFile } from './outbox'
+import { TemporaryUploadError, type Letter, type OutboxStore, type SavedFile } from './outbox'
 
 const chunk = 512 * 1024
 const overhead = 12 + 16 // AES-GCM nonce and tag
@@ -57,7 +57,13 @@ export function deviceOutbox(c: Credentials): OutboxStore {
       try {
         unpack(scope, f, temp)
         const { uri, headers } = source.hold(f.name)
-        const r = await temp.upload(uri, { headers, signal, onProgress: (p) => progress(p.bytesSent) })
+        const r = await temp
+          .upload(uri, { headers, signal, onProgress: (p) => progress(p.bytesSent) })
+          .catch((error: unknown) => {
+            if (signal.aborted) throw error
+            throw new TemporaryUploadError()
+          })
+        if (r.status === 408 || (r.status >= 500 && r.status < 600)) throw new TemporaryUploadError()
         const held = heldId(r.status, r.body)
         if ('why' in held) throw new Error('upload_failed')
         return held.id

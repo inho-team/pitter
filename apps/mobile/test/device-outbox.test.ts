@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { expect, test, vi } from 'vitest'
 import { deviceOutbox } from '../src/state/device-outbox'
 import { Live } from '../src/state/live'
-import { Outbox } from '../src/state/outbox'
+import { Outbox, TemporaryUploadError } from '../src/state/outbox'
 
 const { disk, uploaded } = vi.hoisted(() => ({ disk: new Map<string, Buffer>(), uploaded: vi.fn() }))
 vi.mock('expo-file-system', () => {
@@ -38,9 +38,9 @@ vi.mock('expo-file-system', () => {
       }
     }
     async upload(uri: string, options: { onProgress: (p: { bytesSent: number }) => void }) {
-      uploaded(uri, this.bytesSync())
+      const result = await uploaded(uri, this.bytesSync())
       options.onProgress({ bytesSent: this.size })
-      return { status: 200, body: '{"id":"held"}' }
+      return result ?? { status: 200, body: '{"id":"held"}' }
     }
   }
   class Directory extends File {
@@ -117,4 +117,23 @@ test('sealed manifest and chunks bind to server and registration, survive picker
   expect(uploaded).toHaveBeenCalledTimes(2)
   box.stop(true)
   expect(disk.size).toBe(0)
+})
+
+test.each([408, 502, 403, 413, 'network'])('classifies upload failure %s before posting', async (status) => {
+  const store = deviceOutbox({ origin: 'https://unit.invalid', token: 'unit', deviceName: 'phone' })
+  const box = new Outbox(new Live())
+  box.start(store)
+  try {
+    disk.set('picker', Buffer.from('photo'))
+    box.add({ hostId: 'h', sessionId: 's' }, 'message', [{ name: 'photo', key: 'k', uri: 'picker', size: 5 }])
+    if (status === 'network') uploaded.mockRejectedValueOnce(new Error('connection lost'))
+    else uploaded.mockResolvedValueOnce({ status, body: '' })
+    const send = store.upload(box.list[0]!.files[0]!, new AbortController().signal, vi.fn())
+    if (status === 408 || status === 502 || status === 'network')
+      await expect(send).rejects.toBeInstanceOf(TemporaryUploadError)
+    else await expect(send).rejects.toThrow('upload_failed')
+  } finally {
+    box.stop(true)
+    disk.delete('picker')
+  }
 })

@@ -23,14 +23,23 @@ export class TicketSocket {
         ws.onclose = (e) => this.onclose?.(e)
       })
       .catch((e: unknown) => {
-        if (!this.closed) this.onclose?.({ code: revoked(e) ? 4401 : 1006 })
+        if (this.closed) return
+        this.closed = true
+        this.onclose?.({ code: revoked(e) ? 4401 : 1006 })
       })
   }
   get readyState() {
-    return this.socket?.readyState ?? 0
+    return this.socket?.readyState ?? (this.closed ? 3 : 0)
   }
   send(data: string) {
-    this.socket?.send(data)
+    if (this.closed) return
+    if (!this.socket) {
+      // React Native does not always expose DOMException.
+      const error = new Error('The socket is still connecting.')
+      error.name = 'InvalidStateError'
+      throw error
+    }
+    this.socket.send(data)
   }
   close() {
     this.closed = true
