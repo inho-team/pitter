@@ -40,11 +40,13 @@ function canRoute(run: ChannelRun, msg: ChannelMessage, resume: boolean) {
 
 export class ChannelService {
   private readonly data: ChannelSnapshot
+  private savedMessages: number
   private abort = new AbortController()
   private stopped = false
   private readonly flows: ChannelFlows
   constructor(private o: Options) {
     this.data = o.store.getSetting(key, emptyChannels())
+    this.savedMessages = this.data.messages.length
     this.flows = new ChannelFlows(
       o,
       this.data,
@@ -84,13 +86,14 @@ export class ChannelService {
     const { rooms, messages, revision } = this.o.store.getSetting(key, emptyChannels())
     // Do not replace running work, enqueue received posts or grant access to a worktree.
     Object.assign(this.data, { rooms, messages, revision })
+    this.savedMessages = messages.length
   }
   snapshot() {
     return this.data
   }
   act(input: ChannelAction, ticketId?: string) {
     if (input.kind === 'choose') return this.flows.choose(input)
-    const next = structuredClone(this.data)
+    const next = { ...structuredClone({ ...this.data, messages: [] }), messages: this.data.messages.slice() }
     applyChannelAction(next, input, this.o.members(), this.o.teams())
     if (next.revision === this.data.revision) return
     if (ticketId) {
@@ -106,7 +109,7 @@ export class ChannelService {
         return
       }
     }
-    this.o.store.setSetting(key, next)
+    this.persist(next)
     // Keep the objects of running work.
     next.runs = this.data.runs.concat(next.runs.slice(this.data.runs.length))
     Object.assign(this.data, next)
@@ -115,7 +118,13 @@ export class ChannelService {
   private save() {
     if (this.stopped) return
     this.data.revision++
-    this.o.store.setSetting(key, this.data)
+    this.persist(this.data)
+  }
+  private persist(data: ChannelSnapshot) {
+    // Local actions only append. Peer changes refresh both the snapshot and its committed prefix.
+    if (this.o.store.saveChannels) this.o.store.saveChannels(data, this.savedMessages)
+    else this.o.store.setSetting(key, data)
+    this.savedMessages = data.messages.length
   }
   /** Same bot in the same thread. */
   private sameTalk(a: ChannelRun, b: ChannelRun) {
@@ -222,14 +231,16 @@ export class ChannelService {
         .members()
         .filter((x) => room?.participants.some((p) => p.memberId === x.id))
         .map((x) => '@' + x.name)
-      const context = s.messages
-        .slice(
-          0,
-          s.messages.findIndex((x) => x.id === msg.id),
-        )
-        .filter((x) => x.roomId === msg.roomId && x.threadId === msg.threadId)
-        .slice(-10)
-        .map((x) => [x.name || 'User', x.text.slice(-2000)])
+      const context = (
+        this.o.store.channelContext?.(msg) ??
+        s.messages
+          .slice(
+            0,
+            s.messages.findIndex((x) => x.id === msg.id),
+          )
+          .filter((x) => x.roomId === msg.roomId && x.threadId === msg.threadId)
+          .slice(-10)
+      ).map((x) => [x.name || 'User', x.text.slice(-2000)])
       const prompt = [
         marker,
         // Skills the user picked with / are used for this answer even if they are not assigned.

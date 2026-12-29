@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite'
+import { openStore } from '../src/storage/store.js'
 import { phoneFetch, proof } from './socket-ticket.js'
 import { generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -8,7 +10,8 @@ import { expect, test, vi } from 'vitest'
 import { pair, start } from './external-fixture.js'
 import { screen } from './helpers.js'
 
-test.each(['approve', 'move'])('assistant plan, private push, paired decision and completion: %s', async (scenario) => {
+const scenarios = ['approve', 'move', 'unreadable scenes']
+test.each(scenarios)('assistant plan, private push, paired decision and completion: %s', async (scenario) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-approval-'))
   const keyDir = join(dataDir, 'push-keys')
   mkdirSync(keyDir)
@@ -17,6 +20,16 @@ test.each(['approve', 'move'])('assistant plan, private push, paired decision an
     generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }),
   )
   writeFileSync(join(keyDir, 'apple-team.txt'), 'TEAM123456\n')
+  // A malformed optional catalog must not stop chat, enrollment, or approval.
+  if (scenario === 'unreadable scenes') {
+    openStore(dataDir).close()
+    const db = new DatabaseSync(join(dataDir, 'pitter.db'))
+    try {
+      db.exec("INSERT INTO scenes VALUES ('broken','null',1)")
+    } finally {
+      db.close()
+    }
+  }
   const sent: string[] = []
   const t = await start('ok', undefined, {
     dataDir,
@@ -35,6 +48,12 @@ test.each(['approve', 'move'])('assistant plan, private push, paired decision an
   expect((await phone('push/app', { platform: 'ios', token: 'ab'.repeat(32), lang: 'en' })).ok).toBe(true)
   const client = await screen(t.server.url)
   try {
+    if (scenario === 'unreadable scenes') {
+      expect((await t.local('/api/v1/scenes')).status).toBe(500)
+      expect(client.ofType('scenes.changed')).toEqual([])
+    } else {
+      await vi.waitFor(() => expect(client.ofType('scenes.changed')).toHaveLength(1))
+    }
     const { id: hostId } = (await (
       await t.local('/api/v1/hosts/local', { method: 'POST', body: JSON.stringify({ name: 'local' }) })
     ).json()) as { id: string }

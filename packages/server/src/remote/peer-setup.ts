@@ -1,6 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import * as z from 'zod'
 
+// Bound simultaneous five-second polls, credentials and temporary setup offers per computer.
+export const MAX_PEERS = 64
 export const address = z
   .string()
   .max(256)
@@ -13,9 +15,9 @@ const setup = z.strictObject({
   id: z.uuid(),
   session: z.uuid(),
   address,
-  neighbors: z.array(member).max(64),
-  offers: z.array(offer).max(64),
-  introductions: z.array(introduction).max(64),
+  neighbors: z.array(member).max(MAX_PEERS),
+  offers: z.array(offer).max(MAX_PEERS),
+  introductions: z.array(introduction).max(MAX_PEERS),
 })
 type Hello = z.infer<typeof setup>
 export type Introduction = z.infer<typeof introduction>
@@ -58,7 +60,7 @@ export class PeerSetup {
       if (peer.id >= this.mine || this.linked(peer.id)) continue
       let ticket = this.codes.get(peer.id)
       if (!ticket || ticket.session !== peer.session) {
-        if (this.codes.size >= 64) continue
+        if (this.codes.size >= MAX_PEERS) continue
         ticket = { forId: peer.id, session: peer.session, code: randomBytes(32).toString('base64url'), via: to }
         this.codes.set(peer.id, ticket)
       }

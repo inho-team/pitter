@@ -14,7 +14,7 @@ export type Options = {
   teams: () => Team[]
   runner: WorkflowEngine
   workflows: WorkflowsService
-  store: SettingsStore
+  store: SettingsStore & Partial<Pick<import('../storage/types.js').Store, 'saveChannels' | 'channelContext'>>
   members: () => Member[]
   hosts: Pick<HostsService, 'connection' | 'router'>
   deps: Pick<OrcaDeps, 'createEmptyAgentSession' | 'sendToAgent' | 'waitForAgent' | 'readAgent' | 'stopAgent'>
