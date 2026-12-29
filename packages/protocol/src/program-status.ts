@@ -129,7 +129,7 @@ export function formatProgramStatus(status: ProgramStatus): string {
   }
   fields.set('state', state)
   if (app !== undefined) {
-    if (!token.test(app)) throw new RangeError('Invalid status app')
+    if (!token.test(app)) throw new RangeError(`app not allowed in a status signal: ${JSON.stringify(app)}`)
     fields.set('app', app)
   }
   if (state === 'blocked' && kind) fields.set('kind', kind)
