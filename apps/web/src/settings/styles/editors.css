@@ -20,17 +20,6 @@
   align-items: center;
   gap: 8px;
 }
-.quick-editor input:not([type='checkbox']),
-.quick-editor textarea {
-  color: var(--text);
-  background: var(--bg);
-  min-width: 0;
-  max-width: 100%;
-  font: inherit;
-  border: 1px solid var(--line2);
-  border-radius: 6px;
-  padding: 7px 10px;
-}
 .quick-editor textarea {
   font-family: ui-monospace, monospace;
   resize: vertical;

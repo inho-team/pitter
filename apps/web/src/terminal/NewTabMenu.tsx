@@ -156,7 +156,7 @@ export function NewTabMenu(props: Props) {
                 return (
                   <Item
                     key={view}
-                    screen={view}
+                    screen={view === 'workBoard' ? 'worktree-board' : view}
                     icon={<Icon size={16} />}
                     label={t(title)}
                     hint={view === 'board' ? displayKeys(keys.taskBoard) : ''}

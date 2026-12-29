@@ -1,152 +1,136 @@
-// Image annotation coordinates and PNG drawing code ported from Orca 791edad3a27. The license is in apps/web/NOTICE.md.
-const NATIVE_CHAT_NOTE_IMAGE_MAX_EDGE = 2000
-const GENERATED_NOTE_IMAGE_MAX_BYTES = 3.75 * 1024 * 1024
-
+// Historical attribution: the earlier geometry and PNG implementation was ported from Orca
+// 791edad3a27. See apps/web/NOTICE.md for the license.
+type Point = { x: number; y: number }
+type Size = { width: number; height: number }
+export type Mark = Point & ({ kind: 'pin' } | ({ kind: 'box' } & Size))
 export type Note = { number: number; mark: Mark; text: string }
-export type Mark =
-  { kind: 'pin'; x: number; y: number } | { kind: 'box'; x: number; y: number; width: number; height: number }
 
-const clamp01 = (value: number): number => Math.min(1, Math.max(0, value))
-
-/** A box from two corners in either order; a drag shorter than `minSize` (relative) is a pin. */
-export function markFromDrag(start: { x: number; y: number }, end: { x: number; y: number }, minSize = 0.01): Mark {
-  const x = clamp01(Math.min(start.x, end.x))
-  const y = clamp01(Math.min(start.y, end.y))
-  const width = clamp01(Math.max(start.x, end.x)) - x
-  const height = clamp01(Math.max(start.y, end.y)) - y
-  if (width < minSize && height < minSize) {
-    return { kind: 'pin', x: clamp01(start.x), y: clamp01(start.y) }
-  }
-  return { kind: 'box', x, y, width, height }
+function bounded(value: number, upper = 1, lower = 0) {
+  return Math.max(lower, Math.min(upper, value))
 }
 
-/** Moves a mark by a relative step, keeping it on the media. */
+function span(from: number, to: number) {
+  const start = bounded(from)
+  const end = bounded(to)
+  return { start, origin: Math.min(start, end), length: Math.abs(end - start) }
+}
+
+export function markFromDrag(start: Point, end: Point, minSize = 0.01): Mark {
+  const horizontal = span(start.x, end.x)
+  const vertical = span(start.y, end.y)
+  if (Math.max(horizontal.length, vertical.length) < minSize) {
+    return { kind: 'pin', x: horizontal.start, y: vertical.start }
+  }
+  return { kind: 'box', x: horizontal.origin, y: vertical.origin, width: horizontal.length, height: vertical.length }
+}
+
 export function moveMark(mark: Mark, dx: number, dy: number): Mark {
-  if (mark.kind === 'pin') {
-    return { kind: 'pin', x: clamp01(mark.x + dx), y: clamp01(mark.y + dy) }
+  const extent = mark.kind === 'box' ? mark : { width: 0, height: 0 }
+  const x = bounded(mark.x + dx, 1 - extent.width)
+  const y = bounded(mark.y + dy, 1 - extent.height)
+  return { ...mark, x, y }
+}
+
+function project(mark: Mark, width: number, height: number, radius: number) {
+  const x = width * mark.x
+  const y = height * mark.y
+  const box = mark.kind === 'box' ? { width: width * mark.width, height: height * mark.height } : null
+  const badge = {
+    x: bounded(box ? x : x + 0.8 * radius, width - radius, radius),
+    y: bounded(box ? y : y - 1.1 * radius, height - radius, radius),
   }
-  return {
-    ...mark,
-    x: Math.min(1 - mark.width, Math.max(0, mark.x + dx)),
-    y: Math.min(1 - mark.height, Math.max(0, mark.y + dy)),
-  }
+  return { x, y, box, badge }
 }
 
-export function imageSize(width: number, height: number) {
-  const scale = Math.min(1, NATIVE_CHAT_NOTE_IMAGE_MAX_EDGE / Math.max(width, height))
-  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
-}
-// Drawn into the image the agent receives, so these are fixed colors rather than theme tokens.
-const MARK_BLUE = '#2f5bd3'
-const MARK_FILL = 'rgba(47, 91, 211, 0.16)'
-const MARK_EDGE = '#ffffff'
-
-/** Where a mark's number badge sits, in output pixels: a pin's badge above-right of its tip, a box's
- *  at its top-left corner; always whole inside the image, so a mark at an edge keeps its number. */
-export function badgePoint(mark: Mark, width: number, height: number, radius: number): { x: number; y: number } {
-  const inside = (value: number, size: number): number =>
-    Math.min(Math.max(value, radius), Math.max(radius, size - radius))
-  const point =
-    mark.kind === 'box'
-      ? { x: mark.x * width, y: mark.y * height }
-      : { x: mark.x * width + radius * 0.8, y: mark.y * height - radius * 1.1 }
-  return { x: inside(point.x, width), y: inside(point.y, height) }
+export function badgePoint(mark: Mark, width: number, height: number, radius: number): Point {
+  return project(mark, width, height, radius).badge
 }
 
-/** Smaller steps tried when a marked image encodes over the byte budget. */
-const FIT_STEPS = 4
-const FIT_SCALE = 0.75
+function scaled({ width, height }: Size, factor: number): Size {
+  const pixels = (length: number) => Math.max(1, Math.round(length * factor))
+  return { width: pixels(width), height: pixels(height) }
+}
 
-/** Draws `source` with each note's numbered mark into a PNG within the edge and byte limits agents
- *  accept; an image that encodes too large is drawn again smaller. */
-export async function drawNotes(
-  source: ImageBitmapSource,
-  sourceSize: { width: number; height: number },
-  notes: readonly Note[],
-): Promise<Blob> {
-  let { width, height } = imageSize(sourceSize.width, sourceSize.height)
-  for (let step = 0; ; step += 1) {
-    const blob = await drawNotesImageAt(source, width, height, notes)
-    if (blob.size <= GENERATED_NOTE_IMAGE_MAX_BYTES) {
-      return blob
+export function imageSize(width: number, height: number): Size {
+  const longest = Math.max(width, height)
+  return scaled({ width, height }, longest > 2000 ? 2000 / longest : 1)
+}
+
+function paintMarks(ctx: CanvasRenderingContext2D, { width, height }: Size, notes: readonly Note[]) {
+  const unit = Math.max(width, height) / 1000
+  const radius = Math.max(9, unit * 14)
+  const blue = '#2f5bd3'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `600 ${Math.round(radius * 1.15)}px system-ui, sans-serif`
+
+  for (const { mark, number } of notes) {
+    const { x, y, box, badge } = project(mark, width, height, radius)
+    ctx.lineWidth = Math.max(2, unit * 3)
+    ctx.strokeStyle = blue
+    if (box) {
+      ctx.fillStyle = 'rgba(47, 91, 211, 0.16)'
+      ctx.fillRect(x, y, box.width, box.height)
+      ctx.strokeRect(x, y, box.width, box.height)
+    } else {
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(badge.x, badge.y)
+      ctx.stroke()
     }
-    if (step >= FIT_STEPS) {
-      throw new Error('The marked image is too large to send.')
-    }
-    width = Math.max(1, Math.round(width * FIT_SCALE))
-    height = Math.max(1, Math.round(height * FIT_SCALE))
+
+    ctx.beginPath()
+    ctx.arc(badge.x, badge.y, radius, 0, 2 * Math.PI)
+    ctx.fillStyle = blue
+    ctx.fill()
+    ctx.lineWidth = Math.max(2, unit * 2.5)
+    ctx.strokeStyle = '#ffffff'
+    ctx.stroke()
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText(String(number), badge.x, badge.y + 0.05 * radius)
   }
 }
 
-async function drawNotesImageAt(
-  source: ImageBitmapSource,
-  width: number,
-  height: number,
-  notes: readonly Note[],
-): Promise<Blob> {
+function encodePng(canvas: HTMLCanvasElement) {
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((png) => {
+      if (png) resolve(png)
+      else reject(new Error('The marked image could not be encoded.'))
+    }, 'image/png')
+  })
+}
+
+const maxPngBytes = 3.75 * 1024 * 1024
+
+export async function drawNotes(source: ImageBitmapSource, sourceSize: Size, notes: readonly Note[]): Promise<Blob> {
   const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas drawing is unavailable.')
+
+  let size = imageSize(sourceSize.width, sourceSize.height)
   try {
-    const context = canvas.getContext('2d')
-    if (!context) {
-      throw new Error('Canvas drawing is unavailable.')
-    }
-    // Decoded straight to the output size: a full-size second decode of a large source would cost
-    // up to ~160 MB more at 33 MP (measured), this costs about the output's own size.
-    const bitmap = await createImageBitmap(source, {
-      resizeWidth: width,
-      resizeHeight: height,
-      resizeQuality: 'high',
-    })
-    try {
-      context.drawImage(bitmap, 0, 0)
-    } finally {
-      bitmap.close()
-    }
-    const unit = Math.max(width, height) / 1000
-    const radius = Math.max(9, 14 * unit)
-    for (const note of notes) {
-      const { mark } = note
-      context.lineWidth = Math.max(2, 3 * unit)
-      if (mark.kind === 'box') {
-        const box = [mark.x * width, mark.y * height, mark.width * width, mark.height * height] as const
-        context.fillStyle = MARK_FILL
-        context.fillRect(...box)
-        context.strokeStyle = MARK_BLUE
-        context.strokeRect(...box)
-      } else {
-        const badge = badgePoint(mark, width, height, radius)
-        context.strokeStyle = MARK_BLUE
-        context.beginPath()
-        context.moveTo(mark.x * width, mark.y * height)
-        context.lineTo(badge.x, badge.y)
-        context.stroke()
+    // Resize from the original each time so the badge stays legible after a retry.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt > 0) size = scaled(size, 0.75)
+      canvas.width = size.width
+      canvas.height = size.height
+      const bitmap = await createImageBitmap(source, {
+        resizeWidth: size.width,
+        resizeHeight: size.height,
+        resizeQuality: 'high',
+      })
+      try {
+        ctx.drawImage(bitmap, 0, 0)
+      } finally {
+        bitmap.close()
       }
-      const badge = badgePoint(mark, width, height, radius)
-      context.beginPath()
-      context.arc(badge.x, badge.y, radius, 0, Math.PI * 2)
-      context.fillStyle = MARK_BLUE
-      context.fill()
-      context.lineWidth = Math.max(2, 2.5 * unit)
-      context.strokeStyle = MARK_EDGE
-      context.stroke()
-      context.fillStyle = MARK_EDGE
-      context.font = `600 ${Math.round(radius * 1.15)}px system-ui, sans-serif`
-      context.textAlign = 'center'
-      context.textBaseline = 'middle'
-      context.fillText(String(note.number), badge.x, badge.y + radius * 0.05)
+      paintMarks(ctx, size, notes)
+      const png = await encodePng(canvas)
+      if (png.size <= maxPngBytes) return png
     }
-    return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error('The marked image could not be encoded.'))),
-        'image/png',
-      ),
-    )
+    throw new Error('The marked image is too large to send.')
   } finally {
-    // Release the backing store at once rather than waiting for collection.
-    canvas.width = 0
-    canvas.height = 0
+    canvas.width = canvas.height = 0
   }
 }
 

@@ -1,5 +1,6 @@
 import { trends } from './trends.js'
 import { reportUsage, withCorrection } from './correction.js'
+import { exportChats } from './export.js'
 import { batch } from './batch.js'
 import { kibitzer } from './kibitzer.js'
 import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
@@ -45,6 +46,8 @@ const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 
 export const USAGE = `Usage:
   Use --error json or PITTER_ERROR_JSON=1 for structured usage errors.
+  pitter export chats <new-file>
+  pitter export verify <file>
   pitter batch --json [--file plan.json|-]
   pitter ticket list [--room id] [--team id] [--status ${TICKET_STATUSES.join('|')}] [--json]
   pitter ticket show PIT-12 [--json]
@@ -57,6 +60,8 @@ export const USAGE = `Usage:
   pitter host forward list [--json]
   pitter worktree list [--host device] [--repo repository] [--json]
   pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
+  pitter worktree refs --host deviceID --repo repositoryID [--query text] [--json]
+  pitter worktree merged --host deviceID [--json]
   pitter worktree current [--json]
   pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
   pitter worktree-sweep [same options]
@@ -398,7 +403,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
 async function dispatch(argv: string[], io: Io) {
   const [group = '', command, ...rest] = argv
   try {
-    if (isHelp(group) || isHelp(command)) throw new HelpAsked()
+    if ([group, command].some(isHelp)) throw new HelpAsked()
+    if (group === 'export') return await exportChats(command, rest, io)
     if (teamEnabled(io)) {
       if (group === 'agent-team') return await agentTeam(argv.slice(1), io)
       await restrictTeamDelivery(argv, io)

@@ -1,34 +1,41 @@
-// How files attached to a chat are written into the text. Same shape as orca shared/native-chat/input/composer/agent-image-paste.ts
-// and agent-inline-image-types.ts.
-
 export { isInlineImage } from '@pitter/protocol'
 
-/** The Pitter server removes double quotes from names before uploading. The reference notation has no way to escape quotes. */
 export function fileReference(path: string): string {
-  if (!/[\s@]/.test(path) && !/^["']/.test(path)) return `@${path}`
-  return path.includes('"') ? `@'${path}'` : `@"${path}"`
+  const needsQuotes = path.startsWith("'") || path.startsWith('"') || /[@\s]/.test(path)
+  const delimiter = needsQuotes ? (path.includes('"') ? "'" : '"') : ''
+  return `@${delimiter}${path}${delimiter}`
 }
 
-export const fileName = (path: string) => path.split(/[\\/]/).at(-1) || path
-
-/** If the text is a one-line reference to the folder where orca keeps chat attachments, its path. Scans only once even for long text. */
-function attachedPath(line: string): string | undefined {
-  if (!line.startsWith('@')) return undefined
-  const quote = line[1] === '"' || line[1] === "'" ? line[1] : ''
-  if (quote && (line.length < 3 || !line.endsWith(quote))) return undefined
-  const path = quote ? line.slice(2, -1) : line.slice(1)
-  if (/^\s/.test(path)) return undefined
-  const at = path.replaceAll('\\', '/').indexOf('/agent-session-attachments/')
-  return at > 0 && at + '/agent-session-attachments/'.length < path.length ? path : undefined
+export function fileName(path: string): string {
+  const separator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  return path.slice(separator + 1) || path
 }
 
-/** Strips the attachment references at the end of the text and gives only the names, so the screen shows names instead of long paths. */
-export function splitReferences(text: string): { text: string; files: string[] } {
-  const lines = text.split('\n')
-  const files: string[] = []
-  for (let p = attachedPath(lines.at(-1) ?? ''); p; p = attachedPath(lines.at(-1) ?? '')) {
-    files.unshift(fileName(p))
-    lines.pop()
+const directory = '/agent-session-attachments/'
+
+function attachmentName(line: string): string | undefined {
+  if (line[0] !== '@') return
+  let path = line.slice(1)
+  if (path[0] === '"' || path[0] === "'") {
+    if (!path.endsWith(path[0])) return
+    path = path.slice(1, -1)
   }
-  return files.length ? { text: lines.join('\n').trimEnd(), files } : { text, files }
+  if (/^\s/.test(path)) return
+  const start = path.replaceAll('\\', '/').indexOf(directory)
+  if (start <= 0 || start + directory.length === path.length) return
+  return fileName(path)
+}
+
+/** Only the final run of uploaded files belongs to the attachment list. */
+export function splitReferences(text: string): { text: string; files: string[] } {
+  const files: string[] = []
+  let end = text.length
+  while (end > 0) {
+    const newline = text.lastIndexOf('\n', end - 1)
+    const name = attachmentName(text.slice(newline + 1, end))
+    if (!name) break
+    files.push(name)
+    end = Math.max(0, newline)
+  }
+  return { text: files.length ? text.slice(0, end).trimEnd() : text, files: files.reverse() }
 }

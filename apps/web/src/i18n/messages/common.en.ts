@@ -288,7 +288,7 @@ export const common = {
   'mobile.needsYou': 'Needs you · {count}',
   'mobile.inProgress': 'In progress · {count}',
   'mobile.noSessions': 'No sessions',
-  'mobile.moreAlerts': 'More alerts and usage limits',
+  'mobile.moreAlerts': 'More alerts',
   'mobile.sharedHint': 'These settings are shared across screens. Desktop features take effect on your computer.',
   'mobile.moreGeneral': 'Sidebars and mouse',
   'mobile.settings': 'Settings',

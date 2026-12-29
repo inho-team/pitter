@@ -1,3 +1,5 @@
+import { ActionButton } from '../theme/ActionButton.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { layers } from '../theme/layers.js'
 import { ASSISTANT_RULES, visibleRequest, withoutCalls, type ApprovedSummary } from '@pitter/protocol'
 import { useState } from 'react'
@@ -5,7 +7,6 @@ import { assistantName } from '../agent/Assistant.js'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import type { ProfileSource } from './BotProfile.js'
-import { DialogFrame, fieldLabel } from './DialogFrame.js'
 import { AssistantPersonal } from './AssistantPersonal.js'
 import { MemberDialog } from './MemberDialog.js'
 
@@ -57,22 +58,22 @@ export function AssistantDialog(p: {
         {...(p.profile ? { profile: p.profile } : {})}
         assistant={{
           footer: (
-            <button className="ui-btn" disabled={!main || busy} onClick={preview} title={t('assistant.renewHint')}>
+            <ActionButton disabled={!main || busy} onClick={preview} title={t('assistant.renewHint')}>
               {t('assistant.renew')}
-            </button>
+            </ActionButton>
           ),
           fields: (
             <>
               <AssistantPersonal store={store} onClose={onClose} />
               <details style={{ fontSize: 12.5, color: 'var(--text4)' }}>
-                <summary style={{ ...fieldLabel, cursor: 'pointer' }}>{t('assistant.rules')}</summary>
+                <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>{t('assistant.rules')}</summary>
                 <p style={{ margin: '8px 0 0', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'keep-all' }}>
                   {ASSISTANT_RULES}
                 </p>
               </details>
               {talks.length > 0 && (
                 <div role="group" aria-label={t('assistant.past')} style={{ display: 'grid', gap: 6 }}>
-                  <span style={fieldLabel}>{t('assistant.past')}</span>
+                  <span className="ui-label">{t('assistant.past')}</span>
                   {talks.map((s) => (
                     <button
                       key={s.sessionId}
@@ -100,12 +101,12 @@ export function AssistantDialog(p: {
           onClose={() => setDraft(undefined)}
           footer={
             <>
-              <button className="ui-btn" disabled={busy} onClick={() => renew()}>
+              <ActionButton disabled={busy} onClick={() => renew()}>
                 {t('assistant.skip')}
-              </button>
-              <button className="ui-btn" disabled={busy || !draft.text.trim()} onClick={() => renew(draft)}>
+              </ActionButton>
+              <ActionButton disabled={busy || !draft.text.trim()} onClick={() => renew(draft)}>
                 {t('assistant.keep')}
-              </button>
+              </ActionButton>
             </>
           }
         >

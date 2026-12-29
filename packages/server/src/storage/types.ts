@@ -1,4 +1,4 @@
-import type { DeviceSummary } from '@pitter/protocol'
+import type { ChannelMessage, DeviceSummary } from '@pitter/protocol'
 import type { repositories } from './repositories.js'
 import type { transactions } from './transactions.js'
 
@@ -13,6 +13,8 @@ export type StoredHost = {
 export type Store = ReturnType<typeof repositories> &
   ReturnType<typeof transactions> & {
     replica: import('./replica.js').Replica
+    saveChannels: import('./replica.js').Replica['localChannels']
+    channelContext(msg: ChannelMessage): ChannelMessage[]
     listHosts(): StoredHost[]
     saveHost(host: StoredHost): void
     deleteHost(id: string): void

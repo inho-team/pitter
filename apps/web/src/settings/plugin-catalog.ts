@@ -1,4 +1,4 @@
-import { readListings } from '../orca/plugin-catalog.js'
+import { readListings } from '@pitter/core-runtime/plugin-catalog'
 import type { PluginPage } from '@pitter/protocol'
 
 export type CatalogSource = PluginPage['catalogs'][number]

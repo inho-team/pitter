@@ -183,7 +183,7 @@ export const profile = {
   'options.failed': 'Not changed. {detail}',
   'options.unknown': 'We can’t tell if it changed. The current values were read again.',
   'options.retry': 'Read again',
-  'home.search': 'Find channels, Bots, worktrees',
+  'home.search': 'Find channels, Bots, work locations',
   'home.channels': 'Channels',
   'home.dms': 'Direct messages',
   'home.worktrees': 'Worktrees',

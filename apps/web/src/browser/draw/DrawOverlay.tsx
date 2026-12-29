@@ -165,7 +165,7 @@ export function DrawOverlay(p: {
       </div>
       <div className="tools" role="toolbar" aria-label={t('draw.title')}>
         {TOOLS.map((x) => (
-          <button key={x} {...pressed(tool === x)} onClick={() => setTool(x)}>
+          <button className="ui-tool text-tool" key={x} {...pressed(tool === x)} onClick={() => setTool(x)}>
             {t(`draw.${x}`)}
           </button>
         ))}
@@ -174,7 +174,7 @@ export function DrawOverlay(p: {
           <button
             key={c}
             {...pressed(color === c)}
-            className="color"
+            className="ui-tool color"
             aria-label={t('draw.color', { n: i + 1 })}
             onClick={() => setColor(c)}
           >
@@ -183,6 +183,7 @@ export function DrawOverlay(p: {
         ))}
         <i />
         <select
+          className="ui-input small inline"
           aria-label={t(tool === 'text' ? 'draw.size' : 'draw.width')}
           value={tool === 'text' ? text : width}
           onChange={(e) => (tool === 'text' ? setText : setWidth)(Number(e.target.value))}
@@ -193,23 +194,28 @@ export function DrawOverlay(p: {
             </option>
           ))}
         </select>
-        <button type="button" disabled={!d.past.length && !d.hold} onClick={() => setD(undo)}>
+        <button
+          className="ui-tool text-tool"
+          type="button"
+          disabled={!d.past.length && !d.hold}
+          onClick={() => setD(undo)}
+        >
           {t('draw.undo')}
         </button>
-        <button type="button" disabled={!d.future.length} onClick={() => setD(redo)}>
+        <button className="ui-tool text-tool" type="button" disabled={!d.future.length} onClick={() => setD(redo)}>
           {t('draw.redo')}
         </button>
-        <button type="button" disabled={!shapes.length} onClick={() => setD(clear)}>
+        <button className="ui-tool text-tool" type="button" disabled={!shapes.length} onClick={() => setD(clear)}>
           {t('draw.clear')}
         </button>
         <i />
-        <button type="button" onClick={p.onCancel}>
+        <button className="ui-btn small" type="button" onClick={p.onCancel}>
           {t('member.cancel')}
         </button>
-        <button type="button" disabled={!ready} onClick={() => p.onCopy(png())}>
+        <button className="ui-tool text-tool" type="button" disabled={!ready} onClick={() => p.onCopy(png())}>
           {t('draw.copy')}
         </button>
-        <button type="button" className="go" disabled={!ready} onClick={() => p.onDone(png())}>
+        <button type="button" className="ui-btn small primary" disabled={!ready} onClick={() => p.onDone(png())}>
           {t('draw.done')}
         </button>
       </div>

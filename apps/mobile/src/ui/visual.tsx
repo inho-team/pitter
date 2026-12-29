@@ -1,4 +1,4 @@
-import { createHeightGovernor, readVisualMessage } from '../orca/visual-frame'
+import { createHeightGovernor, readVisualMessage } from '@pitter/core-runtime/visual-frame'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Linking, Pressable, useColorScheme, View } from 'react-native'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'

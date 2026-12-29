@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { ReminderControls, SnoozeMenu } from './ReminderControls.js'
 import { useNow } from '../settings/useNow.js'
 import { ApiFailure } from '../api/api-failure.js'
@@ -5,7 +6,6 @@ import { useState } from 'react'
 import { cleanupCandidates, type MemoryFact, type PersonalChange, type PersonalState } from '@pitter/protocol'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
-import { fieldLabel } from './DialogFrame.js'
 
 type Change = (change: PersonalChange) => Promise<boolean>
 function Facts({
@@ -41,9 +41,9 @@ function Facts({
         {t('assistant.memory')} · {facts.length}/200
       </strong>
       {(facts.length >= 160 || review) && (
-        <button className="ui-btn" aria-expanded={review} onClick={() => setReview(!review)}>
+        <ActionButton aria-expanded={review} onClick={() => setReview(!review)}>
           {t(facts.length >= 200 ? 'assistant.full' : 'assistant.review')}
-        </button>
+        </ActionButton>
       )}
       {candidates && (
         <>
@@ -52,8 +52,7 @@ function Facts({
             <div key={a.id} style={{ overflowWrap: 'anywhere' }}>
               <div>{a.text}</div>
               <div>{b.text}</div>
-              <button
-                className="ui-btn"
+              <ActionButton
                 onClick={async () => {
                   if (
                     await save({ op: 'merge', first: { id: a.id, text: a.text }, second: { id: b.id, text: b.text } })
@@ -62,7 +61,7 @@ function Facts({
                 }}
               >
                 {t('assistant.merge')}
-              </button>{' '}
+              </ActionButton>{' '}
               {text}
             </div>
           ))}
@@ -84,8 +83,7 @@ function Facts({
         <input type="checkbox" checked={local} onChange={(e) => setLocal(e.target.checked)} /> {t('assistant.private')}
       </label>
       <div className="ui-actions">
-        <button
-          className="ui-btn"
+        <ActionButton
           disabled={!text.trim()}
           onClick={async () => {
             if (
@@ -101,12 +99,8 @@ function Facts({
           }}
         >
           {t('assistant.save')}
-        </button>
-        {editing && (
-          <button className="ui-btn" onClick={() => edit()}>
-            {t('assistant.cancel')}
-          </button>
-        )}
+        </ActionButton>
+        {editing && <ActionButton onClick={() => edit()}>{t('assistant.cancel')}</ActionButton>}
         {facts.length > 0 && (
           <a
             className="ui-btn"
@@ -138,11 +132,9 @@ function Facts({
             {f.originSession && <Origin origin={f.originSession} store={store} onClose={onClose} />}
           </small>
           <div className="ui-actions">
-            <button className="ui-btn" onClick={() => edit(f)}>
-              {t('assistant.edit')}
-            </button>
-            <button
-              className="ui-btn danger"
+            <ActionButton onClick={() => edit(f)}>{t('assistant.edit')}</ActionButton>
+            <ActionButton
+              variant="danger"
               onClick={async () => {
                 if (deleting !== f.id) {
                   setDeleting(f.id)
@@ -152,7 +144,7 @@ function Facts({
               }}
             >
               {t(deleting === f.id ? 'assistant.confirmDelete' : 'assistant.delete')}
-            </button>
+            </ActionButton>
           </div>
         </div>
       ))}
@@ -172,15 +164,14 @@ function Origin({
   const { t } = useI18n()
   const exists = usePitter(store, (s) => s.agents[origin.hostId]?.some((a) => a.sessionId === origin.sessionId))
   return exists ? (
-    <button
-      className="ui-btn"
+    <ActionButton
       onClick={() => {
         store.attachAgent(origin.hostId, origin.sessionId)
         onClose()
       }}
     >
       {t('assistant.origin')}
-    </button>
+    </ActionButton>
   ) : (
     <span> · {t('assistant.gone')}</span>
   )
@@ -224,9 +215,9 @@ function Notifications({ state, save }: { state: PersonalState; save: Change }) 
         </select>
       </label>
       <ReminderControls state={state} save={save} />
-      <button className="ui-btn" onClick={() => void save({ op: 'pause', paused: !state.paused })}>
+      <ActionButton onClick={() => void save({ op: 'pause', paused: !state.paused })}>
         {t(state.paused ? 'assistant.resume' : 'assistant.pause')}
-      </button>
+      </ActionButton>
     </>
   )
 }
@@ -253,7 +244,7 @@ export function AssistantPersonal({ store, onClose }: { store: PitterStore; onCl
         if (e.currentTarget.open && !busy) void load()
       }}
     >
-      <summary style={{ ...fieldLabel, cursor: 'pointer' }}>{t('assistant.personal')}</summary>
+      <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>{t('assistant.personal')}</summary>
       {state && (
         <fieldset
           disabled={busy}
@@ -264,9 +255,9 @@ export function AssistantPersonal({ store, onClose }: { store: PitterStore; onCl
           {state.summaries?.map((s) => (
             <div key={s.id} style={{ overflowWrap: 'anywhere' }}>
               {s.text}
-              <button className="ui-btn danger" onClick={() => void load({ op: 'deleteSummary', id: s.id })}>
+              <ActionButton variant="danger" onClick={() => void load({ op: 'deleteSummary', id: s.id })}>
                 {t('assistant.delete')}
-              </button>
+              </ActionButton>
             </div>
           ))}
           <Notifications state={state} save={load} />

@@ -1,6 +1,6 @@
 /* Keep draft actions beside permissions when the model and both buttons fit. */
 .composer-toolbar > .draft-tools > .ui-btn {
-  height: 28px;
+  min-height: var(--ui-small);
   padding-inline: 8px;
   font-size: 12px;
 }
@@ -21,4 +21,19 @@
 }
 .composer-toolbar > .draft-tools:has(> [aria-expanded='true']) > div {
   flex-basis: 100%;
+}
+
+.draft-short {
+  display: none;
+}
+.composer-toolbar[data-tools-row] > .draft-tools {
+  container: draft-actions / inline-size;
+}
+@container draft-actions (max-width: 260px) {
+  .draft-full {
+    display: none;
+  }
+  .draft-short {
+    display: inline;
+  }
 }

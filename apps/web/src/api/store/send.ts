@@ -19,6 +19,15 @@ function reserveDecision(ctx: StoreContext, key: string) {
   }
 }
 
+function waitForReply(ctx: StoreContext, reqId: string) {
+  const done = ctx.request(reqId)
+  const timer = setTimeout(() => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.noResponse'))), 30000)
+  return done.finally(() => {
+    clearTimeout(timer)
+    ctx.pendingAgent.delete(reqId)
+  })
+}
+
 export function sendActions(ctx: StoreContext) {
   return {
     sendAgent: (
@@ -46,7 +55,7 @@ export function sendActions(ctx: StoreContext) {
       const post = (held?: string[]): Promise<boolean> => {
         const reqId = newId('req')
         const extra = { reqId, text, ...(held ? { files: held } : {}) }
-        const done = ctx.request(reqId)
+        const done = waitForReply(ctx, reqId)
         const picks = {
           ...(tab.permissionMode ? { permissionMode: tab.permissionMode } : {}),
           ...(pinned ? { pinned: true } : {}),
@@ -105,10 +114,7 @@ export function sendActions(ctx: StoreContext) {
         return false
       }
       if (!files.length) {
-        if (tab.sessionId) {
-          ctx.client.send({ v: 1, type: 'agent.send', hostId: tab.hostId, sessionId: tab.sessionId, ...delivery, text })
-          return true
-        }
+        if (tab.sessionId) return post().catch(failed)
         ctx.patchTab(tabId, { pendingText: text })
         void post().catch(failed)
         return true
@@ -183,7 +189,7 @@ export function sendActions(ctx: StoreContext) {
       const tab = typeof target === 'string' ? ctx.agentTab(target) : target
       if (!tab?.sessionId || ctx.state.disconnected) return 'failed'
       const reqId = newId('req')
-      const done = ctx.request(reqId)
+      const done = waitForReply(ctx, reqId)
       const { hostId, sessionId } = tab
       ctx.client.send({ v: 1, type: 'agent.answer', reqId, hostId, sessionId, itemId, revision, answers })
       try {
@@ -204,7 +210,7 @@ export function sendActions(ctx: StoreContext) {
       const tab = ctx.agentTab(tabId)
       if (!tab?.sessionId || ctx.state.disconnected) return 'failed'
       const reqId = newId('req')
-      const done = ctx.request(reqId)
+      const done = waitForReply(ctx, reqId)
       ctx.client.send({ v: 1, type: 'agent.queue', reqId, hostId: tab.hostId, sessionId: tab.sessionId, action })
       try {
         await done
@@ -266,7 +272,7 @@ function optionActions(ctx: StoreContext) {
         return false
       }
       const reqId = newId('req')
-      const done = ctx.request(reqId)
+      const done = waitForReply(ctx, reqId)
       ctx.client.send({
         v: 1,
         type: 'agent.setOption',
@@ -293,7 +299,7 @@ function optionActions(ctx: StoreContext) {
           return false
         }
         const reqId = newId('req')
-        const done = ctx.request(reqId)
+        const done = waitForReply(ctx, reqId)
         ctx.client.send({
           v: 1,
           type: 'agent.setOption',

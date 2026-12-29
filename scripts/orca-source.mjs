@@ -71,14 +71,10 @@ export async function orcaSource() {
       filter(path, entry) {
         if (entry.type !== 'File' || !path.startsWith(`orca-${commit}/`)) return false
         const name = path.slice(path.indexOf('/') + 1)
-        return (
-          name === 'LICENSE' ||
-          name.startsWith('native/orca-terminal-host/') ||
-          /^src\/.*\.(?:[cm]?[jt]sx?|json)$/.test(name)
-        )
+        return name === 'LICENSE' || /^src\/.*\.(?:[cm]?[jt]sx?|json)$/.test(name)
       },
     })
-    for (const path of ['LICENSE', 'src/shared', 'native/orca-terminal-host/Cargo.lock'])
+    for (const path of ['LICENSE', 'src/shared'])
       if (!existsSync(join(source, path))) throw new Error('Missing Orca archive input: ' + path)
     // Concurrent pnpm builds publish complete directories only.
     try {

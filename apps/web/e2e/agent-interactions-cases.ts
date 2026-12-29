@@ -17,9 +17,23 @@ export function registerAgentInteractionsTests() {
     const menu = box.getByRole('dialog', { name: 'More chat controls' })
     const resize = async (width: number) => box.evaluate((el, w) => (el.style.width = w + 'px'), width)
     await resize(180)
-    await expect(box).toHaveCSS('height', '96px')
+    const drafts = box.getByRole('button', { name: 'Draft stash' })
+    const handoff = box.getByRole('button', { name: 'Hand off to agent' })
+    await expect(drafts).toBeVisible()
+    await expect(handoff).toBeVisible()
+    await expect
+      .poll(async () => {
+        const left = (await drafts.boundingBox())!
+        const right = (await handoff.boundingBox())!
+        return left.x + left.width <= right.x && Math.abs(left.y - right.y) < 5
+      })
+      .toBe(true)
+    expect((await box.boundingBox())!.height).toBeLessThanOrEqual(130)
+    // The usage notice appears with the first keystroke and can wrap independently of the input.
+    const initial = (await input.boundingBox())!.height
     await input.fill('one\ntwo\nthree')
-    await expect(box).toHaveCSS('height', '116px')
+    await expect.poll(async () => (await input.boundingBox())!.height).toBe(initial + 20)
+    await expect(box.getByText('Used 1 of 256 KB.')).toBeVisible()
     await input.fill('Keep draft')
     await page.evaluate(() => document.fonts.ready)
     for (const [width, modelX, moreX] of [

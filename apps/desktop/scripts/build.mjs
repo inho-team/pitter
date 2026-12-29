@@ -35,7 +35,7 @@ await build({ ...common, entryPoints: ['src/preload.ts'], outfile: 'out/preload.
 await build({ ...common, entryPoints: ['src/voice-preload.ts'], outfile: 'out/voice-preload.cjs', format: 'cjs' })
 await build({ ...common, entryPoints: ['src/browser-preload.ts'], outfile: 'out/browser-preload.cjs', format: 'cjs' })
 await build({ ...common, entryPoints: ['src/passkey-preload.ts'], outfile: 'out/passkey-preload.cjs', format: 'cjs' })
-// Chrome extensions (original orca code). Read only when extensions are on.
+// Chrome extensions. Read only when extensions are on.
 await bundleExtensions(resolve('out'))
 
 // The pitter command (design: krill-cli-tickets). Collects the run script, skill bodies, and install guides in one folder.

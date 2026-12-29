@@ -1,7 +1,7 @@
 import { BROWSER_AGENT_SIZE } from '@pitter/protocol'
 import { useIsFocused } from 'expo-router'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { AppState, View } from 'react-native'
+import { AppState, Platform, View } from 'react-native'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
 import { previewTarget } from '../state/floor-preview'
@@ -22,10 +22,10 @@ export function useFloorPreview(rows: FloorRow[]) {
   const [active, setActive] = useState(AppState.currentState === 'active')
   useEffect(() => {
     const change = AppState.addEventListener('change', (state) => setActive(state === 'active'))
-    const blur = AppState.addEventListener('blur', () => pick(undefined))
+    const blur = Platform.OS === 'android' ? AppState.addEventListener('blur', () => pick(undefined)) : undefined
     return () => {
       change.remove()
-      blur.remove()
+      blur?.remove()
     }
   }, [])
   const browser = lists.browser

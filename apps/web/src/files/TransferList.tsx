@@ -39,7 +39,7 @@ export function TransferList({ store, transfers }: { store: PitterStore; transfe
         </div>
         {!!ended.length && (
           <button
-            className="rf-button"
+            className="ui-btn small tight"
             onClick={() =>
               void attempt(async () => {
                 for (const x of ended) await store.client.remoteFiles.cancelTransfer(x.id)
@@ -102,17 +102,17 @@ function Line(p: { x: Transfer; onAct(a: 'pause' | 'resume' | 'restart'): void; 
         </span>
       </div>
       {(x.state === 'running' || x.state === 'waiting') && (
-        <button className="rf-button" onClick={() => p.onAct('pause')}>
+        <button className="ui-btn small tight" onClick={() => p.onAct('pause')}>
           {t('rf.pause')}
         </button>
       )}
       {again && (
-        <button className="rf-button" onClick={() => p.onAct(again)}>
+        <button className="ui-btn small tight" onClick={() => p.onAct(again)}>
           {t(again === 'restart' ? 'rf.restart' : 'rf.resume')}
         </button>
       )}
       <button
-        className="rf-icon"
+        className="ui-tool"
         aria-label={`${name} · ${t(x.state === 'done' ? 'rf.clear' : 'rf.cancel')}`}
         title={t(x.state === 'done' ? 'rf.clear' : 'rf.cancel')}
         onClick={p.onCancel}

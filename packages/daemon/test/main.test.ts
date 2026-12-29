@@ -10,7 +10,7 @@ import { keepServing, MAC_INSTALLED, screenCommand, tailscaleServe } from '../sr
 import { decodeCode } from '../src/protocol.js'
 import { ScreenSetting } from '../src/screen-module/setting.js'
 import { FakeLauncher } from './fake-helper.js'
-import { cleanup, conptyDllPath, hostBinary, root, testDir, waitFor } from './helpers.js'
+import { cleanup, root, testDir, waitFor } from './helpers.js'
 
 const run = promisify(execFile)
 /** Bundled by global-setup. */
@@ -23,8 +23,8 @@ test('the serve, pair, clients and revoke commands work together through the sam
   onTestFinished(() => cleanup(dir))
   const command = async (...args: string[]) =>
     (await run(process.execPath, [script, ...args, '--dir', dir], { windowsHide: true })).stdout
-  const args = ['serve', '--dir', dir, '--binary', hostBinary, '--port', '0', '--no-tailscale']
-  const daemon = spawn(process.execPath, [script, ...args, ...(conptyDllPath ? ['--conpty', conptyDllPath] : [])], {
+  const args = ['serve', '--dir', dir, '--port', '0', '--no-tailscale']
+  const daemon = spawn(process.execPath, [script, ...args], {
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   })
@@ -183,4 +183,15 @@ test('status says so if it is not installed, and creates no folder', async () =>
   const { stdout } = await run(process.execPath, [script, 'status'], { windowsHide: true, env })
   expect(stdout).toBe('Not running\nNot installed\nOpen terminals: 0\n')
   expect(existsSync(base)).toBe(false)
+})
+
+test('a launcher with an obsolete driver gets an installer instruction before any terminals start', async ({
+  onTestFinished,
+}) => {
+  const dir = testDir()
+  onTestFinished(() => cleanup(dir))
+  const args = [script, 'serve', '--binary', process.execPath, '--dir', dir, '--port', '0', '--no-tailscale']
+  await expect(run(process.execPath, args, { windowsHide: true, timeout: 5000 })).rejects.toThrow(
+    'latest daemon installer',
+  )
 })

@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@pitter/app-core": "workspace:*",
-    "@pitter/orca-client": "workspace:*",
+    "@pitter/core-runtime": "workspace:*",
     "@pitter/protocol": "workspace:*",
     "@pitter/recovery": "workspace:*",
     "expo": "~58.1.5",

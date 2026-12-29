@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { TeamDialog } from '../team/TeamDialog.js'
-import { DialogFrame } from '../team/DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { layers } from '../theme/layers.js'
 import { labelFor } from './RoomMessage.js'
 import type { RoomViewModel } from './use-room-view.js'

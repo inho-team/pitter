@@ -57,7 +57,11 @@ export function UnityEditView({ invoke, local }: { invoke: UnityStudioBridge; lo
           {edit.id !== 0 && ' · #' + edit.id}
         </b>
         {phase === 'applied' && before?.jpeg && edit.jpeg && (
-          <button aria-pressed={comparing} onClick={() => setCompare(comparing ? '' : edit.serial)}>
+          <button
+            className="ui-btn small"
+            aria-pressed={comparing}
+            onClick={() => setCompare(comparing ? '' : edit.serial)}
+          >
             {comparing ? t('studio.editor.showAfter') : t('studio.editor.showBefore')}
           </button>
         )}

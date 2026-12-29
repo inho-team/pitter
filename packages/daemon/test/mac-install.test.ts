@@ -47,7 +47,7 @@ function installationTests() {
     const at = join(w.root, 'runtime', runtime)
     expect(await plist(files[0]!)).toEqual({
       Label: DAEMON,
-      ProgramArguments: [join(at, 'node'), join(at, 'launcher.mjs'), w.root, '--no-terminals'],
+      ProgramArguments: [join(at, 'node'), join(at, 'launcher.mjs'), w.root],
       RunAtLoad: true,
       KeepAlive: { SuccessfulExit: false },
       LimitLoadToSessionType: 'Aqua',
@@ -85,7 +85,6 @@ function installationTests() {
       `${root}/runtime/r1/node`,
       `${root}/runtime/r1/launcher.mjs`,
       root,
-      '--no-terminals',
     ])
     expect((await plist(join(dir, 's.plist'))).ProgramArguments).toEqual([
       `${home}/Applications/${BUNDLE}/${EXE}`,
@@ -370,6 +369,8 @@ function recoveryTests() {
 
   test('changes nothing if the bundle is corrupt or has invalid names', async ({ onTestFinished }) => {
     const w = world(onTestFinished)
+    const native = w.pack('altered', { 'runtime/bin/prebuilds/darwin-arm64/pty.node': 'changed' })
+    await expect(w.install(native)).rejects.toThrow('Unverified terminal file')
     const broken = w.pack('p')
     writeFileSync(join(broken, BUNDLE, EXE), 'changed')
     await expect(w.install(broken)).rejects.toThrow('krill-screen')

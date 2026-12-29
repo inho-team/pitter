@@ -224,6 +224,12 @@ test('while working, the same button sends the draft, and a second click does no
   expect(screen.getByRole('button', { name: '보내기' })).toBe(primary)
   fireEvent.click(primary, { detail: 1 })
   expect(fake.sent.at(-1)).toMatchObject({ type: 'agent.send', text: 'next task' })
+  const request = fake.sent.at(-1)
+  if (request?.type !== 'agent.send' || !request.reqId) throw new Error('Missing acknowledgement ID')
+  const reqId = request.reqId
+  await act(async () => {
+    fake.emit({ v: 1, type: 'agent.done', reqId })
+  })
   expect(stop()).toBe(primary)
   fireEvent.click(primary, { detail: 2 })
   expect(fake.sent.some((m) => m.type === 'agent.stop')).toBe(false)
@@ -281,6 +287,12 @@ test('the alternate send key sends right away only once, and in an empty compose
   expect(fake.sent.some((m) => m.type === 'agent.send')).toBe(false)
   fireEvent.keyDown(composer(), key)
   expect(fake.sent.at(-1)).toMatchObject({ type: 'agent.send', text: 'now', immediate: true })
+  const request = fake.sent.at(-1)
+  if (request?.type !== 'agent.send' || !request.reqId) throw new Error('Missing acknowledgement ID')
+  const reqId = request.reqId
+  await act(async () => {
+    fake.emit({ v: 1, type: 'agent.done', reqId })
+  })
   fireEvent.keyDown(composer(), key)
   fireEvent.keyDown(composer(), key)
   expect(sent().map((m) => m.action)).toEqual([{ op: 'send', messageId: 'a' }])

@@ -7,6 +7,7 @@ import type { Kibitzer } from '../kibitzer/service.js'
 import { draftRoute } from '../hosts/templates.js'
 import { WorktreeMove, CreateReview, ReviewChecksRequest } from '@pitter/protocol'
 import { Hono } from 'hono'
+import { stream } from 'hono/streaming'
 import * as z from 'zod'
 import { sameToken, toApiError } from '../shared/http.js'
 import { createCliRoutes, type CliServices } from '../cli/cli-access.js'
@@ -22,7 +23,7 @@ const checks = z.strictObject({ host: z.string(), input: ReviewChecksRequest, wa
 export function localCli(
   cli: CliServices,
   token: string,
-  { hosts, deps, prWatch }: ReviewDeps,
+  { hosts, deps, prWatch, watcher }: ReviewDeps & { watcher?: { ready(host: string): boolean } },
   worktrees: WorktreeService,
   forwards?: Forwards,
   kibitzer?: Kibitzer,
@@ -33,13 +34,23 @@ export function localCli(
   if (game) app.route('/', localGameCli(game, token))
   else localGame(app, token, cli.approvals, log)
   const reviews = new ReviewService(hosts, deps)
-  for (const path of ['/git/*', '/templates', '/forwards', '/kibitzer', '/trends', '/trends/*'])
+  for (const path of ['/export', '/git/*', '/templates', '/forwards', '/kibitzer', '/trends', '/trends/*'])
     app.use(path, async (c, next) => {
       const header = c.req.header('authorization')
       if (!header?.startsWith('Bearer ') || !sameToken(header.slice(7), token))
         return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
       await next()
     })
+  app.get('/export', (c) => {
+    c.header('Cache-Control', 'no-store')
+    c.header('Content-Type', 'application/x-ndjson')
+    return stream(c, async (out) => {
+      for await (const line of hosts.archive(c.req.raw.signal, (host) => watcher?.ready(host) === true)) {
+        if (out.aborted) break
+        await out.write(line)
+      }
+    })
+  })
   if (cli.trendsRoutes) app.route('/trends', cli.trendsRoutes)
   if (forwards) mountForwards(app, cli.lookup, forwards)
   if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)
@@ -49,6 +60,12 @@ export function localCli(
     const { status, body } = toApiError(e)
     return c.json(body, status)
   })
+  const id = z.string().min(1).max(4096)
+  app.get('/git/refs', async (c) => {
+    const input = z.strictObject({ host: id, repo: id, query: z.string().max(4096).default('') }).parse(c.req.query())
+    return c.json(await worktrees.refs(input.host, input.repo, input.query))
+  })
+  app.get('/git/merged', async (c) => c.json(await worktrees.merged(id.parse(c.req.query('host')))))
   app.post('/git/sweep', async (c) =>
     c.json(
       await sweep(hosts, worktrees, Sweep.parse(await c.req.json()), undefined, async (workspace, impact) => {

@@ -1,58 +1,64 @@
 import type { AgentPart } from '@pitter/protocol'
+
 type VisualSyntax = {
   parse(line: string): { file: string; title: string | null } | null
   pending(line: string): boolean
   limit: number
 }
 
-// Code block rules (CommonMark). Same expressions as orca's native-chat-visual-directive.ts (MIT, NOTICE.md);
-// they live here because orca does not export this check.
-const FENCE_OPEN = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/
-const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/
+type Fence = { marker: '`' | '~'; width: number }
 
-/**
- * Splits an agent's answer into text and image slots. undefined if there is no image line and no line still being written.
- * Lines inside code blocks and malformed lines stay as text.
- */
-export function splitAnswer(text: string, syntax: VisualSyntax): AgentPart[] | undefined {
-  const lastLine = text.slice(text.lastIndexOf('\n') + 1)
-  const maybePending = syntax.pending(lastLine)
+function nextFence(line: string, open: Fence | undefined): Fence | undefined {
+  let start = 0
+  while (start < 3 && line[start] === ' ') start++
+  const marker = line[start]
+  if (marker !== '`' && marker !== '~') return open
 
-  const parts: AgentPart[] = []
-  let buffer = ''
-  let visuals = 0
-  const flush = () => {
-    if (buffer) parts.push({ kind: 'text', text: buffer })
-    buffer = ''
+  let end = start
+  while (line[end] === marker) end++
+  const width = end - start
+  if (open) {
+    if (marker !== open.marker || width < open.width) return open
+    return /[^ \t]/.test(line.slice(end)) ? open : undefined
   }
-  let fence: string | undefined
-  const lines = text.split('\n')
-  for (const [i, line] of lines.entries()) {
-    const bare = line.replace(/\r$/, '')
-    const last = i === lines.length - 1
-    const raw = last ? line : `${line}\n`
-    if (fence !== undefined) {
-      const closer = FENCE_CLOSE.exec(bare)?.[1]
-      if (closer && closer[0] === fence[0] && closer.length >= fence.length) fence = undefined
-      buffer += raw
-      continue
-    }
-    fence = FENCE_OPEN.exec(bare)?.[1]
-    const visual = fence === undefined ? syntax.parse(bare) : null
+  if (width < 3 || (marker === '`' && line.includes('`', end))) return
+  return { marker, width }
+}
+
+/** Leave ordinary answers intact. Slice raw text only where a visual or pending line interrupts it. */
+export function splitAnswer(text: string, syntax: VisualSyntax): AgentPart[] | undefined {
+  const parts: AgentPart[] = []
+  let fence: Fence | undefined
+  let visuals = 0
+  let textStart = 0
+  for (let start = 0, end = 0; start <= text.length; start = end + 1) {
+    const newline = text.indexOf('\n', start)
+    const last = newline === -1
+    end = last ? text.length : newline
+    const raw = text.slice(start, end)
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
+    const inside = fence !== undefined
+    fence = nextFence(line, fence)
+    if (inside || fence) continue
+
+    const visual = syntax.parse(line)
+    if (!visual && !(last && syntax.pending(raw))) continue
+
+    if (start > textStart) parts.push({ kind: 'text', text: text.slice(textStart, start) })
     if (visual) {
-      flush()
-      visuals += 1
+      visuals++
       parts.push({
         kind: 'visual',
         file: visual.file,
-        ...(visual.title ? { title: visual.title } : {}),
-        ...(visuals > syntax.limit ? { over: true as const } : {}),
+        ...(visual.title && { title: visual.title }),
+        ...(visuals > syntax.limit && { over: true as const }),
       })
-    } else if (last && maybePending && fence === undefined) {
-      flush()
+    } else {
       parts.push({ kind: 'text', text: raw, pending: true })
-    } else buffer += raw
+    }
+    textStart = end + 1
   }
-  flush()
-  return parts.some((p) => p.kind === 'visual' || p.pending) ? parts : undefined
+  if (!parts.length) return
+  if (textStart < text.length) parts.push({ kind: 'text', text: text.slice(textStart) })
+  return parts
 }

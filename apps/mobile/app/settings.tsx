@@ -1,3 +1,5 @@
+import { Input } from '../src/ui/controls'
+import { useColors } from '../src/ui/theme'
 import { GitHubControls } from '../src/ui/github-context'
 import { HomeWorktreesCard } from '../src/ui/home-worktrees-card'
 import { haptics } from '../src/ui/haptics'
@@ -25,6 +27,7 @@ const ReportButton = ({ title, ...rest }: { title: string; disabled?: boolean; o
 )
 
 export default function Settings() {
+  const colors = useColors()
   const renderAccount = useContext(GitHubControls)
   const { session, leave, alternates = [], removeComputer } = useConnection()
   const [busy, setBusy] = useState(false)
@@ -84,7 +87,7 @@ export default function Settings() {
         <View style={{ gap: SIZES['space.2'] }}>
           <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />
           {renderAccount?.()}
-          <BugReport area="settings" log={log} button={ReportButton} />
+          <BugReport area="settings" log={log} button={ReportButton} appearance={{ input: Input, colors }} />
         </View>
         <HomeWorktreesCard />
         <SkinCard />

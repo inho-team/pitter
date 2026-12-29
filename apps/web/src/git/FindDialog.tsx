@@ -5,7 +5,6 @@ import type { PitterClient } from '../api/client.js'
 import type { WorktreeRef } from '../api/store.js'
 import { PanelTabs } from '../chrome/PanelTabs.js'
 import { useI18n } from '../i18n/index.js'
-import { input } from '../team/DialogFrame.js'
 import { useKept } from './kept.js'
 
 export type FindMode = 'name' | 'text'
@@ -104,7 +103,8 @@ export function FindDialog(p: {
             spellCheck={false}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            style={{ ...input, flex: 1, minWidth: 0 }}
+            className="ui-input"
+            style={{ flex: 1 }}
           />
           {mode === 'text' && <FindOptions {...{ options, setOptions, field }} />}
         </div>

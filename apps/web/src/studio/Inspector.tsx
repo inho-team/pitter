@@ -53,7 +53,11 @@ function Field({ edit, save, busy }: { edit: StudioEdit; save: (e: StudioEdit) =
       {value !== edit.value && (
         <>
           <button onClick={() => set(edit.value)}>{t('studio.editor.cancel')}</button>
-          <button className="st-primary" disabled={busy || !value.trim()} onClick={() => save({ ...edit, value })}>
+          <button
+            className="st-primary ui-btn small primary"
+            disabled={busy || !value.trim()}
+            onClick={() => save({ ...edit, value })}
+          >
             {t('studio.editor.save')}
           </button>
         </>
@@ -121,7 +125,7 @@ export function Inspector({ project: p, scene, line, busy, run, seek, preview, p
               {t('studio.editor.reject')}
             </button>
             <button
-              className="st-primary"
+              className="st-primary ui-btn small primary"
               disabled={busy}
               onClick={() => run({ action: 'review', ...base, id, accept: true })}
             >

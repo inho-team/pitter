@@ -4,9 +4,8 @@ import { useState } from 'react'
 import type { SshAsk } from '../api/connection-tools.js'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
-import { useCoarsePointer } from '../mobile/layout.js'
-import { DialogFrame } from '../team/DialogFrame.js'
-import { Button, fieldOf } from '../worktree/Frame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
+import { Button } from '../worktree/Frame.js'
 import { UI_FONT } from '../theme/fonts.js'
 import { ConnectionDialog } from './ConnectionDialog.js'
 import './connections.css'
@@ -81,7 +80,6 @@ function HostKeyDialog({ store, question }: { store: PitterStore; question: Host
 /** Passwords, private key passphrases and questions from the server. Answers are not saved. */
 function PromptDialog({ store, prompt }: { store: PitterStore; prompt: ConnectionPrompt }) {
   const { t } = useI18n()
-  const field = fieldOf(useCoarsePointer())
   const c = useConnection(store, prompt.connectionId)
   const [answers, setAnswers] = useState(() => prompt.prompts.map(() => ''))
   useReturnFocus()
@@ -130,7 +128,7 @@ function PromptDialog({ store, prompt }: { store: PitterStore; prompt: Connectio
                 const { value } = e.target
                 setAnswers((all) => all.map((x, n) => (n === i ? value : x)))
               }}
-              style={field}
+              className="ui-input"
             />
           </label>
         ))}

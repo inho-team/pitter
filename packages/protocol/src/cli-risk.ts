@@ -3,6 +3,8 @@ export type CliRisk = 'read' | 'change' | 'irreversible'
 /** Explicit inventory. A read still needs a fixed batch handler. Never dispatch arbitrary commands. */
 export const CLI_RISK = {
   batch: 'irreversible',
+  'export chats': 'change',
+  'export verify': 'read',
   'agent-team accept': 'irreversible',
   'agent-team ack': 'irreversible',
   'agent-team current': 'irreversible',
@@ -181,6 +183,8 @@ export const CLI_RISK = {
   'video wait': 'irreversible',
   'worktree current': 'read',
   'worktree list': 'read',
+  'worktree merged': 'read',
+  'worktree refs': 'read',
   'worktree status': 'change',
   'worktree sweep': 'irreversible',
   'worktree-sweep': 'irreversible',

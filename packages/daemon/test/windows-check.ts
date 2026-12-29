@@ -1,10 +1,10 @@
 /**
  * Checks for PCs that cannot run vitest (Windows that blocks unsigned executables). The result is one line of JSON per gate.
  *   windows-check.mjs [gate,gate…]
- * The same folder must contain driver.mjs and bin/ (host, conpty/). scripts/pack-check.mjs makes the bundle.
+ * The same folder must contain driver.mjs and bin/ (PTY driver and native dependencies). scripts/pack-check.mjs makes the bundle.
  */
-import { copyFileSync, mkdirSync, readFileSync, writeSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   cleanup,
@@ -27,8 +27,7 @@ type Gate = (dir: string) => Promise<{ pass: boolean; detail: Detail }>
 const here = dirname(fileURLToPath(import.meta.url))
 const filesIn = (root: string) => ({
   script: join(root, 'driver.mjs'),
-  binary: join(root, 'bin', win ? 'orca-terminal-host.exe' : 'orca-terminal-host'),
-  ...(win ? { conptyDllPath: join(root, 'bin/conpty/conpty.dll') } : {}),
+  binary: join(root, 'bin/lib/pty.cjs'),
 })
 const start = (dir: string, root = here) => spawnDriver(dir, filesIn(root))
 
@@ -138,7 +137,7 @@ const closeLeak: Gate = async (dir) => {
   const { hostPid } = JSON.parse(readFileSync(join(dir, 'sessions', first.id, 'session.json'), 'utf8')) as {
     hostPid: number
   }
-  const under = async () => descendants(await processes(), hostPid)
+  const under = async () => descendants(await processes(), hostPid).filter((p) => p.ppid !== hostPid)
   await works(d, first.id)
   const open = (await under()).length
   await d.close(first.id)
@@ -157,12 +156,15 @@ const closeLeak: Gate = async (dir) => {
 
 const paths: Gate = async (dir) => {
   const root = join(dir, '한글 폴더')
-  const files = filesIn(root)
-  // On Windows, cpSync crashes Node when given a Korean path (seen on 24.11.0).
-  mkdirSync(join(root, 'bin/conpty'), { recursive: true })
-  const conpty = win ? ['bin/conpty/conpty.dll', 'bin/conpty/OpenConsole.exe'] : []
-  for (const name of ['driver.mjs', join('bin', basename(files.binary)), ...conpty])
+  for (const name of [
+    'driver.mjs',
+    ...readdirSync(join(here, 'bin'), { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => join(e.parentPath.slice(here.length + 1), e.name)),
+  ]) {
+    mkdirSync(dirname(join(root, name)), { recursive: true })
     copyFileSync(join(here, name), join(root, name))
+  }
   const state = join(root, '자료')
   const d = await start(state, root)
   const s = await d.create({ cwd: root })

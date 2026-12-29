@@ -2,9 +2,8 @@ import { DbConnectionUpdate, type DbConnection } from '@pitter/protocol'
 import { useRef, useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
-import { Frame, Button, CloseButton, fieldOf } from '../worktree/Frame.js'
+import { Frame, Button, CloseButton } from '../worktree/Frame.js'
 
-const style = fieldOf(false)
 type Props = { store: PitterStore; db: DbConnection | null; close(): void }
 function read(form: HTMLFormElement) {
   const values = new FormData(form)
@@ -53,7 +52,7 @@ export function DbForm({ store, db, close }: Props) {
     <label className="cn-field">
       {key === 'database' ? t('db.database') : t(`ssh.${key}`)}
       <input
-        style={style}
+        className="ui-input"
         name={key}
         required={key !== 'group' && key !== 'color'}
         type={key === 'port' ? 'number' : 'text'}
@@ -65,7 +64,7 @@ export function DbForm({ store, db, close }: Props) {
   const secret = (k: 'password' | 'privateKey' | 'passphrase') => {
     const props = {
       name: k,
-      style,
+      className: 'ui-input',
       autoComplete: 'new-password',
       placeholder: db?.saved[k] ? t('ssh.savedPlaceholder') : '',
     }
@@ -109,7 +108,7 @@ export function DbForm({ store, db, close }: Props) {
       >
         <label className="cn-field">
           {t('db.engine')}
-          <select style={style} disabled>
+          <select className="ui-input" disabled>
             <option>PostgreSQL</option>
           </select>
         </label>
@@ -124,7 +123,7 @@ export function DbForm({ store, db, close }: Props) {
         <span className="cn-hint">{t('ssh.auth.password.hint')}</span>
         <label className="cn-field">
           {t('ssh.via')}
-          <select style={style} name="via" defaultValue={db?.via}>
+          <select className="ui-input" name="via" defaultValue={db?.via}>
             <option value="">{t('ssh.viaNone')}</option>
             {ssh.map((c) => (
               <option key={c.id} value={c.id}>
@@ -136,7 +135,7 @@ export function DbForm({ store, db, close }: Props) {
         <span className="cn-hint">{t('db.tunnel')}</span>
         <label className="cn-field">
           TLS
-          <select style={style} name="ssl" defaultValue={db?.ssl ?? 'verify'}>
+          <select className="ui-input" name="ssl" defaultValue={db?.ssl ?? 'verify'}>
             <option value="verify">{t('db.verify')}</option>
             <option value="disable">{t('db.disable')}</option>
           </select>
@@ -145,7 +144,7 @@ export function DbForm({ store, db, close }: Props) {
           <summary>{t('db.client')}</summary>
           <label className="cn-field">
             {t('db.cert')}
-            <textarea style={style} name="certificate" spellCheck={false} defaultValue={db?.certificate} />
+            <textarea className="ui-input" name="certificate" spellCheck={false} defaultValue={db?.certificate} />
           </label>
           {secret('privateKey')}
           {secret('passphrase')}

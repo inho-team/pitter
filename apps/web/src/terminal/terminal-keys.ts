@@ -1,4 +1,3 @@
-import { resolveTerminalJisYenInput } from './orca/terminal-jis-yen-input.js'
 import type { HostSummary } from '@pitter/protocol'
 import type { Terminal } from '@xterm/xterm'
 
@@ -14,11 +13,15 @@ type Key = Pick<
   'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'isComposing' | 'keyCode'
 >
 
+function modifierCount(e: Pick<Key, 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>) {
+  return [e.metaKey, e.ctrlKey, e.altKey, e.shiftKey].filter(Boolean).length
+}
+
 /** With null, xterm handles it according to the current keyboard mode. */
 export function terminalKey(e: Key, mode: Modes): string | null {
   if (e.isComposing || e.keyCode === 229) return null
-  const { key, code, metaKey, ctrlKey, altKey, shiftKey } = e
-  if (Number(metaKey) + Number(ctrlKey) + Number(altKey) + Number(shiftKey) !== 1) return null
+  const { key, code, metaKey, ctrlKey } = e
+  if (modifierCount(e) !== 1) return null
   if (key === 'Enter') return enterKey(e, mode)
   if (mode.mac && metaKey) return commandKey(key, mode.kitty)
   if (ctrlKey) {
@@ -145,4 +148,26 @@ export function installTerminalKeys(term: Terminal, host: () => Modes['host'], y
     else term.input(input, true)
     return false
   })
+}
+
+export type TerminalJisYenInputEvent = Pick<Key, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'> &
+  Partial<Pick<Key, 'code' | 'keyCode'>> & { type: string }
+export type TerminalJisYenInputOptions = { enabled: boolean; isMac: boolean }
+export type TerminalJisYenInputAction = { type: 'input'; data: string } | { type: 'suppress' }
+
+export function resolveTerminalJisYenInput(
+  event: TerminalJisYenInputEvent,
+  { enabled, isMac }: TerminalJisYenInputOptions,
+): TerminalJisYenInputAction | null {
+  if (!enabled || !isMac || event.code !== 'IntlYen' || event.key !== '¥') return null
+  if (event.keyCode === 229 || modifierCount(event)) return null
+  switch (event.type) {
+    case 'keydown':
+      return { type: 'input', data: '\\' }
+    case 'keypress':
+    case 'keyup':
+      return { type: 'suppress' }
+    default:
+      return null
+  }
 }

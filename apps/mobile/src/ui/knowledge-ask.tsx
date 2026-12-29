@@ -1,3 +1,4 @@
+import { Input } from './controls'
 import { useEdge } from './columns'
 import {
   KNOWLEDGE_QUESTION_MAX,
@@ -7,7 +8,7 @@ import {
 } from '@pitter/protocol'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { BackHandler, FlatList, ScrollView, TextInput, View } from 'react-native'
+import { BackHandler, FlatList, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { RequestFailed } from '../connection/api'
 import { useConnection } from '../connection/provider'
@@ -245,28 +246,16 @@ function Composer(p: {
       <View style={{ width: '100%', maxWidth: SIZES['size.column'], alignSelf: 'center', gap: SIZES['space.2'] }}>
         <Problem>{p.problem}</Problem>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SIZES['space.2'] }}>
-          <TextInput
+          <Input
             accessibilityLabel={t('knowledge.ask.field')}
             placeholder={t(p.follow ? 'knowledge.ask.follow' : 'knowledge.ask.placeholder')}
-            placeholderTextColor={colors.muted}
+
             multiline
             value={p.value}
             editable={!p.busy}
             onChangeText={p.onChange}
-            style={{
-              flex: 1,
-              minHeight: SIZES['size.touch'],
-              maxHeight: 160,
-              paddingHorizontal: SIZES['space.3'],
-              paddingTop: SIZES['space.3'],
-              paddingBottom: SIZES['space.3'],
-              borderWidth: 1,
-              borderColor: colors.lineControl,
-              borderRadius: SIZES['radius.control'],
-              backgroundColor: colors.card,
-              color: colors.strong,
-              fontSize: 16,
-            }}
+            invalid={long}
+            style={{ flex: 1, maxHeight: 160 }}
           />
           <Button
             kind="primary"

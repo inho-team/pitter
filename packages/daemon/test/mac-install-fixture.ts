@@ -8,6 +8,8 @@ import { expect } from 'vitest'
 import { readCurrent, writeCurrent } from '../src/install/current.js'
 import { runLauncher } from '../src/install/launcher.js'
 import { installMac, uninstallMac } from '../src/install/mac.js'
+import { nativeFiles } from './native-files.js'
+import { PTY_DRIVER } from '../src/install/pty-files.js'
 import { type Exec } from '../src/screen-module/launcher-mac.js'
 import { cleanup, root as packageRoot, testDir } from './helpers.js'
 
@@ -35,7 +37,9 @@ process.send({ type: 'ready' })
 
 /** Creates a folder like an unpacked bundle. */
 function makePack(dir: string, files: Record<string, string> = {}): string {
-  const all: Record<string, string> = {
+  const all: Record<string, string | Buffer> = {
+    ...nativeFiles('darwin-arm64', 'runtime/'),
+    ['runtime/' + PTY_DRIVER]: 'driver',
     'daemon.mjs': stub('a'),
     'runtime/node': 'node',
     'runtime/launcher.mjs': 'launcher',
@@ -49,7 +53,8 @@ function makePack(dir: string, files: Record<string, string> = {}): string {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), data)
   }
-  for (const name of ['runtime/node', `${BUNDLE}/${EXE}`]) chmodSync(join(dir, name), 0o755)
+  for (const name of ['runtime/node', 'runtime/bin/prebuilds/darwin-arm64/spawn-helper', `${BUNDLE}/${EXE}`])
+    chmodSync(join(dir, name), 0o755)
   const hashes = Object.fromEntries(Object.entries(all).map(([n, data]) => [n, sha256(data)]))
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ sha256: hashes }))
   return dir

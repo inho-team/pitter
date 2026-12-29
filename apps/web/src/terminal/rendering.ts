@@ -1,7 +1,7 @@
 import { ImageAddon } from '@xterm/addon-image'
 import type { Terminal, IDisposable } from '@xterm/xterm'
 import type { PitterSettings } from '@pitter/protocol'
-import { resolveTerminalLigaturesEnabled } from './orca/terminal-ligatures.js'
+import { resolveTerminalLigaturesEnabled } from './font-features.js'
 
 let accelerated: boolean | undefined
 function supportsAcceleration() {

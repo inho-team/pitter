@@ -38,6 +38,7 @@ import { shouldPhoneFit, shouldShowKeys, useCoarsePointer, useMobileLayout } fro
 import { SplitView } from './terminal/SplitView.js'
 import './theme/tokens.css'
 import './theme/controls.css'
+import './theme/form.css'
 import { lazyPanel } from './lazy-panel.js'
 
 const Standalone = lazyPanel(() => import('./studio/Standalone.js').then((m) => m.Standalone))

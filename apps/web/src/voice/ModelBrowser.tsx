@@ -1,5 +1,5 @@
 import { Select } from '../theme/pick.js'
-import { compareSpeechModel, comparisonLanguages, type SpeechRating } from '../orca/dictation.js'
+import { compareSpeechModel, comparisonLanguages, type SpeechRating } from '@pitter/core-runtime/dictation'
 import type { SpeechModel, SpeechSetup } from '@pitter/protocol'
 import { useState } from 'react'
 import { useI18n } from '../i18n/index.js'

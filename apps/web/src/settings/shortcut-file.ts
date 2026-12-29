@@ -1,4 +1,4 @@
-import { parseKeybinding } from '../orca/agent-names.js'
+import { parseKeybinding } from '@pitter/core-runtime/agent-names'
 import mapping from './shortcut-map.json'
 import {
   actions,
@@ -32,7 +32,7 @@ function parseList(key: Action, list: unknown[], base: Bindings, mac: boolean) {
   let valid = true
   for (const item of list) {
     const p = typeof item === 'string' && item.length <= 128 ? parseKeybinding(item) : null
-    if (!p || p.doubleTapModifier || (p.mod && (p.control || p.meta)) || (indexed(key) && !/^[1-9]$/.test(p.key))) {
+    if (!p || (p.mod && (p.control || p.meta)) || (indexed(key) && !/^[1-9]$/.test(p.key))) {
       valid = false
       break
     }

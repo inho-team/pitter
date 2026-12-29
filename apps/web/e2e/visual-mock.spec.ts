@@ -61,6 +61,8 @@ test('scrolling through keeps at most 8 frames and does not freeze the screen', 
 test('the line being read does not move when a visual above loads late', async ({ page }) => {
   await open(page)
   await grown(page)
+  // The frame can finish loading before the lazy Markdown renderer replaces its plain text.
+  await expect(page.getByRole('log').locator('.md p').last()).toBeVisible()
   // Scrolls up little by little and measures the position of one visible text line at each stop.
   const moved = await page.getByRole('log').evaluate(async (el) => {
     const s = el.parentElement!

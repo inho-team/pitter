@@ -1,6 +1,7 @@
+import { Input } from './controls'
 import { textBudget } from '@pitter/protocol'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { ScrollView, TextInput, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
 import { refKey } from '../state/live'
@@ -9,7 +10,7 @@ import type { SessionRef } from '../state/views'
 import { useGo } from './columns'
 import { Button, sessionHref } from './parts'
 import { PendingActions } from './pending-actions'
-import { Text, useColors } from './theme'
+import { Text } from './theme'
 import { SIZES } from './tokens'
 import { Progress } from './uploads'
 
@@ -39,7 +40,6 @@ export function OutboxLinks() {
 
 export function OutboxList({ letters, ready }: { letters: Letter[]; ready: boolean }) {
   const { outbox } = useConnection()
-  const colors = useColors()
   const [edit, setEdit] = useState<{ id: string; text: string }>()
   const [failed, setFailed] = useState(false)
   useEffect(() => () => outbox.hold(), [outbox])
@@ -73,13 +73,13 @@ export function OutboxList({ letters, ready }: { letters: Letter[]; ready: boole
             </Text>
             {busy && m.files.length > 0 && <Progress label={t('outbox.sending')} ratio={outbox.progress!.ratio} />}
             {mine ? (
-              <TextInput
+              <Input
                 accessibilityLabel={t('talk.editLabel')}
                 multiline
                 textBreakStrategy="simple"
                 value={mine.text}
                 onChangeText={(text) => setEdit({ id, text })}
-                style={{ color: colors.strong, maxHeight: 100, minHeight: SIZES['size.touch'] }}
+                style={{ maxHeight: 100 }}
               />
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>

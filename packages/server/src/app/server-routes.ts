@@ -172,7 +172,7 @@ export function createServerRoutes(
     log,
   }
   const tailscaleExec = opts.tailscale === undefined ? systemTailscaleExec() : opts.tailscale
-  const review = { hosts, notes, agents, deps, prWatch }
+  const review = { hosts, notes, agents, deps, prWatch, watcher }
   const stopApprovals = watchAssistant(wsDeps, approvals, (s, item) => alerter.onQuestion(s, item))
   mountApprovals(app, approvals, () => 'local')
   const external = new ExternalAccess({

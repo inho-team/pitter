@@ -1,6 +1,7 @@
+import { ActionButton } from '../theme/ActionButton.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { layers } from '../theme/layers.js'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { DialogFrame, ghostBtn, primaryBtn } from '../team/DialogFrame.js'
 import { useI18n } from '../i18n/index.js'
 import { useReturnFocus } from './use-focus.js'
 
@@ -24,17 +25,17 @@ export function Sheet(p: { title: string; onClose(): void; footer: ReactNode; ch
 export function CancelButton({ onClick, label }: { onClick(): void; label?: string }) {
   const { t } = useI18n()
   return (
-    <button type="button" data-cancel style={ghostBtn} onClick={onClick}>
+    <ActionButton type="button" data-cancel onClick={onClick}>
       {label ?? t('knowledge.cancel')}
-    </button>
+    </ActionButton>
   )
 }
 
 export function MainButton(p: { onClick(): void; disabled?: boolean; children: ReactNode }) {
   return (
-    <button type="button" style={primaryBtn} disabled={p.disabled} onClick={p.onClick}>
+    <ActionButton type="button" variant="primary" disabled={p.disabled} onClick={p.onClick}>
       {p.children}
-    </button>
+    </ActionButton>
   )
 }
 

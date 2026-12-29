@@ -194,3 +194,10 @@ test('binary detection avoids rendering content and stops the automatic seek', a
   expect(original()).toBe('')
   expect(source.text).toHaveBeenCalledOnce()
 })
+
+test('an old link to a removed computer does not display its internal identifier', async () => {
+  const { fileProblem } = await import('../src/ui/use-files')
+  const { gitProblem } = await import('../src/ui/use-git')
+  const error = new RequestFailed('refused', 'No such device: old-id', 'host_not_found', 404)
+  for (const problem of [fileProblem, gitProblem]) expect(problem(error)).toBe('files.missingComputer')
+})

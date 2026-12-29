@@ -1,39 +1,43 @@
 import type { PermissionMode } from '@pitter/protocol'
 
-// Permissions that can be chosen per tool. Ported from orca shared/agent-launch/permissions/agent-chat-permission-support.ts.
-const ALL: PermissionMode[] = ['ask', 'accept-edits', 'auto', 'full-access']
-const REVIEWED: PermissionMode[] = ['ask', 'auto', 'full-access']
-const PLAIN: PermissionMode[] = ['ask', 'full-access']
-const MODES: Record<string, PermissionMode[]> = {
-  claude: ALL,
-  antigravity: ALL,
-  'qwen-code': ALL,
-  devin: ALL,
-  codebuddy: ALL,
-  codex: REVIEWED,
-  copilot: REVIEWED,
-  kimi: REVIEWED,
-  goose: REVIEWED,
-  droid: REVIEWED,
-  hermes: ['ask', 'accept-edits', 'full-access'],
-  grok: PLAIN,
-  opencode: PLAIN,
-  opencode2: PLAIN,
-  omp: PLAIN,
-  cursor: PLAIN,
-  kiro: PLAIN,
-  kilo: PLAIN,
-  'mimo-code': PLAIN,
-  gemini: PLAIN,
-  cline: PLAIN,
-  dsh: PLAIN,
-  'qoder-cn': PLAIN,
+const groups: { agents: string[]; modes: PermissionMode[] }[] = [
+  {
+    agents: ['claude', 'antigravity', 'qwen-code', 'devin', 'codebuddy'],
+    modes: ['ask', 'accept-edits', 'auto', 'full-access'],
+  },
+  {
+    agents: ['codex', 'copilot', 'kimi', 'goose', 'droid'],
+    modes: ['ask', 'auto', 'full-access'],
+  },
+  {
+    agents: ['hermes'],
+    modes: ['ask', 'accept-edits', 'full-access'],
+  },
+  {
+    agents: [
+      'grok',
+      'opencode',
+      'opencode2',
+      'omp',
+      'cursor',
+      'kiro',
+      'kilo',
+      'mimo-code',
+      'gemini',
+      'cline',
+      'dsh',
+      'qoder-cn',
+    ],
+    modes: ['ask', 'full-access'],
+  },
+]
+
+const modesByAgent = new Map<string, readonly PermissionMode[]>()
+for (const { agents, modes } of groups) {
+  for (const agent of agents) modesByAgent.set(agent, modes)
 }
 
-/** Whether this orca lets you choose the permission per chat. */
-const PER_CHAT = 'agent-session.permission-modes.v1'
-
-/** Permissions that can be chosen in this tool's chat. Empty for tools that never ask (such as pi and aug), older orca versions and unknown tools. */
 export function agentPermissionModes(agent: string, capabilities: readonly string[]): PermissionMode[] {
-  return capabilities.includes(PER_CHAT) ? (MODES[agent] ?? []) : []
+  if (!capabilities.includes('agent-session.permission-modes.v1')) return []
+  return modesByAgent.get(agent)?.slice() ?? []
 }

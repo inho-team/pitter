@@ -30,8 +30,17 @@ export function RoomView(props: RoomViewProps) {
           {p.firstUse && !r.error ? (
             <div className="room-start">
               <h2>{t('room.start')}</h2>
-              <button onClick={() => r.edit({})}>{t('room.new')}</button>
-              <span>{t('room.startChannel')}</span>
+              {p.members.length ? (
+                <>
+                  <button onClick={() => r.edit({})}>{t('room.new')}</button>
+                  <span>{t('room.startChannel')}</span>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => p.editMember('new')}>{t('left.addMember')}</button>
+                  <span>{t('room.startBot')}</span>
+                </>
+              )}
               <button onClick={p.firstUse.ticket}>{t('ticket.new')}</button>
               <span>{t('room.startTicket')}</span>
               <button onClick={p.firstUse.connect}>{t('empty.connectThisMac')}</button>

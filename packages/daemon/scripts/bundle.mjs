@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { bundlePty } from './pty.mjs'
 import { build } from 'esbuild'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -43,11 +44,12 @@ function lastChange({ inputs }) {
  * The same commit gives the same file wherever it is bundled, because versions are told apart by file hash.
  * The daemon has a number on its first line that tells which version is newer (read by buildOf in protocol.ts).
  */
-export async function bundleApp(outdir = join(root, 'out/app')) {
+export async function bundleApp(outdir = join(root, 'out/app'), target) {
   const daemon = { daemon: join(root, 'src/cli.ts') }
   const { metafile } = await bundle(outdir, daemon, '', { metafile: true, write: false })
   const build = lastChange(metafile)
   await Promise.all([
+    bundlePty(outdir, target),
     bundle(outdir, daemon, build ? `// krill-daemon build=${build}\n` : ''),
     bundle(outdir, { launcher: join(root, 'src/install/launcher-cli.ts') }),
   ])
