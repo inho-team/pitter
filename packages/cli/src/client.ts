@@ -85,7 +85,7 @@ export function remote(io: Io): (CliConnection & { version: string }) | undefine
 }
 
 /** Reads the connection info written by the app. File contents are not put in errors (they hold a token). */
-function connection(io: Io): Target {
+export function connection(io: Io): Target {
   const far = remote(io)
   if (far) return { ...far, away: true }
   const support =

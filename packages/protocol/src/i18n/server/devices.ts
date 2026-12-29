@@ -1,6 +1,23 @@
 import type { Row } from '../lookup.js'
 
 export const devices: Row[] = [
+  [
+    'Could not reach GitHub. Check the connection and try again.',
+    'GitHub에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.',
+  ],
+  [
+    'Review the masked report and confirm before submitting.',
+    '민감한 정보를 가린 제보 내용을 확인하고 등록에 동의해 주세요.',
+  ],
+  ['Connect your GitHub account and review the report again.', 'GitHub 계정을 연결하고 제보 내용을 다시 확인하세요.'],
+  [
+    'This report was already submitted. Check GitHub before trying again.',
+    '이미 보낸 제보입니다. 다시 시도하기 전에 GitHub에서 확인하세요.',
+  ],
+  [
+    'You have reached the hourly report limit. Try again later.',
+    '시간당 제보 한도에 도달했습니다. 잠시 후 다시 시도하세요.',
+  ],
   // teams/maintenance.ts
   ['Memory notice expired.', '메모리 정리 알림이 만료되었습니다.'],
   ['Invalid bot folder.', '봇 폴더를 확인해 주세요.'],

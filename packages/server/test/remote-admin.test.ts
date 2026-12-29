@@ -352,3 +352,24 @@ test('rejects a foreign authority and predictable new PINs', async () => {
   }
   expect((await setPin(t)).status).toBe(200)
 })
+
+test('Drive opens once per phone unlock and sign-in stays on the host', async () => {
+  const drive = { status: () => ({ connected: true }), connect: vi.fn(), disconnect: vi.fn() }
+  const { t, call, unlock } = await setup({ drive })
+  const post = { method: 'POST' }
+  expect((await call('/drive/open', post)).status).toBe(403)
+  const first = await unlock()
+  expect((await first('/drive/files', post)).status).toBe(403)
+  expect(await (await first('/drive/open', post)).json()).toEqual({ connected: true, manage: false })
+  expect((await first('/drive/open', post)).status).toBe(403)
+  expect((await first('/drive/close', post)).status).toBe(200)
+  expect((await first('/drive/files', post)).status).toBe(403)
+  expect((await first('/drive/open', post)).status).toBe(403)
+  expect((await (await unlock())('/drive/open', post)).status).toBe(200)
+  for (const action of ['connect', 'disconnect'] as const) {
+    expect((await first('/drive/' + action, post)).status).toBe(403)
+    expect(drive[action]).not.toHaveBeenCalled()
+    expect((await t.local('/api/v1/drive/' + action, post)).status).toBe(200)
+    expect(drive[action]).toHaveBeenCalledOnce()
+  }
+})

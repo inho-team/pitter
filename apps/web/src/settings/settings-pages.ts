@@ -97,6 +97,7 @@ export const pages = {
   },
   links: { icon: PlugIcon, items: ['stopLink'] },
   taskFilters: { icon: LayersIcon, items: ['taskRepos', 'taskTeams', 'taskFuture'] },
+  trends: { icon: GlobeIcon, items: [] },
   integrations: { icon: PlugIcon, items: ['servicesList'] },
   plugins: {
     icon: PlugIcon,
@@ -306,7 +307,19 @@ export const groups = [
   ['workspace', ['conversation', 'terminal', 'linkRouting', 'floating', 'quick', 'editor', 'review', 'shortcuts']],
   [
     'tools',
-    ['plugins', 'mcp', 'profiles', 'automations', 'ssh', 'account', 'integrations', 'links', 'permissions', 'emulator'],
+    [
+      'plugins',
+      'mcp',
+      'profiles',
+      'automations',
+      'ssh',
+      'account',
+      'trends',
+      'integrations',
+      'links',
+      'permissions',
+      'emulator',
+    ],
   ],
   [
     'connections',

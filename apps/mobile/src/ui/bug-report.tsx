@@ -1,3 +1,4 @@
+import { GitHubControls } from './github-context'
 import { createContext, useContext, useReducer, useState, type ComponentType } from 'react'
 import { Button as SystemButton, Linking, Platform, Switch, Text, TextInput, View } from 'react-native'
 import Constants from 'expo-constants'
@@ -35,6 +36,7 @@ export function BugReport({
   log: Log
   button?: ComponentType<ButtonProps>
 }) {
+  const renderAccount = useContext(GitHubControls)
   const hosts = useContext(ReportHosts)
   const [open, setOpen] = useState(false)
   const [form, dispatch] = useReducer(reportForm, emptyForm)
@@ -127,6 +129,7 @@ export function BugReport({
                 }
             }}
           />
+          {form.consent && renderAccount?.(preview)}
           {form.failed && (
             <Text style={ink} accessibilityRole="alert">
               {t('report.failed')}

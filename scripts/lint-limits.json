@@ -29,10 +29,6 @@
     "ceiling": 221
   },
   { "key": "packages/server/src/channels/bot-tools.ts complexity method `act`", "ceiling": 32 },
-  {
-    "key": "packages/server/src/cli/cli-access.ts max-lines-per-function The function `createCliRoutes`",
-    "ceiling": 222
-  },
   { "key": "packages/server/src/hosts/daemon-connection.ts complexity private method `receive`", "ceiling": 29 },
   {
     "key": "packages/server/src/hosts/project-settings-routes.ts max-lines-per-function The function `mountProjectSettingsRoutes`",

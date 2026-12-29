@@ -1,10 +1,11 @@
 import { databaseClient } from '../database.js'
-import { memoryCommand } from '@pitter/protocol'
+import { reportClient, memoryCommand } from '@pitter/protocol'
 import { deviceFetch } from './proof.js'
 import { MAIL_MS } from '../request-timeout.js'
 import { ApiFailure } from '../api-failure.js'
 import type { VideoJob, VideoLink, VideoStatus } from '@pitter/protocol'
 import type { ApiError } from '@pitter/protocol'
+import { driveClient } from '../drive.js'
 import { createConnectionsClient } from '../connections.js'
 import { createRemoteFilesClient } from '../remote-files.js'
 import { createMailClient } from '../mail.js'
@@ -16,12 +17,14 @@ export function services(
   ctx: Transport,
 ): Pick<
   PitterClient,
+  | 'reports'
   | 'pastSessions'
   | 'push'
   | 'usage'
   | 'botTools'
   | 'channels'
   | 'teams'
+  | 'trends'
   | 'calendar'
   | 'schedule'
   | 'notes'
@@ -32,12 +35,16 @@ export function services(
   | 'video'
   | 'knowledge'
   | 'database'
+  | 'drive'
   | 'connections'
   | 'remoteFiles'
   | 'mail'
 > {
   let kit: Promise<string> | undefined
   return {
+    reports: reportClient((path, method, body) =>
+      ctx.admin(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) }),
+    ),
     pastSessions: (request) => ctx.admin('/api/v1/past-sessions', { method: 'POST', body: JSON.stringify(request) }),
     push: {
       status: () => ctx.call('/api/v1/push'),
@@ -87,6 +94,10 @@ export function services(
           method: 'POST',
           body: JSON.stringify({ summary }),
         }),
+    },
+    trends: {
+      state: (change) => ctx.admin('/api/v1/trends', change ? { method: 'POST', body: JSON.stringify(change) } : {}),
+      items: (purpose) => ctx.admin('/api/v1/trends/items?purpose=' + purpose),
     },
     calendar: {
       status: () => ctx.call('/api/v1/calendar/status'),
@@ -174,6 +185,7 @@ export function services(
     video: videoClient(ctx),
     knowledge: createKnowledgeClient(ctx.call, ctx.admin, ctx.base),
     database: databaseClient(ctx.admin),
+    drive: driveClient(ctx),
     connections: createConnectionsClient(ctx.admin),
     remoteFiles: createRemoteFilesClient(ctx.admin),
     mail: createMailClient(ctx.call, async (path) => {

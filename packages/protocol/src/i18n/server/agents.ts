@@ -1,6 +1,7 @@
 import type { Row } from '../lookup.js'
 
 export const agents: Row[] = [
+  ['Check the country and trend settings, then try again.', '국가와 트렌드 설정을 확인한 후 다시 시도하세요.'],
   ['Check the conversation summary.', '대화 요약을 확인하세요.'],
   ['Check for duplicate or missing memories.', '같은 기억이 있거나 삭제된 기억인지 확인하세요.'],
   ['Check the memory entry or review saved memories.', '입력한 내용이나 저장한 기억을 확인하세요.'],

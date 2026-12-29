@@ -1,3 +1,6 @@
+import { DriveService } from '../connections/drive-service.js'
+import { mountDrive } from '../connections/drive-routes.js'
+import { trendRoutes } from '../trends/trends-routes.js'
 import { assistants } from '../external-assistants/runtime.js'
 import { homedir } from 'node:os'
 import { WsTickets } from './ws-ticket.js'
@@ -9,6 +12,7 @@ import { mountBrowserRoutes } from '../browser/browser-routes.js'
 import { mountComputerRoutes } from '../computer/computer-routes.js'
 import { mountConnectionRoutes } from '../connections/connection-routes.js'
 import { mountRemoteFileRoutes } from '../connections/remote-file-routes.js'
+import { configureReports } from '../github/reports.js'
 import { mountMailRoutes } from '../mail/mail-routes.js'
 import { ExternalAccess } from './external.js'
 import { createApi, sessionTokenApiAuth } from './http.js'
@@ -29,6 +33,21 @@ import { type PitterServerOptions } from './server-options.js'
 import type { ServerServices } from './server-services.js'
 import type { ServerWorkflows } from './server-workflows.js'
 import type { ServerTools } from './server-tools.js'
+
+function mountIntegrations(
+  app: ReturnType<typeof createApi>,
+  opts: PitterServerOptions,
+  { store, log }: Pick<ServerServices, 'store' | 'log'>,
+  flows: ServerWorkflows,
+) {
+  const drive = opts.drive ? new DriveService(opts.drive, store) : undefined
+  mountDrive(app, drive)
+  app.route('/api/v1/trends', trendRoutes(flows.trends))
+  const reports = configureReports(opts.dataDir, opts.secrets, store, log)
+  reports.mount(app)
+  return { drive, reports }
+}
+
 export function createServerRoutes(
   opts: PitterServerOptions,
   services: ServerServices,
@@ -51,7 +70,6 @@ export function createServerRoutes(
     connections,
     ssh,
     transfers,
-    fileServices,
     mail,
     terminals,
     worktrees,
@@ -100,6 +118,7 @@ export function createServerRoutes(
     scenes,
     ...(knowledge ? { knowledge } : {}),
   })
+  const { drive, reports } = mountIntegrations(app, opts, services, flows)
   const localTickets = new WsTickets()
   localTickets.mount(app, () => ({ kind: 'local' }))
   const remote = new RemoteAccess(store)
@@ -161,11 +180,13 @@ export function createServerRoutes(
     mountPeers: (a) => mountPeerTransport(a, peers),
     approvals,
     mountAssistants: (app) => assistantRuntime()?.mount(app),
-    connections: { store: connections, terminals: ssh, files: fileServices },
+    mountReports: (app, deviceOf) => reports.mount(app, { deviceOf, lock }),
+    connections: { store: connections, terminals: ssh, files: services.fileServices },
     botTools,
     channels,
     review,
     calendar: opts.calendar,
+    drive,
     store,
     files,
     remote,
@@ -210,7 +231,7 @@ export function createServerRoutes(
   mountReviewRoutes(app, review)
   mountComputerRoutes(app, computer)
   mountConnectionRoutes(app, connections, ssh)
-  mountRemoteFileRoutes(app, fileServices)
+  mountRemoteFileRoutes(app, services.fileServices)
   if (mail)
     mountMailRoutes(
       app,
@@ -223,5 +244,5 @@ export function createServerRoutes(
     ...(opts.browser ? { importer: new BrowserImporter({ browser, home: opts.browsersHome ?? homedir() }) } : {}),
     send: sendPicked,
   })
-  return { app, localTickets, wsDeps, external, review, stopApprovals, tailscaleExec, remote }
+  return { drive, app, localTickets, wsDeps, external, review, stopApprovals, tailscaleExec, remote }
 }

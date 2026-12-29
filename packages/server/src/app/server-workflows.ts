@@ -1,3 +1,4 @@
+import { TrendsService } from '../trends/trends-service.js'
 import { SessionLeases } from './session-leases.js'
 import { ticketPickup } from './ticket-pickup.js'
 import { workflowAgentPort } from './workflow-agent-port.js'
@@ -149,6 +150,8 @@ export function createServerWorkflows(
     }),
   )
   watcher.on('agents', () => runner.onAgents())
+  const trends = new TrendsService(store)
+  trends.start(log)
   const stopTicker = scheduleTicker(store, runner, alerter, { calendar: opts.calendar, mail, asks, watcher, tickets })
   return {
     approvals,
@@ -158,7 +161,9 @@ export function createServerWorkflows(
     alerter,
     prWatch,
     usagePoll,
+    trends,
     stopTicker: () => {
+      trends.stop()
       leases.close()
       stopTicker()
     },

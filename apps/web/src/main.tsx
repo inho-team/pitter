@@ -143,6 +143,7 @@ function Root() {
       {state.kind === 'ready' && (
         <ReportSource.Provider
           value={{
+            reports: state.store.client.reports,
             hosts: () => state.store.get().hosts,
             tab: () => {
               const { tabs, activeTabId } = state.store.get()

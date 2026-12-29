@@ -1,6 +1,15 @@
 {
   "todo": 206,
   "calls": {
+    "GET /api/v1/trends": { "command": "trends list" },
+    "GET /api/v1/trends/items": { "command": "trends show" },
+    "POST /api/v1/trends": { "command": "trends on" },
+    "GET /api/v1/github": { "user": "Reviewing the account used for public reports" },
+    "GET /api/v1/github/login": { "user": "Checking GitHub sign-in" },
+    "POST /api/v1/github/login": { "user": "Connecting a personal GitHub account" },
+    "DELETE /api/v1/github/login": { "user": "Canceling GitHub sign-in" },
+    "DELETE /api/v1/github": { "user": "Disconnecting a GitHub account" },
+    "POST /api/v1/reports": { "user": "Consenting to a public report" },
     "POST /api/v1/db-connections/:id/cancel": {
       "user": "Only the user manages database credentials and runs or cancels SQL"
     },
@@ -609,6 +618,21 @@
     },
     "POST /api/v1/calendar/events": {
       "todo": "P5"
+    },
+    "POST /api/v1/drive/close": {
+      "screen": "Closing the phone Drive view"
+    },
+    "POST /api/v1/drive/connect": {
+      "user": "Signing in to Google Drive"
+    },
+    "POST /api/v1/drive/disconnect": {
+      "user": "Disconnecting Google Drive"
+    },
+    "POST /api/v1/drive/files": {
+      "command": "drive ls"
+    },
+    "POST /api/v1/drive/open": {
+      "screen": "Opening the Drive view after unlocking the phone"
     },
     "POST /api/v1/channels": {
       "todo": "P3"

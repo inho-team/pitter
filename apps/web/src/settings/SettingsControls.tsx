@@ -18,6 +18,7 @@ export type Props = {
   onLang(l: Lang): void
   client: Pick<
     PitterClient,
+    | 'trends'
     | 'settings'
     | 'remote'
     | 'adminLock'

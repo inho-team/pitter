@@ -1,3 +1,5 @@
+export { GoogleAuthError } from './connections/drive-routes.js'
+import { trendRoutes } from './trends/trends-routes.js'
 import { localPreviewPath } from './git/local-preview.js'
 import { mountDelegation, removeDelegation } from './tasks/delegation.js'
 import { mountTaskBoard } from './tasks/task-board.js'
@@ -132,6 +134,8 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
   const agentTeams = teamService(store, saved, tasks, lookup, hosts, deps, agents)
   const cli = {
+    drive: routes.drive,
+    trendsRoutes: trendRoutes(flows.trends),
     knowledgeRoutes: knowledgeCliRoutes(knowledge),
     teamRun: agentTeams.request,
     approvals,
@@ -195,19 +199,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const ws = createWsHandler({ ...wsDeps, authorize: (_req, url) => localTickets.take(url), allowedOrigins: origins })
   const server = localListener(origins, getRequestListener(app.fetch), ws.handleUpgrade)
   port = await listen(server, opts.port ?? 47800)
-  try {
-    writeCliConnection(opts.dataDir, {
-      v: 1,
-      url: `http://127.0.0.1:${port}`,
-      token: cliToken,
-      ...(agentTeams.request ? { agentTeam: true as const } : {}),
-    })
-  } catch (e) {
-    // Only the command is unavailable; the app still starts.
-    log(
-      `could not write the pitter command connection details: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}`,
-    )
-  }
+  publishCli(opts.dataDir, port, cliToken, !!agentTeams.request, log)
   live.start()
   hosts.start()
   mail?.start()
@@ -319,5 +311,21 @@ async function listen(server: ReturnType<typeof createServer>, first: number): P
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE' || first === 0 || p > first + 50) throw e
     }
+  }
+}
+
+function publishCli(dataDir: string, port: number, cliToken: string, team: boolean, log: (line: string) => void) {
+  try {
+    writeCliConnection(dataDir, {
+      v: 1,
+      url: `http://127.0.0.1:${port}`,
+      token: cliToken,
+      ...(team ? { agentTeam: true as const } : {}),
+    })
+  } catch (e) {
+    // Only the command is unavailable; the app still starts.
+    log(
+      `could not write the pitter command connection details: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}`,
+    )
   }
 }
