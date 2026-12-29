@@ -1,8 +1,8 @@
 import { isPendingAsk } from '@pitter/protocol'
-import { router, useLocalSearchParams } from 'expo-router'
+import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect, useRef } from 'react'
 import { View } from 'react-native'
-import { useConnection, useTalk } from '../../../src/connection/provider'
+import { type Connection, useConnection, useTalk } from '../../../src/connection/provider'
 import { notificationReply } from '../../../src/connection/reply'
 import { t } from '../../../src/i18n'
 import { gate } from '../../../src/state/press'
@@ -15,9 +15,15 @@ import { Text } from '../../../src/ui/theme'
 import { SIZES } from '../../../src/ui/tokens'
 
 export default function Reply() {
+  const { session } = useConnection()
+  if (session.kind !== 'paired') return <Redirect href="/connect" />
+  return <PairedReply session={session} />
+}
+
+function PairedReply({ session }: { session: Extract<Connection['session'], { kind: 'paired' }> }) {
   const { host, id, askId } = useLocalSearchParams<{ host: string; id: string; askId?: string }>()
   const ref = { hostId: host, sessionId: id }
-  const { session, lists, phase } = useConnection()
+  const { lists, phase } = useConnection()
   const talk = useTalk(ref)
   const who = whoIs(lists, ref)
   const original = talk.items.some((i) => i.handoff?.from.sessionId === id)
@@ -42,7 +48,6 @@ export default function Reply() {
       current.current = undefined
     }
   }, [key, session])
-  if (session.kind !== 'paired') return null
   const { credentials } = session
   const send = () => notificationReply(fetch, credentials, unlockReply, () => current.current === key)
   const reply: Pick<import('../../../src/state/live').Live, 'approve' | 'answer'> = {
