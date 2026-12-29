@@ -83,3 +83,12 @@ test('the last use is written only once a minute', async () => {
   devices.verify(token)
   expect(save).toHaveBeenCalledTimes(2)
 })
+
+test('an invalid stored digest cannot authenticate or record a use', async () => {
+  const { devices, store, mini } = await make()
+  const { token } = devices.claim(devices.createCode(mini).code)
+  const device = devices.list()[0]!
+  store.cliDevices.save(mini, { ...device, tokenHash: 'truncated' }, device.createdAt)
+  expect(devices.verify(token)).toBeUndefined()
+  expect(devices.list()[0]?.lastUsedAt).toBeNull()
+})
