@@ -64,7 +64,7 @@ function ChangesBody({
     commit,
     open,
   } = useChanges(store, onOpened)
-  const button = { height: 36, padding: '0 10px', borderRadius: 6, fontSize: 12 } as const
+  const button = { height: 36, padding: '0 10px', borderRadius: 8, fontSize: 12 } as const
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -99,7 +99,7 @@ function ChangesBody({
                 />
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: 12, fontWeight: 600 }}>{t('git.graph')}</span>
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+                  <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
                     {t('git.allBranches')} ▾
                   </span>
                   <span style={{ flex: 1 }} />
@@ -196,7 +196,7 @@ function ChangesBody({
                     flex: 'none',
                     height: 44,
                     padding: '0 12px',
-                    borderRadius: 10,
+                    borderRadius: 12,
                     border: '1px solid var(--line2)',
                     background: 'var(--surface)',
                     // Below 16, iOS zooms the page on focus.
@@ -215,7 +215,7 @@ function ChangesBody({
                     style={{
                       flex: 1,
                       height: 46,
-                      borderRadius: 10,
+                      borderRadius: 12,
                       background: 'var(--accent-fill)',
                       color: 'var(--accent-on)',
                       fontWeight: 600,
@@ -247,7 +247,7 @@ function ChangesHeader({ onBack, onAll }: { onBack(): void; onAll: (() => void) 
           style={{
             height: 44,
             padding: '0 12px',
-            borderRadius: 10,
+            borderRadius: 12,
             border: '1px solid var(--line2)',
             fontSize: 13,
             color: 'var(--text3)',

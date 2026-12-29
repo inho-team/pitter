@@ -62,9 +62,10 @@ test.describe('phone', () => {
     const avatar = row.locator('span[aria-hidden="true"]').first()
     expect(Math.round((await box(avatar)).width)).toBe(40)
 
-    await row.getByRole('button', { name: '서하 · Bot settings' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Bot settings' })
-    await sheet.getByLabel('Name').fill('서하')
+    await row.getByRole('button').last().click()
+    await page.getByRole('menuitem', { name: 'Bot settings' }).click()
+    const sheet = page.getByRole('dialog')
+    await sheet.getByLabel('Name', { exact: true }).fill('서하')
     await sheet.getByRole('button', { name: 'Cancel' }).click()
     await expect(sheet).toBeHidden()
 

@@ -1,5 +1,6 @@
 import { memberStatus, type AgentSummary, type Member, type Ticket, type TicketStatus } from '@pitter/protocol'
 import type { CSSProperties } from 'react'
+import { useI18n } from '../i18n/index.js'
 
 /** Tag colors from mockup section 4.0.5. Other tags are gray. */
 const TAGS: Record<string, { bg: string; fg: string }> = {
@@ -38,6 +39,21 @@ export function assigneeDot(m: Member | undefined, agents: Record<string, AgentS
   if (!m) return 'var(--muted2)'
   const s = memberStatus(m, agents)
   return s === 'need' ? 'var(--need)' : s === 'work' ? 'var(--hash)' : s === 'done' ? 'var(--blue)' : 'var(--muted2)'
+}
+
+/** Says that the assigned bot waits for an answer. Its other states would repeat the ticket's own status. */
+export function BotState({ m, agents }: { m: Member | undefined; agents: Record<string, AgentSummary[]> }) {
+  const { t } = useI18n()
+  if (!m || memberStatus(m, agents) !== 'need') return null
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--redtext)' }}>
+      <span
+        aria-hidden="true"
+        style={{ width: 6, height: 6, borderRadius: '50%', background: assigneeDot(m, agents) }}
+      />
+      {t('team.status.need')}
+    </span>
+  )
 }
 
 export const assigneeOf = (t: Ticket, members: Member[]) =>

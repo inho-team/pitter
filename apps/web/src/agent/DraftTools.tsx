@@ -41,7 +41,7 @@ export function DraftTools({ model }: { model: ComposerModel }) {
         aria-label={t('stash.title')}
         title={t('stash.title')}
         type="button"
-        className="ui-btn"
+        className="ui-btn small"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >

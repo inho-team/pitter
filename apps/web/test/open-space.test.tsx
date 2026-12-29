@@ -89,7 +89,7 @@ test('spaces appear only under Spaces, and pressing one opens it', async () => {
       .getAllByRole('button')
       .map((b) => b.textContent)
   expect(rows()[0]).toMatch(/sp_run/)
-  expect(screen.getByText('도움 필요 · 1')).toBeTruthy()
+  expect(screen.getByText('답 필요 · 1')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /sp_ask/ }))
   expect(screen.getByText('Body Space sp_ask')).toBeTruthy()
 })

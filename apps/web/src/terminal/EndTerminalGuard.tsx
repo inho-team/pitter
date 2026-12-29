@@ -41,10 +41,10 @@ function Ask(p: {
           </>
         }
       >
-        <div style={{ display: 'grid', gap: 12, fontSize: 13.5, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+        <div style={{ display: 'grid', gap: 12, fontSize: 14, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
           <span>{p.body}</span>
           {p.name && <strong style={{ fontWeight: 600 }}>{p.name}</strong>}
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--text3)' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text3)' }}>
             <input type="checkbox" checked={never} onChange={(e) => setNever(e.currentTarget.checked)} />
             {p.never}
           </label>

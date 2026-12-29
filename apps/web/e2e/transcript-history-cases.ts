@@ -59,8 +59,8 @@ export function registerTranscriptHistoryTests() {
     const open = page.getByRole('button', { name: 'design.png 크게 보기' })
     const box = (await open.boundingBox())!
     expect(box.height).toBe(200)
-    // Deleted images and files that are not images remain as names.
-    await expect(page.locator('[data-attached]')).toHaveText(['deleted.png', 'notes.pdf'])
+    // Deleted images and files that are not images keep their names.
+    await expect(page.locator('[data-attached]')).toHaveText(['deleted.png · 그림을 불러올 수 없어요', 'notes.pdf'])
     if (process.env.PITTER_E2E_SHOTS) await page.screenshot({ path: `${process.env.PITTER_E2E_SHOTS}/images.png` })
     await open.click()
     await expect(page.getByRole('dialog', { name: 'design.png' })).toBeVisible()

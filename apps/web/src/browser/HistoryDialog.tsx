@@ -82,13 +82,13 @@ export function HistoryDialog({
           </BarButton>
         </div>
         {failed && (
-          <p role="alert" style={{ margin: '10px 8px 0', fontSize: 12.5, color: 'var(--redtext)' }}>
+          <p role="alert" style={{ margin: '10px 8px 0', fontSize: 13, color: 'var(--redtext)' }}>
             {t('browser.historyFailed')}
           </p>
         )}
         <ul>
           {visits?.length === 0 && (
-            <li style={{ padding: '24px 8px', fontSize: 12.5, color: 'var(--muted)', textAlign: 'center' }}>
+            <li style={{ padding: '24px 8px', fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>
               {t(text ? 'browser.noMatch' : 'browser.historyEmpty')}
             </li>
           )}
@@ -99,7 +99,7 @@ export function HistoryDialog({
                 <button type="button" title={v.url} onClick={() => onOpen(v.url)}>
                   <span className="browser-clip">{v.title || URL.parse(v.url)?.host}</span>
                   <span className="browser-clip dim">{v.url}</span>
-                  <time style={{ flex: 'none', fontSize: 11.5, color: 'var(--muted)' }}>
+                  <time style={{ flex: 'none', fontSize: 12, color: 'var(--muted)' }}>
                     {new Date(v.at).toLocaleTimeString(lang, { timeStyle: 'short' })}
                   </time>
                 </button>

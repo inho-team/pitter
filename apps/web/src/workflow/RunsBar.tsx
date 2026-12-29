@@ -61,7 +61,7 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
             gap: 6,
             height: 26,
             padding: '0 8px',
-            borderRadius: 7,
+            borderRadius: 8,
             background: r.id === selected ? 'var(--active)' : 'transparent',
             color: 'var(--muted)',
             fontSize: 12,
@@ -88,7 +88,7 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
               style={{
                 height: 26,
                 padding: '0 10px',
-                borderRadius: 7,
+                borderRadius: 8,
                 fontSize: 12,
                 border: '1px solid var(--line2)',
                 color: /^reject/i.test(o) ? 'var(--redtext)' : 'var(--text)',
@@ -140,7 +140,7 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
       {live && (
         <button
           onClick={() => onCancel(cur.id)}
-          style={{ height: 26, padding: '0 10px', borderRadius: 7, fontSize: 12, border: '1px solid var(--line2)' }}
+          style={{ height: 26, padding: '0 10px', borderRadius: 8, fontSize: 12, border: '1px solid var(--line2)' }}
         >
           {t('wf.cancelRun')}
         </button>

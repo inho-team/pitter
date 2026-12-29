@@ -7,6 +7,10 @@
   border-radius: 12px;
   background: var(--surface);
 }
+.kr .usage-card small {
+  font-size: 12px;
+  color: var(--muted);
+}
 /* Stacks the two limits when narrow. An empty place has the same height. */
 .kr .usage-slots {
   display: grid;
@@ -16,7 +20,7 @@
 }
 .kr .usage-reset {
   min-height: 1.5em;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--muted);
 }

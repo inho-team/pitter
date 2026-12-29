@@ -120,7 +120,7 @@ const small: CSSProperties = {
   flex: 'none',
   height: 24,
   padding: '0 10px',
-  borderRadius: 6,
+  borderRadius: 8,
   border: '1px solid var(--line2)',
   fontSize: 12,
 }
@@ -251,7 +251,7 @@ function SpaceNotices({ s, store, placed }: { s: Space; store: PitterStore; plac
                 maxWidth: 180,
                 height: 24,
                 padding: '0 10px',
-                borderRadius: 6,
+                borderRadius: 8,
                 fontSize: 12,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',

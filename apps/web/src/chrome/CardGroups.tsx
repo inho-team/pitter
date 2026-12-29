@@ -68,7 +68,7 @@ export function CardGroups({
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {t('settings.pinGroup')}
             </span>
-            <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)' }}>
+            <span className="mono" style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--muted)' }}>
               {pinned.length}
             </span>
           </button>

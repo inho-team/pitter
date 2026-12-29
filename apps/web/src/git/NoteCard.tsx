@@ -24,7 +24,7 @@ const inner = {
   flexDirection: 'column',
   gap: 8,
 } as const
-const link = { minHeight: 32, padding: '0 8px', fontSize: 12.5, color: 'var(--text3)' } as const
+const link = { minHeight: 32, padding: '0 8px', fontSize: 13, color: 'var(--text3)' } as const
 
 const reveal = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
 
@@ -93,7 +93,7 @@ export function NoteCard(p: {
   return (
     <div style={card} data-note={p.note.id}>
       <div style={{ ...inner, fontSize: 13, lineHeight: 1.5 }}>
-        <div style={{ display: 'flex', gap: 8, fontSize: 11.5, color: 'var(--muted)' }}>
+        <div style={{ display: 'flex', gap: 8, fontSize: 12, color: 'var(--muted)' }}>
           <span>{lineLabel(t, p.note)}</span>
           {p.note.state === 'sent' && <span style={{ color: 'var(--green)' }}>{t('note.sent')}</span>}
         </div>
@@ -102,7 +102,7 @@ export function NoteCard(p: {
             <div style={{ fontSize: 12, color: 'var(--hash)' }}>{t('note.moved')}</div>
             <pre
               className="mono"
-              style={{ margin: 0, maxHeight: 120, overflow: 'auto', fontSize: 11.5, color: 'var(--text3)' }}
+              style={{ margin: 0, maxHeight: 120, overflow: 'auto', fontSize: 12, color: 'var(--text3)' }}
             >
               {p.note.excerpt}
             </pre>

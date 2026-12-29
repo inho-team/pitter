@@ -15,10 +15,11 @@ export function DevTools() {
   return (
     <section className="prefs-group">
       <h3 className="settings-caption">{t('settings.testNotices')}</h3>
-      <p>{t('settings.testNoticeHint')}</p>
+      <p className="ui-hint">{t('settings.testNoticeHint')}</p>
       <div className="notice-samples">
         {samples.map((id) => (
           <button
+            className="ui-btn small"
             key={id}
             onClick={() => {
               setResult('')
@@ -48,8 +49,12 @@ export function DevTools() {
           actions={
             sample === 'devAction' || sample === 'devBehind' ? (
               <div className="notice-samples">
-                <button onClick={() => choose(t('settings.devCancel'))}>{t('settings.devCancel')}</button>
-                <button onClick={() => choose(t('settings.devApply'))}>{t('settings.devApply')}</button>
+                <button className="ui-btn small" onClick={() => choose(t('settings.devCancel'))}>
+                  {t('settings.devCancel')}
+                </button>
+                <button className="ui-btn small" onClick={() => choose(t('settings.devApply'))}>
+                  {t('settings.devApply')}
+                </button>
               </div>
             ) : null
           }

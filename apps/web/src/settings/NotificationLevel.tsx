@@ -7,22 +7,24 @@ export function NotificationLevel() {
   const { t } = useI18n()
   if (!hasNotificationLevel) return null
   return (
-    <fieldset style={{ border: 0, margin: 0, padding: 0, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-      <legend>{t('settings.notify.level')}</legend>
-      {notificationLevels.map((level) => (
-        <label key={level} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <input
-            type="radio"
-            name="notification-level"
-            checked={settings.notify.level === level}
-            onChange={() => void patch({ notify: { level } })}
-          />
-          {t(`settings.notify.${level}`)}
-        </label>
-      ))}
-      <span style={{ width: '100%', fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
-        {t('settings.notify.levelHelp')}
-      </span>
-    </fieldset>
+    <section className="prefs-group" role="radiogroup" aria-label={t('settings.notify.level')}>
+      <div className="prefs-title">
+        <h3 className="settings-caption">{t('settings.notify.level')}</h3>
+      </div>
+      <div className="prefs-list">
+        {notificationLevels.map((level) => (
+          <label key={level}>
+            <span>{t(`settings.notify.${level}`)}</span>
+            <input
+              type="radio"
+              name="notification-level"
+              checked={settings.notify.level === level}
+              onChange={() => void patch({ notify: { level } })}
+            />
+          </label>
+        ))}
+      </div>
+      <p className="ui-hint">{t('settings.notify.levelHelp')}</p>
+    </section>
   )
 }

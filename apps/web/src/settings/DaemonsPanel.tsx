@@ -59,7 +59,7 @@ export function DaemonsPanel({ store, hosts, local, client, onPairing, onConnect
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-                <span style={{ fontSize: 13.5, fontWeight: 500 }}>
+                <span style={{ fontSize: 14, fontWeight: 500 }}>
                   {h.isLocal ? `${t('settings.thisComputer')} · ${h.name}` : h.name}
                 </span>
                 {h.appVersion && (

@@ -134,6 +134,7 @@ export const terminal = {
   'ports.stopYes': 'Stop',
   'ports.refused': 'Not stopped: {reason}',
   'ports.elsewhere': 'These addresses open only on that device.',
+  'logs.appTab': 'App logs',
   'logs.app': 'Pitter app',
   'logs.source': 'Log source',
   'logs.group.apps': 'Apps',

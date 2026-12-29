@@ -62,9 +62,9 @@ export function ReviewBar({
   const quiet: CSSProperties = {
     height,
     padding: '0 6px',
-    borderRadius: 6,
+    borderRadius: 8,
     border: '1px solid var(--line2)',
-    fontSize: 11.5,
+    fontSize: 12,
     display: 'inline-flex',
     alignItems: 'center',
     textDecoration: 'none',
@@ -92,7 +92,7 @@ export function ReviewBar({
           onClick={() => document.getElementById(commitField)?.focus()}
           aria-label={t('pr.commitFirst')}
           title={t('pr.commitFirst')}
-          style={{ flex: 1, textAlign: 'left', fontSize: 11.5, color: 'var(--muted)', minHeight: height }}
+          style={{ flex: 1, textAlign: 'left', fontSize: 12, color: 'var(--muted)', minHeight: height }}
         >
           {t('pr.block.dirty')}
         </button>
@@ -131,7 +131,7 @@ export function ReviewBar({
         display: 'flex',
         flexDirection: 'column',
         gap: 6,
-        fontSize: 11.5,
+        fontSize: 12,
         minWidth: 0,
       }}
     >

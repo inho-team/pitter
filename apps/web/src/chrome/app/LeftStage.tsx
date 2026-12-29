@@ -8,7 +8,7 @@ import { type WorktreeRef } from '../../api/store.js'
 import { DefaultBotRow } from '../../agent/Assistant.js'
 import { NotificationsPanel } from '../NotificationsPanel.js'
 import { AgentsPanel } from '../AgentsPanel.js'
-import { PersonPlusIcon } from '../../theme/icons.js'
+import { PersonPlusIcon, PlusIcon } from '../../theme/icons.js'
 import { NoHosts } from '../EmptyState.js'
 import { ConnectionsPanel } from '../../connections/ConnectionsPanel.js'
 import { BrandRow } from '../Header.js'
@@ -201,28 +201,20 @@ export function LeftStage({ model }: { model: AppModel }) {
                 </h2>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <button
+                    className="heading-add"
                     aria-label={t('left.newTeam')}
                     title={t('left.newTeam')}
                     onClick={() => setTeamAt('new')}
-                    style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 6,
-                      color: 'var(--muted)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
                   >
-                    <PersonPlusIcon size={15} />
+                    <PersonPlusIcon size={16} />
                   </button>
                   <button
+                    className="heading-add"
                     aria-label={t('left.addMember')}
                     title={t('left.addMember')}
                     onClick={() => setEditing('new')}
-                    style={{ width: 24, height: 24, borderRadius: 6, color: 'var(--muted)', fontSize: 16 }}
                   >
-                    +
+                    <PlusIcon size={16} />
                   </button>
                 </span>
               </div>
