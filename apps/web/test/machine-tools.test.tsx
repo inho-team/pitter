@@ -46,6 +46,7 @@ function rig(setup: (c: ReturnType<typeof fakeClient>['client']) => void = () =>
 }
 
 test('counts only worktree ports, and ends one only after confirmation', async () => {
+  vi.useFakeTimers()
   const stop = vi.fn(async () => ({ state: 'refused' as const, reason: 'Ownership changed.' }))
   const { onOpenUrl } = rig(
     (c) => {
@@ -59,7 +60,8 @@ test('counts only worktree ports, and ends one only after confirmation', async (
     },
     [local, remote],
   )
-  await flush()
+  await act(() => vi.advanceTimersByTimeAsync(2000))
+  vi.useRealTimers()
   fireEvent.click(screen.getByRole('button', { name: '2 workspace ports' }))
   await flush()
   const menu = screen.getByRole('dialog', { name: 'Ports' })
@@ -176,4 +178,16 @@ test('shows a new Pitter version, pressing it calls the desktop confirmation, an
   screen.getByRole('button', { name: 'New version downloaded. Click to install: Pitter 9.0.0' })
   act(() => tell(undefined))
   expect(screen.queryByRole('button', { name: /Pitter 9/ })).toBeNull()
+})
+
+test('opening ports during startup reads them immediately', async () => {
+  const ports = vi.fn(async () => ({ ports: [port()] }))
+  rig((c) => {
+    c.machine.ports = ports
+  })
+  expect(ports).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: /workspace ports/ }))
+  await flush()
+  expect(ports).toHaveBeenCalledWith('h1')
+  expect(screen.getByRole('button', { name: 'Open 5173' })).toBeTruthy()
 })

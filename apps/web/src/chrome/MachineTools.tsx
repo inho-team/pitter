@@ -176,12 +176,23 @@ function ResourcesTool({ client, hosts, openTerminals, nameOf }: Props) {
   )
 }
 
+// Keep process enumeration and CLI version checks out of the first render.
+// Opening the ports menu still requests a fresh reading immediately.
+function useBackgroundInterval(interval: number) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 2000)
+    return () => clearTimeout(timer)
+  }, [])
+  return ready ? interval : 0
+}
+
 function PortsTool({ client, hosts, notify, onOpenUrl, nameOf }: Props) {
   const { t } = useI18n()
   const { readings, read } = useMachine(
     hosts.map((h) => h.id),
     (id) => client.machine.ports(id),
-    PORTS_MS,
+    useBackgroundInterval(PORTS_MS),
   )
   const [asking, setAsking] = useState<{ hostId: string; port: MachinePort }>()
   const [busy, setBusy] = useState(false)
@@ -305,16 +316,10 @@ function PortsTool({ client, hosts, notify, onOpenUrl, nameOf }: Props) {
 /** Shown only when there is something to upgrade. Nothing runs until it is pressed. */
 function UpdatesTool({ client, hosts, notify, onOpenUrl }: Props) {
   const { t } = useI18n()
-  // Version checks launch several CLI processes. Let the conversation render first.
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setReady(true), 2000)
-    return () => clearTimeout(timer)
-  }, [])
   const { readings, read } = useMachine(
     hosts.map((h) => h.id),
     (id) => client.machine.updates(id),
-    ready ? UPDATES_MS : 0,
+    useBackgroundInterval(UPDATES_MS),
   )
   const [running, setRunning] = useState<string>()
   const [failed, setFailed] = useState<Record<string, string>>({})
