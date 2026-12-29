@@ -312,7 +312,7 @@
   "packages/protocol/src/terminal-width.ts import packages/orca-client/NOTICE.md": 1,
   "packages/protocol/src/usage-history.ts cli orca": 1,
   "packages/protocol/test/schemas-desktop.test.ts cli orca": 1,
-  "packages/server/package.json import @pitter/orca-client": 1,
+  "packages/server/package.json import @pitter/orca-client": 2,
   "packages/server/scripts/bot-check.ts import ../src/orca/orca-deps.js": 1,
   "packages/server/scripts/bot-check.ts import ./orca/dev-hosts.js": 1,
   "packages/server/scripts/bot-check.ts import ./orca/index.js": 1,
