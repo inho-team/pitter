@@ -1,22 +1,6 @@
 export const OPEN_LOCAL_PROJECT = 'pitter:project:open'
 export const OPEN_PREVIEW = 'open-preview-file'
-/** main → screen commands (menu and shortcuts). */
-export type DesktopCommand =
-  | `notification:${string}`
-  | `checks:${string}`
-  | 'new-terminal'
-  | 'new-browser'
-  | 'reopen-tab'
-  | 'close-tab'
-  | 'tab-forward'
-  | 'tab-back'
-  | 'tab-commit'
-  | 'settings'
-  | 'reload'
-  | 'quick-move'
-  | BrowserCommand
-/** Shortcuts pressed while viewing a browser page. The browser tab being viewed takes them. */
-export type BrowserCommand = 'browser-find' | 'browser-address' | 'browser-history' | 'browser-pick' | 'browser-copy'
+export type { DesktopCommand, BrowserCommand } from '@pitter/protocol'
 export const COMMAND_CHANNEL = 'pitter:command'
 export const CAFFEINATE_GET = 'pitter:caffeinate:get'
 export const CAFFEINATE_SET = 'pitter:caffeinate:set'
