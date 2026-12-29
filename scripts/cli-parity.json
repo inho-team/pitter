@@ -629,6 +629,9 @@
     "POST /api/v1/calendar/events": {
       "todo": "P5"
     },
+    "POST /api/v1/debug": {
+      "command": "debug"
+    },
     "POST /api/v1/drive/close": {
       "screen": "Closing the phone Drive view"
     },

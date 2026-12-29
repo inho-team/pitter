@@ -265,7 +265,7 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
         ) : tab.kind === 'device' ? (
           <DevicePane store={store} tab={tab} active={active} />
         ) : tab.kind === 'log' ? (
-          <LogPane store={store} tab={tab} active={active} />
+          <LogPane local={who.kind === 'local'} store={store} tab={tab} active={active} />
         ) : tab.kind === 'db-query' ? (
           <DbPane store={store} tab={tab} />
         ) : tab.kind === 'files' ? (

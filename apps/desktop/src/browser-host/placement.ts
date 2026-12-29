@@ -1,3 +1,4 @@
+import { forgetNetwork } from './network.js'
 import { BROWSER_AGENT_SIZE } from '@pitter/protocol'
 import { BrowserWindow, type WebContents } from 'electron'
 import { type Page, type HostState, type HostRuntime } from './contracts.js'
@@ -83,6 +84,7 @@ export function createPlacement(state: HostState, host: () => HostRuntime) {
     if (host().pages.get(p.id) !== p) return false
     host().settle(p, { ok: false })
     p.passkeys?.forget()
+    forgetNetwork(p.view.webContents)
     host().pages.delete(p.id)
     host().ext.gone(p.id)
     void host().docks.drop(p.id)
