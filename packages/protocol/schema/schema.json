@@ -9677,6 +9677,7 @@
       "id": { "type": "string" },
       "name": { "type": "string" },
       "isLocal": { "type": "boolean" },
+      "localChat": { "type": "boolean", "const": true },
       "state": { "type": "string", "enum": ["connecting", "connected", "disconnected"] },
       "terminalLaunch": { "type": "string", "enum": ["submit", "draft-and-submit"] },
       "terminalHost": { "type": "string", "enum": ["posix", "windows", "cmd"] },
