@@ -1,6 +1,8 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { run } from '../src/run.js'
-import { hostRow, report, rig, session, ticket, worktree } from './helpers.js'
+import { hostRow, report, rig, session, ticket, TOKEN, worktree } from './helpers.js'
 
 const missing = { id: 'h2', name: 'mini', error: 'Disconnected.' }
 
@@ -258,4 +260,20 @@ test('worktree inspection encodes filters, prints candidates and requires explic
   const missingHost = rig()
   expect(await run(['worktree', 'merged'], missingHost.io)).toBe(2)
   expect(missingHost.calls).toHaveLength(0)
+})
+
+test.each([
+  ['refs', '--host', 'h', '--repo', 'r'],
+  ['merged', '--host', 'h'],
+  ['status', worktree.id, 'review'],
+])('worktree %s redirects remote users before any request', async (command, ...args) => {
+  for (const key of ['PITTER_CONNECTION', 'KRILL_CONNECTION']) {
+    const r = rig({ status: 404, reply: { code: 'not_found', message: 'Unknown path.' } })
+    const file = join(r.dir, 'remote.json')
+    writeFileSync(file, JSON.stringify({ v: 1, url: 'https://remote.example', token: TOKEN }))
+    r.io.env[key] = file
+    expect(await run(['worktree', command, ...args], r.io)).toBe(1)
+    expect(r.err()).toContain('on the computer running Pitter')
+    expect(r.calls).toHaveLength(0)
+  }
 })

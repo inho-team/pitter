@@ -76,7 +76,7 @@ export type PitterServerOptions = {
   browsersHome?: string
   /** Pitter daemon file inside this app. If a connected daemon differs from it, an update is suggested. */
   daemonFile?: string
-  /** Standalone Node for terminal holders when the server runs inside Electron. */
+  /** Standalone Node for terminal holders and GPU commands when the server runs inside Electron. */
   daemonNode?: string
   /** Keychain that locks connection secrets. Without it, secrets are not saved. */
   secrets?: SecretBox
