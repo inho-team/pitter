@@ -1,3 +1,4 @@
+import { daemonTerminal, looseTerminals } from './terminal-tree.js'
 import { TerminalImages } from './terminal-images.js'
 import { TerminalTitles } from './terminal-titles.js'
 import { HostUptime } from './uptime.js'
@@ -13,8 +14,8 @@ import type { ShellChoice, TerminalShellInfo } from '@pitter/protocol'
 import { archiveLines } from '../storage/chat-archive.js'
 import { hostname } from 'node:os'
 import { EventEmitter } from 'node:events'
-import type { HostSummary, TreeRepo, TreeTerminal } from '@pitter/protocol'
-import { TERMINAL_PREFIX, type DaemonLinks } from './daemon-links.js'
+import type { HostSummary, TreeRepo } from '@pitter/protocol'
+import type { DaemonLinks } from './daemon-links.js'
 import type { Session } from '@pitter/daemon/protocol'
 import type { Store } from '../storage/store.js'
 import { HostNotFound } from '../shared/errors.js'
@@ -357,36 +358,4 @@ export class HostsService extends EventEmitter {
       this.polling = false
     }
   }
-}
-
-type TreeSession = Session & { paneTitle?: string; parent?: string | undefined }
-const daemonTerminal = (s: TreeSession): TreeTerminal => ({
-  id: TERMINAL_PREFIX + s.id,
-  title: s.title,
-  ...(s.paneTitle ? { paneTitle: s.paneTitle } : {}),
-  ...(s.keep ? { keep: true } : {}),
-  ...(s.detectTitle ? { detectTitle: true } : {}),
-  ...(s.recoveryError ? { recoveryError: s.recoveryError } : {}),
-  ...(s.parent ? { parentTerminalId: TERMINAL_PREFIX + s.parent } : {}),
-  ...(s.alive ? {} : { ended: true as const }),
-})
-
-/** Groups daemon terminals that have no worktree to sit in by folder. */
-function looseTerminals(sessions: TreeSession[]): TreeRepo[] {
-  if (sessions.length === 0) return []
-  const folders = [...new Set(sessions.map((s) => s.cwd))]
-  return [
-    {
-      id: 'krill',
-      name: 'krill',
-      kind: 'krill',
-      worktrees: folders.map((cwd) => ({
-        id: TERMINAL_PREFIX + cwd,
-        branch: '',
-        isMain: false,
-        displayName: cwd.split(/[\\/]/).findLast((part) => part !== '') ?? cwd,
-        terminals: sessions.filter((s) => s.cwd === cwd).map(daemonTerminal),
-      })),
-    },
-  ]
 }
