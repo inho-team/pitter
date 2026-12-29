@@ -54,6 +54,8 @@ export const files = {
   'conflict.abortTitle': '{operation} 작업을 그만둘까요?',
   'conflict.abortBody': '시작하기 전으로 돌아가요. 충돌을 푸느라 고친 내용은 사라져요.',
   'conflict.noAbort': '이 컴퓨터가 어느 작업인지 알아내지 못해 여기서는 그만둘 수 없어요. 터미널에서 해 주세요.',
+  'files.missingComputer': '이 컴퓨터를 찾을 수 없어요. 다른 컴퓨터를 선택하거나 다시 연결하세요.',
+  'files.missingPath': '링크에 파일 경로가 없어요. 목록에서 파일을 선택하세요.',
   'files.open': '파일 보기',
   'files.find': '찾기',
   'files.findHint': '이름이나 내용',

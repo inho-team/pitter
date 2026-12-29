@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { input } from '../team/DialogFrame.js'
+import { trapTab } from '../knowledge/use-focus.js'
+import { useAdvancedMode } from '../settings/WorkspaceMode.js'
 import { useEscape } from '../theme/useEscape.js'
 import { findMoves, type MoveItem } from './quick-move.js'
 import './quick-move.css'
@@ -9,6 +11,7 @@ export type { MoveItem } from './quick-move.js'
 
 /** Quick move (⌘K). Searches only what the screen already has, without new requests. */
 export function QuickMove({ items, onClose }: { items: MoveItem[]; onClose(): void }) {
+  const advanced = useAdvancedMode()
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState(0)
@@ -40,7 +43,12 @@ export function QuickMove({ items, onClose }: { items: MoveItem[]; onClose(): vo
     x.run()
   }
   return (
-    <div role="presentation" className="move-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      role="presentation"
+      className="move-back"
+      onKeyDown={trapTab}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
       <div role="dialog" aria-modal="true" aria-label={t('move.title')} className="move-box">
         <div className="move-field">
           <input
@@ -50,7 +58,7 @@ export function QuickMove({ items, onClose }: { items: MoveItem[]; onClose(): vo
             aria-expanded={found.length > 0}
             aria-controls="move-list"
             {...(found.length ? { 'aria-activedescendant': `move-${index}` } : {})}
-            placeholder={t('move.placeholder')}
+            placeholder={t(advanced ? 'move.placeholder' : 'move.simplePlaceholder')}
             value={query}
             maxLength={200}
             autoCapitalize="off"

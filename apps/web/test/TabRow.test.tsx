@@ -27,6 +27,9 @@ test('only the active tab is the starting point for keyboard tab movement', () =
   const inactive = screen.getByRole('tab', { name: 'cargo build' })
   expect(active.closest('[data-tab]')?.getAttribute('data-active')).toBe('true')
   expect(inactive.closest('[data-tab]')?.getAttribute('data-active')).toBe('false')
+  const list = screen.getByRole('tablist')
+  expect(list.querySelector('.tab-close')).toBeNull()
+  expect(list.getAttribute('aria-owns')?.split(' ')).toEqual([active.id, inactive.id])
   expect(active.tabIndex).toBe(0)
   expect(inactive.tabIndex).toBe(-1)
 })
@@ -47,7 +50,7 @@ test('More tabs dismisses the new tab menu and activates the selected tab', () =
       />
     </I18nProvider>,
   )
-  const strip = screen.getByRole('tablist')
+  const strip = screen.getByRole('tablist').parentElement!
   Object.defineProperty(strip, 'scrollWidth', { value: 500 })
   fireEvent.scroll(strip)
   fireEvent.click(screen.getByRole('button', { name: 'More tabs' }))

@@ -16,6 +16,7 @@ export function useGit(hostId: string, worktreeId: string): Git | undefined {
 /** Why a git request failed. */
 export function gitProblem(e: unknown): string {
   if (!(e instanceof RequestFailed)) throw e
+  if (e.code === 'host_not_found') return t('files.missingComputer')
   if (e.code === 'outcome_unknown') return t('changes.unknown')
   if (e.reason === 'unreachable') return t('changes.offline')
   return t('changes.failed', { detail: e.detail ?? '' }).trim()

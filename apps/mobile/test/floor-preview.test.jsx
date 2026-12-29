@@ -2,6 +2,7 @@
 import React, { act, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { Platform } from 'react-native'
 import { previewTarget } from '../src/state/floor-preview'
 import { useFloorPreview } from '../src/ui/floor-preview'
 
@@ -10,6 +11,7 @@ const events = {}
 vi.mock('expo-router', () => ({ useIsFocused: () => focused }))
 vi.mock('react-native', () => ({
   View: ({ children }) => <div>{children}</div>,
+  Platform: { OS: 'ios' },
   AppState: {
     currentState: 'active',
     addEventListener: (k, cb) => {
@@ -47,6 +49,7 @@ const show = () => act(async () => root.render(<Cards />))
 const click = (i) => act(async () => document.querySelectorAll('button')[i].click())
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  Platform.OS = 'ios'
   locked = false
   focused = true
   streams = new Set()
@@ -69,6 +72,18 @@ afterEach(async () => {
   await act(async () => root.unmount())
   document.body.replaceChildren()
   delete globalThis.IS_REACT_ACT_ENVIRONMENT
+})
+
+test.each(['ios', 'android'])('subscribes only to events supported on %s', async (os) => {
+  Platform.OS = os
+  await show()
+  expect(typeof events.change).toBe('function')
+  expect(typeof events.blur).toBe(os === 'android' ? 'function' : 'undefined')
+  if (os === 'android') {
+    await click(0)
+    await act(async () => events.blur())
+    expect(streams.size).toBe(0)
+  }
 })
 
 test('only the selected card watches, and backgrounding forgets the selection', async () => {

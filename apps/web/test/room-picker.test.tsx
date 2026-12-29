@@ -210,3 +210,29 @@ test('a procedure needs no explicit selection and can request a new tree', async
     fresh: true,
   })
 })
+
+test('the first step offers a bot before asking for a channel lead', () => {
+  const editMember = vi.fn()
+  const edit = vi.fn()
+  const props = {
+    rooms: { data: emptyChannels(), edit, draft: '' },
+    firstUse: { connect: vi.fn(), ticket: vi.fn(), phone: vi.fn() },
+    editMember,
+    members: [],
+    teams: [],
+    workflows: [],
+    spaces: [],
+    reader: {},
+  } as unknown as Props
+  const view = (people: Member[]) => (
+    <I18nProvider lang="en">
+      <RoomView {...props} members={people} />
+    </I18nProvider>
+  )
+  const { rerender } = render(view([]))
+  fireEvent.click(screen.getByRole('button', { name: 'Add bot' }))
+  expect(editMember).toHaveBeenCalledWith('new')
+  rerender(view(members))
+  fireEvent.click(screen.getByRole('button', { name: 'Create channel' }))
+  expect(edit).toHaveBeenCalledWith({})
+})

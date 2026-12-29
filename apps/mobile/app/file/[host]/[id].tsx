@@ -1,3 +1,4 @@
+import { MissingFile } from '../../../src/ui/missing-file'
 import * as Clipboard from 'expo-clipboard'
 import { useEvent } from 'expo'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
@@ -24,8 +25,9 @@ import { useFiles, useTextFile, type TextDoc } from '../../../src/ui/use-files'
 type Params = { host: string; id: string; path: string; line?: string }
 
 export default function FileScreen() {
-  const p = useLocalSearchParams<Params>()
-  return <Page key={`${p.host}/${p.id}/${p.path}`} {...p} />
+  const { host, id, path, line } = useLocalSearchParams<{ host: string; id: string; path?: string; line?: string }>()
+  if (typeof path !== 'string' || !path.trim()) return <MissingFile host={host} id={id} />
+  return <Page key={`${host}/${id}/${path}`} host={host} id={id} path={path} {...(line ? { line } : {})} />
 }
 
 /** The text field used by the new-task screen. Paste it there, then choose who gets it and send. */

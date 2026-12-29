@@ -15,6 +15,7 @@ export function useFiles(hostId: string, worktreeId: string): Files | undefined 
 /** Why a file request failed. */
 export function fileProblem(e: unknown): string {
   if (!(e instanceof RequestFailed)) throw e
+  if (e.code === 'host_not_found') return t('files.missingComputer')
   if (e.reason === 'unreachable') return t('files.offline')
   return t('files.failed', { detail: e.detail ?? '' }).trim()
 }

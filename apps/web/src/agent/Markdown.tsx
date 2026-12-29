@@ -1,6 +1,6 @@
 import { Link } from './Link.js'
 import { ChatFile, ChatFileScope } from './ChatFiles.js'
-import { createContext, useContext, memo, type ReactNode } from 'react'
+import { Children, createContext, isValidElement, useContext, useId, memo, type ReactNode } from 'react'
 import ReactMarkdown, { type Components, type Options } from 'react-markdown'
 import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
@@ -37,7 +37,34 @@ function Fence({ children, line }: { children?: ReactNode; line: number | undefi
   )
 }
 
+const TaskLabel = createContext<string | undefined>(undefined)
+
+function TaskItem({ children, className }: { children?: ReactNode; className: string }) {
+  const id = useId()
+  const parts = Children.toArray(children)
+  const nested = parts.findIndex((part) => isValidElement(part) && (part.type === 'ul' || part.type === 'ol'))
+  return (
+    <li className={className} id={nested < 0 ? id : undefined}>
+      <TaskLabel.Provider value={id}>
+        {nested < 0 ? children : <div id={id}>{parts.slice(0, nested)}</div>}
+      </TaskLabel.Provider>
+      {nested >= 0 && parts.slice(nested)}
+    </li>
+  )
+}
+
 const components: Components = {
+  li: ({ node: _node, className, children, ...props }) =>
+    className?.includes('task-list-item') ? (
+      <TaskItem className={className}>{children}</TaskItem>
+    ) : (
+      <li className={className} {...props}>
+        {children}
+      </li>
+    ),
+  input: function TaskCheckbox({ node: _node, ...props }) {
+    return <input {...props} aria-labelledby={useContext(TaskLabel)} />
+  },
   span: ({ node, children }) => {
     const props = node?.properties
     const path = props?.dataChatPath

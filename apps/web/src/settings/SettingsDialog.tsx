@@ -25,7 +25,7 @@ import { PreferencePanel } from './PreferencePanel.js'
 import { ClosePrompts } from './ClosePrompts.js'
 import { MaintenanceCards } from '../agent/MaintenanceCards.js'
 import { QuickSettings } from './QuickSettings.js'
-import { useReturnFocus } from '../knowledge/use-focus.js'
+import { trapTab, useReturnFocus } from '../knowledge/use-focus.js'
 import { useEscape } from '../theme/useEscape.js'
 import { useEffect, useState, useRef } from 'react'
 import { useI18n } from '../i18n/index.js'
@@ -79,6 +79,7 @@ export function SettingsDialog(props: DialogProps) {
   return (
     <div
       ref={root}
+      onKeyDown={trapTab}
       role="presentation"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       style={{

@@ -232,6 +232,45 @@
     "ready": "loc=css:[role=dialog]"
   },
   {
+    "id": "studio",
+    "name": {
+      "ko": "스튜디오",
+      "en": "Studio"
+    },
+    "steps": [
+      {
+        "do": "click",
+        "target": "loc=css:[data-new-tab]"
+      },
+      {
+        "do": "click",
+        "target": "loc=css:[data-screen=studio]"
+      }
+    ],
+    "ready": "loc=css:.studio"
+  },
+  {
+    "id": "worktree-board",
+    "name": {
+      "ko": "워크트리 보드",
+      "en": "Worktree board"
+    },
+    "query": {
+      "advanced": "1"
+    },
+    "steps": [
+      {
+        "do": "click",
+        "target": "loc=css:[data-new-tab]"
+      },
+      {
+        "do": "click",
+        "target": "loc=css:[data-screen=worktree-board]"
+      }
+    ],
+    "ready": "loc=css:[data-column=todo]"
+  },
+  {
     "id": "phone-home",
     "name": {
       "ko": "폰 홈",

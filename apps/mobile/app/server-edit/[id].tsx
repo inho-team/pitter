@@ -1,3 +1,4 @@
+import { MissingFile } from '../../src/ui/missing-file'
 import { useLocalSearchParams } from 'expo-router'
 import { serverEditKey } from '../../src/state/device-drafts'
 import { folderOf } from '../../src/state/server-files'
@@ -7,7 +8,12 @@ import { useServerText } from '../../src/ui/use-server-files'
 
 /** Edits a text file on a saved server. */
 export default function ServerEdit() {
-  const { id, path } = useLocalSearchParams<{ id: string; path: string }>()
+  const { id, path } = useLocalSearchParams<{ id: string; path?: string }>()
+  if (typeof path !== 'string' || !path.trim()) return <MissingFile id={id} />
+  return <Page key={`${id}/${path}`} id={id} path={path} />
+}
+
+function Page({ id, path }: { id: string; path: string }) {
   const source = useServerText(id)
   const subtitle = useServerSubtitle(id, folderOf(path))
   return (

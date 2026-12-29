@@ -1,3 +1,4 @@
+import { MissingFile } from '../../../src/ui/missing-file'
 import { useLocalSearchParams } from 'expo-router'
 import { useMemo } from 'react'
 import { RequestFailed } from '../../../src/connection/api'
@@ -11,7 +12,12 @@ import { fileProblem, useFiles } from '../../../src/ui/use-files'
 
 /** Edits a text file in a worktree. */
 export default function Edit() {
-  const { host, id, path } = useLocalSearchParams<{ host: string; id: string; path: string }>()
+  const { host, id, path } = useLocalSearchParams<{ host: string; id: string; path?: string }>()
+  if (typeof path !== 'string' || !path.trim()) return <MissingFile host={host} id={id} />
+  return <Page key={`${host}/${id}/${path}`} host={host} id={id} path={path} />
+}
+
+function Page({ host, id, path }: { host: string; id: string; path: string }) {
   const { lists } = useConnection()
   const files = useFiles(host, id)
   const source = useMemo<EditSource | undefined>(
