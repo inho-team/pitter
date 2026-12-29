@@ -1,5 +1,6 @@
+import { agentNames } from '@pitter/core-runtime/agent-names'
 import { isDeepStrictEqual } from 'node:util'
-import { QuickChange, QuickCommand, type QuickLibrary } from '@pitter/protocol'
+import { isRetiredAgent, QuickChange, QuickCommand, type QuickLibrary } from '@pitter/protocol'
 import * as z from 'zod'
 import { orca } from './orca-runtime.js'
 import { callOrca, type OrcaConnection } from './rpc.js'
@@ -26,18 +27,20 @@ const item = z.union([
 ])
 const result = z.object({ terminalQuickCommands: z.array(item) })
 function library(data: z.infer<typeof result>): QuickLibrary {
-  const items = data.terminalQuickCommands.map((r) => {
-    const shared = { id: r.id, label: r.label, projectId: r.scope?.type === 'repo' ? r.scope.repoId : null }
-    return QuickCommand.parse(
-      r.action === 'agent-prompt'
-        ? { ...shared, kind: 'agent', agent: r.agent, text: r.prompt }
-        : { ...shared, kind: 'terminal', text: r.command, enter: r.appendEnter },
-    )
-  })
+  const items = data.terminalQuickCommands
+    .filter((r) => r.action !== 'agent-prompt' || !isRetiredAgent(r.agent))
+    .map((r) => {
+      const shared = { id: r.id, label: r.label, projectId: r.scope?.type === 'repo' ? r.scope.repoId : null }
+      return QuickCommand.parse(
+        r.action === 'agent-prompt'
+          ? { ...shared, kind: 'agent', agent: r.agent, text: r.prompt }
+          : { ...shared, kind: 'terminal', text: r.command, enter: r.appendEnter },
+      )
+    })
   if (new Set(items.map((i) => i.id)).size !== items.length) throw new Error('Duplicate quick command IDs.')
   return {
     items,
-    agents: Object.entries(orca.TUI_AGENT_DISPLAY_NAMES)
+    agents: Object.entries(agentNames)
       .filter(([id]) => orca.supportsTerminalAgentQuickCommand(id))
       .map(([id, name]) => ({ id, name })),
   }

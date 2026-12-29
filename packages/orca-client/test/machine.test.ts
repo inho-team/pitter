@@ -83,6 +83,7 @@ test('sorts the ways to update into four kinds', async () => {
     {
       updates: [
         update('claude', { runnable: true }),
+        update('gemini', { runnable: true }),
         update('codex', {}),
         update('grok', { command: 'https://example.com/update' }),
         update('cursor', { message: 'Managed elsewhere' }),

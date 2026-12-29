@@ -167,6 +167,12 @@ test('handing off: reports what is missing, and continues with a Bot that has an
   expect(agentsAt(l, 'server')).toEqual([])
 })
 
+test('old device listings offer Antigravity only when it is available', () => {
+  const l = { ...lists(), available: { laptop: ['gemini', 'antigravity'], server: ['gemini'] } }
+  expect(agentsAt(l)).toEqual(['antigravity'])
+  expect(agentsAt(l, 'server')).toEqual([])
+})
+
 test('does not open a new assistant if there is one, and does not continue with a terminal agent', () => {
   const l = lists()
   expect(assistantHost(l)).toBeUndefined()

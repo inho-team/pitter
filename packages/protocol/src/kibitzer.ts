@@ -1,5 +1,4 @@
 import * as z from 'zod'
-import { ENGINES } from './team.js'
 
 const line = (max: number) =>
   z
@@ -31,7 +30,11 @@ export const KibitzerRequest = z.discriminatedUnion('op', [
   add,
   z.strictObject({ op: z.enum(['list', 'status', 'disable']) }),
   z.strictObject({ op: z.enum(['show', 'remove']), id: z.uuid() }),
-  z.strictObject({ op: z.literal('enable'), engine: z.enum(ENGINES), dailyTokens: z.int().positive().max(1000000) }),
+  z.strictObject({
+    op: z.literal('enable'),
+    engine: z.enum(['claude', 'codex']),
+    dailyTokens: z.int().positive().max(1000000),
+  }),
   z.strictObject({ op: z.enum(['exclude', 'include']), scope: z.enum(['member', 'task']), target }),
 ])
 export type KibitzerRequest = z.infer<typeof KibitzerRequest>

@@ -92,7 +92,7 @@ export const USAGE = `Usage:
   pitter kibitzer lesson show ID
   pitter kibitzer lesson remove ID
   pitter kibitzer status
-  pitter kibitzer enable --engine claude|codex|gemini --daily-tokens N
+  pitter kibitzer enable --engine claude|codex --daily-tokens N
   pitter kibitzer disable
   pitter kibitzer exclude member|task ID
   pitter kibitzer include member|task ID

@@ -353,7 +353,7 @@ test('handing off terminal work opens only available agents in a new terminal', 
       model: 'opus',
       effort: 'high',
     }
-    t.send({ ...req, reqId: 'missing', agent: 'gemini' })
+    t.send({ ...req, reqId: 'missing', agent: 'antigravity' })
     await t.until((m) => m.type === 'error' && m.reqId === 'missing')
     t.send({ ...req, reqId: 'ok', agent: 'claude' })
     expect(await t.until((m) => m.type === 'agent.terminalLaunched')).toMatchObject({

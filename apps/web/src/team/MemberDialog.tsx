@@ -221,7 +221,15 @@ function TabBody(p: Parts & Existing & { tab: Tab }) {
     return (
       <div className="ui-form">
         <Section title={t('bot.engine')}>
-          <EngineFields d={d} setD={setD} assistant={!!assistant} onConnect={p.onConnectEngine} />
+          <EngineFields
+            d={d}
+            setD={(next) => {
+              if (profile.loaded && next.engine !== d.engine) profile.edit({ effort: '', access: 'ask' })
+              setD(next)
+            }}
+            assistant={!!assistant}
+            onConnect={p.onConnectEngine}
+          />
         </Section>
         {source.profiles && <PromptProfileField client={source.profiles} id={member.id} d={d} setD={setD} />}
         <ChannelRunFields engine={d.engine} profile={profile} />

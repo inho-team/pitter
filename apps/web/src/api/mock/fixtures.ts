@@ -27,7 +27,6 @@ export function mockUsage(hostId: string): HostUsage {
           windows: [w('session', 28, 180), w('weekly', 55, 5000, 'Fri 12:00 AM')],
         },
         { engine: 'antigravity', status: 'ok', windows: [w('session', 26, 200), w('weekly', 17, 6000)] },
-        { engine: 'gemini', status: 'ok', plan: 'free', windows: [w('session', 34, 600), w('weekly', 12, 9000)] },
       ],
     }
   return {

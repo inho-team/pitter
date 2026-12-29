@@ -75,7 +75,10 @@ export function createServerWorkflows(
   const lang = opts.alertLang ?? (() => 'en' as const)
   const alerter = new Alerter({
     assistant: (s) => teams.assistant.owns(s.hostId, s.sessionId),
-    tail: async (s) => deps.notificationTail?.(hosts.connection(s.hostId), s.sessionId) ?? [],
+    tail: async (s) =>
+      hosts.localSessions
+        ? hosts.localSessions.snapshot(s.hostId, s.sessionId).items.slice(-10)
+        : (deps.notificationTail?.(hosts.connection(s.hostId), s.sessionId) ?? []),
     settings: () => readSettings(store),
     push,
     ...(opts.onAlert ? { desktop: opts.onAlert } : {}),

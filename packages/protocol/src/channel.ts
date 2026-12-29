@@ -13,7 +13,7 @@ export type ChannelAccess = z.infer<typeof access>
 export const channelAccessModes: Record<Member['engine'], readonly ChannelAccess[]> = {
   claude: access.options,
   codex: ['ask', 'auto'],
-  gemini: ['ask'],
+  antigravity: ['ask'],
 }
 
 /** Even if an unsupported value remains from earlier settings or an engine change, the approval range is not widened. */

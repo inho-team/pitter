@@ -37,7 +37,7 @@ export const settingsGeneral = {
   'settings.askRunning': 'A terminal with a running program',
   'settings.startAgentMenu': 'Start agent menu',
   'settings.startAgentHint':
-    'By default, each device shows Claude Code, Codex, Gemini CLI and recently used agents when available. Changes apply to all devices.',
+    'By default, each device shows Claude Code, Codex, Antigravity and recently used agents when available. Changes apply to all devices.',
   'settings.resetStartAgentMenu': 'Restore defaults',
   'settings.newTabMenuLayout': 'New tab menu',
   'settings.floatingTerminalNewTabMenuLayout': 'Floating new tab menu',

@@ -42,7 +42,9 @@ export function createLaunch() {
         supported:
           agent === 'claude'
             ? ['own', 'ask', 'accept-edits', 'auto', 'full-access']
-            : ['own', 'ask', 'auto', 'full-access'],
+            : agent === 'antigravity'
+              ? ['own', 'ask']
+              : ['own', 'ask', 'auto', 'full-access'],
       },
       command: old?.command ?? false,
       arguments: old?.arguments ?? false,
@@ -54,12 +56,12 @@ export function createLaunch() {
     const ids =
       agent === 'claude'
         ? ['opus', 'sonnet', 'haiku']
-        : agent === 'gemini'
+        : agent === 'antigravity'
           ? ['gemini-3.8-flash']
           : ['gpt-5.6-sol', 'gpt-5.6-luna']
     if (device) ids.unshift('device-model')
     const options: LaunchModelMenu['options'] = []
-    if (agent !== 'gemini' && model !== 'haiku')
+    if (agent !== 'antigravity' && model !== 'haiku')
       options.push({
         key: 'effort',
         route: null,
@@ -87,7 +89,7 @@ export function createLaunch() {
       launches.get(id) ?? {
         defaultAgent: null,
         canChoose: true,
-        agents: ['Codex', 'Claude', 'Gemini'].map((name) => ({
+        agents: ['Codex', 'Claude', 'Antigravity'].map((name) => ({
           menu: mockMenu(name.toLowerCase(), null),
           name,
           id: name.toLowerCase(),

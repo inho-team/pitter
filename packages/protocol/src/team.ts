@@ -1,3 +1,4 @@
+import { currentEngine, ENGINES, StoredEngine } from './engines.js'
 import { PromptProfileId } from './prompt-profile.js'
 import * as z from 'zod'
 import type { AgentSummary } from './agent.js'
@@ -6,7 +7,7 @@ import type { AgentSummary } from './agent.js'
 export const TEAM_COLORS = ['purple', 'blue', 'green', 'orange'] as const
 /** Default member colors (avatar colors in section 2.3 of the mockup). */
 export const MEMBER_COLORS = ['#D0694A', '#4B76D1', '#348F63', '#8455C9', '#5B6675', '#B8507A'] as const
-export const ENGINES = ['claude', 'codex', 'gemini'] as const
+export { ENGINES } from './engines.js'
 export const TEAM_WORKFLOWS = ['release', 'review', 'blank'] as const
 export type TeamWorkflow = (typeof TEAM_WORKFLOWS)[number]
 
@@ -67,11 +68,11 @@ export type Team = {
 }
 
 const MemberFields = {
-  promptProfile: PromptProfileId.nullable(),
+  promptProfile: PromptProfileId.or(z.literal('gemini').transform(() => 'antigravity' as const)).nullable(),
   name: Name,
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   role: z.string().trim().max(60),
-  engine: z.enum(ENGINES),
+  engine: StoredEngine,
   model: z.string().max(120).nullable(),
   personality: Personality,
   instructions: z.string().max(8000),
@@ -79,7 +80,7 @@ const MemberFields = {
 export const MemberInput = z
   .object({
     name: Name,
-    engine: z.enum(ENGINES),
+    engine: StoredEngine,
     color: MemberFields.color.optional(),
     role: MemberFields.role.optional(),
     model: MemberFields.model.optional(),
@@ -90,6 +91,11 @@ export const MemberInput = z
     teamIds: z.array(z.string()).max(64).optional(),
   })
   .strict()
+  .transform(({ engine, ...fields }) => ({
+    ...fields,
+    engine: currentEngine(engine),
+    ...(engine === 'gemini' && { model: null }),
+  }))
 export type MemberInput = z.infer<typeof MemberInput>
 export const MemberPatch = z
   .object({
@@ -99,6 +105,11 @@ export const MemberPatch = z
   })
   .partial()
   .strict()
+  .transform(({ engine, ...fields }) => ({
+    ...fields,
+    ...(engine && { engine: currentEngine(engine) }),
+    ...(engine === 'gemini' && { model: null }),
+  }))
 export type MemberPatch = z.infer<typeof MemberPatch>
 
 export type SessionBinding = { hostId: string; worktreeId: string; sessionId: string }

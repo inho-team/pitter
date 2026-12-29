@@ -1,3 +1,4 @@
+import { isRetiredAgent } from './engines.js'
 import * as z from 'zod'
 
 /** One open port on the device. With owner, it belongs to a worktree, and only those can be ended. */
@@ -40,6 +41,13 @@ export type CliUpdate = {
 }
 /** With supported false, orca on that device does not know this feature. */
 export type CliUpdates = { supported: boolean; updates: CliUpdate[] }
-export const RunCliUpdateRequest = z.object({ agent: z.string().regex(/^[a-z0-9-]{1,40}$/) }).strict()
+export const RunCliUpdateRequest = z
+  .object({
+    agent: z
+      .string()
+      .regex(/^[a-z0-9-]{1,40}$/)
+      .refine((id) => !isRetiredAgent(id)),
+  })
+  .strict()
 export type RunCliUpdateRequest = z.infer<typeof RunCliUpdateRequest>
 export type RunCliUpdateResult = { state: 'done' } | { state: 'failed'; output: string }

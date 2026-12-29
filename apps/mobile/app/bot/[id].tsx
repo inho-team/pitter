@@ -18,6 +18,7 @@ import {
 import { assistantBot, findSession, sessionRow, workRows } from '../../src/state/views'
 import { BotLine } from '../../src/ui/bot-line'
 import { BOT_SWATCHES, Group, RemoveCard, saveProblem } from '../../src/ui/bot-forms'
+import { agentName } from '../../src/ui/names'
 import { Check, Choice, Field, Swatches } from '../../src/ui/field'
 import { Button, Card, Note, Screen, Waiting } from '../../src/ui/parts'
 import { Text } from '../../src/ui/theme'
@@ -25,7 +26,6 @@ import { SIZES } from '../../src/ui/tokens'
 import { useNow } from '../../src/ui/use-now'
 
 const NEW = 'new'
-const AGENTS: Record<string, string> = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }
 
 function useBotEditor() {
   const { id, remove } = useLocalSearchParams<{ id: string; remove?: string }>()
@@ -193,7 +193,7 @@ function botFields({ member, assistant, busy, setEdited, rules, setRules }: Edit
             <Choice
               key={e}
               first={i === 0}
-              label={AGENTS[e] ?? e}
+              label={agentName(e)}
               on={form.engine === e}
               disabled={busy}
               onPress={() => setEdited(pickEngine(form, e, !!assistant))}

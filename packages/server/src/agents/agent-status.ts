@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import type { OpenAgent, OrcaConnection, OrcaTerminal } from '../orca/client.js'
-import { cleanChatTitle, type AgentSummary, type HostSummary } from '@pitter/protocol'
+import { cleanChatTitle, isRetiredAgent, type AgentSummary, type HostSummary } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 
 type ScreenListener = (hostId: string, sessions: AgentSummary[], available: string[]) => void
@@ -22,6 +22,7 @@ type Sub = {
 }
 
 export type AgentStatusOptions = {
+  local?: import('./local-session.js').LocalSessions
   deps: Pick<OrcaDeps, 'subscribeAgentStatus' | 'listAgents' | 'listOpenAgents' | 'listTerminals'>
   connection: (hostId: string) => OrcaConnection
   log: (line: string) => void
@@ -81,6 +82,14 @@ export class AgentStatusWatcher extends EventEmitter {
   async reconcile(hostId: string) {
     const sub = this.subs.get(hostId)
     if (!sub) return
+    if (this.opts.local) {
+      const available = await this.opts.local.available()
+      if (this.subs.get(hostId) === sub && sub.available.join() !== available.join()) {
+        sub.available = available
+        this.publish(hostId)
+      }
+      return
+    }
     const { gen, revision } = sub
     try {
       const { agents } = await this.opts.deps.listOpenAgents(this.opts.connection(hostId))
@@ -126,6 +135,10 @@ export class AgentStatusWatcher extends EventEmitter {
   }
 
   /** Whether the current subscription has delivered the session list. Right after connecting, orca may still be restoring chats. */
+  get synchronousChatStatus() {
+    return !!this.opts.local
+  }
+
   ready(hostId: string): boolean {
     return this.subs.get(hostId)?.ready ?? false
   }
@@ -158,6 +171,22 @@ export class AgentStatusWatcher extends EventEmitter {
   private start(hostId: string): void {
     const sub: Sub = { gen: 0, revision: 0, panes: [], sessions: new Map(), available: [], ready: false }
     this.subs.set(hostId, sub)
+    const local = this.opts.local
+    if (local) {
+      const refresh = () => {
+        sub.sessions = new Map(local.list(hostId).map((s) => [s.sessionId, s]))
+        sub.ready = true
+        this.publish(hostId)
+      }
+      sub.close = local.subscribe((event) => {
+        if (event.hostId !== hostId) return
+        refresh()
+        if (event.type === 'agent.ended') this.emit('removed', hostId, [event.sessionId])
+      })
+      refresh()
+      void this.reconcile(hostId)
+      return
+    }
     this.open(hostId, sub)
     void this.pollTerminals(hostId, sub)
   }
@@ -196,7 +225,7 @@ export class AgentStatusWatcher extends EventEmitter {
         .listAgents(conn)
         .then((agents) => {
           if (!live()) return
-          sub.available = agents
+          sub.available = agents.filter((agent) => !isRetiredAgent(agent))
           this.publish(hostId)
         })
         .catch((e) => {

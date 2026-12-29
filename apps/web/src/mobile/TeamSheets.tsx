@@ -7,7 +7,7 @@ import { useI18n } from '../i18n/index.js'
 import { ChevronDown } from '../theme/icons.js'
 import { Sheet } from './NewTabSheet.js'
 
-const ENGINE_SUB: Record<Member['engine'], string> = { claude: 'Anthropic', codex: 'OpenAI', gemini: 'Google' }
+const ENGINE_SUB: Record<Member['engine'], string> = { claude: 'Anthropic', codex: 'OpenAI', antigravity: 'Google' }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -48,7 +48,7 @@ function useSubmit(onClose: () => void) {
 export function MemberSheet(p: {
   member?: Member
   teamName: string
-  onSave(d: { name: string; role?: string; engine: Member['engine'] }): Promise<void>
+  onSave(d: { name: string; role?: string; engine: Member['engine']; model?: null }): Promise<void>
   onConnectEngine(): void
   onClose(): void
 }) {
@@ -62,7 +62,14 @@ export function MemberSheet(p: {
     const m = p.member
     const changedRole = role.trim() !== (m?.role ?? '')
     if (m && !changedRole && name.trim() === m.name && engine === m.engine) return p.onClose()
-    submit.run(p.onSave({ name: name.trim(), engine, ...(changedRole ? { role: role.trim() } : {}) }))
+    submit.run(
+      p.onSave({
+        name: name.trim(),
+        engine,
+        ...(changedRole ? { role: role.trim() } : {}),
+        ...(m && engine !== m.engine ? { model: null } : {}),
+      }),
+    )
   }
   const row = (e: Member['engine'], head: boolean) => (
     <>

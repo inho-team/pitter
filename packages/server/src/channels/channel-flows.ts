@@ -185,7 +185,7 @@ export class ChannelFlows {
       worktreeId,
       model: pick ? pick.model : m.model,
       permissionMode: pick ? 'ask' : (channelAccess(m.engine, profile?.access) ?? 'ask'),
-      effort: pick ? undefined : profile?.effort || m.effort,
+      effort: pick || m.engine === 'antigravity' ? undefined : profile?.effort || m.effort,
     })
     this.o.hosts.router?.announce(hostId, pick)
     text = explain(text, pick)

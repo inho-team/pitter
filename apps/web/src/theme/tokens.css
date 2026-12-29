@@ -681,6 +681,3 @@ a,
 .light .ch-mode [data-engine='dsh'] > img {
   filter: grayscale(1) brightness(0.7) contrast(2.5);
 }
-.light .ch-mode footer [data-engine='gemini'] > img {
-  filter: brightness(0.9);
-}

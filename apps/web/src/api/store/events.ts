@@ -1,7 +1,7 @@
 import { uiText } from '../../i18n/server-text.js'
 import { trackPromptIdle } from '../prompt-cache.js'
 import { paneKey } from '../../terminal/pane-layout.js'
-import { type ApiError, BROWSER_PREFS, type ServerMessage } from '@pitter/protocol'
+import { type ApiError, BROWSER_PREFS, isRetiredAgent, type ServerMessage } from '@pitter/protocol'
 import { syncAssistantTabs } from '../assistant-tab.js'
 import { ApiFailure } from '../client.js'
 import { appendNotice, noticeOf, syncAgentTitles } from './helpers.js'
@@ -118,7 +118,10 @@ export function connectEvents(ctx: StoreContext) {
         const titled = syncAgentTitles(ctx.state.tabs, m.hostId, sessions)
         ctx.set({
           agents,
-          agentsAvailable: { ...ctx.state.agentsAvailable, [m.hostId]: m.available },
+          agentsAvailable: {
+            ...ctx.state.agentsAvailable,
+            [m.hostId]: m.available.filter((id) => !isRetiredAgent(id)),
+          },
           // 대화가 있는 비서 탭은 그 세션의 에이전트를 따른다.
           tabs: ctx.state.assistant?.hostId === m.hostId ? syncAssistantTabs(titled, { ...ctx.state, agents }) : titled,
         })

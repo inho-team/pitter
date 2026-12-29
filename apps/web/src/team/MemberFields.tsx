@@ -19,7 +19,11 @@ const TRAITS: Record<string, MessageKey> = {
   'Keeps docs updated': 'member.trait.docs',
   'Small commits': 'member.trait.commits',
 }
-export const ENGINE_SUB: Record<Member['engine'], string> = { claude: 'Anthropic', codex: 'OpenAI', gemini: 'Google' }
+export const ENGINE_SUB: Record<Member['engine'], string> = {
+  claude: 'Anthropic',
+  codex: 'OpenAI',
+  antigravity: 'Google',
+}
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
@@ -220,7 +224,7 @@ export function EngineFields({ d, setD, assistant, onConnect }: Edit & { assista
         placeholder={t('member.modelHint')}
         onChange={(model) => setD({ ...d, model: model.trim() ? model : null })}
       />
-      {assistant && (
+      {assistant && d.engine !== 'antigravity' && (
         <TextInput
           label={t('assistant.effort')}
           value={d.effort ?? ''}

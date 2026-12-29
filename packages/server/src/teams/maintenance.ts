@@ -12,6 +12,7 @@ import type {
   Member,
   ServerMessage,
 } from '@pitter/protocol'
+import { isRetiredAgent } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 import type { PromptProfiles } from './prompt-profiles.js'
 
@@ -37,7 +38,7 @@ export class MaintenanceLedger extends EventEmitter {
     super()
   }
   private models() {
-    return this.store.getSetting<SeenModel[]>('models.seen', [])
+    return this.store.getSetting<SeenModel[]>('models.seen', []).filter((m) => !isRetiredAgent(m.agent ?? ''))
   }
   doctor(): DoctorState {
     return {

@@ -68,10 +68,10 @@ Use a table when comparing several tasks.
 When JSON is requested, return one valid document.`,
   },
   {
-    id: 'gemini',
+    id: 'antigravity',
     version: 1,
-    match: familyMatches.gemini,
-    instructionFile: 'GEMINI.md',
+    match: familyMatches.antigravity,
+    instructionFile: 'AGENTS.md',
     adapter: `Lead findings with the source path and line number when available.
 Locate the relevant symbol before reading a large file.
 Read the smallest range that includes its context.

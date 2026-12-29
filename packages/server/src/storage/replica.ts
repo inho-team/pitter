@@ -1,6 +1,6 @@
 import { replicaHistory } from './replica-history.js'
 import { channelState, channelsAt, changes, persistChannels, receiveChannel } from './replica-channels.js'
-import type { ChannelSnapshot } from '@pitter/protocol'
+import { isRetiredAgent, type ChannelSnapshot } from '@pitter/protocol'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { DatabaseSync } from 'node:sqlite'
@@ -54,7 +54,15 @@ function materialize(db: DatabaseSync, doc: Document) {
       runId: old.runId,
       dispatch: old.dispatch,
     })
-  if (kind === 'members') Object.assign(row, { session: old.session, works: old.works, effort: old.effort })
+  if (kind === 'members') {
+    Object.assign(row, { session: old.session, works: old.works, effort: old.effort })
+    if (isRetiredAgent(String(row.promptProfile))) row.promptProfile = 'antigravity'
+    if (isRetiredAgent(String(row.engine))) {
+      row.engine = 'antigravity'
+      delete row.model
+      delete row.effort
+    }
+  }
   if (kind === 'teams') row.defaultSpace = old.defaultSpace ?? null
   if (kind === 'workflows') {
     const { graph, ...shared } = row

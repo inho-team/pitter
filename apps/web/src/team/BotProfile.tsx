@@ -154,14 +154,16 @@ export function ChannelRunFields({ engine, profile }: { engine: Member['engine']
         ]}
       />
       <div className="ui-pair">
-        <TextInput
-          label={t('agent.effort')}
-          disabled={!loaded}
-          value={values.effort}
-          placeholder={t('room.default')}
-          maxLength={50}
-          onChange={(effort) => edit({ effort })}
-        />
+        {engine !== 'antigravity' && (
+          <TextInput
+            label={t('agent.effort')}
+            disabled={!loaded}
+            value={values.effort}
+            placeholder={t('room.default')}
+            maxLength={50}
+            onChange={(effort) => edit({ effort })}
+          />
+        )}
         <NumberInput
           label={t('room.limit')}
           hint={t('bot.limitNote')}

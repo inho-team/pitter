@@ -318,7 +318,6 @@ function attachTerminal({
       s.terminalLigatures,
       fontRef.current.fontFamily,
       s.terminalGpuAcceleration,
-      pane.title,
       s.terminalInlineImages,
     )
   }

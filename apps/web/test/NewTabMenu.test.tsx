@@ -211,16 +211,32 @@ test('새 탭 메뉴에는 채팅이 없고 빠른 이동에서 검색하고 연
   expect(store.get().tabs[0]).toMatchObject({ kind: 'agent', sessionId: 's5' })
 })
 
+test('a retired agent stays in history but cannot be started on an older host', async () => {
+  const fake = fakeClient({ hosts: [connectedHost()] })
+  const store = createPitterStore(fake.client)
+  store.start()
+  await flush()
+  fake.emit({
+    v: 1,
+    type: 'agents.changed',
+    hostId: 'h1',
+    sessions: [summary({ agent: 'gemini' })],
+    available: ['gemini', 'antigravity', 'codex'],
+  })
+  expect(store.get().agentsAvailable.h1).toEqual(['antigravity', 'codex'])
+  expect(store.get().agents.h1?.[0]?.agent).toBe('gemini')
+})
+
 test('automatic visibility and overrides stay within the selected device', () => {
-  const available = ['z', 'gemini', 'codex', 'claude', 'z', 'a', 'bad id', 'constructor']
+  const available = ['z', 'gemini', 'antigravity', 'codex', 'claude', 'z', 'a', 'bad id', 'constructor']
   const automatic = { order: [], hidden: [] }
-  expect(startAgents(available, automatic, ['z', 'missing'])).toMatchObject({
-    visible: ['claude', 'codex', 'gemini', 'z'],
+  expect(startAgents(available, automatic, ['z', 'gemini', 'missing'])).toMatchObject({
+    visible: ['claude', 'codex', 'antigravity', 'z'],
     hidden: ['a'],
   })
   expect(
     startAgents(available, { order: ['z', 'missing', 'codex', 'z'], hidden: ['claude', 'missing'] }, ['claude']),
-  ).toMatchObject({ visible: ['z', 'codex', 'gemini', 'a'], hidden: ['claude'] })
+  ).toMatchObject({ visible: ['z', 'codex', 'antigravity', 'a'], hidden: ['claude'] })
   expect(startAgents([], automatic, ['claude'])).toMatchObject({ visible: [], hidden: [] })
 })
 

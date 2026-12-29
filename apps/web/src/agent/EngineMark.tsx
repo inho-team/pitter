@@ -36,7 +36,6 @@ export const ENGINES: Record<string, { name: string; icon: ReactNode }> = {
     name: 'Antigravity',
     icon: file(new URL('./engine-icons/antigravity.svg', import.meta.url).href),
   },
-  gemini: { name: 'Gemini CLI', icon: file(new URL('./engine-icons/gemini.svg', import.meta.url).href) },
   grok: { name: 'Grok', icon: marks.grok },
   opencode: { name: 'OpenCode', icon: marks.opencode },
   opencode2: { name: 'OpenCode 2', icon: marks.opencode },

@@ -166,7 +166,7 @@ export function NewTabMenu(props: Props) {
               })}
             </>
           )}
-          {advanced && <AgentRows {...props} keys={keys} />}
+          {(advanced || props.space) && <AgentRows {...props} keys={advanced ? keys : undefined} />}
         </>
       )}
     </div>
@@ -328,7 +328,7 @@ function AgentRows({
   onAgentSettings,
   onStartAgent,
   keys,
-}: Props & { keys: ReturnType<typeof useBindings> }) {
+}: Props & { keys: ReturnType<typeof useBindings> | undefined }) {
   const { t } = useI18n()
   const picked = space && spaces.find((s) => refKey(s) === refKey(space))
   return (
@@ -348,7 +348,7 @@ function AgentRows({
           <Item
             key={a}
             icon={<EngineMark agent={a} size={18} />}
-            hint={displayKeys(keys[agentKey(a)] ?? '')}
+            hint={displayKeys(keys?.[agentKey(a)] ?? '')}
             label={engineOf(a).name}
             {...(onStartAgent ? { onClick: () => onStartAgent(a) } : {})}
           />

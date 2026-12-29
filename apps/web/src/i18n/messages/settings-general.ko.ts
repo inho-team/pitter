@@ -36,7 +36,7 @@ export const settingsGeneral = {
   'settings.askRunning': '프로그램이 실행 중인 터미널을 끝낼 때',
   'settings.startAgentMenu': '에이전트 시작 메뉴',
   'settings.startAgentHint':
-    '기본적으로 기기마다 사용할 수 있는 Claude Code, Codex, Gemini CLI와 최근 사용한 에이전트를 표시해요. 변경 사항은 모든 기기에 적용돼요.',
+    '기본적으로 기기마다 사용할 수 있는 Claude Code, Codex, Antigravity와 최근 사용한 에이전트를 표시해요. 변경 사항은 모든 기기에 적용돼요.',
   'settings.resetStartAgentMenu': '기본값으로',
   'settings.newTabMenuLayout': '새 탭 메뉴',
   'settings.floatingTerminalNewTabMenuLayout': '플로팅 새 탭 메뉴',

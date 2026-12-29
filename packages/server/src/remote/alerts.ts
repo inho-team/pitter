@@ -44,7 +44,7 @@ type RunState = { status: string; failed: boolean; need?: string; steps: Record<
 const REPEAT_MS = 60_000
 /** Bells are grouped only briefly, as in orca. */
 const BELL_MS = 5_000
-const ENGINE = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', gemini: 'Gemini' } as const
+const ENGINE = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' } as const
 
 /**
  * Watches agent state, workflow and usage changes and makes alerts.

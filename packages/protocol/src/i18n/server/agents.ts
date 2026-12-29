@@ -1,6 +1,32 @@
 import type { Row } from '../lookup.js'
 
 export const agents: Row[] = [
+  ['Wait for the current reply before sending files.', '현재 답변이 끝난 뒤에 파일을 보내세요.'],
+  [
+    'The queue is full. Remove a message or wait for one to be sent.',
+    '대기열이 가득 찼습니다. 메시지를 하나 삭제하거나 전송될 때까지 기다리세요.',
+  ],
+  ['Enter a message before saving.', '저장하려면 메시지를 입력하세요.'],
+  ['Apply these changes?', '이 변경 사항을 적용할까요?'],
+  ['Run this command?', '이 명령을 실행할까요?'],
+  ['Allow once', '한 번 허용'],
+  ['Deny', '거절'],
+  [
+    'Wait for the current reply or stop it before sending another message.',
+    '답변이 끝날 때까지 기다리거나 답변을 중지한 뒤 메시지를 보내세요.',
+  ],
+  [
+    'The reply was interrupted. Check what changed before starting a new chat.',
+    '답변이 중단됐습니다. 변경 내용을 확인하고 새 대화를 시작하세요.',
+  ],
+  [
+    'The message could not be sent. Check your sign-in and try again.',
+    '메시지를 보내지 못했습니다. 로그인 상태를 확인하고 다시 시도하세요.',
+  ],
+  [
+    'This action is unavailable here. Open a project chat instead.',
+    '여기서는 이 작업을 할 수 없습니다. 프로젝트에서 대화를 열어 주세요.',
+  ],
   ['Check the country and trend settings, then try again.', '국가와 트렌드 설정을 확인한 후 다시 시도하세요.'],
   ['Check the app rule and try again.', '앱 규칙을 확인하고 다시 시도하세요.'],
   ['This app is always blocked.', '이 앱은 항상 차단됩니다.'],

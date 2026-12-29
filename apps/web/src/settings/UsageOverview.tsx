@@ -170,7 +170,9 @@ export function UsagePolicy() {
             }}
           >
             {draft.order.map((k) => (
-              <option key={k}>{k}</option>
+              <option key={k} value={k}>
+                {t(`engine.${k}`)}
+              </option>
             ))}
           </select>
         ))}
@@ -196,10 +198,12 @@ export function UsagePolicy() {
           <select
             aria-label={t('usage.fallback')}
             value={model.engine}
-            onChange={(e) => change({ model: { ...model, engine: usageEngines[e.target.selectedIndex]! } })}
+            onChange={(e) => change({ model: { engine: usageEngines[e.target.selectedIndex]!, from: '', to: '' } })}
           >
             {usageEngines.map((k) => (
-              <option key={k}>{k}</option>
+              <option key={k} value={k}>
+                {t(`engine.${k}`)}
+              </option>
             ))}
           </select>
           {(['from', 'to'] as const).map((k) => (

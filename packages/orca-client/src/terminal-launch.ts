@@ -1,3 +1,4 @@
+import { ENGINES } from '@pitter/protocol'
 import * as z from 'zod'
 import { callOrca, type OrcaConnection } from './rpc.js'
 
@@ -26,13 +27,14 @@ export async function launchTerminalAgent(
   capabilities: readonly string[],
   input: {
     worktreeId: string
-    agent: 'claude' | 'codex' | 'gemini'
+    agent: (typeof ENGINES)[number]
     text: string
     model?: string | undefined
     effort?: string | undefined
   },
 ) {
   const { agent, worktreeId, text, model, effort } = input
+  if (!ENGINES.includes(agent)) throw new Error('Unsupported agent.')
   const support = terminalLaunchSupport(capabilities)
   const delivery = agent === 'claude' ? 'draft' : 'submit'
   if (!support || (delivery === 'draft' && support !== 'draft-and-submit'))

@@ -29,6 +29,7 @@ export const agent = {
     'Reasoning, approvals and attachments are excluded. Review command output for secrets. The original chat becomes read-only.',
   'control.edited': 'Preview edited',
   'control.link': 'Open linked chat',
+  'talk.retired': 'This agent is no longer available. Start a new chat with another agent.',
   'control.readonly': 'The original conversation is read-only.',
   'control.budget': '{count} characters · 256 KB limit · View omissions',
   'control.budgeted': 'Original request, recent messages and results',

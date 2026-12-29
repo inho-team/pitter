@@ -142,6 +142,28 @@ test('crossing 80% notifies once while alert80 is on', async () => {
   expect(String((notices[0] as Error).message)).toContain('85%')
 })
 
+test('usage and threshold notices exclude the retired CLI on older hosts', async () => {
+  const { fake, notices, wrapper } = rig({ hosts: [connectedHost({ id: 'a' })] })
+  fake.usage.a = {
+    hostId: 'a',
+    engines: [
+      {
+        engine: 'gemini' as HostUsage['engines'][number]['engine'],
+        status: 'ok',
+        windows: [{ kind: 'weekly', usedPercent: 99 }],
+      },
+      { engine: 'antigravity', status: 'ok', windows: [{ kind: 'weekly', usedPercent: 26 }] },
+    ],
+  }
+  const { result } = renderHook(() => usePitterUsage(), { wrapper })
+  await flush()
+  expect(result.current.usage.a).toEqual({
+    hostId: 'a',
+    engines: [{ engine: 'antigravity', status: 'ok', windows: [{ kind: 'weekly', usedPercent: 26 }] }],
+  })
+  expect(notices).toHaveLength(0)
+})
+
 test('no 80% notice when alert80 is off', async () => {
   const hosts = [connectedHost({ id: 'a' })]
   const { fake, notices, wrapper } = rig({ hosts })

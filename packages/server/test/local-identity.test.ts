@@ -37,11 +37,19 @@ test('a new profile has one local device through retries and two restarts withou
   const headers = { authorization: 'Bearer ' + TOKEN }
   let initial: HostSummary | undefined
   for (let run = 0; run < 3; run++) {
-    const server = await startPitterServer({ dataDir, port: 0, sessionToken: TOKEN, orcaEnabled: false })
+    const server = await startPitterServer({
+      dataDir,
+      port: 0,
+      sessionToken: TOKEN,
+      orcaEnabled: false,
+      localProviders: [],
+    })
     try {
       const url = server.url + '/api/v1/hosts'
       const hosts = (await (await fetch(url, { headers })).json()) as HostSummary[]
-      expect(hosts).toEqual([{ id: expect.any(String), name: hostname(), isLocal: true, state: 'connected' }])
+      expect(hosts).toEqual([
+        { id: expect.any(String), name: hostname(), isLocal: true, localChat: true, state: 'connected' },
+      ])
       initial ??= hosts[0]!
       expect(hosts).toEqual([initial])
       const desk = await screen(server.url)
