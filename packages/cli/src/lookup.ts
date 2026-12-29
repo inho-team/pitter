@@ -13,7 +13,7 @@ import {
 } from '@pitter/protocol'
 import * as z from 'zod'
 import { args, required, filled, flat, json, noControl, text, UsageError } from './args.js'
-import { call } from './client.js'
+import { call, CliError, connectionFile } from './client.js'
 import { forward } from './forward.js'
 import { here } from './here.js'
 import { agentSessionId, type Io } from './io.js'
@@ -75,6 +75,8 @@ export async function host(command: string | undefined, argv: string[], io: Io):
 }
 
 export async function worktree(command: string | undefined, argv: string[], io: Io): Promise<void> {
+  if ((command === 'refs' || command === 'merged' || command === 'status') && connectionFile(io))
+    throw new CliError(`Run pitter worktree ${command} on the computer running Pitter.`)
   if (command === 'refs') {
     const { values } = args(argv, { host: text, repo: text, query: text, json }, 0)
     const filters = query({

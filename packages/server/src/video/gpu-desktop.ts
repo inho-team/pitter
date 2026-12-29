@@ -32,6 +32,7 @@ export function gpuDesktop(
   bundle: string | undefined,
   engine: string | undefined,
   log: (s: string) => void,
+  node = process.execPath,
 ): GpuDesktop | undefined {
   const file = join(dataDir, 'video', 'worker.json')
   if (!bundle || !existsSync(file)) return
@@ -43,9 +44,9 @@ export function gpuDesktop(
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: videoPath(engine).join(delimiter),
-      ELECTRON_RUN_AS_NODE: '1',
       PITTER_USER_DATA: dataDir,
     }
+    delete env.ELECTRON_RUN_AS_NODE
     delete env.PITTER_CONNECTION
     delete env.KRILL_CONNECTION
     delete env.PITTER_VIDEO_STOP
@@ -66,7 +67,7 @@ export function gpuDesktop(
             log('Cannot stop the GPU transfer.')
           }
           if (spec.kind === 'clip')
-            stopping = execute(process.execPath, [...argv, '--cancel'], { env, windowsHide: true, timeout: 120000 })
+            stopping = execute(node, [...argv, '--cancel'], { env, windowsHide: true, timeout: 120000 })
               .then(({ stdout }) => {
                 log(
                   'GPU cancellation: ' + z.enum(['cancelled', 'completed', 'missing']).parse(JSON.parse(stdout).status),
@@ -77,7 +78,7 @@ export function gpuDesktop(
         try {
           writeFileSync(path, JSON.stringify(spec), { flag: 'wx', mode: 0o600 })
           signal.addEventListener('abort', cancel, { once: true })
-          const { stdout } = await execute(process.execPath, [...argv, '--out', out], {
+          const { stdout } = await execute(node, [...argv, '--out', out], {
             env: { ...env, PITTER_VIDEO_STOP: stop },
             windowsHide: true,
             maxBuffer: 65536,
