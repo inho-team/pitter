@@ -8,6 +8,10 @@ The Pitter server runs `vengine` to render an MP4, SRT subtitles, and audio trac
 
 On macOS you need Rust and Homebrew FFmpeg (`brew install ffmpeg`). If FFmpeg is somewhere else, set `FFMPEG_DIR`.
 
+For native builds on other systems, set `FFMPEG_DIR` to an SDK with `include` and `lib` directories or make `libavformat` discoverable through `pkg-config`. For cross-builds, supply the target SDK through `FFMPEG_DIR`.
+
+Each FFmpeg audio decode accepts up to 512 MiB of mono 48 kHz float samples (about 46 minutes) and has a five-minute deadline. Split longer tracks or select a shorter clip range. Exceeding either limit fails the decode instead of silently trimming it.
+
 ```sh
 node packages/video-engine/scripts/build.mjs   # out/bin/vengine
 cd packages/video-engine && CARGO_TARGET_DIR=out/target cargo test --release --locked
