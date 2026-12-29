@@ -1,10 +1,10 @@
 import { sign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import * as z from 'zod'
+import { reportRepository as repository } from '@pitter/recovery'
 import type { ReportReceipt } from '@pitter/protocol'
 
 const api = 'https://api.github.com'
-const repository = 'inho-team/pitter'
 type Config = { appId: string; installationId: string; keyFile: string }
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
