@@ -1,5 +1,6 @@
 import { Input } from '../src/ui/controls'
 import { useColors } from '../src/ui/theme'
+import { GitHubControls } from '../src/ui/github-context'
 import { HomeWorktreesCard } from '../src/ui/home-worktrees-card'
 import { haptics } from '../src/ui/haptics'
 import { HapticsCard } from '../src/ui/haptics-card'
@@ -8,7 +9,7 @@ import { BugReport } from '../src/ui/bug-report'
 import { log } from '../src/ui/error-boundary'
 import { TemplateCard } from '../src/ui/templates'
 import { router } from 'expo-router'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { appVersion, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
@@ -27,6 +28,7 @@ const ReportButton = ({ title, ...rest }: { title: string; disabled?: boolean; o
 
 export default function Settings() {
   const colors = useColors()
+  const renderAccount = useContext(GitHubControls)
   const { session, leave, alternates = [], removeComputer } = useConnection()
   const [busy, setBusy] = useState(false)
   if (session.kind !== 'paired') return null
@@ -84,6 +86,7 @@ export default function Settings() {
         <UpdateCheck />
         <View style={{ gap: SIZES['space.2'] }}>
           <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />
+          {renderAccount?.()}
           <BugReport area="settings" log={log} button={ReportButton} appearance={{ input: Input, colors }} />
         </View>
         <HomeWorktreesCard />

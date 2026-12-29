@@ -15,6 +15,7 @@ const CLAUDE_SETTINGS = {
     allow: [
       'Edit(/MEMORY.md)',
       'Edit(/tasks/**)',
+      'Bash(pitter trends:*)',
       'Bash(pitter task:*)',
       'Bash(pitter skills:*)',
       'Bash(pitter batch:*)',

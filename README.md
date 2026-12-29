@@ -239,7 +239,7 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 각 컴퓨터가 자신의 Pitter 서버를 실행할 수 있습니다. 원격 앱과 폰은 한 번에 한 서버에 연결합니다.
 
 - Pitter는 기본적으로 `127.0.0.1:47800`에서만 요청을 받습니다. 데이터베이스와 설정은 Windows에서는 `%APPDATA%\Pitter`에, macOS에서는 `~/Library/Application Support/Pitter`에 저장합니다.
-- **진단 정보는 자동으로 보내지 않습니다.** 진단 파일은 사용자가 직접 만들어 저장합니다. 버그 제보에서 민감정보를 가린 미리보기를 확인하고 동의한 뒤 GitHub에서 열면 미리보기 그대로 전달됩니다. 긴 본문은 직접 복사해 붙여 넣습니다. GitHub에서 직접 이슈를 등록할 때만 내용과 첨부 파일이 공개됩니다. 연결한 Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 관리합니다.
+- **진단 정보는 자동으로 보내지 않습니다.** 진단 파일은 사용자가 직접 만들어 저장합니다. 버그 제보에서 민감정보를 가린 미리보기를 확인하고 동의한 뒤 GitHub에서 열면 미리보기 그대로 전달됩니다. 긴 본문은 직접 복사해 붙여 넣습니다. GitHub에서 등록하면 내용과 첨부 파일이 공개됩니다. [GitHub 계정 연결](docs/github-account.md)을 설정한 서버에서는 앱에서 바로 공개 이슈를 등록할 수도 있습니다. 이때 민감한 정보를 가린 제목과 본문, GitHub 사용자 이름이 공개됩니다. 연결한 Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 관리합니다.
 - **접속은 내 사설망으로.** 폰과 원격 모드의 데스크톱 앱은 Tailscale 주소로 서버에 접속합니다(원하면 Cloudflare Tunnel). 등록은 서버에 뜬 일회용 코드로 한 번만 하고, 기기 토큰은 SHA-256 해시만 저장하며, 등록은 서버에서 언제든 해제합니다. PIN·패스키(Face ID·지문) 잠금은 기기와 접속 관리, 로그인된 브라우저 열기 등 일부 작업에만 적용됩니다. 등록된 폰은 잠금을 풀지 않고도 터미널에서 명령을 실행하고 파일을 쓰거나 삭제할 수 있습니다. 폰을 잃어버리면 서버 컴퓨터에서 즉시 해당 기기의 등록을 해제하세요.
 - **푸시는 Apple·Google로 직접.** 알림은 서버 컴퓨터의 Pitter가 사용자가 넣은 키로 APNs·FCM에 직접 보냅니다. 기본 설정에서는 프로젝트와 브랜치, 질문이나 결과의 한 줄 요약이 포함될 수 있습니다. 민감한 작업을 할 때는 [알림 미리보기 범위](docs/phone-notifications.md#what-apple-and-google-can-see)를 최소로 설정하세요.
 - **Google 캘린더도 내 OAuth 클라이언트로.** 사용자가 만든 데스크톱 OAuth 클라이언트로 연결하고, 연결 정보는 Electron의 `safeStorage`로 암호화합니다 → [docs/google-calendar.md](docs/google-calendar.md)
@@ -287,6 +287,10 @@ The [video engine](packages/video-engine/README.md) renders prepared scenes and 
 Use the [bug form](https://github.com/inho-team/pitter/issues/new?template=bug_report.yml) or [propose a feature](https://github.com/inho-team/pitter/issues/new). Remove private data from reports and attachments. External contributors must propose changes in an issue first. Open a pull request only after a maintainer agrees in that issue. See the [contribution guide](docs/contributing.md).
 
 [Plans](docs/superpowers/plans/) record past work. The [review guides](docs/knowledge-lookup.md#review-guides) are checklists. They provide no audit results or legal opinions.
+
+### Daily search trends for video research
+
+Open **Settings → Daily search trends** or ask a bot in a channel or direct message. All countries start off. Run `pitter trends list`, enable a country with `pitter trends on KR`, then use `pitter trends summary` or `pitter trends show --geo KR --purpose video --json` after the next minute check. Stop with `pitter trends off KR`. See the [source limitations and privacy notes](docs/superpowers/specs/2026-12-29-daily-search-trends.md) and `pitter skills get pitter-trends`.
 
 ### License
 

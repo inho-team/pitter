@@ -1,3 +1,4 @@
+import { TrendsPanel } from './TrendsPanel.js'
 import { layers } from '../theme/layers.js'
 import type { ReviewPlugin } from './plugin-suggestions.js'
 import { UsageHistory } from './UsageHistory.js'
@@ -250,8 +251,13 @@ function SettingsPages({
     return (
       <>
         {' '}
-        {section === 'launch' && props.local && <PreferencePanel page="launch" />}
-        {section === 'automations' && props.local && <AutomationIntro />}
+        {props.local && (
+          <>
+            {section === 'launch' && <PreferencePanel page="launch" />}
+            {section === 'automations' && <AutomationIntro />}
+            {section === 'trends' && <TrendsPanel client={props.client.trends} />}
+          </>
+        )}
         {section === 'fonts' && <FontPanel />}
         {section === 'shortcuts' && <Shortcuts key={destination?.name} local={props.local} />}
         {section === 'ai' && <ConnectedAI hosts={hosts} local={props.local} />}

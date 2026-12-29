@@ -9,7 +9,7 @@ import { desktopOptions } from './desktop-options.js'
 import { bindTabSwitch } from './tab-switch.js'
 import { desktopNetwork } from './network.js'
 // Pitter desktop app. Runs the Pitter server inside main and shows the screen in one window.
-import { desktopCalendar } from './desktop-calendar.js'
+import { desktopGoogle } from './desktop-calendar.js'
 import { DOC_SCHEME } from '@pitter/protocol'
 import { defaultKnowledgeDir, startPitterServer, type PitterServer } from '@pitter/server'
 import { prepareDesktopProcess } from './prepare-process.js'
@@ -385,7 +385,6 @@ async function startDesktop() {
   const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin) : undefined
   if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)
   if (remote) return startRemote(modeItems, update)
-  const calendar = desktopCalendar(ko, cipher)
   const caffeinate = createCaffeinate({
     blocker: powerSaveBlocker,
     ...awakeFile(join(app.getPath('userData'), 'caffeinate.json')),
@@ -396,7 +395,7 @@ async function startDesktop() {
     approveLocalProject: projects.approveLocalProject,
     game: unity,
     ...computerStop(here, hidden),
-    calendar,
+    ...desktopGoogle(ko, cipher),
     dataDir: app.getPath('userData'),
     // A hidden test instance must not touch the real bot folders.
     botsDir: join(browsersHome, '.pitter', 'bots'),

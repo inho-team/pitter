@@ -366,3 +366,10 @@ test('paired CLI and local CLI share read-only references without a personal lib
   )
   expect((await t.ask(t.base(), token, 'GET', at + 'get?set=ux&id=H1')).json.items).toMatchObject([{ id: 'H1' }])
 })
+
+test('a paired CLI cannot use Drive even if it claims to be local', async () => {
+  const t = await start()
+  const { token } = await t.claim(await t.add('mini', '1'))
+  const response = await t.ask(t.base(), token, 'POST', '/cli/v1/drive', { action: 'roots', local: true })
+  expect(response.status).toBe(403)
+})

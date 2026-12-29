@@ -1,3 +1,4 @@
+import { type DriveLogin } from '../connections/drive-service.js'
 import { type KnowledgeFiles } from '../knowledge/knowledge.js'
 import type { CalendarService } from '../schedule/calendar.js'
 import type { BrowserHost } from '../browser/browser-host.js'
@@ -15,6 +16,7 @@ import { type DesktopAlert } from '../remote/alerts.js'
 import { type Cloudflared } from '../remote/cloudflared.js'
 export type PitterServerOptions = {
   calendar?: CalendarService
+  drive?: DriveLogin
   dataDir: string
   /** Where each bot keeps its folder. Without it, channel bots work directly in the linked worktree. */
   botsDir?: string

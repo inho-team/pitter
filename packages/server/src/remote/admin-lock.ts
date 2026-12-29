@@ -31,7 +31,7 @@ const digest = (token: string) => createHash('sha256').update(token).digest('hex
  * Only the PIN's hash is stored. The unlocked state is only in memory, so quitting the app locks it again.
  */
 export class AdminLock {
-  private readonly unlocked = new Map<string, { deviceId: string; expiresAt: number }>()
+  private readonly unlocked = new Map<string, { deviceId: string; expiresAt: number; driveState?: 'open' | 'closed' }>()
   /** The one passkey challenge last issued per device. */
   private readonly asked = new Map<string, Asked>()
   /** The PIN was changed or removed, so all open locks closed again. */
@@ -146,6 +146,22 @@ export class AdminLock {
   isUnlocked(deviceId: string, token: string | undefined): boolean {
     const u = token === undefined ? undefined : this.unlocked.get(digest(token))
     return !!u && u.deviceId === deviceId && u.expiresAt > this.now()
+  }
+
+  /** Each unlock opens Drive once. Other admin tools keep their usual lifetime. */
+  openDrive(deviceId: string, token: string | undefined, action: 'open' | 'files' | 'close' = 'open'): boolean {
+    if (!token || !this.isUnlocked(deviceId, token)) return false
+    const grant = this.unlocked.get(digest(token))!
+    if (action === 'files') return grant.driveState === 'open'
+    if (action === 'close') {
+      grant.driveState = 'closed'
+      return true
+    }
+    if (grant.driveState) return false
+    for (const other of this.unlocked.values())
+      if (other.deviceId === deviceId && other.driveState === 'open') other.driveState = 'closed'
+    grant.driveState = 'open'
+    return true
   }
 
   lock(deviceId: string): void {

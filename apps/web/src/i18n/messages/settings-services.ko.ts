@@ -265,7 +265,7 @@ export const settingsServices = {
   'settings.privacy': '개인정보와 진단',
   'settings.telemetry': '익명 사용 통계',
   'settings.telemetryScope':
-    '진단 정보는 자동으로 보내지 않아요. 동의 후 GitHub에서 열면 미리보기 내용이 전달되며, 직접 이슈를 등록해야 공개돼요. 연결한 Orca의 사용 통계 공유 여부는 해당 기기의 Orca에서 관리하세요.',
+    '진단 정보는 자동으로 보내지 않아요. 동의 후 GitHub에서 열면 미리보기 내용이 전달되며, GitHub에서 직접 등록하거나 계정을 연결해 여기서 공개할 수 있어요. 바로 등록하면 민감한 정보를 가린 제목과 미리보기 본문, GitHub 사용자 이름이 공개돼요. 연결한 Orca의 사용 통계 공유 여부는 해당 기기의 Orca에서 관리하세요.',
   'settings.diagnostics': '연결 진단',
   'settings.createReport': '진단 파일 만들기',
   'settings.diagnosticsHint':

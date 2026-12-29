@@ -1,3 +1,4 @@
+import { trends } from './trends.js'
 import { reportUsage, withCorrection } from './correction.js'
 import { exportChats } from './export.js'
 import { batch } from './batch.js'
@@ -18,6 +19,7 @@ import { browser } from './browser.js'
 import { call, CliError, teamEnabled, connectionFile, isWaiting } from './client.js'
 import { capture } from './capture.js'
 import { computer } from './computer.js'
+import { drive } from './drive.js'
 import { knowledge } from './knowledge.js'
 import { design } from './design.js'
 import { install, update } from './install.js'
@@ -200,6 +202,23 @@ export const USAGE = `Usage:
   pitter template show <name> [--scope scope] [--json]
   pitter template edit <name> [--scope scope] [--body-file file] [--lang ko|en] [--style brief|detailed] [--json]
   pitter template reset <name> [--scope scope] [--json]
+  pitter drive ls [folder] [--page token]
+  pitter drive search <folder> <name> [--page token]
+  pitter drive info <id>
+  pitter drive trash <id>
+  pitter drive download <file-id> <local-path>
+  pitter drive replace <file-id> <local-path>
+  pitter drive upload <folder> <local-path>
+  pitter drive mkdir <folder> <name>
+  pitter drive move <id> <folder>
+  pitter trends list [--json]
+  pitter trends summary [--json]
+  pitter trends on <country>... [--json]
+  pitter trends off <country>... [--json]
+  pitter trends refresh <country> [--json]
+  pitter trends interval <minutes> [--json]
+  pitter trends filters <country> [--include word]... [--exclude word]... [--json]
+  pitter trends show [--geo country] [--purpose video|market] [--limit 1-50] [--summary] [--json]
   pitter knowledge list [--json]
   pitter knowledge sources <topic> [--json]
   pitter knowledge search <text> [--topic name-or-id] [--limit 1-20] [--json]
@@ -223,6 +242,7 @@ const LOCAL = new Map(
     kibitzer: { name: 'Kibitzer', run: kibitzer },
     template: { name: 'Template', run: template },
     browser: { name: 'Browser', run: browser },
+    trends: { name: 'Daily trends', run: trends },
     video: { name: 'Video', run: video },
     project: { name: 'Project', run: project },
     game: { name: 'Game', run: game },
@@ -362,6 +382,7 @@ const standalone = new Map(Object.entries({ batch, install, update }))
 const actions = new Map<string, (command: string | undefined, rest: string[], io: Io) => Promise<number>>(
   Object.entries({
     task,
+    drive,
     knowledge: async (command, rest, io) => {
       await knowledge(command, rest, io)
       return 0

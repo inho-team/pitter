@@ -106,3 +106,14 @@ test('the PIN and the unlock token are not left in files', async () => {
   expect(saved).not.toContain(PIN)
   expect(saved).not.toContain(token)
 })
+
+test('each phone Drive opening requires a new device-bound unlock without closing other admin tools', async () => {
+  await lock.setPin(PIN)
+  const { token } = await lock.unlockWithPin('d1', PIN)
+  expect(lock.openDrive('d2', token)).toBe(false)
+  expect(lock.openDrive('d1', token)).toBe(true)
+  expect(lock.openDrive('d1', token)).toBe(false)
+  expect(lock.isUnlocked('d1', token)).toBe(true)
+  const next = await lock.unlockWithPin('d1', PIN)
+  expect(lock.openDrive('d1', next.token)).toBe(true)
+})

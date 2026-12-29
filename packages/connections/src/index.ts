@@ -22,3 +22,4 @@ export {
   type RemoteStat,
   type Source,
 } from './remote-files.js'
+export { DriveFiles, DriveFailure } from './drive-files.js'
