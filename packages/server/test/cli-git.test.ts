@@ -106,3 +106,8 @@ test('forward metadata and creation require the local CLI bearer token', async (
     forwards: [],
   })
 })
+
+test('exports are restricted to the local CLI', async () => {
+  const { app } = fixture()
+  expect((await app.request('/export', { headers: { authorization: 'Bearer remote' } })).status).toBe(401)
+})

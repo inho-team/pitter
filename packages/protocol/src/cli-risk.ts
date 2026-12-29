@@ -3,6 +3,8 @@ export type CliRisk = 'read' | 'change' | 'irreversible'
 /** Explicit inventory. A read still needs a fixed batch handler. Never dispatch arbitrary commands. */
 export const CLI_RISK = {
   batch: 'irreversible',
+  'export chats': 'change',
+  'export verify': 'read',
   'agent-team accept': 'irreversible',
   'agent-team ack': 'irreversible',
   'agent-team current': 'irreversible',
