@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import ts from 'typescript'
 
 export function escapes(file, text) {
@@ -48,9 +48,13 @@ export function collect() {
     ['ls-files', '-co', '--exclude-standard', '-z', '--', 'apps', 'packages', 'spikes'],
     { encoding: 'utf8' },
   ).split('\0')
-  return [...new Set(files)]
-    .filter((f) => /\.[cm]?tsx?$/.test(f) && !/(?:^|\/)(?:test|tests|e2e|__tests__)\/|\.(?:spec|test)\./.test(f))
-    .flatMap((file) => escapes(file, readFileSync(file, 'utf8')).map((expression) => ({ file, expression })))
+  return (
+    [...new Set(files)]
+      .filter((f) => /\.[cm]?tsx?$/.test(f) && !/(?:^|\/)(?:test|tests|e2e|__tests__)\/|\.(?:spec|test)\./.test(f))
+      // The index still lists files deleted locally until the deletion is staged.
+      .filter((file) => statSync(file, { throwIfNoEntry: false }) !== undefined)
+      .flatMap((file) => escapes(file, readFileSync(file, 'utf8')).map((expression) => ({ file, expression })))
+  )
 }
 
 if (import.meta.main) {

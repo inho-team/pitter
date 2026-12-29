@@ -21,6 +21,10 @@ Claude Code reads `.claude/settings.json` on its own: `PreToolUse` guards Write/
 
 Only changed files are checked: `oxlint` when `node_modules` is installed, then `prettier --check` for the file types this repository formats. A missing tool is skipped with a note, and merge commits skip this step. CI still runs the full `pnpm check` and gitleaks.
 
+## Affected tests
+
+After the guard passes, the pre-commit hook runs `node scripts/test-affected.mjs --staged`. It selects tests from the index and executes them on the working tree. A failure blocks the commit. Merge commits skip this step. Preview with `pnpm test:affected --staged --dry-run`. If you already have custom Git hooks, chain this repository’s pre-commit hook from your existing hooks directory instead of replacing it.
+
 ## Exceptions
 
 - Example env templates, and test placeholders that carry no real key material, are allowed.
