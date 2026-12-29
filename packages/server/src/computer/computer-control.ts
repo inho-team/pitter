@@ -1,4 +1,6 @@
 import { screenshotReason } from './computer-policy.js'
+import { ComputerTimeline } from './computer-timeline.js'
+import { auditAction } from './action-audit.js'
 import { reviewAction, type Grant } from './computer-approval.js'
 import {
   computerNotSent,
@@ -50,6 +52,20 @@ const SELF_FRONT =
  * Permissions are per chat, device and app, and live only in memory. Changes emit 'computer' (ComputerSnapshot).
  */
 export class ComputerControl extends ComputerPermissions {
+  readonly timeline: ComputerTimeline
+  constructor(options: import('./computer-permissions.js').ComputerControlOptions & { dataDir?: string }) {
+    super(options)
+    this.timeline = new ComputerTimeline({
+      dir: options.dataDir,
+      now: () => this.now(),
+      uses: () => this.snapshot().uses,
+      log: options.log,
+    })
+  }
+  override close() {
+    this.timeline.close()
+    super.close()
+  }
   private foreground = false
   private async checkDevice(g: Grant) {
     const info = await this.o.links.inspect(g.at.hostId)
@@ -87,6 +103,16 @@ export class ComputerControl extends ComputerPermissions {
   /** Launches an app in the background. If the app that started is not the permitted one, ends the permission. */
   async open(q: CliComputerTarget, caller: CliCaller): Promise<CliComputerOpened> {
     const w = await this.work(q, caller)
+    return auditAction(
+      this.timeline,
+      w,
+      undefined,
+      false,
+      () => this.now(),
+      () => this.openApp(w),
+    )
+  }
+  private async openApp(w: Work): Promise<CliComputerOpened> {
     const g = this.granted(w.key)
     this.execute(g)
     if (w.found.pids.length) return { ...w.at, app: g.app, opened: false, front: false }
@@ -126,7 +152,7 @@ export class ComputerControl extends ComputerPermissions {
     )
     const reason = before ?? (q.shot ? await check() : undefined)
     if (!g.live) throw this.missing(g.key)
-    return view(w, g, reason ? { ...s, shot: null, shotFailed: reason } : s, q.find)
+    return view(w, g, reason ? { ...s, shot: null, shotFailed: reason } : s, q.find, q.shot)
   }
 
   /** Reads again until the condition holds. Waits even if the app or window does not exist yet. */
@@ -168,6 +194,22 @@ export class ComputerControl extends ComputerPermissions {
 
   async act(q: CliComputerAct, caller: CliCaller, signal: AbortSignal): Promise<CliComputerActed> {
     const w = await this.work(q, caller)
+    return auditAction(
+      this.timeline,
+      w,
+      q,
+      this.o.guard?.state() === 'secure',
+      () => this.now(),
+      (segment) => this.perform(w, q, caller, signal, segment),
+    )
+  }
+  private async perform(
+    w: Work,
+    q: CliComputerAct,
+    caller: CliCaller,
+    signal: AbortSignal,
+    segment: () => void,
+  ): Promise<CliComputerActed> {
     const g = this.granted(w.key)
     this.execute(g)
     const { kind } = q.action
@@ -203,7 +245,10 @@ export class ComputerControl extends ComputerPermissions {
     if (q.front) this.foreground = true
     try {
       const r = await this.run(w, g, kind, () =>
-        sendAction(q, g.app.id, ready, (action) => this.o.computer.act(w.conn, t, action, ready)),
+        sendAction(q, g.app.id, ready, (action) => {
+          segment()
+          return this.o.computer.act(w.conn, t, action, ready)
+        }),
       )
       if (r.front && !q.front) g.mustFront.add(kind)
       return {

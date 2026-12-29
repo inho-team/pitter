@@ -3,8 +3,33 @@ import { useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 
+import { ActionHistory } from './ActionHistory.js'
+
+export function ChatComputer(props: Parameters<typeof Controls>[0]) {
+  const { store, hostId, sessionId } = props
+  const active = usePitter(store, (s) =>
+    [...s.computerAsks, ...s.computerUses].some(
+      (x) => x.session.hostId === hostId && x.session.sessionId === sessionId,
+    ),
+  )
+  const api = store.client.computer.timeline
+  return (
+    <>
+      {api && (
+        <ActionHistory
+          key={JSON.stringify([hostId, sessionId])}
+          api={api}
+          chat={{ hostId, sessionId }}
+          active={active}
+        />
+      )}
+      <Controls {...props} />
+    </>
+  )
+}
+
 /** Above the chat input: the card requesting app control, the in-control indicator with Stop, and turning a refusal into permission. */
-export function ChatComputer({
+function Controls({
   store,
   hostId,
   sessionId,

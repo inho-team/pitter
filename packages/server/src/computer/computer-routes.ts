@@ -1,3 +1,4 @@
+import { mountTimeline } from './timeline-routes.js'
 import {
   CliComputerAct,
   CliComputerLook,
@@ -65,6 +66,7 @@ const reply = async (c: Context, fn: () => object | void | Promise<object | void
 
 /** Screen API: answer a card, stop, turn a refusal into a permission. Phones have it too. The changed list goes over WebSocket. */
 export function mountComputerRoutes(app: Hono, computer: ComputerControl): void {
+  mountTimeline(app, computer.timeline)
   app.post('/api/v1/computer/asks/:id/answer', async (c) => {
     const q = ComputerAnswer.safeParse(await c.req.json().catch(() => null))
     if (!q.success) return bad(c, 'An answer is required.')

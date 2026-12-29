@@ -10,6 +10,10 @@
     "DELETE /api/v1/github/login": { "user": "Canceling GitHub sign-in" },
     "DELETE /api/v1/github": { "user": "Disconnecting a GitHub account" },
     "POST /api/v1/reports": { "user": "Consenting to a public report" },
+    "GET /api/v1/computer/timeline": { "user": "Only the user can review app control history" },
+    "DELETE /api/v1/computer/timeline": { "user": "Only the user can erase app control history" },
+    "PATCH /api/v1/computer/timeline": { "user": "Only the user controls retention of app control history" },
+    "POST /api/v1/computer/timeline/clean": { "user": "Only the user can clean up expired history" },
     "POST /api/v1/db-connections/:id/cancel": {
       "user": "Only the user manages database credentials and runs or cancels SQL"
     },
