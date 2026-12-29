@@ -44,6 +44,8 @@ export function ticketPickup(o: Options) {
   return (ev: TicketEvent) => {
     const t = ev.ticket
     const runId = runner.onTicket(ev)
+    // Matching procedures failed to start. Do not fall through to a direct agent.
+    if (runId === null) return
     if (runId) {
       tickets.dispatchState(t.id, { runId })
       return
@@ -135,7 +137,12 @@ async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team
     lease = o.leases.acquire(ref)
     o.tickets.dispatchState(t.id, { dispatch: lease.held ? 'starting' : 'waiting' })
     if (!lease.held) await lease.ready
-    if (!lease.held) return
+    if (!lease.held) {
+      const current = o.tickets.find(t.id)
+      if (current?.dispatch === 'waiting' && !current.session && current.runId === t.runId)
+        o.tickets.dispatchState(t.id, { dispatch: 'failed' })
+      return
+    }
     const session = await recheck(o, t, member, ref, manual)
     o.leases.track(lease, session)
     lease = undefined
