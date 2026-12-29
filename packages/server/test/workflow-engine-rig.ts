@@ -68,6 +68,7 @@ const e = (from: string, to: string, label?: string): WorkflowEdge => ({
 
 function rig(
   opts: {
+    agents?: AgentPort
     read?: AgentPort['read']
     leases?: Pick<ConstructorParameters<typeof WorkflowEngine>[0], 'store' | 'detached'>
     teams?: Team[]
@@ -129,7 +130,7 @@ function rig(
       },
     },
     teams: { snapshot: () => ({ teams, members }) },
-    agents,
+    agents: opts.agents ?? agents,
     ...(opts.work ? { work: opts.work } : {}),
     ...(opts.allowance ? { allowance: opts.allowance } : {}),
     ...(opts.video ? { video: opts.video } : {}),

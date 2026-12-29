@@ -20,7 +20,7 @@ import * as z from 'zod'
 import { args, integer, json, text, UsageError } from './args.js'
 import { call, CliError } from './client.js'
 import { fields, print, query, row } from './lookup.js'
-import type { Io, Exec } from './io.js'
+import { agentSessionId, type Io, type Exec } from './io.js'
 
 const One = z.object({ tool: CliTool })
 const Many = z.object({ tools: z.array(CliTool) })
@@ -101,7 +101,7 @@ const realExec: Exec = (program, argv, o) =>
 
 /** The calling session. The server finds the bot by this session. */
 function me(io: Io): string {
-  const id = io.env.ORCA_AGENT_SESSION_ID
+  const id = agentSessionId(io.env)
   if (!id)
     throw new CliError(
       'Tool commands work only inside a bot session that Pitter opened. The session is unknown in this shell.',

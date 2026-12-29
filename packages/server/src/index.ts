@@ -133,7 +133,6 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const cliToken = randomBytes(32).toString('hex')
   const workOptions = { hosts, lookup, deps, log, teams, watcher, saved, channels, store }
   const { messaging, tasks, taskWatch, botOf, kibitzer } = createCliWork(workOptions)
-  const cliTerminals = createCliTerminals(hosts, lookup, deps, store, log, { relay, daemons, ssh, terminals })
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
   const agentTeams = teamService(store, saved, tasks, lookup, hosts, deps, agents)
   const cli = {
@@ -147,7 +146,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     lookup,
     ...messaging,
     tasks,
-    terminals: cliTerminals,
+    terminals: createCliTerminals(hosts, lookup, deps, store, log, { relay, daemons, ssh, terminals }),
     browser: browserAgents,
     computer,
     video,
@@ -265,6 +264,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       watcher.stopAll()
       stopLocalWork?.()
       prWatch.stop()
+      await terminals.detach()
       hosts.stop()
       daemons.stop()
       ws.close()

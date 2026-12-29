@@ -149,7 +149,7 @@ export class WorkflowEngine extends WorkflowSteps {
           a.saw = true
           a.waiting = true
           l.run.steps[id] = 'waiting'
-        } else if (a.saw && st === 'idle') {
+        } else if (!a.receipt && a.saw && st === 'idle') {
           // Briefly missing from the list (undefined) or unknown is not an end. A vanished session is closed by the time limit.
           if (a.prMarker && l.run.ticketId) void this.readPr(l, id, a, l.run.ticketId)
           else this.complete(l, id)
@@ -196,7 +196,6 @@ export class WorkflowEngine extends WorkflowSteps {
       if (!wf.on) continue
       for (const n of wf.nodes) {
         if (n.kind !== 'trigger.schedule') continue
-        const key = `${wf.id}:${n.id}`
         if (
           typeof n.config.daily === 'string' &&
           n.config.daily === hhmm &&
@@ -205,14 +204,8 @@ export class WorkflowEngine extends WorkflowSteps {
           if (!this.running(wf.id)) this.begin(wf, n, null, `Daily ${hhmm}`)
         }
         const mins = Number(n.config.everyMinutes)
-        if (Number.isFinite(mins) && mins >= 1) {
-          const last = this.every.get(key)
-          if (last === undefined) this.every.set(key, now)
-          else if (now - last >= mins * 60_000) {
-            this.every.set(key, now)
-            // If the previous run is still going, do not run another on top.
-            if (!this.running(wf.id)) this.begin(wf, n, null, `Every ${mins} min`)
-          }
+        if (Number.isFinite(mins) && mins >= 1 && this.o.workflows.claimInterval(wf.id, n.id, now, mins * 60_000)) {
+          if (!this.running(wf.id)) this.begin(wf, n, null, `Every ${mins} min`)
         }
       }
     }

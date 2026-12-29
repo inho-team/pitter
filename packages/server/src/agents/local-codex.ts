@@ -4,7 +4,7 @@ import { realpath } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import type { AgentModel } from '@pitter/protocol'
-import type { LocalProvider, ProviderTurn } from './local-provider.js'
+import { providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
 import { CodexItems } from './local-codex-items.js'
 
 const manual = { approvalPolicy: 'on-request', approvalsReviewer: 'user' }
@@ -67,19 +67,26 @@ function input(turn: ProviderTurn) {
   ]
 }
 
-class AppServer {
-  private child = spawn('codex', ['app-server', '--stdio', ...flags.flatMap((key) => ['-c', key])], {
+function launch(turn?: ProviderTurn) {
+  return spawn('codex', ['app-server', '--stdio', ...flags.flatMap((key) => ['-c', key])], {
     cwd: homedir(),
+    env: providerEnvironment(turn),
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'ignore'],
   })
-  private reader = createInterface({ input: this.child.stdout })
-  private lines = this.reader[Symbol.asyncIterator]()
+}
+class AppServer {
+  private child
+  private reader
+  private lines
   private id = 0
   private timer?: NodeJS.Timeout
   private closed = false
   private pending: Message[] = []
-  constructor() {
+  constructor(turn?: ProviderTurn) {
+    this.child = launch(turn)
+    this.reader = createInterface({ input: this.child.stdout })
+    this.lines = this.reader[Symbol.asyncIterator]()
     this.child.on('error', this.close)
     this.child.stdin.on('error', this.close)
     this.child.stdout.on('error', this.close)
@@ -252,7 +259,7 @@ class AppServer {
 
 async function execute(turn?: ProviderTurn) {
   turn?.signal.throwIfAborted()
-  const server = new AppServer()
+  const server = new AppServer(turn)
   try {
     turn?.signal.addEventListener('abort', server.close, { once: true })
     await server.initialize()

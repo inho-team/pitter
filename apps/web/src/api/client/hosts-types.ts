@@ -125,6 +125,7 @@ export interface HostsClient {
   whoami(): Promise<WhoAmI>
   /** Remote access settings. */
   remote: {
+    execution?: import('./execution.js').ExecutionApi
     peers?: PeerApi
     status(): Promise<RemoteStatus>
     patch(p: RemoteSettingsPatch): Promise<RemoteStatus>

@@ -26,3 +26,8 @@ export type Io = {
   /** How to start tool programs. If absent, they start as child processes. */
   exec?: Exec
 }
+
+/** Older chat launchers only supplied the legacy variable. */
+export function agentSessionId(env: NodeJS.ProcessEnv): string | undefined {
+  return env.PITTER_AGENT_SESSION_ID || env.ORCA_AGENT_SESSION_ID || undefined
+}

@@ -12,6 +12,7 @@ const ITEMS: {
   title:
     | 'tab.spaces'
     | 'tab.computers'
+    | 'remote.projects'
     | 'browser.title'
     | 'studio.title'
     | 'floor.title'
@@ -24,6 +25,7 @@ const ITEMS: {
   help:
     | 'more.spaces'
     | 'more.computers'
+    | 'remote.help'
     | 'more.browser'
     | 'more.studio'
     | 'floor.help'
@@ -36,6 +38,7 @@ const ITEMS: {
   path:
     | '/spaces'
     | '/computers'
+    | '/remote-projects'
     | '/connections'
     | '/browsers'
     | '/studio'
@@ -49,6 +52,7 @@ const ITEMS: {
   { icon: 'bots', title: 'floor.title', help: 'floor.help', path: '/floor' },
   { icon: 'branch', title: 'tab.spaces', help: 'more.spaces', path: '/spaces' },
   { icon: 'computer', title: 'tab.computers', help: 'more.computers', path: '/computers' },
+  { icon: 'computer', title: 'remote.projects', help: 'remote.help', path: '/remote-projects' },
   { icon: 'server', title: 'ssh.title', help: 'more.connections', path: '/connections' },
   { icon: 'browser', title: 'browser.title', help: 'more.browser', path: '/browsers' },
   { icon: 'play', title: 'studio.title', help: 'more.studio', path: '/studio' },

@@ -1,3 +1,4 @@
+import { localWork, type LocalWork } from '../agents/local-work.js'
 import { terminalTurn } from './task-terminal.js'
 import { randomUUID } from 'node:crypto'
 import { OrcaRpcError, SendRefused } from '../orca/client.js'
@@ -33,6 +34,7 @@ type Seen = {
   idle?: { at: number; stamp: number; read: boolean; settled: boolean }
   /** When it vanished from the list. done: treated as closed, and everything needed has been done. */
   missed?: { at: number; done: boolean } | undefined
+  waitingForMark?: { requestId: string; at: number }
   resendAt: number
   /** How many times the current news was refused. */
   refused: number
@@ -235,6 +237,8 @@ export class TaskWatch implements TaskWatchPort {
       s.missed = undefined
       return
     }
+    const local = localWork(this.opts.hosts, hostId)
+    if (local && ((await this.judgeLocal(local, t, s)) || look === 'missing' || look.status === 'idle')) return
     if (look === 'missing') return await this.gone(t, s)
     s.missed = undefined
     if (look.status === 'attention' && s.now !== 'attention' && t.state === 'working' && t.news?.how !== 'held') {
@@ -251,6 +255,30 @@ export class TaskWatch implements TaskWatchPort {
     }
     if (t.state === 'closed') this.opts.tasks.update(id, { state: 'working' })
     await this.rested(this.get(id), s, look.updatedAt)
+  }
+
+  private async judgeLocal(local: LocalWork, t: SavedTask, s: Seen): Promise<boolean> {
+    // A newer chat turn cannot answer this task. Only a new task round resets its receipt.
+    if (t.round.judged) return true
+    const requestId = t.round.sendId ?? t.round.requestId
+    const result = await local.waitForAgent({ requestId, timeoutMs: 0 })
+    if (result.status === 'unproven' || result.sessionId !== t.sessionId) {
+      s.now = 'unknown'
+      return true
+    }
+    if (result.status === 'done') {
+      const answer = result.answer ?? null
+      s.now = 'ok'
+      const state = result.outcome !== 'success' ? 'failed' : verdictOf(answer ?? '')
+      if (state) {
+        await this.settle(t, state, answer, requestId)
+        return true
+      }
+      if (s.waitingForMark?.requestId !== requestId) s.waitingForMark = { at: this.now(), requestId }
+      if (this.now() - s.waitingForMark.at >= QUIET_MS) await this.settle(t, 'stopped', answer, requestId)
+      return true
+    }
+    return false
   }
 
   private async receipt(t: SavedTask) {
@@ -368,8 +396,9 @@ export class TaskWatch implements TaskWatchPort {
     const news = ready()?.news
     if (!news || look === 'missing' || look === 'unknown') return
     try {
-      const conn = this.opts.hosts.connection(hostId)
-      await this.opts.deps.sendToAgent(conn, { id: sessionId, text: news.text, requestId: news.requestId })
+      const args = { id: sessionId, text: news.text, requestId: news.requestId }
+      await (localWork(this.opts.hosts, hostId)?.sendToAgent(args) ??
+        this.opts.deps.sendToAgent(this.opts.hosts.connection(hostId), args))
     } catch (e) {
       const s = this.of(id)
       const t = this.opts.tasks.get(id)

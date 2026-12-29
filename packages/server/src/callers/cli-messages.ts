@@ -1,3 +1,4 @@
+import { localWork } from '../agents/local-work.js'
 import { OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse } from '../orca/client.js'
 import {
   composeFirstMessage,
@@ -75,7 +76,7 @@ export class CliMessages {
     if (await this.isSelf(to, id, q.from, from)) throw self()
     if (to.kind === 'terminal')
       throw new LookupError(400, 'Sending to an agent running in a terminal is not supported yet.')
-    return await this.deliver(to, id, q, from)
+    return await this.deliver(to, id, q, from, caller)
   }
 
   /** Creates an empty chat and sends the first text. The session ID comes from the request ID, so repeated calls create only one. */
@@ -100,7 +101,7 @@ export class CliMessages {
       ...(member?.model ? { model: member.model } : {}),
     })
     try {
-      const text = this.header(q.requestId, from) + q.body
+      const text = this.header(q.requestId, from, caller) + q.body
       const sent = await this.post(to, {
         id: sessionId,
         text: member ? composeFirstMessage(member, text) : text,
@@ -124,6 +125,13 @@ export class CliMessages {
   /** Creates an empty chat with the given ID. If it exists, uses it. Returns true if newly created. */
   async openChat(to: At, a: Parameters<OrcaDeps['createEmptyAgentSession']>[1]): Promise<boolean> {
     try {
+      if (a.worktreeId.startsWith('bot::')) throw new LookupError(403, 'Choose a project folder.')
+      const local = localWork(this.hosts, to.hostId)
+      if (local) {
+        const exists = await local.agentPlaces(a.sessionId)
+        await local.createEmptyAgentSession(a)
+        return !exists
+      }
       const conn = this.hosts.connection(to.hostId)
       const exists = await this.deps.agentRoot(conn, a.sessionId).then(
         () => true,
@@ -151,15 +159,17 @@ export class CliMessages {
         missed.push(`${h.name}: disconnected.`)
         throw new Error('not connected')
       }
-      const r = await this.deps
-        .waitForAgent(this.hosts.connection(h.id), { requestId: q.requestId, timeoutMs: q.timeoutMs })
-        .catch((e: unknown) => {
-          this.note(h.id, e)
-          missed.push(`${h.name}: ${reason(e)}`)
-          throw e
-        })
+      const args = { requestId: q.requestId, timeoutMs: q.timeoutMs }
+      const r = await (
+        localWork(this.hosts, h.id)?.waitForAgent(args) ?? this.deps.waitForAgent(this.hosts.connection(h.id), args)
+      ).catch((e: unknown) => {
+        this.note(h.id, e)
+        missed.push(`${h.name}: ${reason(e)}`)
+        throw e
+      })
       if (r.status === 'unproven' && r.reason === 'receipt_unavailable') throw new Error('unknown request')
       const at = { hostId: h.id, host: h.name, requestId: q.requestId }
+      if (r.status === 'done') return { ...at, status: r.status, outcome: r.outcome, shared: r.shared }
       if (r.status !== 'timed_out') return { ...at, ...r }
       const { sessionId, ...rest } = r
       const stuck = r.stage === 'queued' && sessionId && (await this.needsPerson(h.id, sessionId))
@@ -180,7 +190,9 @@ export class CliMessages {
   async read(id: string, q: { limit: number; host?: string | undefined }): Promise<CliRead> {
     const { hostId, host } = await this.target(id, q.host)
     try {
-      const r = await this.deps.readAgent(this.hosts.connection(hostId), { id, limit: q.limit })
+      const args = { id, limit: q.limit }
+      const r = await (localWork(this.hosts, hostId)?.readAgent(args) ??
+        this.deps.readAgent(this.hosts.connection(hostId), args))
       return { hostId, host, sessionId: id, ...r }
     } catch (e) {
       throw this.failed({ hostId, host }, e, 'Could not read the conversation')
@@ -208,6 +220,8 @@ export class CliMessages {
   /** The ID under which me appears in that device's list. undefined if it is not on that device; fails if it cannot be checked. */
   async rootOn(to: At, me: string): Promise<string | undefined> {
     try {
+      const local = localWork(this.hosts, to.hostId)
+      if (local) return (await local.agentPlaces(me)) ? me : undefined
       return await this.deps.agentRoot(this.hosts.connection(to.hostId), me)
     } catch (e) {
       if (e instanceof OrcaRpcError && e.code === 'agent_unknown') return undefined
@@ -216,7 +230,8 @@ export class CliMessages {
     }
   }
 
-  private header(requestId: string, from: Sender): string {
+  private header(id: string, from: Sender, caller: CliCaller): string {
+    const requestId = JSON.stringify([caller.hostId, from.sessionId, id])
     const known = this.headers.get(requestId)
     if (known !== undefined) return known
     const made = senderHeader(from)
@@ -225,14 +240,15 @@ export class CliMessages {
     return made
   }
 
-  private async deliver(to: At, id: string, q: CliSend, from: Sender): Promise<CliSent> {
-    return await this.post(to, { id, text: this.header(q.requestId, from) + q.body, requestId: q.requestId })
+  private async deliver(to: At, id: string, q: CliSend, from: Sender, caller: CliCaller): Promise<CliSent> {
+    return await this.post(to, { id, text: this.header(q.requestId, from, caller) + q.body, requestId: q.requestId })
   }
 
   /** Sends the text as is. With the same request ID and text, it arrives only once. */
   async post(to: At, a: { id: string; text: string; requestId: string }): Promise<CliSent> {
     try {
-      const { sessionId, delivery } = await this.deps.sendToAgent(this.hosts.connection(to.hostId), a)
+      const { sessionId, delivery } = await (localWork(this.hosts, to.hostId)?.sendToAgent(a) ??
+        this.deps.sendToAgent(this.hosts.connection(to.hostId), a))
       return { hostId: to.hostId, host: to.host, sessionId, requestId: a.requestId, delivery }
     } catch (e) {
       throw this.failed(to, settled('agent.send', e), 'Could not send')
@@ -258,7 +274,7 @@ export class CliMessages {
       ...(here ? { repo: here.repo, branch: here.branch } : {}),
       ...(self?.agent ? { agent: self.agent } : {}),
       ...(mine?.self ? { sessionId: mine.self } : {}),
-      chat: self?.kind === 'chat',
+      chat: self?.kind === 'chat' || !!(mine?.self && localWork(this.hosts, host.id)),
     }
   }
 
@@ -273,6 +289,7 @@ export class CliMessages {
 
   failed(to: At, e: unknown, what: string): LookupError {
     this.note(to.hostId, e)
+    if (e instanceof LookupError) return e
     if (e instanceof SendOutcomeUnknown)
       return new LookupError(504, `${to.host}: it is unknown whether this was processed.`)
     if (e instanceof OrcaRpcError && e.code === 'request_mismatch')

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentQueue, QueueAction } from '@pitter/protocol'
 
-type Message = { id: string; version: string; text: string; prompt: string }
+type Message = { id: string; version: string; text: string; prompt: string; automation?: string }
 export type LocalQueue = { messages: Message[]; paused: boolean }
 type Edit = Exclude<QueueAction, { op: 'send' | 'resume' }>
 const changed = 'This request has already ended or changed.'
@@ -32,8 +32,13 @@ function message(text: string, decorate: (text: string) => string, id: string = 
   return { id, text, version: randomUUID(), prompt: decorate(text) }
 }
 
-export function enqueue(queue: LocalQueue | undefined, text: string, decorate: (text: string) => string) {
-  return bounded([...(queue?.messages ?? []), message(text, decorate)], queue?.paused)
+export function enqueue(
+  queue: LocalQueue | undefined,
+  text: string,
+  decorate: (text: string) => string,
+  automation?: string,
+) {
+  return bounded([...(queue?.messages ?? []), { ...message(text, decorate), automation }], queue?.paused)
 }
 
 export function editQueue(queue: LocalQueue | undefined, action: Edit, decorate: (text: string) => string) {

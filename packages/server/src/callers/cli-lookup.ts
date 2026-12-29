@@ -182,7 +182,7 @@ export class CliLookup {
     const [r, root] = await Promise.all([
       this.readAll(this.pick(host), async (h) => {
         const { agents, truncated } = await this.service.openAgents(h.id)
-        return { rows: agents.map((a) => detail(h, a)), truncated }
+        return { rows: agents.filter((a) => !a.worktreeId?.startsWith('bot::')).map((a) => detail(h, a)), truncated }
       }),
       this.rootOf(me, caller),
     ])
@@ -210,7 +210,7 @@ export class CliLookup {
     const { repos, worktrees, truncated } = await this.service.worktrees(h.id)
     const rows = repos.flatMap((r) =>
       worktrees
-        .filter((w) => w.repoId === r.id)
+        .filter((w) => w.repoId === r.id && !w.id.startsWith('bot::'))
         .sort((a, b) => Number(b.isMain) - Number(a.isMain))
         .map((w) => ({
           repoId: r.id,
