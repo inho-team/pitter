@@ -2,6 +2,7 @@ import { uiText } from '../i18n/server-text.js'
 import { ThreadChanges } from '../ticket/ThreadChanges.js'
 import { usePitter } from '../api/store.js'
 import { channelStatus } from '../workflow/request-runs.js'
+import { ChatVideo } from './ChatVideo.js'
 import { ArchiveLink } from '../worktree/ArchiveReview.js'
 import { RoomText } from './RoomText.js'
 import { isPending, messagePlace, messageSession } from '@pitter/protocol'
@@ -118,6 +119,7 @@ function runDetails(
   return (
     <div className="room-run" key={x.id} data-state={status}>
       {runLabel(model, x, status)} {status === x.state && serverText(x.reason)}
+      {x.videoJobId && <ChatVideo store={p.store} id={x.videoJobId} />}
       {recheckButton(model, msg, x)}
       {x.choices && (
         <div className="room-choices">
@@ -233,6 +235,7 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
           {new Date(msg.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}
         </time>
         <RoomText message={msg} session={session} place={messagePlace(data, msg)} reader={p.reader} scroller={log} />
+        {run?.state === 'done' && run.videoJobId && <ChatVideo store={p.store} id={run.videoJobId} />}
         {!!msg.unassigned?.length && (
           <small>
             {t('room.recorded', {

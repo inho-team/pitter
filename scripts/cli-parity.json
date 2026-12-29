@@ -531,6 +531,7 @@
     "PATCH /api/v1/tickets/:id": {
       "command": "ticket update"
     },
+    "POST /api/v1/approvals/practice": { "user": "Only a person pairing a phone starts a practice approval." },
     "POST /api/v1/approvals/:id/decision": {
       "user": "Only a human screen may review and decide a single-use approval."
     },
@@ -1040,7 +1041,7 @@
       "command": "video cancel"
     },
     "POST /api/v1/video/jobs/:id/link": {
-      "command": "video show"
+      "screen": "Issue a short-lived download link on demand. The local CLI reports output paths with video show."
     },
     "POST /api/v1/video/jobs/:id/timeline": {
       "screen": "Preview the selected clip against the scene timings before placing it"

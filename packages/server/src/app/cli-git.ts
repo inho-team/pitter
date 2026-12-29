@@ -1,4 +1,5 @@
 import { mountProjectCli } from '../cli/cli-projects.js'
+import { mountAgentUsage } from './cli-usage.js'
 import { localGameCli } from '../game/game-routes.js'
 import { localGame } from './local-game.js'
 import type { Forwards } from '../browser/forward.js'
@@ -38,7 +39,16 @@ export function localCli(
   if (game) app.route('/', localGameCli(game, token))
   else localGame(app, token, cli.approvals, log)
   const reviews = new ReviewService(hosts, deps)
-  for (const path of ['/export', '/git/*', '/templates', '/forwards', '/kibitzer', '/trends', '/trends/*'])
+  for (const path of [
+    '/export',
+    '/agent-usage',
+    '/git/*',
+    '/templates',
+    '/forwards',
+    '/kibitzer',
+    '/trends',
+    '/trends/*',
+  ])
     app.use(path, async (c, next) => {
       const header = c.req.header('authorization')
       if (!header?.startsWith('Bearer ') || !sameToken(header.slice(7), token))
@@ -57,6 +67,7 @@ export function localCli(
   })
   if (deps.disabled) mountProjectCli(app, hosts, approveLocalProject)
   if (cli.trendsRoutes) app.route('/trends', cli.trendsRoutes)
+  if (hosts.router?.ledger) mountAgentUsage(app, hosts.router.ledger, cli.approvals)
   if (forwards) mountForwards(app, cli.lookup, forwards)
   if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)
   app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts))

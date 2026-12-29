@@ -2,6 +2,7 @@ import { trends } from './trends.js'
 import { reportUsage, withCorrection } from './correction.js'
 import { exportChats } from './export.js'
 import { batch } from './batch.js'
+import { agentUsage } from './agent-usage.js'
 import { kibitzer } from './kibitzer.js'
 import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
 import {
@@ -77,6 +78,9 @@ export const USAGE = `Usage:
   pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
   pitter worktree-sweep [same options]
   pitter plan list [--json]
+  pitter usage report [--period day|month] [--date YYYY-MM-DD] [--json]
+  pitter usage budget --period day|month --estimate-cents N [--warn-cents N] [--limit-cents N]
+  pitter usage disable
   pitter plan show|check|review|approve <slug> [--json]
   pitter plan run <slug> [--ticket PIT-12] [--new name | --worktree path] [--make-pr | --ship [--approve-merge SHA]] [--json]
   pitter session list [--host device] [--worktree ID] [--status ${CLI_SESSION_STATUSES.join('|')}] [--json]
@@ -246,6 +250,7 @@ const MESSAGES = new Map(Object.entries({ start, send, wait, read, stop, close }
 /** Commands that only work on the computer that has the app. */
 const LOCAL = new Map(
   Object.entries({
+    usage: { name: 'Agent usage', run: agentUsage },
     goal: { name: 'Goal', run: goal },
     kibitzer: { name: 'Kibitzer', run: kibitzer },
     template: { name: 'Template', run: template },
