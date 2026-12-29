@@ -24,13 +24,19 @@ export async function projectGit(cwd: string, ...args: string[]) {
   return result.stdout
 }
 
-export async function canonicalProject(path: string) {
+async function canonicalFolder(path: string) {
   if (!isAbsolute(path) || /[\p{Cc}\p{Cf}]/u.test(path)) throw unavailable()
   const root = await realpath(path).catch(() => {
     throw unavailable()
   })
-  if (dirname(root) === root || /[\p{Cc}\p{Cf}]/u.test(root) || !(await stat(root)).isDirectory()) throw unavailable()
-  return root
+  if (dirname(root) === root || /[\p{Cc}\p{Cf}]/u.test(root)) throw unavailable()
+  const s = await stat(root, { bigint: true })
+  if (!s.isDirectory()) throw unavailable()
+  return { path: root, folder: s.dev + ':' + s.ino }
+}
+
+export async function canonicalProject(path: string) {
+  return (await canonicalFolder(path)).path
 }
 
 type Root = {
@@ -71,8 +77,9 @@ export const identity = async (path: string) => {
 }
 
 async function inspect(path: string): Promise<Root> {
-  if ((await canonicalProject(path)) !== path) throw unavailable()
-  const folder = await identity(path)
+  const canonical = await canonicalFolder(path)
+  if (canonical.path !== path) throw unavailable()
+  const { folder } = canonical
   const marker = await lstat(join(path, '.git')).catch((e: NodeJS.ErrnoException) => {
     if (e.code !== 'ENOENT') throw unavailable()
   })
@@ -143,13 +150,13 @@ export class LocalProjects {
   }
   async root(id: string, git = false) {
     const root = this.roots().find((r) => treeId(r) === id)
-    if (!root || (git && !root.common) || (await canonicalProject(root.path)) !== root.path) throw unavailable()
+    if (!root || (git && !root.common)) throw unavailable()
     if (git) await discover(root)
-    else if (
-      (await identity(root.path)) !== root.folder ||
-      (await identity(root.common ?? root.path)) !== root.identity
-    )
-      throw unavailable()
+    else {
+      const { path, folder } = await canonicalFolder(root.path)
+      if (path !== root.path || folder !== root.folder) throw unavailable()
+      if ((root.common ? await identity(root.common) : folder) !== root.identity) throw unavailable()
+    }
     return root.path
   }
   async list() {
