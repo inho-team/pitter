@@ -205,3 +205,15 @@ test('keeps version numbers, time stamps and public domains while masking addres
   expect(body).toBe('v1.2.3 12:34:56 https://example.org http://[<redacted:host>]:8080/ <redacted:host>:443')
   expect(counts).toEqual({ host: 2 })
 })
+
+test('keeps form fields in the public bug template when text contains query delimiters', () => {
+  const title = 'A&B #1'
+  const body = 'a+b&template=other.yml#details'
+  const url = new URL(reportPreview(title, body).url)
+  expect(url.origin + url.pathname).toBe('https://github.com/inho-team/pitter/issues/new')
+  expect([...url.searchParams]).toEqual([
+    ['template', 'bug_report.yml'],
+    ['title', title],
+    ['body', body],
+  ])
+})
