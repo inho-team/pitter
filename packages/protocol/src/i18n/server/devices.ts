@@ -1,6 +1,7 @@
 import type { Row } from '../lookup.js'
 
 export const devices: Row[] = [
+  ['Choose a regular file inside the project folder.', '프로젝트 폴더 안에 있는 일반 파일을 선택하세요.'],
   // teams/maintenance.ts
   ['Memory notice expired.', '메모리 정리 알림이 만료되었습니다.'],
   ['Invalid bot folder.', '봇 폴더를 확인해 주세요.'],

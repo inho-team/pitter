@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -165,6 +166,16 @@ test('only the local CLI with desktop approval can register a folder and edit a 
   expect(await (await add('Bearer ' + token)).json()).toMatchObject({ id: input.repoId })
   await server.openLocalProject!(path)
   expect(await api('/tree')).toMatchObject([{ name: 'new project', worktrees: [{ branch: 'main' }] }])
+  const [registered] = (await api('/tree')) as [{ worktrees: [{ id: string }] }]
+  writeFileSync(join(dir, 'outside'), 'private content')
+  linkSync(join(dir, 'outside'), join(path, 'linked'))
+  for (const route of ['/files/read', '/git/diff']) {
+    const response = await fetch(base + route + '?path=linked&worktree=' + encodeURIComponent(registered.worktrees[0].id), {
+      headers: auth,
+    })
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ code: 'forbidden' })
+  }
   const { worktreeId: worktree } = (await api('/worktrees', input)) as { worktreeId: string }
   const q = '?worktree=' + encodeURIComponent(worktree) + '&path=doc'
   const { version } = (await api('/files/read' + q)) as { version: string }

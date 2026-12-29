@@ -1,9 +1,10 @@
+import { ProjectAccessDenied } from '../shared/errors.js'
 import { constants, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { FilePath } from '@pitter/protocol'
 
 export function denied(): never {
-  throw new Error('This computer refused for lack of permission')
+  throw new ProjectAccessDenied('Choose a regular file inside the project folder.')
 }
 
 export function allowedName(name: string) {
