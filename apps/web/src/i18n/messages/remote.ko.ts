@@ -218,6 +218,11 @@ export const remote = {
   'remote.route': 'QR 코드 연결 주소',
   'remote.autoRoute': '자동 선택',
   'remote.saveError': '설정을 저장하지 못했어요.',
+  'remote.practice': '휴대폰 승인 연습',
+  'remote.practiceSent': '휴대폰에서 Pitter를 열고 원하는 답을 선택하세요.',
+  'remote.practiceFailed': '연결을 확인하거나 대기 중인 요청에 답한 뒤 다시 시도하세요.',
+  'remote.practiceHelp':
+    '연습 중에는 실제 작업이 실행되지 않아요. 알림은 켜지 않아도 돼요. 접속을 차단하려면 아래에서 휴대폰을 삭제하세요.',
   'remote.paired': '새 기기를 등록했어요.',
   'remote.added': '등록일 {time}',
   'remote.title': '폰 접속',

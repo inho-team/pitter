@@ -1,3 +1,4 @@
+import { engineOf } from '../../agent/EngineMark.js'
 import { useEffect } from 'react'
 import { listenAssistantVoice } from '../../agent/assistant-voice.js'
 import { RecentTabs } from '../RecentTabs.js'
@@ -61,6 +62,7 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
           pluginReview={pluginReview}
           onSection={changeSection}
           onClose={() => changeSection()}
+          firstChat={localGuide(model)}
           local={who?.kind !== 'device'}
           version={version}
           hosts={hosts}
@@ -101,4 +103,19 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
       )}
     </>
   )
+}
+
+function localGuide({ hosts, who, agentsAvailable, changeSection, store }: AppModel) {
+  const host = hosts.find((h) => h.isLocal && h.localChat && h.state === 'connected')
+  const open = window.pitter?.openLocalProject
+  if (!host || !open || who?.kind === 'device' || window.pitter?.remote) return
+  const available = agentsAvailable[host.id]
+  return {
+    checking: available === undefined,
+    agents: (available ?? []).map((id) => engineOf(id).name),
+    open: () => {
+      changeSection()
+      void open().catch(store.notify)
+    },
+  }
 }

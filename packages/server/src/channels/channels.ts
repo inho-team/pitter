@@ -1,8 +1,10 @@
+import { blocked } from '../hosts/agent-usage.js'
+import { canRoute, chatOutcome, isOutcomeCommand } from './chat-outcomes.js'
 import { channelWork, waitForTurn } from './channel-work.js'
 import { preferences } from './worktree-resolver.js'
 import { WorktreeLease } from '../storage/team-worktrees.js'
 import { Personal } from '../teams/personal.js'
-import { botChat, openBot, withNotice } from './usage.js'
+import { botChat, openBot, matchingSession, withNotice } from './usage.js'
 import { calledSkills, guidance } from './bot-skills.js'
 import { randomUUID } from 'node:crypto'
 import {
@@ -36,10 +38,6 @@ import { ChannelFlows } from './channel-flows.js'
 /** How often to look at worker state again. This reads in-memory records only. */
 const LOOK_MS = 500
 const key = 'pitter.channels.v1'
-function canRoute(run: ChannelRun, msg: ChannelMessage, resume: boolean) {
-  return !resume && !run.direct && !msg.author && msg.targets.length === 1
-}
-
 export class ChannelService {
   private readonly data: ChannelSnapshot
   private savedMessages: number
@@ -194,21 +192,23 @@ export class ChannelService {
   }
   private workFailed(run: ChannelRun, sent: boolean, error: unknown) {
     if (this.stopped) return
-    run.state = sent && !(error instanceof ChannelError) ? 'unknown' : 'failed'
-    run.reason =
-      error instanceof ChannelError
-        ? error.message
-        : sent
-          ? 'Delivery or the response could not be confirmed. Check the run history.'
-          : 'The session could not be opened. Check the device and the worktree.'
+    const refused =
+      error instanceof ChannelError ||
+      (error instanceof LookupError && error.status === 403 && error.message === blocked)
+    run.state = sent && !refused ? 'unknown' : 'failed'
+    run.reason = refused
+      ? error.message
+      : sent
+        ? 'Delivery or the response could not be confirmed. Check the run history.'
+        : 'The session could not be opened. Check the device and the worktree.'
   }
   private resumedSession(run: ChannelRun, ref: ChannelRun['ref'], session: ChannelSession | undefined) {
     const at = session ?? (ref && run.sessionId ? { hostId: ref.hostId, sessionId: run.sessionId } : undefined)
     if (!at) throw new Error()
     return at
   }
-  private defaultRef(run: ChannelRun) {
-    if (!run.ref && this.o.homes) run.ref = preferences(this.o, this.data, run)[0] ?? null
+  private defaultRef(run: ChannelRun, resume: boolean) {
+    if (!resume && !run.ref && this.o.homes) run.ref = preferences(this.o, this.data, run)[0] ?? null
   }
   private async acquire(run: ChannelRun, home: boolean) {
     if (home || !run.ref) return
@@ -287,16 +287,36 @@ export class ChannelService {
       this.o.detached(lease, { ...run.ref, sessionId: run.sessionId })
     else lease?.release()
   }
+  private async runOutcome(run: ChannelRun, msg: ChannelMessage, m: Member) {
+    const answer = await chatOutcome(
+      this.o.outcomes,
+      msg,
+      run,
+      this.abort.signal,
+      (state) => this.show(run, state),
+      () => {
+        this.participant(run, msg)
+        return this.data.messages.find((x) => x.id === msg.id)
+      },
+    )
+    if (!this.stopped) {
+      this.publish(run, msg, m, answer, false)
+      run.state = 'done'
+    }
+  }
   private async work(run: ChannelRun, resume: boolean) {
-    const s = this.data
-    const msg = s.messages.find((m) => m.id === run.messageId)!
-    if (!resume) this.defaultRef(run)
+    const msg = this.data.messages.find((m) => m.id === run.messageId)!
+    this.defaultRef(run, resume)
     const ref = run.ref
     let lease: WorktreeLease | undefined
     let sent = resume
     let settled = false
     try {
       const { m, room, profile, effort } = this.participant(run, msg)
+      if (isOutcomeCommand(msg, run, resume)) {
+        await this.runOutcome(run, msg, m)
+        return
+      }
       if (canRoute(run, msg, resume) && (await this.flows.route(run, msg, m, effort))) return
       const marker = '[pitter:' + run.id + ']'
       const makePrompt = this.prompt(run, msg, marker, { m, room, profile, effort })
@@ -361,16 +381,7 @@ export class ChannelService {
     const s = this.data
     const { hostId } = place
     if (!home && place.worktreeId.startsWith('bot::')) throw new ChannelError('Choose a project folder.')
-    const known = s.sessions.find(
-      (b) =>
-        !isRetiredAgent(b.agent) &&
-        !b.workflowRun &&
-        !!b.home === home &&
-        b.roomId === msg.roomId &&
-        b.threadId === msg.threadId &&
-        b.memberId === m.id &&
-        sameResource(b, place),
-    )
+    const known = matchingSession(s.sessions, msg, m, place, home)
     if (!this.o.allowed(hostId, known?.agent ?? m.engine))
       throw new ChannelError('It did not run because of the usage settings.')
     if (known) {

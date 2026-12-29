@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { KOREAN_TEXT } from '@pitter/protocol'
+import { KOREAN_TEXT, koreanText } from '@pitter/protocol'
 
 // Messages the code puts together from parts, with a part that proves they are still said.
 const JOINED: Record<string, string> = {
@@ -28,4 +28,10 @@ it('has no Korean for a message that the code no longer says', () => {
     (JOINED[en] ? [JOINED[en]] : en.split(/\{\d+\*?\}/)).some((part) => !code.includes(part.trim())),
   )
   expect(missing.map(([en]) => en)).toEqual([])
+})
+
+it('translates the phone practice title and both simulated trade results as standalone messages', () => {
+  expect(koreanText('Practice phone approval')).toBe('승인 연습')
+  expect(koreanText('Simulated purchase completed')).toBe('모의 매수를 마쳤어요.')
+  expect(koreanText('Simulated sale completed')).toBe('모의 매도를 마쳤어요.')
 })

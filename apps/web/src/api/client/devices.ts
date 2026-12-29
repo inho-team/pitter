@@ -30,6 +30,7 @@ export function devices(
       },
       status: () => ctx.admin('/api/v1/remote'),
       patch: (p) => ctx.admin('/api/v1/remote', { method: 'PATCH', body: JSON.stringify(p) }),
+      practice: (lang) => ctx.admin('/api/v1/approvals/practice?lang=' + lang, { method: 'POST', body: '{}' }),
       code: (route) => ctx.admin('/api/v1/remote/code' + (route ? '?route=' + route : ''), { method: 'POST' }),
       cloudflare: (o) => ctx.admin('/api/v1/remote/cloudflare', {}, o),
       patchCloudflare: (p) => ctx.admin('/api/v1/remote/cloudflare', { method: 'PATCH', body: JSON.stringify(p) }),

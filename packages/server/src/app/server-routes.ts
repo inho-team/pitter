@@ -27,7 +27,7 @@ import { AdminLock } from '../remote/admin-lock.js'
 import { mountAdminLockRoutes } from '../remote/admin-lock-routes.js'
 import { createTailscale, systemTailscaleExec } from '../remote/tailscale.js'
 import { watchAssistant } from './assistant-approvals.js'
-import { mountApprovals } from '../shared/approvals.js'
+import { mountApprovals, mountPracticeApproval } from '../shared/approvals.js'
 import { createWsHandler } from './ws.js'
 import { readSettings } from '../hosts/settings-routes.js'
 import { type PitterServerOptions } from './server-options.js'
@@ -178,6 +178,7 @@ export function createServerRoutes(
   const stopApprovals = watchAssistant(wsDeps, approvals, (s, item) => alerter.onQuestion(s, item))
   mountApprovals(app, approvals, () => 'local')
   const execution = executionRoutes(services, opts.secrets)
+  mountPracticeApproval(app, approvals)
   const external = new ExternalAccess({
     phoneGroup: (base) => peers.phoneGroup(base),
     mountPeers: execution.transport,
