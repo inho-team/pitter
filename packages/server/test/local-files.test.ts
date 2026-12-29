@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { localFiles } from '../src/git/local-files.js'
+import { localFiles } from '../src/projects/local-files.js'
 
 let scratch: string
 let root: string

@@ -16,7 +16,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { ChangeFileResult, FileContent, WriteFileResult } from '@pitter/protocol'
-import type { OrcaDeps } from '../orca/orca-deps.js'
+import type { ProjectPorts } from './project-ports.js'
 import { allowedName, denied, readBytes, target, textLimit, validPath, type Range } from './local-files-path.js'
 import { findFiles, searchFiles } from './local-files-search.js'
 
@@ -189,5 +189,5 @@ export function localFiles(root: (worktreeId: string) => Promise<string>) {
     remove: (_: unknown, id, a) => run(id, (dir) => remove(dir, a.path, a.folder)),
     find: (_: unknown, id, query, signal?: AbortSignal) => run(id, (dir) => findFiles(dir, query, signal), signal),
     search: (_: unknown, id, a, signal?: AbortSignal) => run(id, (dir) => searchFiles(dir, a, signal), signal),
-  } satisfies OrcaDeps['files']
+  } satisfies ProjectPorts['files']
 }

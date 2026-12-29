@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { OrcaConnection } from '../orca/client.js'
+import type { BoundPort } from './project-ports.js'
 import type { GitChange } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 
@@ -10,9 +10,9 @@ const PARALLEL = 8
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
 
 /** Content hash of each changed file. Files that could not be read are null and are compared only by name and state. */
-export async function hashContents(
-  git: OrcaDeps['git'],
-  conn: OrcaConnection,
+export async function hashContents<C>(
+  git: BoundPort<Pick<OrcaDeps['git'], 'diff'>, C>,
+  conn: C,
   worktreeId: string,
   changes: GitChange[],
 ): Promise<(string | null)[]> {
