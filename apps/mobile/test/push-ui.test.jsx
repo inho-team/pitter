@@ -1,7 +1,19 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { test, expect, vi, beforeEach } from 'vitest'
-import { alert, render, route, router, settings, content, button, click, findButton, pending } from './native'
+import {
+  alert,
+  render,
+  route,
+  router,
+  settings,
+  content,
+  button,
+  click,
+  findButton,
+  pending,
+  transition,
+} from './native'
 import { RequestFailed } from '../src/connection/api'
 
 const api = { preferences: vi.fn(), enable: vi.fn(), disable: vi.fn(), status: vi.fn(), test: vi.fn() }
@@ -16,6 +28,7 @@ const notifications = {
   getDevicePushTokenAsync: vi.fn(),
   clearLastNotificationResponse: vi.fn(),
   useLastNotificationResponse: vi.fn(),
+  getLastNotificationResponse: vi.fn(),
 }
 let connection, enabled, handler, PushCard, PushListener
 const save = vi.fn((value) => {
@@ -37,6 +50,7 @@ beforeEach(async () => {
   enabled = false
   connection = { lists: {}, phase: { kind: 'connected' }, session: { kind: 'paired', credentials: { token: 't' } } }
   notifications.useLastNotificationResponse.mockReturnValue(null)
+  notifications.getLastNotificationResponse.mockReturnValue(null)
   notifications.getPermissionsAsync.mockResolvedValue({ granted: true })
   notifications.requestPermissionsAsync.mockResolvedValue({ granted: true })
   notifications.getDevicePushTokenAsync.mockResolvedValue({ data: 123 })
@@ -54,13 +68,46 @@ test.each([
   [{ run: 'a/b?' }, '/run/a%2Fb%3F'],
   [{ kind: 'test' }, '/settings'],
   [undefined, '/activity'],
-])('a default tap clears the response before routing %j', async (data, path) => {
+])('a default tap opens its destination once and clears the response %j', async (data, path) => {
   tap(data)
   await render(<PushListener />)
   await render(<PushListener />)
   expect(notifications.clearLastNotificationResponse).toHaveBeenCalledOnce()
   expect(router.navigate).toHaveBeenCalledExactlyOnceWith(path)
-  expect(notifications.clearLastNotificationResponse).toHaveBeenCalledBefore(router.navigate)
+  expect(router.navigate).toHaveBeenCalledBefore(notifications.clearLastNotificationResponse)
+})
+test('Android keeps a cold start tap until the navigator is ready', async () => {
+  route.ready = false
+  tap({ kind: 'workDone', hostId: 'h', sessionId: 's', turnId: 't' })
+  await render(<PushListener />)
+  expect(notifications.clearLastNotificationResponse).not.toHaveBeenCalled()
+  expect(router.navigate).not.toHaveBeenCalled()
+  route.ready = true
+  await render(<PushListener />)
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith('/session/h/s?turnId=t')
+})
+test('Android recovers a missed tap on resume and ignores its delayed event', async () => {
+  await render(<PushListener />)
+  await transition('background')
+  const data = { kind: 'needsYou', hostId: 'h', sessionId: 's', askId: 'q' }
+  notifications.getLastNotificationResponse.mockReturnValueOnce({
+    actionIdentifier: 'open',
+    notification: notification(data),
+  })
+  await transition('active')
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith('/reply/h/s?askId=q')
+  tap(data)
+  await render(<PushListener />)
+  expect(router.navigate).toHaveBeenCalledOnce()
+})
+test('Android waits for the app to resume when the tap arrives first', async () => {
+  await transition('background')
+  tap({ run: 'r' })
+  await render(<PushListener />)
+  expect(notifications.clearLastNotificationResponse).not.toHaveBeenCalled()
+  expect(router.navigate).not.toHaveBeenCalled()
+  await transition('active')
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith('/run/r')
 })
 test('dismissal does not consume a response or navigate, but a later tap still opens', async () => {
   tap({ space: 's' }, 'dismiss')
