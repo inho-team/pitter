@@ -11,10 +11,11 @@ import {
   unlink,
   writeFile,
 } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { CliBundle, CliClaimed } from '@pitter/protocol'
 import { args, required, text, UsageError } from './args.js'
-import { CliError, remote, request } from './client.js'
+import { appData, CliError, remote, request } from './client.js'
 import { isMarked, launchers, MARK } from './launchers.js'
 import type { Io } from './io.js'
 
@@ -33,11 +34,18 @@ const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code ?? 'unknown err
 
 export type InstallPaths = { dir: string; connection: string; bin: string; agents: string; claude: string }
 
+function installDirectory(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home: string) {
+  if (platform === 'win32') return join(env.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'krill', 'cli')
+  const legacy = join(home, 'Library', 'Application Support', 'krill-cli')
+  if (platform === 'darwin') return legacy
+  const support = appData(platform, env, home)
+  const dir = join(support, 'pitter-cli')
+  // Older Linux launchers still read their connection from the original directory.
+  return [dir, join(support, 'krill-cli'), legacy].find((path) => existsSync(join(path, 'connection.json'))) ?? dir
+}
+
 export function installPaths(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home: string): InstallPaths {
-  const dir =
-    platform === 'win32'
-      ? join(env.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'krill', 'cli')
-      : join(home, 'Library', 'Application Support', 'krill-cli')
+  const dir = installDirectory(platform, env, home)
   return {
     dir,
     connection: join(dir, 'connection.json'),
