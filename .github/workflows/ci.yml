@@ -182,10 +182,15 @@ jobs:
       - name: 웹·데스크톱 빌드
         run: pnpm --filter @pitter/web build && pnpm --filter @pitter/desktop build
 
+      - name: Windows 앱 제어 도우미를 전용 테스트 창에서 검증합니다
+        timeout-minutes: 5
+        run: cargo test --release --locked --manifest-path packages/control-windows/Cargo.toml --target-dir apps/desktop/out/native/windows-target
+
       - name: Windows 화면 공유 도우미와 영상 도구 시험
         run: |
           pnpm --filter @pitter/daemon exec vitest run test/windows-screen.test.ts
           pnpm --filter @pitter/server exec vitest run test/video-tools.test.ts
+          pnpm --filter @pitter/server exec vitest run --maxWorkers=1 test/local-cleanup.test.ts test/local-occupancy.test.ts
           pnpm --filter @pitter/server exec vitest run test/cli-access.test.ts -t 'cli.json is private'
           pnpm --filter @pitter/desktop exec vitest run test/windows-features.test.ts test/windows-control.test.ts
 

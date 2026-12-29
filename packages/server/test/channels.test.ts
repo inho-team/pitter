@@ -171,7 +171,7 @@ test('an existing thread keeps its original session when the channel assignment 
 })
 
 test('separates an image in the middle of an answer from the text and keeps the session that can read it', async () => {
-  const t = await setup(() => 'Before\n\n::orca-visual{file="a.html" title="Table"}\n\nAfter')
+  const t = await setup(() => 'Before\n\n::pitter-visual{file="a.html" title="Table"}\n\nAfter')
   await t.channels(t.post('Please show it as a table.'))
   await vi.waitFor(async () => expect((await t.channels()).messages).toHaveLength(2))
   const answer = (await t.channels()).messages[1]!
@@ -181,7 +181,7 @@ test('separates an image in the middle of an answer from the text and keeps the 
     { kind: 'visual', file: 'a.html', title: 'Table' },
     { kind: 'text' },
   ])
-  expect([...t.sent.values()][0]).toContain('::orca-visual{')
+  expect([...t.sent.values()][0]).toContain('::pitter-visual{')
 })
 test('an answer to another request is neither posted to the channel nor passed on', async () => {
   const t = await setup(() => '@Taeo an answer from another conversation', undefined, true)

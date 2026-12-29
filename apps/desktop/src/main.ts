@@ -379,6 +379,11 @@ if (primary)
     .then(startDesktop)
     .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
 
+function configureControlHelper() {
+  if (!app.isPackaged && process.platform === 'darwin')
+    process.env.PITTER_CONTROL_HELPER = join(here, 'native/pitter-control')
+}
+
 async function startDesktop() {
   installMainPermissions(session.defaultSession, () => win?.webContents, origin)
   const modeItems = startupModeItems(remote, remoteFile, ko)
@@ -391,6 +396,7 @@ async function startDesktop() {
   })
   const unity = desktopUnity(ko(), () => win)
   const projects = projectDialogs(() => win, ko)
+  configureControlHelper()
   server = await startPitterServer({
     approveLocalProject: projects.approveLocalProject,
     game: unity,

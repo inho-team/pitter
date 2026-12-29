@@ -1,3 +1,4 @@
+import { settingsError } from './settings-error.js'
 import { VisibilityQuery, VisibilityEdit } from '@pitter/protocol'
 import {
   GitDefaultsQuery,
@@ -15,15 +16,14 @@ import {
 } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import type { HostsService } from './hosts-service.js'
-import { toApiError } from '../shared/http.js'
 export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
   const path = '/api/v1/hosts/:id/project-preferences'
   app.post(`${path}/visibility`, async (c) => {
     c.header('Cache-Control', 'no-store')
     try {
       const { id } = VisibilityQuery.parse(await c.req.json())
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.visibility(conn, id))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.visibility(id))
     } catch {
       return c.json({ code: 'bad_request', message: 'Could not read the display rules.' }, 400)
     }
@@ -33,8 +33,8 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
     try {
       const edit = VisibilityEdit.parse(await c.req.json())
       const host = c.req.param('id')
-      const { conn, projects } = hosts.preferencesFor(host)
-      const saved = await projects.changeVisibility(conn, edit)
+      const { projects } = hosts.preferencesFor(host)
+      const saved = await projects.changeVisibility(edit)
       hosts.emit('tree', host)
       return c.json(saved)
     } catch {
@@ -47,8 +47,8 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
     if (!input.success)
       return c.json({ code: 'bad_request', message: 'Check the project integration request.' } satisfies ApiError, 400)
     try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.integrations(conn, input.data))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.integrations(input.data))
     } catch {
       return c.json(
         { code: 'bad_request', message: 'Could not read the project integration details.' } satisfies ApiError,
@@ -62,8 +62,8 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
     if (!input.success)
       return c.json({ code: 'bad_request', message: 'Check the project integration request.' } satisfies ApiError, 400)
     try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.changeBinding(conn, input.data))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.changeBinding(input.data))
     } catch {
       return c.json(
         {
@@ -80,8 +80,8 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
     if (!input.success)
       return c.json({ code: 'bad_request', message: 'Check the project integration request.' } satisfies ApiError, 400)
     try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.syncFork(conn, input.data))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.syncFork(input.data))
     } catch {
       return c.json(
         {
@@ -98,10 +98,10 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
     const q = GitDefaultsQuery.safeParse(c.req.query())
     if (!q.success) return c.json({ code: 'bad_request', message: 'Check the Git action.' } satisfies ApiError, 400)
     try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.gitDefaults(conn, q.data))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.gitDefaults(q.data))
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
@@ -111,10 +111,10 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
     if (!q.success)
       return c.json({ code: 'bad_request', message: 'Check the project and the action.' } satisfies ApiError, 400)
     try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.action(conn, q.data))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.action(q.data))
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
@@ -124,10 +124,10 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
     if (!q.success)
       return c.json({ code: 'bad_request', message: 'Check the project and the agent.' } satisfies ApiError, 400)
     try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.actionCatalog(conn, q.data))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.actionCatalog(q.data))
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
@@ -140,19 +140,19 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
         400,
       )
     try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.changeAction(conn, edit.data))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.changeAction(edit.data))
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
   app.get(path, async (c) => {
     try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.list(conn))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.list())
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
@@ -161,8 +161,8 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
     if (!parsed.success)
       return c.json({ code: 'bad_request', message: 'Change project settings one at a time.' } satisfies ApiError, 400)
     try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      const saved = await projects.change(conn, parsed.data)
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      const saved = await projects.change(parsed.data)
       if (
         parsed.data.updates.repoIcon !== undefined ||
         parsed.data.updates.displayName !== undefined ||
@@ -173,7 +173,7 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
         hosts.emit('tree', c.req.param('id'))
       return c.json(saved)
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
@@ -187,10 +187,8 @@ function mountHooks(app: Hono, hosts: HostsService, path: '/api/v1/hosts/:id/pro
     if (!q.success)
       return c.json({ code: 'bad_request', message: 'Choose a project and a base branch.' } satisfies ApiError, 400)
     try {
-      const local = hosts.localProjects?.(c.req.param('id'))
-      if (local) return c.json(local.hooks.preview(q.data))
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.setupPreview(conn, q.data))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.setupPreview(q.data))
     } catch {
       return c.json({ code: 'bad_request', message: 'Could not check the setup commands.' } satisfies ApiError, 400)
     }
@@ -200,10 +198,8 @@ function mountHooks(app: Hono, hosts: HostsService, path: '/api/v1/hosts/:id/pro
     const q = ReadHooks.safeParse(await c.req.json().catch(() => null))
     if (!q.success) return c.json({ code: 'bad_request', message: 'Choose a project.' } satisfies ApiError, 400)
     try {
-      const local = hosts.localProjects?.(c.req.param('id'))
-      if (local) return c.json(local.hooks.read(q.data.id))
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.hooks(conn, q.data.id))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.hooks(q.data.id))
     } catch {
       return c.json({ code: 'bad_request', message: 'Could not read the project hooks.' } satisfies ApiError, 400)
     }
@@ -217,10 +213,8 @@ function mountHooks(app: Hono, hosts: HostsService, path: '/api/v1/hosts/:id/pro
         400,
       )
     try {
-      const local = hosts.localProjects?.(c.req.param('id'))
-      if (local) return c.json(local.hooks.save(q.data))
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.changeHooks(conn, q.data))
+      const { projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.changeHooks(q.data))
     } catch {
       return c.json(
         { code: 'bad_request', message: 'Could not confirm that it was saved. Load it again.' } satisfies ApiError,

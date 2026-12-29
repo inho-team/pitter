@@ -73,6 +73,7 @@ export abstract class ComputerPermissions extends EventEmitter {
     this.changed()
   }
   private readonly disabled = (hostId: string) => {
+    this.generation++
     this.syncGuard()
     this.end((x) => x.at.hostId === hostId)
   }
@@ -449,7 +450,8 @@ export abstract class ComputerPermissions extends EventEmitter {
     const key = `${chatKey(chat)}\0${at.hostId}\0${found.app.id.toLowerCase()}`
     clearTimeout(this.telling.get(key))
     this.telling.delete(key)
-    return { chat, at, conn, platform, found, key }
+    const native = this.o.links.native()
+    return { chat, at, conn: native ? { bundle: found.app.id } : conn, platform, found, key, native }
   }
 
   private async chat(me: string, caller: CliCaller): Promise<Chat> {

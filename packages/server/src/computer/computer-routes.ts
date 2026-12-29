@@ -87,7 +87,7 @@ export function mountComputerSettingRoutes(
   app: Hono,
   links: ComputerLinks,
   computer: ComputerControl,
-  actor: string,
+  local: boolean,
 ): void {
   const path = '/api/v1/hosts/:id/computer'
   const policy = '/api/v1/hosts/:id/computer/policies'
@@ -105,12 +105,17 @@ export function mountComputerSettingRoutes(
         if (!ask || ask.kind !== 'use' || ask.hostId !== host || ask.app.id.toLowerCase() !== input.appId.toLowerCase())
           throw new LookupError(404, 'This request has already ended.')
       }
-      links.updatePolicy(host, input, actor)
+      links.updatePolicy(host, input, local ? 'local admin' : 'remote admin')
       if (askId) computer.answer(askId, input.mode !== 'deny')
     })
   })
   app.get(path, (c) => reply(c, () => links.status(c.req.param('id'))))
   app.post(path, async (c) => {
+    if (!local)
+      return c.json(
+        { code: 'forbidden', message: 'Turn on app control in Pitter settings on that computer.' } satisfies ApiError,
+        403,
+      )
     const q = HostComputerEnable.safeParse(await c.req.json().catch(() => null))
     if (!q.success) return bad(c, 'The pairing code is not valid.')
     return reply(c, () => links.enable(c.req.param('id'), q.data.code))

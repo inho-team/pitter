@@ -7,6 +7,7 @@ import { chat } from '../channels/channel-chat.js'
 import { KnowledgeService, type KnowledgeFiles } from '../knowledge/knowledge.js'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import { ExecutionGrants } from '../remote/execution-grants.js'
 import { deviceRoutes } from './forward-routes.js'
 import type { PageConsole } from '../browser/browser-host.js'
 import { BrowserService } from '../browser/browser.js'
@@ -71,6 +72,7 @@ export function createServerTools(
     ...(opts.phoneMinuteMs ? { minuteMs: opts.phoneMinuteMs } : {}),
   })
   const devices = new DeviceService({
+    local: (id) => !!hosts.localProjects(id),
     deps,
     connection: (id) => hosts.connection(id),
     log,
@@ -82,7 +84,12 @@ export function createServerTools(
   })
   const pitterPorts = () =>
     [port(), opts.externalPort ?? 47801, opts.cloudflarePort ?? 47802, opts.cliPort ?? 47803].filter((p) => p > 0)
-  const { browserRoutes, forwards } = deviceRoutes(hosts, deps, () => [...pitterPorts(), ...listeningPorts()])
+  const { browserRoutes, forwards, executionTunnels } = deviceRoutes(
+    hosts,
+    deps,
+    () => [...pitterPorts(), ...listeningPorts()],
+    new ExecutionGrants(store, opts.secrets),
+  )
   const browser = new BrowserService({
     memoryPolicy: () => readSettings(store),
     store,
@@ -156,7 +163,7 @@ export function createServerTools(
     guard: opts.computerGuard,
     links: computerLinks,
     lookup,
-    computer: deps.computer,
+    computer: computerLinks.computer,
     root: (hostId, me) => hosts.agentRoot(hostId, me),
     chats: {
       has: (hostId, sessionId) => isChat(watcher.find(hostId, sessionId)),
@@ -211,6 +218,7 @@ export function createServerTools(
     if (kinds.has('rooms') || kinds.has('messages')) channels.reloadHistory()
   })
   return {
+    executionTunnels,
     forwards,
     phoneFit,
     devices,

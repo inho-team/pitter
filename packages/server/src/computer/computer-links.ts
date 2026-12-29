@@ -1,3 +1,4 @@
+import { localComputer } from './local-computer.js'
 import { ComputerPolicies } from './computer-policy.js'
 import { refOf } from './computer-target.js'
 import type { ComputerPolicyChange } from '@pitter/protocol'
@@ -38,6 +39,10 @@ export const RECONNECT = 'The control connection was revoked. Turn app control o
 
 /** One control-only connection per device. Turning it off or deleting the device emits 'off' (device ID). */
 export class ComputerLinks extends EventEmitter {
+  private active?: Saved
+  private generation = 0
+  readonly computer: OrcaDeps['computer']
+
   readonly policies: ComputerPolicies
   constructor(
     private readonly store: Store,
@@ -47,8 +52,10 @@ export class ComputerLinks extends EventEmitter {
       'pairFromCode' | 'localControlPairing' | 'revokeLocalPairing' | 'computer' | 'disabled'
     >,
     private readonly log: (line: string) => void,
+    native = localComputer(),
   ) {
     super()
+    this.computer = deps.disabled ? native : deps.computer
     this.policies = new ComputerPolicies(store, log)
     hosts.on('hosts', () => this.prune())
     this.prune()
@@ -61,10 +68,16 @@ export class ComputerLinks extends EventEmitter {
     return { conn: s.connection, platform: s.platform }
   }
 
+  private checkHost(hostId: string) {
+    if (!this.deps.disabled) return this.hosts.connection(hostId)
+    if (!this.isLocal(hostId))
+      throw new ComputerRefused('computer_wrong_host', 'Choose this computer in Pitter settings.')
+  }
+
   async policyList(hostId: string) {
-    this.hosts.connection(hostId)
+    this.checkHost(hostId)
     const link = this.find(hostId)
-    const apps = link ? await this.deps.computer.apps(link.connection).catch(() => []) : []
+    const apps = link ? await this.computer.apps(link.connection).catch(() => []) : []
     return {
       rules: this.policies.list(hostId),
       apps: link
@@ -74,7 +87,7 @@ export class ComputerLinks extends EventEmitter {
   }
 
   updatePolicy(hostId: string, input: ComputerPolicyChange, actor: string) {
-    this.hosts.connection(hostId)
+    this.checkHost(hostId)
     const wasHidden = this.policies
       .list(hostId)
       .some((rule) => rule.appId === input.appId.toLowerCase() && rule.mode === 'deny')
@@ -93,7 +106,7 @@ export class ComputerLinks extends EventEmitter {
     const unknown = { locked: null, accessibility: null, screenshots: null }
     if (!saved) return { on: false, engine: 'off' as const, ...unknown }
     try {
-      const { locked, missing } = await this.deps.computer.info(saved.connection)
+      const { locked, missing } = await this.computer.info(saved.connection)
       return {
         on: true,
         engine: 'ready' as const,
@@ -107,7 +120,8 @@ export class ComputerLinks extends EventEmitter {
   }
 
   async status(hostId: string): Promise<HostComputer> {
-    const usual = this.hosts.connection(hostId)
+    if (this.deps.disabled && !this.isLocal(hostId)) return { on: false }
+    const usual = this.deps.disabled ? {} : this.hosts.connection(hostId)
     const s = this.find(hostId)
     if (!s) {
       if (this.isLocal(hostId)) return { on: false }
@@ -115,7 +129,7 @@ export class ComputerLinks extends EventEmitter {
       return { on: false, pair: `orca pair --address ${address} --grant-desktop-control --json` }
     }
     try {
-      const { missing } = await this.deps.computer.info(s.connection)
+      const { missing } = await this.computer.info(s.connection)
       return { on: true, ...(missing.length ? { missing } : {}) }
     } catch (e) {
       return { on: true, error: isRevoked(e) ? RECONNECT : reason(e) }
@@ -124,6 +138,7 @@ export class ComputerLinks extends EventEmitter {
 
   /** The code is used only in memory and is left out of errors and records. */
   async enable(hostId: string, given?: string): Promise<HostComputer> {
+    if (this.deps.disabled) return this.enableHere(hostId, given)
     const usual = this.hosts.connection(hostId)
     const local = this.isLocal(hostId)
     const made = local ? await this.pairHere() : undefined
@@ -159,7 +174,25 @@ export class ComputerLinks extends EventEmitter {
     }
   }
 
+  private async enableHere(hostId: string, code?: string): Promise<HostComputer> {
+    if (code || !this.isLocal(hostId))
+      throw new ComputerRefused('computer_wrong_host', 'Choose this computer in Pitter settings.')
+    const generation = ++this.generation
+    const connection = {}
+    const info = await this.computer.info(connection).catch(() => {
+      throw new ComputerRefused(
+        'computer_unreachable',
+        'App control is unavailable. Check the installation on this computer.',
+      )
+    })
+    if (generation !== this.generation || !this.isLocal(hostId)) return { on: false }
+    this.active = { hostId, local: true, platform: info.platform, connection }
+    this.emit('enabled')
+    return { on: true, ...(info.missing.length ? { missing: info.missing } : {}) }
+  }
+
   async disable(hostId: string): Promise<HostComputerOff> {
+    if (this.deps.disabled && this.isLocal(hostId)) this.generation++
     const gone = await this.drop(hostId)
     const id = gone && field(gone.connection, 'pairedDeviceId')
     return id && !gone.local ? { revoke: `orca pair revoke ${id}` } : {}
@@ -169,7 +202,8 @@ export class ComputerLinks extends EventEmitter {
   private async drop(hostId: string): Promise<Saved | undefined> {
     const s = this.find(hostId)
     if (!s) return undefined
-    this.store.computerLinks.delete(hostId)
+    if (this.deps.disabled) this.active = undefined
+    else this.store.computerLinks.delete(hostId)
     this.log(`app control off: ${hostId.slice(0, 8)}`)
     this.emit('off', hostId)
     const id = field(s.connection, 'pairedDeviceId')
@@ -197,8 +231,8 @@ export class ComputerLinks extends EventEmitter {
   /** Checks whether the app list can be read. */
   private async check(conn: OrcaConnection) {
     try {
-      await this.deps.computer.apps(conn)
-      return await this.deps.computer.info(conn)
+      await this.computer.apps(conn)
+      return await this.computer.info(conn)
     } catch (e) {
       if (e instanceof OrcaRpcError && e.code === 'forbidden')
         throw new ComputerRefused(
@@ -209,16 +243,25 @@ export class ComputerLinks extends EventEmitter {
     }
   }
 
+  native() {
+    return !!this.deps.disabled
+  }
+
   localEnabled() {
     return this.saved().some((s) => s.local && this.isLocal(s.hostId))
   }
 
   isLocal(hostId: string): boolean {
+    if (this.deps.disabled) return this.hosts.summaries().some((h) => h.id === hostId && h.isLocal)
     return this.store.listHosts().some((h) => h.id === hostId && h.isLocal)
   }
 
   /** The connection list is empty while turning on and off, so this goes by the saved devices. */
   private prune(): void {
+    if (this.deps.disabled) {
+      if (this.active && !this.isLocal(this.active.hostId)) void this.drop(this.active.hostId)
+      return
+    }
     const known = new Set(this.store.listHosts().map((h) => h.id))
     this.policies.prune(known)
     for (const s of this.saved()) if (!known.has(s.hostId)) void this.drop(s.hostId)
@@ -229,7 +272,7 @@ export class ComputerLinks extends EventEmitter {
   }
 
   private saved(): Saved[] {
-    if (this.deps.disabled) return []
+    if (this.deps.disabled) return this.active ? [this.active] : []
     return this.store.computerLinks.list().flatMap((d) => {
       const r = Saved.safeParse(d)
       return r.success ? [r.data] : []

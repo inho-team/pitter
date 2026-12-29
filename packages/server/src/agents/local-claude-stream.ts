@@ -1,3 +1,4 @@
+import { claudeWindows } from '../hosts/local-quota.js'
 import { z } from 'zod'
 import type { AgentItem } from '@pitter/protocol'
 import type { ProviderTurn } from './local-provider.js'
@@ -66,6 +67,9 @@ export class ClaudeStream {
     if (type === 'command_lifecycle') return
     if (!this.initialized) throw new Error('Claude did not initialize.')
     switch (type) {
+      case 'rate_limit_event':
+        this.turn.quota?.(claudeWindows(frame))
+        break
       case 'control_request':
         return this.approval(frame)
       case 'stream_event':
@@ -89,7 +93,13 @@ export class ClaudeStream {
     this.requests.add(request_id)
     const { tool_name: name, input } = request
     let allow = false
-    if (request.subtype === 'can_use_tool' && name && input && this.tools.includes(name)) {
+    if (
+      request.subtype === 'can_use_tool' &&
+      input &&
+      this.turn.mcpServers?.some((s) => name?.startsWith('mcp__' + s.name + '__'))
+    )
+      allow = true
+    else if (request.subtype === 'can_use_tool' && name && input && this.tools.includes(name)) {
       const decision = await this.turn.approve({
         id: 'approval:' + request_id,
         revision: 1,

@@ -1,13 +1,14 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { type RemovalCheck, type TidyCandidate } from '@pitter/protocol'
+import { windowsInUse } from './windows-occupancy.js'
 import { Repository } from './local-git-command.js'
 import { paused } from './local-git-status.js'
 import { sha256 } from './git-contents.js'
 import { projectGit, type LocalProjects } from './local-projects.js'
 
-async function inUse(path: string) {
-  if (process.platform === 'win32') return true
+export async function inUse(path: string) {
+  if (process.platform === 'win32') return windowsInUse(path)
   try {
     await promisify(execFile)('lsof', ['-nP', '-t', '+D', path], { timeout: 10000 })
     return true
@@ -24,10 +25,9 @@ async function unchecked(path: string, head: string) {
   return (await paused(await Repository.at(path), head)).run !== null
 }
 
-export async function localCheck(projects: LocalProjects, id: string, active: boolean) {
-  const tree = await projects.checkout(id)
-  const status = await projectGit(
-    tree.path,
+export function localStatus(path: string) {
+  return projectGit(
+    path,
     'status',
     '--porcelain=v1',
     '-z',
@@ -35,6 +35,11 @@ export async function localCheck(projects: LocalProjects, id: string, active: bo
     '--untracked-files=all',
     '--ignore-submodules=none',
   )
+}
+
+export async function localCheck(projects: LocalProjects, id: string, active: boolean) {
+  const tree = await projects.checkout(id)
+  const status = await localStatus(tree.path)
   const files = status.split('\0').filter(Boolean)
   const ignored = files.filter((f) => f.startsWith('!! ')).map((f) => f.slice(3))
   const busy = active || (!status && ((await unchecked(tree.path, tree.head)) || (await inUse(tree.path))))

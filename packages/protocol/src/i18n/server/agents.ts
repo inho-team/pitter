@@ -61,6 +61,10 @@ export const agents: Row[] = [
   // agents/awake-routes.ts
   ['This server cannot prevent sleep.', '이 서버는 잠자기를 막지 못한다.'],
   ['mode and screen are required.', 'mode와 screen이 필요하다.'],
+  [
+    'You reached the usage limit. Wait for it to reset or choose another agent.',
+    '사용량 한도에 도달했습니다. 한도가 초기화될 때까지 기다리거나 다른 에이전트를 선택하세요.',
+  ],
   // agents/speech-routes.ts
   ['The voice request has the wrong shape.', '음성 요청의 모양이 다르다.'],
   // agents/visual-routes.ts

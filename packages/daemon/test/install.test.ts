@@ -247,9 +247,9 @@ test('installing twice keeps registrations and terminal records', async ({ onTes
   writeFileSync(join(w.dataDir, 'sessions/x/log-0'), 'record')
   const pack = w.pack('p')
   await w.install(pack)
-  const before = await askLauncher(w.root)
+  const before = readCurrent(w.root)!
   await w.install(pack)
-  expect(await askLauncher(w.root)).toEqual(before)
+  await waitFor(async () => expect(await askLauncher(w.root)).toEqual({ ...before, ready: true }))
   expect(readFileSync(join(w.dataDir, 'clients.json'), 'utf8')).toBe('[1]')
   expect(readFileSync(join(w.dataDir, 'sessions/x/log-0'), 'utf8')).toBe('record')
   expect(w.tasks.size).toBe(1)

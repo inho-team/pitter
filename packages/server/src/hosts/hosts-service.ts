@@ -1,11 +1,16 @@
+import { previewLink } from '../knowledge/link-preview.js'
+import { LocalCleanup } from './local-cleanup.js'
+import { localSettings, pairedSettings } from './local-settings.js'
+import { terminalShell } from './shell-settings.js'
 import { LocalProjects } from '../projects/local-projects.js'
 import { localFiles } from '../projects/local-files.js'
 import { localGit } from '../projects/local-git.js'
+import { devicePorts, pairedPorts } from './device-ports.js'
 import { remotePorts, type ProjectPorts } from '../projects/project-ports.js'
 import { draftKeys, draftSettings } from './templates.js'
 import type { DraftEdit, DraftTarget } from '@pitter/protocol'
 import { groupOf } from '@pitter/protocol'
-import { ShellChoice, WindowsShell, type TerminalShellInfo } from '@pitter/protocol'
+import type { ShellChoice, TerminalShellInfo } from '@pitter/protocol'
 import { archiveLines } from '../storage/chat-archive.js'
 import { archivePage, imagePath, SAFE_WRITE_CAPABILITY, inRepo, terminalLaunchSupport } from '../orca/client.js'
 import { hostname } from 'node:os'
@@ -34,6 +39,9 @@ export class HostsService extends EventEmitter {
   router?: import('./engine-router.js').EngineRouter
   localSessions?: import('./local-session-port.js').LocalSessionPort
   localTerminals?: (host: string) => Promise<Session[]>
+  cleanupRuns?: () => import('@pitter/protocol').WorkflowRun[]
+  onCleanupRemoved?: (host: string, id: string) => void
+  private cleanup?: LocalCleanup | undefined
   private projects: LocalProjects | undefined
   private ports: ProjectPorts | undefined
   localProjects(id: string) {
@@ -76,21 +84,46 @@ export class HostsService extends EventEmitter {
         state: 'connected',
         ...(this.localSessions ? { localChat: true as const } : {}),
       }
-    if (this.local) this.projects = new LocalProjects(this.store, () => this.emit('tree', this.local?.id))
+    if (this.local) {
+      const { id } = this.local
+      this.projects = new LocalProjects(this.store, () => this.emit('tree', id))
+      this.cleanup = new LocalCleanup(this.store, this.projects, {
+        host: id,
+        occupied: async () => {
+          const terminals = (await this.localTerminals?.(id)) ?? []
+          const chats = this.localSessions?.list(id) ?? []
+          return new Set(
+            [...terminals.filter((t) => t.alive || t.recoveryError), ...chats].map((t) => t.worktreeId ?? ''),
+          )
+        },
+        runs: () => this.cleanupRuns?.() ?? [],
+        failed: () => this.log('Could not save the cleanup report.'),
+        removed: (worktree) => {
+          this.onCleanupRemoved?.(id, worktree)
+          this.moveCard(id, { worktree, status: null })
+        },
+      })
+      this.cleanup.start()
+    }
     for (const h of this.store.listHosts()) this.track(this.local ? { ...h, isLocal: false } : h)
     if (this.local) this.emit('hosts', this.summaries())
     this.poller = setInterval(() => void this.pollTrees(), this.treePollMs)
     this.poller.unref?.()
   }
 
-  stop(): void {
+  stop() {
+    const stopped = this.cleanup?.stop()
+    this.cleanup = undefined
     if (this.poller) clearInterval(this.poller)
     for (const l of this.live.values()) l.conn.stop()
     this.live.clear()
     this.localSessions?.dispose()
     this.local = undefined
     this.projects = undefined
+    this.device?.speech.dispose()
+    this.device = undefined
     this.ports = undefined
+    return stopped
   }
 
   summaries(): HostSummary[] {
@@ -142,7 +175,7 @@ export class HostsService extends EventEmitter {
   }
 
   requireHost(id: string): void {
-    if (!this.live.has(id)) throw new HostNotFound(id)
+    if (this.local?.id !== id && !this.live.has(id)) throw new HostNotFound(id)
   }
 
   connection(id: string): OrcaConnection {
@@ -158,7 +191,10 @@ export class HostsService extends EventEmitter {
       return (this.ports ??= {
         conn: undefined,
         git: localGit((w) => local.root(w, true)),
-        files: localFiles((w) => local.root(w)),
+        files: localFiles(
+          (w) => local.root(w),
+          (w) => local.formatter(w),
+        ),
       })
     return remotePorts(this.connection(id), this.deps)
   }
@@ -187,6 +223,7 @@ export class HostsService extends EventEmitter {
   }
 
   previewLink(id: string, url: string, signal: AbortSignal) {
+    if (this.localProjects(id)) return previewLink(url, signal)
     return this.deps.readLinkPreview(this.connection(id), url, signal)
   }
   /** For chat images: that device's connection and image reading. */
@@ -199,52 +236,26 @@ export class HostsService extends EventEmitter {
     return { conn: this.connection(id), files: this.deps.terminalFiles }
   }
 
-  /** For voice input: that device's connection and orca dictation. */
-  speechFor(id: string): { conn: OrcaConnection; speech: OrcaDeps['speech'] } {
-    return { conn: this.connection(id), speech: this.deps.speech }
+  private device?: ReturnType<typeof devicePorts>
+  private deviceFor(id: string) {
+    const projects = this.localProjects(id)
+    if (projects)
+      return (this.device ??= devicePorts(this.store, projects, () => this.localTerminals?.(id) ?? Promise.resolve([])))
+    return pairedPorts(this.connection(id), this.deps)
   }
+  speechFor = this.deviceFor
+  usageFor = this.deviceFor
+  machineFor = this.deviceFor
 
-  /** For Connected AI in settings: that device's connection and reading orca usage. */
-  usageFor(id: string): { conn: OrcaConnection; usage: OrcaDeps['usage'] } {
-    return { conn: this.connection(id), usage: this.deps.usage }
-  }
-
-  private shellOptions(id: string) {
-    const host = this.live.get(id)
-    if (!host) throw new HostNotFound(id)
-    const daemon = this.daemons?.get(id)
-    const state = host.conn.state
-    const win = state.kind === 'connected' ? state.windows : undefined
-    const current = WindowsShell.safeParse(win?.defaultShell)
-    const windows = daemon?.terminals ? daemon.platform === 'win32' : !!win
-    const choices = daemon?.terminals
-      ? daemon.state === 'connected' && windows
-        ? daemon.windowsShells
-        : []
-      : win &&
-          this.capabilities(id).includes('terminal.create-shell-selection.v1') &&
-          this.capabilities(id).includes('session-tabs.terminal-shell-choices.v1')
-        ? WindowsShell.options.filter((k) => k !== 'git-bash' || win.gitBashAvailable !== false)
-        : []
-    const posixShells = daemon?.terminals && !windows && daemon.state === 'connected' ? daemon.posixShells : []
-    return { daemon, current, windows, choices, posixShells }
-  }
   terminalShell(id: string): TerminalShellInfo {
-    const { daemon, current, windows, choices, posixShells } = this.shellOptions(id)
-    const supportsWslDistro = !!daemon?.terminals && daemon.supportsWslDistro && choices.includes('wsl.exe')
-    const raw = this.store.getSetting<unknown>('terminalShell.' + id, null)
-    const saved = ShellChoice.safeParse(typeof raw === 'string' ? { shell: raw } : raw).data
-
-    return {
-      provider: daemon?.terminals ? 'daemon' : 'orca',
-      windows,
-      choices,
-      shell: saved?.shell && choices.includes(saved.shell) ? saved.shell : null,
-      ...(posixShells.length ? { posixShells } : {}),
-      ...(saved?.posix && posixShells.includes(saved.posix.file) ? { posix: saved.posix } : {}),
-      ...(supportsWslDistro ? { supportsWslDistro, wslDistro: saved?.wslDistro } : {}),
-      ...(!daemon?.terminals && current.success ? { current: current.data } : {}),
-    }
+    return terminalShell(
+      this.store,
+      id,
+      !!this.localProjects(id),
+      this.live.get(id)?.conn.state,
+      this.daemons?.get(id),
+      this.capabilities(id),
+    )
   }
   setTerminalShell(id: string, choice: ShellChoice) {
     const info = this.terminalShell(id)
@@ -256,19 +267,9 @@ export class HostsService extends EventEmitter {
   }
 
   preferencesFor(id: string) {
-    return {
-      conn: this.connection(id),
-      tools: this.deps.deviceTools,
-      quick: this.deps.quickLibrary,
-      cleanup: this.deps.cleanupRules,
-      launch: this.deps.launchPreferences,
-      projects: this.deps.projectPreferences,
-      preferences: this.deps.hostPreferences,
-    }
-  }
-
-  machineFor(id: string): { conn: OrcaConnection; machine: OrcaDeps['machine'] } {
-    return { conn: this.connection(id), machine: this.deps.machine }
+    const projects = this.localProjects(id)
+    if (projects && this.cleanup) return localSettings(this.store, projects, this.cleanup, this.localSessions)
+    return pairedSettings(this.deps, this.connection(id))
   }
 
   /** Host capabilities reported by status.get (an empty list before connecting). */

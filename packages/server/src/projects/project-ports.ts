@@ -12,15 +12,16 @@ export type ProjectPorts = {
   files: BoundPort<OrcaDeps['files']>
 }
 
+export function bindRemote<T extends object>(conn: OrcaConnection, source: T) {
+  return Object.fromEntries(
+    Object.entries(source).map(([key, method]) => [
+      key,
+      (_: unknown, ...args: unknown[]) => method.call(source, conn, ...args),
+    ]),
+  ) as BoundPort<T>
+}
+
 // Bind the saved connection here. Local ports have no transport and ignore the first argument.
 export function remotePorts(conn: OrcaConnection, deps: Pick<OrcaDeps, 'git' | 'files'>): ProjectPorts {
-  function bind<T extends object>(source: T) {
-    return Object.fromEntries(
-      Object.entries(source).map(([key, method]) => [
-        key,
-        (_: unknown, ...args: unknown[]) => method.call(source, conn, ...args),
-      ]),
-    ) as BoundPort<T>
-  }
-  return { conn, git: bind(deps.git), files: bind(deps.files) }
+  return { conn, git: bindRemote(conn, deps.git), files: bindRemote(conn, deps.files) }
 }

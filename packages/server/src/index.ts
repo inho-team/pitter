@@ -47,7 +47,7 @@ export { QuarantinedDatabase } from './storage/recovery.js'
 export { GameRegistry } from './game/registry.js'
 export { GameService } from './game/service.js'
 /** Used to check the scrcpy jar that the desktop app ships with. */
-export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from './orca/client.js'
+export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from './devices/scrcpy-asset.js'
 export type { BrowserAgents } from './browser/browser-agent.js'
 export { ROUTE_HEADER, type RouteFailure, type RouteProxy } from './browser/browser-route.js'
 export type { BrowserHost, BrowserHostEvents } from './browser/browser-host.js'
@@ -183,8 +183,8 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     mountTaskBoard(a, tasks, saved)
     mountDelegation(a, saved, (host, id) => isChat(watcher.find(host, id)))
     mountHostAdminRoutes(a, wsDeps, log)
-    mountComputerSettingRoutes(a, computerLinks, computer, a === app ? 'local admin' : 'remote admin')
     mountRemoteRoutes(a, external, remote)
+    mountComputerSettingRoutes(a, computerLinks, computer, a === app)
     mountDaemonRoutes(a, hosts, daemons)
     mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
     mountCloudflareRoutes(a, cloudflare)
@@ -262,7 +262,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       stopLocalWork?.()
       prWatch.stop()
       await terminals.detach()
-      hosts.stop()
+      await hosts.stop()
       daemons.stop()
       ws.close()
       await closeHttp(server)

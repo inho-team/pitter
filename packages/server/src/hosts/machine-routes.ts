@@ -10,11 +10,13 @@ import { toApiError } from '../shared/http.js'
  */
 export function mountMachineRoutes(
   app: Hono,
-  hosts: HostsService,
+  hosts: Pick<HostsService, 'capabilities'> & {
+    machineFor(id: string): Pick<ReturnType<HostsService['machineFor']>, 'conn' | 'machine'>
+  },
   unlocked: (c: Context) => boolean = () => true,
 ): void {
   const base = '/api/v1/hosts/:id'
-  type Machine = ReturnType<HostsService['machineFor']>
+  type Machine = ReturnType<typeof hosts.machineFor>
   const handle = (run: (m: Machine, c: Context) => Promise<object>) => async (c: Context) => {
     try {
       return c.json(await run(hosts.machineFor(c.req.param('id')!), c))
@@ -38,7 +40,7 @@ export function mountMachineRoutes(
   app.get(
     `${base}/cli-updates`,
     handle(async (m, c) =>
-      hosts.capabilities(c.req.param('id')!).includes(CLI_UPDATE_CAPABILITY)
+      m.conn === undefined || hosts.capabilities(c.req.param('id')!).includes(CLI_UPDATE_CAPABILITY)
         ? m.machine.updates(m.conn)
         : ({ supported: false, updates: [] } satisfies CliUpdates),
     ),

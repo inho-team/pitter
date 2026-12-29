@@ -1,3 +1,6 @@
+import { destination, prepareCopies } from './local-project-options.js'
+import { checkedFormatter, type Formatter } from './local-formatter.js'
+import type { ProjectValues } from '@pitter/protocol'
 import { LocalHooks } from './local-hooks.js'
 import { execFile } from 'node:child_process'
 import { realpath, stat, lstat } from 'node:fs/promises'
@@ -45,6 +48,8 @@ type Root = {
   identity: string
   common?: string
   created?: CreateWorktree
+  initialHead?: string | undefined
+  lastActive?: number | undefined
   pinned?: boolean
 }
 type Project = {
@@ -68,6 +73,8 @@ type Checkout = {
   locked: boolean
   head: string
   created?: CreateWorktree
+  initialHead?: string | undefined
+  lastActive?: number | undefined
 }
 const projectId = (root: Root) => sha256(JSON.stringify([root.common ?? root.path, root.identity]))
 const treeId = (root: Root) => projectId(root) + '::' + sha256(JSON.stringify([root.path, root.folder]))
@@ -115,7 +122,14 @@ async function discover(root: Root): Promise<Checkout> {
     displayName: branch || basename(path),
     head,
     locked: fields.some((f) => f === 'locked' || f.startsWith('locked ')),
-    ...(root.created ? { created: root.created, baseRef: root.created.baseBranch } : {}),
+    ...(root.created
+      ? {
+          created: root.created,
+          baseRef: root.created.baseBranch,
+          initialHead: root.initialHead,
+          lastActive: root.lastActive,
+        }
+      : {}),
   }
 }
 
@@ -157,7 +171,39 @@ export class LocalProjects {
       if (path !== root.path || folder !== root.folder) throw unavailable()
       if ((root.common ? await identity(root.common) : folder) !== root.identity) throw unavailable()
     }
+    if (root.created) {
+      if (this.cleaning.has(id)) throw unavailable()
+      this.touch(id)
+    }
     return root.path
+  }
+  private touch(id: string) {
+    const roots = this.roots()
+    const root = roots.find((r) => treeId(r) === id)
+    if (!root?.created) throw unavailable()
+    if (root.lastActive && Date.now() - root.lastActive < 60000) return
+    root.lastActive = Date.now()
+    this.store.setSetting(key, roots)
+  }
+  private cleaning = new Set<string>()
+  reserveCleanup(id: string) {
+    if (this.cleaning.has(id)) return
+    this.cleaning.add(id)
+    return () => this.cleaning.delete(id)
+  }
+  eligible(id: string, lastActive: number) {
+    const r = this.roots().find((r) => treeId(r) === id)
+    return !!r?.created && !this.creating.has(r.created.requestId) && !r.pinned && r.lastActive === lastActive
+  }
+  preferences(id: string) {
+    return this.store.getSetting<Partial<ProjectValues>>('localProject.' + id, {})
+  }
+  async formatter(id: string) {
+    const { repoId } = await this.checkout(id)
+    return checkedFormatter(
+      this.preferences(repoId).editorFormatter,
+      this.store.getSetting<Formatter | null>('localFormatter.' + repoId, null),
+    )
   }
   async list() {
     const repos = new Map<string, Project>()
@@ -171,10 +217,12 @@ export class LocalProjects {
         repos.set(tree.repoId, {
           id: tree.repoId,
           path: root.path,
-          name: basename(root.path),
+          name: this.preferences(tree.repoId).displayName ?? basename(root.path),
           hidden: false,
           ...(root.common ? { setupPolicy: 'ask' as const } : { folderOnly: true as const }),
-          ...(tree.isMain && tree.branch ? { worktreeBaseRef: tree.branch } : {}),
+          ...(tree.isMain && tree.branch
+            ? { worktreeBaseRef: this.preferences(tree.repoId).worktreeBaseRef || tree.branch }
+            : {}),
         })
     }
     return { repos: [...repos.values()], worktrees, truncated: worktrees.length !== roots.length }
@@ -184,6 +232,8 @@ export class LocalProjects {
     return repos.map(({ id, name, folderOnly }) => ({
       id,
       name,
+      repoIcon: this.preferences(id).repoIcon ?? undefined,
+      badgeColor: this.preferences(id).badgeColor,
       ...(folderOnly ? { folderOnly } : {}),
       worktrees: worktrees
         .filter((w) => w.repoId === id)
@@ -239,18 +289,31 @@ export class LocalProjects {
       const branches = await this.refs(repoId, '')
       if (!branches.refs.includes(baseBranch)) throw unavailable()
       const commit = (await git('rev-parse', '--verify', '--end-of-options', baseBranch + '^{commit}')).trim()
-      const path = join(dirname(repo.path), 'pitter-' + requestId)
+      const options = () => destination(this.store, repo, this.preferences(repoId))
+      const { directory, paths } = options()
+      const path = join(directory, 'pitter-' + requestId)
       if (
         await lstat(path).catch((e: NodeJS.ErrnoException) => {
           if (e.code !== 'ENOENT') throw unavailable()
         })
       )
         throw unavailable()
+      if (paths.length && (await git('--literal-pathspecs', 'ls-tree', '-z', commit, '--', ...paths)))
+        throw unavailable()
+      const checkOptions = () => {
+        const current = options()
+        if (current.directory !== directory || JSON.stringify(current.paths) !== JSON.stringify(paths))
+          throw unavailable()
+      }
+      checkOptions()
+      const copy = prepareCopies(repo.path, paths)
       await git('worktree', 'add', '-b', name, '--', path, commit)
-      const root = { ...(await inspect(path)), created: input }
+      const root = { ...(await inspect(path)), created: input, initialHead: commit, lastActive: Date.now() }
       const tree = await discover(root)
       if (tree.repoId !== repoId || tree.branch !== name || tree.head !== commit) throw unavailable()
       this.save([...this.roots(), root])
+      checkOptions()
+      copy(path)
       await setup?.(path)
       return { worktreeId: tree.id, branch: name, baseChanged: false, setupSkipped: !setup }
     } finally {

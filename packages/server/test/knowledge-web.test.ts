@@ -1,3 +1,4 @@
+import { previewLink } from '../src/knowledge/link-preview.js'
 import http from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
@@ -207,4 +208,23 @@ test('adds the received text as a source and leaves a reason for a blocked addre
   for (const path of ['/go-local', '/go-name', '/go-file', '/go-meta'])
     expect(folder.source(await add(path))).toMatchObject({ status: 'unreadable', reason: 'blocked' })
   expect(hits).toBe(0)
+})
+
+test('chat previews check each image and reject redirects to private addresses', async () => {
+  answers.set('/card', (res) =>
+    res
+      .writeHead(200, { 'content-type': 'text/html' })
+      .end(
+        '<html><head><title>Test &amp; title</title><meta property="og:image" content="/image"><link rel="icon" href="/go-name"></head></html>',
+      ),
+  )
+  const before = hits
+  const preview = (path: string) => previewLink('http://pub.test:' + Q + path, new AbortController().signal, open6)
+  expect(await preview('/card')).toMatchObject({
+    title: 'Test & title',
+    imageDataUrl: 'data:image/png;base64,eA==',
+    faviconDataUrl: null,
+  })
+  await expect(preview('/go-local')).rejects.toMatchObject({ reason: 'blocked' })
+  expect(hits).toBe(before)
 })

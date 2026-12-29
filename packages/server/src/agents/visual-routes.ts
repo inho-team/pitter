@@ -1,5 +1,12 @@
+import { LocalSessions } from './local-session.js'
 import { buildVisualDocument, newVisualChannel } from '@pitter/core-runtime/visual-frame'
-import { VisualPageRequest, type AgentImage, type AgentVisualPage, type ApiError } from '@pitter/protocol'
+import {
+  VisualPageRequest,
+  type AgentVisual,
+  type AgentImage,
+  type AgentVisualPage,
+  type ApiError,
+} from '@pitter/protocol'
 import type { Hono } from 'hono'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { toApiError } from '../shared/http.js'
@@ -28,6 +35,20 @@ export function mountVisualRoutes(app: Hono, hosts: HostsService, image: ReadIma
       return c.json(body, status)
     }
   })
+  mountVisualPages(app, async (host, session, file, lang, signal) => {
+    if (hosts.localProjects(host)) {
+      const sessions = hosts.localSessions
+      return sessions instanceof LocalSessions ? sessions.visual(host, session, file) : { ok: false, reason: 'missing' }
+    }
+    const { conn, read } = hosts.visualFor(host)
+    return read(conn, session, file, { lang, signal })
+  })
+}
+
+export function mountVisualPages(
+  app: Hono,
+  read: (host: string, session: string, file: string, lang: 'ko' | 'en', signal: AbortSignal) => Promise<AgentVisual>,
+) {
   app.get('/api/v1/hosts/:id/visual', async (c) => {
     const session = c.req.query('session')
     const file = c.req.query('file')
@@ -35,9 +56,8 @@ export function mountVisualRoutes(app: Hono, hosts: HostsService, image: ReadIma
     if (!session || !file)
       return c.json({ code: 'bad_request', message: 'session and file are required.' } satisfies ApiError, 400)
     try {
-      const { conn, read } = hosts.visualFor(c.req.param('id'))
       const lang = c.req.query('lang') === 'en' ? 'en' : 'ko'
-      return c.json(await read(conn, session, file, { lang, signal: c.req.raw.signal }))
+      return c.json(await read(c.req.param('id'), session, file, lang, c.req.raw.signal))
     } catch (e) {
       const { status, body } = toApiError(e)
       return c.json(body, status)
@@ -51,8 +71,7 @@ export function mountVisualRoutes(app: Hono, hosts: HostsService, image: ReadIma
       return c.json({ code: 'bad_request', message: 'session, file and theme are required.' } satisfies ApiError, 400)
     const { session, file, lang = 'ko', theme } = body.data
     try {
-      const { conn, read } = hosts.visualFor(c.req.param('id'))
-      const v = await read(conn, session, file, { lang, signal: c.req.raw.signal })
+      const v = await read(c.req.param('id'), session, file, lang, c.req.raw.signal)
       if (!v.ok) return c.json(v satisfies AgentVisualPage)
       const channel = newVisualChannel()
       const page = buildVisualDocument({ html: v.html, channel, theme, isolated: v.isolated })

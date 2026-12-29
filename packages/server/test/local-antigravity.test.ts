@@ -65,6 +65,12 @@ require('node:readline').createInterface({input:process.stdin}).on('line',line=>
       update({sessionUpdate:'tool_call',toolCallId:'edit',title:'Edit file',status:'in_progress'})
       update({sessionUpdate:'tool_call_update',toolCallId:'edit',status:'completed'})
     }
+    if(mode==='limit'){
+      chunk('⚠ Individual quota reached. Please upgrade your subscription ')
+      chunk('to increase your limits. Resets in 42m39s.')
+      send({id:prompt,result:{stopReason:'end_turn'}})
+      return
+    }
     chunk('Hello')
     chunk(' there')
     send({id:prompt,result:{stopReason:'end_turn',_meta:{quota:{token_count:{input_tokens:5,output_tokens:3}}}}})
@@ -228,4 +234,23 @@ localTest('requires confirmation before treating an interrupted prompt as cancel
     return 'deny'
   }
   await expect(provider.run(turn)).rejects.toMatchObject({ name: 'Error' })
+})
+
+localTest('rejects a split quota notice even when the provider sends end_turn', async () => {
+  vi.stubEnv('FIXTURE', 'limit')
+  turn.quota = vi.fn()
+  const start = Date.now()
+  await expect(provider.run(turn)).rejects.toThrow(/limit/)
+  const window = vi.mocked(turn.quota).mock.calls[0]![0][0]!
+  expect(window).toMatchObject({ kind: 'session', usedPercent: 100 })
+  expect(window.resetsAt).toBeGreaterThanOrEqual(start + 2559000)
+  expect(window.resetsAt).toBeLessThanOrEqual(Date.now() + 2559000)
+})
+
+localTest('sends chat MCP endpoints over ACP without modifying provider files', async () => {
+  const url = 'http://127.0.0.1:1234/demo'
+  await provider.run({ ...turn, mcpServers: [{ name: 'docs', url }] })
+  expect(received().find((m) => m.method === 'session/new')?.params.mcpServers).toEqual([
+    { name: 'docs', url, type: 'http', headers: [] },
+  ])
 })

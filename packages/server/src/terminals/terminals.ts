@@ -129,7 +129,7 @@ export class Terminals {
   async open(hostId: string, worktreeId: string, title?: string, wanted?: string): Promise<string> {
     const { deps, hosts, daemons } = this.opts
     const local = this.local(hostId)
-    if (local) return TERMINAL_PREFIX + (await local.create(worktreeId)).id
+    if (local) return TERMINAL_PREFIX + (await local.create(worktreeId, hosts.terminalShell(hostId))).id
     if (deps.disabled && hosts.localProjects(hostId))
       throw new DaemonRequestFailed('not_linked', 'Could not connect to the Pitter daemon')
     const daemon = daemons.get(hostId)

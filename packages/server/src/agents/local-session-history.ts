@@ -1,3 +1,5 @@
+import { storedVisual } from './local-visuals.js'
+import { saveUsage, trackingUsage } from '../hosts/local-usage.js'
 import { randomUUID } from 'node:crypto'
 import { cleanChatTitle, type ClientMessage } from '@pitter/protocol'
 import type { prepareFiles } from './local-session-files.js'
@@ -6,6 +8,7 @@ import type { Store } from '../storage/store.js'
 import type { LocalQueue } from './local-queue.js'
 
 export type Session = {
+  profile?: import('../hosts/local-profile-files.js').ProfileRef
   automation?: string
   queue?: LocalQueue
   summary: AgentSummary
@@ -95,7 +98,17 @@ export class LocalHistory {
     })
   }
 
-  image(id: string, itemId: string, n: number) {
+  private readable(host: string, id: string) {
+    const session = this.sessions.get(id)
+    return session && session.phase !== 'closed' && session.summary.hostId === host
+  }
+
+  visual(host: string, id: string, file: string) {
+    return this.readable(host, id) ? storedVisual(this.store, id, file) : ({ ok: false, reason: 'missing' } as const)
+  }
+
+  image(host: string, id: string, itemId: string, n: number): AgentImage {
+    if (!this.readable(host, id) || !Number.isSafeInteger(n) || n < 0) return { ok: false }
     return this.store.getSetting<AgentImage>(key(id) + '.image.' + itemId + '.' + n, { ok: false })
   }
 
@@ -137,11 +150,16 @@ export class LocalHistory {
     }
     this.store.transaction(() => {
       if (!this.sessions.has(id)) this.store.setSetting(index, [...this.sessions.keys(), id])
-      this.store.setSetting(prefix, checkpoint)
+      const track = !s.usage || trackingUsage(this.store, s.summary.agent)
+      this.store.setSetting(prefix, track ? checkpoint : { ...checkpoint, usage: undefined })
       if (queueChanged) this.store.setSetting(prefix + '.queue', queue ?? null)
       for (const entry of receipts) this.store.setSetting(entry.key, entry)
-      if (s.usage && s.turnId && items.some((i) => i.kind === 'turn'))
-        this.store.setSetting(prefix + '.usage.' + s.userId, { turnId: s.turnId, ...s.usage })
+      if (s.usage && s.turnId && track && items.some((i) => i.kind === 'turn'))
+        saveUsage(this.store, prefix, s.count, s.userId, s.turnId, {
+          at: s.startedAt,
+          model: s.summary.model,
+          ...s.usage,
+        })
       for (const item of updates) this.store.setSetting(prefix + '.item.' + item.sequence, item)
       images?.forEach((image, n) => this.store.setSetting(prefix + '.image.' + s.userId + '.' + n, image))
     })
@@ -149,6 +167,12 @@ export class LocalHistory {
     for (const entry of receipts) if (entry.outcome) for (const finish of this.waits.get(entry.key) ?? []) finish()
     return { next, updates, queueChanged }
   }
+}
+
+export function control(s: Session) {
+  const { hostId, sessionId } = s.summary
+  const working = s.phase === 'opening' || s.phase === 'sending' || s.phase === 'running'
+  return { hostId, sessionId, working, ...(working ? { startedAt: s.startedAt, turnId: s.turnId ?? s.userId } : {}) }
 }
 
 export function terminalItems(s: Session, items: AgentItem[], label: string, reason?: string) {

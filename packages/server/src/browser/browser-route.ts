@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { Agent, createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { pipeline, type Duplex } from 'node:stream'
-import { TunnelOpenError, type OrcaTunnel } from '../orca/client.js'
+import { TunnelOpenError } from '../orca/client.js'
 
 /** refused: nothing listens on that port. blocked: a port the device blocks. unreachable: the device was not reached. */
 export type RouteFailure = 'refused' | 'blocked' | 'unreachable'
@@ -25,7 +25,14 @@ const HOP = new Set([
   ROUTE_HEADER,
 ])
 
-export type Tunnel = Pick<OrcaTunnel, 'open' | 'close' | 'closed'>
+export const EXECUTION_PREFIX = 'execution:'
+export const executionHost = (host: string) => host.startsWith(EXECUTION_PREFIX)
+
+export interface Tunnel {
+  open(port: number, host?: string): Promise<Duplex>
+  close(): void
+  readonly closed: boolean
+}
 
 /**
  * One proxy per device. Chromium cannot attach authentication to SOCKS, so orca checks the owner of the connecting process,
@@ -55,6 +62,12 @@ export class BrowserRoutes {
       route.catch(() => this.routes.delete(hostId))
     }
     return route.then((r) => r.proxy)
+  }
+
+  revoke(host: string) {
+    const route = this.routes.get(host)
+    this.routes.delete(host)
+    void route?.then((r) => r.close()).catch(() => {})
   }
 
   async close(): Promise<void> {

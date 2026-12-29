@@ -177,10 +177,11 @@ export function createServerRoutes(
   const review = { hosts, notes, agents, deps, prWatch, watcher }
   const stopApprovals = watchAssistant(wsDeps, approvals, (s, item) => alerter.onQuestion(s, item))
   mountApprovals(app, approvals, () => 'local')
-  const execution = executionRoutes(services, opts.secrets)
+  const execution = executionRoutes(services, tools.executionTunnels)
   const external = new ExternalAccess({
     phoneGroup: (base) => peers.phoneGroup(base),
     mountPeers: execution.transport,
+    tunnelListener: execution.tunnelListener,
     approvals,
     mountReports: (app, deviceOf) => reports.mount(app, { deviceOf, lock }),
     connections: { store: connections, terminals: ssh, files: services.fileServices },

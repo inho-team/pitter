@@ -1,4 +1,8 @@
 export const remote = {
+  'execution.ports': '공유할 포트',
+  'execution.sharePorts':
+    '상대 컴퓨터에서 이 포트로 실행 중인 서비스에 접속할 수 있어요. 신뢰하는 컴퓨터에만 공유하세요.',
+  'execution.invalidPorts': '1부터 65535 사이의 서로 다른 포트 번호를 쉼표로 구분해 최대 16개까지 입력하세요.',
   'execution.title': '원격 실행',
   'execution.refresh': '연결 목록 새로 고침',
   'execution.warning':
