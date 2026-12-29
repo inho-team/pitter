@@ -44,6 +44,12 @@ test('the offline UX review includes the full rubric and an optional report draf
   expect(guide).toContain('empty draft')
 })
 
+test.each(['pitter-drive', 'pitter-trends'])('%s remains readable locally', async (name) => {
+  const r = rig({ noFile: true })
+  expect(await run(['skills', 'get', name], r.io)).toBe(0)
+  expect(r.out()).toBe(read(`../src/skills/${name}.md`))
+})
+
 const methodGuides = ['pitter-ast-grep', 'pitter-data-scientist', 'pitter-debugging', 'pitter-hyperplan']
 
 test.each(methodGuides)('%s returns the complete offline method guide', async (name) => {
