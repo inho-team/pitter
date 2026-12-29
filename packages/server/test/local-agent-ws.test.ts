@@ -9,6 +9,31 @@ import type { TreeRepo } from '@pitter/protocol'
 import type { LocalProvider, ProviderTurn } from '../src/agents/local-provider.js'
 import { screen, startTestServer } from './helpers.js'
 
+test('only the local screen can rescan installed agents without reconnecting', async () => {
+  let installed = false
+  const { server, auth } = await startTestServer(
+    {},
+    {
+      orcaEnabled: false,
+      localProviders: [{ id: 'codex', available: async () => installed, run: vi.fn() }],
+    },
+  )
+  try {
+    const desk = await screen(server.url)
+    await vi.waitFor(() => expect(desk.ofType('agents.changed').at(-1)?.available).toEqual([]))
+    const id = desk.ofType('hosts.changed').at(-1)!.hosts[0]!.id
+    const scan = (host: string, headers: Record<string, string>) =>
+      fetch(server.url + '/api/v1/hosts/' + host + '/recheck-agents', { method: 'POST', headers })
+    installed = true
+    expect((await scan(id, {})).ok).toBe(false)
+    expect((await scan('missing', auth)).status).toBe(404)
+    expect((await scan(id, auth)).ok).toBe(true)
+    await vi.waitFor(() => expect(desk.ofType('agents.changed').at(-1)?.available).toEqual(['codex']))
+  } finally {
+    await server.close()
+  }
+})
+
 async function connect(dataDir: string, run: LocalProvider['run']) {
   const fallback = vi.fn(() => {
     throw new Error('Unexpected legacy request')

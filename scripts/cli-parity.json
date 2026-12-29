@@ -900,6 +900,9 @@
     "POST /api/v1/hosts/:id/worktrees/resources": {
       "user": "Confirm branch removal or stopping an idle listener."
     },
+    "POST /api/v1/hosts/:id/recheck-agents": {
+      "user": "Rechecking installed assistants in desktop setup"
+    },
     "POST /api/v1/hosts/local": {
       "user": "Connecting and disconnecting devices"
     },
