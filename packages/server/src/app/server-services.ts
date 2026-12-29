@@ -1,6 +1,6 @@
 import { LocalSessions } from '../agents/local-session.js'
 import { claudeProvider } from '../agents/local-claude.js'
-import { geminiProvider } from '../agents/local-gemini.js'
+import { antigravityProvider, geminiProvider } from '../agents/local-gemini.js'
 import { codexProvider } from '../agents/local-codex.js'
 import { ticketProgress } from '../workflows/ticket-progress.js'
 import { createAgentViews } from './agent-views.js'
@@ -104,7 +104,7 @@ export function createServerServices(opts: PitterServerOptions) {
   const sessions = deps.disabled
     ? new LocalSessions({
         store,
-        providers: opts.localProviders ?? [codexProvider(), claudeProvider(), geminiProvider()],
+        providers: opts.localProviders ?? [codexProvider(), claudeProvider(), geminiProvider(), antigravityProvider()],
         resolve: (hostId, worktreeId) => {
           const projects = hosts.localProjects(hostId)
           if (!projects) throw new Error('Choose the project folder again.')

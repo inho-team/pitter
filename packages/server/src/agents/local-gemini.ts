@@ -9,10 +9,29 @@ import type { LocalProvider, ProviderTurn } from './local-provider.js'
 
 const failure = () => new Error('Could not continue the conversation. Check the last reply before trying again.')
 
-async function executable() {
+const profiles = {
+  gemini: {
+    command: 'gemini',
+    args: ['--acp', '--approval-mode', 'default'],
+    agent: z.object({ name: z.literal('gemini-cli') }),
+    allow: 'proceed_once',
+    deny: 'cancel',
+  },
+  antigravity: {
+    command: 'agy',
+    args: ['acp'],
+    agent: z.object({ name: z.literal('Antigravity ACP Server'), version: z.literal('1.6.4') }),
+    allow: 'allow',
+    deny: 'deny',
+  },
+} as const
+type Provider = keyof typeof profiles
+
+async function executable(provider: Provider) {
+  const { command } = profiles[provider]
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {
     if (!isAbsolute(dir)) continue
-    const path = join(dir, process.platform === 'win32' ? 'gemini.exe' : 'gemini')
+    const path = join(dir, process.platform === 'win32' ? command + '.exe' : command)
     try {
       await access(path, constants.X_OK)
       return path
@@ -52,12 +71,12 @@ const permission = z.object({
   toolCall: tool.extend({ title: z.string().min(1) }),
   options: z.array(z.object({ kind: z.string(), optionId: z.string(), name: z.string().min(1) })),
 })
-async function decision(turn: ProviderTurn, turnId: string, params: unknown) {
+async function decision(provider: Provider, turn: ProviderTurn, turnId: string, params: unknown) {
   const { toolCall, options } = permission.parse(params)
   const once = options.filter(
     (o) =>
-      (o.kind === 'allow_once' && o.optionId === 'proceed_once') ||
-      (o.kind === 'reject_once' && o.optionId === 'cancel'),
+      (o.kind === 'allow_once' && o.optionId === profiles[provider].allow) ||
+      (o.kind === 'reject_once' && o.optionId === profiles[provider].deny),
   )
   const cancelled = { outcome: { outcome: 'cancelled' } }
   if (once.length !== 2 || new Set(options.map((o) => o.optionId)).size !== options.length) return cancelled
@@ -113,18 +132,25 @@ function updates(turn: ProviderTurn, turnId: string) {
     } else if (sessionUpdate === 'tool_call' || sessionUpdate === 'tool_call_update') {
       bubble = undefined
       updateTool(data)
-    } else if (sessionUpdate === 'current_mode_update') {
-      z.object({ currentModeId: z.literal('default') }).parse(data)
     }
   }
 }
 
 const init = z.object({
   protocolVersion: z.literal(1),
-  agentInfo: z.object({ name: z.literal('gemini-cli') }),
+  agentInfo: z.unknown(),
   agentCapabilities: z.object({ loadSession: z.literal(true) }),
 })
-const opened = z.object({ sessionId: z.uuid().optional(), modes: z.object({ currentModeId: z.literal('default') }) })
+const mode = z.object({ currentModeId: z.literal('default') })
+const options = z
+  .array(z.object({ id: z.string(), currentValue: z.unknown() }))
+  .refine((entries) => entries.every((entry) => entry.id !== 'mode' || entry.currentValue === 'default'))
+const opened = z.object({ sessionId: z.uuid().optional(), modes: mode, configOptions: options.optional() })
+function checkMode(update: unknown) {
+  const { sessionUpdate } = z.object({ sessionUpdate: z.string() }).parse(update)
+  if (sessionUpdate === 'current_mode_update') mode.parse(update)
+  if (sessionUpdate === 'config_option_update') z.object({ configOptions: options }).parse(update)
+}
 const completed = z.object({
   stopReason: z.literal('end_turn'),
   usage: z.object({ inputTokens: z.int().nonnegative(), outputTokens: z.int().nonnegative() }).nullish(),
@@ -139,11 +165,13 @@ const completed = z.object({
     .optional(),
 })
 
-async function run(turn: ProviderTurn) {
-  const path = await executable()
+async function run(provider: Provider, turn: ProviderTurn) {
+  const profile = profiles[provider]
+  if (provider === 'antigravity' && turn.effort !== undefined) throw failure()
+  const path = await executable(provider)
   if (!path || turn.signal.aborted || (turn.providerId !== undefined && !z.uuid().safeParse(turn.providerId).success))
     throw failure()
-  const child = spawn(path, ['--acp', '--approval-mode', 'default'], {
+  const child = spawn(path, profile.args, {
     cwd: turn.cwd,
     stdio: ['pipe', 'pipe', 'ignore'],
     windowsHide: true,
@@ -167,6 +195,7 @@ async function run(turn: ProviderTurn) {
   const answered = new Set<string | number>()
   let seq = 0
   let sessionId = turn.providerId
+  let observedId: string | undefined
   let active = false
   function send(message: object) {
     if (turn.signal.aborted || child.stdin.destroyed || child.stdin.writableEnded) throw failure()
@@ -185,25 +214,29 @@ async function run(turn: ProviderTurn) {
       }
       if (msg.method === 'session/update' && msg.id === undefined) {
         const event = z.object({ sessionId: z.uuid(), update: z.unknown() }).parse(msg.params)
-        if (sessionId && event.sessionId !== sessionId) throw failure()
+        observedId ??= event.sessionId
+        if (event.sessionId !== observedId || (sessionId && event.sessionId !== sessionId)) throw failure()
+        checkMode(event.update)
         if (active) update(event.update)
       } else if (msg.method === 'session/request_permission' && msg.id !== undefined && active) {
         if (z.object({ sessionId: z.uuid() }).parse(msg.params).sessionId !== sessionId) throw failure()
         if (answered.has(msg.id)) throw failure()
         answered.add(msg.id)
-        const result = await decision(turn, turnId, msg.params)
+        const result = await decision(provider, turn, turnId, msg.params)
         send({ id: msg.id, result })
       } else if (msg.id !== undefined) throw failure()
     }
   }
   async function chat() {
-    init.parse(await request('initialize', { protocolVersion: 1, clientCapabilities: {} }))
+    const info = init.parse(await request('initialize', { protocolVersion: 1, clientCapabilities: {} }))
+    profile.agent.parse(info.agentInfo)
     const params = { cwd: turn.cwd, mcpServers: [], sessionId }
     const response = opened.parse(await request(sessionId ? 'session/load' : 'session/new', params))
-    // ACP session/load acknowledges the exact requested UUID without echoing it.
+    // Gemini can acknowledge session/load without echoing the UUID. Antigravity echoes it.
+    if (provider === 'antigravity' && !response.sessionId) throw failure()
     if (sessionId && response.sessionId && response.sessionId !== sessionId) throw failure()
     sessionId ??= response.sessionId
-    if (!sessionId) throw failure()
+    if (!sessionId || (observedId && observedId !== sessionId)) throw failure()
     turn.connected(sessionId)
     // Let replay notifications drain before accepting updates for this prompt.
     await request('session/set_mode', { sessionId, modeId: 'default' })
@@ -249,6 +282,14 @@ async function run(turn: ProviderTurn) {
   }
 }
 
+function acpProvider(id: Provider): LocalProvider {
+  return { id, available: async () => !!(await executable(id)), run: (turn) => run(id, turn) }
+}
+
 export function geminiProvider(): LocalProvider {
-  return { id: 'gemini', available: async () => !!(await executable()), run }
+  return acpProvider('gemini')
+}
+
+export function antigravityProvider(): LocalProvider {
+  return acpProvider('antigravity')
 }

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { geminiProvider } from '../src/agents/local-gemini.js'
+import { antigravityProvider, geminiProvider } from '../src/agents/local-gemini.js'
 import type { ProviderTurn } from '../src/agents/local-provider.js'
 
 const sessionId = randomUUID()
@@ -16,6 +16,8 @@ let turn: ProviderTurn
 const fixture = String.raw`
 const send=msg=>console.log(JSON.stringify({jsonrpc:'2.0',...msg}))
 const mode=process.env.FIXTURE
+const agy=process.argv[1].endsWith('/agy')
+const agentInfo=agy && mode!=='wrong-agent'?{name:'Antigravity ACP Server',version:mode==='unknown-version'?'1.0.0':'1.6.4'}:{name:'gemini-cli'}
 const sessionId=process.env.SESSION
 const modes={currentModeId:mode==='unsafe'?'auto_edit':'default'}
 const update=update=>send({method:'session/update',params:{sessionId,update}})
@@ -25,33 +27,39 @@ require('node:readline').createInterface({input:process.stdin}).on('line',line=>
   const {method,params,id,result}=JSON.parse(line)
   require('node:fs').appendFileSync('received',line+'\n')
   if(method==='initialize') {
-    if(process.argv.slice(2).join(' ')!=='--acp --approval-mode default') process.exit(1)
-    send({id,result:{protocolVersion:1,agentInfo:{name:'gemini-cli'},agentCapabilities:{loadSession:true}}})
+    if(process.argv.slice(2).join(' ')!==(agy?'acp':'--acp --approval-mode default')) process.exit(1)
+    send({id,result:{protocolVersion:1,agentInfo,agentCapabilities:{loadSession:mode!=='no-load'}}})
   } else if(method==='session/load'){
     if(params.sessionId!==sessionId) process.exit(1)
     chunk('history')
     if(mode==='stale') send({id,error:{code:-1,message:'private'}})
     else if(mode==='mismatch') send({id,result:{sessionId:require('node:crypto').randomUUID(),modes}})
-    else send({id,result:{modes}})
+    else send({id,result:{sessionId:agy&&mode!=='missing-id'?sessionId:undefined,modes}})
   } else if(method==='session/new' && mode==='unauthenticated'){
     send({id,error:{code:-32000,message:'private'}})
   } else if(method==='session/new'){
-    send({id,result:{sessionId,modes}})
+    if(mode==='foreign') send({method:'session/update',params:{sessionId:require('node:crypto').randomUUID(),update:{sessionUpdate:'user_message_chunk'}}})
+    send({id,result:{sessionId,modes:mode==='no-mode'?undefined:modes}})
   } else if(method==='session/set_mode'||method==='session/set_model'){
+    if(mode==='changed') update({sessionUpdate:'current_mode_update',currentModeId:'auto'})
+    if(mode==='config') update({sessionUpdate:'config_option_update',configOptions:[{id:'mode',currentValue:'accept-edits'}]})
     send({id,result:{}})
   } else if(method==='session/prompt'){
     prompt=id
     if(mode==='crash') process.exit(1)
     send({id:'ask',method:'session/request_permission',params:{
       sessionId,toolCall:{title:'Edit file',toolCallId:'edit',content:[{type:'diff',path:'file.txt',oldText:'Old',newText:'New'}]},
-      options:[
+      options:agy && mode!=='wrong-options'?[
+        {kind:'allow_once',optionId:'allow',name:'Allow'},
+        {kind:'reject_once',optionId:'deny',name:'Deny'}
+      ]:[
         {kind:'allow_always',optionId:'proceed_always',name:'Always'},
         {kind:'allow_once',optionId:'proceed_once',name:'Allow'},
         {kind:'reject_once',optionId:'cancel',name:'Reject'}
       ]
     }})
   } else if(id==='ask'){
-    if(result.outcome.optionId==='proceed_once'){
+    if(result.outcome.optionId===(agy?'allow':'proceed_once')){
       update({sessionUpdate:'tool_call',toolCallId:'edit',title:'Edit file',status:'in_progress'})
       update({sessionUpdate:'tool_call_update',toolCallId:'edit',status:'completed'})
     }
@@ -178,4 +186,71 @@ localTest('does not send a prompt or echo the CLI error when sign-in is missing'
   await expect(provider.run(turn)).rejects.toThrow(/^Could not continue/)
   expect(turn.connected).not.toHaveBeenCalled()
   expect(received().map((m) => m.method)).toEqual(['initialize', 'session/new'])
+})
+
+const agy = antigravityProvider()
+function installAgy() {
+  writeFileSync(join(cwd, 'agy'), '#!' + process.execPath + '\n' + fixture, { mode: 0o700 })
+}
+
+localTest('uses only agy, binds the session and resumes it without replaying history', async () => {
+  expect(await agy.available()).toBe(false)
+  installAgy()
+  expect(await agy.available()).toBe(true)
+  turn.approve = vi.fn(async () => 'deny')
+  await agy.run(turn)
+  expect(turn.connected).toHaveBeenCalledWith(sessionId)
+  expect(received().at(-1).result.outcome).toEqual({ outcome: 'selected', optionId: 'deny' })
+  turn.approve = async () => 'allow'
+  turn.item = vi.fn()
+  await agy.run({ ...turn, providerId: sessionId })
+  expect(received()).toContainEqual(
+    expect.objectContaining({ method: 'session/load', params: expect.objectContaining({ sessionId }) }),
+  )
+  expect(received().at(-1).result.outcome).toEqual({ outcome: 'selected', optionId: 'allow' })
+  expect(vi.mocked(turn.item).mock.calls.map(([item]) => item)).toMatchObject([
+    { tool: { state: 'running' } },
+    { tool: { state: 'completed' } },
+    { text: 'Hello' },
+    { text: 'Hello there' },
+  ])
+})
+localTest.each([
+  'wrong-agent',
+  'unknown-version',
+  'no-load',
+  'unsafe',
+  'no-mode',
+  'foreign',
+  'changed',
+  'config',
+  'missing-id',
+  'mismatch',
+  'stale',
+])('blocks unsafe Antigravity handshake %s before the prompt', async (mode) => {
+  installAgy()
+  vi.stubEnv('FIXTURE', mode)
+  if (['missing-id', 'mismatch', 'stale'].includes(mode)) turn.providerId = sessionId
+  await expect(agy.run(turn)).rejects.toThrow(/^Could not continue/)
+  expect(turn.started).not.toHaveBeenCalled()
+  expect(received().some((m) => m.method === 'session/prompt')).toBe(false)
+})
+localTest('refuses unsupported Antigravity effort and mismatched permission options', async () => {
+  installAgy()
+  await expect(agy.run({ ...turn, effort: 'medium' })).rejects.toThrow()
+  expect(turn.connected).not.toHaveBeenCalled()
+  vi.stubEnv('FIXTURE', 'wrong-options')
+  await agy.run(turn)
+  expect(turn.approve).not.toHaveBeenCalled()
+  expect(received().at(-1).result.outcome).toEqual({ outcome: 'cancelled' })
+})
+localTest('cancels a pending Antigravity permission without approving it', async () => {
+  installAgy()
+  turn.approve = async () => {
+    abort.abort()
+    return 'allow'
+  }
+  await expect(agy.run(turn)).rejects.toThrow()
+  expect(received().some((m) => m.id === 'ask')).toBe(false)
+  expect(received().at(-1)).toMatchObject({ method: 'session/cancel', params: { sessionId } })
 })
