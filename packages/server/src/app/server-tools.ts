@@ -183,10 +183,7 @@ export function createServerTools(
       video,
       approvals,
       lang: opts.alertLang,
-      revision: (episode) =>
-        createHash('sha256')
-          .update(readFileSync(videoFile(episode, 'episode.json')))
-          .digest('hex'),
+      revision: episodeRevision,
     },
     detached: saved.detached,
     inventory: { hosts },
@@ -270,4 +267,10 @@ function observeChannels({ usage, hosts, teams, watcher, store, sessions }: Serv
   store.replica.onChange((kinds) => {
     if (kinds.has('rooms') || kinds.has('messages')) channels.reloadHistory()
   })
+}
+
+function episodeRevision(episode: string) {
+  return createHash('sha256')
+    .update(readFileSync(videoFile(episode, 'episode.json')))
+    .digest('hex')
 }
