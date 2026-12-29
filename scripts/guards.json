@@ -11,5 +11,6 @@
   "lint-type-escapes.mjs",
   "lint-type-escapes.test.mjs",
   "orca-boundary.test.mjs",
-  "release-ci.test.mjs"
+  "release-ci.test.mjs",
+  "test-affected.test.mjs"
 ]

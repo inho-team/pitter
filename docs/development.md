@@ -30,8 +30,12 @@ Install the Chromium headless shell before the desktop tests.
 
 ```sh
 pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell
-pnpm check
+pnpm test
 ```
+
+`pnpm test` (also `pnpm test:affected`) selects packages from staged, unstaged and untracked files. It includes dependent packages and the desktop build for web source changes. Shared configuration and unknown paths trigger all workspace tests. Use `pnpm test --dry-run` to preview the commands. Run `pnpm test:all` to test every workspace package even on a clean checkout.
+
+Before committing, run `pnpm check:static` for type checks, lint and formatting. The [pre-commit hook](../.githooks/README.md) selects tests from staged paths, including deletions, and runs them against the working tree. Review unstaged edits when staging only part of a file. Without the hook, run `pnpm test:affected --staged` after staging.
 
 `pnpm check` runs type checks, lint, Prettier, package tests, and trading engine checks. Run `pnpm --filter @pitter/web test` for the web package alone. CI runs the video engine tests separately.
 
