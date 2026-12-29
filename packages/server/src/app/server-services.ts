@@ -1,3 +1,4 @@
+import { retireAccess } from '../storage/upgrade-owner.js'
 import { configureMcp } from '../hosts/local-mcp.js'
 import { resolveBotRoot } from '../channels/bot-home.js'
 import { LocalSessions } from '../agents/local-session.js'
@@ -38,7 +39,7 @@ import { WorktreeService } from '../git/worktree-service.js'
 import { readSettings } from '../hosts/settings-routes.js'
 import { type PitterServerOptions, PITTER_CLIENT_ID } from './server-options.js'
 export type ServerServices = ReturnType<typeof createServerServices>
-export function createServerServices(opts: PitterServerOptions) {
+export function createServerServices(opts: PitterServerOptions, upgrade = false) {
   installProcessErrorLogging()
   const deps = serverAdapter(opts, join(opts.dataDir, 'orca-client'))
   const logs = new LogService({
@@ -51,6 +52,14 @@ export function createServerServices(opts: PitterServerOptions) {
   })
   const log = createServerLogger(logs, opts.log)
   const store = openStore(opts.dataDir)
+  if (upgrade) {
+    try {
+      retireAccess(store)
+    } catch (error) {
+      store.close()
+      throw error
+    }
+  }
   const daemons = new DaemonLinks(store, log, opts.daemonFile)
   const hosts = checkpointHosts(store, deps, log, daemons, opts.dataDir)
   const { teams, live } = createTeamRuntime(store, hosts, opts)

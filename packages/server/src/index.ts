@@ -1,6 +1,8 @@
 export { GoogleAuthError } from './connections/drive-routes.js'
 import { trendRoutes } from './trends/trends-routes.js'
 import { mountTimelineAdmin } from './computer/timeline-routes.js'
+import { adapterEnabled, type OrcaDeps } from './orca/adapter.js'
+import { ownProfile } from './storage/upgrade-owner.js'
 import { localPreviewPath } from './git/local-preview.js'
 import { mountDelegation, removeDelegation } from './tasks/delegation.js'
 import { mountTaskBoard } from './tasks/task-board.js'
@@ -27,7 +29,6 @@ import type { Hono } from 'hono'
 import { mountRemoteRoutes } from './app/external.js'
 import { mountHostAdminRoutes } from './app/http.js'
 import { localCli } from './app/cli-git.js'
-import { type OrcaDeps } from './orca/orca-deps.js'
 import { teamService } from './tasks/team-service.js'
 import { DesignChecks } from './design/design-check.js'
 import { Captures } from './capture/captures.js'
@@ -75,8 +76,25 @@ export type PitterServer = {
 }
 
 export async function startPitterServer(opts: PitterServerOptions): Promise<PitterServer> {
+  const upgrade = !adapterEnabled(opts.orcaEnabled)
+  const release = await ownProfile(opts.dataDir, upgrade)
+  try {
+    const owner = await startOwner(opts, upgrade)
+    return {
+      ...owner,
+      close: async () => {
+        await owner.close()
+        release()
+      },
+    }
+  } catch (error) {
+    release()
+    throw error
+  }
+}
+async function startOwner(opts: PitterServerOptions, upgrade: boolean): Promise<PitterServer> {
   let port = 0
-  const services = createServerServices(opts)
+  const services = createServerServices(opts, upgrade)
   const flows = createServerWorkflows(opts, services, () => tools)
   const tools: ServerTools = createServerTools(
     opts,
@@ -154,7 +172,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
   }
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts))
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts, store))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
     devices: cliDevices,

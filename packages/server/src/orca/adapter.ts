@@ -19,12 +19,16 @@ function offline(): HostConnectionLike {
   })
 }
 
+export function adapterEnabled(enabled?: boolean) {
+  return enabled ?? process.env.PITTER_ORCA !== 'off'
+}
+
 export function serverAdapter(
-  { orca, orcaEnabled = process.env.PITTER_ORCA !== 'off' }: { orca?: OrcaDeps; orcaEnabled?: boolean },
+  { orca, orcaEnabled }: { orca?: OrcaDeps; orcaEnabled?: boolean },
   home: string,
 ): OrcaDeps {
   const deps = orca ? { ...orca } : realOrcaDeps()
-  if (orcaEnabled) {
+  if (adapterEnabled(orcaEnabled)) {
     deps.setOrcaClientHome(home)
     return deps
   }

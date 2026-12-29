@@ -18,6 +18,12 @@ export class QuarantinedDatabase extends Error {
       if (existsSync(file + tail)) throw new Error(`Unexpected SQLite file: ${file + tail}`)
     }
     closeSync(openSync(file, 'wx', 0o600))
+    const db = new DatabaseSync(file)
+    try {
+      db.exec('PRAGMA user_version = 0')
+    } finally {
+      db.close()
+    }
   }
 }
 
