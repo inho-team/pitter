@@ -1,0 +1,33 @@
+import { render } from '@testing-library/react'
+import { expect, test } from 'vitest'
+import { AgentItems } from '../src/agent/AgentItems.js'
+import { mockChat } from '../src/api/mock-chat.js'
+import { I18nProvider } from '../src/i18n/index.js'
+
+function card(name: string) {
+  const { items, working } = mockChat('demo-' + name, 'en')!
+  return render(
+    <I18nProvider lang="en">
+      <AgentItems
+        items={items}
+        working={working}
+        onApprove={() => undefined}
+        onAnswer={async () => 'sent'}
+        retryLimit={async () => {}}
+      />
+    </I18nProvider>,
+  )
+}
+
+test('the limit is shown as a failed turn with a retry action', () => {
+  const view = card('usage-limit')
+  expect(view.getByText(/Usage limit reached/)).toBeTruthy()
+  expect(view.getByRole('button', { name: 'Try again now' })).toBeTruthy()
+})
+
+test('the deletion warning and scope are visible before approval', () => {
+  const view = card('sensitive')
+  expect(view.getByText(/cannot be recovered/)).toBeTruthy()
+  expect(view.getByText('drafts/archive')).toBeTruthy()
+  expect(view.getByRole('button', { name: 'Decline' })).toBeTruthy()
+})
