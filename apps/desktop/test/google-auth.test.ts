@@ -140,3 +140,76 @@ test('disconnect during a simulated refresh prevents a late response from restor
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('Drive requests only Drive access and keeps a separate sealed login across restarts', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drive-auth-'))
+  try {
+    const file = join(dir, 'google-drive.enc')
+    const calendar = join(dir, 'google-calendar.enc')
+    writeFileSync(calendar, 'existing')
+    const scope = 'https://www.googleapis.com/auth/drive' as const
+    const options = {
+      scope,
+      file,
+      credentials: async () => ({ client_id: 'test.apps.googleusercontent.com', client_secret: 'client' }),
+      open: async (url: string) => {
+        const q = new URL(url).searchParams
+        expect(q.get('scope')).toBe(scope)
+        await fetch(q.get('redirect_uri') + '?code=example&state=' + q.get('state'))
+      },
+      request: async () =>
+        Response.json({ scope, refresh_token: 'fixture-refresh', access_token: 'fixture-access', expires_in: 3600 }),
+      cipher: {
+        seal: async (text: string) => Buffer.from(text).reverse(),
+        open: async (data: Buffer) => data.reverse().toString(),
+      },
+    }
+    await googleAuth(options).connect()
+    expect(readFileSync(file).includes('fixture-refresh')).toBe(false)
+    expect(readFileSync(file).reverse().toString()).not.toContain('fixture-access')
+    const drive = googleAuth(options)
+    await expect(drive.token()).resolves.toBe('fixture-access')
+    await drive.disconnect()
+    expect(existsSync(file)).toBe(false)
+    expect(readFileSync(calendar, 'utf8')).toBe('existing')
+    await expect(googleAuth({ ...options, cipher: undefined }).connect()).rejects.toMatchObject({ reason: 'storage' })
+    await expect(
+      googleAuth({ ...options, request: async () => new Response(null, { status: 503 }) }).connect(),
+    ).rejects.toMatchObject({ reason: 'network' })
+    await expect(
+      googleAuth({ ...options, request: async () => new Response(null, { status: 400 }) }).connect(),
+    ).rejects.toMatchObject({ reason: 'signin' })
+    expect(existsSync(file)).toBe(false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('review: a sealed Calendar credential cannot be reused by Drive or vice versa', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drive-scope-'))
+  try {
+    const file = join(dir, 'auth')
+    const scope = 'https://www.googleapis.com/auth/drive' as const
+    const client = { client_id: 'id', client_secret: 'secret' }
+    const credentials = { ...client, refresh_token: 'fixture' }
+    const request = vi.fn(async (_url: string, options: RequestInit) => {
+      expect(new URLSearchParams(String(options.body)).has('scope')).toBe(false)
+      return Response.json({ access_token: 'fixture', expires_in: 3600 })
+    })
+    const options = {
+      file,
+      request,
+      credentials: async () => client,
+      open: async () => {},
+      cipher: { open: async (b: Buffer) => b.toString(), seal: async (s: string) => Buffer.from(s) },
+    }
+    writeFileSync(file, JSON.stringify(credentials))
+    await expect(googleAuth({ ...options, scope }).token()).rejects.toThrow()
+    writeFileSync(file, JSON.stringify({ ...credentials, scope }))
+    await expect(googleAuth(options).token()).rejects.toThrow()
+    expect(request).not.toHaveBeenCalled()
+    await expect(googleAuth({ ...options, scope }).token()).resolves.toBe('fixture')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

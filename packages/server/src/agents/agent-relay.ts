@@ -32,6 +32,7 @@ function pendingQuestion(item: AgentItem, revision: number) {
 }
 
 export type AgentRelayOptions = {
+  local?: import('./local-views.js').LocalViews
   store?: Pick<Store, 'getSetting' | 'setSetting' | 'transaction'>
   assistant?(hostId: string, sessionId: string): boolean
   deps: Pick<
@@ -70,6 +71,7 @@ function endReason(why: TerminalEnd): string {
  * The fence used for writing and the turnId used for stopping are also kept here.
  */
 export class AgentRelay {
+  readonly local: AgentRelayOptions['local']
   private readonly entries = new Map<string, Entry>()
   // Fences of sessions no screen has attached to yet (from the create response). Moved to the entry when the first screen attaches.
   private readonly loose = new Map<string, number>()
@@ -97,6 +99,7 @@ export class AgentRelay {
   }
   readonly handoffs: HandoffHistory
   constructor(private readonly opts: AgentRelayOptions) {
+    this.local = opts.local
     this.handoffs = new HandoffHistory(opts.store, (h, s, items) => this.publishItems(h, s, items), opts.log)
   }
   private suggestionsEnabled = false
@@ -125,6 +128,7 @@ export class AgentRelay {
   }
 
   async attach(viewer: Viewer, hostId: string, sessionId: string, suggestions = false): Promise<void> {
+    if (this.local) return this.local.attach(viewer, hostId, sessionId)
     const k = key(hostId, sessionId)
     let entry = this.entries.get(k)
     if (!entry) {
@@ -168,6 +172,7 @@ export class AgentRelay {
   }
 
   detach(viewer: Viewer, hostId: string, sessionId: string): void {
+    if (this.local) return this.local.detach(viewer, hostId, sessionId)
     const entry = this.entries.get(key(hostId, sessionId))
     if (!entry) return
     entry.viewers.delete(viewer)
@@ -177,6 +182,7 @@ export class AgentRelay {
   }
 
   detachAll(viewer: Viewer): void {
+    if (this.local) return this.local.detachAll(viewer)
     for (const e of this.entries.values()) if (e.viewers.has(viewer)) this.detach(viewer, e.hostId, e.sessionId)
   }
 
@@ -254,10 +260,24 @@ export class AgentRelay {
     if (requirePending && !item?.approval?.options.some((o) => o.id === a.optionId)) throw new QuestionGone()
   }
 
+  private respondLocal(
+    local: import('./local-views.js').LocalViews,
+    a: Extract<ClientMessage, { type: 'agent.approve' | 'agent.answer' }>,
+    requirePending: boolean,
+  ) {
+    const { hostId, sessionId, itemId } = a
+    if (a.type !== 'agent.approve' || (requirePending && !local.attached(hostId, sessionId))) throw new QuestionGone()
+    const item = local.sessions.snapshot(hostId, sessionId).items.find((i) => i.id === itemId)
+    this.checkApproval(a, item, requirePending)
+    local.sessions.approve(a)
+    this.onResponse?.(decision(a, item), { hostId, sessionId })
+  }
+
   /** HTTP notification replies must match the prompt currently displayed by a connected screen. */
   async respond(a: Extract<ClientMessage, { type: 'agent.approve' | 'agent.answer' }>, requirePending = false) {
     const { hostId, sessionId, itemId, revision } = a
     this.handoffs.writable(hostId, sessionId)
+    if (this.local) return this.respondLocal(this.local, a, requirePending)
     const entry = this.entries.get(key(hostId, sessionId))
     const item = entry?.items.get(itemId)
     const approval = a.type === 'agent.approve'

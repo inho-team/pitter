@@ -1,3 +1,4 @@
+import { toolSurface } from './controls'
 import { ActivityIndicator, Pressable, type PressableProps, type ViewProps } from 'react-native'
 import { Icon, type IconName } from './icons'
 import { Text, useColors } from './theme'
@@ -11,20 +12,15 @@ export function IconButton({
   ...rest
 }: PressableProps & { name: IconName; label: string; color?: string; style?: ViewProps['style'] }) {
   const colors = useColors()
-  const touch = SIZES['size.touch']
+  const selected = !!rest.accessibilityState?.selected
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       {...rest}
-      style={({ pressed }) => [
-        { width: touch, height: touch, borderRadius: SIZES['radius.control'] },
-        { alignItems: 'center', justifyContent: 'center' },
-        pressed && { backgroundColor: colors.control, ...PRESS.button },
-        style,
-      ]}
+      style={({ pressed }) => [toolSurface(colors, pressed, !!rest.disabled, selected), style]}
     >
-      <Icon name={name} color={color ?? colors.muted} />
+      <Icon name={name} color={color ?? (selected ? colors.accentText : colors.muted)} />
     </Pressable>
   )
 }
@@ -51,7 +47,7 @@ export function Button({
   const colors = useColors()
   const [fill, on] = {
     primary: [colors.accentFill, 'accentOn' as const],
-    secondary: [colors.control, 'strong' as const],
+    secondary: [selected ? colors.control : colors.card, 'strong' as const],
     danger: [colors.dangerFill, 'dangerOn' as const],
   }[kind] as [string, 'accentOn' | 'strong' | 'dangerOn']
   const off = disabled || busy
@@ -65,10 +61,13 @@ export function Button({
       style={({ pressed }) => ({
         minHeight: SIZES['size.touch'],
         minWidth: SIZES['size.touch'],
-        paddingVertical: SIZES['space.3'],
+        paddingVertical: SIZES['space.2'],
         paddingHorizontal: SIZES['space.4'],
         borderRadius: SIZES['radius.control'],
-        backgroundColor: fill,
+        backgroundColor: pressed && kind === 'secondary' ? colors.control : fill,
+        borderWidth: 1,
+        borderColor: kind === 'secondary' ? (selected ? colors.accentText : colors.lineControl) : 'transparent',
+        maxWidth: '100%',
         opacity: disabled ? 0.45 : pressed ? PRESS.button.opacity : 1,
         flexDirection: 'row',
         alignItems: 'center',
@@ -77,7 +76,7 @@ export function Button({
       })}
     >
       {busy && <ActivityIndicator size="small" color={colors[on]} />}
-      <Text kind="row-title" color={on} center>
+      <Text kind="row-title" color={on} style={{ flexShrink: 1 }} center>
         {label}
       </Text>
     </Pressable>

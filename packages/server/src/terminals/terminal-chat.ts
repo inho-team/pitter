@@ -9,7 +9,7 @@ import {
 } from '../orca/client.js'
 import type { AgentItem, TerminalChatAction, TerminalConversation } from '@pitter/protocol'
 
-function supportsTerminalChat(capabilities: readonly string[]) {
+export function supportsTerminalChat(capabilities: readonly string[]) {
   return capabilities.includes('terminal.send-approval-guard.v1') && capabilities.includes('terminal.agent-id.v1')
 }
 

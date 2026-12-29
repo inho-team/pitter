@@ -1,9 +1,12 @@
 import * as z from 'zod'
+import { ENGINES, isRetiredAgent, StoredEngine } from './engines.js'
+export { isRetiredAgent } from './engines.js'
 import type { WorkCard } from './work.js'
 import { FileIds, PermissionMode } from './composer.js'
 
 /** Agent ids that Pitter handles (the orca structured agent ids that the screen shows). */
 export const AgentId = z.string().regex(/^[a-z0-9-]{1,40}$/)
+const ActiveAgentId = AgentId.refine((id) => !isRetiredAgent(id))
 
 /** One piece of an agent's answer. Only orca-client knows the syntax of image lines. */
 export type AgentPart =
@@ -306,7 +309,7 @@ export const agentClientMessages = [
       reqId: z.string(),
       hostId: z.string(),
       worktreeId: z.string(),
-      agent: AgentId,
+      agent: ActiveAgentId,
       text: Text,
       model: z.string().optional(),
       effort: z.string().optional(),
@@ -315,7 +318,8 @@ export const agentClientMessages = [
       /** When started as a member, the server adds the instructions and binds the session to the member. */
       memberId: z.string().optional(),
     })
-    .refine(hasContent),
+    .refine(hasContent)
+    .refine((m) => m.agent !== 'antigravity' || !m.permissionMode || m.permissionMode === 'ask'),
   z.object({
     v: z.literal(1),
     type: z.literal('agent.toolOutput'),
@@ -420,7 +424,7 @@ export const agentClientMessages = [
     reqId: z.string(),
     hostId: z.string(),
     sessionId: z.string().optional(),
-    agent: AgentId.optional(),
+    agent: ActiveAgentId.optional(),
     worktreeId: z.string().optional(),
   }),
   z
@@ -447,7 +451,7 @@ export const agentClientMessages = [
       reqId: z.string(),
       hostId: z.string(),
       worktreeId: z.string().min(1),
-      agent: AgentId,
+      agent: ActiveAgentId,
     })
     .strict(),
   z
@@ -457,7 +461,7 @@ export const agentClientMessages = [
       reqId: z.string().min(1),
       hostId: z.string().min(1),
       worktreeId: z.string().min(1),
-      agent: z.enum(['claude', 'codex', 'gemini']),
+      agent: StoredEngine.pipe(z.enum(ENGINES)),
       text: Text.min(1),
       model: z.string().min(1).max(256).optional(),
       effort: z.string().min(1).max(64).optional(),

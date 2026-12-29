@@ -15,7 +15,9 @@ function fixture() {
     db.close()
     rmSync(dir, { recursive: true, force: true })
   })
-  db.exec('DROP TABLE IF EXISTS channel_messages; DROP TABLE IF EXISTS replica_deletions; PRAGMA user_version=11')
+  db.exec(
+    'DROP TABLE IF EXISTS computer_app_policies; DROP TABLE IF EXISTS channel_messages; DROP TABLE IF EXISTS replica_deletions; PRAGMA user_version=11',
+  )
   return { db, dir }
 }
 const message = (at: number) => ({
@@ -159,6 +161,49 @@ test('two peers order same-time messages consistently and preserve local context
   } finally {
     a.close()
     b.close()
+  }
+})
+
+test('adding local app rules keeps version 12 messages, deletion clocks and the pre-upgrade backup', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pitter-policy-upgrade-'))
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+  const snapshot = { ...emptyChannels(), revision: 7, messages: [message(42)] }
+  const initial = openStore(dir)
+  try {
+    initial.setSetting(channelKey, snapshot)
+  } finally {
+    initial.close()
+  }
+  const db = new DatabaseSync(join(dir, 'pitter.db'))
+  onTestFinished(() => db.close())
+  db.exec('DROP TABLE IF EXISTS computer_app_policies; PRAGMA user_version=12')
+  db.prepare('INSERT INTO replica_deletions(seq,kind,id,clock) VALUES(?,?,?,?)').run(7, 'tickets', 'gone', '{"r":1}')
+  const rule = { hostId: 'local', rules: [{ appId: 'example.editor', mode: 'read' as const }] }
+  const upgraded = openStore(dir)
+  try {
+    expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(13)
+    expect(upgraded.computerPolicies.list()).toEqual([])
+    upgraded.computerPolicies.save('local', rule, 1)
+  } finally {
+    upgraded.close()
+  }
+  const reopened = openStore(dir)
+  try {
+    expect(reopened.getSetting(channelKey, null)).toEqual(snapshot)
+    expect(reopened.computerPolicies.list()).toEqual([rule])
+    expect(db.prepare('SELECT clock FROM replica_deletions WHERE seq=7').get()?.clock).toBe('{"r":1}')
+  } finally {
+    reopened.close()
+  }
+  const backups = readdirSync(dir).filter((file) => file.startsWith('pitter.db.backup-v12-'))
+  expect(backups).toHaveLength(1)
+  const backup = new DatabaseSync(join(dir, backups[0]!), { readOnly: true })
+  try {
+    expect(backup.prepare('PRAGMA user_version').get()?.user_version).toBe(12)
+    expect(backup.prepare('SELECT value FROM channel_messages').get()?.value).toBe(JSON.stringify(message(42)))
+    expect(backup.prepare("SELECT name FROM sqlite_master WHERE name='computer_app_policies'").get()).toBeUndefined()
+  } finally {
+    backup.close()
   }
 })
 

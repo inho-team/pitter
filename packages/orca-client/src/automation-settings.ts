@@ -1,7 +1,9 @@
+import { agentNames } from '@pitter/core-runtime/agent-names'
 import {
   AutomationRun,
   AutomationTiming,
   isWorktreeName,
+  isRetiredAgent,
   type AutomationOptions,
   type AutomationPage,
   type ToolChange,
@@ -119,9 +121,12 @@ async function options(conn: OrcaConnection): Promise<AutomationOptions> {
     }))
   return {
     projects,
-    agents: Object.entries(orca.TUI_AGENT_DISPLAY_NAMES).map(([id, name]) => ({ id, name })),
+    agents: Object.entries(agentNames).map(([id, name]) => ({ id, name })),
     truncated: !!truncated,
   }
+}
+function canToggle(item: { enabled: boolean; agentId: string }, enabled: boolean) {
+  return item.enabled !== enabled && (!enabled || !isRetiredAgent(item.agentId))
 }
 export async function changeAutomation(conn: OrcaConnection, e: Edit): Promise<AutomationPage> {
   if (e.kind === 'scheduleNew') return { ...(await automationPage(conn)), options: await options(conn) }
@@ -170,7 +175,7 @@ export async function changeAutomation(conn: OrcaConnection, e: Edit): Promise<A
     check(item.timing && !item.enabled)
     await callOrca(conn, 'automation.delete', base, z.unknown())
   } else if (e.kind === 'schedule') {
-    check(item.enabled !== e.enabled)
+    check(canToggle(item, e.enabled))
     await callOrca(conn, 'automation.update', { ...base, updates: { enabled: e.enabled } }, z.unknown())
   } else {
     const prev = item.timing

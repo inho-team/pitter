@@ -11,7 +11,7 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const list = rig({ noFile: true })
   expect(await run(['skills', 'list'], list.io)).toBe(0)
   expect(list.out()).toBe(
-    'pitter-3d\npitter-agents\npitter-arch-review\npitter-ast-grep\npitter-browser\npitter-capture\npitter-computer\npitter-data-scientist\npitter-debugging\npitter-design\npitter-document\npitter-game\npitter-hyperplan\npitter-knowledge\npitter-release-check\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
+    'pitter-3d\npitter-agents\npitter-arch-review\npitter-ast-grep\npitter-browser\npitter-capture\npitter-computer\npitter-data-scientist\npitter-debugging\npitter-design\npitter-document\npitter-drive\npitter-game\npitter-hyperplan\npitter-knowledge\npitter-release-check\npitter-script-review\npitter-security-review\npitter-team\npitter-terminals\npitter-tickets\npitter-tools\npitter-trends\npitter-ux-review\npitter-video\npitter-video-production\npitter-work\npitter-workspaces\n',
   )
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)

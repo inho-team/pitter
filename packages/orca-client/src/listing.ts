@@ -5,7 +5,7 @@ import type { TreeLink, WindowsShell } from '@pitter/protocol'
 import { isWorktreeName } from '@pitter/protocol'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { TerminalQuickCommand, type TerminalQuickChange } from '@pitter/protocol'
+import { isRetiredAgent, TerminalQuickCommand, type TerminalQuickChange } from '@pitter/protocol'
 import * as z from 'zod'
 import { OrcaRpcError } from './errors.js'
 import { expectShape } from './expect-shape.js'
@@ -474,16 +474,18 @@ const QuickItem = z.object({
 export const QuickList = z
   .object({ terminalQuickCommands: z.array(QuickItem) })
   .transform(({ terminalQuickCommands }) =>
-    terminalQuickCommands.map((c) => ({
-      id: c.id,
-      value: {
-        label: c.label,
-        ...(c.scope?.type === 'repo' ? { repoId: c.scope.repoId } : {}),
-        ...(c.action === 'agent-prompt'
-          ? { kind: 'agent', agent: c.agent, text: c.prompt }
-          : { kind: 'shell', text: c.command, enter: c.appendEnter ?? true }),
-      },
-    })),
+    terminalQuickCommands
+      .filter((c) => c.action !== 'agent-prompt' || !c.agent || !isRetiredAgent(c.agent))
+      .map((c) => ({
+        id: c.id,
+        value: {
+          label: c.label,
+          ...(c.scope?.type === 'repo' ? { repoId: c.scope.repoId } : {}),
+          ...(c.action === 'agent-prompt'
+            ? { kind: 'agent', agent: c.agent, text: c.prompt }
+            : { kind: 'shell', text: c.command, enter: c.appendEnter ?? true }),
+        },
+      })),
   )
   .pipe(z.array(z.object({ id: z.string(), value: TerminalQuickCommand })))
 
@@ -505,6 +507,7 @@ export async function quickCommands(conn: OrcaConnection, add?: TerminalQuickCom
       throw new Error('The quick command has changed.')
   }
   const next = change ? change.after : add
+  if (next?.kind === 'agent' && isRetiredAgent(next.agent)) throw new Error('Unsupported agent.')
   const mutation = next
     ? {
         type: 'upsert',

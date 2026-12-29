@@ -7,7 +7,11 @@ const call = vi.mocked(callOrca)
 const modern = { capabilities: ['agent-session.permission-own.v1'] }
 const launch = {
   settings: {
-    agentPermission: { default: 'accept-edits', overrides: { claude: 'own' }, userArgs: { claude: 'private' } },
+    agentPermission: {
+      default: 'accept-edits',
+      overrides: { claude: 'own', gemini: 'full-access' },
+      userArgs: { claude: 'private' },
+    },
   },
 }
 const legacy = { settings: { nativeChatPermissionMode: 'ask' } }
@@ -21,7 +25,12 @@ test('applies the supported scope per chat and does not expose the real launch a
   if (result.kind !== 'agents') throw new Error('missing')
   expect(result.rows.find((r) => r.agent === 'codex')).toMatchObject({ choice: 'ask', fellBackFrom: 'accept-edits' })
   expect(result.rows.find((r) => r.agent === 'claude')).toMatchObject({ choice: 'own', fellBackFrom: null })
-  expect(result.rows).toHaveLength(23)
+  expect(result.rows).toHaveLength(22)
+  expect(result.rows.map((r) => r.agent)).not.toContain('gemini')
+  expect(result.rows.find((r) => r.agent === 'antigravity')).toMatchObject({
+    choice: 'ask',
+    fellBackFrom: 'accept-edits',
+  })
   expect(JSON.stringify(result)).not.toContain('private')
 })
 test('does not write the shared permission on a newer device or on an older device whose value changed', async () => {

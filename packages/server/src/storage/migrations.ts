@@ -164,6 +164,12 @@ function version12(db: DatabaseSync) {
   db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run(channelKey, JSON.stringify(state))
 }
 
+// Per-host app rules never replicate to another computer.
+function version13(db: DatabaseSync) {
+  db.exec(`CREATE TABLE computer_app_policies(
+ id TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL CHECK(json_valid(value)),created_at INTEGER NOT NULL)`)
+}
+
 const migrations = [
   version1,
   version2,
@@ -177,6 +183,7 @@ const migrations = [
   version10,
   version11,
   version12,
+  version13,
 ]
 export function migrationVersion(db: DatabaseSync) {
   const version = Number(db.prepare('PRAGMA user_version').get()!.user_version)

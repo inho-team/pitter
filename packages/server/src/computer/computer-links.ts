@@ -1,3 +1,6 @@
+import { ComputerPolicies } from './computer-policy.js'
+import { refOf } from './computer-target.js'
+import type { ComputerPolicyChange } from '@pitter/protocol'
 import { EventEmitter } from 'node:events'
 import { OrcaRpcError, type OrcaConnection } from '../orca/client.js'
 import type { ApiErrorCode, HostComputer, HostComputerOff } from '@pitter/protocol'
@@ -35,6 +38,7 @@ export const RECONNECT = 'The control connection was revoked. Turn app control o
 
 /** One control-only connection per device. Turning it off or deleting the device emits 'off' (device ID). */
 export class ComputerLinks extends EventEmitter {
+  readonly policies: ComputerPolicies
   constructor(
     private readonly store: Store,
     private readonly hosts: HostsService,
@@ -45,6 +49,7 @@ export class ComputerLinks extends EventEmitter {
     private readonly log: (line: string) => void,
   ) {
     super()
+    this.policies = new ComputerPolicies(store, log)
     hosts.on('hosts', () => this.prune())
     this.prune()
   }
@@ -54,6 +59,33 @@ export class ComputerLinks extends EventEmitter {
     if (!s)
       throw new LookupError(403, 'App control is off on this device. The user has to turn it on in Pitter settings.')
     return { conn: s.connection, platform: s.platform }
+  }
+
+  async policyList(hostId: string) {
+    this.hosts.connection(hostId)
+    const link = this.find(hostId)
+    const apps = link ? await this.deps.computer.apps(link.connection).catch(() => []) : []
+    return {
+      rules: this.policies.list(hostId),
+      apps: link
+        ? [...new Map(apps.filter((a) => a.id).map((a) => [a.id!.toLowerCase(), refOf(a, link.platform)])).values()]
+        : [],
+    }
+  }
+
+  updatePolicy(hostId: string, input: ComputerPolicyChange, actor: string) {
+    this.hosts.connection(hostId)
+    const wasHidden = this.policies
+      .list(hostId)
+      .some((rule) => rule.appId === input.appId.toLowerCase() && rule.mode === 'deny')
+    this.policies.change(hostId, input, actor)
+    this.emit(
+      'policy',
+      hostId,
+      input.appId.toLowerCase(),
+      'askId' in input ? input.askId : undefined,
+      wasHidden || input.mode === 'deny',
+    )
   }
 
   async inspect(hostId: string) {
@@ -188,6 +220,7 @@ export class ComputerLinks extends EventEmitter {
   /** The connection list is empty while turning on and off, so this goes by the saved devices. */
   private prune(): void {
     const known = new Set(this.store.listHosts().map((h) => h.id))
+    this.policies.prune(known)
     for (const s of this.saved()) if (!known.has(s.hostId)) void this.drop(s.hostId)
   }
 

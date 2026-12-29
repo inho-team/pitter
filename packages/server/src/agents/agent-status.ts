@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import type { OpenAgent, OrcaConnection, OrcaTerminal } from '../orca/client.js'
-import { cleanChatTitle, type AgentSummary, type HostSummary } from '@pitter/protocol'
+import { cleanChatTitle, isRetiredAgent, type AgentSummary, type HostSummary } from '@pitter/protocol'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 
 type ScreenListener = (hostId: string, sessions: AgentSummary[], available: string[]) => void
@@ -13,6 +13,7 @@ type Sub = {
   /** When to ask for the agent list again. */
   listing?: ReturnType<typeof setTimeout>
   polling?: ReturnType<typeof setTimeout>
+  panesComplete?: boolean
   panes: AgentSummary[]
   sessions: Map<string, AgentSummary>
   available: string[]
@@ -21,6 +22,7 @@ type Sub = {
 }
 
 export type AgentStatusOptions = {
+  local?: import('./local-session.js').LocalSessions
   deps: Pick<OrcaDeps, 'subscribeAgentStatus' | 'listAgents' | 'listOpenAgents' | 'listTerminals'>
   connection: (hostId: string) => OrcaConnection
   log: (line: string) => void
@@ -80,6 +82,14 @@ export class AgentStatusWatcher extends EventEmitter {
   async reconcile(hostId: string) {
     const sub = this.subs.get(hostId)
     if (!sub) return
+    if (this.opts.local) {
+      const available = await this.opts.local.available()
+      if (this.subs.get(hostId) === sub && sub.available.join() !== available.join()) {
+        sub.available = available
+        this.publish(hostId)
+      }
+      return
+    }
     const { gen, revision } = sub
     try {
       const { agents } = await this.opts.deps.listOpenAgents(this.opts.connection(hostId))
@@ -113,12 +123,22 @@ export class AgentStatusWatcher extends EventEmitter {
     return [...new Set([...this.subs.keys(), ...this.shown.keys()])]
   }
 
+  /** A failed or truncated poll is not proof that a terminal agent has exited. */
+  terminalStatus(hostId: string, handle: string) {
+    const sub = this.subs.get(hostId)
+    return sub?.panes.find((p) => p.terminalId === handle)?.status ?? (sub?.panesComplete ? undefined : 'unknown')
+  }
+
   /** Finds chat sessions only. Terminal agents cannot be sent chat messages. */
   find(hostId: string, sessionId: string): AgentSummary | undefined {
     return this.subs.get(hostId)?.sessions.get(sessionId)
   }
 
   /** Whether the current subscription has delivered the session list. Right after connecting, orca may still be restoring chats. */
+  get synchronousChatStatus() {
+    return !!this.opts.local
+  }
+
   ready(hostId: string): boolean {
     return this.subs.get(hostId)?.ready ?? false
   }
@@ -151,6 +171,22 @@ export class AgentStatusWatcher extends EventEmitter {
   private start(hostId: string): void {
     const sub: Sub = { gen: 0, revision: 0, panes: [], sessions: new Map(), available: [], ready: false }
     this.subs.set(hostId, sub)
+    const local = this.opts.local
+    if (local) {
+      const refresh = () => {
+        sub.sessions = new Map(local.list(hostId).map((s) => [s.sessionId, s]))
+        sub.ready = true
+        this.publish(hostId)
+      }
+      sub.close = local.subscribe((event) => {
+        if (event.hostId !== hostId) return
+        refresh()
+        if (event.type === 'agent.ended') this.emit('removed', hostId, [event.sessionId])
+      })
+      refresh()
+      void this.reconcile(hostId)
+      return
+    }
     this.open(hostId, sub)
     void this.pollTerminals(hostId, sub)
   }
@@ -161,11 +197,14 @@ export class AgentStatusWatcher extends EventEmitter {
     let next: AgentSummary[]
     try {
       const conn = this.opts.connection(hostId)
-      const { agents } = await this.opts.deps.listOpenAgents(conn)
+      const { agents, truncated } = await this.opts.deps.listOpenAgents(conn)
       if (!live()) return
       const panes = agents.filter((a) => a.kind === 'terminal' && a.paneKey)
       next = panes.length ? matchTerminals(hostId, panes, await this.opts.deps.listTerminals(conn)) : []
+      sub.panesComplete =
+        !truncated && panes.length === next.length && !agents.some((a) => a.kind === 'terminal' && !a.paneKey)
     } catch {
+      sub.panesComplete = false
       next = sub.panes.map((s) => ({ ...s, status: 'unknown' }))
     }
     if (!live()) return
@@ -186,7 +225,7 @@ export class AgentStatusWatcher extends EventEmitter {
         .listAgents(conn)
         .then((agents) => {
           if (!live()) return
-          sub.available = agents
+          sub.available = agents.filter((agent) => !isRetiredAgent(agent))
           this.publish(hostId)
         })
         .catch((e) => {

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./github": "./src/github.ts",
     "./device-proof": "./src/api/device-proof.ts",
     "./mock-prompt": "./src/mock-prompt.ts",
     "./prompt-starter": "./src/prompt-starter.ts",

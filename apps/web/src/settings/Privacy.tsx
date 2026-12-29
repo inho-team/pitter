@@ -1,6 +1,8 @@
 import { connectionCounts } from '@pitter/recovery'
 import { ErrorLog } from '../errors/recovery.js'
-import { useState } from 'react'
+import { GitHubAccount } from './GitHubAccount.js'
+import { ReportSource } from '../errors/BugReport.js'
+import { useContext, useState } from 'react'
 import type { HostSummary } from '@pitter/protocol'
 import { useI18n } from '../i18n/index.js'
 
@@ -18,9 +20,11 @@ export function diagnosticSnapshot(hosts: HostSummary[], version: string) {
 }
 export function Privacy({ hosts, version }: { hosts: HostSummary[]; version: string }) {
   const { t } = useI18n()
+  const client = useContext(ReportSource)?.reports
   const [preview, setPreview] = useState('')
   return (
     <>
+      {client && <GitHubAccount client={client} />}
       <ErrorLog hosts={hosts} version={version} />
       <section className="prefs-group">
         <h3 className="settings-caption">{t('settings.telemetry')}</h3>

@@ -66,10 +66,34 @@ export class WorktreeLease {
     signal?.addEventListener('abort', this.release, { once: true })
     if (this.held) this.wake.resolve()
   }
+  /** A follow-up may reach the current owner, never a different session in the same tree. */
+  sessionId?: string
+  private released = false
+  private borrowers = 0
+  static borrow(store: Settings, ref: Ref, sessionId: string) {
+    const owner = queues.get(store)?.get(key(ref.hostId, ref.worktreeId))?.values().next().value
+    if (!owner || owner.sessionId !== sessionId) return
+    owner.borrowers++
+    let active = true
+    return {
+      ready: owner.ready,
+      get held() {
+        return active
+      },
+      release: () => {
+        if (!active) return
+        active = false
+        owner.borrowers--
+        if (owner.released) owner.release()
+      },
+    }
+  }
   get held() {
-    return this.queue.values().next().value === this
+    return !this.released && this.queue.values().next().value === this
   }
   release = () => {
+    this.released = true
+    if (this.borrowers) return
     if (!this.queue.delete(this)) return
     this.forget()
     this.wake.resolve()

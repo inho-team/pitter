@@ -82,7 +82,7 @@ test('new member: save is disabled until named, then sends all fields', async ()
   fireEvent.click(button('Casual'))
   fireEvent.click(button('Small commits'))
   fireEvent.click(screen.getByText('Claude Code', { selector: 'button span' }).closest('button')!)
-  fireEvent.click(screen.getByRole('option', { name: /Gemini CLI/ }))
+  fireEvent.click(screen.getByRole('option', { name: /Antigravity/ }))
   fireEvent.click(button('Auto-write'))
   expect((screen.getByLabelText('Instructions') as HTMLTextAreaElement).value).toContain(
     'You are 하린, the QA on Release.',
@@ -94,7 +94,7 @@ test('new member: save is disabled until named, then sends all fields', async ()
     expect.objectContaining({
       name: '하린',
       role: 'QA',
-      engine: 'gemini',
+      engine: 'antigravity',
       teamIds: ['t1'],
       personality: expect.objectContaining({ tone: 'casual', traits: ['Thorough', 'Test first', 'Small commits'] }),
     }),
@@ -227,6 +227,19 @@ function source(over: Partial<ProfileSource['rooms']> = {}) {
   }
   return { profile, act, openRoom }
 }
+
+test('switching to Antigravity clears the model and effort and asks before taking actions', async () => {
+  const { profile, act } = source()
+  const { onSave, onClose } = member({ member: { ...seoha, model: 'opus' }, profile })
+  fireEvent.click(screen.getByRole('tab', { name: 'Run settings' }))
+  fireEvent.click(screen.getByText('Claude Code', { selector: 'button span' }).closest('button')!)
+  fireEvent.click(screen.getByRole('option', { name: /Antigravity/ }))
+  expect(screen.queryByLabelText('Effort')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ engine: 'antigravity', model: null }))
+  expect(act).toHaveBeenCalledWith(expect.objectContaining({ access: 'ask', effort: '', skills: ['hangul'] }))
+})
 
 test('changing only channel settings does not send the bot and keeps untouched values', async () => {
   const { profile, act } = source()

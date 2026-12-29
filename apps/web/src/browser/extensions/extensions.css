@@ -145,8 +145,3 @@
   min-width: 0;
   padding: 3px 0;
 }
-.kr .browser-import footer button.main {
-  border-color: transparent;
-  background: var(--text);
-  color: var(--panel);
-}

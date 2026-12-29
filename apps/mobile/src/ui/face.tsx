@@ -4,7 +4,7 @@ import { SvgXml } from 'react-native-svg'
 import type { Status } from '../state/views'
 import { Logo, StatusBadge } from './icons'
 import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { FIXED, SIZES } from './tokens'
 
 const letter = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?'
 
@@ -45,7 +45,7 @@ export function Face({
         width: size,
         height: size,
         borderRadius: Math.round(size * 0.26),
-        backgroundColor: assistant ? '#24324d' : (color ?? colors.control),
+        backgroundColor: assistant ? FIXED.assistant : (color ?? colors.control),
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -56,7 +56,7 @@ export function Face({
         <Text
           allowFontScaling={false}
           style={{
-            color: color ? '#ffffff' : colors.strong,
+            color: color ? FIXED.avatarOn : colors.strong,
             fontSize: Math.max(12, Math.round(size * 0.44)),
             lineHeight: size,
             fontWeight: '700',

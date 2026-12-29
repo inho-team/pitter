@@ -30,19 +30,6 @@
   flex: 1;
   min-width: 0;
 }
-.kr .log-bar select,
-.kr .log-bar input[type='search'],
-.kr .log-bar button,
-.kr .log-foot button {
-  height: 28px;
-  box-sizing: border-box;
-  padding: 0 8px;
-  border: 1px solid var(--line3);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12px;
-}
 .kr .log-bar .log-source {
   max-width: 280px;
   font-weight: 600;

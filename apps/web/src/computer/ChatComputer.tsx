@@ -3,8 +3,33 @@ import { useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 
+import { ActionHistory } from './ActionHistory.js'
+
+export function ChatComputer(props: Parameters<typeof Controls>[0]) {
+  const { store, hostId, sessionId } = props
+  const active = usePitter(store, (s) =>
+    [...s.computerAsks, ...s.computerUses].some(
+      (x) => x.session.hostId === hostId && x.session.sessionId === sessionId,
+    ),
+  )
+  const api = store.client.computer.timeline
+  return (
+    <>
+      {api && (
+        <ActionHistory
+          key={JSON.stringify([hostId, sessionId])}
+          api={api}
+          chat={{ hostId, sessionId }}
+          active={active}
+        />
+      )}
+      <Controls {...props} />
+    </>
+  )
+}
+
 /** Above the chat input: the card requesting app control, the in-control indicator with Stop, and turning a refusal into permission. */
-export function ChatComputer({
+function Controls({
   store,
   hostId,
   sessionId,
@@ -41,7 +66,11 @@ export function ChatComputer({
     if (u.state === 'allowed')
       allowed.set(u.host, [
         ...(allowed.get(u.host) ?? []),
-        u.access === 'computer:read' ? t('computer.readOnly', { app: u.app.name }) : u.app.name,
+        u.access === 'computer:read'
+          ? t('computer.readOnly', { app: u.app.name })
+          : u.policy?.until
+            ? t('policy.until', { app: u.app.name, time: new Date(u.policy.until).toLocaleString() })
+            : u.app.name,
       ])
   const button = {
     flex: 'none',
@@ -111,6 +140,19 @@ export function ChatComputer({
           ask={a}
           busy={busy === a.id}
           mobile={mobile}
+          onPolicy={
+            computer.policy
+              ? (mode) =>
+                  run(
+                    a.id,
+                    computer.policy!(a.hostId, {
+                      appId: a.app.id,
+                      askId: a.id,
+                      ...(mode === 'exec-allow' ? { mode, minutes: 30 } : { mode }),
+                    }),
+                  )
+              : undefined
+          }
           onAnswer={(allow) => run(a.id, computer.answer(a.id, allow))}
         />
       ))}
@@ -122,11 +164,13 @@ function Card({
   ask,
   busy,
   mobile,
+  onPolicy,
   onAnswer,
 }: {
   ask: ComputerAsk
   busy: boolean
   mobile: boolean
+  onPolicy: ((mode: 'deny' | 'read' | 'exec-allow') => void) | undefined
   onAnswer(allow: boolean): void
 }) {
   const { t } = useI18n()
@@ -183,6 +227,16 @@ function Card({
         {ask.app.id}
       </span>
       <span style={{ fontSize: 13, color: 'var(--text2)' }}>{t('computer.ask.reason', { reason: ask.reason })}</span>
+      {ask.kind === 'use' && onPolicy && (
+        <details>
+          <summary>{t('policy.future')}</summary>
+          {(['read', 'exec-allow', 'deny'] as const).map((mode) => (
+            <button key={mode} style={button} disabled={busy} onClick={() => onPolicy(mode)}>
+              {t(mode === 'exec-allow' ? 'policy.auto' : `policy.${mode}`)}
+            </button>
+          ))}
+        </details>
+      )}
       {facts.map((f) => (
         <span key={f}>{f}</span>
       ))}

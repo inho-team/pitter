@@ -1,17 +1,10 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import type { HostSummary } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 
-const btn = {
-  height: 28,
-  padding: '0 10px',
-  borderRadius: 6,
-  border: '1px solid var(--line2)',
-  fontSize: 12,
-  flex: 'none',
-} as const
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
 
 function missingPermissions(daemon: NonNullable<HostSummary['daemon']>, t: ReturnType<typeof useI18n>['t']) {
@@ -102,24 +95,24 @@ export function ScreenSwitch({ host, api }: ScreenProps) {
         </span>
         {!idle && <span style={note}>{t('screenSwitch.changing')}</span>}
         {api && !showConfirm && idle && (
-          <button
-            style={btn}
+          <ActionButton
+            size="small"
             disabled={!usable}
             onClick={() => (screenState.enabled ? void change(false) : setConfirming(true))}
           >
             {t(screenState.enabled ? 'screenSwitch.turnOff' : 'screenSwitch.turnOn')}
-          </button>
+          </ActionButton>
         )}
       </div>
       {api && showConfirm && (
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <span style={note}>{t(host.daemon.windows ? 'screen.windowsWait' : 'screenSwitch.warn')}</span>
-          <button style={btn} disabled={!usable} onClick={() => void change(true)}>
+          <ActionButton size="small" disabled={!usable} onClick={() => void change(true)}>
             {t('screenSwitch.confirmYes')}
-          </button>
-          <button style={btn} onClick={() => setConfirming(false)}>
+          </ActionButton>
+          <ActionButton size="small" onClick={() => setConfirming(false)}>
             {t('add.cancel')}
-          </button>
+          </ActionButton>
         </div>
       )}
       {screenState.enabled && missing.length > 0 && (

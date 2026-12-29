@@ -18,11 +18,7 @@ const BASE = '/api/v1/hosts/:id/worktrees'
  * REST for worktrees. Shared by the Mac window and phones.
  * unlocked: whether the remote admin lock was opened. Asked on the external port when deleting a worktree that has something to lose.
  */
-export function mountWorktreeRoutes(
-  app: Hono,
-  worktrees: WorktreeService,
-  unlocked: (c: Context) => boolean = () => true,
-): void {
+export function mountWorktreeRoutes(app: Hono, worktrees: WorktreeService, unlocked?: (c: Context) => boolean): void {
   const refuse = (c: Context, status: 400 | 403 | 404 | 409, code: ApiError['code'], message: string) =>
     c.json({ code, message } satisfies ApiError, status)
   const failed = (c: Context, e: unknown) => {
@@ -41,7 +37,7 @@ export function mountWorktreeRoutes(
     }
   })
   app.post(`${BASE}/resources`, async (c) => {
-    if (!unlocked(c)) return refuse(c, 403, 'locked', 'Open the admin lock.')
+    if (unlocked && !unlocked(c)) return refuse(c, 403, 'locked', 'Open the admin lock.')
     const q = TidyResource.safeParse(await c.req.json().catch(() => null))
     if (!q.success) return refuse(c, 400, 'bad_request', 'The delete request is not in the right format.')
     try {
@@ -60,9 +56,11 @@ export function mountWorktreeRoutes(
     }
   })
   app.post(BASE, async (c) => {
+    if (unlocked && worktrees.isLocalProject?.(c.req.param('id')))
+      return refuse(c, 403, 'forbidden', 'Create the branch on the computer that holds the project.')
     const body = CreateWorktree.safeParse(await c.req.json().catch(() => null))
     if (!body.success) return refuse(c, 400, 'bad_request', 'A name and a base branch are required.')
-    if (body.data.setup && body.data.setup !== 'skip' && !unlocked(c))
+    if (body.data.setup && body.data.setup !== 'skip' && unlocked && !unlocked(c))
       return refuse(c, 403, 'locked', 'Open the admin lock.')
     try {
       return c.json(await worktrees.create(c.req.param('id'), body.data), 201)
@@ -83,7 +81,7 @@ export function mountWorktreeRoutes(
     }
   })
   app.post(`${BASE}/pin`, async (c) => {
-    if (!unlocked(c)) return refuse(c, 403, 'locked', 'Open the admin lock.')
+    if (unlocked && !unlocked(c)) return refuse(c, 403, 'locked', 'Open the admin lock.')
     const body = PinWorktree.safeParse(await c.req.json().catch(() => null))
     if (!body.success) return refuse(c, 400, 'bad_request', 'The worktree and whether to pin it are required.')
     try {
@@ -109,9 +107,12 @@ export function mountWorktreeRoutes(
     }
   })
   app.post(`${BASE}/remove`, async (c) => {
+    if (unlocked && worktrees.isLocalProject?.(c.req.param('id')))
+      return refuse(c, 403, 'forbidden', 'Remove the folder on the computer that holds the project.')
     const body = RemoveWorktree.safeParse(await c.req.json().catch(() => null))
     if (!body.success) return refuse(c, 400, 'bad_request', 'The delete request is not in the right format.')
-    if (body.data.force && !unlocked(c)) return refuse(c, 403, 'locked', 'The remote admin lock must be opened.')
+    if (body.data.force && unlocked && !unlocked(c))
+      return refuse(c, 403, 'locked', 'The remote admin lock must be opened.')
     try {
       return c.json(await worktrees.remove(c.req.param('id'), body.data))
     } catch (e) {

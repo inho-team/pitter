@@ -38,14 +38,6 @@ export function CommitDraftControl({
       set({ kind: 'failed' })
     }
   }
-  const button = {
-    minHeight: touch ? 44 : 28,
-    padding: '0 9px',
-    fontSize: 12,
-    borderRadius: 6,
-    border: '1px solid var(--line2)',
-    color: 'var(--text)',
-  }
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
@@ -53,7 +45,7 @@ export function CommitDraftControl({
           {t('git.commitMessage')}
         </label>
         {!draft && !disabled && (
-          <button style={button} onClick={() => set('confirm')}>
+          <button className="ui-btn small" style={{ minHeight: touch ? 44 : undefined }} onClick={() => set('confirm')}>
             {t('git.draftButton')}
           </button>
         )}
@@ -87,13 +79,19 @@ export function CommitDraftControl({
               )}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                 {draft === 'confirm' ? (
-                  <button style={button} disabled={disabled} onClick={() => void run()}>
+                  <button
+                    className="ui-btn small"
+                    style={{ minHeight: touch ? 44 : undefined }}
+                    disabled={disabled}
+                    onClick={() => void run()}
+                  >
                     {t('git.draftRun')}
                   </button>
                 ) : (
                   draft.kind === 'ready' && (
                     <button
-                      style={button}
+                      className="ui-btn small"
+                      style={{ minHeight: touch ? 44 : undefined }}
                       disabled={disabled}
                       onClick={() => {
                         apply(draft.title, draft.description)
@@ -104,7 +102,11 @@ export function CommitDraftControl({
                     </button>
                   )
                 )}
-                <button style={button} onClick={() => set(undefined)}>
+                <button
+                  className="ui-btn small"
+                  style={{ minHeight: touch ? 44 : undefined }}
+                  onClick={() => set(undefined)}
+                >
                   {t('add.cancel')}
                 </button>
               </div>

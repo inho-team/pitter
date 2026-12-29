@@ -31,11 +31,11 @@ const items: AgentItem[] = [
   { id: 'x1', revision: 1, kind: 'unknown', label: 'orca-card' },
 ]
 
-async function setup(working = false, initialItems = items) {
+async function setup(working = false, initialItems = items, agent = 'claude') {
   const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
   const store = createPitterStore(fake.client)
   store.start()
-  fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary()], available: ['claude'] })
+  fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary({ agent })], available: ['claude'] })
   store.attachAgent('h1', 's1')
   const tab = store.get().tabs[0] as AgentTab
   render(
@@ -49,6 +49,18 @@ async function setup(working = false, initialItems = items) {
   })
   return { fake, store }
 }
+
+test('retired agent chats keep the transcript without a composer or terminal resume', async () => {
+  const { store, fake } = await setup(false, items.slice(0, 2), 'gemini')
+  expect(await screen.findByText('Four plans landed.')).toBeTruthy()
+  expect(screen.getByText(/Start a new chat with another agent/)).toBeTruthy()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  const tab = store.get().tabs[0]!
+  expect(fake.sent.some((m) => m.type === 'agent.options')).toBe(false)
+  expect(store.sendAgent(tab.id, 'continue')).toBe(false)
+  store.openAgentTerminal(tab.id)
+  expect(fake.sent.some((m) => m.type === 'agent.send' || m.type === 'agent.terminal')).toBe(false)
+})
 
 test('renders user bubble, assistant text, tool card, approval buttons', async () => {
   const { fake } = await setup()

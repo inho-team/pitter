@@ -60,7 +60,7 @@ export function useSendShortcut(
   } = usePitterSettings()
   const busy = sending || !!p.busy
   const head = !hasDraft && queue && !!p.onSendHead
-  const alternate = hasDraft && p.working && !p.terminalDraft
+  const alternate = hasDraft && p.working && !p.queueOnly && !p.terminalDraft
   const held = useModifier(box, !busy && !pickerOpen && (alternate || head), shortcut === 'mod-enter')
   const preview = held ? (head ? 'head' : queue ? 'now' : 'queue') : undefined
   const enter = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

@@ -73,11 +73,14 @@ v0.6.0부터 Mac과 Windows x64 PC는 각각 서버를 실행할 수 있습니�
 서버에 표시되는 일회용 QR 코드로 신뢰하는 휴대폰만 등록하세요. 등록한 휴대폰에서는 PIN이나 패스키를 다시 입력하지 않고도 터미널 명령을 실행하거나 파일을 삭제할 수 있습니다. 휴대폰을 잃어버리면 서버에서 즉시 등록을 해제하세요.
 
 - 알림에는 프로젝트 이름과 질문 요약이 포함될 수 있습니다. [Apple과 Google에 전달할 내용](docs/phone-notifications.md#what-apple-and-google-can-see)을 설정하세요.
-- Pitter는 진단 정보를 자동으로 보내지 않습니다. [버그 제보 미리보기](docs/bug-report-redaction.md)와 첨부 파일을 확인하고 개인정보를 지운 뒤 GitHub에 게시하세요.
+- Pitter는 진단 정보를 자동으로 보내지 않습니다. [버그 제보 미리보기](docs/bug-report-redaction.md)와 첨부 파일을 확인하고 개인정보를 지운 뒤 GitHub에 게시하세요. GitHub에서 이슈를 등록하면 본문과 첨부 파일이 공개됩니다. 긴 본문은 미리보기에서 복사해 붙여 넣으세요.
+- [GitHub 계정 연결과 직접 제보](docs/github-account.md)를 설정한 서버에서는 앱에서 공개 이슈를 등록할 수 있습니다. 이때 민감한 정보를 가린 제목과 본문, GitHub 사용자 이름이 공개됩니다. 첨부 파일은 전송되지 않습니다.
+- Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 설정하세요.
 
 ## 다음 작업
 
 - [사용 안내](docs/README.md)에서 티켓, 워크플로, 원격 접속과 명령줄 사용법을 찾아보세요.
+- 영상 주제를 찾을 때는 봇에게 [국가별 검색 동향](docs/superpowers/specs/2026-12-29-daily-search-trends.md)을 물어보세요. 처음에는 모든 국가가 꺼져 있으므로 설정에서 원하는 국가를 먼저 켜세요.
 - [영상 엔진](packages/video-engine/README.md)은 준비한 장면과 내레이션으로 MP4와 자막을 만듭니다. 첫 대화에서 받은 장면 제안을 영상으로 만들려면 장면 파일과 음성을 준비하세요.
 - [매매 엔진](engine/ARCHITECTURE.md)에는 기본 자료형과 명령줄 도구가 있습니다. 전략 백테스트와 자동 주문은 [설계 단계](docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md)에 있습니다.
 - 소스에서 빌드하려면 [개발 환경 설정과 검사 방법](docs/development.md)을 따르세요.
@@ -143,6 +146,12 @@ The [video engine](packages/video-engine/README.md) renders prepared scenes and 
 Use the [bug form](https://github.com/inho-team/pitter/issues/new?template=bug_report.yml) or [propose a feature](https://github.com/inho-team/pitter/issues/new). Remove private data from reports and attachments. External contributors must propose changes in an issue first. Open a pull request only after a maintainer agrees in that issue. See the [contribution guide](docs/contributing.md).
 
 [Plans](docs/superpowers/plans/) record past work. The [review guides](docs/knowledge-lookup.md#review-guides) are checklists. They provide no audit results or legal opinions.
+
+On servers configured for [direct GitHub reports](docs/github-account.md), submitting from Pitter publishes the masked title and body with your GitHub username. Direct reports exclude attachments. Files you attach to a public issue on GitHub are public.
+
+### Daily search trends for video research
+
+Open **Settings → Daily search trends** or ask a bot in a channel or direct message. All countries start off. Run `pitter trends list`, enable a country with `pitter trends on KR`, then use `pitter trends summary` or `pitter trends show --geo KR --purpose video --json` after the next minute check. Stop with `pitter trends off KR`. See the [source limitations and privacy notes](docs/superpowers/specs/2026-12-29-daily-search-trends.md) and `pitter skills get pitter-trends`.
 
 ### License
 

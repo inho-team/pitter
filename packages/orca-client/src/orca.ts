@@ -79,7 +79,6 @@ export {
 } from 'orca-source/shared/file-write/disk-baseline-signature'
 // Content search: splitting a matching line into before, match and after
 export { searchMatchLineParts } from 'orca-source/shared/file-search/search-match-line-parts'
-export { TUI_AGENT_DISPLAY_NAMES } from 'orca-source/shared/agent-launch/catalog/tui-agent-display-names'
 export { supportsTerminalAgentQuickCommand } from 'orca-source/shared/terminal/quick-commands/terminal-quick-commands'
 export { TERMINAL_QUICK_COMMAND_RUNTIME_CAPABILITIES } from 'orca-source/shared/terminal/quick-commands/terminal-quick-command-capabilities'
 export { agentPermissionChoices } from 'orca-source/shared/agent-launch/permissions/tui-agent-permission-choice'

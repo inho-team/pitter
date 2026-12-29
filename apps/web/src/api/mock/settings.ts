@@ -86,8 +86,7 @@ export function settingsApi(ctx: MockContext): Pick<PitterClient, 'settings'> {
           rows: ctx.launch(id).agents.map(({ id: agent, name }) => {
             const { base, override, supported } = ctx.details(id, agent).permissions!
             const mode = override === 'default' ? base : override
-            const fellBackFrom =
-              mode !== 'own' && (!supported.includes(mode) || (agent === 'gemini' && mode === 'auto')) ? mode : null
+            const fellBackFrom = mode !== 'own' && !supported.includes(mode) ? mode : null
             return { name, agent, choice: fellBackFrom ? 'ask' : mode, fellBackFrom }
           }),
         }

@@ -44,7 +44,8 @@ const schemas = {
       createdAt: timestamp,
       updatedAt: timestamp,
     }),
-  members: MemberInput.omit({ teamIds: true, model: true })
+  members: MemberInput.in
+    .omit({ teamIds: true, model: true })
     .required()
     .partial({ promptProfile: true })
     .extend({

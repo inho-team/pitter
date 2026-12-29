@@ -1,3 +1,4 @@
+import { MAC_PASSWORDS, MAC_SETTINGS, WINDOWS_PASSWORDS, WINDOWS_SETTINGS } from '@pitter/protocol'
 import type { ComputerAppRef } from '@pitter/protocol'
 
 // An app ID is the bundle ID on macOS and the process name on Windows. Case does not matter.
@@ -15,28 +16,11 @@ const MAC: Rule[] = [
   {
     why: PASSWORDS,
     // The first eight groups match the list orca blocks.
-    ids: [
-      'com.1password.*',
-      'com.agilebits.*',
-      'com.bitwarden.*',
-      'com.dashlane.*',
-      'com.lastpass.*',
-      'com.nordsec.nordpass.*',
-      'me.proton.pass.*',
-      'com.apple.passwords',
-      'com.apple.keychainaccess',
-      'org.keepassxc.*',
-    ],
+    ids: MAC_PASSWORDS,
   },
   {
     why: SETTINGS,
-    ids: [
-      'com.apple.systempreferences',
-      // System windows that ask for permission or a password.
-      'com.apple.securityagent',
-      'com.apple.usernotificationcenter',
-      'com.apple.accessibility.universalaccessauthwarn',
-    ],
+    ids: MAC_SETTINGS,
   },
   {
     why: SHELL,
@@ -61,19 +45,9 @@ const WINDOWS: Rule[] = [
   { why: SELF, ids: ['pitter', 'krill', 'krill-screen', 'krill screen', 'orca', 'orca computer use'] },
   {
     why: PASSWORDS,
-    ids: [
-      '1password',
-      'bitwarden',
-      'dashlane',
-      'lastpass',
-      'nordpass',
-      'proton pass',
-      'protonpass',
-      'keepassxc',
-      'keepass',
-    ],
+    ids: WINDOWS_PASSWORDS,
   },
-  { why: SETTINGS, ids: ['systemsettings', 'consent', 'credentialuibroker'] },
+  { why: SETTINGS, ids: WINDOWS_SETTINGS },
   {
     why: SHELL,
     ids: [
@@ -97,7 +71,7 @@ const WINDOWS: Rule[] = [
   { why: 'Its apps cannot be told apart', ids: ['applicationframehost'] },
 ]
 
-const matches = (rule: string, id: string) =>
+export const matches = (rule: string, id: string) =>
   rule.endsWith('.*') ? id === rule.slice(0, -2) || id.startsWith(rule.slice(0, -1)) : id === rule
 
 /** If the app is always blocked, the reason. */

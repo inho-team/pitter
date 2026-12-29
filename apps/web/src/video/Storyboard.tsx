@@ -43,7 +43,11 @@ export function Storyboard({ active, readOnly = false }: { active: boolean; read
       <div className="story-controls">
         <h2 className="video-h">{t('video.board')}</h2>
         {!readOnly && window.showDirectoryPicker ? (
-          <button className="video-ghost" disabled={busy || status === 'dirty'} onClick={() => run(() => open())}>
+          <button
+            className="ui-btn video-ghost"
+            disabled={busy || status === 'dirty'}
+            onClick={() => run(() => open())}
+          >
             {t('video.openBoard')}
           </button>
         ) : (
@@ -63,7 +67,7 @@ export function Storyboard({ active, readOnly = false }: { active: boolean; read
         {!readOnly && board?.directory && (
           <>
             <button
-              className="video-primary"
+              className="ui-btn primary"
               disabled={busy || status !== 'dirty'}
               onClick={() =>
                 run(async () => {

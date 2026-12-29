@@ -244,7 +244,13 @@ export type ComputerAsk = { id: string; reason: string } & Chat &
   )
 
 /** Apps that the chat is using or was refused. */
-export type ComputerUse = { access?: ComputerAccess; id: string; state: 'allowed' | 'denied' } & Chat & Where
+export type ComputerUse = {
+  policy?: Pick<ComputerPolicy, 'mode' | 'until'>
+  access?: ComputerAccess
+  id: string
+  state: 'allowed' | 'denied'
+} & Chat &
+  Where
 
 export type ComputerSnapshot = {
   guard?: CliComputerStatus['guard']
@@ -272,3 +278,41 @@ export type HostComputer = {
 }
 /** Turned off. revoke is the command that removes the permission left on that device. */
 export type HostComputerOff = { revoke?: string }
+
+const appPattern = z
+  .string()
+  .trim()
+  .min(1)
+  .max(128)
+  .regex(/^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*(?:\.\*)?$/u)
+const titlePattern = z
+  .string()
+  .trim()
+  .min(1)
+  .max(96)
+  .regex(/^[^\p{Cc}\p{Cf}]+$/u)
+export const ComputerPolicyChange = z.discriminatedUnion('mode', [
+  z.strictObject({ appId: appPattern, mode: z.literal('remove') }),
+  z.strictObject({
+    appId: appPattern,
+    mode: z.literal('deny'),
+    title: titlePattern.optional(),
+    askId: z.string().optional(),
+  }),
+  z.strictObject({ appId: appPattern, mode: z.literal('read'), askId: z.string().optional() }),
+  z.strictObject({ appId: appPattern, mode: z.literal('exec-ask') }),
+  z.strictObject({
+    appId: appPattern,
+    mode: z.literal('exec-allow'),
+    minutes: z.int().min(1).max(1440),
+    askId: z.string().optional(),
+  }),
+])
+export type ComputerPolicyChange = z.infer<typeof ComputerPolicyChange>
+export type ComputerPolicy = {
+  appId: string
+  mode: Exclude<ComputerPolicyChange['mode'], 'remove'>
+  title?: string
+  until?: number
+}
+export type ComputerPolicies = { rules: ComputerPolicy[]; apps: ComputerAppRef[] }

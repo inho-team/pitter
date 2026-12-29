@@ -318,7 +318,7 @@ export function BottomTabs({ active: current, onTab }: { active: MobileTab; onTa
         borderRadius: 999,
         border: '1px solid var(--line2)',
         background: 'var(--menu)',
-        boxShadow: '0 10px 28px rgba(0,0,0,.28)',
+        boxShadow: 'var(--floating-shadow)',
       }}
     >
       {items.map((it) => {

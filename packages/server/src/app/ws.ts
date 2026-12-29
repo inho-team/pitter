@@ -19,9 +19,9 @@ import {
 } from '@pitter/protocol'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { terminalWatches } from '../terminals/terminal-live.js'
-import { terminalConversation } from '../terminals/terminal-chat.js'
+import { dispatchTerminal } from './terminal-dispatch.js'
 import { handleAgent } from './agent-ws.js'
-export { resumeCommand } from './agent-ws.js'
+export { resumeCommand } from './agent-resume.js'
 import { deviceSocket } from '../devices/device-ws.js'
 import { browserSocket } from '../browser/browser-ws.js'
 import { toApiError } from '../shared/http.js'
@@ -131,7 +131,7 @@ export function createWsHandler(opts: WsOptions) {
         browserSocket(ws, opts.screens!, q.get('page'), gone, q.get('cursor') === '1', device, q.get('files') === '1')
       } else if (screenPath) {
         const open = () => {
-          const daemon = opts.daemons.openScreen(url.searchParams.get('host') ?? '')
+          const daemon = protectedScreen(opts, ws, url.searchParams.get('host') ?? '')
           if (daemon) daemonScreens.set(ws, daemon)
           return daemon
         }
@@ -274,13 +274,11 @@ export function createWsHandler(opts: WsOptions) {
             !!conn && connected() && generation === attachGen.get(key) && opts.hosts.connection(hostId) === conn
           const result = !conn
             ? null
-            : await terminalConversation(
+            : await dispatchTerminal(
+                opts,
                 conn,
-                opts.hosts.capabilities(hostId),
-                terminalId,
-                action,
+                m,
                 () => Date.now() < deadline && (action.kind === 'stop' ? current() : connected()),
-                action.kind === 'send' && action.files ? opts.files.take(action.files) : [],
               )
           const conversation =
             action.kind !== 'read' ? result : result && conn && current() ? images.register(m, conn, result) : null
@@ -364,7 +362,7 @@ export function createWsHandler(opts: WsOptions) {
             m.on && !closed ? opts.work.watch((cards) => send({ v: 1, type: 'work.changed', cards })) : undefined
           return
         default:
-          await attention.handle(m, () => handleAgent(opts, viewer, m, who.kind === 'device' ? who.id : null))
+          await attention.handle(m, () => handleAgent(opts, viewer, m, who, connected))
       }
     }
 
@@ -440,4 +438,14 @@ function localPreference(
   if (remote) return
   if (m.type === 'terminal.parent') return opts.terminals.setParent(m.hostId, m.terminalId, m.parentId)
   return opts.terminals.preference(m.hostId, m.terminalId, m.setting, m.enabled)
+}
+
+function protectedScreen(opts: WsOptions, ws: WebSocket, host: string) {
+  const daemon = opts.daemons.openScreen(host, opts.computer?.masks(host))
+  const refresh = (id: string) => {
+    if (host === id) daemon?.terminate()
+  }
+  opts.computer?.on('mask', refresh)
+  ws.once('close', () => opts.computer?.off('mask', refresh))
+  return daemon
 }

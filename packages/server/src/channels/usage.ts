@@ -56,10 +56,9 @@ export async function openBot(
 ) {
   const { hostId, worktreeId } = place
   const pick = botPick(hosts.router, hostId, m)
-  if (pick?.agent === 'antigravity') throw new ChannelError('Select a supported bot engine.')
   const agent = pick?.agent ?? m.engine
   const model = pick ? pick.model : m.model
-  const effort = pick ? undefined : profile?.effort || m.effort
+  const effort = pick || agent === 'antigravity' ? undefined : profile?.effort || m.effort
   const session: ChannelSession = {
     hostId,
     worktreeId,
@@ -78,7 +77,8 @@ export async function openBot(
     agent,
     worktreeId,
     model,
-    permissionMode: pick || (home && !run.ref) ? 'ask' : channelAccess(m.engine, profile?.access),
+    permissionMode:
+      agent === 'antigravity' || pick || (home && !run.ref) ? 'ask' : channelAccess(m.engine, profile?.access),
     effort,
   })
   hosts.router?.announce(hostId, pick)

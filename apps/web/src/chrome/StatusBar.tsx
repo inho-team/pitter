@@ -4,7 +4,7 @@ import { EngineMark } from '../agent/EngineMark.js'
 import { useI18n } from '../i18n/index.js'
 import { clampPercent } from '../settings/appearance.js'
 import { useNow } from '../settings/useNow.js'
-import { agoText, barEngines, chipTitle } from '../settings/usage-text.js'
+import { agoText, chipTitle } from '../settings/usage-text.js'
 import { PhoneIcon, RefreshIcon, ServerIcon } from '../theme/icons.js'
 
 type Props = {
@@ -68,7 +68,7 @@ export function StatusBar({
     >
       {usage && usage.engines.length > 0 && (
         <span style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          {barEngines(usage.engines).map((e) => {
+          {usage.engines.map((e) => {
             const w = e.status === 'ok' ? e.windows[0] : undefined
             const pct = w ? clampPercent(w.usedPercent) : undefined
             const title = chipTitle(t, e)

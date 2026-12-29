@@ -6,6 +6,7 @@ import { useChatVisible, useNewMessages } from './ChatProgress.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import {
   callTargets,
+  isRetiredAgent,
   visibleRequest,
   type AgentItem,
   type AgentAnswer,
@@ -37,9 +38,11 @@ function useSession(data: PaneProps & { mobile: boolean }) {
   const tree = usePitter(store, (s) =>
     worktreeId ? s.trees[hostId]?.flatMap((r) => r.worktrees).find((w) => w.id === worktreeId) : undefined,
   )
+  const host = usePitter(store, (s) => s.hosts.find((h) => h.id === hostId))
   const visible = useChatVisible()
   const reading = active && visible
-  const wantsSuggestions = reading && loaded && settings.nativeChatPromptSuggestions
+  const retired = isRetiredAgent(tab.agent)
+  const wantsSuggestions = !retired && reading && loaded && settings.nativeChatPromptSuggestions
   const currentPreference = useEffectEvent(() => wantsSuggestions)
   const connection = useRef<AgentSession>(undefined)
   const [received, setReceived] = useState<{ hostId: string; sessionId: string; view?: AgentView; ended?: string }>()
@@ -156,6 +159,9 @@ function useSession(data: PaneProps & { mobile: boolean }) {
     settings,
     loaded,
     tree,
+    local: !!host?.localChat,
+    retired,
+    canDelegate: !retired && !!host && !host.localChat,
     reading,
     wantsSuggestions,
     currentSession,
@@ -208,7 +214,7 @@ function useControls(data: ReturnType<typeof useSession>) {
   } = data
   const tabId = tab.id
   useEffect(() => {
-    if (offline || (!sessionId && !menuOpen)) return
+    if (data.retired || offline || (!sessionId && !menuOpen)) return
     let live = true
     let timer: ReturnType<typeof setTimeout> | undefined
     // Before a new session opens, the host may return an empty result while it prepares the model list.
@@ -235,7 +241,19 @@ function useControls(data: ReturnType<typeof useSession>) {
       live = false
       clearTimeout(timer)
     }
-  }, [store, tab.assistant, tabId, sessionId, worktreeId, menuOpen, offline, setCurrent, setModes, setModels])
+  }, [
+    store,
+    data.retired,
+    tab.assistant,
+    tabId,
+    sessionId,
+    worktreeId,
+    menuOpen,
+    offline,
+    setCurrent,
+    setModes,
+    setModels,
+  ])
 
   const readTool = useCallback(
     async (itemId: string, revision: number) =>
@@ -274,6 +292,7 @@ function useControls(data: ReturnType<typeof useSession>) {
   const [picking, setPicking] = useState(false)
   const [forking, setForking] = useState(false)
   const canFork =
+    !data.local &&
     loaded &&
     settings.nativeChatContinueInTerminalButton &&
     sessionId &&

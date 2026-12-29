@@ -1,3 +1,4 @@
+import Carbon
 import AppKit
 import KrillScreenCore
 @preconcurrency import ScreenCaptureKit
@@ -32,12 +33,17 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
   /// Enough that capture does not stall while the latest picture and the ones being encoded are held.
   private static let capturePool = 8
 
+  private let masks: [ScreenMask]
+  private let report: (Int, Bool) -> Void
   private let display: Display
   private let queue: DispatchQueue
   private let send: (_ packets: Data, _ done: @escaping () -> Void) -> Void
   private let fail: (String) -> Void
 
   private var stream: SCStream?
+  private var active: ScreenSelection?
+  private var changing = false
+  private var validAfter = CMTime.zero
   private var encoder: VTCompressionSession?
   private var gate = FrameGate(limit: pendingLimit)
   private var picture: CVImageBuffer?
@@ -46,9 +52,11 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
 
   /// fail may be called more than once.
   init(
-    display: Display, queue: DispatchQueue, send: @escaping (Data, @escaping () -> Void) -> Void,
+    display: Display, queue: DispatchQueue, masks: [ScreenMask], report: @escaping (Int, Bool) -> Void, send: @escaping (Data, @escaping () -> Void) -> Void,
     fail: @escaping (String) -> Void
   ) {
+    self.masks = masks
+    self.report = report
     self.display = display
     self.queue = queue
     self.send = send
@@ -60,8 +68,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
     self.encoder = encoder
     Task {
       do {
-        let stream = try await openStream()
-        queue.async { self.stream = stream }
+        try await openStream()
       } catch {
         queue.async { self.fail("could not start screen capture (\((error as NSError).code))") }
       }
@@ -80,11 +87,22 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
 
   // ── Capture ──
 
-  private func openStream() async throws -> SCStream {
+  // Include only reviewed windows. New windows cannot appear in a frame before classification.
+  private func selection() async throws -> (SCContentFilter, ScreenSelection) {
     let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
     guard let screen = content.displays.first(where: { $0.displayID == display.id }) else {
       throw SCStreamError(.noDisplayList)
     }
+    let selected = ScreenSelection(content.windows, masks: masks) { window in
+      let app = window.owningApplication
+      return (window.windowID, app?.processID, app?.bundleIdentifier, window.title)
+    }
+    let visible = selected.including(content.windows, id: { $0.windowID })
+    queue.async { selected.report(secure: IsSecureEventInputEnabled(), self.report) }
+    return (SCContentFilter(display: screen, including: visible), selected)
+  }
+
+  private func openStream() async throws {
     let config = SCStreamConfiguration()
     config.width = display.width
     config.height = display.height
@@ -92,20 +110,51 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
     config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
     config.showsCursor = true
     config.queueDepth = Self.capturePool
-    let filter = SCContentFilter(display: screen, excludingWindows: [])
+    let (filter, initial) = try await selection()
+    var owners = initial.owners
+    queue.sync { active = initial }
     let stream = SCStream(filter: filter, configuration: config, delegate: self)
     try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
     try await stream.startCapture()
-    return stream
+    queue.async { self.stream = stream }
+    while !Task.isCancelled {
+      try await Task.sleep(nanoseconds: 250_000_000)
+      let (next, selected) = try await selection()
+      if selected.owners != owners {
+        queue.sync { changing = true }
+        try await stream.updateContentFilter(next)
+        queue.sync {
+          validAfter = CMClockGetTime(CMClockGetHostTimeClock())
+          active = selected
+          changing = false
+        }
+        owners = selected.owners
+      }
+    }
   }
 
   func stream(_ stream: SCStream, didStopWithError error: Error) {
     queue.async { self.fail("screen capture stopped (\((error as NSError).code))") }
   }
 
+  /// A window can change title without changing its ID between filter refreshes.
+  /// Discard the sample on missing or newly protected metadata, before encoding it.
+  private func safeTitles() -> Bool {
+    guard let active else { return false }
+    if !active.needsReview { return !active.owners.isEmpty }
+    guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
+      as? [[CFString: Any]] else { return false }
+    let current = windows.compactMap { window -> (UInt32, Int32?, String?)? in
+      guard let id = window[kCGWindowNumber] as? CGWindowID else { return nil }
+      return (id, window[kCGWindowOwnerPID] as? Int32, window[kCGWindowName] as? String)
+    }
+    return active.accepts(current, masks: masks)
+  }
+
   /// No complete frame arrives while the screen is still, so keep the latest picture.
   func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
-    guard let image = sample.imageBuffer,
+    guard !changing, sample.presentationTimeStamp >= validAfter, safeTitles(),
+      let image = sample.imageBuffer,
       let info = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
         as? [[SCStreamFrameInfo: Any]])?.first,
       info[.status] as? Int == SCFrameStatus.complete.rawValue

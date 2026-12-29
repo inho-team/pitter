@@ -49,14 +49,8 @@ export function CheckpointButton({
   return (
     <>
       <button
-        style={{
-          color: 'var(--text3)',
-          fontSize: 12,
-          minHeight: phone ? 44 : 30,
-          padding: '0 10px',
-          border: '1px solid var(--line2)',
-          borderRadius: 6,
-        }}
+        className="ui-btn small"
+        style={{ minHeight: phone ? 44 : undefined }}
         disabled={busy}
         onClick={() => (turn ? void run({ action: 'preview', ...turn }) : list())}
       >

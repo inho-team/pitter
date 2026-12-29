@@ -18,7 +18,7 @@ vi.mock('../src/rpc.js', async (orig) => {
     },
   }
 })
-const { attachAgentFiles, createAgentSession, createEmptyAgentSession, setAgentOption } =
+const { agentModelCatalog, attachAgentFiles, createAgentSession, createEmptyAgentSession, setAgentOption } =
   await import('../src/agent-session.js')
 const { AutoPermissionUnavailable } = await import('../src/errors.js')
 const { agentPermissionModes } = await import('@pitter/core-runtime/agent-permissions')
@@ -80,6 +80,21 @@ test("choosing only a permission for a new chat keeps the device's default model
     optionsMode: 'replace-model-selection',
     options: { model: 'opus', effort: 'low', permissionMode: 'auto' },
   })
+})
+
+test('retired agents cannot start sessions or trigger model discovery', async () => {
+  const args = { worktreeId: 'w', agent: 'gemini' }
+  await expect(createAgentSession({}, { ...args, text: 'test' })).rejects.toThrow()
+  await expect(createEmptyAgentSession({}, { ...args, sessionId: 'original' })).rejects.toThrow()
+  expect(await agentModelCatalog({}, 'gemini', 'w')).toEqual([])
+  expect(calls).toEqual([])
+})
+
+test('Antigravity starts in ask mode even when an older device has a wider default', async () => {
+  const args = { worktreeId: 'w', agent: 'antigravity' }
+  await createAgentSession({}, { ...args, text: 'test' })
+  await createEmptyAgentSession({}, { ...args, sessionId: 'new', permissionMode: 'full-access' })
+  expect(calls.map((c) => c.params.options)).toEqual([{ permissionMode: 'ask' }, { permissionMode: 'ask' }])
 })
 
 test('the available permissions depend on the tool and orca', () => {

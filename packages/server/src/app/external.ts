@@ -1,3 +1,5 @@
+import type { DriveService } from '../connections/drive-service.js'
+import { mountDrive } from '../connections/drive-routes.js'
 import type { ChannelService } from '../channels/channels.js'
 import type { BotTools } from '../channels/bot-tools.js'
 import type { CalendarService } from '../schedule/calendar.js'
@@ -109,7 +111,9 @@ export type ExternalOptions = {
   phoneGroup?: (base: string) => { address: string; code: string; expiresAt: number }[]
   mountPeers?: (app: Hono) => void
   mountAssistants?: (app: Hono) => void
+  mountReports?: (app: Hono, deviceOf: (c: Context) => string) => void
   calendar?: CalendarService
+  drive?: DriveService
   store: Store
   files: HeldFiles
   remote: RemoteAccess
@@ -317,6 +321,7 @@ export class ExternalAccess {
     const proof = (c: Context) =>
       this.proofs.check(c.req.header('dpop') ?? '', c.req.method, new URL(c.req.url).pathname, origins(bound))
     const deviceOf = (c: Context) => this.device(c)!.id
+    const unlocked = (c: Context) => this.opts.lock.isUnlocked(deviceOf(c), c.req.header(UNLOCK_HEADER))
     const guard = unlockedOnly(this.opts.lock, deviceOf)
     const studio = studioAccess(this.opts.remote)
     const app = createApi(this.opts.hosts, {
@@ -344,7 +349,7 @@ export class ExternalAccess {
       ...(this.opts.channels ? { channels: this.opts.channels } : {}),
       ...(this.opts.botTools ? { botTools: this.opts.botTools } : {}),
       ...(this.opts.knowledge ? { knowledge: this.opts.knowledge } : {}),
-      unlocked: (c) => this.opts.lock.isUnlocked(deviceOf(c), c.req.header(UNLOCK_HEADER)),
+      unlocked,
       runner: this.opts.runner,
       suggestions: this.opts.suggestions,
       chatImage: this.opts.chatImage,
@@ -401,9 +406,13 @@ export class ExternalAccess {
         })
       },
     })
+    mountDrive(app, this.opts.drive, (c, action) =>
+      this.opts.lock.openDrive(deviceOf(c), c.req.header(UNLOCK_HEADER), action),
+    )
     media.mount(app, deviceOf)
     tickets.mount(app, (c) => ({ kind: 'device', id: deviceOf(c) }))
     this.opts.mountAssistants?.(app)
+    this.opts.mountReports?.(app, deviceOf)
     app.get('/api/v1/whoami', (c) => c.json(this.who(this.device(c)!.name)))
     // A device can only revoke its own registration. Others are revoked in /devices after opening the admin lock.
     app.delete('/api/v1/pair', (c) => {
@@ -422,29 +431,20 @@ export class ExternalAccess {
     if (this.opts.push) mountPushRoutes(app, this.opts.push, (c) => this.device(c)!.id)
     mountReplyRoute(app, this.opts.review.agents)
     mountReviewRoutes(app, this.opts.review)
-    mountWorktreeRoutes(app, this.opts.worktrees, (c) =>
-      this.opts.lock.isUnlocked(deviceOf(c), c.req.header(UNLOCK_HEADER)),
-    )
+    mountWorktreeRoutes(app, this.opts.worktrees, unlocked)
     mountAwakeRoutes(app, this.opts.awake)
     if (this.opts.logs) mountLogRoutes(app, this.opts.logs, { phone: true })
-    mountMachineRoutes(app, this.opts.hosts, (c) => this.opts.lock.isUnlocked(deviceOf(c), c.req.header(UNLOCK_HEADER)))
+    mountMachineRoutes(app, this.opts.hosts, unlocked)
     const { browser, computer, connections } = this.opts
     if (browser) {
       const { service, agents, lent, picker, send } = browser
       mountBrowserRoutes(app, service, agents, { phone: { lent, deviceOf, picker }, send })
-      mountMineRoutes(app, service, lent, {
-        unlocked: (c) => this.opts.lock.isUnlocked(deviceOf(c), c.req.header(UNLOCK_HEADER)),
-        deviceOf,
-      })
+      mountMineRoutes(app, service, lent, { unlocked, deviceOf })
     }
     if (computer) mountComputerRoutes(app, computer)
     if (connections) {
-      const phone = {
-        unlocked: (c: Context) => this.opts.lock.isUnlocked(deviceOf(c), c.req.header(UNLOCK_HEADER)),
-        deviceOf,
-      }
-      mountConnectionRoutes(app, connections.store, connections.terminals, phone)
-      mountRemoteFileRoutes(app, connections.files, phone)
+      mountConnectionRoutes(app, connections.store, connections.terminals, { unlocked, deviceOf })
+      mountRemoteFileRoutes(app, connections.files, { unlocked, deviceOf })
     }
     if (this.opts.webRoot) {
       // Make the service worker and manifest be checked every time so the installed app (PWA) gets a new build right away.

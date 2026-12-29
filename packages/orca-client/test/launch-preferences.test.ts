@@ -79,6 +79,21 @@ test('launch details include only variable names and whether a command and argum
   expect(() => detailMutation(legacy, { ...common, revision: legacy.revision, kind: 'command', value: 'x' })).toThrow()
 })
 
+test('a retired default neither starts a chat nor overrides Antigravity choices', () => {
+  const current = launchState({
+    settings: {
+      defaultTuiAgent: 'gemini',
+      disabledTuiAgents: [],
+      agentChoices: { defaults: { gemini: { model: 'legacy' }, antigravity: { model: 'active' } } },
+    },
+  })
+  expect(current.defaultAgent).toBeNull()
+  expect(current.agents.filter((a) => a.id === 'antigravity')).toMatchObject([{ model: 'active' }])
+  expect(current.agents.some((a) => a.id === 'gemini')).toBe(false)
+  expect(() => launchMutation(current, { kind: 'default', agent: 'gemini' })).toThrow()
+  expect(() => launchDetails({ settings: {} }, 'gemini')).toThrow()
+})
+
 test("limits Orca's launch model list and sub-options per agent", () => {
   const settings = {
     defaultTuiAgent: null,
@@ -93,14 +108,16 @@ test("limits Orca's launch model list and sub-options per agent", () => {
   }
   const current = launchState({ settings })
   const menus = current.agents.flatMap((a) => (a.menu ? [a.menu] : []))
-  expect(menus).toHaveLength(13)
-  expect(menus.flatMap((m) => m.models)).toHaveLength(29)
-  expect(launchMutation(current, { kind: 'model', agent: 'gemini', model: 'gemini-3.8-flash' })).toMatchObject({
-    patch: { model: 'gemini-3.8-flash' },
+  expect(menus).toHaveLength(12)
+  expect(menus.flatMap((m) => m.models)).toHaveLength(24)
+  expect(launchMutation(current, { kind: 'model', agent: 'antigravity', model: 'custom' })).toMatchObject({
+    patch: { model: 'custom' },
   })
   expect(() => launchMutation(current, { kind: 'model', agent: 'dsh', model: 'no' })).toThrow()
   expect(() => launchMutation(current, { kind: 'effort', agent: 'codex', effort: 'ultra' })).toThrow()
-  expect(() => launchMutation(current, { kind: 'effort', agent: 'gemini', effort: 'high' })).toThrow()
+  expect(launchMutation(current, { kind: 'effort', agent: 'antigravity', effort: 'high' })).toMatchObject({
+    patch: { options: { effort: 'high' } },
+  })
   expect(launchMutation(current, { kind: 'option', agent: 'claude', key: 'fastMode', value: 'true' })).toMatchObject({
     patch: { options: { fastMode: 'true' } },
   })

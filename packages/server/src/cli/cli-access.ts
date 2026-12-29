@@ -56,6 +56,8 @@ import type { DesignChecks } from '../design/design-check.js'
 import { mountDesignCliRoutes } from '../design/design-routes.js'
 import type { Captures } from '../capture/captures.js'
 import { mountCaptureCliRoutes } from '../capture/capture-routes.js'
+import type { DriveService } from '../connections/drive-service.js'
+import { driveFiles } from '../connections/drive-routes.js'
 import { mountSceneCliRoutes, type SceneCli } from '../scenes/scene-routes.js'
 
 export const CLI_FILE = 'cli.json'
@@ -96,6 +98,8 @@ export type CliServices = {
   computer: ComputerControl
   video: VideoService
   scenes: SceneCli
+  drive?: DriveService
+  trendsRoutes?: Hono
   knowledgeRoutes?: Hono
   design: DesignChecks
   capture: Captures
@@ -159,6 +163,7 @@ export function createCliRoutes(
     video,
     scenes,
     design,
+    drive,
     knowledgeRoutes,
     capture,
   }: CliServices,
@@ -247,10 +252,6 @@ export function createCliRoutes(
     return c.json({ sent: await messages.send(c.req.param('id'), input.data, c.get('caller')) })
   })
   mountHaltRoutes(cli, sessions, tasks, teamRun, explained)
-  const upTo = (max: number, s: string | undefined) => {
-    const n = /^\d+$/.test(s ?? '') ? Number(s) : 0
-    return n >= 1 && n <= max ? n : undefined
-  }
   cli.get('/requests/:requestId/wait', async (c) => {
     const requestId = c.req.param('requestId')
     if (!z.uuid().safeParse(requestId).success) return fail(c, 400, 'bad_request', 'That is not a request ID.')
@@ -306,46 +307,17 @@ export function createCliRoutes(
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     return c.json({ started: await tasks.retry(c.req.param('id'), input.data, c.get('caller')) })
   })
-  cli.get('/terminals', async (c) =>
-    c.json(await terminals.list({ host: c.req.query('host'), worktree: c.req.query('worktree') })),
-  )
-  cli.post('/terminals', async (c) => {
-    const input = await body(c, CliTerminalCreate)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    return c.json({ made: await terminals.create(input.data, c.get('caller')) })
-  })
-  cli.get('/terminals/:id/output', async (c) => {
-    const limit = upTo(CLI_TERMINAL_READ_MAX, c.req.query('limit'))
-    if (!limit) return fail(c, 400, 'bad_request', 'The number of lines to read is not valid.')
-    const mode = {
-      screen: c.req.query('screen') === '1',
-      history: c.req.query('history') === '1',
-      host: c.req.query('host'),
-    }
-    return c.json({
-      output: await terminals.read(c.req.param('id'), { limit, ...mode }, c.get('caller')),
-    })
-  })
-  cli.post('/terminals/:id/wait', async (c) => {
-    const input = await body(c, CliTerminalWait)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    return c.json(await terminals.wait(c.req.param('id'), input.data, c.get('caller'), c.req.raw.signal))
-  })
-  cli.post('/terminals/:id/input', async (c) => {
-    const input = await body(c, CliTerminalSend)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    return c.json(await terminals.send(c.req.param('id'), input.data, c.get('caller'), c.req.raw.signal))
-  })
-  cli.post('/terminals/:id/close', async (c) => {
-    const input = await body(c, z.object({ host: z.string().min(1).optional() }).strict())
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    return c.json({ closed: await terminals.close(c.req.param('id'), input.data.host, c.get('caller')) })
-  })
+  mountTerminalCommands(cli, terminals)
   if (tools) mountToolCliRoutes(cli, tools.service, tools.botOf)
   mountBrowserCliRoutes(cli as unknown as Hono, browser, approvals)
   mountComputerCliRoutes(cli as unknown as Hono, computer)
   mountVideoCliRoutes(cli as unknown as Hono, video)
   mountSceneCliRoutes(cli as unknown as Hono, scenes)
+  cli.post('/drive', (c) =>
+    c.get('caller').local
+      ? driveFiles(c, drive, 'agent')
+      : fail(c, 403, 'forbidden', 'Drive commands work only on the Mac running Pitter.'),
+  )
   if (knowledgeRoutes) cli.route('/knowledge', knowledgeRoutes)
   mountDesignCliRoutes(cli as unknown as Hono, design)
   mountCaptureCliRoutes(cli as unknown as Hono, capture)
@@ -436,4 +408,47 @@ function mountDoctor(cli: Hono<{ Variables: { caller: CliCaller } }>, teams: Tea
     }
     return c.json(teams.maintenance.doctor())
   })
+}
+
+function mountTerminalCommands(cli: Hono<{ Variables: { caller: CliCaller } }>, terminals: CliTerminals) {
+  cli.get('/terminals', async (c) =>
+    c.json(await terminals.list({ host: c.req.query('host'), worktree: c.req.query('worktree') })),
+  )
+  cli.post('/terminals', async (c) => {
+    const input = await body(c, CliTerminalCreate)
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    return c.json({ made: await terminals.create(input.data, c.get('caller')) })
+  })
+  cli.get('/terminals/:id/output', async (c) => {
+    const limit = upTo(CLI_TERMINAL_READ_MAX, c.req.query('limit'))
+    if (!limit) return fail(c, 400, 'bad_request', 'The number of lines to read is not valid.')
+    const mode = {
+      screen: c.req.query('screen') === '1',
+      history: c.req.query('history') === '1',
+      host: c.req.query('host'),
+    }
+    return c.json({
+      output: await terminals.read(c.req.param('id'), { limit, ...mode }, c.get('caller')),
+    })
+  })
+  cli.post('/terminals/:id/wait', async (c) => {
+    const input = await body(c, CliTerminalWait)
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    return c.json(await terminals.wait(c.req.param('id'), input.data, c.get('caller'), c.req.raw.signal))
+  })
+  cli.post('/terminals/:id/input', async (c) => {
+    const input = await body(c, CliTerminalSend)
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    return c.json(await terminals.send(c.req.param('id'), input.data, c.get('caller'), c.req.raw.signal))
+  })
+  cli.post('/terminals/:id/close', async (c) => {
+    const input = await body(c, z.object({ host: z.string().min(1).optional() }).strict())
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    return c.json({ closed: await terminals.close(c.req.param('id'), input.data.host, c.get('caller')) })
+  })
+}
+
+const upTo = (max: number, s: string | undefined) => {
+  const n = /^\d+$/.test(s ?? '') ? Number(s) : 0
+  return n >= 1 && n <= max ? n : undefined
 }

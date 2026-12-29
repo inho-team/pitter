@@ -30,6 +30,7 @@ export const agent = {
     '추론과 승인 내용, 첨부 파일은 제외해요. 명령 결과에 민감한 정보가 있는지 확인하세요. 원본 대화는 읽기 전용으로 바뀌어요.',
   'control.edited': '미리보기를 수정했어요.',
   'control.link': '연결된 대화 열기',
+  'talk.retired': '이 에이전트는 더 이상 사용할 수 없어요. 다른 에이전트와 새 대화를 시작하세요.',
   'control.readonly': '원본 대화는 읽기 전용이에요.',
   'control.budget': '{count}자 · 최대 256KB · 생략한 내용 보기',
   'control.budgeted': '원본 요청, 최근 메시지와 도구 결과',

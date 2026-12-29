@@ -1,6 +1,38 @@
 import type { Row } from '../lookup.js'
 
 export const connections: Row[] = [
+  ['Allow once', '한 번 허용'],
+  ['Cancel', '취소'],
+  [
+    'Allow the agent to upload a new file here? People with access to the folder may see it.',
+    '에이전트가 여기에 새 파일을 올리도록 허용할까요? 폴더에 접근할 수 있는 사람에게 파일이 보일 수 있습니다.',
+  ],
+  ['Allow the agent to create this Google Drive folder?', '에이전트가 Google Drive에 이 폴더를 만들도록 허용할까요?'],
+  ['Allow the agent to replace this Google Drive file?', '에이전트가 Google Drive의 이 파일을 교체하도록 허용할까요?'],
+  [
+    'Allow the agent to move this item? People with access to the destination may see it.',
+    '에이전트가 이 항목을 이동하도록 허용할까요? 대상 폴더에 접근할 수 있는 사람에게 항목이 보일 수 있습니다.',
+  ],
+  [
+    'Allow the agent to move this item to the trash? Google Drive deletes it after 30 days.',
+    '에이전트가 이 항목을 휴지통으로 옮기도록 허용할까요? Google Drive가 30일 후에 삭제합니다.',
+  ],
+  [
+    'Check access to this Google Drive folder and try again.',
+    '이 Google Drive 폴더의 접근 권한을 확인한 후 다시 시도하세요.',
+  ],
+  [
+    'Drive commands work only on the Mac running Pitter.',
+    'Pitter를 실행 중인 Mac에서만 Drive 명령을 사용할 수 있습니다.',
+  ],
+  [
+    'Could not complete the Google Drive request. Check the file and try again.',
+    'Google Drive에서 작업을 완료하지 못했습니다. 파일을 확인한 후 다시 시도하세요.',
+  ],
+  ['Unlock the keychain on this Mac and try again.', '이 Mac에서 키체인 잠금을 해제한 후 다시 시도하세요.'],
+  ['Could not reach Google Drive. Try again later.', 'Google Drive에 연결할 수 없습니다. 잠시 후 다시 시도하세요.'],
+  ['Sign in to Google Drive on this Mac and try again.', '이 Mac에서 Google Drive에 로그인한 후 다시 시도하세요.'],
+  ['Manage Google Drive on the Mac running Pitter.', 'Pitter를 실행 중인 Mac에서 Google Drive 연결을 관리하세요.'],
   ['Check the database connection and SQL statement.', '데이터베이스 연결과 SQL 문을 확인하세요.'],
   // cli/cli-access.ts
   ['Authentication is required. Restart the Pitter app.', '인증이 필요하다. Pitter 앱을 다시 켠다.'],

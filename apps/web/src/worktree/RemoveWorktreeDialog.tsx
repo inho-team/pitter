@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { CheckpointButton } from '../git/CheckpointButton.js'
 import { forgetWorkspace } from '../git/kept.js'
 import { needsForce, type RemovalCheck } from '@pitter/protocol'
@@ -8,7 +9,7 @@ import { refusedText } from '../api/daemon-failure.js'
 import { unsaved } from '../api/drafts.js'
 import type { PitterStore, WorktreeRef } from '../api/store.js'
 import { useI18n, type Translate, serverText } from '../i18n/index.js'
-import { Button, CloseButton, fieldOf, Frame } from './Frame.js'
+import { Button, CloseButton, Frame } from './Frame.js'
 
 /** The worktree to remove. */
 export type WorktreeAt = WorktreeRef & { name: string }
@@ -58,7 +59,7 @@ export function RemoveWorktreeDialog(p: { store: PitterStore; at: WorktreeAt; ph
           setCheck(c)
           setTyped('')
         },
-        (e: unknown) => setError((e as Error).message),
+        (e: unknown) => setError(errorMessage(e)),
       ),
     [store, hostId, worktreeId],
   )
@@ -219,7 +220,7 @@ export function RemoveWorktreeDialog(p: { store: PitterStore; at: WorktreeAt; ph
                 autoComplete="off"
                 spellCheck={false}
                 onChange={(e) => setTyped(e.target.value)}
-                style={fieldOf(phone)}
+                className="ui-input"
               />
             </label>
           )}

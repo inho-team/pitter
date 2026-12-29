@@ -64,6 +64,7 @@ export {
   imagePath,
   inRepo,
   isUSKeyboardText,
+  archivePage,
   olderAgentPage,
   prepareTurn,
   publicQueue,

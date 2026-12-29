@@ -1,8 +1,13 @@
+import { LocalProjects } from '../projects/local-projects.js'
+import { localFiles } from '../projects/local-files.js'
+import { localGit } from '../projects/local-git.js'
+import { remotePorts, type ProjectPorts } from '../projects/project-ports.js'
 import { draftKeys, draftSettings } from './templates.js'
 import type { DraftEdit, DraftTarget } from '@pitter/protocol'
 import { groupOf } from '@pitter/protocol'
 import { ShellChoice, WindowsShell, type TerminalShellInfo } from '@pitter/protocol'
-import { inRepo, terminalLaunchSupport } from '../orca/client.js'
+import { archiveLines } from '../storage/chat-archive.js'
+import { archivePage, imagePath, SAFE_WRITE_CAPABILITY, inRepo, terminalLaunchSupport } from '../orca/client.js'
 import { hostname } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
@@ -27,6 +32,23 @@ export class HostsService extends EventEmitter {
   parentOf?: (host: string, id: string) => string | undefined
   spend?: (host: string) => Promise<import('@pitter/protocol').UsageSpend[]>
   router?: import('./engine-router.js').EngineRouter
+  localSessions?: {
+    list(hostId: string): import('@pitter/protocol').AgentSummary[]
+    snapshot(
+      hostId: string,
+      sessionId: string,
+    ): Extract<import('@pitter/protocol').AgentServerMessage, { type: 'agent.snapshot' }>
+    dispose(): void
+  }
+  private projects: LocalProjects | undefined
+  private ports: ProjectPorts | undefined
+  localProjects(id: string) {
+    return this.local?.id === id ? this.projects : undefined
+  }
+  async openLocalProject(path: string) {
+    if (!this.projects) throw new Error(disabledReason)
+    await this.projects.register(path)
+  }
   private local: HostSummary | undefined
   private readonly live = new Map<string, Live>()
   /** Daemon terminal list last announced per device (compared without titles, which change often). */
@@ -53,7 +75,14 @@ export class HostsService extends EventEmitter {
   }
 
   start(): void {
-    if (this.deps.disabled) this.local = { ...localIdentity(this.store), isLocal: true, state: 'connected' }
+    if (this.deps.disabled)
+      this.local = {
+        ...localIdentity(this.store),
+        isLocal: true,
+        state: 'connected',
+        ...(this.localSessions ? { localChat: true as const } : {}),
+      }
+    if (this.local) this.projects = new LocalProjects(this.store, () => this.emit('tree', this.local?.id))
     for (const h of this.store.listHosts()) this.track(this.local ? { ...h, isLocal: false } : h)
     if (this.local) this.emit('hosts', this.summaries())
     this.poller = setInterval(() => void this.pollTrees(), this.treePollMs)
@@ -64,7 +93,10 @@ export class HostsService extends EventEmitter {
     if (this.poller) clearInterval(this.poller)
     for (const l of this.live.values()) l.conn.stop()
     this.live.clear()
+    this.localSessions?.dispose()
     this.local = undefined
+    this.projects = undefined
+    this.ports = undefined
   }
 
   summaries(): HostSummary[] {
@@ -91,6 +123,30 @@ export class HostsService extends EventEmitter {
     return this.local ? [{ ...this.local }, ...saved] : saved
   }
 
+  archive(signal: AbortSignal, ready: (host: string) => boolean) {
+    // A cold history request can initialize a session host. Only read while
+    // the existing status subscription confirms a live one.
+    const connection = (host: string) => {
+      if (!ready(host)) throw new Error('Chat history is unavailable.')
+      return this.connection(host)
+    }
+    return archiveLines(
+      this.store,
+      this,
+      {
+        page: (host, session, cursor) => archivePage(connection(host), session, cursor),
+        image: async (host, tree, item, index) => {
+          const path = imagePath(item, index)
+          if (!path) return
+          const image = await this.deps.readChatImage(this.connection(host), tree, path, signal)
+          if (image.ok) return image.data
+        },
+        terminal: (host, id) => this.deps.readAgent(connection(host), { id, limit: 100, terminalOnly: true }),
+      },
+      signal,
+    )
+  }
+
   requireHost(id: string): void {
     if (!this.live.has(id)) throw new HostNotFound(id)
   }
@@ -102,9 +158,15 @@ export class HostsService extends EventEmitter {
     return host.stored.connection
   }
 
-  /** For the Git and Files panels: that device's connection and wrappers for orca git and files. */
-  gitFor(id: string): { conn: OrcaConnection; git: OrcaDeps['git']; files: OrcaDeps['files'] } {
-    return { conn: this.connection(id), git: this.deps.git, files: this.deps.files }
+  gitFor(id: string): ProjectPorts {
+    const local = this.localProjects(id)
+    if (local)
+      return (this.ports ??= {
+        conn: undefined,
+        git: localGit((w) => local.root(w, true)),
+        files: localFiles((w) => local.root(w)),
+      })
+    return remotePorts(this.connection(id), this.deps)
   }
 
   /** The default base branch set by this worktree's repository. null if unknown. */
@@ -122,7 +184,12 @@ export class HostsService extends EventEmitter {
     const tree = worktrees.find((w) => w.id === worktreeId)
     const repo = repos.find((r) => r.id === tree?.repoId && !r.hidden)
     if (!tree || !repo) return null
-    return tree.baseRef || repo.worktreeBaseRef || upstream || this.deps.defaultBaseRef(this.connection(id), repo.id)
+    return (
+      tree.baseRef ||
+      repo.worktreeBaseRef ||
+      upstream ||
+      (this.localProjects(id) ? null : this.deps.defaultBaseRef(this.connection(id), repo.id))
+    )
   }
 
   previewLink(id: string, url: string, signal: AbortSignal) {
@@ -212,6 +279,7 @@ export class HostsService extends EventEmitter {
 
   /** Host capabilities reported by status.get (an empty list before connecting). */
   capabilities(id: string): readonly string[] {
+    if (this.localProjects(id)) return [SAFE_WRITE_CAPABILITY]
     const st = this.live.get(id)?.conn.state
     return st?.kind === 'connected' ? (st.capabilities ?? []) : []
   }
@@ -266,7 +334,13 @@ export class HostsService extends EventEmitter {
   }
 
   async tree(id: string): Promise<TreeRepo[]> {
-    if (this.local?.id === id) return []
+    const local = this.localProjects(id)
+    if (local) {
+      const tree = await local.tree()
+      const board = this.board(id)
+      for (const repo of tree) for (const w of repo.worktrees) if (board.has(w.id)) w.board = board.get(w.id)!
+      return tree
+    }
     this.requireHost(id)
     const sessions = this.daemonSessions(id).map((s) => ({ ...s, parent: this.parentOf?.(id, s.id) }))
     // Daemon terminals work even when the orca app is off.
@@ -346,6 +420,8 @@ export class HostsService extends EventEmitter {
 
   /** For command lookups: orca's list with paths and hidden repositories. */
   async worktrees(id: string): Promise<{ repos: OrcaRepo[]; worktrees: OrcaWorktree[]; truncated: boolean }> {
+    const local = this.localProjects(id)
+    if (local) return local.list()
     const conn = this.connection(id)
     const [repos, list] = await Promise.all([this.deps.listRepos(conn), this.deps.listWorktrees(conn)])
     return { repos, ...list }
@@ -353,11 +429,27 @@ export class HostsService extends EventEmitter {
 
   /** For command lookups: open agents (chats and terminals). */
   async openAgents(id: string): Promise<{ agents: OpenAgent[]; truncated: boolean }> {
+    if (this.localSessions && this.localProjects(id)) {
+      const { worktrees, repos, truncated } = await this.worktrees(id)
+      const agents = this.localSessions.list(id).map((s): OpenAgent => {
+        const tree = worktrees.find((w) => w.id === s.worktreeId)
+        return {
+          ...s,
+          kind: 'chat',
+          status: s.status === 'unknown' ? 'attention' : s.status,
+          workspace: tree?.displayName ?? '',
+          repo: repos.find((r) => r.id === tree?.repoId)?.name ?? null,
+          lastMessage: s.lastMessage ?? null,
+        }
+      })
+      return { agents, truncated }
+    }
     return await this.deps.listOpenAgents(this.connection(id))
   }
 
   /** For command lookups: turns a running session ID into the conversation ID shown in lists. */
   async agentRoot(id: string, sessionId: string): Promise<string> {
+    if (this.localSessions && this.localProjects(id)) return this.localSessions.snapshot(id, sessionId).sessionId
     return await this.deps.agentRoot(this.connection(id), sessionId)
   }
 

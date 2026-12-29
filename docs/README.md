@@ -12,6 +12,7 @@ A workflow can start on a schedule or when a ticket changes status. Use a review
 - [Look up sources for an answer](knowledge-lookup.md) or [connect Google Calendar](google-calendar.md).
 - [Review video edits in Studio](studio-agents.md) or [render prepared scenes and narration](../packages/video-engine/README.md).
 - [Connect an external assistant](external-assistants.md) or [test experimental team runs](team-runs.md).
+- [Export a private copy of your chats](chat-export.md) or [check app permissions](app-permissions.md).
 - [Resume a goal](goals.md) or [inspect file checkpoints](checkpoints.md).
 - [Review a pasted MCP server](mcp-server-review.md) and check [human approval rules](superpowers/specs/2026-12-27-human-approvals.md).
 - [Recover missed calendar events](schedule-recovery.md) or [review CLI coverage targets](cli-coverage.md).
@@ -47,12 +48,14 @@ pitter task start --agent codex --title "Fix the order API tests" --body-file ta
 - [Report a problem or propose a change](contributing.md). Check the [rights notice](../RIGHTS.md) and [third-party notices](../README.md#라이선스).
 - [Inspect CI runs](ci.md), [publish desktop releases](desktop-release.md), or [prepare mobile updates](mobile-updates.md).
 - Check the [Windows Store plan](windows-store/README.md) and [mobile store review draft](mobile-store/README.md) before preparing a submission.
+- [Connect a GitHub account](github-account.md) to submit a report on a configured server.
 - [Check a public bug report](bug-report-redaction.md) and [verify legacy identifiers](identifier-compatibility.md).
 - [Run acceptance checks](roadmap-validation.md) or compare the [desktop upgrade results](desktop-comparison.md) with the [Windows v0.5.0 baseline](windows-verification.md).
 - Review [mobile privacy declarations](mobile-store/privacy.md), [release readiness](release-compliance/README.md), [UI and UX](ui-ux/README.md), and [video production](video-production/README.md).
 
 ### Implementation references
 
+- [Terminal dependencies and inline colors](terminal-and-color-tokens.md)
 - [Server startup and failure isolation](domain-startup.md)
 - [Protocol imports](../packages/protocol/README.md), [terminal palettes](../packages/protocol/TERMINAL-PALETTES.md), [SQLite storage](../packages/server/src/storage/README.md), and [Orca dependencies](architecture/orca-dependency-inventory.md)
 - [Mobile sheets](../apps/mobile/sheet-api.md), [mobile update configuration](../apps/mobile/UPDATES.md), and [web bundle measurements](../apps/web/BUNDLE.md)

@@ -20,6 +20,7 @@ export async function startTestServer(
     sessionToken: TOKEN,
     port: 0,
     orca: fake.deps,
+    localProviders: [],
     log: (line) => logs.push(line),
     ...opts,
   })

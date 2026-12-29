@@ -10,7 +10,7 @@ import { KeyButton } from '../../src/ui/key-row'
 import { Button, Screen } from '../../src/ui/parts'
 import { ScreenView, useScreen } from '../../src/ui/screen-view'
 import { Text } from '../../src/ui/theme'
-import { SIZES } from '../../src/ui/tokens'
+import { FIXED, SIZES } from '../../src/ui/tokens'
 import { useBlurOnHide, useKeyboardOpen } from '../../src/ui/use-keyboard'
 
 const REOPENABLE = new Set<ScreenState>([
@@ -160,15 +160,15 @@ function Page({ host }: { host: string }) {
         </RemoteFooter>
       }
     >
-      <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <View style={{ flex: 1, backgroundColor: FIXED.screen }}>
         <ScreenView page={screen.page} />
         {state !== 'live' && (
           <RemoteCover>
-            <Text accessibilityLiveRegion="polite" style={{ color: '#F2F2F0', textAlign: 'center' }}>
+            <Text accessibilityLiveRegion="polite" style={{ color: FIXED.onScreen, textAlign: 'center' }}>
               {t(`screen.${state}`)}
             </Text>
             {state === 'starting' && (
-              <Text kind="support" style={{ color: '#C9C9C5', textAlign: 'center' }}>
+              <Text kind="support" style={{ color: FIXED.screenHint, textAlign: 'center' }}>
                 {t('screen.help')}
               </Text>
             )}

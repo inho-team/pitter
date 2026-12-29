@@ -1,4 +1,4 @@
-import type { AgentModel, Member, PermissionMode } from '@pitter/protocol'
+import { isRetiredAgent, type AgentModel, type Member, type PermissionMode } from '@pitter/protocol'
 import type { Lists } from './lists'
 import { modelNow } from './talk'
 import { findSession, spacesView, type SessionRef, type SpaceRef } from './views'
@@ -27,7 +27,7 @@ export const assistantHost = (l: Lists): string | undefined =>
 /** Agents that can start a new chat. If a computer is chosen, only that computer's. */
 export function agentsAt(l: Lists, hostId?: string): string[] {
   const lists = hostId === undefined ? Object.values(l.available) : [l.available[hostId] ?? []]
-  return [...new Set(lists.flat())].sort()
+  return [...new Set(lists.flat().filter((id) => !isRetiredAgent(id)))].sort()
 }
 
 /** Worktrees on connected computers. */

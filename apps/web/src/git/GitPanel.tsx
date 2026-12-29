@@ -1,4 +1,4 @@
-import { BranchToolbar, chip } from './BranchToolbar.js'
+import { BranchToolbar } from './BranchToolbar.js'
 import { type GitPanelProps, useGitPanelBody, type GitPanelBodyModel } from './use-git-panel-body.js'
 import { ChangeGroups, ChangeViewMode } from './ChangeList.js'
 import { useState, type ReactNode } from 'react'
@@ -171,8 +171,7 @@ function CommitForm({ model }: { model: GitPanelBodyModel }) {
   const [expanded, setExpanded] = useState(!!description)
   const disabled = busy || conflicts || !message.trim() || !staged.length
   const offerStage = !staged.length && !!stageable.length
-  const height = touch ? 44 : 34
-  const button = { ...chip, height, padding: '0 6px' }
+  const button = { minHeight: touch ? 44 : undefined }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 4 }}>
       <div style={{ display: 'flex', gap: 4 }}>
@@ -182,38 +181,30 @@ function CommitForm({ model }: { model: GitPanelBodyModel }) {
           placeholder={t('git.commitMessage')}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            height,
-            padding: '0 6px',
-            borderRadius: 6,
-            border: '1px solid var(--line2)',
-            background: 'var(--bg)',
-            color: 'var(--text)',
-            // 16보다 작으면 iOS가 초점에 화면을 확대한다.
-            fontSize: touch ? 16 : 12,
-          }}
+          className="ui-input small"
+          style={{ flex: 1, ...button }}
         />
 
         {offerStage && (
-          <button style={button} disabled={busy} onClick={() => void run({ op: 'stage', paths: stageable })}>
+          <button
+            className="ui-btn small tight"
+            style={button}
+            disabled={busy}
+            onClick={() => void run({ op: 'stage', paths: stageable })}
+          >
             {t('git.stageAll')}
           </button>
         )}
         <button
           disabled={disabled}
           onClick={() => void doCommit(false)}
-          style={{
-            ...button,
-            fontWeight: 600,
-            ...(!disabled && { background: 'var(--accent-fill)', color: 'var(--accent-on)' }),
-          }}
+          className="ui-btn small tight primary"
+          style={button}
         >
           {t('git.commit')}
         </button>
         {!offerStage && (
-          <button style={button} disabled={disabled} onClick={() => void doCommit(true)}>
+          <button className="ui-btn small tight" style={button} disabled={disabled} onClick={() => void doCommit(true)}>
             {t('git.commitPush')}
           </button>
         )}
@@ -271,19 +262,7 @@ function CommitDetails({ model }: { model: GitPanelBodyModel }) {
         placeholder={t('git.description')}
         value={description}
         onChange={(e) => setDescription(e.target.value)}
-        style={{
-          boxSizing: 'border-box',
-          width: '100%',
-          padding: '4px 6px',
-          borderRadius: 6,
-          border: '1px solid var(--line2)',
-          background: 'var(--bg)',
-          color: 'var(--text)',
-          fontSize: touch ? 16 : 12,
-          lineHeight: 1.5,
-          resize: 'vertical',
-          fontFamily: 'inherit',
-        }}
+        className="ui-input"
       />
     </>
   )
@@ -382,7 +361,7 @@ export { resultLine, type GitPanelProps } from './use-git-panel-body.js'
 
 function Chip({ label, tip, onClick }: { label: string; tip: string; onClick?: (() => void) | undefined }) {
   return (
-    <button style={chip} title={tip} disabled={!onClick} onClick={onClick}>
+    <button className="ui-btn small" title={tip} disabled={!onClick} onClick={onClick}>
       {label}
     </button>
   )

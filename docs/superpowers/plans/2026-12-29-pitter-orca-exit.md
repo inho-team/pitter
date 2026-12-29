@@ -81,7 +81,7 @@ Windows distribution is on hold as of 2026-12-29. Keep Windows functional tests,
 
 ## E08. Start and resume a chat directly
 
-- [ ] Check the E08 row. Persist host, project, provider, provider session ID, turn ID, and last acknowledged event. Connect Codex first through its app server. Qualify Claude, Gemini, Antigravity, and every remaining E01 provider separately. Test each installed version's structured stream and resume capabilities. Keep terminal-only providers in their supported mode.
+- [ ] Check the E08 row. Persist host, project, provider, provider session ID, turn ID, and last acknowledged event. Connect Codex first through its app server. Qualify Claude and Antigravity (`agy`) separately. Keep retired Gemini conversations read-only. Start any new Antigravity chat with a fresh provider ID. Test each installed version's structured stream and resume capabilities. Keep terminal-only providers in their supported mode.
 - [ ] Normalize messages, tool approvals, attachments, cancellation, history, and usage at the provider boundary. Refuse unsupported permissions. Reconcile uncertain turns before retry. Never substitute a different conversation.
 - [ ] Unit. Simulate duplicate events, a crash after send, missing credentials, denial, and a stale resume ID. Require one recorded turn and no unauthorized tool call.
 - [ ] Live. With Orca absent, start a real chat for each supported provider. Attach a file, deny a write, cancel a turn, restart, and continue the same conversation from the phone. Verify the file stayed intact.

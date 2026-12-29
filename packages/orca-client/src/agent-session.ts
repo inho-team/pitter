@@ -1,6 +1,6 @@
 import { createOptions, prepareTurn, type SessionPicks } from './agent-turn.js'
 import { randomUUID } from 'node:crypto'
-import type { AgentAnswer, AgentModel, QueueAction } from '@pitter/protocol'
+import { isRetiredAgent, type AgentAnswer, type AgentModel, type QueueAction } from '@pitter/protocol'
 import { fileReference, isInlineImage } from '@pitter/core-runtime/agent-files'
 import { parseQueue } from './agent-queue.js'
 import { badShape } from './agent-items.js'
@@ -60,11 +60,12 @@ const userBody = (text: string, images: string[] = []) => ({
 export async function listAgents(conn: OrcaConnection): Promise<string[]> {
   const r = await call(conn, 'agentSession.agents', {})
   if (!Array.isArray(r.agents)) throw badShape('agentSession.agents', r, 'agents is not an array')
-  return r.agents.map((a) => {
+  const ids = r.agents.map((a) => {
     if (!isObj(a) || typeof a.agent !== 'string')
       throw badShape('agentSession.agents', r, 'An agent id is not a string')
     return a.agent
   })
+  return [...new Set(ids.filter((id) => !isRetiredAgent(id)))]
 }
 
 /** Creates a new session and sends the first message with it. */
@@ -372,6 +373,7 @@ export async function agentModelCatalog(
   agent: string,
   worktreeId: string,
 ): Promise<AgentModel[]> {
+  if (isRetiredAgent(agent)) return []
   const method = 'agentSession.modelCatalog'
   const params = { agent, worktree: `id:${worktreeId}` }
   const first = await call(conn, method, params)

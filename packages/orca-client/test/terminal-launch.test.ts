@@ -20,7 +20,7 @@ test('does not start a terminal if the host may ignore the launch environment or
   await expect(launchTerminalAgent({}, base, request)).rejects.toThrow()
   expect(rpc).not.toHaveBeenCalled()
 })
-test.each(['claude', 'codex', 'gemini'] as const)(
+test.each(['claude', 'codex', 'antigravity'] as const)(
   'passes the first %s message once, apart from the shell command',
   async (agent) => {
     const delivery = agent === 'claude' ? 'draft' : 'submit'

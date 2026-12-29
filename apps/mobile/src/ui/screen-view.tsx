@@ -1,3 +1,4 @@
+import { FIXED } from './tokens'
 import { ticketSocket } from '../connection/ws-ticket'
 import type { ScreenInput } from '@pitter/protocol'
 import { useActiveSession } from './use-active-session'
@@ -98,7 +99,7 @@ export function ScreenView({ page }: { page: ScreenControl['page'] }) {
       setSupportMultipleWindows={false}
       onContentProcessDidTerminate={() => ref.current?.reload()}
       onRenderProcessGone={() => ref.current?.reload()}
-      style={{ flex: 1, backgroundColor: '#000' }}
+      style={{ flex: 1, backgroundColor: FIXED.screen }}
       scrollEnabled={false}
       bounces={false}
       overScrollMode="never"

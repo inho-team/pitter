@@ -1,7 +1,11 @@
 import type { SceneSource } from '@pitter/scene'
-import type { ChannelAction, ChannelSnapshot } from '@pitter/protocol'
+import type { ChannelAction, ChannelSnapshot, DrivePage, DriveQuery, DriveStatus } from '@pitter/protocol'
 import type { BotToolsClient } from '../../chrome/BotTools.js'
 import type {
+  TrendsChange,
+  TrendsState,
+  TrendResults,
+  TrendQuery,
   ApprovedSummary,
   PersonalState,
   PersonalChange,
@@ -84,6 +88,10 @@ export interface ServicesClient {
     personal(change?: PersonalChange): Promise<PersonalState>
     renewAssistant(summary?: ApprovedSummary): Promise<TeamsSnapshot>
   }
+  trends?: {
+    state(change?: TrendsChange): Promise<TrendsState>
+    items(purpose: TrendQuery['purpose']): Promise<TrendResults>
+  }
   calendar: CalendarClient
   schedule: { list(): Promise<ScheduleSnapshot>; save(change: ScheduleChange): Promise<ScheduleSnapshot> }
   /** Line notes in the diff view. Changes return the full snapshot, and other screens get notes.changed. */
@@ -151,7 +159,15 @@ export interface ServicesClient {
     cues(id: string): Promise<VideoCue[]>
   }
   knowledge: KnowledgeClient
+  reports?: import('@pitter/protocol').ReportClient
   database: import('../database.js').DatabaseClient
+  drive?: {
+    close(): Promise<unknown>
+    account(action: 'open' | 'connect' | 'disconnect'): Promise<DriveStatus>
+    files(query: DriveQuery): Promise<DrivePage>
+    upload(query: Extract<DriveQuery, { action: 'upload' | 'replace' }>, file: File, signal: AbortSignal): Promise<void>
+    download(id: string, pdf: boolean, signal: AbortSignal): Promise<Blob>
+  }
   connections: ConnectionsClient
   /** Files and transfers on saved servers. */
   remoteFiles: RemoteFilesClient

@@ -55,7 +55,7 @@ export function Composer(props: ComposerProps) {
           borderRadius: 14,
           padding: p.compact ? '12px 10px 10px 16px' : 6,
           background: 'var(--chat-composer)',
-          boxShadow: '0 1px 2px 0 rgb(0 0 0 / 5%)',
+          boxShadow: 'var(--composer-shadow)',
           display: 'flex',
           flexDirection: 'column',
           gap: p.compact ? 8 : 2,

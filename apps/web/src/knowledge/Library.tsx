@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { EmptyState } from '../chrome/EmptyState.js'
 import type { KnowledgeHit, KnowledgeSource, KnowledgeTopicView } from '@pitter/protocol'
 import { useState } from 'react'
@@ -79,9 +80,9 @@ export function SourceList(p: {
     <section className="kn-sources" aria-label={t('knowledge.sources')}>
       <div className="kn-list-head">
         <h3>{t('knowledge.sources')}</h3>
-        <button className="kn-btn kn-small" disabled={p.blocked || !!p.adding} onClick={p.onAdd}>
+        <ActionButton size="small" disabled={p.blocked || !!p.adding} onClick={p.onAdd}>
           {t('knowledge.add')}
-        </button>
+        </ActionButton>
       </div>
       <p role="status" className="kn-note">
         {p.adding ? t('knowledge.adding', p.adding) : ''}
@@ -165,6 +166,7 @@ export function Search(p: {
         }}
       >
         <input
+          className="ui-input small"
           type="search"
           aria-label={t('knowledge.search')}
           placeholder={t('knowledge.search')}
@@ -172,18 +174,18 @@ export function Search(p: {
           maxLength={200}
           onChange={(e) => (e.target.value ? setText(e.target.value) : clear())}
         />
-        <button className="kn-btn kn-small" disabled={busy || !text.trim()}>
+        <ActionButton size="small" disabled={busy || !text.trim()}>
           {t('knowledge.searchGo')}
-        </button>
+        </ActionButton>
       </form>
       <Problem>{error}</Problem>
       {p.result && (
         <div className="kn-hits">
           <div className="kn-list-head">
             <h3 role="status">{t('knowledge.hits', { n: p.result.hits.length })}</h3>
-            <button className="kn-btn kn-small" onClick={clear}>
+            <ActionButton size="small" onClick={clear}>
               {t('knowledge.searchClear')}
-            </button>
+            </ActionButton>
           </div>
           <label className="kn-check">
             <input

@@ -26,6 +26,7 @@ export class TaskStore {
       lease = new WorktreeLease(this.store, { hostId: t.hostId, worktreeId: t.worktreeId })
       this.leases.set(t.id, lease)
     }
+    if (lease.held) lease.sessionId = t.sessionId
     return lease.held
   }
   reserveFollowup(t: SavedTask) {
@@ -97,6 +98,7 @@ export class TaskStore {
     const before = this.tasks.get(t.id)
     this.tasks.set(t.id, t)
     const held = this.leases.get(t.id)
+    if (held?.held) held.sessionId = t.sessionId
     if (this.detached && held?.held && before?.state === 'working' && t.state === 'dropped' && t.worktreeId) {
       this.leases.delete(t.id)
       this.detached(held, { hostId: t.hostId, worktreeId: t.worktreeId, sessionId: t.sessionId })

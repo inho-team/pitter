@@ -1,6 +1,7 @@
 import release from '../../../../version.json'
 import { createContext, useContext, useReducer, useState } from 'react'
-import type { HostSummary } from '@pitter/protocol'
+import { GitHubAccount } from '../settings/GitHubAccount.js'
+import type { HostSummary, ReportClient } from '@pitter/protocol'
 import {
   type Area,
   type Log,
@@ -17,7 +18,11 @@ import {
 } from '@pitter/recovery'
 import { useI18n } from '../i18n/index.js'
 
-export const ReportSource = createContext<{ hosts: () => HostSummary[]; tab: () => Area | undefined } | null>(null)
+export const ReportSource = createContext<{
+  reports?: ReportClient
+  hosts: () => HostSummary[]
+  tab: () => Area | undefined
+} | null>(null)
 
 export function BugReport({
   area,
@@ -143,6 +148,7 @@ export function BugReport({
           >
             {t('report.open')}
           </button>
+          {form.consent && source?.reports && <GitHubAccount client={source.reports} preview={preview} />}
         </>
       )}
     </section>

@@ -1,4 +1,5 @@
 import { installMainPermissions } from './main-permissions.js'
+import { projectDialogs } from './local-project.js'
 import { desktopUnity, listenUnity } from './unity-ipc.js'
 import { listenAssistantLock } from './assistant-lock.js'
 import { isStoreBuild } from './store-build.js'
@@ -8,7 +9,7 @@ import { desktopOptions } from './desktop-options.js'
 import { bindTabSwitch } from './tab-switch.js'
 import { desktopNetwork } from './network.js'
 // Pitter desktop app. Runs the Pitter server inside main and shows the screen in one window.
-import { desktopCalendar } from './desktop-calendar.js'
+import { desktopGoogle } from './desktop-calendar.js'
 import { DOC_SCHEME } from '@pitter/protocol'
 import { defaultKnowledgeDir, startPitterServer, type PitterServer } from '@pitter/server'
 import { prepareDesktopProcess } from './prepare-process.js'
@@ -127,18 +128,6 @@ if (!primary) app.quit()
 // Can be registered only before the app is ready. Files can be read only in the preview session.
 protocol.registerSchemesAsPrivileged([
   { scheme: DOC_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
-  // Address that extension workers use to talk to orca's bundle. The name and values are exactly those in orca's browser-extension-api-scheme.ts.
-  {
-    scheme: 'orca-extension-api',
-    privileges: {
-      standard: true,
-      secure: true,
-      supportFetchAPI: true,
-      corsEnabled: true,
-      stream: true,
-      allowServiceWorkers: true,
-    },
-  },
 ])
 
 let server: PitterServer | undefined
@@ -242,6 +231,15 @@ const send = (cmd: DesktopCommand) => {
   win.webContents.send(COMMAND_CHANNEL, cmd)
 }
 
+function windowArguments() {
+  return [
+    ...(server?.openLocalProject && !remote ? ['--pitter-projects=1'] : []),
+    ...(remote ? ['--pitter-remote=1'] : []),
+    ...(voice ? ['--pitter-voice=1'] : []),
+    `--pitter-version=${app.getVersion()}`,
+  ]
+}
+
 function showWindow(checksTarget?: string, query?: string): void {
   if (win) {
     if (query) send(`notification:${query}`)
@@ -273,11 +271,7 @@ function showWindow(checksTarget?: string, query?: string): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      additionalArguments: [
-        ...(remote ? ['--pitter-remote=1'] : []),
-        ...(voice ? ['--pitter-voice=1'] : []),
-        `--pitter-version=${app.getVersion()}`,
-      ],
+      additionalArguments: windowArguments(),
     },
   })
   bindTabSwitch(w.webContents, () => w.webContents)
@@ -391,16 +385,17 @@ async function startDesktop() {
   const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin) : undefined
   if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)
   if (remote) return startRemote(modeItems, update)
-  const calendar = desktopCalendar(ko, cipher)
   const caffeinate = createCaffeinate({
     blocker: powerSaveBlocker,
     ...awakeFile(join(app.getPath('userData'), 'caffeinate.json')),
   })
   const unity = desktopUnity(ko(), () => win)
+  const projects = projectDialogs(() => win, ko)
   server = await startPitterServer({
+    approveLocalProject: projects.approveLocalProject,
     game: unity,
     ...computerStop(here, hidden),
-    calendar,
+    ...desktopGoogle(ko, cipher),
     dataDir: app.getPath('userData'),
     // A hidden test instance must not touch the real bot folders.
     botsDir: join(browsersHome, '.pitter', 'bots'),
@@ -448,6 +443,7 @@ async function startDesktop() {
   })
   listenBrowser(browser, fromPitter)
   listenUnity(fromPitter, unity)
+  projects.listen(fromPitter, server.openLocalProject)
   listenAssistantLock(fromPitter)
   powerMonitor.on('resume', () => server?.wake())
   // The command that opens agent spaces arrives in stage 2. Only test windows take out the service to check it.

@@ -1,3 +1,4 @@
+import { LocalViews } from '../agents/local-views.js'
 import type { ReadImage } from '../agents/visual-routes.js'
 import { AgentRelay } from '../agents/agent-relay.js'
 import { TicketTaskStore } from '../tasks/task-store.js'
@@ -11,6 +12,7 @@ import type { Store } from '../storage/store.js'
 import type { TeamsService } from '../teams/teams.js'
 
 type ViewOptions = {
+  sessions?: import('../agents/local-session.js').LocalSessions | undefined
   store: Store
   teams: TeamsService
   deps: OrcaDeps
@@ -20,8 +22,10 @@ type ViewOptions = {
   clientId: string
 }
 
-export function createAgentViews({ store, teams, deps, hosts, watcher, log, clientId }: ViewOptions) {
+export function createAgentViews({ sessions, store, teams, deps, hosts, watcher, log, clientId }: ViewOptions) {
+  const local = sessions && new LocalViews(sessions)
   const agents = new AgentRelay({
+    ...(local ? { local } : {}),
     store,
     assistant: (hostId, sessionId) => teams.assistant.owns(hostId, sessionId),
     deps,
@@ -41,6 +45,8 @@ export function createAgentViews({ store, teams, deps, hosts, watcher, log, clie
     log,
   })
   const chatImage: ReadImage = async (hostId, sessionId, itemId, index) => {
+    if (local)
+      return local.attached(hostId, sessionId) ? local.sessions.image(hostId, sessionId, itemId, index) : { ok: false }
     const path = agents.imagePath(hostId, sessionId, itemId, index)
     const worktreeId = watcher.find(hostId, sessionId)?.worktreeId
     return path && worktreeId ? deps.readChatImage(hosts.connection(hostId), worktreeId, path) : { ok: false }

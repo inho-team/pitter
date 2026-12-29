@@ -1,3 +1,6 @@
+import { uiText } from '../i18n/server-text.js'
+import { ThreadChanges } from '../ticket/ThreadChanges.js'
+import { usePitter } from '../api/store.js'
 import { channelStatus } from '../workflow/request-runs.js'
 import { ArchiveLink } from '../worktree/ArchiveReview.js'
 import { RoomText } from './RoomText.js'
@@ -37,9 +40,7 @@ function Workers({ run, spaces, open }: { run: ChannelRun; spaces: Space[]; open
   })
 }
 export const labelFor = (spaces: Space[], ref: ChannelRef) =>
-  spaces.find((x) => workspaceKey(x) === workspaceKey(ref))?.label ??
-  // 목록에 없는 워크트리는 긴 id 대신 폴더 이름만 보인다.
-  (ref.worktreeId.split(/[\\/]/).findLast(Boolean) || ref.worktreeId)
+  spaces.find((x) => workspaceKey(x) === workspaceKey(ref))?.label ?? uiText('room.unassigned')
 // Preview only a location shared by all file choices. The server resolves it again on approval.
 function automaticLabel(model: RoomViewModel, msg: ChannelMessage, run: ChannelRun) {
   const { spaces, data, p, dm } = model
@@ -75,63 +76,81 @@ function choiceLocation(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun
   const selectedTree = x.recheck
     ? spaces.find((o) => workspaceKey(o) === workspaceKey(x.ref ?? undefined))
     : target(x.id)
-  const lost = !model.dm && workChoice && !!targets[x.id] && targets[x.id] !== 'new' && !selectedTree
+  const lost = workChoice && !!targets[x.id] && targets[x.id] !== 'new' && !selectedTree
   return { workChoice, hint, selectedTree, lost }
 }
 
-function runDetails(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
-  const { p, members, spaces, t, bindings, targets, setTargets, chooseFlow } = model
-  const status = x.flow ? channelStatus(x, p.store.get().runs) : x.state
+function FlowDetails({ model, msg, job }: { model: RoomViewModel; msg: ChannelMessage; job: ChannelRun }) {
+  const status = usePitter(model.p.store, (s) => channelStatus(job, s.runs))
+  return runDetails(model, msg, job, status)
+}
+
+function runLabel({ p, members, t }: RoomViewModel, x: ChannelRun, status: ReturnType<typeof channelStatus>) {
+  return x.flow ? (
+    <button
+      className="room-link"
+      disabled={!p.workflows.some((w) => w.id === x.flow?.id)}
+      onClick={() => p.openProcess(x.flow!.id, x.flow!.runId)}
+    >
+      {x.flow.name} #{x.flow.number} · {status === 'canceled' ? t('wf.run.canceled') : t(`room.${status}`)}{' '}
+      {status === x.state && serverText(x.flow.step)}
+    </button>
+  ) : x.routing ? (
+    t('room.route')
+  ) : x.choices ? (
+    t('room.pickFlow')
+  ) : (
+    <>
+      {members.find((m) => m.id === x.memberId)?.name} · {runState(t, x)}
+    </>
+  )
+}
+
+function runDetails(
+  model: RoomViewModel,
+  msg: ChannelMessage,
+  x: ChannelRun,
+  status: ReturnType<typeof channelStatus> = x.state,
+) {
+  const { p, spaces, t, bindings, targets, setTargets, chooseFlow } = model
   const s = bindings.find((b) => b.sessionId === x.sessionId)
   const { workChoice, hint, selectedTree, lost } = choiceLocation(model, msg, x)
   return (
     <div className="room-run" key={x.id} data-state={status}>
-      {x.flow ? (
-        <button
-          className="room-link"
-          disabled={!p.workflows.some((w) => w.id === x.flow?.id)}
-          onClick={() => p.openProcess(x.flow!.id, x.flow!.runId)}
-        >
-          {x.flow.name} #{x.flow.number} · {status === 'canceled' ? t('wf.run.canceled') : t(`room.${status}`)}{' '}
-          {serverText(x.flow.step)}
-        </button>
-      ) : x.routing ? (
-        t('room.route')
-      ) : x.choices ? (
-        t('room.pickFlow')
-      ) : (
-        <>
-          {members.find((m) => m.id === x.memberId)?.name} · {runState(t, x)}
-        </>
-      )}{' '}
-      {serverText(x.reason)}
+      {runLabel(model, x, status)} {status === x.state && serverText(x.reason)}
       {recheckButton(model, msg, x)}
       {x.choices && (
         <div className="room-choices">
           {x.recheck && <span>{selectedTree?.label ?? t('wf.reconnectTree')}</span>}
           {workChoice && (
-            <label>
-              {t('wf.location')}{' '}
-              <select value={targets[x.id] ?? ''} onChange={(e) => setTargets({ ...targets, [x.id]: e.target.value })}>
-                <option value="">
-                  {t('wf.automatic')}
-                  {hint ? ' · ' + hint : ''}
-                </option>
-                {lost && (
-                  <option value={targets[x.id]} disabled>
-                    {t('wf.reconnectTree')}
+            <details open={lost || undefined}>
+              <summary style={{ cursor: 'pointer' }}>{t('room.changeLocation')}</summary>
+              <label>
+                {t('wf.location')}{' '}
+                <select
+                  value={targets[x.id] ?? ''}
+                  onChange={(e) => setTargets({ ...targets, [x.id]: e.target.value })}
+                >
+                  <option value="">
+                    {t('wf.automatic')}
+                    {hint ? ' · ' + hint : ''}
                   </option>
-                )}
-                <option value="new">{t('wf.newTree')}</option>
-                <optgroup label={t('wf.otherTree')}>
-                  {spaces.map((s) => (
-                    <option key={workspaceKey(s)} value={workspaceKey(s)}>
-                      {s.label}
+                  {lost && (
+                    <option value={targets[x.id]} disabled>
+                      {t('wf.reconnectTree')}
                     </option>
-                  ))}
-                </optgroup>
-              </select>
-            </label>
+                  )}
+                  <option value="new">{t('wf.newTree')}</option>
+                  <optgroup label={t('wf.otherTree')}>
+                    {spaces.map((s) => (
+                      <option key={workspaceKey(s)} value={workspaceKey(s)}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </label>
+            </details>
           )}
           {x.choices.map((w) => (
             <button
@@ -232,9 +251,14 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
             <Workers run={run} spaces={spaces} open={p.openSession} />
           </div>
         )}
+        {model.thread === msg.id && p.ticketActions && !p.ticketActions.index.has('#' + messageAnchor(msg)) && (
+          <ThreadChanges data={data} root={msg} store={p.store} />
+        )}
         {msg.id === msg.threadId && <ArchiveLink thread={msg} />}
         <MessageTickets actions={p.ticketActions} msg={msg} data={data} />
-        {runs.map((x) => runDetails(model, msg, x))}
+        {runs.map((x) =>
+          x.flow ? <FlowDetails key={x.id} model={model} msg={msg} job={x} /> : runDetails(model, msg, x),
+        )}
       </div>
     </article>
   )

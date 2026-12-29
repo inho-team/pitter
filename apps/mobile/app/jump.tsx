@@ -1,6 +1,7 @@
+import { Input } from '../src/ui/controls'
 import { router, type Href } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { TextInput, View } from 'react-native'
+import { View } from 'react-native'
 import { useConnection, useRooms } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { findJumps, jumpItems, roomJumps, type JumpItem, type JumpTo } from '../src/state/jump'
@@ -9,7 +10,7 @@ import { openServer } from '../src/ui/connection-parts'
 import { useDmHref } from '../src/ui/dm'
 import { assistantName } from '../src/ui/names'
 import { Card, Note, openSession, openTerminal, openTicket, Row, Screen, SectionTitle } from '../src/ui/parts'
-import { Text, useColors } from '../src/ui/theme'
+import { Text } from '../src/ui/theme'
 import { SIZES } from '../src/ui/tokens'
 import { useConnections } from '../src/ui/use-connections'
 
@@ -34,7 +35,6 @@ function open(to: JumpTo, dm: (memberId: string) => Href | undefined) {
 
 /** 빠른 이동. 앱이 이미 받아 둔 대화·Bot·워크트리·터미널·티켓·동작과 저장한 서버에서 찾는다. */
 export default function Jump() {
-  const colors = useColors()
   const { lists } = useConnection()
   const dm = useDmHref()
   const rooms = useRooms()
@@ -69,11 +69,11 @@ export default function Jump() {
       }, [])
   return (
     <Screen sheet title={t('jump.title')}>
-      <TextInput
+      <Input
         autoFocus
         accessibilityLabel={t('jump.title')}
         placeholder={t('jump.placeholder')}
-        placeholderTextColor={colors.muted}
+
         value={query}
         maxLength={200}
         autoCapitalize="none"
@@ -82,17 +82,6 @@ export default function Jump() {
         clearButtonMode="while-editing"
         onChangeText={setQuery}
         onSubmitEditing={() => found[0] && open(found[0].to, dm)}
-        style={{
-          minHeight: SIZES['size.touch'],
-          paddingHorizontal: SIZES['space.3'],
-          paddingVertical: SIZES['space.3'],
-          borderWidth: 1,
-          borderColor: colors.lineControl,
-          borderRadius: SIZES['radius.control'],
-          backgroundColor: colors.card,
-          color: colors.strong,
-          fontSize: 16,
-        }}
       />
       {found.length === 0 && <Note>{t('jump.none')}</Note>}
       {groups.map((rows) => (

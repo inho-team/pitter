@@ -1,6 +1,6 @@
 import { MuteButton } from '../../../src/ui/mute-button'
 import { useViewing } from '../../../src/ui/use-viewing'
-import { isPendingAsk } from '@pitter/protocol'
+import { isPendingAsk, isRetiredAgent } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect, useState } from 'react'
 import { Alert, View } from 'react-native'
@@ -66,7 +66,8 @@ function Chat({ session, head }: { session: SessionRef; head: Omit<Parameters<ty
   const [menu, setMenu] = useState(false)
   const current = findSession(lists, session)
   const [loading, setLoading] = useState(false)
-  const original = talk.items.some((i) => i.handoff?.from.sessionId === session.sessionId)
+  const retired = isRetiredAgent(current?.agent ?? '')
+  const original = retired || talk.items.some((i) => i.handoff?.from.sessionId === session.sessionId)
   const spaces = spacesOf(lists, session)
   const asks = talk.items
     .filter(isPendingAsk)
@@ -80,14 +81,18 @@ function Chat({ session, head }: { session: SessionRef; head: Omit<Parameters<ty
       action={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SIZES['space.1'] }}>
           {head.action}
-          {current && <IconButton name="more" label={t('talk.more')} onPress={() => setMenu(true)} />}
+          {current && !retired && <IconButton name="more" label={t('talk.more')} onPress={() => setMenu(true)} />}
         </View>
       }
       fill
       footer={
         <>
           {spaces.length > 0 && <SpaceStrip spaces={spaces} />}
-          {original ? <Text>{t('control.readonly')}</Text> : <Composer session={session} talk={talk} reply={reply} />}
+          {original ? (
+            <Text>{retired ? t('talk.retired') : t('control.readonly')}</Text>
+          ) : (
+            <Composer session={session} talk={talk} reply={reply} />
+          )}
         </>
       }
     >

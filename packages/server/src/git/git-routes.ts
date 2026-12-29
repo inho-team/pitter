@@ -20,7 +20,7 @@ import {
 } from '@pitter/protocol'
 import type { Context, Hono } from 'hono'
 import { settled } from '../shared/errors.js'
-import { discard, discardable, DiscardChanged } from './discard.js'
+import { discard, discardable, DiscardChanged } from '../projects/discard.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { missingWorktree, toApiError } from '../shared/http.js'
 

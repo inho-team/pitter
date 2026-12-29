@@ -1,8 +1,9 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { layers } from '../theme/layers.js'
 import { useState } from 'react'
 import { useReturnFocus } from '../connections/use-return-focus.js'
 import { useI18n } from '../i18n/index.js'
-import { DialogFrame } from '../team/DialogFrame.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 
 /** Shows where a link in a message really goes. Only web pages can be opened from here. */
 export function LinkDialog({ url, onClose }: { url: string; onClose(): void }) {
@@ -19,22 +20,22 @@ export function LinkDialog({ url, onClose }: { url: string; onClose(): void }) {
       onClose={onClose}
       footer={
         <>
-          <button className="ui-btn" autoFocus onClick={onClose}>
+          <ActionButton autoFocus onClick={onClose}>
             {t('add.cancel')}
-          </button>
-          <button className="ui-btn" onClick={() => void copy().catch(() => {})}>
+          </ActionButton>
+          <ActionButton onClick={() => void copy().catch(() => {})}>
             {t(copied ? 'mail.link.copied' : 'mail.link.copy')}
-          </button>
+          </ActionButton>
           {web && (
-            <button
-              className="ui-btn primary"
+            <ActionButton
+              variant="primary"
               onClick={() => {
                 window.open(url, '_blank', 'noopener,noreferrer')
                 onClose()
               }}
             >
               {t('mail.link.open')}
-            </button>
+            </ActionButton>
           )}
         </>
       }

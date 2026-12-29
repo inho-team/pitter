@@ -1,3 +1,5 @@
+import { ActionButton } from '../theme/ActionButton.js'
+import { AppPolicies } from './AppPolicies.js'
 import { errorMessage } from '../api/api-failure.js'
 import type { HostComputer as Status, HostSummary } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
@@ -12,14 +14,6 @@ const REASONS = {
   computer_pair_failed: 'hostComputer.pairFailed',
 } as const
 
-const btn = {
-  height: 28,
-  padding: '0 10px',
-  borderRadius: 6,
-  border: '1px solid var(--line2)',
-  fontSize: 12,
-  flex: 'none',
-} as const
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
 const row = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const
 
@@ -29,7 +23,7 @@ export function HostComputer({
   api,
 }: {
   host: HostSummary
-  api: Pick<PitterClient['computer'], 'status' | 'enable' | 'disable'>
+  api: Pick<PitterClient['computer'], 'status' | 'enable' | 'disable' | 'policy' | 'policies'>
 }) {
   const { t } = useI18n()
   const [status, setStatus] = useState<Status>()
@@ -106,9 +100,9 @@ export function HostComputer({
       >
         {text}
       </code>
-      <button style={btn} onClick={() => void copy(text)}>
+      <ActionButton size="small" onClick={() => void copy(text)}>
         {t(copied ? 'cliDevice.copied' : 'cliDevice.copy')}
-      </button>
+      </ActionButton>
     </div>
   )
 
@@ -124,6 +118,7 @@ export function HostComputer({
         <span>{t('hostComputer.allow')}</span>
       </label>
       <span style={note}>{t('hostComputer.meaning')}</span>
+      {api.policy && api.policies && <AppPolicies key={host.id} host={host.id} api={api} />}
       {pairing && status?.pair && (
         <>
           <span style={note}>{t('hostComputer.help')}</span>
@@ -136,21 +131,12 @@ export function HostComputer({
               placeholder={t('hostComputer.code')}
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              style={{
-                flex: 1,
-                minWidth: 160,
-                height: 28,
-                padding: '0 8px',
-                borderRadius: 6,
-                border: '1px solid var(--line2)',
-                background: 'var(--bg)',
-                color: 'var(--text)',
-                fontSize: 12,
-              }}
+              className="ui-input small"
+              style={{ flex: '1 1 160px' }}
             />
-            <button style={btn} disabled={busy || !code.trim()} onClick={() => void enable(code)}>
+            <ActionButton size="small" disabled={busy || !code.trim()} onClick={() => void enable(code)}>
               {t('hostComputer.connect')}
-            </button>
+            </ActionButton>
           </div>
         </>
       )}

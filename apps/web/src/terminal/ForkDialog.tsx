@@ -1,3 +1,5 @@
+import { errorMessage } from '../api/api-failure.js'
+import { ActionButton } from '../theme/ActionButton.js'
 import { Copy, GitFork, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ApiFailure } from '../api/client.js'
@@ -57,7 +59,7 @@ export function ForkDialog({ store, pane, source, done }: Props) {
       setRequestId(code === 'request_gone' || (!replay && code !== 'outcome_unknown') ? '' : id)
       if (code === 'request_gone') setError(t('wt.createGone'))
       else if (code === 'outcome_unknown') setError(t('wt.createUnknown'))
-      else setError(String(e instanceof Error ? e.message : e))
+      else setError(errorMessage(e))
     })
     if (!made) return
     setCreated(true)
@@ -89,7 +91,7 @@ export function ForkDialog({ store, pane, source, done }: Props) {
     try {
       await action()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorMessage(e))
     } finally {
       busy.current = false
       setSending(false)
@@ -97,7 +99,7 @@ export function ForkDialog({ store, pane, source, done }: Props) {
   }
   return (
     <dialog
-      className="fork-dialog"
+      className="ui-dialog fork-dialog"
       ref={dialog}
       aria-label={t('fork.title')}
       onCancel={(e) => {
@@ -108,7 +110,7 @@ export function ForkDialog({ store, pane, source, done }: Props) {
     >
       <header>
         <h3>{t('fork.title')}</h3>
-        <button type="button" disabled={sending} aria-label={t('add.cancel')} onClick={done}>
+        <button className="ui-close" type="button" disabled={sending} aria-label={t('add.cancel')} onClick={done}>
           <X size={16} />
         </button>
       </header>
@@ -130,15 +132,15 @@ export function ForkDialog({ store, pane, source, done }: Props) {
       </section>
       {error && <p role="alert">{error}</p>}
       <footer>
-        <button type="button" disabled={sending} onClick={() => void run(copy)}>
+        <ActionButton type="button" disabled={sending} onClick={() => void run(copy)}>
           <Copy size={16} aria-hidden />
           {t('fork.copyDraft')}
-        </button>
+        </ActionButton>
         {!created && (
-          <button type="button" disabled={sending || !target} onClick={() => void run(create)}>
+          <ActionButton variant="primary" type="button" disabled={sending || !target} onClick={() => void run(create)}>
             <GitFork size={16} aria-hidden />
             {t(sending ? 'fork.creating' : requestId ? 'wt.check' : 'fork.create')}
-          </button>
+          </ActionButton>
         )}
       </footer>
     </dialog>

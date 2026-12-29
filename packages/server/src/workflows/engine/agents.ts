@@ -160,6 +160,7 @@ export abstract class AgentSteps extends RunState {
     }
     const send = () => {
       delete a.queued
+      l.run.steps[n.id] = 'running'
       a.deadline = this.o.now() + limit
       if (l.brief && n.kind.startsWith('agent.'))
         text = [
@@ -183,22 +184,34 @@ export abstract class AgentSteps extends RunState {
         let wroteIn: string | undefined
         const result =
           isolated && ref && this.o.work
-            ? this.o.work(m, ref, prompt, a.abort.signal, (sessionId, waiting) => {
-                wroteIn = sessionId
-                if (l.done || l.active.get(n.id) !== a) return
-                const sessions = (l.run.sessions ??= [])
-                if (!sessions.some((s) => s.sessionId === sessionId))
-                  sessions.push({
-                    sessionId,
-                    hostId: ref.hostId,
-                    worktreeId: ref.worktreeId,
-                    memberId: m.id,
-                    nodeId: n.id,
-                  })
-                a.waiting = waiting
-                l.run.steps[n.id] = waiting ? 'waiting' : 'running'
-                this.save(l)
-              })
+            ? this.o.work(
+                m,
+                ref,
+                prompt,
+                a.abort.signal,
+                (sessionId, waiting) => {
+                  wroteIn = sessionId
+                  if (l.done || l.active.get(n.id) !== a) return
+                  const sessions = (l.run.sessions ??= [])
+                  if (!sessions.some((s) => s.sessionId === sessionId))
+                    sessions.push({
+                      sessionId,
+                      hostId: ref.hostId,
+                      worktreeId: ref.worktreeId,
+                      memberId: m.id,
+                      nodeId: n.id,
+                    })
+                  a.waiting = waiting
+                  l.run.steps[n.id] = waiting ? 'waiting' : 'running'
+                  this.save(l)
+                },
+                (waiting) => {
+                  if (l.done || l.active.get(n.id) !== a) return
+                  a.awaitingLease = waiting
+                  l.run.steps[n.id] = waiting ? 'waiting' : 'running'
+                  this.save(l)
+                },
+              )
             : this.o.chat!(m, prompt, a.abort.signal)
         void result
           .then((answer) => {
@@ -231,7 +244,13 @@ export abstract class AgentSteps extends RunState {
     l.run.steps[n.id] = 'running'
     // If two steps go to the same member (same session) at once, both finish at the first idle. Send them in order.
     if (isolated && ref) a.resource = JSON.stringify([ref.hostId, ref.worktreeId])
-    if (this.memberBusy(m.id, a.resource)) a.queued = send
+    if (this.memberBusy(m.id, a.resource)) {
+      l.run.steps[n.id] = 'waiting'
+      a.queued = () => {
+        send()
+        this.save(l)
+      }
+    }
     l.active.set(n.id, a)
     if (!a.queued) send()
   }
@@ -258,11 +277,11 @@ export abstract class AgentSteps extends RunState {
       if (place && this.o.store) {
         a.lease = new WorktreeLease(this.o.store, place)
         if (!a.lease.held) {
-          a.waiting = true
+          a.awaitingLease = true
           l.run.steps[n.id] = 'waiting'
           await a.lease.ready
           if (l.done || !a.lease.held) throw new StepError('Canceled')
-          a.waiting = false
+          a.awaitingLease = false
           l.run.steps[n.id] = 'running'
           this.save(l)
         }
@@ -301,6 +320,7 @@ export abstract class AgentSteps extends RunState {
           return
         }
         a.hostId = s.hostId
+        if (a.lease) a.lease.sessionId = s.sessionId
         a.sessionId = s.sessionId
         l.chats.set(m.id, s)
         const sessions = (l.run.sessions ??= [])

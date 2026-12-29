@@ -14,7 +14,7 @@ test('shows the number of connected remote devices and no version', () => {
   expect(screen.getByLabelText('2 remote devices connected')).toBeTruthy()
 })
 
-test('shows a logo and usage per engine and leaves out an unused Gemini CLI', () => {
+test('shows a logo and usage per engine', () => {
   const engine = (name: EngineUsage['engine'], usedPercent: number): EngineUsage => ({
     engine: name,
     status: 'ok',
@@ -26,12 +26,7 @@ test('shows a logo and usage per engine and leaves out an unused Gemini CLI', ()
         remoteConnected={0}
         usage={{
           hostId: 'h1',
-          engines: [
-            engine('claude', 68),
-            engine('codex', 56),
-            engine('antigravity', 26),
-            { engine: 'gemini', status: 'unavailable', windows: [] },
-          ],
+          engines: [engine('claude', 68), engine('codex', 56), engine('antigravity', 26)],
         }}
       />
     </I18nProvider>,

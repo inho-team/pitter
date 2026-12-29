@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { useCallback } from 'react'
 import { fileFailureOf } from '../api/remote-files.js'
 import { useI18n } from '../i18n/index.js'
@@ -8,7 +9,7 @@ export function useFailureText(): (e: unknown) => string {
   return useCallback(
     (e) => {
       const failure = fileFailureOf(e)
-      return failure ? t(`rf.fail.${failure}`) : e instanceof Error ? e.message : String(e)
+      return failure ? t(`rf.fail.${failure}`) : errorMessage(e)
     },
     [t],
   )

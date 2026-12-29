@@ -1,3 +1,4 @@
+import { GitHubControls } from './github-context'
 import { createContext, useContext, useReducer, useState, type ComponentType } from 'react'
 import { Button as SystemButton, Linking, Platform, Switch, Text, TextInput, View } from 'react-native'
 import Constants from 'expo-constants'
@@ -18,8 +19,12 @@ import {
 } from '@pitter/recovery'
 import { t } from '../i18n'
 
-const ink = { color: '#161616' }
-const fieldStyle = { ...ink, borderColor: '#888', borderWidth: 1, borderRadius: 8, padding: 10 }
+const fallbackField = { color: '#161616', borderColor: '#888', borderWidth: 1, borderRadius: 8, padding: 10 }
+
+const recoveryAppearance = {
+  input: TextInput,
+  colors: { strong: fallbackField.color, card: '#fff', muted: '#666' },
+}
 
 export const ReportHosts = createContext<HostSummary[] | undefined>(undefined)
 
@@ -30,11 +35,20 @@ export function BugReport({
   area,
   log,
   button: Button = SystemButton,
+  appearance,
 }: {
   area: 'settings' | 'root' | 'screen'
   log: Log
   button?: ComponentType<ButtonProps>
+  appearance?: {
+    input: typeof import('./controls').Input
+    colors: Pick<import('./tokens').Palette, 'strong' | 'card' | 'muted'>
+  }
 }) {
+  const { input: Input, colors } = appearance ?? recoveryAppearance
+  const ink = { color: colors.strong }
+  const fieldStyle = appearance ? undefined : fallbackField
+  const renderAccount = useContext(GitHubControls)
   const hosts = useContext(ReportHosts)
   const [open, setOpen] = useState(false)
   const [form, dispatch] = useReducer(reportForm, emptyForm)
@@ -47,14 +61,14 @@ export function BugReport({
   }
   if (!open) return <Button title={t('report.start')} onPress={() => setOpen(true)} />
   return (
-    <View style={{ gap: 12, padding: 12, backgroundColor: '#fff', borderRadius: 10 }}>
+    <View style={{ gap: 12, padding: 12, backgroundColor: colors.card, borderRadius: 10 }}>
       <Text style={{ ...ink, fontWeight: 'bold' }} accessibilityRole="header">
         {t('report.start')}
       </Text>
       {!preview ? (
         <>
           <Text style={ink}>{t('report.title')}</Text>
-          <TextInput
+          <Input
             accessibilityLabel={t('report.title')}
             style={fieldStyle}
             autoComplete="off"
@@ -65,7 +79,7 @@ export function BugReport({
             onChangeText={(title) => dispatch({ title })}
           />
           <Text style={ink}>{t(editing ? 'report.markdown' : 'report.description')}</Text>
-          <TextInput
+          <Input
             accessibilityLabel={t(editing ? 'report.markdown' : 'report.description')}
             style={{ ...fieldStyle, minHeight: 130, textAlignVertical: 'top' }}
             autoComplete="off"
@@ -74,7 +88,7 @@ export function BugReport({
             multiline
             scrollEnabled={false}
             placeholder={t('report.hint')}
-            placeholderTextColor="#666"
+            placeholderTextColor={colors.muted}
             value={text}
             maxLength={editing ? markdownLimit : descriptionLimit}
             onChangeText={(text) => dispatch({ text })}
@@ -127,6 +141,7 @@ export function BugReport({
                 }
             }}
           />
+          {form.consent && renderAccount?.(preview)}
           {form.failed && (
             <Text style={ink} accessibilityRole="alert">
               {t('report.failed')}

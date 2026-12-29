@@ -2,7 +2,11 @@ import type { PermissionMode } from '@pitter/protocol'
 
 const groups: { agents: string[]; modes: PermissionMode[] }[] = [
   {
-    agents: ['claude', 'antigravity', 'qwen-code', 'devin', 'codebuddy'],
+    agents: ['antigravity'],
+    modes: ['ask'],
+  },
+  {
+    agents: ['claude', 'qwen-code', 'devin', 'codebuddy'],
     modes: ['ask', 'accept-edits', 'auto', 'full-access'],
   },
   {
@@ -14,20 +18,7 @@ const groups: { agents: string[]; modes: PermissionMode[] }[] = [
     modes: ['ask', 'accept-edits', 'full-access'],
   },
   {
-    agents: [
-      'grok',
-      'opencode',
-      'opencode2',
-      'omp',
-      'cursor',
-      'kiro',
-      'kilo',
-      'mimo-code',
-      'gemini',
-      'cline',
-      'dsh',
-      'qoder-cn',
-    ],
+    agents: ['grok', 'opencode', 'opencode2', 'omp', 'cursor', 'kiro', 'kilo', 'mimo-code', 'cline', 'dsh', 'qoder-cn'],
     modes: ['ask', 'full-access'],
   },
 ]

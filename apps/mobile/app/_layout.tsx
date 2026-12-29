@@ -1,5 +1,7 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { observeAccessibility } from '../src/ui/accessibility'
+import { GitHubControls } from '../src/ui/github-context'
+import { renderGitHub } from '../src/ui/github-account'
 import { ReportHosts } from '../src/ui/bug-report'
 import { NativeRecovery } from '../src/ui/error-boundary'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
@@ -124,41 +126,43 @@ function Pages() {
   const banner = paired && prompt.visible
   return (
     <ReportHosts.Provider value={lists.hosts}>
-      <WindowInsetsProvider key={session.kind === 'paired' ? session.credentials.origin : 'unpaired'} value={insets}>
-        {paired && <PushListener locked={appLock.locked} />}
-        <ColumnsProvider value={columns}>
-          {paired && prompt.required && <UpdateRequired update={prompt.update} />}
-          <StripProvider value={banner ? bannerHeight : 0}>
-            <View
-              style={
-                wide || banner ? { flex: 1, paddingTop: insets.top, backgroundColor: colors.headBar } : { flex: 1 }
-              }
-            >
-              {banner && <UpdateBanner update={prompt.update} later={prompt.later} onHeight={setBannerHeight} />}
+      <GitHubControls.Provider value={paired ? renderGitHub : null}>
+        <WindowInsetsProvider key={session.kind === 'paired' ? session.credentials.origin : 'unpaired'} value={insets}>
+          {paired && <PushListener locked={appLock.locked} />}
+          <ColumnsProvider value={columns}>
+            {paired && prompt.required && <UpdateRequired update={prompt.update} />}
+            <StripProvider value={banner ? bannerHeight : 0}>
               <View
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  ...(band && !wide && { width: band.right, alignSelf: 'flex-end' }),
-                }}
+                style={
+                  wide || banner ? { flex: 1, paddingTop: insets.top, backgroundColor: colors.headBar } : { flex: 1 }
+                }
               >
-                {wide && (
-                  <View style={{ flexDirection: 'row', ...(band && { width: band.left, marginRight: band.gap }) }}>
-                    <Rail />
-                    {columns === 'split' && <ListPane divided={!!band} />}
-                  </View>
-                )}
+                {banner && <UpdateBanner update={prompt.update} later={prompt.later} onHeight={setBannerHeight} />}
+                <View
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    ...(band && !wide && { width: band.right, alignSelf: 'flex-end' }),
+                  }}
+                >
+                  {wide && (
+                    <View style={{ flexDirection: 'row', ...(band && { width: band.left, marginRight: band.gap }) }}>
+                      <Rail />
+                      {columns === 'split' && <ListPane divided={!!band} />}
+                    </View>
+                  )}
 
-                {/* 접고 펼 때 열어 둔 화면이 사라지지 않게 늘 같은 자리에 둔다. */}
-                <View style={{ flex: 1 }}>
-                  <Screens paired={paired} wide={wide} />
+                  {/* 접고 펼 때 열어 둔 화면이 사라지지 않게 늘 같은 자리에 둔다. */}
+                  <View style={{ flex: 1 }}>
+                    <Screens paired={paired} wide={wide} />
+                  </View>
                 </View>
               </View>
-            </View>
-          </StripProvider>
-        </ColumnsProvider>
-        {paired && <LiveNotice />}
-      </WindowInsetsProvider>
+            </StripProvider>
+          </ColumnsProvider>
+          {paired && <LiveNotice />}
+        </WindowInsetsProvider>
+      </GitHubControls.Provider>
     </ReportHosts.Provider>
   )
 }

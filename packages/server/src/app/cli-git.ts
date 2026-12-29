@@ -1,3 +1,4 @@
+import { mountProjectCli } from '../cli/cli-projects.js'
 import { localGameCli } from '../game/game-routes.js'
 import { localGame } from './local-game.js'
 import type { Forwards } from '../browser/forward.js'
@@ -7,6 +8,7 @@ import type { Kibitzer } from '../kibitzer/service.js'
 import { draftRoute } from '../hosts/templates.js'
 import { WorktreeMove, CreateReview, ReviewChecksRequest } from '@pitter/protocol'
 import { Hono } from 'hono'
+import { stream } from 'hono/streaming'
 import * as z from 'zod'
 import { sameToken, toApiError } from '../shared/http.js'
 import { createCliRoutes, type CliServices } from '../cli/cli-access.js'
@@ -22,24 +24,39 @@ const checks = z.strictObject({ host: z.string(), input: ReviewChecksRequest, wa
 export function localCli(
   cli: CliServices,
   token: string,
-  { hosts, deps, prWatch }: ReviewDeps,
+  { hosts, deps, prWatch, watcher }: ReviewDeps & { watcher?: { ready(host: string): boolean } },
   worktrees: WorktreeService,
   forwards?: Forwards,
   kibitzer?: Kibitzer,
   log: (line: string) => void = () => {},
-  game?: Pick<import('../game/service.js').GameService, 'run'>,
+  {
+    game,
+    approveLocalProject,
+  }: Pick<import('./server-options.js').PitterServerOptions, 'game' | 'approveLocalProject'> = {},
 ) {
   const app = new Hono()
   if (game) app.route('/', localGameCli(game, token))
   else localGame(app, token, cli.approvals, log)
   const reviews = new ReviewService(hosts, deps)
-  for (const path of ['/git/*', '/templates', '/forwards', '/kibitzer'])
+  for (const path of ['/export', '/git/*', '/templates', '/forwards', '/kibitzer', '/trends', '/trends/*'])
     app.use(path, async (c, next) => {
       const header = c.req.header('authorization')
       if (!header?.startsWith('Bearer ') || !sameToken(header.slice(7), token))
         return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
       await next()
     })
+  app.get('/export', (c) => {
+    c.header('Cache-Control', 'no-store')
+    c.header('Content-Type', 'application/x-ndjson')
+    return stream(c, async (out) => {
+      for await (const line of hosts.archive(c.req.raw.signal, (host) => watcher?.ready(host) === true)) {
+        if (out.aborted) break
+        await out.write(line)
+      }
+    })
+  })
+  if (deps.disabled) mountProjectCli(app, hosts, approveLocalProject)
+  if (cli.trendsRoutes) app.route('/trends', cli.trendsRoutes)
   if (forwards) mountForwards(app, cli.lookup, forwards)
   if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)
   app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts))

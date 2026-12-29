@@ -233,6 +233,17 @@ test('pending agent requests fail after websocket reconnect', async () => {
   expect(types(fake.sent).filter((t) => t === 'agent.create')).toHaveLength(2)
 })
 
+test('stale launch choices cannot start a retired agent or redirect to a different agent', async () => {
+  const { fake, store } = await setup()
+  const ref = { hostId: 'h1', worktreeId: 'wt-main' }
+  await expect(
+    store.launchAgent(ref, 'gemini', { agentDefaultSurface: 'terminal', nativeChatProviders: {} }),
+  ).rejects.toThrow()
+  expect(() => store.startAgent(ref, 'gemini')).toThrow()
+  expect(store.get().tabs).toHaveLength(0)
+  expect(types(fake.sent)).not.toContain('agent.startTerminal')
+})
+
 test('a new tab applies its own choice before the shared run location', async () => {
   const { fake, store } = await setup()
   const ref = { hostId: 'h1', worktreeId: 'wt-main' }
@@ -459,4 +470,29 @@ test('a timed-out approval can be retried without unlocking a newer decision', a
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('local chat waits for acceptance and reuses the request after a lost acknowledgement', async () => {
+  const fake = fakeClient({ hosts: [{ ...connectedHost(), localChat: true }], trees: { h1: sampleTree } })
+  const store = createPitterStore(fake.client)
+  store.start()
+  await flush()
+  const id = store.startAgent({ hostId: 'h1', worktreeId: 'wt-main' }, 'codex')
+  const first = store.sendAgent(id, 'hello')
+  const create = fake.sent.find((m) => m.type === 'agent.create')!
+  expect(create.reqId).toMatch(/^[0-9a-f-]{36}$/)
+  fake.reconnect()
+  expect(await first).toBe(false)
+  await flush()
+  const repeated = store.sendAgent(id, 'hello')
+  expect(fake.sent.at(-1)).toEqual(create)
+  fake.emit({ v: 1, type: 'agent.created', reqId: create.reqId, hostId: 'h1', sessionId: 's9' })
+  expect(await repeated).toBe(true)
+  const more = store.sendAgent(id, 'hello')
+  const follow = fake.sent.find((m) => m.type === 'agent.send')!
+  expect(follow.reqId).toBeTruthy()
+  expect(follow.reqId).not.toBe(create.reqId)
+  expect(store.sendAgent(id, 'hello')).toBe(false)
+  fake.emit({ v: 1, type: 'agent.done', reqId: follow.reqId! })
+  expect(await more).toBe(true)
 })

@@ -8,7 +8,7 @@ import { useColumns, useEdge, useGo } from './columns'
 import { Icon, Logo, type IconName } from './icons'
 import { EDGE, Face } from './parts'
 import { Text, useColors } from './theme'
-import { ELEVATION, PRESS, SIZES } from './tokens'
+import { FIXED, ELEVATION, PRESS, SIZES } from './tokens'
 
 /** Search field in the head of a tab screen. Opens quick jump. The filter button sits next to it. */
 export function HeadSearch({ children }: { children?: ReactNode }) {
@@ -71,7 +71,7 @@ export const HomeMark = () => (
       borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: '#111827',
+      backgroundColor: FIXED.logo,
     }}
   >
     <Logo height={23} />

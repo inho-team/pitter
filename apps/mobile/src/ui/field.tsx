@@ -1,33 +1,22 @@
 import { useState, type ComponentProps } from 'react'
-import { Keyboard, Pressable, TextInput, View } from 'react-native'
+import { Keyboard, Pressable, type TextInput, View } from 'react-native'
 import { Text, useColors } from './theme'
+import { Icon } from './icons'
+import { Input, fieldSurface } from './controls'
 import { SIZES } from './tokens'
 
 export type FieldProps = ComponentProps<typeof TextInput> & { label: string; hint?: string }
 
 /** A labeled text field. */
 export function Field({ label, hint, ...input }: FieldProps) {
-  const colors = useColors()
   return (
     <View style={{ gap: SIZES['space.2'] }}>
       <Text kind="section">{label}</Text>
-      <TextInput
+      <Input
         accessibilityLabel={label}
-        placeholderTextColor={colors.muted}
         autoCorrect={false}
         {...input}
-        style={{
-          minHeight: SIZES['size.touch'],
-          paddingHorizontal: SIZES['space.3'],
-          paddingVertical: SIZES['space.3'],
-          ...(input.multiline ? { minHeight: 96, textAlignVertical: 'top' as const } : {}),
-          borderWidth: 1,
-          borderColor: colors.lineControl,
-          borderRadius: SIZES['radius.control'],
-          backgroundColor: colors.card,
-          color: colors.strong,
-          fontSize: 16,
-        }}
+        style={[input.multiline && { minHeight: 96 }, input.style]}
       />
       {hint && (
         <Text kind="support" color="muted">
@@ -94,7 +83,7 @@ export function Choice({
         paddingVertical: SIZES['space.2'],
         borderTopWidth: first ? 0 : 1,
         borderTopColor: colors.lineSubtle,
-        backgroundColor: pressed ? colors.control : undefined,
+        backgroundColor: pressed || on ? colors.control : undefined,
         opacity: disabled ? 0.45 : 1,
       })}
     >
@@ -137,23 +126,21 @@ export function Picker({
     setOpen(to)
     onOpen?.(to)
   }
-  const now = options.find((o) => o.id === value)?.label ?? placeholder
+  const choice = options.find((o) => o.id === value)
+  const now = choice?.label ?? placeholder
   return (
     <View style={{ gap: SIZES['space.2'] }}>
       <Text kind="section">{label}</Text>
       <View
         style={{
-          borderWidth: 1,
-          borderColor: colors.lineControl,
-          borderRadius: SIZES['radius.control'],
-          backgroundColor: colors.card,
+          ...fieldSurface(colors, open && !disabled),
           overflow: 'hidden',
         }}
       >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${label}, ${now}`}
-          accessibilityState={{ expanded: open, disabled }}
+          accessibilityState={{ expanded: open && !disabled, disabled }}
           disabled={disabled}
           onPress={() => {
             // Keep the expanded rows from being covered by the keyboard.
@@ -171,14 +158,14 @@ export function Picker({
             opacity: disabled ? 0.45 : 1,
           })}
         >
-          <Text color="strong" style={{ flex: 1 }}>
+          <Text color={choice ? 'strong' : 'muted'} style={{ flex: 1 }}>
             {now}
           </Text>
-          <Text color="muted" allowFontScaling={false}>
-            {open ? '▴' : '▾'}
-          </Text>
+          <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+            <Icon name="down" size={18} color={open ? colors.accentText : colors.muted} />
+          </View>
         </Pressable>
-        {open && (
+        {open && !disabled && (
           <View accessibilityRole="radiogroup">
             {options.map((o) => (
               <Choice

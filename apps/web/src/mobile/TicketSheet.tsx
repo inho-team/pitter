@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { TicketComments } from '../ticket/TicketComments.js'
 import { TicketLinks } from '../ticket/TicketLinks.js'
 import { layers } from '../theme/layers.js'
@@ -9,37 +10,21 @@ import {
   type Ticket,
   type TicketStatus,
 } from '@pitter/protocol'
-import { useState, type CSSProperties, type ReactNode } from 'react'
-import { useI18n } from '../i18n/index.js'
-import { fieldLabel } from '../team/DialogFrame.js'
+import { useState, type ReactNode } from 'react'
+import { useI18n, type Translate } from '../i18n/index.js'
 import { useTicketDraft, type TicketDraft } from '../ticket/TicketDialog.js'
 import { TicketSpaces } from '../ticket/TicketSpaces.js'
 import { Sheet } from './NewTabSheet.js'
 
-const field: CSSProperties = {
-  height: 44,
-  padding: '0 12px',
-  borderRadius: 10,
-  border: '1px solid var(--line2)',
-  background: 'var(--bg)',
-  color: 'var(--text)',
-  fontSize: 15,
-  width: '100%',
-  boxSizing: 'border-box',
-}
-const btn = (primary: boolean): CSSProperties => ({
-  flex: 1,
-  height: 48,
-  borderRadius: 12,
-  fontSize: 15,
-  fontWeight: 600,
-  border: primary ? 'none' : '1px solid var(--line2)',
-  background: primary ? 'var(--accent-fill)' : 'transparent',
-  color: primary ? 'var(--accent-on)' : 'var(--text)',
-})
-
 /** The mobile ticket sheet (not in the mockup, so designed here). Same fields as the desktop dialog; status is a four-part segment. */
 import type { PitterStore } from '../api/store.js'
+function actionLabel(t: Translate, ticket: Ticket | undefined, assignee: Member | undefined) {
+  if (!ticket) return
+  if (ticket.thread) return t('room.thread')
+  if (ticket.session) return t('room.details')
+  if (assignee) return t('ticket.startWith', { name: assignee.name })
+}
+
 export function TicketSheet(p: {
   store?: PitterStore
   ticket?: Ticket
@@ -60,6 +45,7 @@ export function TicketSheet(p: {
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const assignee = p.members.find((m) => m.id === d.assigneeId)
+  const action = actionLabel(t, p.ticket, assignee)
   const run = (fn: () => Promise<void>, after: () => void) => {
     setBusy(true)
     fn().then(after, () => setBusy(false))
@@ -75,7 +61,7 @@ export function TicketSheet(p: {
   }
   const row = (label: string, el: ReactNode) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={fieldLabel}>{label}</span>
+      <span className="ui-label">{label}</span>
       {el}
     </label>
   )
@@ -89,7 +75,12 @@ export function TicketSheet(p: {
         {p.gone && <p style={{ margin: 0, fontSize: 14, color: 'var(--redtext)' }}>{t('ticket.gone')}</p>}
         {row(
           t('ticket.title'),
-          <input maxLength={200} value={d.title} onChange={(e) => update({ title: e.target.value })} style={field} />,
+          <input
+            maxLength={200}
+            value={d.title}
+            onChange={(e) => update({ title: e.target.value })}
+            className="ui-input touch"
+          />,
         )}
         {row(
           t('ticket.body'),
@@ -98,11 +89,11 @@ export function TicketSheet(p: {
             rows={4}
             value={d.body}
             onChange={(e) => update({ body: e.target.value })}
-            style={{ ...field, height: 'auto', padding: '10px 12px', lineHeight: 1.5 }}
+            className="ui-input touch"
           />,
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={fieldLabel}>{t('ticket.statusLabel')}</span>
+          <span className="ui-label">{t('ticket.statusLabel')}</span>
           <div
             role="group"
             aria-label={t('ticket.statusLabel')}
@@ -137,14 +128,19 @@ export function TicketSheet(p: {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           {row(
             t('ticket.tag'),
-            <input maxLength={24} value={d.tag} onChange={(e) => update({ tag: e.target.value })} style={field} />,
+            <input
+              maxLength={24}
+              value={d.tag}
+              onChange={(e) => update({ tag: e.target.value })}
+              className="ui-input touch"
+            />,
           )}
           {row(
             t('ticket.assignee'),
             <select
               value={d.assigneeId ?? ''}
               onChange={(e) => update({ assigneeId: e.target.value || null })}
-              style={field}
+              className="ui-input touch"
             >
               <option value="">{t('ticket.unassigned')}</option>
               {p.members.map((m) => (
@@ -156,10 +152,11 @@ export function TicketSheet(p: {
           )}
         </div>
         <TicketLinks ticket={p.ticket} />
+        <Dispatch ticket={p.ticket} />
         <TicketComments store={p.store} ticket={p.ticket} />
         {p.ticket && <TicketSpaces ticket={p.ticket} spaces={p.spaces ?? []} onOpen={openSpace} />}
-        {p.ticket && assignee && (
-          <button
+        {action && (
+          <ActionButton
             disabled={busy || !clean.title || p.gone}
             onClick={() =>
               run(
@@ -170,22 +167,24 @@ export function TicketSheet(p: {
                 },
               )
             }
-            style={{ ...btn(false), flex: 'none' }}
+            size="touch"
+            style={{ flex: 'none' }}
           >
-            {t('ticket.startWith', { name: assignee.name })}
-          </button>
+            {action}
+          </ActionButton>
         )}
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={p.onClose} style={btn(false)}>
+          <ActionButton onClick={p.onClose} size="touch">
             {t('member.cancel')}
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
             disabled={busy || !clean.title || p.gone}
             onClick={() => run(() => p.onSave(clean), p.onClose)}
-            style={{ ...btn(true), opacity: busy || !clean.title || p.gone ? 0.5 : 1 }}
+            variant="primary"
+            size="touch"
           >
             {p.ticket || p.gone ? t('member.save') : t('ticket.create')}
-          </button>
+          </ActionButton>
         </div>
         {p.ticket && (
           <button
@@ -198,4 +197,10 @@ export function TicketSheet(p: {
       </div>
     </Sheet>
   )
+}
+
+function Dispatch({ ticket }: { ticket: Ticket | undefined }) {
+  const { t } = useI18n()
+  if (!ticket?.dispatch || ticket.thread || ticket.session) return null
+  return <p role="status">{t(`ticket.dispatch.${ticket.dispatch}`)}</p>
 }

@@ -1,8 +1,8 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { KnowledgeTopicKind, KnowledgeTopicName, type KnowledgeTopic } from '@pitter/protocol'
 import { useState } from 'react'
 import type { KnowledgeClient } from '../api/knowledge.js'
 import { useI18n } from '../i18n/index.js'
-import { input } from '../team/DialogFrame.js'
 import { CancelButton, MainButton, Problem, Sheet } from './Sheet.js'
 import { useAction } from './text.js'
 
@@ -16,7 +16,7 @@ function NameField({ value, onChange }: { value: string; onChange(v: string): vo
       <span>{t('knowledge.topic.name')}</span>
       <input
         data-first
-        style={input}
+        className="ui-input"
         value={value}
         placeholder={t('knowledge.topic.namePlaceholder')}
         aria-invalid={bad || undefined}
@@ -201,19 +201,17 @@ export function FolderSheet({ client, dir, onClose }: Common & { dir: string | u
         >
           <label className="kn-field">
             <span>{t('knowledge.folder.path')}</span>
-            <input style={input} value={path} spellCheck={false} onChange={(e) => setPath(e.target.value)} />
+            <input className="ui-input" value={path} spellCheck={false} onChange={(e) => setPath(e.target.value)} />
             <small>{t('knowledge.folder.moveHint')}</small>
           </label>
-          <button className="kn-btn" disabled={busy || !next || next === dir}>
-            {t('knowledge.folder.move')}
-          </button>
+          <ActionButton disabled={busy || !next || next === dir}>{t('knowledge.folder.move')}</ActionButton>
         </form>
       )}
       <div>
         <p className="kn-note">{t('knowledge.folder.reindexHint')}</p>
-        <button type="button" className="kn-btn" disabled={busy} onClick={() => act(() => client.reindex())}>
+        <ActionButton type="button" disabled={busy} onClick={() => act(() => client.reindex())}>
           {t('knowledge.folder.reindex')}
-        </button>
+        </ActionButton>
       </div>
       <p role="status" className="kn-note">
         {busy ? t('knowledge.working') : done ? t('knowledge.done') : ''}

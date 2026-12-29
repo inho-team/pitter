@@ -140,7 +140,7 @@ test('기기에서 모델을 조회하고 모델별 옵션과 사용자 지정 �
   await pickValue(agent, 'claude')
   await pickValue(models, 'opus')
   await pickValue(select(d, 'Fast mode'), 'true')
-  await pickValue(agent, 'gemini')
+  await pickValue(agent, 'antigravity')
   await expect(effort).toHaveCount(0)
   await pickValue(models, 'gemini-3.8-flash')
   await pickValue(agent, 'claude')

@@ -1,3 +1,6 @@
+export { GoogleAuthError } from './connections/drive-routes.js'
+import { trendRoutes } from './trends/trends-routes.js'
+import { mountTimelineAdmin } from './computer/timeline-routes.js'
 import { localPreviewPath } from './git/local-preview.js'
 import { mountDelegation, removeDelegation } from './tasks/delegation.js'
 import { mountTaskBoard } from './tasks/task-board.js'
@@ -62,6 +65,7 @@ export type PitterServer = {
   port: number
   browser: BrowserService
   browserAgents: BrowserAgents
+  openLocalProject?(path: string): Promise<void>
   localPreviewPath(request: unknown): Promise<string | undefined>
   /** Reseals the connection secrets one by one. A secret stays as it is when the callback returns nothing. */
   resealSecrets(reseal: (data: Buffer) => Promise<Buffer | undefined>): Promise<void>
@@ -132,6 +136,8 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
   const agentTeams = teamService(store, saved, tasks, lookup, hosts, deps, agents)
   const cli = {
+    drive: routes.drive,
+    trendsRoutes: trendRoutes(flows.trends),
     knowledgeRoutes: knowledgeCliRoutes(knowledge),
     teamRun: agentTeams.request,
     approvals,
@@ -149,7 +155,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
   }
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts.game))
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
     devices: cliDevices,
@@ -174,10 +180,11 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   // The Mac window and phones use the same admin API. On phones it sits behind the extra lock.
   watcher.on('removed', removeDelegation(saved))
   const mountAdmin = (a: Hono) => {
+    mountTimelineAdmin(a, computer.timeline)
     mountTaskBoard(a, tasks, saved)
     mountDelegation(a, saved, (host, id) => isChat(watcher.find(host, id)))
     mountHostAdminRoutes(a, wsDeps, log)
-    mountComputerSettingRoutes(a, computerLinks)
+    mountComputerSettingRoutes(a, computerLinks, computer, a === app ? 'local admin' : 'remote admin')
     mountRemoteRoutes(a, external, remote)
     mountDaemonRoutes(a, hosts, daemons)
     mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
@@ -195,19 +202,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const ws = createWsHandler({ ...wsDeps, authorize: (_req, url) => localTickets.take(url), allowedOrigins: origins })
   const server = localListener(origins, getRequestListener(app.fetch), ws.handleUpgrade)
   port = await listen(server, opts.port ?? 47800)
-  try {
-    writeCliConnection(opts.dataDir, {
-      v: 1,
-      url: `http://127.0.0.1:${port}`,
-      token: cliToken,
-      ...(agentTeams.request ? { agentTeam: true as const } : {}),
-    })
-  } catch (e) {
-    // Only the command is unavailable; the app still starts.
-    log(
-      `could not write the pitter command connection details: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}`,
-    )
-  }
+  publishCli(opts.dataDir, port, cliToken, !!agentTeams.request, log)
   live.start()
   hosts.start()
   mail?.start()
@@ -224,6 +219,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     port,
     browser,
     browserAgents,
+    ...(deps.disabled ? { openLocalProject: (path: string) => hosts.openLocalProject(path) } : {}),
     localPreviewPath: (request) => localPreviewPath(hosts, request),
     resealSecrets: async (reseal) => {
       await connections.reseal(reseal)
@@ -319,5 +315,21 @@ async function listen(server: ReturnType<typeof createServer>, first: number): P
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE' || first === 0 || p > first + 50) throw e
     }
+  }
+}
+
+function publishCli(dataDir: string, port: number, cliToken: string, team: boolean, log: (line: string) => void) {
+  try {
+    writeCliConnection(dataDir, {
+      v: 1,
+      url: `http://127.0.0.1:${port}`,
+      token: cliToken,
+      ...(team ? { agentTeam: true as const } : {}),
+    })
+  } catch (e) {
+    // Only the command is unavailable; the app still starts.
+    log(
+      `could not write the pitter command connection details: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}`,
+    )
   }
 }

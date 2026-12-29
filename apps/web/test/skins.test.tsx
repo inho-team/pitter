@@ -39,6 +39,7 @@ test('스킨 6개의 두 테마에서 글자는 4.5:1, 상태 점은 3:1을 넘�
         check(`${skin} ${theme}`, colors, inks, grounds, least)
       const grounds = ['--deep', '--bg', '--panel', '--surface', '--menu']
       at(['--skin-accent-on'], ['--skin-accent-fill'])
+      at(['--ui-line'], ['--bg', '--panel', '--menu', '--surface'], 3)
       at(['--brand-on'], ['--brand-bar', '--brand-selected'])
       at([alias('--bot-tag-ink', '--brand-muted')], [alias('--bot-tag-bg', '--taggray')])
       at([alias('--bot-warning', '--redtext')], ['--brand-side'])

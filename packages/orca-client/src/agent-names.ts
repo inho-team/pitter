@@ -1,6 +1,6 @@
 // @ts-ignore The bundle built from the pinned Orca source has no type declarations.
 import * as bundle from '../out/agent-names.mjs'
-export const agentNames: Readonly<Record<string, string>> = bundle.TUI_AGENT_DISPLAY_NAMES
+export { agentNames } from '@pitter/core-runtime/agent-names'
 export const parseKeybinding: (v: string) => {
   mod: boolean
   control: boolean

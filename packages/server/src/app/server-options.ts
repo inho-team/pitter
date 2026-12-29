@@ -1,3 +1,4 @@
+import { type DriveLogin } from '../connections/drive-service.js'
 import { type KnowledgeFiles } from '../knowledge/knowledge.js'
 import type { CalendarService } from '../schedule/calendar.js'
 import type { BrowserHost } from '../browser/browser-host.js'
@@ -15,6 +16,7 @@ import { type DesktopAlert } from '../remote/alerts.js'
 import { type Cloudflared } from '../remote/cloudflared.js'
 export type PitterServerOptions = {
   calendar?: CalendarService
+  drive?: DriveLogin
   dataDir: string
   /** Where each bot keeps its folder. Without it, channel bots work directly in the linked worktree. */
   botsDir?: string
@@ -28,6 +30,8 @@ export type PitterServerOptions = {
   extraOrigins?: string[]
   orca?: OrcaDeps
   orcaEnabled?: boolean
+  localProviders?: import('../agents/local-provider.js').LocalProvider[]
+  approveLocalProject?(path: string): Promise<boolean>
   log?: (line: string) => void
   /** Local port for external access only (default 47801, 0 for a free port). */
   externalPort?: number

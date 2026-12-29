@@ -28,6 +28,9 @@ private struct Auth: Encodable {
 private struct Hello: Encodable {
   let type = "hello"
   let v = 1
+  let privacy = true
+  let masked: Int
+  let secure: Bool
   let screen: Bool
   let input: Bool
   let width: Int
@@ -43,6 +46,9 @@ final class ScreenApp: NSObject, NSApplicationDelegate, @unchecked Sendable {
   private let link: Link
   private let token: String
   private var input = InputState()
+  private var masks: [ScreenMask] = []
+  private var masked = 0
+  private var secure = false
   private var capture: Capture?
   /// Waiting for the display to turn on.
   private var wake: DisplayWait<Display>?
@@ -85,7 +91,7 @@ final class ScreenApp: NSObject, NSApplicationDelegate, @unchecked Sendable {
   private func sayHello() {
     do {
       try link.send(
-        json: Hello(
+        json: Hello(masked: masked, secure: secure,
           screen: CGPreflightScreenCaptureAccess(), input: AXIsProcessTrusted(), width: display?.width ?? 0,
           height: display?.height ?? 0))
     } catch {
@@ -96,6 +102,9 @@ final class ScreenApp: NSObject, NSApplicationDelegate, @unchecked Sendable {
   private func receive(_ message: Message) {
     guard !finished else { return }
     switch message {
+    case .protectedStart(let rules):
+      masks = rules
+      start()
     case .start: start()
     case .keyframe: capture?.keyframe()
     case .hold(let on):
@@ -139,7 +148,12 @@ final class ScreenApp: NSObject, NSApplicationDelegate, @unchecked Sendable {
       sayHello()
     }
     let capture = Capture(
-      display: found, queue: queue, send: { [link] in link.send($0, done: $1) }, fail: { self.finish($0) })
+      display: found, queue: queue, masks: masks, report: { count, secure in
+        guard count != self.masked || secure != self.secure else { return }
+        self.masked = count
+        self.secure = secure
+        self.sayHello()
+      }, send: { [link] in link.send($0, done: $1) }, fail: { self.finish($0) })
     self.capture = capture
     capture.hold(held)
     capture.start()

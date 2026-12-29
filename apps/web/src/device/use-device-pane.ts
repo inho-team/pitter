@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { type DeviceStatus } from '@pitter/protocol'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePitter, type DeviceTab, type PitterStore } from '../api/store.js'
@@ -145,7 +146,7 @@ function useDeviceSession({ store, tab, active, mobile = false, deps }: DevicePa
         if (!alive) return
         // If the server cannot be reached while reconnecting, tries again shortly.
         if (retries.current > 0) return retryLater()
-        setOpenError(e instanceof Error ? e.message : String(e))
+        setOpenError(errorMessage(e))
         setStatus({ type: 'status', state: 'error' })
       },
     )

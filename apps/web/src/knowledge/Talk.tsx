@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import {
   KNOWLEDGE_QUESTION_MAX,
   type KnowledgeAnswer,
@@ -196,12 +197,17 @@ function TalkHead(p: Props & { threads: KnowledgeAnswer[]; thread: string }) {
       <span className="kn-ai" data-on={topic.ai}>
         {t(topic.ai ? 'knowledge.ai.on' : 'knowledge.ai.off')}
       </span>
-      <button className="kn-btn kn-small" onClick={p.onSettings}>
+      <ActionButton size="small" onClick={p.onSettings}>
         {t('knowledge.topic.settings')}
-      </button>
+      </ActionButton>
       {p.threads.length > 0 && (
         <div className="kn-threads">
-          <select aria-label={t('knowledge.threads')} value={p.thread} onChange={(e) => p.onThread(e.target.value)}>
+          <select
+            className="ui-input small"
+            aria-label={t('knowledge.threads')}
+            value={p.thread}
+            onChange={(e) => p.onThread(e.target.value)}
+          >
             {p.thread === 'new' && <option value="new">{t('knowledge.newThread')}</option>}
             {p.threads.map((a) => (
               <option key={a.id} value={a.id}>
@@ -209,9 +215,9 @@ function TalkHead(p: Props & { threads: KnowledgeAnswer[]; thread: string }) {
               </option>
             ))}
           </select>
-          <button className="kn-btn kn-small" disabled={p.thread === 'new'} onClick={() => p.onThread('new')}>
+          <ActionButton size="small" disabled={p.thread === 'new'} onClick={() => p.onThread('new')}>
             {t('knowledge.newThread')}
-          </button>
+          </ActionButton>
         </div>
       )}
       {!topic.ai && (
@@ -263,9 +269,9 @@ function Composer(p: {
             if (ok && !e.repeat) p.onSend()
           }}
         />
-        <button className="kn-btn kn-primary" disabled={!ok}>
+        <ActionButton variant="primary" disabled={!ok}>
           {t('knowledge.ask.go')}
-        </button>
+        </ActionButton>
       </div>
       <p className={long ? 'kn-bad' : 'kn-note'} role="status">
         {long ? t('knowledge.ask.long', { n: KNOWLEDGE_QUESTION_MAX }) : t(p.why ?? 'knowledge.ask.hint')}

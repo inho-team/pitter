@@ -1,4 +1,6 @@
+import { trends } from './trends.js'
 import { reportUsage, withCorrection } from './correction.js'
+import { exportChats } from './export.js'
 import { batch } from './batch.js'
 import { kibitzer } from './kibitzer.js'
 import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
@@ -17,9 +19,11 @@ import { browser } from './browser.js'
 import { call, CliError, teamEnabled, connectionFile, isWaiting } from './client.js'
 import { capture } from './capture.js'
 import { computer } from './computer.js'
+import { drive } from './drive.js'
 import { knowledge } from './knowledge.js'
 import { design } from './design.js'
 import { install, update } from './install.js'
+import { project } from './project.js'
 import { host, session, worktree } from './lookup.js'
 import { close, read, send, start, stop, wait } from './messages.js'
 import { readIssue } from './issue.js'
@@ -43,6 +47,8 @@ const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 
 export const USAGE = `Usage:
   Use --error json or PITTER_ERROR_JSON=1 for structured usage errors.
+  pitter export chats <new-file>
+  pitter export verify <file>
   pitter batch --json [--file plan.json|-]
   pitter ticket list [--room id] [--team id] [--status ${TICKET_STATUSES.join('|')}] [--json]
   pitter ticket show PIT-12 [--json]
@@ -53,6 +59,8 @@ export const USAGE = `Usage:
   pitter host list [--json]
   pitter host forward <host> <port> [--local port] [--minutes 1..120] [--json]   (local only, 15 minutes by default, Ctrl-C stops)
   pitter host forward list [--json]
+  pitter project add <folder> [--json]
+  pitter project list [--json]
   pitter worktree list [--host device] [--repo repository] [--json]
   pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
   pitter worktree refs --host deviceID --repo repositoryID [--query text] [--json]
@@ -84,7 +92,7 @@ export const USAGE = `Usage:
   pitter kibitzer lesson show ID
   pitter kibitzer lesson remove ID
   pitter kibitzer status
-  pitter kibitzer enable --engine claude|codex|gemini --daily-tokens N
+  pitter kibitzer enable --engine claude|codex --daily-tokens N
   pitter kibitzer disable
   pitter kibitzer exclude member|task ID
   pitter kibitzer include member|task ID
@@ -194,6 +202,23 @@ export const USAGE = `Usage:
   pitter template show <name> [--scope scope] [--json]
   pitter template edit <name> [--scope scope] [--body-file file] [--lang ko|en] [--style brief|detailed] [--json]
   pitter template reset <name> [--scope scope] [--json]
+  pitter drive ls [folder] [--page token]
+  pitter drive search <folder> <name> [--page token]
+  pitter drive info <id>
+  pitter drive trash <id>
+  pitter drive download <file-id> <local-path>
+  pitter drive replace <file-id> <local-path>
+  pitter drive upload <folder> <local-path>
+  pitter drive mkdir <folder> <name>
+  pitter drive move <id> <folder>
+  pitter trends list [--json]
+  pitter trends summary [--json]
+  pitter trends on <country>... [--json]
+  pitter trends off <country>... [--json]
+  pitter trends refresh <country> [--json]
+  pitter trends interval <minutes> [--json]
+  pitter trends filters <country> [--include word]... [--exclude word]... [--json]
+  pitter trends show [--geo country] [--purpose video|market] [--limit 1-50] [--summary] [--json]
   pitter knowledge list [--json]
   pitter knowledge sources <topic> [--json]
   pitter knowledge search <text> [--topic name-or-id] [--limit 1-20] [--json]
@@ -217,7 +242,9 @@ const LOCAL = new Map(
     kibitzer: { name: 'Kibitzer', run: kibitzer },
     template: { name: 'Template', run: template },
     browser: { name: 'Browser', run: browser },
+    trends: { name: 'Daily trends', run: trends },
     video: { name: 'Video', run: video },
+    project: { name: 'Project', run: project },
     game: { name: 'Game', run: game },
     scene: { name: '3D scene', run: scene },
     design: { name: 'UI check', run: design },
@@ -355,6 +382,7 @@ const standalone = new Map(Object.entries({ batch, install, update }))
 const actions = new Map<string, (command: string | undefined, rest: string[], io: Io) => Promise<number>>(
   Object.entries({
     task,
+    drive,
     knowledge: async (command, rest, io) => {
       await knowledge(command, rest, io)
       return 0
@@ -379,7 +407,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
 async function dispatch(argv: string[], io: Io) {
   const [group = '', command, ...rest] = argv
   try {
-    if (isHelp(group) || isHelp(command)) throw new HelpAsked()
+    if ([group, command].some(isHelp)) throw new HelpAsked()
+    if (group === 'export') return await exportChats(command, rest, io)
     if (teamEnabled(io)) {
       if (group === 'agent-team') return await agentTeam(argv.slice(1), io)
       await restrictTeamDelivery(argv, io)

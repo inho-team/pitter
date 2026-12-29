@@ -1,6 +1,6 @@
 import type { DraftSnapshot } from '../../agent/draft-memory.js'
 import { errorMessage } from '../api-failure.js'
-import { uiText } from '../../i18n/server-text.js'
+import { serverText, uiText } from '../../i18n/server-text.js'
 import type { AgentTab, AgentSession, NoticeTone, Notice, PaneSession, PitterState } from '../store-types.js'
 import { paneKey } from '../../terminal/pane-layout.js'
 import { type Alert, type AgentSummary, BROWSER_PREFS, type ServerMessage, DEFAULT_ASSISTANT } from '@pitter/protocol'
@@ -137,7 +137,10 @@ export function createState(
     return list.map((s) => ({ ...s, status: 'unknown' as const }))
   }
   const notify = (e: unknown, tone: NoticeTone = 'error') => {
-    const n: Notice = e instanceof ApiFailure ? noticeOf(e.error) : { id: newId('n'), message: errorMessage(e) }
+    const n: Notice =
+      e instanceof ApiFailure
+        ? noticeOf(e.error)
+        : { id: newId('n'), message: tone === 'info' && typeof e === 'string' ? serverText(e) : errorMessage(e) }
     set({ notices: appendNotice(state.notices, { ...n, tone }) })
   }
 

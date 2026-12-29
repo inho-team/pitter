@@ -69,6 +69,7 @@ Earlier records use the former product name `krill`. Keep historical examples, f
 | [Knowledge library and wiki](2026-12-25-pitter-wiki-design.md) | 2026-12-25 | decision |
 | [Google Drive connection](2026-12-26-pitter-google-drive-design.md) | 2026-12-26 | approved |
 | [Gmail, Naver, and Outlook accounts](2026-12-26-pitter-mail-design.md) | 2026-12-26 | approved |
+| [Daily search trends](2026-12-29-daily-search-trends.md) | 2026-12-29 | unspecified |
 
 ## Scenes and engines
 

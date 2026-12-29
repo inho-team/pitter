@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import type { OpenSource } from './open-source.js'
 export type { OpenSource } from './open-source.js'
 import type { KnowledgeSource, KnowledgeTopicView } from '@pitter/protocol'
@@ -100,13 +101,13 @@ function Facts({ client, topic, source, old, onDelete }: Props & { source: Knowl
           <span>{t('knowledge.ai.send')}</span>
         </label>
         {source.original && (
-          <button className="kn-btn kn-small" disabled={busy} onClick={() => void save()}>
+          <ActionButton size="small" disabled={busy} onClick={() => void save()}>
             {t('knowledge.source.download')}
-          </button>
+          </ActionButton>
         )}
-        <button className="kn-btn kn-small kn-delete" disabled={busy} onClick={() => onDelete(source)}>
+        <ActionButton size="small" variant="danger" disabled={busy} onClick={() => onDelete(source)}>
           {t('knowledge.delete')}
-        </button>
+        </ActionButton>
       </div>
       {!topic.ai && <p className="kn-note">{t('knowledge.ai.topicOff')}</p>}
       {topic.ai && !source.ai && (
@@ -151,8 +152,7 @@ function Text({ client, source, open }: { client: KnowledgeClient; source: Knowl
       <Problem>{error}</Problem>
       {lost && <p className="kn-warn">{t('knowledge.source.lost')}</p>}
       {before && (
-        <button
-          className="kn-btn"
+        <ActionButton
           disabled={busy}
           onClick={() => {
             height.current = root.current?.scrollHeight
@@ -160,7 +160,7 @@ function Text({ client, source, open }: { client: KnowledgeClient; source: Knowl
           }}
         >
           {t('knowledge.source.before')}
-        </button>
+        </ActionButton>
       )}
       {sections.map((s) => (
         <section key={s.start}>
@@ -169,9 +169,9 @@ function Text({ client, source, open }: { client: KnowledgeClient; source: Knowl
         </section>
       ))}
       {after && (
-        <button className="kn-btn" disabled={busy} onClick={() => more('after')}>
+        <ActionButton disabled={busy} onClick={() => more('after')}>
           {t('knowledge.source.after')}
-        </button>
+        </ActionButton>
       )}
     </div>
   )

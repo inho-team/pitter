@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { cache } from './cache.js'
-import { CacheRequest, SCREEN_CLOSE, ScreenInput } from '@pitter/protocol'
+import { CacheRequest, SCREEN_CLOSE, ScreenInput, ScreenMasks, sensitiveApps } from '@pitter/protocol'
 import * as z from 'zod'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { Clients } from './clients.js'
@@ -110,6 +110,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ port: number; 
         },
       }),
   )
+  wss.on('headers', (headers) => headers.push('X-Pitter-Privacy: 1'))
   http.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const refuse = (status: string) =>
       socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
@@ -139,7 +140,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ port: number; 
       for (const heard of ['pong', 'message']) ws.on(heard, () => (state.missed = 0))
       ws.on('error', () => undefined)
       ws.once('close', () => open.delete(ws))
-      if (screen) watchScreen(ws, hub)
+      if (screen) connectScreen(ws, hub, req.headers['x-pitter-privacy'] === '1')
       else {
         const screenNow = screenInfo()
         const link = new Connection(ws, ready, opts.shell, opts.install, {
@@ -245,13 +246,31 @@ function closeSoon(ws: WebSocket, code: number): void {
 }
 
 /** One connection viewing the screen. However it drops, `close` arrives, and held keys are released then. */
-function watchScreen(ws: WebSocket, hub: ScreenHub): void {
-  const viewer = hub.add({
-    send: (data) => {
-      if (ws.readyState === ws.OPEN) ws.send(data instanceof Uint8Array ? data : JSON.stringify(data))
-    },
-    close: (code) => closeSoon(ws, code),
+function connectScreen(ws: WebSocket, hub: ScreenHub, protectedStream: boolean) {
+  if (!protectedStream) return watchScreen(ws, hub, sensitiveApps())
+  const timer = setTimeout(() => ws.terminate(), 5000)
+  ws.once('close', () => clearTimeout(timer))
+  ws.once('message', (raw) => {
+    clearTimeout(timer)
+    try {
+      const rules = ScreenMasks.parse(JSON.parse(String(raw)))
+      const required = sensitiveApps().filter(({ appId }) => !rules.some((r) => r.appId === appId && !r.title))
+      watchScreen(ws, hub, [...required, ...rules])
+    } catch {
+      ws.terminate()
+    }
   })
+}
+function watchScreen(ws: WebSocket, hub: ScreenHub, masks?: ScreenMasks): void {
+  const viewer = hub.add(
+    {
+      send: (data) => {
+        if (ws.readyState === ws.OPEN) ws.send(data instanceof Uint8Array ? data : JSON.stringify(data))
+      },
+      close: (code) => closeSoon(ws, code),
+    },
+    masks,
+  )
   ws.on('message', (raw) => {
     if (ws.readyState !== ws.OPEN) return
     const input = parseInput(String(raw))

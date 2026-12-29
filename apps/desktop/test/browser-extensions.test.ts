@@ -24,7 +24,7 @@ const FILES: Record<string, string> = {
     manifest_version: 3,
     name: 'Test extension',
     version: '1.0',
-    permissions: ['tabs', 'storage', 'scripting', 'contextMenus', 'sidePanel', 'declarativeNetRequest'],
+    permissions: ['cookies', 'tabs', 'storage', 'scripting', 'contextMenus', 'sidePanel', 'declarativeNetRequest'],
     host_permissions: ['http://localhost/*'],
     background: { service_worker: 'worker.js' },
     content_scripts: [{ matches: ['http://localhost/*'], js: ['content.js'] }],
@@ -43,6 +43,7 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.contextMenus.onClicked.addListener((i) => chrome.storage.local.set({ clicked: i.menuItemId }))
 chrome.runtime.onMessage.addListener((m, from, answer) => {
   ;(async () => {
+    if (m === 'cookie') return answer((await chrome.cookies.get({url:from.url,name:'who'}))?.value)
     if (m === 'tabs') return answer((await chrome.tabs.query({})).map((t) => ({ url: t.url, active: t.active })))
     if (m === 'badge') { await chrome.action.setBadgeText({ text: '7', tabId: from.tab.id }); return answer('ok') }
     if (m === 'open') return answer((await chrome.tabs.create({ url: 'http://localhost:' + new URL(from.url).port + '/opened' })).id > 0)
@@ -170,6 +171,7 @@ test('turning on moves logins and tabs to a disk session, loads the extension an
   await open(b)
   await expect.poll(() => inPage(b, 'document.documentElement.dataset.ext')).toBe('on')
   expect(await ask(b, 'hello')).toBe(`hi ${b}`)
+  expect(await ask(b, 'cookie')).toBe('me')
   const tabs = await ask<{ url: string; active: boolean }[]>(b, 'tabs')
   expect(tabs.map((t) => t.url).sort()).toEqual([a, b, `${url}/login`].sort())
   expect(tabs.filter((t) => t.active).map((t) => t.url)).toEqual([b])
@@ -295,6 +297,34 @@ test('does not turn on extensions for a profile when there is nothing to add', a
   expect(await act({ do: 'import', profile: other, source: 'safari', from: 'default' })).toMatchObject({ ok: false })
 }, 40_000)
 
+test('a page with an extension can be annotated and never shares its sign-in with a second profile', async () => {
+  const address = url + '/annotate'
+  const tab = await open(address)
+  await expect.poll(() => inPage(address, 'document.documentElement.dataset.ext')).toBe('on')
+  const pane = win.locator('[data-active-pane]')
+  await pane.getByRole('button', { name: 'Draw on the page' }).click()
+  const canvas = pane.locator('.browser-draw canvas')
+  await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThan(100)
+  const bounds = (await canvas.boundingBox())!
+  await win.mouse.move(bounds.x + 20, bounds.y + 30)
+  await win.mouse.down()
+  await win.mouse.move(bounds.x + 100, bounds.y + 90, { steps: 4 })
+  await win.mouse.up()
+  await pane.getByRole('button', { name: 'Add note' }).click()
+  await win.getByRole('dialog').locator('img').waitFor()
+  await win.keyboard.press('Escape')
+  expect(await inPage(address, 'document.cookie')).toBe('who=me')
+  const other = await app.evaluate(() => globalThis.pitterBrowser.createProfile('Isolated').id)
+  expect(await act({ do: 'use', profile: other, on: true })).toEqual({ ok: true })
+  await app.evaluate((_e, a) => globalThis.pitterBrowser.switchProfile(a.tab, a.other), { tab, other })
+  await expect.poll(() => inPage(address, 'document.cookie').catch(() => null)).toBe('')
+  expect(await inPage(address, 'document.documentElement.dataset.ext??null')).toBeNull()
+  expect(await act({ do: 'menu', profile, id, page: tab })).toBeNull()
+  expect(await act({ do: 'enable', profile: other, id, on: false })).toMatchObject({ ok: false })
+  await app.evaluate((_e, p) => globalThis.pitterBrowser.deleteProfile(p), other)
+  await show((await pages()).find((p) => p.url === url + '/b')!.id)
+}, 40000)
+
 test('shows permissions before adding and takes the answer', async () => {
   await app.evaluate(({ BrowserWindow }) => {
     const prompt = {
@@ -339,7 +369,14 @@ test('extensions survive clearing data and restarting with logins, and turning t
   await expect.poll(() => inPage(b, 'document.documentElement.dataset.ext')).toBe('on')
   expect(await inPage(b, 'document.cookie')).toBe('who=me')
   expect(await ask(b, 'hello')).toBe(`hi ${b}`)
+  expect(await ask(b, 'cookie')).toBe('me')
 
+  expect((await bar(tab))?.actions[0]).toMatchObject({ hasOptionsPage: true, pinned: true })
+  const menu = await act<ExtensionMenu>({ do: 'menu', profile, id, page: tab })
+  expect(menu.groups[0]?.items[0]?.title).toBe('Test menu')
+  await win.getByRole('button', { name: 'Test button' }).click()
+  await win.getByRole('region', { name: 'Test extension' }).waitFor()
+  await win.getByRole('button', { name: 'Close side panel' }).click()
   expect(await act({ do: 'use', profile, on: false })).toEqual({ ok: true })
   expect(await act<ExtensionList>({ do: 'list', profile })).toEqual({ on: false, extensions: [] })
   await show(tab)

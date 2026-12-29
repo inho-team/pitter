@@ -33,7 +33,7 @@ function ImportPanel<T>({
     setError(false)
     setBusy(true)
     try {
-      if (file.size > (accept === '.png' ? 32 : 8) * 1024 ** 2) throw new Error('File too large')
+      if (file.size > (accept === '.png' ? 32 : 8) * 1024 ** 2) throw new Error('file_too_large')
       setEntry({ name: file.name, value: await load(file) })
     } catch {
       setError(true)
@@ -58,7 +58,7 @@ function ImportPanel<T>({
             if (file) void open(file)
           }}
         />
-        <button type="button" disabled={busy} onClick={() => picker.current?.click()}>
+        <button className="ui-btn small" type="button" disabled={busy} onClick={() => picker.current?.click()}>
           <FolderOpen size={14} />
           {t('studio.editor.openFormat', { format: accept.slice(1).toUpperCase() })}
         </button>
@@ -96,6 +96,7 @@ function Hierarchy({ scene }: { scene: Scene }) {
         {scene.playing !== undefined && (scene.playing ? ' · Play Mode' : ' · Edit Mode')}
       </div>
       <input
+        className="ui-input small"
         type="search"
         aria-label={t('studio.editor.findObjectOrComponent')}
         placeholder={t('studio.editor.findObjectOrComponent')}
@@ -177,7 +178,7 @@ async function readCapture(file: File) {
     header.getUint32(16) > 4096 ||
     header.getUint32(20) > 4096
   )
-    throw new Error('Invalid capture')
+    throw new Error('invalid_capture')
   const png = file.slice(0, file.size, 'image/png')
   const image = await createImageBitmap(png)
   image.close()
@@ -368,6 +369,7 @@ function LiveUnity({ invoke }: { invoke: UnityStudioBridge }) {
           .filter((k) => k === 'choose' || state)
           .map((k) => (
             <button
+              className="ui-btn small"
               key={k}
               disabled={pending || agent?.status === 'running' || agent?.status === 'waiting'}
               onClick={() => void request(k)}

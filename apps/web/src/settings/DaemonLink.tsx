@@ -1,3 +1,4 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { errorMessage } from '../api/api-failure.js'
 import type { HostSummary } from '@pitter/protocol'
 import { useState } from 'react'
@@ -16,14 +17,6 @@ const REASONS = {
   daemon_update_older: 'daemonLink.updateOlder',
 } as const
 
-const btn = {
-  height: 28,
-  padding: '0 10px',
-  borderRadius: 6,
-  border: '1px solid var(--line2)',
-  fontSize: 12,
-  flex: 'none',
-} as const
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
 
 function daemonStatus(daemon: HostSummary['daemon'], updating: boolean, t: ReturnType<typeof useI18n>['t']) {
@@ -67,19 +60,19 @@ function DaemonActions({
           </span>
         )}
         {idle && canLink && (
-          <button style={btn} onClick={() => go('code')}>
+          <ActionButton size="small" onClick={() => go('code')}>
             {t('daemonLink.start')}
-          </button>
+          </ActionButton>
         )}
         {idle && available && (
-          <button style={btn} onClick={update}>
+          <ActionButton size="small" onClick={update}>
             {t('daemonLink.update')}
-          </button>
+          </ActionButton>
         )}
         {idle && daemon && !updating && (
-          <button style={btn} onClick={() => go('confirm')}>
+          <ActionButton size="small" onClick={() => go('confirm')}>
             {t('daemonLink.unlink')}
-          </button>
+          </ActionButton>
         )}
       </div>
       {idle && updateHint(daemon, available, t)}
@@ -137,7 +130,7 @@ export function DaemonLink({
           <span style={note}>{t('daemonLink.help')}</span>
           <div style={{ display: 'flex', gap: 8 }}>
             <input
-              className="mono"
+              className="ui-input small mono"
               aria-label={t('daemonLink.code')}
               placeholder="krill-daemon://"
               autoFocus
@@ -147,37 +140,26 @@ export function DaemonLink({
               value={code}
               disabled={busy}
               onChange={(e) => setCode(e.target.value)}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                height: 28,
-                boxSizing: 'border-box',
-                padding: '0 8px',
-                borderRadius: 6,
-                border: '1px solid var(--line2)',
-                background: 'var(--bg)',
-                color: 'var(--text)',
-                fontSize: 12,
-              }}
+              style={{ flex: 1 }}
             />
-            <button type="submit" style={btn} disabled={busy || !code.trim()}>
+            <ActionButton type="submit" size="small" disabled={busy || !code.trim()}>
               {t('daemonLink.link')}
-            </button>
-            <button type="button" style={btn} disabled={busy} onClick={() => go('idle')}>
+            </ActionButton>
+            <ActionButton type="button" size="small" disabled={busy} onClick={() => go('idle')}>
               {t('add.cancel')}
-            </button>
+            </ActionButton>
           </div>
         </form>
       )}
       {step === 'confirm' && (
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <span style={note}>{t(daemon?.terminals === false ? 'daemonLink.confirmScreen' : 'daemonLink.confirm')}</span>
-          <button style={btn} disabled={busy} onClick={() => void run(() => api.unlink(host.id))}>
+          <ActionButton size="small" disabled={busy} onClick={() => void run(() => api.unlink(host.id))}>
             {t('daemonLink.confirmYes')}
-          </button>
-          <button style={btn} disabled={busy} onClick={() => go('idle')}>
+          </ActionButton>
+          <ActionButton size="small" disabled={busy} onClick={() => go('idle')}>
             {t('add.cancel')}
-          </button>
+          </ActionButton>
         </div>
       )}
       {error && (

@@ -38,7 +38,10 @@ test('five wrong tries lock it even when sent at once, and it stays locked after
   expect(codes.filter((c) => c === 'pin_wrong')).toHaveLength(5)
   expect(codes.filter((c) => c === 'pin_locked')).toHaveLength(15)
   const again = new AdminLock(store, remote)
-  await expect(again.unlockWithPin('d1', PIN)).rejects.toMatchObject({ code: 'pin_locked' })
+  await expect(again.unlockWithPin('d1', PIN)).rejects.toMatchObject({
+    code: 'pin_locked',
+    message: expect.stringContaining('server computer'),
+  })
   await expect(again.unlockWithPin('d2', PIN)).resolves.toBeDefined()
   again.resetDevice('d1')
   await expect(again.unlockWithPin('d1', PIN)).resolves.toBeDefined()
@@ -54,7 +57,10 @@ test('tells how many tries are left, and a right PIN brings back all five', asyn
 })
 
 test('cannot be unlocked without a PIN', async () => {
-  await expect(lock.unlockWithPin('d1', PIN)).rejects.toMatchObject({ code: 'pin_not_set' })
+  await expect(lock.unlockWithPin('d1', PIN)).rejects.toMatchObject({
+    code: 'pin_not_set',
+    message: expect.stringContaining('server computer'),
+  })
   expect(lock.status()).toMatchObject({ pinSet: false })
 })
 
@@ -105,4 +111,15 @@ test('the PIN and the unlock token are not left in files', async () => {
   expect(saved).toContain('adminPin')
   expect(saved).not.toContain(PIN)
   expect(saved).not.toContain(token)
+})
+
+test('each phone Drive opening requires a new device-bound unlock without closing other admin tools', async () => {
+  await lock.setPin(PIN)
+  const { token } = await lock.unlockWithPin('d1', PIN)
+  expect(lock.openDrive('d2', token)).toBe(false)
+  expect(lock.openDrive('d1', token)).toBe(true)
+  expect(lock.openDrive('d1', token)).toBe(false)
+  expect(lock.isUnlocked('d1', token)).toBe(true)
+  const next = await lock.unlockWithPin('d1', PIN)
+  expect(lock.openDrive('d1', next.token)).toBe(true)
 })

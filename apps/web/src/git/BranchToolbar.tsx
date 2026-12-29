@@ -1,19 +1,10 @@
-import { useRef, useState, useEffect, type CSSProperties } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import type { GitPanelBodyModel } from './use-git-panel-body.js'
 import { CheckpointButton } from './CheckpointButton.js'
 import type { Translate } from '../i18n/index.js'
 import { layers } from '../theme/layers.js'
 import { BranchIcon, MoreIcon } from '../theme/icons.js'
 import { BranchMenu } from './BranchMenu.js'
-export const chip: CSSProperties = {
-  height: 30,
-  padding: '0 10px',
-  borderRadius: 6,
-  border: '1px solid var(--line2)',
-  fontSize: 11.5,
-  color: 'var(--text3)',
-}
-
 export function BranchToolbar({ model }: { model: GitPanelBodyModel }) {
   const { t, menu, setMenu, busy, status, branches, run, branchName } = model
   return (
@@ -24,19 +15,8 @@ export function BranchToolbar({ model }: { model: GitPanelBodyModel }) {
         aria-expanded={menu}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={() => setMenu((m) => !m)}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          height: model.touch ? 44 : 32,
-          padding: '0 8px',
-          borderRadius: 6,
-          border: '1px solid var(--line2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          fontSize: 12,
-          color: 'var(--text)',
-        }}
+        className="ui-input small"
+        style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6, minHeight: model.touch ? 44 : undefined }}
       >
         <BranchIcon size={13} stroke={2.2} color="var(--green)" />
         <span
@@ -58,14 +38,8 @@ export function BranchToolbar({ model }: { model: GitPanelBodyModel }) {
         <button
           disabled={busy}
           onClick={() => void run({ op: 'pull' })}
-          style={{
-            height: model.touch ? 44 : 32,
-            padding: '0 6px',
-            borderRadius: 6,
-            border: '1px solid var(--line2)',
-            fontSize: 12,
-            color: 'var(--text3)',
-          }}
+          className="ui-btn small tight"
+          style={{ minHeight: model.touch ? 44 : undefined }}
         >
           {t('git.pull', { n: status.behind })}
         </button>
@@ -74,15 +48,8 @@ export function BranchToolbar({ model }: { model: GitPanelBodyModel }) {
         <button
           disabled={busy}
           onClick={() => void run({ op: 'push' })}
-          style={{
-            height: model.touch ? 44 : 32,
-            padding: '0 6px',
-            borderRadius: 6,
-            background: 'var(--accent-fill)',
-            color: 'var(--accent-on)',
-            fontWeight: 600,
-            fontSize: 12,
-          }}
+          className="ui-btn small tight primary"
+          style={{ minHeight: model.touch ? 44 : undefined }}
         >
           {t('git.push', { n: status.ahead })}
         </button>
@@ -144,7 +111,8 @@ function MoreActions({ model }: { model: GitPanelBodyModel }) {
           setMenu(false)
           setOpen(!open)
         }}
-        style={{ width: size, height: size, display: 'grid', placeItems: 'center', color: 'var(--text3)' }}
+        className="ui-tool"
+        style={{ width: size, height: size }}
       >
         <MoreIcon size={17} />
       </button>
@@ -163,11 +131,12 @@ function MoreActions({ model }: { model: GitPanelBodyModel }) {
             padding: 6,
             display: 'grid',
             gap: 4,
-            boxShadow: '0 8px 24px rgba(0,0,0,.22)',
+            boxShadow: 'var(--toolbar-shadow)',
           }}
         >
           <button
-            style={{ ...chip, height: size }}
+            className="ui-btn small"
+            style={{ minHeight: size }}
             disabled={busy}
             onClick={() => {
               setOpen(false)
@@ -190,7 +159,7 @@ function MoreActions({ model }: { model: GitPanelBodyModel }) {
 
 function UnavailableActions({ t }: { t: Translate }) {
   return (['git.stash', 'git.popStash', 'git.merge', 'git.rebase'] as const).map((k) => (
-    <button key={k} style={chip} disabled title={t('git.notInOrca')}>
+    <button key={k} className="ui-btn small" disabled title={t('git.notInOrca')}>
       {t(k)}
     </button>
   ))

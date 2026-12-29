@@ -1,3 +1,5 @@
+import { ActionButton } from '../theme/ActionButton.js'
+import { DialogFrame } from '../theme/DialogFrame.js'
 import { layers } from '../theme/layers.js'
 import {
   memberOf,
@@ -10,7 +12,6 @@ import {
 import { useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
-import { DialogFrame, fieldLabel, ghostBtn, input, primaryBtn } from '../team/DialogFrame.js'
 import { browserErrorText } from './AddressBar.js'
 import { PastedImages, pastedImages } from './NoteCard.js'
 
@@ -113,19 +114,17 @@ export function NotesDialog({
         onClose={finish}
         footer={
           <>
-            <button onClick={finish} style={ghostBtn}>
-              {t('pick.close')}
-            </button>
-            <button
+            <ActionButton onClick={finish}>{t('pick.close')}</ActionButton>
+            <ActionButton
               autoFocus
               onClick={() => {
                 finish()
                 if (to) store.attachAgent(to.hostId, to.sessionId)
               }}
-              style={primaryBtn}
+              variant="primary"
             >
               {t('pick.open')}
-            </button>
+            </ActionButton>
           </>
         }
       >
@@ -148,17 +147,13 @@ export function NotesDialog({
               {tooMany ? t('pick.tooManyImages', { n: PAGE_IMAGES_MAX }) : failed}
             </span>
           )}
-          <button onClick={() => copy('text', navigator.clipboard.writeText(text.trimStart()))} style={ghostBtn}>
+          <ActionButton onClick={() => copy('text', navigator.clipboard.writeText(text.trimStart()))}>
             {t(copied === 'text' ? 'pick.copied' : 'pick.copyText')}
-          </button>
-          {onMore && (
-            <button onClick={onMore} style={ghostBtn}>
-              {t('pick.more')}
-            </button>
-          )}
-          <button disabled={!ready} onClick={send} style={{ ...primaryBtn, opacity: ready ? 1 : 0.5 }}>
+          </ActionButton>
+          {onMore && <ActionButton onClick={onMore}>{t('pick.more')}</ActionButton>}
+          <ActionButton disabled={!ready} onClick={send} variant="primary">
             {t('pick.send')}
-          </button>
+          </ActionButton>
         </>
       }
     >
@@ -180,8 +175,8 @@ export function NotesDialog({
           <p style={{ margin: 0, fontSize: 13, color: 'var(--redtext)' }}>{t('pick.none')}</p>
         ) : (
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={fieldLabel}>{t('pick.to')}</span>
-            <select value={to?.key ?? ''} onChange={(e) => setPicked(e.target.value)} style={input}>
+            <span className="ui-label">{t('pick.to')}</span>
+            <select value={to?.key ?? ''} onChange={(e) => setPicked(e.target.value)} className="ui-input">
               {!to && <option value="">{t('pick.choose')}</option>}
               {chats.map((c) => (
                 <option key={c.key} value={c.key}>
@@ -192,7 +187,7 @@ export function NotesDialog({
           </label>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={fieldLabel}>{t('pick.preview')}</span>
+          <span className="ui-label">{t('pick.preview')}</span>
           <pre
             aria-label={t('pick.preview')}
             tabIndex={0}
@@ -248,7 +243,7 @@ function NoteFields(p: {
         </header>
       )}
       <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={fieldLabel}>{t('pick.say')}</span>
+        <span className="ui-label">{t('pick.say')}</span>
         <textarea
           autoFocus={p.focus}
           rows={3}
@@ -257,7 +252,7 @@ function NoteFields(p: {
           value={note.say}
           onChange={(e) => p.onPatch({ say: e.target.value })}
           onPaste={(e) => pastedImages(e, (more) => p.onPatch({ images: [...(note.images ?? []), ...more] }), p.onFail)}
-          style={{ ...input, height: 'auto', padding: '8px 12px', lineHeight: 1.5, resize: 'vertical' }}
+          className="ui-input"
         />
       </label>
       <PastedImages images={note.images ?? []} onChange={(images) => p.onPatch({ images })} />

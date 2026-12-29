@@ -34,6 +34,6 @@ Pitter stores goals in the SQLite settings repository. After a restart, the firs
 
 ## Live guidance
 
-Pitter watches Markdown under the data folder's `profiles`, `templates` and `prompts` directories. A file such as `templates/handoff.md` supplies a personal default until you save a draft in Pitter. Saved settings take priority. Bot folders contribute only AGENTS.md, CLAUDE.md, GEMINI.md and MEMORY.md. Skill roots under .agents, .claude, .codex and .hermes contribute SKILL.md. The next turn of an open conversation carries a reminder to reread relevant guidance. Changes to permissions, approvals, MCP, schedules and the admin lock require their usual explicit controls.
+Pitter watches Markdown under the data folder's `profiles`, `templates` and `prompts` directories. A file such as `templates/handoff.md` supplies a personal default until you save a draft in Pitter. Saved settings take priority. Bot folders contribute only AGENTS.md, CLAUDE.md and MEMORY.md. Skill roots under .agents, .claude, .codex and .hermes contribute SKILL.md. The next turn of an open conversation carries a reminder to reread relevant guidance. Changes to permissions, approvals, MCP, schedules and the admin lock require their usual explicit controls.
 
 Events are grouped for 150 ms. Unavailable watchers fall back to two-second polling. Set `PITTER_LIVE_FILES=0` before starting the server to disable watching. Run `pitter update` on remote devices to refresh installed copies.

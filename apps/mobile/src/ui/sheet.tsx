@@ -177,13 +177,19 @@ function SheetBody({
                     onContentSizeChange={(_, h) => setBody(h)}
                     onScroll={scroll}
                     scrollEventThrottle={16}
-                    contentContainerStyle={{ gap: SIZES['space.3'] }}
+                    contentContainerStyle={{ gap: SIZES['space.3'], paddingBottom: SIZES['space.2'] }}
                   >
                     {children}
                   </Animated.ScrollView>
                 </GestureDetector>
                 {actions && (
-                  <View onLayout={(e) => setFooter(e.nativeEvent.layout.height)} style={styles.actions}>
+                  <View
+                    onLayout={(e) => setFooter(e.nativeEvent.layout.height)}
+                    style={[
+                      styles.actions,
+                      { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineSubtle },
+                    ]}
+                  >
                     {actions}
                   </View>
                 )}

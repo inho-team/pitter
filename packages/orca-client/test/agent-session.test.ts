@@ -177,8 +177,8 @@ describe('agent writes', () => {
   })
 
   test('agents list rejects entries without an agent id', async () => {
-    reply = { ok: true, agents: [{ agent: 'claude' }] }
-    expect(await listAgents({})).toEqual(['claude'])
+    reply = { ok: true, agents: [{ agent: 'gemini' }, { agent: 'antigravity' }, { agent: 'other' }] }
+    expect(await listAgents({})).toEqual(['antigravity', 'other'])
     reply = { ok: true, agents: [{ agent: 'claude' }, { name: 'x' }] }
     await expect(listAgents({})).rejects.toThrow(/agentSession\.agents/)
   })

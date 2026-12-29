@@ -1,3 +1,4 @@
+import { displayWorkflow } from '../workflow/template-labels.js'
 import { RequestChannels, workOutcome } from '../workflow/request-runs.js'
 import { EmptyState } from '../chrome/EmptyState.js'
 import { workToolKind, type AgentItem, type VideoJob, type WorkFile } from '@pitter/protocol'
@@ -28,7 +29,8 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
   const source = useContext(WorkSourceContext)
   const data = useContext(RequestChannels)
   const runs = usePitter(store, (s) => s.runs)
-  const { t } = useI18n()
+  const workflows = usePitter(store, (s) => s.workflows)
+  const { t, lang } = useI18n()
   const [filter, setFilter] = useState<Filter>('all')
   const disconnected = usePitter(store, (s) => s.disconnected)
   const agents = usePitter(store, (s) => s.agents)
@@ -36,6 +38,14 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
   const trees = usePitter(store, (s) => s.trees)
   const browserSpaces = usePitter(store, (s) => s.browserSpaces)
   const videoJobs = usePitter(store, (s) => s.videoJobs)
+  // A queued run has no agent session to subscribe to yet.
+  const queue = disconnected
+    ? []
+    : runs.flatMap((run) => {
+        if (!run.queued || run.status !== 'waiting') return []
+        const flow = workflows.find((w) => w.id === run.workflowId)
+        return flow ? [{ run, name: displayWorkflow(lang, flow, members).name }] : []
+      })
   const cards = useWork(store.client, !disconnected)
   const asks = useAsks(store.client, !disconnected)
   const requests = usePitter(store, (s) => s.approvals)
@@ -65,10 +75,10 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
     <section className="work-floor" aria-label={t('work.title')}>
       <header className="ch-head">
         <h2 className="ch-title">{t('work.title')}</h2>
-        {!!views?.length &&
+        {(!!views?.length || !!queue.length) &&
           FILTERS.map((f) => (
             <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {t(`work.filter.${f}`, { count: pick(f).length })}
+              {t(`work.filter.${f}`, { count: pick(f).length + (f === 'all' ? queue.length : 0) })}
             </button>
           ))}
       </header>
@@ -76,7 +86,7 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
         <EmptyState className="work-pane" layout="panel" loading={!disconnected}>
           {t(disconnected ? 'work.offline' : 'work.loading')}
         </EmptyState>
-      ) : !views.length ? (
+      ) : !views.length && !queue.length ? (
         <EmptyState className="work-pane" layout="panel">
           {t('work.empty')}
           <p className="work-note">{t('work.emptyHint')}</p>
@@ -84,6 +94,22 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
       ) : (
         <div className="work-pane">
           {disconnected && <p className="work-note">{t('work.offline')}</p>}
+          {filter === 'all' && !!queue.length && (
+            <section className="work-group">
+              <h3>
+                {t('room.queued')} <span>{queue.length}</span>
+              </h3>
+              <ul className="work-grid">
+                {queue.map(({ run, name }) => (
+                  <li className="work-card" key={run.id}>
+                    <button onClick={() => store.selectProcess(run.workflowId, run.id)}>
+                      {name} · #{run.number}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {groups.map((state) => {
             const rows = views.filter((v) => v.state === state)
             if (state === 'unknown' && !rows.length) return null
@@ -179,7 +205,7 @@ function Card(p: {
             onApprove={p.approval.choose}
           />
         </div>
-      ) : (
+      ) : v.body.kind === 'text' && !v.body.text && v.state !== 'working' ? null : (
         <div className="work-body">
           <Body body={v.body} />
         </div>

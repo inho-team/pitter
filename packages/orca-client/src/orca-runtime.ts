@@ -147,7 +147,6 @@ export type OrcaBundle = {
       } | null
     }
   }
-  TUI_AGENT_DISPLAY_NAMES: Record<string, string>
   sendRemoteRuntimeRequestOnSocket<T>(
     connection: PairedRuntimeConnection,
     method: string,

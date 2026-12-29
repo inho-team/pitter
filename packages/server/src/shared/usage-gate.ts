@@ -1,4 +1,4 @@
-import type { EngineUsage, PitterSettings, UsageWindow } from '@pitter/protocol'
+import { isRetiredAgent, type EngineUsage, type PitterSettings, type UsageWindow } from '@pitter/protocol'
 type Allowance = 'ok' | 'paused' | 'full'
 
 const minute = 60_000
@@ -133,6 +133,7 @@ export class UsageGate {
 
   private ready(host: string, target: Engine, available: string[]) {
     return (
+      !isRetiredAgent(target) &&
       available.includes(target) &&
       !!this.seen.get(host)?.engines.find((e) => e.engine === target)?.updatedAt &&
       !!this.fresh(host, target)?.length &&
@@ -141,6 +142,7 @@ export class UsageGate {
     )
   }
   route(host: string, agent: string, available: string[], pinned = false, model?: string): Switch | undefined {
+    if (isRetiredAgent(agent)) throw new Error('This agent is no longer available. Choose another agent.')
     const s = this.settings(),
       r = s.routing
     const state = this.allowance(host, agent)

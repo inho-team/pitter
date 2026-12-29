@@ -1,8 +1,8 @@
+import { ActionButton } from '../theme/ActionButton.js'
 import { KNOWLEDGE_FILE_MAX, KNOWLEDGE_PASTE_MAX, KnowledgeUrl, type KnowledgeSourceAdd } from '@pitter/protocol'
 import { useRef, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
-import { input } from '../team/DialogFrame.js'
 import { CancelButton, Problem, Sheet } from './Sheet.js'
 import { errorText, useAction } from './text.js'
 
@@ -76,9 +76,9 @@ export function AddSheet(p: {
       <section className="kn-way">
         <h3>{t('knowledge.add.file')}</h3>
         <p className="kn-note">{t('knowledge.add.fileHint')}</p>
-        <button type="button" data-first className="kn-btn" disabled={p.busy} onClick={() => picker.current?.click()}>
+        <ActionButton type="button" data-first disabled={p.busy} onClick={() => picker.current?.click()}>
           {t('knowledge.add.pick')}
-        </button>
+        </ActionButton>
         <input
           ref={picker}
           type="file"
@@ -105,7 +105,7 @@ export function AddSheet(p: {
           <input
             type="url"
             inputMode="url"
-            style={input}
+            className="ui-input"
             value={url}
             placeholder="https://"
             spellCheck={false}
@@ -113,9 +113,7 @@ export function AddSheet(p: {
           />
           <small>{t('knowledge.add.webHint')}</small>
         </label>
-        <button className="kn-btn" disabled={!urlOk || busy}>
-          {t('knowledge.add.webGo')}
-        </button>
+        <ActionButton disabled={!urlOk || busy}>{t('knowledge.add.webGo')}</ActionButton>
       </form>
       <form
         className="kn-way"
@@ -134,11 +132,9 @@ export function AddSheet(p: {
         </label>
         <label className="kn-field">
           <span>{t('knowledge.add.title')}</span>
-          <input style={input} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+          <input className="ui-input" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <button className="kn-btn" disabled={!text.trim() || long || busy}>
-          {t('knowledge.add.pasteGo')}
-        </button>
+        <ActionButton disabled={!text.trim() || long || busy}>{t('knowledge.add.pasteGo')}</ActionButton>
       </form>
       {same && (
         <p role="status" className="kn-warn">

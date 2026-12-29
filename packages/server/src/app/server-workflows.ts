@@ -1,3 +1,4 @@
+import { TrendsService } from '../trends/trends-service.js'
 import { SessionLeases } from './session-leases.js'
 import { ticketPickup } from './ticket-pickup.js'
 import { workflowAgentPort } from './workflow-agent-port.js'
@@ -74,7 +75,10 @@ export function createServerWorkflows(
   const lang = opts.alertLang ?? (() => 'en' as const)
   const alerter = new Alerter({
     assistant: (s) => teams.assistant.owns(s.hostId, s.sessionId),
-    tail: async (s) => deps.notificationTail?.(hosts.connection(s.hostId), s.sessionId) ?? [],
+    tail: async (s) =>
+      hosts.localSessions
+        ? hosts.localSessions.snapshot(s.hostId, s.sessionId).items.slice(-10)
+        : (deps.notificationTail?.(hosts.connection(s.hostId), s.sessionId) ?? []),
     settings: () => readSettings(store),
     push,
     ...(opts.onAlert ? { desktop: opts.onAlert } : {}),
@@ -149,16 +153,21 @@ export function createServerWorkflows(
     }),
   )
   watcher.on('agents', () => runner.onAgents())
+  const trends = new TrendsService(store)
+  trends.start(log)
   const stopTicker = scheduleTicker(store, runner, alerter, { calendar: opts.calendar, mail, asks, watcher, tickets })
   return {
     approvals,
+    leases,
     runner,
     push,
     botName,
     alerter,
     prWatch,
     usagePoll,
+    trends,
     stopTicker: () => {
+      trends.stop()
       leases.close()
       stopTicker()
     },

@@ -61,6 +61,7 @@ export type EngineOptions = {
     text: string,
     signal: AbortSignal,
     update: (id: string, waiting: boolean) => void,
+    queue?: (waiting: boolean) => void,
   ) => Promise<string>
   chat?: (m: Member, text: string, signal: AbortSignal) => Promise<string>
   /** Whether this engine on that device may be given new work. full means the limit was reached; paused means new work is on hold by choice. */
@@ -84,6 +85,7 @@ export type Active =
       saw: boolean
       deadline: number
       waiting: boolean
+      awaitingLease?: boolean
       sending?: boolean
       lease?: import('../../storage/team-worktrees.js').WorktreeLease
       resource?: string

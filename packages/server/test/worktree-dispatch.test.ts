@@ -6,11 +6,12 @@ import type { Ticket, CliTask, ChannelSnapshot } from '@pitter/protocol'
 import { expect, test, vi, onTestFinished } from 'vitest'
 import { startPitterServer } from '../src/index.js'
 import type { OpenAgent } from '../src/orca/client.js'
+import { screen, TOKEN } from './helpers.js'
 import { fakeOrca } from './fake-orca.js'
 
 async function fixture(failed = false, uncertain = false) {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-dispatch-'))
-  const token = randomUUID()
+  const token = TOKEN
   const open: OpenAgent[] = []
   const launches: string[] = []
   let tick = 0
@@ -120,6 +121,9 @@ async function fixture(failed = false, uncertain = false) {
     advance: (ms: number) => {
       offset += ms
     },
+    phone: () => screen(server.url),
+    enableLaunch: () =>
+      Object.assign(fake.conns[0]!.state, { capabilities: ['agent.launch.v2', 'agent.launch.surface.v1'] }),
     workspace,
     member,
     team,
@@ -262,7 +266,7 @@ test.each(['cli-drop', 'cli-drop-restart', 'cli-done', 'cli-failed', 'cli-done-r
 
 test.each(['idle', 'restart', 'gone'])('a missing channel receipt keeps the common queue locked: %s', async (mode) => {
   const f = await fixture(false, true)
-  const { member, workspace, request, sink, status, make, ticket, start, launches } = f
+  const { member, workspace, request, sink, status } = f
   const channels = (body?: unknown) => request<ChannelSnapshot>('channels', body)
   const room = { name: 'Work', leadId: member.id, participants: [{ memberId: member.id, ref: workspace }] }
   const roomId = (await channels({ kind: 'room', room })).rooms[0]!.id
@@ -272,10 +276,28 @@ test.each(['idle', 'restart', 'gone'])('a missing channel receipt keeps the comm
   expect(channel.sessionId).toBeTruthy()
   if (mode === 'restart') await f.restart()
   sink().onSnapshot([status('working', channel.sessionId)])
+  await runQueuedChain(f, channel.sessionId!, mode, 0)
+})
+
+test('a direct chat releases its waiting workflow, worker and ticket in order', async () => {
+  const f = await fixture()
+  const ui = await f.phone()
+  try {
+    ui.send({ type: 'agent.create', ...f.workspace, agent: 'claude', reqId: 'one', text: 'Review' })
+    await expect.poll(() => ui.ofType('agent.created')).toHaveLength(1)
+    f.sink().onSnapshot([f.status('working')])
+    await runQueuedChain(f, 'session-1', 'idle', 1)
+  } finally {
+    ui.ws.close()
+  }
+})
+
+async function runQueuedChain(f: Awaited<ReturnType<typeof fixture>>, previous: string, mode: string, offset: number) {
+  const { workspace, request, sink, status, make, ticket, start, launches } = f
   await workflow(f)
   const flow = await ticket(await make('flow'))
   expect(flow.runId).toBeTruthy()
-  expect(launches).toHaveLength(0)
+  expect(launches).toHaveLength(offset)
   const requestId = randomUUID()
   const worker = f.expose('krill-' + requestId)
   const { started } = await request<{ started: { task: CliTask } }>(
@@ -299,22 +321,77 @@ test.each(['idle', 'restart', 'gone'])('a missing channel receipt keeps the comm
     sink().onSnapshot([])
     f.advance(29000)
     sink().onSnapshot([])
-    expect(launches).toHaveLength(0)
+    expect(launches).toHaveLength(offset)
     f.advance(1001)
     sink().onSnapshot([])
-  } else sink().onStatus(status('idle', channel.sessionId))
-  await vi.waitFor(() => expect(launches).toEqual(['wt-1']))
-  sink().onStatus(status('working'))
+  } else sink().onStatus(status('idle', previous))
+  await vi.waitFor(() => expect(launches).toHaveLength(offset + 1))
+  sink().onStatus(status('working', 'session-' + (offset + 1)))
   await request('runs/' + flow.runId + '/cancel', {})
   const task = async () => (await request<{ task: CliTask }>('tasks/' + started.task.id, undefined, 'GET', true)).task
   expect((await task()).state).toBe('waiting')
-  sink().onStatus(status('idle'))
+  sink().onStatus(status('idle', 'session-' + (offset + 1)))
   await vi.waitFor(async () => expect((await task()).state).toBe('working'))
   sink().onStatus(worker)
   expect((await ticket(next)).dispatch).toBe('waiting')
   const idle = status('idle', worker.sessionId)
   Object.assign(f.open[0]!, idle)
   sink().onStatus(idle)
-  await vi.waitFor(async () => expect((await ticket(next)).session?.sessionId).toBe('session-2'))
-  expect(launches).toEqual(['wt-1', 'wt-1'])
+  await vi.waitFor(async () => expect((await ticket(next)).session?.sessionId).toBe('session-' + (offset + 2)))
+  expect(launches).toEqual(Array(offset + 2).fill('wt-1'))
+}
+
+test('a direct chat holds its worktree through attention and a server restart', async () => {
+  const f = await fixture()
+  const ui = await f.phone()
+  ui.send({ type: 'agent.create', ...f.workspace, agent: 'claude', reqId: 'one', text: 'Review' })
+  await expect.poll(() => ui.ofType('agent.created')).toHaveLength(1)
+  f.sink().onSnapshot([f.status('working')])
+  ui.ws.close()
+  await f.restart()
+  f.sink().onSnapshot([f.status('attention')])
+  const id = await f.make()
+  await f.start(id)
+  expect((await f.ticket(id)).dispatch).toBe('waiting')
+  expect(f.launches).toHaveLength(1)
+  f.sink().onStatus(f.status('idle'))
+  await vi.waitFor(async () => expect((await f.ticket(id)).session?.sessionId).toBe('session-2'))
 })
+
+test.each(['agent.create', 'agent.launchTerminal', 'agent.startTerminal'] as const)(
+  'a direct %s waits for a ticket but never blocks unrelated folders',
+  async (type) => {
+    const f = await fixture()
+    await f.make('Auto')
+    f.sink().onSnapshot([f.status('working')])
+    const ui = await f.phone()
+    try {
+      await expect.poll(() => ui.ofType('agents.changed').some((m) => m.available.includes('codex'))).toBe(true)
+      f.enableLaunch()
+      const req = { ...f.workspace, agent: 'codex' as const, reqId: 'behind' }
+      if (type === 'agent.startTerminal') ui.send({ ...req, type })
+      else ui.send({ ...req, type, text: 'Review' })
+      ui.send({ ...req, type: 'agent.create', reqId: 'other', worktreeId: 'wt-2', text: 'Independent' })
+      await expect.poll(() => ui.ofType('agent.created').some((m) => m.reqId === 'other')).toBe(true)
+      const results = () =>
+        [
+          ...ui.ofType('agent.created'),
+          ...ui.ofType('agent.terminalLaunched'),
+          ...ui.ofType('agent.terminalOpened'),
+          ...ui.ofType('error'),
+        ].filter((m) => m.reqId === 'behind')
+      expect(results()).toHaveLength(0)
+      f.sink().onStatus(f.status('idle'))
+      await expect.poll(results).toHaveLength(1)
+      expect(results()[0]?.type).toBe(
+        type === 'agent.create'
+          ? 'agent.created'
+          : type === 'agent.launchTerminal'
+            ? 'agent.terminalLaunched'
+            : 'agent.terminalOpened',
+      )
+    } finally {
+      ui.ws.close()
+    }
+  },
+)
