@@ -16,7 +16,7 @@ export function registerTerminalDragTests() {
     const badge = header.getByText('입력 필요', { exact: true })
     await expect(badge).toBeVisible()
     await expect(badge).toHaveCSS('height', '16px')
-    await expect(badge).toHaveCSS('font-size', '10px')
+    await expect(badge).toHaveCSS('font-size', '12px')
     await expect(badge).toHaveCSS('color', 'rgb(234, 180, 10)')
     await first.locator('[data-terminal]').click()
     await expect(badge).toHaveCount(0)

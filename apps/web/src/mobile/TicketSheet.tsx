@@ -101,7 +101,7 @@ export function TicketSheet(p: {
               display: 'flex',
               gap: 4,
               padding: 3,
-              borderRadius: 10,
+              borderRadius: 12,
               background: 'var(--bg)',
               border: '1px solid var(--line2)',
             }}

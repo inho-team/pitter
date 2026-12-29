@@ -54,7 +54,7 @@ export function TabMarks(p: {
         />
       )}
       {tab.kind === 'terminal' && tab.panes.length > 1 && (
-        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tab.panes.length}</span>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tab.panes.length}</span>
       )}
     </>
   )

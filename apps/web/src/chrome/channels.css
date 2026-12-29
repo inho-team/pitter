@@ -148,6 +148,8 @@
 }
 .ch-list:has(~ .workspace-tree) {
   flex: 1 1 120px;
+  /* Bots that wait for an answer stay in sight when the tree below is open. */
+  min-height: min(58%, 440px);
 }
 .ch-mode .workspace-heading h2,
 .ch-mode .workspace-heading button {
@@ -163,6 +165,17 @@
 }
 .ch-mode .workspace-heading [aria-expanded='false'] svg {
   transform: rotate(-90deg);
+}
+.kr.ch-mode .workspace-heading .heading-add {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  min-height: 28px;
+  color: var(--ch-secondary);
+}
+.kr.ch-mode .workspace-heading .heading-add:hover {
+  background: var(--hover);
 }
 .ch-mode .workspace-heading h2 {
   font-size: 13px;
@@ -211,7 +224,7 @@
   font-weight: 650;
 }
 .ch-row b {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 500;
   width: 17px;
   text-align: center;
@@ -236,7 +249,7 @@
 }
 .ch-row small {
   max-width: 45%;
-  font-size: 11px;
+  font-size: 12px;
 }
 .ch-head {
   padding: 0 16px;
@@ -336,7 +349,7 @@
   padding: 16px 24px;
 }
 .ch-feed h2 {
-  font-size: 17px;
+  font-size: 18px;
   margin: 8px 0 16px;
 }
 .kr .ch-feed button {
@@ -371,9 +384,21 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.ch-feed small > span[data-need] {
+  color: var(--redtext);
+  font-weight: 600;
+}
+.ch-mode .ch-row small[data-need] {
+  color: var(--ch-ink);
+  font-weight: 700;
+}
 .kr .ch-feed .ch-create {
   align-items: center;
-  color: var(--blue);
+  gap: 6px;
+  width: auto;
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--line3);
   font-size: 14px;
 }
 

@@ -31,7 +31,11 @@ export function ErrorLog({
   return (
     <section className="prefs-group">
       <BugReport area={area} hosts={hosts} version={version} log={log} />
-      <button aria-expanded={!!data} onClick={() => setData(data ? '' : JSON.stringify(log.read(), null, 2))}>
+      <button
+        className="ui-btn small"
+        aria-expanded={!!data}
+        onClick={() => setData(data ? '' : JSON.stringify(log.read(), null, 2))}
+      >
         {t('errors.view')}
       </button>
       {data && (
@@ -41,6 +45,7 @@ export function ErrorLog({
           </pre>
           <div className="prefs-title">
             <button
+              className="ui-btn small"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(data)
@@ -52,10 +57,15 @@ export function ErrorLog({
             >
               {t('errors.copy')}
             </button>
-            <a download="pitter-errors.json" href={'data:application/json;charset=utf-8,' + encodeURIComponent(data)}>
+            <a
+              className="ui-btn small"
+              download="pitter-errors.json"
+              href={'data:application/json;charset=utf-8,' + encodeURIComponent(data)}
+            >
               {t('errors.download')}
             </a>
             <button
+              className="ui-btn small"
               onClick={() => {
                 setFailed(!log.clear())
                 setData('[]')
@@ -77,8 +87,10 @@ function Fallback({ area, retry }: { area: Area; retry(): void }) {
   return (
     <section role="alert" style={{ padding: 20, overflow: 'auto', maxHeight: '100%', boxSizing: 'border-box' }}>
       {root && <h1>Pitter</h1>}
-      <p>{t(root ? 'errors.root' : 'errors.panel')}</p>
-      <button onClick={root ? () => location.reload() : retry}>{t(root ? 'errors.reload' : 'errors.retry')}</button>
+      <p className="ui-hint">{t(root ? 'errors.root' : 'errors.panel')}</p>
+      <button className="ui-btn small" onClick={root ? () => location.reload() : retry}>
+        {t(root ? 'errors.reload' : 'errors.retry')}
+      </button>
       <ErrorLog area={area} />
     </section>
   )

@@ -72,6 +72,7 @@ export function SshPanel({
           />
           {refresh}
           <button
+            className="ui-btn small primary"
             onClick={() => {
               ask(undefined)
               add(true)
@@ -187,7 +188,7 @@ function Editor({
   }
   const connectionOptions = () => (
     <>
-      <details>
+      <details className="ui-more">
         <summary>{t('settings.sshAdvanced')}</summary>
         <div className="ssh-options">
           <div className="ssh-grid">

@@ -62,7 +62,7 @@ export function DiffView({ original, modified, notes }: { original: string; modi
   if (same)
     return (
       <div style={{ flex: 1, minWidth: 0, overflow: 'auto', containerType: 'inline-size' }}>
-        <div style={{ padding: 16, fontSize: 12.5, color: 'var(--muted)' }}>
+        <div style={{ padding: 16, fontSize: 13, color: 'var(--muted)' }}>
           {t(original === modified ? 'file.same' : 'file.sameLines')}
         </div>
         {cards([...placed.values()].flat(), false)}
@@ -144,7 +144,7 @@ export function DiffView({ original, modified, notes }: { original: string; modi
         minWidth: 0,
         overflow: 'auto',
         containerType: 'inline-size',
-        fontSize: 12.5,
+        fontSize: 13,
         lineHeight: 1.6,
       }}
     >
@@ -168,7 +168,7 @@ export function DiffView({ original, modified, notes }: { original: string; modi
                 minHeight: 28,
                 padding: '0 16px',
                 textAlign: 'left',
-                fontSize: 11.5,
+                fontSize: 12,
                 color: 'var(--muted)',
                 background: 'var(--surface)',
               }}
@@ -182,7 +182,7 @@ export function DiffView({ original, modified, notes }: { original: string; modi
         {shown.more && (
           <button
             onClick={() => setLimit(limit + PAGE)}
-            style={{ minHeight: 44, padding: '0 16px', fontSize: 12.5, color: 'var(--accent)' }}
+            style={{ minHeight: 44, padding: '0 16px', fontSize: 13, color: 'var(--accent)' }}
           >
             {t('file.more')}
           </button>

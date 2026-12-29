@@ -7,17 +7,17 @@ import { useNow } from './useNow.js'
 import './usage.css'
 
 /** One usage bar (section 4.9: label and % row, h6 bar, reset text). compact is mobile (section 5.13: reset beside the label). */
-export function UsageBar({ w, compact }: { w: UsageWindow; compact?: boolean }) {
+export function UsageBar({ w, compact, when }: { w: UsageWindow; compact?: boolean; when?: string | undefined }) {
   const { t } = useI18n()
   const pct = clampPercent(w.usedPercent)
   const color = barColor(pct)
   const now = useNow(30_000)
-  const reset = resetText(t, w, now)
+  const reset = when ? t('usage.resets', { when }) : resetText(t, w, now)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', fontSize: compact ? 12.5 : 12, color: 'var(--text3)' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', fontSize: compact ? 13 : 12, color: 'var(--text3)' }}>
         <span>{t(`usage.window.${w.kind}`)}</span>
-        {compact && reset && <span style={{ marginLeft: 8, fontSize: 11.5, color: 'var(--muted)' }}>{reset}</span>}
+        {compact && reset && <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--muted)' }}>{reset}</span>}
         <span className="mono" style={{ marginLeft: 'auto', fontWeight: 500, color }}>
           {pct}%
         </span>
@@ -37,14 +37,10 @@ export function EngineHead({ e, size, steady }: { e: EngineUsage; size: number; 
   const ok = e.status === 'ok'
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <EngineMark
-        agent={e.engine}
-        size={size}
-        style={{ borderRadius: size >= 36 ? 9 : 8, fontSize: size >= 36 ? 16 : 14 }}
-      />
+      <EngineMark agent={e.engine} size={size} style={{ borderRadius: 8, fontSize: size >= 36 ? 16 : 14 }} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
         <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 }}>
-          <span style={{ fontSize: size >= 36 ? 14.5 : 15, fontWeight: 600 }}>{t(`engine.${e.engine}`)}</span>
+          <span style={{ fontSize: 15, fontWeight: 600 }}>{t(`engine.${e.engine}`)}</span>
           <span
             style={{
               display: 'flex',
@@ -95,7 +91,7 @@ export function UsageCard({ e }: { e: EngineUsage }) {
     <div className="usage-card">
       <EngineHead e={e} size={36} steady />
       <small>
-        {e.updatedAt ? t('usage.updatedAt', { time: formatDateTime(e.updatedAt, lang) }) : '—'}{' '}
+        {e.updatedAt ? t('usage.updatedAt', { time: formatDateTime(e.updatedAt, lang) }) : !stale && '—'}{' '}
         {stale && t('usage.stale')} {e.status === 'error' && t('usage.readError')}
       </small>
       <div className="usage-slots">
@@ -103,10 +99,8 @@ export function UsageCard({ e }: { e: EngineUsage }) {
           slots.map((w, i) =>
             w ? (
               <div key={w.kind}>
-                <UsageBar w={w} />
+                <UsageBar w={w} when={w.resetsAt ? formatDateTime(w.resetsAt, lang) : undefined} />
                 <small>
-                  {w.resetsAt && t('usage.resets', { when: formatDateTime(w.resetsAt, lang) })}
-                  <br />
                   {!stale && w.forecastAt && w.forecastAt > now
                     ? t('usage.forecast') + ' ' + formatDateTime(w.forecastAt, lang)
                     : t('usage.samples')}

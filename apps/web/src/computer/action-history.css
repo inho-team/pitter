@@ -72,7 +72,7 @@
   border-bottom: 1px solid var(--line);
 }
 .audit-dialog header > strong {
-  font-size: 17px;
+  font-size: 18px;
   margin-right: auto;
 }
 .audit-dialog header label {
@@ -177,7 +177,7 @@
     font-size: 13px;
   }
   .audit-list time {
-    font-size: 11px;
+    font-size: 12px;
   }
   .audit-list small {
     grid-column: 1;

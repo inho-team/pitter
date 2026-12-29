@@ -35,7 +35,7 @@
   min-width: 0;
   min-height: 36px;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -59,7 +59,7 @@
   overflow-wrap: anywhere;
 }
 .kr .mail-account small {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted);
 }
@@ -72,7 +72,7 @@
   height: 28px;
   display: grid;
   place-items: center;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--muted);
 }
 .kr .mail-swatch {
@@ -103,7 +103,7 @@
   padding: 0 10px;
   box-sizing: border-box;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--bg);
   color: var(--text);
   font-size: 13px;
@@ -116,8 +116,8 @@
   min-height: 28px;
   padding: 0 12px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
-  font-size: 12.5px;
+  border-radius: 8px;
+  font-size: 13px;
 }
 .kr .mail-search button:disabled {
   opacity: 0.45;
@@ -136,7 +136,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
   border-bottom: 1px solid var(--line);
 }
@@ -220,7 +220,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .kr .mail-tag-text {
@@ -247,7 +247,7 @@
   min-height: 32px;
   margin: 8px 12px 0;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--muted);
 }
 .kr .mail-back:hover {
@@ -262,7 +262,7 @@
   margin: 0 0 6px;
   max-height: 4.2em;
   overflow-y: auto;
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.4;
   overflow-wrap: anywhere;
   outline: none;
@@ -274,7 +274,7 @@
 .kr .mail-address,
 .kr .mail-meta {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .mail-files ul {
   max-height: 104px;
@@ -357,7 +357,7 @@
   padding: 10px 12px;
   border: 1px solid var(--line2);
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   word-break: break-all;
   user-select: text;
 }

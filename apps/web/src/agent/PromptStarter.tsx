@@ -48,7 +48,7 @@ function Controls(field: StarterField & { store?: PitterStore | undefined; avail
   }, [request, text, busy, host, worktree, available, attachments, lang])
   const ui = starterControls(field, layers, lang, state, set, request, available ? settings?.refinePrompt : undefined)
   return (
-    <div style={{ display: 'grid', gap: 4, padding: '4px 6px', fontSize: 12, color: 'var(--muted)' }}>
+    <div style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--muted)' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {ui.choices.map((c) => (
           <button

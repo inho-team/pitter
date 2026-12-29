@@ -30,7 +30,7 @@ export type Props = {
   onDelete(): void
 }
 
-export const label: CSSProperties = { fontSize: 11.5, fontWeight: 600, color: 'var(--text4)' }
+export const label: CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(--text4)' }
 export const box: CSSProperties = {
   height: 32,
   padding: '0 10px',
@@ -38,7 +38,7 @@ export const box: CSSProperties = {
   border: '1px solid var(--line2)',
   background: 'var(--bg)',
   color: 'var(--text)',
-  fontSize: 12.5,
+  fontSize: 13,
   width: '100%',
   boxSizing: 'border-box',
 }

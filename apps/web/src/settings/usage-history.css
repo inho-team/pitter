@@ -22,7 +22,7 @@
 .history-providers {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 12px;
 }
 .history-metrics dt,
@@ -32,7 +32,7 @@
 }
 .history-metrics dd {
   margin: 3px 0 0;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
 }
 .history-view .cleanup-actions {
@@ -105,7 +105,7 @@
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 10px;
+  border-radius: 12px;
   margin-bottom: 10px;
 }
 .history-view input {

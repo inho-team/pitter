@@ -83,10 +83,10 @@ function Controls({
     padding: '0 12px',
     borderRadius: 8,
     border: '1px solid var(--line2)',
-    fontSize: 12.5,
+    fontSize: 13,
     color: 'var(--text)',
   } as const
-  const line = { display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--text3)' } as const
+  const line = { display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--text3)' } as const
 
   return (
     <div
@@ -231,19 +231,19 @@ function Card({
       style={{
         padding: '12px 14px',
         border: '1px solid var(--line2)',
-        borderRadius: 10,
+        borderRadius: 12,
         background: 'var(--surface)',
         display: 'flex',
         flexDirection: 'column',
         gap: 6,
-        fontSize: 12.5,
+        fontSize: 13,
         lineHeight: 1.5,
         color: 'var(--text3)',
         overflowWrap: 'anywhere',
       }}
     >
       <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{title}</span>
-      <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+      <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
         {ask.app.id}
       </span>
       <span style={{ fontSize: 13, color: 'var(--text2)' }}>{t('computer.ask.reason', { reason: ask.reason })}</span>

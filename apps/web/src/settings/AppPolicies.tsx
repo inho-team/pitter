@@ -11,7 +11,7 @@ const row = { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' } 
 const field = {
   border: '1px solid var(--line2)',
   padding: '6px 8px',
-  borderRadius: 6,
+  borderRadius: 8,
   color: 'var(--text)',
   background: 'var(--bg)',
   minWidth: 0,

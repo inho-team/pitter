@@ -73,6 +73,8 @@ export function ChannelTop({ model }: { model: AppModel }) {
     layout,
   } = model
   const workspace = !talking && (feed || shownTabs.some((tab) => tab.kind !== 'room'))
+  // Without a work location, name the pane in front.
+  const open = feed ? undefined : shownTabs.find((tab) => tab.id === model.activeTabId)
   const back =
     fromWork === shows
       ? { label: t('work.title'), title: t('work.title'), go: () => openView('work') }
@@ -96,7 +98,7 @@ export function ChannelTop({ model }: { model: AppModel }) {
               }}
               title={channel?.label ?? t('channel.channels')}
             >
-              {channel?.name ?? t('room.resources')}
+              {channel?.name ?? (open ? tabTitle(open) : t('room.resources'))}
             </button>
           )}
           <SessionLinks model={model} />

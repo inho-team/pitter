@@ -6,7 +6,7 @@
   margin: 0 5px;
   background: var(--bg);
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--muted);
 }
 .kr .settings-search input {
@@ -46,7 +46,7 @@
   text-align: left;
   font-size: var(--app-size, 13px);
   color: var(--text4);
-  border-radius: 7px;
+  border-radius: 8px;
 }
 .settings-links svg {
   flex: none;
@@ -109,7 +109,7 @@
 .settings-preview {
   padding: 18px 16px;
   background: var(--bg);
-  border-radius: 9px;
+  border-radius: 8px;
   line-height: 1.7;
   overflow: auto;
 }
@@ -155,7 +155,7 @@
   padding: 3px 7px;
   background: var(--bg);
   border: 1px solid var(--line2);
-  border-radius: 5px;
+  border-radius: 4px;
 }
 .prefs-group {
   flex: none;
@@ -169,15 +169,6 @@
 }
 .prefs-title {
   margin: 5px 2px 10px;
-}
-.kr .prefs-title button {
-  font-size: 12px;
-  color: var(--blue);
-  padding: 4px;
-}
-.kr .prefs-title button:disabled {
-  color: var(--muted2);
-  cursor: default;
 }
 .prefs-list {
   border: 1px solid var(--line);
@@ -206,7 +197,7 @@
 .prefs-list input[type='number'] {
   width: 120px;
 }
-.prefs-list input[type='checkbox'] {
+.prefs-list input:is([type='checkbox'], [type='radio']) {
   accent-color: var(--accent);
   width: 16px;
   height: 16px;
@@ -218,9 +209,7 @@
 }
 
 .prefs-list.host-picker {
-  box-shadow:
-    0 -14px 0 14px var(--panel),
-    0 0 0 6px var(--panel);
+  box-shadow: 0 -6px 0 6px var(--panel);
   position: sticky;
   top: 0;
   z-index: var(--z-raised);
@@ -242,20 +231,11 @@
 .binding-row span {
   flex: 1 1 128px;
 }
-.kr .binding-row button {
-  font-size: 12px;
-  color: var(--blue);
-  padding: 5px;
-}
-.kr .binding-row button:disabled {
-  color: var(--muted2);
-  cursor: default;
-}
 .kr .binding-row .binding-key {
   min-width: 128px;
   background: var(--bg);
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--text);
   height: 32px;
 }
@@ -282,10 +262,6 @@
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius);
   background: var(--surface);
-}
-.kr .project-field button {
-  color: var(--blue);
-  font-size: var(--app-size, 13px);
 }
 .cleanup-form {
   font-size: var(--app-size, 13px);

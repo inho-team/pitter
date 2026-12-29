@@ -38,7 +38,7 @@ export function McpActions({
           <button disabled={disabled} onClick={() => manage({ op: 'details', item: i })}>
             {t('settings.quickEdit')}
           </button>
-          <button disabled={disabled} onClick={() => manage({ op: 'remove', item: i })}>
+          <button className="ui-btn small danger" disabled={disabled} onClick={() => manage({ op: 'remove', item: i })}>
             {t('settings.quickDelete')}
           </button>
         </div>
@@ -83,7 +83,7 @@ export function McpActions({
           )}
           <div className="mcp-projects">
             {i.scope ? (
-              <details>
+              <details className="ui-more">
                 <summary>
                   {t('settings.mcpWorkspaces')} · {i.scope.projects.filter((p) => p.enabled).length} /{' '}
                   {i.scope.projects.length}

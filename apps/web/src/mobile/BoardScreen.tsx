@@ -26,7 +26,7 @@ export function BoardScreen(p: {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={t('kanban.title')}
+      aria-label={t('ticket.board')}
       style={{
         position: 'absolute',
         inset: 0,
@@ -37,7 +37,7 @@ export function BoardScreen(p: {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '16px 8px 8px 20px' }}>
-        <h1 style={{ margin: 0, flex: 1, fontSize: 20, fontWeight: 600 }}>{t('kanban.title')}</h1>
+        <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('ticket.board')}</h1>
         <button
           aria-label={t('mobile.close')}
           onClick={p.onClose}
@@ -108,7 +108,7 @@ export function BoardScreen(p: {
                 onClick={() => p.onNew(status)}
                 style={{
                   minHeight: 44,
-                  borderRadius: 10,
+                  borderRadius: 12,
                   border: '1px dashed var(--line2)',
                   fontSize: 13,
                   color: 'var(--muted)',

@@ -69,7 +69,7 @@
 }
 .kr .game-tree button {
   display: block;
-  border-radius: 5px;
+  border-radius: 4px;
   padding: 5px 8px;
 }
 .kr .game-tree button:hover,
@@ -118,7 +118,7 @@
   margin: 12px 0;
   padding: 12px;
   background: var(--hover);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .kr .unity-edit strong,
 .kr .unity-pointer span {
@@ -127,7 +127,7 @@
   align-items: center;
   color: #121722;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: 8px;
   font-weight: 600;
 }
 .kr .unity-frame {

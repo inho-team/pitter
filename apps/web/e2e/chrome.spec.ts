@@ -42,7 +42,7 @@ test('the rail opens the work floor and reuses the same tab from the view menu',
   await expect(rail.getByRole('button', { name: '채널' })).toHaveAttribute('aria-pressed', 'true')
   await rail.getByRole('button', { name: '봇' }).click()
   await expect(page.getByRole('heading', { name: /^봇/ })).toBeVisible()
-  await expect(rail.getByRole('button', { name: '확인 필요 1' })).toBeVisible()
+  await expect(rail.getByRole('button', { name: '답 필요 1' })).toBeVisible()
   await expect(rail.getByRole('button')).toHaveCount(7)
   await rail.getByRole('button', { name: '작업 현장' }).click()
   await expect(page.getByRole('region', { name: '작업 현장' })).toBeVisible()
