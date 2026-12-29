@@ -13,7 +13,9 @@ import {
 test('leaves every agent command unassigned by default and reads existing keys as they are', () => {
   const base = defaults(true)
   expect(new Set(actions).size).toBe(actions.length)
-  expect(agentActions).toHaveLength(47)
+  expect(agentActions).toHaveLength(46)
+  expect(agentActions).toContain('tab.newAgent.antigravity')
+  expect(agentActions).not.toContain('tab.newAgent.gemini')
   expect(agentActions.every((key) => base[key] === '')).toBe(true)
   expect(combos(base.findFile)).toEqual(['Meta+KeyP'])
   expect(matchesKey('findFile', 'Meta+KeyP Alt+KeyP', 'Alt+KeyP')).toBe(true)
