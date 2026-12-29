@@ -40,10 +40,17 @@ export const connections: Row[] = [
     'Could not complete the Google Drive request. Check the file and try again.',
     'Google Drive에서 작업을 완료하지 못했습니다. 파일을 확인한 후 다시 시도하세요.',
   ],
-  ['Unlock the keychain on this Mac and try again.', '이 Mac에서 키체인 잠금을 해제한 후 다시 시도하세요.'],
+  ['Check the Google Drive request and try again.', 'Google Drive 요청 내용을 확인한 후 다시 시도하세요.'],
+  ['Unlock the keychain on this computer and try again.', '이 컴퓨터에서 키체인 잠금을 해제한 후 다시 시도하세요.'],
   ['Could not reach Google Drive. Try again later.', 'Google Drive에 연결할 수 없습니다. 잠시 후 다시 시도하세요.'],
-  ['Sign in to Google Drive on this Mac and try again.', '이 Mac에서 Google Drive에 로그인한 후 다시 시도하세요.'],
-  ['Manage Google Drive on the Mac running Pitter.', 'Pitter를 실행 중인 Mac에서 Google Drive 연결을 관리하세요.'],
+  [
+    'Sign in to Google Drive on this computer and try again.',
+    '이 컴퓨터에서 Google Drive에 로그인한 후 다시 시도하세요.',
+  ],
+  [
+    'Manage Google Drive on the computer running Pitter.',
+    'Pitter를 실행 중인 컴퓨터에서 Google Drive 연결을 관리하세요.',
+  ],
   ['Check the database connection and SQL statement.', '데이터베이스 연결과 SQL 문을 확인하세요.'],
   // cli/cli-access.ts
   ['Authentication is required. Restart the Pitter app.', '인증이 필요하다. Pitter 앱을 다시 켠다.'],

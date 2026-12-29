@@ -187,3 +187,32 @@ test('review: a file moved outside the grant while checking its ancestors cannot
   expect((await send({ action: 'download', id: 'first' })).status).toBe(403)
   expect(requests.some((url) => url.searchParams.get('alt') === 'media')).toBe(false)
 })
+
+test.each(['%', '%7B', '', encodeURIComponent('{"action":"wrong"}')])(
+  'malformed Drive metadata returns a client error without sending a request: %s',
+  async (encoded) => {
+    const { app, request } = fixture()
+    const res = await app.request('/api/v1/drive/files', {
+      method: 'POST',
+      headers: { 'x-pitter-drive': encoded },
+      body: JSON.stringify({ action: 'ls', id: 'root' }),
+    })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ code: 'bad_request' })
+    expect(request).not.toHaveBeenCalled()
+  },
+)
+
+test('invalid Drive JSON and mismatched upload lengths fail before upload', async () => {
+  const { app, request } = fixture()
+  const path = '/api/v1/drive/files'
+  expect((await app.request(path, { method: 'POST', body: '{' })).status).toBe(400)
+  const meta = { action: 'upload', id: 'a', name: 'report', size: 5 }
+  const res = await app.request(path, {
+    method: 'POST',
+    headers: { 'content-length': '3', 'x-pitter-drive': encodeURIComponent(JSON.stringify(meta)) },
+    body: 'abc',
+  })
+  expect(res.status).toBe(400)
+  expect(request).not.toHaveBeenCalled()
+})

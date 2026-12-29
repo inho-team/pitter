@@ -124,7 +124,13 @@ export class DriveService {
     if (actor === 'agent') signals.push(this.agentAccess.signal)
     const signal = AbortSignal.any(signals)
     const encoded = c.req.header('x-pitter-drive')
-    const raw = encoded ? JSON.parse(decodeURIComponent(encoded)) : await c.req.json()
+    let raw: unknown
+    try {
+      raw = encoded === undefined ? await c.req.json() : JSON.parse(decodeURIComponent(encoded))
+    } catch (error) {
+      if (error instanceof URIError || error instanceof SyntaxError) throw new DriveFailure(400)
+      throw error
+    }
     const parsed = DriveQuery.safeParse(raw)
     if (!parsed.success) throw new DriveFailure(400)
     const approved = actor === 'agent' && parsed.data.action !== 'roots' ? await this.authorize(parsed.data) : undefined
