@@ -117,7 +117,10 @@ export class DeviceSession {
         const socket = this.deps.socket(session)
         socket.binaryType = 'arraybuffer'
         this.socket = socket
-        this.deps.toPage({ type: 'open', ...(this.deps.needsH264 ? {} : { jpeg: true }) })
+        // Opening the page can immediately request video, before any frame arrives.
+        socket.onopen = () => {
+          if (this.socket === socket) this.deps.toPage({ type: 'open', ...(this.deps.needsH264 ? {} : { jpeg: true }) })
+        }
         socket.onmessage = (e) => {
           if (this.socket !== socket) return
           if (typeof e.data === 'string') return this.heard(e.data)
@@ -179,7 +182,7 @@ export class DeviceSession {
     this.status = undefined
     this.drawn = false
     if (socket) {
-      socket.onmessage = socket.onclose = null
+      socket.onopen = socket.onmessage = socket.onclose = null
       socket.close()
       this.deps.toPage({ type: 'close' })
     }

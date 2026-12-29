@@ -1,3 +1,4 @@
+import { TicketSocket } from '@pitter/app-core/ticket-socket'
 import { renderHook, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { createPitterStore } from '../src/api/store.js'
@@ -349,4 +350,37 @@ test('probes on wake, keeps a responsive socket and closes only an unresponsive 
   await flush()
   expect(FakeSocket.all[1]!.sent).toEqual([])
   client.dispose()
+})
+
+test('ticket exchange rejects early sends without buffering stale input', async () => {
+  vi.stubGlobal('WebSocket', FakeSocket)
+  const socket = new TicketSocket(
+    'https://unit.invalid',
+    'ws',
+    async () => 'ticket',
+    () => false,
+  )
+  expect(socket.readyState).toBe(0)
+  expect(() => socket.send('early')).toThrow(expect.objectContaining({ name: 'InvalidStateError' }))
+  await flush()
+  const ws = FakeSocket.all[0]!
+  ws.readyState = FakeSocket.OPEN
+  ws.onopen?.()
+  socket.send('live')
+  expect(ws.sent).toEqual(['live'])
+  socket.close()
+})
+
+test('closing during ticket exchange prevents a late socket', async () => {
+  vi.stubGlobal('WebSocket', FakeSocket)
+  const socket = new TicketSocket(
+    'https://unit.invalid',
+    'ws',
+    async () => 'ticket',
+    () => false,
+  )
+  socket.close()
+  await flush()
+  expect(socket.readyState).toBe(3)
+  expect(FakeSocket.all).toEqual([])
 })
