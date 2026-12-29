@@ -1,6 +1,6 @@
 ---
 name: pitter-debugging
-description: 'Investigate a bug with an unclear cause. Reproduce the failure, test competing explanations and verify a small fix.'
+description: 'Investigate a bug in Pitter. Inspect run logs, breakpoints, variables and browser requests, propose a small fix for approval and verify it by rerunning the check.'
 ---
 
 # Pitter debugging

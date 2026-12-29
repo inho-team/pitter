@@ -1,0 +1,90 @@
+.kr .debug-tools .log-pane[hidden] {
+  display: none;
+}
+.kr .debug-tools .log-pane {
+  height: auto;
+}
+.kr .debug-tools {
+  overflow: auto;
+}
+.kr .debug-tools .log-bar > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.kr .debug-tools input[type='number'] {
+  width: 135px;
+}
+.kr .debug-tools table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+.kr .debug-tools :is(th, td) {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.kr .debug-tools .log-lines {
+  min-height: 110px;
+}
+.kr .debug-inspect {
+  display: flex;
+  flex: 1 1 48%;
+  min-height: 150px;
+  overflow: hidden;
+  font:
+    12px/1.65 'JetBrains Mono',
+    monospace;
+  user-select: text;
+}
+.kr .debug-inspect aside {
+  flex: 0 0 32%;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.kr .debug-inspect aside button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  padding: 4px 12px;
+}
+.kr .debug-inspect aside button[aria-pressed='true'],
+.kr .debug-inspect section [aria-current='true'] {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+}
+.kr .debug-inspect dl {
+  padding: 0 12px;
+}
+.kr .debug-inspect dd {
+  margin: 0 0 5px 10px;
+  color: var(--text3);
+}
+.kr .debug-inspect section {
+  overflow: auto;
+  flex: 1;
+  white-space: pre;
+  padding: 6px 0;
+}
+.kr .debug-inspect section strong {
+  display: block;
+  padding: 0 12px 5px;
+}
+.kr .debug-inspect section div {
+  min-width: 100%;
+  width: max-content;
+}
+.kr .debug-inspect section span {
+  display: inline-block;
+  text-align: right;
+  width: 5ch;
+  color: var(--muted);
+  margin-right: 2ch;
+}
+.kr .debug-tools .log-text button {
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+}
