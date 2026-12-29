@@ -24,6 +24,7 @@ export type { SessionSink } from './session-entry.js'
 export type ManagerOptions = {
   build?: string
   binary: string
+  runtime?: import('./host/process.js').HostRuntime
   dir: string
   conptyDllPath?: string
   onHostLost(reason: string): void

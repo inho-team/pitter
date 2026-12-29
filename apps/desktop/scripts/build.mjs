@@ -1,6 +1,6 @@
 // Bundles main (ESM) and preload (CJS, required by the sandbox) with esbuild. The server and the orca connector go into the same file.
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import headers from 'node-api-headers'
@@ -74,6 +74,12 @@ if (process.platform === 'darwin') {
 
 // Files to send when updating the Pitter daemon on a connected device.
 await bundleApp(resolve('out/daemon'))
+// Development only. Native files here are excluded from the app archive.
+if (process.platform !== 'win32') {
+  mkdirSync('out/native', { recursive: true })
+  rmSync('out/native/node', { force: true })
+  symlinkSync(process.execPath, 'out/native/node')
+}
 
 // Knowledge. Reading sources is a child process that opens unknown PDFs and HTML, and the index is a worker thread, so both are bundled apart from the app.
 // PDFium is inside the reader file.
