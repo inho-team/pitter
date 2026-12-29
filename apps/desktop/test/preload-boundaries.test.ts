@@ -1,3 +1,4 @@
+import type { LocalBridge, RemoteBridge } from '@pitter/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
 import { contextBridge, ipcRenderer } from 'electron'
 import {
@@ -43,6 +44,40 @@ async function load(protocol: string, ...flags: string[]) {
   return Object.fromEntries(vi.mocked(contextBridge.exposeInMainWorld).mock.calls)
 }
 
+const shared = {
+  sessionToken: true,
+  appVersion: true,
+  platform: true,
+  onCommand: true,
+  updates: true,
+  globalVoice: true,
+} as const
+const remoteKeys = { ...shared, remote: true, notify: true } satisfies Record<keyof RemoteBridge, true>
+const localKeys = {
+  ...shared,
+  assistantUnlock: true,
+  unity: true,
+  unitySnapshot: true,
+  onUnityChange: true,
+  openLocalProject: true,
+  openPreview: true,
+  filePath: true,
+  browser: true,
+  mail: true,
+  passwords: true,
+  extensions: true,
+  network: true,
+  desktopOptions: true,
+  caffeinate: true,
+} satisfies Record<keyof LocalBridge, true>
+
+test('both names expose only the capabilities of this window', async () => {
+  const { pitter, krill } = await load('http:', '--pitter-projects=1')
+  expect(krill).toBe(pitter)
+  expect(Object.keys(pitter).sort()).toEqual(Object.keys(localKeys).sort())
+  expect((await load('http:')).pitter).not.toHaveProperty('openLocalProject')
+})
+
 test('the local connection file can only read and change the remote address', async () => {
   const exposed = await load('file:', '--pitter-remote=1', '--pitter-voice=1')
   expect(Object.keys(exposed)).toEqual(['pitterConnect'])
@@ -56,6 +91,7 @@ test('the local connection file can only read and change the remote address', as
 test('remote windows cannot retrieve the session token or control local browser and power settings', async () => {
   const { pitter, krill } = await load('https:', '--pitter-remote=1', '--pitter-version=2.0')
   expect(pitter).toBe(krill)
+  expect(Object.keys(pitter).sort()).toEqual(Object.keys(remoteKeys).sort())
   expect(pitter).toMatchObject({ sessionToken: '', appVersion: '2.0', remote: true, globalVoice: undefined })
   for (const key of ['browser', 'passwords', 'extensions', 'filePath', 'caffeinate', 'network'])
     expect(pitter).not.toHaveProperty(key)

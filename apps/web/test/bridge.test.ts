@@ -1,25 +1,24 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
-type Old = { krill?: Window['pitter'] }
 const api = { sessionToken: 't', appVersion: '0.4.1', platform: 'win32' }
 
 afterEach(() => {
   localStorage.clear()
   sessionStorage.clear()
   delete window.pitter
-  delete (window as Old).krill
+  delete window.krill
   vi.resetModules()
 })
 
 it('links information an old remote app passed as krill to the new name', async () => {
-  ;(window as Old).krill = api
+  window.krill = api
   await import('../src/bridge.js')
   expect(window.pitter).toBe(api)
 })
 
 it('does not overwrite information from a new app with the old name', async () => {
   window.pitter = api
-  ;(window as Old).krill = { ...api, appVersion: '0.4.0' }
+  window.krill = { ...api, appVersion: '0.4.0' }
   await import('../src/bridge.js')
   expect(window.pitter).toBe(api)
 })
