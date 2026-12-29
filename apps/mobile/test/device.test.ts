@@ -61,6 +61,9 @@ test('a video request is sent even before an image appears', async () => {
   r.session.start()
   r.session.fromPage({ type: 'ready', h264: false })
   await r.settle()
+  expect(r.toPage).toEqual([])
+  r.sockets[0]!.onopen!()
+  expect(r.toPage).toEqual([{ type: 'open', jpeg: true }])
   r.session.fromPage({ type: 'send', input: { type: 'rotate' } })
   r.session.fromPage({ type: 'send', input: { type: 'video', want: 'jpeg' } })
   expect(r.sockets[0]!.sent).toEqual([JSON.stringify({ type: 'video', want: 'jpeg' })])
@@ -73,6 +76,7 @@ test('opens a session and attaches, and is live only once the server says live a
   r.session.fromPage({ type: 'ready', h264: true })
   await r.settle()
   expect(r.opened).toEqual(['s1'])
+  r.sockets[0]!.onopen!()
   expect(r.toPage).toEqual([{ type: 'open', jpeg: true }])
 
   r.hear(r.status('live'))
