@@ -164,6 +164,8 @@ export const CLI_RISK = {
   'video wait': 'irreversible',
   'worktree current': 'read',
   'worktree list': 'read',
+  'worktree merged': 'read',
+  'worktree refs': 'read',
   'worktree status': 'change',
   'worktree sweep': 'irreversible',
   'worktree-sweep': 'irreversible',

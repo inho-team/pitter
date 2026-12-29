@@ -181,3 +181,41 @@ test('store sorts server answers into results; if cut off while waiting, says un
   expect(await lost).toBe('unknown')
   expect(sent()).toHaveLength(before)
 })
+
+function attached() {
+  const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
+  const store = createPitterStore(fake.client)
+  store.start()
+  fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary()], available: ['claude'] })
+  store.attachAgent('h1', 's1')
+  return { fake, store, tab: store.get().tabs[0]!.id }
+}
+
+test('a text-only send waits for the session acknowledgement and reports a rejected send', async () => {
+  const { fake, store, tab } = attached()
+  const result = store.sendAgent(tab, 'Hello')
+  const request = fake.sent.find((m) => m.type === 'agent.send')
+  expect(request?.reqId).toBeTruthy()
+  fake.emit({ v: 1, type: 'error', reqId: request!.reqId!, code: 'orca_error', message: 'Rejected' })
+  expect(await result).toBe(false)
+  expect(store.get().notices).toHaveLength(1)
+})
+
+test('an unanswered request unlocks the question without resending', async () => {
+  vi.useFakeTimers()
+  try {
+    const { fake, store, tab } = attached()
+    show(item([q({ free })]), () => store.answer(tab, 'i1', 3, [{ questionId: 'q1', optionIds: ['a'] }]))
+    fireEvent.click(radio('Fix it'))
+    fireEvent.click(send())
+    expect(radio('Fix it').disabled).toBe(true)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30001)
+    })
+    expect(radio('Fix it').disabled).toBe(false)
+    expect(radio('Fix it').checked).toBe(true)
+    expect(fake.sent.filter((m) => m.type === 'agent.answer')).toHaveLength(1)
+  } finally {
+    vi.useRealTimers()
+  }
+})

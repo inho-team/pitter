@@ -55,6 +55,8 @@ export const USAGE = `Usage:
   pitter host forward list [--json]
   pitter worktree list [--host device] [--repo repository] [--json]
   pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
+  pitter worktree refs --host deviceID --repo repositoryID [--query text] [--json]
+  pitter worktree merged --host deviceID [--json]
   pitter worktree current [--json]
   pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
   pitter worktree-sweep [same options]

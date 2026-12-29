@@ -115,6 +115,12 @@ test('enter sends and shift-enter adds line', async () => {
   expect(fake.sent.some((m) => m.type === 'agent.send')).toBe(false)
   fireEvent.keyDown(box, { key: 'Enter' })
   expect(fake.sent.at(-1)).toMatchObject({ type: 'agent.send', hostId: 'h1', sessionId: 's1', text: 'next step' })
+  const request = fake.sent.at(-1)
+  if (request?.type !== 'agent.send' || !request.reqId) throw new Error('Missing acknowledgement ID')
+  const reqId = request.reqId
+  await act(async () => {
+    fake.emit({ v: 1, type: 'agent.done', reqId })
+  })
   expect((box as HTMLTextAreaElement).value).toBe('')
 })
 

@@ -48,6 +48,12 @@ export function localCli(
     const { status, body } = toApiError(e)
     return c.json(body, status)
   })
+  const id = z.string().min(1).max(4096)
+  app.get('/git/refs', async (c) => {
+    const input = z.strictObject({ host: id, repo: id, query: z.string().max(4096).default('') }).parse(c.req.query())
+    return c.json(await worktrees.refs(input.host, input.repo, input.query))
+  })
+  app.get('/git/merged', async (c) => c.json(await worktrees.merged(id.parse(c.req.query('host')))))
   app.post('/git/sweep', async (c) =>
     c.json(
       await sweep(hosts, worktrees, Sweep.parse(await c.req.json()), undefined, async (workspace, impact) => {

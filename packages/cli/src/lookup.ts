@@ -12,7 +12,7 @@ import {
   type CliHostReport as Report,
 } from '@pitter/protocol'
 import * as z from 'zod'
-import { args, filled, flat, json, noControl, text, UsageError } from './args.js'
+import { args, required, filled, flat, json, noControl, text, UsageError } from './args.js'
 import { call } from './client.js'
 import { forward } from './forward.js'
 import { here } from './here.js'
@@ -75,6 +75,51 @@ export async function host(command: string | undefined, argv: string[], io: Io):
 }
 
 export async function worktree(command: string | undefined, argv: string[], io: Io): Promise<void> {
+  if (command === 'refs') {
+    const { values } = args(argv, { host: text, repo: text, query: text, json }, 0)
+    const filters = query({
+      host: required('host', values.host),
+      repo: required('repo', values.repo),
+      query: values.query,
+    })
+    const schema = z.object({
+      defaultRef: z.string().nullable(),
+      refs: z.array(z.string()),
+      projectRef: z.string().optional(),
+      setupPolicy: z.string().optional(),
+    })
+    const data = await call(io, 'GET', '/git/refs' + filters, schema)
+    return print(
+      io,
+      values.json,
+      data,
+      () =>
+        fields([
+          ['Default', data.defaultRef],
+          ['Project', data.projectRef ?? null],
+        ]) + data.refs.map((ref) => row([ref])).join(''),
+    )
+  }
+  if (command === 'merged') {
+    const { values } = args(argv, { host: text, json }, 0)
+    const schema = z.array(
+      z.object({
+        worktreeId: z.string(),
+        name: z.string(),
+        repo: z.string(),
+        branch: z.string(),
+        pr: z.number().optional(),
+        bytes: z.number().optional(),
+      }),
+    )
+    const data = await call(io, 'GET', '/git/merged' + query({ host: required('host', values.host) }), schema)
+    return print(
+      io,
+      values.json,
+      data,
+      () => data.map((w) => row([w.repo, w.name, w.branch, w.worktreeId])).join('') || 'No merged worktrees.\n',
+    )
+  }
   if (command === 'status') {
     const {
       values,
