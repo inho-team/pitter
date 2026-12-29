@@ -1,5 +1,4 @@
 import { type PitterClient } from '../client.js'
-import { sessions } from './fixtures.js'
 import { type MockContext } from './context.js'
 
 export function remoteApi(
@@ -14,7 +13,7 @@ export function remoteApi(
           v: 1,
           type: 'agents.changed',
           hostId,
-          sessions: sessions
+          sessions: ctx.sessions
             .filter((x) => x.hostId === hostId)
             .map((s) =>
               typeof location !== 'undefined' &&

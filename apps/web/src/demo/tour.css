@@ -1,0 +1,9 @@
+.tour-focus .kr:has([data-agent-pane]) :not([data-agent-pane], [data-agent-pane] *, :has([data-agent-pane])) {
+  visibility: hidden;
+}
+.tour-focus .kr [data-agent-pane] {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--deep);
+}

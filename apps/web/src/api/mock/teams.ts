@@ -11,7 +11,19 @@ import {
   type WorkflowsSnapshot,
 } from '@pitter/protocol'
 
-export function mockTickets(): Ticket[] {
+const koreanTickets: Record<number, [string, string]> = {
+  40: ['0.3.1 변경 사항과 기기별 설치 결과 정리', '배포'],
+  42: ['중복된 패키지 의존성 정리', '화면'],
+  44: ['Windows에서 동시 작업 수 확인', 'Windows'],
+  41: ['화면별 미확인 항목 점검', '화면'],
+  45: ['편집기에서 전체 검색과 바꾸기 확인', '편집기'],
+  46: ['위키 변경 내역과 묶음 정리', '위키'],
+  43: ['데스크톱 검사 결과 검토', '화면'],
+  37: ['하위 폴더에서 MSVC 실행 파일 찾기', 'Windows'],
+  38: ['데스크톱 검사 결과 기록', '화면'],
+}
+
+export function mockTickets(lang: 'ko' | 'en' = 'en'): Ticket[] {
   const k = (
     number: number,
     title: string,
@@ -23,9 +35,9 @@ export function mockTickets(): Ticket[] {
   ): Ticket => ({
     id: `k${number}`,
     number,
-    title,
+    title: lang === 'ko' ? (koreanTickets[number]?.[0] ?? title) : title,
     body: '',
-    tag,
+    tag: lang === 'ko' ? (koreanTickets[number]?.[1] ?? tag) : tag,
     status,
     assigneeId,
     link,
