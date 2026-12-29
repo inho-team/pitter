@@ -1,8 +1,12 @@
-# Resuming a goal
+# Resume a goal and verify progress
 
-Use a goal to remember progress and evidence. Use [file checkpoints](checkpoints.md) to restore files. Neither operation calls the other.
+[Documentation](README.md) · [Work with a bot](README.md#work-with-a-bot)
 
-Start on the computer running Pitter. The default owner is the assistant. Pass `--member ID` for a bot, `--ticket KEY` for a ticket and `--worktree ID` for a local worktree where evidence can be checked.
+A goal records progress and evidence across restarts. To restore files, use [file checkpoints](checkpoints.md) separately.
+
+## Start and resume a goal
+
+Start on the computer running Pitter. The default owner is the assistant. Pass `--member ID` for a bot, `--ticket KEY` for a ticket and `--worktree ID` for a local worktree where evidence can be checked. Replace `GOAL` below with the ID returned by `pitter goal list`.
 
 ```sh
 pitter goal start --file - <<'DRAFT'
@@ -22,9 +26,11 @@ pitter goal verify GOAL
 pitter goal resume GOAL
 ```
 
+## Verify progress
+
 A completed step needs evidence. Add an optional SHA-256 hex digest for file content. Verification checks local files, changed paths and Git commit IDs. Links receive a syntax check only. Notes remain claims. Test and command references are never executed by verification. Rerun them separately after reviewing the target and record fresh evidence. A skipped step needs no evidence. Finishing or skipping every step closes the goal.
 
-Pitter stores goals in the SQLite settings repository. After a restart, the first ordinary turn for each owner receives a private, size-limited progress summary. It grants no permissions and starts no work. Use `goal resume` to inspect the full brief without consuming the reminder.
+Pitter stores goals in the SQLite settings repository. After a restart, the first ordinary turn for each owner receives a private, size-limited progress summary. It grants no permissions and starts no work. Use `pitter goal resume GOAL` to inspect the full brief without consuming the reminder.
 
 ## Live guidance
 

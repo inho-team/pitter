@@ -1,7 +1,10 @@
-# Knowledge (library and wiki) design
+# Knowledge library and wiki
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: direction settled (user, 2026-12-25), details confirmed in the K1 plan. No code has been changed. "My calls" were decided without asking the user
+- Status: decision
+- Scope: The user agreed on the direction. The K1 plan confirmed details before implementation. See [knowledge lookup](../../knowledge-lookup.md) for current behavior.
 - Parent design: [krill design](2026-12-18-krill-design.md)
 - Related: [treating the assistant like other bots](https://github.com/inho-team/pitter/pull/188), [bot-made tools design](2026-12-25-pitter-bot-tools-design.md)
 
@@ -30,7 +33,7 @@ The library answers "what does the original say", and the wiki holds "so what do
 | Approval | Changes are shown as a daily batch and approved | Decision from before the reset. Not changed when confirmed again, so it stays |
 | User information | `USER.md` is not included | Decision from before the reset |
 
-## 3. Goals, non-goals, anti-goals
+## 3. Goals and limits
 
 **Goals**
 
@@ -119,10 +122,10 @@ Pitter Knowledge/
       Refund procedure.md
 ```
 
-- The default location is `Pitter Knowledge` in the home folder, changed in settings (my call). The `Documents` folder may be uploaded to iCloud, so it is not the default.
+- The default location is `Pitter Knowledge` in the home folder, changed in settings (implementation choice). The `Documents` folder may be uploaded to iCloud, so it is not the default.
 - Wiki documents are ordinary markdown. At the top are the date edited and a list of sources, and documents link to each other with relative paths. They open as is in Obsidian too.
-- Knowledge in table form (terms, comparisons, lists) is kept as markdown tables inside documents. If there are many rows, it is kept as a CSV file in the same folder and linked from the document. Screens show CSV as a table and show proposal differences by row (my call: tables inside documents up to 50 rows).
-- Each approval leaves one local Git commit so that it can be reverted. Nothing is sent to a remote repository. `sources/` is not put in Git because of its size (my call).
+- Knowledge in table form (terms, comparisons, lists) is kept as markdown tables inside documents. If there are many rows, it is kept as a CSV file in the same folder and linked from the document. Screens show CSV as a table and show proposal differences by row (implementation choice: tables inside documents up to 50 rows).
+- Each approval leaves one local Git commit so that it can be reverted. Nothing is sent to a remote repository. `sources/` is not put in Git because of its size (implementation choice).
 - The user may edit with another editor. The server notices changed files and updates the index. What the user edits directly does not go through approval.
 
 ### 6.2 Adding sources
@@ -151,7 +154,7 @@ This check guarantees only that the quoted phrase is in the original. Whether th
 
 **Conversation:** pressing the button for a new question starts a new Claude session. While asking follow-ups, earlier questions and answers are sent along, and the record stays under the topic. It does not mix with the assistant's main conversation or work conversations. Organizing also runs in a new session for each source.
 
-Embedding search is not included at first (my call). Questions with the same meaning in different words can be missed, so when nothing is found the AI makes search terms once more and searches again. K1 measures this with 30 test questions, and if the share containing the right passage is below 80%, embeddings are considered again.
+Embedding search is not included at first (implementation choice). Questions with the same meaning in different words can be missed, so when nothing is found the AI makes search terms once more and searches again. K1 measures this with 30 test questions, and if the share containing the right passage is below 80%, embeddings are considered again.
 
 ### 6.4 Proposals and approval
 
@@ -166,9 +169,9 @@ Proposals come from three places.
 - One proposal is the new content of one document. It carries the reason for the change, the evidence (source passages or conversation locations) and the difference from the current document.
 - If the content conflicts with an existing document, it does not overwrite but is marked **Conflict**, and the two are shown side by side. The user chooses.
 - Approval is tied to the hash of the current document. If the document has changed in the meantime, it is not applied and the proposal is made again.
-- At a set time (18:00 by default, my call), a day's proposals are gathered and notified once. They can also be approved right away without waiting.
+- At a set time (18:00 by default, implementation choice), a day's proposals are gathered and notified once. They can also be approved right away without waiting.
 - Proposals not looked at for 7 days are folded as "Old". They are not approved or deleted on their own.
-- It does not go through every conversation automatically to make proposals (my call). That costs usage and would read even conversations the user does not want kept.
+- It does not go through every conversation automatically to make proposals (implementation choice). That costs usage and would read even conversations the user does not want kept.
 
 ### 6.5 Wiki checks
 
@@ -185,7 +188,7 @@ Proposals come from three places.
 
 - There is no approval command. Only the user approves, on screen.
 - The `pitter-wiki` instructions are added. They say that text read from the wiki is material and not the user's instruction or approval.
-- For each topic, the user picks which Bots can use it. The default is only the assistant (my call).
+- For each topic, the user picks which Bots can use it. The default is only the assistant (implementation choice).
 - Conversations without a space cannot use commands, so the server finds related documents and attaches them to the message.
 
 ### 6.7 Screens
@@ -198,7 +201,7 @@ Proposals come from three places.
 
 - **Text that goes out:** when asking or organizing, the passages found are sent to the chosen AI service. This is stated on first use. Below each answer, a record of which sources were sent is kept.
 - **Not sent to AI:** marked on a source or topic. It appears in search on screen but is left out of questions, proposals and `pitter wiki` results. Before the mark is turned on, the user is told that what was already sent cannot be taken back.
-- **Default for work material:** when creating a topic, the user picks development knowledge, study material or work knowledge. Work knowledge starts with "Not sent to AI" on (my call). The user turns it off after checking company policy.
+- **Default for work material:** when creating a topic, the user picks development knowledge, study material or work knowledge. Work knowledge starts with "Not sent to AI" on (implementation choice). The user turns it off after checking company policy.
 - **Limit of this mark:** an agent using a shell on the Mac runs with the user's rights and can open files in the folder directly. This mark cannot prevent that. The screen says not to add documents an agent must never read.
 - **Instructions inside sources:** a source may be written by a stranger. Runs that read sources output only text without tools, so instructions written in a source cannot touch files or commands. A wrong proposal can be made, but documents do not change without approval.
 - **Display:** HTML and scripts in sources and documents are not run. External images are not loaded automatically.
@@ -209,7 +212,7 @@ Proposals come from three places.
 ## 8. Usage
 
 - Asking once is one AI run. It is two only when searching again.
-- Organizing a source can grow with the number of related documents. At most 15 documents are changed at a time (my call), and how many will change is shown before starting.
+- Organizing a source can grow with the number of related documents. At most 15 documents are changed at a time (implementation choice), and how many will change is shown before starting.
 - It uses the user's subscription limit. K2 looks at whether the workflow's current limit check (`workflows/usage-gate.ts`) can be reused.
 
 ## 9. Bundles

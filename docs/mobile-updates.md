@@ -1,8 +1,14 @@
-# Mobile release checklist
+# Verify an Android over-the-air update
 
-1. Verify the Expo account and production channel using the [mobile update guide](../apps/mobile/UPDATES.md).
+[Documentation](README.md) · [Build and maintain Pitter](README.md#build-and-maintain-pitter)
+
+Use this checklist for release decisions. For build settings and commands, see [mobile update configuration](../apps/mobile/UPDATES.md).
+
+## Verify the production channel
+
+1. Verify the Expo account and production channel.
 2. Install a matching native build before enabling updates. A new project URL, permission, module or native dependency requires a new build.
-3. For a JavaScript-only change, check the **Mobile update** run on main. If publication was skipped, inspect the reason before considering a manual run. Check the production channel for an existing update to avoid publishing twice.
+3. For JavaScript or asset changes, run the [local checks](#local-dry-run). The [Mobile update workflow](../.github/workflows/mobile-update.yml) runs on publication of a stable `mobile-ota-vX.Y.Z` release and targets Android. A push to `main` alone does not publish an update. Check the production channel before retrying.
 4. Start the installed app online, allow the update to download, then restart and verify the change. Confirm that preview and development installations remain on their own channels.
 
 ## Upgrading paired devices and wake checks (#427 and #426)
@@ -22,7 +28,7 @@ Intermittent hosts use two-minute checks and retries. Manual failure reports sti
 ## Local dry run
 
 Run these checks at the repository root. They neither authenticate with Expo
-nor publish an update. Set PITTER_MOBILE_BASE_SHA to the installed native
+nor publish an update. Set `PITTER_MOBILE_BASE_SHA` to the installed native
 build commit and check out the proposed release commit.
 
 ```sh

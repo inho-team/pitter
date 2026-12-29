@@ -1,6 +1,8 @@
 # Send notifications to the phone app
 
-Pitter on your computer sends notifications directly to Apple (APNs) and Google (FCM). There is no other server in between, so you have to issue the sending keys yourself and keep them on the computer. You only need the ones for the phones you use.
+[Documentation](README.md) · [Connect devices](README.md#connect-devices)
+
+The Pitter server sends notifications directly to Apple (APNs) or Google (FCM). Create keys only for the platforms you use. Store the keys on each sending computer. Review [what the providers receive](#what-apple-and-google-can-see) before enabling alerts.
 
 Do not send the keys to anyone or commit them to a repository. Anyone who has a key can send notifications to this app.
 

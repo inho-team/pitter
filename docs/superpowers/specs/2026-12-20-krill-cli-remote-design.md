@@ -1,7 +1,11 @@
-# krill commands and skills, stage 4: use from other devices
+# Commands on remote devices (stage 4)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-20
-- Status: connection method and scope of rights approved (user, 2026-12-20). "My call" below is open to review
+- Status: approved
+- Scope: Approval covers the connection method and permissions. Other implementation choices remain open.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Previous stages: [tickets](2026-12-19-krill-cli-tickets-design.md), [lookup](2026-12-19-krill-cli-lookup-design.md), [sessions and messages](2026-12-19-krill-cli-messages-design.md), [terminals](2026-12-19-krill-cli-terminals-design.md)
 
 ## Intent
@@ -46,7 +50,7 @@ A registered device is tied to itself at registration. The server decides which 
 | `terminal create`, `read`, `send`, `close` | Own device | Every device |
 | `browser` | Does not work | Does not work |
 
-- `terminal read` is limited because terminals on other devices may show secrets (my call).
+- `terminal read` is limited because terminals on other devices may show secrets (implementation choice).
 - `session read` is allowed for every device because it is needed to read the answer to what was asked. So conversation content on other devices can be seen.
 - An agent on the local Mac that receives a message may run commands as asked. The heading states the sending device and session, as now, so that the text does not look like it was written by the user.
 - The stage 3 limits (no typing into the user's terminals or agents' terminals) apply on released devices as well.
@@ -77,7 +81,7 @@ curl -fsS https://<local-mac>:47844/install.sh | sh -s -- <code>
 - The launcher goes in `~/.local/bin`. On Windows there are three, for PowerShell, cmd and Git Bash.
 - The skill notices go in `~/.agents/skills` and are linked into `~/.claude/skills`. On Windows they are copied instead of linked.
 - If a file with the same name exists and krill did not make it, nothing is changed and it stops. Registration happens after this check.
-- When the app on the local Mac changes, the command says on standard error to run `krill update`. The command does not update itself (my call).
+- When the app on the local Mac changes, the command says on standard error to run `krill update`. The command does not update itself (implementation choice).
 
 Settings shows the registration date, the last use, the **Allow running on every device** switch (off by default) and **Remove**. This can be changed only in the window on the local Mac.
 
@@ -111,7 +115,7 @@ If the connection drops after sending, it says, as in stage 3, that it is not kn
 
 Browser commands, Linux, automatic updates, an uninstall command, agents inside WSL, a queue while the local Mac sleeps, assigning work (stage 5).
 
-## Checks
+## Verification
 
 - Automated tests: every row of the rights table, refusing other tokens, removal, codes, path comparison, install and update.
 - Real checks: install on the remote Mac and the Windows host, and check lookup, messages, terminals and refusals in a test worktree. On the remote Mac, also see whether a new Claude session picks the skill. On the Windows host the shell did not find `claude` and `codex`, so only the command can be checked.

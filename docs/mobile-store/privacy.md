@@ -1,5 +1,7 @@
 # Mobile privacy disclosure drafts
 
+[Documentation](../README.md) · [Build and maintain Pitter](../README.md#build-and-maintain-pitter)
+
 These are proposed answers for release review. A user-operated computer is the primary endpoint. This alone does not establish that the app collects no data. Confirm the production build, providers, retention and access before answering either questionnaire.
 
 ## Google Play Data safety

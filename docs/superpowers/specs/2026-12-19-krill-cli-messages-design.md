@@ -1,7 +1,11 @@
-# krill commands and skills, stage 3-1: starting sessions and messaging
+# Session and message commands (stage 3-1)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-19
-- Status: approach, commands and usage policy approved (user, 2026-12-19). "My calls" below are open to review
+- Status: approved
+- Scope: Approval covers the approach, commands, and usage policy. Other implementation choices remain open.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Previous stage: [stage 2 lookup design](2026-12-19-krill-cli-lookup-design.md)
 
 ## Intent
@@ -104,7 +108,7 @@ Results of `wait`:
 
 A timeout is not a failure. Do not send again; wait again with the same request ID.
 
-## My calls
+## Implementation choices
 
 - `wait` does not print the answer. Read the content with `read`. Each command does one thing.
 - orca's `now` option, which cuts into a turn in progress, is not included. It disrupts the other agent's work.

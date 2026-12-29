@@ -1,5 +1,7 @@
 # Orca dependency inventory
 
+[Documentation](../README.md) · [Implementation references](../README.md#implementation-references)
+
 [Issue 407](https://github.com/inho-team/pitter/issues/407) started at `7ea71367a`. The tables use tree `690b58ef9c7b59c1e79e3ceafe75e7496e2b39c2` after the [404](https://github.com/inho-team/pitter/issues/404) stages 2–4 extractions and before migration. Numbers refer to that revision, including the pre-formatting bundle declarations. They are **migration classifications**, not a claim that the replacement is complete.
 
 | Class | Stage | Destination |
