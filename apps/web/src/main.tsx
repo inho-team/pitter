@@ -1,3 +1,4 @@
+import { demoFrame, demoShell } from './demo/session.js'
 import { ReportSource } from './errors/BugReport.js'
 import { ApprovalInbox } from './agent/ApprovalInbox.js'
 import { Recovery, log, rootOptions } from './errors/recovery.js'
@@ -57,7 +58,7 @@ const FileView = lazyPanel(() => import('./git/FileView.js').then((m) => m.FileV
 const RemoteFileView = lazyPanel(() => import('./files/RemoteFileView.js').then((m) => m.RemoteFileView))
 
 const params = new URLSearchParams(location.search)
-const mock = params.get('mock') === '1'
+const mock = demoFrame || demoShell || params.get('mock') === '1'
 /** 가짜 화면은 H.264가 아니라서 디코더도 가짜로 바꾼다. */
 const screenDeps: { deps?: import('./device/device-stream.js').DeviceStreamDeps } = {}
 const version = window.pitter?.appVersion ?? '0.0.0-dev'
@@ -82,7 +83,11 @@ const ready = (client: PitterClient, who: WhoAmI): Boot => ({
  * 등록 전이면 등록 화면을 보인다.
  */
 async function boot(paired?: WhoAmI): Promise<Boot> {
-  if (paired) return ready(createHttpClient(), paired)
+  if (demoFrame && !paired) {
+    if (params.get('scenario') === 'offline' && !reconnected) return { kind: 'offline' }
+    if (params.get('scenario') === 'onboarding') return { kind: 'pair' }
+  }
+  if (paired && !mock) return ready(createHttpClient(), paired)
   if (mock) {
     const [{ createMockClient }, { mockChat }, { mockScreenDeps }] = await Promise.all([
       import('./api/mock.js'),
@@ -90,7 +95,7 @@ async function boot(paired?: WhoAmI): Promise<Boot> {
       import('./api/mock-screen.js'),
     ])
     screenDeps.deps = mockScreenDeps
-    const client = createMockClient(params.get('device') === '1', mockChat(params.get('chat')))
+    const client = createMockClient(params.get('device') === '1', mockChat(params.get('chat'), initialLanguage))
     return ready(client, await client.whoami())
   }
   if (sessionToken()) return ready(createHttpClient(), { kind: 'local' })
@@ -106,6 +111,8 @@ async function boot(paired?: WhoAmI): Promise<Boot> {
 
 const requested = params.get('lang') ?? localStorage.getItem('pitter.lang')
 const initialLanguage = requested === 'en' || requested === 'ko' ? requested : pickDefaultLanguage(navigator.language)
+
+let reconnected = false
 
 function Root() {
   const [lang, setLang] = useState<Lang>(initialLanguage)
@@ -129,18 +136,25 @@ function Root() {
     <I18nProvider lang={lang}>
       {state.kind === 'pair' && (
         <PairScreen
-          code={params.get('code') ?? ''}
-          installHint={isIOS(navigator.userAgent, navigator.maxTouchPoints) && !isStandalone()}
+          code={demoFrame ? 'ABCD2345' : (params.get('code') ?? '')}
+          installHint={demoFrame || (isIOS(navigator.userAgent, navigator.maxTouchPoints) && !isStandalone())}
           computer={window.pitter?.remote === true}
-          claim={(code, name) => claimDevice(code, name)}
+          claim={mock ? async () => (await import('./api/mock.js')).createMockClient(true).whoami() : claimDevice}
           onDone={(who) => {
             // 등록 코드는 일회용이라 주소창에서 지운다.
-            history.replaceState(null, '', '/')
+            if (!demoFrame) history.replaceState(null, '', '/')
             paired(who)
           }}
         />
       )}
-      {state.kind === 'offline' && <OfflineScreen retry={retry} />}
+      {state.kind === 'offline' && (
+        <OfflineScreen
+          retry={() => {
+            reconnected = true
+            retry()
+          }}
+        />
+      )}
       {state.kind === 'ready' && (
         <ReportSource.Provider
           value={{
@@ -332,21 +346,24 @@ if (enablePwa) addEventListener('load', () => registerServiceWorker(initialLangu
 window.addEventListener('error', (event) => log.record('global', event.error))
 window.addEventListener('unhandledrejection', (event) => log.record('rejection', event.reason))
 const root = createRoot(document.getElementById('root')!, rootOptions)
-void loadLanguage(initialLanguage).then(
-  () =>
-    root.render(
-      <StrictMode>
-        <I18nProvider lang={initialLanguage}>
-          <ReloadNotice workers={enablePwa ? navigator.serviceWorker : undefined} />
-          <Recovery area="root">{location.pathname === '/studio' ? <Standalone /> : <Root />}</Recovery>
-        </I18nProvider>
-      </StrictMode>,
-    ),
-  (error) => {
-    log.record('global', error)
-    // The language file itself failed, so even the recovery boundary cannot translate yet.
-    root.render(
-      <button onClick={() => location.reload()}>{initialLanguage === 'ko' ? '다시 불러오기' : 'Reload'}</button>,
-    )
-  },
-)
+if (demoShell) {
+  void import('./demo/DemoShell.js').then(({ DemoShell }) => root.render(<DemoShell />))
+} else
+  void loadLanguage(initialLanguage).then(
+    () =>
+      root.render(
+        <StrictMode>
+          <I18nProvider lang={initialLanguage}>
+            <ReloadNotice workers={enablePwa ? navigator.serviceWorker : undefined} />
+            <Recovery area="root">{!demoFrame && location.pathname === '/studio' ? <Standalone /> : <Root />}</Recovery>
+          </I18nProvider>
+        </StrictMode>,
+      ),
+    (error) => {
+      log.record('global', error)
+      // The language file itself failed, so even the recovery boundary cannot translate yet.
+      root.render(
+        <button onClick={() => location.reload()}>{initialLanguage === 'ko' ? '다시 불러오기' : 'Reload'}</button>,
+      )
+    },
+  )
