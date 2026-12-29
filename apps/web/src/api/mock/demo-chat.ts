@@ -47,6 +47,13 @@ export function question(lang: 'ko' | 'en', redirect = false): AgentItem {
   return { kind: 'question', id: 'choices', revision: 1, ask: { state: 'pending', questions } }
 }
 
+const task = (name: string, input: string, state: 'running' | 'failed' | 'completed', output?: string): AgentItem => ({
+  kind: 'tool',
+  id: 'task',
+  revision: 1,
+  tool: { name, input, state, ...(output ? { output } : {}) },
+})
+
 export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): MockChat | undefined {
   const t = localize(lang)
   const user = (text: string): AgentItem => ({ kind: 'user', id: 'prompt', revision: 1, text })
@@ -56,18 +63,13 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
     t('처음 대화를 여는 방법을 두 안내 문서에 추가해 주세요.', 'Explain how to start a chat in both guides.'),
   )
   const check = user(t('안내 문서의 링크를 검사해 주세요.', 'Check the links in the guides.'))
-  const task = (name: string, input: string, state: 'running' | 'failed', output?: string): AgentItem => ({
-    kind: 'tool',
-    id: 'task',
-    revision: 1,
-    tool: { name, input, state, ...(output ? { output } : {}) },
-  })
   switch (key) {
     case 'empty':
     case 'empty-list':
     case 'loading':
       return chat([])
     case 'tour':
+      return chat(tourItems(t, user), true)
     case 'approval':
     case 'reject':
     case 'sensitive': {
@@ -119,7 +121,9 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
           id: 'pr',
           revision: 1,
           tool: { name: 'Bash', input: 'gh pr create', state: 'completed' },
-          activity: { opened: [{ url: 'https://github.com/example/pitter/pull/42', number: 42, provider: 'github' }] },
+          activity: {
+            opened: [{ url: 'https://github.com/inho-team/pitter/pull/792', number: 792, provider: 'github' }],
+          },
         },
         answer(t('두 문서에 대화를 여는 방법을 추가했습니다.', 'I added the steps to both guides.')),
       ])
@@ -168,21 +172,22 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
           },
         ])
       case 'subagent':
-        return chat(
-          [
-            check,
-            answer(t('하린에게 모바일 화면 검토를 맡겼습니다.', 'Harin is reviewing the mobile layout.')),
-            {
-              ...task(
-                'Agent',
-                t('하린 · 작은 화면에서 표와 링크를 확인합니다.', 'Harin · Check tables and links on small screens.'),
-                'running',
+        return chat([
+          check,
+          answer(t('하린이 모바일 화면을 검토했습니다.', 'Harin reviewed the mobile layout.')),
+          {
+            ...task(
+              'Agent',
+              t('하린 · 작은 화면의 표와 링크', 'Harin · Tables and links on small screens'),
+              'completed',
+              t(
+                '휴대폰에서 표를 좌우로 밀면 모든 열을 볼 수 있습니다. 링크 120개가 모두 열립니다.',
+                'Swipe the table on a phone to see every column. All 120 links open.',
               ),
-              childTurn: true,
-            },
-          ],
-          true,
-        )
+            ),
+            childTurn: true,
+          },
+        ])
       case 'background':
         return chat(
           [
@@ -242,4 +247,26 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
         )
     }
   }
+}
+
+function tourItems(t: ReturnType<typeof localize>, user: (text: string) => AgentItem): AgentItem[] {
+  return [
+    user(
+      t('해 질 무렵 바다를 찍은 영상에 쓸 한 줄 소개를 써 주세요.', 'Write a caption for my sunset video by the sea.'),
+    ),
+    {
+      kind: 'approval',
+      id: 'review',
+      revision: 1,
+      approval: {
+        state: 'pending',
+        title: t('이 문구를 초안에 담을까요?', 'Save this caption as a draft?'),
+        detail: t('해가 지고 파도 소리만 남는 시간', 'After sunset, only the waves remain.'),
+        options: [
+          { id: 'yes', intent: 'allow_once', label: t('초안 승인', 'Approve draft') },
+          { id: 'no', intent: 'reject_once', label: t('건너뛰기', 'Skip') },
+        ],
+      },
+    },
+  ]
 }

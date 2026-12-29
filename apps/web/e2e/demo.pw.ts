@@ -132,6 +132,34 @@ for (const scenario of scenarios) {
   }
 }
 
+test('a delegated review expands to show the result', async ({ page }) => {
+  await open(page, byKey('subagent'))
+  const tool = frame(page).locator('[data-item="tool"]')
+  await tool.getByText(/Harin/).click()
+  await expect(tool.locator('[data-tool-output]')).toContainText('All 120 links open.')
+})
+
+test('sending a queued attachment keeps it in the conversation', async ({ page }) => {
+  await open(page, byKey('queue'))
+  const app = frame(page)
+  const row = app.locator('[data-queued="m2"]')
+  await row.hover()
+  await row.getByRole('button', { name: 'Send now' }).click()
+  await expect(row).toHaveCount(0)
+  await expect(app.locator('[data-queued]')).toHaveCount(2)
+  const message = app.locator('[data-item="user"]').filter({ hasText: 'Check if the table fits on a phone.' })
+  await expect(message).toContainText('design.png')
+})
+
+test('the sample change links to a public Pitter review', async ({ page }) => {
+  await open(page, byKey('changes'))
+  await expect(
+    frame(page)
+      .getByText(/github.com\/inho-team\/pitter\/pull\/792/)
+      .first(),
+  ).toBeVisible()
+})
+
 test('search the catalog, step between scenarios and collapse the controls', async ({ page }) => {
   const target = byKey('queue')
   const next = scenarios[(scenarios.indexOf(target) + 1) % scenarios.length]!
@@ -186,17 +214,20 @@ test('switch display settings, copy the deep link and restore it', async ({ page
 })
 
 for (const viewport of ['desktop', 'mobile'] as const) {
-  test(`approve the tour edit and reset on reload (${viewport})`, async ({ page }) => {
+  test(`approve the video caption and reset on reload (${viewport})`, async ({ page }) => {
     const tour = byKey('tour')
     await open(page, tour, viewport)
     const app = frame(page)
-    const approve = app.getByRole('button', { name: 'Approve edits', exact: true })
+    const approve = app.getByRole('button', { name: 'Approve draft', exact: true })
+    await expect(page.locator('.demo-tour').getByRole('status')).toContainText('1 / 2')
     await approve.click()
-    await expect(app.getByRole('log')).toContainText('I added the steps for starting a chat to both guides.')
+    await expect(app.getByRole('log')).toContainText('Saved your video caption as a draft.')
     await expect(approve).toBeHidden()
+    await expect(page.locator('.demo-tour').getByRole('status')).toContainText('2 / 2')
     await page.reload()
     await ready(page, tour, viewport)
     await expect(approve).toBeVisible()
+    await expect(page.locator('.demo-tour').getByRole('status')).toContainText('1 / 2')
   })
 }
 
@@ -208,7 +239,17 @@ test('answer both questions in the sample conversation', async ({ page }) => {
   await card.getByRole('button', { name: 'Next', exact: true }).click()
   await card.getByText('Checklist', { exact: true }).click()
   await card.getByRole('button', { name: 'Send answer' }).click()
-  await expect(app.getByRole('log')).toContainText('I prepared a draft for your audience and format.')
+  await expect(app.getByRole('log')).toContainText('Open a new chat.')
+  await expect(app.getByRole('log')).toContainText('Describe the task and send it.')
+})
+
+test('retry replaces the usage limit and stays resolved', async ({ page }) => {
+  await open(page, byKey('usage-limit'))
+  const app = frame(page)
+  const retry = app.getByRole('button', { name: 'Try again now' })
+  await retry.click()
+  await expect(app.getByRole('log')).toContainText('All 120 links opened on the second check.')
+  await expect(retry).toHaveCount(0)
 })
 
 test('retry from the offline screen without contacting a server', async ({ page }) => {
@@ -234,4 +275,25 @@ test('keep browser storage out of the shell and the sample app', async ({ page }
         .evaluate(() => [localStorage.getItem('demo-probe'), sessionStorage.getItem('demo-probe')]),
     ).toEqual([null, null])
   }
+})
+
+test('the Korean tour opens in navy, offers developer controls and advances after a decision', async ({ page }) => {
+  await page.goto(base.href + '?demo=1&lang=ko')
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'navy')
+  const app = frame(page)
+  await expect(app.locator('html')).toHaveClass(/tour-focus/)
+  await page.getByRole('button', { name: '개발자 화면 보기' }).click()
+  await expect(app.locator('html')).not.toHaveClass(/tour-focus/)
+  await page.getByRole('button', { name: '대화만 보기' }).click()
+  await app.getByRole('button', { name: '초안 승인', exact: true }).click()
+  await expect(page.locator('.demo-tour').getByRole('status')).toContainText('초안을 저장했어요')
+  await page.locator('.tour-next').click()
+  await expect(page.getByTestId('demo-shell')).toHaveAttribute('data-scenario', 'questions')
+})
+
+test('the developer approval still edits both guides', async ({ page }) => {
+  await open(page, byKey('approval'))
+  const app = frame(page)
+  await app.getByRole('button', { name: 'Approve edits', exact: true }).click()
+  await expect(app.getByRole('log')).toContainText('I added the steps for starting a chat to both guides.')
 })
