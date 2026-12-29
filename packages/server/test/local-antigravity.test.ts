@@ -57,6 +57,9 @@ require('node:readline').createInterface({input:process.stdin}).on('line',line=>
         {kind:'reject_once',optionId:'other',name:'Reject'}
       ]
     }})
+  } else if(method==='session/cancel'){
+    if(mode==='unconfirmed') process.exit(1)
+    send({id:prompt,result:{stopReason:'cancelled'}})
   } else if(id==='ask'){
     if(result.outcome.optionId==='allow'){
       update({sessionUpdate:'tool_call',toolCallId:'edit',title:'Edit file',status:'in_progress'})
@@ -102,7 +105,7 @@ function received() {
 const localTest = test.skipIf(process.platform === 'win32')
 localTest('binds a new session, sends a file, waits for denial and reports complete revisions and usage', async () => {
   expect(await provider.available()).toBe(true)
-  turn.files = [{ path: join(cwd, 'file.txt'), name: 'file.txt', image: false }]
+  turn.files = [{ path: join(cwd, 'a#?%.txt'), name: 'a#?%.txt', image: false }]
   turn.model = 'example'
   await provider.run(turn)
   expect(turn.connected).toHaveBeenCalledWith(sessionId)
@@ -120,7 +123,7 @@ localTest('binds a new session, sends a file, waits for denial and reports compl
     sessionId,
     prompt: [
       { type: 'text', text: 'Test' },
-      { type: 'resource_link', uri: 'file://' + join(cwd, 'file.txt') },
+      { type: 'resource_link', uri: 'file://' + join(cwd, 'a%23%3F%25.txt') },
     ],
   })
   expect(vi.mocked(turn.approve).mock.calls[0]?.[0].approval).toMatchObject({
@@ -165,7 +168,7 @@ localTest('interrupts a pending permission without answering', async () => {
     abort.abort()
     return new Promise(() => {})
   }
-  await expect(provider.run(turn)).rejects.toThrow()
+  await expect(provider.run(turn)).rejects.toMatchObject({ name: 'AbortError' })
   expect(received().some((m) => m.id === 'ask')).toBe(false)
   expect(received().at(-1)).toMatchObject({ method: 'session/cancel', params: { sessionId } })
 })
@@ -213,7 +216,16 @@ localTest('cancels a pending Antigravity permission without approving it', async
     abort.abort()
     return 'allow'
   }
-  await expect(provider.run(turn)).rejects.toThrow()
+  await expect(provider.run(turn)).rejects.toMatchObject({ name: 'AbortError' })
   expect(received().some((m) => m.id === 'ask')).toBe(false)
   expect(received().at(-1)).toMatchObject({ method: 'session/cancel', params: { sessionId } })
+})
+
+localTest('requires confirmation before treating an interrupted prompt as cancelled', async () => {
+  vi.stubEnv('FIXTURE', 'unconfirmed')
+  turn.approve = async () => {
+    abort.abort()
+    return 'deny'
+  }
+  await expect(provider.run(turn)).rejects.toMatchObject({ name: 'Error' })
 })

@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -180,13 +181,21 @@ async function run(turn: ProviderTurn) {
     closed = true
     fail()
   })
-  turn.signal.addEventListener('abort', fail, { once: true })
   const timer = setTimeout(fail, 60_000)
   const answered = new Set<string | number>()
   let seq = 0
   let sessionId = turn.providerId
   let observedId: string | undefined
   let active = false
+  const cancelling = Promise.withResolvers<void>()
+  let cancelTimer: NodeJS.Timeout | undefined
+  function cancel() {
+    if (!active || child.stdin.destroyed || child.stdin.writableEnded) return fail()
+    cancelling.resolve()
+    cancelTimer = setTimeout(fail, 5000)
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } }) + '\n')
+  }
+  turn.signal.addEventListener('abort', cancel, { once: true })
   function send(message: object) {
     if (turn.signal.aborted || child.stdin.destroyed || child.stdin.writableEnded) throw failure()
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n')
@@ -207,12 +216,14 @@ async function run(turn: ProviderTurn) {
         observedId ??= event.sessionId
         if (event.sessionId !== observedId || (sessionId && event.sessionId !== sessionId)) throw failure()
         checkMode(event.update)
-        if (active) update(event.update)
+        if (active && !turn.signal.aborted) update(event.update)
       } else if (msg.method === 'session/request_permission' && msg.id !== undefined && active) {
         if (z.object({ sessionId: z.uuid() }).parse(msg.params).sessionId !== sessionId) throw failure()
         if (answered.has(msg.id)) throw failure()
         answered.add(msg.id)
-        const result = await decision(turn, turnId, msg.params)
+        if (turn.signal.aborted) continue
+        const result = await Promise.race([decision(turn, turnId, msg.params), cancelling.promise])
+        if (turn.signal.aborted) continue
         send({ id: msg.id, result })
       } else if (msg.id !== undefined) throw failure()
     }
@@ -232,22 +243,31 @@ async function run(turn: ProviderTurn) {
     clearTimeout(timer)
     const prompt = [
       { type: 'text', text: turn.text },
-      ...turn.files.map((file) => ({ type: 'resource_link', name: file.name, uri: 'file://' + file.path })),
+      ...turn.files.map((file) => ({ type: 'resource_link', name: file.name, uri: pathToFileURL(file.path).href })),
     ]
     turn.started(turnId)
     active = true
-    const result = completed.parse(await request('session/prompt', { sessionId, prompt }))
+    const responseBody = await request('session/prompt', { sessionId, prompt })
+    if (
+      turn.signal.aborted &&
+      z.object({ stopReason: z.enum(['cancelled', 'end_turn']) }).safeParse(responseBody).success
+    )
+      return 'cancelled' as const
+    const result = completed.parse(responseBody)
     const counts = result._meta?.quota?.token_count
     if (result.usage) turn.usage({ input: result.usage.inputTokens, output: result.usage.outputTokens })
     else if (counts) turn.usage({ input: counts.input_tokens, output: counts.output_tokens })
   }
   try {
-    await Promise.race([chat(), stopped.promise])
-  } catch {
+    const result = await Promise.race([chat(), stopped.promise])
+    if (result === 'cancelled') throw new DOMException('Cancelled', 'AbortError')
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError' && turn.signal.aborted) throw error
     throw failure()
   } finally {
     clearTimeout(timer)
-    turn.signal.removeEventListener('abort', fail)
+    clearTimeout(cancelTimer)
+    turn.signal.removeEventListener('abort', cancel)
     lines.close()
     if (!closed) {
       // Give the CLI time to cancel a running tool and flush the conversation before terminating it.
@@ -260,11 +280,7 @@ async function run(turn: ProviderTurn) {
           clearTimeout(timeout)
           resolve()
         })
-        const cancel =
-          active && turn.signal.aborted
-            ? JSON.stringify({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } }) + '\n'
-            : ''
-        child.stdin.end(cancel)
+        child.stdin.end()
       })
     }
   }
