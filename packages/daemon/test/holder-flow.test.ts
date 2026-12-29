@@ -58,10 +58,16 @@ test('the holder switches buffered sessions to live output, rejects a competing 
   })
   await expect(connect()).rejects.toBeInstanceOf(HostRefused)
   const ptyId = client.hello.nextPtyId
+  const shell = testShell()
+  // Keep the command on one row and avoid PSReadLine redraws after the resize.
+  if (win) {
+    shell.args[shell.args.length - 1] +=
+      "; Remove-Module PSReadLine -ErrorAction SilentlyContinue; function global:prompt { 'PS> ' }"
+  }
   const options = {
     op: 'spawn',
     ptyId,
-    ...testShell(),
+    ...shell,
     env: Object.entries({
       HOME: dir,
       USERPROFILE: dir,
@@ -93,7 +99,7 @@ test('the holder switches buffered sessions to live output, rejects a competing 
   )
   // Replay switches the stream before ConPTY has necessarily received its terminal replies.
   // Observe the PowerShell prompt across replay and live frames before sending the first command.
-  if (win) await waitFor(async () => expect((await screen.history(1)).lines.at(-1)).toMatch(/>\s*$/))
+  if (win) await waitFor(async () => expect((await screen.history(1)).lines.at(-1)).toMatch(/^PS>\s*$/))
   client.write(ptyId, Buffer.from(printLine('live', '-ok')))
   await waitFor(() => expect(output).toContain('live-ok'))
   const tail = await client.call<{ dataBase64: string }>({
