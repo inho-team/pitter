@@ -92,10 +92,7 @@ export type ExtensionNews =
   /** An extension asks to bring this tab to the front. */
   | { kind: 'show'; pageId: string }
 
-const profile = z
-  .string()
-  .max(100)
-  .regex(/^[\w-]+$/)
+const profile = z.string().min(1).max(100)
 const page = z.string().min(1).max(100)
 /** Extension id in Chrome. */
 const id = z.string().regex(/^[a-p]{32}$/)
@@ -117,9 +114,9 @@ export const ExtensionAct = z.discriminatedUnion('do', [
   /** main opens a dialog to let the user choose the folder. */
   z.object({ do: z.literal('unpacked'), profile }).strict(),
   z.object({ do: z.literal('enable'), profile, id, on: z.boolean() }).strict(),
-  z.object({ do: z.literal('remove'), profile, id }).strict(),
-  z.object({ do: z.literal('reload'), profile, id }).strict(),
-  z.object({ do: z.literal('review'), profile, id }).strict(),
+  z.object({ do: z.literal('remove'), profile: profile.optional(), id }).strict(),
+  z.object({ do: z.literal('reload'), profile: profile.optional(), id }).strict(),
+  z.object({ do: z.literal('review'), profile: profile.optional(), id }).strict(),
   z.object({ do: z.literal('options'), profile, id }).strict(),
   z.object({ do: z.literal('bar'), page }).strict(),
   z.object({ do: z.literal('pin'), profile, id, on: z.boolean() }).strict(),

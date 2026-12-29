@@ -14,6 +14,20 @@ const EXPECT_MS = 1000
 const WEB_STORE = 'https://chromewebstore.google.com/'
 const PARTITION = /^persist:pitter-browser-[\w-]+$/
 
+function scopeAction(a: ExtensionAct, partitions: Saved['partitions']) {
+  if (a.do !== 'remove' && a.do !== 'reload' && a.do !== 'review') return a
+  if (a.profile !== undefined) return { ...a, profile: a.profile }
+  // Older windows sent only the extension id, which may be installed in several profiles.
+  const profiles = Object.keys(partitions)
+  return profiles.length === 1 ? { ...a, profile: profiles[0]! } : undefined
+}
+
+/** The answer when extensions are not running. */
+function offReply(what: ExtensionAct['do']): ExtensionReply {
+  if (what === 'bar' || what === 'menu') return null
+  return what === 'panels' ? [] : { ok: false, why: 'off' }
+}
+
 function readSaved(file: string): Saved {
   const none: Saved = { partitions: {}, enabled: {}, pinned: {} }
   let text: string
@@ -191,11 +205,6 @@ export function createExtensions(o: ExtensionsWants) {
       return { ok: false, why: 'other' }
     }
   }
-  /** The answer when extensions are not running. */
-  const offReply = (what: ExtensionAct['do']): ExtensionReply => {
-    if (what === 'bar' || what === 'menu') return null
-    return what === 'panels' ? [] : { ok: false, why: 'off' }
-  }
   const pickFolder = async (): Promise<string | undefined> => {
     const w = o.window()
     if (!w) return undefined
@@ -209,7 +218,9 @@ export function createExtensions(o: ExtensionsWants) {
   const act = async (raw: unknown, screen: WebContents): Promise<ExtensionReply> => {
     const parsed = ExtensionAct.safeParse(raw)
     if (!parsed.success) return { ok: false, why: 'other' }
-    const a = parsed.data
+    const a = scopeAction(parsed.data, saved.partitions)
+    if (!a) return { ok: false, why: 'no_profile' }
+    if ('profile' in a && !/^[\w-]{1,100}$/.test(a.profile)) return { ok: false, why: 'other' }
     if (a.do === 'list') return list(a.profile)
     if (a.do === 'use' || a.do === 'import' || a.do === 'storePage') return setUp(a, screen)
     const needsProfile = 'profile' in a && !partitionOf(a.profile)

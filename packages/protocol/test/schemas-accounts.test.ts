@@ -40,13 +40,18 @@ describe('extensions.ts', () => {
     expect(ExtensionAct.safeParse(action).data).toEqual(action)
     expect(ExtensionAct.safeParse({ ...action, extra: 1 }).success).toBe(false)
   })
+  it.each(['remove', 'reload', 'review'])('accepts legacy %s requests without a profile', (op) => {
+    const action = { do: op, id }
+    expect(ExtensionAct.safeParse(action).data).toEqual(action)
+  })
   it('covers every extension action', () => {
     expect(actions.map((a) => a.do).sort()).toEqual(ExtensionAct.options.map((o) => o.shape.do.value).sort())
   })
   it.each([
     { do: 'unknown' },
     { do: 'list' },
-    { do: 'remove', id },
+    { do: 'remove', id, profile: '' },
+    { do: 'reload', id, profile: 'a'.repeat(101) },
     { do: 'remove', profile, id: 'z'.repeat(32) },
     { do: 'press', page, id, anchor: { ...anchor, width: -1 } },
   ])('rejects %j', (action) => expect(ExtensionAct.safeParse(action).success).toBe(false))

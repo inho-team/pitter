@@ -4,7 +4,11 @@ import type { BrowserWindow, DownloadItem, Input, Session, WebContents } from 'e
 
 /** Answered by main without using the bundle. */
 export type OwnAct = 'list' | 'use' | 'storePage' | 'unpacked'
-export type EngineAct = Exclude<ExtensionAct, { do: OwnAct }> | { do: 'folder'; profile: string; path: string }
+type LegacyAct = Extract<ExtensionAct, { do: 'remove' | 'reload' | 'review' }>
+export type EngineAct =
+  | Exclude<ExtensionAct, { do: OwnAct } | LegacyAct>
+  | (LegacyAct & { profile: string })
+  | { do: 'folder'; profile: string; path: string }
 
 export type ExtensionProfile = { id: string; label: string; partition: string }
 /** Extensions turned on and extensions pinned to the toolbar, per profile. */
