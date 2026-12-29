@@ -41,6 +41,7 @@ const slowRoutes = new Set([
 function deadline(path: string, method?: string): number {
   const route = path.split('?', 1)[0]!.slice('/api/v1/'.length)
   const action = /^hosts\/[^/]+\/(.+)$/.exec(route)?.[1]
+  if (/^video\/jobs\/[^/]+\/(timeline|place)$/.test(route)) return 60_000
   if (route === 'video/studio') return 11 * 60_000
   if (action) return hostDeadline(action)
   // IMAP sign-in and multipart reads can span several commands with a five-minute idle timeout.
