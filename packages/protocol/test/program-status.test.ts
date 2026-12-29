@@ -60,3 +60,40 @@ test('rejects an app that would break the signal', () => {
   for (const app of ['', 'a:state=done', 'a\x1b', 'a'.repeat(33)])
     expect(() => formatProgramStatus({ state: 'done', app })).toThrow(RangeError)
 })
+
+test('serializes the complete signal in wire order and accepts reordered fields', () => {
+  const status = { id: 'worker/1', progress: 0, state: 'blocked', app: 'a+b', title: 'Hi', msg: ':' } as const
+  expect(formatProgramStatus({ ...status, kind: 'auth' })).toBe(
+    '\x1b]7501;id=worker/1:progress=0:state=blocked:app=a+b:kind=auth:title=SGk=:msg=Og==\x1b\\',
+  )
+  expect(
+    parseProgramStatus(' app=a+b:msg=Og:state=done:title=SGk=:x=1:id=worker/1:progress=0: state = blocked '),
+  ).toEqual(status)
+})
+
+test('a bad child identifier cannot update its parent, even when followed by a valid id', () => {
+  const max = ['x'.repeat(32), 'x'.repeat(32), 'x'.repeat(32), 'x'.repeat(29)].join('/')
+  for (const id of [max, 'a/b/c/d/e/f/g/h']) expect(read({ state: 'clear', id })).toEqual({ state: 'clear', id })
+  for (const id of ['', '/a', 'a/', 'a b', 'a/b/c/d/e/f/g/h/i', 'x'.repeat(33), max + 'x']) {
+    expect(parseProgramStatus(`state=clear:id=${id}:id=ok`)).toBeUndefined()
+    expect(() => formatProgramStatus({ state: 'clear', id })).toThrow(RangeError)
+  }
+})
+
+test('ignores unsupported progress on input and rejects it on output', () => {
+  expect(read({ state: 'done', progress: 100 })).toEqual({ state: 'done', progress: 100 })
+  for (const progress of [-1, 1.5, 101, NaN]) {
+    expect(parseProgramStatus(`state=working:progress=${progress}`)).toEqual({ state: 'working' })
+    expect(() => formatProgramStatus({ state: 'working', progress })).toThrow(RangeError)
+  }
+})
+
+test('enforces byte limits on the frame and decoded text independently', () => {
+  const full = 'state=idle:x='.padEnd(4087, 'x')
+  expect(parseProgramStatus(full)).toEqual({ state: 'idle' })
+  expect(parseProgramStatus(full + 'x')).toBeUndefined()
+  expect(parseProgramStatus(`state=idle:msg=${b64('x'.repeat(2049))}:msg=YQ==`)).toBeUndefined()
+  const title = 'x'.repeat(189)
+  const msg = '🛠'.repeat(512)
+  expect(read({ state: 'idle', title: title + '🛠', msg })).toEqual({ state: 'idle', title, msg })
+})
