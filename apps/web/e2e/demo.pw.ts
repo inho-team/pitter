@@ -1,0 +1,237 @@
+import { expect, test as baseTest, type Page } from '@playwright/test'
+import { scenarios } from '../src/demo/scenarios.js'
+
+type Scenario = (typeof scenarios)[number]
+type Viewport = Scenario['viewport']
+const sizes = { desktop: [1440, 900], mobile: [390, 844] }
+const base = new URL(process.env.PITTER_DEMO_URL!)
+const frame = (page: Page) => page.getByTestId('demo-frame').contentFrame()
+
+// Keep these checks active for navigation, reloads and interactions, including requests from child frames.
+const test = baseTest.extend({
+  page: async ({ context, page }, runTest) => {
+    const problems: string[] = []
+    page.on('popup', () => problems.push('Unexpected popup'))
+    page.on('pageerror', (error) => problems.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(message.text())
+    })
+    context.on('serviceworker', () => problems.push('Unexpected service worker'))
+    await context.routeWebSocket('**/*', (socket) => {
+      problems.push('Unexpected WebSocket')
+      return socket.close()
+    })
+    await context.route('**/*', (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (
+        url.origin !== base.origin ||
+        !url.pathname.startsWith(base.pathname) ||
+        /\/(api|cli)(\/|$)/i.test(decodeURIComponent(url.pathname))
+      ) {
+        problems.push(request.method() + ' ' + url.origin + url.pathname)
+        return route.abort()
+      }
+      return route.continue()
+    })
+    await runTest(page)
+    expect(problems).toEqual([])
+  },
+})
+
+function byKey(key: string) {
+  const item = scenarios.find((scenario) => scenario.key === key)
+  if (!item) throw new Error('Missing demo scenario: ' + key)
+  return item
+}
+
+async function open(page: Page, scenario: Scenario, viewport: Viewport = 'desktop') {
+  const url = new URL(base)
+  url.search = new URLSearchParams({
+    demo: '1',
+    scenario: scenario.key,
+    viewport,
+    lang: 'en',
+    theme: 'light',
+    skin: 'pitter',
+  }).toString()
+  const response = await page.goto(url.href)
+  expect(response?.ok()).toBe(true)
+  await ready(page, scenario, viewport)
+}
+
+async function ready(page: Page, scenario: Scenario, viewport: Viewport) {
+  await expect(page.getByTestId('demo-shell')).toHaveAttribute('data-scenario', scenario.key)
+  const iframe = page.getByTestId('demo-frame')
+  await expect(iframe).toBeVisible()
+  const root = frame(page).locator('html')
+  await expect(page).toHaveURL(
+    (url) =>
+      url.origin === base.origin &&
+      url.pathname === base.pathname &&
+      url.searchParams.get('scenario') === scenario.key &&
+      url.searchParams.get('viewport') === viewport,
+  )
+  const params = new URL(page.url()).searchParams
+  const display = { lang: params.get('lang'), theme: params.get('theme'), skin: params.get('skin') }
+  const query = { ...scenario.query, mock: '1', demoFrame: '1', scenario: scenario.key, ...display }
+  // The application consumes session and chat parameters with replaceState after boot.
+  await expect
+    .poll(() =>
+      iframe.evaluate((el) => {
+        const url = new URL((el as HTMLIFrameElement).src)
+        return {
+          origin: url.origin,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+          device: url.searchParams.get('device'),
+        }
+      }),
+    )
+    .toMatchObject({
+      origin: base.origin,
+      path: new URL('frame.html', base).pathname,
+      query,
+      device: viewport === 'mobile' ? '1' : null,
+    })
+  await expect
+    .poll(() => root.evaluate(() => Object.fromEntries(new URLSearchParams(location.search))))
+    .toMatchObject({ scenario: scenario.key, ...display })
+  const app = frame(page)
+  for (const [document, frameSource] of [
+    [page, "'self'"],
+    [app, "'none'"],
+  ] as const) {
+    const meta = document.locator('meta[http-equiv="Content-Security-Policy" i]')
+    const policy = await meta.getAttribute('content')
+    const directives = policy?.split(';').map((part) => part.trim().replace(/\s+/g, ' '))
+    expect(directives).toEqual(
+      expect.arrayContaining(["connect-src 'none'", "worker-src 'none'", 'frame-src ' + frameSource]),
+    )
+  }
+  if (scenario.key === 'offline') await expect(app.locator('[data-offline]')).toBeVisible()
+  else if (scenario.key === 'onboarding') await expect(app.locator('.kr input').first()).toBeVisible()
+  else {
+    await expect(app.locator(viewport === 'desktop' ? '.kr.ch-mode' : '.kr[data-layout="mobile"]')).toBeVisible()
+    await expect(root).toHaveAttribute('data-skin', display.skin!)
+    await expect.poll(() => root.evaluate((html) => html.classList.contains('light'))).toBe(display.theme === 'light')
+    if (scenario.query.session) await expect(app.locator('[data-agent-pane]').first()).toBeVisible()
+  }
+  await expect(root).toHaveAttribute('lang', display.lang!)
+  await expect.poll(() => root.evaluate(() => [innerWidth, innerHeight])).toEqual(sizes[viewport])
+  expect(await root.evaluate((html) => html.scrollWidth)).toBeLessThanOrEqual(sizes[viewport][0]!)
+  expect(await page.evaluate(() => 'pitter' in window)).toBe(false)
+  expect(await root.evaluate(() => 'pitter' in window)).toBe(false)
+}
+
+for (const scenario of scenarios) {
+  for (const viewport of ['desktop', 'mobile'] as const) {
+    test(`demo: ${scenario.key} on ${viewport}`, async ({ page }) => {
+      await open(page, scenario, viewport)
+    })
+  }
+}
+
+test('search the catalog, step between scenarios and collapse the controls', async ({ page }) => {
+  const target = byKey('queue')
+  const next = scenarios[(scenarios.indexOf(target) + 1) % scenarios.length]!
+  await open(page, byKey('tour'))
+  await expect(page.locator('.demo-brand')).toContainText('sample data')
+  await expect(page.locator('.demo-meta')).toContainText(/\b[0-9a-f]{7,40}\b/i)
+  await expect(page.locator('.demo-meta time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/)
+  await page.getByTestId('demo-picker').press('Enter')
+  const search = page.getByTestId('demo-search')
+  await expect(search).toBeFocused()
+  await search.fill(target.title.en)
+  await expect(page.locator('button[data-scenario-key]')).toHaveCount(1)
+  await page.locator(`button[data-scenario-key="${target.key}"]`).click()
+  await ready(page, target, target.viewport)
+  await page.getByTestId('demo-next').click()
+  await ready(page, next, next.viewport)
+  await page.getByTestId('demo-prev').click()
+  await ready(page, target, target.viewport)
+  const collapse = page.getByTestId('demo-collapse')
+  await collapse.click()
+  await expect(page.getByTestId('demo-picker')).toBeHidden()
+  await expect(page.getByTestId('demo-frame')).toBeVisible()
+  await collapse.click()
+  await expect(page.getByTestId('demo-picker')).toBeVisible()
+})
+
+test('switch display settings, copy the deep link and restore it', async ({ page, context }) => {
+  const item = byKey('approval')
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin })
+  await open(page, item)
+  await page.getByTestId('demo-mobile').click()
+  await ready(page, item, 'mobile')
+  await page.getByTestId('demo-theme').click()
+  await ready(page, item, 'mobile')
+  await page.getByTestId('demo-skin').selectOption('navy')
+  await ready(page, item, 'mobile')
+  await page.getByTestId('demo-lang').selectOption('ko')
+  await expect(page.getByTestId('demo-picker')).toContainText(item.title.ko)
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get('theme') === 'dark' &&
+      url.searchParams.get('skin') === 'navy' &&
+      url.searchParams.get('lang') === 'ko',
+  )
+  await ready(page, item, 'mobile')
+  await page.getByTestId('demo-copy').click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(page.url())
+  await page.reload()
+  await ready(page, item, 'mobile')
+  await page.getByTestId('demo-desktop').click()
+  await ready(page, item, 'desktop')
+})
+
+for (const viewport of ['desktop', 'mobile'] as const) {
+  test(`approve the tour edit and reset on reload (${viewport})`, async ({ page }) => {
+    const tour = byKey('tour')
+    await open(page, tour, viewport)
+    const app = frame(page)
+    const approve = app.getByRole('button', { name: 'Approve edits', exact: true })
+    await approve.click()
+    await expect(app.getByRole('log')).toContainText('I added the steps for starting a chat to both guides.')
+    await expect(approve).toBeHidden()
+    await page.reload()
+    await ready(page, tour, viewport)
+    await expect(approve).toBeVisible()
+  })
+}
+
+test('answer both questions in the sample conversation', async ({ page }) => {
+  await open(page, byKey('questions'))
+  const app = frame(page)
+  const card = app.locator('.question-surface')
+  await card.getByText('New users', { exact: true }).click()
+  await card.getByRole('button', { name: 'Next', exact: true }).click()
+  await card.getByText('Checklist', { exact: true }).click()
+  await card.getByRole('button', { name: 'Send answer' }).click()
+  await expect(app.getByRole('log')).toContainText('I prepared a draft for your audience and format.')
+})
+
+test('retry from the offline screen without contacting a server', async ({ page }) => {
+  await open(page, byKey('offline'), 'mobile')
+  const app = frame(page)
+  await app.locator('[data-offline] button').click()
+  await expect(app.locator('.kr[data-layout="mobile"]')).toBeVisible()
+})
+
+test('keep browser storage out of the shell and the sample app', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('demo-probe', 'existing')
+    sessionStorage.setItem('demo-probe', 'existing')
+  })
+  const url = new URL(base)
+  url.search = '?demoFrame=1&mock=0&scenario=tour&viewport=desktop&lang=en'
+  await page.goto(url.href)
+  await ready(page, byKey('tour'), 'desktop')
+  for (const document of [page, frame(page)]) {
+    expect(
+      await document
+        .locator('html')
+        .evaluate(() => [localStorage.getItem('demo-probe'), sessionStorage.getItem('demo-probe')]),
+    ).toEqual([null, null])
+  }
+})

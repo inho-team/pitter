@@ -77,3 +77,23 @@ Reference source checkouts in `docs/references/` stay outside version control.
 Link each new feature guide from the [documentation index](README.md). Link back to its section from the guide. Use the same button names as the locale files. Update both languages in the [first chat guide](../README.md#english) when the entry steps change.
 
 For a new [design record](superpowers/specs/README.md), use a dated filename and record the title, date, status, and scope. Distinguish approved decisions from completed stages and link to verification when available. Preserve historical names in recorded commands and examples. Run `node --test docs/*.test.mjs` from the repository root after editing.
+
+## Try the static demo
+
+[Open the demo](https://inho-team.github.io/pitter/). The catalog in `apps/web/src/demo/scenarios.ts` supplies the desktop and mobile web examples. The preview uses the same React views as the app. Changing examples reloads the frame and discards the previous input. Use sample text only.
+
+From the repository root, run the following commands after installing dependencies.
+
+```sh
+pnpm --filter @pitter/web build:demo
+pnpm --filter @pitter/web check:demo
+pnpm --filter @pitter/web serve:demo
+```
+
+Open `http://127.0.0.1:4178/pitter/`. With Playwright Chromium installed, run the catalog tests in another terminal.
+
+```sh
+PITTER_DEMO_URL=http://127.0.0.1:4178/pitter/ pnpm --filter @pitter/web exec playwright test --config e2e/demo.config.ts
+```
+
+GitHub Pages publishes only `apps/web/dist-demo` from main. Both documents block connections using a content security policy in HTML. The shell embeds the same-origin preview. The demo startup code rejects external framing because the HTML policy cannot enforce frame ancestors. A native mobile preview would require separate work. Expo web would provide interaction but require adapting native components, while a screenshot tour would capture native appearance without supporting live interaction.

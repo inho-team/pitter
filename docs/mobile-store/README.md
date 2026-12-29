@@ -4,6 +4,10 @@
 
 Working draft for `dev.pitter.mobile`. Do not submit until the release owner resolves the open checks below. See [data declarations](privacy.md) for the evidence behind the answers.
 
+## Store preview link
+
+[Try a sample approval in your browser](https://inho-team.github.io/pitter/?demo=1&scenario=tour&viewport=mobile&lang=en). This preview uses the mobile web layout. It runs with sample data and resets on reload.
+
 ## Notes for reviewers
 
 Open a fresh install and select **Try a demo without a computer**. You can decline camera access. No account, pairing code or computer is needed for this example.
