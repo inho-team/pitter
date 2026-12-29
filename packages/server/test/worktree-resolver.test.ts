@@ -66,12 +66,32 @@ test('an explicit tree is checked before dispatch and ambiguity never creates a 
   const ref = { hostId: ids[0]!, worktreeId: 'r1::/p/krill' }
   expect(await resolveWorktree(inventory, run(), ref, false, vi.fn())).toEqual(ref)
   for (const source of [undefined, { ...ref, worktreeId: 'missing' }])
-    await expect(resolveWorktree(inventory, run(), source, false, vi.fn())).rejects.toThrow(/Choose/)
+    await expect(resolveWorktree(inventory, run(), source, false, vi.fn())).rejects.toThrow('Choose a project folder.')
   const stale = { ...ref, worktreeId: 'missing' }
   expect(await resolveWorktree(inventory, run(), [stale, ref], false, vi.fn())).toEqual(ref)
-  await expect(resolveWorktree(inventory, run(), [stale, ref], true, vi.fn())).rejects.toThrow(/Choose/)
+  await expect(resolveWorktree(inventory, run(), [stale, ref], true, vi.fn())).rejects.toThrow(
+    'Choose a project folder.',
+  )
   const list = await hosts.worktrees(ref.hostId)
   vi.spyOn(hosts, 'worktrees').mockResolvedValue({ ...list, truncated: true })
-  await expect(resolveWorktree(inventory, run(), [stale, ref], false, vi.fn())).rejects.toThrow(/Choose/)
+  await expect(resolveWorktree(inventory, run(), [stale, ref], false, vi.fn())).rejects.toThrow(
+    'Choose a project folder.',
+  )
   expect(create).not.toHaveBeenCalled()
+})
+
+test('an uncertain folder creation keeps the same request and hides the underlying error', async () => {
+  const { hosts, deps } = await rig([{ name: 'test', repos: [repo({ worktreeBaseRef: 'main' })] }])
+  const create = vi.fn(deps.createWorktree).mockRejectedValue(new Error('selector_not_found'))
+  const request = run()
+  const inventory = { hosts, base: deps.defaultBaseRef, create }
+  for (const replay of [false, true]) {
+    await expect(resolveWorktree(inventory, request, undefined, true, vi.fn())).rejects.toThrow(
+      'Could not confirm whether the new folder was created. Check the project folders before trying again.',
+    )
+    expect(create).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ replay, requestId: create.mock.calls[0]![1].requestId }),
+    )
+  }
 })

@@ -276,11 +276,9 @@ export class ChannelFlows {
       const w = this.options(r.memberId).find((w) => w.id === input.workflowId)
       if (!w || !selected || w.updatedAt !== selected.updatedAt)
         throw new ChannelError('The procedure changed. Make the request again.')
-      if (r.recheck && (input.fresh || !r.ref || !input.workspace || !sameResource(r.ref, input.workspace)))
-        throw new ChannelError('A re-review can only run in the original worktree.')
-      let workspace = input.workspace
+      let workspace = confirmedFolder(r, input)
       if (selected.work) {
-        workspace = await this.workspace(r, w, msg, input)
+        workspace = await this.workspace(r, w, msg, { ...input, workspace })
         if (
           this.signal.aborted ||
           !this.options(r.memberId).some((x) => x.id === w.id && x.updatedAt === selected.updatedAt)
@@ -333,7 +331,7 @@ export class ChannelFlows {
         msg.text
       : msg.text
     const work = w.nodes.some((n) => n.kind.startsWith('agent.') && n.config.chatOnly !== true)
-    if (work && !workspace) throw new ChannelError('Choose a worktree to run in.')
+    if (work && !workspace) throw new ChannelError('Choose a project folder.')
     const id = this.o.runner.startChat(w.id, brief, workspace, r.recheck)
     if (work && workspace) r.ref = workspace
     const live = this.o.workflows.run(id)
@@ -486,4 +484,13 @@ export class ChannelFlows {
     }
     return true
   }
+}
+
+function confirmedFolder(run: ChannelRun, input: Extract<ChannelAction, { kind: 'choose' }>) {
+  if (!run.recheck) return input.workspace
+  // A phone can confirm without a picker. Treat the original folder as explicit so a stale
+  // reference never falls back to a different project or a team default.
+  if (input.fresh || !run.ref || (input.workspace && !sameResource(run.ref, input.workspace)))
+    throw new ChannelError('Check the original project folder and request the review again.')
+  return run.ref
 }
