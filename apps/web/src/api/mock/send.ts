@@ -1,12 +1,18 @@
 import type { AgentItem, ClientMessage } from '@pitter/protocol'
-import { isDaemonTerminal, isOrcaTerminal } from '../terminal-id.js'
+import { mockTerminalId } from './terminal-ids.js'
 import { trees, sessions, conversation } from './fixtures.js'
 import { type MockContext } from './context.js'
 import { terminalChat } from './terminal-chat.js'
 
 function skills(ctx: MockContext, m: ClientMessage) {
   if (m.type === 'agent.forkTerminal' || m.type === 'agent.startTerminal')
-    ctx.emit({ v: 1, type: 'agent.terminalOpened', reqId: m.reqId, hostId: m.hostId, terminalId: `t${++ctx.n}` })
+    ctx.emit({
+      v: 1,
+      type: 'agent.terminalOpened',
+      reqId: m.reqId,
+      hostId: m.hostId,
+      terminalId: mockTerminalId(++ctx.n),
+    })
   if (m.type === 'agent.skills')
     ctx.emit({
       ...m,
@@ -55,7 +61,7 @@ function skills(ctx: MockContext, m: ClientMessage) {
 }
 function attach(ctx: MockContext, m: ClientMessage) {
   if (m.type === 'agent.launchTerminal') {
-    const terminalId = 'launch-' + m.reqId
+    const terminalId = mockTerminalId(++ctx.n)
     ctx.launched.set(
       terminalId,
       [m.agent, m.model, m.effort, m.agent === 'claude' ? 'draft' : 'submit', m.text].filter(Boolean).join(' '),
@@ -221,8 +227,6 @@ function commands(ctx: MockContext, m: ClientMessage) {
     ctx.quickByHost.set(m.hostId, commands)
     ctx.emit({ v: 1, type: 'terminal.quickResult', hostId: m.hostId, reqId: m.reqId, commands: [...commands] })
   }
-  if (m.type === 'terminal.buffer')
-    ctx.emit({ v: 1, type: 'terminal.bufferDone', reqId: m.reqId, hostId: m.hostId, terminalId: m.terminalId })
   if (m.type === 'terminal.setPaneTitle') {
     const { hostId, terminalId, reqId } = m
     const title = m.title.trim() || null
@@ -234,7 +238,14 @@ function commands(ctx: MockContext, m: ClientMessage) {
     ctx.emit({ v: 1, type: 'terminal.paneTitle', hostId, terminalId, reqId, title })
   }
   if (m.type === 'terminal.open')
-    ctx.emit({ v: 1, type: 'terminal.opened', reqId: m.reqId, hostId: m.hostId, terminalId: `t${++ctx.n}` })
+    ctx.emit({
+      v: 1,
+      type: 'terminal.opened',
+      reqId: m.reqId,
+      hostId: m.hostId,
+      terminalId:
+        ctx.chat && ctx.chat.terminalOutput === undefined ? mockTerminalId(++ctx.n) : 'krill:shell-' + ++ctx.n,
+    })
   if (m.type === 'terminal.input' && typeof window !== 'undefined')
     window.dispatchEvent(new CustomEvent('pitter-mock-terminal-input', { detail: m }))
 }
@@ -352,8 +363,8 @@ function terminal(ctx: MockContext, m: ClientMessage, offsets: Map<string, numbe
       serialized: terminalScreen(ctx, m.terminalId),
       cols: m.cols,
       rows: m.rows,
-      ...(isOrcaTerminal(m.terminalId) ? {} : { answered: true as const }),
-      ...(isDaemonTerminal(m.terminalId) ? { gap: true as const } : {}),
+      answered: true,
+      ...(m.hostId === 'win' ? { gap: true as const } : {}),
     })
   }
 }

@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import {
   ChannelError,
-  channelAccess,
   type ChannelSession,
   type ChannelMessage,
-  type ChannelRun,
   type ChannelRef,
   type ChannelSnapshot,
   type Member,
@@ -46,12 +44,11 @@ export async function botChat(
 }
 
 export async function openBot(
-  { hosts, deps }: Options,
+  { hosts }: Options,
   m: Member,
   place: ChannelRef,
   home: boolean,
   msg: ChannelMessage,
-  run: ChannelRun,
   profile?: ChannelSnapshot['profiles'][number],
 ) {
   const { hostId, worktreeId } = place
@@ -72,16 +69,13 @@ export async function openBot(
     ...(effort ? { effort } : {}),
     ...(pick ? { usageNotice: pick.notice } : {}),
   }
-  const work = channelWork({ hosts, deps }, hostId)
+  const work = channelWork({ hosts }, hostId)
   await work.createEmptyAgentSession({
     sessionId: session.sessionId,
     agent,
     worktreeId,
     model,
-    permissionMode:
-      'sessions' in work || agent === 'antigravity' || pick || (home && !run.ref)
-        ? 'ask'
-        : channelAccess(m.engine, profile?.access),
+    permissionMode: 'ask',
     effort,
   })
   hosts.router?.announce(hostId, pick)

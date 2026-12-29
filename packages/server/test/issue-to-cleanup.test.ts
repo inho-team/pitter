@@ -4,17 +4,50 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CliTask, CliTicket, CreatedReview } from '@pitter/protocol'
-import { expect, test } from 'vitest'
-import { agent, at, fakeDeps, repo, wt } from './cli-fixture.js'
+import { vi, expect, test } from 'vitest'
+import { at } from './cli-fixture.js'
+import { ports, providers, reply } from './local-workflow-fixture.js'
+import { openStore } from '../src/storage/store.js'
+import { localIdentity } from '../src/hosts/local-identity.js'
+import { LocalProjects } from '../src/projects/local-projects.js'
+import type { ProviderTurn } from '../src/agents/local-provider.js'
 import { startTestServer, TOKEN } from './helpers.js'
 
+vi.mock('../src/projects/github.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/projects/github.js')>()
+  return {
+    ...original,
+    github: async (path: string, body?: object) => {
+      if (path === 'repos/me/app/pulls' && body) {
+        expect(body).toMatchObject({ head: 'fix-13', base: 'main', body: 'Closes #13' })
+        return { number: 7, html_url: 'https://github.com/me/app/pull/7' }
+      }
+      if (path.startsWith('repos/me/app/pulls?')) return []
+      if (path === 'repos/me/app') return { default_branch: 'main' }
+      throw new Error('Unexpected GitHub request')
+    },
+  }
+})
+vi.mock('../src/hosts/local-machine.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/hosts/local-machine.js')>()
+  return {
+    ...original,
+    localMachine: () =>
+      original.localMachine(
+        async () => [],
+        async () => ({ listeners: '', processes: '', uid: undefined }),
+        () => {
+          throw new Error('Unexpected signal')
+        },
+      ),
+  }
+})
 test('an imported issue follows an ordered task group to a linked PR and merged worktree and branch cleanup', async ({
   onTestFinished,
 }) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-issue-'))
   onTestFinished(() => rmSync(dataDir, { recursive: true, force: true }))
-  const project = repo({ path: join(dataDir, 'krill') })
-  const topic = wt(join(dataDir, 'fix'), { branch: 'fix-13' })
+  const path = join(dataDir, 'krill')
   const git = (...args: string[]) =>
     execFileSync(
       'git',
@@ -29,50 +62,36 @@ test('an imported issue follows an ordered task group to a linked PR and merged 
         'user.email=test@example.invalid',
         ...args,
       ],
-      { cwd: project.path, encoding: 'utf8' },
+      { cwd: path, encoding: 'utf8' },
     ).trim()
-  mkdirSync(project.path)
+  mkdirSync(path)
   git('init', '--quiet', '-b', 'main')
   git('commit', '--allow-empty', '-m', 'base')
-  git('worktree', 'add', '--quiet', '-b', topic.branch, topic.path)
-  const worktrees = [wt(project.path, { isMain: true }), topic]
-  const agents: ReturnType<typeof agent>[] = []
-  const base = fakeDeps([{ name: 'local', local: true, agents, repos: [project], worktrees }])
-  const candidate = { worktreeId: topic.id, branch: topic.branch, name: 'fix', repo: 'krill' }
-  const { server } = await startTestServer(
-    {},
-    {
-      dataDir,
-      tailscale: null,
-      orca: {
-        ...base,
-        localPairingCode: async () => '0',
-        sendToAgent: async (_, a) => {
-          agents.push(agent({ sessionId: a.id, worktreeId: topic.id, status: 'working' }))
-          return { sessionId: a.id, delivery: 'submitted' }
-        },
-        waitForAgent: async () => ({ status: 'done', outcome: 'success', shared: false }),
-        readAgent: async () => ({
-          kind: 'chat',
-          limited: false,
-          entries: [{ kind: 'message', role: 'assistant', text: 'pitter: 끝냄', shortened: false }],
-        }),
-        git: {
-          ...base.git,
-          status: async (...args) => ({
-            ...(await base.git.status(...args)),
-            branch: topic.branch,
-            head: git('-C', topic.path, 'rev-parse', 'HEAD'),
-            hasUpstream: true,
-          }),
-        },
-        mergedWorktrees: async () =>
-          git('branch', '--merged', 'main', '--format=%(refname:short)', '--list', topic.branch) === topic.branch
-            ? [candidate]
-            : [],
-      },
-    },
-  )
+  git('remote', 'add', 'origin', 'https://github.com/me/app.git')
+  const store = openStore(dataDir)
+  const projects = new LocalProjects(store, () => {})
+  const { id } = localIdentity(store)
+  const project = await projects.register(path)
+  const made = await projects.create({
+    requestId: randomUUID(),
+    repoId: project.id,
+    name: 'fix-13',
+    baseBranch: 'main',
+  })
+  const topic = await projects.checkout(made.worktreeId)
+  store.close()
+  const agents: { turn: ProviderTurn; finish: () => void }[] = []
+  const candidate = { worktreeId: topic.id, branch: topic.branch, name: topic.displayName, repo: 'krill' }
+  const { server } = await startTestServer({
+    ...ports,
+    dataDir,
+    localProviders: providers(async (turn) => {
+      const done = Promise.withResolvers<void>()
+      agents.push({ turn, finish: done.resolve })
+      await done.promise
+      reply(turn, 'pitter: 끝냄')
+    }),
+  })
   onTestFinished(() => server.close())
   const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8')) as { token: string }
   async function call<T>(path: string, body?: unknown, method = body ? 'POST' : 'GET'): Promise<T> {
@@ -88,7 +107,6 @@ test('an imported issue follows an ordered task group to a linked PR and merged 
     expect(res.ok, JSON.stringify(result)).toBe(true)
     return result as T
   }
-  const { id } = await call<{ id: string }>('/api/v1/hosts/local', { name: 'local' })
   const host = `/api/v1/hosts/${id}`
   const issue = { issue: 'https://github.com/me/app/issues/13', title: 'Fix login' }
   const importIssue = () => call<{ ticket: CliTicket }>('/cli/v1/tickets', issue)
@@ -105,7 +123,7 @@ test('an imported issue follows an ordered task group to a linked PR and merged 
       after,
       agent: 'codex',
       worktreeId: topic.id,
-      from: { here: at(project.path) },
+      from: { here: at(path) },
     })
     expect(started.task).toMatchObject({
       ticket: ticket.key,
@@ -117,16 +135,16 @@ test('an imported issue follows an ordered task group to a linked PR and merged 
   }
   for (const [i, task] of tasks.entries()) {
     await expect
-      .poll(() => agents.map((a) => a.sessionId), { timeout: 12000 })
+      .poll(() => agents.map((a) => a.turn.sessionId), { timeout: 12000 })
       .toEqual(tasks.slice(0, i + 1).map((t) => t.sessionId))
     if (task.title !== 'review') git('-C', topic.path, 'commit', '--allow-empty', '-m', task.title)
-    agents[i]!.status = 'idle'
-    agents[i]!.updatedAt++
+    agents[i]!.finish()
     await expect
       .poll(async () => (await call<{ task: CliTask }>(`/cli/v1/tasks/${task.id}`)).task.state, { timeout: 12000 })
       .toBe('done')
   }
   expect(agents).toHaveLength(3)
+  git('update-ref', 'refs/remotes/origin/' + topic.branch, git('rev-parse', topic.branch))
   const pr = await call<CreatedReview>(host + '/review', {
     worktree: tasks[2]!.worktreeId,
     branch: topic.branch,
@@ -148,8 +166,16 @@ test('an imported issue follows an ordered task group to a linked PR and merged 
   expect(await candidates()).toEqual([candidate])
   const resources = host + '/worktrees/resources'
   expect(await call(resources)).toEqual([])
-  git('worktree', 'remove', topic.path)
-  worktrees.pop()
+  const check = await call<{ token: string }>(host + '/worktrees/removal?worktree=' + encodeURIComponent(topic.id))
+  expect(
+    await call(host + '/worktrees/remove', {
+      worktree: topic.id,
+      token: check.token,
+      deleteBranch: false,
+      force: false,
+      merged: true,
+    }),
+  ).toMatchObject({ state: 'removed', branch: 'kept' })
   const branch = { kind: 'branch', repoId: project.id, branch: topic.branch, head }
   expect(await call(resources)).toEqual([branch])
   expect(await call(resources, branch)).toEqual({ removed: true })

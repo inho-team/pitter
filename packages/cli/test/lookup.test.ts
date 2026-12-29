@@ -119,7 +119,7 @@ test('a title or an answer cannot imitate another line, column or screen', async
   expect(show.endsWith('\n  first[2J\n  ! mini: fake\n')).toBe(true)
   const t = await print(['ticket', 'list'], { reply: { tickets: [{ ...ticket, title: 'x\u001b[2J' }] } })
   expect(t).toBe('PIT-12  review  x [2J  Seoha\n')
-  const bad = rig({ status: 502, reply: { code: 'orca_error', message: 'mini\u001b[2J\nfake line' } })
+  const bad = rig({ status: 502, reply: { code: 'device_error', message: 'mini\u001b[2J\nfake line' } })
   expect(await run(['session', 'list'], bad.io)).toBe(1)
   expect(bad.err()).toBe('mini [2J fake line\n')
 })
@@ -144,7 +144,7 @@ test.each([
 })
 
 test('when a lookup fails, prints the reason to stderr and exits with 1', async () => {
-  const r = rig({ status: 502, reply: { code: 'orca_error', message: 'mini: Disconnected.' } })
+  const r = rig({ status: 502, reply: { code: 'device_error', message: 'mini: Disconnected.' } })
   expect(await run(['session', 'list', '--host', 'mini'], r.io)).toBe(1)
   expect(r.err()).toBe('mini: Disconnected.\n')
   expect(r.out()).toBe('')

@@ -14,7 +14,7 @@ export const settingsAgents = {
   'usage.job': '최근 세션',
   'usage.countTokens': '토큰',
   'usage.costHint':
-    'Orca 이력을 USD로 표시해요. 오늘과 최근 세션의 비용은 기간별 또는 모델별 비용을 토큰 비율로 나눈 추정치예요. 가격이나 데이터가 없으면 —로 표시해요.',
+    'Pitter 이력을 USD로 표시해요. 오늘과 최근 세션의 비용은 기간별 또는 모델별 비용을 토큰 비율로 나눈 추정치예요. 가격이나 데이터가 없으면 —로 표시해요.',
   'usage.policy': '한도 소진 전 전환',
   'usage.order': '엔진 순서',
   'usage.consent':
@@ -57,7 +57,7 @@ export const settingsAgents = {
   'settings.nativeChatContinueInTerminalButton': '터미널에서 대화 사본 열기 버튼 표시',
   'settings.rememberCodexChatPicks': 'Codex 모델과 추론 강도 기억',
   'settings.rememberCodexHint':
-    '일반 채팅에서 직접 고른 값을 연결 기기의 Orca에 저장해요. 새 채팅에서는 실행 설정의 기본 모델이 우선해요. 끄면 이후 선택을 저장하지 않아요.',
+    '일반 채팅에서 직접 고른 값을 연결 기기의 Pitter에 저장해요. 새 채팅에서는 실행 설정의 기본 모델이 우선해요. 끄면 이후 선택을 저장하지 않아요.',
   'settings.nativeChatPromptSuggestions': '후속 질문 추천',
   'settings.promptHint':
     'Claude 또는 Codex에 추천마다 추가 요청을 보내요. 빈 입력창에서 Tab이나 오른쪽 방향키를 누르면 추천 문구가 입력돼요.',
@@ -65,7 +65,7 @@ export const settingsAgents = {
   'settings.linkPreviewHint':
     '링크 위에 포인터를 두거나 키보드로 선택하면 대화가 열린 기기에서 요청을 보내요. 해당 사이트에서 요청을 볼 수 있어요.',
   'settings.nativeChatInlineVisuals': '답변 안에 그림 표시',
-  'settings.hostOptions': 'Orca 기기 설정',
+  'settings.hostOptions': '기기 설정',
   'settings.openSettings': '설정 열기',
   'settings.newMenu': '새 탭 메뉴',
   'settings.newSimulator': '시뮬레이터 선택',
@@ -98,7 +98,7 @@ export const settingsAgents = {
   'settings.general': '일반',
   'settings.history': '사용량과 비용',
   'settings.historyHint':
-    '선택한 기기의 Orca 기록을 조회해요. 활동 통계는 전체 기간 기준이며 아래 필터는 사용량에만 적용돼요.',
+    '선택한 기기의 Pitter 기록을 조회해요. 활동 통계는 전체 기간 기준이며 아래 필터는 사용량에만 적용돼요.',
   'settings.historyProvider': 'AI 공급자',
   'settings.historyRange': '조회 기간',
   'settings.historyScope': '집계 범위',
@@ -108,7 +108,7 @@ export const settingsAgents = {
   'settings.historyImageDone': '이미지를 복사했어요.',
   'settings.historyTrack': '사용량 기록',
   'settings.historyEnable':
-    '선택한 기기에서 {name} 사용량 기록을 켤까요? Orca가 기기의 대화 로그를 읽어 사용량을 집계해요.',
+    '선택한 기기에서 {name} 사용량 기록을 켤까요? Pitter가 기기의 대화 로그를 읽어 사용량을 집계해요.',
   'settings.historyDisable': '선택한 기기에서 {name} 사용량 기록을 끌까요? 기존 기록은 삭제되지 않아요.',
   'settings.historyDaily': '일별 토큰',
   'settings.historyCost': '예상 비용 (USD)',
@@ -117,7 +117,7 @@ export const settingsAgents = {
   'settings.historyProject': '프로젝트별 사용량',
   'settings.historyTokens': '전체 토큰',
   'settings.historyOverview': '전체 공급자',
-  'settings.historyOrca': 'Orca 워크트리만',
+  'settings.historyProjects': 'Pitter 워크트리만',
   'settings.historyAll': '기기의 모든 세션',
   'settings.historyDays': '최근 {n}일',
   'settings.historyAlways': '전체 기간',
@@ -129,11 +129,11 @@ export const settingsAgents = {
   'settings.historyRefresh': '기록 다시 집계',
   'settings.historyRefreshAll': '기록 중인 공급자 다시 집계',
   'settings.historyScan': '사용량을 집계하고 있어요.',
-  'settings.historyFailed': '기록을 읽지 못했어요. 기기 연결과 Orca 버전을 확인해 주세요.',
+  'settings.historyFailed': '기록을 읽지 못했어요. 기기 연결과 Pitter 버전을 확인해 주세요.',
   'settings.historyScanError': '마지막 집계에 실패했어요. 이전 기록이 표시될 수 있어요.',
   'settings.historyUnknown': '확인 불가',
   'settings.historyMissing': '일부 모델이나 공급자의 비용을 확인할 수 없어 합계에서 제외했어요.',
-  'settings.historyPriced': 'Orca가 추정한 API 기준 비용이에요. 실제 청구액과 다를 수 있어요.',
+  'settings.historyPriced': 'Pitter가 추정한 API 기준 비용이에요. 실제 청구액과 다를 수 있어요.',
   'settings.historyOpenCode': 'OpenCode에서 가격을 알 수 없는 모델은 기록에 0달러로 포함될 수 있어요.',
   'settings.historyNoCost': 'Muse는 비용 정보를 제공하지 않아요.',
   'settings.historyInferred': '유사 모델 가격 적용',
@@ -200,7 +200,7 @@ export const settingsAgents = {
   'settings.alert80': '한도의 80%에 알림',
   'settings.handoff': '한도와 승인한 전환 규칙을 적용해요.',
   'settings.autoResume':
-    'Orca가 재개하지 않는 지원 기기에서 한도 초기화 후 한 번 자동으로 이어서 요청해요. 요금이 발생할 수 있어요.',
+    '기기에서 이미 재개하지 않았다면 한도가 초기화된 뒤 한 번 자동으로 이어서 요청해요. 요금이 발생할 수 있어요.',
   'settings.stopAt50': '주간 한도가 50% 남으면 새 일 배정 멈추기',
   'settings.usageNote':
     '새 작업만 한 번 전환할 수 있어요. 기존 대화는 같은 엔진을 유지해요. 임계치에 도달했을 때 승인된 대상이 없으면 다른 엔진을 선택하거나 기다려 주세요.',

@@ -12,7 +12,7 @@ import { desktopNetwork } from './network.js'
 import { desktopGoogle } from './desktop-calendar.js'
 import { DOC_SCHEME } from '@pitter/protocol'
 import { defaultKnowledgeDir, startPitterServer, type PitterServer } from '@pitter/server'
-import { prepareDesktopProcess } from './prepare-process.js'
+import { prepareDesktopProcess, firstWindowPaint } from './prepare-process.js'
 import {
   app,
   dialog,
@@ -397,7 +397,9 @@ async function startDesktop() {
   const unity = desktopUnity(ko(), () => win)
   const projects = projectDialogs(() => win, ko)
   configureControlHelper()
+  const painted = firstWindowPaint()
   server = await startPitterServer({
+    firstPaint: painted.promise,
     approveLocalProject: projects.approveLocalProject,
     game: unity,
     ...computerStop(here, hidden),
@@ -491,6 +493,7 @@ async function startDesktop() {
   syncTray()
   listenDesktop(desktop, update, fromPitter, syncTray, server.localPreviewPath)
   showWindow()
+  painted.observe(win)
   if (update) win?.webContents.once('did-finish-load', update.confirm)
 }
 

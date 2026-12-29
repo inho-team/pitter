@@ -13,6 +13,8 @@ export const videoReview: Row[] = [
 ]
 
 export const tasks: Row[] = [
+  ['Start the task again.', '작업을 다시 시작하세요.'],
+  ['Use a managed chat for this task.', '이 작업은 Pitter에서 연 대화로 진행하세요.'],
   ...videoReview,
   // workflows/dag.ts, workflow-routes.ts and dag-evidence.ts
   ['Choose a workflow member.', '워크플로를 담당할 팀원을 선택하세요.'],
@@ -63,10 +65,6 @@ export const tasks: Row[] = [
   ['The schedule was changed on another device.', '다른 기기에서 일정이 변경되었습니다.'],
   ['Could not run the scheduled work.', '예약 작업을 실행하지 못했습니다.'],
   // shared/errors.ts
-  [
-    'orca does not know this command. Update orca on that device.',
-    'orca가 이 명령을 모른다. 그 기기의 orca를 업데이트한다.',
-  ],
   ['Could not connect.', '연결하지 못했다.'],
   // storage/migrations.ts
   ['Unsupported Pitter DB version. ({0})', '지원하지 않는 Pitter DB 버전입니다. ({0})'],
@@ -103,6 +101,15 @@ export const tasks: Row[] = [
   ['Not stopped, because the device could not be asked.', '기기에 물어보지 못해 멈추지 않았다.'],
   ['still open', '아직 열려 있다'],
   // tasks/cli-tasks.ts
+  [
+    'Choose an idle agent in a Pitter terminal on this device.',
+    '이 기기의 Pitter 터미널에서 작업 중이 아닌 에이전트를 선택하세요.',
+  ],
+  ['Use --agent without --command.', '--command를 빼고 --agent를 사용하세요.'],
+  [
+    'Check the terminal before assigning again. Delivery is uncertain.',
+    '작업이 전달됐는지 알 수 없습니다. 다시 맡기기 전에 터미널을 확인하세요.',
+  ],
   ['Same request ID, but the content differs from the first time.', '같은 요청 ID인데 내용이 처음과 다르다.'],
   [
     'This work has not started yet. Continue it with task start --retry {0}, or clear it with pitter task drop.',
@@ -142,7 +149,6 @@ export const tasks: Row[] = [
   ['No such worktree: {0}', '워크트리가 없다: {0}'],
   // tasks/cli-tasks.ts
   ['This worktree has no branch. Set the base with --base.', '이 워크트리에는 브랜치가 없다. --base 로 기준을 정한다.'],
-  ['Could not check the effort', '강도를 확인하지 못했다'],
   [
     'You cannot hand work to another agent while doing work that was handed to you.',
     '맡은 일을 하는 동안에는 다른 에이전트에게 맡길 수 없다.',
@@ -158,23 +164,7 @@ export const tasks: Row[] = [
     '{0} 계속 실패하면 pitter task drop {1} 로 정리하고 --worktree "{2}" 로 새로 맡긴다.',
   ],
   ['The chat was created (session {0})', '채팅은 만들었다(세션 {0})'],
-  [
-    'It is unknown whether the worktree was created, and orca has no record of it. {0*}',
-    '워크트리를 만들었는지 알 수 없고 orca에 기록이 없다. {0}',
-  ],
   ['Could not create the worktree', '워크트리를 만들지 못했다'],
-  [
-    'Check with pitter worktree list whether a worktree with the same name exists, then hand it out again.',
-    'pitter worktree list 로 같은 이름의 워크트리가 있는지 확인한 뒤 다시 맡긴다.',
-  ],
-  [
-    'A worktree with the same name exists. Check it, then hand out the work with --worktree "{0}".',
-    '같은 이름의 워크트리가 있다. 확인한 뒤 --worktree "{0}" 로 맡긴다.',
-  ],
-  [
-    'There is no worktree with the same name. Hand it out as a new request without --retry.',
-    '같은 이름의 워크트리는 없다. --retry 없이 새 요청으로 맡긴다.',
-  ],
   // tasks/task-watch.ts
   ['could not check handed-out work: {0}: {1*}{2}', '맡긴 일 확인 실패: {0}: {1}{2}'],
   // teams/assistant.ts
@@ -201,17 +191,16 @@ export const tasks: Row[] = [
   // teams/tickets.ts
   ['Unknown member: {0}', '모르는 팀원: {0}'],
   ['Ticket', '티켓'],
-  // terminals/terminal-chat.ts
-  ['Attached files are missing.', '첨부 파일이 누락됐습니다.'],
-  ['Could not load the earlier conversation.', '이전 대화를 불러오지 못했습니다.'],
   // terminals/terminal-files.ts
   ['A terminal id is required.', '터미널 id가 필요하다.'],
-  ['This terminal cannot be renamed.', '이 터미널의 이름은 바꿀 수 없다.'],
-  [
-    "The file cannot be uploaded because this terminal's worktree was not found.",
-    '이 터미널의 워크트리를 찾지 못해 파일을 올릴 수 없다.',
-  ],
   // terminals/terminals.ts
+  ['This action is unavailable for this terminal.', '이 터미널에서는 이 작업을 할 수 없습니다.'],
+  ['The terminal was closed.', '터미널이 닫혔습니다.'],
+  ['Wait for the conversation to finish, then try again.', '대화가 끝난 뒤 다시 시도하세요.'],
+  ['This terminal cannot be resumed.', '이 터미널에서 작업을 이어갈 수 없습니다.'],
+  ['Could not check the running terminals.', '실행 중인 터미널을 확인하지 못했습니다. 잠시 후 다시 시도하세요.'],
+  ['Check the message and try again.', '메시지를 확인하고 다시 시도하세요.'],
+  ['Check the terminal before sending your message again.', '메시지를 다시 보내기 전에 터미널을 확인하세요.'],
   ['The worktree could not be found', '워크트리를 찾을 수 없다'],
   ['The size to restore is unknown', '되돌릴 크기를 모른다'],
   // video/sculta.ts

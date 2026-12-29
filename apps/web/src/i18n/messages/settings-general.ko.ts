@@ -63,7 +63,7 @@ export const settingsGeneral = {
   'settings.taskAuto':
     '현재 항목과 나중에 추가되는 항목을 모두 포함해요. 같은 프로젝트에 저장소가 여러 개 있으면 로컬 저장소를 우선해요.',
   'settings.taskAutoTeams': '선택한 Linear 워크스페이스에서 새로 추가되는 팀까지 모두 포함해요.',
-  'settings.taskFixed': 'Orca에서 작업 화면을 열면 선택한 항목만 표시돼요. 하나 이상 선택하세요.',
+  'settings.taskFixed': 'Pitter에서 작업 화면을 열면 선택한 항목만 표시돼요. 하나 이상 선택하세요.',
   'settings.taskFind': '이름으로 검색',
   'settings.taskCount': '전체 {total}개 중 {selected}개를 선택했어요.',
   'settings.taskMissing': '저장한 항목 중 {n}개는 현재 목록에 없어요. 저장하면 이 항목들이 필터에서 빠져요.',
@@ -90,7 +90,7 @@ export const settingsGeneral = {
   'settings.chooseService': '선택하세요.',
   'settings.accessibility': '손쉬운 사용',
   'settings.screenshots': '화면 기록',
-  'settings.permissionInfo': 'Orca의 컴퓨터 제어 권한을 확인해요. 권한은 해당 Mac의 시스템 설정에서 변경하세요.',
+  'settings.permissionInfo': 'Pitter의 컴퓨터 제어 권한을 확인해요. 권한은 해당 Mac의 시스템 설정에서 변경하세요.',
   'settings.emulatorScope':
     '이 컴퓨터에서 여는 새 에뮬레이터 탭에 적용해요. 데스크톱에서는 로컬 컴퓨터를 사용하고 폰에서는 선택한 워크트리의 컴퓨터를 사용해요.',
   'settings.emulatorEnable': '모바일 에뮬레이터 사용',
@@ -110,20 +110,20 @@ export const settingsGeneral = {
   'settings.emulatorClear': '기록 지우기',
   'settings.emulatorOther': '다른 시뮬레이터 선택',
   'settings.emulatorExamples': '에뮬레이터 테스트용 프롬프트',
-  'settings.emulatorExampleHint': 'Orca CLI를 사용할 수 있는 프로젝트에서 에이전트에 붙여 넣으세요.',
+  'settings.emulatorExampleHint': '프로젝트에서 에이전트에게 붙여 넣으세요.',
   'settings.emulatorFirst':
-    'Orca CLI로 실행 중인 iPhone 시뮬레이터에 연결하고 앱의 첫 화면에서 다음 단계로 넘어가기 어려운 부분을 찾아 주세요.',
+    '실행 중인 iPhone 시뮬레이터에 연결하고 앱의 첫 화면에서 다음 단계로 넘어가기 어려운 부분을 찾아 주세요.',
   'settings.emulatorCart':
-    'Orca CLI로 Android 에뮬레이터에서 상품을 검색하고 장바구니에 담은 뒤 결제 직전까지 화면이 깨지는 단계를 기록해 주세요.',
+    'Android 에뮬레이터에서 상품을 검색하고 장바구니에 담은 뒤 결제 직전까지 화면이 깨지는 단계를 기록해 주세요.',
   'settings.emulatorQr':
-    'Orca CLI로 시뮬레이터에서 테스트용 QR 코드를 스캔한 뒤 연결 결과가 나타날 때까지 화면 변화를 요약해 주세요.',
+    '시뮬레이터에서 테스트용 QR 코드를 스캔한 뒤 연결 결과가 나타날 때까지 화면 변화를 요약해 주세요.',
   'settings.emulatorCopy': '프롬프트 복사',
   'settings.emulatorCopied': '복사했어요.',
   'settings.emulatorError': '복사하지 못했어요. 문장을 직접 선택해 복사하세요.',
   'settings.emulatorTools': 'Android SDK, simctl, serve-sim',
   'settings.emulatorInfo':
     '개발 도구와 가상 기기의 준비 상태를 표시해요. 에뮬레이터가 꺼져 있으면 도구를 확인할 수 없어요.',
-  'settings.linkScope': '내 계정에서 게시한 봇 링크를 관리해요. 스킬 링크는 Orca에서 관리하세요.',
+  'settings.linkScope': '게시한 봇 링크를 관리해요.',
   'settings.stopLink': '공유 중지',
   'settings.stopWarning': '기존 링크로 더 이상 봇을 받을 수 없어요. 공유를 중지할까요?',
   'settings.check.ready': '준비됨',
@@ -177,21 +177,21 @@ export const settingsGeneral = {
   'settings.pluginOff': '시스템 끄기',
   'settings.pluginSync': '기기 카탈로그 새로고침',
   'settings.pluginFetched': '기기에서 마지막으로 받은 시각 {time}',
-  'settings.pluginSuggestions': '파일 형식에 맞는 Orca 플러그인 추천',
+  'settings.pluginSuggestions': '파일 형식에 맞는 Pitter 플러그인 추천',
   'settings.pluginSuggestionLoad': '공식 추천 목록 불러오기',
   'settings.pluginSuggestionCount': '이 창에서 플러그인 {n}개를 확인했어요.',
   'settings.pluginSuggestionHelp':
-    '이 창에서 GitHub의 공식 카탈로그와 orca.dev의 차단 목록을 불러와요. 파일 경로나 내용은 보내지 않아요. 설치한 플러그인은 Orca에서 사용해요.',
+    '이 창에서 GitHub의 공식 카탈로그와 플러그인 차단 목록을 불러와요. 파일 경로나 내용은 보내지 않아요. 설치한 플러그인은 Pitter에서 사용해요.',
   'settings.pluginSuggestionMissing': '기기의 공식 카탈로그를 새로고침해 주세요.',
   'settings.pluginSuggestionIgnored': '추천을 숨긴 확장자',
   'settings.pluginSuggestionRestore': '.{ext} 추천 복원',
   'settings.pluginSuggestionClear': '모두 복원',
-  'settings.pluginSuggestionOffer': 'Orca에서 .{ext} 파일을 열려면 {name} 플러그인을 사용할 수 있어요.',
+  'settings.pluginSuggestionOffer': 'Pitter에서 .{ext} 파일을 열려면 {name} 플러그인을 사용할 수 있어요.',
   'settings.pluginSuggestionLater': '지금은 건너뛰기',
   'settings.pluginSuggestionNever': '.{ext} 추천 숨기기',
   'settings.pluginSuggestionUnsaved': '이 창에서만 변경했어요. 브라우저에 저장할 수 없어요.',
   'settings.pluginScope':
-    '플러그인은 선택한 기기의 Orca에 설치돼요. 추천 설정과 숨긴 확장자는 이 브라우저에 기기별로 저장돼요.',
+    '플러그인은 선택한 기기의 Pitter에 설치돼요. 추천 설정과 숨긴 확장자는 이 브라우저에 기기별로 저장돼요.',
   'settings.pluginBrowse': '카탈로그 둘러보기',
   'settings.pluginBranch': '카탈로그 브랜치 또는 태그 (선택)',
   'settings.pluginPreviewHint':
@@ -199,7 +199,7 @@ export const settingsGeneral = {
   'settings.pluginPublic': 'GitHub에서 목록 불러오기',
   'settings.pluginFile': 'JSON 파일 열기',
   'settings.pluginReadFailed':
-    '목록을 읽을 수 없어요. 저장소와 브랜치를 확인하거나 4MB 이하의 Orca 카탈로그 JSON 파일을 여세요.',
+    '목록을 읽을 수 없어요. 저장소와 브랜치를 확인하거나 4MB 이하의 플러그인 카탈로그 JSON 파일을 여세요.',
   'settings.pluginFromFile': '파일 미리보기',
   'settings.pluginFromGitHub': 'GitHub 미리보기',
   'settings.pluginCount': '플러그인 {n}개',
@@ -237,8 +237,7 @@ export const settingsGeneral = {
   'settings.pinOriginal': '기존 목록만',
   'settings.pinOnly': '고정 목록만',
   'settings.pinBoth': '두 목록 모두',
-  'settings.pinHint':
-    '워크트리를 오른쪽 클릭해 고정하면 자식 워크트리도 함께 표시돼요. 고정 상태는 해당 기기의 Orca와 공유해요.',
+  'settings.pinHint': '워크트리를 오른쪽 클릭해 자식 워크트리와 함께 고정하세요. 고정 상태는 해당 컴퓨터에 저장돼요.',
   'settings.rightSidebarOpenByDefault': '오른쪽 사이드바를 기본으로 열기',
   'settings.rightDefaultHint': '고급 모드에서 적용돼요. 이 기기에서 직접 열거나 닫은 상태가 있으면 그 상태를 우선해요.',
   'settings.pinGroup': '고정 워크트리',
@@ -248,7 +247,7 @@ export const settingsGeneral = {
   'settings.taskBoard': '칸반 보드 열기',
   'settings.openAutomations': '자동화 열기',
   'settings.autoInfo':
-    '프로젝트와 에이전트를 선택하고 작업 내용과 일정을 지정하세요. Orca가 지정한 시각에 실행하며, 실행 기록에서 결과를 확인할 수 있어요.',
+    '프로젝트와 에이전트를 선택하고 작업 내용과 일정을 지정하세요. Pitter가 지정한 시각에 실행하며, 실행 기록에서 결과를 확인할 수 있어요.',
   'settings.autoCreate': '자동화 추가',
   'settings.autoHistory': '실행 기록',
   'settings.autoEmpty': '실행 기록이 없어요.',

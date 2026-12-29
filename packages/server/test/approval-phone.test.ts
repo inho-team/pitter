@@ -1,18 +1,20 @@
+import { providers, ports } from './local-workflow-fixture.js'
 import { DatabaseSync } from 'node:sqlite'
 import { openStore } from '../src/storage/store.js'
 import { phoneFetch, proof } from './socket-ticket.js'
 import { generateKeyPairSync } from 'node:crypto'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ApprovalPreview } from '@pitter/protocol'
-import { expect, test, vi } from 'vitest'
+import { expect, test, vi, onTestFinished } from 'vitest'
 import { pair, start } from './external-fixture.js'
 import { screen } from './helpers.js'
 
-const scenarios = ['approve', 'move', 'unreadable scenes']
+const scenarios = ['approve', 'move', 'edit', 'cancel', 'unreadable scenes']
 test.each(scenarios)('assistant plan, private push, paired decision and completion: %s', async (scenario) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-approval-'))
+  onTestFinished(() => rmSync(dataDir, { force: true, recursive: true }))
   const keyDir = join(dataDir, 'push-keys')
   mkdirSync(keyDir)
   writeFileSync(
@@ -31,7 +33,35 @@ test.each(scenarios)('assistant plan, private push, paired decision and completi
     }
   }
   const sent: string[] = []
+  const responses: string[] = []
+  let folder = ''
+  const localProviders = providers(async (turn) => {
+    folder = turn.cwd
+    turn.item({ id: 'plan', kind: 'assistant', revision: 1, text: 'I will merge after review.' })
+    const choice = await turn.approve({
+      id: 'merge',
+      revision: 1,
+      kind: 'approval',
+      approval: {
+        title: 'secret question',
+        reason: undefined,
+        detail: 'git merge secret-branch',
+        requiredPath: '/secret-file',
+        state: 'pending',
+        options: [
+          { id: 'all', intent: 'allow_always', label: 'Always' },
+          { id: 'yes', intent: 'allow_once', label: 'Allow' },
+          { id: 'no', intent: 'reject_once', label: 'Deny' },
+        ],
+      },
+    })
+    responses.push(choice)
+    turn.item({ id: 'result', kind: 'assistant', revision: 1, text: 'Finished' })
+  })
   const t = await start('ok', undefined, {
+    ...ports,
+    botsDir: join(dataDir, 'bots'),
+    localProviders,
     dataDir,
     pushApns: async (_url, _headers, body) => {
       sent.push(body)
@@ -54,44 +84,11 @@ test.each(scenarios)('assistant plan, private push, paired decision and completi
     } else {
       await vi.waitFor(() => expect(client.ofType('scenes.changed')).toHaveLength(1))
     }
-    const { id: hostId } = (await (
-      await t.local('/api/v1/hosts/local', { method: 'POST', body: JSON.stringify({ name: 'local' }) })
-    ).json()) as { id: string }
-    const draft = 'Prepare a merge plan for my review'
-    expect(t.fake.agentCalls.filter((a) => a.method === 'create')).toHaveLength(0)
-    client.send({ type: 'agent.assistant', hostId, text: draft, reqId: 'reviewed' })
+    const [{ id: hostId }] = (await (await t.local('/api/v1/hosts')).json()) as [{ id: string }]
+    expect(folder).toBe('')
+    client.send({ type: 'agent.assistant', hostId, text: 'Prepare a merge plan for my review', reqId: 'reviewed' })
     await vi.waitFor(() => expect(client.ofType('agent.created')).toHaveLength(1))
-    const sessionId = 'sess-new'
-    const s = { hostId, sessionId, worktreeId: 'private', agent: 'codex', title: 'private title', updatedAt: 1 }
-    const status = t.fake.statusSubs[0]!.sink
-    status.onSnapshot([{ ...s, status: 'working' }])
-    status.onSnapshot([{ ...s, status: 'attention' }])
-    await vi.waitFor(() => expect(t.fake.agentStreams).toHaveLength(1))
-    const sink = t.fake.agentStreams[0]!.sink
-    const options = [
-      { id: 'all', intent: 'allow_always', label: 'Always' },
-      { id: 'yes', intent: 'allow_once', label: 'Allow' },
-      { id: 'no', intent: 'reject_once', label: 'Deny' },
-    ]
-    sink.onPage({
-      items: [
-        { id: 'plan', kind: 'assistant', revision: 1, text: 'I will merge after review.' },
-        {
-          id: 'merge',
-          revision: 1,
-          kind: 'approval',
-          approval: {
-            title: 'secret question',
-            detail: 'git merge secret-branch',
-            requiredPath: '/secret-file',
-            options,
-            state: 'pending',
-          },
-        },
-      ],
-      working: true,
-      fence: 42,
-    })
+    const sessionId = client.ofType('agent.created')[0]!.sessionId
     const push = () => sent.find((b) => b.includes('"category":"approval"'))
     await vi.waitFor(() => expect(push()).toBeDefined())
     expect(sent).toHaveLength(1)
@@ -99,12 +96,15 @@ test.each(scenarios)('assistant plan, private push, paired decision and completi
     const { approvalId } = JSON.parse(push()!).body
     const path = 'approvals/' + approvalId
     expect((await phoneFetch(ext + '/api/v1/' + path)).status).toBe(401)
+    const preview = (await (await phone(path)).json()) as ApprovalPreview
+    const itemId = preview.session!.itemId
+    expect(preview.session).toMatchObject({ hostId, sessionId, revision: 1 })
     client.send({
       type: 'agent.approve',
       reqId: 'bypass',
       hostId,
       sessionId,
-      itemId: 'merge',
+      itemId,
       revision: 1,
       optionId: 'all',
     })
@@ -121,31 +121,39 @@ test.each(scenarios)('assistant plan, private push, paired decision and completi
         type: 'agent.approve',
         hostId,
         sessionId,
-        itemId: 'merge',
+        itemId,
         revision: 1,
         optionId: 'yes',
       }),
     })
     expect(bypass.status).toBe(409)
-    const calls = () => t.fake.agentCalls.filter((a) => a.method === 'approve')
-    expect(calls()).toEqual([])
+    expect(responses).toEqual([])
     const { token, digest, impact } = (await (await phone(path)).json()) as ApprovalPreview
     expect(impact).toContain('git merge')
     const decision = { token, digest, decision: 'approve' }
-    if (scenario === 'move') {
-      status.onSnapshot([{ ...s, status: 'attention', worktreeId: 'different' }])
+    if (scenario === 'cancel') {
+      client.send({ type: 'agent.attach', hostId, sessionId, reqId: 'open' })
+      await vi.waitFor(() => expect(client.ofType('agent.snapshot').at(-1)?.sessionId).toBe(sessionId))
+      client.send({ type: 'agent.stop', hostId, sessionId, reqId: 'stop' })
+      await vi.waitFor(async () => expect(await (await phone(path)).json()).toMatchObject({ state: 'stale' }))
+      expect((await phone(path + '/decision', decision)).status).toBe(409)
+      expect(responses).toEqual([])
+      return
+    }
+    if (scenario === 'move' || scenario === 'edit') {
+      if (scenario === 'move') {
+        renameSync(folder, folder + '.old')
+        mkdirSync(folder)
+      } else writeFileSync(join(folder, 'MEMORY.md'), 'Changed after preview')
       expect((await phone(path + '/decision', decision)).status).toBe(409)
       expect(await (await phone(path)).json()).toMatchObject({ state: 'stale' })
       await vi.waitFor(() => expect(client.ofType('approvals.changed').at(-1)?.requests[0]?.state).toBe('stale'))
-      expect(calls()).toEqual([])
+      await vi.waitFor(() => expect(responses).toEqual(['no']))
       return
     }
     expect((await phone(path + '/decision', decision)).ok).toBe(true)
     expect((await phone(path + '/decision', decision)).status).toBe(409)
-    expect(calls()).toHaveLength(1)
-    expect(calls()[0]?.args).toEqual([sessionId, 42, { itemId: 'merge', revision: 1, optionId: 'yes' }])
-    status.onSnapshot([{ ...s, status: 'working' }])
-    status.onSnapshot([{ ...s, status: 'idle' }])
+    await vi.waitFor(() => expect(responses).toEqual(['yes']))
     await vi.waitFor(() => expect(sent.some((b) => b.includes('workDone'))).toBe(true))
     expect(client.ofType('approvals.changed').at(-1)?.requests[0]?.state).toBe('approved')
   } finally {

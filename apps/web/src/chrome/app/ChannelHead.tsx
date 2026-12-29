@@ -9,7 +9,6 @@ export function ChannelHead({ model }: { model: AppModel }) {
   const {
     store,
     who,
-    hosts,
     rooms,
     setOverview,
     setRemoteOpen,
@@ -19,7 +18,6 @@ export function ChannelHead({ model }: { model: AppModel }) {
     talking,
     headEnds,
     roomProps,
-    connectLocal,
   } = model
   return (
     <>
@@ -35,9 +33,8 @@ export function ChannelHead({ model }: { model: AppModel }) {
           {...roomProps}
           {...headEnds}
           firstUse={
-            who?.kind !== 'device' && !hosts.length && !tickets.length && rooms.loaded && !rooms.data.rooms.length
+            who?.kind !== 'device' && !tickets.length && rooms.loaded && !rooms.data.rooms.length
               ? {
-                  connect: () => void connectLocal(),
                   ticket: () => setTicketAt({}),
                   phone: () => setRemoteOpen(true),
                 }

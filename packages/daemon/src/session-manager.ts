@@ -14,7 +14,7 @@ import { AgentStatus } from './program-status.js'
 import { recover } from './recover.js'
 import { loadSessions, metaOf, planRestore } from './restore.js'
 import { SessionLog, writeFile, type WriteFile } from './session-log.js'
-import { defaultShell, type Shell } from './shells.js'
+import { defaultShell } from './shells.js'
 import { attachViewer, notify, spawnShell, info, type Entry, type SessionSink } from './session-entry.js'
 import { recoverEntry, recoveryWindow } from './keep.js'
 import { TitleStatus } from './title-status.js'
@@ -122,19 +122,21 @@ export class SessionManager {
     }, delay)
   }
 
-  async create(opts: {
-    cwd: string
-    worktreeId?: string
-    cols: number
-    rows: number
-    command?: SessionInfo['resume']
-    shell?: Shell
-  }): Promise<SessionInfo> {
+  profile(id: string) {
+    return this.get(id).saved.managedProfile
+  }
+
+  async create(opts: import('./session-entry.js').CreateSession): Promise<SessionInfo> {
     checkSize(opts.cols, opts.rows)
     const launch = resumeLaunch(opts.command)
     const shell = launch.program ?? opts.shell ?? (await defaultShell())
     const host = await this.pool.active()
+    const resume = 'resume' in launch.fields ? launch.fields.resume : undefined
+    if (resume && this.list().some((s) => s.alive && s.resume?.[0] === resume[0] && s.resume[2] === resume[2]))
+      throw new DaemonError('start_failed', 'This conversation is already open in a terminal.')
+    const profile = opts.profile?.()
     const saved: SavedSession = {
+      ...(profile ? { managedProfile: profile.ref } : {}),
       id: randomUUID(),
       ...launch.fields,
       pid: 0,
@@ -157,7 +159,7 @@ export class SessionManager {
     try {
       this.save(entry)
       entry.log?.appendResize(opts.cols, opts.rows)
-      await spawnShell(host, saved, shell, this.opts.conptyDllPath)
+      await spawnShell(host, saved, shell, this.opts.conptyDllPath, profile?.env)
     } catch (e) {
       await this.remove(entry)
       if (e instanceof DaemonError) throw e
@@ -182,6 +184,11 @@ export class SessionManager {
     if (setting === 'detectTitle') entry.hint.observe(enabled ? (entry.title ?? '') : '')
     if (setting === 'keep' && !enabled && entry.recovery && !entry.saved.ptyId) this.exited(entry, undefined)
     this.changed()
+  }
+
+  async agentPrompt(id: string, pasted = false) {
+    const entry = this.get(id)
+    return !entry.saved.shellPath && entry.saved.alive && entry.screen.agentPrompt(pasted)
   }
 
   history(id: string, limit: number) {

@@ -1,13 +1,7 @@
-import { AdbError, OrcaRpcError, TunnelOpenError, UnexpectedOrcaResponse } from '../orca/client.js'
-
-const BOOT_MESSAGE = 'Start the emulator in orca on that device'
-
 /**
- * Text sent to the screen is fixed per code. Raw orca and adb text may contain a serial or udid, so it goes to neither the screen nor the log.
+ * Text sent to the screen is fixed per code. Raw device text may contain a serial or udid, so it goes to neither the screen nor the log.
  */
 const CLIENT_MESSAGE: Record<string, string> = {
-  adb_not_running: BOOT_MESSAGE,
-  android_boot_refused: BOOT_MESSAGE,
   stream_unsupported: "This device's screen format is not supported",
   stream_failed: 'Could not receive the device screen stream',
   open_failed: 'Could not open the device screen',
@@ -47,15 +41,15 @@ export class BadDeviceId extends Error {
 
 export type Platform = 'ios' | 'android'
 
-export function parseDeviceId(id: string): { platform: Platform; orcaId: string } {
+export function parseDeviceId(id: string): { platform: Platform; targetId: string } {
   const m = /^(ios|android):(.+)$/.exec(id)
   if (!m) throw new BadDeviceId()
-  return { platform: m[1] as Platform, orcaId: m[2]! }
+  return { platform: m[1] as Platform, targetId: m[2]! }
 }
 
 /**
  * The kind of error to log. The raw text (message) may contain a serial, udid or path, so it is not used;
- * only names and fixed identifiers are (adb state, orca error code and method, errno code).
+ * only names and fixed identifiers are (device and errno codes).
  */
 export function errorKind(e: unknown): string {
   if (!(e instanceof Error)) return typeof e
@@ -63,18 +57,9 @@ export function errorKind(e: unknown): string {
   const ident = (v: unknown) => (typeof v === 'string' && /^[A-Za-z0-9_.-]{1,60}$/.test(v) ? v : undefined)
   let detail: string | undefined
   if (e instanceof DeviceError) detail = ident(e.code)
-  else if (e instanceof AdbError) detail = e.status
-  else if (e instanceof OrcaRpcError || e instanceof TunnelOpenError) detail = ident(e.code)
-  else if (e instanceof UnexpectedOrcaResponse) detail = ident(e.method)
   else {
     const code = (e as { code?: unknown }).code
     if (typeof code === 'string' && /^E[A-Z0-9_]{1,30}$/.test(code)) detail = code
   }
   return detail ? `${name}/${detail}` : name
-}
-
-/** If the tunnel could not open the adb port (the adb server is off), turns it into an error with guidance. */
-export function adbError(e: unknown): Error {
-  if (e instanceof TunnelOpenError && e.code === 'destination_error') return new DeviceError('adb_not_running')
-  return e as Error
 }

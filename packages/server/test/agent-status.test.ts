@@ -1,7 +1,7 @@
 import type { AgentSummary, HostSummary } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { AgentStatusWatcher } from '../src/agents/agent-status.js'
-import { fakeOrca } from './fake-orca.js'
+import type { LocalSessions } from '../src/agents/local-session.js'
 
 const host = (id: string, state: HostSummary['state'] = 'connected'): HostSummary => ({
   id,
@@ -21,89 +21,63 @@ const sum = (sessionId: string, status: AgentSummary['status'] = 'idle', updated
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
 function setup(terminals?: (hostId: string) => AgentSummary[]) {
-  const fake = fakeOrca()
   const events: { hostId: string; sessions: string[]; available: string[] }[] = []
+  let list: AgentSummary[] = []
+  const listeners = new Set<Parameters<LocalSessions['subscribe']>[0]>()
   const w = new AgentStatusWatcher({
-    deps: fake.deps,
-    connection: () => ({}),
-    log: () => {},
-    retryMs: 10,
+    local: {
+      list: () => list,
+      available: async () => ['claude', 'codex'],
+      subscribe(fn) {
+        listeners.add(fn)
+        return () => listeners.delete(fn)
+      },
+    },
     ...(terminals ? { terminals } : {}),
+    hidden: (s) => s.sessionId === 'private',
   })
+  function replace(next: AgentSummary[], ended?: string) {
+    list = next
+    for (const fn of listeners)
+      fn(
+        ended
+          ? { v: 1, type: 'agent.ended', hostId: 'h1', sessionId: ended, reason: 'closed' }
+          : { v: 1, type: 'agent.items', hostId: 'h1', sessionId: 'a', items: [], removed: [] },
+      )
+  }
   w.on('agents', (hostId: string, sessions: AgentSummary[], available: string[]) =>
     events.push({ hostId, sessions: sessions.map((s) => s.sessionId), available }),
   )
-  return { fake, w, events }
+  return { replace, w, events, listeners }
 }
 
-test('publishes snapshot per host', async () => {
-  const { fake, w, events } = setup()
+test('follows local state, hides private chats and releases the subscription on disconnect', async () => {
+  const { w, replace, listeners, events } = setup()
   w.sync([host('h1'), host('h2', 'disconnected')])
   await tick()
-  expect(fake.statusSubs.map((s) => s.hostId)).toEqual(['h1'])
-  fake.statusSubs[0]!.sink.onSnapshot([sum('a', 'idle', 1), sum('b', 'working', 2)])
-  // The most recently changed session comes first. The device's agent list is given too.
-  expect(events.at(-1)).toEqual({ hostId: 'h1', sessions: ['b', 'a'], available: ['claude', 'codex', 'pi'] })
-  expect(w.list('h1').map((s) => s.sessionId)).toEqual(['b', 'a'])
-})
-
-test('applies status and removed', async () => {
-  const { fake, w, events } = setup()
-  w.sync([host('h1')])
-  await tick()
-  const sink = fake.statusSubs[0]!.sink
-  sink.onSnapshot([sum('a')])
-  sink.onStatus(sum('c', 'attention', 9))
-  sink.onStatus(sum('a', 'working', 3))
-  sink.onRemoved(['c'])
-  expect(events.at(-1)?.sessions).toEqual(['a'])
-  expect(w.list('h1')[0]?.status).toBe('working')
-})
-
-test('stops when host disconnects and resubscribes after end', async () => {
-  const { fake, w, events } = setup()
-  w.sync([host('h1')])
-  await tick()
-  fake.statusSubs[0]!.sink.onEnd({ error: 'boom' })
-  await new Promise((r) => setTimeout(r, 30))
-  expect(fake.statusSubs).toHaveLength(2)
-  w.sync([host('h1', 'disconnected')])
-  expect(fake.statusSubs[1]!.closed).toBe(true)
-  expect(events.at(-1)).toEqual({ hostId: 'h1', sessions: [], available: [] })
-})
-
-test('asks again until the agent list is received', async () => {
-  const { fake, w, events } = setup()
-  const real = fake.deps.listAgents
-  let left = 2
-  fake.deps.listAgents = async (c) => {
-    if (left-- > 0) throw new Error('disconnected')
-    return real(c)
-  }
-  w.sync([host('h1')])
-  await expect.poll(() => events.at(-1)?.available).toEqual(['claude', 'codex', 'pi'])
-  expect(fake.statusSubs).toHaveLength(1)
-})
-
-test('says it is not ready until the first list of this subscription arrives', async () => {
-  const { fake, w } = setup()
-  expect(w.ready('h1')).toBe(false)
-  w.sync([host('h1')])
-  await tick()
-  expect(w.ready('h1')).toBe(false)
-  fake.statusSubs[0]!.sink.onSnapshot([])
   expect(w.ready('h1')).toBe(true)
-  fake.statusSubs[0]!.sink.onEnd({})
+  expect(w.ready('h2')).toBe(false)
+  expect(listeners.size).toBe(1)
+  replace([sum('a'), sum('private', 'working', 2)])
+  expect(events.at(-1)).toEqual({ hostId: 'h1', sessions: ['private', 'a'], available: ['claude', 'codex'] })
+  expect(w.list('h1')[0]?.hidden).toBe(true)
+  expect(w.find('h1', 'private')?.status).toBe('working')
+  const gone: string[] = []
+  w.on('removed', (_host, ids: string[]) => gone.push(...ids))
+  replace([sum('a')], 'private')
+  expect(gone).toEqual(['private'])
+  w.sync([])
+  expect(listeners.size).toBe(0)
   expect(w.ready('h1')).toBe(false)
-  w.stopAll()
+  expect(w.list('h1')).toEqual([])
 })
 
-test('merges terminal agents with chat sessions and keeps them when orca disconnects', async () => {
+test('merges terminal agents with chat sessions and keeps them when chat disconnects', async () => {
   const terminals: Record<string, AgentSummary[]> = {}
-  const { fake, w, events } = setup((hostId) => terminals[hostId] ?? [])
+  const { replace, w, events } = setup((hostId) => terminals[hostId] ?? [])
   w.sync([host('h1')])
   await tick()
-  fake.statusSubs[0]!.sink.onSnapshot([sum('a', 'idle', 1)])
+  replace([sum('a', 'idle', 1)])
   terminals.h1 = [sum('krill:s1', 'working', 5)]
   w.refresh('h1')
   expect(events.at(-1)?.sessions).toEqual(['krill:s1', 'a'])
@@ -121,79 +95,6 @@ test('merges terminal agents with chat sessions and keeps them when orca disconn
   expect(events.at(-1)?.sessions).toEqual([])
   expect(w.hosts()).toEqual([])
 })
-test('ignores stale status and retired streams while recovering', async () => {
-  const { fake, w } = setup()
-  w.sync([host('h1')])
-  await tick()
-  const sink = fake.statusSubs[0]!.sink
-  sink.onSnapshot([sum('a', 'working', 5)])
-  sink.onStatus(sum('a', 'idle', 4))
-  expect(w.list('h1')[0]?.status).toBe('working')
-  sink.onEnd({ error: 'lost' })
-  sink.onStatus(sum('a', 'idle', 6))
-  expect(w.list('h1')[0]?.status).toBe('unknown')
-  await new Promise((r) => setTimeout(r, 30))
-  fake.statusSubs[1]!.sink.onSnapshot([sum('a', 'attention', 7)])
-  expect(w.list('h1')[0]?.status).toBe('attention')
-  w.stopAll()
-})
-
-test('on reconnecting, recovers only the chats missing from the subscription list', async () => {
-  const { fake, w } = setup()
-  w.sync([host('h1')])
-  await tick()
-  const sink = fake.statusSubs[0]!.sink
-  sink.onSnapshot([sum('busy', 'working', 5)])
-  const base = {
-    agent: 'claude',
-    worktreeId: 'wt-1',
-    workspace: 'wt',
-    repo: null,
-    title: null,
-    lastMessage: null,
-    status: 'idle' as const,
-    updatedAt: 2,
-  }
-  fake.deps.listOpenAgents = async () => ({
-    truncated: false,
-    agents: [
-      { ...base, kind: 'chat', sessionId: 'missing', title: '———— From: ORCA_SESSION_a\n\nReview' },
-      { ...base, kind: 'chat', sessionId: 'busy' },
-      { ...base, kind: 'terminal', sessionId: 'terminal' },
-    ],
-  })
-  await w.reconcile('h1')
-  expect(w.list('h1')[1]?.title).toBe('Review')
-  expect(w.list('h1').map((s) => [s.sessionId, s.status])).toEqual([
-    ['busy', 'working'],
-    ['missing', 'idle'],
-  ])
-  w.stopAll()
-})
-
-test('marks the sessions of hidden repositories and tells again when hiding changes', async () => {
-  const fake = fakeOrca()
-  let hidden = false
-  const w = new AgentStatusWatcher({
-    deps: fake.deps,
-    connection: () => ({}),
-    log: () => {},
-    hidden: (s) => hidden && s.sessionId === 'a',
-  })
-  const got: AgentSummary[][] = []
-  w.on('agents', (_h: string, sessions: AgentSummary[]) => got.push(sessions))
-  w.sync([host('h1')])
-  await tick()
-  fake.statusSubs[0]!.sink.onSnapshot([sum('a', 'idle', 2), sum('b')])
-  expect(got.at(-1)!.map((s) => s.hidden)).toEqual([undefined, undefined])
-  hidden = true
-  w.rehide('h1')
-  expect(got.at(-1)!.map((s) => s.hidden)).toEqual([true, undefined])
-  // A tab that is already open can still find its session.
-  expect(w.find('h1', 'a')).toBeDefined()
-  w.stopAll()
-})
-
 test('screen connections share one subscription and release it after the last close', () => {
   const { w } = setup()
   const before = w.listenerCount('agents')
@@ -209,4 +110,44 @@ test('screen connections share one subscription and release it after the last cl
   close[0]!()
   close[0]!()
   expect(w.listenerCount('agents')).toBe(before)
+})
+
+test('a new screen shares the running discovery but a later refresh checks again', async () => {
+  let calls = 0
+  const w = new AgentStatusWatcher({
+    local: { list: () => [], subscribe: () => () => {}, available: async () => (++calls === 1 ? ['codex'] : []) },
+  })
+  w.sync([host('h1')])
+  await w.reconcile('h1')
+  expect(calls).toBe(1)
+  expect(w.available('h1')).toEqual(['codex'])
+  await w.reconcile('h1')
+  expect(w.available('h1')).toEqual([])
+  w.stopAll()
+})
+
+test('the first window can paint before discovery and closed hosts never launch a CLI', async () => {
+  const painted = Promise.withResolvers<void>()
+  let calls = 0
+  const w = new AgentStatusWatcher({
+    firstPaint: painted.promise,
+    local: {
+      list: () => [sum('saved')],
+      subscribe: () => () => {},
+      available: async () => {
+        calls++
+        return ['codex']
+      },
+    },
+  })
+  w.sync([host('h1'), host('h2')])
+  await tick()
+  expect(w.list('h1')[0]?.sessionId).toBe('saved')
+  expect(calls).toBe(0)
+  w.sync([host('h1')])
+  painted.resolve()
+  await w.reconcile('h1')
+  expect(calls).toBe(1)
+  expect(w.available('h1')).toEqual(['codex'])
+  w.stopAll()
 })

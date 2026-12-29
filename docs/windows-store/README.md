@@ -4,11 +4,10 @@
 
 ## Reproduce the Windows check
 
-On a Windows x64 builder with PowerShell 7, use the same pinned Orca checkout and workspace dependencies as the Windows CI job. From the repository root run the following commands.
+On a Windows x64 builder with PowerShell 7, use the same workspace dependencies as the Windows CI job. From the repository root run the following commands.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @pitter/orca-client bundle
 pnpm --filter @pitter/desktop dist:win-store
 ```
 

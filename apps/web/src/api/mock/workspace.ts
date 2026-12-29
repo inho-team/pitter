@@ -28,6 +28,7 @@ export function workspaceApi(
   | 'git'
   | 'files'
 > {
+  const automatic = new Map<string, string>()
   return {
     ...ctx.files,
     review: createMockReview(ctx.files.git),
@@ -56,7 +57,15 @@ export function workspaceApi(
     },
     terminalFile: async (_h, _w, file) => ({ path: `/tmp/pitter/${file.name}` }),
     terminalRunning: async () => ({ state: 'running', program: 'node' }),
-    renameTerminal: async () => undefined,
+    renameTerminal: async (hostId, terminalId, title) => {
+      const term = trees[hostId]
+        ?.flatMap((r) => r.worktrees)
+        .flatMap((w) => w.terminals)
+        .find((t) => t.id === terminalId)
+      if (!term) return
+      if (!automatic.has(terminalId)) automatic.set(terminalId, term.title)
+      term.title = title.trim() || automatic.get(terminalId)!
+    },
     speech: createMockSpeech(),
     worktrees: createMockWorktrees(
       trees,

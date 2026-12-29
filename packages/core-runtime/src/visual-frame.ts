@@ -17,14 +17,14 @@ export function readVisualMessage(data: unknown, channel: string): Message | nul
   )
     return null
   if (
-    data.type === 'orca-visual-size' &&
+    data.type === 'pitter-visual-size' &&
     'height' in data &&
     typeof data.height === 'number' &&
     Number.isFinite(data.height) &&
     data.height > 0
   )
     return { kind: 'size', height: data.height }
-  if (data.type === 'orca-visual-open-link' && 'url' in data && typeof data.url === 'string') {
+  if (data.type === 'pitter-visual-open-link' && 'url' in data && typeof data.url === 'string') {
     const url = data.url
     if (url.length <= 2000 && /^https?:\/\/[^\s\\]+$/i.test(url)) {
       try {
@@ -43,7 +43,7 @@ export function visualThemeMessage(theme: VisualTheme, channel: string) {
     .filter(([key, value]) => /^--[\w-]+$/.test(key) && !/[<>{};]/.test(value))
     .map(([key, value]) => key + ':' + value)
   const css = ':root{color-scheme:' + colorScheme + ';' + declarations.join(';') + '}'
-  return { type: 'orca-visual-theme', channel, colorScheme, css }
+  return { type: 'pitter-visual-theme', channel, colorScheme, css }
 }
 
 const origins = [
@@ -119,13 +119,13 @@ export function buildVisualDocument({
     const url=anchor.getAttribute('href')
     if(url?.startsWith('#')) return
     event.preventDefault()
-    if(event.isTrusted) send({type:'orca-visual-open-link',url})
+    if(event.isTrusted) send({type:'pitter-visual-open-link',url})
   }
   addEventListener('click',link,true)
   addEventListener('auxclick',link,true)
   addEventListener('DOMContentLoaded',()=>{
     const body=document.body
-    const measure=()=>send({type:'orca-visual-size',height:Math.max(body.scrollHeight,body.getBoundingClientRect().bottom,1)})
+    const measure=()=>send({type:'pitter-visual-size',height:Math.max(body.scrollHeight,body.getBoundingClientRect().bottom,1)})
     new ResizeObserver(measure).observe(body)
     measure()
   })

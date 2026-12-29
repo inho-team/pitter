@@ -10,7 +10,9 @@ export function watchTrackpad(file: string): void {
   if (process.platform !== 'darwin' || ready) return
   try {
     const addon = createRequire(import.meta.url)(file) as { start(cb: (phase: string) => void): boolean }
-    ready = addon.start((phase) => tellTrackpad(phase as TrackpadPhase))
+    ready = addon.start((phase) => {
+      if (phase === 'begin' || phase === 'lift' || phase === 'cancel') tellTrackpad(phase)
+    })
     if (!ready) throw new Error('Cannot receive events')
   } catch (e) {
     console.error('[pitter] Turning swiping off because trackpad gestures cannot be read', e)

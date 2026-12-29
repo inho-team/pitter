@@ -35,7 +35,7 @@ const REATTACH_MS = [1000, 2000, 5000, 10_000]
 /** Collects this much output and draws it at once. */
 const WRITE_MS = 16
 
-/** A terminal held by the Pitter daemon works even when the orca app is off. */
+/** A terminal held by the Pitter daemon works even when the app is closed. */
 export const servesTerminals = (h: HostSummary) => h.state === 'connected' || h.daemon?.state === 'connected'
 
 /** The view of one terminal. It reattaches by itself after a disconnect and receives the screen from scratch each time. */

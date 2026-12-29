@@ -4,11 +4,10 @@ import type { CliLookup } from '../callers/cli-lookup.js'
 import { Forwards } from '../browser/forward.js'
 import { BrowserRoutes, executionHost } from '../browser/browser-route.js'
 import type { HostsService } from '../hosts/hosts-service.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import { ExecutionTunnels } from './execution-tunnels.js'
 import type { ExecutionGrants } from '../remote/execution-grants.js'
 
-export function deviceRoutes(hosts: HostsService, deps: OrcaDeps, ports: () => number[], grants: ExecutionGrants) {
+export function deviceRoutes(hosts: HostsService, ports: () => number[], grants: ExecutionGrants) {
   const blocked = (p: number) => ports().includes(p) || (p >= 47800 && p <= 47803)
   const executionTunnels = new ExecutionTunnels(grants, blocked, (host) => {
     browserRoutes.revoke(host)
@@ -16,12 +15,9 @@ export function deviceRoutes(hosts: HostsService, deps: OrcaDeps, ports: () => n
   })
   const routing = {
     remote: (id: string, port?: number) =>
-      executionHost(id)
-        ? !!hosts.localSessions && executionTunnels.allowed(id, port)
-        : hosts.summaries().some((h) => h.id === id && h.isLocal === false),
+      executionHost(id) && !!hosts.localSessions && executionTunnels.allowed(id, port),
     open: async (id: string) => {
-      if (!executionHost(id)) return deps.openTunnel(hosts.connection(id))
-      if (!hosts.localSessions) throw Error('Connection unavailable')
+      if (!executionHost(id) || !hosts.localSessions) throw Error('Connection unavailable')
       return executionTunnels.connect(id)
     },
   }

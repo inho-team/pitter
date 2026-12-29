@@ -80,6 +80,17 @@
     "type": "string",
     "pattern": "^[a-z0-9-]{1,40}$"
   },
+  "AgentProgram": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "agent": { "type": "string", "enum": ["claude", "codex", "antigravity"] },
+      "model": { "type": "string", "maxLength": 256, "pattern": "^[\\w][\\w.\\-:[\\]]*$" },
+      "effort": { "type": "string", "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"] }
+    },
+    "required": ["agent"],
+    "additionalProperties": false
+  },
   "AgentState": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -4744,6 +4755,7 @@
       "worktreeId": { "type": "string", "minLength": 1 },
       "title": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^\\P{Cc}*$" },
       "command": { "type": "string", "minLength": 1, "maxLength": 10000, "pattern": "^\\P{Cc}*$" },
+      "agent": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^\\P{Cc}*$" },
       "host": { "type": "string", "minLength": 1 }
     },
     "required": ["requestId", "retry", "worktreeId"],
@@ -9438,7 +9450,7 @@
           "op": { "type": "string", "const": "read" },
           "provider": { "type": "string", "enum": ["claude", "codex", "opencode", "muse"] },
           "range": { "type": "string", "enum": ["7d", "30d", "90d", "all"] },
-          "scope": { "type": "string", "enum": ["orca", "all"] }
+          "scope": { "type": "string", "enum": ["projects", "all", "orca"] }
         },
         "required": ["op", "provider", "range", "scope"],
         "additionalProperties": false
@@ -15614,6 +15626,77 @@
       ]
     },
     "additionalProperties": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
+  },
+  "TerminalCommand": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "anyOf": [
+      {
+        "anyOf": [
+          {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "const": "claude" },
+              { "type": "string", "const": "--resume" },
+              { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          },
+          {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "const": "codex" },
+              { "type": "string", "const": "resume" },
+              { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          }
+        ]
+      },
+      {
+        "type": "array",
+        "prefixItems": [
+          { "type": "string", "const": "claude" },
+          { "type": "string", "const": "--resume" },
+          { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+          { "type": "string", "const": "--fork-session" }
+        ],
+        "items": false,
+        "minItems": 4,
+        "maxItems": 4
+      },
+      {
+        "type": "array",
+        "prefixItems": [
+          { "type": "string", "const": "codex" },
+          { "type": "string", "const": "fork" },
+          { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      },
+      {
+        "type": "array",
+        "prefixItems": [{ "type": "string", "enum": ["claude", "codex", "agy"] }],
+        "items": false,
+        "minItems": 1,
+        "maxItems": 1
+      },
+      {
+        "type": "object",
+        "properties": {
+          "agent": { "type": "string", "enum": ["claude", "codex", "antigravity"] },
+          "model": { "type": "string", "maxLength": 256, "pattern": "^[\\w][\\w.\\-:[\\]]*$" },
+          "effort": { "type": "string", "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"] }
+        },
+        "required": ["agent"],
+        "additionalProperties": false
+      }
+    ]
   },
   "TerminalQuickCommand": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -5,16 +5,6 @@
     "reason": "Electron의 동적 이벤트 이름을 Node 이벤트 처리기에 전달한다."
   },
   {
-    "file": "apps/desktop/src/passkeys/watch.ts",
-    "expression": "PublicKeyCredential as unknown as { isConditionalMediationAvailable?: () => Promise<boolean> getClientCapabilities?: () => Promise<Record<string, boolean>> }",
-    "reason": "브라우저별 조건부 인증 지원 여부를 선택적으로 확인한다."
-  },
-  {
-    "file": "apps/desktop/src/passkeys/watch.ts",
-    "expression": "CredentialsContainer.prototype as unknown as { get: Ask; create: Ask }",
-    "reason": "인증 요청을 관찰하기 위해 자격 증명 메서드의 공통 형태에 접근한다."
-  },
-  {
     "file": "apps/mobile/src/ui/screen-view.tsx",
     "expression": "bytes.subarray(i, i + CHUNK) as unknown as number[]",
     "reason": "문자열 변환에 배열처럼 읽을 수 있는 바이트 뷰를 전달한다."
@@ -60,69 +50,9 @@
     "reason": "SSH 라이브러리 타입에 없는 SFTP 확장 목록을 읽는다."
   },
   {
-    "file": "packages/orca-client/src/agent-items.ts",
-    "expression": "{ code: 'custom', path: [], message } as unknown as z.core.$ZodIssue",
-    "reason": "수동 오류 설명을 Zod 진단 형식으로 전달한다."
-  },
-  {
-    "file": "packages/orca-client/src/agent-names.ts",
-    "expression": "@ts-ignore import * as bundle from '../out/agent-names.mjs'",
-    "reason": "고정된 Orca 번들이 별도 타입 선언을 제공하지 않는다."
-  },
-  {
-    "file": "packages/orca-client/src/dictation.ts",
-    "expression": "@ts-ignore import * as bundle from '../out/dictation.mjs'",
-    "reason": "고정된 Orca 번들이 별도 타입 선언을 제공하지 않는다."
-  },
-  {
-    "file": "packages/orca-client/src/emulator.ts",
-    "expression": "top as unknown as z.infer<typeof InfoShape>",
-    "reason": "이전 에뮬레이터 응답은 정보가 최상위에 있다."
-  },
-  {
-    "file": "packages/orca-client/src/mcp-catalog.ts",
-    "expression": "@ts-ignore import * as bundle from '../out/mcp-catalog.mjs'",
-    "reason": "고정된 Orca 번들이 별도 타입 선언을 제공하지 않는다."
-  },
-  {
-    "file": "packages/orca-client/src/orca-runtime.ts",
-    "expression": "@ts-ignore import * as bundle from '../out/orca.mjs'",
-    "reason": "고정된 Orca 번들이 별도 타입 선언을 제공하지 않는다."
-  },
-  {
-    "file": "packages/orca-client/src/plugin-catalog.ts",
-    "expression": "@ts-ignore const catalog = await import('../out/plugin-catalog.mjs')",
-    "reason": "고정된 Orca 번들이 별도 타입 선언을 제공하지 않는다."
-  },
-  {
-    "file": "packages/orca-client/src/plugin-catalog.ts",
-    "expression": "@ts-ignore return import('../out/plugin-catalog.mjs')",
-    "reason": "고정된 Orca 번들이 별도 타입 선언을 제공하지 않는다."
-  },
-  {
-    "file": "packages/orca-client/src/tunnel.ts",
-    "expression": "orca.BrowserNetworkTunnelEvent as unknown as z.ZodType<typeof ev>",
-    "reason": "Orca 번들의 터널 이벤트 스키마와 로컬 타입을 연결한다."
-  },
-  {
-    "file": "packages/orca-client/src/visual-frame.ts",
-    "expression": "@ts-ignore import * as bundle from '../out/visual-frame.mjs'",
-    "reason": "고정된 Orca 번들이 별도 타입 선언을 제공하지 않는다."
-  },
-  {
     "file": "packages/protocol/src/preferences.ts",
     "expression": "Object.fromEntries( preferenceKeys.map((k) => [k, z.literal(PREFERENCE_OPTIONS[k])]), ) as unknown as { [K in PreferenceKey]: z.ZodType<Values[K]> }",
     "reason": "동적 설정 키를 순회해 만든 스키마의 키별 타입을 복원한다."
-  },
-  {
-    "file": "packages/server/scripts/o1-check.ts",
-    "expression": "(async () => ({ connection: conn })) as unknown as ReturnType< typeof realOrcaDeps >['pairFromCode']",
-    "reason": "연결 시험에서 페어링 결과 중 연결만 대체한다."
-  },
-  {
-    "file": "packages/server/scripts/o1-check.ts",
-    "expression": "(await api('GET', '/hosts')) as unknown as { id: string; state: string }[]",
-    "reason": "연결 시험에서 호스트 상태 필드만 읽는다."
   },
   {
     "file": "packages/server/src/browser/browser-route.ts",

@@ -157,7 +157,7 @@ export function HostState({ host, now }: { host: HostSummary; now: number }) {
         </span>
       )}
       <span
-        title={`orca ${host.appVersion ?? ''}`}
+        title={host.appVersion}
         style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--done-dot, var(--green))' }}
       />
     </span>

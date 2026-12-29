@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import type { DocChunk, DocRefusal } from '../orca/client.js'
+export type DocChunk = { bytes: Uint8Array; size: number; version: string }
+export type DocRefusal = 'denied' | 'too_large' | 'missing' | 'changed' | 'update'
 import { DOC_SCHEME, FilePath, type BrowserDocOpen, type DocProblem } from '@pitter/protocol'
 import { byteRange, mediaType } from '../shared/media.js'
 
-// Preview of worktree files. The rules follow orca's (MIT) document-preview (source: packages/orca-client/NOTICE.md).
+// Preview of worktree files. The rules follow orca's (MIT) document-preview (source: packages/core-runtime/PORTS.md).
 // Scripts in the document run too, but they can read only the document's folder and send nothing outside.
 
 export type DocRead = (

@@ -40,7 +40,6 @@ async function measure(dataDir: string, count: number) {
     dataDir,
     sessionToken,
     port: 0,
-    orcaEnabled: false,
     tailscale: null,
     browsersHome: dataDir,
     sceneKit: join(dataDir, 'missing'),

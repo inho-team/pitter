@@ -1,4 +1,4 @@
-import type { ReadEntry } from '../src/orca/client.js'
+import type { CliEntry as ReadEntry } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { senderLine } from '../src/callers/cli-messages.js'
 import { firstText, newsText, nextText, tailOf, verdictOf } from '../src/tasks/task-text.js'

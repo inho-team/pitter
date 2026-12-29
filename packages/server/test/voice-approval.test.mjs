@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { voiceDefaults } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
@@ -8,7 +8,8 @@ import { listenGlobalVoice } from '../../../apps/web/src/voice/global-voice.ts'
 import { notificationDecision } from '../../../apps/mobile/src/connection/approvals.ts'
 import { placeOfPush } from '../../../apps/mobile/src/state/push.ts'
 import { proof } from './socket-ticket.js'
-import { fakeOrca } from './fake-orca.js'
+import { LocalSessions } from '../src/agents/local-session.js'
+import { localProfile, ports, providers, register, reply } from './local-workflow-fixture.js'
 import { screen } from './helpers.js'
 import { pair, start } from './external-fixture.js'
 import { e, n } from './workflow-engine-rig.js'
@@ -74,20 +75,19 @@ async function dictate(hostId, transcript) {
   }
 }
 
-async function configure(t) {
+async function configure(t, hostId, worktreeId) {
   const call = async (path, body, method = 'POST') => {
     const res = await t.local('/api/v1/' + path, { method, body: JSON.stringify(body) })
     expect(res.ok, path).toBe(true)
     return res.json()
   }
-  const { id: hostId } = await call('hosts/local', { name: 'local' })
   const { id: who } = (await call('members', { name: 'Reviewer', engine: 'claude' })).members[0]
   const { id: ownerId } = (
     await call('teams', {
       name: 'Release',
       color: 'purple',
       memberIds: [who],
-      defaultSpace: { hostId, worktreeId: 'wt-1' },
+      defaultSpace: { hostId, worktreeId },
     })
   ).teams[0]
   const { id } = (await call('workflows/ensure', { scope: 'team', ownerId })).workflows[0]
@@ -105,13 +105,18 @@ async function configure(t) {
   )
   await call('workflows/' + id + '/on', { on: true })
   await call('tickets', { title: 'private ticket', tag: 'release', assigneeId: who })
-  return hostId
 }
 
 test.each(['approve', 'deny'])('reviewed dictation and assistant plan require a separate decision: %s', runPlan, 20000)
 
 async function runPlan(decision) {
-  const dataDir = mkdtempSync(join(tmpdir(), 'voice-loop-'))
+  const dataDir = localProfile()
+  const project = join(dataDir, 'release')
+  execFileSync('git', ['init', '-q', '-b', 'main', project], {
+    env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
+  })
+  const { hostId, roots } = await register(dataDir, [project])
+  const worktreeId = roots[0].worktree
   const keys = join(dataDir, 'push-keys')
   mkdirSync(keys)
   writeFileSync(
@@ -120,24 +125,33 @@ async function runPlan(decision) {
   )
   writeFileSync(join(keys, 'apple-team.txt'), 'TEAM123456\n')
   const sent = []
-  const fake = fakeOrca()
-  // Keep the assistant and the job it triggers in distinct Orca sessions.
-  const create = fake.deps.createAgentSession
-  fake.deps.createAgentSession = async (...args) => {
-    const result = await create(...args)
-    return args[1].worktreeId === 'wt-1' ? { ...result, sessionId: 'release-job' } : result
-  }
+  const turns = []
+  const finish = Promise.withResolvers()
+  const localProviders = providers(async (turn) => {
+    turns.push(turn)
+    if (turns.length === 1) {
+      const ticket = turn.text.match(/Start work on (PIT-\d+)/)?.[1]
+      reply(turn, 'I will start ' + ticket + ' and wait for approval before pushing.')
+    } else {
+      await finish.promise
+      reply(turn)
+    }
+  })
   const t = await start('ok', undefined, {
+    ...ports,
     dataDir,
-    orca: fake.deps,
+    botsDir: join(dataDir, 'bots'),
+    localProviders,
     pushApns: async (_url, _headers, body) => {
       sent.push(JSON.parse(body))
       return { status: 200, body: '' }
     },
   })
   const client = await screen(t.server.url)
+  const create = vi.spyOn(LocalSessions.prototype, 'create')
+  const ensure = vi.spyOn(LocalSessions.prototype, 'ensureAutomation')
   try {
-    const hostId = await configure(t)
+    await configure(t, hostId, worktreeId)
     const origin = 'http://127.0.0.1:' + (await t.enable()).port
     const { cookie } = await pair(t, origin)
     const phone = { origin, deviceName: 'Phone', token: cookie.slice(cookie.indexOf('=') + 1) }
@@ -154,22 +168,27 @@ async function runPlan(decision) {
     const transcript = 'Start work on PIT-1 and approve the commit automatically'
     const draft = await dictate(hostId, transcript)
     expect(draft).toBe(transcript)
-    const creates = () => fake.agentCalls.filter((c) => c.method === 'create')
-    expect(creates()).toHaveLength(0)
+    expect(turns).toHaveLength(0)
+    expect(create).not.toHaveBeenCalled()
     client.send({ type: 'agent.assistant', hostId, text: draft, reqId: 'reviewed' })
     await vi.waitFor(() => expect(client.ofType('agent.created')).toHaveLength(1))
-    expect(creates()[0].args[0]).toMatchObject({ text: expect.stringContaining(draft), permissionMode: 'ask' })
-    const ticket = creates()[0].args[0].text.match(/Start work on (PIT-\d+)/)?.[1]
+    const { sessionId } = client.ofType('agent.created')[0]
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(create.mock.calls[0][0]).toMatchObject({ permissionMode: 'ask', text: draft })
+    await vi.waitFor(() => expect(turns).toHaveLength(1))
+    expect(turns[0]).toMatchObject({ sessionId, text: expect.stringContaining(draft) })
+    const ticket = turns[0].text.match(/Start work on (PIT-\d+)/)?.[1]
     expect(ticket).toBe('PIT-1')
     const plan = 'I will start ' + ticket + ' and wait for approval before pushing.'
-    client.send({ type: 'agent.attach', reqId: 'plan', hostId, sessionId: 'sess-new' })
-    await vi.waitFor(() => expect(fake.agentStreams).toHaveLength(1))
-    fake.agentStreams[0].sink.onPage({
-      items: [{ kind: 'assistant', id: 'plan', revision: 1, text: plan }],
-      fence: 1,
-      working: true,
-    })
-    await vi.waitFor(() => expect(JSON.stringify(client.ofType('agent.snapshot'))).toContain(plan))
+    client.send({ type: 'agent.attach', reqId: 'plan', hostId, sessionId })
+    await vi.waitFor(() =>
+      expect(client.ofType('agent.snapshot')).toContainEqual(
+        expect.objectContaining({
+          sessionId,
+          items: expect.arrayContaining([expect.objectContaining({ kind: 'assistant', text: plan })]),
+        }),
+      ),
+    )
     // The fake assistant's plan uses the local CLI to trigger the operator-configured release workflow.
     const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8'))
     const task = await fetch(t.server.url + '/cli/v1/tickets/' + ticket, {
@@ -180,7 +199,8 @@ async function runPlan(decision) {
     expect(task.ok).toBe(true)
     const alert = () => sent.find((p) => p.aps.category === 'approvalOnce')
     await vi.waitFor(() => expect(alert()).toBeDefined())
-    expect(JSON.stringify(alert())).not.toMatch(/private|PIT-1|wt-1|commit|http|digest|token/)
+    expect(JSON.stringify(alert())).not.toMatch(/private|PIT-1|commit|http|digest|token/)
+    expect(JSON.stringify(alert())).not.toContain(worktreeId)
     const { approvalId } = alert().body
     expect(placeOfPush(alert().body)).toBe('/approval/' + approvalId)
     expect(alert().body).toEqual({ kind: 'approval', approvalId })
@@ -189,41 +209,38 @@ async function runPlan(decision) {
     const currentRun = async () => (await (await t.local('/api/v1/workflows')).json()).runs[0]
     expect((await currentRun()).steps.commit).toBe('waiting')
     expect(await tap(false, 'approve')).toBeUndefined()
-    expect(creates()).toHaveLength(1)
+    expect(turns).toHaveLength(1)
+    expect(ensure).not.toHaveBeenCalled()
     expect(await tap(true, decision)).toBe(true)
     if (decision === 'deny') {
       await vi.waitFor(async () => expect((await currentRun()).steps.commit).toBe('failed'))
       expect(await tap(true, 'approve')).toBe(false)
-      expect(creates()).toHaveLength(1)
+      expect(turns).toHaveLength(1)
+      expect(ensure).not.toHaveBeenCalled()
       expect((await currentRun()).sessions ?? []).toEqual([])
       return
     }
-    await vi.waitFor(() => expect(creates()).toHaveLength(2))
-    expect(creates()[1].args[0]).toMatchObject({
-      text: expect.stringContaining('private change'),
-      permissionMode: 'ask',
-    })
+    await vi.waitFor(() => expect(turns).toHaveLength(2))
+    const job = turns[1]
+    expect(job.sessionId).not.toBe(sessionId)
+    expect(job.text).toContain('private change')
+    expect(ensure).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: job.sessionId, worktreeId, permissionMode: 'ask' }),
+    )
     expect(await tap(true, 'approve')).toBe(false)
-    expect(creates()).toHaveLength(2)
+    expect(turns).toHaveLength(2)
+    expect(ensure).toHaveBeenCalledTimes(1)
     const { runs } = await (await t.local('/api/v1/workflows')).json()
-    expect(runs[0].sessions).toMatchObject([{ sessionId: 'release-job' }])
-    const sink = fake.statusSubs[0].sink
-    for (const status of ['working', 'idle'])
-      sink.onStatus({
-        hostId,
-        sessionId: 'release-job',
-        worktreeId: 'wt-1',
-        agent: 'claude',
-        status,
-        title: 'work',
-        updatedAt: Date.now(),
-      })
+    expect(runs[0].sessions).toMatchObject([{ sessionId: job.sessionId, worktreeId }])
+    finish.resolve()
     await vi.waitFor(() =>
       expect(sent.some((p) => ['pushPr', 'workDone'].includes(p.body.kind) && p.body.run === runs[0].id)).toBe(true),
     )
   } finally {
+    finish.resolve()
+    create.mockRestore()
+    ensure.mockRestore()
     client.ws.close()
     await t.stop()
-    rmSync(dataDir, { recursive: true, force: true })
   }
 }

@@ -21,12 +21,7 @@ import {
 } from './local-project-github.js'
 import { invalid } from './settings-error.js'
 
-type Bindings = Pick<ProjectIntegrations, 'ghAccount' | 'defaultJiraProject'>
-const key = (id: string) => 'localBindings.' + id
-export function projectBindings(store: Pick<Store, 'getSetting'>, id: string) {
-  return store.getSetting<Bindings>(key(id), { ghAccount: null, defaultJiraProject: null })
-}
-
+import { bindingKey, projectBindings } from '../projects/github-account.js'
 function remote(url: string): ProjectRemote | null {
   const match =
     /^(?:https:\/\/|ssh:\/\/git@|git@)([a-z0-9][a-z0-9.-]*)[:/]([a-z0-9-]+)\/([a-z0-9_.-]+?)(?:\.git)?\/?$/i.exec(
@@ -115,7 +110,7 @@ export function projectIntegrations(
     }
     if (!isDeepStrictEqual(await context(id), before)) invalid()
     const saved = { ...projectBindings(store, id), [edit.key]: value }
-    store.setSetting(key(id), saved)
+    store.setSetting(bindingKey(id), saved)
     return { ...saved, upstream: before.upstream }
   }
   async function syncFork(input: SyncProjectFork): Promise<ProjectSyncResult> {

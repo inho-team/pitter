@@ -83,7 +83,7 @@ test('tool changes per device apply to the selected device after confirmation', 
   await first.getByRole('button', { name: 'Resume switching' }).click()
   await apply()
   await expect(first).not.toContainText('Switching paused')
-  await open('Orca account')
+  await open('Account on this device')
   await button('Switch organization').click()
   await apply()
   await expect(d.locator('.tool-row').filter({ hasText: 'Test' })).toContainText('Current organization')

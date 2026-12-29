@@ -1,5 +1,16 @@
 import type { Row } from '../lookup.js'
 
+// cli-terminals adds the host name and the final period after choosing a reason.
+export const terminalFailures: Row[] = [
+  ['Check the terminal list before trying again', '다시 시도하기 전에 터미널 목록을 확인하세요'],
+  [
+    'Typing failed. Check the terminal before trying again',
+    '입력하지 못했습니다. 다시 시도하기 전에 터미널을 확인하세요',
+  ],
+  ['Could not read the terminal', '터미널을 읽지 못했다'],
+  ['Could not close it', '닫지 못했다'],
+]
+
 export const connections: Row[] = [
   ['Allow once', '한 번 허용'],
   ['Cancel', '취소'],
@@ -81,6 +92,23 @@ export const connections: Row[] = [
   ['Unknown path.', '모르는 경로다.'],
   ['This computer already has it.', '이 컴퓨터에는 이미 있다.'],
   // cli/cli-terminals.ts
+  ['The terminal stream was interrupted.', '터미널 연결이 끊겼습니다. 다시 연결하세요.'],
+  ['Terminal worktree changed.', '터미널의 작업 폴더가 바뀌었습니다. 폴더를 확인하세요.'],
+  [
+    'Creation could not be confirmed. Check the terminal list.',
+    '터미널이 열렸는지 확인할 수 없습니다. 터미널 목록을 확인하세요.',
+  ],
+  [
+    'No record of this request was found. Check the terminal list.',
+    '요청 기록을 찾을 수 없습니다. 터미널 목록을 확인하세요.',
+  ],
+  ['The project folder could not be found.', '프로젝트 폴더를 찾을 수 없습니다. 폴더 위치를 확인하세요.'],
+  ['No live terminal: {0}', '실행 중인 터미널을 찾을 수 없습니다. {0}'],
+  [
+    'This terminal was not created with pitter terminal create. {0*}',
+    '이 터미널은 pitter terminal create 명령으로 열지 않았습니다. {0}',
+  ],
+  ['An agent is running in this terminal. {0*}', '이 터미널에서 에이전트가 실행 중입니다. {0}'],
   [
     'Same request ID, but the worktree, title or command differs from the first time. No new terminal was created.',
     '같은 요청 ID인데 워크트리, 제목, 명령이 처음과 다르다. 새로 만들지 않았다.',
@@ -90,26 +118,12 @@ export const connections: Row[] = [
     '이 요청으로 터미널을 만든 기기가 이제 Pitter에 없다.',
   ],
   ['Could not create the terminal', '터미널을 만들지 못했다'],
-  ['Could not read the terminal', '터미널을 읽지 못했다'],
+  ...terminalFailures,
   ['Nothing was typed.', '입력하지 않았다.'],
-  [
-    '{0}: the terminal did not accept all of the input. Part of it may have gone in, so read the terminal to check.',
-    '{0}: 터미널이 입력을 다 받지 않았다. 일부만 들어갔을 수 있으니 읽어서 확인한다.',
-  ],
-  [
-    'Typing failed (part of it may have gone in, so read the terminal to check)',
-    '입력하다가 실패했다(일부만 들어갔을 수 있으니 읽어서 확인한다)',
-  ],
   ['It was not closed.', '닫지 않았다.'],
-  ['Could not close it', '닫지 못했다'],
   ['This terminal was not created with pitter terminal create.', 'pitter terminal create로 만든 터미널이 아니어서'],
-  ['Could not check whether an agent is running there. {0}', '에이전트가 도는지 확인하지 못해 {0}'],
-  [
-    '{0}: could not check in time whether an agent is running there. {1}',
-    '{0}: 에이전트가 도는지 제때 확인하지 못해 {1}',
-  ],
+  ['Could not check whether an agent is running there. {0*}', '에이전트가 도는지 확인하지 못해 {0}'],
   ['An agent is running in this terminal.', '에이전트가 도는 터미널이어서'],
-  ['It cannot be confirmed whether an agent is running there.', '에이전트가 도는지 확인할 수 없어'],
   ['terminal', '터미널'],
   ['terminal command failed: {0}: {1*}{2}', '터미널 명령 실패: {0}: {1}{2}'],
   // computer/computer-apps.ts
@@ -122,6 +136,29 @@ export const connections: Row[] = [
   ],
   ['Its apps cannot be told apart', '앱을 서로 구분할 수 없다'],
   // computer/computer-control.ts
+  ['Turn on app control in Pitter settings on that computer.', '해당 컴퓨터에서 Pitter 설정을 열고 앱 제어를 켜세요.'],
+  ['Approval required.', '계속하려면 승인이 필요합니다.'],
+  ['Approval unavailable', '지금은 승인할 수 없습니다. 승인 요청을 다시 확인하세요.'],
+  [
+    'Typing stopped early. Read the current value before continuing.',
+    '입력이 도중에 멈췄습니다. 현재 입력된 내용을 확인한 뒤 계속하세요.',
+  ],
+  ['Empty text.', '입력할 내용을 작성하세요.'],
+  [
+    'Check app permissions and read the window again before continuing.',
+    '앱 권한을 확인하고 창 내용을 다시 읽은 뒤 계속하세요.',
+  ],
+  ['Read the window again before continuing.', '창 내용을 다시 읽은 뒤 계속하세요.'],
+  ['Read the element again before continuing.', '해당 항목을 다시 읽은 뒤 계속하세요.'],
+  ['Read both elements again before dragging.', '두 항목을 다시 읽은 뒤 드래그하세요.'],
+  [
+    'To bring this window to the front, add --front --reason <reason>.',
+    '창을 앞으로 가져오려면 --front --reason <reason>을 추가하세요.',
+  ],
+  [
+    '{0}: It is unknown whether this was processed. Do not send it again; check with pitter computer read.',
+    '{0}에서 요청이 처리됐는지 알 수 없습니다. 다시 보내지 말고 pitter computer read 명령으로 확인하세요.',
+  ],
   [
     'The user stopped this. Do not continue another way; ask the user whether you may go on.',
     '사용자가 멈췄다. 다른 방법으로 이어 하지 말고, 계속해도 되는지 사용자에게 묻는다.',
@@ -135,20 +172,12 @@ export const connections: Row[] = [
     '요소 번호가 옛것이거나 읽은 적이 없다. pitter computer read로 다시 읽는다.',
   ],
   [
-    'This action cannot be done in the background. First see whether set or action can do it; if not, add --front --reason <reason> to the same command.',
-    '뒤에서 할 수 없는 동작이다. set이나 action으로 할 수 있는지 먼저 보고, 없으면 같은 명령에 --front --reason <이유>를 붙인다.',
-  ],
-  [
     'This app comes to the front by itself on an action like this. If it is really needed, add --front --reason <reason> to the same command.',
     '이 앱은 이런 동작을 하면 스스로 화면 앞으로 나온다. 꼭 필요하면 같은 명령에 --front --reason <이유>를 붙인다.',
   ],
   [
     'This app is not running, and its executable was not permitted. Ask the user to start it.',
     '이 앱은 꺼져 있고, 켤 실행 파일은 허용받지 않았다. 사용자에게 켜 달라고 한다.',
-  ],
-  [
-    '{0}: orca on this device does not report whether an element is usable. Use --text.',
-    '{0}: 이 기기의 orca는 쓸 수 있는 요소인지 알려 주지 않는다. --text를 쓴다.',
   ],
   ['This request has already ended.', '이미 끝난 부탁이다.'],
   ['bringing the window to the front for', '창을 앞으로 가져오는 동작'],
@@ -159,11 +188,10 @@ export const connections: Row[] = [
   ['notice', '알림'],
   ['{0} cannot be controlled. {1*}.', '{0}은(는) 조작할 수 없는 앱이다. {1}.'],
   [
-    'App control is available only to an agent running in an open chat in Pitter or orca.',
-    '앱 조작은 Pitter나 orca의 열린 채팅에서 도는 에이전트만 쓸 수 있다.',
+    'App control is available only to an agent running in an open chat in Pitter.',
+    'Pitter에서 열려 있는 채팅의 에이전트만 앱을 조작할 수 있습니다.',
   ],
   ['chat check', '채팅 확인'],
-  ['Could not confirm which chat this is. Run it again.', '어느 채팅인지 확인하지 못했다. 다시 실행한다.'],
   ['app list', '앱 목록'],
   ['Several apps have the same name. Choose one by ID: {0}', '이름이 같은 앱이 여럿이다. ID로 지정한다: {0}'],
   [
@@ -194,56 +222,15 @@ export const connections: Row[] = [
     'It is unknown whether this was processed. Do not send it again; check with pitter computer read.',
     '처리됐는지 알 수 없다. 다시 보내지 말고 pitter computer read로 확인한다.',
   ],
-  [
-    ' It may have been sent, so check with pitter computer read.',
-    ' 보냈을 수도 있으니 pitter computer read로 확인한다.',
-  ],
-  ['{0}: no such app or window.{1*}', '{0}: 앱이나 창이 없다.{1}'],
-  [' Look again with pitter computer windows.', ' pitter computer windows로 다시 본다.'],
-  [
-    'The screen is locked. The user has to wake that device and unlock it.',
-    '화면이 잠겨 있다. 사용자가 그 기기를 깨워 잠금을 풀어야 한다.',
-  ],
-  [
-    'orca lacks a required permission. The user has to run orca computer permissions on that device.',
-    'orca에 필요한 권한이 없다. 사용자가 그 기기에서 orca computer permissions를 실행해야 한다.',
-  ],
-  ['This app cannot be controlled.', '조작할 수 없는 앱이다.'],
-  [
-    'Shortcuts that quit an app or end the login session are not allowed. Use a menu or button, or ask the user.',
-    '앱이나 로그인을 끝내는 단축키는 쓸 수 없다. 메뉴나 단추를 쓰거나 사용자에게 부탁한다.',
-  ],
   ['app control failed: {0}: {1*}: {2*}{3} {4}', '앱 조작 실패: {0}: {1}: {2}{3} {4}'],
-  ['It failed.', '실패했다.'],
   // computer/computer-links.ts
-  [
-    'The control connection was revoked. Turn app control off and on again in Pitter settings.',
-    '조작 연결이 해제됐다. Pitter 설정에서 앱 조작 허용을 끄고 다시 켠다.',
-  ],
   [
     'App control is off on this device. The user has to turn it on in Pitter settings.',
     '이 기기의 앱 조작이 꺼져 있다. 사용자가 Pitter 설정에서 켜야 한다.',
   ],
-  [
-    'That is not a pairing code. Paste the output of orca pair as it is.',
-    '페어링 코드가 아니다. orca pair가 낸 글을 그대로 붙인다.',
-  ],
-  ['control connection failed: {0}: {1*}', '조작 연결 실패: {0}: {1}'],
-  [
-    'Could not connect with this code. It may have expired, so get a new one.',
-    '이 코드로 연결하지 못했다. 만료됐을 수 있으니 새로 받는다.',
-  ],
-  ['This code is for another device.', '다른 기기의 코드다.'],
-  ['Could not get a pairing code from orca on this computer.', '이 컴퓨터의 orca에서 페어링 코드를 받지 못했다.'],
-  [
-    'This code has no control permission. Add --grant-desktop-control.',
-    '조작 권한이 없는 코드다. --grant-desktop-control을 붙인다.',
-  ],
-  ['Could not read the app list. {0*}', '앱 목록을 읽지 못했다. {0}'],
   // computer/computer-routes.ts
   ['An answer is required.', '답이 필요하다.'],
   ['The chat to stop is required.', '멈출 채팅이 필요하다.'],
-  ['The pairing code is not valid.', '페어링 코드가 맞지 않다.'],
   // connections/connections-store.ts
   [
     '"{0}" goes through this connection. Change that connection first.',

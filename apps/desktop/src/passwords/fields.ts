@@ -1,11 +1,6 @@
-// Identifies login forms from the shape of the input fields alone. Ported from orca's browser-password-{field-rules,form-parser}.ts
-// (follows the behavior of Chromium's form_data_parser.cc).
 import type { FormKind } from './messages.js'
-
 export type Field = {
-  /** Lowercase. Unknown types are 'text'. */
   type: string
-  /** Was a password field at least once. Still counts as a password after pressing show password. */
   secret: boolean
   name: string
   id: string
@@ -13,7 +8,6 @@ export type Field = {
   placeholder: string
   aria: string
   label: string
-  /** A value the user typed or we filled. */
   value: string
   visible: boolean
 }
@@ -24,100 +18,65 @@ export type Parsed<F extends Field> = {
   newPassword: F | null
   confirm: F | null
 }
-
-const TEXTUAL = new Set(['text', 'email', 'number', 'search', 'tel', 'url'])
-/** Fields for verification codes, national id numbers, and card numbers. */
-const NOT_LOGIN = [
-  /one.?time|\b(otp|otc|totp|sms|2fa|mfa)\b|verif(y|ication)?.?code|two.?factor|2.?factor|security.?code/i,
-  /ssn|social.?security/i,
-  /cvc|cvv|csc|card.?(verification|security)/i,
-]
-const USER_WORDS = /user.?name|login|email|e-mail|account|userid|user.?id|identifier|아이디|이메일|계정/i
-const SEARCH_WORDS = new Set(['search', 'query', 'find'])
-const NEWSLETTER = /newsletter|subscri(be|ption)|mailing.?list|뉴스레터|구독/i
-const NEXT_STEP = /sign.?in|log.?in|continue|next|로그인|계속|다음/i
-
-/** The last word of autocomplete. webauthn is skipped. */
-export function roleOf(autocomplete: string): string {
-  const all = autocomplete.trim().toLowerCase().split(/\s+/)
-  if (all.at(-1) === 'webauthn') all.pop()
-  return all.at(-1) ?? ''
+export const roleOf = (s: string) =>
+  s
+    .toLowerCase()
+    .split(/\s+/)
+    .find((t) => /^(?:cc-.+|username|email|tel|one-time-code|current-password|new-password)$/.test(t)) ?? ''
+export const isCredentialType = (type: string, secret: boolean) =>
+  secret || ['password', 'text', 'email', 'tel', 'number', 'url'].includes(type)
+export const isFiller = (s: string) => /^[*•●·▪]+$/.test(s)
+const description = (f: Field) => [f.id, f.name, f.placeholder, f.aria, f.label].join(' ')
+function allowed(f: Field) {
+  return (
+    f.visible &&
+    isCredentialType(f.type, f.secret) &&
+    !/^(?:cc-|one-time-code)/.test(roleOf(f.autocomplete)) &&
+    !/(?:search|captcha|otp|2fa|verification.?code|security.?code|cvv|cvc|credit.?card|\bpin\b|auth.?code|검색|인증번호|인증 코드|주민등록|카드번호)/i.test(
+      description(f),
+    )
+  )
 }
-export const isCredentialType = (type: string, secret: boolean) => type === 'password' || secret || TEXTUAL.has(type)
-const isSecret = (f: Field) => f.type === 'password' || f.secret
-/** Splits `searchInput`, `site-search`, and `q_find` all into words. */
-const words = (text: string) =>
-  text
-    .split(/[^A-Za-z0-9]+|(?<=[a-z])(?=[A-Z])/)
-    .filter(Boolean)
-    .map((w) => w.toLowerCase())
-const isSearch = (f: Field) =>
-  f.type === 'search' || [f.name, f.id, f.placeholder].some((t) => words(t).some((w) => SEARCH_WORDS.has(w)))
-const isCandidate = (f: Field) => {
-  const role = roleOf(f.autocomplete)
-  const name = words(`${f.name} ${f.id}`).join(' ')
-  return role !== 'one-time-code' && !role.startsWith('cc-') && !NOT_LOGIN.some((r) => r.test(name))
-}
-const saysUser = (f: Field) => [f.name, f.id, f.label, f.placeholder, f.aria].some((t) => USER_WORDS.test(t))
-/** Username field values that filling may overwrite. */
-export const isFiller = (value: string) => {
-  const v = value.trim().toLowerCase()
-  return ['', 'email', 'username', 'username or email'].includes(v) || v.startsWith('@')
-}
-
-type Roles<F> = { password: F | null; newPassword: F | null; confirm: F | null }
-function rolesOf<F extends Field>(secrets: readonly F[]): Roles<F> {
-  // If the page states something itself, trust only that.
-  const now = secrets.find((f) => roleOf(f.autocomplete) === 'current-password') ?? null
-  const fresh = secrets.filter((f) => roleOf(f.autocomplete) === 'new-password')
-  if (now || fresh.length) return { password: now, newPassword: fresh[0] ?? null, confirm: fresh[1] ?? null }
-  const visible = secrets.filter((f) => f.visible)
-  const [a, b, c] = visible.length ? visible : secrets
-  const only = { password: a ?? null, newPassword: null, confirm: null }
-  if (!a || !b) return only
-  const makes = { password: null, newPassword: a, confirm: b }
-  if (!c) return a.value && a.value === b.value ? makes : { password: a, newPassword: b, confirm: null }
-  if (a.value && a.value === b.value && a.value === c.value) return only
-  // If all three are empty, they are current, new, and confirm.
-  if (b.value === c.value) return { password: a, newPassword: b, confirm: c }
-  return a.value === b.value ? makes : only
-}
-
-function userBefore<F extends Field>(all: readonly F[], first: F): F | null {
-  const before = all.slice(0, all.indexOf(first)).filter((f) => !isSecret(f) && !isSearch(f))
-  const visible = before.filter((f) => f.visible)
-  const pool = visible.length ? visible : before
-  return pool.filter(saysUser).at(-1) ?? pool.at(-1) ?? null
-}
-
-/** A step that asks only for the username first. Must be told apart from the email field of a contact or subscription form. */
-function userAlone<F extends Field>(texts: readonly F[], text: string): F | null {
-  if (NEWSLETTER.test(text) || texts.some((f) => NEWSLETTER.test(`${f.name} ${f.id}`))) return null
-  const visible = texts.filter((f) => f.visible)
-  const only = visible.length === 1 ? visible[0]! : null
-  const marked = texts.find((f) => {
-    const role = roleOf(f.autocomplete)
-    return role === 'username' || (role === 'email' && f === only)
-  })
-  return marked ?? (only && NEXT_STEP.test(text) ? only : null)
-}
-
-/** fields are in document order. text is the form's text, or the button's text when there is no form. */
+const secret = (f: Field) => f.type === 'password' || f.secret
 export function parseForm<F extends Field>(fields: readonly F[], text: string): Parsed<F> | undefined {
-  const all = fields.filter(isCandidate)
-  const secrets = all.filter(isSecret)
-  const texts = all.filter((f) => !isSecret(f) && !isSearch(f))
-  if (!secrets.length) {
-    const username = userAlone(texts, text)
-    return username ? { kind: 'username', username, password: null, newPassword: null, confirm: null } : undefined
+  const usable = fields.filter(allowed)
+  const passwords = usable.filter(secret)
+  if (passwords.length > 3) return
+  const candidates = usable.slice(0, passwords.length ? usable.indexOf(passwords[0]!) : usable.length)
+  const username =
+    candidates.find((f) => roleOf(f.autocomplete) === 'username') ??
+    candidates.find((f) => /user|e.?mail|login|아이디|이메일/i.test(description(f))) ??
+    candidates.at(-1) ??
+    null
+  const result: Parsed<F> = { kind: 'username', username, password: null, newPassword: null, confirm: null }
+  if (!passwords.length) {
+    if (!username || /newsletter|subscribe|contact|구독|뉴스레터|문의/i.test(text)) return
+    if (
+      roleOf(username.autocomplete) !== 'username' &&
+      !(candidates.length === 1 && /sign.?in|log.?in|continue|next|로그인|계속|다음/i.test(text))
+    )
+      return
+    return result
   }
-  const roles = rolesOf(secrets)
-  const used = [roles.password, roles.newPassword, roles.confirm].filter((f) => f !== null)
-  const first = all.find((f) => used.includes(f))
-  if (!first) return undefined
-  return {
-    kind: roles.password && roles.newPassword ? 'change' : roles.newPassword ? 'signup' : 'login',
-    username: texts.find((f) => roleOf(f.autocomplete) === 'username') ?? userBefore(all, first),
-    ...roles,
-  }
+  const current = passwords.find((f) => roleOf(f.autocomplete) === 'current-password')
+  const marked = passwords.filter((f) => roleOf(f.autocomplete) === 'new-password')
+  const [one, two] = passwords
+  const signup = isSignup(passwords, text, current, marked)
+  if (signup) return { ...result, kind: 'signup', newPassword: one!, confirm: two ?? null }
+  const password = current ?? passwords.find((f) => !marked.includes(f))!
+  const remaining = passwords.filter((f) => f !== password)
+  if (!remaining.length) return { ...result, kind: 'login', password }
+  return { ...result, kind: 'change', password, newPassword: remaining[0]!, confirm: remaining[1] ?? null }
+}
+
+function isSignup<F extends Field>(passwords: F[], text: string, current: F | undefined, marked: F[]) {
+  const [one, two] = passwords
+  return (
+    !current &&
+    (marked.length === passwords.length ||
+      (passwords.length === 2 &&
+        ((!!one?.value && one.value === two?.value) ||
+          /confirm|repeat|again|확인/i.test(description(two!)) ||
+          /sign.?up|register|회원가입/i.test(text))))
+  )
 }

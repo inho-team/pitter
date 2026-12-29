@@ -24,7 +24,7 @@ export const DaemonFailure = z.enum([
 ])
 export type DaemonFailure = z.infer<typeof DaemonFailure>
 
-/** Error codes to show on screen. With orcaMethod, the cause is an orca response (design 6.3). */
+/** Error codes to show on screen. */
 export type ApiErrorCode =
   | 'unauthorized'
   | 'forbidden'
@@ -34,8 +34,8 @@ export type ApiErrorCode =
   | 'worktree_gone'
   | 'not_found'
   | 'host_disconnected'
-  | 'orca_error'
-  | 'orca_unexpected_response'
+  | 'device_error'
+  | 'device_unexpected_response'
   /** It is unknown whether the request was handled. Call again only with the same request ID. */
   | 'outcome_unknown'
   /** After writing the body to the terminal, it cannot be confirmed that Enter was handled. */
@@ -64,11 +64,11 @@ export type ApiErrorCode =
   | 'denied'
   /** The request seen on screen already ended or changed. */
   | 'request_gone'
-  /** orca on that device does not accept this kind of answer (several choices, typed text). */
+  /** the device does not accept this kind of answer (several choices, typed text). */
   | 'answer_unsupported'
   /** The chat to send the picked element to was closed */
   | 'session_gone'
-  /** orca on that device does not accept chat images */
+  /** the device does not accept chat images */
   | 'no_images'
   /** Another screen took over the space in the meantime and is controlling it. */
   | 'elsewhere'
@@ -101,7 +101,6 @@ export type ApiErrorCode =
 export type ApiError = {
   code: ApiErrorCode
   message: string
-  orcaMethod?: string
   /** The field that was wrong in a failed validation (if any). */
   field?: string
   /** Set when the Pitter daemon could not do the request. */

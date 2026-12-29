@@ -216,7 +216,7 @@ test('the first step offers a bot before asking for a channel lead', () => {
   const edit = vi.fn()
   const props = {
     rooms: { data: emptyChannels(), edit, draft: '' },
-    firstUse: { connect: vi.fn(), ticket: vi.fn(), phone: vi.fn() },
+    firstUse: { ticket: vi.fn(), phone: vi.fn() },
     editMember,
     members: [],
     teams: [],

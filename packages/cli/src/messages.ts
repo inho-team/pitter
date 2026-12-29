@@ -11,6 +11,7 @@ import {
 } from '@pitter/protocol'
 import * as z from 'zod'
 import {
+  agentId,
   args,
   bodyText,
   filled,
@@ -34,11 +35,11 @@ const Wait = z.object({ wait: CliWait })
 const Read = z.object({ read: CliRead })
 const Halted = z.object({ halt: CliSessionHalt })
 
-// Longer than the time the server takes to find the target (7 seconds) and wait for orca's answer (30 seconds per call).
+// Longer than the time the server takes to find the target (7 seconds) and wait for the device's answer (30 seconds per call).
 export const SEND_MS = 45_000
 export const START_MS = 90_000
 export const READ_MS = 30_000
-// Time to find the target (7 seconds), read what is pending, send and confirm the stop (10 seconds), then close and confirm it (5 seconds). Each orca call can take up to 30 seconds.
+// Time to find the target (7 seconds), read what is pending, send and confirm the stop (10 seconds), then close and confirm it (5 seconds). Each request can take up to 30 seconds.
 const HALT_MS = 90_000
 /** Waiting gets this much more than the time asked for. */
 export const WAIT_MARGIN_MS = 20_000
@@ -111,7 +112,7 @@ export async function start(argv: string[], io: Io): Promise<0> {
     throw new UsageError('Use only one of --agent and --member.')
   const who =
     values.member === undefined
-      ? { agent: required('agent', values.agent) }
+      ? { agent: agentId(required('agent', values.agent)) }
       : { member: required('member', values.member) }
   const worktreeId = required('worktree', values.worktree)
   const input = { ...(await message(values, io)), ...who, worktreeId }
@@ -192,7 +193,7 @@ export async function wait(argv: string[], io: Io): Promise<0 | 1> {
       const path = `/requests/${id}/wait${query({ timeoutMs: String(ms), host })}`
       const r = await call(io, 'GET', path, Wait, undefined, ms + WAIT_MARGIN_MS)
       left = deadline - io.now()
-      // Gives up when less than 1 second is left. If asked for too short a time, orca ends before reading the state and answers that the result is unknown.
+      // Gives up when less than 1 second is left. If asked for too short a time, the device stops before reading the state and answers that the result is unknown.
       if (r.wait.status !== 'timed_out' || r.wait.blockedOn || left < 1000) return r
     }
   }

@@ -7,7 +7,6 @@ import { expect, test, onTestFinished } from 'vitest'
 import { HostsService } from '../src/hosts/hosts-service.js'
 import { mountHostPreferenceRoutes } from '../src/hosts/settings-routes.js'
 import { openStore } from '../src/storage/store.js'
-import { serverAdapter } from '../src/orca/adapter.js'
 
 async function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'pitter-settings-'))
@@ -15,7 +14,7 @@ async function fixture() {
   mkdirSync(folder)
   function start() {
     const store = openStore(join(dir, 'db'))
-    const hosts = new HostsService(store, serverAdapter({ orcaEnabled: false }, dir), () => {})
+    const hosts = new HostsService(store, () => {})
     const sessions = new LocalSessions({
       store,
       resolve: () => folder,

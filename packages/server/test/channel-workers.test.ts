@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto'
-import { EventEmitter } from 'node:events'
+import { rig } from './workflow-engine-rig.js'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ReadEntry } from '../src/orca/client.js'
+import type { CliEntry as ReadEntry, HostSummary } from '@pitter/protocol'
+import { tempStore } from './temp-store.js'
+import { LocalProjects } from '../src/projects/local-projects.js'
+import { LocalSessions } from '../src/agents/local-session.js'
+import type { LocalSessionPort } from '../src/hosts/local-session-port.js'
 import { DEFAULT_PERSONALITY, type ChannelSnapshot, type CliTaskState, type Member } from '@pitter/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
 import { BotHomes } from '../src/channels/bot-home.js'
-import { answerTo } from '../src/channels/bot-turn.js'
+import { written } from '../src/channels/bot-turn.js'
 import { ChannelService } from '../src/channels/channels.js'
 import type { SavedTask } from '../src/storage/records.js'
 
@@ -15,14 +19,16 @@ const services: ChannelService[] = []
 afterEach(() => {
   for (const s of services.splice(0)) s.close()
 })
-const bot = {
+const bot: Member = {
+  color: 'green',
+  createdAt: 1,
   id: 'b1',
   name: 'Robin',
   role: 'Developer',
   engine: 'claude',
   personality: DEFAULT_PERSONALITY,
   instructions: '',
-} as never as Member
+}
 const ref = { hostId: 'mini', worktreeId: 'r::/p/app' }
 
 /** One bot chat. Each message has a fixed answer, and the test injects worker reports. */
@@ -36,42 +42,62 @@ function setup(
   const disk = { data: saved?.data ?? new Map<string, unknown>() }
   const opened: { worktreeId: string; permissionMode?: string | undefined }[] = []
   const requests: string[] = []
+  const replies = new Map<string, string>()
   const say = (role: 'user' | 'assistant', text: string) => log.push({ kind: 'message', role, text, shortened: false })
   const turn = (requestId: string, text: string) => {
     requests.push(requestId)
     say('user', text)
-    say('assistant', reply(text))
+    const response = reply(text)
+    replies.set(requestId, response)
+    say('assistant', response)
   }
-  const workflows = Object.assign(new EventEmitter(), { list: () => [] })
+  const store = tempStore()
+  const projects = new LocalProjects(store, () => {})
+  const owners = new Map<string, string>()
+  const sessions: LocalSessionPort = new LocalSessions({
+    store,
+    providers: [],
+    resolve: (_, id) => projects.root(id),
+  })
+  sessions.ensureAutomation = async (a) => {
+    opened.push(a)
+    return { ...a, updatedAt: 1, title: 'Test', status: 'idle' }
+  }
+  sessions.submitAutomation = async (a) => {
+    owners.set(a.requestId, a.sessionId)
+    turn(a.requestId, a.text)
+    return { sessionId: a.sessionId, status: 'submitted' }
+  }
+  sessions.waitAutomation = async (a) => ({
+    sessionId: owners.get(a.requestId)!,
+    status: 'done',
+    text: replies.get(a.requestId),
+  })
+  const { engine, workflows } = rig({ members: [member], teams: [] })
   const service = new ChannelService({
     teams: () => [],
     members: () => [member],
-    runner: {} as never,
-    workflows: workflows as never,
+    runner: engine,
+    workflows,
     store: {
-      getSetting: (k: string, f: unknown) => structuredClone(disk.data.get(k) ?? f),
+      getSetting: <T>(k: string, f: T) => structuredClone(disk.data.get(k) ?? f) as T,
       setSetting: (k: string, v: unknown) => void disk.data.set(k, structuredClone(v)),
-    } as never,
-    hosts: { connection: () => ({}) } as never,
-    deps: {
-      createEmptyAgentSession: async (_c: unknown, a: (typeof opened)[number]) => void opened.push(a),
-      sendToAgent: async (_c: unknown, a: { id: string; text: string; requestId: string }) => {
-        turn(a.requestId, a.text)
-        return { sessionId: a.id, delivery: 'submitted' }
-      },
-      waitForAgent: async () => ({ status: 'done', outcome: 'success', shared: false }),
-      readAgent: async () => ({ kind: 'chat', limited: false, entries: log }),
-      stopAgent: async () => undefined,
-    } as never,
+    },
+    hosts: { localSessions: sessions, localProjects: () => projects },
     allowed: (host) => host !== 'blocked',
-    homes: { open: async () => ({ hostId: 'mac', worktreeId: 'home' }), reach: async () => undefined },
+    homes: { open: async () => ({ hostId: 'mac', worktreeId: 'home' }) },
     tasks: () => tasks,
     asks: (t) => t.title === 'asking task',
   })
   services.push(service)
   const now = () => service.snapshot() as ChannelSnapshot
   const task = (title = 'fix') => {
-    const t = {
+    const t: SavedTask = {
+      createdAt: 1,
+      updatedAt: 1,
+      told: null,
+      input: '',
+      round: { requestId: randomUUID(), text: title, sent: true },
       id: 'tk_' + randomUUID(),
       title,
       agent: 'claude',
@@ -80,13 +106,14 @@ function setup(
       ...ref,
       sessionId: 'worker',
       news: null,
-    } as never as SavedTask
+    }
     tasks.push(t)
     return t
   }
   const news = (t: SavedTask, state: CliTaskState, text = '') => {
     const requestId = randomUUID()
     const said = `[pitter] Report on a task.\n작업: ${t.id} ${t.title}\n${text}`
+    owners.set(requestId, t.owner.sessionId!)
     turn(requestId, said)
     t.state = state
     t.news = { requestId, state, text: said, answer: null, cut: false, how: 'sent' }
@@ -181,51 +208,42 @@ test('a chat without a worktree also runs in the bot folder and always asks', as
   await vi.waitFor(() => expect(t.now().runs.map((r) => r.state)).toEqual(['done', 'done']))
   expect(t.opened).toMatchObject([
     { worktreeId: 'home', permissionMode: 'ask' },
-    { worktreeId: 'home', permissionMode: 'auto' },
+    { worktreeId: 'home', permissionMode: 'ask' },
   ])
 })
 
-test("passes the bot's permission only to workers in the linked worktree and never runs workers in the bot folder", async () => {
+test('requires approval for workers in the linked worktree and never runs workers in the bot folder', async () => {
   const t = setup(() => 'answer')
   t.service.act({ kind: 'profile', memberId: 'b1', effort: '', limit: 3, access: 'auto' })
   t.post('question')
   await vi.waitFor(() => expect(t.now().runs[0]?.state).toBe('done'))
   const owner = { hostId: 'mac', sessionId: t.now().sessions[0]!.sessionId }
-  expect(t.service.worker(owner, ref, 'claude')).toBe('auto')
+  expect(t.service.worker(owner, ref, 'claude')).toBe('ask')
   expect(t.service.worker(owner, { ...ref, worktreeId: 'other' }, 'claude')).toBeUndefined()
   expect(t.service.worker({ hostId: 'mac', sessionId: 'user' }, ref, 'claude')).toBeUndefined()
   expect(() => t.service.worker(owner, { hostId: 'mac', worktreeId: 'home' }, 'claude')).toThrow('bot folder')
   expect(() => t.service.worker(owner, { hostId: 'blocked', worktreeId: 'x' }, 'claude')).toThrow('usage settings')
 })
 
-test("reads an answer only from its request's turn", () => {
-  const m = (role: 'user' | 'assistant', text: string): ReadEntry => ({ kind: 'message', role, text, shortened: false })
-  const log = [
-    m('user', 'one'),
-    m('assistant', 'answer 1'),
-    m('user', 'two'),
-    m('user', 'three'),
-    m('assistant', 'answer 2'),
-  ]
-  expect(['one', 'two', 'three', 'four'].map((x) => answerTo(log, x)?.answer)).toEqual([
-    'answer 1',
-    'answer 2',
-    'answer 2',
-    undefined,
-  ])
+test('keeps inline visual references inside the owning chat and rejects invalid paths', () => {
+  const visual = '::pitter-visual{file="chart.html" title="Trend"}'
+  expect(written(visual, 'owner').parts).toEqual([{ kind: 'visual', file: 'chart.html', title: 'Trend' }])
+  expect(written(visual, undefined).parts).toBeUndefined()
+  expect(written(visual.replace('chart', '../chart'), 'owner').parts).toBeUndefined()
+  expect(written('~~~\n' + visual + '\n~~~', 'owner').parts).toBeUndefined()
 })
+
+function localHome(dir: string) {
+  const host: HostSummary = { id: 'mac', name: 'Mac', isLocal: true, state: 'connected' }
+  const projects = new LocalProjects(tempStore(), () => {})
+  const hosts = { summaries: () => [host], localProjects: () => projects }
+  return { homes: new BotHomes({ dir, hosts }), host }
+}
 
 test('creates the bot folder and keeps its memory and edited settings', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pitter-bots-'))
-  const host = { id: 'mac', isLocal: true, state: 'connected' }
-  const worktrees = [
-    { id: 'r::app', path: dir },
-    { id: 'r::gone', path: join(dir, 'gone') },
-  ]
-  const hosts = { connection: () => ({}), summaries: () => [host], worktrees: async () => ({ worktrees }) } as never
-  const homes = new BotHomes({ dir, hosts, deps: { botFolder: async (_c, path) => 'r::' + path } })
-  const place = { hostId: 'mac', worktreeId: 'r::' + join(dir, 'b1') }
-  expect(await homes.open(bot)).toEqual(place)
+  const { homes, host } = localHome(dir)
+  expect(await homes.open(bot)).toMatchObject({ hostId: 'mac', worktreeId: expect.stringMatching(/^bot::b1:/) })
   const read = (name: string) => readFileSync(join(dir, 'b1', name + '.md'), 'utf8')
   expect(read('CLAUDE')).toContain('claude v1]')
   expect(read('CLAUDE')).toContain('# Bot folder')
@@ -248,21 +266,8 @@ test('creates the bot folder and keeps its memory and edited settings', async ()
     additionalDirectories: [stale],
   }
   writeFileSync(file, JSON.stringify({ theme: 'dark', permissions }))
-  // Open only worktrees on this computer.
-  await homes.open(
-    bot,
-    ['r::app', 'r::gone'].map((worktreeId) => ({ hostId: 'mac', worktreeId })),
-  )
-  await homes.reach(bot, [{ hostId: 'mini', worktreeId: 'r::app' }])
-  const local = JSON.parse(readFileSync(join(dir, 'b1', '.claude', 'settings.local.json'), 'utf8'))
-  expect(local.theme).toBe('dark')
-  expect(local.permissions.deny).toEqual(permissions.deny)
-  expect(local.permissions.allow.filter((rule: string) => rule === custom)).toEqual([custom])
-  expect(local.permissions.allow).toContain('Read(/docs/**)')
-  expect(local.permissions.allow).not.toContain(`Bash(git -C ${stale} diff)`)
-  expect(local.permissions.additionalDirectories).toEqual([dir])
-  expect(local.permissions.allow).toContain(`Bash(git -C ${dir} diff)`)
-  expect(local.permissions.allow.filter((rule: string) => rule.startsWith('Bash(')).join()).not.toMatch(/[*]/)
+  await homes.open(bot)
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ theme: 'dark', permissions })
   expect(readFileSync(memory, 'utf8')).toBe('The user likes short answers')
   await expect(homes.open({ id: '../x', name: 'x' })).rejects.toThrow()
   host.state = 'disconnected'
@@ -277,16 +282,11 @@ test.each([
   '{"permissions":{"additionalDirectories":[42]}}',
 ])('opens the bot without overwriting invalid settings %s', async (raw) => {
   const dir = mkdtempSync(join(tmpdir(), 'pitter-bots-'))
-  const hosts = {
-    connection: () => ({}),
-    summaries: () => [{ id: 'mac', isLocal: true, state: 'connected' }],
-    worktrees: async () => ({ worktrees: [{ id: 'app', path: dir }] }),
-  } as never
-  const homes = new BotHomes({ dir, hosts, deps: { botFolder: async () => 'home' } })
-  await homes.open(bot)
+  const { homes } = localHome(dir)
+  const place = await homes.open(bot)
   const file = join(dir, 'b1', '.claude', 'settings.local.json')
   writeFileSync(file, raw)
-  expect(await homes.open(bot, [{ hostId: 'mac', worktreeId: 'app' }])).toEqual({ hostId: 'mac', worktreeId: 'home' })
+  expect(await homes.open(bot)).toEqual(place)
   expect(readFileSync(file, 'utf8')).toBe(raw)
 })
 

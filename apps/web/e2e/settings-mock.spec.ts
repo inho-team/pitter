@@ -212,7 +212,7 @@ test('MiniMax 사용량 조회 모델과 그룹 ID는 기기별로 저장하고 
   await expect(group.locator('input')).toHaveValue('')
 })
 
-test('Orca 설정을 선택한 기기에만 저장하고 읽기 전용 항목은 보호한다', async ({ page }) => {
+test('saves settings only on the selected device and protects read-only options', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Settings' })
@@ -230,7 +230,7 @@ test('Orca 설정을 선택한 기기에만 저장하고 읽기 전용 항목은
   await expectValue(idle, '120')
   await expect(dialog.locator('[data-setting="host-workerDepth"]')).toContainText('Read only')
   await dialog.screenshot({ path: 'test-results/settings-host.png' })
-  const history = dialog.getByLabel('Delete Orca chats with workspaces')
+  const history = dialog.getByLabel('Delete Pitter chats with workspaces')
   page.once('dialog', async (prompt) => {
     expect(prompt.message()).toContain('previously deleted')
     await prompt.dismiss()
@@ -244,7 +244,7 @@ test('Orca 설정을 선택한 기기에만 저장하고 읽기 전용 항목은
   await pickValue(select(dialog, 'External worktrees by default'), 'show')
   await pickValue(picker, 'mini')
   await expectValue(select(dialog, 'External worktrees by default'), 'hide')
-  // Orca 화면만 바꾸는 설정은 목록과 검색에 나오지 않는다.
+  // Unsupported display options stay out of the list and search.
   for (const name of ['Show CI results in chat', 'worktree cards', 'Show card details', 'task provider', 'task view']) {
     await expect(dialog.locator('.prefs-list').getByText(name)).toHaveCount(0)
     await dialog.getByRole('searchbox').fill(name)
@@ -359,7 +359,7 @@ test('custom branch prefix is editable only for the custom strategy', async ({ p
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Settings' })
-  await d.getByRole('button', { name: 'Orca device settings' }).click()
+  await d.getByRole('button', { name: 'Device settings' }).click()
   const field = d.getByLabel('Custom branch prefix')
   await expect(field).toBeDisabled()
   await pickValue(select(d, 'Branch prefix'), 'custom')
@@ -367,11 +367,11 @@ test('custom branch prefix is editable only for the custom strategy', async ({ p
   await d.locator('[data-setting="host-customPrefix"]').getByRole('button', { name: 'Save', exact: true }).click()
   await expect(field).toHaveValue('feature')
   const directory = d.getByLabel('Default workspace directory')
-  await directory.fill('.orca/trees')
+  await directory.fill('.example/trees')
   await d.getByRole('button', { name: 'Save directory' }).click()
   await d.locator('nav').getByRole('button', { name: 'Projects', exact: true }).click()
-  await d.getByRole('button', { name: 'Orca device settings' }).click()
-  await expect(directory).toHaveValue('.orca/trees')
+  await d.getByRole('button', { name: 'Device settings' }).click()
+  await expect(directory).toHaveValue('.example/trees')
   await expect(field).toHaveValue('feature')
 })
 
@@ -382,7 +382,7 @@ test('기기별 설정을 오갈 때 대상이 첫 번째 기기로 바뀌지 �
   await d.getByRole('button', { name: 'Agent launch' }).click()
   const picker = select(d, 'Target device')
   await pickValue(picker, 'mini')
-  for (const name of ['Projects', 'Voice dictation', 'Orca device settings', 'Agent launch']) {
+  for (const name of ['Projects', 'Voice dictation', 'Device settings', 'Agent launch']) {
     await d.getByRole('button', { name, exact: true }).click()
     await expectValue(picker, 'mini')
   }
@@ -433,14 +433,14 @@ test('한국어 설정 화면은 좁은 데스크톱에서도 본문이 가로�
     taskFilters: '작업 필터',
     cleanup: '작업 공간 정리',
     dictation: '음성 받아쓰기',
-    host: 'Orca 기기 설정',
+    host: '기기 설정',
     quick: '빠른 명령',
     plugins: '플러그인',
     mcp: 'MCP 서버',
     profiles: '브라우저 프로필',
     automations: '자동화',
     ssh: 'SSH 호스트',
-    account: 'Orca 계정',
+    account: '기기 계정',
     history: '사용량과 비용',
     providers: 'AI 계정 전환',
     integrations: '서비스 연동',

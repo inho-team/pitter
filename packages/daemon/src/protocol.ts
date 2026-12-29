@@ -1,6 +1,7 @@
 import {
   CLI_TERMINAL_READ_MAX,
   ResumeArgv,
+  TerminalCommand,
   AgentState,
   WindowsShell,
   PosixProfile,
@@ -63,7 +64,7 @@ export const ToDaemon = z.discriminatedUnion('type', [
     wslDistro: WslDistro.optional(),
     windowsShell: WindowsShell.optional(),
     type: z.literal('create'),
-    command: ResumeArgv.optional(),
+    command: TerminalCommand.optional(),
     reqId,
     cwd: z.string().min(1).max(4096),
     worktreeId: z.string().max(4096).optional(),

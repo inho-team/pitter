@@ -38,7 +38,7 @@ export const terminal = {
   'term.splitDown': 'Split Terminal Down',
   'term.collapse': 'Collapse Pane',
   'term.expand': 'Expand Pane',
-  'term.copySession': 'Copy Orca Session ID',
+  'term.copySession': 'Copy session ID',
   'term.copyId': 'Copy Terminal ID',
   'term.closePane': 'Close Pane',
   'term.reset': 'Reset Terminal',

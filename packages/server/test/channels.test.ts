@@ -1,6 +1,7 @@
+import { channelRequest } from './channel-request.js'
 import { startChannelServer } from './channel-server-fixture.js'
 import { randomUUID } from 'node:crypto'
-import { messageSession, type ChannelSnapshot, type TeamsSnapshot, type TicketsSnapshot } from '@pitter/protocol'
+import { messageSession, type TeamsSnapshot, type TicketsSnapshot } from '@pitter/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
 import { startTestServer } from './helpers.js'
 
@@ -12,26 +13,15 @@ afterEach(async () => {
   close = undefined
 })
 async function setup(reply: (text: string) => string, hold?: Promise<void>, foreign = false) {
-  const { t, dataDir, options, sent, opened } = await startChannelServer(reply, hold, foreign)
+  const { t, dataDir, options, sent, opened, hostId } = await startChannelServer(reply, hold, foreign)
   close = t.server.close
-  const request = async (path: string, body?: unknown) =>
-    fetch(t.server.url + '/api/v1/' + path, {
-      headers: { ...t.auth, 'content-type': 'application/json' },
-      ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
-    })
-  const json = async <T>(path: string, body?: unknown): Promise<T> => {
-    const r = await request(path, body)
-    expect(r.status).toBe(200)
-    return (await r.json()) as T
-  }
-  const { id: hostId } = await json<{ id: string }>('hosts', { name: 'test', pairingCode: 'orca://pair?x' })
+  const { request, json, channels } = channelRequest(t, hold)
   await json('members', { name: 'Seoha', engine: 'claude', model: 'test-model', instructions: 'lead instruction' })
   const { members } = await json<TeamsSnapshot>('members', { name: 'Taeo', engine: 'codex' })
   const lead = members.find((m) => m.name === 'Seoha')!
   const other = members.find((m) => m.name === 'Taeo')!
   const ref = { hostId, worktreeId: 'wt-1' }
   const room = { name: 'test', leadId: lead.id, participants: [lead, other].map((m) => ({ memberId: m.id, ref })) }
-  const channels = (action?: unknown) => json<ChannelSnapshot>('channels', action)
   const roomId = (await channels({ kind: 'room', room })).rooms[0]!.id
   const post = (text: string, threadId?: string) => ({ kind: 'post', text, threadId, id: randomUUID(), roomId })
   return {
@@ -144,7 +134,7 @@ test('channels, assignments, sessions and the conversation remain after the serv
   })
   const before = await t.channels()
   await close!()
-  const next = await startTestServer({}, { dataDir: t.dataDir })
+  const next = await startTestServer({ dataDir: t.dataDir })
   close = next.server.close
   const get = async (path: string) =>
     fetch(next.server.url + '/api/v1/channels' + path, { headers: next.auth }).then((r) => r.json())
@@ -178,7 +168,7 @@ test('separates an image in the middle of an answer from the text and keeps the 
   expect(answer.sessionId).toBe(t.opened[0])
   expect(answer.parts).toMatchObject([
     { kind: 'text' },
-    { kind: 'visual', file: 'a.html', title: 'Table' },
+    { kind: 'visual', file: expect.stringMatching(/^[0-9a-f-]{36}\.html$/), title: 'Table' },
     { kind: 'text' },
   ])
   expect([...t.sent.values()][0]).toContain('::pitter-visual{')
@@ -445,14 +435,14 @@ test('calling everyone works only with @all, and an ordinary reply does not wake
   expect(targets(next.id)).toEqual([t.other.id])
 })
 
-test('asks for approval for edit permissions Codex does not support, and keeps the Claude setting', async () => {
+test('uses approval mode for both local agents', async () => {
   const t = await setup(() => 'Checked')
   for (const member of [t.lead, t.other]) {
     await t.channels({ kind: 'profile', memberId: member.id, limit: 1, effort: 'medium', access: 'accept-edits' })
     await t.channels(t.post('@' + member.name + ' check'))
   }
   await vi.waitFor(() => expect(t.options).toHaveLength(2))
-  expect(t.options[0]).toMatchObject({ agent: 'claude', permissionMode: 'accept-edits' })
+  expect(t.options[0]).toMatchObject({ agent: 'claude', permissionMode: 'ask' })
   expect(t.options[1]).toMatchObject({ agent: 'codex', permissionMode: 'ask' })
 })
 

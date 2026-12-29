@@ -1,5 +1,4 @@
 import * as z from 'zod'
-import { inRepo } from '../orca/client.js'
 import type { Lesson } from '@pitter/protocol'
 import { words } from '../teams/personal.js'
 import type { SavedTask } from '../storage/records.js'
@@ -30,7 +29,7 @@ export function judgment(task: SavedTask, recent: string, member: string | undef
     .filter((l) => {
       if (l.lastHitAt !== undefined && now - l.lastHitAt < 86400000) return false
       if (l.scope === 'worktree') return l.target === task.worktreeId
-      if (l.scope === 'repo') return !!task.worktreeId && inRepo(task.worktreeId, l.target)
+      if (l.scope === 'repo') return task.worktreeId?.startsWith(l.target + '::')
       return !!member && l.target === member
     })
     .map(({ id, when, text, cue, pitfall, strategy }) => {

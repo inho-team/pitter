@@ -1,7 +1,11 @@
+import { codexChatPicks } from './codex-chat-picks.js'
 import * as profiles from './local-profile-provider.js'
 import { profileHome } from '../hosts/local-profile-files.js'
-import { publishVisuals } from './local-visuals.js'
+import { LocalTerminalAccess, type TerminalBusy } from './local-terminal-access.js'
+import { storedVisual, publishVisuals } from './local-visuals.js'
 import { forgetMcp } from '../hosts/mcp-sessions.js'
+import { ActiveTurn } from './local-turn.js'
+import { UsageRecovery } from './usage-recovery.js'
 import { disposeMcp } from '../hosts/local-mcp.js'
 import { runWithMcp } from './mcp-bridge.js'
 import { localQuotas, recordQuota, QuotaReached } from '../hosts/local-quota.js'
@@ -19,7 +23,7 @@ import type {
   QueueAction,
 } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
-import type { LocalProvider } from './local-provider.js'
+import { requireAskMode, type LocalProvider } from './local-provider.js'
 import { cleanupFiles, prepareFiles, type TakeFiles } from './local-session-files.js'
 import { control, opening, terminalItems, LocalHistory, type Session, type Receipt } from './local-session-history.js'
 import { editQueue, enqueue, publicQueue } from './local-queue.js'
@@ -31,34 +35,45 @@ type Send = Command<'agent.send'>
 type Event = Extract<AgentServerMessage, { type: 'agent.items' | 'agent.ended' }>
 type Options = {
   dataDir?: string
+  providerBusy?: TerminalBusy
+  checkpoint?: <T>(
+    turn: { hostId: string; worktreeId: string; sessionId: string; turnId: string },
+    text: string,
+    dispatch: (prompt: string) => Promise<T>,
+  ) => Promise<T>
   onQuota?: (host: string, readings: ReturnType<typeof localQuotas>) => void
   store: Store
   providers: LocalProvider[]
   resolve: (hostId: string, worktreeId: string) => string | Promise<string>
 }
-type Approval = { item: AgentItem; resolve: (id: string) => void; reject: (error: Error) => void }
-type Active = {
-  controller: AbortController
-  items: Map<string, AgentItem>
-  approvals: Map<string, Approval>
-  cleanup: () => void
-}
 const changed = 'This request has already ended or changed.'
 const busy = 'Wait for the current reply or stop it before sending another message.'
 const interrupted = 'The reply was interrupted. Check what changed before starting a new chat.'
 const failed = 'The message could not be sent. Check your sign-in and try again.'
-function ask(mode?: string) {
-  if (mode !== undefined && mode !== 'ask')
-    throw new Error('Auto-approval is not available on this device or account. Choose another permission.')
-}
-
 export class LocalSessions {
+  private readonly catalog: profiles.LocalCatalog
+  available = (includeDisabled = false) => this.catalog.available(includeDisabled)
+  models = (agent: string) => this.catalog.models(agent)
+  codexPicks = () => codexChatPicks(this.options.store, () => this.models('codex'))
+  readonly recovery: UsageRecovery
+  readonly terminal: LocalTerminalAccess
+  providerBusy = (host: string, agent: string, id: string) => this.terminal.providerBusy(host, agent, id)
   private readonly history: LocalHistory
   private readonly listeners = new Set<(e: Event) => void>()
-  private readonly active = new Map<string, Active>()
+  private readonly active = new Map<string, ActiveTurn>()
   private disposed = false
   constructor(private readonly options: Options) {
+    this.catalog = new profiles.LocalCatalog(options)
     this.history = new LocalHistory(options.store)
+    this.terminal = new LocalTerminalAccess(options, this.history.sessions, this.catalog, (m) => this.idle(m))
+    this.recovery = new UsageRecovery({
+      store: options.store,
+      providers: options.providers,
+      dataDir: options.dataDir,
+      sessions: this.history.sessions,
+      cancel: (s) => this.update({ ...s, limit: undefined }, []),
+      send: (m, guard) => this.send(m, undefined, guard),
+    })
     for (const s of this.history.sessions.values()) {
       if (control(s).working) {
         cleanupFiles(s.tempId)
@@ -97,44 +112,40 @@ export class LocalSessions {
     return this.history.list(hostId)
   }
 
-  available(includeDisabled = false) {
-    return profiles.availableProviders(this.options, includeDisabled)
-  }
-
   // A prompt keeps its identity while the provider assigns its own turn id.
   state(hostId: string, sessionId: string) {
     const s = this.get({ hostId, sessionId })
     const { working } = control(s)
-    return { working, fence: 0, ...(working ? { turnId: s.userId } : {}) }
+    return { working, ...(working ? { turnId: s.userId } : {}) }
+  }
+
+  providerId(hostId: string, sessionId: string) {
+    return this.get({ hostId, sessionId }).providerId
   }
 
   snapshot(hostId: string, sessionId: string): Extract<AgentServerMessage, { type: 'agent.snapshot' }> {
-    const s = this.get({ hostId, sessionId })
-    return {
-      v: 1,
-      type: 'agent.snapshot',
-      ...control(s),
-      queue: publicQueue(s.queue),
-      historyEpoch: sessionId,
-      items: this.history.items(s),
-    }
+    const stopping = this.active.get(sessionId)?.stopping
+    return { ...this.history.snapshot(this.get({ hostId, sessionId })), ...(stopping ? { stopping } : {}) }
   }
 
   visual(hostId: string, sessionId: string, file: string) {
-    return this.disposed ? ({ ok: false, reason: 'missing' } as const) : this.history.visual(hostId, sessionId, file)
+    const s = this.history.sessions.get(sessionId)
+    if (this.disposed || !s || s.phase === 'closed' || s.summary.hostId !== hostId)
+      return { ok: false, reason: 'missing' } as const
+    return storedVisual(this.options.store, sessionId, file)
   }
 
-  async image(hostId: string, sessionId: string, itemId: string, index: number): Promise<AgentImage> {
-    return this.disposed ? { ok: false } : this.history.image(hostId, sessionId, itemId, index)
+  async image(hostId: string, sessionId: string, itemId: string, index: number) {
+    return this.history.image(hostId, sessionId, itemId, index)
   }
 
   admitted(m: Create | Send) {
-    if (m.type === 'agent.create') ask(m.permissionMode)
+    if (m.type === 'agent.create') requireAskMode(m.permissionMode)
     return this.replay(m, request(m))
   }
 
   async ensureAutomation(m: AutomationChat) {
-    ask(m.permissionMode)
+    requireAskMode(m.permissionMode)
     const prior = this.history.sessions.has(m.sessionId) ? this.get(m) : undefined
     if (prior && prior.summary.agent !== m.agent) throw new Error(changed)
     const { cwd, profile } = await this.ready(m, prior)
@@ -144,10 +155,34 @@ export class LocalSessions {
     return { ...this.get(m).summary }
   }
 
-  async submitAutomation(m: AutomationMessage) {
+  stopAutomation(m: AutomationMessage) {
+    const s = this.get(m)
+    const request = automationRequest(m)
+    if (
+      !s.automation ||
+      request.key !== s.automation ||
+      this.history.receipt(request.key)?.digest !== request.digest ||
+      s.summary.status !== 'working' ||
+      this.active.get(m.sessionId)?.pending
+    )
+      throw new Error(changed)
+    this.stop({ v: 1, type: 'agent.stop', hostId: m.hostId, sessionId: m.sessionId, turnId: control(s).turnId })
+  }
+
+  async submitAutomation(m: AutomationMessage, guard?: () => void) {
     const req = automationRequest(m)
     const { hostId, sessionId, text } = m
-    await this.submit({ v: 1, type: 'agent.send', hostId, sessionId, text }, undefined, undefined, req)
+    await this.submit(
+      { v: 1, type: 'agent.send', hostId, sessionId, text, ...(guard ? { immediate: true } : {}) },
+      undefined,
+      guard
+        ? () => {
+            guard()
+            return text
+          }
+        : undefined,
+      req,
+    )
     return { sessionId, status: this.history.receipt(req.key)!.admission! }
   }
 
@@ -156,11 +191,11 @@ export class LocalSessions {
     return waitForAutomation(this.history, m)
   }
 
-  async create(m: Create, take?: TakeFiles, text?: () => string) {
-    ask(m.permissionMode)
+  async create(m: Create, take?: TakeFiles, text?: () => string, original = m) {
+    requireAskMode(m.permissionMode)
     const defaults = savedLaunch(this.options.store).agents.find((a) => a.id === m.agent)
-    if (!defaults) return this.submit(m, take, text)
-    const req = request(m)
+    const req = request(original)
+    if (!defaults) return this.submit(m, take, text, req)
     const prior = this.replay(m, req)
     if (prior) return prior
     if (!defaults.enabled) throw new Error(profiles.unavailable)
@@ -188,6 +223,7 @@ export class LocalSessions {
     if (m.type === 'agent.send' && this.enqueueIfBusy(m, req, text)) return m.sessionId
     const previous = m.type === 'agent.send' ? this.get(m) : undefined
     const ready = await this.ready(m.type === 'agent.create' ? m : previous!.summary, previous)
+    if (m.type === 'agent.send') await this.terminal.writable(this.get(m))
     // Another socket may have submitted while availability or the root was being checked.
     const duplicate = this.replay(m, req)
     if (duplicate) return duplicate
@@ -197,10 +233,7 @@ export class LocalSessions {
     return this.start(ready, m, old, text?.() ?? m.text, take, req)
   }
 
-  private async ready(
-    choice: Pick<AgentSummary, 'hostId' | 'agent' | 'worktreeId' | 'model' | 'effort'>,
-    old?: Session,
-  ) {
+  private async ready(choice: profiles.ProjectChoice, old?: Session) {
     const { provider, profile } = await profiles.readyProvider(this.options, choice, old)
     const cwd = await this.options.resolve(choice.hostId, choice.worktreeId)
     if (this.disposed || !isAbsolute(cwd)) throw new Error(profiles.unavailable)
@@ -209,8 +242,10 @@ export class LocalSessions {
   }
 
   private enqueueIfBusy(m: Send, req: ReturnType<typeof request>, text?: () => string) {
+    this.history.handoffs.writable(m.hostId, m.sessionId)
     const s = this.get(m)
     if (s.phase === 'uncertain') throw new Error(interrupted)
+    if (s.limit && m.reqId !== 'recovery:' + s.userId) this.update({ ...s, limit: undefined }, [])
     if (s.phase === 'idle' && (!s.queue?.messages.length || m.immediate)) return false
     if (m.immediate) throw new Error(busy)
     if (m.files?.length) throw new Error('Wait for the current reply before sending files.')
@@ -220,6 +255,7 @@ export class LocalSessions {
   }
 
   async changeQueue(m: Target & { action: QueueAction }, decorate: (text: string) => string) {
+    this.history.handoffs.writable(m.hostId, m.sessionId)
     const { action } = m
     const s = this.get(m)
     if (action.op === 'resume' || action.op === 'send') {
@@ -233,6 +269,7 @@ export class LocalSessions {
   private async dispatch(previous: Session, selected?: string) {
     const { hostId, sessionId } = previous.summary
     const ready = await this.ready(previous.summary, previous)
+    await this.terminal.writable(previous)
     // Re-read after both checks so edits, moves and removals win until the opening checkpoint.
     const s = this.idle(previous.summary)
     if (s.userId !== previous.userId || s.cwd !== ready.cwd) throw new Error(changed)
@@ -258,15 +295,11 @@ export class LocalSessions {
     const { s, user } = opening(m, old, sessionId, cwd, files)
     s.profile = profile
     s.automation = automation
-    const active: Active = {
-      controller: new AbortController(),
-      items: new Map(),
-      approvals: new Map(),
-      cleanup: files.cleanup,
-    }
+    const active = new ActiveTurn(files.cleanup, (session, items) => this.update(session, items))
     this.active.set(sessionId, active)
     try {
-      this.update(s, [user], req && { ...req, sessionId }, files.images)
+      const handoff = m.type === 'agent.create' ? m.handoff : undefined
+      this.update(s, [user], req && { ...req, sessionId }, files.images, handoff)
     } catch (error) {
       this.active.delete(sessionId)
       files.cleanup()
@@ -280,23 +313,32 @@ export class LocalSessions {
   }
 
   private idle(m: Target) {
+    this.history.handoffs.writable(m.hostId, m.sessionId)
     const s = this.get(m)
     if (s.phase === 'uncertain') throw new Error(interrupted)
     if (s.phase !== 'idle') throw new Error(busy)
     return s
   }
 
-  private update(s: Session, items: AgentItem[], receipt?: Receipt, images?: AgentImage[]) {
-    const { next, updates, queueChanged } = this.history.save(s, items, receipt, images)
+  private update(
+    s: Session,
+    items: AgentItem[],
+    receipt?: Receipt,
+    images?: AgentImage[],
+    handoff?: Create['handoff'],
+  ) {
+    const { next, updates, queueChanged, link } = this.history.save(s, items, receipt, images, handoff)
+    if (link) this.emit(link)
     const queue = queueChanged ? { queue: publicQueue(s.queue) } : {}
     const active = this.active.get(s.summary.sessionId)
     for (const item of updates) active?.items.set(item.id, item)
-    this.emit({ v: 1, type: 'agent.items', ...control(next), ...queue, items: updates, removed: [] })
+    const stopping = active?.stopping ?? null
+    this.emit({ v: 1, type: 'agent.items', ...control(next), stopping, ...queue, items: updates, removed: [] })
   }
 
   private async run(
     provider: LocalProvider,
-    active: Active,
+    active: ActiveTurn,
     initial: Session,
     text: string,
     files: ReturnType<typeof prepareFiles>,
@@ -313,54 +355,43 @@ export class LocalSessions {
       return s
     }
     let label = 'completed'
-    let reason: string | undefined
+    let reason: string | QuotaReached | undefined
     try {
       current()
-      await runWithMcp(this.options.store, initial.summary.worktreeId, provider, {
-        dataDir: this.options.dataDir,
-        profile: profileHome(this.options.dataDir, provider.id, initial.profile),
-        sessionId,
-        model,
-        effort,
-        cwd: initial.cwd,
-        text,
-        files: files.paths,
-        visualDir: files.visuals.path,
-        signal,
-        providerId: initial.providerId,
-        connected: (providerId) => {
-          const s = current()
-          if (!providerId.trim() || (s.providerId && s.providerId !== providerId)) throw new Error(changed)
-          if (s.phase !== 'opening') return
-          if (
-            !s.providerId &&
-            [...this.history.sessions.values()].some(
-              (other) =>
-                other.summary.hostId === s.summary.hostId &&
-                other.summary.agent === s.summary.agent &&
-                other.providerId === providerId,
-            )
-          )
-            throw new Error(changed)
-          this.update({ ...s, providerId, phase: 'sending' }, [])
-        },
-        started: (turnId) => {
-          const s = current()
-          if (s.phase === 'running' && s.turnId === turnId) return
-          if (s.phase !== 'sending' || !turnId.trim()) throw new Error(changed)
-          const user = active.items.get(s.userId)!
-          this.update({ ...s, turnId, phase: 'running' }, [{ ...user, turnId, revision: user.revision + 1 }])
-        },
-        item: (item) => this.item(running(), active, item),
-        approve: (item) => this.ask(running(), active, item),
-        quota: (windows) => {
-          const { agent, hostId } = current().summary
-          recordQuota(this.options.store, agent, windows)
-          this.options.onQuota?.(hostId, localQuotas(this.options.store))
-        },
-        usage: (usage) => this.update({ ...running(), usage }, []),
-      })
-      if (this.get(initial.summary).phase !== 'running' || active.approvals.size) throw new Error(changed)
+      const dispatch = (text: string) => {
+        current()
+        return runWithMcp(this.options.store, initial.summary.worktreeId, provider, {
+          dataDir: this.options.dataDir,
+          profile: profileHome(this.options.dataDir, provider.id, initial.profile),
+          sessionId,
+          model,
+          effort,
+          cwd: initial.cwd,
+          text,
+          files: files.paths,
+          visualDir: files.visuals.path,
+          signal,
+          forceSignal: active.forceController.signal,
+          providerId: initial.providerId,
+          connected: (providerId) => active.connected(current(), providerId, this.history.sessions),
+          started: (turnId) => active.started(current(), turnId),
+          item: (item) => active.item(running(), item),
+          question: (id, questions) => active.question(running(), id, questions),
+          approve: (item) => active.ask(running(), item),
+          quota: (windows) => {
+            const { agent, hostId } = current().summary
+            active.quota = windows
+            recordQuota(this.options.store, agent, windows, initial.profile)
+            this.options.onQuota?.(hostId, localQuotas(this.options.store))
+          },
+          usage: (usage) => this.update({ ...running(), usage }, []),
+        })
+      }
+      const { hostId, worktreeId } = initial.summary
+      if (this.options.checkpoint)
+        await this.options.checkpoint({ hostId, worktreeId, sessionId, turnId: initial.userId }, text, dispatch)
+      else await dispatch(text)
+      if (this.get(initial.summary).phase !== 'running' || active.pending) throw new Error(changed)
       if (signal.aborted) label = 'interrupted'
       else {
         const visuals = publishVisuals(this.options.store, sessionId, files.visuals, active.items.values())
@@ -373,16 +404,21 @@ export class LocalSessions {
         label = 'interrupted'
       else {
         label = 'failed'
-        reason = error instanceof QuotaReached ? error.message : s.phase === 'opening' ? failed : interrupted
+        reason =
+          error instanceof QuotaReached && !signal.aborted && s.phase === 'running'
+            ? error
+            : s.phase === 'opening'
+              ? failed
+              : interrupted
       }
     } finally {
       active.cleanup()
     }
     if (this.active.get(sessionId) !== active) return
     this.active.delete(sessionId)
-    this.rejectPending(active)
+    active.rejectPending()
     const s = this.get(initial.summary)
-    this.finish(s, [...active.items.values()], label, reason)
+    this.finish(s, [...active.items.values()], label, reason, active.quota)
     if (label === 'completed') await this.advance(s)
   }
 
@@ -403,112 +439,80 @@ export class LocalSessions {
     }
   }
 
-  private finish(s: Session, items: AgentItem[], label: string, reason?: string) {
+  private finish(
+    s: Session,
+    items: AgentItem[],
+    label: string,
+    reason?: string | QuotaReached,
+    quota: ActiveTurn['quota'] = [],
+  ) {
+    const updates = terminalItems(s, items, label, reason instanceof QuotaReached ? reason.message : reason)
+    const limit = reason instanceof QuotaReached ? this.recovery.capture(s, items, updates.at(-1)!, quota) : undefined
     this.update(
       {
         ...s,
+        limit,
         queue: label !== 'completed' && s.queue?.messages.length ? { ...s.queue, paused: true } : s.queue,
         automation: undefined,
         tempId: undefined,
         phase: reason === interrupted ? 'uncertain' : 'idle',
         summary: { ...s.summary, status: 'idle' },
       },
-      terminalItems(s, items, label, reason),
+      updates,
       this.history.terminalReceipt(s, items, label, reason === interrupted),
     )
   }
 
-  private item(s: Session, active: Active, item: AgentItem) {
-    if (item.kind === 'user' || item.kind === 'turn' || item.kind === 'approval' || item.approval || item.ask)
-      throw new Error(changed)
-    const id = s.userId + ':' + item.id
-    const old = active.items.get(id)
-    if (old && old.revision >= item.revision) return
-    if (old && old.kind !== item.kind) throw new Error(changed)
-    const summary =
-      item.kind === 'assistant' && item.text ? { ...s.summary, lastMessage: item.text.slice(0, 512) } : s.summary
-    this.update({ ...s, summary }, [{ ...item, id, sequence: old?.sequence, turnId: s.turnId }])
-  }
-
-  private ask(s: Session, active: Active, input: AgentItem) {
-    const id = s.userId + ':' + input.id
-    if (input.kind !== 'approval' || input.approval?.state !== 'pending' || active.items.has(id))
-      throw new Error(changed)
-    const options = input.approval.options.filter((o) => o.intent === 'allow_once' || o.intent === 'reject_once')
-    if (!options.some((o) => o.intent === 'reject_once') || new Set(options.map((o) => o.id)).size !== options.length)
-      throw new Error(changed)
-    const item = { ...input, approval: { ...input.approval, options }, id, sequence: undefined, turnId: s.turnId }
-    return new Promise<string>((resolve, reject) => {
-      active.approvals.set(id, { item, resolve, reject })
-      this.update({ ...s, summary: { ...s.summary, status: 'attention' } }, [item])
-    })
-  }
-
-  approve(m: Command<'agent.approve'>) {
-    const s = this.get(m)
+  answer(m: Command<'agent.answer'>) {
     const active = this.active.get(m.sessionId)
-    const pending = active?.approvals.get(m.itemId)
-    const item = active?.items.get(m.itemId)
-    const option = pending?.item.approval?.options.find((o) => o.id === m.optionId)
-    if (
-      !active ||
-      active.controller.signal.aborted ||
-      !pending ||
-      !item?.approval ||
-      item.revision !== m.revision ||
-      !option
-    )
-      throw new Error(changed)
-    active.approvals.delete(m.itemId)
-    try {
-      const resolved: AgentItem = {
-        ...item,
-        revision: item.revision + 1,
-        approval: { ...item.approval, state: 'resolved', selected: m.optionId },
-      }
-      this.update({ ...s, summary: { ...s.summary, status: active.approvals.size ? 'attention' : 'working' } }, [
-        resolved,
-      ])
-      pending.resolve(m.optionId)
-    } catch (error) {
-      pending.reject(new Error(changed))
-      throw error
-    }
+    if (!active) throw new Error(changed)
+    active.answer(this.get(m), m)
   }
-
-  private rejectPending(active: Active) {
-    for (const pending of active.approvals.values()) pending.reject(new Error(changed))
-    active.approvals.clear()
+  approve(m: Command<'agent.approve'>) {
+    const active = this.active.get(m.sessionId)
+    if (!active) throw new Error(changed)
+    active.approve(this.get(m), m)
   }
 
   stop(m: Command<'agent.stop'>) {
     const s = this.get(m)
     const active = this.active.get(m.sessionId)
+    if (!active && s.limit && (!m.turnId || m.turnId === s.turnId)) return this.update({ ...s, limit: undefined }, [])
     if (!active || active.controller.signal.aborted || (m.turnId && m.turnId !== control(s).turnId))
       throw new Error('This turn has already ended.')
-    active.controller.abort()
-    this.rejectPending(active)
+    const { hostId, sessionId } = m
+    active.interrupt(() => {
+      if (this.active.get(sessionId) === active)
+        this.emit({ v: 1, type: 'agent.items', hostId, sessionId, stopping: active.stopping, items: [], removed: [] })
+    })
   }
 
-  models(agent: string) {
-    return profiles.providerModels(this.options, agent)
+  forceStop(m: Command<'agent.forceStop'>) {
+    const s = this.get(m)
+    const active = this.active.get(m.sessionId)
+    if (!active) throw new Error(changed)
+    active.force(m.stopId)
+    this.active.delete(m.sessionId)
+    active.cleanup()
+    this.finish(s, [...active.items.values()], 'failed', interrupted)
+    this.emit({ v: 1, type: 'agent.ended', hostId: m.hostId, sessionId: m.sessionId, reason: 'forced' })
   }
 
   setOption(m: Command<'agent.setOption'>) {
     const s = this.idle(m)
-    if (m.key === 'permissionMode') return ask(m.value)
+    if (m.key === 'permissionMode') return requireAskMode(m.value)
     const summary =
       m.key === 'model' ? { ...s.summary, model: m.value, effort: undefined } : { ...s.summary, effort: m.value }
     return profiles.validateModel(this.options, summary, s).then(() => {
       if (this.idle(m) !== s) throw new Error(changed)
-      this.update({ ...s, summary }, [])
+      this.update({ ...s, summary, limit: undefined }, [])
     })
   }
 
   close(m: Command<'agent.close'>) {
     const s = this.get(m)
     if (control(s).working) throw new Error(busy)
-    this.history.save({ ...s, queue: undefined, phase: 'closed' }, [])
+    this.history.save({ ...s, limit: undefined, queue: undefined, phase: 'closed' }, [])
     forgetMcp(this.options.store, m.sessionId)
     this.emit({
       v: 1,
@@ -526,7 +530,7 @@ export class LocalSessions {
     this.listeners.clear()
     for (const active of this.active.values()) {
       active.controller.abort()
-      this.rejectPending(active)
+      active.rejectPending()
       active.cleanup()
     }
     this.active.clear()

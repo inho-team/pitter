@@ -52,11 +52,9 @@ export interface HostsClient {
   dispose?(): void
   listHosts(): Promise<HostSummary[]>
   tree(hostId: string): Promise<TreeRepo[]>
-  addHost(name: string, pairingCode: string): Promise<HostSummary>
-  addLocalHost(name: string): Promise<HostSummary>
-  removeHost(id: string): Promise<void>
   /** Attaches and detaches the Pitter daemon on a device. */
   daemon: {
+    register(name: string, code: string): Promise<HostSummary>
     link(hostId: string, code: string): Promise<void>
     unlink(hostId: string): Promise<void>
     /** Switches to the version bundled with this app and waits until it reconnects. */
@@ -112,8 +110,7 @@ export interface HostsClient {
     /** Ends all permissions and requests of that chat. */
     stop(chat: { hostId: string; sessionId: string }): Promise<void>
     status(hostId: string): Promise<HostComputer>
-    /** Without a code, it means this computer. */
-    enable(hostId: string, code?: string): Promise<HostComputer>
+    enable(hostId: string): Promise<HostComputer>
     disable(hostId: string): Promise<HostComputerOff>
   }
   send(message: ClientMessage): void

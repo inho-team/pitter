@@ -1,43 +1,39 @@
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { findCheckout, REPO, REMOTE } from './local-project.js'
 import { execFileSync } from 'node:child_process'
 import { expect, test, type Page } from '@playwright/test'
-import { loadDevHost, prepareDevHome } from './orca/dev-hosts.js'
-import { raw } from './orca/raw.js'
-import { listWorktrees, orcaFiles, type OrcaConnection } from './orca/index.js'
 import { E2E_SCRATCH, E2E_URL } from './real-env.js'
 
-// Goes from notes → fix → PR → handing over a failed check on screen, with real orca, GitHub and Claude.
+// Goes from notes → fix → PR → handing over a failed check on screen, with Pitter, GitHub and Claude.
 // PRs are created only in a private repository for tests, and at the end the PR is closed and the branch and worktree deleted.
-const REPO = 'pitter-conformance'
-const REMOTE = `inho-team/${REPO}`
 const hostName = process.env.PITTER_E2E_HOST
-test.skip(!hostName || process.env.PITTER_E2E_REPO !== REPO, `Needs PITTER_E2E_HOST and PITTER_E2E_REPO=${REPO}`)
+test.skip(
+  !hostName || process.env.PITTER_E2E_AGENT !== '1' || process.env.PITTER_E2E_REPO !== REPO,
+  `Needs PITTER_E2E_HOST and PITTER_E2E_REPO=${REPO}`,
+)
 test.setTimeout(600_000)
 test.use({ actionTimeout: 30_000 })
 
 const name = `${E2E_SCRATCH}r${Date.now().toString(36)}`
-let conn: OrcaConnection
-const found = async () =>
-  (await listWorktrees(conn)).worktrees.find((w) => w.path.replace(/\\/g, '/').endsWith(`/${name}`))
-const gh = (...args: string[]) => execFileSync('gh', [...args, '--repo', REMOTE], { encoding: 'utf8' })
+const found = () => findCheckout(name)
+const gh = (cwd: string, ...args: string[]) =>
+  execFileSync('gh', [...args, '--repo', REMOTE], { cwd, encoding: 'utf8' })
 const shot = async (page: Page, label: string) => {
   if (process.env.PITTER_E2E_SHOTS) await page.screenshot({ path: `${process.env.PITTER_E2E_SHOTS}/real-${label}.png` })
 }
 
-test.beforeAll(() => {
-  prepareDevHome()
-  conn = loadDevHost(hostName!)
-})
 test.afterAll(async () => {
   const w = await found()
-  if (!w || w.isMain) return
+  if (!w || w.isMain || w.branch !== name) return
   const branch = w.branch?.replace(/^refs\/heads\//, '')
-  const prs = JSON.parse(gh('pr', 'list', '--head', branch ?? name, '--json', 'number')) as { number: number }[]
+  const prs = JSON.parse(gh(dirname(w.path), 'pr', 'list', '--head', branch ?? name, '--json', 'number')) as {
+    number: number
+  }[]
   for (const { number } of prs) {
     console.log(`Closing test PR: ${REMOTE}#${number}`)
-    gh('pr', 'close', String(number), '--delete-branch')
+    gh(dirname(w.path), 'pr', 'close', String(number), '--delete-branch')
   }
-  console.log(`Deleting test worktree: ${name}`)
-  await raw(conn, 'worktree.rm', { worktree: `id:${w.id}`, force: true, deleteBranch: true })
 })
 
 test('opens a PR with changes made from notes, and an agent fixes the failed check', async ({ page }) => {
@@ -48,8 +44,8 @@ test('opens a PR with changes made from notes, and an agent fixes the failed che
   await made.getByLabel('Name', { exact: true }).fill(name)
   await made.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByText('Start agent')).toBeVisible({ timeout: 60_000 })
-  const { id } = (await found())!
-  const greeting = () => orcaFiles.read(conn, id, 'greeting.txt').then((f) => f.content.trim(), String)
+  const { path } = (await found())!
+  const greeting = () => readFile(join(path, 'greeting.txt'), 'utf8').then((f) => f.trim(), String)
 
   await page.getByRole('menuitem', { name: /Claude Code/ }).click()
   const box = page.locator('[data-composer] textarea')

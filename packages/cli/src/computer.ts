@@ -153,7 +153,7 @@ function shown(v: ReturnType<typeof saved>): string {
       ? [`! Too long: showing ${v.shown} of ${v.total} elements. Narrow it down with --find text or --element number.`]
       : []),
     ...(v.partial
-      ? ['! The window is large and orca could not read all elements. Do not conclude that something is missing.']
+      ? ['! The window is large and Pitter could not read all elements. Do not conclude that something is missing.']
       : []),
     ...(shot
       ? [
@@ -246,7 +246,7 @@ function on(values: Values, me: string) {
 export async function computer(command: string | undefined, argv: string[], io: Io): Promise<0 | 1 | 3> {
   const me = agentSessionId(io.env) ?? ''
   const mine = () => {
-    if (!me) throw new CliError('Only an agent running in an open chat in Pitter or orca can use app control.')
+    if (!me) throw new CliError('Only an agent running in an open chat in Pitter can use app control.')
     return me
   }
   clean(io)

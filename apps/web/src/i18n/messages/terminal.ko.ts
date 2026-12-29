@@ -38,7 +38,7 @@ export const terminal = {
   'term.splitDown': '터미널을 아래로 분할',
   'term.collapse': '확대 해제',
   'term.expand': '칸 확대',
-  'term.copySession': 'Orca 세션 ID 복사',
+  'term.copySession': '세션 ID 복사',
   'term.copyId': '터미널 ID 복사',
   'term.closePane': '칸 닫기',
   'term.reset': '터미널 초기화',

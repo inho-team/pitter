@@ -2,7 +2,7 @@ import * as z from 'zod'
 
 export const EmulatorDeviceSummary = z.object({
   hostId: z.string(),
-  /** '<platform>:<orca device id>' */
+  /** '<platform>:<device id>' */
   id: z.string(),
   platform: z.enum(['ios', 'android']),
   name: z.string(),

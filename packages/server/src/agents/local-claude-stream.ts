@@ -1,4 +1,5 @@
-import { claudeWindows } from '../hosts/local-quota.js'
+import { claudeInput } from './local-questions.js'
+import { claudeWindows, QuotaReached } from '../hosts/local-quota.js'
 import { z } from 'zod'
 import type { AgentItem } from '@pitter/protocol'
 import type { ProviderTurn } from './local-provider.js'
@@ -42,6 +43,8 @@ export class ClaudeStream {
   private readonly items = new Map<string, AgentItem>()
   private readonly indexes = new Map<string, number>()
   private initialized = false
+  private requested = false
+  private limited = false
   done = false
 
   constructor(
@@ -71,20 +74,30 @@ export class ClaudeStream {
         this.turn.quota?.(claudeWindows(frame))
         break
       case 'control_request':
+        this.requested = true
         return this.approval(frame)
       case 'stream_event':
         this.partial(frame)
         break
       case 'assistant':
+        this.limited = z.object({ error: z.literal('rate_limit') }).safeParse(frame).success
+        this.message(frame)
+        break
       case 'user':
         this.message(frame)
         break
       case 'result': {
-        const { usage } = success.parse(frame)
-        this.turn.usage({ input: usage.input_tokens, output: usage.output_tokens })
-        this.done = true
+        this.finish(frame)
       }
     }
+  }
+
+  private finish(frame: unknown) {
+    if (!this.requested && this.limited && z.object({ is_error: z.literal(true) }).safeParse(frame).success)
+      throw new QuotaReached()
+    const { usage } = success.parse(frame)
+    this.turn.usage({ input: usage.input_tokens, output: usage.output_tokens })
+    this.done = true
   }
 
   private async approval(frame: unknown) {
@@ -92,6 +105,13 @@ export class ClaudeStream {
     if (this.requests.has(request_id)) throw new Error('Repeated approval request.')
     this.requests.add(request_id)
     const { tool_name: name, input } = request
+    if (request.subtype === 'can_use_tool' && name === 'AskUserQuestion' && input) {
+      const updatedInput = await claudeInput(this.turn, request_id, input)
+      return {
+        type: 'control_response',
+        response: { subtype: 'success', request_id, response: { behavior: 'allow', updatedInput } },
+      }
+    }
     let allow = false
     if (
       request.subtype === 'can_use_tool' &&

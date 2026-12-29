@@ -1,11 +1,11 @@
 [
   {
     "key": "apps/desktop/src/extensions/index.ts max-lines-per-function The function `createExtensions`",
-    "ceiling": 219
+    "ceiling": 217
   },
   {
     "key": "apps/desktop/src/passwords/index.ts max-lines-per-function The function `createPasswords`",
-    "ceiling": 273
+    "ceiling": 218
   },
   { "key": "packages/browser/src/tree.ts complexity function", "ceiling": 40 },
   { "key": "packages/cli/src/browser.ts complexity async function `browser`", "ceiling": 29 },
@@ -14,26 +14,18 @@
   { "key": "packages/daemon/src/daemon.ts complexity async function `answer`", "ceiling": 27 },
   { "key": "packages/daemon/src/install/launcher.ts complexity async function `watch`", "ceiling": 28 },
   { "key": "packages/daemon/src/install/mac.ts complexity async function `installMac`", "ceiling": 21 },
-  { "key": "packages/daemon/src/main.ts complexity async function `main`", "ceiling": 30 },
+  { "key": "packages/daemon/src/main.ts complexity async function `main`", "ceiling": 26 },
   { "key": "packages/daemon/src/sequence-gate.ts complexity private method `step`", "ceiling": 29 },
-  { "key": "packages/orca-client/src/agent-items.ts complexity function `mapAgentItem`", "ceiling": 43 },
-  { "key": "packages/orca-client/src/agent-items.ts complexity function `mapMessage`", "ceiling": 35 },
-  { "key": "packages/orca-client/src/git.ts complexity async function `resume`", "ceiling": 21 },
   { "key": "packages/protocol/src/channel.ts complexity function `applyChannelAction`", "ceiling": 33 },
   { "key": "packages/protocol/src/quick-event.ts complexity function `quickEvent`", "ceiling": 46 },
-  { "key": "packages/server/src/app/ws.ts complexity async function", "ceiling": 50 },
-  { "key": "packages/server/src/app/ws.ts max-lines-per-function The function", "ceiling": 243 },
-  { "key": "packages/server/src/app/ws.ts max-lines-per-function The function `createWsHandler`", "ceiling": 312 },
   {
     "key": "packages/server/src/browser/browser-routes.ts max-lines-per-function The function `mountBrowserRoutes`",
     "ceiling": 221
   },
   { "key": "packages/server/src/channels/bot-tools.ts complexity method `act`", "ceiling": 32 },
-  { "key": "packages/server/src/hosts/daemon-connection.ts complexity private method `receive`", "ceiling": 29 },
   {
     "key": "packages/server/src/hosts/settings-routes.ts max-lines-per-function The function `mountHostPreferenceRoutes`",
     "ceiling": 239
   },
-  { "key": "packages/server/src/schedule/google-calendar.ts complexity function `parse`", "ceiling": 21 },
-  { "key": "packages/server/src/tasks/task-watch.ts complexity private async method `rested`", "ceiling": 21 }
+  { "key": "packages/server/src/schedule/google-calendar.ts complexity function `parse`", "ceiling": 21 }
 ]

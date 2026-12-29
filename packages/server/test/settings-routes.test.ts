@@ -1,6 +1,6 @@
-import { DEFAULT_SETTINGS, type EngineUsage } from '@pitter/protocol'
+import { DEFAULT_SETTINGS } from '@pitter/protocol'
 import { expect, test } from 'vitest'
-import { rig } from './settings-rig.js'
+import { localHost as rig } from './local-host-fixture.js'
 test('settings start at defaults and PATCH keeps other fields', async () => {
   const { req } = await rig()
   expect(await (await req('/api/v1/settings')).json()).toEqual(DEFAULT_SETTINGS)
@@ -49,28 +49,18 @@ test('bad settings PATCH is a bad request', async () => {
   expect(await r.json()).toMatchObject({ code: 'bad_request' })
 })
 
-test('usage comes from orca and refresh=1 asks orca to refresh', async () => {
-  const engines: EngineUsage[] = [{ engine: 'claude', status: 'ok', plan: 'max', windows: [] }]
-  const seen: unknown[] = []
-  const { req } = await rig({
-    usage: {
-      history: async (_c, q) => {
-        seen.push(q)
-        return { stats: null }
-      },
-      get: async (_c, o) => {
-        seen.push(o)
-        return engines
-      },
-    },
-  })
-  const host = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'mac', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
-  const r = await req(`/api/v1/hosts/${host.id}/usage`)
-  expect(await r.json()).toEqual({ hostId: host.id, engines })
-  await req(`/api/v1/hosts/${host.id}/usage?refresh=1`)
-  expect(seen).toEqual([{ refresh: false }, { refresh: true }])
+test('usage and history only read local records, including on refresh', async () => {
+  const { req } = await rig()
+  const hosts = (await (await req('/api/v1/hosts')).json()) as { id: string; isLocal: boolean }[]
+  const host = hosts.find((h) => h.isLocal)!
+  for (const suffix of ['', '?refresh=1']) {
+    const response = await req(`/api/v1/hosts/${host.id}/usage` + suffix)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.json()).toMatchObject({
+      hostId: host.id,
+      engines: expect.arrayContaining([expect.objectContaining({ engine: 'codex', status: 'unavailable' })]),
+    })
+  }
   const send = (input: object) =>
     req('/api/v1/hosts/' + host.id + '/usage/history', { method: 'POST', body: JSON.stringify(input) })
   for (const invalid of [
@@ -80,43 +70,23 @@ test('usage comes from orca and refresh=1 asks orca to refresh', async () => {
     { op: 'refresh', provider: 'unknown' },
   ])
     expect((await send(invalid)).status).toBe(400)
-  expect(seen).toHaveLength(2)
   const response = await send({ op: 'stats' })
   expect(response.headers.get('Cache-Control')).toBe('no-store')
   expect(await response.json()).toEqual({ stats: null })
-  expect(seen.at(-1)).toEqual({ op: 'stats' })
   expect((await req('/api/v1/hosts/nope/usage')).status).toBe(404)
 })
 
-test('host summaries carry latency', async () => {
-  const { req } = await rig()
-  await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'mac', pairingCode: 'orca://pair?x' }) })
-  await new Promise((r) => setTimeout(r, 20))
+test('the local host has no remote latency measurement', async () => {
+  const { req, hostId } = await rig()
   const list = (await (await req('/api/v1/hosts')).json()) as { latencyMs?: number }[]
-  expect(list[0]?.latencyMs).toBe(12)
+  expect(list).toMatchObject([{ id: hostId, isLocal: true, state: 'connected' }])
+  expect(list[0]?.latencyMs).toBeUndefined()
 })
 
-test('device settings go only to the given connection, and keys that are not allowed and bulk writes are refused', async () => {
-  const changes: unknown[] = []
-  const { req } = await rig({
-    hostPreferences: {
-      get: async () => ({ values: { autoName: true }, writable: ['autoName'] }),
-      patch: async (_, change) => {
-        changes.push(change)
-        if (change.reviewBots)
-          return {
-            values: { reviewBots: change.reviewBots.isBot ? [change.reviewBots.author] : [] },
-            writable: ['reviewBots'],
-          }
-        return { values: { autoName: change.autoName }, writable: ['autoName'] }
-      },
-    },
-  })
-  const host = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
-  const path = `/api/v1/hosts/${host.id}/preferences`
-  expect(await (await req(path)).json()).toMatchObject({ values: { autoName: true } })
+test('device settings are scoped to this host and reject invalid keys and bulk writes', async () => {
+  const { req, hostId } = await rig()
+  const path = `/api/v1/hosts/${hostId}/preferences`
+  expect(await (await req(path)).json()).toMatchObject({ values: { notifications: true, reviewBots: [] } })
   for (const change of [
     {},
     { autoName: false, refreshBase: true },
@@ -136,7 +106,7 @@ test('device settings go only to the given connection, and keys that are not all
     body: JSON.stringify({ reviewBots: { author: ' Review-Agent ', isBot: true } }),
   })
   expect(await res.json()).toMatchObject({ values: { reviewBots: ['review-agent'] } })
-  expect(changes).toEqual([{ autoName: false }, { reviewBots: { author: 'review-agent', isBot: true } }])
+  expect(await (await req(path)).json()).toMatchObject({ values: { autoName: false, reviewBots: ['review-agent'] } })
 })
 test('project and agent settings refuse commands to run and arbitrary permission changes', async () => {
   const { req } = await rig()
@@ -151,11 +121,8 @@ test('project and agent settings refuse commands to run and arbitrary permission
 })
 
 test('quick commands are returned only on a separate request and are not cached', async () => {
-  const { req } = await rig()
-  const h = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
-  const path = '/api/v1/hosts/' + h.id + '/quick-commands'
+  const { req, hostId } = await rig()
+  const path = '/api/v1/hosts/' + hostId + '/quick-commands'
   const r = await req(path)
   expect(r.headers.get('Cache-Control')).toBe('no-store')
   expect(await r.json()).toEqual({ items: [], agents: [] })
@@ -166,11 +133,8 @@ test('quick commands are returned only on a separate request and are not cached'
 })
 
 test('device tools accept only allowed pages and change commands, and are not cached', async () => {
-  const { req } = await rig()
-  const h = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
-  const path = '/api/v1/hosts/' + h.id + '/device-tools'
+  const { req, hostId } = await rig()
+  const path = '/api/v1/hosts/' + hostId + '/device-tools'
   const response = await req(path + '/profiles')
   expect(response.headers.get('Cache-Control')).toBe('no-store')
   expect(await response.json()).toEqual({ page: 'profiles', items: [] })
@@ -214,11 +178,8 @@ test('device tools accept only allowed pages and change commands, and are not ca
 })
 
 test('cleanup records are not cached, and project rules are accepted only in the allowed structure', async () => {
-  const { req } = await rig()
-  const h = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
-  const path = '/api/v1/hosts/' + h.id + '/cleanup-rules'
+  const { req, hostId } = await rig()
+  const path = '/api/v1/hosts/' + hostId + '/cleanup-rules'
   const report = await req(path + '/report')
   expect(report.headers.get('Cache-Control')).toBe('no-store')
   expect(await report.json()).toEqual({ runs: [], running: false, nextRunAt: null })

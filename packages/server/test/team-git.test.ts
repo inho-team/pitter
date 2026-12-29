@@ -22,7 +22,7 @@ function fixture() {
         GIT_ALLOW_PROTOCOL: 'file',
         GIT_CONFIG_NOSYSTEM: '1',
         GIT_CONFIG_GLOBAL: join(dir, 'no-config'),
-        PITTER_AGENT_SESSION_ID: session === 'member' ? '' : session,
+        PITTER_AGENT_SESSION_ID: session,
         ORCA_AGENT_SESSION_ID: session === 'lead' ? 'stale' : session,
       },
     }).trim()

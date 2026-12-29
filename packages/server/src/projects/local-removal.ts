@@ -76,7 +76,7 @@ export async function mergedLocal(projects: LocalProjects) {
   const result: TidyCandidate[] = []
   for (const w of worktrees) {
     const repo = repos.find((r) => r.id === w.repoId)
-    if (!repo || !w.created || w.isMain || w.locked || w.pinned || !w.branch) continue
+    if (!repo || repo.hidden || !w.created || w.isMain || w.locked || w.pinned || !w.branch) continue
     if ((await isMerged(w.path, w.head, w.created.baseBranch)) && (await localCheck(projects, w.id, false)).safe)
       result.push({ worktreeId: w.id, repo: repo.name, name: w.displayName ?? w.branch, branch: w.branch })
   }

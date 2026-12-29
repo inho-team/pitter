@@ -6,8 +6,6 @@ import {
   type QuickChange,
   type QuickCommand,
 } from '@pitter/protocol'
-import type { OrcaConnection } from '../orca/client.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { Store } from '../storage/store.js'
 import type { LocalProjects } from '../projects/local-projects.js'
 import type { LocalSessionPort } from './local-session-port.js'
@@ -16,26 +14,6 @@ import { localProjectSettings } from './local-project-settings.js'
 import { localTools } from './local-tools.js'
 import type { LocalCleanup } from './local-cleanup.js'
 import { invalid } from './settings-error.js'
-
-// Bind only the paired adapter. Local services have no connection argument.
-function bind<T extends Record<string, (conn: OrcaConnection, ...args: never[]) => unknown>>(
-  service: T,
-  conn: OrcaConnection,
-) {
-  return Object.fromEntries(Object.entries(service).map(([key, fn]) => [key, fn.bind(service, conn)])) as {
-    [K in keyof T]: T[K] extends (conn: OrcaConnection, ...args: infer A) => infer R ? (...args: A) => R : never
-  }
-}
-export function pairedSettings(deps: OrcaDeps, conn: OrcaConnection) {
-  return {
-    tools: bind(deps.deviceTools, conn),
-    quick: bind(deps.quickLibrary, conn),
-    cleanup: bind(deps.cleanupRules, conn),
-    launch: bind(deps.launchPreferences, conn),
-    projects: bind(deps.projectPreferences, conn),
-    preferences: bind(deps.hostPreferences, conn),
-  }
-}
 
 function device(store: Store) {
   const key = 'localPreferences'

@@ -4,11 +4,11 @@ export { isRetiredAgent } from './engines.js'
 import type { WorkCard } from './work.js'
 import { FileIds, PermissionMode } from './composer.js'
 
-/** Agent ids that Pitter handles (the orca structured agent ids that the screen shows). */
+/** Agent ids that Pitter handles. */
 export const AgentId = z.string().regex(/^[a-z0-9-]{1,40}$/)
 const ActiveAgentId = AgentId.refine((id) => !isRetiredAgent(id))
 
-/** One piece of an agent's answer. Only orca-client knows the syntax of image lines. */
+/** One piece of an agent's answer. */
 export type AgentPart =
   /** pending: the last line, which may be an image line still being written. Once the answer ends, it is plain text. */
   | { kind: 'text'; text: string; pending?: true }
@@ -47,7 +47,6 @@ export const VisualPageRequest = z
   .strict()
 export type VisualPageRequest = z.infer<typeof VisualPageRequest>
 
-/** One conversation item. orca-client translates orca journal items into this shape (the screen does not know the orca format). */
 /** One question an agent asks a person. */
 export type AgentQuestion = {
   id: string
@@ -97,7 +96,7 @@ export type HandoffRequest = z.infer<typeof HandoffRequest>
 type Endpoint = { sessionId: string; agent: string; model?: string }
 export type HandoffRecord = Omit<HandoffRequest, 'sessionId'> & { from: Endpoint; to: Endpoint; at: number }
 export type StopState = { id: string; elapsed: number; force: boolean }
-export type RecoveryState = 'off' | 'pending' | 'orca' | 'stopped' | 'sent' | 'unavailable'
+export type RecoveryState = 'off' | 'pending' | 'stopped' | 'sent' | 'unavailable'
 export type AgentItem = {
   reason?: 'usage_limit'
   resetsAt?: number
@@ -196,7 +195,7 @@ export type AgentSummary = {
   terminalId?: string
   /** Finished its work and is resting (terminal agents only). */
   done?: true
-  /** A session of a repository hidden in orca. It is left out of lists and counts, and used as is in a tab that is already open. */
+  /** A session of a repository hidden in Pitter. It is left out of lists and counts, and used as is in a tab that is already open. */
   hidden?: true
   updatedAt: number
 }

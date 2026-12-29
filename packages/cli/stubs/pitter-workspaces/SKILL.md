@@ -1,6 +1,6 @@
 ---
 name: pitter-workspaces
-description: 'Answer where you are and who else is working: the current worktree, and the devices, worktrees and agent sessions connected to Pitter. Use when the user asks which worktree you are in, which agents are running or need attention, or what is happening on another device or worktree. Prefer it over `orca worktree current`, `orca worktree ps` and `orca agent list`, because it covers every connected device. Read only: use pitter-agents to message an agent and pitter-terminals to read a terminal. To hand a task to an agent in a new worktree, use pitter-team. It cannot create a worktree without a task.'
+description: 'Answer where you are and who else is working: the current worktree, and the devices, worktrees and agent sessions connected to Pitter. Use when the user asks which worktree you are in, which agents are running or need attention, or what is happening on another device or worktree. Read only: use pitter-agents to message an agent and pitter-terminals to read a terminal. To hand a task to an agent in a new worktree, use pitter-team. It cannot create a worktree without a task.'
 ---
 
 # Pitter workspaces

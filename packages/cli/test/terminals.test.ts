@@ -46,11 +46,11 @@ test('create: when the response is lost, says to look at the list and then repea
   expect(r.err()).toContain('pitter terminal list')
   expect(r.err()).toContain(`--retry ${REQUEST}`)
   // Even if the repeated request clearly fails, the result of the first one is unknown.
-  const again = rig({ status: 502, reply: { code: 'orca_error', message: 'mac: It failed.' } })
+  const again = rig({ status: 502, reply: { code: 'device_error', message: 'mac: It failed.' } })
   expect(await run(['terminal', 'create', '--worktree', 'w', '--retry', REQUEST], again.io)).toBe(1)
   expect(again.err()).toContain('mac: It failed. The terminal may have been created.')
-  // It may have failed after orca started it.
-  const failed = rig({ status: 502, reply: { code: 'orca_error', message: 'mac: It failed.' } })
+  // It may have failed after the device started it.
+  const failed = rig({ status: 502, reply: { code: 'device_error', message: 'mac: It failed.' } })
   await run(['terminal', 'create', '--worktree', 'w'], failed.io)
   expect(failed.err()).toContain(`--retry ${REQUEST}`)
   const bad = rig({ status: 404, reply: { code: 'not_found', message: 'No such worktree: w' } })
@@ -212,4 +212,13 @@ test('history selects the daemon page reader and excludes screen mode', async ()
   expect(path(t.calls[0]!.url)).toBe('/terminals/krill%3As1/output?limit=50&history=1')
   expect(await run(['terminal', 'read', 'krill:s1', '--screen', '--history'], t.io)).not.toBe(0)
   expect(t.calls).toHaveLength(1)
+})
+
+test('create: a managed agent and a shell command cannot be combined', async () => {
+  const r = rig()
+  const args = ['terminal', 'create', '--worktree', 'w', '--agent', 'codex']
+  expect(await run(args, r.io)).toBe(0)
+  expect(r.calls[0]?.body).toMatchObject({ agent: 'codex', worktreeId: 'w' })
+  expect(await run([...args, '--command', 'echo'], r.io)).not.toBe(0)
+  expect(r.calls).toHaveLength(1)
 })

@@ -1,5 +1,4 @@
 import { realpath } from 'node:fs/promises'
-import { detectedWorktrees as detected } from '../orca/client.js'
 import { needsForce, type RemovalCheck, type TidyCandidate } from '@pitter/protocol'
 import * as z from 'zod'
 import { contains } from '../callers/cli-paths.js'
@@ -15,17 +14,16 @@ export const Sweep = z.strictObject({
   only: z.strictObject({ id: z.string(), head: z.string().min(1) }).optional(),
 })
 type Input = z.infer<typeof Sweep>
-type Item = Awaited<ReturnType<typeof detected>>[number]
+type Item = Awaited<ReturnType<HostsService['worktrees']>>['worktrees'][number]
 
 export function keep(w: Item, merged: TidyCandidate[], days: number) {
-  if (w.isMainWorktree) return 'main'
-  if (w.prunable || w.removing) return 'missing or being removed'
-  if (w.isPinned || w.locked) return 'pinned or locked'
-  if (w.ownership !== 'orca-managed') return 'external or unknown owner'
-  if (days && Math.max(w.lastActivityAt ?? 0, w.createdAt ?? 0) <= 0) return 'unknown age'
-  if (days && Date.now() - Math.max(w.lastActivityAt ?? 0, w.createdAt ?? 0) < days * 86400000) return 'recent activity'
+  if (w.isMain) return 'main'
+  if (w.pinned || w.locked) return 'pinned or locked'
+  if (!w.created) return 'external or unknown owner'
+  if (days && (w.lastActive ?? 0) <= 0) return 'unknown age'
+  if (days && Date.now() - (w.lastActive ?? 0) < days * 86400000) return 'recent activity'
   if (!merged.some((m) => m.worktreeId === w.id && m.branch === w.branch.replace(/^refs\/heads\//, '')))
-    return 'not confirmed merged and safe by orca'
+    return 'not confirmed merged and safe'
   return undefined
 }
 export function unsafe(check: RemovalCheck, branch: string) {
@@ -39,10 +37,8 @@ export async function sweep(
   hosts: HostsService,
   service: WorktreeService,
   q: Input,
-  scan = detected,
   approve: (workspace: { hostId: string; worktreeId: string }, impact: string) => Promise<boolean> = async () => false,
 ) {
-  const conn = hosts.connection(q.host)
   const local = hosts.summaries().some((h) => h.id === q.host && h.isLocal)
   const cwd = await realpath(q.cwd)
   const { repos, worktrees, truncated } = await hosts.worktrees(q.host)
@@ -56,7 +52,6 @@ export async function sweep(
   for (const repo of selected) {
     const list = worktrees.filter((w) => w.repoId === repo.id && (!q.only || q.only.id === w.id))
     if (!list.length) continue
-    const catalog = await scan(conn, repo.id).catch(() => [])
     for (const w of list) {
       const row = { host: q.host, id: w.id, path: w.path }
       const held = (reason: string) => ({ ...row, action: 'KEEP', reason })
@@ -66,19 +61,14 @@ export async function sweep(
           rows.push({ ...row, ...early })
           continue
         }
-        const item = catalog.find((x) => x.id === w.id && x.path === w.path)
-        if (!item) {
-          rows.push(held('unconfirmed ownership'))
-          continue
-        }
-        const reason = keep(item, merged, q.days)
+        const reason = keep(w, merged, q.days)
         if (reason) {
           rows.push(held(reason))
           continue
         }
         const check = await service.checkRemoval(q.host, w.id)
-        const risk = sweepRisk(expected, item, check)
-        if (risk || !(await service.sweepReady(q.host, w.id, item.head))) {
+        const risk = sweepRisk(expected, w, check)
+        if (risk || !(await ready(hosts, service, q.host, w))) {
           rows.push(held(risk ?? 'active session or unknown state'))
           continue
         }
@@ -89,28 +79,34 @@ export async function sweep(
         if (
           !(await approve(
             { hostId: q.host, worktreeId: w.id },
-            JSON.stringify({ path: w.path, branch: item.branch, head: item.head }),
+            JSON.stringify({ path: w.path, branch: w.branch, head: w.head }),
           ))
         ) {
           rows.push(held('approval required'))
           continue
         }
-        const current = (await scan(conn, repo.id)).find(
+        const latest = await hosts.worktrees(q.host)
+        const current = latest.worktrees.find(
           (x) =>
             x.id === w.id &&
             x.path === w.path &&
-            x.branch === item.branch &&
-            x.head === item.head &&
-            x.instanceId === item.instanceId,
+            x.branch === w.branch &&
+            x.head === w.head &&
+            x.created?.requestId === w.created?.requestId,
         )
-        if (!current || keep(current, await service.merged(q.host), q.days)) {
+        if (
+          latest.truncated ||
+          !current ||
+          keep(current, await service.merged(q.host), q.days) ||
+          !(await ready(hosts, service, q.host, current))
+        ) {
           rows.push(held('eligibility changed'))
           continue
         }
         const result = await service.remove(
           q.host,
           { worktree: w.id, token: check.token, merged: true, deleteBranch: true, force: false },
-          { head: item.head },
+          { head: w.head },
         )
         rows.push({ ...row, action: 'SWEEP', reason: result.state, result })
       } catch (e) {
@@ -132,6 +128,14 @@ async function protectedPath(local: boolean, w: { path: string; isMain: boolean;
   if (contains(path, cwd)) return { action: 'KEEP', reason: 'current worktree' }
 }
 
-function sweepRisk(expected: string | undefined, item: Item, check: RemovalCheck) {
-  return expected && expected !== item.head ? 'different commit' : unsafe(check, item.branch)
+function sweepRisk(expected: string | undefined, w: Item, check: RemovalCheck) {
+  return expected && expected !== w.head ? 'different commit' : unsafe(check, w.branch)
+}
+
+async function ready(hosts: HostsService, service: WorktreeService, host: string, w: Item) {
+  const { agents, truncated } = await hosts.openAgents(host)
+  if (truncated || agents.some((a) => a.worktreeId === w.id)) return false
+  const terminals = await hosts.localTerminals?.(host)
+  if (terminals?.some((t) => t.worktreeId === w.id && (t.alive || t.recoveryError))) return false
+  return service.sweepReady(host, w.id, w.head)
 }

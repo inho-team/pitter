@@ -1,3 +1,4 @@
+import { startUsageWorker } from '../agents/usage-worker.js'
 import { TrendsService } from '../trends/trends-service.js'
 import { SessionLeases } from './session-leases.js'
 import { ticketPickup } from './ticket-pickup.js'
@@ -6,8 +7,6 @@ import type { ChannelService } from '../channels/channels.js'
 import { scheduleTicker } from './schedule-ticker.js'
 import { watchLocalWork } from './local-work.js'
 import { kibitzerEnabled } from './cli-work.js'
-import { startUsageWorker } from '../agents/usage-worker.js'
-import { SendReceipts } from '../agents/send-receipts.js'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { VideoService } from '../video/video.js'
@@ -28,10 +27,12 @@ export function createServerWorkflows(
   services: ServerServices,
   tools: () => { channels: ChannelService; video: VideoService },
 ) {
-  const { deps, log, store, hosts, teams, tickets, workflows, watcher, agents, usage } = services
+  const { log, store, hosts, teams, tickets, workflows, watcher, agents, usage } = services
   const { mail, asks } = services
-  const approvals = approvalService({ hosts }, (id, quick, session) => alerter.onApproval(id, quick, session))
-  const port = workflowAgentPort(deps, hosts, agents, teams, watcher)
+  const approvals = approvalService({ hosts, botsDir: opts.botsDir }, (id, quick, session) =>
+    alerter.onApproval(id, quick, session),
+  )
+  const port = workflowAgentPort(hosts, teams, watcher)
   const leases = new SessionLeases(store, watcher, tickets.snapshot().tickets, workflows.snapshot().runs)
   const runner: WorkflowEngine = new WorkflowEngine({
     detached: (lease, session) => leases.track(lease, session),
@@ -75,10 +76,7 @@ export function createServerWorkflows(
   const lang = opts.alertLang ?? (() => 'en' as const)
   const alerter = new Alerter({
     assistant: (s) => teams.assistant.owns(s.hostId, s.sessionId),
-    tail: async (s) =>
-      hosts.localSessions
-        ? hosts.localSessions.snapshot(s.hostId, s.sessionId).items.slice(-10)
-        : (deps.notificationTail?.(hosts.connection(s.hostId), s.sessionId) ?? []),
+    tail: async (s) => hosts.localSessions?.snapshot(s.hostId, s.sessionId).items.slice(-10) ?? [],
     settings: () => readSettings(store),
     push,
     ...(opts.onAlert ? { desktop: opts.onAlert } : {}),
@@ -98,37 +96,30 @@ export function createServerWorkflows(
     if (notify) alerter.onNotice(text)
   })
   alerter.watchAgents(hosts, watcher)
-  const prWatch = watchReviews(hosts, deps, alerter.onChecks.bind(alerter))
+  const prWatch = watchReviews(hosts, alerter.onChecks.bind(alerter))
   const stopLocalWork = opts.onLocalWork && watchLocalWork(hosts, watcher, opts.onLocalWork)
-  const receipts = new SendReceipts(store)
-  let stopUsageWorker: () => void = () => {}
-  let usagePoll: ReturnType<typeof setInterval> | undefined
-  if (!deps.disabled) {
-    stopUsageWorker = startUsageWorker({
-      store,
-      hosts,
-      watcher,
-      agents,
-      deps,
-      receipts,
-      log,
-      enabled: () => readSettings(store).usage.autoResume === true,
-      lang,
-      notice: (text) => workflows.emit('notice', text, true),
-    })
-    const readUsage = usageReader(
-      hosts,
-      () => readSettings(store).usage.alert80 && (push.has() || !!opts.onAlert),
-      () => runner.dag.running() || workflows.list().some((w) => w.on) || kibitzerEnabled(store),
-      (id, name, engines) => alerter.onUsage(id, name, engines),
-      log,
-    )
-    usagePoll = setInterval(() => readUsage(), opts.usagePollMs ?? 5 * 60_000)
-    usagePoll.unref()
-    // When a device attaches or a workflow is turned on, read once without waiting for the next round.
-    hosts.on('hosts', () => readUsage(true))
-    workflows.on('workflows', () => readUsage(true))
-  }
+  const stopUsageWorker = startUsageWorker({
+    store,
+    hosts,
+    watcher,
+    agents,
+    enabled: () => readSettings(store).usage.autoResume === true,
+    lang,
+    notice: (text) => workflows.emit('notice', text, true),
+    log,
+  })
+  const readUsage = usageReader(
+    hosts,
+    () => readSettings(store).usage.alert80 && (push.has() || !!opts.onAlert),
+    () => runner.dag.running() || workflows.list().some((w) => w.on) || kibitzerEnabled(store),
+    (id, name, engines) => alerter.onUsage(id, name, engines),
+    log,
+  )
+  const usagePoll = setInterval(() => readUsage(), opts.usagePollMs ?? 5 * 60_000)
+  usagePoll.unref()
+  // When a device attaches or a workflow is turned on, read once without waiting for the next round.
+  hosts.on('hosts', () => readUsage(true))
+  workflows.on('workflows', () => readUsage(true))
   services.saved.detached = (lease, session) => leases.track(lease, session)
   const running = (id: string) =>
     workflows.snapshot().runs.some((r) => r.ticketId === id && ['running', 'waiting'].includes(r.status))
@@ -165,6 +156,7 @@ export function createServerWorkflows(
     alerter,
     prWatch,
     usagePoll,
+    stopUsageWorker,
     trends,
     stopTicker: () => {
       trends.stop()
@@ -172,7 +164,5 @@ export function createServerWorkflows(
       stopTicker()
     },
     stopLocalWork,
-    stopUsageWorker,
-    receipts,
   }
 }

@@ -20,7 +20,6 @@ export const collaboration = {
   'room.startBot': '첫 봇의 이름과 역할을 정하세요.',
   'room.startChannel': '팀이나 봇을 선택해 대화를 시작하세요.',
   'room.startTicket': '할 일을 기록하고 진행 상황을 관리해요.',
-  'room.startMac': '이 컴퓨터의 Orca에 연결해 파일과 터미널을 사용해요.',
   'room.startPhone': '휴대폰에서 이 컴퓨터에 접속할 수 있도록 폰을 등록해요.',
   'room.selectLead': '팀이나 봇을 선택하세요. 태그가 없는 새 메시지는 담당자만 받아요.',
   'room.teams': '팀',

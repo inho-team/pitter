@@ -13,7 +13,7 @@ export const files = {
   'edit.blockBinary': 'This is not a text file, so it cannot be edited.',
   'edit.blockLarge': 'This is too large to edit on a phone. Edit it on your computer.',
   'edit.blockEncoding': 'This file is not UTF-8, so editing could corrupt it. Edit it on your computer.',
-  'edit.blockUpdate': 'The orca on this computer cannot check for changed files when saving. Update orca.',
+  'edit.blockUpdate': 'Update Pitter on this computer to check for changes before saving.',
   'edit.changedBlocked': 'The file changed on the computer, so nothing was saved. {why}',
   'edit.mergedTitle': 'The file changed on the computer',
   'edit.mergedHelp':

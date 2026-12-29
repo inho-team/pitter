@@ -25,7 +25,7 @@ async function setup(
   const daemon = await fakeDaemon()
   daemon.state.app = app
   daemon.state.build = builds.theirs
-  const { server, auth, logs } = await startTestServer({}, { daemonFile, ...over })
+  const { server, auth, logs } = await startTestServer({ daemonFile, ...over })
   onTestFinished(async () => {
     await server.close()
     await daemon.stop()
@@ -36,9 +36,10 @@ async function setup(
       headers: auth,
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
-  const { id } = (await (await api('/hosts', 'POST', { name: 'win', pairingCode: 'x' })).json()) as { id: string }
-  await api(`/hosts/${id}/daemon`, 'PUT', { code: daemon.codeText() })
-  const summary = async () => ((await (await api('/hosts')).json()) as HostSummary[])[0]?.daemon
+  const { id } = (await (await api('/hosts/daemon', 'POST', { name: 'win', code: daemon.codeText() })).json()) as {
+    id: string
+  }
+  const summary = async () => ((await (await api('/hosts')).json()) as HostSummary[]).find((h) => h.id === id)?.daemon
   await until(async () => expect((await summary())?.state).toBe('connected'))
   return { daemon, server, logs, hostId: id, api, summary, update: () => api(`/hosts/${id}/daemon/update`, 'POST') }
 }

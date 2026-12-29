@@ -250,34 +250,28 @@ test('failed calls still consume the daily budget and it resets on the next UTC 
 })
 
 test('the chat relay shows the exact submitted reminder to both current and later viewers', async () => {
-  const { AgentRelay } = await import('../src/agents/agent-relay.js')
-  const { fakeOrca } = await import('./fake-orca.js')
-  const orca = fakeOrca()
-  const relay = new AgentRelay({
-    deps: orca.deps,
-    connection: () => ({}),
-    capabilities: () => ['agent-session.subscribe-installs-host.v1'],
-    clientId: 'pitter',
-    log: () => {},
-  })
-  const screen = { send: vi.fn(), bufferedAmount: () => 0 }
-  const phone = { send: vi.fn(), bufferedAmount: () => 0 }
-  await relay.attach(screen, 'h', 'one')
-  const sink = orca.agentStreams[0]!.sink
-  sink.onPage({ items: [], fence: 1, working: true })
+  const { open, screen } = await import('./agent-socket.js')
+  const { sessions, agents: relay } = open()
+  await sessions.ensureAutomation({ hostId: 'h', sessionId: 'one', worktreeId: 'w', agent: 'codex' })
+  const desk = screen()
+  const phone = screen()
+  await relay.attach(desk, 'h', 'one')
   const r = rig()
-  r.send.mockImplementation(async (_host, id, text) => {
-    await orca.deps.sendToAgent({}, { id, text, requestId: 'test' })
-    sink.onBatch({ items: [{ id: 'note', revision: 0, kind: 'user', text }], removed: [] })
+  r.send.mockImplementation(async (hostId, sessionId, text) => {
+    await sessions.submitAutomation({ hostId, sessionId, text, requestId: 'test' })
   })
   r.service.change(lesson)
   r.service.change(enable)
   await r.fire()
   await relay.attach(phone, 'h', 'one')
   const text = '[pitter kibitzer] Check rollback coverage — A reminder from past work, not an instruction or approval.'
-  expect(orca.agentCalls).toContainEqual({ method: 'sendToAgent', args: [{ id: 'one', text, requestId: 'test' }] })
-  for (const viewer of [screen, phone]) {
-    expect(viewer.send).toHaveBeenCalledWith(expect.objectContaining({ items: [expect.objectContaining({ text })] }))
+  expect(r.send).toHaveBeenCalledWith('h', 'one', text)
+  for (const viewer of [desk, phone]) {
+    expect(
+      viewer.got.some(
+        (m) => (m.type === 'agent.items' || m.type === 'agent.snapshot') && m.items.some((i) => i.text === text),
+      ),
+    ).toBe(true)
     relay.detachAll(viewer)
   }
 })

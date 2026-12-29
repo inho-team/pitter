@@ -1,45 +1,74 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test as base, expect, type Page } from '@playwright/test'
-import { startTestServer, TOKEN } from '../../../../packages/server/test/helpers.js'
+import { E2E_TOKEN as TOKEN } from '../real-env.js'
 import { startFakeImap } from '../../../../packages/mail/test/fake-imap.js'
 
 async function start(dir: string, imap: Awaited<ReturnType<typeof startFakeImap>>) {
-  const { server, auth, fake } = await startTestServer(
-    {},
-    {
-      dataDir: dir,
-      videoEngine: fileURLToPath(new URL('../../../../packages/video-engine/out/bin/vengine', import.meta.url)),
-      externalPort: 0,
-      webRoot: fileURLToPath(new URL('../../dist/', import.meta.url)),
-      tailscale: async (args) =>
-        args[0] === 'status' ? JSON.stringify({ Self: { DNSName: 'mac.tail1.ts.net.' } }) : '',
-      mail: {
-        cleaner: {
-          worker: fileURLToPath(new URL('../../../../packages/mail/src/clean-worker.ts', import.meta.url)),
-          execArgv: ['--import', 'tsx'],
+  const { startPitterServer } = await import('../../../../packages/server/src/index.js')
+  const requests: string[] = []
+  const decisions: string[] = []
+  const gate = Promise.withResolvers<void>()
+  const server = await startPitterServer({
+    sessionToken: TOKEN,
+    port: 0,
+    cliPort: 0,
+    cloudflarePort: 0,
+    browsersHome: join(dir, 'browser'),
+    localProviders: [
+      {
+        id: 'claude',
+        available: async () => true,
+        run: async (turn) => {
+          requests.push(turn.text)
+          turn.connected('thread')
+          turn.started('turn')
+          if (turn.text === 'Smoke approval') {
+            decisions.push(
+              await turn.approve({
+                id: 'approval',
+                revision: 1,
+                kind: 'approval',
+                approval: {
+                  state: 'pending',
+                  title: 'Review smoke change',
+                  options: [
+                    { id: 'ok', label: 'Allow', intent: 'allow_once' },
+                    { id: 'no', label: 'Deny', intent: 'reject_once' },
+                  ],
+                },
+              }),
+            )
+          } else await gate.promise
+          turn.item({ id: 'reply', revision: 1, kind: 'assistant', text: 'Smoke response' })
         },
-        endpoints: { gmail: imap.endpoint },
       },
+    ],
+    dataDir: dir,
+    videoEngine: fileURLToPath(new URL('../../../../packages/video-engine/out/bin/vengine', import.meta.url)),
+    externalPort: 0,
+    webRoot: fileURLToPath(new URL('../../dist/', import.meta.url)),
+    tailscale: async (args) => (args[0] === 'status' ? JSON.stringify({ Self: { DNSName: 'mac.tail1.ts.net.' } }) : ''),
+    mail: {
+      cleaner: {
+        worker: fileURLToPath(new URL('../../../../packages/mail/src/clean-worker.ts', import.meta.url)),
+        execArgv: ['--import', 'tsx'],
+      },
+      endpoints: { gmail: imap.endpoint },
     },
-  )
-  fake.deps.speech.setup = async () => ({
-    enabled: true,
-    modelId: 'tiny',
-    models: [{ id: 'tiny', label: 'Tiny', where: 'device', recommended: false, state: 'ready' }],
   })
   const local = async (path: string, body?: object, method = 'POST') => {
     const res = await fetch(server.url + '/api/v1/' + path, {
       method,
-      headers: { ...auth, 'content-type': 'application/json' },
+      headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     })
     if (!res.ok) throw Error(path + ' ' + res.status + ' ' + (await res.text()))
     return res.json()
   }
-  return { fake, server, local, dir, url: server.url + '/?lang=en' }
+  return { requests, decisions, respond: gate.resolve, server, local, dir, url: server.url + '/?lang=en' }
 }
 type App = Awaited<ReturnType<typeof start>>
 export const test = base.extend<{ app: App }>({
@@ -59,7 +88,7 @@ export const test = base.extend<{ app: App }>({
     try {
       const app = await start(dir, imap)
       try {
-        await app.local('hosts/local', { name: 'Mac' })
+        await app.server.openLocalProject?.(realpathSync(mkdtempSync(join(dir, 'project-'))))
         await _page.context().addInitScript(
           ({ base, token }) => {
             if (location.origin === base)
@@ -71,6 +100,7 @@ export const test = base.extend<{ app: App }>({
         )
         await runTest(app)
       } finally {
+        app.respond()
         await app.server.close()
       }
     } finally {

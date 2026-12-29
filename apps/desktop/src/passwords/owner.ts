@@ -1,45 +1,20 @@
-// Verifies the owner before showing or copying a password. Ported from orca's browser-password-reauth.ts.
-// Electron's fingerprint check does not unlock a key. It hides the screen; it is not encryption.
+import { app, BrowserWindow, systemPreferences } from 'electron'
 import type { PasswordCheck } from '@pitter/protocol'
 import { join } from 'node:path'
-import { app, BrowserWindow, systemPreferences } from 'electron'
-import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { execFile } from 'node:child_process'
 
-/** Like Chrome and Firefox, one check is good for 5 minutes. */
-const KEEP_MS = 5 * 60_000
-export type Owner = {
-  check(): Promise<PasswordCheck>
-  /** always: asks again even if just verified. */
-  confirm(reason: string, always?: boolean): Promise<boolean>
-}
-
-export function desktopOwner(here: string): Owner {
-  if (process.platform === 'win32') {
-    const exe = join(
-      app.isPackaged ? join(process.resourcesPath, 'node') : join(here, 'native/windows'),
-      'pitter-consent.exe',
-    )
-    return windowsOwner(
-      async (args) => (await promisify(execFile)(exe, args, { windowsHide: true, timeout: 90000 })).stdout.trim(),
-      () => BrowserWindow.getFocusedWindow()?.getNativeWindowHandle().readBigUInt64LE(),
-    )
-  }
-  return touchId()
-}
-
-export function windowsOwner(run: (args: string[]) => Promise<string>, handle: () => bigint | undefined): Owner {
-  let last = 0
+export type Owner = { check(): Promise<PasswordCheck>; confirm(reason: string, always?: boolean): Promise<boolean> }
+function verifier(check: Owner['check'], authorize: (message: string) => Promise<boolean>): Owner {
+  let validUntil = 0
   return {
-    check: async () =>
-      (await run([]).catch(() => '')) === 'available' ? 'windows-hello' : 'windows-hello-unavailable',
-    confirm: async (_reason, always = false) => {
-      if (!always && last && Date.now() - last < KEEP_MS) return true
-      const hwnd = handle()
-      if (!hwnd) return false
+    check,
+    async confirm(reason, always) {
+      if (!always && Date.now() < validUntil) return true
+      validUntil = 0
       try {
-        await run([String(hwnd)])
-        last = Date.now()
+        if (!(await authorize(reason))) return false
+        validUntil = Date.now() + 300000
         return true
       } catch {
         return false
@@ -47,34 +22,45 @@ export function windowsOwner(run: (args: string[]) => Promise<string>, handle: (
     },
   }
 }
-
-function touchId(): Owner {
-  let last = 0
-  let enrolled: Promise<boolean> | undefined
-  // Keeps a Mac with the lid closed, or locked after several failures, from passing as a Mac without a fingerprint sensor.
-  const hasFinger = () =>
-    (enrolled ??= promisify(execFile)('/usr/bin/bioutil', ['-c'], { timeout: 5000 }).then(
-      (r) => Number(/(\d+) biometric template/.exec(r.stdout)?.[1]) > 0,
-      () => false,
-    ))
-  const check = async (): Promise<PasswordCheck> => {
-    if (process.platform !== 'darwin') return 'none'
-    if (systemPreferences.canPromptTouchID()) return 'touch-id'
-    return (await hasFinger()) ? 'touch-id-unavailable' : 'none'
-  }
-  return {
-    check,
-    confirm: async (reason, always = false) => {
-      if (!always && Date.now() - last < KEEP_MS) return true
-      const by = await check()
-      if (by !== 'touch-id') return by === 'none'
-      try {
-        await systemPreferences.promptTouchID(reason)
-      } catch {
-        return false
-      }
-      last = Date.now()
+export function windowsOwner(run: (args: string[]) => Promise<string>, handle: () => bigint | undefined): Owner {
+  return verifier(
+    async () =>
+      (await run([]).catch(() => '')).trim() === 'available' ? 'windows-hello' : 'windows-hello-unavailable',
+    async () => {
+      const id = handle()
+      if (!id) return false
+      await run([String(id)])
       return true
     },
+  )
+}
+export function desktopOwner(here: string): Owner {
+  if (process.platform === 'win32') {
+    const path = join(
+      app.isPackaged ? join(process.resourcesPath, 'node') : join(here, 'native/windows'),
+      'pitter-consent.exe',
+    )
+    return windowsOwner(
+      async (args) => (await promisify(execFile)(path, args, { windowsHide: true, timeout: 120000 })).stdout,
+      () => BrowserWindow.getFocusedWindow()?.getNativeWindowHandle().readBigUInt64LE(),
+    )
   }
+  const check = async (): Promise<PasswordCheck> => {
+    if (process.platform !== 'darwin') return 'none'
+    try {
+      if (systemPreferences.canPromptTouchID()) return 'touch-id'
+      const { stdout } = await promisify(execFile)('/usr/sbin/ioreg', ['-r', '-c', 'AppleBiometricSensor', '-d', '1'], {
+        timeout: 3000,
+      })
+      return stdout.trim() ? 'touch-id-unavailable' : 'none'
+    } catch {
+      return 'touch-id-unavailable'
+    }
+  }
+  return verifier(check, async (message) => {
+    const mode = await check()
+    if (mode !== 'touch-id') return mode === 'none'
+    await systemPreferences.promptTouchID(message)
+    return true
+  })
 }

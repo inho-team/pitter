@@ -1,16 +1,10 @@
 import { expect, test, vi } from 'vitest'
 import { memoryCommand, type PersonalState } from '@pitter/protocol'
-import { screen, startTestServer } from './helpers.js'
+import { workflowServer } from './local-workflow-fixture.js'
+import { screen } from './helpers.js'
 
 test('Korean nouns ending like particles survive renewal, settings edits and deletion', async () => {
-  const prompts: string[] = []
-  const t = await startTestServer({
-    createAgentSession: async (_conn, args) => {
-      expect(args.permissionMode).toBe('ask')
-      prompts.push(args.text)
-      return { sessionId: 'main-' + prompts.length, fence: 1 }
-    },
-  })
+  const t = await workflowServer(false, 1, true)
   const client = await screen(t.server.url)
   try {
     const post = async (path: string, body: object) => {
@@ -22,18 +16,24 @@ test('Korean nouns ending like particles survive renewal, settings edits and del
       expect(r.status).toBe(200)
       return r.json()
     }
-    const { id: hostId } = (await post('hosts/local', { name: 'local' })) as { id: string }
+    const { hostId } = t
     const ask = async (text: string) => {
       const reqId = crypto.randomUUID()
       client.send({ type: 'agent.assistant', hostId, text, reqId })
       await vi.waitFor(() => expect(client.ofType('agent.created')).toContainEqual(expect.objectContaining({ reqId })))
-      return prompts.at(-1)!
+      await vi.waitFor(() => expect(t.turns.length).toBe(client.ofType('agent.created').length))
+      expect(t.create.mock.calls.at(-1)?.[0].permissionMode).toBe('ask')
+      return t.turns.at(-1)!.text
     }
     await ask('Hello')
     const personal = (change: object) => post('assistant/personal', change) as Promise<PersonalState>
     const { facts } = await personal(memoryCommand('기억해: 사과는 빨강')!)
     const id = facts[0]!.id
-    expect(facts[0]).toMatchObject({ source: 'chat', at: expect.any(Number), originSession: { sessionId: 'main-1' } })
+    expect(facts[0]).toMatchObject({
+      source: 'chat',
+      at: expect.any(Number),
+      originSession: { sessionId: t.turns[0]!.sessionId },
+    })
     await personal({ op: 'save', text: '사과는 비공개', private: true })
     await personal({ op: 'save', text: '나는 여행 중', private: false })
     await post('assistant/new', {})

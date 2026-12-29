@@ -1,7 +1,6 @@
 import { createContext, Script } from 'node:vm'
-import { randomUUID } from 'node:crypto'
 import type { Frame } from '../shared/terminal-frame.js'
-import type { TerminalSnapshot, TerminalStreamHandle, TerminalStreamSink } from '@pitter/core-runtime/terminal-stream'
+import type { TerminalSnapshot, TerminalStreamSink } from '@pitter/core-runtime/terminal-stream'
 import {
   parseProgramStatus,
   type CliTerminalWait,
@@ -171,20 +170,47 @@ export async function waitForTerminal(
   }
 }
 
-// A distinct subscriber without a viewport cannot resize the user's Orca terminal.
-export function observeOrca(
-  open: (clientId: string, sink: TerminalStreamSink) => Promise<TerminalStreamHandle>,
-): Subscribe {
-  return (sink, failed) => {
-    let closed = false
-    let stream: TerminalStreamHandle | undefined
-    void open(randomUUID(), sink).then((handle) => {
-      if (closed) handle.close()
-      else stream = handle
-    }, failed)
-    return () => {
-      closed = true
-      stream?.close()
+/** Read one atomic replay without resizing the terminal or taking over the screen's subscription. */
+export async function readScreen(subscribe: Subscribe, limit: number) {
+  const first = Promise.withResolvers<{ snapshot: TerminalSnapshot; frames: readonly Frame[] }>()
+  const failed = () => first.reject(new LookupError(502, 'The terminal stream was interrupted.'))
+  const timer = setTimeout(failed, 5000)
+  let detach: (() => void) | undefined
+  try {
+    detach = subscribe(
+      {
+        onReplay: (snapshot, frames) => first.resolve({ snapshot, frames }),
+        onSnapshot: (snapshot) => first.resolve({ snapshot, frames: [] }),
+        onState() {},
+        onResize() {},
+        onData() {},
+        onEnd: failed,
+      },
+      failed,
+    )
+    const { snapshot, frames } = await first.promise
+    const term = new headless.Terminal({
+      cols: snapshot.cols,
+      rows: snapshot.rows,
+      scrollback: 0,
+      allowProposedApi: true,
+    })
+    try {
+      term.loadAddon(new unicode11.Unicode11Addon())
+      term.unicode.activeVersion = '11'
+      const draw = (text: string) => new Promise<void>((resolve) => term.write(text, resolve))
+      await draw(snapshot.serialized)
+      for (const frame of frames) {
+        if (typeof frame === 'string') await draw(frame)
+        else term.resize(frame.cols, frame.rows)
+      }
+      const lines = visible(term).split('\n')
+      return { lines: lines.slice(-limit), limited: lines.length > limit }
+    } finally {
+      term.dispose()
     }
+  } finally {
+    clearTimeout(timer)
+    detach?.()
   }
 }

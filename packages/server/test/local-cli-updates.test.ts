@@ -129,7 +129,7 @@ localTest('the remote lock blocks writes while the local list stays readable', a
   const machine = localMachine(async () => [])
   const app = new Hono()
   let unlocked = false
-  mountMachineRoutes(app, { machineFor: () => ({ machine, conn: undefined }), capabilities: () => [] }, () => unlocked)
+  mountMachineRoutes(app, { machineFor: () => ({ machine }) }, () => unlocked)
   const url = '/api/v1/hosts/local/cli-updates'
   const post = (agent: string) => app.request(url, { method: 'POST', body: JSON.stringify({ agent }) })
   expect(await (await app.request(url)).json()).toMatchObject({ supported: true, updates: [{ agent: 'claude' }] })

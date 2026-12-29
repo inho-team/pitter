@@ -13,9 +13,7 @@ const state = { app, window, treeText: '0 window Page\n\t1 button Save', disable
 const info = { platform: 'darwin', missing: [] as string[], locked: false }
 
 async function fixture() {
-  const t = await rig([], undefined, { disabled: true })
-  t.store.setSetting('localHost', { id: 'local', name: 'This computer' })
-  t.hosts.start()
+  const t = await rig([{ name: 'This computer', local: true }])
   const calls: object[] = []
   const device = { ...info }
   const run = vi.fn(async (request: object): Promise<unknown> => {
@@ -35,7 +33,7 @@ async function fixture() {
         throw new Error('unexpected call')
     }
   })
-  const open = () => new ComputerLinks(t.store, t.hosts, t.deps, () => {}, localComputer(run))
+  const open = () => new ComputerLinks(t.store, t.hosts, () => {}, localComputer(run))
   const links = open()
   const c = new ComputerControl({
     approvals: { wait: async () => 'approved' },
@@ -60,17 +58,17 @@ async function fixture() {
   }
   const read = () => c.read({ ...target, shot: false }, caller)
   const click = () => c.act({ ...target, action: { kind: 'click', element: 1 } }, caller, signal)
-  return { links, c, device, open, run, calls, use, read, click, target, caller, signal }
+  return { hostId: t.ids[0]!, links, c, device, open, run, calls, use, read, click, target, caller, signal }
 }
 
 test('local control needs device opt-in and separate chat approval, and revocation drops both', async () => {
   const t = await fixture()
-  expect(await t.links.status('local')).toEqual({ on: false })
+  expect(await t.links.status(t.hostId)).toEqual({ on: false })
   await expect(t.read()).rejects.toThrow(/off/)
   await expect(t.links.enable('remote')).rejects.toMatchObject({ code: 'computer_wrong_host' })
   expect(t.calls).toEqual([])
-  expect(await t.links.enable('local')).toEqual({ on: true })
-  expect(await t.open().status('local')).toEqual({ on: false })
+  expect(await t.links.enable(t.hostId)).toEqual({ on: true })
+  expect(await t.open().status(t.hostId)).toEqual({ on: false })
   await expect(t.read()).rejects.toThrow(/permission/)
   await t.use('computer:read')
   expect(await t.read()).toMatchObject({ tree: state.treeText })
@@ -81,7 +79,7 @@ test('local control needs device opt-in and separate chat approval, and revocati
   expect(t.calls.at(-1)).toMatchObject({ op: 'act', app: 'pid:71', bundle: app.id, window: 0, expected: 'button Save' })
   t.device.missing = ['accessibility']
   await expect(t.click()).rejects.toThrow(/accessibility/)
-  await t.links.disable('local')
+  await t.links.disable(t.hostId)
   expect(t.c.snapshot().uses).toEqual([])
   await expect(t.click()).rejects.toThrow(/off/)
   expect(t.calls.filter((c) => 'op' in c && c.op === 'act')).toHaveLength(1)
@@ -91,8 +89,8 @@ test('revoking while permission detection is pending cancels activation', async 
   const t = await fixture()
   const request = Promise.withResolvers<unknown>()
   t.run.mockReturnValueOnce(request.promise)
-  const turningOn = t.links.enable('local')
-  await t.links.disable('local')
+  const turningOn = t.links.enable(t.hostId)
+  await t.links.disable(t.hostId)
   request.resolve(info)
   expect(await turningOn).toEqual({ on: false })
   expect(t.links.localEnabled()).toBe(false)
@@ -103,7 +101,7 @@ test('malformed replies do not expose native error text or retry a write', async
   const computer = localComputer(run)
   const action = computer.act(
     { bundle: app.id, expected: 'button Save' },
-    { app: 'pid:71', session: 'test', window: 0 },
+    { app: 'pid:71', window: 0 },
     { kind: 'click', element: 1 },
     () => {},
   )
@@ -137,7 +135,7 @@ printf '%s' '${JSON.stringify({ state, verified: true, front: false })}'
       const act = (ready: () => void) =>
         localComputer().act(
           { bundle: app.id, expected: 'button Save' },
-          { app: 'pid:71', session: 'test', window: 0 },
+          { app: 'pid:71', window: 0 },
           { kind: 'click', element: 1 },
           ready,
         )
@@ -164,7 +162,7 @@ printf '%s' '${JSON.stringify({ state, verified: true, front: false })}'
 
 test('foreground input binds both drag endpoints to the last window read and consumes consent', async () => {
   const t = await fixture()
-  await t.links.enable('local')
+  await t.links.enable(t.hostId)
   await t.use('computer:exec')
   const drag = () =>
     t.c.act(
@@ -199,7 +197,7 @@ test('foreground input binds both drag endpoints to the last window read and con
 test('focus and pointer actions require foreground consent and a specific window', async () => {
   const run = vi.fn(async () => ({ state, verified: false, front: true }))
   const computer = localComputer(run)
-  const destination = { app: 'pid:71', session: 'chat', window: window.id }
+  const destination = { app: 'pid:71', window: window.id }
   for (const action of [
     { kind: 'key', key: 'CmdOrCtrl+A' },
     { kind: 'click', at: { x: 4, y: 7 }, count: 2 },
@@ -223,20 +221,10 @@ test('a reply from another window with identical labels cannot replace the appro
   const run = vi.fn(async () => ({ state, verified: true, front: true }))
   const result = localComputer(run).act(
     { bundle: app.id, expected: 'button Save' },
-    { app: 'pid:71', session: 'chat', window: 42, front: true },
+    { app: 'pid:71', window: 42, front: true },
     { kind: 'click', element: 1 },
     () => {},
   )
   await expect(result).rejects.toMatchObject({ name: 'SendOutcomeUnknown' })
   expect(run).toHaveBeenCalledTimes(1)
-})
-
-test('native policies enumerate only this computer and mask a denied app after restart', async () => {
-  const t = await fixture()
-  await expect(t.links.policyList('remote')).rejects.toMatchObject({ code: 'computer_wrong_host' })
-  await t.links.enable('local')
-  expect((await t.links.policyList('local')).apps).toMatchObject([{ id: app.id }])
-  t.links.updatePolicy('local', { appId: app.id, mode: 'deny' }, 'local admin')
-  expect(t.c.masks('local')).toContainEqual({ appId: app.id })
-  expect((await t.open().policyList('local')).rules).toMatchObject([{ appId: app.id, mode: 'deny' }])
 })

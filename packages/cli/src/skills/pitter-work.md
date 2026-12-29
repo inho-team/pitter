@@ -200,7 +200,7 @@ review and save in project settings or run
 A reset removes one override. An empty draft hides the inherited body.
 
 Use `pitter template list` and `pitter template show handoff` to inspect drafts.
-A project overrides its Orca group (workspace), then personal settings, then
+A project overrides its group, then personal settings, then
 the built-in draft. Ungrouped projects on one device share a workspace.
 Edits default to project scope. Without a body file, `--lang ko` or
 `--style brief` starts from a new preset. Check the preview before confirming.

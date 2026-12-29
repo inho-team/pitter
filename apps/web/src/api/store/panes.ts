@@ -9,7 +9,7 @@ import {
   type Layout,
   type Direction,
 } from '../../terminal/pane-layout.js'
-import { isOrcaTerminal, isSshHost } from '../terminal-id.js'
+import { isLocalTerminal, isSshHost } from '../terminal-id.js'
 import { PaneMemory, shownPane, newId, withoutPane } from './helpers.js'
 import type { StoreContext } from './context.js'
 
@@ -142,28 +142,10 @@ function paneCommands(ctx: StoreContext) {
         ctx.pendingAgent.delete(reqId)
       }
     },
-    changeBuffer: async ({ hostId, terminalId }: Pane, action: 'clear' | 'reset') => {
-      if (!isOrcaTerminal(terminalId)) return
-      if (ctx.state.disconnected || !ctx.findTab(hostId, terminalId)) throw new Error(uiText('storeError.terminalLost'))
-      const reqId = newId('req')
-      const result = ctx.request(reqId)
-      const timer = setTimeout(
-        () => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.response'))),
-        30000,
-      )
-      try {
-        ctx.client.send({ v: 1, type: 'terminal.buffer', reqId, hostId, terminalId, action })
-        const m = await result
-        if (m.type !== 'terminal.bufferDone' || m.hostId !== hostId || m.terminalId !== terminalId)
-          throw new Error(uiText('storeError.wrongTerminal'))
-      } finally {
-        clearTimeout(timer)
-        ctx.pendingAgent.delete(reqId)
-      }
-    },
     setPaneTitle: async ({ hostId, terminalId }: Pane, title: string) => {
       const tab = ctx.findTab(hostId, terminalId)
-      if (!tab || ctx.state.disconnected || !isOrcaTerminal(terminalId)) throw new Error(uiText('storeError.check'))
+      if (!tab || ctx.state.disconnected || !isLocalTerminal(ctx.state.hosts, { hostId, terminalId }))
+        throw new Error(uiText('storeError.check'))
       const reqId = newId('req')
       const result = ctx.request(reqId)
       const timer = setTimeout(() => ctx.pendingAgent.get(reqId)?.reject(new Error(uiText('storeError.title'))), 30000)

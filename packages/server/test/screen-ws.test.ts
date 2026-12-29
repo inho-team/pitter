@@ -53,14 +53,10 @@ async function daemonWith({ on = true, module = true, pingMs }: { on?: boolean; 
 /** Registers one device with the Pitter server and attaches its daemon. */
 async function start(opts: Parameters<typeof daemonWith>[0] = {}) {
   const d = await daemonWith(opts)
-  const { server, auth, logs } = await startTestServer(
-    {},
-    {
-      externalPort: 0,
-      tailscale: async (args) =>
-        args[0] === 'status' ? JSON.stringify({ Self: { DNSName: 'mac.tail1.ts.net.' } }) : '',
-    },
-  )
+  const { server, auth, logs } = await startTestServer({
+    externalPort: 0,
+    tailscale: async (args) => (args[0] === 'status' ? JSON.stringify({ Self: { DNSName: 'mac.tail1.ts.net.' } }) : ''),
+  })
   onTestFinished(() => server.close())
   const api = async <T>(path: string, method: string, body?: object) => {
     const r = await phoneFetch(`${server.url}/api/v1${path}`, {
@@ -71,7 +67,8 @@ async function start(opts: Parameters<typeof daemonWith>[0] = {}) {
     expect(r.status).toBeLessThan(300)
     return (await r.json()) as T
   }
-  const { id: hostId } = await api<{ id: string }>('/hosts', 'POST', { name: 'Test', pairingCode: 'x' })
+  const hosts = await api<{ id: string; isLocal: boolean }[]>('/hosts', 'GET')
+  const hostId = hosts.find((h) => h.isLocal)!.id
   await api(`/hosts/${hostId}/daemon`, 'PUT', { code: d.code() })
   const url = (host = hostId) => `${server.url.replace('http', 'ws')}/api/v1/screen-ws?host=${encodeURIComponent(host)}`
   return {
@@ -439,9 +436,10 @@ test('the registered stop callback interrupts typing and releases held input on 
     return { client, got }
   }
   const screens = [await connect(0), await connect(1)]
-  world.act = async () => world.stop()
+  await c.read({ ...on('Numbers'), shot: false }, me)
+  world.before = async () => world.stop()
   await expect(c.act({ ...on('Numbers'), action: { kind: 'type', text: 'ab' } }, me, signal)).rejects.toThrow('stopped')
-  expect(world.sent.map((x) => x.action)).toEqual([{ kind: 'type', text: 'a' }])
+  expect(world.sent).toEqual([])
   expect(c.snapshot().uses).toEqual([])
   for (const { client, got } of screens) {
     client.send(CLICK)

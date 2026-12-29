@@ -7,7 +7,7 @@ import {
   type ApiError,
   type RemovalChanged,
 } from '@pitter/protocol'
-import { OrcaRpcError } from '../orca/client.js'
+import { MissingCreation } from '../projects/local-projects.js'
 import type { Context, Hono } from 'hono'
 import { toApiError } from '../shared/http.js'
 import { WorktreeChanged, WorktreeRefused, type WorktreeService } from './worktree-service.js'
@@ -65,9 +65,7 @@ export function mountWorktreeRoutes(app: Hono, worktrees: WorktreeService, unloc
     try {
       return c.json(await worktrees.create(c.req.param('id'), body.data), 201)
     } catch (e) {
-      // Only a check was asked for, but orca has no record. Either it was not created or the record was deleted.
-      if (body.data.replay && e instanceof OrcaRpcError && e.code === 'retry_not_replayable')
-        return refuse(c, 409, 'request_gone', e.message)
+      if (body.data.replay && e instanceof MissingCreation) return refuse(c, 409, 'request_gone', e.message)
       return failed(c, e)
     }
   })

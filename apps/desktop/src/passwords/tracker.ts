@@ -1,105 +1,76 @@
-// Decides per tab whether the typed login worked. Ported from orca's browser-password-login-tracker.ts.
-import { siteOf } from '@pitter/server'
 import type { Form, Typed } from './messages.js'
-
-/** If the submitted form stays in the same document this long, treat it as failed. */
-const STAYED_MS = 6000
-/** How long to wait for the next document to show the same form again. */
-const SETTLE_MS = 2500
-/** How long to remember the username typed in the previous step. */
-const USER_MS = 5 * 60_000
-
+import { related } from './vault.js'
 export type Worked = { origin: string; typed: Typed; username: string }
-type Try = { origin: string; typed: Typed; stage: 'sent' | 'moving' | 'loaded' }
-
-const secretIn = (t: Typed) => t.password ?? t.newPassword
-const isSame = (f: Form, t: Typed) =>
-  f.form === t.form ||
-  (!!f.action && f.action === t.action) ||
-  (f.pass !== null && f.pass === t.pass && f.user === t.user)
-
 export class LoginTracker {
-  private typed: { origin: string; typed: Typed } | undefined
-  private now: Try | undefined
-  private timer: NodeJS.Timeout | undefined
-  private users: { site: string; username: string; at: number }[] = []
-
-  constructor(private readonly worked: (w: Worked) => void) {}
-
-  type(origin: string, typed: Typed): void {
-    if (secretIn(typed)) this.typed = { origin, typed }
-    else if (this.typed?.origin === origin && this.typed.typed.form === typed.form) this.typed = undefined
+  private step?: { origin: string; name: string; expires: number }
+  private pending: { login: Worked; phase: 'editing' | 'sent' | 'loading' | 'arrived' } | undefined
+  private alarm: ReturnType<typeof setTimeout> | undefined
+  constructor(private success: (w: Worked) => void) {}
+  get waiting() {
+    return this.pending?.phase === 'arrived'
   }
-
-  submit(origin: string, typed: Typed): void {
-    if (secretIn(typed)) {
-      this.begin({ origin, typed, stage: 'sent' })
-      this.after(STAYED_MS, () => this.drop())
+  reset() {
+    clearTimeout(this.alarm)
+    this.pending = undefined
+    delete this.step
+  }
+  private remember(origin: string, typed: Typed, sent: boolean) {
+    clearTimeout(this.alarm)
+    const remembered = this.step
+    this.pending = undefined
+    if (typed.kind === 'username') {
+      if (typed.username) this.step = { origin, name: typed.username, expires: Date.now() + 120000 }
       return
     }
-    const site = siteOf(origin)
-    if (site && typed.username)
-      this.users = [
-        { site, username: typed.username, at: Date.now() },
-        ...this.users.filter((u) => u.site !== site),
-      ].slice(0, 10)
+    if (!(typed.newPassword || typed.password)) return
+    const username =
+      typed.username ??
+      (remembered && remembered.expires > Date.now() && related(origin, remembered.origin) ? remembered.name : '')
+    this.pending = { login: { origin, username, typed }, phase: sent ? 'sent' : 'editing' }
+    this.alarm = setTimeout(() => this.reset(), sent ? 6000 : 30000)
   }
-
-  /** byPage: the page navigated, not the address bar or back. */
-  leave(byPage: boolean): void {
-    if (this.now && (this.now.stage === 'sent' || byPage)) {
-      clearTimeout(this.timer)
-      this.now.stage = 'moving'
-    } else if (this.typed && byPage) this.begin({ ...this.typed, stage: 'moving' })
-    else this.drop()
+  submit(origin: string, typed: Typed) {
+    this.remember(origin, typed, true)
   }
-
-  arrive(status: number): void {
-    if (this.now?.stage === 'moving' && status >= 400) this.drop()
+  type(origin: string, typed: Typed) {
+    if (this.pending?.phase !== 'sent') this.remember(origin, typed, false)
   }
-
-  ready(): void {
-    if (this.now?.stage !== 'moving') return
-    this.now.stage = 'loaded'
-    this.after(SETTLE_MS, () => this.succeed())
+  leave(initiated: boolean) {
+    if (!initiated) return this.reset()
+    if (this.pending) {
+      this.pending.phase = 'loading'
+      clearTimeout(this.alarm)
+      this.alarm = setTimeout(() => this.reset(), 30000)
+    }
   }
-
-  /** Whether the forms of the next document need to be seen. */
-  get waiting(): boolean {
-    return this.now?.stage === 'loaded'
+  arrive(status: number) {
+    if (status >= 400 || status < 200) this.reset()
   }
-
-  see(forms: Form[]): void {
-    const { now } = this
-    if (now?.stage === 'loaded' && forms.some((f) => isSame(f, now.typed))) this.drop()
+  ready() {
+    if (this.pending?.phase !== 'loading') return
+    this.pending.phase = 'arrived'
+    clearTimeout(this.alarm)
+    this.alarm = setTimeout(() => this.complete(), 2000)
   }
-
-  gone(form: string): void {
-    if (this.now && this.now.stage !== 'moving' && this.now.typed.form === form) this.succeed()
+  see(forms: Form[]) {
+    const last = this.pending?.login.typed
+    if (
+      this.waiting &&
+      last &&
+      forms.some(
+        (f) =>
+          f.kind === last.kind &&
+          ((f.pass === last.pass && f.user === last.user) || (!!f.action && f.action === last.action)),
+      )
+    )
+      this.reset()
   }
-
-  drop(): void {
-    clearTimeout(this.timer)
-    this.typed = this.now = undefined
+  gone(key: string) {
+    if (this.pending?.phase === 'sent' && this.pending.login.typed.form === key) this.complete()
   }
-
-  private begin(t: Try): void {
-    this.drop()
-    this.now = t
-  }
-
-  private after(ms: number, run: () => void): void {
-    clearTimeout(this.timer)
-    this.timer = setTimeout(run, ms)
-  }
-
-  private succeed(): void {
-    const { now } = this
-    this.drop()
-    if (!now) return
-    const site = siteOf(now.origin)
-    const before = this.users.find((u) => u.site === site && u.at > Date.now() - USER_MS)
-    if (!now.typed.username && before) this.users = this.users.filter((u) => u !== before)
-    this.worked({ ...now, username: (now.typed.username ?? before?.username ?? '').trim() })
+  private complete() {
+    const event = this.pending?.login
+    this.reset()
+    if (event) this.success(event)
   }
 }

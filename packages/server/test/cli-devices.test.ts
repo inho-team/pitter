@@ -4,7 +4,11 @@ import { rig } from './cli-fixture.js'
 
 const make = async () => {
   const t = await rig([{ name: 'mac', local: true }, { name: 'mini' }])
-  const open = () => new CliDevices(t.store, t.hosts)
+  const open = () => {
+    const d = new CliDevices(t.store, t.hosts)
+    d.start()
+    return d
+  }
   return { ...t, open, devices: open(), mini: t.ids[1]! }
 }
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
@@ -64,7 +68,9 @@ test('deleting a device also removes its registration and code', async () => {
   const { devices, hosts, open, mini } = await make()
   const { token } = devices.claim(devices.createCode(mini).code)
   const { code } = devices.createCode(mini)
-  hosts.remove(mini)
+  const remaining = hosts.summaries().filter((h) => h.id !== mini)
+  hosts.summaries = () => remaining
+  hosts.emit('hosts', remaining)
   expect(devices.verify(token)).toBeUndefined()
   expect(() => devices.claim(code)).toThrow(/code/i)
   expect(open().list()).toEqual([])
@@ -82,4 +88,11 @@ test('the last use is written only once a minute', async () => {
   vi.advanceTimersByTime(60_001)
   devices.verify(token)
   expect(save).toHaveBeenCalledTimes(2)
+})
+
+test('only registered remote devices may receive a CLI code', async () => {
+  const { devices, ids } = await make()
+  expect(() => devices.createCode(ids[0]!)).toThrow()
+  expect(() => devices.createCode('missing')).toThrow()
+  expect(devices.needed).toBe(false)
 })

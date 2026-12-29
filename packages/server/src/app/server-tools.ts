@@ -1,4 +1,4 @@
-import { localWork } from '../agents/local-work.js'
+import { requireLocalWork } from '../agents/local-work.js'
 import videoPipeline from '../../../../docs/video-production/data/pipeline.json' with { type: 'json' }
 import { gpuDesktop } from '../video/gpu-desktop.js'
 import { BotHomes } from '../channels/bot-home.js'
@@ -24,8 +24,7 @@ import { ComputerLinks } from '../computer/computer-links.js'
 import { HeldFiles } from '../agents/agent-files.js'
 import { DeviceService } from '../devices/devices.js'
 import { CliLookup } from '../callers/cli-lookup.js'
-import { isPitterTerminal } from '../shared/terminal-id.js'
-import { PhoneFit, type FitEvent } from '../terminals/phone-fit.js'
+import { PhoneFit } from '../terminals/phone-fit.js'
 import { VideoService } from '../video/video.js'
 import { SceneService } from '../scenes/scenes.js'
 import {
@@ -48,22 +47,7 @@ export function createServerTools(
   port: () => number,
   listeningPorts: () => number[],
 ) {
-  const {
-    deps,
-    logs,
-    log,
-    store,
-    hosts,
-    teams,
-    tickets,
-    workflows,
-    botTools,
-    terminals,
-    relay,
-    watcher,
-    saved,
-    usage,
-  } = services
+  const { logs, log, store, hosts, teams, tickets, workflows, botTools, terminals, watcher, saved, usage } = services
   const { approvals, runner, alerter } = flows
   const phoneFit = new PhoneFit({
     resize: (hostId, terminalId, size) => terminals.fit(hostId, terminalId, size),
@@ -73,20 +57,13 @@ export function createServerTools(
   })
   const devices = new DeviceService({
     local: (id) => !!hosts.localProjects(id),
-    deps,
-    connection: (id) => hosts.connection(id),
     log,
     ...(opts.scrcpyJarPath ? { scrcpyJarPath: opts.scrcpyJarPath } : {}),
-  })
-  // Orca also reports fit changes on some stream versions. Deduplicate at the relay.
-  phoneFit.on('fit', ({ hostId, terminalId, cols, rows }: FitEvent) => {
-    if (!isPitterTerminal(terminalId) && cols && rows) relay.size(hostId, terminalId, cols, rows)
   })
   const pitterPorts = () =>
     [port(), opts.externalPort ?? 47801, opts.cloudflarePort ?? 47802, opts.cliPort ?? 47803].filter((p) => p > 0)
   const { browserRoutes, forwards, executionTunnels } = deviceRoutes(
     hosts,
-    deps,
     () => [...pitterPorts(), ...listeningPorts()],
     new ExecutionGrants(store, opts.secrets),
   )
@@ -96,7 +73,7 @@ export function createServerTools(
     ...(opts.browser ? { host: opts.browser } : {}),
     readDoc: (doc, a, signal) => {
       const h = hosts.gitFor(doc.hostId)
-      return h.files.docChunk(h.conn, doc.worktreeId, a, signal)
+      return h.files.docChunk(doc.worktreeId, a, signal)
     },
     routes: browserRoutes,
     pitterPorts,
@@ -121,12 +98,12 @@ export function createServerTools(
   }
   const deliver = (hostId: string, id: string, text: string, requestId: string) => {
     const message = { id, text, requestId }
-    const local = localWork(hosts, hostId)
-    return local ? local.sendToAgent(message) : deps.sendToAgent(hosts.connection(hostId), message)
+    const local = requireLocalWork(hosts, hostId)
+    return local.sendToAgent(message)
   }
   const browserSessions = new BrowserSessions({
     local: () => hosts.summaries().find((h) => h.isLocal)?.id,
-    root: (hostId, me) => hosts.agentRoot(hostId, me),
+    root: (hostId, me) => hosts.agentRoot(hostId, me).catch(() => null),
     isChat: (hostId, sessionId) => !!watcher.find(hostId, sessionId),
     assignee: ticketSession,
     send: deliver,
@@ -156,7 +133,7 @@ export function createServerTools(
   const picker = new RemotePicker(browser, browserAgents, lentTabs)
   const sendPicked = sendSelection(services)
   const lookup = new CliLookup(hosts, log)
-  const computerLinks = new ComputerLinks(store, hosts, deps, log)
+  const computerLinks = new ComputerLinks(store, hosts, log)
   const computer = new ComputerControl({
     dataDir: opts.dataDir,
     approvals,
@@ -197,12 +174,13 @@ export function createServerTools(
       log,
     })
   void knowledge?.start()
+  const homes = opts.botsDir ? new BotHomes({ dir: opts.botsDir, hosts, teams }) : undefined
   const channels = new ChannelService({
     detached: saved.detached,
-    inventory: { hosts, base: deps.defaultBaseRef, create: deps.createWorktree },
+    inventory: { hosts },
     turnContext: (owner, session) => teams.turnContext(owner, session),
     toolGuide: (memberId) => botTools.guide(memberId),
-    ...(opts.botsDir ? { homes: new BotHomes({ dir: opts.botsDir, hosts, deps, teams }) } : {}),
+    ...(homes ? { homes } : {}),
     tasks: () => saved.all(),
     asks: (t) => watcher.find(t.hostId, t.sessionId)?.status === 'attention',
     workflows,
@@ -210,7 +188,6 @@ export function createServerTools(
     teams: () => teams.snapshot().teams,
     store,
     hosts,
-    deps,
     members: () => teams.snapshot().members,
     allowed: (host, engine) => usage.preflight(host, engine) === 'ok',
   })
@@ -218,6 +195,7 @@ export function createServerTools(
     if (kinds.has('rooms') || kinds.has('messages')) channels.reloadHistory()
   })
   return {
+    homes,
     executionTunnels,
     forwards,
     phoneFit,
@@ -255,30 +233,20 @@ function observeControl(computer: ComputerControl, { watcher }: ServerServices, 
   )
 }
 
-function sendSelection({ hosts, watcher, deps, agents }: ServerServices) {
+function sendSelection({ hosts, watcher }: ServerServices) {
   /** Sends an element picked in the browser to an open chat. */
   return async ({ hostId, sessionId, text, images = [] }: BrowserSend) => {
     if (!watcher.find(hostId, sessionId))
       throw new BrowserError('session_gone', 'That chat is closed or does not exist.')
-    const local = localWork(hosts, hostId)
-    if (local) {
-      hosts.router?.check(hostId, sessionId)
-      const files = images.map((base64, i) => ({
-        name: `pitter-page-${i + 1}.png`,
-        bytes: Buffer.from(base64, 'base64'),
-      }))
-      return local.sessions.send(
-        { v: 1, type: 'agent.send', hostId, sessionId, text, reqId: randomUUID(), files: files.map((f) => f.name) },
-        () => files,
-      )
-    }
-    if (images.length && !hosts.capabilities(hostId).includes('agent-session.attachments.v1'))
-      throw new BrowserError('no_images', 'orca on this device cannot receive chat images. Send it without the image.')
-    const paths: string[] = []
-    for (const [i, base64] of images.entries()) {
-      const name = `pitter-page-${i + 1}.png`
-      paths.push(await deps.uploadAgentImage(hosts.connection(hostId), { sessionId, name, base64 }))
-    }
-    await agents.send(hostId, sessionId, text, paths)
+    const local = requireLocalWork(hosts, hostId)
+    hosts.router?.check(hostId, sessionId)
+    const files = images.map((base64, i) => ({
+      name: `pitter-page-${i + 1}.png`,
+      bytes: Buffer.from(base64, 'base64'),
+    }))
+    return local.sessions.send(
+      { v: 1, type: 'agent.send', hostId, sessionId, text, reqId: randomUUID(), files: files.map((f) => f.name) },
+      () => files,
+    )
   }
 }

@@ -15,7 +15,7 @@ import { agent, at, rig, wt } from './cli-fixture.js'
 const quietRelay = {
   attach: async () => {},
   detachAll: () => {},
-  state: () => ({ fence: 0, working: false }),
+  state: () => ({ working: false }),
 }
 
 async function setup(parallel = false) {
@@ -31,16 +31,16 @@ async function setup(parallel = false) {
     ],
     50,
     {
-      sendToAgent: async (_, a) => {
-        sent.push(a.id)
-        return { sessionId: a.id, delivery: 'submitted' }
+      submitAutomation: async (a) => {
+        sent.push(a.sessionId)
+        return { sessionId: a.sessionId, status: 'submitted' }
       },
     },
   )
   let index = 0
   const build = () => {
     const saved = new TaskStore(t.store)
-    const tasks = new CliTasks(t.hosts, t.lookup, new CliMessages(t.hosts, t.lookup, t.deps, () => {}), t.deps, saved, {
+    const tasks = new CliTasks(t.hosts, t.lookup, new CliMessages(t.hosts, t.lookup, () => {}), saved, {
       check() {},
       view: (x) => taskView(x, 'local', 'ok'),
       halt: async () => {
@@ -87,7 +87,7 @@ async function setup(parallel = false) {
   return {
     ...build(),
     localGit,
-    deps: t.deps,
+    sessions: t.sessions,
     store: t.store,
     build,
     sent,
@@ -267,9 +267,9 @@ test('team startup fails closed when the repository base cannot be verified', as
   const t = await setup()
   const a = await t.start('review')
   await t.localGit()
-  vi.spyOn(t.deps, 'defaultBaseRef').mockResolvedValue(null)
+  vi.spyOn(t.hosts, 'defaultBase').mockResolvedValue(null)
   vi.stubEnv('PITTER_AGENT_TEAM', '1')
-  const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay).request!
+  const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, quietRelay).request!
   vi.unstubAllEnvs()
   const caller = t.lookup.local()
   await expect(act(caller, 's1', { op: 'start', members: [a.id], limits: AgentTeamLimits.parse({}) })).rejects.toThrow(
@@ -285,7 +285,7 @@ test('a local lead connects two real task records, exchanges messages and retrie
   const caller = t.lookup.local()
   await t.localGit()
   vi.stubEnv('PITTER_AGENT_TEAM', '1')
-  const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay)
+  const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, quietRelay)
   vi.unstubAllEnvs()
   const act = service.request!
   const start = { op: 'start' as const, members: [a.id, b.id], limits: AgentTeamLimits.parse({}) }
@@ -315,24 +315,29 @@ test('a stopped task record cannot hide pending member work on a team stop retry
   const caller = t.lookup.local()
   await t.localGit()
   vi.stubEnv('PITTER_AGENT_TEAM', '1')
-  const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, quietRelay).request!
+  const act = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, quietRelay).request!
   vi.unstubAllEnvs()
   await act(caller, 's1', { op: 'start', members: [a.id], limits: AgentTeamLimits.parse({}) })
   const current = await act(caller, 's1', { op: 'current' })
   const id = String(current && 'id' in current ? current.id : '')
   t.saved.update(a.id, { state: 'halted' })
-  const idle = { working: false, asks: 0, queued: 0, background: 0 }
-  const cancel = vi.spyOn(t.deps, 'stopAgent')
-  const load = vi.spyOn(t.deps, 'agentLoad')
+  const idle = t.sessions.snapshot(t.host, a.sessionId)
+  const cancel = vi.spyOn(t.sessions, 'stop').mockImplementation(() => {})
+  const load = vi.spyOn(t.sessions, 'snapshot')
   const stop = () => act(caller, undefined, { op: 'stop', id })
-  for (const pending of [{ queued: 1 }, { working: true }, { queued: null }, { background: 1 }, { asks: 1 }]) {
-    load.mockResolvedValueOnce({ ...idle, ...pending })
-    await expect(stop()).rejects.toThrow(/confirm all stops/)
-    await expect(act(caller, 's1', { op: 'list', id })).resolves.toMatchObject({ status: 'stopping' })
-  }
-  expect(cancel).toHaveBeenCalledTimes(1)
-  expect(cancel.mock.calls[0]?.[1]).toBe(a.sessionId)
-  load.mockResolvedValueOnce(idle)
+  load.mockReturnValueOnce({ ...idle, working: true })
+  await expect(stop()).rejects.toThrow(/confirm all stops/)
+  await expect(act(caller, 's1', { op: 'list', id })).resolves.toMatchObject({ status: 'stopping' })
+  expect(cancel).toHaveBeenCalledExactlyOnceWith({ type: 'agent.stop', v: 1, hostId: t.host, sessionId: a.sessionId })
+  load.mockReturnValueOnce({
+    ...idle,
+    queue: {
+      paused: true,
+      messages: [{ id: 'held', text: 'pending', version: '1', editable: true, held: true, state: 'waiting' }],
+    },
+  })
+  await expect(stop()).rejects.toThrow(/confirm all stops/)
+  load.mockReturnValueOnce(idle)
   await expect(stop()).resolves.toMatchObject({ status: 'stopped' })
 })
 
@@ -406,20 +411,12 @@ test.each(['turn change', 'new activity', 'stream loss', 'restart'])(
     const t = await setup(true)
     const a = await t.start('implement')
     const b = await t.start('review')
-    const { AgentRelay } = await import('../src/agents/agent-relay.js')
-    const { fakeOrca } = await import('./fake-orca.js')
-    const fake = fakeOrca()
-    const relay = new AgentRelay({
-      deps: fake.deps,
-      connection: () => ({}),
-      capabilities: () => ['agent-session.subscribe-installs-host.v1'],
-      clientId: 'test',
-      log: () => {},
-    })
+    const { agentViews } = await import('./agent-view-fixture.js')
+    const relay = agentViews()
     const caller = t.lookup.local()
     await t.localGit()
     vi.stubEnv('PITTER_AGENT_TEAM', '1')
-    const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, t.deps, relay)
+    const service = teamService(t.store, t.saved, t.tasks, t.lookup, t.hosts, relay)
     vi.unstubAllEnvs()
     const halt = vi
       .spyOn(t.tasks, 'stop')
@@ -431,24 +428,23 @@ test.each(['turn change', 'new activity', 'stream loss', 'restart'])(
       limits: AgentTeamLimits.parse({ maxMemberTurns: 1 }),
     })
     const id = String(start && 'id' in start ? start.id : '')
-    expect(fake.agentStreams).toHaveLength(2)
-    const sink = fake.agentStreams[0]!.sink
-    const page = { items: [], working: true, turnId: 'first', fence: 1 }
-    sink.onPage(page)
-    sink.onPage(page)
-    sink.onBatch({ items: [], removed: [], working: true, turnId: 'first' })
+    expect(relay.streams).toHaveLength(2)
+    const sink = relay.streams[0]!
+    sink.snapshot([], 'first')
+    sink.snapshot([], 'first')
+    sink.update([], true, 'first')
     expect(halt).not.toHaveBeenCalled()
-    if (reason === 'turn change') sink.onBatch({ items: [], removed: [], working: true, turnId: 'second' })
+    if (reason === 'turn change') sink.update([], true, 'second')
     if (reason === 'new activity') {
-      sink.onBatch({ items: [], removed: [], working: false })
-      sink.onBatch({ items: [], removed: [], working: true })
+      sink.update([], false)
+      sink.update([], true)
     }
-    if (reason === 'stream loss') sink.onEnd({ reason: 'end' })
+    if (reason === 'stream loss') sink.end()
     if (reason === 'restart') service.start()
     await expect.poll(async () => await act(caller, 's1', { op: 'list', id })).toMatchObject({ status: 'stopped' })
     expect(halt.mock.calls.map(([task]) => task).sort()).toEqual([a.id, b.id].sort())
     await service.close()
-    expect(fake.agentStreams.every((s) => s.closed)).toBe(true)
+    expect(relay.streams.every((s) => s.closed)).toBe(true)
   },
 )
 

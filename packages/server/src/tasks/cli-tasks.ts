@@ -1,7 +1,7 @@
-import { localWork } from '../agents/local-work.js'
+import { bindTerminal, terminalWrite, localCaller, type TerminalPort } from './task-terminal.js'
+import { MissingCreation } from '../projects/local-projects.js'
 import { taskOpening } from './task-opening.js'
 import { schedule } from './task-queue.js'
-import { available, terminalWrite } from './task-terminal.js'
 import { PromptProfiles } from '../teams/prompt-profiles.js'
 import { TaskPreflight } from './task-preflight.js'
 import {
@@ -16,16 +16,14 @@ import {
   taskPolicy,
   type BotPolicy,
 } from './task-policy.js'
-import { createHash, randomUUID } from 'node:crypto'
-import { OrcaRpcError, SendOutcomeUnknown, SendRefused } from '../orca/client.js'
+import { createHash } from 'node:crypto'
 import type { CliTask, CliTaskRetry, CliTaskSend, CliTaskStart, CliTaskStarted, CliTaskStopped } from '@pitter/protocol'
 import { closeChat, HALT_MS, stopChat } from './chat-halt.js'
 import { allow, type At, type CliCaller } from '../callers/cli-caller.js'
 import { type CliLookup } from '../callers/cli-lookup.js'
-import { LookupError, settled } from '../shared/errors.js'
+import { LookupError } from '../shared/errors.js'
 import { senderLine, type CliMessages } from '../callers/cli-messages.js'
 import type { HostsService } from '../hosts/hosts-service.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import { isOver, isRunning, type TaskStore } from './task-store.js'
 import { type SavedTask } from '../storage/records.js'
 import { externalText, nextText } from './task-text.js'
@@ -47,7 +45,7 @@ const taskId = (requestId: string) => `tk_${requestId}`
 const unlaunched = (t: SavedTask) => (t.state === 'waiting' || t.gate || t.after) && !t.round.sent && !t.round.digest
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex')
 
-/** The pitter task command. A task is saved before orca is called, and repeated calls continue from the saved step. */
+/** The pitter task command. A task is saved before dispatch, and repeated calls continue from the saved step. */
 export class CliTasks {
   /** Changes each task one at a time, so requests that were cut off while waiting and called again do not overlap. */
   private readonly turns = new Map<string, Promise<unknown>>()
@@ -58,24 +56,24 @@ export class CliTasks {
     private readonly hosts: HostsService,
     private readonly lookup: CliLookup,
     private readonly messages: CliMessages,
-    private readonly deps: OrcaDeps,
     private readonly tasks: TaskStore,
     private readonly watch: TaskWatchPort,
     /** Checks a task a bot starts and decides the worker's permission. */
     private readonly bots?: BotPolicy,
     private readonly profiles = new PromptProfiles(),
+    private readonly terminals?: TerminalPort,
   ) {
-    this.preflight = new TaskPreflight(hosts, messages, deps)
-    this.way = { hosts, deps, messages }
+    this.preflight = new TaskPreflight(hosts, messages)
+    this.way = { hosts, messages }
   }
 
   private checkReplay(known: SavedTask, me: string | undefined, caller: CliCaller) {
     allow(caller, this.at(known))
+    if (known.terminal) localCaller(caller, known.hostId)
     if (
-      localWork(this.hosts, known.hostId) &&
-      (known.owner.hostId !== caller.hostId ||
-        known.owner.sessionId !== (me ?? null) ||
-        !!known.external !== !!caller.external)
+      known.owner.hostId !== caller.hostId ||
+      known.owner.sessionId !== (me ?? null) ||
+      !!known.external !== !!caller.external
     )
       throw new LookupError(403, 'Only the chat that handed out this work can use it.')
   }
@@ -161,6 +159,11 @@ export class CliTasks {
     allow(caller, this.at(await this.mine(id, q.me, caller)))
     return await this.inTurn(id, async () => {
       const t = this.get(id)
+      if (t.terminal) {
+        localCaller(caller, t.hostId)
+        if (t.owner.sessionId && q.me !== t.owner.sessionId)
+          throw new LookupError(403, 'Only the chat that handed out this work can use it.')
+      }
       if (t.state === 'waiting')
         return { task: this.watch.view(this.tasks.update(id, { state: 'blocked' })), outcome: 'halted', queued: false }
       if (t.state === 'starting')
@@ -172,14 +175,14 @@ export class CliTasks {
       const to = this.at(t)
       const halt = await this.watch.halt(
         id,
-        () => (t.terminal ? terminalWrite(this.hosts, t, true) : stopChat(this.way, to, t.sessionId)),
+        () => (t.terminal ? this.writeTerminal(t, true) : stopChat(this.way, to, t.sessionId)),
         HALT_MS,
       )
       return { task: this.watch.view(this.get(id)), ...halt }
     })
   }
 
-  /** Closes the chat that took the work. The worktree and orca's conversation history are left as they are. */
+  /** Closes the chat that took the work. The worktree and conversation history are left as they are. */
   async close(id: string, q: { me?: string | undefined }, caller: CliCaller): Promise<CliTask> {
     allow(caller, this.at(await this.mine(id, q.me, caller)))
     return await this.inTurn(id, async () => {
@@ -237,7 +240,7 @@ export class CliTasks {
     const from = await this.messages.sender(q.from, caller)
     this.hosts.router?.pick(to.hostId, agent, model, true)
     await this.preflight.knows(to, agent)
-    if (effort) await this.preflight.offers(to, old.worktreeId, agent, model!, effort)
+    if (effort) await this.preflight.offers(to, agent, model!, effort)
     const owner = { hostId: caller.hostId, sessionId: from.sessionId ?? null, chat: from.chat === true }
     checkRetry(this.tasks, old)
     // The earlier task ends soon, so do not count it.
@@ -321,17 +324,10 @@ export class CliTasks {
     })
   }
 
-  /** Sends the saved text. orca repeats the same refusal for a refused request ID, so the next send uses a new ID. */
   private async post(id: string): Promise<void> {
     const t = this.get(id)
     const { requestId, sendId, text } = t.round
-    try {
-      await this.messages.post(this.at(t), { id: t.sessionId, text, requestId: sendId ?? requestId })
-    } catch (e) {
-      if (e instanceof LookupError && e.cause instanceof SendRefused)
-        this.tasks.update(id, { round: { ...t.round, sendId: randomUUID() } })
-      throw e
-    }
+    await this.messages.post(this.at(t), { id: t.sessionId, text, requestId: sendId ?? requestId })
   }
 
   private async nextRound(t: SavedTask, q: CliTaskSend, caller: CliCaller): Promise<string> {
@@ -385,12 +381,12 @@ export class CliTasks {
       given ? this.lookup.worktree(given, q.host) : this.lookup.current(q.from.here, caller),
     ])
     allow(caller, place)
-    const { original, pick, terminal, fresh, request } = await this.preflight.prepare(q, place, !!caller.external)
+    const { original, pick, fresh, request } = await this.preflight.prepare(q, place, !!caller.external)
     q = request
     const owner = { hostId: caller.hostId, sessionId: from.sessionId ?? null, chat: from.chat === true }
     const policy = taskPolicy(caller, q, place, owner, this.bots)
     // Nothing waits from here to the save, so simultaneous requests cannot exceed the limit together.
-    available(this.tasks, terminal, place.hostId)
+    const terminal = q.terminal ? bindTerminal(this.terminals, this.tasks, q, place, caller, from.sessionId) : undefined
     const nesting = admit(this.tasks, owner, from.sessionId ?? q.from.me, q.nested)
     const at = Date.now()
     const t: SavedTask = {
@@ -402,7 +398,6 @@ export class CliTasks {
       ...(q.model ? { model: q.model } : {}),
       ...(q.effort ? { effort: q.effort } : {}),
       body: q.body,
-      ...(terminal ? { terminal } : {}),
       ...nesting,
       ...sequence(this.tasks, q, owner),
       ...(q.gate ? { gate: q.gate } : {}),
@@ -410,6 +405,7 @@ export class CliTasks {
       owner,
       hostId: place.hostId,
       worktreeId: fresh ? null : place.id,
+      ...(terminal ? { terminal } : {}),
       sessionId: terminal?.sessionId ?? `krill-${q.requestId}`,
       ...(fresh ? { fresh } : {}),
       ...taskOpening(this.profiles, id, senderLine(from), q, caller.external, pick),
@@ -435,19 +431,27 @@ export class CliTasks {
     return result
   }
 
-  /** Creates the worktree, the chat and the first text in that order. Saves after each step. */
+  private async writeTerminal(t: SavedTask, stop: boolean) {
+    await terminalWrite(this.terminals, t, stop, () => {
+      if (this.bots?.(t.owner, { hostId: t.hostId, worktreeId: t.worktreeId! }, t.agent))
+        throw new LookupError(403, 'Use a managed chat for this task.')
+      if (!stop) this.hosts.router?.check(t.hostId, t.sessionId, t.agent)
+    })
+  }
+
   private async advance(saved: SavedTask, again: boolean): Promise<SavedTask> {
     if (saved.terminal) {
-      if (!this.tasks.reserve(saved)) return this.tasks.update(saved.id, { state: 'waiting' })
       if (again) throw new LookupError(400, 'Check the terminal before assigning again. Delivery is uncertain.')
-      await terminalWrite(this.hosts, saved)
+      if (!this.tasks.reserve(saved)) return this.tasks.update(saved.id, { state: 'waiting' })
+      await this.writeTerminal(saved, false)
       const sent = this.tasks.update(saved.id, { state: 'working', round: { ...saved.round, sent: true } })
       this.watch.check(saved.id)
       return sent
     }
     return this.advanceChat(saved, again)
   }
-  private async advanceChat(saved: SavedTask, again: boolean) {
+
+  private async advanceChat(saved: SavedTask, again: boolean): Promise<SavedTask> {
     let t = saved
     const to = this.at(t)
     if (t.fresh && t.worktreeId === null) t = await this.makeWorktree(to, t, t.fresh, again)
@@ -462,7 +466,7 @@ export class CliTasks {
     const permissionMode = agent === 'antigravity' ? 'ask' : t.permissionMode
     const worktreeId = t.worktreeId!
     try {
-      const made = await this.messages.openChat(to, {
+      await this.messages.openChat(to, {
         sessionId,
         worktreeId,
         agent,
@@ -470,8 +474,6 @@ export class CliTasks {
         ...(effort ? { effort } : {}),
         ...(permissionMode ? { permissionMode } : {}),
       })
-      // A chat that already existed was checked by the earlier request or has been sent text.
-      if (made) await this.preflight.checkEffort(to, t)
     } catch (e) {
       if (t.fresh) {
         const err = resume(e, `The worktree was created (${worktreeId})`)
@@ -504,28 +506,20 @@ export class CliTasks {
     try {
       const args = { repoId, name, baseBranch, requestId: t.round.requestId, replay }
       const projects = this.hosts.localProjects(to.hostId)
-      const w = projects
-        ? await projects.create(args)
-        : await this.deps.createWorktree(this.hosts.connection(to.hostId), args)
+      if (!projects) throw new LookupError(400, 'Choose a project folder.')
+      const w = await projects.create(args)
       const { setupSkipped, baseChanged } = w
       return this.tasks.update(t.id, {
-        worktreeId: 'worktreeId' in w ? w.worktreeId : w.id,
+        worktreeId: w.worktreeId,
         fresh: { ...fresh, setupSkipped, baseChanged },
       })
     } catch (e) {
-      const err = settled('worktree.create', e)
-      if (replay && err instanceof OrcaRpcError && err.code === 'retry_not_replayable') {
-        const hint = await this.preflight.sameName(to.hostId, repoId, name)
-        this.tasks.remove(t.id)
-        throw new LookupError(
-          404,
-          `It is unknown whether the worktree was created, and orca has no record of it. ${hint}`,
-        )
+      if (replay && e instanceof MissingCreation) {
+        if (!t.after && !t.gate) this.tasks.remove(t.id)
+        throw new LookupError(404, e.message)
       }
-      // Delete only when orca answered that it could not create it, or it was never sent.
-      if (!t.after && !t.gate && (err instanceof OrcaRpcError || (!replay && !(err instanceof SendOutcomeUnknown))))
-        this.tasks.remove(t.id)
-      throw this.messages.failed(to, err, 'Could not create the worktree')
+      if (!t.after && !t.gate && !replay && !(e instanceof LookupError && e.status === 504)) this.tasks.remove(t.id)
+      throw this.messages.failed(to, e, 'Could not create the worktree')
     }
   }
 

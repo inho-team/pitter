@@ -1,3 +1,4 @@
+import { LocalSuggestions } from './local-suggestions.js'
 import { randomUUID } from 'node:crypto'
 import type { AgentServerMessage, ClientMessage } from '@pitter/protocol'
 import type { LocalSessions } from './local-session.js'
@@ -11,11 +12,20 @@ export class LocalViews {
   private readonly screens = new Map<string, Set<Viewer>>()
   private readonly sockets = new WeakMap<Viewer, string>()
 
-  constructor(readonly sessions: LocalSessions) {
+  private readonly suggestions: LocalSuggestions
+  setSuggestions(enabled: boolean) {
+    if (!enabled) this.suggestions.clear()
+  }
+  constructor(
+    readonly sessions: LocalSessions,
+    source?: ConstructorParameters<typeof LocalSuggestions>[1],
+  ) {
+    this.suggestions = new LocalSuggestions(sessions, source)
     sessions.subscribe((event) => {
       const id = key(event.hostId, event.sessionId)
       const screens = this.screens.get(id)
       if (!screens) return
+      this.suggestions.observe(id, event)
       if (event.type === 'agent.ended') this.screens.delete(id)
       for (const viewer of screens) viewer.send(event)
     })
@@ -29,24 +39,29 @@ export class LocalViews {
     return JSON.stringify([device, socket, request])
   }
 
-  attach(viewer: Viewer, hostId: string, sessionId: string) {
+  attach(viewer: Viewer, hostId: string, sessionId: string, optIn = false) {
     const snapshot = this.sessions.snapshot(hostId, sessionId)
     const frame = historyBudget(snapshot, snapshot.historyEpoch)
     const id = key(hostId, sessionId)
     const screens = this.screens.get(id) ?? new Set<Viewer>()
     this.screens.set(id, screens)
     screens.add(viewer)
-    viewer.send(frame)
+    const promptSuggestion = this.suggestions.attach(id, viewer, optIn)
+    viewer.send(promptSuggestion ? { ...frame, promptSuggestion } : frame)
   }
 
   detach(viewer: Viewer, hostId: string, sessionId: string) {
     const id = key(hostId, sessionId)
     const screens = this.screens.get(id)
+    this.suggestions.detach(id, viewer)
     if (screens?.delete(viewer) && !screens.size) this.screens.delete(id)
   }
 
   detachAll(viewer: Viewer) {
-    for (const [id, screens] of this.screens) if (screens.delete(viewer) && !screens.size) this.screens.delete(id)
+    for (const [id, screens] of this.screens) {
+      this.suggestions.detach(id, viewer)
+      if (screens.delete(viewer) && !screens.size) this.screens.delete(id)
+    }
   }
 
   attached(hostId: string, sessionId: string, viewer?: Viewer) {

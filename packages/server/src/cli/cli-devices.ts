@@ -5,6 +5,7 @@ import * as z from 'zod'
 import type { CliCaller } from '../callers/cli-caller.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { ClaimRefused, OneTimeCodes } from '../shared/one-time-codes.js'
+import { HostNotFound } from '../shared/errors.js'
 import type { Store } from '../storage/store.js'
 
 /** Interval for recording the last use. */
@@ -23,14 +24,18 @@ export class CliDevices extends EventEmitter {
 
   constructor(
     private readonly store: Store,
-    hosts: HostsService,
+    private readonly hosts: Pick<HostsService, 'on' | 'summaries'>,
   ) {
     super()
-    hosts.on('hosts', () => this.prune())
+  }
+
+  start(): void {
+    this.hosts.on('hosts', () => this.prune())
     this.prune()
   }
 
   createCode(hostId: string): { code: string; expiresAt: number } {
+    if (!this.hosts.summaries().some((h) => h.id === hostId && !h.isLocal)) throw new HostNotFound(hostId)
     this.codes.drop((h) => h === hostId)
     const made = this.codes.create(hostId)
     this.emit('changed')
@@ -84,10 +89,17 @@ export class CliDevices extends EventEmitter {
     return this.codes.live || this.saved().length > 0
   }
 
-  /** Removes registrations of devices deleted in Pitter. The connection list is empty while turning on and off, so this goes by the saved devices. */
+  /** Run only after the saved daemon links have been restored. */
   private prune(): void {
-    const known = new Set(this.store.listHosts().map((h) => h.id))
+    const known = new Set(
+      this.hosts
+        .summaries()
+        .filter((h) => !h.isLocal)
+        .map((h) => h.id),
+    )
+    const needed = this.needed
     this.codes.drop((h) => !known.has(h))
+    if (needed && !this.needed) this.emit('changed')
     for (const d of this.saved()) if (!known.has(d.hostId)) this.revoke(d.hostId)
   }
 

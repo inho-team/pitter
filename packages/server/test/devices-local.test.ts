@@ -2,9 +2,9 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { accessUnits } from '../src/devices/local-ios-video.js'
 import { Duplex, PassThrough } from 'node:stream'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { HostNotFound } from '../src/shared/errors.js'
 import { DeviceService } from '../src/devices/devices.js'
-import { fakeJpeg, fakeViewer } from './device-fakes.js'
-import { frameOf } from './device-service-fixture.js'
+import { fakeJpeg, fakeViewer, frameOf } from './device-fakes.js'
 import { localLogcat } from '../src/devices/local-devices.js'
 
 import { defaultScrcpyJarPath } from '../src/devices/scrcpy-asset.js'
@@ -17,10 +17,6 @@ const tools = vi.hoisted(() => ({
 vi.mock('../src/devices/local-tools.js', () => tools)
 const service = new DeviceService({
   local: (id) => id === 'local',
-  deps: {} as never,
-  connection: () => {
-    throw new Error('no paired connection')
-  },
   log: () => {},
   scrcpyJarPath: defaultScrcpyJarPath(),
 })
@@ -65,7 +61,7 @@ test('local discovery merges running AVDs, physical phones and simulator availab
   expect(await localLogcat('Sample', 10)).toEqual([
     { timestamp: '12-01 10:30:12.455', level: 'I', tag: 'App', message: 'Hello' },
   ])
-  await expect(service.list('remote')).rejects.toThrow('no paired connection')
+  await expect(service.list('remote')).rejects.toBeInstanceOf(HostNotFound)
 })
 
 test('absent tools and unknown devices do not invoke a paired host or arbitrary commands', async () => {
@@ -149,6 +145,20 @@ test.runIf(process.platform === 'darwin')(
     length.writeUInt32BE(frame.length)
     stream.write(Buffer.concat([length, frame]))
     await vi.waitFor(() => expect(service.status(id)).toMatchObject({ state: 'live', width: 750, height: 1600 }))
+    const late = fakeViewer()
+    service.attachViewer(id, late.viewer)
+    expect(late.frames).toEqual(v.frames)
+    expect(late.frames).toHaveLength(1)
+    const paste = Promise.withResolvers<string>()
+    tools.run.mockReturnValueOnce(paste.promise)
+    const requests = [
+      service.input(id, { type: 'text', text: 'example', paste: true }),
+      service.input(id, { type: 'key', key: 'enter' }),
+    ]
+    await vi.waitFor(() => expect(tools.run.mock.calls.at(-1)?.[1]).toEqual(['simctl', 'pbcopy', udid]))
+    paste.resolve('')
+    await Promise.all(requests)
+    expect(tools.run.mock.calls.slice(-2).map(([, args]) => args[0])).toEqual(['key-combo', 'key'])
     await service.input(id, { type: 'touch', phase: 'begin', x: 0.4, y: 0.5 })
     await service.input(id, { type: 'touch', phase: 'end', x: 0.4, y: 0.5 })
     expect(tools.run.mock.calls.find(([, args]) => args.includes('tap'))?.[1]).toEqual([

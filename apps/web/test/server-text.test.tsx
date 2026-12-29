@@ -51,7 +51,7 @@ describe.each([
   test('a refused request keeps its code and arguments', async () => {
     show(want.lang, null)
     vi.stubGlobal('WebSocket', class {})
-    const reply = { code: 'bad_request', message: 'No such worktree: a/not connected', orcaMethod: 'worktree.get' }
+    const reply = { code: 'bad_request', message: 'No such worktree: a/not connected', daemonFailure: 'terminal_gone' }
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify(reply), { status: 400 }))
     const failure = await createHttpClient('http://127.0.0.1:1', 't')
       .tree('h')
@@ -192,6 +192,8 @@ test('unknown exceptions and unlisted server errors use the Korean fallback', ()
     expect(errorMessage(error)).toBe(uiText('errors.failed'))
   }
   expect(errorMessage(new Error('The PIN is wrong.'))).toBe('PIN이 맞지 않다.')
-  expect(errorMessage(new Error('Remote orca runtime stopped'))).toBe(uiText('error.link.timeout'))
+  expect(errorMessage(new Error('Could not connect to the Pitter daemon'))).toBe(
+    'Pitter 백그라운드 앱에 연결할 수 없다',
+  )
   expect(errorMessage(new TypeError('Failed to fetch'))).toBe(uiText('errors.connection'))
 })

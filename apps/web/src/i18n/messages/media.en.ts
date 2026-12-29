@@ -37,9 +37,8 @@ export const media = {
   'voice.listening': 'Listening',
   'voice.finishing': 'Turning speech into text…',
   'voice.setup': 'Set up voice input',
-  'voice.setupBody':
-    'This device’s orca turns speech into text. Choosing a model turns on dictation in its orca settings.',
-  'voice.noModels': 'Dictation isn’t available in this device’s orca.',
+  'voice.setupBody': 'This device converts speech to text. Choose a model to turn on dictation.',
+  'voice.noModels': 'Dictation is unavailable on this device.',
   'voice.recommended': 'Recommended',
   'voice.cloud': 'Sends audio to an external service',
   'voice.location': 'Transcription location',
@@ -47,7 +46,7 @@ export const media = {
   'voice.cloudModels': 'Cloud',
   'voice.compareLanguage': 'Comparison language',
   'voice.comparisonHint':
-    'Comparing a language leaves the device’s recognition language unchanged. Lower error rates indicate better results in Orca’s tests. Recommendations come from the device.',
+    'Comparing a language leaves the device’s recognition language unchanged. Lower error rates indicate better results in Pitter’s tests. Recommendations come from the device.',
   'voice.unknownModel': 'Model details unavailable',
   'voice.languageUnsupported': 'Language unsupported',
   'voice.unmeasured': 'Error rate unavailable',

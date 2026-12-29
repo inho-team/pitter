@@ -24,7 +24,7 @@ export function tabRowMenu({ store, t, id, row, group, onRename, onKeepFile }: R
   if (onKeepFile && tab.kind === 'file' && tab.preview)
     items.unshift({ label: t('tabs.keepFile'), run: () => onKeepFile(id) })
   if (tab.kind === 'terminal') items.unshift(...splitItems(store, tab, t))
-  if (renamable(tab)) items.unshift({ label: t('tabs.rename'), run: () => onRename(id) })
+  if (renamable(store, tab)) items.unshift({ label: t('tabs.rename'), run: () => onRename(id) })
   items.unshift({ label: t(tab.pinned ? 'tabs.unpin' : 'tabs.pin'), run: () => store.pinTab(id, !tab.pinned) })
   const others = row.filter((x) => x.id !== id)
   const right = row.slice(row.indexOf(tab) + 1)

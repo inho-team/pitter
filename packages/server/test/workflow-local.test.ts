@@ -30,9 +30,6 @@ async function local() {
     sessions.dispose()
     rmSync(root, { recursive: true, force: true })
   })
-  const connection = vi.fn(() => {
-    throw new Error('Unexpected remote connection')
-  })
   const watcher = {
     find: (host: string, id: string) => sessions.list(host).find((s) => s.sessionId === id),
     available: () => ['claude'],
@@ -45,19 +42,17 @@ async function local() {
     () => {},
   )
   const agents = workflowAgentPort(
-    { createAgentSession: vi.fn(), readAgent: vi.fn() },
-    { localSessions: sessions, localProjects: () => projects, connection, router },
-    { send: vi.fn(), setFence: vi.fn() },
+    { localSessions: sessions, localProjects: () => projects, router },
     { addWork: vi.fn() },
     watcher,
   )
-  return { ref, agents, run, sessions, connection, root, router }
+  return { ref, agents, run, sessions, root, router }
 }
 
 test.each([{ daily: '09:00' }, { everyMinutes: 1 }])(
   'replayed tick sends each scheduled step once, even when idle arrives before dispatch returns (%j)',
   async (config) => {
-    const { ref, agents, run, sessions, connection, root } = await local()
+    const { ref, agents, run, sessions, root } = await local()
     const r = rig({ agents, teams: [team({ defaultSpace: ref })] })
     r.add(
       [
@@ -81,12 +76,11 @@ test.each([{ daily: '09:00' }, { everyMinutes: 1 }])(
     expect(sessions.snapshot('h', chats[0]!.sessionId).items.filter((item) => item.kind === 'assistant')).toHaveLength(
       2,
     )
-    expect(connection).not.toHaveBeenCalled()
   },
 )
 
 test('a repeated ticket request uses the original answer and an unapproved project cannot launch', async () => {
-  const { agents, ref, run, connection } = await local()
+  const { agents, ref, run } = await local()
   const send = () => agents.dispatch(member('m1'), ref, 'original', undefined, 'ticket-1')
   const first = await send()
   expect(await agents.result!('h', 'ticket-1', 5000)).toContain('original')
@@ -98,11 +92,10 @@ test('a repeated ticket request uses the original answer and an unapproved proje
     agents.dispatch(member('m1'), { ...ref, worktreeId: 'bot::private' }, 'other', undefined, 'ticket-3'),
   ).rejects.toThrow('Choose a project folder.')
   expect(run).toHaveBeenCalledOnce()
-  expect(connection).not.toHaveBeenCalled()
 })
 
 test('a failed turn cannot complete a workflow from an idle notification or resend on the next tick', async () => {
-  const { ref, agents, run, connection } = await local()
+  const { ref, agents, run } = await local()
   run.mockImplementationOnce(async (turn) => {
     turn.connected(turn.sessionId)
     turn.started('failed')
@@ -123,7 +116,6 @@ test('a failed turn cannot complete a workflow from an idle notification or rese
   r.engine.tick(at)
   expect(r.runs()).toHaveLength(1)
   expect(run).toHaveBeenCalledOnce()
-  expect(connection).not.toHaveBeenCalled()
 })
 
 test('a weekly usage hold stops both new local runs and follow-ups', async () => {

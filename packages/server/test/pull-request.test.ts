@@ -1,182 +1,123 @@
-import { OrcaRpcError } from '../src/orca/client.js'
-import type { CreatedReview, CreateReview, GitCommit, GitStatus, PullRequest, ReviewStatus } from '@pitter/protocol'
-import { afterEach, expect, test } from 'vitest'
-import { draftOf, since } from '../src/git/reviews.js'
-import { fakeOrca } from './fake-orca.js'
-import { startTestServer } from './helpers.js'
+import { expect, test, vi } from 'vitest'
+import type { GitCommit } from '@pitter/protocol'
+import { draftOf, since, ReviewService } from '../src/git/reviews.js'
+import { localReviews } from '../src/projects/local-reviews.js'
+import { SignInRequired, type GitHubRequest } from '../src/projects/github.js'
+import { fixture } from './project-fixture.js'
 
-let close: (() => Promise<void>) | undefined
-afterEach(async () => {
-  await close?.()
-  close = undefined
-})
-
-const base = fakeOrca().deps
-const HEAD = 'b'.repeat(40)
-const onBranch = (over: Partial<GitStatus> = {}) => ({
-  ...base.git,
-  status: async (): Promise<GitStatus> => ({
-    branch: 'feat/x',
-    head: HEAD,
-    hasUpstream: true,
-    ahead: 0,
-    behind: 0,
-    changes: [],
-    operation: 'unknown',
-    ...over,
-  }),
-})
-const PR: PullRequest = {
-  number: 7,
-  title: 'x',
-  url: 'https://github.com/me/app/pull/7',
-  state: 'open',
-  checks: 'pending',
-}
-
-/** A server with only part of reviews changed. Records the create, push and find calls in order. */
-async function rig(over: Partial<typeof base.reviews> = {}, status: Partial<GitStatus> = {}, push?: Error) {
-  const seen: string[] = []
-  const reviews = { ...base.reviews, ...over }
-  const t = await startTestServer({
-    git: {
-      ...onBranch(status),
-      act: async (_c, _w, a) => {
-        seen.push(a.op)
-        if (push) throw push
-        return { ok: true }
-      },
-    },
-    reviews: {
-      ...reviews,
-      create: (...a) => (seen.push('create'), reviews.create(...a)),
-      forBranch: (...a) => (seen.push('forBranch'), reviews.forBranch(...a)),
-    },
+async function rig() {
+  const t = await fixture()
+  const { run, worktree, ports, hostId } = t
+  const request = vi.fn<GitHubRequest>()
+  request.mockImplementation(async () => {
+    throw new Error('unexpected GitHub request')
   })
-  close = t.server.close
-  const call = async <T>(method: string, path: string, body?: unknown) => {
-    const r = await fetch(`${t.server.url}/api/v1${path}`, {
-      method,
-      headers: { ...t.auth, 'content-type': 'application/json' },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    })
-    return { status: r.status, body: (await r.json()) as T }
-  }
-  const { id } = (await call<{ id: string }>('POST', '/hosts', { name: 'mac', pairingCode: 'orca://pair?x' })).body
-  return {
-    seen,
-    status: () => call<ReviewStatus>('GET', `/hosts/${id}/review?worktree=wt-1`),
-    create: (o: Partial<CreateReview> = {}) =>
-      call<CreatedReview>('POST', `/hosts/${id}/review`, {
-        worktree: 'wt-1',
-        branch: 'feat/x',
-        repo: { owner: 'me', repo: 'app' },
-        base: 'main',
-        title: 'Title',
-        body: '',
-        draft: false,
-        push: false,
-        ...o,
-      }),
-    call,
-    id,
-  }
-}
-
-test('gives the repository and the base branch when a PR can be created, and does not look again for a PR known not to exist', async () => {
-  const t = await rig()
-  expect((await t.status()).body).toEqual({
-    repo: { owner: 'me', repo: 'app' },
-    branch: 'feat/x',
+  ports.reviews = localReviews((id) => t.projects.root(id, true), request)
+  const service = new ReviewService(t.hosts)
+  const repo = { owner: 'example', repo: 'project' }
+  const head = run('rev-parse', 'HEAD')
+  const input = {
+    worktree,
+    branch: 'topic',
     base: 'main',
-    block: null,
-    pr: null,
-    lookup: 'not_found',
-  })
-  expect(t.seen).toEqual([])
-})
-
-test('reads the PR when there is one, and says so for a device that is not logged in', async () => {
-  const eligibility = async () => ({
-    provider: 'github',
-    block: 'existing_review' as const,
-    review: { number: 7, url: PR.url },
-    lookup: 'found' as const,
-    base: 'origin/main',
-  })
-  const t = await rig({ eligibility, forBranch: async () => PR })
-  expect((await t.status()).body).toMatchObject({ pr: PR, lookup: 'found' })
-  await close!()
-  const failed = new OrcaRpcError('hostedReview.forBranch', 'runtime_error', 'GitHub PR lookup failed (auth): no')
-  const no = await rig({
-    eligibility: async () => ({
-      ...(await eligibility()),
-      block: 'dirty' as const,
-      review: null,
-      lookup: 'unavailable' as const,
-    }),
-    forBranch: () => Promise.reject(failed),
-  })
-  expect((await no.status()).body).toMatchObject({ pr: null, block: 'auth_required', message: failed.message })
-})
-
-test('gives the reason when there is no branch or it is not a GitHub repository', async () => {
-  const t = await rig({}, { branch: null })
-  expect((await t.status()).body.block).toBe('detached_head')
-  await close!()
-  const other = await rig({ repo: async () => null })
-  expect((await other.status()).body.block).toBe('unsupported_provider')
-})
-
-test('neither pushes nor creates when the branch or repository shown in the confirmation has changed', async () => {
-  const t = await rig()
-  for (const o of [{ branch: 'feat/old' }, { repo: { owner: 'you', repo: 'app' } }])
-    expect((await t.create({ ...o, push: true })).body).toMatchObject({ state: 'failed', reason: 'changed' })
-  expect(t.seen).toEqual([])
-})
-
-test('creates after pushing, and does not create when the push fails', async () => {
-  const t = await rig()
-  expect((await t.create({ push: true })).body).toMatchObject({ state: 'created', number: 7 })
-  expect(t.seen).toEqual(['push', 'create'])
-  await close!()
-  const no = await rig({}, {}, new OrcaRpcError('git.push', 'runtime_error', 'rejected'))
-  expect((await no.create({ push: true })).body).toEqual({
-    state: 'failed',
-    reason: 'push_failed',
-    message: 'git.push: runtime_error: rejected',
-  })
-  expect(no.seen).toEqual(['push'])
-})
-
-test('when it is unknown whether it was created, looks for the PR of the branch instead of creating again', async () => {
-  for (const create of [
-    async () => ({ state: 'unknown' }) as const,
-    () => Promise.reject(new OrcaRpcError('hostedReview.create', 'timeout', 'timed out')),
-  ]) {
-    const t = await rig({ create, forBranch: async () => PR })
-    expect((await t.create()).body).toEqual({ state: 'created', number: 7, url: PR.url })
-    expect(t.seen).toEqual(['create', 'forBranch'])
-    await close!()
-    const none = await rig({ create })
-    expect((await none.create()).body).toEqual({ state: 'unknown' })
-    expect(none.seen).toEqual(['create', 'forBranch'])
-    await close!()
-    // An old closed PR is not the one just created.
-    const old = await rig({ create, forBranch: async () => ({ ...PR, state: 'closed' }) })
-    expect((await old.create()).body).toEqual({ state: 'unknown' })
-    await close!()
+    repo,
+    title: 'Review',
+    body: 'Body',
+    push: false,
+    draft: false,
   }
-  close = undefined
+  const url = 'https://github.com/example/project/pull/1'
+  const pull = {
+    number: 1,
+    state: 'open',
+    draft: false,
+    title: 'Review',
+    head: { ref: 'topic', sha: head },
+    base: { ref: 'main', sha: head },
+    html_url: url,
+    merged_at: null,
+  }
+  run('remote', 'add', 'origin', 'git@github.com:example/project.git')
+  run('checkout', '-qb', 'topic')
+  run('update-ref', 'refs/remotes/origin/main', head)
+  run('update-ref', 'refs/remotes/origin/topic', head)
+  run('branch', '--set-upstream-to=origin/topic')
+  const status = () => service.status(hostId, worktree)
+  return { ...t, status, request, service, repo, head, input, url, pull }
+}
+test('discovers the GitHub repository from the approved project and handles missing credentials', async () => {
+  const { status, request, repo, pull, run } = await rig()
+  request.mockResolvedValueOnce({ default_branch: 'main' }).mockResolvedValueOnce([])
+  expect(await status()).toMatchObject({ repo, branch: 'topic', base: 'main', block: null, lookup: 'not_found' })
+  request
+    .mockResolvedValueOnce({ default_branch: 'main' })
+    .mockResolvedValueOnce([pull])
+    .mockResolvedValueOnce({ check_runs: [] })
+  expect(await status()).toMatchObject({ pr: { number: 1 }, lookup: 'found', block: 'existing_review' })
+  request.mockRejectedValueOnce(new SignInRequired()).mockResolvedValueOnce([])
+  expect(await status()).toMatchObject({ block: 'auth_required', lookup: 'unavailable' })
+  run('remote', 'set-url', 'origin', 'https://github.com.invalid/example/project')
+  expect(await status()).toMatchObject({ block: 'unsupported_provider' })
+  run('remote', 'remove', 'origin')
+  expect(await status()).toMatchObject({ block: 'unsupported_provider' })
+  run('checkout', '-q', '--detach')
+  expect(await status()).toMatchObject({ block: 'detached_head' })
+  expect(request).toHaveBeenCalledTimes(7)
 })
-
-test('refuses an empty title or an unknown worktree', async () => {
-  const t = await rig()
-  expect((await t.create({ title: ' ' })).status).toBe(400)
-  expect((await t.create({ worktree: 'none' })).status).toBe(400)
-  expect(t.seen).toEqual([])
+test('refuses changed targets and a different push remote before writing', async () => {
+  const { input, hostId, service, request, run, ports } = await rig()
+  const act = vi.spyOn(ports.git, 'act').mockRejectedValue(new Error('disabled'))
+  for (const patch of [{ branch: 'other' }, { repo: { owner: 'other', repo: 'project' } }])
+    expect(await service.create(hostId, { ...input, ...patch, push: true })).toMatchObject({ reason: 'changed' })
+  expect(await service.create(hostId, input, 'obsolete')).toMatchObject({ reason: 'changed' })
+  run('remote', 'set-url', '--push', 'origin', 'https://github.com/example/other.git')
+  expect(await service.create(hostId, { ...input, push: true })).toMatchObject({ reason: 'changed' })
+  expect(act).not.toHaveBeenCalled()
+  expect(request).not.toHaveBeenCalled()
 })
-
+test('checks the branch once after an uncertain create, never repeats the write', async () => {
+  const { service, hostId, input, request, pull, url } = await rig()
+  request.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('lost reply')).mockResolvedValueOnce([pull])
+  expect(await service.create(hostId, input)).toEqual({ state: 'created', number: 1, url })
+  expect(request.mock.calls.filter(([, body]) => body)).toHaveLength(1)
+  request.mockResolvedValueOnce([pull])
+  expect(await service.create(hostId, input)).toMatchObject({ state: 'exists' })
+})
+test('checks the PR head and groups failed jobs before rerunning a workflow', async () => {
+  const { service, request, hostId, pull, worktree, repo, head } = await rig()
+  const q = { worktree, repo, head, number: 1 }
+  const run = {
+    name: 'build',
+    id: 23,
+    status: 'completed',
+    conclusion: 'failure',
+    head_sha: head,
+    started_at: null,
+    completed_at: null,
+    html_url: 'https://github.com/example/project/actions/runs/9/job/23',
+  }
+  const checks = { check_runs: [run, { ...run, id: 24 }] }
+  request.mockResolvedValueOnce(pull).mockResolvedValueOnce(checks)
+  expect(await service.checks(hostId, { ...q, head: 'old' })).toMatchObject([{ stale: true }, { stale: true }])
+  request.mockResolvedValueOnce(pull)
+  expect(await service.rerun(hostId, { ...q, head: 'old' })).toEqual({ count: 0 })
+  request
+    .mockResolvedValueOnce(pull)
+    .mockResolvedValueOnce(checks)
+    .mockResolvedValueOnce(run)
+    .mockResolvedValueOnce(pull)
+    .mockResolvedValueOnce(null)
+  expect(await service.rerun(hostId, q)).toEqual({ count: 1 })
+  expect(request).toHaveBeenLastCalledWith('repos/example/project/actions/runs/9/rerun-failed-jobs', {})
+  request
+    .mockResolvedValueOnce(run)
+    .mockResolvedValueOnce([{ path: 'file', start_line: 3, message: 'error' }])
+    .mockResolvedValueOnce({ jobs: [{ name: 'build', steps: [{ name: 'test', conclusion: 'failure' }] }] })
+  expect(await service.check(hostId, { worktree, repo, name: 'build', url: null, checkRunId: 23 })).toMatchObject({
+    annotations: [{ line: 3 }],
+    jobs: [{ failedSteps: ['test'] }],
+  })
+})
 const commit = (id: string, parents: string[], message = id): GitCommit => ({
   id,
   shortId: id,

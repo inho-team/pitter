@@ -8,7 +8,6 @@ import {
   ComputerPolicyChange,
   ComputerAnswer,
   ComputerStop,
-  HostComputerEnable,
   type ApiError,
 } from '@pitter/protocol'
 import type { Context, Hono } from 'hono'
@@ -116,9 +115,9 @@ export function mountComputerSettingRoutes(
         { code: 'forbidden', message: 'Turn on app control in Pitter settings on that computer.' } satisfies ApiError,
         403,
       )
-    const q = HostComputerEnable.safeParse(await c.req.json().catch(() => null))
-    if (!q.success) return bad(c, 'The pairing code is not valid.')
-    return reply(c, () => links.enable(c.req.param('id'), q.data.code))
+    const q = z.strictObject({}).safeParse(await c.req.json().catch(() => null))
+    if (!q.success) return bad(c, 'Choose this computer in Pitter settings.')
+    return reply(c, () => links.enable(c.req.param('id')))
   })
   app.delete(path, (c) => reply(c, () => links.disable(c.req.param('id'))))
 }

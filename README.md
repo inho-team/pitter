@@ -37,14 +37,14 @@
 
 ## Pitter란
 
-Pitter(피터)는 컴퓨터에 대화와 설정을 저장합니다. 사용하는 AI 서비스에는 요청 내용이 전달될 수 있습니다. 에이전트가 실행되는 기기에서 [Orca](https://github.com/stablyai/orca)를 켜고 Pitter에 연결하면 프로젝트의 파일과 터미널을 사용할 수 있습니다.
+Pitter(피터)는 컴퓨터에 대화와 설정을 저장합니다. 사용하는 AI 서비스에는 요청 내용이 전달될 수 있습니다. Pitter에서 프로젝트 폴더를 열면 그 안의 파일과 터미널을 사용할 수 있습니다.
 
 - 지금은 채팅에서 글을 쓰거나 코드를 검토할 수 있습니다. [영상 엔진](packages/video-engine/README.md)은 준비한 장면과 내레이션으로 MP4를 만듭니다.
 - [매매 엔진](engine/ARCHITECTURE.md)에는 기본 자료형과 명령줄 도구가 있습니다. 전략 백테스트와 자동 주문은 [설계 초안](docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md)에 있는 계획입니다.
 
 ## 첫 대화
 
-1. [데스크톱 앱을 설치](#다운로드와-설치)하고 사용할 에이전트에 로그인하세요. 이 컴퓨터에서 Orca를 켠 뒤 Pitter에서 **이 컴퓨터 연결**을 선택하세요.
+1. [데스크톱 앱을 설치](#다운로드와-설치)하고 사용할 에이전트에 로그인하세요. Pitter에서 작업할 프로젝트 폴더를 선택하세요.
 2. **채널 만들기**를 선택하세요. 봇이 없으면 **봇 추가**로 에이전트를 설정한 뒤 다시 **채널 만들기**를 여세요.
 3. 채널 이름을 입력하고 봇을 하나 선택하세요. 담당자와 작업 위치를 확인한 뒤 **저장**을 누르세요.
 4. “비 오는 날 동네 책방을 소개하는 30초 영상의 장면 세 개를 제안해 주세요.”라고 보내세요. 같은 채널에 답이 오면 “첫 장면의 내레이션을 한 문장으로 써 주세요.”라고 이어서 요청하세요.
@@ -97,12 +97,12 @@ Pitter(피터)는 컴퓨터에 대화와 설정을 저장합니다. 사용하는
 
 ### 여러 컴퓨터를 한 화면으로
 
-- **서버로 쓸 컴퓨터를 선택합니다.** 각 컴퓨터에서 실행 중인 Orca와 페어링해 저장소와 워크트리를 한 목록에 모읍니다.
+- **작업할 컴퓨터를 선택합니다.** 다른 컴퓨터에서 작업하려면 두 컴퓨터에서 Pitter를 실행하고 원격 실행 설정에서 프로젝트와 허용할 작업을 선택합니다.
 - **병렬 워크트리** — 워크트리를 화면에서 바로 만들고, 워크트리마다 터미널·에이전트·변경·파일을 오갑니다. 지우기 전에 커밋하지 않은 파일, 푸시하지 않은 커밋, 함께 닫힐 세션을 보여 주고, 잃을 것이 있으면 이름을 입력해야 지웁니다. 병합된 워크트리의 정리 후보는 카드로 알려 주고 고른 것만 지웁니다.
 - **영속 터미널** — Windows 터미널은 Pitter 데몬이 쥐어, Pitter를 끄거나 데몬을 업데이트해도 안의 프로그램이 계속 돕니다. 다시 붙으면 화면과 스크롤백이 이어지고, 데스크톱과 폰이 같은 터미널을 함께 봅니다. 데몬 터미널에서 도는 에이전트도 상태(작업 중·확인 필요·끝남)를 표시합니다.
 - **폰과 태블릿**은 서버 컴퓨터의 Pitter에 표시되는 QR 코드로 등록합니다. 같은 컴퓨터에서 등록을 해제할 수 있습니다.
 - **검토와 PR** — 바뀐 코드를 보고 줄에 메모를 달아 다시 고치게 하거나, 직접 편집하고, 커밋·충돌 해결·PR 만들기까지 Pitter 안에서 합니다.
-- **연결** — Orca가 없는 서버는 SSH 터미널로 붙고, SFTP로 파일을 옮기고 고칩니다.
+- **서버에 연결합니다.** SSH로 터미널을 열고 SFTP로 파일을 옮기거나 수정합니다.
 
 ### 에이전트끼리도 일을 맡깁니다 (`pitter` 명령)
 
@@ -153,8 +153,8 @@ pitter task start --agent codex \
 - macOS나 Windows x64에 새로 설치하면 앱을 처음 열 때 로컬 서버가 시작됩니다.
 - v0.5.0에서 업데이트해도 기존 Windows 앱에 서버 주소가 저장돼 있으면 원격 연결을 유지합니다. 작업 표시줄의 Pitter 아이콘을 우클릭한 뒤 **이 컴퓨터에서 서버 실행**을 선택하고 앱을 완전히 종료한 다음 다시 엽니다. Mac에서는 Pitter 메뉴를 사용합니다.
 - **다른 컴퓨터에 연결**을 선택하면 다음 실행부터 원격 모드로 열립니다. 서버별 데이터는 따로 보관되며 자동으로 복사되지 않습니다. 환경 변수 `PITTER_REMOTE=1`은 원격 모드를, `PITTER_REMOTE=0`은 로컬 모드를 우선합니다.
-- **컴퓨터마다 [Orca](https://github.com/stablyai/orca) 앱** — 에이전트가 일할 컴퓨터에 Orca를 설치하고 켜 둡니다.
-- 원격 접속에 [Tailscale](https://tailscale.com)을 쓰려면 서버와 접속할 기기에 모두 설치하고 로그인합니다. Windows에서는 Orca CLI와 Tailscale을 기본 경로에 설치하거나 실행 파일이 있는 폴더를 `PATH`에 추가합니다.
+- 작업할 컴퓨터마다 Pitter와 사용할 에이전트를 설치하고 로그인합니다. 독립 실행 버전으로 처음 업데이트한 뒤에는 휴대폰과 컴퓨터를 다시 연결하고 원격 접근 권한을 확인하세요.
+- 원격 접속에 [Tailscale](https://tailscale.com)을 쓰려면 서버와 접속할 기기에 모두 설치하고 로그인합니다. Windows에서는 Tailscale을 기본 경로에 설치하거나 실행 파일이 있는 폴더를 `PATH`에 추가합니다.
 - **폰 알림 키(선택)** — 알림은 서버 컴퓨터의 Pitter가 Apple(APNs)·Google(FCM)에 직접 보냅니다. 쓰는 폰의 키를 서버 컴퓨터에 직접 넣어야 합니다 → [docs/phone-notifications.md](docs/phone-notifications.md)
 - 영상 렌더링에 필요한 FFmpeg는 Mac에서 `brew install ffmpeg`로 설치합니다. Windows 설치 파일에는 FFmpeg가 포함됩니다.
 
@@ -180,7 +180,6 @@ pnpm 워크스페이스 모노레포입니다.
 | [`apps/mobile`](apps/mobile) | Expo(React Native) 폰 앱(iOS·Android). |
 | [`packages/server`](packages/server) | Pitter 서버. HTTP·WebSocket API, SQLite 저장소, 에이전트·티켓·워크플로·지식·영상·화면·브라우저·컴퓨터 기능. |
 | [`packages/protocol`](packages/protocol) | 서버와 화면이 함께 쓰는 API 타입(zod). |
-| [`packages/orca-client`](packages/orca-client) | 켜 둔 Orca 앱에 페어링하는 클라이언트. 고정 커밋의 Orca 코드를 번들합니다(MIT, [NOTICE.md](packages/orca-client/NOTICE.md)). |
 | [`packages/cli`](packages/cli) | `pitter` 명령과 에이전트용 스킬. |
 | [`packages/daemon`](packages/daemon) | Windows 터미널을 관리하고 Windows와 macOS에서 화면 공유를 지원하며 에이전트 상태 신호(OSC 7501)를 해석합니다. |
 | [`packages/screen-mac`](packages/screen-mac) | macOS 화면 캡처·입력 앱(Swift). 데몬이 띄웁니다. |
@@ -207,13 +206,9 @@ pnpm 워크스페이스 모노레포입니다.
 ```sh
 git clone https://github.com/inho-team/pitter.git
 cd pitter
-pnpm install
+pnpm install --frozen-lockfile
 
-# The first build verifies and caches the pinned MIT archive. For an offline build,
-# set PITTER_ORCA_ARCHIVE to the local tar.gz file described in packages/orca-client/NOTICE.md.
 pnpm build
-# Set PITTER_ORCA=off before launching the server to disable Orca pairing and connections.
-# Existing daemon terminals and SSH remain available. See docs/architecture/orca-dependency-inventory.md.
 
 pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검사(check:engine)
 ```
@@ -239,7 +234,7 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 각 컴퓨터가 자신의 Pitter 서버를 실행할 수 있습니다. 원격 앱과 폰은 한 번에 한 서버에 연결합니다.
 
 - Pitter는 기본적으로 `127.0.0.1:47800`에서만 요청을 받습니다. 데이터베이스와 설정은 Windows에서는 `%APPDATA%\Pitter`에, macOS에서는 `~/Library/Application Support/Pitter`에 저장합니다.
-- **진단 정보는 자동으로 보내지 않습니다.** 진단 파일은 사용자가 직접 만들어 저장합니다. 버그 제보에서 민감정보를 가린 미리보기를 확인하고 동의한 뒤 GitHub에서 열면 미리보기 그대로 전달됩니다. 긴 본문은 직접 복사해 붙여 넣습니다. GitHub에서 등록하면 내용과 첨부 파일이 공개됩니다. [GitHub 계정 연결](docs/github-account.md)을 설정한 서버에서는 앱에서 바로 공개 이슈를 등록할 수도 있습니다. 이때 민감한 정보를 가린 제목과 본문, GitHub 사용자 이름이 공개됩니다. 연결한 Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 관리합니다.
+- **진단 정보는 자동으로 보내지 않습니다.** 진단 파일은 사용자가 직접 만들어 저장합니다. 버그 제보에서 민감정보를 가린 미리보기를 확인하고 동의한 뒤 GitHub에서 열면 미리보기 그대로 전달됩니다. 긴 본문은 직접 복사해 붙여 넣습니다. GitHub에서 등록하면 내용과 첨부 파일이 공개됩니다. [GitHub 계정 연결](docs/github-account.md)을 설정한 서버에서는 앱에서 바로 공개 이슈를 등록할 수도 있습니다. 이때 민감한 정보를 가린 제목과 본문, GitHub 사용자 이름이 공개됩니다.
 - **접속은 내 사설망으로.** 폰과 원격 모드의 데스크톱 앱은 Tailscale 주소로 서버에 접속합니다(원하면 Cloudflare Tunnel). 등록은 서버에 뜬 일회용 코드로 한 번만 하고, 기기 토큰은 SHA-256 해시만 저장하며, 등록은 서버에서 언제든 해제합니다. PIN·패스키(Face ID·지문) 잠금은 기기와 접속 관리, 로그인된 브라우저 열기 등 일부 작업에만 적용됩니다. 등록된 폰은 잠금을 풀지 않고도 터미널에서 명령을 실행하고 파일을 쓰거나 삭제할 수 있습니다. 폰을 잃어버리면 서버 컴퓨터에서 즉시 해당 기기의 등록을 해제하세요.
 - **푸시는 Apple·Google로 직접.** 알림은 서버 컴퓨터의 Pitter가 사용자가 넣은 키로 APNs·FCM에 직접 보냅니다. 기본 설정에서는 프로젝트와 브랜치, 질문이나 결과의 한 줄 요약이 포함될 수 있습니다. 민감한 작업을 할 때는 [알림 미리보기 범위](docs/phone-notifications.md#what-apple-and-google-can-see)를 최소로 설정하세요.
 - **Google 캘린더도 내 OAuth 클라이언트로.** 사용자가 만든 데스크톱 OAuth 클라이언트로 연결하고, 연결 정보는 Electron의 `safeStorage`로 암호화합니다 → [docs/google-calendar.md](docs/google-calendar.md)
@@ -255,9 +250,9 @@ pnpm check   # 타입 검사 · lint · prettier · 시험 · 매매 엔진 검�
 
 별도 조건이 적용되는 경우를 제외하고 Pitter 자체 코드, 문서, 자산에 대한 모든 권리를 유보합니다. 소스 공개로 추가 사용 권한을 부여하지 않습니다. 자세한 내용은 [권리 유보 안내](RIGHTS.md)를 참고하세요. [매매 엔진](engine/Cargo.toml)은 `UNLICENSED` 표기를 유지하며, 제3자 코드와 자산에는 기존 라이선스와 고지가 적용됩니다.
 
-- [packages/orca-client/NOTICE.md](packages/orca-client/NOTICE.md) — Orca(MIT) 클라이언트 코드
-- [packages/core-runtime/NOTICE.md](packages/core-runtime/NOTICE.md)에는 Orca에서 가져온 공통 코드의 출처가 있습니다.
-- [packages/daemon/NOTICE.md](packages/daemon/NOTICE.md) — Orca 터미널 호스트, ConPTY, t3code 참고
+- [이전 버전의 출처와 라이선스](packages/core-runtime/PORTS.md)를 확인할 수 있습니다.
+- [공통 코드의 출처](packages/core-runtime/NOTICE.md)를 확인할 수 있습니다.
+- [터미널 실행 환경의 출처](packages/daemon/NOTICE.md)를 확인할 수 있습니다.
 - [packages/video-engine/NOTICE.md](packages/video-engine/NOTICE.md) — 비공개 저장소 `inho-team/videos`에서 가져온 영상 엔진
 - [packages/cli/NOTICE.md](packages/cli/NOTICE.md) — pstack, oh-my-teams(MIT) 참고
 - [packages/design/NOTICE.md](packages/design/NOTICE.md) — oh-my-design(MIT) 참고
@@ -277,7 +272,7 @@ The [video engine](packages/video-engine/README.md) renders prepared scenes and 
 ### Start your first chat
 
 1. Choose a desktop installer under **Assets** in the [latest stable release](https://github.com/inho-team/pitter/releases/latest). Check the [installer table](#다운로드와-설치) and verify your download against the same release's `SHA256SUMS`.
-2. Install Pitter. A fresh desktop installation starts a local server. An upgrade keeps an existing remote connection. Sign in to your agent and open [Orca](https://github.com/stablyai/orca) on this computer. In Pitter, select **Connect this computer**.
+2. Install Pitter. A fresh desktop installation starts a local server. An upgrade keeps an existing remote connection. Install and sign in to your agent on each computer. After the first upgrade to independent operation, pair your phones and computers again and review remote access permissions.
 3. Select **Create channel**. If you have no bots, choose **Add bot**, configure an agent, and reopen **Create channel**.
 4. Name the channel, choose a bot, check the lead and work location, and select **Save**.
 5. Send "Suggest three scenes for a 30-second video about a neighborhood bookshop on a rainy day." When the bot replies in the channel, ask "Write one sentence of narration for the first scene."

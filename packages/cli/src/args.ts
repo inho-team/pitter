@@ -1,5 +1,5 @@
 import { correctOptions, numericValue, UsageError } from './correction.js'
-import { parseTicketKey, TICKET_KEY_PREFIX } from '@pitter/protocol'
+import { isRetiredAgent, parseTicketKey, TICKET_KEY_PREFIX } from '@pitter/protocol'
 import { readFileSync } from 'node:fs'
 import { parseArgs, type ParseArgsConfig } from 'node:util'
 import * as z from 'zod'
@@ -47,6 +47,11 @@ export function required(name: string, value: string | undefined): string {
   const v = filled(name, value)
   if (v === undefined) throw new UsageError(`--${name} is required.`)
   return v
+}
+
+export function agentId(id: string): string {
+  if (isRetiredAgent(id)) throw new UsageError('Choose an installed agent such as claude, codex or agy.')
+  return id === 'agy' ? 'antigravity' : id
 }
 
 export function integer(name: string, value: string | undefined, fallback: number, max: number): number {

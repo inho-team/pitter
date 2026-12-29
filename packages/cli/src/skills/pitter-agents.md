@@ -35,6 +35,8 @@ The default timeout is 60 seconds and the longest is 600. Keep it below the time
 
 Copy the whole worktree ID from `pitter worktree list` and quote it. The worktree must already exist; the `pitter-team` guide can make a new one for a task. The agent opens as a chat with that device's default model.
 
+Use `--agent agy` for Antigravity on a device where it is installed.
+
 ```bash
 pitter session start --agent claude --worktree "r1::/path/to/worktree" --body-file /path/to/body.md
 ```
@@ -74,7 +76,7 @@ Exit code 0 means that Pitter saw the result: `Stopped`, `No turn to stop`, `Cha
 
 Lines that start with `!` say what was left: a question that waited for a person, messages in line, or background work that still runs or that ended with the turn. `It is unknown` means that Pitter could not find out, not that there is nothing.
 
-Pitter refuses your own session, the main chat of the user's assistant, and agents in terminals. Do not work around a refusal with Orca, a signal to a process, or another agent. Tell the user the reason.
+Pitter refuses your own session, the main chat of the user's assistant, and agents in terminals. Do not work around a refusal with a signal to a process, or another agent. Tell the user the reason.
 
 Then tell the user which session you stopped or closed, what it was doing, which changes are not committed, and every line that started with `!`. Pitter keeps a record of who did it. `pitter session show` prints it, also with the ID of a chat that is closed. If your own turn was cut off and you do not know why, look at your own session this way.
 
@@ -127,7 +129,7 @@ Exit code 1 means that the command failed or that there is no answer yet, and 2 
 - `Cannot connect to the Pitter server`: you are on another device, and the server computer is asleep or offline, Pitter is not running there, or the user revoked this device. Tell the user. Do not retry in a loop.
 - `This device was revoked` or `The Pitter connection info on this device is missing or damaged`: ask the user to install the command on this device again from the Pitter settings.
 - `The CLI version on this device differs from the Pitter server version. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
-- `only on the device itself`: from this device you may start, stop and close agents only on this device itself. Do not work around it with Orca, SSH or another agent. Tell the user what you wanted to do, and that they can allow it in the Pitter settings.
+- `only on the device itself`: from this device you may start, stop and close agents only on this device itself. Do not work around it with SSH or another agent. Tell the user what you wanted to do, and that they can allow it in the Pitter settings.
 - `the body or the sender differs from the first time`: a `--retry` must repeat the first message exactly, from the same branch. Nothing was sent this time. Read the session to see whether the first one arrived.
 - Any other error: report it as it is.
 

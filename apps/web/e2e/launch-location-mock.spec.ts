@@ -1,8 +1,9 @@
+import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
 import { expect, test } from '@playwright/test'
 
 test('visiting a terminal does not choose where the next agent or terminal starts', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
-  await page.locator('[data-terminal-id=t1]').click()
+  await page.locator(`[data-terminal-id="${mockTerminalId(1)}"]`).click()
   const newTab = page.getByRole('button', { name: 'New tab', exact: true })
   const menu = page.getByRole('menu')
   const picker = menu.getByRole('combobox')
@@ -26,7 +27,7 @@ test('visiting a terminal does not choose where the next agent or terminal start
   const chosen = await menu.getByText(/^Location: .*docs\/release/).innerText()
   await terminal.click()
   await expect(tabs).toHaveCount(before + 1)
-  await page.locator('[data-terminal-id=t2]').click()
+  await page.locator(`[data-terminal-id="${mockTerminalId(2)}"]`).click()
   await newTab.click()
   await expect(menu.getByText(chosen, { exact: true })).toBeVisible()
   await menu.getByRole('menuitem', { name: /Claude Code/ }).click()

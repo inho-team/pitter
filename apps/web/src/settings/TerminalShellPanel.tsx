@@ -60,7 +60,7 @@ export function TerminalShellPanel({ id, client }: { id: string; client: PitterC
       <label>
         <span>
           {t('settings.shellLabel')}
-          <small>{t(info.provider === 'daemon' ? 'settings.shellDaemon' : 'settings.shellOrca')}</small>
+          <small>{t(info.provider === 'daemon' ? 'settings.shellDaemon' : 'settings.shellHost')}</small>
         </span>
         <Select
           compact

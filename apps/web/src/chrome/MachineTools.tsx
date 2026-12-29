@@ -1,6 +1,6 @@
 import { useAwake } from '../settings/useAwake.js'
 import type { CliUpdate, HostSummary, MachinePort } from '@pitter/protocol'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { engineOf } from '../agent/EngineMark.js'
 import type { AwakeSetting, PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
@@ -158,7 +158,7 @@ function ResourcesTool({ client, hosts, openTerminals, nameOf }: Props) {
                   }}
                 />
               </div>
-              <p>{t('machine.orca', { memory: sizeText(r.orca.memory), cpu: cpu(r.orca.cpu) })}</p>
+              <p>{t('machine.processes', { memory: sizeText(r.pitter.memory), cpu: cpu(r.pitter.cpu) })}</p>
               {[...r.worktrees]
                 .sort((a, b) => b.memory - a.memory)
                 .slice(0, 8)
@@ -305,10 +305,16 @@ function PortsTool({ client, hosts, notify, onOpenUrl, nameOf }: Props) {
 /** Shown only when there is something to upgrade. Nothing runs until it is pressed. */
 function UpdatesTool({ client, hosts, notify, onOpenUrl }: Props) {
   const { t } = useI18n()
+  // Version checks launch several CLI processes. Let the conversation render first.
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 2000)
+    return () => clearTimeout(timer)
+  }, [])
   const { readings, read } = useMachine(
     hosts.map((h) => h.id),
     (id) => client.machine.updates(id),
-    UPDATES_MS,
+    ready ? UPDATES_MS : 0,
   )
   const [running, setRunning] = useState<string>()
   const [failed, setFailed] = useState<Record<string, string>>({})

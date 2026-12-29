@@ -27,6 +27,14 @@ export function sharedStreams(ctx: StoreContext, connect: Connect) {
     return {
       connection,
       sinks,
+      idle: () =>
+        !!latest &&
+        !latest.working &&
+        !latest.sending &&
+        !latest.stopping &&
+        !latest.forced &&
+        !latest.queue?.messages.length &&
+        !latest.items.some((i) => !i.historical && (i.ask?.state === 'pending' || i.approval?.state === 'pending')),
       add(sink: AgentSink) {
         sinks.add(sink)
         if (latest) sink.update(latest)
@@ -41,6 +49,7 @@ export function sharedStreams(ctx: StoreContext, connect: Connect) {
     streams.set(key, stream)
     stream.add(sink)
     const handle: AgentSession = {
+      idle: stream.idle,
       resume: () => stream.connection.resume?.(),
       setSuggestions(enabled) {
         if (stream.sinks.has(sink)) stream.connection.setSuggestions(enabled)

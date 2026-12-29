@@ -6,7 +6,7 @@ import { providerEnvironment, type ProviderTurn } from '../src/agents/local-prov
 import { LocalSessions } from '../src/agents/local-session.js'
 import { providerAccounts } from '../src/hosts/local-provider-accounts.js'
 import { type ManagedEngine, type ProfileHome } from '../src/hosts/local-profile-files.js'
-import { QuotaReached } from '../src/hosts/local-quota.js'
+import { QuotaReached, recordQuota } from '../src/hosts/local-quota.js'
 import { openStore } from '../src/storage/store.js'
 
 const first = { id: 'private-1', label: 'Studio' }
@@ -25,6 +25,7 @@ function rig(engine: ManagedEngine = 'codex') {
   const probes: (string | undefined)[] = []
   const provider = {
     id: engine,
+    readQuota: vi.fn(async (_home?: ProfileHome): Promise<import('@pitter/protocol').UsageWindow[]> => []),
     available: vi.fn(async (profile?: ProfileHome) => {
       probes.push(providerEnvironment(undefined, profile)[home])
       return true
@@ -39,7 +40,14 @@ function rig(engine: ManagedEngine = 'codex') {
     }),
   }
   let store = openStore(dataDir)
-  const start = () => new LocalSessions({ store, dataDir, providers: [provider], resolve: () => dataDir })
+  const start = () =>
+    new LocalSessions({
+      store,
+      dataDir,
+      providers: [provider],
+      providerBusy: async () => false,
+      resolve: () => dataDir,
+    })
   let owner = start()
   onTestFinished(() => {
     owner.dispose()
@@ -75,6 +83,9 @@ function rig(engine: ManagedEngine = 'codex') {
     path,
     file,
     folder,
+    get store() {
+      return store
+    },
     get owner() {
       return owner
     },
@@ -199,7 +210,9 @@ test('a change in selection during a probe cancels the request without retrying'
 test('a quota or uncertain turn never dispatches to a second profile', async () => {
   const r = rig()
   r.prepare()
-  r.provider.run.mockImplementationOnce(async () => {
+  r.provider.run.mockImplementationOnce(async (t) => {
+    t.connected(t.sessionId)
+    t.started('limited')
     throw new QuotaReached()
   })
   const id = await r.create('quota')
@@ -278,4 +291,57 @@ test('a failed availability probe does not select a different profile', async ()
   await expect(r.create('one')).rejects.toThrow(/not available/)
   expect(r.provider.available).toHaveBeenCalledOnce()
   expect(r.provider.run).not.toHaveBeenCalled()
+})
+
+test.each(['codex', 'claude'] as const)(
+  '%s keeps the original home for terminal handoff and rejects a missing profile',
+  async (engine) => {
+    const r = rig(engine)
+    r.prepare()
+    const sessionId = await r.create('transfer')
+    r.change(0, 'pause')
+    r.restart()
+    const launch = vi.fn(async () => 'term')
+    const resume = () =>
+      r.owner.terminal.resume(
+        { v: 1, type: 'agent.terminal', hostId: 'host', sessionId, reqId: 'one' },
+        { launch, launchAgent: vi.fn() },
+        vi.fn(),
+      )
+    await expect(resume()).resolves.toBe('term')
+    expect(launch).toHaveBeenCalledWith('host', 'work', expect.any(Array), expect.objectContaining({ id: first.id }))
+    expect(await r.owner.terminal.validate({ agent: engine })).toMatchObject({ id: second.id })
+    r.configure([second])
+    await expect(resume()).rejects.toThrow(/profile/)
+    expect(launch).toHaveBeenCalledOnce()
+  },
+)
+
+test('a different account reading never unlocks a continuation and quota probes stay pinned', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const r = rig()
+  r.prepare()
+  const reading = (usedPercent: number) => [{ kind: 'session' as const, usedPercent, resetsAt: Date.now() + 1000 }]
+  r.owner.recovery.start({ enabled: () => true, lang: () => 'en', check: vi.fn(), notify: vi.fn() })
+  r.provider.run.mockImplementationOnce(async (turn) => {
+    turn.connected(turn.sessionId)
+    turn.started('limit')
+    turn.quota?.(reading(100))
+    throw new QuotaReached()
+  })
+  const id = await r.create('quota')
+  await vi.waitFor(() => expect(r.owner.snapshot('host', id).items.at(-1)).toMatchObject({ recovery: 'pending' }))
+  r.change(0, 'pause')
+  vi.setSystemTime(Date.now() + 1100)
+  recordQuota(r.store, 'codex', reading(5))
+  await r.owner.recovery.tick()
+  expect(r.provider.run).toHaveBeenCalledOnce()
+  expect(r.provider.readQuota.mock.calls[0]?.[0]?.().path).toBe(r.path(first.id))
+  vi.setSystemTime(Date.now() + 61000)
+  r.provider.readQuota.mockResolvedValueOnce(reading(5))
+  await r.owner.recovery.tick()
+  expect(r.homes).toEqual([r.path(first.id)])
 })

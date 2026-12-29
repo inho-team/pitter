@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { E2E_URL } from './real-env.js'
 
-// A real server and the orca on a conformance test device. Creates and commits files only in the test worktree.
+// A Pitter server with a temporary local project. Creates and commits files only in the test worktree.
 test.skip(!process.env.PITTER_E2E_HOST, 'Skipped without PITTER_E2E_HOST')
 
 const windows = process.env.PITTER_E2E_WINDOWS === '1'

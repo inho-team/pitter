@@ -1,43 +1,35 @@
-import { OrcaRpcError, SAFE_WRITE_CAPABILITY, SendOutcomeUnknown, UnexpectedOrcaResponse } from '../src/orca/client.js'
 import { FilePath, type TextPage } from '@pitter/protocol'
-import { afterEach, expect, test } from 'vitest'
-import { fakeOrca } from './fake-orca.js'
-import { textPage } from '../src/git/file-routes.js'
-import { startTestServer } from './helpers.js'
-
-let close: (() => Promise<void>) | undefined
-afterEach(async () => {
-  await close?.()
-  close = undefined
-})
+import { Hono } from 'hono'
+import { expect, test } from 'vitest'
+import { mountWorktreeFileRoutes, textPage } from '../src/git/file-routes.js'
+import { projectPorts, type ProjectPorts } from '../src/projects/project-ports.js'
 const WT = 'repo::/p/a wt'
-
-async function rig(files: Partial<ReturnType<typeof fakeOrca>['deps']['files']> = {}, caps = [SAFE_WRITE_CAPABILITY]) {
-  const t = await startTestServer({ files: { ...fakeOrca().deps.files, ...files } })
-  close = t.server.close
-  const headers = { ...t.auth, 'content-type': 'application/json' }
-  const body = JSON.stringify({ name: 'mac', pairingCode: 'orca://pair?x' })
-  const added = await fetch(`${t.server.url}/api/v1/hosts`, { method: 'POST', headers, body })
-  const { id } = (await added.json()) as { id: string }
-  Object.assign(t.fake.conns[0]!.state, { capabilities: caps })
-  const base = `${t.server.url}/api/v1/hosts/${id}/files`
+async function rig(files: Partial<ProjectPorts['files']> = {}) {
+  const ports = projectPorts({
+    root: async () => {
+      throw new Error('Unexpected disk access')
+    },
+  })
+  Object.assign(ports.files, files)
+  const app = new Hono()
+  mountWorktreeFileRoutes(app, { gitFor: () => ports })
+  const base = '/api/v1/hosts/local/files'
+  const headers = { 'content-type': 'application/json' }
   return {
-    read: async (path: string) =>
-      (await fetch(`${base}/read?worktree=${encodeURIComponent(WT)}&path=${path}`, { headers })).json(),
     bytes: (path: string, range?: string) =>
-      fetch(`${base}/raw?worktree=${encodeURIComponent(WT)}&path=${encodeURIComponent(path)}`, {
-        headers: { ...t.auth, ...(range ? { range } : {}) },
+      app.request(`${base}/raw?worktree=${encodeURIComponent(WT)}&path=${encodeURIComponent(path)}`, {
+        headers: range ? { range } : {},
       }),
     text: async (path: string, offset = 0) => {
-      const r = await fetch(`${base}/text?worktree=${encodeURIComponent(WT)}&path=${path}&offset=${offset}`, {
+      const r = await app.request(`${base}/text?worktree=${encodeURIComponent(WT)}&path=${path}&offset=${offset}`, {
         headers,
       })
       return { status: r.status, body: (await r.json()) as TextPage }
     },
     raw: (name: string, a: object, signal: AbortSignal) =>
-      fetch(`${base}/${name}`, { method: 'POST', headers, body: JSON.stringify(a), signal }),
+      app.request(`${base}/${name}`, { method: 'POST', headers, body: JSON.stringify(a), signal }),
     post: async (name: string, a: object) => {
-      const r = await fetch(`${base}/${name}`, {
+      const r = await app.request(`${base}/${name}`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ worktree: WT, ...a }),
@@ -51,7 +43,7 @@ const edit = { path: 'a.md', content: 'x\n', version: 'v1' }
 test('saves against the version that was read, and answers that a changed file was not saved', async () => {
   const sent: unknown[] = []
   const { post } = await rig({
-    write: async (_c, wt, a) => {
+    write: async (wt, a) => {
       sent.push([wt, a])
       return a.version === 'v1' ? { state: 'saved', version: 'v2' } : { state: 'conflict', reason: 'changed' }
     },
@@ -61,32 +53,7 @@ test('saves against the version that was read, and answers that a changed file w
   expect(sent[0]).toEqual([WT, edit])
 })
 
-test('gives no editable version with an orca that does not know conditional saves', async () => {
-  const { read } = await rig({}, ['files.write.disk-precondition.v1'])
-  const file = await read('a.md')
-  expect(file).toMatchObject({ content: 'a\n', locked: 'update' })
-  expect(file).not.toHaveProperty('version')
-})
-
-test('answers that the result is unknown when the answer to a save is lost or cannot be read', async () => {
-  const fail = async (e: Error) => {
-    const { post } = await rig({
-      write: async () => {
-        throw e
-      },
-    })
-    const r = await post('write', edit)
-    await close?.()
-    close = undefined
-    return r
-  }
-  const m = 'files.writeIfUnchanged'
-  for (const e of [new SendOutcomeUnknown(m, new Error('disconnected')), new UnexpectedOrcaResponse(m, {}, [])])
-    expect(await fail(e)).toMatchObject({ status: 502, body: { code: 'outcome_unknown' } })
-  expect(await fail(new OrcaRpcError(m, 'runtime_error', 'EACCES'))).toMatchObject({ body: { code: 'orca_error' } })
-})
-
-test('sends nothing outside the worktree and nothing in .git to orca', async () => {
+test('sends nothing outside the worktree and nothing in .git to disk', async () => {
   let calls = 0
   const { post } = await rig({
     write: async () => {
@@ -118,10 +85,10 @@ test('sends nothing outside the worktree and nothing in .git to orca', async () 
 test('passes on create, rename and delete, and refuses a path that points outside', async () => {
   const sent: unknown[] = []
   const { post } = await rig({
-    create: async (_c, wt, path) => (sent.push(['create', wt, path]), { state: 'exists' }),
-    createDir: async (_c, wt, path) => (sent.push(['createDir', wt, path]), { state: 'exists' }),
-    rename: async (_c, wt, a) => (sent.push(['rename', wt, a]), { state: 'done' }),
-    remove: async (_c, wt, a) => void sent.push(['remove', wt, a]),
+    create: async (wt, path) => (sent.push(['create', wt, path]), { state: 'exists' }),
+    createDir: async (wt, path) => (sent.push(['createDir', wt, path]), { state: 'exists' }),
+    rename: async (wt, a) => (sent.push(['rename', wt, a]), { state: 'done' }),
+    remove: async (wt, a) => void sent.push(['remove', wt, a]),
   })
   expect(await post('create', { path: 'a.md' })).toEqual({ status: 200, body: { state: 'exists' } })
   expect(await post('createDir', { path: 'a.md' })).toEqual({ status: 200, body: { state: 'exists' } })
@@ -145,25 +112,13 @@ test('passes on create, rename and delete, and refuses a path that points outsid
   expect(sent).toHaveLength(4)
 })
 
-test('answers that the result is unknown when the answer to a delete is lost', async () => {
-  const { post } = await rig({
-    remove: async () => {
-      throw new SendOutcomeUnknown('files.delete', new Error('closed'))
-    },
-  })
-  expect(await post('delete', { path: 'a', folder: false })).toMatchObject({
-    status: 502,
-    body: { code: 'outcome_unknown' },
-  })
-})
-
 test('when the screen cuts a search, the search on the device stops too', async () => {
   let started!: () => void
   const running = new Promise<void>((r) => (started = r))
   let stopped!: () => void
   const aborted = new Promise<void>((r) => (stopped = r))
   const { raw } = await rig({
-    search: (_c, _wt, _a, signal) =>
+    search: (_wt, _a, signal) =>
       new Promise((_done, fail) => {
         started()
         signal!.addEventListener('abort', () => (stopped(), fail(new Error('aborted'))))
@@ -174,20 +129,20 @@ test('when the screen cuts a search, the search on the device stops too', async 
   const asked = raw('search', a, stop.signal)
   await running
   stop.abort()
-  await expect(asked).rejects.toThrow()
+  expect((await asked).status).toBeGreaterThanOrEqual(400)
   await aborted
 })
 
 test('formatting does not write the file, and outside paths and commands to run are refused', async () => {
   const requests: unknown[] = []
   const { post } = await rig({
-    format: async (_c, wt, a) => {
+    format: async (wt, a) => {
       requests.push([wt, a])
-      return { kind: 'formatted', text: 'a = 1' }
+      return { kind: 'skipped' }
     },
   })
   const input = { path: 'a.toml', content: 'a=1' }
-  expect(await post('format', input)).toEqual({ status: 200, body: { kind: 'formatted', text: 'a = 1' } })
+  expect(await post('format', input)).toEqual({ status: 200, body: { kind: 'skipped' } })
   for (const patch of [{ path: '../a' }, { path: '.git/config' }, { command: 'other' }, { version: 'v1' }])
     expect((await post('format', { ...input, ...patch })).status).toBe(400)
   expect(requests).toEqual([[WT, input]])
@@ -195,11 +150,11 @@ test('formatting does not write the file, and outside paths and commands to run 
 
 /** Like orca, gives only up to 512 KB at a time. */
 const disk = (file: Uint8Array, asked: unknown[] = []) => ({
-  chunk: async (_c: unknown, _wt: string, a: { path: string; offset: number; length: number }) => {
+  chunk: async (_wt: string, a: { path: string; offset: number; length: number }) => {
     asked.push([a.offset, a.length])
     if (a.path === 'none.png') return undefined
     expect(a.length).toBeLessThanOrEqual(512 * 1024)
-    return { bytes: file.subarray(a.offset, a.offset + a.length), size: file.length }
+    return { bytes: Buffer.from(file.subarray(a.offset, a.offset + a.length)), size: file.length }
   },
 })
 
@@ -248,8 +203,8 @@ test('missing file, empty file and a path outside the worktree', async () => {
 test('does not claim to have finished when the file shrinks while being read', async () => {
   let size = 1_300_000
   const { bytes } = await rig({
-    chunk: async (_c, _wt, a) => {
-      const bytes = new Uint8Array(Math.max(0, Math.min(a.length, size - a.offset)))
+    chunk: async (_wt, a) => {
+      const bytes = Buffer.alloc(Math.max(0, Math.min(a.length, size - a.offset)))
       const now = size
       size = 600_000
       return { bytes, size: now }

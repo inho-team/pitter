@@ -1,3 +1,4 @@
+import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
 import { expect, test } from '@playwright/test'
 
 // Attachments, permissions and voice input in the composer. The microphone uses the test sound produced by the browser.
@@ -90,7 +91,7 @@ test('remembering the Codex model is opt-in, and a new model does not show the o
   await settings()
   await expect(check).toBeChecked()
   await page.keyboard.press('Escape')
-  await page.locator('[data-terminal-id="t1"]').click()
+  await page.locator(`[data-terminal-id="${mockTerminalId(1)}"]`).click()
   await page.getByRole('button', { name: '새 탭', exact: true }).click()
   await page.getByRole('menu').getByRole('combobox').selectOption({ index: 1 })
   await page.getByRole('menuitem', { name: /Codex/ }).first().click()

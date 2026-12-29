@@ -13,7 +13,7 @@ export const files = {
   'edit.blockBinary': '글 파일이 아니라 고칠 수 없어요.',
   'edit.blockLarge': '폰에서 고치기에는 너무 커요. 컴퓨터에서 고치세요.',
   'edit.blockEncoding': 'UTF-8이 아닌 파일이라 고치면 글자가 깨질 수 있어요. 컴퓨터에서 고치세요.',
-  'edit.blockUpdate': '이 컴퓨터의 orca는 바뀐 파일을 확인하는 저장을 지원하지 않아요. orca를 업데이트하세요.',
+  'edit.blockUpdate': '저장하기 전에 파일이 바뀌었는지 확인하려면 이 컴퓨터의 Pitter를 업데이트해 주세요.',
   'edit.changedBlocked': '그 사이 컴퓨터에서 파일이 바뀌어 저장하지 않았어요. {why}',
   'edit.mergedTitle': '그 사이 컴퓨터에서 파일이 바뀌었어요',
   'edit.mergedHelp':

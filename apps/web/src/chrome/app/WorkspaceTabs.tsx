@@ -79,12 +79,17 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
                     onKeepFile={keepFile}
                     bells={bells}
                     renaming={renaming}
-                    onRenameStart={(id) => renamable(tabs.find((x) => x.id === id)) && setRenaming(id)}
+                    onRenameStart={(id) =>
+                      renamable(
+                        store,
+                        tabs.find((x) => x.id === id),
+                      ) && setRenaming(id)
+                    }
                     onRename={(id, title) => {
                       setRenaming(undefined)
                       const tab = tabs.find((x) => x.id === id)
-                      if (title !== undefined && tab?.kind === 'terminal')
-                        void store.renameTerminal(tab.panes[0]!, title).catch(store.notify)
+                      if (title !== undefined && tab?.kind === 'terminal' && renamable(store, tab))
+                        void store.renameTerminal(tab.panes[0]!, title).catch(() => store.notify(t('term.titleFailed')))
                     }}
                     onMove={(id, target, after) => {
                       const room = roomOfDrag(id)

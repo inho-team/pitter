@@ -1,3 +1,4 @@
+import { providerPrompt } from './local-visual-guide.js'
 import { agyLimit, QuotaReached } from '../hosts/local-quota.js'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
@@ -8,7 +9,7 @@ import { delimiter, isAbsolute, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import * as z from 'zod'
 import type { AgentItem } from '@pitter/protocol'
-import { providerPrompt, providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
+import { ownProcess, providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
 
 const failure = () => new Error('Could not continue the conversation. Check the last reply before trying again.')
 
@@ -170,6 +171,7 @@ async function run(turn: ProviderTurn) {
     stdio: ['pipe', 'pipe', 'ignore'],
     windowsHide: true,
   })
+  ownProcess(turn, child)
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity })
   const reader = lines[Symbol.asyncIterator]()
   const turnId = randomUUID()
@@ -196,7 +198,7 @@ async function run(turn: ProviderTurn) {
   function cancel() {
     if (!active || child.stdin.destroyed || child.stdin.writableEnded) return fail()
     cancelling.resolve()
-    cancelTimer = setTimeout(fail, 5000)
+    cancelTimer = setTimeout(fail, 15000)
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } }) + '\n')
   }
   turn.signal.addEventListener('abort', cancel, { once: true })
@@ -312,7 +314,7 @@ export function antigravityProvider(): LocalProvider {
       const path = await executable()
       if (!path) return []
       const execute = promisify(execFile)
-      const opts = { windowsHide: true, timeout: 15000 }
+      const opts = { env: providerEnvironment(), windowsHide: true, timeout: 15000 }
       try {
         const version = await execute(path, ['--version'], opts)
         profile.agent.shape.version.parse(version.stdout.trim())

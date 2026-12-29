@@ -1,4 +1,6 @@
-import type { ShellChoice } from '@pitter/protocol'
+import { profileEnvironment, profileHome, profileUnavailable, type ProfileRef } from '../hosts/local-profile-files.js'
+import { ResumeArgv, type ShellChoice, type TerminalCommand } from '@pitter/protocol'
+import { setTimeout as delay } from 'node:timers/promises'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { launchProfile, windowsShells, posixShells, PTY_DRIVER, SessionManager } from '@pitter/daemon'
@@ -18,6 +20,7 @@ export class LocalTerminals {
   constructor(
     private opts: LocalTerminalOptions,
     private root: (id: string) => Promise<string>,
+    private chatBusy: (agent: string, providerId: string) => boolean,
     private changed: () => void,
   ) {
     this.dir = join(opts.dataDir, 'terminals')
@@ -30,10 +33,11 @@ export class LocalTerminals {
     return this.manager?.list() ?? []
   }
 
-  async list() {
+  async list(strict = false) {
     // Don't start a holder just to list a project that never had a terminal.
     if (!this.manager && (this.opening || existsSync(join(this.dir, 'sessions')))) {
-      await this.connect().catch(() => undefined)
+      if (strict) await this.connect()
+      else await this.connect().catch(() => undefined)
     }
     return this.sessions
   }
@@ -67,7 +71,22 @@ export class LocalTerminals {
       }))
   }
 
-  async create(worktreeId: string, choice?: ShellChoice) {
+  resumeProfile(id: string, engine: string) {
+    if (!this.manager) throw unavailable()
+    const ref = this.manager.profile(id)
+    if (ref === undefined) return
+    if (!ref || ref.engine !== engine) profileUnavailable()
+    profileHome(this.opts.dataDir, engine, ref)?.()
+    return { id: ref.id, stamp: ref.stamp }
+  }
+
+  async create(
+    worktreeId: string,
+    choice?: ShellChoice,
+    command?: TerminalCommand,
+    size = { cols: 80, rows: 24 },
+    ref?: ProfileRef,
+  ) {
     const cwd = await this.root(worktreeId)
     const cold = !this.manager
     const manager = await this.connect()
@@ -81,7 +100,22 @@ export class LocalTerminals {
         process.platform === 'win32' ? [] : posixShells(),
         undefined,
       )
-    return manager.create({ cwd, worktreeId, cols: 80, rows: 24, shell }).catch(() => {
+    const resume = ResumeArgv.safeParse(command).data
+    if (resume && this.chatBusy(resume[0], resume[2]))
+      throw new Error('Wait for the conversation to finish, then try again.')
+    const engine = Array.isArray(command) ? command[0] : command?.agent
+    const home = profileHome(this.opts.dataDir, engine ?? '', ref)
+    const profile =
+      ref && home
+        ? () => {
+            const resolved = home()
+            return {
+              ref: { id: ref.id, stamp: ref.stamp, engine: resolved.engine },
+              env: profileEnvironment(resolved),
+            }
+          }
+        : undefined
+    return manager.create({ cwd, worktreeId, ...size, shell, command, ...(profile ? { profile } : {}) }).catch(() => {
       throw new Error('Could not create the terminal')
     })
   }
@@ -119,9 +153,36 @@ export class LocalTerminals {
     }
   }
 
+  async deliver(id: string, text: string) {
+    const { manager } = await this.session(id)
+    const end = Date.now() + 10000
+    while (!this.closed && Date.now() < end) {
+      await delay(100)
+      if (!(await manager.agentPrompt(id))) continue
+      await delay(150)
+      if (manager !== (await this.session(id)).manager || !(await manager.agentPrompt(id))) continue
+      manager.write(id, '\x1b[200~' + text.replace(/\r\n?/g, '\n') + '\x1b[201~')
+      await delay(150)
+      if (!(await manager.agentPrompt(id, true))) return false
+      manager.write(id, '\r')
+      return true
+    }
+    return false
+  }
+
   async input(id: string, data: string, automatic?: 'reply' | 'note') {
     const { manager } = await this.session(id)
     manager.write(id, data, automatic)
+  }
+
+  async history(id: string, limit: number) {
+    const { manager } = await this.session(id)
+    return manager.history(id, limit)
+  }
+
+  async preference(id: string, setting: 'keep' | 'detectTitle', enabled: boolean) {
+    const { manager } = await this.session(id)
+    manager.preference(id, setting, enabled)
   }
 
   async resize(id: string, cols: number, rows: number) {

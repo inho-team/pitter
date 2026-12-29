@@ -1,10 +1,9 @@
 import { EventEmitter } from 'node:events'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { type OpenAgent, type ReadEntry, type WaitResult } from '../src/orca/client.js'
-import type { HostSummary } from '@pitter/protocol'
-import { openStore } from '../src/storage/store.js'
+import type { HostSummary, AgentSummary } from '@pitter/protocol'
+import { LocalProjects } from '../src/projects/local-projects.js'
+import { LocalSessions } from '../src/agents/local-session.js'
+import type { AutomationResult, LocalSessionPort } from '../src/hosts/local-session-port.js'
+import { tempStore } from './temp-store.js'
 import { TaskStore } from '../src/tasks/task-store.js'
 import { type SavedTask } from '../src/storage/records.js'
 import { newsText } from '../src/tasks/task-text.js'
@@ -12,7 +11,7 @@ import { TaskWatch } from '../src/tasks/task-watch.js'
 import { agent, cleanup } from './cli-fixture.js'
 
 const KID = 'krill-1'
-export const done: WaitResult = { status: 'done', outcome: 'success', shared: false }
+export type Turn = AutomationResult['status']
 export const saved = (over: Partial<SavedTask> = {}): SavedTask => ({
   id: 'tk_1',
   title: 'Title',
@@ -30,70 +29,50 @@ export const saved = (over: Partial<SavedTask> = {}): SavedTask => ({
   updatedAt: 1,
   ...over,
 })
-export const said = (text: string): ReadEntry => ({ kind: 'message', role: 'assistant', text, shortened: false })
-export const asked = (text = 'First text'): ReadEntry => ({ kind: 'message', role: 'user', text, shortened: false })
-
-/** boss on the Mac handed work to krill-1 on the remote Mac. Change the values and call sweep. */
 export function setup(tasks: SavedTask[] = [saved()]) {
-  const store = openStore(mkdtempSync(join(tmpdir(), 'krill-task-')))
-  cleanup.push(() => store.close())
+  const store = tempStore()
+  const projects = new LocalProjects(store, () => {})
   const first = new TaskStore(store)
   for (const t of tasks) first.save(t)
   const kid = agent({ sessionId: KID, status: 'working', updatedAt: 1 })
   const boss = agent({ sessionId: 'boss', status: 'idle' })
+  const hosts: HostSummary[] = [
+    { id: 'mac', name: 'Mac', isLocal: true, state: 'connected' },
+    { id: 'mini', name: 'Mini', isLocal: false, state: 'connected' },
+  ]
   const w = {
     now: 1_000_000,
-    hosts: [
-      { id: 'mac', name: 'Mac', state: 'connected' },
-      { id: 'mini', name: 'Mini', state: 'connected' },
-    ] as HostSummary[],
-    open: { mac: [boss], mini: [kid] } as Record<string, OpenAgent[]>,
-    truncated: false,
-    listFails: false,
-    ready: true,
-    /** The number of places where it is open when orca is asked directly, even if it is not in the list. */
-    places: 0 as number | Error,
-    turn: done as WaitResult,
-    entries: [asked(), said('not yet')] as ReadEntry[],
+    hosts,
+    open: { mac: [boss], mini: [kid] } as Record<string, AgentSummary[]>,
+    turn: 'turn_running' as Turn,
+    answer: '',
+    sessionId: KID,
     send: (async () => undefined) as (text: string) => Promise<unknown>,
   }
   const sent: { to: string; text: string; requestId: string }[] = []
   const asks: string[] = []
   const logs: string[] = []
-  let reads = 0
+  const sessions: LocalSessionPort = new LocalSessions({ store, providers: [], resolve: (_, id) => projects.root(id) })
+  sessions.list = (id) => w.open[id] ?? []
+  sessions.waitAutomation = async (a) => {
+    asks.push(a.requestId)
+    return { sessionId: w.sessionId, status: w.turn, text: w.answer }
+  }
+  sessions.submitAutomation = async (a) => {
+    sent.push({ to: a.sessionId, text: a.text, requestId: a.requestId })
+    await w.send(a.text)
+    return { sessionId: a.sessionId, status: 'queued' }
+  }
   const build = () => {
     const list = new TaskStore(store, () => w.now)
     const watch = new TaskWatch({
       tasks: list,
       hosts: {
         summaries: () => w.hosts,
-        connection: (id: string) => ({ id }) as never,
-        openAgents: async (id: string) => {
-          if (w.listFails) throw new Error('ws://secret')
-          return { agents: w.open[id]!, truncated: w.truncated }
-        },
+        localSessions: sessions,
+        localProjects: () => projects,
       },
-      watcher: Object.assign(new EventEmitter(), { find: () => undefined, ready: () => w.ready }),
-      deps: {
-        waitForAgent: async (_c, a) => {
-          asks.push(a.requestId)
-          return w.turn
-        },
-        agentLoad: async () => ({ working: null, asks: null, queued: null, background: null }),
-        agentPlaces: async () => {
-          if (w.places instanceof Error) throw w.places
-          return w.places
-        },
-        readAgent: async () => {
-          reads++
-          return { kind: 'chat', entries: w.entries, limited: false }
-        },
-        sendToAgent: async (_c, a) => {
-          sent.push({ to: a.id, text: a.text, requestId: a.requestId })
-          await w.send(a.text)
-          return { sessionId: a.id, delivery: 'queued' }
-        },
-      },
+      watcher: new EventEmitter(),
       now: () => w.now,
       sleep: async (ms) => void (w.now += ms),
       log: (l) => logs.push(l),
@@ -102,7 +81,7 @@ export function setup(tasks: SavedTask[] = [saved()]) {
     return { list, watch }
   }
   let { list, watch } = build()
-  const set = (over: Partial<OpenAgent>) => {
+  const set = (over: Partial<AgentSummary>) => {
     kid.updatedAt++
     Object.assign(kid, over)
   }
@@ -114,7 +93,6 @@ export function setup(tasks: SavedTask[] = [saved()]) {
     kid,
     boss,
     set,
-    reads: () => reads,
     get: (id = 'tk_1') => list.get(id)!,
     list: () => list,
     watch: () => watch,
@@ -129,9 +107,10 @@ export function setup(tasks: SavedTask[] = [saved()]) {
       await watch.sweep()
     },
     /** Finishes answering and goes idle. */
-    finish: (text: string, ask = 'First text') => {
+    finish: (text: string) => {
       set({ status: 'idle' })
-      w.entries = [asked(ask), said(text)]
+      w.answer = text
+      w.turn = 'done'
     },
     restart: () => {
       watch.stop()

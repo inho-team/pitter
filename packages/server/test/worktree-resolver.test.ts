@@ -35,20 +35,16 @@ test('one unambiguous repository creates an isolated tree without altering a dir
       'base',
     )
     writeFileSync(file, 'pending')
-    const { hosts, ids, deps } = await rig([{ name: 'test', repos: [repo({ path: dir })] }])
+    const { hosts, ids, projects } = await rig([{ name: 'test', repos: [repo({ path: dir })] }])
     const request = run()
     const save = vi.fn()
-    const inventory: Inventory = {
-      hosts,
-      base: deps.defaultBaseRef,
-      create: async (_, q) => {
-        expect(save).toHaveBeenCalledOnce()
-        expect(q.setup).toBe('skip')
-        const path = join(dir, 'linked')
-        git('worktree', 'add', '-b', q.name, path, q.baseBranch!)
-        return { path, id: 'new', branch: q.name, setupSkipped: true, baseChanged: false }
-      },
-    }
+    const inventory: Inventory = { hosts }
+    vi.spyOn(projects[0]!, 'create').mockImplementation(async (q) => {
+      expect(save).toHaveBeenCalledOnce()
+      const path = join(dir, 'linked')
+      git('worktree', 'add', '-b', q.name, path, q.baseBranch!)
+      return { worktreeId: 'new', branch: q.name, setupSkipped: true, baseChanged: false }
+    })
     expect(await resolveWorktree(inventory, request, undefined, true, save)).toEqual({
       hostId: ids[0],
       worktreeId: 'new',
@@ -60,9 +56,9 @@ test('one unambiguous repository creates an isolated tree without altering a dir
   }
 })
 test('an explicit tree is checked before dispatch and ambiguity never creates a tree', async () => {
-  const { hosts, ids, deps } = await rig([{ name: 'test', repos: [repo(), repo({ id: 'other' })] }])
-  const create = vi.fn(deps.createWorktree)
-  const inventory = { hosts, base: deps.defaultBaseRef, create }
+  const { hosts, ids, projects } = await rig([{ name: 'test', repos: [repo(), repo({ id: 'other' })] }])
+  const create = vi.spyOn(projects[0]!, 'create')
+  const inventory = { hosts }
   const ref = { hostId: ids[0]!, worktreeId: 'r1::/p/krill' }
   expect(await resolveWorktree(inventory, run(), ref, false, vi.fn())).toEqual(ref)
   for (const source of [undefined, { ...ref, worktreeId: 'missing' }])

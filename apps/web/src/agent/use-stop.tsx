@@ -45,7 +45,7 @@ export function useStop(data: PaneModel) {
         {(request || stopping) && !view.forced && (
           <div role="status">
             {data.t('control.stopping', { seconds })}
-            {stopping?.force && !data.local && !tab.assistant && (
+            {stopping?.force && !tab.assistant && (
               <button
                 type="button"
                 disabled={request === stopping.id || data.offline}

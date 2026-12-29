@@ -20,9 +20,7 @@ const checkAppControl = async (page: Page) => {
   await unlock(page)
   await expect(controls.first()).toBeChecked()
   await expect(controls.nth(1)).not.toBeChecked()
-  await controls.nth(1).tap()
-  await expect(page.getByLabel('Pairing code', { exact: true }).first()).toBeVisible()
-  await controls.nth(1).tap()
+  await expect(controls.nth(1)).toBeDisabled()
   await expect(page.getByLabel('Pairing code', { exact: true })).toHaveCount(0)
 }
 /** 가로로 넘치지 않고, 보이는 단추가 모두 손가락 크기다. */
@@ -36,20 +34,14 @@ const fits = async (page: Page, root: string) => {
   expect(bad).toEqual([])
 }
 
-test('390: 잠금을 풀고 데몬을 업데이트하고 기기를 추가한다', async ({ page }) => {
+test('390: unlock to update the background app without inviting a computer', async ({ page }) => {
   await open(page, 390, 844)
   await page.getByRole('button', { name: 'Settings', exact: true }).tap()
   await page.getByRole('button', { name: 'Manage devices' }).tap()
   await checkAppControl(page)
   await fits(page, '[data-admin]')
   await page.getByRole('button', { name: 'Update background app' }).tap()
-  await page.getByRole('button', { name: '+ Connect remote computer' }).tap()
-  const add = page.getByRole('dialog', { name: 'Add device' })
-  await add.getByLabel('Name').fill('mini')
-  await add.getByLabel('Pairing code').fill('orca://pair?x')
-  await fits(page, '[role=dialog]')
-  await add.getByRole('button', { name: 'Add device' }).tap()
-  await expect(add).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '+ Connect remote computer' })).toHaveCount(0)
 })
 
 test('390: 잠금을 풀고 새 폰을 등록할 QR을 띄운다', async ({ page }) => {
@@ -107,7 +99,6 @@ for (const [width, height] of [
     await sheet.getByRole('button', { name: 'Unlock' }).tap()
     await expect(sheet).toHaveCount(0)
     await expect(control).not.toBeChecked()
-    await control.tap()
-    await expect(control).toBeChecked()
+    await expect(control).toBeDisabled()
   })
 }

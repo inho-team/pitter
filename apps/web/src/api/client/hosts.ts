@@ -7,28 +7,14 @@ export function hosts(
   ctx: Transport,
 ): Pick<
   PitterClient,
-  | 'listHosts'
-  | 'tree'
-  | 'addHost'
-  | 'addLocalHost'
-  | 'removeHost'
-  | 'daemon'
-  | 'adminLock'
-  | 'unlock'
-  | 'cliDevices'
-  | 'computer'
-  | 'worktrees'
+  'listHosts' | 'tree' | 'daemon' | 'adminLock' | 'unlock' | 'cliDevices' | 'computer' | 'worktrees'
 > {
   return {
     listHosts: () => ctx.call('/api/v1/hosts'),
     tree: (id) => ctx.call(`/api/v1/hosts/${encodeURIComponent(id)}/tree`),
-    addHost: (name, pairingCode) =>
-      ctx.admin('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name, pairingCode }) }),
-    addLocalHost: (name) => ctx.admin('/api/v1/hosts/local', { method: 'POST', body: JSON.stringify({ name }) }),
-    removeHost: async (id) => {
-      await ctx.admin(`/api/v1/hosts/${encodeURIComponent(id)}`, { method: 'DELETE' })
-    },
     daemon: {
+      register: (name, code) =>
+        ctx.admin('/api/v1/hosts/daemon', { method: 'POST', body: JSON.stringify({ name, code }) }),
       link: async (id, code) => {
         await ctx.admin(`/api/v1/hosts/${encodeURIComponent(id)}/daemon`, {
           method: 'PUT',
@@ -111,10 +97,10 @@ export function hosts(
       stop: ({ hostId, sessionId }) =>
         ctx.call('/api/v1/computer/stop', { method: 'POST', body: JSON.stringify({ hostId, sessionId }) }),
       status: (id) => ctx.admin(`${ctx.host(id)}/computer`),
-      enable: (id, code) =>
+      enable: (id) =>
         ctx.admin(`${ctx.host(id)}/computer`, {
           method: 'POST',
-          body: JSON.stringify(code === undefined ? {} : { code }),
+          body: '{}',
         }),
       disable: (id) => ctx.admin(`${ctx.host(id)}/computer`, { method: 'DELETE' }),
     },

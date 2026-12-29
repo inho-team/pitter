@@ -2,7 +2,7 @@ import { ExecutionPanel } from './ExecutionPanel.js'
 import { PeerPanel } from './PeerPanel.js'
 import { msg, type RemotePanelProps, useRemotePanel, type RemotePanelModel } from './use-remote-panel.js'
 import { Select } from '../theme/pick.js'
-import type { DeviceSummary, RemoteSettingsPatch, RemoteStatus } from '@pitter/protocol'
+import type { RemoteSettingsPatch, RemoteStatus } from '@pitter/protocol'
 import { AdminLockSection } from '../admin/AdminLockSection.js'
 import { useI18n, serverText } from '../i18n/index.js'
 import { CloseIcon } from '../theme/icons.js'
@@ -25,8 +25,9 @@ export function RemotePanel(props: RemotePanelProps) {
           </label>
         </div>
       )}
+      {props.local && props.computersFirst && <Computers client={props.client} status={status} />}
       {pairingSection(model)}
-      {registeredDevices(model)}
+      {registeredDevices(model, props.computersFirst)}
       {!settingsPage && (
         <>
           <label style={row}>
@@ -231,7 +232,7 @@ function pairingCode(model: RemotePanelModel) {
   )
 }
 
-function registeredDevices(model: RemotePanelModel) {
+function registeredDevices(model: RemotePanelModel, computersFirst = false) {
   const { client, local, settingsPage, t, lang, devices, refreshing, revoke, refreshDevices, label, row } = model
   return (
     <>
@@ -280,7 +281,10 @@ function registeredDevices(model: RemotePanelModel) {
           </div>
         ))}
       </div>
-      {local && <LocalSettings client={client} status={model.status} devices={devices} />}
+      {local && !computersFirst && <Computers client={client} status={model.status} />}
+      {local && (
+        <AdminLockSection api={client.adminLock} names={Object.fromEntries(devices.map((d) => [d.id, d.name]))} />
+      )}
     </>
   )
 }
@@ -319,20 +323,11 @@ export function RestorePicker({
   )
 }
 
-function LocalSettings({
-  client,
-  status,
-  devices,
-}: {
-  client: RemotePanelProps['client']
-  status: RemoteStatus | undefined
-  devices: DeviceSummary[]
-}) {
+function Computers({ client, status }: { client: RemotePanelProps['client']; status: RemoteStatus | undefined }) {
   return (
     <>
       {client.remote.peers && <PeerPanel api={client.remote.peers} canInvite={!!status?.url} />}
       {client.remote.execution && <ExecutionPanel api={client.remote.execution} canInvite={!!status?.url} />}
-      <AdminLockSection api={client.adminLock} names={Object.fromEntries(devices.map((d) => [d.id, d.name]))} />
     </>
   )
 }

@@ -49,7 +49,7 @@ test('연결이 끊긴 기기는 다시 시도할 시각을 보여 준다', () =
   expect(screen.getByText(/retry in \d+s/)).toBeTruthy()
 })
 
-test('검증하지 않은 orca 버전은 배지로 알린다', () => {
+test('flags unverified device versions', () => {
   renderTree({ hosts: [connectedHost({ verified: false, appVersion: '1.4.400' })] })
   expect(screen.getByTitle(/1\.4\.400 has not been verified/)).toBeTruthy()
   expect(screen.getByText('Unverified')).toBeTruthy()

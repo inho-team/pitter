@@ -42,9 +42,9 @@ This repository is public. Treat every pushed commit as permanently published.
 | Path | Role |
 | --- | --- |
 | `packages/protocol` | Pitter API types (shared by server and UI, zod) |
-| `packages/orca-client` | orca connector (orca MIT code plus conformance tests, attribution in `NOTICE.md`) |
+| `packages/core-runtime` | Shared runtime utilities and historical attribution in `PORTS.md` |
 | `packages/cli` | `pitter` command, agent skill bodies, and installable stubs |
-| `packages/daemon` | Windows terminal daemon and screen sharing on Windows and macOS (orca Rust host plus sessions and history, attribution in `NOTICE.md`) |
+| `packages/daemon` | Windows terminal daemon and screen sharing on Windows and macOS (node-pty, sessions and history, attribution in `NOTICE.md`) |
 | `packages/screen-mac` | `krill Screen` Mac app (Swift, screen capture and input, started by the daemon) |
 | `packages/video-engine` | `vengine` video engine (Rust, makes an MP4 from scene JSON and sentence WAVs, attribution in `NOTICE.md`) |
 | `packages/scene` | 3D scene kit (Three.js, documents and messages for the isolated frame, built-in places) |
@@ -59,19 +59,17 @@ This repository is public. Treat every pushed commit as permanently published.
 
 - TypeScript `strict`. Lint with oxlint, format with prettier, test with vitest.
 - `pnpm check` (type check, lint, format, tests) must pass before you commit.
-- The web UI does not know orca formats. Keep code that handles orca responses in `packages/orca-client` only.
-- Do not silently ignore an unknown orca response. Raise an error that names the method and describes the received value, with any secrets removed.
+- Keep provider response formats inside server adapters. Report unsupported messages without exposing secrets.
 - When you add a screen feature, add its command and skill too, and record it in `scripts/cli-parity.json`. Without a command, give the reason under `user` (only the user may do it) or `screen` (it has no meaning outside the screen), or list it under `todo` if it is not built yet.
 
 ## Commits
 
 - Commit format: `type(scope): summary`, in English.
 
-## orca
+## Independent operation
 
-- orca code is MIT. Keep the pinned commit and license notice for imported code in `packages/orca-client/NOTICE.md`.
-- Do not start an `orca serve` just for Pitter. Attach to the running orca app by pairing.
-- Tests must not touch orca sessions in real use. Conformance tests create only test repositories, worktrees, and terminals, and delete them when they finish.
+- Keep source references and MIT notices in `packages/core-runtime/PORTS.md` and the relevant package notices.
+- Test with isolated Pitter profiles. Never touch live Pitter or Orca sessions. Create disposable repositories, worktrees and terminals for conformance tests and clean them up afterward.
 - Cleanup scripts print their targets before deleting. Delete only when the id ends with the test path and it is not the main worktree.
 
 ## Processes

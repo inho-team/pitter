@@ -32,7 +32,7 @@ test('two first launches on separate SQLite connections agree on one identity', 
   }
 }, 20000)
 
-test('a new profile has one local device through retries and two restarts without Orca', async () => {
+test('a new profile has one local device through retries and two restarts', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-local-'))
   const headers = { authorization: 'Bearer ' + TOKEN }
   let initial: HostSummary | undefined
@@ -41,7 +41,6 @@ test('a new profile has one local device through retries and two restarts withou
       dataDir,
       port: 0,
       sessionToken: TOKEN,
-      orcaEnabled: false,
       localProviders: [],
     })
     try {
@@ -54,9 +53,7 @@ test('a new profile has one local device through retries and two restarts withou
       expect(hosts).toEqual([initial])
       const desk = await screen(server.url)
       await vi.waitFor(() => expect(desk.ofType('hosts.changed').at(-1)?.hosts).toEqual(hosts))
-      const add = async () =>
-        (await fetch(url + '/local', { headers, method: 'POST', body: JSON.stringify({ name: 'Other' }) })).json()
-      expect(await Promise.all([add(), add()])).toEqual([initial, initial])
+      expect((await fetch(url + '/local', { headers, method: 'POST' })).status).toBe(404)
       expect(await (await fetch(url + '/' + initial.id + '/tree', { headers })).json()).toEqual([])
       const invalid = await fetch(url + '/' + initial.id + '/daemon', { headers, method: 'PUT' })
       expect(invalid.status).toBe(400)
@@ -76,36 +73,24 @@ test('a new profile has one local device through retries and two restarts withou
   }
 })
 
-test('an older local pairing with the same display name stays separate and survives switching back', async () => {
+test('a historical computer with the same name stays offline without replacing the owner', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-same-name-'))
-  const first = await startTestServer({}, { dataDir, orcaEnabled: true })
-  const path = '/api/v1/hosts'
-  const headers = first.auth
-  const old = (await (
-    await fetch(first.server.url + path + '/local', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ name: hostname() }),
-    })
-  ).json()) as HostSummary
-  await first.server.close()
-  const { server } = await startTestServer({}, { dataDir, orcaEnabled: false })
+  const store = openStore(dataDir)
+  const history = { id: 'prior', name: hostname(), isLocal: true, connection: {}, pairedAt: new Date().toISOString() }
+  store.saveHost(history)
+  store.close()
+  const { server, auth: headers } = await startTestServer({ dataDir })
   try {
-    const list = (await (await fetch(server.url + path, { headers })).json()) as HostSummary[]
-    expect(list).toMatchObject([
-      { name: hostname(), isLocal: true, state: 'connected' },
-      { id: old.id, name: hostname(), isLocal: false, state: 'disconnected' },
-    ])
-    expect(list[0]!.id).not.toBe(old.id)
+    const list = (await (await fetch(server.url + '/api/v1/hosts', { headers })).json()) as HostSummary[]
+    expect(list).toMatchObject([{ name: hostname(), isLocal: true, state: 'connected' }])
+    expect(list[0]!.id).not.toBe(history.id)
   } finally {
     await server.close()
   }
-  const back = await startTestServer({}, { dataDir, orcaEnabled: true })
+  const saved = openStore(dataDir)
   try {
-    expect(await (await fetch(back.server.url + path, { headers })).json()).toMatchObject([
-      { id: old.id, name: hostname(), isLocal: true },
-    ])
+    expect(saved.listHosts()).toEqual([history])
   } finally {
-    await back.server.close()
+    saved.close()
   }
 })

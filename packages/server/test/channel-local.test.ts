@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { EventEmitter } from 'node:events'
+import { rig } from './workflow-engine-rig.js'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -28,9 +28,6 @@ async function fixture(home = false, gate?: Promise<void>) {
   const dir = join(root, 'bots')
   const project = join(root, 'project')
   mkdirSync(project)
-  const remote = vi.fn((): never => {
-    throw new Error('No remote connection')
-  })
   const run = vi.fn(async (turn: ProviderTurn) => {
     turn.connected(turn.sessionId)
     turn.started(randomUUID())
@@ -51,28 +48,21 @@ async function fixture(home = false, gate?: Promise<void>) {
       resolve: (_, id) => (id.startsWith('bot::') ? resolveBotRoot(dir, id) : projects.root(id)),
     })
     const hosts = {
-      connection: remote,
       localProjects: (hostId: string) => (hostId === 'local' ? projects : undefined),
       summaries: () => [{ id: 'local', name: 'Local', isLocal: true, state: 'connected' as const }],
       worktrees: () => projects.list(),
       localSessions: sessions,
     }
-    const homes = new BotHomes({ dir, hosts, deps: { botFolder: remote } })
+    const homes = new BotHomes({ dir, hosts })
+    const { engine, workflows } = rig({ members: [member], teams: [] })
     const service = new ChannelService({
       teams: () => [],
       members: () => [member],
-      runner: {} as never,
-      workflows: Object.assign(new EventEmitter(), { list: () => [] }) as never,
+      runner: engine,
+      workflows,
       store,
       hosts,
       allowed: () => true,
-      deps: {
-        createEmptyAgentSession: remote,
-        sendToAgent: remote,
-        waitForAgent: remote,
-        readAgent: remote,
-        stopAgent: remote,
-      },
       ...(home ? { homes } : {}),
     })
     return {
@@ -91,7 +81,6 @@ async function fixture(home = false, gate?: Promise<void>) {
   onTestFinished(() => {
     current.close()
     rmSync(root, { recursive: true, force: true })
-    expect(remote).not.toHaveBeenCalled()
   })
   const ref = { hostId: 'local', worktreeId: (await current.projects.register(project)).worktree }
   const id = randomUUID()

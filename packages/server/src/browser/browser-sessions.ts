@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { OrcaRpcError } from '../orca/client.js'
 import { flat, type BrowserSpaceView } from '@pitter/protocol'
 import type { Resumed } from './browser-agent.js'
 
@@ -10,7 +9,7 @@ const ROOTS_MAX = 500
 
 /** Finds the session that created a space and tells that chat when the user has answered. */
 export class BrowserSessions {
-  /** Session ID written by the command → the ID shown in lists. null if orca does not know the session. */
+  /** Session ID written by the command → the ID shown in lists. null if the session has ended. */
   private readonly roots = new Map<string, string | null>()
   private readonly asking = new Map<string, Promise<string | null>>()
   private readonly failed = new Map<string, number>()
@@ -19,7 +18,7 @@ export class BrowserSessions {
     private readonly opts: {
       /** The device that called the command. Browser commands are called only on this computer. */
       local: () => string | undefined
-      root: (hostId: string, me: string) => Promise<string>
+      root: (hostId: string, me: string) => Promise<string | null>
       isChat: (hostId: string, sessionId: string) => boolean
       /** Session of the member assigned to the ticket. */
       assignee: (ticket: string) => Session | undefined
@@ -72,7 +71,6 @@ export class BrowserSessions {
     const work = this.opts
       .root(hostId, me)
       .catch((e: unknown) => {
-        if (e instanceof OrcaRpcError && e.code === 'agent_unknown') return null
         this.failed.set(me, this.now())
         this.note(e)
         throw e
@@ -95,9 +93,8 @@ export class BrowserSessions {
 
   /** Raw text that may contain addresses or the body is not kept. */
   private note(e: unknown): void {
-    const code = e instanceof OrcaRpcError ? ` ${e.method} ${e.code}` : ''
     this.opts.log(
-      `could not reach the session of a browser space: ${e instanceof Error ? e.constructor.name : typeof e}${code}`,
+      `could not reach the session of a browser space: ${e instanceof Error ? e.constructor.name : typeof e}`,
     )
   }
 }

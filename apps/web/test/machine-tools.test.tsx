@@ -8,6 +8,7 @@ import { connectedHost, fakeClient } from './fake-client.js'
 
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
 afterEach(() => {
+  vi.useRealTimers()
   delete window.pitter
 })
 
@@ -86,7 +87,7 @@ test('reads resources only while open, and shows the reason for devices that cou
     return {
       memory: { used: 8 * 1024 ** 3, total: 16 * 1024 ** 3, percent: 50 },
       cores: 8,
-      orca: { memory: 1024 ** 3, cpu: 160 },
+      pitter: { memory: 1024 ** 3, cpu: 160 },
       worktrees: [{ worktreeId: 'x', name: 'main', repo: 'lib', memory: 1024 ** 2, cpu: 80, terminals: 1, agents: 0 }],
     }
   })
@@ -98,7 +99,7 @@ test('reads resources only while open, and shows the reason for devices that cou
   const menu = screen.getByRole('dialog', { name: 'Resources' })
   expect(menu.textContent).toContain('5 terminals open')
   expect(menu.textContent).toContain('Memory 8.0GB / 16.0GB · 50%')
-  expect(menu.textContent).toContain('Orca and agents 1.0GB · CPU 20%')
+  expect(menu.textContent).toContain('Pitter and agents 1.0GB · CPU 20%')
   expect(menu.textContent).toContain('lib / main')
   expect(menu.textContent).toContain('Could not read: Could not reach the server. Check your connection and try again.')
   fireEvent.keyDown(menu, { key: 'Escape' })
@@ -107,8 +108,9 @@ test('reads resources only while open, and shows the reason for devices that cou
 })
 
 test('hides updates when there is nothing to upgrade, and otherwise runs only the pressed one', async () => {
+  vi.useFakeTimers()
   rig()
-  await flush()
+  await act(() => vi.advanceTimersByTimeAsync(2000))
   expect(screen.queryByRole('button', { name: /agent updates/ })).toBeNull()
 
   const run = vi.fn(async () => ({ state: 'failed' as const, output: 'npm ERR! EACCES' }))
@@ -122,7 +124,9 @@ test('hides updates when there is nothing to upgrade, and otherwise runs only th
     })
     c.machine.runUpdate = run
   })
-  await flush()
+  expect(screen.queryByRole('button', { name: '2 agent updates' })).toBeNull()
+  await act(() => vi.advanceTimersByTimeAsync(2000))
+  vi.useRealTimers()
   fireEvent.click(screen.getByRole('button', { name: '2 agent updates' }))
   expect(run).not.toHaveBeenCalled()
   expect(screen.getByRole('button', { name: /Copy command for Codex/ })).toBeTruthy()

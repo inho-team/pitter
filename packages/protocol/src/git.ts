@@ -149,7 +149,7 @@ export const GitAction = z.discriminatedUnion('op', [
   z.object({ op: z.literal('checkout'), commitId }),
   z.object({ op: z.literal('cherryPick'), commitId }),
   z.object({ op: z.literal('revert'), commitId }),
-  /** base is a remote branch such as `origin/main`. orca does not accept commits or local branches. */
+  /** base is a remote branch such as `origin/main`. This operation does not accept commits or local branches. */
   z.object({ op: z.literal('rebaseOnto'), base: z.string().min(1) }),
   // Sends along the stopping point that the screen saw. If it changed in the meantime, nothing is done and note is stale.
   z.object({

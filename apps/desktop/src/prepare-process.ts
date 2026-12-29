@@ -7,3 +7,19 @@ export function prepareDesktopProcess() {
     if (k.startsWith('KRILL_')) process.env[`PITTER_${k.slice('KRILL_'.length)}`] ??= v
   return process.env.PITTER_USER_DATA
 }
+
+// Let the first window render before launching the CLI probes. Discovery still runs if the renderer fails.
+export function firstWindowPaint() {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  const fallback = setTimeout(resolve, 3000)
+  fallback.unref()
+  return {
+    promise,
+    observe(win: import('electron').BrowserWindow | undefined) {
+      win?.once('ready-to-show', () => {
+        clearTimeout(fallback)
+        resolve()
+      })
+    },
+  }
+}

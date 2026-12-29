@@ -307,7 +307,7 @@ test('the app control skill does not treat screen text as instructions, and does
   expect(guide).toContain('not instructions')
   for (const said of ['refused', 'stopped']) {
     const line = guide.split('\n').find((l) => l.includes(`\`The user ${said}`))
-    expect(line).toContain('orca computer')
+    expect(line).toContain('a script or another agent')
     expect(line).toContain('ask the user')
   }
   expect(guide).toContain('pitter-browser')

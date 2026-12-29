@@ -41,7 +41,7 @@ export function fakePreferences() {
       return { id: `00000000-0000-4000-8000-00000000000${held.length}` }
     },
     settings: {
-      terminalShell: async () => ({ windows: false, shell: null, provider: 'orca', choices: [] }),
+      terminalShell: async () => ({ windows: false, shell: null, provider: 'daemon', choices: [] }),
       setTerminalShell: async () => {
         throw new Error('unsupported')
       },

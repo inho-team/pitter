@@ -1,4 +1,4 @@
-import { isOrcaTerminal } from '../api/terminal-id.js'
+import { isLocalTerminal } from '../api/terminal-id.js'
 import { useI18n } from '../i18n/index.js'
 import { PhoneFitBanner } from './PhoneFitBanner.js'
 import { DaemonBanner, GapBanner } from './GapBanner.js'
@@ -91,32 +91,28 @@ export function PaneActions({
   finishRef: React.RefObject<() => void>
 }) {
   const { terminalId, hostId } = pane
+  if (disabled || !isLocalTerminal(store.get().hosts, pane)) return null
   return (
     <>
-      {' '}
-      {!disabled && isOrcaTerminal(terminalId) && (
-        <QuickLauncher
-          key={hostId + ':' + terminalId}
-          store={store}
-          pane={pane}
-          send={(text) => {
-            finishRef.current()
-            sendRef.current(text)
-          }}
-        />
-      )}
-      {!disabled && isOrcaTerminal(terminalId) && (
-        <TerminalDictation
-          key={JSON.stringify([hostId, terminalId])}
-          store={store}
-          pane={pane}
-          insert={(text) => {
-            finishRef.current()
-            termRef.current?.paste(text)
-            termRef.current?.focus()
-          }}
-        />
-      )}
+      <QuickLauncher
+        key={hostId + ':' + terminalId}
+        store={store}
+        pane={pane}
+        send={(text) => {
+          finishRef.current()
+          sendRef.current(text)
+        }}
+      />
+      <TerminalDictation
+        key={JSON.stringify([hostId, terminalId])}
+        store={store}
+        pane={pane}
+        insert={(text) => {
+          finishRef.current()
+          termRef.current?.paste(text)
+          termRef.current?.focus()
+        }}
+      />
     </>
   )
 }

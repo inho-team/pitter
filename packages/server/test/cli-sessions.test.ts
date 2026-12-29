@@ -1,27 +1,22 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { OrcaRpcError, SendOutcomeUnknown, type AgentLoad } from '../src/orca/client.js'
-import type { AssistantBinding, RemoteStatus } from '@pitter/protocol'
+import { served } from './task-server-fixture.js'
+import { randomUUID } from 'node:crypto'
+import type { AssistantBinding } from '@pitter/protocol'
+import { LookupError } from '../src/shared/errors.js'
+import type { LocalSessionPort } from '../src/hosts/local-session-port.js'
+import { publicQueue } from '../src/agents/local-queue.js'
 import { expect, test } from 'vitest'
 import { ChatHalt } from '../src/tasks/chat-halt.js'
 import { CliMessages } from '../src/callers/cli-messages.js'
 import { CliSessions } from '../src/tasks/cli-sessions.js'
-import { startPitterServer } from '../src/index.js'
-import type { OrcaDeps } from '../src/orca/orca-deps.js'
 import type { SavedTask } from '../src/storage/records.js'
 import { TaskStore } from '../src/tasks/task-store.js'
-import { agent, at as folder, cleanup, down, failure, fakeDeps, from as remote, rig, type Fake } from './cli-fixture.js'
-import { TOKEN } from './helpers.js'
-
-const index = (conn: unknown) => Number((conn as { endpoint: string }).endpoint.split('/').at(-1))
+import { agent, at as folder, down, failure, from as remote, rig, type Fake } from './cli-fixture.js'
 const mine = { me: 'me', here: folder('/p/krill/src') }
 const NAME = 'mac / krill / main / claude (session me)'
-const CLEAR: AgentLoad = { working: false, asks: 0, queued: 0, background: 0 }
-const unknown = () => Promise.reject(new OrcaRpcError('agent.show', 'agent_unknown', 'none'))
-
-/** me on the Mac stops and closes you on the remote Mac. A stop changes the status to after, and a close removes it from the list. */
-async function setup(o: { you?: Parameters<typeof agent>[0]; over?: Partial<OrcaDeps>; mini?: Partial<Fake> } = {}) {
+const CLEAR = { working: false, asks: 0, queued: 0 }
+async function setup(
+  o: { you?: Parameters<typeof agent>[0]; over?: Partial<LocalSessionPort>; mini?: Partial<Fake> } = {},
+) {
   const you = agent({ sessionId: 'you', title: 'Work that hit the limit', ...o.you })
   const macs = [agent({ sessionId: 'me', status: 'working' })]
   const minis = [you]
@@ -29,12 +24,11 @@ async function setup(o: { you?: Parameters<typeof agent>[0]; over?: Partial<Orca
     macs,
     minis,
     after: (() => void (you.status = 'idle')) as () => void,
-    load: CLEAR as AgentLoad | Error,
+    load: CLEAR as typeof CLEAR | Error,
     closes: true,
     main: undefined as AssistantBinding | undefined,
     now: 0,
   }
-  /** What was sent to orca. */
   const did: string[] = []
   const t = await rig(
     [
@@ -43,34 +37,56 @@ async function setup(o: { you?: Parameters<typeof agent>[0]; over?: Partial<Orca
     ],
     50,
     {
-      stopAgent: async (c, id) => {
-        did.push(`stop ${index(c)} ${id}`)
+      stop: ({ sessionId }) => {
+        did.push('stop 1 ' + sessionId)
         w.after()
       },
-      closeAgentSession: async (c, id) => {
-        did.push(`close ${index(c)} ${id}`)
+      close: ({ sessionId }) => {
+        did.push('close 1 ' + sessionId)
         if (w.closes) minis.length = 0
       },
-      agentPlaces: async (c, id) => (index(c) ? minis : macs).filter((a) => a.sessionId === id).length,
-      agentLoad: async () => {
-        if (w.load instanceof Error) throw w.load
-        return w.load
+      snapshot: (hostId, sessionId) => {
+        const load = w.load
+        if (load instanceof Error) throw load
+        return {
+          hostId,
+          sessionId,
+          type: 'agent.snapshot',
+          v: 1,
+          working: load.working,
+          queue: publicQueue({
+            paused: true,
+            messages: Array.from({ length: load.queued }, (_, i) => ({
+              id: String(i),
+              version: '1',
+              text: 'queued',
+              prompt: 'queued',
+            })),
+          }),
+          items: load.asks
+            ? [
+                {
+                  id: 'ask',
+                  kind: 'approval',
+                  revision: 1,
+                  approval: { state: 'pending', options: [], title: 'Approve' },
+                },
+              ]
+            : [],
+        }
       },
       ...o.over,
     },
   )
-  const messages = new CliMessages(t.hosts, t.lookup, t.deps, (l) => t.logs.push(l))
+  const messages = new CliMessages(t.hosts, t.lookup, (l) => t.logs.push(l))
   const tasks = new TaskStore(t.store)
   const halts = new ChatHalt({
     hosts: t.hosts,
-    watcher: { find: () => undefined, ready: () => true },
-    deps: t.deps,
     now: () => w.now,
     sleep: async (ms) => void (w.now += ms),
-    note: () => undefined,
   })
-  const { hosts, lookup, deps, store } = t
-  const sessions = new CliSessions({ hosts, lookup, messages, deps, halts, store, tasks, assistant: () => w.main })
+  const { hosts, lookup, store } = t
+  const sessions = new CliSessions({ hosts, lookup, messages, halts, store, tasks, assistant: () => w.main })
   const local = lookup.local()
   return {
     ...t,
@@ -122,34 +138,15 @@ test('a chat that left the list while stopping counts as stopped only when it is
   const t = await setup()
   t.w.after = () => void (t.w.minis.length = 0)
   expect((await t.stop()).outcome).toBe('stopped')
-  const u = await setup({ over: { agentPlaces: async () => 1 } })
-  u.w.after = () => void (u.w.minis.length = 0)
-  expect((await u.stop()).outcome).toBe('unstopped')
 })
 
-test('tells about a chat that was waiting for a person, texts left over and background tasks, and says unknown when it does not know', async () => {
+test('reports remaining messages and unavailable session details', async () => {
   const t = await setup({ you: { status: 'attention' } })
-  t.w.load = { ...CLEAR, queued: 2, background: 1 }
-  expect(await t.stop()).toMatchObject({ outcome: 'stopped', waited: true, queued: 2, background: 1 })
-  // Also tells about background tasks that ended with the stop.
-  const v = await setup()
-  v.w.load = { ...CLEAR, background: 3 }
-  v.w.after = () => {
-    v.you.status = 'idle'
-    v.w.load = { ...CLEAR, background: 1 }
-  }
-  expect(await v.close(true)).toMatchObject({ outcome: 'closed', background: 1, ended: 2 })
+  t.w.load = { ...CLEAR, queued: 2 }
+  expect(await t.stop()).toMatchObject({ outcome: 'stopped', waited: true, queued: 2, background: 0 })
   const u = await setup()
   u.w.load = new Error('could not read')
   expect(await u.stop()).toMatchObject({ outcome: 'stopped', queued: null, background: null, ended: null })
-})
-
-test('answers that they ended together even when the background task list empties later than the stop', async () => {
-  const t = await setup()
-  let reads = 0
-  // Once before the stop and once right after it, it says they are still there.
-  t.deps.agentLoad = async () => ({ ...CLEAR, background: ++reads <= 2 ? 1 : 0 })
-  expect(await t.stop()).toMatchObject({ outcome: 'stopped', background: 0, ended: 1 })
 })
 
 test('a chat still marked waiting counts as stopped only when there is neither a running turn nor a question', async () => {
@@ -157,8 +154,6 @@ test('a chat still marked waiting counts as stopped only when there is neither a
     [CLEAR, 'stopped'],
     [{ ...CLEAR, asks: 1 }, 'unstopped'],
     [{ ...CLEAR, working: true }, 'unstopped'],
-    [{ ...CLEAR, working: null }, 'unstopped'],
-    [{ ...CLEAR, asks: null }, 'unstopped'],
   ] as const) {
     const t = await setup({ you: { status: 'attention' } })
     t.w.after = () => undefined
@@ -175,11 +170,10 @@ test('closes an idle chat', async () => {
   expect(t.sessions.marks('you')).toMatchObject([{ act: 'close', done: true, by: NAME }])
 })
 
-test('does not close while working, while waiting for a person or while background tasks run', async () => {
+test('does not close while working, while waiting for a person', async () => {
   for (const [you, load, why] of [
     [{ status: 'working' }, CLEAR, 'It is still working'],
     [{ status: 'attention' }, CLEAR, 'The chat is waiting for a person to answer (an approval or a question)'],
-    [{ status: 'idle' }, { ...CLEAR, background: 2 }, 'Background tasks are running: 2'],
   ] as const) {
     const t = await setup({ you })
     t.w.load = load
@@ -209,48 +203,21 @@ test('says so when the close cannot be confirmed', async () => {
 })
 
 test('says so for a chat already closed, and answers missing for an unknown chat and for a stop', async () => {
-  const t = await setup({
-    over: { agentRoot: async (c, id) => (index(c) === (id === 'you' ? 1 : 0) ? id : unknown()) },
-  })
-  t.w.minis.length = 0
+  const t = await setup({ you: { status: 'idle' } })
+  expect((await t.close()).outcome).toBe('closed')
   expect(await t.close()).toMatchObject({ host: 'mini', outcome: 'already' })
   expect((await failure(t.stop())).status).toBe(404)
-  const u = await setup({ over: { agentRoot: unknown } })
-  expect((await failure(u.close(false, 'none'))).status).toBe(404)
-  expect([t.did, u.did]).toEqual([[], []])
+  expect((await failure(t.close(false, 'none'))).status).toBe(404)
+  expect(t.did).toEqual(['close 1 you'])
 })
 
-test('cannot stop or close itself (nor a chat after /clear)', async () => {
+test('cannot stop or close itself or the main assistant chat', async () => {
   const t = await setup()
-  expect((await failure(t.stop('me'))).message).toBe('You cannot stop yourself.')
-  expect((await failure(t.close(true, 'me'))).message).toBe('You cannot close yourself.')
-  // The current ID is me-2, the ID in the list is me.
-  const u = await setup({ over: { agentRoot: async (_c, id) => (id === 'me-2' ? 'me' : id) } })
-  expect((await failure(u.stop('me', undefined, { ...mine, me: 'me-2' }))).message).toContain('yourself')
-  // It does nothing when it cannot confirm who it is.
-  const v = await setup({ over: { agentRoot: () => Promise.reject(new Error('x')) } })
-  v.w.macs[0]!.sessionId = 'other'
-  expect((await failure(v.stop('other'))).status).toBe(502)
-  expect([t.did, u.did, v.did]).toEqual([[], [], []])
-})
-
-test('cannot stop or close the main conversation of the assistant (even after /clear)', async () => {
-  const t = await setup({ over: { agentRoot: async (_c, id) => (id === 'main-2' ? 'you' : id) } })
-  for (const sessionId of ['you', 'main-2']) {
-    t.w.main = { hostId: t.ids[1]!, worktreeId: 'w', sessionId } as AssistantBinding
-    expect((await failure(t.stop())).message).toBe("You cannot stop the assistant's main conversation.")
-    expect((await failure(t.close(true))).message).toBe("You cannot close the assistant's main conversation.")
-  }
-  expect(t.did).toEqual([])
-})
-
-test('gives the reason for a terminal agent and does not touch it', async () => {
-  const t = await setup({ you: { kind: 'terminal' } })
-  for (const act of [() => t.stop(), () => t.close(true)]) {
-    const e = await failure(act())
-    expect(e.status).toBe(400)
-    expect(e.message).toContain('an agent running in a terminal')
-  }
+  expect((await failure(t.stop('me'))).message).toContain('yourself')
+  expect((await failure(t.close(true, 'me'))).message).toContain('yourself')
+  t.w.main = { hostId: t.ids[1]!, worktreeId: 'w', sessionId: 'you' }
+  expect((await failure(t.stop())).message).toContain('main conversation')
+  expect((await failure(t.close(true))).message).toContain('main conversation')
   expect(t.did).toEqual([])
 })
 
@@ -264,10 +231,6 @@ test('a device without permission writes only to chats on its own device', async
   expect((await t.stop('you', by)).outcome).toBe('stopped')
   t.w.after = () => void (t.w.macs[1]!.status = 'idle')
   expect((await t.stop('far', remote(t.ids[1]!, true))).outcome).toBe('stopped')
-  // A closed chat is not told either when it belongs to another device.
-  t.w.macs.length = 1
-  const gone = await setup({ mini: { root: unknown } })
-  expect((await failure(gone.close(false, 'closed', remote(gone.ids[1]!)))).status).toBe(403)
 })
 
 test('does not pick one when it is on several devices, and does not send to a disconnected device', async () => {
@@ -281,10 +244,16 @@ test('does not pick one when it is on several devices, and does not send to a di
 
 test('deletes the record when it certainly was not sent, and keeps it when unknown', async () => {
   for (const [e, status, marks] of [
-    [new OrcaRpcError('agentSession.cancel', 'x', 'not allowed'), 502, 0],
-    [new SendOutcomeUnknown('agentSession.cancel', new Error('disconnected')), 504, 1],
+    [new Error('not allowed'), 502, 0],
+    [new LookupError(504, 'Unable to confirm'), 504, 1],
   ] as const) {
-    const t = await setup({ over: { stopAgent: () => Promise.reject(e) } })
+    const t = await setup({
+      over: {
+        stop: () => {
+          throw e
+        },
+      },
+    })
     expect((await failure(t.stop())).status).toBe(status)
     expect(t.sessions.marks('you')).toHaveLength(marks)
   }
@@ -319,38 +288,8 @@ test('the chat of work it handed out goes through the task command, and a close 
 })
 
 test('routes: stops and closes by command, and looking up a closed chat answers who closed it', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'krill-sessions-'))
-  const agents = [agent({ sessionId: 'you', status: 'idle' })]
-  const orca = {
-    ...fakeDeps([{ name: 'mac', local: true, agents }]),
-    closeAgentSession: async () => void (agents.length = 0),
-  }
-  const server = await startPitterServer({
-    dataDir: dir,
-    sessionToken: TOKEN,
-    port: 0,
-    externalPort: 0,
-    cliPort: 0,
-    tailscale: async () => {
-      throw new Error('none')
-    },
-    orca,
-  } as Parameters<typeof startPitterServer>[0] & { x?: RemoteStatus })
-  cleanup.push(() => server.close())
-  await fetch(`${server.url}/api/v1/hosts`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'mac', pairingCode: '0' }),
-  })
-  const { url, token } = JSON.parse(readFileSync(join(dir, 'cli.json'), 'utf8')) as { url: string; token: string }
-  const call = async (path: string, body?: object) => {
-    const r = await fetch(`${url}/cli/v1/sessions/you${path}`, {
-      method: body ? 'POST' : 'GET',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    })
-    return { status: r.status, body: (await r.json()) as Record<string, unknown> }
-  }
+  const t = await served(randomUUID())
+  const call = (path: string, body?: object) => t.ask(body ? 'POST' : 'GET', '/sessions/you' + path, body)
   const from = { here: mine.here }
   expect((await call('/stop', { from, all: true })).status).toBe(400)
   expect(await call('/stop', { from })).toMatchObject({ status: 200, body: { halt: { outcome: 'idle' } } })

@@ -11,7 +11,9 @@ import {
 } from '@pitter/protocol'
 
 export function sampleChannels(
-  ids: Record<string, string>,
+  hostId: string,
+  worktrees: Record<string, string>,
+  sessions: Record<string, string>,
   made: Map<string, string>,
   people: Member[],
   squads: TeamsSnapshot['teams'],
@@ -19,7 +21,7 @@ export function sampleChannels(
   // Channels. After a message is posted, the assigned Bot works for a moment and answers in the thread.
   const chan = emptyChannels()
   const who = (id: string) => people.find((m) => m.id === made.get(id))!
-  const at = (name: string, worktreeId: string) => ({ hostId: ids[name]!, worktreeId })
+  const at = (id: string) => ({ hostId, worktreeId: worktrees[id]! })
   const bump = () => void chan.revision++
   /** Imitates a Bot working and answering. */
   const work = (run: ChannelRun) => {
@@ -62,7 +64,7 @@ export function sampleChannels(
           name,
           leadId: who(lead).id,
           participants: [
-            { memberId: who(lead).id, ref: lead === 'seoha' ? at('laptop', 'release') : at('pc', 'main') },
+            { memberId: who(lead).id, ref: lead === 'seoha' ? at('release') : at('main') },
             ...rest.map((id) => ({ memberId: who(id).id, ref: null })),
           ],
         },
@@ -74,10 +76,10 @@ export function sampleChannels(
     const first = postRoom(release!.id, 'Please draft the 0.3.1 release notes.')
     const run = chan.runs.find((r) => r.messageId === first)!
     run.state = 'done'
-    run.sessionId = 'release'
+    run.sessionId = sessions.release!
     chan.sessions.push({
-      ...at('laptop', 'release'),
-      sessionId: 'release',
+      ...at('release'),
+      sessionId: sessions.release!,
       memberId: run.memberId,
       roomId: release!.id,
       threadId: first,
@@ -103,9 +105,16 @@ export function sampleChannels(
     const roomId = `dm:${who('harin').id}`
     const threadId = postRoom(roomId, 'The upload test fails sometimes. Please fix it.')
     const run = chan.runs.find((r) => r.messageId === threadId)!
-    const ref = at('pc', 'upload')
-    Object.assign(run, { state: 'waiting', ref, sessionId: 'upload' })
-    chan.sessions.push({ ...ref, sessionId: 'upload', memberId: run.memberId, roomId, threadId, agent: 'codex' })
+    const ref = at('upload')
+    Object.assign(run, { state: 'waiting', ref, sessionId: sessions.upload! })
+    chan.sessions.push({
+      ...ref,
+      sessionId: sessions.upload!,
+      memberId: run.memberId,
+      roomId,
+      threadId,
+      agent: 'codex',
+    })
     bump()
   }
   /** Posts a message that needs a workflow to be chosen, to a channel or DM. */
@@ -128,7 +137,8 @@ export function sampleChannels(
     if (!action.success) return json(400, { code: 'bad_request', message: 'Check the channel input.' })
     try {
       if (action.data.kind === 'choose') {
-        const run = chan.runs.find((r) => r.id === action.data.runId)
+        const { runId } = action.data
+        const run = chan.runs.find((r) => r.id === runId)
         if (!run?.choices) throw new ChannelError('This workflow choice was already made.')
         console.log(`workflow ${run.id} → ${action.data.workflowId} ${JSON.stringify(action.data.workspace ?? null)}`)
         delete run.choices

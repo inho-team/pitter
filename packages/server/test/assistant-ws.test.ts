@@ -1,8 +1,9 @@
 import { expect, test, vi } from 'vitest'
-import { screen, startTestServer } from './helpers.js'
+import { workflowServer } from './local-workflow-fixture.js'
+import { screen } from './helpers.js'
 
 test('the assistant rejects permission escalation and recalls only relevant facts in its own chat', async () => {
-  const t = await startTestServer()
+  const t = await workflowServer(false, 1, true)
   const client = await screen(t.server.url)
   const until = (type: 'error' | 'agent.done' | 'agent.created', reqId: string) =>
     vi.waitFor(() => expect(client.ofType(type)).toContainEqual(expect.objectContaining({ reqId })))
@@ -13,35 +14,34 @@ test('the assistant rejects permission escalation and recalls only relevant fact
         headers: { ...t.auth, 'content-type': 'application/json' },
         body: JSON.stringify(body),
       })
-    const { id: hostId } = (await (await post('hosts/local', { name: 'local' })).json()) as { id: string }
+    const { hostId } = t
     expect((await post('assistant/personal', { op: 'remember', text: 'Atlas is blue' })).status).toBe(200)
     const main = { type: 'agent.assistant' as const, hostId, text: 'Hello' }
     client.send({ ...main, reqId: 'unsafe', permissionMode: 'full-access' })
     await until('error', 'unsafe')
-    expect(t.fake.agentCalls.some((c) => c.method === 'create')).toBe(false)
+    expect(t.turns).toHaveLength(0)
     client.send({ ...main, reqId: 'start' })
     await until('agent.created', 'start')
-    const sessionId = 'sess-new'
+    const sessionId = client.ofType('agent.created')[0]!.sessionId
     client.send({ type: 'agent.setOption', hostId, sessionId, reqId: 'escalate', key: 'permissionMode', value: 'auto' })
     await until('error', 'escalate')
     client.send({ type: 'agent.send', hostId, sessionId, reqId: 'recall', text: 'Atlas?' })
     await until('agent.done', 'recall')
-    t.fake.statusSubs[0]!.sink.onSnapshot([
-      {
-        hostId,
-        sessionId: 'elsewhere',
-        worktreeId: 'wt-1',
-        agent: 'codex',
-        title: 'chat',
-        status: 'idle',
-        updatedAt: 1,
-      },
-    ])
-    client.send({ type: 'agent.send', hostId, sessionId: 'elsewhere', reqId: 'ordinary', text: 'Atlas?' })
+    client.send({
+      type: 'agent.create',
+      hostId,
+      worktreeId: t.worktreeId,
+      agent: 'codex',
+      text: 'Hello',
+      reqId: 'other',
+    })
+    await until('agent.created', 'other')
+    const other = client.ofType('agent.created')[1]!.sessionId
+    client.send({ type: 'agent.send', hostId, sessionId: other, reqId: 'ordinary', text: 'Atlas?' })
     await until('agent.done', 'ordinary')
-    const sent = t.fake.agentCalls.filter((c) => c.method === 'send')
-    expect(sent[0]?.args[2]).toContain('Atlas is blue')
-    expect(sent[1]?.args[2]).toBe('Atlas?')
+    await vi.waitFor(() => expect(t.turns).toHaveLength(4))
+    expect(t.turns.filter((x) => x.sessionId === sessionId).at(-1)?.text).toContain('Atlas is blue')
+    expect(t.turns.filter((x) => x.sessionId === other).at(-1)?.text).toBe('Atlas?')
   } finally {
     client.ws.close()
     await t.server.close()
@@ -49,15 +49,7 @@ test('the assistant rejects permission escalation and recalls only relevant fact
 })
 
 test('DM commands reach the next main turn and approved summaries reach related DMs only', async () => {
-  const prompts: string[] = []
-  const t = await startTestServer({
-    // Both messages use the same worktree. An unconfirmed turn keeps its lease.
-    waitForAgent: async () => ({ status: 'done', outcome: 'success', shared: false }),
-    sendToAgent: async (_c, a) => {
-      prompts.push(a.text)
-      return { sessionId: a.id, delivery: 'submitted' }
-    },
-  })
+  const t = await workflowServer(false, 1, true)
   const client = await screen(t.server.url)
   try {
     const post = async (path: string, body: object) => {
@@ -69,7 +61,7 @@ test('DM commands reach the next main turn and approved summaries reach related 
       expect(r.status).toBe(200)
       return r.json()
     }
-    const { id: hostId } = (await post('hosts/local', { name: 'local' })) as { id: string }
+    const { hostId } = t
     const { members } = (await post('members', { name: 'Example', engine: 'codex' })) as {
       members: { id: string; name: string }[]
     }
@@ -79,19 +71,21 @@ test('DM commands reach the next main turn and approved summaries reach related 
         kind: 'post',
         id: crypto.randomUUID(),
         roomId,
-        dmRef: { hostId, worktreeId: 'example' },
+        dmRef: { hostId, worktreeId: t.worktreeId },
         text,
       })
     client.send({ type: 'agent.assistant', hostId, text: 'Hello', reqId: 'start' })
     await vi.waitFor(() => expect(client.ofType('agent.created')).toHaveLength(1))
     await dm('remember: Atlas violet')
-    const sessionId = 'sess-new'
+    const sessionId = client.ofType('agent.created')[0]!.sessionId
     client.send({ type: 'agent.send', hostId, sessionId, reqId: 'ask', text: 'Atlas?' })
     await vi.waitFor(() => expect(client.ofType('agent.done')).toHaveLength(1))
-    expect(t.fake.agentCalls.find((c) => c.method === 'send')?.args[2]).toContain('Atlas violet')
+    await vi.waitFor(() => expect(t.turns.findLast((x) => x.sessionId === sessionId)?.text).toContain('Atlas violet'))
     await post('assistant/new', { summary: { hostId, sessionId, text: 'Orchid next step' } })
     await dm('Orchid?')
     await dm('Unrelated?')
+    await vi.waitFor(() => expect(t.turns.filter((x) => x.sessionId !== sessionId)).toHaveLength(2), { timeout: 4000 })
+    const prompts = t.turns.filter((x) => x.sessionId !== sessionId).map((x) => x.text)
     expect(prompts).toHaveLength(2)
     expect(prompts[0]).toContain('Orchid next step')
     expect(prompts[1]).not.toContain('Orchid next step')

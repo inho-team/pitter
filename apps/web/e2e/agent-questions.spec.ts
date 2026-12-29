@@ -1,7 +1,7 @@
 import { expect, test, webkit, type Browser, type Page, type WebSocketRoute } from '@playwright/test'
 import { E2E_SCRATCH, E2E_URL } from './real-env.js'
 
-// A real server and the orca on a conformance test device. Answers questions and handles the queue in a real Claude session in the test worktree.
+// A Pitter server with a temporary local project. Answers questions and handles the queue in a real Claude session in the test worktree.
 // A wide window (Chromium) and a phone-width window (WebKit) view the same session.
 test.skip(!process.env.PITTER_E2E_HOST || process.env.PITTER_E2E_AGENT !== '1', 'Skipped without PITTER_E2E_AGENT=1')
 test.describe.configure({ mode: 'serial' })

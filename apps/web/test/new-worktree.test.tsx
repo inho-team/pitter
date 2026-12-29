@@ -120,7 +120,7 @@ test('if the check fails too, does not allow creating anew; creates again only w
   r.fake.worktrees.create = unknown
   await filled(r)
   fireEvent.click(button('Create'))
-  r.fake.worktrees.create = () => Promise.reject(new ApiFailure({ code: 'orca_error', message: 'offline' }))
+  r.fake.worktrees.create = () => Promise.reject(new ApiFailure({ code: 'device_error', message: 'offline' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Check if it was created' }))
   await screen.findByText('offline')
   r.fake.worktrees.create = () => Promise.reject(new ApiFailure({ code: 'request_gone', message: 'x' }))
@@ -153,7 +153,7 @@ test('a failure after the dialog closed is reported with a notice', async () => 
   const { unmount, onCreated } = await filled(r)
   fireEvent.click(button('Create'))
   unmount()
-  await act(async () => fail(new ApiFailure({ code: 'orca_error', message: 'branch exists' })))
+  await act(async () => fail(new ApiFailure({ code: 'device_error', message: 'branch exists' })))
   expect(r.store.get().notices.map((n) => n.message)).toEqual(['branch exists'])
   expect(onCreated).not.toHaveBeenCalled()
 })

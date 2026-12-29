@@ -17,7 +17,9 @@ import { createCliRoutes } from '../src/cli/cli-access.js'
 import type { CliCaller } from '../src/callers/cli-caller.js'
 import { startPitterServer } from '../src/index.js'
 import { control } from './computer-fixture.js'
-import { fakeOrca } from './fake-orca.js'
+import { LocalSessions } from '../src/agents/local-session.js'
+import { HostsService } from '../src/hosts/hosts-service.js'
+import * as native from '../src/computer/local-computer.js'
 import { screen, TOKEN } from './helpers.js'
 import { from } from './cli-fixture.js'
 
@@ -91,7 +93,7 @@ test('a blocked device can neither see nor touch apps on another device, and an 
     expect(r.body.message).toContain('only on the device itself')
   }
   expect(t.c.snapshot().asks).toEqual([])
-  for (const by of ['kept', 'free']) expect((await t.call(by, '/computer/apps', { me: 's3' })).status, by).toBe(200)
+  for (const by of ['kept', 'free']) expect((await t.call(by, '/computer/apps', { me: 's3' })).status, by).toBe(403)
   expect((await t.call('free', '/computer/apps', { me: 's3', host: 'mac' })).status).toBe(200)
 })
 
@@ -109,26 +111,39 @@ let close: (() => Promise<void>) | undefined
 afterEach(async () => {
   await close?.()
   close = undefined
+  vi.restoreAllMocks()
 })
 
 /** This computer, where chat s1 is open, and a registered phone. */
 async function server() {
   const dataDir = mkdtempSync(join(tmpdir(), 'krill-computer-'))
-  const conn = { endpoint: 'ws://x/0', hostPublicKeyB64: 'k', pairedDeviceId: 'd' }
-  const fake = fakeOrca({
-    pairFromCode: async () => ({ connection: conn, status: { runtimeId: 'r', appVersion: '1' } }) as never,
-    computer: {
-      info: async () => ({ platform: 'darwin', missing: [], locked: false }),
-      apps: async () => [{ id: 'com.apple.Numbers', name: 'Numbers', pid: 7 }],
-    } as never,
+  const helper = native.localComputer(async (request) => {
+    if ('op' in request && request.op === 'info') return { platform: 'darwin', missing: [], locked: false }
+    if ('op' in request && request.op === 'apps') return [{ id: 'com.apple.Numbers', name: 'Numbers', pid: 7 }]
+    throw new Error('unexpected helper request')
   })
+  vi.spyOn(native, 'localComputer').mockReturnValue(helper)
+  vi.spyOn(HostsService.prototype, 'agentRoot').mockImplementation(async (_host, me) => me)
+  let chats = ['s1']
+  vi.spyOn(LocalSessions.prototype, 'list').mockImplementation((hostId) =>
+    chats.map((sessionId) => ({
+      hostId,
+      sessionId,
+      worktreeId: 'w',
+      agent: 'claude',
+      status: 'working' as const,
+      title: 'Table chat',
+      updatedAt: 1,
+    })),
+  )
+  const subscriptions = vi.spyOn(LocalSessions.prototype, 'subscribe')
   const s = await startPitterServer({
     dataDir,
     sessionToken: TOKEN,
     port: 0,
     externalPort: 0,
     tailscale: async (a) => (a[0] === 'status' ? JSON.stringify({ Self: { DNSName: 'mac.tail1.ts.net.' } }) : ''),
-    orca: fake.deps,
+    localProviders: [],
     log: () => {},
   })
   close = s.close
@@ -143,21 +158,13 @@ async function server() {
   const ui = <T = unknown>(method: string, path: string, body?: unknown, token = TOKEN) =>
     ask<T>(s.url, method, path, body, { authorization: `Bearer ${token}` })
   const cliToken = (JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8')) as { token: string }).token
-  const { id: hostId } = (await ui<{ id: string }>('POST', '/api/v1/hosts/local', { name: 'mac' })).body
-  await vi.waitFor(() => expect(fake.statusSubs.length).toBeGreaterThan(0))
-  const agents = (ids: string[]) =>
-    fake.statusSubs[0]!.sink.onSnapshot(
-      ids.map((sessionId) => ({
-        hostId,
-        sessionId,
-        worktreeId: 'w',
-        agent: 'claude',
-        status: 'working' as const,
-        title: 'Table chat',
-        updatedAt: 1,
-      })),
-    )
-  agents(['s1'])
+  const { body: hosts } = await ui<{ id: string; isLocal: boolean }[]>('GET', '/api/v1/hosts')
+  const hostId = hosts.find((h) => h.isLocal)!.id
+  const agents = (ids: string[]) => {
+    chats = ids
+    for (const [on] of subscriptions.mock.calls)
+      on({ v: 1, type: 'agent.items', hostId, sessionId: ids[0]!, items: [], removed: [] })
+  }
   const { body: remote } = await ui<RemoteStatus>('PATCH', '/api/v1/remote', { enabled: true })
   const { body: code } = await ui<{ code: string }>('POST', '/api/v1/remote/code')
   const ext = `http://127.0.0.1:${remote.port}`
@@ -172,7 +179,7 @@ async function server() {
   const cli = <T = { message: string }>(path: string, body: object) => ui<T>('POST', `/cli/v1${path}`, body, cliToken)
   const want = (timeoutMs = 20) =>
     cli<CliComputerUsed>('/computer/use', { me: 's1', app: 'Numbers', reason: 'tidy the table', timeoutMs })
-  return { s, fake, ui, phone, cli, want, cliToken, hostId, ext, cookie, agents }
+  return { s, ui, phone, cli, want, cliToken, hostId, ext, cookie, agents }
 }
 
 const latest = (w: { ofType(t: 'computer.changed'): ComputerSnapshot[] }) => w.ofType('computer.changed').at(-1)
@@ -270,8 +277,9 @@ test('an unlocked phone can inspect and revoke app control but only the local wi
 test('a settings error is told by code, and turning it off ends the permission', async () => {
   const t = await server()
   const path = `/api/v1/hosts/${t.hostId}/computer`
-  expect((await t.ui('GET', '/api/v1/hosts/none/computer')).status).toBe(404)
-  expect((await t.ui('POST', path, { code: 3 })).status).toBe(400)
+  expect(await t.ui('GET', '/api/v1/hosts/none/computer')).toEqual({ status: 200, body: { on: false } })
+  expect((await t.ui('POST', path, { code: 'untrusted' })).status).toBe(400)
+  expect((await t.ui('GET', path)).body).toEqual({ on: false })
   await t.ui('POST', path, {})
   const w = await screen(t.s.url)
   await t.want()

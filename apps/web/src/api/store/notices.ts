@@ -11,13 +11,5 @@ export function noticesActions(ctx: StoreContext) {
       return () => void ctx.alertSubs.delete(cb)
     },
     notify: ctx.notify,
-    addHost: async (name: string, code: string) => {
-      await ctx.client.addHost(name, code)
-      ctx.set({ hosts: await ctx.client.listHosts() })
-    },
-    addLocalHost: async (name: string) => {
-      await ctx.client.addLocalHost(name)
-      ctx.set({ hosts: await ctx.client.listHosts() })
-    },
   }
 }

@@ -137,7 +137,7 @@ test('only the local CLI with desktop approval can register a folder and edit a 
   const { path, dir, input } = await repo()
   const dataDir = join(dir, 'app')
   const approveLocalProject = vi.fn(async () => false)
-  const { server, auth } = await startTestServer({}, { dataDir, orcaEnabled: false, approveLocalProject })
+  const { server, auth } = await startTestServer({ dataDir, approveLocalProject })
   onTestFinished(() => server.close())
   const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8')) as { token: string }
   const add = (authorization: string) =>

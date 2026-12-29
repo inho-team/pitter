@@ -86,7 +86,9 @@ export class WorkFloor {
 
   constructor(
     private readonly opts: {
-      watcher: Pick<AgentStatusWatcher, 'on' | 'hosts' | 'list' | 'ready'>
+      watcher: Pick<AgentStatusWatcher, 'hosts' | 'list' | 'ready'> & {
+        on(event: 'agents', listener: () => void): void
+      }
       relay: Pick<AgentRelay, 'attach' | 'detach'>
       /** Title of the task handed out through Pitter. */
       task: (hostId: string, sessionId: string) => string | undefined

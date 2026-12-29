@@ -5,12 +5,11 @@ import { localCli } from '../src/app/cli-git.js'
 import type { CliServices } from '../src/cli/cli-access.js'
 import type { ReviewDeps } from '../src/git/review-routes.js'
 import type { WorktreeService } from '../src/git/worktree-service.js'
-import { fakeOrca } from './fake-orca.js'
 
 function fixture(approved = true) {
-  const fake = fakeOrca()
+  const calls: string[] = []
   const head = 'a'.repeat(40)
-  fake.deps.git.status = async () => ({
+  const status = async () => ({
     head,
     branch: 'fix',
     changes: [],
@@ -19,7 +18,24 @@ function fixture(approved = true) {
     behind: 0,
     operation: 'unknown',
   })
-  const hosts = Object.assign(new EventEmitter(), { repoOf: async () => ({ id: 'r' }), connection: () => ({}) })
+  const hosts = Object.assign(new EventEmitter(), {
+    gitFor: () => ({
+      git: {
+        status,
+        act: async () => {
+          calls.push('git.act')
+        },
+      },
+      reviews: {
+        pushAllowed: async () => true,
+        checks: async () => [],
+        create: async () => {
+          calls.push('review.create')
+          return { state: 'created' }
+        },
+      },
+    }),
+  })
   const cli = {
     approvals: { wait: async () => (approved ? 'approved' : 'denied') },
     lookup: { local: () => ({ local: true }), hosts: () => [] },
@@ -31,13 +47,7 @@ function fixture(approved = true) {
       throw new Error('unreachable')
     },
   })
-  const app = localCli(
-    cli,
-    'local',
-    { hosts, deps: fake.deps } as unknown as ReviewDeps,
-    {} as WorktreeService,
-    forwards,
-  )
+  const app = localCli(cli, 'local', { hosts } as unknown as ReviewDeps, {} as WorktreeService, forwards)
   const post = (path: string, body: unknown, token = 'local') =>
     app.request('/git/' + path, {
       method: 'POST',
@@ -54,7 +64,7 @@ function fixture(approved = true) {
     push: true,
     draft: false,
   }
-  return { app, post, head, input, hosts, calls: fake.agentCalls }
+  return { app, post, head, input, hosts, calls }
 }
 test('only the local CLI token can reach Git actions and normal CLI requests still work', async () => {
   const f = fixture()
@@ -82,7 +92,7 @@ test('the verified head is checked before a push or creation', async () => {
   })
   expect(f.calls).toEqual([])
   expect(await (await f.post('review', request)).json()).toMatchObject({ state: 'created' })
-  expect(f.calls.map((c) => c.method)).toEqual(['git.act', 'review.create'])
+  expect(f.calls).toEqual(['git.act', 'review.create'])
 })
 test('check waits wake on host changes and detach listeners', async () => {
   const f = fixture()

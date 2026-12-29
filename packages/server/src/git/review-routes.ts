@@ -10,14 +10,12 @@ import {
 } from '@pitter/protocol'
 import type { Context, Hono } from 'hono'
 import type * as z from 'zod'
-import { startSession } from '../agents/agent-files.js'
+import { randomUUID } from 'node:crypto'
 import type { AgentRelay } from '../agents/agent-relay.js'
-import { settled } from '../shared/errors.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { toApiError } from '../shared/http.js'
 import { NoteNotFound, TooManyNotes, type NotesService } from './notes.js'
-import { ReviewRefused, ReviewService } from './reviews.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
+import { ReviewService } from './reviews.js'
 
 class BadRequest extends Error {}
 
@@ -26,18 +24,28 @@ export type ReviewDeps = {
   hosts: HostsService
   notes: NotesService
   agents: AgentRelay
-  deps: OrcaDeps
 }
 
 /** REST for reviews: line notes and sending to an agent. Shared by the Mac window and phones. */
-export function mountReviewRoutes(app: Hono, { hosts, notes, agents, deps, prWatch }: ReviewDeps): void {
+export function mountReviewRoutes(
+  app: Hono,
+  {
+    hosts,
+    notes,
+    prWatch,
+  }: Pick<ReviewDeps, 'notes' | 'prWatch'> & {
+    hosts: Pick<HostsService, 'gitFor' | 'localProjects' | 'summaries'> & {
+      localSessions?: Pick<import('../hosts/local-session-port.js').LocalSessionPort, 'create' | 'send' | 'list'>
+    }
+  },
+): void {
   const run = async (c: Context, fn: () => unknown) => {
     try {
       return c.json((await fn()) as object)
     } catch (e) {
       const refuse = (status: 400 | 404, code: ApiError['code']) =>
         c.json({ code, message: (e as Error).message } satisfies ApiError, status)
-      if (e instanceof BadRequest || e instanceof ReviewRefused) return refuse(400, 'bad_request')
+      if (e instanceof BadRequest) return refuse(400, 'bad_request')
       if (e instanceof TooManyNotes) return refuse(400, 'limit_reached')
       if (e instanceof NoteNotFound) return refuse(404, 'not_found')
       const { status, body } = toApiError(e)
@@ -49,7 +57,7 @@ export function mountReviewRoutes(app: Hono, { hosts, notes, agents, deps, prWat
     if (!r.success) throw new BadRequest(r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; '))
     return r.data
   }
-  const reviews = new ReviewService(hosts, deps)
+  const reviews = new ReviewService(hosts)
   const HOST = '/api/v1/hosts/:id'
   const need = (c: Context, key: string): string => {
     const v = c.req.query(key)
@@ -60,7 +68,7 @@ export function mountReviewRoutes(app: Hono, { hosts, notes, agents, deps, prWat
     run(c, async () => {
       const host = c.req.param('id')
       const wt = need(c, 'worktree')
-      const status = await reviews.status(host, wt, c.req.query('fresh') === '1')
+      const status = await reviews.status(host, wt)
       prWatch?.found(host, wt, status)
       return status
     }),
@@ -78,7 +86,7 @@ export function mountReviewRoutes(app: Hono, { hosts, notes, agents, deps, prWat
   )
   app.post(`${HOST}/review/checks`, (c) =>
     run(c, async () => ({
-      checks: await reviews.checks(c.req.param('id'), await body(c, ReviewChecksRequest), c.req.query('fresh') === '1'),
+      checks: await reviews.checks(c.req.param('id'), await body(c, ReviewChecksRequest)),
     })),
   )
   app.post(`${HOST}/review/check`, (c) =>
@@ -108,21 +116,23 @@ export function mountReviewRoutes(app: Hono, { hosts, notes, agents, deps, prWat
     run(c, async (): Promise<SentToAgent> => {
       const a = await body(c, SendToAgent)
       const hostId = c.req.param('id')
-      const conn = hosts.connection(hostId)
+      const sessions = hosts.localSessions
+      if (!sessions || !hosts.localProjects(hostId))
+        throw new BadRequest('Open the project on this computer and try again.')
+      const message = { v: 1 as const, hostId, reqId: randomUUID(), text: a.text }
       let sessionId: string
       if ('sessionId' in a.to) {
         sessionId = a.to.sessionId
-        await agents.send(hostId, sessionId, a.text, [], true).catch((e: unknown) => {
-          throw settled('agentSession.send', e)
-        })
+        if (sessions.list(hostId).find((s) => s.sessionId === sessionId)?.worktreeId !== a.worktree)
+          throw new BadRequest('Select a conversation for this project.')
+        await sessions.send({ ...message, type: 'agent.send', sessionId })
       } else {
-        const target = { conn, hostId, capabilities: hosts.capabilities(hostId) }
-        const first = { worktreeId: a.worktree, agent: a.to.agent, text: a.text }
-        const made = await startSession(deps, target, first, []).catch((e: unknown) => {
-          throw settled('agentSession.create', e)
+        sessionId = await sessions.create({
+          ...message,
+          type: 'agent.create',
+          agent: a.to.agent,
+          worktreeId: a.worktree,
         })
-        sessionId = made.sessionId
-        agents.setFence(hostId, sessionId, made.fence)
       }
       notes.markSent(a.notes)
       return { sessionId }

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { OrcaRpcError } from '../src/orca/client.js'
 import { TaskRequest, type CliTask } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { CliMessages } from '../src/callers/cli-messages.js'
@@ -16,22 +15,20 @@ export async function fixture(adapter: ExternalAssistantAdapter) {
   const chats: ReturnType<typeof agent>[] = []
   const sent: string[] = []
   const t = await rig([{ name: 'example', agents: chats }], undefined, {
-    agentRoot: async (_c, id) => {
-      if (!chats.some((a) => a.sessionId === id)) throw new OrcaRpcError('agent.show', 'agent_unknown', 'none')
-      return id
+    ensureAutomation: async (a) => {
+      const chat = agent(a)
+      chats.push(chat)
+      return chat
     },
-    createEmptyAgentSession: async (_c, a) => {
-      chats.push(agent({ sessionId: a.sessionId }))
-    },
-    sendToAgent: async (_c, a) => {
+    submitAutomation: async (a) => {
       sent.push(a.text)
-      return { sessionId: a.id, delivery: 'submitted' }
+      return { sessionId: a.sessionId, status: 'submitted' }
     },
   })
   const saved = new TaskStore(t.store)
-  const messages = new CliMessages(t.hosts, t.lookup, t.deps, () => {})
+  const messages = new CliMessages(t.hosts, t.lookup, () => {})
   const watch = { now: 'ok' as CliTask['now'] }
-  const tasks = new CliTasks(t.hosts, t.lookup, messages, t.deps, saved, {
+  const tasks = new CliTasks(t.hosts, t.lookup, messages, saved, {
     check() {},
     view: (x) => taskView(x, 'example', watch.now),
     async halt() {

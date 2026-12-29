@@ -6,13 +6,13 @@ import { ApiFailure, createHttpClient, type PitterClient } from '../src/api/clie
 const UNLOCKED = { token: 'tok', expiresAt: 0 }
 let client: PitterClient
 let gate: UnlockGate
-let calls: { path: string; method: string; headers: Record<string, string> }[]
+let calls: { path: string; method: string; headers: Record<string, string>; body: RequestInit['body'] }[]
 /** A server that needs unlocking. Requests that cut off the caller's own access ask for confirmation. */
 const server = (async (url: string, init: RequestInit = {}) => {
   const headers = init.headers as Record<string, string>
   const path = new URL(url).pathname
   if (path.endsWith('/ws-ticket')) return Response.json({ ticket: 'test' })
-  calls.push({ path, method: init.method ?? 'GET', headers })
+  calls.push({ path, method: init.method ?? 'GET', headers, body: init.body })
   if (path.endsWith('/unlock/pin')) return Response.json(UNLOCKED)
   if (headers[UNLOCK_HEADER] !== 'tok') return Response.json({ code: 'locked', message: '' }, { status: 403 })
   if (String(init.body).includes('"enabled":false') && headers[CUT_HEADER] !== '1')
@@ -46,11 +46,7 @@ test('asks once when two locked requests overlap, and both continue after unlock
 })
 
 test('the app control switch also unlocks and then changes', async () => {
-  const all = Promise.all([
-    client.computer.status('h1'),
-    client.computer.enable('h1', 'orca://pair?x'),
-    client.computer.disable('h1'),
-  ])
+  const all = Promise.all([client.computer.status('h1'), client.computer.enable('h1'), client.computer.disable('h1')])
   await asked()
   await client.unlock.pin('482913')
   gate.answer(true)
@@ -101,6 +97,27 @@ test('asks once more before a request that cuts off its own access, and does not
   gate.answer(true)
   await yes
   expect(calls.at(-1)!.headers[CUT_HEADER]).toBe('1')
+})
+
+test('adding and removing a computer require settings access', async () => {
+  const add = () => client.daemon.register('Studio PC', 'code')
+  const cancelled = add().catch((e: ApiFailure) => e.error.code)
+  await asked()
+  gate.answer(false)
+  expect(await cancelled).toBe('locked')
+  expect(calls).toHaveLength(1)
+  const req = add()
+  await asked()
+  await client.unlock.pin('482913')
+  gate.answer(true)
+  await req
+  await client.daemon.unlink('pc')
+  const sent = calls.filter((c) => c.headers[UNLOCK_HEADER] === 'tok')
+  expect(sent.map((c) => [c.method, c.path])).toEqual([
+    ['POST', '/api/v1/hosts/daemon'],
+    ['DELETE', '/api/v1/hosts/pc/daemon'],
+  ])
+  expect(JSON.parse(String(sent[0]?.body))).toEqual({ name: 'Studio PC', code: 'code' })
 })
 
 vi.mock('../src/api/client/proof.js', () => ({ deviceFetch: (...args: Parameters<typeof fetch>) => fetch(...args) }))

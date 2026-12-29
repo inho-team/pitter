@@ -1,57 +1,51 @@
-import { test, expect } from 'vitest'
-import { open } from './agent-socket.js'
-test('handoff checks source identity and records both sides only after creating a new session', async () => {
-  const t = await open()
-  await t.until(() => t.fake.statusSubs.length > 0)
-  t.fake.statusSubs[0]!.sink.onSnapshot([
-    {
-      hostId: t.hostId,
-      sessionId: 's',
-      worktreeId: 'wt-1',
-      agent: 'claude',
-      status: 'idle',
-      title: 'source',
-      updatedAt: 1,
-    },
-  ])
-  t.send({ type: 'agent.attach', reqId: 'open', hostId: t.hostId, sessionId: 's' })
-  await t.until(() => t.fake.agentStreams.length > 0)
-  t.fake.agentStreams[0]!.sink.onPage({ items: [], working: false, fence: 1 })
-  await t.until((m) => m.type === 'agent.snapshot')
-  const create = {
-    type: 'agent.create',
-    hostId: t.hostId,
-    worktreeId: 'wt-1',
+import { expect, test, vi } from 'vitest'
+import { LocalSessions } from '../src/agents/local-session.js'
+import { open, create, screen } from './agent-socket.js'
+
+test('handoff checks the viewer and project, then records both sides once across a restart', async () => {
+  const { sessions, viewer, send, created, calls, options } = open()
+  const sessionId = await created()
+  await vi.waitFor(() => expect(sessions.state('h', sessionId).working).toBe(false))
+  const ref = { v: 1, hostId: 'h', sessionId } as const
+  await send({ ...ref, type: 'agent.attach', reqId: 'view' })
+  const next = {
+    ...create,
+    reqId: 'handoff',
     agent: 'codex',
     text: 'reviewed',
     handoff: {
-      sessionId: 's',
+      sessionId,
       strategy: 'budgeted',
       turns: 2,
       tools: 1,
       omitted: { turns: 3, tools: 0, bytes: 18 },
       edited: true,
     },
-  }
-  t.send({ ...create, reqId: 'bad', worktreeId: 'another' })
-  await t.until((m) => m.type === 'error' && m.reqId === 'bad')
-  expect(t.fake.agentCalls.some((c) => c.method === 'create')).toBe(false)
-  t.send({ ...create, reqId: 'ok' })
-  await t.until((m) => m.type === 'agent.created')
+  } as const
+  await expect(send(next, screen())).rejects.toThrow()
+  await expect(send({ ...next, worktreeId: 'other' })).rejects.toThrow()
+  expect(calls).toHaveBeenCalledTimes(1)
+  const [to, duplicate] = await Promise.all([created(next), created(next)])
+  expect(duplicate).toBe(to)
+  expect(calls).toHaveBeenCalledTimes(2)
   const marker = {
     kind: 'handoff',
-    handoff: { from: { sessionId: 's', agent: 'claude' }, to: { sessionId: 'sess-new', agent: 'codex' }, edited: true },
+    handoff: { from: { sessionId, agent: 'claude' }, to: { sessionId: to, agent: 'codex' }, edited: true },
   }
-  expect(await t.until((m) => m.type === 'agent.items' && m.items.some((i) => !!i.handoff))).toMatchObject({
+  expect(viewer.got.find((m) => m.type === 'agent.items' && m.items.some((i) => i.handoff))).toMatchObject({
     items: [marker],
   })
-  t.send({ type: 'agent.attach', reqId: 'dest', hostId: t.hostId, sessionId: 'sess-new' })
-  await t.until(() => t.fake.agentStreams.length > 1)
-  t.fake.agentStreams[1]!.sink.onPage({ items: [], working: true, fence: 1 })
-  expect(await t.until((m) => m.type === 'agent.snapshot' && m.sessionId === 'sess-new')).toMatchObject({
-    items: [marker],
-  })
-  t.send({ type: 'agent.send', reqId: 'read-only', hostId: t.hostId, sessionId: 's', text: 'again' })
-  await t.until((m) => m.type === 'error' && m.reqId === 'read-only')
-  t.ws.close()
+  await expect(send({ ...ref, type: 'agent.send', text: 'again' })).rejects.toThrow('read-only')
+  await expect(send({ ...next, reqId: 'other' })).rejects.toThrow('read-only')
+  await vi.waitFor(() => expect(sessions.state('h', to).working).toBe(false))
+  sessions.dispose()
+  const restored = new LocalSessions(options)
+  try {
+    for (const id of [sessionId, to])
+      expect(restored.snapshot('h', id).items.filter((i) => i.handoff)).toMatchObject([marker])
+    await expect(restored.submitAutomation({ ...ref, text: 'late', requestId: 'late' })).rejects.toThrow('read-only')
+    expect(calls).toHaveBeenCalledTimes(2)
+  } finally {
+    restored.dispose()
+  }
 })
