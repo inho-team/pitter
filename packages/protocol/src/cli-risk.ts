@@ -165,6 +165,8 @@ export const CLI_RISK = {
   'video synthesize': 'irreversible',
   'video wait': 'irreversible',
   'worktree current': 'read',
+  'project add': 'change',
+  'project list': 'read',
   'worktree list': 'read',
   'worktree merged': 'read',
   'worktree refs': 'read',

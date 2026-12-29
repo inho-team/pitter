@@ -1,3 +1,4 @@
+import { mountProjectCli } from '../cli/cli-projects.js'
 import { localGameCli } from '../game/game-routes.js'
 import { localGame } from './local-game.js'
 import type { Forwards } from '../browser/forward.js'
@@ -28,7 +29,10 @@ export function localCli(
   forwards?: Forwards,
   kibitzer?: Kibitzer,
   log: (line: string) => void = () => {},
-  game?: Pick<import('../game/service.js').GameService, 'run'>,
+  {
+    game,
+    approveLocalProject,
+  }: Pick<import('./server-options.js').PitterServerOptions, 'game' | 'approveLocalProject'> = {},
 ) {
   const app = new Hono()
   if (game) app.route('/', localGameCli(game, token))
@@ -51,6 +55,7 @@ export function localCli(
       }
     })
   })
+  if (deps.disabled) mountProjectCli(app, hosts, approveLocalProject)
   if (forwards) mountForwards(app, cli.lookup, forwards)
   if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)
   app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts))
