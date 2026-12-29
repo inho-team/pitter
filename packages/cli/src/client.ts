@@ -276,3 +276,16 @@ async function exchange<T>(
   if (!parsed.success) throw new OutcomeUnknown(`${method} ${path}: the Pitter server sent an unknown response.`)
   return parsed.data
 }
+
+export async function downloadChats(io: Io) {
+  if (connectionFile(io)) throw new CliError('Export chats on the computer running Pitter.')
+  const { url, token } = connection(io)
+  const response = await io.fetch(url + '/cli/v1/export', {
+    headers: { authorization: 'Bearer ' + token },
+    redirect: 'error',
+    signal: AbortSignal.timeout(60 * 60 * 1000),
+  })
+  if (!response.ok || !response.body || !response.headers.get('content-type')?.startsWith('application/x-ndjson'))
+    throw new CliError('Could not read chats. Check that Pitter is up to date and try again.')
+  return response.body
+}

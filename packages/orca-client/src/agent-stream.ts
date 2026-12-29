@@ -299,3 +299,22 @@ export async function openAgentStream(
   )
   return { close: () => sub.close() }
 }
+
+/** Use only after a live status subscription confirms the session host is running. */
+export async function archivePage(conn: OrcaConnection, sessionId: string, cursor?: AgentHistoryCursor) {
+  const method = 'agentSession.history'
+  const request = cursor ? { direction: 'before', cursor } : { direction: 'tail' }
+  const result = await call(conn, method, { sessionId, ...request, limit: 200 })
+  const p = result.page
+  if (!isObj(p) || p.sessionId !== sessionId || !Array.isArray(p.items) || typeof p.hasOlder !== 'boolean')
+    throw badShape(method, p, 'Expected a page of the requested conversation.')
+  const page = cursor ? olderTranscript(p, sessionId, cursor) : transcriptPage(p)
+  const provider = result.providerSession
+  return {
+    items: page.items,
+    older: page.older,
+    providerId: isObj(provider) && typeof provider.id === 'string' ? provider.id : undefined,
+    incomplete:
+      !!page.cleared || (p.hasOlder && !page.older) || p.items.some((item) => isObj(item) && item.shortened === true),
+  }
+}

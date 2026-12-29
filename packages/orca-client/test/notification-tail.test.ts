@@ -26,3 +26,12 @@ test('notification lookup reads only the bounded tail for the intended session',
   expect(calls).toEqual([{ method: 'agentSession.history', params: { sessionId: 's', direction: 'tail', limit: 16 } }])
   expect(await notificationTail({}, 'different')).toEqual([])
 })
+
+test('archive reads the tail without subscribing and rejects another session', async () => {
+  calls.length = 0
+  const { archivePage } = await import('../src/agent-stream.js')
+  reply = { ok: true, providerSession: { id: 'p1' }, page: { sessionId: 's', items: [], hasOlder: false } }
+  await expect(archivePage({}, 's')).resolves.toMatchObject({ items: [], providerId: 'p1', incomplete: false })
+  expect(calls).toEqual([{ method: 'agentSession.history', params: { direction: 'tail', sessionId: 's', limit: 200 } }])
+  await expect(archivePage({}, 'other')).rejects.toThrow()
+})

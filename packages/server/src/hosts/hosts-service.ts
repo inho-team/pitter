@@ -2,7 +2,8 @@ import { draftKeys, draftSettings } from './templates.js'
 import type { DraftEdit, DraftTarget } from '@pitter/protocol'
 import { groupOf } from '@pitter/protocol'
 import { ShellChoice, WindowsShell, type TerminalShellInfo } from '@pitter/protocol'
-import { inRepo, terminalLaunchSupport } from '../orca/client.js'
+import { archiveLines } from '../storage/chat-archive.js'
+import { archivePage, imagePath, inRepo, terminalLaunchSupport } from '../orca/client.js'
 import { hostname } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
@@ -89,6 +90,30 @@ export class HostsService extends EventEmitter {
       }
     })
     return this.local ? [{ ...this.local }, ...saved] : saved
+  }
+
+  archive(signal: AbortSignal, ready: (host: string) => boolean) {
+    // A cold history request can initialize a session host. Only read while
+    // the existing status subscription confirms a live one.
+    const connection = (host: string) => {
+      if (!ready(host)) throw new Error('Chat history is unavailable.')
+      return this.connection(host)
+    }
+    return archiveLines(
+      this.store,
+      this,
+      {
+        page: (host, session, cursor) => archivePage(connection(host), session, cursor),
+        image: async (host, tree, item, index) => {
+          const path = imagePath(item, index)
+          if (!path) return
+          const image = await this.deps.readChatImage(this.connection(host), tree, path, signal)
+          if (image.ok) return image.data
+        },
+        terminal: (host, id) => this.deps.readAgent(connection(host), { id, limit: 100, terminalOnly: true }),
+      },
+      signal,
+    )
   }
 
   requireHost(id: string): void {
