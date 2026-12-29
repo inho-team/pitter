@@ -1,9 +1,9 @@
 # Attribution
 
-The attachment notation in `src/agent-files.ts`, permission choices in `src/agent-permissions.ts`
-and fence expressions in `src/answer-parts.ts` follow or are ported from the composer,
-agent permission and native chat visual modules of [Orca](https://github.com/stablyai/orca)
-at `2bff2a6317e7cfbd7edc011fe96d4649975b696e`. See also [the adapter notice](../orca-client/NOTICE.md).
+Earlier versions of Pitter's attachment references, permission choices and visual
+fence handling followed or adapted code from [Orca](https://github.com/stablyai/orca)
+at `2bff2a6317e7cfbd7edc011fe96d4649975b696e`. Pitter now implements these
+features locally and retains the original attribution and license below.
 
 ```
 MIT License

@@ -97,15 +97,14 @@ test('detects new edges inside reviewed files and native hosts under unrelated n
   })
 })
 
-test('only adapter code depends directly on the vendor package', () => {
+test('only server adapter code depends directly on the vendor package', () => {
   const violations = []
   for (const file of sources) {
     if (!/\.[cm]?[jt]sx?$/.test(file) || file.startsWith('packages/orca-client/')) continue
     const code = buffers.get(file).toString()
-    const adapter = /^(?:apps\/(?:web|mobile)|packages\/server)\/src\/orca\//.test(file)
-    const fixture = file === 'apps/mobile/scripts/orca/fixtures.ts'
+    const adapter = file.startsWith('packages/server/src/orca/')
     const conformance = /^(?:apps\/web\/e2e|packages\/server\/scripts)\/orca\//.test(file)
-    if (!adapter && !fixture && /['"`]@pitter\/orca-client\b/.test(code)) violations.push(file)
+    if (!adapter && /['"`]@pitter\/orca-client\b/.test(code)) violations.push(file)
     if (!conformance && /['"`](?:\.\.\/)+(?:packages\/)?orca-client\/(?:src|conformance|test|out)\//.test(code))
       violations.push(file)
     assert.doesNotMatch(code, /\b(?:execFile|spawn)(?:Sync)?\(\s*['"]orca['"]/, file)
@@ -113,7 +112,7 @@ test('only adapter code depends directly on the vendor package', () => {
   assert.deepEqual(violations, [])
 })
 
-test('workspace dependencies stay in packages with adapters', () => {
+test('only the server declares a dependency on the adapter', () => {
   const client = JSON.parse(readFileSync(new URL('packages/orca-client/package.json', root), 'utf8'))
   const consumers = []
   for (const file of sources.filter((name) => name.endsWith('/package.json'))) {
@@ -125,7 +124,7 @@ test('workspace dependencies stay in packages with adapters', () => {
     )
       consumers.push(pkg.name)
   }
-  assert.deepEqual(consumers.sort(), ['@pitter/mobile', '@pitter/server', '@pitter/web'])
+  assert.deepEqual(consumers.sort(), ['@pitter/server'])
 })
 
 test('default build inputs and workflows do not require a reference checkout', () => {

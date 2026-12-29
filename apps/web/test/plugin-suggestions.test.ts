@@ -1,4 +1,4 @@
-import { suggestionRules } from '../src/orca/plugin-catalog.js'
+import { suggestionRules } from '@pitter/core-runtime/plugin-catalog'
 import type { PluginPage } from '@pitter/protocol'
 import { expect, test, vi, afterEach } from 'vitest'
 import { loadSuggestions, matchPlugin, official, syncSuggestions } from '../src/settings/plugin-suggestions.js'
@@ -15,8 +15,8 @@ const page: PluginPage = { page: 'plugins', enabled: true, catalogs: [source], i
 const signal = new AbortController().signal
 afterEach(() => vi.unstubAllGlobals())
 
-test('applies the Orca extension detection and latest-256 rules and refuses a bad blocklist', async () => {
-  const rules = await suggestionRules()
+test('applies extension detection and latest-256 rules and refuses a bad blocklist', async () => {
+  const rules = suggestionRules
   expect(['.env', 'a/archive.TAR.GZ', 'x.y\\file.C++', 'z.', 'file.#a'].map(rules.fileTypeOfPath)).toEqual([
     null,
     'gz',
@@ -52,7 +52,7 @@ test('leaves disabled installs out of suggestions, and tells editors, syntax hig
   const entry = { id: 'demo.syntax', types: [], categories: [], fileTypes: ['md'], editorFileTypes: [] }
   const editor = { ...entry, id: 'demo.editor', editorFileTypes: ['md'] }
   const state = {
-    rules: await suggestionRules(),
+    rules: suggestionRules,
     options: {},
     catalog: source,
     skipped: new Set<string>(),

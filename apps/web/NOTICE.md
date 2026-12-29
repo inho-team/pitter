@@ -1,13 +1,28 @@
 # Source notices
 
-The engine logos (Claude, OpenAI, Antigravity, Gemini) come from `@lobehub/icons-static-svg` 1.107.0 of lobe-icons (https://github.com/lobehub/lobe-icons). The Claude and OpenAI logos are included as paths in `src/agent/EngineMark.tsx`, and the rest as files in `src/agent/engine-icons/`.
+## Engine logos
 
-The logos are trademarks of their respective companies. They are used only to show which engine is meant. The lobe-icons license is below.
+The following logos come directly from [lobe-icons](https://github.com/lobehub/lobe-icons) via the npm package `@lobehub/icons-static-svg` 1.107.0.
+
+- `src/agent/EngineMark.tsx` contains the Claude and OpenAI paths.
+- `src/agent/engine-icons/glyphs.tsx` adapts the SVGs for Grok, OpenCode, GitHub Copilot, Kimi, Cursor, Hermes Agent, Goose, Kilo Code, Xiaomi MiMo, Qwen, Cline and Qoder to inherit the text color. OpenCode 2 and Qoder CLI China share their respective engines' marks.
+- `src/agent/engine-icons/` contains the Antigravity, Gemini, Kiro, CodeBuddy, Devin, Meta (Muse) and DeepSeek (DeepSeek Harness) SVGs.
+
+The other three marks in `glyphs.tsx` are scaled to a 24 × 24 viewBox and use the text color for their foregrounds.
+
+- Auggie and Droid use `ProviderIcon-augment.svg` and `ProviderIcon-factory.svg` from [CodexBar](https://github.com/steipete/CodexBar/tree/4fe80b9893462a85ea3a472f76afdcba2d913a27/Sources/CodexBar/Resources).
+- OMP uses [Oh My Pi’s icon.svg](https://github.com/can1357/oh-my-pi/blob/33ee0cb3c94fe5e0ed623d199b7e2e6ec551b90a/assets/icon.svg).
+
+The logos are trademarks of their respective companies. They are used only to show which engine is meant. All three sources use the MIT license below.
 
 ```
 MIT License
 
 Copyright (c) 2023 LobeHub
+Copyright (c) 2026 Peter Steinberger
+Copyright (c) 2025 Mario Zechner
+Copyright (c) 2025-2026 Can Bölük
+Copyright (c) 2026 Stencil Labs, Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -28,9 +43,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Orca engine logos
+## Historical attribution for replaced engine logos
 
-The additional engine logos in `src/agent/engine-icons/` are from [Orca](https://github.com/stablyai/orca/tree/2bff2a6317e7cfbd7edc011fe96d4649975b696e) commit `2bff2a6317e7cfbd7edc011fe96d4649975b696e`, the local reference used for the catalog described against `b052ccd`. The Orca MIT license below applies.
+Earlier versions of `src/agent/engine-icons/` used logos from [Orca](https://github.com/stablyai/orca/tree/2bff2a6317e7cfbd7edc011fe96d4649975b696e) commit `2bff2a6317e7cfbd7edc011fe96d4649975b696e`, the local reference used for the catalog described against `b052ccd`. The Orca MIT license below applies.
 
 - `src/shared/agent-icons/` supplied the unmodified PNG files for aug, cline, codebuddy, cursor, devin, dsh, goose, hermes, kimi, kiro, mimo-code, muse, qoder-cn and qwen-code.
 - `src/renderer/src/components/agent/icons/agent-icon-glyphs.tsx` supplied the Grok, OpenCode, OMP, GitHub Copilot and Kilocode glyphs. They were adapted to a 24 × 24 viewBox in `glyphs.tsx` and `kilo.svg`. The Copilot glyph is from Primer Octicons via Orca.
@@ -44,11 +59,25 @@ Line wrapping per code block and the copy button were made with reference to `na
 
 The heading, table and inline code styles in `src/agent/markdown.css` follow `native-chat/markdown/native-chat-markdown.css` and `comment-markdown/comment-markdown-element-renderers.tsx` from Orca commit `791edad3a279877609a19a0681a81b624ac031ad`. The MIT license below applies.
 
-`src/renderer/src/components/terminal-pane/terminal-xterm-overrides.css` from Orca commit `791edad3a279877609a19a0681a81b624ac031ad` was ported to `src/terminal/terminal-xterm.css` and adapted to the Pitter terminal. The default fallback font order follows `src/shared/styles/monospace-font-family.ts` from the same commit. The MIT license below applies.
+The following files from the same [Orca commit](https://github.com/stablyai/orca/tree/791edad3a279877609a19a0681a81b624ac031ad) also served as design references for the current interface.
 
-For the web composer, `src/shared/native-chat/input/composer/native-chat-markdown-{lines,list-items,line-edits}.ts` and the editing tests from Orca commit `791edad3a279877609a19a0681a81b624ac031ad` were ported to `apps/web/src/agent` and `apps/web/test`. The MIT license below applies.
+- The fallback font order follows `src/shared/styles/monospace-font-family.ts`.
+- Terminal settings and the jump to the latest message follow `pane-terminal-options.ts`, `native-chat-autoscroll.ts` and `NativeChatJumpToLatest.tsx`.
+- The question rail, search results, match highlighting and relative times in `src/agent/MessageRail.tsx` and `src/agent/RailPreview.tsx` follow `native-chat/viewport/rail`.
+- Split pane dragging and its preview follow `lib/pane-manager/pane-layout/pane-drag-pointer.ts`, `pane-drag-reorder.ts` and `assets/terminal.css`.
 
-The two default palettes come from `src/shared/terminal-themes/defaults.ts` in Orca (https://github.com/stablyai/orca) commit `791edad3a279877609a19a0681a81b624ac031ad`. The terminal settings and the jump to the latest chat message were implemented with reference to `pane-terminal-options.ts`, `native-chat-autoscroll.ts` and `NativeChatJumpToLatest.tsx` from the same commit. `terminal-pane/search/terminal-search-safe-find.ts`, `terminal-search-options.ts` and `src/shared/text/regex-escaping.ts` from the same commit were ported to `src/terminal/terminal-search.ts`. The annotation coordinate calculation and PNG generation code in `media/notes/native-chat-media-notes.ts` and `native-chat-media-notes-draw.ts` from the same commit were ported to `src/agent/image-notes.ts`. The reply quote handling in `native-chat-reply-quote.ts` and `native-chat-markdown-lines.ts` from the same commit was ported to `src/agent/reply.ts` and `src/agent/markdown-lines.ts`. The question rail, search result layout, match highlighting and relative time calculation in `src/agent/MessageRail.tsx` and `src/agent/RailPreview.tsx` were implemented with reference to `native-chat/viewport/rail` from the same commit. Text quoted from the terminal menu is handled in `src/agent/prompt-hidden-characters.ts` and `src/terminal/terminal-quote.ts`, based on `src/shared/text/prompt-hidden-characters.ts`, `native-chat-quote-selection.ts` and `selection-copy.ts` from the same commit. For the input mode reset, `buildProcessBoundaryGround` was ported from `src/shared/terminal/protocol/input-modes/terminal-mode-reset-profiles.ts` in the same commit to `src/terminal/input-modes.ts`. Copying terminal context and the fork draft were implemented in `src/terminal/session-context.ts`, based on `terminal-context-text.ts`, `terminal-line-applied-columns.ts`, `agent-session-context-budget.ts` and `agent-session-fork-context.ts` from the same commit. Moving split panes and its preview were implemented with reference to `lib/pane-manager/pane-layout/pane-drag-pointer.ts`, `pane-drag-reorder.ts` and `assets/terminal.css` from the same commit. The Orca MIT license below applies.
+### Historical ports and adaptations
+
+Earlier versions of Pitter used code and colors from the Orca commit above. Pitter now implements these features independently. The composer editing tests in `apps/web/test` still include cases ported from Orca. The MIT license below covers those tests and the original sources.
+
+- Composer editing and reply quotes used `src/shared/native-chat/input/composer/native-chat-markdown-{lines,list-items,line-edits}.ts` and `native-chat-reply-quote.ts`.
+- Image annotation coordinates and PNG export used `media/notes/native-chat-media-notes.ts` and `native-chat-media-notes-draw.ts`.
+- Terminal styling used `src/renderer/src/components/terminal-pane/terminal-xterm-overrides.css`.
+- The two default palettes came from `src/shared/terminal-themes/defaults.ts`. See [Terminal palettes](../../packages/protocol/TERMINAL-PALETTES.md) for the current sources and licenses.
+- Terminal search used `terminal-pane/search/terminal-search-safe-find.ts`, `terminal-search-options.ts` and `src/shared/text/regex-escaping.ts`.
+- Terminal quotes used `src/shared/text/prompt-hidden-characters.ts`, `native-chat-quote-selection.ts` and `selection-copy.ts`.
+- Input mode reset used `buildProcessBoundaryGround` from `src/shared/terminal/protocol/input-modes/terminal-mode-reset-profiles.ts`.
+- Copying terminal context and preparing fork drafts used `terminal-context-text.ts`, `terminal-line-applied-columns.ts`, `agent-session-context-budget.ts` and `agent-session-fork-context.ts`.
 
 ## orca chat screen
 
@@ -80,7 +109,7 @@ SOFTWARE.
 
 ## Geist
 
-Geist 1.802, used for the approval card, was taken unmodified from `src/renderer/src/assets/fonts/Geist-Variable.woff2` in Orca 791edad3a27.
+The approval card uses Geist 1.802 from [Vercel’s geist 1.8.2 package](https://registry.npmjs.org/geist/-/geist-1.8.2.tgz), file `dist/fonts/geist-sans/Geist-Variable.woff2` (SHA-256 `206f01ed08e05c98a51daa7472331c3c71bbb8c1f9d55ea8c70074f3c528a706`). This file is identical to the copy previously sourced from Orca `791edad3a27`. The original notice follows.
 
 ```
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
@@ -181,7 +210,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Terminal search box font
 
-`src/renderer/src/assets/fonts/Geist-Variable.woff2` from Orca `791edad3a27` is used unmodified. The copyright notice and the full text of the SIL Open Font License 1.1 are in [Geist-OFL.txt](src/theme/fonts/Geist-OFL.txt).
+The terminal search box uses the same unmodified [Geist font](#geist) as the approval card. [Geist-OFL.txt](src/theme/fonts/Geist-OFL.txt) reproduces the package’s `LICENSE.txt`, including the Vercel and basement.studio copyright notice and the SIL Open Font License 1.1.
 
 ## Material Icon Theme
 

@@ -1,6 +1,12 @@
-import { toolLabels } from './tool-labels.js'
+import { englishLine, toolLabels } from './tool-labels.js'
 import { Select } from '../theme/pick.js'
-import { mcpCatalog, mcpCategories, mcpCatalogUrl, type CatalogEntry, type McpCategory } from '../orca/mcp-catalog.js'
+import {
+  mcpCatalog,
+  mcpCategories,
+  mcpCatalogUrl,
+  type CatalogEntry,
+  type McpCategory,
+} from '@pitter/core-runtime/mcp-catalog'
 import { McpOperation, type ToolData } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
@@ -57,7 +63,7 @@ export function McpCatalogPanel({
       name: name.trim(),
       entry: entry.id,
       site: site || undefined,
-      credential: entry.headers ? credential : undefined,
+      credential: entry.token ? credential : undefined,
       workspace: workspace || undefined,
     })
     if (!parsed.success) {
@@ -127,7 +133,7 @@ export function McpCatalogPanel({
           </label>
           {conflict && <div role="alert">{t('settings.mcpConflict')}</div>}
           {serverLocation()}
-          {entry.headers && (
+          {entry.token && (
             <>
               <label>
                 {t('settings.mcpToken')}
@@ -177,7 +183,7 @@ export function McpCatalogPanel({
             </button>
             <button
               disabled={
-                !url || conflict || !name.trim() || scope === undefined || (!!entry.headers && !credential.trim())
+                !url || conflict || !name.trim() || scope === undefined || (!!entry.token && !credential.trim())
               }
               onClick={() => void add()}
             >
@@ -234,7 +240,7 @@ function CatalogBrowser({
   const matches = ordered.filter(
     (e) =>
       (filter === 'all' || filter === e.category) &&
-      [e.name, e.line, line(e), e.id, e.url].join(' ').toLowerCase().includes(q),
+      [e.name, englishLine(e), line(e), e.id, e.url].join(' ').toLowerCase().includes(q),
   )
   const mine = page.items.filter((i) => i.name.toLowerCase().includes(q))
   return (

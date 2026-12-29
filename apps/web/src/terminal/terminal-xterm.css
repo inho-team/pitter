@@ -1,39 +1,26 @@
-/* Keeps xterm 6's own scrollbar from overlapping the browser's. */
-[data-terminal] .xterm {
-  height: 100%;
-  width: 100%;
+[data-terminal] > .xterm {
+  inline-size: 100%;
+  block-size: 100%;
 }
 
-[data-terminal] .xterm .xterm-viewport {
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-[data-terminal] .xterm .xterm-viewport::-webkit-scrollbar {
-  display: none;
-}
-
-[data-terminal] .xterm:not(.allow-transparency) .xterm-viewport {
+/* The pane paints the background. xterm scrolls the buffer with its own slider. */
+[data-terminal] > .xterm .xterm-viewport {
   background-color: transparent;
+  overflow-y: hidden;
 }
 
-[data-terminal] .xterm .xterm-screen {
-  forced-color-adjust: none;
-}
-
-/* Narrowing the spacing of full-width punctuation would misalign it with the columns computed on the canvas. */
-[data-terminal] .xterm .xterm-rows {
-  text-spacing-trim: space-all;
-}
-
-[data-terminal] .xterm .xterm-scrollable-element > .xterm-scrollbar > .xterm-slider {
+[data-terminal] .xterm-scrollbar > .xterm-slider {
   border-radius: 4px;
 }
 
-[data-terminal] .xterm .xterm-helpers {
-  left: 0;
+/* Keep the DOM and canvas renderers on the same grid for CJK punctuation. */
+[data-terminal] .xterm-screen {
+  forced-color-adjust: none;
+  text-spacing-trim: space-all;
 }
 
-[data-terminal] .xterm .xterm-helper-textarea {
+/* Anchor IME composition to the screen and let xterm draw the only caret. */
+[data-terminal] .xterm-screen > .xterm-helpers {
+  left: 0;
   caret-color: transparent;
 }

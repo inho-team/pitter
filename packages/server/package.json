@@ -6,6 +6,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "prepare:smoke": "pnpm --filter @pitter/orca-client bundle",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --dir test"
   },
