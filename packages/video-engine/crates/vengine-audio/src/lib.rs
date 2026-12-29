@@ -1,6 +1,8 @@
 use std::path::Path;
 use std::process::Command;
 
+mod decode;
+
 use serde::{Deserialize, Serialize};
 
 use vengine_error::Error;
@@ -203,37 +205,21 @@ pub fn decode_audio(path: &Path) -> Result<Vec<f32>> {
 /// With `range`, decodes only the `(in, out)` seconds (`-ss in -to out`) to 48kHz mono f32.
 pub fn decode_audio_range(path: &Path, range: Option<(f64, f64)>) -> Result<Vec<f32>> {
     let mut cmd = Command::new("ffmpeg");
-    cmd.args(["-v", "error"]);
+    cmd.args(["-nostdin", "-v", "error"]);
     if let Some((from, to)) = range {
         cmd.arg("-ss")
             .arg(format!("{from}"))
             .arg("-to")
             .arg(format!("{to}"));
     }
-    let out = cmd
-        .arg("-i")
-        .arg(path)
-        .args([
-            "-f",
-            "f32le",
-            "-ac",
-            "1",
-            "-ar",
-            &crate::wav::SAMPLE_RATE_HZ.to_string(),
-            "-",
-        ])
-        .output()
-        .map_err(|e| Error::Ffmpeg(format!("failed to run ffmpeg: {e}")))?;
-    if !out.status.success() {
-        return Err(Error::Ffmpeg(format!(
-            "{}: {}",
-            path.display(),
-            String::from_utf8_lossy(&out.stderr)
-        )));
-    }
-    Ok(out
-        .stdout
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .collect())
+    cmd.arg("-i").arg(path).args([
+        "-f",
+        "f32le",
+        "-ac",
+        "1",
+        "-ar",
+        &crate::wav::SAMPLE_RATE_HZ.to_string(),
+        "-",
+    ]);
+    decode::run(&mut cmd, path)
 }
