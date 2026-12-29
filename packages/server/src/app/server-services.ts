@@ -82,7 +82,23 @@ export function createServerServices(opts: PitterServerOptions) {
   connections.on('removed', (id) => void transfers.removed(id))
   const fileServices = { opener: ssh.opener, sessions: remoteFiles, transfers }
   const mail = opts.mail && new MailService({ ...opts.mail, store, box: opts.secrets, dataDir: opts.dataDir, log })
-  const terminals = new Terminals({ store, deps, hosts, daemons, ssh, clientId: PITTER_CLIENT_ID })
+  const terminals = new Terminals({
+    store,
+    deps,
+    hosts,
+    daemons,
+    ssh,
+    clientId: PITTER_CLIENT_ID,
+    ...(deps.disabled && opts.daemonFile
+      ? {
+          local: {
+            dataDir: opts.dataDir,
+            daemonFile: opts.daemonFile,
+            daemonNode: opts.daemonNode ?? process.execPath,
+          },
+        }
+      : {}),
+  })
   const worktrees = new WorktreeService(
     hosts,
     deps,

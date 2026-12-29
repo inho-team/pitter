@@ -67,8 +67,15 @@ function ensureToken(path: string): void {
   }
 }
 
+export type HostRuntime = { daemonFile: string; daemonNode: string }
+
 /** Uses the host as is if it is running, otherwise starts it as a detached process. */
-export async function startHost(opts: { binary: string; dir: string; idleTimeoutMs: number }): Promise<HostAddress> {
+export async function startHost(opts: {
+  binary: string
+  dir: string
+  idleTimeoutMs: number
+  runtime?: HostRuntime
+}): Promise<HostAddress> {
   const { endpoint, tokenPath } = hostAddress(opts.dir)
   mkdirSync(opts.dir, { recursive: true, mode: 0o700 })
   ensureToken(tokenPath)
@@ -85,11 +92,13 @@ export async function startHost(opts: { binary: string; dir: string; idleTimeout
   } else {
     let failed: Error | undefined
     // Installed daemon and test driver are single-file bundles. Source tests use the same daemon bundle.
-    const script = import.meta.url.endsWith('.mjs')
-      ? fileURLToPath(import.meta.url)
-      : fileURLToPath(new URL('../../out/app/daemon.mjs', import.meta.url))
+    const script =
+      opts.runtime?.daemonFile ??
+      (import.meta.url.endsWith('.mjs')
+        ? fileURLToPath(import.meta.url)
+        : fileURLToPath(new URL('../../out/app/daemon.mjs', import.meta.url)))
     const child = spawn(
-      process.execPath,
+      opts.runtime?.daemonNode ?? process.execPath,
       [script, '--pitter-holder', resolve(opts.dir), resolve(opts.binary), String(opts.idleTimeoutMs)],
       { cwd: opts.dir, detached: true, stdio: 'ignore', windowsHide: true },
     )

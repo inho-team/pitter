@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { HostClient, HostRefused } from './client.js'
-import { hostAddress, startHost, type HostAddress } from './process.js'
+import { hostAddress, startHost, type HostAddress, type HostRuntime } from './process.js'
 
 const HOST_IDLE_MS = 15_000
 const BUSY_RETRY_MS = 2000
@@ -34,7 +34,7 @@ async function connect(address: HostAddress, existing = false): Promise<HostClie
   }
 }
 
-type Options = { binary: string; dir: string; build?: string; onHostLost(reason: string): void }
+type Options = { runtime?: HostRuntime; binary: string; dir: string; build?: string; onHostLost(reason: string): void }
 
 export class Generations {
   readonly hosts = new Map<number, HostClient>()
@@ -72,7 +72,12 @@ export class Generations {
   }
 
   private async start() {
-    const address = await startHost({ binary: this.opts.binary, dir: this.activeDir, idleTimeoutMs: HOST_IDLE_MS })
+    const address = await startHost({
+      ...(this.opts.runtime ? { runtime: this.opts.runtime } : {}),
+      binary: this.opts.binary,
+      dir: this.activeDir,
+      idleTimeoutMs: HOST_IDLE_MS,
+    })
     const host = await connect(address)
     if (this.closed) {
       host.destroy()

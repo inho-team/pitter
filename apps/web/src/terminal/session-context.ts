@@ -76,8 +76,12 @@ const control = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g
 
 // oxlint-enable no-control-regex
 
+export function plainTerminalText(capturedText: string) {
+  return withoutControlStrings(capturedText).replace(escape, '').replace(control, '')
+}
+
 export function buildBoundedSessionTranscript(capturedText: string) {
-  const plain = withoutControlStrings(capturedText).replace(escape, '').replace(control, '')
+  const plain = plainTerminalText(capturedText)
   return latestText(
     plain
       .replace(/\r\n?/g, '\n')

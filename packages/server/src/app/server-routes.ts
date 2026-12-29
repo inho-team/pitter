@@ -1,10 +1,11 @@
 import { DriveService } from '../connections/drive-service.js'
 import { mountDrive } from '../connections/drive-routes.js'
 import { trendRoutes } from '../trends/trends-routes.js'
+import { executionRoutes } from './execution-routes.js'
 import { assistants } from '../external-assistants/runtime.js'
 import { homedir } from 'node:os'
 import { WsTickets } from './ws-ticket.js'
-import { mountPeerAdmin, mountPeerTransport } from '../remote/peers.js'
+import { mountPeerAdmin } from '../remote/peers.js'
 import { summarizeMail } from '../channels/mail-summary.js'
 import { BrowserImporter } from '../browser/browser-import/index.js'
 import { BrowserPicker } from '../browser/browser-pick.js'
@@ -176,13 +177,14 @@ export function createServerRoutes(
   const review = { hosts, notes, agents, deps, prWatch, watcher }
   const stopApprovals = watchAssistant(wsDeps, approvals, (s, item) => alerter.onQuestion(s, item))
   mountApprovals(app, approvals, () => 'local')
+  const execution = executionRoutes(services, opts.secrets)
   const external = new ExternalAccess({
     phoneGroup: (base) => peers.phoneGroup(base),
-    mountPeers: (a) => mountPeerTransport(a, peers),
+    mountPeers: execution.transport,
     approvals,
-    mountAssistants: (app) => assistantRuntime()?.mount(app),
     mountReports: (app, deviceOf) => reports.mount(app, { deviceOf, lock }),
     connections: { store: connections, terminals: ssh, files: services.fileServices },
+    mountDeviceTools: [execution.client, (app) => assistantRuntime()?.mount(app)],
     botTools,
     channels,
     review,
@@ -219,12 +221,9 @@ export function createServerRoutes(
     log,
   })
   app.get('/api/v1/whoami', (c) => c.json({ kind: 'local' } satisfies WhoAmI))
-  mountPeerAdmin(
-    app,
-    peers,
-    async () => (await external.status()).url,
-    () => remote.sharePhoneCode(),
-  )
+  const externalUrl = async () => (await external.status()).url
+  execution.admin(app, externalUrl)
+  mountPeerAdmin(app, peers, externalUrl, () => remote.sharePhoneCode())
   mountAdminLockRoutes(app, lock)
   mountWorktreeRoutes(app, worktrees)
   mountMachineRoutes(app, hosts)

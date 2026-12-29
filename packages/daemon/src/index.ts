@@ -1,3 +1,4 @@
+export { PTY_DRIVER } from './install/pty-files.js'
 export { HostRefused } from './host/client.js'
 export { SessionManager, type SessionInfo, type SessionSink } from './session-manager.js'
 export type { Checkpoint } from './session-log.js'
