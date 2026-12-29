@@ -1,4 +1,3 @@
-// Ported from Orca's composer editing rules. The source and license are in apps/web/NOTICE.md.
 import { leadingSpace, mapOffset, markdownRows, type MarkdownRow, type MarkdownTextChange } from './markdown-lines.js'
 import { changeLevel, continueList } from './markdown-list-items.js'
 export type { MarkdownTextChange } from './markdown-lines.js'

@@ -59,11 +59,25 @@ Line wrapping per code block and the copy button were made with reference to `na
 
 The heading, table and inline code styles in `src/agent/markdown.css` follow `native-chat/markdown/native-chat-markdown.css` and `comment-markdown/comment-markdown-element-renderers.tsx` from Orca commit `791edad3a279877609a19a0681a81b624ac031ad`. The MIT license below applies.
 
-`src/renderer/src/components/terminal-pane/terminal-xterm-overrides.css` from Orca commit `791edad3a279877609a19a0681a81b624ac031ad` was ported to `src/terminal/terminal-xterm.css` and adapted to the Pitter terminal. The default fallback font order follows `src/shared/styles/monospace-font-family.ts` from the same commit. The MIT license below applies.
+The following files from the same [Orca commit](https://github.com/stablyai/orca/tree/791edad3a279877609a19a0681a81b624ac031ad) also served as design references for the current interface.
 
-For the web composer, `src/shared/native-chat/input/composer/native-chat-markdown-{lines,list-items,line-edits}.ts` and the editing tests from Orca commit `791edad3a279877609a19a0681a81b624ac031ad` were ported to `apps/web/src/agent` and `apps/web/test`. The MIT license below applies.
+- The fallback font order follows `src/shared/styles/monospace-font-family.ts`.
+- Terminal settings and the jump to the latest message follow `pane-terminal-options.ts`, `native-chat-autoscroll.ts` and `NativeChatJumpToLatest.tsx`.
+- The question rail, search results, match highlighting and relative times in `src/agent/MessageRail.tsx` and `src/agent/RailPreview.tsx` follow `native-chat/viewport/rail`.
+- Split pane dragging and its preview follow `lib/pane-manager/pane-layout/pane-drag-pointer.ts`, `pane-drag-reorder.ts` and `assets/terminal.css`.
 
-The two default palettes come from `src/shared/terminal-themes/defaults.ts` in Orca (https://github.com/stablyai/orca) commit `791edad3a279877609a19a0681a81b624ac031ad`. The terminal settings and the jump to the latest chat message were implemented with reference to `pane-terminal-options.ts`, `native-chat-autoscroll.ts` and `NativeChatJumpToLatest.tsx` from the same commit. `terminal-pane/search/terminal-search-safe-find.ts`, `terminal-search-options.ts` and `src/shared/text/regex-escaping.ts` from the same commit were ported to `src/terminal/terminal-search.ts`. The annotation coordinate calculation and PNG generation code in `media/notes/native-chat-media-notes.ts` and `native-chat-media-notes-draw.ts` from the same commit were ported to `src/agent/image-notes.ts`. The reply quote handling in `native-chat-reply-quote.ts` and `native-chat-markdown-lines.ts` from the same commit was ported to `src/agent/reply.ts` and `src/agent/markdown-lines.ts`. The question rail, search result layout, match highlighting and relative time calculation in `src/agent/MessageRail.tsx` and `src/agent/RailPreview.tsx` were implemented with reference to `native-chat/viewport/rail` from the same commit. Text quoted from the terminal menu is handled in `src/agent/prompt-hidden-characters.ts` and `src/terminal/terminal-quote.ts`, based on `src/shared/text/prompt-hidden-characters.ts`, `native-chat-quote-selection.ts` and `selection-copy.ts` from the same commit. For the input mode reset, `buildProcessBoundaryGround` was ported from `src/shared/terminal/protocol/input-modes/terminal-mode-reset-profiles.ts` in the same commit to `src/terminal/input-modes.ts`. Copying terminal context and the fork draft were implemented in `src/terminal/session-context.ts`, based on `terminal-context-text.ts`, `terminal-line-applied-columns.ts`, `agent-session-context-budget.ts` and `agent-session-fork-context.ts` from the same commit. Moving split panes and its preview were implemented with reference to `lib/pane-manager/pane-layout/pane-drag-pointer.ts`, `pane-drag-reorder.ts` and `assets/terminal.css` from the same commit. The Orca MIT license below applies.
+### Historical ports and adaptations
+
+Earlier versions of Pitter used code and colors from the Orca commit above. Pitter now implements these features independently. The composer editing tests in `apps/web/test` still include cases ported from Orca. The MIT license below covers those tests and the original sources.
+
+- Composer editing and reply quotes used `src/shared/native-chat/input/composer/native-chat-markdown-{lines,list-items,line-edits}.ts` and `native-chat-reply-quote.ts`.
+- Image annotation coordinates and PNG export used `media/notes/native-chat-media-notes.ts` and `native-chat-media-notes-draw.ts`.
+- Terminal styling used `src/renderer/src/components/terminal-pane/terminal-xterm-overrides.css`.
+- The two default palettes came from `src/shared/terminal-themes/defaults.ts`. See [Terminal palettes](../../packages/protocol/TERMINAL-PALETTES.md) for the current sources and licenses.
+- Terminal search used `terminal-pane/search/terminal-search-safe-find.ts`, `terminal-search-options.ts` and `src/shared/text/regex-escaping.ts`.
+- Terminal quotes used `src/shared/text/prompt-hidden-characters.ts`, `native-chat-quote-selection.ts` and `selection-copy.ts`.
+- Input mode reset used `buildProcessBoundaryGround` from `src/shared/terminal/protocol/input-modes/terminal-mode-reset-profiles.ts`.
+- Copying terminal context and preparing fork drafts used `terminal-context-text.ts`, `terminal-line-applied-columns.ts`, `agent-session-context-budget.ts` and `agent-session-fork-context.ts`.
 
 ## orca chat screen
 

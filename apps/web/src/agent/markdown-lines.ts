@@ -1,5 +1,3 @@
-// The part of Orca that tells code blocks and lists apart, needed for quoting and editing. The source is in NOTICE.md.
-
 export type Line = { start: number; end: number; text: string }
 export type MarkdownTextChange = { from: number; to: number; text: string }
 export type ListItem = {

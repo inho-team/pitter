@@ -1,7 +1,6 @@
 import type { AgentItem } from '@pitter/protocol'
 import { fencedLines } from './markdown-lines.js'
 
-// Sends text in the same form as Orca's quotes. The source and license are in apps/web/NOTICE.md.
 export type ReplyTarget = { id: string; author: 'user' | 'agent'; excerpt: string }
 export const NATIVE_CHAT_REPLY_EXCERPT_MAX = 500
 const mine = '> Replying to my earlier message:'

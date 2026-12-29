@@ -1,4 +1,3 @@
-// Ported from Orca's composer editing rules. The source and license are in apps/web/NOTICE.md.
 import {
   columns,
   markdownRows,
