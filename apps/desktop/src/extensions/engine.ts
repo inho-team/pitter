@@ -22,6 +22,7 @@ function save(p: Profile) {
     migration: e.migration,
     manifest: e.manifest,
     menus: [...e.menus],
+    side: e.side,
   }))
   writeFileSync(file(p) + '.next', JSON.stringify(data), { mode: 0o600 })
   renameSync(file(p) + '.next', file(p))
@@ -39,14 +40,19 @@ async function load(p: Profile, e: Entry) {
     throw new Error('Extension changed')
   }
   e.info = {
-    ...e.info,
-    id: ext.id,
+    ...makeEntry(ext.id, path, m, e.info.source).info,
+    path: e.info.path,
     name: ext.name,
     version: ext.version,
     enabled: true,
-    loadError: null,
-    permissions: m.permissions ?? [],
   }
+  const previous = p.entries.get(ext.id)
+  if (previous?.migration && previous !== e && previous.info.source === 'webstore' && e.info.source === 'webstore') {
+    e.side = previous.side
+    e.menus = new Map(previous.menus)
+  }
+  if (!e.info.permissions.includes('sidePanel')) e.side = false
+  if (!e.info.permissions.includes('contextMenus')) e.menus.clear()
   p.entries.set(ext.id, e)
 }
 async function restore(p: Profile, host: ExtensionHost) {
@@ -55,11 +61,25 @@ async function restore(p: Profile, host: ExtensionHost) {
     for (const e of legacyEntries(p, host.dir, [...enabled, ...host.ids('pinned', p.id)])) p.entries.set(e.info.id, e)
   } else {
     const data = JSON.parse(readFileSync(file(p), 'utf8')) as Array<
-      Pick<Entry, 'info' | 'manifest' | 'migration'> & { menus: Array<[string, ReturnType<Entry['menus']['get']>]> }
+      Pick<Entry, 'info' | 'manifest' | 'migration'> & {
+        side?: boolean
+        menus: Array<[string, ReturnType<Entry['menus']['get']>]>
+      }
     >
-    for (const { info, manifest, menus, migration } of data) {
+    const pending = data.filter((x) => x.migration && x.side === undefined)
+    const legacy = pending.length
+      ? legacyEntries(
+          p,
+          host.dir,
+          pending.map((x) => x.info.id),
+        )
+      : []
+    for (const { info, manifest, menus, migration, side } of data) {
       const entry = makeEntry(info.id, info.path, manifest, info.source)
       entry.migration = migration
+      const previous = migration && side === undefined ? legacy.find((e) => e.info.id === info.id) : undefined
+      entry.side = side ?? previous?.side ?? false
+      if (previous && !menus.length) entry.menus = previous.menus
       for (const [key, item] of menus) if (item) entry.menus.set(key, item)
       p.entries.set(info.id, entry)
     }
@@ -82,7 +102,7 @@ export function createEngine(host: ExtensionHost): ExtensionEngine {
   const bySession = (s: Electron.Session) => [...profiles.values()].find((p) => p.ses === s)
   const tabs = tabList(host)
   const ui = actions(host, tabs, bySession)
-  const ipc = bridge(host, tabs, ui, bySession)
+  const ipc = bridge(host, tabs, ui, bySession, save)
   async function get(id: string) {
     const profile = host.profiles().find((x) => x.id === id)
     if (!profile) throw new Error('Unknown profile')

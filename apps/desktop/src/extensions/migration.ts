@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from
 import { cp, mkdtemp, writeFile, rm, lstat } from 'node:fs/promises'
 import { join, isAbsolute, basename } from 'node:path'
 import { makeEntry, manifestAt, type Entry, type Profile } from './model.js'
-import type { ExtensionInfo } from '@pitter/protocol'
+import type { ExtensionInfo, ExtensionMenuItem } from '@pitter/protocol'
 
 export function extensionId(key: Buffer) {
   return createHash('sha256')
@@ -29,16 +29,39 @@ function keys(root: string) {
   return result
 }
 
+type SavedMenu = Partial<ExtensionMenuItem> & { id: string | number; contexts?: string[]; visible?: boolean }
+type SavedState = { contextMenus?: SavedMenu[]; openSidePanelOnActionClick?: boolean }
+
+function restoreActions(e: Entry, state?: SavedState) {
+  e.side = e.info.permissions.includes('sidePanel') && state?.openSidePanelOnActionClick === true
+  if (!e.info.permissions.includes('contextMenus') || !Array.isArray(state?.contextMenus)) return
+  for (const item of state.contextMenus) {
+    if (!item || item.visible === false || (typeof item.id !== 'string' && typeof item.id !== 'number')) continue
+    const key = String(item.id)
+    const type = item.type === 'checkbox' || item.type === 'radio' || item.type === 'separator' ? item.type : 'normal'
+    if (type !== 'separator' && typeof item.title !== 'string') continue
+    e.menus.set(key, {
+      key,
+      type,
+      title: item.title ?? '',
+      enabled: item.enabled !== false,
+      checked: item.checked === true,
+      children: [],
+      contexts: Array.isArray(item.contexts) ? item.contexts : ['page'],
+    })
+  }
+}
+
 export function legacyEntries(p: Profile, dir: string, selected: string[]) {
   const root = join(dir, 'browser-extensions')
   const installed = join(root, 'installed.json')
   if (!existsSync(installed)) return []
   const marker = join(root, 'migrated-' + p.id + '.json')
   if (existsSync(marker) && JSON.parse(readFileSync(marker, 'utf8')) !== p.partition) return []
-  const entries = JSON.parse(readFileSync(installed, 'utf8')) as ExtensionInfo[]
+  const entries = JSON.parse(readFileSync(installed, 'utf8')) as (ExtensionInfo & { optionsPage?: string })[]
   const state = join(root, 'profile-state.json')
   const profiles = existsSync(state)
-    ? (JSON.parse(readFileSync(state, 'utf8')) as Record<string, Record<string, unknown>>)
+    ? (JSON.parse(readFileSync(state, 'utf8')) as Record<string, Record<string, SavedState>>)
     : {}
   const ids = new Set([...selected, ...Object.keys(profiles[p.id] ?? {})])
   const known = keys(root)
@@ -49,9 +72,16 @@ export function legacyEntries(p: Profile, dir: string, selected: string[]) {
     const e = makeEntry(
       row.id,
       source,
-      { name: row.name, version: row.version, manifest_version: 3, permissions: row.permissions },
+      {
+        name: row.name,
+        version: row.version,
+        manifest_version: 3,
+        permissions: row.permissions,
+        options_page: row.optionsPage,
+      },
       row.source,
     )
+    restoreActions(e, profiles[p.id]?.[row.id])
     e.migration = { key: known.get(row.id), version: row.version }
     const sync = join(root, 'sync-storage', p.id, row.id + '.json')
     if (existsSync(sync) && !existsSync(syncFile(p, e))) saveSync(p, e, JSON.parse(readFileSync(sync, 'utf8')))

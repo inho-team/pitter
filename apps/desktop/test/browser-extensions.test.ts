@@ -371,6 +371,12 @@ test('extensions survive clearing data and restarting with logins, and turning t
   expect(await ask(b, 'hello')).toBe(`hi ${b}`)
   expect(await ask(b, 'cookie')).toBe('me')
 
+  expect((await bar(tab))?.actions[0]).toMatchObject({ hasOptionsPage: true, pinned: true })
+  const menu = await act<ExtensionMenu>({ do: 'menu', profile, id, page: tab })
+  expect(menu.groups[0]?.items[0]?.title).toBe('Test menu')
+  await win.getByRole('button', { name: 'Test button' }).click()
+  await win.getByRole('region', { name: 'Test extension' }).waitFor()
+  await win.getByRole('button', { name: 'Close side panel' }).click()
   expect(await act({ do: 'use', profile, on: false })).toEqual({ ok: true })
   expect(await act<ExtensionList>({ do: 'list', profile })).toEqual({ on: false, extensions: [] })
   await show(tab)

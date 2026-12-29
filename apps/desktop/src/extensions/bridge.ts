@@ -30,7 +30,13 @@ function editMenu(e: Entry, method: string, args: unknown[]) {
     children: [],
   })
 }
-export function bridge(host: ExtensionHost, tabs: Tabs, ui: Actions, bySession: (s: Session) => Profile | undefined) {
+export function bridge(
+  host: ExtensionHost,
+  tabs: Tabs,
+  ui: Actions,
+  bySession: (s: Session) => Profile | undefined,
+  save: (profile: Profile) => void,
+) {
   function invoke(ses: Session, from: string, method: string, args: unknown[]) {
     const p = bySession(ses)
     const url = URL.parse(from)
@@ -39,7 +45,11 @@ export function bridge(host: ExtensionHost, tabs: Tabs, ui: Actions, bySession: 
     const value = args[0]
     if (method.startsWith('sync.')) return syncStorage(p, e, method, value)
     if (method.startsWith('tabs.')) return tabs.invoke(p, e, method, value)
-    if (method.startsWith('menu.')) return editMenu(e, method, args)
+    if (method.startsWith('menu.')) {
+      const result = editMenu(e, method, args)
+      save(p)
+      return result
+    }
     const data = (value ?? {}) as Record<string, string>
     if (method.startsWith('cookies.')) return cookies(p, e, method, data)
     return action(p, e, method, value, data)
@@ -59,8 +69,10 @@ export function bridge(host: ExtensionHost, tabs: Tabs, ui: Actions, bySession: 
   }
   function sidePanel(p: Profile, e: Entry, page: string | undefined, method: string, data: Record<string, string>) {
     if (!e.info.permissions.includes('sidePanel')) throw new Error('Permission denied')
-    if (method === 'sidePanel.setPanelBehavior') e.side = !!data.openPanelOnActionClick
-    else if (method === 'sidePanel.open' && page) ui.openSide(p, e, page)
+    if (method === 'sidePanel.setPanelBehavior') {
+      e.side = !!data.openPanelOnActionClick
+      save(p)
+    } else if (method === 'sidePanel.open' && page) ui.openSide(p, e, page)
     else if (method === 'sidePanel.close' && page)
       ui.close((profile, target, id) => profile === p && target === page && id === e.info.id)
     else throw new Error('Unknown action')
