@@ -29,7 +29,7 @@ function scene(
 }
 
 export const scenarios: readonly Scenario[] = [
-  scene('tour', start, copy('30-second tour'), copy('Approve a documentation update and review the result.')),
+  scene('tour', start, copy('30-second tour'), copy('Approve a caption for a sunset video and check your draft.')),
   scene(
     'onboarding',
     start,

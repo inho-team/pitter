@@ -5,6 +5,11 @@ const REFS = ['main', 'origin/main', 'feat/desktop-tabs', 'origin/feat/desktop-t
 
 /** A fake worktree with something to lose. The rest are clean. */
 const RISKY = 'k-2'
+const cleanupSamples: Record<string, { pr: number; bytes: number }> = {
+  'k-2': { pr: 128, bytes: 640 * 2 ** 20 },
+  'k-3': { pr: 131, bytes: 384 * 2 ** 20 },
+  'krill:old': { pr: 108, bytes: 2 ** 31 },
+}
 const checkOf = (name: string, id: string, token: string): RemovalCheck => ({
   name,
   branch: name,
@@ -66,8 +71,10 @@ export function createMockWorktrees(
                 repo: r.name,
                 name: w.displayName,
                 branch: w.branch,
-                pr: 124,
-                bytes: 2 ** 30,
+                ...((typeof location !== 'undefined' &&
+                new URLSearchParams(location.search).get('scenario') === 'cleanup'
+                  ? cleanupSamples[w.id]
+                  : undefined) ?? { pr: 124, bytes: 2 ** 30 }),
               })),
           ),
     checkRemoval: async (hostId, id) => checkOf(find(hostId, id).displayName, id, 'seen'),

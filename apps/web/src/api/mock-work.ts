@@ -17,9 +17,13 @@ const EDITS = [
 const TICK_MS = 1500
 
 /** A fake work site. Edits files in turn while being viewed. With workSample in the address, also shows finished work. */
-export function createMockWork(emit: (m: ServerMessage) => void, sessions: AgentSummary[]) {
+export function createMockWork(emit: (m: ServerMessage) => void, sessions: AgentSummary[], lang?: 'ko' | 'en') {
   const began = Date.now() - 252_000
   const files = EDITS.map((f) => ({ ...f }))
+  const upload = [
+    { path: 'test/upload.test.ts', added: 7, removed: 2 },
+    { path: 'src/upload.ts', added: 3, removed: 1 },
+  ]
   const sample = typeof location !== 'undefined' && new URLSearchParams(location.search).has('workSample')
   let timer: ReturnType<typeof setInterval> | undefined
   let n = 0
@@ -27,13 +31,14 @@ export function createMockWork(emit: (m: ServerMessage) => void, sessions: Agent
     const at = { hostId: s.hostId, sessionId: s.sessionId }
     if (s.status === 'attention')
       return { ...at, state: 'attention', ask: 'pnpm test --filter upload', files: [], fileCount: 0 }
+    const changes = lang && s.sessionId === 'a2' ? upload : files
     return {
       ...at,
       state: 'working',
       startedAt: began,
-      tool: { name: 'Edit', target: files[0]!.path },
-      files: files.map((f) => ({ ...f })),
-      fileCount: 6,
+      tool: { name: 'Edit', target: changes[0]!.path },
+      files: changes.map((f) => ({ ...f })),
+      fileCount: changes === upload ? upload.length : 6,
     }
   }
   const send = () => {
@@ -56,11 +61,11 @@ export function createMockWork(emit: (m: ServerMessage) => void, sessions: Agent
     kind: 'approval',
     approval: {
       state: 'pending',
-      title: 'Run this command?',
+      title: lang === 'ko' ? '업로드 검사를 실행할까요?' : 'Run this command?',
       detail: 'pnpm test --filter upload',
       options: [
-        { id: 'yes', label: 'Allow', intent: 'allow_once' },
-        { id: 'no', label: 'Deny', intent: 'reject_once' },
+        { id: 'yes', label: lang === 'ko' ? '허용' : 'Allow', intent: 'allow_once' },
+        { id: 'no', label: lang === 'ko' ? '거절' : 'Deny', intent: 'reject_once' },
       ],
     },
   }

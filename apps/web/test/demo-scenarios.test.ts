@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ServerMessage } from '@pitter/protocol'
+import { mockTickets } from '../src/api/mock/teams.js'
 import { scenarios } from '../src/demo/scenarios.js'
 import { mockChat } from '../src/api/mock-chat.js'
 import { createMockClient } from '../src/api/mock.js'
@@ -25,6 +26,33 @@ function open(key: string) {
   return { client, updates, snapshot: events.find((m) => m.type === 'agent.snapshot') }
 }
 
+test('Korean demo sessions have their own work and translated approval choices', () => {
+  const client = createMockClient(false, mockChat('demo-tour', 'ko'))
+  const events: ServerMessage[] = []
+  client.onMessage((m) => events.push(m))
+  client.send({ v: 1, type: 'asks.watch', on: true })
+  client.send({ v: 1, type: 'work.watch', on: true })
+  vi.advanceTimersByTime(1)
+  const approval = events.find((m) => m.type === 'asks.changed')?.asks[0]?.item.approval
+  expect(approval?.options.map((o) => o.label)).toEqual(['허용', '거절'])
+  client.send({
+    ...ref,
+    hostId: 'mini',
+    sessionId: 'a2',
+    type: 'agent.approve',
+    itemId: 'work-approval',
+    revision: 1,
+    optionId: 'yes',
+  })
+  vi.advanceTimersByTime(1)
+  const cards = events.filter((m) => m.type === 'work.changed').at(-1)?.cards
+  expect(cards?.find((c) => c.sessionId === 'a2')?.files[0]?.path).toBe('test/upload.test.ts')
+  expect(cards?.find((c) => c.sessionId === 'a1')?.files[0]?.path).toBe('src/Header.tsx')
+  client.send({ v: 1, type: 'work.watch', on: false })
+  expect(mockTickets('ko').every((ticket) => /[가-힣]/.test(ticket.title))).toBe(true)
+  expect(mockTickets('en')[0]?.tag).toBe('Release')
+})
+
 test('the catalog resolves to bilingual fixtures without shadowing normal mock chats', () => {
   expect(new Set(scenarios.map((s) => s.key)).size).toBe(scenarios.length)
   for (const s of scenarios) {
@@ -39,14 +67,14 @@ test('the catalog resolves to bilingual fixtures without shadowing normal mock c
 })
 
 test('approval produces two edits and a result only once and a new visit starts fresh', () => {
-  const { client, updates, snapshot } = open('tour')
+  const { client, updates, snapshot } = open('approval')
   expect(snapshot?.items.at(-1)?.approval?.state).toBe('pending')
   const approve = { ...ref, type: 'agent.approve', itemId: 'review', revision: 1, optionId: 'yes' } as const
   client.send(approve)
   client.send(approve)
   expect(updates()).toHaveLength(1)
   expect(updates()[0]?.items.map((i) => i.kind)).toEqual(['approval', 'diff', 'diff', 'assistant'])
-  expect(open('tour').snapshot?.items.at(-1)?.approval?.state).toBe('pending')
+  expect(open('approval').snapshot?.items.at(-1)?.approval?.state).toBe('pending')
 })
 
 test('declining opens a free response, then records it without editing', () => {
@@ -79,6 +107,32 @@ test('stream revisions end with a table and code, and stop cancels pending chunk
   expect(mobile.updates().at(-1)?.working).toBe(false)
 })
 
+test('send now preserves queued edits and files across reattachment and ignores duplicate sends', () => {
+  const { client, updates } = open('queue')
+  const items: ServerMessage[] = []
+  client.onMessage((m) => items.push(m))
+  client.send({
+    ...ref,
+    type: 'agent.queue',
+    action: { op: 'edit', messageId: 'm2', version: 'm2-1', text: 'Review this' },
+  })
+  const send = { ...ref, type: 'agent.queue', action: { op: 'send', messageId: 'm2' } } as const
+  client.send(send)
+  client.send(send)
+  expect(
+    updates()
+      .at(-1)
+      ?.queue?.messages.map((m) => m.id),
+  ).toEqual(['m1', 'm3'])
+  client.send({ ...ref, type: 'agent.detach' })
+  client.send({ ...ref, type: 'agent.attach' })
+  vi.advanceTimersByTime(1)
+  const snapshot = items.filter((m) => m.type === 'agent.snapshot').at(-1)
+  expect(snapshot?.items.filter((i) => i.text === 'Review this')).toEqual([
+    expect.objectContaining({ kind: 'user', files: ['design.png'] }),
+  ])
+})
+
 test('edit, reorder and interrupt preserve the queue', () => {
   const { client, updates } = open('interrupt')
   client.send({ ...ref, type: 'agent.queue', action: { op: 'edit', messageId: 'm3', version: 'm3-1', text: 'First' } })
@@ -96,4 +150,14 @@ test('loading waits for a snapshot, empty chat arrives, and disconnection reache
   open('reconnecting').client.onDisconnect!(disconnected)
   vi.advanceTimersByTime(1000)
   expect(disconnected).toHaveBeenCalledOnce()
+})
+
+test('the tour saves a caption once without any file changes', () => {
+  const { client, updates } = open('tour')
+  const save = { ...ref, type: 'agent.approve', itemId: 'review', revision: 1, optionId: 'yes' } as const
+  client.send(save)
+  client.send(save)
+  expect(updates()).toHaveLength(1)
+  expect(updates()[0]?.items.map((i) => i.kind)).toEqual(['approval', 'assistant'])
+  expect(open('tour').snapshot?.items.at(-1)?.approval?.state).toBe('pending')
 })
