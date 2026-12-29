@@ -47,7 +47,7 @@ export function AskCard({
         marginTop: mobile ? 0 : 10,
         padding: '12px 14px',
         border: '1px solid var(--line2)',
-        borderRadius: 10,
+        borderRadius: 12,
         background: 'var(--surface)',
         display: 'flex',
         alignItems: 'center',
@@ -63,7 +63,7 @@ export function AskCard({
             {ask.reason}
           </span>
         ) : (
-          <span style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>
+          <span style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text3)' }}>
             {ask.kind === 'login' ? t('space.ask.loginMeaning', { site: ask.site }) : t('space.ask.permissionMeaning')}
           </span>
         )}

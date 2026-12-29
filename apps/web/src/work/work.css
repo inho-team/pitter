@@ -24,15 +24,11 @@
   min-width: 0;
   min-height: 0;
 }
-.kr .work-floor h2 {
-  margin-block: 0;
-  padding: 8px;
-}
 .kr .work-pane button {
   min-height: 30px;
   padding: 4px 10px;
   border: 1px solid var(--line3);
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--text);
   font-size: 12px;
   white-space: nowrap;
@@ -74,7 +70,7 @@
   min-width: 0;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .kr .work-card[data-state='attention'] {
   border-color: var(--skin-accent-fill);
@@ -121,6 +117,9 @@
   font-size: 12px;
   color: var(--skin-accent);
 }
+.kr .work-card[data-state='attention'] .work-state {
+  color: var(--redtext);
+}
 .kr .work-card[data-state='done'] .work-state {
   color: var(--green);
 }
@@ -136,7 +135,7 @@
   overflow: hidden;
   background: var(--deep);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 8px;
 }
 .kr .work-approval.chat {
   container-type: inline-size;
@@ -174,12 +173,12 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   padding: 4px 7px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--surface);
   overflow-wrap: anywhere;
 }
 .kr .work-say .work-percent {
-  font-size: 26px;
+  font-size: 22px;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }

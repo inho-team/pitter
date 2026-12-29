@@ -48,7 +48,7 @@ export function registerTerminalImagesTests() {
     await page.getByRole('button', { name: 'Switch to chat' }).click()
     const area = page.locator('.terminal-chat')
     await expect(area.getByRole('log')).toContainText('Read complete')
-    await expect(area.locator('[data-attached]')).toHaveText(['deleted.png', 'notes.pdf'])
+    await expect(area.locator('[data-attached]')).toHaveText(['deleted.png · Image unavailable', 'notes.pdf'])
     const imgs = area.locator('[data-sent-image] img')
     await expect(imgs).toHaveCount(2)
     await imgs.evaluateAll((els) => Promise.all(els.map((e) => (e as HTMLImageElement).decode())))

@@ -55,20 +55,6 @@ export function WorkflowEditor(props: Props) {
         />
       )}
       {workflowCanvas(model)}
-      {ticket?.number !== undefined && p.onTicket && (
-        <button
-          className="ui-btn small"
-          style={{ alignSelf: 'flex-start', marginLeft: 16 }}
-          onClick={() =>
-            model.guard(() => {
-              p.onClose()
-              p.onTicket?.(ticket.id)
-            })
-          }
-        >
-          {ticketKey({ number: ticket.number })}
-        </button>
-      )}
       {model.shownRun &&
         p.runLinks?.(model.shownRun, (go) =>
           model.guard(() => {
@@ -76,6 +62,21 @@ export function WorkflowEditor(props: Props) {
             go()
           }),
         )}
+      {ticket?.number !== undefined && p.onTicket && (
+        <div style={{ padding: '8px 16px', borderTop: '1px solid var(--line)', background: 'var(--panel)' }}>
+          <button
+            className="ui-btn small"
+            onClick={() =>
+              model.guard(() => {
+                p.onClose()
+                p.onTicket?.(ticket.id)
+              })
+            }
+          >
+            {model.t('wf.openTicket', { key: ticketKey({ number: ticket.number }) })}
+          </button>
+        </div>
+      )}
       {bar}
     </div>
   )
@@ -104,7 +105,7 @@ function workflowHeader(model: WorkflowEditorModel) {
     <header
       className="titlebar"
       style={{
-        minHeight: 40,
+        minHeight: 56,
         flexWrap: 'wrap',
         flex: 'none',
         display: 'flex',
@@ -123,11 +124,11 @@ function workflowHeader(model: WorkflowEditorModel) {
       >
         <CloseIcon size={16} />
       </button>
-      <div style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 9, border: '1px solid var(--line2)' }}>
-        <button aria-pressed={wf.scope === 'team'} onClick={() => toScope('team')} className="ui-tool text-tool">
+      <div className="ui-seg">
+        <button aria-pressed={wf.scope === 'team'} onClick={() => toScope('team')}>
           {t('wf.teams')}
         </button>
-        <button aria-pressed={wf.scope === 'member'} onClick={() => toScope('member')} className="ui-tool text-tool">
+        <button aria-pressed={wf.scope === 'member'} onClick={() => toScope('member')}>
           {t('wf.agent')}
         </button>
       </div>
@@ -151,7 +152,7 @@ function workflowHeader(model: WorkflowEditorModel) {
         className="ui-input small"
         style={{ width: 220 }}
       />
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
         <input
           type="checkbox"
           aria-label={t('wf.on')}
@@ -236,7 +237,7 @@ function processNavigation(model: WorkflowEditorModel) {
             ＋ {t('wf.addProcess')}
           </button>
           <label
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}
             title={t('wf.followHelp')}
           >
             <input

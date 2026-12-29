@@ -67,7 +67,8 @@ function useQuestionCard({ item, docked = false, ask, mobile, disabled, onAnswer
     setOutcome(got)
   }
   const ready = !locked && answersReady(ask.questions, drafts)
-  const instant = isInstant(ask.questions) && !(docked && ask.questions[0]?.options.some((o) => o.preview))
+  // The full card only selects on press. A separate button sends, so a stray press never answers.
+  const instant = !docked && isInstant(ask.questions)
   const [step, setStep] = useState(0)
   const [collapsed, setCollapsed] = useState(false)
   const heading = useRef<HTMLDivElement>(null)
@@ -207,6 +208,7 @@ function questionHeading(model: QuestionCardModel) {
                 <span>{t('question.step', { n: step + 1, total: ask.questions.length })}</span>
                 <button
                   type="button"
+                  className="question-previous"
                   disabled={locked || step === 0}
                   aria-label={t('question.previous')}
                   onClick={() => go(step - 1)}
@@ -229,7 +231,7 @@ function questionHeading(model: QuestionCardModel) {
               aria-expanded={!collapsed}
               onClick={() => setCollapsed(!collapsed)}
             >
-              {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
             </button>
           </div>
         </div>
@@ -253,7 +255,7 @@ function questions(model: QuestionCardModel) {
           >
             {!docked && (
               <div>
-                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{q.header ?? t('agent.question')}</div>
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>{q.header ?? t('agent.question')}</div>
                 <div
                   id={`${group}-${q.id}`}
                   style={{ fontWeight: 600, color: 'var(--text)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
@@ -297,7 +299,7 @@ function questions(model: QuestionCardModel) {
                       {o.description && (
                         <span
                           className="question-description"
-                          style={docked ? undefined : { display: 'block', fontSize: 12.5, color: 'var(--muted)' }}
+                          style={docked ? undefined : { display: 'block', fontSize: 13, color: 'var(--muted)' }}
                         >
                           {o.description}
                         </span>
@@ -327,9 +329,7 @@ function questions(model: QuestionCardModel) {
               </>
             ) : (
               ask.state === 'resolved' && (
-                <div
-                  style={{ fontSize: 12.5, color: 'var(--muted)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-                >
+                <div style={{ fontSize: 13, color: 'var(--muted)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                   {t('agent.answered', { option: answerText(q, ask.answers) || t('question.skipped') })}
                 </div>
               )
@@ -362,10 +362,10 @@ function questionFooter(model: QuestionCardModel) {
   return (
     <>
       {ask.state === 'cancelled' && (
-        <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{t('question.cancelled')}</div>
+        <div style={{ fontSize: 13, color: 'var(--muted)' }}>{t('question.cancelled')}</div>
       )}
       {pending && note && (
-        <div role="alert" style={{ fontSize: 12.5, color: 'var(--redtext)' }}>
+        <div role="alert" style={{ fontSize: 13, color: 'var(--redtext)' }}>
           {note}
         </div>
       )}
@@ -387,8 +387,8 @@ function questionFooter(model: QuestionCardModel) {
                     alignSelf: mobile ? 'stretch' : 'flex-start',
                     height: mobile ? 44 : 28,
                     padding: '0 12px',
-                    borderRadius: mobile ? 10 : 6,
-                    fontSize: mobile ? 14 : 12.5,
+                    borderRadius: mobile ? 12 : 8,
+                    fontSize: mobile ? 14 : 13,
                     fontWeight: 500,
                     background: 'var(--accent-fill)',
                     color: 'var(--accent-on)',

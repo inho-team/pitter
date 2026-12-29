@@ -84,7 +84,7 @@ test('tapping a card opens a sheet that moves the ticket', async () => {
 test('board button opens the full-screen board with fixed-width columns', async () => {
   await setup()
   fireEvent.click(screen.getByRole('button', { name: 'Kanban board' }))
-  const board = screen.getByRole('dialog', { name: 'Ticket board' })
+  const board = screen.getByRole('dialog', { name: 'Kanban board' })
   const todo = within(board).getByRole('group', { name: 'To do' })
   expect(todo.style.width).toBe('300px')
   expect(within(todo).getByText('GUI')).toBeTruthy()

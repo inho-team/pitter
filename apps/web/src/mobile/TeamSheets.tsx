@@ -44,53 +44,34 @@ function useSubmit(onClose: () => void) {
   }
 }
 
-/** 모바일 팀원 설정 시트(시안 5.9절): 이름·역할·엔진만. 나머지는 데스크톱 대화상자에서 고친다. member가 없으면 새 팀원. */
+/** The add-bot sheet (mockup section 5.9): name, role and engine only. The rest is in the bot settings dialog. */
 export function MemberSheet(p: {
-  member?: Member
-  teamName: string
-  onSave(d: { name: string; role?: string; engine: Member['engine']; model?: null }): Promise<void>
+  onSave(d: { name: string; role?: string; engine: Member['engine'] }): Promise<void>
   onConnectEngine(): void
   onClose(): void
 }) {
   const { t } = useI18n()
-  const [name, setName] = useState(p.member?.name ?? '')
-  const [role, setRole] = useState(p.member?.role ?? '')
-  const [engine, setEngine] = useState<Member['engine']>(p.member?.engine ?? 'claude')
+  const [name, setName] = useState('')
+  const [role, setRole] = useState('')
+  const [engine, setEngine] = useState<Member['engine']>('claude')
   const [open, setOpen] = useState(false)
   const submit = useSubmit(p.onClose)
-  const save = () => {
-    const m = p.member
-    const changedRole = role.trim() !== (m?.role ?? '')
-    if (m && !changedRole && name.trim() === m.name && engine === m.engine) return p.onClose()
-    submit.run(
-      p.onSave({
-        name: name.trim(),
-        engine,
-        ...(changedRole ? { role: role.trim() } : {}),
-        ...(m && engine !== m.engine ? { model: null } : {}),
-      }),
-    )
-  }
+  const save = () => submit.run(p.onSave({ name: name.trim(), engine, ...(role.trim() ? { role: role.trim() } : {}) }))
   const row = (e: Member['engine'], head: boolean) => (
     <>
       <EngineMark agent={e} size={30} />
       <span style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', flex: 1 }}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>{t(`engine.${e}`)}</span>
-        <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{ENGINE_SUB[e]}</span>
+        <span style={{ fontSize: 13, color: 'var(--muted)' }}>{ENGINE_SUB[e]}</span>
       </span>
       {head ? <ChevronDown size={14} /> : e === engine && <span style={{ color: 'var(--green)' }}>✓</span>}
     </>
   )
   return (
-    <Sheet title={p.member ? t('team.memberSettings') : t('member.new')} onClose={p.onClose}>
+    <Sheet title={t('member.new')} onClose={p.onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '0 8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Avatar
-            m={{ ...p.member, name: name || '?', color: p.member?.color ?? 'var(--muted2)' }}
-            size={44}
-            font={18}
-          />
-          <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{p.teamName}</span>
+          <Avatar m={{ name: name || '?', color: 'var(--muted2)' }} size={44} font={18} />
         </div>
         <Field label={t('member.name')}>
           <input value={name} onChange={(e) => setName(e.target.value)} className="ui-input touch" />
@@ -233,7 +214,7 @@ export function NewTeamSheet(p: { members: Member[]; onCreate(input: TeamInput):
               onClick={() => setWorkflow(w)}
               style={{
                 padding: '10px 12px',
-                borderRadius: 10,
+                borderRadius: 12,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 2,

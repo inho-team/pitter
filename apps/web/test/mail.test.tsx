@@ -74,7 +74,7 @@ test('arrows and Enter open a message, Esc goes back to the list', async () => {
   const heading = await screen.findByRole('heading', { name: 'Your order has shipped' })
   await waitFor(() => expect(document.activeElement).toBe(heading))
   fireEvent.keyDown(heading, { key: 'Escape' })
-  expect(screen.queryByRole('heading')).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Your order has shipped' })).toBeNull()
   expect(document.activeElement).toBe(list)
 })
 
@@ -98,7 +98,7 @@ test('a late text does not replace a newer choice', async () => {
   fireEvent.click(rows()[1]!)
   await answer('mail-1')
   await answer('mail-0')
-  expect(screen.getByRole('heading').textContent).toBe('text of mail-1')
+  expect(screen.getAllByRole('heading').at(-1)!.textContent).toBe('text of mail-1')
 })
 
 test('images are shown for one message only', async () => {

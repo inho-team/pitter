@@ -53,7 +53,7 @@
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   color: var(--redtext);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .kr .log-lines {
   flex: 1;

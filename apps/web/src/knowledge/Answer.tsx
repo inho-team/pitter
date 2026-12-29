@@ -69,7 +69,7 @@ export function Answer(p: {
       )}
       {a.status === 'done' && <Body answer={a} lookup={p.lookup} onSpot={p.onSpot} />}
       {a.sent.length > 0 && (
-        <details className="kn-sent">
+        <details className="ui-more kn-sent">
           <summary>{t('knowledge.sent', { n: a.sent.length })}</summary>
           <ul>
             {a.sent.map((id) => {

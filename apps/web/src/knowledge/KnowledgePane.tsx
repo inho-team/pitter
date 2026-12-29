@@ -187,9 +187,9 @@ export function KnowledgePane({ client }: { client: PitterClient }) {
           at.hide()
         }}
       >
-        <div className="kn-head">
+        <div className="ui-head">
           <h1>{t('knowledge.title')}</h1>
-          <ActionButton size="small" onClick={() => setSheet('folder')}>
+          <ActionButton size="small" className="ui-end" onClick={() => setSheet('folder')}>
             {t('knowledge.folder')}
           </ActionButton>
         </div>

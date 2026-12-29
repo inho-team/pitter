@@ -19,7 +19,7 @@ const show = (image: (item: string, index: number) => Promise<AgentImage>) =>
     </I18nProvider>,
   )
 
-test('shows attached images and enlarges them on click; unreadable images and files show only their names', async () => {
+test('shows attached images and enlarges them on click; unreadable images and files show their names', async () => {
   const image = vi.fn(async (_item: string, index: number): Promise<AgentImage> =>
     index === 0 ? { ok: true, mimeType: 'image/png', data: 'QUJD' } : { ok: false },
   )
@@ -30,7 +30,10 @@ test('shows attached images and enlarges them on click; unreadable images and fi
     ['u1', 1],
   ])
   expect(open.querySelector('img')!.src).toBe('data:image/png;base64,QUJD')
-  expect([...document.querySelectorAll('[data-attached]')].map((e) => e.textContent)).toEqual(['b.png', 'c.pdf'])
+  expect([...document.querySelectorAll('[data-attached]')].map((e) => e.textContent)).toEqual([
+    'b.png · 그림을 불러올 수 없어요',
+    'c.pdf',
+  ])
   fireEvent.click(open)
   expect(screen.getByRole('dialog', { name: 'a.png' })).toBeTruthy()
   fireEvent.keyDown(window, { key: 'Escape' })

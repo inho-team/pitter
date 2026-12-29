@@ -38,7 +38,7 @@ export function Properties(p: Props) {
         </span>
         <span
           style={{
-            fontSize: 11,
+            fontSize: 12,
             padding: '1px 8px',
             borderRadius: 999,
             background: 'var(--taggray)',
@@ -77,7 +77,7 @@ export function Properties(p: Props) {
         <span style={label}>{t('wf.next')}</span>
         {outs.map((e) => (
           <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis' }}>
               → {title(e.to)}
             </span>
             {branches.length > 0 && (
@@ -126,7 +126,7 @@ export function Properties(p: Props) {
           borderRadius: 8,
           border: '1px solid var(--line2)',
           color: 'var(--redtext)',
-          fontSize: 12.5,
+          fontSize: 13,
           marginTop: 'auto',
         }}
       >

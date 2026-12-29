@@ -33,6 +33,7 @@ export function NameFields({ d, setD }: Edit) {
     <div className="ui-pair">
       <TextInput
         label={t('member.name')}
+        required
         value={d.name}
         maxLength={64}
         placeholder={t('member.nameHint')}
@@ -135,7 +136,7 @@ export function PersonalityField({ d, setD }: Edit) {
               borderRadius: 999,
               border: '1px dashed var(--line3)',
               color: 'var(--muted)',
-              fontSize: 12.5,
+              fontSize: 13,
             }}
           >
             {t('member.addTrait')}
@@ -159,7 +160,7 @@ export function PersonalityField({ d, setD }: Edit) {
                 setCustom(undefined)
               }
             }}
-            style={{ height: 28, width: 160, fontSize: 12.5, borderRadius: 999 }}
+            style={{ height: 28, width: 160, fontSize: 13, borderRadius: 999 }}
           />
         )}
       </div>

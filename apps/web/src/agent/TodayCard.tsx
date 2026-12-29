@@ -155,7 +155,7 @@ export function TodayCard({ store }: Props) {
         margin: '6px 12px',
         padding: '8px 12px',
         border: '1px solid var(--line)',
-        borderRadius: 10,
+        borderRadius: 12,
         fontSize: 13,
         maxHeight: '36%',
         overflow: 'auto',

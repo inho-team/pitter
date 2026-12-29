@@ -51,7 +51,7 @@ export function registerComposerLayoutTests() {
       await box.fill('Keep my draft')
       const handoff = pane.getByRole('button', { name: 'Hand off to agent' })
       const checkpoint = pane.getByRole('button', { name: 'Before this turn…' }).last()
-      await expect(checkpoint).toHaveCSS('height', width === 390 ? '44px' : '30px')
+      await expect(checkpoint).toHaveCSS('height', width === 390 ? '44px' : '24px')
       await expect(handoff).toBeInViewport({ ratio: 1 })
       await handoff.press('Enter')
       const dialog = page.getByRole('dialog', { name: 'Hand off to another agent' })

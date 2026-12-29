@@ -13,7 +13,7 @@
 .quick-query {
   background: var(--surface);
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--text);
   padding: 0 9px;
   height: 32px;
@@ -42,6 +42,7 @@
 }
 .quick-host > .ui-field {
   align-self: stretch;
+  align-content: stretch;
 }
 /* The box around the name and the list is the control, so the list has no border of its own. */
 .kr .quick-host .ui-compact > .ui-input.ui-pick {
@@ -114,7 +115,7 @@
 }
 .quick-results .quick-row {
   padding: 10px 8px;
-  border-radius: 6px;
+  border-radius: 8px;
   gap: 2px;
 }
 .quick-results .quick-row > div {
@@ -138,15 +139,15 @@
 }
 .quick-results .quick-row small {
   max-width: 44%;
-  font-size: 11px;
+  font-size: 12px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: 4px;
   border: 1px solid var(--line2);
 }
 .quick-results .quick-row > span {
   flex: none;
   text-align: right;
-  font-size: 11px;
+  font-size: 12px;
   width: 48px;
   color: var(--muted);
   margin: 0 10px;
@@ -162,7 +163,7 @@
 .kr .quick-results .quick-row button {
   height: 32px;
   flex: none;
-  border-radius: 6px;
+  border-radius: 8px;
   transition: opacity 0.15s;
   background: none;
   border: none;

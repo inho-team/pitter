@@ -62,10 +62,8 @@ export function ProjectMark({
       ? icon.emoji
       : icon?.type === 'letters'
         ? icon.text
-        : Array.from(name)
-            .slice(0, size === 17 ? 2 : 1)
-            .join('')
-            .toUpperCase()
+        : Array.from(name).slice(0, 1).join('').toUpperCase()
+  const tint = (['purple', 'green', 'blue', 'amber'] as const)[name.length % 4]!
   return (
     <span
       aria-hidden="true"
@@ -82,10 +80,10 @@ export function ProjectMark({
         lineHeight: 1,
         fontWeight: 650,
         overflow: 'hidden',
-        background: color
-          ? color + '33'
-          : ['var(--tagpurple)', 'var(--taggreen)', 'var(--tagblue)', 'var(--tagamber)'][name.length % 4],
-        color: color ? 'color-mix(in srgb, ' + color + ' 45%, var(--text))' : undefined,
+        background: color ? color + '33' : `var(--tag${tint})`,
+        color: color
+          ? 'color-mix(in srgb, ' + color + ' 45%, var(--text))'
+          : `var(--${tint === 'amber' ? 'hash' : tint})`,
       }}
     >
       {icon?.type === 'image' ? (

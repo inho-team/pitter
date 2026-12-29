@@ -1,4 +1,6 @@
-export type MoveGroup = 'chats' | 'tabs' | 'spaces' | 'servers' | 'tickets' | 'actions'
+import { exceptAssistant, memberOf, type AgentSummary, type Member } from '@pitter/protocol'
+
+export type MoveGroup = 'chats' | 'bots' | 'tabs' | 'spaces' | 'servers' | 'tickets' | 'actions'
 export type MoveItem = {
   id: string
   group: MoveGroup
@@ -38,3 +40,13 @@ export function findMoves(items: MoveItem[], query: string): MoveItem[] {
     .slice(0, MOST)
     .map(({ x }) => x)
 }
+
+/** Bots without a chat yet. A bot with a chat is listed as that chat, and the assistant has its own place. */
+export const botMoves = (
+  members: Member[],
+  chats: Pick<AgentSummary, 'hostId' | 'sessionId'>[],
+  open: (id: string) => void,
+): MoveItem[] =>
+  exceptAssistant(members)
+    .filter((m) => !chats.some((s) => memberOf(members, s)?.id === m.id))
+    .map((m) => ({ id: `bot:${m.id}`, group: 'bots', title: m.name, detail: m.role, run: () => open(m.id) }))

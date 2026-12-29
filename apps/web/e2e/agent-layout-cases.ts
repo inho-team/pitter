@@ -138,6 +138,8 @@ export function registerAgentLayoutTests() {
         await page.screenshot({ path: `${process.env.PITTER_E2E_SHOTS}/q-${width}.png` })
 
       await card.nth(1).getByText('지금 배포', { exact: true }).click()
+      // Choosing an option never answers by itself.
+      await card.nth(1).getByRole('button', { name: '답 보내기', exact: true }).click()
       await expect(card.nth(1)).toContainText('응답함: 지금 배포')
       const next = card.nth(2).getByRole('button', { name: '다음', exact: true })
       await expect(next).toBeDisabled()

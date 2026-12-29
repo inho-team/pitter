@@ -67,7 +67,7 @@ export function UsageOverview({ hosts }: { hosts: HostSummary[] }) {
       <strong>{t('usage.dashboard')}</strong>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         {(['ready', 'near', 'spent', 'unknown'] as const).map((k, i) => (
-          <span key={k} style={{ color: ['var(--green)', 'var(--orange)', 'var(--muted)', 'var(--muted)'][i] }}>
+          <span key={k} style={{ color: ['var(--green)', 'var(--hash)', 'var(--muted)', 'var(--muted)'][i] }}>
             {t(`usage.${k}`)} {groups.filter((v) => v === k).length}
           </span>
         ))}
@@ -80,7 +80,7 @@ export function UsageOverview({ hosts }: { hosts: HostSummary[] }) {
       ))}
       <small>{t('usage.costHint')}</small>
       {hosts.map((h) => (
-        <details key={h.id}>
+        <details key={h.id} className="ui-more">
           <summary>
             {h.name} · {t('usage.byTask')}
           </summary>
@@ -220,7 +220,12 @@ export function UsagePolicy() {
           ))}
         </>
       )}
-      <button type="submit" disabled={!settings.usage.handoff}>
+      <button
+        type="submit"
+        className="ui-btn primary"
+        style={{ justifySelf: 'start', alignSelf: 'flex-start' }}
+        disabled={!settings.usage.handoff}
+      >
         {t(saved ? 'usage.saved' : 'usage.apply')}
       </button>
     </form>

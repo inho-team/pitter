@@ -186,7 +186,7 @@ export function ScreenView({
             gap: 10,
             padding: '8px 12px',
             borderRadius: 8,
-            fontSize: 12.5,
+            fontSize: 13,
             color: 'var(--text)',
             background: 'var(--menu)',
             border: '1px solid var(--line3)',

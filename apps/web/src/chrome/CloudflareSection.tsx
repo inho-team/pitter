@@ -92,7 +92,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
       })
       .catch((e: unknown) => onError(errorText(e)))
 
-  const label = { fontSize: 11, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' } as const
+  const label = { fontSize: 12, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' } as const
   const row = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 36 } as const
   const input = {
     flex: 1,
@@ -121,7 +121,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
         <span style={{ fontWeight: 500 }}>{t('remote.cf.enable')}</span>
       </label>
       {stateText && (
-        <span style={{ fontSize: 12.5, color: state === 'ok' ? 'var(--green)' : 'var(--redtext)' }}>{stateText}</span>
+        <span style={{ fontSize: 13, color: state === 'ok' ? 'var(--green)' : 'var(--redtext)' }}>{stateText}</span>
       )}
       {locked && (
         <button
@@ -139,7 +139,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
         </button>
       )}
       {status?.url && (
-        <span style={{ display: 'flex', gap: 8, fontSize: 12.5 }}>
+        <span style={{ display: 'flex', gap: 8, fontSize: 13 }}>
           <span style={{ color: 'var(--muted)' }}>{t('remote.address')}</span>
           <span className="mono" style={{ userSelect: 'all' }}>
             {status.url}
@@ -147,7 +147,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
         </span>
       )}
       {FIELDS.map((k) => (
-        <label key={k} style={{ ...row, fontSize: 12.5 }}>
+        <label key={k} style={{ ...row, fontSize: 13 }}>
           <span style={{ width: 120 }}>{names[k]}</span>
           <input
             style={input}
@@ -159,7 +159,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
           />
         </label>
       ))}
-      <label style={{ ...row, fontSize: 12.5 }}>
+      <label style={{ ...row, fontSize: 13 }}>
         <span style={{ width: 120 }}>{t('remote.cf.token')}</span>
         <input
           style={input}
