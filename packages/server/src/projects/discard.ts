@@ -1,10 +1,14 @@
-import type { OrcaConnection } from '../orca/client.js'
 import type { DiscardableChange, DiscardRequest, GitChange } from '@pitter/protocol'
 import { settled } from '../shared/errors.js'
 import { hashContents, sha256 } from './git-contents.js'
 import type { OrcaDeps } from '../orca/orca-deps.js'
 
-type Git = OrcaDeps['git']
+import type { BoundPort } from './project-ports.js'
+
+type Git<C> = BoundPort<Pick<OrcaDeps['git'], 'status' | 'diff' | 'discard'>, C> & {
+  discardPreview?(worktree: string): Promise<DiscardableChange[]>
+  discardChecked?(worktree: string, files: DiscardRequest['files']): Promise<{ kept: string[] }>
+}
 
 /** A chosen file changed after it was reviewed. Nothing was discarded. */
 export class DiscardChanged extends Error {
@@ -17,7 +21,8 @@ const same = (a: Pick<GitChange, 'path' | 'area'>, b: Pick<GitChange, 'path' | '
   a.path === b.path && a.area === b.area
 
 /** Changes that can be discarded, and the current state (token). Unresolved conflicts are left out. */
-export async function discardable(git: Git, conn: OrcaConnection, worktreeId: string): Promise<DiscardableChange[]> {
+export async function discardable<C>(git: Git<C>, conn: C, worktreeId: string): Promise<DiscardableChange[]> {
+  if (git.discardPreview) return git.discardPreview(worktreeId)
   const changes = (await git.status(conn, worktreeId)).changes.filter((c) => !c.conflict)
   const contents = await hashContents(git, conn, worktreeId, changes)
   return changes.map((c, i) => ({
@@ -27,11 +32,12 @@ export async function discardable(git: Git, conn: OrcaConnection, worktreeId: st
 }
 
 /** Discards only if every chosen change is exactly as reviewed. kept are files that were only unstaged. */
-export async function discard(
-  git: Git,
-  conn: OrcaConnection,
+export async function discard<C>(
+  git: Git<C>,
+  conn: C,
   { worktree, files }: DiscardRequest,
 ): Promise<{ kept: string[] }> {
+  if (git.discardChecked) return git.discardChecked(worktree, files)
   const now = await discardable(git, conn, worktree)
   const chosen = files.flatMap((f) => now.filter((c) => same(c, f) && c.token === f.token))
   if (chosen.length !== files.length) throw new DiscardChanged(now)

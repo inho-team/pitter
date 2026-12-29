@@ -53,6 +53,7 @@ declare global {
       sessionToken: string
       appVersion: string
       platform: string
+      openLocalProject?(): Promise<void>
       openPreview?(request: import('@pitter/protocol').BrowserDocOpen): Promise<boolean>
       /** The path on this computer of a dropped or copied file (local desktop app only). Empty text if it did not come from a file. */
       filePath?(file: File): string

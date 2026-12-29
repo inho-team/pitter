@@ -64,6 +64,7 @@ export type PitterServer = {
   port: number
   browser: BrowserService
   browserAgents: BrowserAgents
+  openLocalProject?(path: string): Promise<void>
   localPreviewPath(request: unknown): Promise<string | undefined>
   /** Reseals the connection secrets one by one. A secret stays as it is when the callback returns nothing. */
   resealSecrets(reseal: (data: Buffer) => Promise<Buffer | undefined>): Promise<void>
@@ -153,7 +154,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
   }
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts.game))
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
     devices: cliDevices,
@@ -216,6 +217,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     port,
     browser,
     browserAgents,
+    ...(deps.disabled ? { openLocalProject: (path: string) => hosts.openLocalProject(path) } : {}),
     localPreviewPath: (request) => localPreviewPath(hosts, request),
     resealSecrets: async (reseal) => {
       await connections.reseal(reseal)

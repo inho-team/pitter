@@ -92,48 +92,7 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
       )
     }
   })
-  // Keep the script text apart from the project list and request it only when the user opens the editor.
-  app.post(`${path}/setup-preview`, async (c) => {
-    c.header('Cache-Control', 'no-store')
-    const q = SetupQuery.safeParse(await c.req.json().catch(() => null))
-    if (!q.success)
-      return c.json({ code: 'bad_request', message: 'Choose a project and a base branch.' } satisfies ApiError, 400)
-    try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.setupPreview(conn, q.data))
-    } catch {
-      return c.json({ code: 'bad_request', message: 'Could not check the setup commands.' } satisfies ApiError, 400)
-    }
-  })
-  app.post(`${path}/hooks`, async (c) => {
-    c.header('Cache-Control', 'no-store')
-    const q = ReadHooks.safeParse(await c.req.json().catch(() => null))
-    if (!q.success) return c.json({ code: 'bad_request', message: 'Choose a project.' } satisfies ApiError, 400)
-    try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.hooks(conn, q.data.id))
-    } catch {
-      return c.json({ code: 'bad_request', message: 'Could not read the project hooks.' } satisfies ApiError, 400)
-    }
-  })
-  app.patch(`${path}/hooks`, async (c) => {
-    c.header('Cache-Control', 'no-store')
-    const q = EditHooks.safeParse(await c.req.json().catch(() => null))
-    if (!q.success)
-      return c.json(
-        { code: 'bad_request', message: 'Check the hook settings and the save confirmation.' } satisfies ApiError,
-        400,
-      )
-    try {
-      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await projects.changeHooks(conn, q.data))
-    } catch {
-      return c.json(
-        { code: 'bad_request', message: 'Could not confirm that it was saved. Load it again.' } satisfies ApiError,
-        400,
-      )
-    }
-  })
+  mountHooks(app, hosts, path)
   app.get(`${path}/git-defaults`, async (c) => {
     c.header('Cache-Control', 'no-store')
     const q = GitDefaultsQuery.safeParse(c.req.query())
@@ -216,6 +175,57 @@ export function mountProjectSettingsRoutes(app: Hono, hosts: HostsService) {
     } catch (e) {
       const { status, body } = toApiError(e)
       return c.json(body, status)
+    }
+  })
+}
+
+function mountHooks(app: Hono, hosts: HostsService, path: '/api/v1/hosts/:id/project-preferences') {
+  // Keep the script text apart from the project list and request it only when the user opens the editor.
+  app.post(`${path}/setup-preview`, async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const q = SetupQuery.safeParse(await c.req.json().catch(() => null))
+    if (!q.success)
+      return c.json({ code: 'bad_request', message: 'Choose a project and a base branch.' } satisfies ApiError, 400)
+    try {
+      const local = hosts.localProjects?.(c.req.param('id'))
+      if (local) return c.json(local.hooks.preview(q.data))
+      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.setupPreview(conn, q.data))
+    } catch {
+      return c.json({ code: 'bad_request', message: 'Could not check the setup commands.' } satisfies ApiError, 400)
+    }
+  })
+  app.post(`${path}/hooks`, async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const q = ReadHooks.safeParse(await c.req.json().catch(() => null))
+    if (!q.success) return c.json({ code: 'bad_request', message: 'Choose a project.' } satisfies ApiError, 400)
+    try {
+      const local = hosts.localProjects?.(c.req.param('id'))
+      if (local) return c.json(local.hooks.read(q.data.id))
+      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.hooks(conn, q.data.id))
+    } catch {
+      return c.json({ code: 'bad_request', message: 'Could not read the project hooks.' } satisfies ApiError, 400)
+    }
+  })
+  app.patch(`${path}/hooks`, async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const q = EditHooks.safeParse(await c.req.json().catch(() => null))
+    if (!q.success)
+      return c.json(
+        { code: 'bad_request', message: 'Check the hook settings and the save confirmation.' } satisfies ApiError,
+        400,
+      )
+    try {
+      const local = hosts.localProjects?.(c.req.param('id'))
+      if (local) return c.json(local.hooks.save(q.data))
+      const { conn, projects } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await projects.changeHooks(conn, q.data))
+    } catch {
+      return c.json(
+        { code: 'bad_request', message: 'Could not confirm that it was saved. Load it again.' } satisfies ApiError,
+        400,
+      )
     }
   })
 }

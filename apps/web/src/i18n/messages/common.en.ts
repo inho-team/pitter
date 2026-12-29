@@ -236,6 +236,7 @@ export const common = {
   'tidy.portsLeft': 'Some servers could not be stopped. Ports: {ports}',
   'tidy.refresh': 'Look again',
   'tidy.unknown': 'No answer, so it is unknown whether it was deleted. Look again to check',
+  'add.folder': 'Open folder',
   'add.title': 'Add device',
   'add.name': 'Name',
   'add.namePlaceholder': 'Mac mini',

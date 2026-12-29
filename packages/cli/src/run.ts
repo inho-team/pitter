@@ -23,6 +23,7 @@ import { drive } from './drive.js'
 import { knowledge } from './knowledge.js'
 import { design } from './design.js'
 import { install, update } from './install.js'
+import { project } from './project.js'
 import { host, session, worktree } from './lookup.js'
 import { close, read, send, start, stop, wait } from './messages.js'
 import { readIssue } from './issue.js'
@@ -58,6 +59,8 @@ export const USAGE = `Usage:
   pitter host list [--json]
   pitter host forward <host> <port> [--local port] [--minutes 1..120] [--json]   (local only, 15 minutes by default, Ctrl-C stops)
   pitter host forward list [--json]
+  pitter project add <folder> [--json]
+  pitter project list [--json]
   pitter worktree list [--host device] [--repo repository] [--json]
   pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
   pitter worktree refs --host deviceID --repo repositoryID [--query text] [--json]
@@ -241,6 +244,7 @@ const LOCAL = new Map(
     browser: { name: 'Browser', run: browser },
     trends: { name: 'Daily trends', run: trends },
     video: { name: 'Video', run: video },
+    project: { name: 'Project', run: project },
     game: { name: 'Game', run: game },
     scene: { name: '3D scene', run: scene },
     design: { name: 'UI check', run: design },

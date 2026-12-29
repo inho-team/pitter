@@ -30,6 +30,7 @@ export type PitterServerOptions = {
   extraOrigins?: string[]
   orca?: OrcaDeps
   orcaEnabled?: boolean
+  approveLocalProject?(path: string): Promise<boolean>
   log?: (line: string) => void
   /** Local port for external access only (default 47801, 0 for a free port). */
   externalPort?: number

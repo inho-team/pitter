@@ -1,3 +1,4 @@
+import { remotePorts } from '../src/projects/project-ports.js'
 import { Hono } from 'hono'
 import { afterEach, expect, test, vi } from 'vitest'
 import { FILE_CHUNK_BYTES } from '../src/orca/client.js'
@@ -23,7 +24,7 @@ async function fixture(size = 10) {
     {
       gitFor: (id) => {
         expect(id).toBe('remote')
-        return { conn, git: deps.git, files: deps.files }
+        return remotePorts(conn, deps)
       },
     },
     () => 'phone',

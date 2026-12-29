@@ -1,6 +1,7 @@
 import type { Row } from '../lookup.js'
 
 export const devices: Row[] = [
+  ['Choose a regular file inside the project folder.', '프로젝트 폴더 안에 있는 일반 파일을 선택하세요.'],
   [
     'Could not reach GitHub. Check the connection and try again.',
     'GitHub에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.',
@@ -100,6 +101,15 @@ export const devices: Row[] = [
   ['The branch or repository changed after it was reviewed.', '확인한 뒤 브랜치나 저장소가 바뀌었다.'],
   ['Invalid worktree status.', '워크트리 상태가 올바르지 않습니다.'],
   ['This worktree is not in the list.', '이 워크트리는 목록에 없다.'],
+  ['Choose the project folder again.', '프로젝트 폴더를 다시 선택하세요.'],
+  ['Check the project folder and branch and try again.', '프로젝트 폴더와 브랜치를 확인하고 다시 시도하세요.'],
+  ['Review the local setup commands again.', '이 컴퓨터에 저장한 준비 명령을 다시 검토하세요.'],
+  [
+    'The branch was created. Check the setup commands before running them again.',
+    '브랜치를 만들었습니다. 준비 명령을 확인한 뒤 다시 실행하세요.',
+  ],
+  ['Create the branch on the computer that holds the project.', '프로젝트가 있는 컴퓨터에서 브랜치를 만드세요.'],
+  ['Remove the folder on the computer that holds the project.', '프로젝트가 있는 컴퓨터에서 폴더를 삭제하세요.'],
   // git/worktree-routes.ts
   ['repo is required.', 'repo가 필요하다.'],
   ['A name and a base branch are required.', '이름과 기준 브랜치가 필요하다.'],
