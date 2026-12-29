@@ -12,7 +12,7 @@
 .quick-menu small {
   margin-left: auto;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .kr .quick-dialog {
   --base: var(--menu);
@@ -85,7 +85,7 @@
 }
 .kr .quick-options button {
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: 8px;
   min-height: calc(var(--ui-height) - 6px);
   font-size: 13px;
   color: var(--muted);
@@ -101,7 +101,7 @@
 .quick-dialog section label:first-child {
   padding: 8px 12px 0;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -152,7 +152,7 @@
 }
 .quick-enter input[role='switch'] {
   appearance: none;
-  border-radius: 20px;
+  border-radius: 18px;
   width: 32px;
   height: 18px;
   padding: 2px;

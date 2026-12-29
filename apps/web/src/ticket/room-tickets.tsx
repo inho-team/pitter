@@ -13,6 +13,7 @@ import { TicketRuns } from './TicketRuns.js'
 import { TicketChanges } from './TicketChanges.js'
 import { TicketLinks } from './TicketLinks.js'
 import { useState } from 'react'
+import './ticket-edits.css'
 import type { PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 
@@ -36,7 +37,7 @@ export function ScopeButton({ scope }: { scope: ReturnType<typeof useTicketScope
   const { t } = useI18n()
   if (!scope.roomId) return null
   return (
-    <button className="ui-btn" onClick={scope.toggle}>
+    <button className="ui-btn small" onClick={scope.toggle}>
       {t(scope.here ? 'ticket.allRooms' : 'ticket.thisRoom')}
     </button>
   )
@@ -63,19 +64,9 @@ export function TicketEdits({
     }
   }
   const key = ticketKey(ticket) + ' · '
-  const style = {
-    minWidth: 0,
-    flex: 1,
-    color: 'var(--text)',
-    background: 'var(--bg)',
-    border: '1px solid var(--line2)',
-    borderRadius: 6,
-    padding: 4,
-  }
   return (
-    <div style={{ display: 'flex', gap: 6, padding: '0 10px 8px' }}>
+    <div className="ticket-edits">
       <select
-        style={style}
         disabled={!!pending}
         aria-label={key + t('ticket.statusLabel')}
         value={pending?.status ?? ticket.status}
@@ -91,7 +82,6 @@ export function TicketEdits({
         ))}
       </select>
       <select
-        style={style}
         disabled={!!pending}
         aria-label={key + t('ticket.assignee')}
         value={(pending?.assigneeId === undefined ? ticket.assigneeId : pending.assigneeId) ?? ''}

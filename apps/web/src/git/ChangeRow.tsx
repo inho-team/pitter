@@ -49,7 +49,7 @@ export function ChangeRow(p: {
         display: 'flex',
         alignItems: 'center',
         gap: p.touch ? 3 : 5,
-        fontSize: p.touch ? 12.5 : 12,
+        fontSize: p.touch ? 13 : 12,
       }}
     >
       {p.lead}

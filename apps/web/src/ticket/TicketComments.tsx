@@ -1,6 +1,7 @@
 import { GitHubPullRequestUrl, type Ticket } from '@pitter/protocol'
 import { useState } from 'react'
 import type { PitterStore } from '../api/store.js'
+import './ticket-edits.css'
 import { useI18n } from '../i18n/index.js'
 
 type Jump = ((link: string) => void) | undefined
@@ -65,23 +66,12 @@ export function TicketComments({
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={2}
-            style={{
-              minWidth: 0,
-              width: '100%',
-              boxSizing: 'border-box',
-              padding: 10,
-              background: 'var(--bg)',
-              color: 'var(--text)',
-              border: '1px solid var(--line2)',
-              borderRadius: 8,
-              fontSize: 16,
-              resize: 'vertical',
-            }}
+            className="ui-input ticket-comment"
           />
           <button
             className="ui-btn"
             type="button"
-            style={{ minHeight: 44, justifySelf: 'end' }}
+            style={{ justifySelf: 'end' }}
             disabled={pending || !text.trim()}
             onClick={() => void post()}
           >

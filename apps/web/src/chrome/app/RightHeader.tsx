@@ -77,7 +77,7 @@ export function RightHeader({ model }: { model: AppModel }) {
               style={{
                 width: 28,
                 height: 26,
-                borderRadius: 6,
+                borderRadius: 8,
                 border: '1px solid var(--line2)',
                 color: 'var(--text3)',
                 display: 'flex',

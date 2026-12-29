@@ -78,7 +78,7 @@ export function ApprovalCard({
           aria-expanded={!collapsed}
           onClick={() => setCollapsed(!collapsed)}
         >
-          {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
         </button>
       )}
     </div>
@@ -89,6 +89,7 @@ export function ApprovalCard({
       role="group"
       aria-label={approval.title}
       data-item="approval"
+      data-pending={pending || undefined}
       data-mobile={mobile || undefined}
     >
       {header()}

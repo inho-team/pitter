@@ -34,18 +34,19 @@ export function SuggestionSettings({ host }: { host: string }) {
   const excluded = state.options.pluginDismissedFileTypes ?? []
   return (
     <div data-setting="pluginSuggestions" style={{ display: 'grid', gap: 8 }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <input
-          type="checkbox"
-          style={{ accentColor: 'var(--accent)' }}
-          checked={on}
-          onChange={(e) => setOptions(host, { pluginFileTypeSuggestions: e.target.checked })}
-        />
-        {t('settings.pluginSuggestions')}
-      </label>
+      <div className="prefs-list">
+        <label>
+          <span>{t('settings.pluginSuggestions')}</span>
+          <input
+            type="checkbox"
+            checked={on}
+            onChange={(e) => setOptions(host, { pluginFileTypeSuggestions: e.target.checked })}
+          />
+        </label>
+      </div>
       {on && (
         <>
-          <small>{t('settings.pluginSuggestionHelp')}</small>
+          <p className="ui-hint">{t('settings.pluginSuggestionHelp')}</p>
           {state.catalog ? (
             <div className="cleanup-actions">
               <button disabled={status === 'busy'} onClick={() => void load()}>

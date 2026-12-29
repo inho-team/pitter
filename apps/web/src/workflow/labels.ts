@@ -1,11 +1,15 @@
 import type { WorkflowNode } from '@pitter/protocol'
 import type { Translate } from '../i18n/index.js'
 
+const TICKET_EVENTS = { created: 'wf.eventCreated', status: 'wf.eventStatus', assigned: 'wf.eventAssigned' } as const
+
 // 서버는 이 문자열로 일정과 실행을 연결한다. 화면에서만 시작 이유를 번역한다.
 export function triggerLabel(t: Translate, trigger: string) {
   if (trigger.startsWith('Calendar ')) return t('wf.calendarRun')
   if (trigger === 'Manual run') return t('wf.kind.trigger.manual')
   if (/^Daily \d\d:\d\d$/.test(trigger)) return t('wf.dailyRun', { time: trigger.slice(6) })
+  const ticket = /^(\S+-\d+) · (created|status|assigned)$/.exec(trigger)
+  if (ticket) return `${ticket[1]} · ${t(TICKET_EVENTS[ticket[2] as keyof typeof TICKET_EVENTS])}`
   return trigger
 }
 

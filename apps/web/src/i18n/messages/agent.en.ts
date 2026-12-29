@@ -338,6 +338,7 @@ export const agent = {
   'agent.tool.interrupted': 'Interrupted',
   'agent.toolRunInterrupted': '{count} interrupted',
   'agent.toolFull': 'Show full output',
+  'agent.imageGone': 'Image unavailable',
   'agent.toolLoadFailed': 'Could not load the full output.',
   'agent.toolPartial': 'Showing {shown} of {total} bytes.',
   'agent.toolRunFailed': '{count} failed',

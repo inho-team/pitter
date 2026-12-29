@@ -7,7 +7,7 @@
   min-width: min(208px, 100vw - 16px);
   max-width: min(336px, 100vw - 16px);
   max-height: calc(100dvh - 16px);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--deep);
   color: var(--text);
   border: 1px solid var(--chat-chip-line, var(--line3));
@@ -42,7 +42,7 @@
   height: 24px;
   padding: 0 5px;
   color: inherit;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .kr .link-action-menu :is(.link-action-open, .link-action-row) {
   height: 32px;

@@ -55,7 +55,7 @@ export function MobileSpacePane({ store, tab, active }: { store: PitterStore; ta
             ...cut,
             flex: 'none',
             padding: '10px 12px',
-            borderRadius: 10,
+            borderRadius: 12,
             border: '1px solid var(--line2)',
             background: 'var(--surface)',
             fontSize: 12,
@@ -89,7 +89,7 @@ export function MobileSpacePane({ store, tab, active }: { store: PitterStore; ta
                 maxWidth: 180,
                 height: 44,
                 padding: '0 12px',
-                borderRadius: 10,
+                borderRadius: 12,
                 fontSize: 13,
                 background: p.id === page?.id ? 'var(--line)' : 'transparent',
                 color: p.id === page?.id ? 'var(--text)' : 'var(--muted)',
@@ -196,7 +196,7 @@ function Tool(p: { label: string; disabled?: boolean; pressed?: boolean; onClick
 }
 
 const cut = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
-const big: CSSProperties = { flex: 'none', height: 44, padding: '0 16px', borderRadius: 10, fontSize: 14 }
+const big: CSSProperties = { flex: 'none', height: 44, padding: '0 16px', borderRadius: 12, fontSize: 14 }
 const accent: CSSProperties = { background: 'var(--accent-fill)', color: 'var(--accent-on)', fontWeight: 600 }
 
 function SpaceActions({ s }: { s: ReturnType<typeof useSpace> }) {

@@ -52,7 +52,7 @@ type Props = {
   onClose(): void
 }
 
-const quiet = { fontSize: 12.5, fontWeight: 400, color: 'var(--muted)', wordBreak: 'keep-all' } as const
+const quiet = { fontSize: 13, fontWeight: 400, color: 'var(--muted)', wordBreak: 'keep-all' } as const
 const key = (s: { hostId: string; worktreeId: string }) => `${s.hostId}\u0000${s.worktreeId}`
 
 /** 새 팀·팀 고치기(시안 4.10절). 팀장은 고른 칩의 ★로 정한다(Q10). */
@@ -155,7 +155,7 @@ export function TeamDialog({
                 style={{
                   width: 22,
                   height: 22,
-                  borderRadius: 6,
+                  borderRadius: 8,
                   background: TEAM_CSS[col].fg,
                   outline: d.color === col ? '2px solid var(--text)' : 'none',
                   outlineOffset: 2,
@@ -321,7 +321,7 @@ function TeamMembers({
                   display: 'flex',
                   alignItems: 'center',
                   gap: 7,
-                  fontSize: 12.5,
+                  fontSize: 13,
                   color: on ? 'var(--text)' : 'var(--text4)',
                   paddingRight: on ? 0 : 8,
                 }}
@@ -337,7 +337,7 @@ function TeamMembers({
                   onClick={() => setD({ ...d, leadId: lead ? null : m.id })}
                   style={{
                     padding: '0 6px',
-                    fontSize: 10.5,
+                    fontSize: 12,
                     color: lead ? 'var(--accent)' : 'var(--muted)',
                   }}
                 >
@@ -418,7 +418,7 @@ function TeamOptions({
                 onClick={() => setD({ ...d, workflow: w })}
                 style={{
                   padding: 12,
-                  borderRadius: 10,
+                  borderRadius: 12,
                   border: `1.5px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
                   background: on ? 'var(--active)' : 'var(--surface)',
                   display: 'flex',
@@ -428,7 +428,7 @@ function TeamOptions({
                 }}
               >
                 <span style={{ fontSize: 13, fontWeight: 600 }}>{t(`teamDlg.wf.${w}`)}</span>
-                <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.4 }}>
+                <span style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.4 }}>
                   {t(`teamDlg.wf.${w}.desc`)}
                 </span>
               </button>
@@ -436,7 +436,7 @@ function TeamOptions({
           })}
         </div>
         {team && d.workflow !== team.workflow && (
-          <span role="note" style={{ fontSize: 11.5, color: 'var(--hash)' }}>
+          <span role="note" style={{ fontSize: 12, color: 'var(--hash)' }}>
             {t('teamDlg.workflowReplace')}
           </span>
         )}

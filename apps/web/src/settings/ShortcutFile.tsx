@@ -40,6 +40,7 @@ export function ShortcutFile({ bindings, cancelRecord }: { bindings: Bindings; c
           }}
         />
         <button
+          className="ui-btn small"
           onClick={() => {
             cancelRecord()
             file.current?.click()
@@ -48,7 +49,7 @@ export function ShortcutFile({ bindings, cancelRecord }: { bindings: Bindings; c
           {t('settings.keyImport')}
         </button>
         <a
-          style={{ color: 'inherit' }}
+          className="ui-btn small"
           href={'data:application/json;charset=utf-8,' + encodeURIComponent(exportKeys(bindings))}
           download="pitter-keybindings.json"
         >

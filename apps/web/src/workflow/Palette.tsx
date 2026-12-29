@@ -26,7 +26,7 @@ export function Palette({ onAdd, onVariable }: Props) {
     ({
       flex: 1,
       height: 28,
-      borderRadius: 7,
+      borderRadius: 8,
       fontSize: 12,
       fontWeight: 600,
       background: on ? 'var(--active)' : 'transparent',
@@ -47,7 +47,7 @@ export function Palette({ onAdd, onVariable }: Props) {
         overflowY: 'auto',
       }}
     >
-      <div style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 9, border: '1px solid var(--line2)' }}>
+      <div style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 8, border: '1px solid var(--line2)' }}>
         <button aria-pressed={tab === 'nodes'} onClick={() => setTab('nodes')} style={tabBtn(tab === 'nodes')}>
           {t('wf.nodes')}
         </button>
@@ -58,7 +58,7 @@ export function Palette({ onAdd, onVariable }: Props) {
       {tab === 'nodes' &&
         NODE_GROUPS.map((g) => (
           <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text4)', padding: '4px 6px' }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text4)', padding: '4px 6px' }}>
               {t(`wf.group.${g}` as MessageKey)}
             </span>
             {NODE_KINDS.filter((k) => k.group === g).map((k) => {
@@ -78,8 +78,8 @@ export function Palette({ onAdd, onVariable }: Props) {
                     gap: 8,
                     height: 30,
                     padding: '0 8px',
-                    borderRadius: 7,
-                    fontSize: 12.5,
+                    borderRadius: 8,
+                    fontSize: 13,
                     color: k.runnable ? 'var(--text2)' : 'var(--muted3)',
                     textAlign: 'left',
                     cursor: k.runnable ? 'grab' : 'not-allowed',
@@ -94,7 +94,7 @@ export function Palette({ onAdd, onVariable }: Props) {
                   >
                     {name}
                   </span>
-                  {!k.runnable && <span style={{ fontSize: 10.5 }}>{t('wf.comingSoon')}</span>}
+                  {!k.runnable && <span style={{ fontSize: 12 }}>{t('wf.comingSoon')}</span>}
                 </button>
               )
             })}
@@ -116,16 +116,16 @@ export function Palette({ onAdd, onVariable }: Props) {
                   height: 22,
                   lineHeight: '22px',
                   padding: '0 7px',
-                  borderRadius: 6,
+                  borderRadius: 8,
                   fontFamily: 'var(--mono, monospace)',
-                  fontSize: 10.5,
+                  fontSize: 12,
                   background: 'var(--tagpurple)',
                   color: 'var(--purple)',
                 }}
               >
                 {v}
               </span>
-              <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{t(key)}</span>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t(key)}</span>
             </button>
           ))}
         </div>

@@ -49,7 +49,7 @@ const screenStyle = {
   display: 'flex',
   flexDirection: 'column',
 } as const
-const lbl = { fontSize: 11, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' } as const
+const lbl = { fontSize: 12, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' } as const
 
 /** Mobile settings (section 5.13): full screen, with Connected AI and General in sequence instead of section tabs. */
 export function SettingsScreen(props: Props) {
@@ -69,7 +69,7 @@ export function SettingsScreen(props: Props) {
         <IconButton label={t('mobile.back')} onClick={onBack}>
           <BackIcon size={20} />
         </IconButton>
-        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>{t('settings.title')}</h1>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>{t('settings.title')}</h1>
       </div>
       <div
         style={{
@@ -187,9 +187,6 @@ export function SettingsScreen(props: Props) {
             </span>
           </Row>
           {push && <PushRow push={push} lang={lang} {...(onError ? { onError } : {})} />}
-          <div style={{ paddingInline: 14 }}>
-            <NotificationLevel />
-          </div>
           <Row label={t('settings.notify.needsYou')}>
             <Box
               label={t('settings.notify.needsYou')}
@@ -205,6 +202,7 @@ export function SettingsScreen(props: Props) {
             />
           </Row>
         </div>
+        <NotificationLevel />
         <details className="mobile-prefs" style={card}>
           <summary>{t('mobile.moreAlerts')}</summary>
           {(['workDone', 'failed', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'dnd'] as const)
@@ -341,9 +339,7 @@ function PushRow({ push, lang, onError }: { push: PushControl; lang: Lang; onErr
     color: 'var(--text)',
     fontSize: 13,
   } as const
-  const note = (text: string) => (
-    <span style={{ fontSize: 12.5, color: 'var(--muted)', textAlign: 'right' }}>{text}</span>
-  )
+  const note = (text: string) => <span style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'right' }}>{text}</span>
   return (
     <Row label={t('mobile.push')}>
       {state === undefined && note('…')}

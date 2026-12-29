@@ -15,7 +15,7 @@
 }
 .file-preview button {
   padding: 5px 9px;
-  border-radius: 5px;
+  border-radius: 4px;
   color: var(--text);
   border: 1px solid var(--line2);
   text-decoration: none;

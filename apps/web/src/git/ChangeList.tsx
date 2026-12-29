@@ -114,7 +114,7 @@ export function ChangeGroups({
         const area = staged ? 'staged' : 'unstaged'
         return (
           <section key={area} data-area={area}>
-            <h4 style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>
+            <h4 style={{ fontSize: 12, color: 'var(--muted)', margin: 0 }}>
               <button
                 aria-expanded={!closed[area]}
                 style={{
@@ -148,7 +148,7 @@ export function ChangeViewMode({ touch }: { touch?: boolean | undefined }) {
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
   return (
-    <div style={{ display: 'flex', border: '1px solid var(--line2)', borderRadius: 6 }}>
+    <div style={{ display: 'flex', border: '1px solid var(--line2)', borderRadius: 8 }}>
       {(['tree', 'list'] as const).map((mode) => {
         const active = settings.sourceControlViewMode === mode
         return (
@@ -159,10 +159,10 @@ export function ChangeViewMode({ touch }: { touch?: boolean | undefined }) {
               if (!active) void patch({ sourceControlViewMode: mode })
             }}
             style={{
-              fontSize: 11,
+              fontSize: 12,
               minWidth: touch ? 44 : 34,
               height: touch ? 44 : 28,
-              borderRadius: 5,
+              borderRadius: 4,
               background: active ? 'var(--active)' : undefined,
               color: active ? 'var(--text)' : 'var(--muted)',
             }}

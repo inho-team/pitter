@@ -22,7 +22,9 @@ export function General({ hosts, store, focusAgentMenu = false, local, lang, onL
   const { keys, alternate, breakLine } = chatKeys(settings)
   return (
     <>
-      <h3 className="settings-caption">{t('settings.display')}</h3>
+      <div className="prefs-title">
+        <h3 className="settings-caption">{t('settings.display')}</h3>
+      </div>
       <div style={card}>
         <Row title={t('settings.theme')} desc={t('settings.themeDesc')}>
           <Segment
@@ -82,7 +84,9 @@ export function General({ hosts, store, focusAgentMenu = false, local, lang, onL
       <HiddenProjects hosts={hosts} />
       <MenuEditor layout={settings.newTabMenuLayout} save={(newTabMenuLayout) => void patch({ newTabMenuLayout })} />
       {store && <StartAgentEditor store={store} focus={focusAgentMenu} />}
-      <h3 className="settings-caption">{t('settings.chat')}</h3>
+      <div className="prefs-title">
+        <h3 className="settings-caption">{t('settings.chat')}</h3>
+      </div>
       <div style={card}>
         <Row title={t('settings.chatSendShortcut')} desc={t('settings.breakLine') + ' · ' + breakLine}>
           <Segment
@@ -107,13 +111,15 @@ export function General({ hosts, store, focusAgentMenu = false, local, lang, onL
       </div>
       {local && (
         <>
-          <h3 className="settings-caption">{t('mobile.admin.remote')}</h3>
+          <div className="prefs-title">
+            <h3 className="settings-caption">{t('mobile.admin.remote')}</h3>
+          </div>
           <div style={card}>
             <RestoreRow remote={client.remote} />
           </div>
         </>
       )}
-      <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('settings.shared')}</span>
+      <p className="ui-hint">{t('settings.shared')}</p>
     </>
   )
 }
@@ -213,9 +219,9 @@ function RestoreRow({ remote }: { remote: PitterClient['remote'] }) {
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange(v: boolean): void }) {
   return (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, cursor: 'pointer' }}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label>
       <span>{label}</span>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     </label>
   )
 }
@@ -233,13 +239,13 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
         return (
           <section key={h.id} aria-label={h.name} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {live.length > 1 && (
-              <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' }}>
                 {h.name}
               </span>
             )}
-            {u === undefined && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{t('usage.loading')}</span>}
+            {u === undefined && <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('usage.loading')}</span>}
             {u instanceof Error && (
-              <div style={{ ...card, padding: 16, fontSize: 12.5, color: 'var(--redtext)' }}>{u.message}</div>
+              <div style={{ ...card, padding: 16, fontSize: 13, color: 'var(--redtext)' }}>{u.message}</div>
             )}
             {u && !(u instanceof Error) && <DeviceCards engines={u.engines} />}
           </section>
@@ -248,16 +254,7 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
       {local && (
         <>
           <UsagePolicy />
-          <div
-            style={{
-              padding: '14px 16px',
-              borderRadius: 12,
-              border: '1px solid var(--line)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-            }}
-          >
+          <div className="prefs-list">
             <Check
               label={t('settings.alert80')}
               checked={settings.usage.alert80}
@@ -278,11 +275,11 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
               checked={settings.usage.stopAt50}
               onChange={(v) => void patch({ usage: { stopAt50: v } })}
             />
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('settings.usageNote')}</span>
           </div>
+          <p className="ui-hint">{t('settings.usageNote')}</p>
         </>
       )}
-      <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('usage.loginHint')}</span>
+      <p className="ui-hint">{t('usage.loginHint')}</p>
     </>
   )
 }
@@ -292,20 +289,24 @@ export function Notifications() {
   const { settings, patch, hasNotificationLevel } = usePitterSettings()
   const keys = ['needsYou', 'workDone', 'failed', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'bell', 'dnd'] as const
   return (
-    <div style={{ ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <>
       <NotificationLevel />
-      {keys
-        .filter((k) => k !== 'failed' || hasNotificationLevel)
-        .map((k) => (
-          <Check
-            key={k}
-            label={t(`settings.notify.${k}`)}
-            checked={settings.notify[k]}
-            onChange={(v) => void patch({ notify: { [k]: v } })}
-          />
-        ))}
+      <section className="prefs-group">
+        <div className="prefs-list">
+          {keys
+            .filter((k) => k !== 'failed' || hasNotificationLevel)
+            .map((k) => (
+              <Check
+                key={k}
+                label={t(`settings.notify.${k}`)}
+                checked={settings.notify[k]}
+                onChange={(v) => void patch({ notify: { [k]: v } })}
+              />
+            ))}
+        </div>
+        <p className="ui-hint">{t('settings.notify.where')}</p>
+      </section>
       <QuietHours />
-      <span style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>{t('settings.notify.where')}</span>
-    </div>
+    </>
   )
 }

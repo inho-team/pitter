@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest'
-import { findMoves, type MoveGroup, type MoveItem } from '../src/chrome/quick-move.js'
+import { ASSISTANT_ID, DEFAULT_PERSONALITY, type Member } from '@pitter/protocol'
+import { expect, test, vi } from 'vitest'
+import { botMoves, findMoves, type MoveGroup, type MoveItem } from '../src/chrome/quick-move.js'
 
 const item = (group: MoveGroup, title: string, detail = '', keywords?: string): MoveItem => ({
   id: `${group}:${title}`,
@@ -33,4 +34,24 @@ test('several words must all be present, in any order', () => {
   expect(findMoves(items, 'mini main').map((x) => x.detail)).toEqual(['Mac mini · st'])
   expect(titles([item('chats', 'Fix bug', '', 'claude')], 'claude bug')).toEqual(['Fix bug'])
   expect(titles(items, 'no such words')).toEqual([])
+})
+
+test('lists bots without a chat, never the assistant, and opens the picked one', () => {
+  const bot = (id: string, session?: Member['session']): Member => ({
+    id,
+    name: id,
+    color: '#D0694A',
+    role: 'QA',
+    engine: 'claude',
+    personality: DEFAULT_PERSONALITY,
+    instructions: '',
+    session,
+    createdAt: 1,
+  })
+  const open = vi.fn()
+  const busy = { hostId: 'h1', worktreeId: 'w1', sessionId: 's1' }
+  const moves = botMoves([bot(ASSISTANT_ID), bot('busy', busy), bot('idle')], [busy], open)
+  expect(moves.map((x) => x.title)).toEqual(['idle'])
+  moves[0]!.run()
+  expect(open).toHaveBeenCalledWith('idle')
 })

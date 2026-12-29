@@ -62,7 +62,7 @@ export function SpaceList({ spaces, onOpen }: { spaces: BrowserSpaceView[]; onOp
                 flex: 'none',
                 padding: '1px 6px',
                 borderRadius: 4,
-                fontSize: 10.5,
+                fontSize: 12,
                 fontWeight: 600,
                 lineHeight: '15px',
                 ...BADGE[status],

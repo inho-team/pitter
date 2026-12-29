@@ -71,10 +71,10 @@ export function engineOf(agent: string): { name: string; icon?: ReactNode } {
 export function EngineMark({ agent, size, style }: { agent: string; size: number; style?: CSSProperties }) {
   const { icon } = engineOf(agent)
   const letter: CSSProperties = {
-    borderRadius: size >= 28 ? 7 : size >= 18 ? 5 : 4,
+    borderRadius: size >= 28 ? 8 : 4,
     background: 'var(--taggray)',
     color: 'var(--muted)',
-    fontSize: size >= 28 ? 13 : size >= 18 ? 10 : 9,
+    fontSize: size >= 28 ? 13 : 12,
     fontWeight: 700,
   }
   return (

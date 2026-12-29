@@ -4,18 +4,19 @@ import { useI18n } from '../i18n/index.js'
 import { BigView, useNear, type VisualSource } from './Visual.js'
 
 /** An attachment without a preview. Only the name is shown. */
-export const FileChip = ({ name }: { name: string }) => (
+export const FileChip = ({ name, note }: { name: string; note?: string }) => (
   <span
     data-attached
     style={{
       padding: '2px 8px',
-      borderRadius: 7,
+      borderRadius: 8,
       border: '1px solid var(--line3)',
-      fontSize: 12.5,
+      fontSize: 13,
       color: 'var(--text3)',
     }}
   >
     {name}
+    {note && <span style={{ color: 'var(--muted)' }}> · {note}</span>}
   </span>
 )
 
@@ -55,7 +56,7 @@ export function SentImage(p: {
     return () => stop.abort()
   }, [seen, source, itemId, index, p.local])
 
-  if (src === null) return <FileChip name={p.name} />
+  if (src === null) return <FileChip name={p.name} note={t('agent.imageGone')} />
   return (
     <span ref={box} data-sent-image style={{ display: 'flex', maxWidth: '100%' }}>
       {src === undefined ? (

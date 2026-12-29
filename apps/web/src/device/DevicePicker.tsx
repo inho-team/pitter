@@ -108,7 +108,7 @@ export function DevicePicker({
 }
 
 function Muted({ children }: { children: string }) {
-  return <div style={{ fontSize: 12.5, color: 'var(--muted)', wordBreak: 'keep-all' }}>{children}</div>
+  return <div style={{ fontSize: 13, color: 'var(--muted)', wordBreak: 'keep-all' }}>{children}</div>
 }
 
 function NoSdk() {
@@ -157,7 +157,7 @@ function Group(p: {
 }
 
 function Sub({ children }: { children: string }) {
-  return <div style={{ padding: '8px 2px 2px', fontSize: 11.5, color: 'var(--muted)' }}>{children}</div>
+  return <div style={{ padding: '8px 2px 2px', fontSize: 12, color: 'var(--muted)' }}>{children}</div>
 }
 
 function DeviceRow({ device: d, onPick }: { device: EmulatorDeviceSummary; onPick(): void }) {
@@ -186,10 +186,10 @@ function DeviceRow({ device: d, onPick }: { device: EmulatorDeviceSummary; onPic
       <PhoneIcon size={15} style={{ color: 'var(--text4)', flex: 'none' }} />
       <span style={{ flex: 1, minWidth: 0, textAlign: 'left', display: 'grid', gap: 1 }}>
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
-        {detail && <span style={{ fontSize: 11.5, color: 'var(--muted)', overflowWrap: 'anywhere' }}>{detail}</span>}
+        {detail && <span style={{ fontSize: 12, color: 'var(--muted)', overflowWrap: 'anywhere' }}>{detail}</span>}
       </span>
       {!blocked && (
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--muted)' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
           <span
             style={{
               width: 7,

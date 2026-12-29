@@ -22,7 +22,7 @@
 }
 .empty-state[data-layout='stack'] {
   padding: 16px 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .empty-state[data-layout='panel'] {
@@ -33,7 +33,7 @@
 .empty-state[data-layout='boxed'] {
   padding: 20px;
   border: 1px dashed var(--line3);
-  border-radius: 10px;
+  border-radius: 12px;
   text-align: center;
   font-size: 13px;
   line-height: 1.5;

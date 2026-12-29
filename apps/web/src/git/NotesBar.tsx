@@ -28,7 +28,7 @@ export function NotesBar(p: {
         flexWrap: 'wrap',
         alignItems: 'center',
         gap: 8,
-        fontSize: 11.5,
+        fontSize: 12,
       }}
     >
       <span style={{ flex: 1, minWidth: 'max-content' }}>
@@ -37,7 +37,7 @@ export function NotesBar(p: {
       {sent.length > 0 && (
         <button
           onClick={() => sent.forEach((n) => void p.store.deleteNote(n.id))}
-          style={{ height, padding: '0 8px', fontSize: 12.5, color: 'var(--muted)' }}
+          style={{ height, padding: '0 8px', fontSize: 13, color: 'var(--muted)' }}
         >
           {t('note.clearSent', { n: sent.length })}
         </button>
@@ -48,11 +48,11 @@ export function NotesBar(p: {
           style={{
             height,
             padding: '0 12px',
-            borderRadius: 6,
+            borderRadius: 8,
             background: 'var(--accent-fill)',
             color: 'var(--accent-on)',
             fontWeight: 600,
-            fontSize: 12.5,
+            fontSize: 13,
           }}
         >
           {t('note.send')}

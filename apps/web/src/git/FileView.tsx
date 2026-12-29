@@ -291,7 +291,7 @@ function fileToolbar(model: FileViewModel) {
         flexWrap: 'wrap',
         minHeight: 36,
         padding: '4px 16px',
-        fontSize: 11.5,
+        fontSize: 12,
         color: 'var(--muted)',
         borderBottom: '1px solid var(--line)',
       }}
@@ -389,7 +389,7 @@ function fileViewer(model: FileViewModel) {
     position: 'relative',
     isolation: 'isolate',
     padding: `${PAD}px 16px`,
-    fontSize: 12.5,
+    fontSize: 13,
     lineHeight: `${LINE}px`,
     color: 'var(--text)',
   } as const
@@ -459,7 +459,7 @@ const quiet = {
   flex: 'none',
   height: 28,
   padding: '0 12px',
-  borderRadius: 6,
+  borderRadius: 8,
   border: '1px solid var(--line2)',
   fontSize: 12,
   color: 'var(--text)',
