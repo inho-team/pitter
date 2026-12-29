@@ -329,6 +329,9 @@ test('the pending review labels its deadline without seconds', async () => {
   connection.lists = {}
   await render(<Approval />)
   expect(content()).toContain('approval.expiresAt Jan 3, 3:04 PM')
+  connection.session = { kind: 'unpaired' }
+  await render(<Approval />)
+  expect(content()).toBe('/connect')
 })
 
 test('an iOS approval action cannot replay on unlock or reconnect, and question taps stay separate', async () => {

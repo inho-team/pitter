@@ -1,5 +1,5 @@
 import { formatDateTime, type ApprovalPreview } from '@pitter/protocol'
-import { useLocalSearchParams } from 'expo-router'
+import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { AppState } from 'react-native'
 import { useConnection } from '../../src/connection/provider'
@@ -12,6 +12,8 @@ import { gate } from '../../src/state/press'
 
 export default function Approval() {
   const { id } = useLocalSearchParams<{ id: string }>()
+  const { session } = useConnection()
+  if (session.kind !== 'paired') return <Redirect href="/connect" />
   return (
     <LockedDoor key={id} approval title={t('approval.review')}>
       <Decision id={id} />
