@@ -177,7 +177,7 @@ export function createServerTools(
   })
   observeControl(computer, services, flows)
   const video = new VideoService({
-    gpu: gpuDesktop(opts.dataDir, opts.cliBundle, opts.videoEngine, log),
+    gpu: gpuDesktop(opts.dataDir, opts.cliBundle, opts.videoEngine, log, opts.daemonNode),
     pipeline: videoPipeline,
     store,
     engine: opts.videoEngine,
