@@ -90,3 +90,13 @@ test('a waiting question shows what led to it and opens the changes of its own c
   expect(openChanges).toHaveBeenCalledWith('host', 'w')
   connection.lists = lists
 })
+
+test('an old reply link returns to connection after unpairing', async () => {
+  const { default: Reply } = await import('../app/reply/[host]/[id]')
+  route.params = { host: 'host', id: 'session' }
+  connection.session = { kind: 'unpaired' }
+  const read = vi.spyOn(await import('../src/connection/provider'), 'useTalk')
+  await render(<Reply />)
+  expect(content()).toBe('/connect')
+  expect(read).not.toHaveBeenCalled()
+})

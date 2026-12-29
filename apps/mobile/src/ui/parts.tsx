@@ -114,6 +114,11 @@ function ScreenHeader({ screen, pad, top }: HeaderLayout & { screen: ScreenProps
   const { brand, sheet, below, chat, wide, back, mark, action } = screen
   const colors = useColors()
   const first = useFirst()
+  const { session } = useConnection()
+  const leave = () => {
+    if (router.canGoBack()) router.back()
+    else router.replace(session.kind === 'paired' ? '/(tabs)' : '/connect')
+  }
   return (
     <View
       style={{
@@ -132,7 +137,7 @@ function ScreenHeader({ screen, pad, top }: HeaderLayout & { screen: ScreenProps
         ]}
       >
         {back && !first && (
-          <IconButton name="back" label={t('common.back')} onPress={() => router.back()} style={{ marginLeft: -12 }} />
+          <IconButton name="back" label={t('common.back')} onPress={leave} style={{ marginLeft: -12 }} />
         )}
         {mark}
         {screenTitle(screen, colors)}
@@ -141,7 +146,7 @@ function ScreenHeader({ screen, pad, top }: HeaderLayout & { screen: ScreenProps
           <Pressable
             accessibilityRole="button"
             hitSlop={{ left: 6, right: 6 }}
-            onPress={() => router.back()}
+            onPress={leave}
             style={{ minHeight: SIZES['size.touch'], justifyContent: 'center', paddingLeft: SIZES['space.3'] }}
           >
             <Text kind="section" color="accentText">

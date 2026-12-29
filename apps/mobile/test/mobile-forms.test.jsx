@@ -151,6 +151,22 @@ test('screen keeps the pressable title, navigation and footer in order', async (
   expect(content()).toContain('FilemainBodySave')
   await click('File, main')
   expect(onTitle).toHaveBeenCalledOnce()
+  await click('common.back')
+  expect(router.back).toHaveBeenCalledOnce()
+  router.canGoBack.mockReturnValueOnce(false)
+  await click('common.back')
+  expect(router.replace).toHaveBeenCalledWith('/(tabs)')
+  connection.session = { kind: 'unpaired' }
+  await render(
+    <Screen sheet fill title="Privacy">
+      Body
+    </Screen>,
+  )
+  router.canGoBack.mockReturnValueOnce(false)
+  await click('common.close')
+  expect(router.replace).toHaveBeenLastCalledWith('/connect')
+  await click('common.close')
+  expect(router.back).toHaveBeenCalledTimes(2)
 })
 
 test.each([

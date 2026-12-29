@@ -133,6 +133,8 @@ test.each([
   expect(columns()).toBe(mode)
   expect(routes()).toContain('(tabs)')
   expect(routes()).toContain('session/[host]/[id]')
+  expect(routes()).toContain('approval/[id]')
+  expect(routes()).toContain('reply/[host]/[id]')
   expect(routes()).not.toContain('connect')
   expect(routes()).not.toContain('pair')
   expect(document.querySelector('[data-route=answer]').dataset.presentation).toBe('modal')
