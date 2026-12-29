@@ -32,6 +32,14 @@ export class HostsService extends EventEmitter {
   parentOf?: (host: string, id: string) => string | undefined
   spend?: (host: string) => Promise<import('@pitter/protocol').UsageSpend[]>
   router?: import('./engine-router.js').EngineRouter
+  localSessions?: {
+    list(hostId: string): import('@pitter/protocol').AgentSummary[]
+    snapshot(
+      hostId: string,
+      sessionId: string,
+    ): Extract<import('@pitter/protocol').AgentServerMessage, { type: 'agent.snapshot' }>
+    dispose(): void
+  }
   private projects: LocalProjects | undefined
   private ports: ProjectPorts | undefined
   localProjects(id: string) {
@@ -67,7 +75,13 @@ export class HostsService extends EventEmitter {
   }
 
   start(): void {
-    if (this.deps.disabled) this.local = { ...localIdentity(this.store), isLocal: true, state: 'connected' }
+    if (this.deps.disabled)
+      this.local = {
+        ...localIdentity(this.store),
+        isLocal: true,
+        state: 'connected',
+        ...(this.localSessions ? { localChat: true as const } : {}),
+      }
     if (this.local) this.projects = new LocalProjects(this.store, () => this.emit('tree', this.local?.id))
     for (const h of this.store.listHosts()) this.track(this.local ? { ...h, isLocal: false } : h)
     if (this.local) this.emit('hosts', this.summaries())
@@ -79,6 +93,7 @@ export class HostsService extends EventEmitter {
     if (this.poller) clearInterval(this.poller)
     for (const l of this.live.values()) l.conn.stop()
     this.live.clear()
+    this.localSessions?.dispose()
     this.local = undefined
     this.projects = undefined
     this.ports = undefined
@@ -414,11 +429,27 @@ export class HostsService extends EventEmitter {
 
   /** For command lookups: open agents (chats and terminals). */
   async openAgents(id: string): Promise<{ agents: OpenAgent[]; truncated: boolean }> {
+    if (this.localSessions && this.localProjects(id)) {
+      const { worktrees, repos, truncated } = await this.worktrees(id)
+      const agents = this.localSessions.list(id).map((s): OpenAgent => {
+        const tree = worktrees.find((w) => w.id === s.worktreeId)
+        return {
+          ...s,
+          kind: 'chat',
+          status: s.status === 'unknown' ? 'attention' : s.status,
+          workspace: tree?.displayName ?? '',
+          repo: repos.find((r) => r.id === tree?.repoId)?.name ?? null,
+          lastMessage: s.lastMessage ?? null,
+        }
+      })
+      return { agents, truncated }
+    }
     return await this.deps.listOpenAgents(this.connection(id))
   }
 
   /** For command lookups: turns a running session ID into the conversation ID shown in lists. */
   async agentRoot(id: string, sessionId: string): Promise<string> {
+    if (this.localSessions && this.localProjects(id)) return this.localSessions.snapshot(id, sessionId).sessionId
     return await this.deps.agentRoot(this.connection(id), sessionId)
   }
 

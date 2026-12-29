@@ -11,7 +11,8 @@ export function useLaunchSpace(store: PitterStore, advanced: boolean) {
       !s.disconnected && s.hosts.some((h) => h.id === ref.hostId && h.state === 'connected') && store.hasWorktree(ref)
     )
   }
-  const launchSpace = advanced && choice && connected(choice) ? choice : undefined
+  const local = choice && store.get().hosts.some((h) => h.id === choice.hostId && h.localChat)
+  const launchSpace = (advanced || local) && choice && connected(choice) ? choice : undefined
   useLayoutEffect(() => {
     current.current = launchSpace
     return () => {

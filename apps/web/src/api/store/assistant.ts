@@ -63,7 +63,7 @@ export function assistantActions(ctx: StoreContext) {
       preferences: Pick<PitterSettings, 'agentDefaultSurface' | 'nativeChatProviders'>,
     ): Promise<void> => {
       const chat = preferences.nativeChatProviders[agent] ?? preferences.agentDefaultSurface === 'chat'
-      if (chat) {
+      if (chat || ctx.state.hosts.some((h) => h.id === ref.hostId && h.localChat)) {
         ctx.actions().startAgent(ref, agent)
         return
       }

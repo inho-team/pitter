@@ -166,7 +166,7 @@ export function NewTabMenu(props: Props) {
               })}
             </>
           )}
-          {advanced && <AgentRows {...props} keys={keys} />}
+          {(advanced || props.space) && <AgentRows {...props} keys={keys} />}
         </>
       )}
     </div>

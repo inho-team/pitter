@@ -1,3 +1,4 @@
+import { localAgent } from './local-agent-ws.js'
 import { observeStart, observeOption } from './model-usage.js'
 import { readAgent } from './agent-read.js'
 import { explain } from '../hosts/engine-router.js'
@@ -143,18 +144,12 @@ function handoffSource(opts: AgentWsOptions, viewer: Viewer, a: Extract<AgentMes
   return source
 }
 
-async function createChat(
-  opts: AgentWsOptions,
-  viewer: Viewer,
-  target: AgentTarget,
-  a: Extract<AgentMessage, { type: 'agent.create' }>,
-) {
-  const { send } = viewer
+type Create = Extract<AgentMessage, { type: 'agent.create' }>
+function firstPrompt(opts: AgentWsOptions, a: Create) {
   // When starting as a member, put its instructions and personality before the first message. If its main conversation is open, record this one as a task.
   const member = a.memberId ? opts.teams.member(a.memberId) : undefined
-  const source = handoffSource(opts, viewer, a)
   // Quoted mentions in a handoff must not expand into team identities or routing instructions.
-  const request = source ? a.text : calling(opts, a.text, a)
+  const request = a.handoff ? a.text : calling(opts, a.text, a)
   const resume = member ? opts.teams.turnContext(member.id) : ''
   const memberText = (target: { agent: string; model?: string | undefined }) => {
     if (!member) return request
@@ -166,6 +161,28 @@ async function createChat(
       .join('\n\n')
     return resume + prompt
   }
+  return { member, memberText }
+}
+
+function bindMember(opts: AgentWsOptions, a: Create, sessionId: string) {
+  if (!a.memberId) return
+  const member = opts.teams.member(a.memberId)
+  const made = { hostId: a.hostId, worktreeId: a.worktreeId, sessionId }
+  const main = member.session
+  if ([main, ...(member.works ?? [])].some((s) => s?.hostId === a.hostId && s.sessionId === sessionId)) return
+  if (main && opts.watcher.find(main.hostId, main.sessionId)) opts.teams.addWork(member.id, made)
+  else opts.teams.bindSession(member.id, made)
+}
+
+async function createChat(
+  opts: AgentWsOptions,
+  viewer: Viewer,
+  target: AgentTarget,
+  a: Extract<AgentMessage, { type: 'agent.create' }>,
+) {
+  const { send } = viewer
+  const source = handoffSource(opts, viewer, a)
+  const { member, memberText } = firstPrompt(opts, a)
   const first = {
     worktreeId: a.worktreeId,
     agent: a.agent,
@@ -203,12 +220,7 @@ async function createChat(
   opts.agents.setFence(a.hostId, sessionId, fence)
   observeStart(opts, target, sessionId, first, pick, member?.model)
   if (!pick && !member && a.agent === 'codex') rememberChoice(opts, viewer, target, sessionId, a.model, a.effort)
-  if (member) {
-    const made = { hostId: a.hostId, worktreeId: a.worktreeId, sessionId }
-    const main = opts.teams.member(member.id).session
-    if (main && opts.watcher.find(main.hostId, main.sessionId)) opts.teams.addWork(member.id, made)
-    else opts.teams.bindSession(member.id, made)
-  }
+  bindMember(opts, a, sessionId)
   return { sessionId }
 }
 
@@ -359,6 +371,12 @@ export async function handleAgent(
 ) {
   if (!m.type.startsWith('agent.')) return
   const a = m as AgentMessage
+  if (opts.agents.local)
+    return localAgent(opts.agents.local, opts, viewer, a, deviceId, {
+      first: (m) => firstPrompt(opts, m).memberText(m),
+      bind: (m, id) => bindMember(opts, m, id),
+      next: (m) => userMessage(opts, m),
+    })
   const target = agentTarget(opts, a.hostId)
   const current = () => connected() && opts.hosts.connection(a.hostId) === target.conn
   switch (a.type) {

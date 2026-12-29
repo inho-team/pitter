@@ -1,3 +1,7 @@
+import { LocalSessions } from '../agents/local-session.js'
+import { claudeProvider } from '../agents/local-claude.js'
+import { geminiProvider } from '../agents/local-gemini.js'
+import { codexProvider } from '../agents/local-codex.js'
 import { ticketProgress } from '../workflows/ticket-progress.js'
 import { createAgentViews } from './agent-views.js'
 import { createTeamRuntime } from './team-runtime.js'
@@ -97,7 +101,20 @@ export function createServerServices(opts: PitterServerOptions) {
         hosts.reportFailure(hostId, why.error ?? why.reason ?? 'stream closed')
     },
   })
+  const sessions = deps.disabled
+    ? new LocalSessions({
+        store,
+        providers: opts.localProviders ?? [codexProvider(), claudeProvider(), geminiProvider()],
+        resolve: (hostId, worktreeId) => {
+          const projects = hosts.localProjects(hostId)
+          if (!projects) throw new Error('Choose the project folder again.')
+          return projects.root(worktreeId)
+        },
+      })
+    : undefined
+  if (sessions) hosts.localSessions = sessions
   const watcher = new AgentStatusWatcher({
+    ...(sessions ? { local: sessions } : {}),
     deps,
     connection: (id) => hosts.connection(id),
     log,
@@ -111,9 +128,9 @@ export function createServerServices(opts: PitterServerOptions) {
   })
   daemons.on('state', (id) => watcher.refresh(id))
   daemons.on('sessions', (id) => watcher.refresh(id))
-  if (!deps.disabled) hosts.on('hosts', (list) => watcher.sync(list))
+  hosts.on('hosts', (list) => watcher.sync(list))
   hosts.on('hidden', (id: string) => watcher.rehide(id))
-  const views = createAgentViews({ store, teams, deps, hosts, watcher, log, clientId: PITTER_CLIENT_ID })
+  const views = createAgentViews({ sessions, store, teams, deps, hosts, watcher, log, clientId: PITTER_CLIENT_ID })
   const { agents, suggestions, asks, saved, work, chatImage } = views
   saved.onTicketState = (task) => {
     const ticket = task.ticket && tickets.findKey(task.ticket)

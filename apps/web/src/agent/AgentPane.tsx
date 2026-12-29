@@ -333,6 +333,7 @@ function Input(data: PaneModel) {
 function ChatInput(data: PaneModel) {
   const [pinned, setPinned] = useState(false)
   const control = useStop(data)
+  const local = data.store.get().hosts.some((h) => h.id === data.hostId && h.localChat)
   const {
     store,
     tab,
@@ -358,7 +359,7 @@ function ChatInput(data: PaneModel) {
 
   return (
     <>
-      {!tab.sessionId && settings.usage.routing && settings.usage.handoff && (
+      {!local && !tab.sessionId && settings.usage.routing && settings.usage.handoff && (
         <label style={{ fontSize: 12, padding: 6 }}>
           <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
           {data.t('usage.pin')} · {tab.agent}
@@ -368,9 +369,9 @@ function ChatInput(data: PaneModel) {
       {tab.usageNotice && <div role="status">{tab.usageNotice}</div>}
       <Composer
         key={tab.id}
-        handoff={!mobile && <ChatHandoff data={data} />}
+        handoff={!local && !mobile && <ChatHandoff data={data} />}
         memory={store.draftMemory(tab.id)}
-        compareStore={tab.assistant || tab.memberId ? undefined : store}
+        compareStore={local || tab.assistant || tab.memberId ? undefined : store}
         {...composerDetails(data)}
         starterStore={!tab.sessionId && tab.pendingText === undefined ? store : undefined}
         ref={composer}
