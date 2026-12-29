@@ -2,6 +2,7 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { insertDictation } from '../browser-dictation.js'
 import { cdpOf, isOpen, loadedOf } from '../browser-cdp.js'
+import { debugNetwork } from './network.js'
 import { holdMouse } from '../browser-hold.js'
 import { remoteHands } from '../browser-lend.js'
 import {
@@ -9,6 +10,7 @@ import {
   SHOT_PAD,
   repainted,
   type DesktopBrowserHost,
+  DOCS,
   DEVTOOLS,
   PANEL,
   type HostState,
@@ -20,6 +22,7 @@ export function createInspect(
   runtime: HostRuntime,
 ): Pick<
   DesktopBrowserHost,
+  | 'debugNetwork'
   | 'cdp'
   | 'inspect'
   | 'holdMouse'
@@ -36,6 +39,12 @@ export function createInspect(
   | 'tick'
 > {
   return {
+    debugNetwork: (pageId, action) => {
+      const p = runtime.pages.get(pageId)
+      const wc = p?.owner === 'user' && p.jar !== DOCS && runtime.live(pageId)
+      if (!wc) throw new Error('Open one of your browser tabs and try again.')
+      return debugNetwork(wc, action)
+    },
     cdp: async (pageId) => {
       const p = runtime.pages.get(pageId)
       if (p?.owner !== 'agent') throw new Error(`Not an agent page: ${pageId}`)
