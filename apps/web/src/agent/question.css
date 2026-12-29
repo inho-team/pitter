@@ -5,7 +5,7 @@
   flex: none;
   min-width: 0;
   overflow: clip;
-  border: 1px solid color-mix(in srgb, var(--chat-primary) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
   border-radius: 14px;
   background: linear-gradient(var(--chat-composer), var(--chat-composer)), var(--bg);
   font-size: 13px;
@@ -15,17 +15,17 @@
 }
 .question-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
   padding: 8px 6px 8px 14px;
   min-height: 36px;
-  background: color-mix(in srgb, var(--chat-primary) 9%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
   font-weight: 500;
 }
 .question-heading > svg {
-  margin-top: 3px;
-  color: var(--chat-primary);
+  flex: none;
+  color: var(--accent);
 }
 .question-title {
   flex: 1;
@@ -60,6 +60,9 @@
 .question-surface > [role='group'] {
   padding: 10px 14px 0;
 }
+.question-surface > [role='group']:last-child {
+  padding-bottom: 14px;
+}
 .question-surface .question-option,
 .question-other {
   position: relative;
@@ -69,7 +72,7 @@
   padding: 10px 12px;
   border: 0;
   background: color-mix(in oklab, var(--text) 5%, transparent);
-  border-radius: 10px;
+  border-radius: 12px;
   font-weight: 500;
 }
 .question-surface .question-option:hover {
@@ -105,8 +108,8 @@
 }
 .question-option input:checked + .question-number,
 .question-footer button:last-child:enabled {
-  background: var(--chat-primary);
-  color: var(--chat-primary-text);
+  background: var(--accent-fill);
+  color: var(--accent-on);
 }
 .question-description {
   display: block;
@@ -158,4 +161,11 @@
 }
 .question-surface[data-mobile] .question-controls button {
   width: 44px;
+}
+/* The Back button under the options does the same. The title keeps the room. */
+.question-surface[data-mobile] .question-previous {
+  display: none;
+}
+.question-surface[data-mobile] .question-title {
+  min-width: 12ch;
 }

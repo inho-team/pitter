@@ -327,7 +327,7 @@ export function MessageRail(props: Props) {
     dismiss,
     focusOnStep,
   } = rail
-  if (!capacity || !prompts.length) return null
+  if (!capacity || prompts.length < 2) return null
   return (
     <div
       ref={root}

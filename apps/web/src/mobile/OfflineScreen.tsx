@@ -30,7 +30,7 @@ export function OfflineScreen({ retry }: { retry(): void }) {
         onClick={retry}
         style={{
           height: 48,
-          borderRadius: 10,
+          borderRadius: 12,
           background: 'var(--accent-fill)',
           color: 'var(--accent-on)',
           fontSize: 15,

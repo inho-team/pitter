@@ -10,7 +10,7 @@ import { Avatar, MEMBER_BADGE, memberLine } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
 import { primaryUsage, clampPercent } from '../settings/appearance.js'
 import { usePitterUsage } from '../settings/SettingsProvider.js'
-import { GearIcon, PencilIcon, PlugIcon, WorkflowIcon } from '../theme/icons.js'
+import { GearIcon, PlugIcon, WorkflowIcon } from '../theme/icons.js'
 import { IconButton } from './parts.js'
 import { BottomTabs, type MobileTab } from './SpacesScreen.js'
 import { MemberSheet, NewTeamSheet } from './TeamSheets.js'
@@ -39,7 +39,7 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
   const usage = primaryUsage(hosts, usePitterUsage().usage)
   const connected = hosts.filter((h) => h.state === 'connected').length
   const [target, setTarget] = useState<TeamTarget>()
-  const [editing, setEditing] = useState<string>()
+  const [adding, setAdding] = useState(false)
   const [newTeam, setNewTeam] = useState(false)
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
   // 어느 팀에도 없는 팀원도 보이게 한다.
@@ -58,7 +58,6 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
     if (store.openMember(m.id) === 'no-worktree') return store.notify(new Error(t('menu.noWorktree')))
     onOpen()
   }
-  const editMember = editing && editing !== 'new' ? byId.get(editing) : undefined
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
@@ -126,7 +125,7 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
                               whiteSpace: 'nowrap',
                               padding: '1px 7px',
                               borderRadius: 4,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: 600,
                               lineHeight: '16px',
                               background: badge.bg,
@@ -149,9 +148,6 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
                         </span>
                       </span>
                     </button>
-                    <IconButton label={`${m.name} · ${t('team.memberSettings')}`} onClick={() => setEditing(m.id)}>
-                      <PencilIcon size={16} />
-                    </IconButton>
                   </RowMenu>
                 )
               })}
@@ -161,7 +157,7 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
         <div style={{ display: 'flex', gap: 8, margin: '12px 8px 0' }}>
           {[
             { label: t('mobile.newTeam'), onClick: () => setNewTeam(true) },
-            { label: t('mobile.addMember'), onClick: () => setEditing('new') },
+            { label: t('mobile.addMember'), onClick: () => setAdding(true) },
           ].map((b) => (
             <button
               key={b.label}
@@ -184,16 +180,14 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
       {target && (
         <TeamSettings store={store} target={target} onClose={() => setTarget(undefined)} onSettings={onSettings} />
       )}
-      {editing && (
+      {adding && (
         <MemberSheet
-          {...(editMember ? { member: editMember } : {})}
-          teamName={teams.find((x) => editMember && x.memberIds.includes(editMember.id))?.name ?? ''}
-          onSave={(d) => (editMember ? store.patchMember(editMember.id, d) : store.createMember(d))}
+          onSave={(d) => store.createMember(d)}
           onConnectEngine={() => {
-            setEditing(undefined)
+            setAdding(false)
             onSettings()
           }}
-          onClose={() => setEditing(undefined)}
+          onClose={() => setAdding(false)}
         />
       )}
       {flow && (
@@ -255,7 +249,7 @@ function UsageCard({
           <span key={e.engine} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <EngineMark agent={e.engine} size={17} />
             <span style={{ fontSize: 14, fontWeight: 600 }}>{w ? clampPercent(w.usedPercent) : '–'}</span>
-            {w && <span style={{ fontSize: 11, fontWeight: 500, marginLeft: -5 }}>%</span>}
+            {w && <span style={{ fontSize: 12, fontWeight: 500, marginLeft: -5 }}>%</span>}
           </span>
         )
       })}
@@ -266,7 +260,7 @@ function UsageCard({
           alignItems: 'center',
           gap: 4,
           color: 'var(--muted)',
-          fontSize: 12.5,
+          fontSize: 13,
         }}
       >
         <PlugIcon size={16} />

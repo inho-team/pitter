@@ -158,6 +158,7 @@ export function ShortcutEditor({ local }: { local: boolean }) {
           }))}
         />
         <button
+          className="ui-btn small"
           disabled={!actions.some((key) => bindings[key] !== base[key])}
           onClick={() => {
             if (window.confirm(t('settings.keyConfirm'))) save(base)
@@ -173,9 +174,11 @@ export function ShortcutEditor({ local }: { local: boolean }) {
         if (!items.length) return null
         return (
           <section className="shortcut-group" key={section}>
-            <h3 className="settings-caption">
-              {t(`settings.${section}`)} · {items.length}
-            </h3>
+            <div className="prefs-title">
+              <h3 className="settings-caption">
+                {t(`settings.${section}`)} · {items.length}
+              </h3>
+            </div>
             {section === 'keyAgentGroup' && <p>{t('settings.agentKeyHint')}</p>}
             <div className="prefs-list shortcut-list">
               {items.map(({ key, label, keys, modified, conflict }) => {

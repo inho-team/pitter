@@ -9,7 +9,7 @@
   overflow-y: auto;
   transform: translateX(-50%);
   border: 1px solid var(--line3);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--menu);
   color: var(--text);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
@@ -28,7 +28,7 @@
   gap: 8px;
   height: 30px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: 8px;
 }
 .recent-tabs [aria-selected='true'] {
   background: color-mix(in srgb, var(--text) 12%, transparent);

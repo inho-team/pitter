@@ -116,7 +116,7 @@ test('approval resolves across desktop and phone widths and rejects replay', asy
   await page.getByRole('button', { name: 'Spaces' }).click()
   await page
     .locator('section')
-    .filter({ hasText: 'Needs you' })
+    .filter({ has: page.getByText('Needs you · 1', { exact: true }) })
     .getByRole('button', { name: /Smoke approval/ })
     .click()
   await expect(card).toHaveAttribute('data-mobile', 'true')

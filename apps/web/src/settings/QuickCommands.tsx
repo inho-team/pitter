@@ -120,6 +120,7 @@ export function QuickCommands({ id, client }: { id: string; client: Client }) {
           options={[{ value: '*', label: t('settings.quickAll') }, ...options]}
         />
         <button
+          className="ui-btn small primary"
           disabled={busy}
           onClick={() => {
             reset()
@@ -176,7 +177,7 @@ export function QuickCommands({ id, client }: { id: string; client: Client }) {
               >
                 {t('settings.quickEdit')}
               </button>
-              <button disabled={busy || !!removing} onClick={() => remove(c)}>
+              <button className="ui-btn small danger" disabled={busy || !!removing} onClick={() => remove(c)}>
                 {t('settings.quickDelete')}
               </button>
             </div>

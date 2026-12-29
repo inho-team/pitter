@@ -66,7 +66,7 @@ export function ModelMenu({ disabled = false, agent, models, current, onPick, on
 }
 
 function Note({ children }: { children: string }) {
-  return <div style={{ padding: '8px 10px', fontSize: 12.5, color: 'var(--muted)' }}>{children}</div>
+  return <div style={{ padding: '8px 10px', fontSize: 13, color: 'var(--muted)' }}>{children}</div>
 }
 
 function Choice({ disabled, label, on, onClick }: { disabled: boolean; label: string; on: boolean; onClick(): void }) {

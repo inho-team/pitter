@@ -33,11 +33,12 @@ const keyOf = (row: Row) => (Array.isArray(row) ? row[0]!.id : row.id)
 const BYLINE = 24
 
 /** Before the actual render, only a short message's base height and explicit line breaks are counted. */
-function estimate(row: Row, mobile: boolean, next: Row | undefined, byline: boolean) {
+function estimate(row: Row, mobile: boolean, next: Row | undefined, byline: boolean, checkpoint: boolean) {
   if (Array.isArray(row)) return mobile ? 36 : 25.125
   const lines = 1 + (row.text?.match(/\n/g)?.length ?? 0)
   const text = lines * 20
-  if (row.kind === 'user') return text + 22 + (row.text ? 28 : 0)
+  // The restore button joins the action line on the desktop and makes it 6px shorter.
+  if (row.kind === 'user') return text + 22 + (!row.text ? 0 : checkpoint && !mobile ? 22 : 28)
   if (row.kind === 'assistant')
     return text + (byline ? BYLINE : 0) + (Array.isArray(next) || next?.kind === 'tool' ? -8 : row.text ? 30 : 0)
   return 20
@@ -99,8 +100,8 @@ export function VirtualRows({
       const row = rows[i]!
       // Match CheckpointButton's minimum height before a newly prepended prompt is measured.
       const restore =
-        checkpoint && !Array.isArray(row) && row.kind === 'user' && (mobile || !row.text) ? (mobile ? 44 : 30) : 0
-      return estimate(row, mobile, rows[i + 1], byline) + restore
+        checkpoint && !Array.isArray(row) && row.kind === 'user' && (mobile || !row.text) ? (mobile ? 44 : 24) : 0
+      return estimate(row, mobile, rows[i + 1], byline, !!checkpoint) + restore
     },
     overscan: 6,
     gap: 16,

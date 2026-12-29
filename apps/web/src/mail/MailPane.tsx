@@ -58,39 +58,44 @@ export function MailPane({ store, active }: { store: PitterStore; active: boolea
           </button>
         </Blank>
       ) : (
-        <div className="mail-body">
-          <Accounts
-            accounts={accounts}
-            chosen={mail.account}
-            onChoose={choose}
-            onEdit={(id) => setDialog(id ? { id } : {})}
-          />
-          <div className="mail-list">
-            <Search text={mail.text} onFind={(text) => (setPicked(undefined), mail.find(text))} />
-            <Problems mail={mail} onEdit={(id) => setDialog({ id })} />
-            {mail.rows.length > 0 ? (
-              <MailList
-                // Another list starts at its top.
-                key={`${mail.account ?? ''} ${mail.text}`}
-                rows={mail.rows}
-                accounts={accounts}
-                picked={picked}
-                label={t(mail.text ? 'mail.results' : 'mail.messages')}
-                onPick={setPicked}
-                onEnd={mail.more}
-              />
-            ) : (
-              <MailStatus message={emptyText(mail)} />
-            )}
+        <>
+          <header className="ui-head">
+            <h2>{t('mail.title')}</h2>
+          </header>
+          <div className="mail-body">
+            <Accounts
+              accounts={accounts}
+              chosen={mail.account}
+              onChoose={choose}
+              onEdit={(id) => setDialog(id ? { id } : {})}
+            />
+            <div className="mail-list">
+              <Search text={mail.text} onFind={(text) => (setPicked(undefined), mail.find(text))} />
+              <Problems mail={mail} onEdit={(id) => setDialog({ id })} />
+              {mail.rows.length > 0 ? (
+                <MailList
+                  // Another list starts at its top.
+                  key={`${mail.account ?? ''} ${mail.text}`}
+                  rows={mail.rows}
+                  accounts={accounts}
+                  picked={picked}
+                  label={t(mail.text ? 'mail.results' : 'mail.messages')}
+                  onPick={setPicked}
+                  onEnd={mail.more}
+                />
+              ) : (
+                <MailStatus message={emptyText(mail)} />
+              )}
+            </div>
+            <div className="mail-main">
+              {picked ? (
+                <Message key={picked} client={client} id={picked} accounts={accounts} onClose={close} />
+              ) : (
+                <EmptyState layout="center">{t('mail.pick')}</EmptyState>
+              )}
+            </div>
           </div>
-          <div className="mail-main">
-            {picked ? (
-              <Message key={picked} client={client} id={picked} accounts={accounts} onClose={close} />
-            ) : (
-              <EmptyState layout="center">{t('mail.pick')}</EmptyState>
-            )}
-          </div>
-        </div>
+        </>
       )}
       {dialog && (
         <AccountDialog

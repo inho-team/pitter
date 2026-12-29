@@ -7,7 +7,7 @@ export function QuietHost({ host }: { host: HostSummary }) {
   const now = useNow(30_000)
   const { t } = useI18n()
   return (
-    <span style={{ color: 'var(--muted)', marginLeft: 'auto', fontSize: 11 }} title={serverText(host.reason) ?? ''}>
+    <span style={{ color: 'var(--muted)', marginLeft: 'auto', fontSize: 12 }} title={serverText(host.reason) ?? ''}>
       {host.lastConnectedAt === undefined
         ? t('host.offline')
         : t('host.lastConnected', { when: agoText(t, now - host.lastConnectedAt) })}

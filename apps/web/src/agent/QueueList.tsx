@@ -228,7 +228,7 @@ function queueLine(
             left: -3,
             display: 'grid',
             placeItems: 'center',
-            borderRadius: 5,
+            borderRadius: 4,
             color: 'var(--chat-muted)',
           }}
         >
@@ -297,7 +297,7 @@ function queueStyle(model: QueueListModel, m: QueuedMessage, mark: Side | undefi
   const { mobile, drag } = model
   return {
     border: mobile || m.held ? `1px solid ${m.held ? 'var(--amberline)' : 'var(--line2)'}` : 'none',
-    borderRadius: mobile ? 10 : 0,
+    borderRadius: mobile ? 12 : 0,
     padding: mobile ? '7px 8px 7px 12px' : '6px 10px',
     background: mobile ? 'var(--surface)' : 'transparent',
     boxShadow: mark ? `0 ${mark === 'before' ? -3 : 3}px 0 -1px var(--accent)` : undefined,

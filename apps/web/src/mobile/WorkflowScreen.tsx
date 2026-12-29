@@ -113,7 +113,7 @@ export function WorkflowScreen(p: Props) {
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <span
             style={{
-              fontSize: 17,
+              fontSize: 18,
               fontWeight: 600,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -128,7 +128,7 @@ export function WorkflowScreen(p: Props) {
         </div>
         <button
           onClick={() => void p.onTest().catch(() => {})}
-          style={{ height: 36, padding: '0 12px', borderRadius: 10, border: '1px solid var(--line2)', fontSize: 13 }}
+          style={{ height: 36, padding: '0 12px', borderRadius: 12, border: '1px solid var(--line2)', fontSize: 13 }}
         >
           {t('wf.test')}
         </button>
@@ -138,7 +138,7 @@ export function WorkflowScreen(p: Props) {
           style={{
             display: 'flex',
             padding: 3,
-            borderRadius: 10,
+            borderRadius: 12,
             background: 'var(--panel)',
             border: '1px solid var(--line2)',
           }}
@@ -191,7 +191,7 @@ export function WorkflowScreen(p: Props) {
               <button
                 key={k.kind}
                 onClick={() => addStep(k.kind)}
-                style={{ height: 46, textAlign: 'left', padding: '0 12px', fontSize: 14, borderRadius: 10 }}
+                style={{ height: 46, textAlign: 'left', padding: '0 12px', fontSize: 14, borderRadius: 12 }}
               >
                 {t(`wf.kind.${k.kind}` as MessageKey)}
               </button>
@@ -219,7 +219,7 @@ function RunDecision({ p, run, wf }: RunProps) {
           gap: 10,
         }}
       >
-        <span style={{ fontSize: 13.5, color: 'var(--redtext)' }}>
+        <span style={{ fontSize: 14, color: 'var(--redtext)' }}>
           #{run.number} · {run.need.prompt}
         </span>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -230,7 +230,7 @@ function RunDecision({ p, run, wf }: RunProps) {
               style={{
                 flex: 1,
                 height: 40,
-                borderRadius: 10,
+                borderRadius: 12,
                 border: '1px solid var(--line2)',
                 background: 'var(--bg)',
                 fontSize: 14,
@@ -276,12 +276,12 @@ function StepList({ p, run, wf, steps }: RunProps & { steps: ReturnType<typeof o
               }}
             >
               <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span data-title style={{ fontSize: 14.5, fontWeight: 600 }}>
+                <span data-title style={{ fontSize: 15, fontWeight: 600 }}>
                   {n.title}
                 </span>
                 {step && <BadgePill badge={STEP_BADGE[step]} label={t(STEP_BADGE[step].key as MessageKey)} />}
               </span>
-              {n.sub && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{n.sub}</span>}
+              {n.sub && <span style={{ fontSize: 13, color: 'var(--muted)' }}>{n.sub}</span>}
               {back.map((e) => (
                 <span
                   key={e.id}
@@ -290,7 +290,7 @@ function StepList({ p, run, wf, steps }: RunProps & { steps: ReturnType<typeof o
                     marginTop: 4,
                     padding: '2px 8px',
                     borderRadius: 999,
-                    fontSize: 11.5,
+                    fontSize: 12,
                     border: '1px solid var(--line2)',
                     color: 'var(--redtext)',
                   }}

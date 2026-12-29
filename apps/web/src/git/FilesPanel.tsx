@@ -249,7 +249,7 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
                 height: rowHeight,
                 display: 'flex',
                 alignItems: 'center',
-                borderRadius: 5,
+                borderRadius: 4,
                 ...(path === p.current && { background: 'var(--active)' }),
               }}
               {...(onMenu && { 'data-path': path, ...(e.dir && { 'data-folder': '' }), ...menu })}
@@ -299,7 +299,7 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
                   height: '100%',
                   padding: `0 6px 0 ${6 + depth * step}px`,
                   outlineOffset: -2,
-                  fontSize: 12.5,
+                  fontSize: 13,
                   textAlign: 'left',
                   color: entryColor(status, r.ignored, e.dir),
                 }}
@@ -352,7 +352,7 @@ function FilesTree(p: FilesProps & { worktree: WorktreeRef }) {
                     width: 24,
                     height: 24,
                     marginRight: 4,
-                    borderRadius: 5,
+                    borderRadius: 4,
                     color: 'var(--muted)',
                   }}
                 >

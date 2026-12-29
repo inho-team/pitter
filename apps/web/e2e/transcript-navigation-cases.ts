@@ -91,7 +91,7 @@ export function registerTranscriptNavigationTests() {
     await openMember(page, 1440)
     const row = page.locator('[data-item=user]').last()
     await row.hover()
-    expect((await row.boundingBox())!.height).toBe(70)
+    expect((await row.boundingBox())!.height).toBe(64)
     expect((await row.locator('.ch-by + div').boundingBox())!.height).toBe(20)
     await row.getByRole('button', { name: 'Copy message' }).click()
     await expect(page.locator('body')).toHaveAttribute('data-copied', 'Question 40')

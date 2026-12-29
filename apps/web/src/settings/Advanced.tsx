@@ -26,7 +26,7 @@ export function Advanced() {
       live = false
     }
   }, [api])
-  if (!api) return <p>{t('settings.networkDesktop')}</p>
+  if (!api) return <p className="ui-hint">{t('settings.networkDesktop')}</p>
   if (!draft || !state) return <p role="status">{t(error ? 'settings.networkError' : 'hostPrefs.loading')}</p>
   async function save() {
     if (!api || !draft || !state) return
@@ -58,6 +58,7 @@ export function Advanced() {
       <div className="prefs-title">
         <h3 className="settings-caption">{t('settings.network')}</h3>
         <button
+          className="ui-btn small"
           disabled={saving}
           onClick={() =>
             setDraft({ electronHttp1CompatibilityMode: false, httpProxyUrl: '', httpProxyBypassRules: '' })
@@ -66,7 +67,7 @@ export function Advanced() {
           {t('settings.restoreGroup')}
         </button>
       </div>
-      <p>{t('settings.networkScope')}</p>
+      <p className="ui-hint">{t('settings.networkScope')}</p>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -117,7 +118,11 @@ export function Advanced() {
         {error && <p role="alert">{t('settings.networkError')}</p>}
         {state.restart && <p role="status">{t('settings.networkRestart')}</p>}
         <div className="prefs-title">
-          <button type="submit" disabled={saving || JSON.stringify(draft) === JSON.stringify(state.settings)}>
+          <button
+            className="ui-btn small"
+            type="submit"
+            disabled={saving || JSON.stringify(draft) === JSON.stringify(state.settings)}
+          >
             {t('file.save')}
           </button>
         </div>

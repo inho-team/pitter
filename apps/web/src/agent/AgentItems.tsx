@@ -334,8 +334,8 @@ function UserMessage({ item, restore }: { item: DisplayItem; restore: ReactNode 
       {item.text &&
         (restore ? (
           <div className="turn-actions">
-            <MessageActions item={item} text={item.text} />
             {restore}
+            <MessageActions item={item} text={item.text} />
           </div>
         ) : (
           <MessageActions item={item} text={item.text} />

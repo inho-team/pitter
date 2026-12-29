@@ -45,16 +45,20 @@ export function CheckpointButton({
     }
   }
   const list = () => void run({ action: 'list' })
+  const [look, start, name] = turn
+    ? (['turn-restore', () => void run({ action: 'preview', ...turn }), 'checkpoint.before'] as const)
+    : (['ui-btn small', list, 'checkpoint.title'] as const)
   const selected = result?.selected
   return (
     <>
       <button
-        className="ui-btn small"
+        className={look}
+        data-touch={phone}
         style={{ minHeight: phone ? 44 : undefined }}
         disabled={busy}
-        onClick={() => (turn ? void run({ action: 'preview', ...turn }) : list())}
+        onClick={start}
       >
-        {t(turn ? 'checkpoint.before' : 'checkpoint.title')}
+        {t(name)}
       </button>
       {open && (
         <Frame

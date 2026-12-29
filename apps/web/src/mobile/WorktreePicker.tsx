@@ -47,9 +47,10 @@ export function WorktreePicker({ store, children }: { store: PitterStore; childr
             className="mono"
             style={{
               width: '100%',
+              minHeight: 48,
               padding: '12px 14px',
               textAlign: 'left',
-              fontSize: 12.5,
+              fontSize: 13,
               borderTop: i ? '1px solid var(--line)' : undefined,
             }}
           >

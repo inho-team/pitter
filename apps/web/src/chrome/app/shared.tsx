@@ -23,7 +23,7 @@ export const keyHint = (keys: string) =>
 export const headButton = {
   width: 28,
   height: 28,
-  borderRadius: 6,
+  borderRadius: 8,
   color: 'var(--muted)',
   display: 'flex',
   alignItems: 'center',

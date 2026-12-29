@@ -31,7 +31,7 @@ function GitPanelBody(props: GitPanelProps) {
       <BranchToolbar model={model} />
       {conflict?.({ git, run, busy })}
       {result && (
-        <div style={{ fontSize: 11.5, color: result.warn ? 'var(--hash)' : 'var(--green)' }}>
+        <div style={{ fontSize: 12, color: result.warn ? 'var(--hash)' : 'var(--green)' }}>
           {result.warn ? '! ' : '✓ '}
           {result.text}
         </div>
@@ -88,7 +88,7 @@ function changeList(model: GitPanelBodyModel) {
         />
       )}
       {!compare && (
-        <div style={{ display: 'flex', alignItems: 'center', fontSize: 11, color: 'var(--muted)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', fontSize: 12, color: 'var(--muted)' }}>
           <span>
             {status.changes.length
               ? t('git.changes', { n: status.changes.length, staged: staged.length })
@@ -97,7 +97,7 @@ function changeList(model: GitPanelBodyModel) {
           <span style={{ flex: 1 }} />
           {status.changes.length > 0 && (
             <button
-              style={{ minHeight: touch ? 44 : 24, marginRight: 8, fontSize: 11, color: 'var(--muted)' }}
+              style={{ minHeight: touch ? 44 : 24, marginRight: 8, fontSize: 12, color: 'var(--muted)' }}
               onClick={() => setDiscarding({})}
             >
               {t('discard.open')}
@@ -106,7 +106,7 @@ function changeList(model: GitPanelBodyModel) {
           {staged.length > 0 ? (
             <button
               disabled={busy}
-              style={{ minHeight: touch ? 44 : 24, fontSize: 11, color: 'var(--muted)' }}
+              style={{ minHeight: touch ? 44 : 24, fontSize: 12, color: 'var(--muted)' }}
               onClick={() => void run({ op: 'unstage', paths: staged.map((c) => c.path) })}
             >
               {t('git.unstageAll')}
@@ -115,7 +115,7 @@ function changeList(model: GitPanelBodyModel) {
         </div>
       )}
       {!compare && status.incomplete && (
-        <div role="note" style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--hash)' }}>
+        <div role="note" style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--hash)' }}>
           {t('git.incomplete')}
         </div>
       )}
@@ -212,14 +212,14 @@ function CommitForm({ model }: { model: GitPanelBodyModel }) {
       <button
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
-        style={{ justifySelf: 'start', minHeight: touch ? 44 : 20, fontSize: 11, color: 'var(--muted)' }}
+        style={{ justifySelf: 'start', minHeight: touch ? 44 : 20, fontSize: 12, color: 'var(--muted)' }}
       >
         {expanded ? '▾' : '▸'} {t('git.details')}
         {description && !expanded ? ' •' : ''}
       </button>
       {expanded && <CommitDetails model={model} />}
       {conflicts && (
-        <div style={{ fontSize: 11.5, color: 'var(--redtext)' }}>
+        <div style={{ fontSize: 12, color: 'var(--redtext)' }}>
           {t(conflict ? 'git.conflicts' : 'git.conflictsPhone')}
         </div>
       )}
@@ -276,7 +276,7 @@ function commitHistory(model: GitPanelBodyModel) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 12, fontWeight: 600 }}>{t('git.graph')}</span>
         <span style={{ flex: 1 }} />
-        <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+        <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
           {t('git.allBranches')} ▾
         </span>
       </div>
@@ -302,7 +302,7 @@ function commitHistory(model: GitPanelBodyModel) {
           gap: 8,
         }}
       >
-        <div style={{ fontSize: 11.5, display: 'flex', gap: 6, minWidth: 0 }}>
+        <div style={{ fontSize: 12, display: 'flex', gap: 6, minWidth: 0 }}>
           {commit ? (
             <>
               <span className="mono" style={{ color: 'var(--hash)', flex: 'none' }}>

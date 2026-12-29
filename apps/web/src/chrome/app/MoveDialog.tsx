@@ -3,6 +3,7 @@ import { tabTarget } from '../panel-routing.js'
 import { VIEW_NAMES, VIEWS } from '../../views/view-look.js'
 import { tabTitle } from '../TabRow.js'
 import { QuickMove, type MoveItem } from '../QuickMove.js'
+import { botMoves } from '../quick-move.js'
 import { keyHint } from './shared.js'
 import { type AppModel } from './model.js'
 
@@ -30,6 +31,7 @@ export function MoveDialog({ model }: { model: AppModel }) {
     spaces,
     openView,
     members,
+    openMember,
     tickets,
     setTicketAt,
     scenesReady,
@@ -55,6 +57,12 @@ export function MoveDialog({ model }: { model: AppModel }) {
                 store.attachAgent(s.hostId, s.sessionId)
               }),
             })),
+            ...botMoves(members, chats, (id) =>
+              opening(() => {
+                setOverview(false)
+                openMember(id)
+              })(),
+            ),
             ...tabs
               // 에이전트 탭은 위의 채팅과 같은 곳이다.
               .filter((x) => x.kind !== 'agent' || !chats.some((s) => s.sessionId === x.sessionId))
@@ -106,7 +114,7 @@ export function MoveDialog({ model }: { model: AppModel }) {
                 ['remote.title', '', () => setRemoteOpen(true)],
                 ...(who?.kind !== 'device'
                   ? ([
-                      ['menu.logs', '', () => store.openLog({ kind: 'app' }, t('logs.app'))],
+                      ['menu.logs', '', () => store.openLog({ kind: 'app' }, t('logs.appTab'))],
                       ['settings.openAutomations', '', () => openSettings('automations')],
                       ['settings.openPlugins', '', () => openSettings('plugins')],
                     ] as const)

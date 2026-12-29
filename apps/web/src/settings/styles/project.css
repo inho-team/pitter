@@ -49,7 +49,7 @@
   align-items: center;
   gap: 6px;
   background: var(--bg);
-  border-radius: 6px;
+  border-radius: 8px;
   padding-left: 8px;
   font-size: var(--app-size, 13px);
   max-width: 100%;
@@ -105,7 +105,7 @@
 .terminal-colors {
   margin-top: 12px;
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 12px 16px;
 }
 .terminal-colors summary {
@@ -120,7 +120,7 @@
 }
 .color-sample {
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: 8px;
   padding: 14px;
 }
 .color-sample div {
@@ -142,7 +142,7 @@
 .kr .color-grid button {
   height: 32px;
   border: 1px solid var(--line3);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .kr .color-grid button[aria-pressed='true'] {
   outline: 2px solid var(--accent);
@@ -194,17 +194,13 @@
 .history-count input {
   width: 115px;
 }
-.kr .project-field button:disabled {
-  color: var(--muted2);
-  cursor: default;
-}
 .hook-editor {
   margin: 22px 0;
 }
 .hook-editor fieldset {
   border: 1px solid var(--line2);
   padding: 16px;
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .hook-editor textarea {
   min-height: 74px;
@@ -236,7 +232,7 @@
   margin: 0;
   background: var(--bg);
   padding: 8px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .visibility-editor .rules-buttons,
 .visibility-editor .rule-path {
@@ -260,7 +256,7 @@
 .visibility-editor button {
   padding: 6px 10px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .visibility-editor button:not(:disabled):hover {
   background: var(--line2);
@@ -284,7 +280,7 @@
 .project-appearance button span:not([data-project-mark]) {
   width: 22px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: 4px;
 }
 .project-appearance .mark-grid {
   max-width: 392px;
@@ -293,7 +289,7 @@
 .kr .project-appearance .mark-file {
   border: 1px solid var(--line2);
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: 8px;
   width: fit-content;
   cursor: pointer;
 }

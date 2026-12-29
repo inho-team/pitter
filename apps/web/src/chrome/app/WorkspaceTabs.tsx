@@ -148,7 +148,7 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
                             who?.kind !== 'device'
                               ? () => {
                                   setMenuOpen(false)
-                                  store.openLog({ kind: 'app' }, t('logs.app'))
+                                  store.openLog({ kind: 'app' }, t('logs.appTab'))
                                 }
                               : undefined
                           }

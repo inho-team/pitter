@@ -49,66 +49,35 @@ export function KanbanPane({ tickets, members, agents, onMove, onOpen, onNew }: 
     if (cur && cur.status === status && cur.order === order) return
     onMove(id, status, order)
   }
-  const pill = (on: boolean) =>
-    ({
-      height: 32,
-      padding: '0 12px',
-      borderRadius: 999,
-      fontSize: 12,
-      background: on ? 'var(--active)' : 'transparent',
-      border: on ? '1px solid transparent' : '1px solid var(--line2)',
-      color: on ? 'var(--text)' : 'var(--text4)',
-    }) as const
-  const square = {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  } as const
-
   return (
     <section
       aria-label={t('ticket.board')}
       style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', background: 'var(--panel)' }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          padding: '14px 20px',
-          borderBottom: '1px solid var(--line)',
-        }}
-      >
-        <span style={{ fontSize: 16, fontWeight: 600 }}>{t('ticket.board')}</span>
-        <span aria-hidden="true" style={{ width: 1, height: 18, background: 'var(--line2)', margin: '0 4px' }} />
-        <button aria-pressed={!needOnly} onClick={() => setNeedOnly(false)} style={pill(!needOnly)}>
-          {t('kanban.all')}
+      <header className="ui-head">
+        <h2>{t('ticket.board')}</h2>
+        <div className="ui-seg">
+          <button aria-pressed={!needOnly} onClick={() => setNeedOnly(false)}>
+            {t('kanban.all')}
+          </button>
+          <button aria-pressed={needOnly} onClick={() => setNeedOnly(true)}>
+            {t('team.status.need')}
+          </button>
+        </div>
+        <button className="ui-btn small primary ui-end" onClick={() => onNew('todo')}>
+          <PlusIcon size={14} />
+          {t('ticket.new')}
         </button>
-        <button aria-pressed={needOnly} onClick={() => setNeedOnly(true)} style={pill(needOnly)}>
-          {t('team.status.need')}
-        </button>
-        <span style={{ flex: 1 }} />
-        <button
-          aria-label={t('ticket.new')}
-          title={t('ticket.new')}
-          onClick={() => onNew('todo')}
-          style={{ ...square, border: '1px solid var(--line2)' }}
-        >
-          <PlusIcon size={15} />
-        </button>
-      </div>
+      </header>
       <div
         style={{
           flex: 1,
           minHeight: 0,
           overflow: 'auto',
           display: 'grid',
-          gridTemplateColumns: 'repeat(4, minmax(240px, 1fr))',
-          gap: 14,
-          padding: '16px 20px',
+          gridTemplateColumns: 'repeat(4, minmax(152px, 1fr))',
+          gap: 10,
+          padding: 16,
           alignItems: 'start',
         }}
       >
@@ -214,7 +183,7 @@ export function Card(p: {
       onClick={p.onOpen}
       style={{
         padding: 12,
-        borderRadius: p.big ? 12 : 10,
+        borderRadius: 12,
         background: 'var(--surface)',
         border: '1px solid var(--line)',
         display: 'flex',
@@ -225,10 +194,14 @@ export function Card(p: {
       }}
     >
       <span style={{ fontSize: p.big ? 14 : 13, lineHeight: 1.45, color: 'var(--text)' }}>{k.title}</span>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: p.big ? 12 : 11, color: 'var(--muted)' }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
         <span className="mono">{ticketKey(k)}</span>
         {p.tag}
-        {note && <span style={{ color: 'var(--redtext)' }}>{note === 'need' ? t('team.status.need') : note}</span>}
+        {note && (
+          <span style={note === 'need' ? { color: 'var(--redtext)' } : undefined}>
+            {note === 'need' ? t('team.status.need') : note}
+          </span>
+        )}
       </span>
       <span
         style={{
@@ -250,13 +223,13 @@ export function Card(p: {
             style={{
               width: p.big ? 20 : 18,
               height: p.big ? 20 : 18,
-              borderRadius: 5,
+              borderRadius: 4,
               background: 'var(--taggray)',
               color: 'var(--muted)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: 700,
             }}
           >

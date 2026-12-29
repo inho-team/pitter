@@ -410,7 +410,7 @@ function UpdatesTool({ client, hosts, notify, onOpenUrl }: Props) {
                   {failed[key] !== undefined && (
                     <div role="alert" className="status-confirm">
                       {t('updates.failed')}
-                      <pre style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap', fontSize: 11 }}>
+                      <pre style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap', fontSize: 12 }}>
                         {failed[key]!.slice(-600)}
                       </pre>
                     </div>

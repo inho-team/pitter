@@ -27,7 +27,7 @@
   pointer-events: auto;
   padding: 4px 8px;
   border: 1px solid var(--find-border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--find-panel);
   color: var(--find-text);
   box-shadow: 0 10px 24px rgb(0 0 0 / 18%);
