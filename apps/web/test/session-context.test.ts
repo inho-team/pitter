@@ -62,3 +62,22 @@ test('cleans path separators and repeated dots out of branch names and limits th
   expect(forkName('Feat/My Café..1')).toBe('feat-my-cafe.1-fork')
   expect(forkName('a'.repeat(60))).toHaveLength(48)
 })
+
+test('keeps the last wrapped row when the viewport ends in a wide character', async () => {
+  const term = new Terminal({ cols: 6, rows: 2, allowProposedApi: true })
+  try {
+    await write(term, '12345한글끝')
+    expect(term.buffer.active.getLine(1)?.isWrapped).toBe(true)
+    expect(readTerminalContextText(term)).toBe('12345한글끝')
+  } finally {
+    term.dispose()
+  }
+})
+
+test('excludes title contents even when the title contains other escape sequences', () => {
+  const title = '\x1b]0;hidden\x1b[31mtitle'
+  for (const end of ['\x07', '\x1b\\']) {
+    expect(buildBoundedSessionTranscript('before' + title + end + 'after')).toBe('beforeafter')
+  }
+  expect(buildBoundedSessionTranscript('before\x1b]unfinished')).toBe('beforeunfinished')
+})

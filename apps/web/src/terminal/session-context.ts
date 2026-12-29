@@ -1,226 +1,111 @@
-import type { IBuffer, IBufferLine, IBufferCell } from '@xterm/xterm'
+import type { IBuffer, IBufferCell, IBufferLine } from '@xterm/xterm'
 
-// Uses only cell attributes that both the browser and headless xterm can read.
 type Line = Pick<IBufferLine, 'isWrapped' | 'translateToString'> & {
-  getCell(col: number): Pick<IBufferCell, 'getChars' | 'getWidth'> | undefined
+  getCell(col: number): Pick<IBufferCell, 'getWidth' | 'getChars'> | undefined
 }
 type Screen = Pick<IBuffer, 'baseY' | 'length'> & { getLine(row: number): Line | undefined }
 type Grid = { cols: number; buffer: { active: Pick<IBuffer, 'type'>; normal: Screen; alternate: Screen } }
 
-// Ported from Orca's terminal context reading and fork draft handling. The source and MIT notice are in NOTICE.md.
 export function isWideGlyphWrapPadding(line: Line, next: Line, cols: number) {
-  const last = line.getCell(cols - 1)
-  return next.getCell(0)?.getWidth() === 2 && last?.getWidth() === 1 && last.getChars() === ''
-}
-function sliceTailAtCodeUnitLimit(value: string, limit: number) {
-  const start = Math.max(0, value.length - limit)
-  const code = value.charCodeAt(start)
-  return value.slice(start + (code >= 0xdc00 && code <= 0xdfff ? 1 : 0))
+  const tail = line.getCell(cols - 1)
+  return tail?.getWidth() === 1 && tail.getChars() === '' && next.getCell(0)?.getWidth() === 2
 }
 
-const CONTEXT_SCROLLBACK_ROWS = 800
-
-// Control characters used for replay may stand in for real spaces, so screen cells are read directly.
-export function readTerminalContextText(terminal: Grid): string {
-  const { active, alternate, normal } = terminal.buffer
-  const { cols } = terminal
-  const text = readBufferText(normal, Math.max(0, normal.baseY - CONTEXT_SCROLLBACK_ROWS), cols)
-  return active.type === 'alternate' ? `${text}\n${readBufferText(alternate, 0, cols)}` : text
-}
-
-// Joins automatic line wraps first to preserve spaces printed at line ends.
-function readBufferText(buffer: Screen, firstRow: number, cols: number): string {
+function readScreen(screen: Screen, cols: number) {
   const lines: string[] = []
-  let logicalLine = ''
-  for (let row = firstRow; row < buffer.length; row++) {
-    const line = buffer.getLine(row)
-    if (!line) {
-      continue
-    }
-    const next = buffer.getLine(row + 1)
-    // The alternate screen may keep its earlier width even after the window shrinks.
-    const end = next?.isWrapped && isWideGlyphWrapPadding(line, next, cols) ? cols - 1 : cols
-    logicalLine += line.translateToString(false, 0, end)
-    if (!next?.isWrapped) {
-      lines.push(logicalLine.trimEnd())
-      logicalLine = ''
-    }
-  }
-  while (lines.at(-1) === '') {
-    lines.pop()
-  }
-  return lines.join('\n')
-}
-
-const MAX_CONTEXT_CHARS = 36_000
-const MAX_FORK_CAPTURE_SANITIZE_CHARS = MAX_CONTEXT_CHARS * 4
-const ESCAPE_CODE = 27
-const BELL_CODE = 7
-
-type AgentSessionForkPromptInput = {
-  capturedText: string
-  sourceLabel?: string | null
-  agentLabel?: string | null
-}
-
-export function getMarkdownFenceForTranscript(value: string): string {
-  let longestFence = 0
-  let currentFence = 0
-  for (let index = 0; index < value.length; index++) {
-    if (value[index] === '`') {
-      currentFence++
-      longestFence = Math.max(longestFence, currentFence)
+  let current = ''
+  for (let row = Math.max(0, screen.baseY - 800); row < screen.length; row++) {
+    const line = screen.getLine(row)
+    if (!line) continue
+    const next = row + 1 < screen.length ? screen.getLine(row + 1) : undefined
+    if (next?.isWrapped) {
+      const end = cols - Number(isWideGlyphWrapPadding(line, next, cols))
+      current += line.translateToString(false, 0, end)
     } else {
-      currentFence = 0
+      lines.push((current + line.translateToString(true)).trimEnd())
+      current = ''
     }
   }
-  return '`'.repeat(Math.max(3, longestFence + 1))
+  return lines.join('\n').trimEnd()
 }
 
-function tailBoundForkCapture(value: string): string {
-  if (value.length <= MAX_FORK_CAPTURE_SANITIZE_CHARS) {
-    return value
-  }
-  // Limits the amount of input before cleaning up control strings.
-  return sliceTailAtCodeUnitLimit(value, MAX_FORK_CAPTURE_SANITIZE_CHARS)
+export function readTerminalContextText({ buffer, cols }: Grid) {
+  const screens = [buffer.normal]
+  if (buffer.active.type === 'alternate') screens.push(buffer.alternate)
+  return screens.map((screen) => readScreen(screen, cols)).join('\n')
 }
 
-function cleanAgentSessionForkTranscript(value: string): string {
-  let result = ''
-  let newlineRun = 0
-
-  for (let index = 0; index < value.length; index++) {
-    const code = value.charCodeAt(index)
-    if (code === ESCAPE_CODE) {
-      const skippedIndex = findTerminalEscapeEnd(value, index)
-      if (skippedIndex !== null) {
-        index = skippedIndex
-        continue
-      }
-    }
-    if (code === 13 || code === 10) {
-      if (code === 13 && value.charCodeAt(index + 1) === 10) {
-        index++
-      }
-      if (newlineRun < 3) {
-        result += '\n'
-      }
-      newlineRun++
-      continue
-    }
-    if (isUnsupportedTranscriptControl(code)) {
-      continue
-    }
-    result += value[index]
-    newlineRun = 0
-  }
-
-  return result.trim()
+export function getMarkdownFenceForTranscript(value: string) {
+  let width = 3
+  for (const run of value.matchAll(/`{3,}/g)) width = Math.max(width, run[0].length + 1)
+  return '`'.repeat(width)
 }
 
-function findTerminalEscapeEnd(value: string, escapeIndex: number): number | null {
-  const nextCode = value.charCodeAt(escapeIndex + 1)
-  if (nextCode === 93) {
-    return findOscSequenceEnd(value, escapeIndex + 2) ?? escapeIndex + 1
+const limit = 36000
+function latestText(text: string) {
+  let start = text.length - limit
+  if (start <= 0) return text || null
+  for (;;) {
+    if (/[\udc00-\udfff]/.test(text[start]!)) start++
+    const marker = '\n\n[Earlier terminal output omitted: ' + start + ' characters]\n\n'
+    const required = text.length + marker.length - limit
+    if (start >= required) return marker + text.slice(start)
+    start = required
   }
-  if (nextCode === 91) {
-    return findCsiSequenceEnd(value, escapeIndex + 2)
-  }
-  if ((nextCode >= 64 && nextCode <= 90) || (nextCode >= 92 && nextCode <= 95) || nextCode === 99) {
-    return escapeIndex + 1
-  }
-  if ('()*+-./'.includes(value[escapeIndex + 1] ?? '') && escapeIndex + 2 < value.length) {
-    return escapeIndex + 2
-  }
-  return null
 }
 
-function findOscSequenceEnd(value: string, index: number): number | null {
-  for (let cursor = index; cursor < value.length; cursor++) {
-    const code = value.charCodeAt(cursor)
-    if (code === BELL_CODE) {
-      return cursor
-    }
-    if (code === ESCAPE_CODE && value[cursor + 1] === '\\') {
-      return cursor + 1
-    }
+// oxlint-disable no-control-regex -- remove ANSI escapes and non-printing C0 controls
+// An OSC payload may contain other escapes. Only BEL or ST ends it.
+function withoutControlStrings(text: string) {
+  const end = /\x07|\x1b\\/g
+  let kept = ''
+  let from = 0
+  for (;;) {
+    const start = text.indexOf('\x1b]', from)
+    if (start < 0) break
+    end.lastIndex = start + 2
+    if (!end.test(text)) break
+    kept += text.slice(from, start)
+    from = end.lastIndex
   }
-  return null
+  return kept + text.slice(from)
 }
 
-function findCsiSequenceEnd(value: string, index: number): number | null {
-  let cursor = index
-  while (cursor < value.length) {
-    const code = value.charCodeAt(cursor)
-    if (code < 48 || code > 63) {
-      break
-    }
-    cursor++
-  }
-  while (cursor < value.length) {
-    const code = value.charCodeAt(cursor)
-    if (code < 32 || code > 47) {
-      break
-    }
-    cursor++
-  }
-  return cursor < value.length && value.charCodeAt(cursor) >= 64 && value.charCodeAt(cursor) <= 126 ? cursor : null
+const escape = /\x1b(?:\[[0-?]*[ -/]*[@-~]|[()*+\-./][0-~]|[@-Z\\-_c])/g
+const control = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g
+
+// oxlint-enable no-control-regex
+
+export function buildBoundedSessionTranscript(capturedText: string) {
+  const plain = withoutControlStrings(capturedText).replace(escape, '').replace(control, '')
+  return latestText(
+    plain
+      .replace(/\r\n?/g, '\n')
+      .replace(/\n{4,}/g, '\n\n\n')
+      .trim(),
+  )
 }
 
-function isUnsupportedTranscriptControl(code: number): boolean {
-  return code <= 8 || code === 11 || code === 12 || (code >= 14 && code <= 31) || code === 127
-}
-
-export function buildBoundedSessionTranscript(capturedText: string): string | null {
-  const transcript = trimAgentSessionContext(cleanAgentSessionForkTranscript(tailBoundForkCapture(capturedText)))
-  return transcript || null
-}
-
-export function buildAgentSessionForkPrompt({
-  capturedText,
-  sourceLabel,
-  agentLabel,
-}: AgentSessionForkPromptInput): string | null {
-  const transcript = buildBoundedSessionTranscript(capturedText)
-  if (!transcript) {
-    return null
-  }
-  const fence = getMarkdownFenceForTranscript(transcript)
-
-  const header = [
+type Fork = { capturedText: string; sourceLabel?: string | null; agentLabel?: string | null }
+export function buildAgentSessionForkPrompt({ capturedText, sourceLabel, agentLabel }: Fork) {
+  const text = buildBoundedSessionTranscript(capturedText)
+  if (!text) return null
+  const fence = getMarkdownFenceForTranscript(text)
+  const labels = [sourceLabel && 'Source: ' + sourceLabel, agentLabel && 'Original agent: ' + agentLabel].filter(
+    Boolean,
+  )
+  return [
     'This is a fork of an existing Pitter agent session.',
     '',
     'Use the captured transcript as background context for this new, independent session. Keep file edits and decisions independent from the original terminal unless I explicitly ask you to coordinate with it.',
     '',
-    sourceLabel ? `Source: ${sourceLabel}` : null,
-    agentLabel ? `Original agent: ${agentLabel}` : null,
+    ...labels,
     '',
     'Captured terminal transcript:',
-    `${fence}text`,
-  ].filter((line): line is string => line !== null)
-
-  return [
-    ...header,
-    transcript,
+    fence + 'text',
+    text,
     fence,
     '',
     'Acknowledge that you have the forked context, then wait for my next instruction.',
   ].join('\n')
-}
-
-function trimAgentSessionContext(value: string, source = 'terminal output'): string {
-  if (value.length <= MAX_CONTEXT_CHARS) {
-    return value
-  }
-  let omitted = value.length - MAX_CONTEXT_CHARS
-  // Counts the digits of the omitted character count in the budget too.
-  for (;;) {
-    const marker = `\n\n[Earlier ${source} omitted: ${omitted} characters]\n\n`
-    const tail = sliceTailAtCodeUnitLimit(value, MAX_CONTEXT_CHARS - marker.length)
-    const actual = value.length - tail.length
-    if (actual === omitted) {
-      return `${marker}${tail}`
-    }
-    omitted = actual
-  }
 }

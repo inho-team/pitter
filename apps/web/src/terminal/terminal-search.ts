@@ -1,92 +1,84 @@
-// Query normalization and search highlight colors taken from Orca. The source is in NOTICE.md.
 import type { SearchAddon } from '@xterm/addon-search'
-export function escapeRegex(str: string): string {
+type SearchOptions = Parameters<SearchAddon['findNext']>[1]
+
+export function escapeRegex(str: string) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-type SearchOptions = Parameters<SearchAddon['findNext']>[1]
+// oxlint-disable-next-line no-misleading-character-class -- these are individual combining marks
+const partialGlyph = /[\u0300-\u0344\u0346-\u036f\u11a8-\u11ff\u3099\u309a]/
+// BMP letters whose one-character lowercase mapping is missing from non-Unicode /i.
+const caseAlternates = new Map<string, string>()
+for (const capital of 'ϴẞᾈᾉᾊᾋᾌᾍᾎᾏᾘᾙᾚᾛᾜᾝᾞᾟᾨᾩᾪᾫᾬᾭᾮᾯᾼῌῼΩKÅ') {
+  const lower = capital.toLowerCase()
+  caseAlternates.set(lower, capital)
+  caseAlternates.set(capital, lower)
+}
+
+function literalPattern(query: string, caseSensitive = false) {
+  const composed = query.normalize()
+  if (composed === query.normalize('NFD')) return null
+  const equivalents = Array.from(composed, (letter) => {
+    const forms = new Set([letter, letter.normalize('NFD')])
+    if (!caseSensitive) {
+      const other = caseAlternates.get(letter) ?? caseAlternates.get(letter.toLowerCase())
+      if (other) forms.add(other)
+    }
+    return forms.size === 1 ? escapeRegex(letter) : '(?:' + Array.from(forms, escapeRegex).join('|') + ')'
+  })
+  // A decomposed final consonant belongs to the preceding syllable.
+  return '(?:' + escapeRegex(query) + '|' + equivalents.join('') + ')(?!' + partialGlyph.source + ')'
+}
 
 export function safeFind(
   search: (term: string, options?: SearchOptions) => boolean,
   term: string,
   options?: SearchOptions,
-): boolean {
+) {
+  const pattern = options?.regex ? null : literalPattern(term, options?.caseSensitive)
   try {
-    return search(...matchEitherNormalForm(term, options))
+    return pattern ? search(pattern, { ...options, regex: true }) : search(term, options)
   } catch (error) {
-    if (isDecorationPositiveIntegerError(error)) {
-      return false
-    }
-    if (options?.regex && error instanceof SyntaxError) {
-      return search('', options)
-    }
+    if (error instanceof Error && /only accepts positive integers/i.test(error.message)) return false
+    if (options?.regex && error instanceof SyntaxError) return search('', options)
     throw error
   }
 }
 
-// Does not wrongly match a syllable with a final consonant by its first part alone.
-const DECOMPOSED_LETTER_TAIL = '[\\u0300-\\u0344\\u0346-\\u036f\\u11a8-\\u11ff\\u3099\\u309a]'
-
-const CAPITAL_BY_LOWERCASE = new Map(
-  Array.from('\u1e9e\u03f4\u2126\u212a\u212bᾈᾉᾊᾋᾌᾍᾎᾏᾘᾙᾚᾛᾜᾝᾞᾟᾨᾩᾪᾫᾬᾭᾮᾯᾼῌῼ', (capital) => [
-    capital.toLowerCase(),
-    capital,
-  ]),
-)
-
-// Matches even when macOS file names and typed Hangul use different normalization forms.
-function matchEitherNormalForm(term: string, options?: SearchOptions): [string, SearchOptions] {
-  const composed = term.normalize('NFC')
-  if (options?.regex || composed === term.normalize('NFD')) {
-    return [term, options]
-  }
-  const letters = Array.from(composed, (letter) => {
-    const variants = new Set([letter, letter.normalize('NFD')])
-    const lowercase = letter.toLowerCase()
-    const capital = options?.caseSensitive ? undefined : CAPITAL_BY_LOWERCASE.get(lowercase)
-    if (capital) {
-      variants.add(letter === capital ? lowercase : capital)
-    }
-    return variants.size === 1 ? escapeRegex(letter) : `(?:${[...variants].join('|')})`
-  })
-  const spellings = `(?:${escapeRegex(term)}|${letters.join('')})`
-  return [`${spellings}(?!${DECOMPOSED_LETTER_TAIL})`, { ...options, regex: true }]
-}
-
-function isDecorationPositiveIntegerError(error: unknown): boolean {
-  return error instanceof Error && /only accepts positive integers/i.test(error.message)
-}
-
-const TERMINAL_SEARCH_DECORATIONS = {
-  matchBackground: '#5c4a00',
-  matchBorder: '#5c4a00',
-  matchOverviewRuler: '#ffcc00',
-  activeMatchBackground: '#c4580e',
-  activeMatchBorder: '#ffcf6b',
-  activeMatchColorOverviewRuler: '#ff9900',
-}
-
-export function buildTerminalSearchOptions(state: {
+export function buildTerminalSearchOptions({
+  wholeWord,
+  caseSensitive,
+  regex,
+  incremental = false,
+}: {
   wholeWord?: boolean
   caseSensitive: boolean
   regex: boolean
   incremental?: boolean
 }): SearchOptions {
+  const matchBackground = '#5c4a00'
   return {
-    ...(state.wholeWord ? { wholeWord: true } : {}),
-    caseSensitive: state.caseSensitive,
-    regex: state.regex,
-    incremental: state.incremental ?? false,
-    decorations: TERMINAL_SEARCH_DECORATIONS,
+    wholeWord,
+    caseSensitive,
+    regex,
+    incremental,
+    decorations: {
+      matchBackground,
+      matchBorder: matchBackground,
+      matchOverviewRuler: '#ffcc00',
+      activeMatchBackground: '#c4580e',
+      activeMatchBorder: '#ffcf6b',
+      activeMatchColorOverviewRuler: '#ff9900',
+    },
   }
 }
 
-/** Orca limits the query to 2KiB of UTF-8 before normalizing it or building a regular expression. */
+const utf8 = new TextEncoder()
 export function terminalSearchError(query: string, regex: boolean) {
-  if (query.length > 2048 || new TextEncoder().encode(query).length > 2048) return 'term.shortenSearch'
+  if (query.length > 2048 || utf8.encode(query).byteLength > 2048) return 'term.shortenSearch'
   if (regex) {
     try {
-      new RegExp(query)
+      RegExp(query)
     } catch {
       return 'term.invalidRegex'
     }
