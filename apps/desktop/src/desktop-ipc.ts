@@ -18,7 +18,7 @@ export function listenDesktop(
     if (!file || !fromPitter(e) || !e.sender.isFocused()) return false
     return (await shell.openPath(file)) === ''
   })
-  const state = () => ({
+  const state = (): import('@pitter/protocol').DesktopState => ({
     options: desktop.get(),
     canCheck: !!update,
     rosetta: rosetta(process.platform, app.runningUnderARM64Translation),

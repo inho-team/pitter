@@ -1,5 +1,5 @@
 // Remote apps up to 0.4.1 pass information to this screen through window.krill. Links it to the new name before any other module.
-const old = (window as { krill?: Window['pitter'] }).krill
+const old = window.krill
 if (!window.pitter && old) window.pitter = old
 
 // Moves the screen settings saved before the rename (language, panel widths, layout) to the new names once.
