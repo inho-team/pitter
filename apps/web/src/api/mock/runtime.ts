@@ -14,12 +14,8 @@ import { mockTickets, mockTeams, mockWorkflows } from './teams.js'
 import { createLaunch } from './launch.js'
 import { createSessions } from './sessions.js'
 
-export function createRuntime(
-  ctx: ReturnType<typeof createSessions> &
-    ReturnType<typeof createLaunch> & { device: boolean; chat: MockChat | undefined },
-) {
-  let settings: PitterSettings = demoSettings(typeof location === 'undefined' ? '' : location.search)
-  let teams = mockTeams()
+function initialTeams() {
+  const teams = mockTeams()
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('soloChat'))
     teams.members = teams.members.map((m) => {
       if (m.id !== 'm1') return m
@@ -27,6 +23,15 @@ export function createRuntime(
       delete copy.session
       return copy
     })
+  return teams
+}
+
+export function createRuntime(
+  ctx: ReturnType<typeof createSessions> &
+    ReturnType<typeof createLaunch> & { device: boolean; chat: MockChat | undefined },
+) {
+  let settings: PitterSettings = demoSettings(typeof location === 'undefined' ? '' : location.search)
+  let teams = initialTeams()
   let channels = emptyChannels()
   applyChannelAction(
     channels,
@@ -51,6 +56,12 @@ export function createRuntime(
   }
   seedWorkThread(channels, tickets)
   let flows = mockWorkflows(teams.members)
+  if (ctx.chat?.demo?.key === 'empty-list') {
+    teams = { ...teams, members: teams.members.filter((member) => member.id === teams.assistantBot?.id), teams: [] }
+    channels = emptyChannels()
+    tickets = []
+    flows = { workflows: [], runs: [] }
+  }
   const flowSnap = (next: WorkflowsSnapshot = flows) => {
     flows = next
     emit({ v: 1, type: 'workflows.changed', ...flows })
