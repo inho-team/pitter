@@ -1,5 +1,6 @@
 import {
   type AgentStatus,
+  type CliEntry,
   type Member,
   type SessionBinding,
   type TeamsSnapshot,
@@ -13,7 +14,6 @@ import type { WorkflowsService } from '../workflows.js'
 
 export type TicketEvent = { kind: 'created' | 'status' | 'assigned'; ticket: Ticket; by?: string }
 
-/** Handles agent sessions (the server index connects it to orca). */
 export type AgentPort = {
   /**
    * Hands work to a member. open is a session this run already opened; without it, a new session is created in the ref worktree.
@@ -24,8 +24,11 @@ export type AgentPort = {
     ref: { hostId: string; worktreeId: string } | null,
     text: string,
     open?: SessionBinding,
+    requestId?: string,
   ): Promise<SessionBinding>
-  read?(hostId: string, sessionId: string): Promise<import('../../orca/client.js').ReadEntry[]>
+  /** Local work can finish before the first status update. Only its own receipt can complete the step. */
+  result?(hostId: string, requestId: string, timeoutMs: number): Promise<string> | undefined
+  read?(hostId: string, sessionId: string): Promise<CliEntry[]>
   worktree?(hostId: string, sessionId: string): string | undefined
   status(hostId: string, sessionId: string): AgentStatus | undefined
 }
@@ -61,6 +64,7 @@ export type EngineOptions = {
     text: string,
     signal: AbortSignal,
     update: (id: string, waiting: boolean) => void,
+    requestId: string,
     queue?: (waiting: boolean) => void,
   ) => Promise<string>
   chat?: (m: Member, text: string, signal: AbortSignal) => Promise<string>
@@ -82,6 +86,7 @@ export type Active =
       sessionId?: string
       prMarker?: string
       reading?: boolean
+      receipt?: boolean
       saw: boolean
       deadline: number
       waiting: boolean

@@ -16,7 +16,7 @@ import { args, required, filled, flat, json, noControl, text, UsageError } from 
 import { call } from './client.js'
 import { forward } from './forward.js'
 import { here } from './here.js'
-import type { Io } from './io.js'
+import { agentSessionId, type Io } from './io.js'
 
 const Hosts = z.object({ hosts: z.array(CliHost) })
 const Worktrees = z.object({ hosts: z.array(CliHostReport), worktrees: z.array(CliWorktree) })
@@ -165,8 +165,7 @@ export async function worktree(command: string | undefined, argv: string[], io: 
 }
 
 export async function session(command: string | undefined, argv: string[], io: Io): Promise<void> {
-  // The agent's own session ID, which orca gives to chat agents. Terminal agents do not have one.
-  const me = io.env.ORCA_AGENT_SESSION_ID || undefined
+  const me = agentSessionId(io.env)
   /** me: whether it is me. null if it is not known who I am. */
   const withMe = <T extends CliSession, H>({
     hosts,

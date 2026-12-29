@@ -229,7 +229,7 @@ When progress stalls, read the last result and identify the obstacle before choo
 
 ## If you do not know whether it was sent
 
-When the error says `It is unknown whether it was sent`, or prints `--retry` with a request ID, run the same command again with that option. This `--retry` option is not the `retry` command: it continues one request, and `task retry` hands a task out again. Keep the task file and the other options unchanged. Pitter then continues the first request, so the task is not handed out twice. Without `--retry` you could start a second agent on the same task.
+When the error says `It is unknown whether it was sent`, or prints `--retry` with a request ID, run the same command again from the original chat with that option. This `--retry` option is not the `retry` command: it continues one request, and `task retry` hands a task out again. Keep the task file and the other options unchanged. Pitter then continues the first request, so the task is not handed out twice. Without `--retry` you could start a second agent on the same task.
 
 ```bash
 pitter task start --agent codex --title "Fix the login error" --body-file /path/to/body.md --new fix-login --retry 7d0e1c2a-0000-4000-8000-000000000001
@@ -313,7 +313,7 @@ The plan runner still uses only the approved plan for automatic PRs.
 
 Only use this mode when the user enabled `PITTER_AGENT_TEAM=1` for the local server and authorized parallel work. Use independent tasks or a workflow for work without overlapping contracts. Never merge, push to a base branch, start nested teams or delete worktrees as a participant. Leave cleanup to sweep or tidy after review.
 
-Starting a team temporarily installs local Git hooks for the participating repositories. Existing custom hooks or an unknown default branch prevent startup. While the run is active, the hooks use the Orca session ID to refuse direct merges and pushes to the default branch, main, master and task bases. They remain through unconfirmed shutdown. They cannot enforce remote policy or protect against a shell that disables hooks or removes its session ID. Keep server-side branch protection enabled.
+Starting a team temporarily installs local Git hooks for the participating repositories. Existing custom hooks or an unknown default branch prevent startup. While the run is active, the hooks use the calling chat's session ID to refuse direct merges and pushes to the default branch, main, master and task bases. They remain through unconfirmed shutdown. They cannot enforce remote policy or protect against a shell that disables hooks or removes its session ID. Keep server-side branch protection enabled.
 
 1. Start up to four local chat tasks with `pitter task start`. Use `--new` for each writer. Tell workers to wait for `pitter agent-team current` to return a run ID, then poll at three-second intervals. Stop polling if no run appears within a minute.
 2. As lead, attach those active tasks with `pitter agent-team start --member TASK1 --member TASK2`. Share work with `pitter agent-team task create RUN --title title --body-file file`. The default deadline is 60 minutes. Lower it with `--minutes`.

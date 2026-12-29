@@ -32,14 +32,7 @@ export class HostsService extends EventEmitter {
   parentOf?: (host: string, id: string) => string | undefined
   spend?: (host: string) => Promise<import('@pitter/protocol').UsageSpend[]>
   router?: import('./engine-router.js').EngineRouter
-  localSessions?: {
-    list(hostId: string): import('@pitter/protocol').AgentSummary[]
-    snapshot(
-      hostId: string,
-      sessionId: string,
-    ): Extract<import('@pitter/protocol').AgentServerMessage, { type: 'agent.snapshot' }>
-    dispose(): void
-  }
+  localSessions?: import('./local-session-port.js').LocalSessionPort
   private projects: LocalProjects | undefined
   private ports: ProjectPorts | undefined
   localProjects(id: string) {

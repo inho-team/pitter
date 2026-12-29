@@ -19,11 +19,13 @@ import { LookupError } from '../shared/errors.js'
 // Session IDs and refs are data only. Never interpolate repository data into executable code.
 const hook = String.raw`#!/bin/sh
 # Pitter agent team
-test -n "$ORCA_AGENT_SESSION_ID" || exit 0
+session="$PITTER_AGENT_SESSION_ID"
+test -n "$session" || session="$ORCA_AGENT_SESSION_ID"
+test -n "$session" || exit 0
 dir=$(dirname "$0") || exit 1
 deny() { echo 'Pitter team run: merge and base branch push are disabled.' >&2; exit 1; }
 participant() {
-  grep -Fxq "session:$ORCA_AGENT_SESSION_ID" "$1" || { test "$?" = 1 && return 1; deny; }
+  grep -Fxq "session:$session" "$1" || { test "$?" = 1 && return 1; deny; }
 }
 case "$0" in
   */reference-transaction)
@@ -52,6 +54,26 @@ const refused = () =>
   new LookupError(403, 'Cannot protect team Git operations. Use a local Git worktree with available default hooks.')
 
 export type TeamGit = { dirs: string[]; bases: string[]; caller: string }
+
+// Resolve only local tracking refs. Starting a team must not prompt for remote credentials.
+export async function remoteBases(cwd: string) {
+  const read = async (...args: string[]) =>
+    (await promisify(execFile)('git', args, { cwd, timeout: 5000, windowsHide: true })).stdout.trimEnd()
+  try {
+    const names = (await read('remote')).split(/\r?\n/).filter(Boolean)
+    const bases: string[] = []
+    for (const name of names) {
+      const prefix = 'refs/remotes/' + name + '/'
+      const ref = await read('symbolic-ref', '--quiet', prefix + 'HEAD')
+      if (!ref.startsWith(prefix) || ref.length === prefix.length) throw refused()
+      await read('show-ref', '--verify', ref)
+      bases.push(ref.slice(prefix.length))
+    }
+    return bases
+  } catch {
+    throw refused()
+  }
+}
 
 export async function teamHooks(cwd: string) {
   const { stdout } = await promisify(execFile)(

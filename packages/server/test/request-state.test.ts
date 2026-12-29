@@ -29,7 +29,7 @@ test('a chat step queued behind another run starts once, then reports waiting fo
   const answers = [Promise.withResolvers<string>(), Promise.withResolvers<string>()]
   const handlers: Array<(id: string, waiting: boolean) => void> = []
   const r = rig({
-    work: async (_m, _ref, _prompt, _signal, update, queue) => {
+    work: async (_m, _ref, _prompt, _signal, update, _requestId, queue) => {
       const index = handlers.push(update) - 1
       if (index === 0) {
         queue?.(true)
