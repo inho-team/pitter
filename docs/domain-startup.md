@@ -1,5 +1,7 @@
 # Domain startup and failure isolation
 
+[Documentation](README.md) · [Implementation references](README.md#implementation-references)
+
 [Issue 603](https://github.com/inho-team/pitter/issues/603) covers the local server and its desktop integrations. [Desktop startup](../apps/desktop/src/main.ts) supplies the platform adapters. [Server startup](../packages/server/src/index.ts) creates services, registers routes, opens the listener, and resumes configured work.
 
 | Domain | Startup and discovery | Background work and shutdown | Dependencies and permissions |

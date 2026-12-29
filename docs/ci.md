@@ -1,4 +1,8 @@
-# CI operations
+# CI operations and run measurements
+
+[Documentation](README.md) · [Build and maintain Pitter](README.md#build-and-maintain-pitter)
+
+Use the [workflow](../.github/workflows/ci.yml) for current jobs and the [development guide](development.md#run-checks) to run checks locally. The measurements below describe individual runs.
 
 ## Timing and cache baseline
 

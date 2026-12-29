@@ -1,7 +1,11 @@
-# krill screen module (remote desktop) design
+# Remote screen viewing and control
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-19
-- Status: approved by the user (2026-12-19)
+- Status: approved
+- Scope: See [desktop permissions](../../desktop.md#share-a-screen) for the current platform differences.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Parent designs: [krill design](2026-12-18-krill-design.md), [krill daemon design](2026-12-19-krill-daemon-design.md), [simulator and emulator pane](2026-12-19-krill-emulator-design.md)
 - Sources: test on 2026-12-19 (section 3 below). The test code is in `spikes/remote-desktop-probe/` (throwaway test, not committed)
 
@@ -13,7 +17,7 @@ The screen feature is a module of the krill daemon, turned on and off per device
 
 This changes the daemon design's non-goal "shipping a daemon for macOS" (user approval 2026-12-19). **The macOS daemon handles only the screen module.** macOS terminals stay with orca.
 
-## 2. Goals, non-goals, anti-goals
+## 2. Goals and limits
 
 **Goals**
 - View and control the remote Mac's screen from krill on the local Mac and the phone.
@@ -94,7 +98,7 @@ krill screen (local Mac, phone) ─ device WS ─► krill server (local Mac)
 
 - Even when it is on, the program does not run while nobody is watching. It ends 1 minute after the last screen closes (builder's call).
 - Turning it off cuts off current viewers right away and ends the program.
-- The switch is in the device items in settings. On phones and tablets, the remote admin lock has to be released before changing it; until then only the state is shown (changed in remote parity R2, my call).
+- The switch is in the device items in settings. On phones and tablets, the remote admin lock has to be released before changing it; until then only the state is shown (changed in remote parity R2, implementation choice).
 - The daemon stores and judges the on state. It does not rely only on values from the server or web.
 
 ### 6.2 Permissions (macOS)

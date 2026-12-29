@@ -1,14 +1,18 @@
-# krill remote parity design (control everything from phones and tablets)
+# Phone and tablet controls
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-20
-- Status: approved by the user (2026-12-20). The details of R2 and R3 are checked again when each bundle is planned
+- Status: approved
+- Scope: Review R2 and R3 during planning. The [native mobile design](2026-12-23-pitter-mobile-app-design.md) revises the PWA decision.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Parent design: [krill design](2026-12-18-krill-design.md)
 
 ## 1. Intent
 
 The user currently uses the orca mobile app on a phone and tablet, but it cannot control krill properly. Install krill on the phone and tablet and do **everything that works in krill on the local Mac**. A remote device is not where the work runs but where it is controlled from.
 
-## 2. Goals, non-goals, anti-goals
+## 2. Goals and limits
 
 **Goals**
 - For every feature of the krill window on the local Mac, there is a way to do the same on the phone and tablet. The layout may differ to fit the screen.
@@ -58,7 +62,7 @@ The user chose the PWA (2026-12-20).
 
 ## 5. Layout
 
-Chosen by width (my call). The same applies when the Mac window is narrowed.
+Chosen by width (implementation choice). The same applies when the Mac window is narrowed.
 
 | Width | Layout |
 | --- | --- |
@@ -92,10 +96,10 @@ Tablet portrait (820)                Left drawer open
 
 ## 7. Remote admin and the extra lock (R2, R3)
 
-- For admin features, the screens and API of the Mac window are opened on the external port too, but behind an **extra lock**. It is released with a choice of Face ID, fingerprint or PIN (user decision 2026-12-20). Face ID and fingerprint are verified with a passkey. Once released, it stays released on that device for 10 minutes (my call).
-- The PIN is set in the krill window on the local Mac and has at least 6 digits. The server keeps only a hash, and 5 wrong attempts lock that device's PIN until it is released on the local Mac (my call).
-- Only a device that released the lock with the PIN can register a passkey. Stealing the cookie alone is not enough. There is no per-device approval step on the local Mac, because the PIN does the same job (changed in the R2 plan on 2026-12-20, my call).
-- Without a PIN, remote admin is off. Setting, changing and removing the PIN and releasing a locked PIN are possible only on the local Mac (my call).
+- For admin features, the screens and API of the Mac window are opened on the external port too, but behind an **extra lock**. It is released with a choice of Face ID, fingerprint or PIN (user decision 2026-12-20). Face ID and fingerprint are verified with a passkey. Once released, it stays released on that device for 10 minutes (implementation choice).
+- The PIN is set in the krill window on the local Mac and has at least 6 digits. The server keeps only a hash, and 5 wrong attempts lock that device's PIN until it is released on the local Mac (implementation choice).
+- Only a device that released the lock with the PIN can register a passkey. Stealing the cookie alone is not enough. There is no per-device approval step on the local Mac, because the PIN does the same job (changed in the R2 plan on 2026-12-20, implementation choice).
+- Without a PIN, remote admin is off. Setting, changing and removing the PIN and releasing a locked PIN are possible only on the local Mac (implementation choice).
 - Passkeys are registered separately for each address. If both the Tailscale and Cloudflare addresses are used, register once for each.
 - To be locked: adding and removing devices, phone access and Cloudflare settings, registering and removing phones, connecting and updating the daemon, command rights, all of my browser tabs. The server decides.
 - Turning off the connection path in use or removing your own device warns "This can be turned back on only from the local Mac" and asks once more.

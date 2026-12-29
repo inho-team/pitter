@@ -1,8 +1,14 @@
-# Mobile release checklist
+# Verify mobile releases and Android updates
 
-1. Verify the Expo account and production channel using the [mobile update guide](../apps/mobile/UPDATES.md).
+[Documentation](README.md) · [Build and maintain Pitter](README.md#build-and-maintain-pitter)
+
+Use this checklist for release decisions. For build settings and commands, see [mobile update configuration](../apps/mobile/UPDATES.md).
+
+## Verify the production channel
+
+1. Verify the Expo account and production channel.
 2. Install a matching native build before enabling updates. A new project URL, permission, module or native dependency requires a new build.
-3. For Android JavaScript changes, check the production channel for an existing update first. The **Mobile update** workflow runs when a stable `mobile-ota-vX.Y.Z` release is published on a reviewed main commit. A push to main alone does not publish. Check verification and publication separately. Follow the [release instructions](../apps/mobile/UPDATES.md) to keep the desktop download link unchanged.
+3. For Android JavaScript or asset changes, run the [local checks](#local-dry-run) and check the production channel for an existing update. The [Mobile update workflow](../.github/workflows/mobile-update.yml) runs when you publish a stable `mobile-ota-vX.Y.Z` release from a reviewed commit on `main`. A push to `main` alone does not publish an update. Follow the [release instructions](../apps/mobile/UPDATES.md) to preserve the desktop download link. Check verification and publication separately.
 4. Start the installed app online, allow the update to download, then restart and verify the change. Confirm that preview and development installations remain on their own channels.
 
 ## Verify mobile access before listing downloads
@@ -45,7 +51,7 @@ Intermittent hosts use two-minute checks and retries. Manual failure reports sti
 ## Local dry run
 
 Run these checks at the repository root. They neither authenticate with Expo
-nor publish an update. Set PITTER_MOBILE_BASE_SHA to the installed native
+nor publish an update. Set `PITTER_MOBILE_BASE_SHA` to the installed native
 build commit and check out the proposed release commit.
 
 ```sh

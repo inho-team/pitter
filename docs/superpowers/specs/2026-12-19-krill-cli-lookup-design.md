@@ -1,7 +1,11 @@
-# krill commands and skills, stage 2: looking up devices, worktrees and sessions
+# Device, worktree, and session lookup (stage 2)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-19
-- Status: approach (`agent.list`), commands and rules approved (user, 2026-12-19). "My calls" below are open to review
+- Status: approved
+- Scope: Approval covers `agent.list`, the commands, and their rules. Other implementation choices remain open.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Previous stage: [stage 1 ticket design](2026-12-19-krill-cli-tickets-design.md)
 
 ## Intent
@@ -63,7 +67,7 @@ The real output does not shorten session IDs.
 - Pairing addresses, codes and the raw reason for a lost connection are not printed, because an address could be mixed in.
 - The limits set in stage 1 still apply. Any process of the same user account can use this lookup, so it can read the titles and last answers of other sessions.
 
-## My calls
+## Implementation choices
 
 - Wait up to 7 seconds per device. The command's limit is 10 seconds, so the other results can still be shown when one device does not answer.
 - With `--json`, only JSON is printed. Devices that could not be read are also reported inside the JSON.

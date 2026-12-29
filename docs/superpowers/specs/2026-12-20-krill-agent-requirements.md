@@ -1,4 +1,11 @@
-# Requirements for krill team agents
+# Team agent requirements
+
+[Design records](README.md) · [Documentation](../../README.md)
+
+- Date: 2026-12-20
+- Status: requirements
+- Scope: The requirements distinguish the main conversation from sessions for assigned work.
+- Product name: This record uses `krill`, the former name of Pitter.
 
 The user talks to team agents and hands them work. A team has several agents, and agents request work from each other and return results.
 

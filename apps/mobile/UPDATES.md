@@ -1,5 +1,9 @@
 # Mobile updates
 
+[Documentation](../../docs/README.md) · [Implementation references](../../docs/README.md#implementation-references)
+
+## Check the Expo project
+
 The app is linked to `@iknow-dev/pitter` in app.json. Local development does
 not require an Expo login. The dynamic app config derives the update URL from
 the public project ID. To use a different project, override both
@@ -7,6 +11,8 @@ the public project ID. To use a different project, override both
 environments and GitHub repository variables. Verify the owner and ID with
 `eas project:info` after login. Check the resolved configuration with `pnpm exec expo config --type public`
 from this directory. Do not put tokens or signing credentials in app config.
+
+## Match the native build
 
 Build the native app first. Development, preview and production profiles use
 separate channels. Production uses an Android App Bundle and remote build
@@ -16,6 +22,8 @@ ship a new binary. The fingerprint prevents existing installations from loading
 incompatible JavaScript. This includes the native device storage module.
 
 See the [local dry run and release checklist](../../docs/mobile-updates.md) before enabling publication.
+
+## Configure publication
 
 Publishing requires an explicit GitHub repository variable
 `PITTER_EXPO_PROJECT_ID` matching the installed build, even for the default
@@ -29,6 +37,8 @@ Record the exact value of `base/assets/fingerprint` from the installed AAB in
 `PITTER_ANDROID_RUNTIME`. Verify it against the Play build number and source.
 A missing or different runtime stops publication. Check the build inputs before
 rebuilding. This workflow publishes only to Android.
+
+## Publish or roll back an Android update
 
 Publish a stable GitHub release tagged `mobile-ota-vX.Y.Z` on a reviewed main
 commit with successful push CI. Use `--latest=false` to preserve the desktop

@@ -3,6 +3,7 @@ import { app, session, type DownloadItem, type Session } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { baseAgent, headersFor, REWRITTEN, withoutApp } from '../browser-identity.js'
+import { requestStarted, requestFinished } from './network.js'
 import { freePath } from '../downloads.js'
 import { isSecurityKey, mayUseKey } from '../passkeys/requests.js'
 import {
@@ -70,7 +71,13 @@ export function createSessions(state: HostState, host: () => HostRuntime) {
       const headers = headersFor(d.url, d.resourceType === 'mainFrame', d.requestHeaders, agent)
       done({ requestHeaders: (partition && host().ext.engine()?.headers(ses, d, headers)) || headers })
     })
+    if (owner === 'user') {
+      ses.webRequest.onCompleted(requestFinished)
+      ses.webRequest.onErrorOccurred(requestFinished)
+      ses.webRequest.onBeforeRedirect(requestFinished)
+    }
     ses.webRequest.onBeforeRequest((d, done) => {
+      if (owner === 'user') requestStarted(d)
       const p = d.resourceType === 'mainFrame' && d.method !== 'GET' && host().pageOf(d.webContents ?? null)
       if (p) p.post = true
       const cancel = !state.events?.allows(d.url, !!via)

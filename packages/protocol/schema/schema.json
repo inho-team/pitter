@@ -6865,6 +6865,120 @@
     "required": ["columns", "rows", "truncated", "elapsedMs", "affected"],
     "additionalProperties": false
   },
+  "DebugAction": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": ["continue", "next", "in", "out", "pause"]
+  },
+  "DebugBreakpoint": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "file": { "type": "string", "minLength": 1, "maxLength": 4096 },
+      "line": { "type": "integer", "exclusiveMinimum": 0, "maximum": 10000000 }
+    },
+    "required": ["file", "line"],
+    "additionalProperties": false
+  },
+  "DebugRequest": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "project": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "op": { "type": "string", "const": "list" }
+        },
+        "required": ["project", "op"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "project": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "op": { "type": "string", "const": "start" },
+          "profile": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "digest": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "breakpoint": {
+            "type": "object",
+            "properties": {
+              "file": { "type": "string", "minLength": 1, "maxLength": 4096 },
+              "line": { "type": "integer", "exclusiveMinimum": 0, "maximum": 10000000 }
+            },
+            "required": ["file", "line"],
+            "additionalProperties": false
+          },
+          "parent": { "type": "string", "minLength": 1, "maxLength": 4096 }
+        },
+        "required": ["project", "op", "profile", "digest"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "project": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "id": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "op": { "type": "string", "const": "read" },
+          "after": { "default": 0, "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["project", "id", "op"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "project": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "id": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "op": { "type": "string", "const": "control" },
+          "generation": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "action": {
+            "anyOf": [
+              { "type": "string", "enum": ["continue", "next", "in", "out", "pause"] },
+              { "type": "string", "const": "stop" }
+            ]
+          }
+        },
+        "required": ["project", "id", "op", "generation", "action"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "project": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "id": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "op": { "type": "string", "const": "source" },
+          "file": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "line": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["project", "id", "op", "file", "line"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "project": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "id": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "op": { "type": "string", "const": "patch" },
+          "file": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "digest": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "oldText": { "type": "string", "minLength": 1, "maxLength": 8192 },
+          "newText": { "type": "string", "maxLength": 8192 }
+        },
+        "required": ["project", "id", "op", "file", "digest", "oldText", "newText"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": { "type": "string", "const": "network" },
+          "page": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "action": { "type": "string", "enum": ["start", "read", "stop"] }
+        },
+        "required": ["op", "page", "action"],
+        "additionalProperties": false
+      }
+    ]
+  },
   "Delegation": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
