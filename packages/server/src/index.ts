@@ -1,3 +1,4 @@
+import { mountDebug } from './app/debug-routes.js'
 export { GoogleAuthError } from './connections/drive-routes.js'
 import { trendRoutes } from './trends/trends-routes.js'
 import { mountTimelineAdmin } from './computer/timeline-routes.js'
@@ -154,6 +155,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
   }
+  const closeDebug = mountDebug(app, { hosts, browser, approvals }, cliToken)
   app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
@@ -227,6 +229,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     wake: () => mail?.wake(),
     close: async () => {
       stopTicker()
+      closeDebug()
       flows.alerter.activity.close()
       await forwards.close()
       stopUsageWorker()

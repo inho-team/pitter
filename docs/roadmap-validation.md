@@ -1,4 +1,6 @@
-# Roadmap acceptance checks
+# Run acceptance checks
+
+[Documentation](README.md) · [Build and maintain Pitter](README.md#build-and-maintain-pitter)
 
 Run `pnpm check` first. Run `pnpm smoke:e2e` for the browser fixture and `swift test --package-path packages/screen-mac` on macOS. Record the commit, OS, device type and outcome for each exercise. Keep credentials, notification contents, audio and private repository data out of the report.
 
@@ -10,7 +12,7 @@ Run `pnpm smoke:e2e` without device credentials. Expect six passes and no skips 
 
 ## Independent computers and remote clients
 
-See the [Windows verification record](windows-verification.md) for measured results and remaining coverage.
+Use the [hosting transition checklist](desktop-release.md#verify-the-windows-hosting-transition) for current release candidates. The [Windows verification record](windows-verification.md) covers the v0.5.0 baseline.
 
 - On a clean Windows x64 development build and on macOS, launch twice and check that only one server owns the configured port. Repeat with a port already in use by a disposable fixture. Verify the fixture remains untouched.
 - Upgrade a paired v0.5.0 Windows client. Confirm the remote address survives. Switch to local hosting, fully quit and reopen. Create a test ticket, switch back and verify the independent servers keep separate records.

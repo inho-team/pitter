@@ -1,6 +1,10 @@
-# Treating the assistant like other bots (item 8, stage 2)
+# Assistant participation in teams and workflows (B1 and B2)
 
-Status: B1 is implemented in #194 and B2 in `feat/assistant-work`. The user confirmed the three decisions below (2026-12-25).
+[Design records](README.md) · [Documentation](../../README.md)
+
+- Date: 2026-12-25
+- Status: implemented
+- Scope: The record cites #194 for B1 and `feat/assistant-work` for B2. The user confirmed the three decisions below on 2026-12-25.
 
 Stage 1 (#125) only put the assistant at the top of the Bots list; storage and running are still separate. Stage 2 lets the assistant use settings, teams, tickets and workflows too.
 
@@ -65,7 +69,7 @@ Today a workflow sends its instructions into a bot's conversation if its session
 | B2 | Separately opened sessions (section 3), choosing it as ticket assignee, in teams, as lead, in workflows and in channels | Whether work stays out of the main conversation |
 | B3 | The assistant owning tools (postponed in item 6 of the `pitter-bot-tools` design) | Decided after using B2 |
 
-## To test
+## Verification
 
 - Running a step or ticket assigned to the assistant sends nothing to the main conversation, and its binding stays.
 - Deleting the assistant and closing its main conversation are refused.

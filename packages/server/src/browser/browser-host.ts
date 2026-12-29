@@ -7,6 +7,7 @@ import type {
   BrowserIdentity,
   BrowserLoginState,
   BrowserPage,
+  DebugReply,
   LogLevel,
   PasswordMerge,
   PasswordRow,
@@ -35,6 +36,7 @@ export type ImportedCookie = {
 }
 
 export interface BrowserHost {
+  debugNetwork?(pageId: string, action: 'start' | 'read' | 'stop'): DebugReply
   canSleepAgent(pageId: string): Promise<boolean>
   throttleAgent(pageId: string, idle: boolean): void
   memoryCritical(): boolean

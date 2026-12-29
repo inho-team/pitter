@@ -1,7 +1,10 @@
-# Design: use every Pitter feature from the command line
+# CLI coverage and screen capture
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-26
-- Status: approved by the user on 2026-12-26 (approval boundary, how deletion works, and the menu scope of the first version). Screen capture was changed to a simpler method after a trial. Items marked "our choice" are open to change after use.
+- Status: approved
+- Scope: Approval covers human decisions, deletion, and initial menu coverage. A trial simplified capture. See the [coverage report](../../analysis/56-cli-parity-capture.md).
 - Plan: [P0 and P1](../plans/2026-12-26-pitter-cli-parity-p0-p1.md)
 - Based on: `origin/main` at `ac794b66` and `pitter --help` of the installed app
 - Related: [use from other devices](2026-12-20-krill-cli-remote-design.md), [computer control](2026-12-20-krill-cli-computer-design.md), [UI check engine](2026-12-26-pitter-design-check-design.md)
@@ -151,7 +154,7 @@ P1 comes first because the user is waiting for captures. The order from P2 on ca
 - A test checks that every command in a skill exists.
 - `pitter <area> --help` will show only that area, and the full help only the list of areas.
 
-## Tests
+## Verification
 
 - Per grade: nothing runs without the confirm value, after the target changed, or without an answer on the card. A user-only route refuses the command token.
 - A token of another device is refused for a blocked command.

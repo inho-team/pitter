@@ -1,5 +1,7 @@
 # Pitter's SQLite storage
 
+[Documentation](../../../../docs/README.md) · [Implementation references](../../../../docs/README.md#implementation-references)
+
 The server opens a single `pitter.db` in the user data folder. Hosts, devices and settings are managed in `hosts.ts`, `devices.ts` and `settings.ts`. Other features use the dedicated tables registered in `repositories.ts`. Repository lists use `created_at` and then `rowid` to preserve insertion order within a millisecond.
 
 ## Changing the schema

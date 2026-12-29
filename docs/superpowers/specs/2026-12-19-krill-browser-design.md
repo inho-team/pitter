@@ -1,7 +1,11 @@
-# krill browser design
+# Browser tabs and control
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-19
-- Status: approved (user, 2026-12-19). To be revised with the results of stage 0
+- Status: approved
+- Scope: Review the design against the [stage 0 probe](../../analysis/26-browser-probe.md).
+- Product name: This record uses `krill`, the former name of Pitter.
 - Parent design: [krill design](2026-12-18-krill-design.md)
 - Related designs: [krill commands and skills](2026-12-19-krill-cli-tickets-design.md), [simulator and emulator pane](2026-12-19-krill-emulator-design.md)
 - Sources: [ego-lite analysis](../../analysis/08-ego-lite.md), [mockup spec](../../analysis/01-design-mockup.md) sections 4.3 and 5.4
@@ -10,7 +14,7 @@
 
 Build a browser that people and agents use together, directly inside krill. It follows ego-lite's approach (spaces just for agents, handing control back and forth, running a script in one go, reading pages as text) but does not install or connect to the ego-lite app (user decision). On top of that it adds what ego-lite lacks: members, tickets, Needs you and phone access.
 
-## 2. Goals, non-goals, anti-goals
+## 2. Goals and limits
 
 **Goals**
 - I browse the web in a browser tab in the center pane.
@@ -41,7 +45,7 @@ Build a browser that people and agents use together, directly inside krill. It f
 | B. Connect to the ego-lite app | Finished spaces and page reading are available right away | Needs a separate install and depends on a closed app | Excluded (user) |
 | C. Use the orca browser | Control and screencast commands already exist | orca decides how spaces and control behave | Excluded (the user decided on our own module) |
 
-Pages are shown with Electron's `WebContentsView` (my call). A `<webview>` belongs to the krill window, so closing the window also destroys the page. krill stays in the tray after its window closes, so agents' pages have to stay alive too.
+Pages are shown with Electron's `WebContentsView` (implementation choice). A `<webview>` belongs to the krill window, so closing the window also destroys the page. krill stays in the tray after its window closes, so agents' pages have to stay alive too.
 
 ## 4. Concepts
 
@@ -52,7 +56,7 @@ Pages are shown with Electron's `WebContentsView` (my call). A `<webview>` belon
 | **Control** | Who can operate the space right now |
 | **My browser** | The space my tabs belong to. Agent commands cannot target it, and it does not appear in lists |
 
-The name overlaps with Spaces in the left panel (devices, repositories, worktrees), so the screens say "browser space" (my call).
+The name overlaps with Spaces in the left panel (devices, repositories, worktrees), so the screens say "browser space" (implementation choice).
 
 ### 4.1 Control states
 
@@ -75,8 +79,8 @@ The name overlaps with Spaces in the left panel (devices, repositories, worktree
 
 - When the agent finishes, the space is closed. With `--keep`, the pages stay and control passes to me.
 - Space ids are values that are hard to guess. `list` shows only spaces of the same ticket or the same agent session. This prevents using another agent's space by mistake.
-- Each agent space has at most 5 pages, and at most 4 agent spaces can have pages loaded. I can have at most 20 tabs (my call, can be changed in settings). Beyond that, existing ones are not closed; the new request is refused with a reason.
-- If there is no command for 30 minutes in the `agent` state, the pages are unloaded and only their addresses kept (my call). The next command opens them again. Anything being typed is lost, and the result says that the page was reopened. Pages are not unloaded in `waiting` or `user`.
+- Each agent space has at most 5 pages, and at most 4 agent spaces can have pages loaded. I can have at most 20 tabs (implementation choice, can be changed in settings). Beyond that, existing ones are not closed; the new request is refused with a reason.
+- If there is no command for 30 minutes in the `agent` state, the pages are unloaded and only their addresses kept (implementation choice). The next command opens them again. Anything being typed is lost, and the result says that the page was reopened. Pages are not unloaded in `waiting` or `user`.
 - Quitting krill ends agent spaces. After a restart they show as "Interrupted" in the list and do not resume by themselves. For my tabs, only the addresses are restored.
 
 ## 5. Structure
@@ -115,7 +119,7 @@ CDP is used only inside the app through Electron's `webContents.debugger`. No re
 - JPEGs from CDP `Page.startScreencast` are sent as krill WebSocket binary. It is on only while a screen is watching.
 - Only the latest frame waits for each screen, so a slow phone does not make server memory grow. The video format and queue are shared with the emulator pane. Whichever is built first provides the shared code.
 - Phone input is accepted only while I am in control. Touch, scroll, text, back and reload are supported.
-- Taking over from the phone changes the page to phone width, and giving it back restores the original size. When the desktop and phone watch together, the size follows whoever acted last (my call).
+- Taking over from the phone changes the page to phone width, and giving it back restores the original size. When the desktop and phone watch together, the size follows whoever acted last (implementation choice).
 - Dropdowns, date pickers and alerts are not shown on the Mac but asked on the screen in control. Uploading files works only on the Mac.
 - The existing device cookie authentication is used as is. Removing a device also cuts off its screencast and input right away.
 
@@ -157,7 +161,7 @@ console.log(await page.snapshot())
 
 ### 6.3 Reading pages
 
-- Roles, names and values are turned into indented text with standard CDP (accessibility tree, DOM). The default is the visible area; you can choose all, a part, or only interactive elements. The default limit is 12,000 characters, and when text is cut, the output says so (my call).
+- Roles, names and values are turned into indented text with standard CDP (accessibility tree, DOM). The default is the visible area; you can choose all, a part, or only interactive elements. The default limit is 12,000 characters, and when text is cut, the output says so (implementation choice).
 - Empty text and meaningless groups are collapsed. Reading the same page twice must give the same result.
 - Element numbers are tied to (page, frame, document, node). If the document changes or the node is gone, the action fails with `stale_ref` instead of pressing a similar element.
 - Elements inside cross-origin iframes and shadow DOM must also be readable and clickable.
@@ -173,10 +177,10 @@ console.log(await page.snapshot())
 ### 7.1 Sharing sign-ins
 
 - There are two kinds of store. **My sign-in store** stays on disk and only my tabs use it. An **isolated store** is created in memory for each agent space and deleted when the space closes.
-- Agent spaces start without any sign-in (my call). The agent asks for a site with `--login` or the `login` command, and if I approve, **only that site's sign-in data (cookies and localStorage)** is copied to the isolated store. A site covers the registrable domain that shares cookies (`app.example.co.kr` → `example.co.kr`). Sign-ins for sites I did not approve are not in the space at all, so iframes or subrequests mixed into a page cannot use them either.
+- Agent spaces start without any sign-in (implementation choice). The agent asks for a site with `--login` or the `login` command, and if I approve, **only that site's sign-in data (cookies and localStorage)** is copied to the isolated store. A site covers the registrable domain that shares cookies (`app.example.co.kr` → `example.co.kr`). Sign-ins for sites I did not approve are not in the space at all, so iframes or subrequests mixed into a page cannot use them either.
 - Sign-in data changed in a space is not written back to my store. For sites that do not stay signed in with a copy alone, I take control and sign in directly in that space.
 - When I give back control after taking over to sign in, I can choose `Save this site's sign-in to the krill browser`. If I do not, it disappears with the space.
-- The approval card shows the space name and site, plus the member and ticket when known, with `Allow this time` and `Deny`. The approval ends when the space closes. There is no "always allow" (my call).
+- The approval card shows the space name and site, plus the member and ticket when known, with `Allow this time` and `Deny`. The approval ends when the space closes. There is no "always allow" (implementation choice).
 - Approving and giving back are possible only on a krill screen or a registered phone. The command token cannot do them.
 
 ### 7.2 What is blocked
@@ -190,7 +194,7 @@ console.log(await page.snapshot())
 
 ### 7.3 Records
 
-Each space keeps up to the latest 500 entries of time, action kind, site (up to the host of the address) and result (my call). Typed text, full addresses, page content and screens are not recorded.
+Each space keeps up to the latest 500 entries of time, action kind, site (up to the host of the address) and result (implementation choice). Typed text, full addresses, page content and screens are not recorded.
 
 ### 7.4 Limits
 
@@ -251,7 +255,7 @@ Stage 5 results: `docs/analysis/37-browser-teams.md`.
 
 **To check in stage 0**
 1. Do clicking, reading, screenshots and the screencast work in a `WebContentsView` whose window is closed or covered? If not, attach it to a hidden window.
-2. Can standard CDP alone read iframes, shadow DOM and long pages correctly? The bar is to find every interactive element on the test page, press the right one, and read a page with 1,000 elements within 1 second (my call).
+2. Can standard CDP alone read iframes, shadow DOM and long pages correctly? The bar is to find every interactive element on the test page, press the right one, and read a page with 1,000 elements within 1 second (implementation choice).
 3. Do Google sign-in (direct sign-in and the "Sign in with Google" popup) and sign-in on other representative sites work in Electron, and does copied sign-in data work in an isolated space? The user signs in personally. Look at cookie encryption too.
 4. How much memory do 1 space and 4 spaces add? The result sets the limits in section 4.2.
 5. Does the read-only restriction of `evaluate` block timers, input listeners and network requests while allowing plain value reads? If not, drop `evaluate`.

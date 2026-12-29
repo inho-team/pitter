@@ -1,7 +1,10 @@
-# Pitter work cleanup and disk cleanup design
+# Work and disk cleanup
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: direction approved (user, 2026-12-25). Stage 1 is implemented; stages 2 and 3 start after using the stage before
+- Status: partially implemented
+- Scope: The user approved the direction. Stage 1 was implemented. Stages 2 and 3 depend on feedback from the preceding stage.
 
 ## Intent
 

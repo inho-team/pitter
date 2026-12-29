@@ -1,5 +1,7 @@
 # Milling in Pitter Studio
 
+[Documentation](../../../../docs/README.md) · [Video engine](../../README.md)
+
 This one-minute example covers milling, drilling, and a cross section of the finished bracket. It uses the model from `../milling` and twelve Korean narration clips. Each clip occupies five seconds. The camera and tool keyframes use fractions of a ten-second scene.
 
 After building vengine from the repository root, run these commands on macOS with FFmpeg and the Korean Yuna voice installed.

@@ -1,4 +1,6 @@
-# Release readiness
+# Review release readiness offline
+
+[Documentation](../README.md) · [Build and maintain Pitter](../README.md#build-and-maintain-pitter)
 
 Open [the local guide](index.html) for platform filtering, a personal checklist and Markdown export. Run `pitter skills get pitter-release-check` to read the review process. Checkmarks persist in browser storage. They record progress only.
 
