@@ -221,13 +221,11 @@ function videoClient(ctx: Transport): PitterClient['video'] {
       ctx.call(`/api/v1/video/jobs/${encodeURIComponent(id)}/timeline`, {
         method: 'POST',
         body: JSON.stringify(q),
-        signal: AbortSignal.timeout(60000),
       }),
     place: (id, q) =>
       ctx.call(`/api/v1/video/jobs/${encodeURIComponent(id)}/place`, {
         method: 'POST',
         body: JSON.stringify(q),
-        signal: AbortSignal.timeout(60000),
       }),
     cues: (id) => ctx.call(`/api/v1/video/jobs/${encodeURIComponent(id)}/cues`),
     link: async (id, name) => {
