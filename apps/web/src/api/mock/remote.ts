@@ -41,6 +41,7 @@ export function remoteApi(ctx: MockContext): Pick<PitterClient, 'onMessage' | 'o
     remote: {
       status: () => ctx.admin(() => ctx.remote),
       patch: (p) => ctx.admin(() => (ctx.remote = { ...ctx.remote, ...p })),
+      practice: async () => ({ ok: true }),
       code: (route) =>
         ctx.admin(() => ({
           code: 'ABCD2345',

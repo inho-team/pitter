@@ -5,6 +5,7 @@ export type ApprovalRisk = 'read' | 'reversible' | 'irreversible' | 'external'
 /** Only server-selected operation identifiers are eligible for a lower risk. */
 export function approvalRisk(operation: string): ApprovalRisk {
   switch (operation) {
+    case 'practice':
     case 'session.read':
     case 'git.status':
     case 'search':
@@ -38,6 +39,7 @@ export type ApprovalRequest = {
   state: 'pending' | 'approved' | 'denied' | 'stale' | 'expired'
   session?: { hostId: string; sessionId: string; itemId: string; revision: number }
   run?: string
+  channelRunId?: string
 }
 export type ApprovalPreview = ApprovalRequest & { token?: string }
 export const ApprovalDecision = z

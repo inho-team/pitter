@@ -213,6 +213,11 @@ export const remote = {
   'remote.route': 'QR code address',
   'remote.autoRoute': 'Automatic',
   'remote.saveError': 'Could not save settings.',
+  'remote.practice': 'Practice phone approval',
+  'remote.practiceSent': 'Open Pitter on your phone and choose either answer.',
+  'remote.practiceFailed': 'Check your connection or answer the pending request, then try again.',
+  'remote.practiceHelp':
+    'Practice without running a task. Notifications are optional. To revoke access, remove the phone below.',
   'remote.paired': 'A new device has been paired.',
   'remote.added': 'Added {time}',
   'remote.title': 'Phone access',

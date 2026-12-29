@@ -1,3 +1,4 @@
+import { startingAs } from '../hosts/agent-usage.js'
 import { explain, type EngineRouter } from '../hosts/engine-router.js'
 import { safeName } from '../shared/safe-name.js'
 import { randomUUID } from 'node:crypto'
@@ -144,6 +145,7 @@ export async function routedStart(
   files: () => Parameters<typeof startSession>[3],
   pinned = false,
   routedText?: (pick: import('../shared/usage-gate.js').Switch) => string,
+  bot?: Pick<import('@pitter/protocol').Member, 'id' | 'name'>,
 ) {
   const router = opts.hosts.router
   const pick = router?.pick(target.hostId, first.agent, first.model, pinned)
@@ -156,7 +158,7 @@ export async function routedStart(
         ...(pick.model ? { model: pick.model } : {}),
       }
     : first
-  const result = await startSession(opts.deps, target, args, files())
+  const result = await startingAs(bot, args.worktreeId, () => startSession(opts.deps, target, args, files()))
   router?.recordStart(target.hostId, result.sessionId, first.agent, pick)
   return { ...result, pick }
 }

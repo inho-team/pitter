@@ -11,6 +11,7 @@ export type Props = {
   onSection(s: SettingsSection): void
   onClose(): void
   /** The Mac window (true) or a registered phone (false). A phone must unlock to manage devices and access. */
+  firstChat?: { checking?: boolean; agents: string[]; open(): void } | undefined
   local: boolean
   version: string
   hosts: HostSummary[]

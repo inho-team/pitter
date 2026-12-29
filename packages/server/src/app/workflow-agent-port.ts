@@ -1,3 +1,4 @@
+import { startingAs } from '../hosts/agent-usage.js'
 import { sha256 } from '../projects/git-contents.js'
 import { localWork } from '../agents/local-work.js'
 import { explain } from '../hosts/engine-router.js'
@@ -26,10 +27,11 @@ export function workflowAgentPort(
       if (hosts.localSessions && !local) throw new Error('Choose a project folder.')
       if (local && !requestId) throw new Error('Start the task again.')
       if (open) {
-        if (local) await local.sendToAgent({ id: open.sessionId, text, requestId })
+        if (local)
+          await startingAs(member, place.worktreeId, () => local.sendToAgent({ id: open.sessionId, text, requestId }))
         else {
           hosts.router?.check(open.hostId, open.sessionId, member.engine)
-          await agents.send(open.hostId, open.sessionId, text)
+          await startingAs(member, place.worktreeId, () => agents.send(open.hostId, open.sessionId, text))
         }
         return open
       }
@@ -47,9 +49,11 @@ export function workflowAgentPort(
       if (local) {
         sessionId = 'work-' + sha256(requestId)
         await local.createEmptyAgentSession({ ...options, sessionId })
-        await local.sendToAgent({ id: sessionId, text: first, requestId })
+        await startingAs(member, place.worktreeId, () => local.sendToAgent({ id: sessionId, text: first, requestId }))
       } else {
-        const created = await deps.createAgentSession(hosts.connection(place.hostId), { ...options, text: first })
+        const created = await startingAs(member, place.worktreeId, () =>
+          deps.createAgentSession(hosts.connection(place.hostId), { ...options, text: first }),
+        )
         sessionId = created.sessionId
         agents.setFence(place.hostId, sessionId, created.fence)
       }

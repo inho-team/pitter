@@ -199,5 +199,6 @@ export const media = {
   'video.output': '출력',
   'video.files': '파일',
   'video.download': '내려받기',
+  'video.chatRetry': '렌더링 상태를 확인할 수 없어요. 영상에서 다시 시도해 주세요.',
   'video.cancel': '렌더 취소',
 } as const
