@@ -60,7 +60,9 @@ export class AccountSync {
 
   /** After sleep. A refused password is left alone, because trying it again can lock the account. */
   wake(): void {
-    if (this.current.state !== 'auth_failed') this.restart()
+    // Offline accounts already have a retry scheduled or in flight.
+    if (this.current.state === 'offline' || this.current.state === 'auth_failed') return
+    this.restart()
   }
 
   stop(): void {
