@@ -7,6 +7,18 @@ const slots = (s: string) => [...s.matchAll(/\{(\d+)\*?\}/g)].map((m) => m[1]!)
 const fill = (s: string) => s.replace(/\{(\d+)\*?\}/g, (_, n: string) => `Zq${n}`)
 
 describe('Korean for server messages', () => {
+  it('describes chat locations without asking for internal tools', () => {
+    for (const message of [
+      'Choose a project folder.',
+      'Another task is using this folder. Your request is queued.',
+      'Check the original project folder and request the review again.',
+      'Could not confirm whether the new folder was created. Check the project folders before trying again.',
+    ]) {
+      expect(koreanText(message)).toContain('폴더')
+      expect(koreanText(message)).not.toContain('워크트리')
+    }
+  })
+
   it('has the same arguments in both languages', () => {
     for (const [english, ko] of KOREAN_TEXT) {
       expect(ko, english).toMatch(/[가-힣]/)
