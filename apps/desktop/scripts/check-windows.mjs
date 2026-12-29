@@ -1,12 +1,17 @@
 // Exercise the packaged helpers on a Windows runner without showing a consent prompt.
 import { execFileSync, fork } from 'node:child_process'
 import { once } from 'node:events'
-import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { join, resolve, delimiter } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
 const resources = resolve('dist/win-unpacked/resources')
+const bridge = join(resources, 'unity/Pitter.EditorBridge')
+for (const file of ['package.json', 'Editor/Pitter.EditorBridge.asmdef', 'Editor/BatchEntry.cs']) {
+  assert.ok(statSync(join(bridge, file)).isFile(), `Missing Unity bridge file: ${file}`)
+}
+
 const node = join(resources, 'node/node.exe')
 const video = join(resources, 'video')
 const supervisor = fork(join(resources, 'node/extension-supervisor.cjs'), ['', node, '-e', 'console.log("started")'], {

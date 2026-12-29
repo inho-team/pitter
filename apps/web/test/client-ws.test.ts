@@ -230,6 +230,19 @@ test('the caller can stop a body read without AbortSignal.any and the listener i
   client.dispose()
 })
 
+test('video timeline and placement get one minute while cues keep the default deadline', async () => {
+  vi.stubGlobal('WebSocket', FakeSocket)
+  vi.stubGlobal('fetch', async () => Response.json({}))
+  const client = createHttpClient('https://example.test', '')
+  await flush()
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockClear()
+  await client.video.timeline('job', {})
+  await client.video.place('job', { revision: 'a'.repeat(64), scene: 0, from: 0, fit: 'cover' })
+  await client.video.cues('job')
+  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([60_000, 60_000, 30_000])
+  client.dispose()
+})
+
 test('mail sign-in and multipart reads outlast the IMAP idle timeout, while the inbox uses the default', async () => {
   vi.stubGlobal('WebSocket', FakeSocket)
   vi.stubGlobal('fetch', async () => Response.json({}))
