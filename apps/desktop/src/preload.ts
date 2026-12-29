@@ -1,6 +1,10 @@
 import { deviceFetch } from '@pitter/app-core/device-proof'
 // Passes Pitter info to the screen. With contextIsolation and sandbox, no Node features are passed.
 import type {
+  ConnectBridge,
+  LocalBridge,
+  RemoteBridge,
+  VoiceBridge,
   DesktopUpdateBridge,
   DesktopUpdate,
   ExtensionNews,
@@ -48,8 +52,8 @@ import {
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? ''
 const remote = arg('pitter-remote') === '1'
-const listen = (channel: string, cb: (v: unknown) => void) => {
-  const listener = (_e: unknown, v: unknown) => cb(v)
+const listen = <T>(channel: string, cb: (v: T) => void) => {
+  const listener = (_e: unknown, v: T) => cb(v)
   ipcRenderer.on(channel, listener)
   return () => ipcRenderer.removeListener(channel, listener)
 }
@@ -79,16 +83,16 @@ const EXTENSION_NEWS: Record<string, (v: unknown) => ExtensionNews> = {
 /**
  * The screen comes from the server on the local Mac, so its version may differ from the remote app. Passed under both names so screens from when it was named krill (up to 0.4.1) can read it.
  */
-const expose = (api: Record<string, unknown>) => {
+const expose = (api: LocalBridge | RemoteBridge) => {
   contextBridge.exposeInMainWorld('pitter', api)
   contextBridge.exposeInMainWorld('krill', api)
 }
 
-const globalVoice =
+const globalVoice: VoiceBridge | undefined =
   arg('pitter-voice') === '1'
     ? {
         settings: (action: unknown) => ipcRenderer.invoke('voice-settings', action),
-        onCommand: (cb: (command: unknown) => void) => listen('voice-command', cb),
+        onCommand: (cb) => listen('voice-command', cb),
         reply: (value: unknown) => ipcRenderer.send('voice-reply', value),
       }
     : undefined
@@ -137,7 +141,7 @@ if (location.protocol === 'file:') {
   contextBridge.exposeInMainWorld('pitterConnect', {
     current: () => ipcRenderer.invoke(REMOTE_GET) as Promise<string | undefined>,
     save: (url: string) => ipcRenderer.invoke(REMOTE_CONNECT, String(url)) as Promise<string | undefined>,
-  })
+  } satisfies ConnectBridge)
 } else if (remote) {
   ipcRenderer.on(REMOTE_PAUSE, async (event, origin: string) => {
     const port = event.ports[0]
@@ -182,7 +186,7 @@ if (location.protocol === 'file:') {
         sessionAlert,
         target,
       }),
-  })
+  } satisfies RemoteBridge)
 } else {
   expose({
     // The screen reads this right at startup, so it is received synchronously. main gives it only to the main frame of the Pitter server origin.
@@ -219,14 +223,14 @@ if (location.protocol === 'file:') {
       },
     },
     /** A link pressed in a message. The screen shows the address and asks before opening it. */
-    mail: { onLink: (cb: (url: unknown) => void) => listen(MAIL_LINK, cb) },
+    mail: { onLink: (cb) => listen(MAIL_LINK, cb) },
     passwords: {
-      act: (a: unknown) => ipcRenderer.invoke(PASSWORDS, a) as Promise<unknown>,
-      onOffers: (cb: (all: unknown) => void) => listen(PASSWORD_OFFERS, cb),
-      onUnfilled: (cb: (pageId: unknown) => void) => listen(PASSWORD_UNFILLED, cb),
+      act: (a: unknown) => ipcRenderer.invoke(PASSWORDS, a),
+      onOffers: (cb) => listen(PASSWORD_OFFERS, cb),
+      onUnfilled: (cb) => listen(PASSWORD_UNFILLED, cb),
     },
     extensions: {
-      act: (a: unknown) => ipcRenderer.invoke(EXTENSIONS, a) as Promise<unknown>,
+      act: (a: unknown) => ipcRenderer.invoke(EXTENSIONS, a),
       onNews: (cb: (n: ExtensionNews) => void) => {
         const offs = Object.entries(EXTENSION_NEWS).map(([ch, make]) => listen(ch, (v) => cb(make(v))))
         return () => offs.forEach((off) => off())
@@ -241,11 +245,11 @@ if (location.protocol === 'file:') {
       patch: (value: unknown) => ipcRenderer.invoke(DESKTOP_PATCH, value),
       check: updates.check,
       act: updates.act,
-      onUpdate: (cb: (news: unknown) => void) => listen(UPDATE_NEWS, cb),
+      onUpdate: (cb) => listen(UPDATE_NEWS, cb),
     },
     caffeinate: {
-      get: () => ipcRenderer.invoke(CAFFEINATE_GET) as Promise<unknown>,
-      set: (s: unknown) => ipcRenderer.invoke(CAFFEINATE_SET, s) as Promise<unknown>,
+      get: () => ipcRenderer.invoke(CAFFEINATE_GET),
+      set: (s: unknown) => ipcRenderer.invoke(CAFFEINATE_SET, s),
     },
-  })
+  } satisfies LocalBridge)
 }

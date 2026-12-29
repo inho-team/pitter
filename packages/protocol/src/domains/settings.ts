@@ -1,5 +1,6 @@
 export * from '../admin-lock.js'
 export * from '../desktop-options.js'
+export type * from '../desktop-bridge.js'
 export * from '../mcp-management.js'
 export * from '../plugin-settings.js'
 export * from '../automation-settings.js'
