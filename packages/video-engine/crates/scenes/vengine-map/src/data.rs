@@ -251,21 +251,31 @@ pub fn source_key(src: &crate::imagery::Source) -> Result<Option<String>, Error>
     {
         return Ok(Some(v.trim().to_string()));
     }
-    let v = Command::new("security")
-        .args(["find-generic-password", "-s", spec.keychain, "-w"])
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
-    if v.is_empty() {
-        return Err(Error::Scene(format!(
-            "{} tiles need an API key. Put it in {} or save it in the keychain: {}. \
-             `security add-generic-password -U -s {} -a api -w '<key>'`",
-            src.id, spec.env, spec.how, spec.keychain
-        )));
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err(Error::Scene(format!(
+            "{} tiles need an API key. Set {}. {}",
+            src.id, spec.env, spec.how
+        )))
     }
-    Ok(Some(v))
+    #[cfg(target_os = "macos")]
+    {
+        let v = Command::new("security")
+            .args(["find-generic-password", "-s", spec.keychain, "-w"])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        if v.is_empty() {
+            return Err(Error::Scene(format!(
+                "{} tiles need an API key. Put it in {} or save it in the keychain: {}. \
+             `security add-generic-password -U -s {} -a api -w '<key>'`",
+                src.id, spec.env, spec.how, spec.keychain
+            )));
+        }
+        Ok(Some(v))
+    }
 }
 
 /// Limits the API key of src to characters that are safe in one URL path segment and in the curl configuration.
