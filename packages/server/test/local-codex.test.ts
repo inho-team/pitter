@@ -26,6 +26,7 @@ function fixture(options: { account?: null; thread?: unknown } = {}) {
   const turn = {
     cwd,
     sessionId: 'chat',
+    dataDir: cwd,
     text: 'Read this',
     model: 'sample',
     effort: 'medium',
@@ -87,6 +88,13 @@ test('resumes only the pinned conversation, locks permissions and sends attachme
   const f = fixture()
   f.turn.connected.mockImplementation(() => expect(f.messages.some((m) => m.method === 'turn/start')).toBe(false))
   await f.run(undefined, 'thread')
+  expect(launch).toHaveBeenCalledWith(
+    'codex',
+    expect.any(Array),
+    expect.objectContaining({
+      env: expect.objectContaining({ PITTER_AGENT_SESSION_ID: 'chat', PITTER_USER_DATA: cwd }),
+    }),
+  )
   expect(f.messages.map((m) => m.method)).toEqual([
     'initialize',
     'initialized',

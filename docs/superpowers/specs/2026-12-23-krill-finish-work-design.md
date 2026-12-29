@@ -1,7 +1,11 @@
-# krill design for finishing work (M1–M5)
+# Work completion and review (M1 to M5)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-23
-- Status: draft (not yet approved by the user). The details of M3–M5 are checked again during planning, after using the earlier bundles
+- Status: draft
+- Scope: Revisit M3 through M5 after trying the earlier stages.
+- Product name: This record uses `krill`, the former name of Pitter.
 - Parent document: [long-term roadmap](2026-12-23-krill-roadmap.md)
 - Sources: orca reference source `2bff2a6317e7`. Below, `O/` is `src/` in that repository. Response formats were read from the source and not confirmed with real calls
 

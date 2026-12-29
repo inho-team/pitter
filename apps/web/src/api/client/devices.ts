@@ -1,3 +1,4 @@
+import { executionApi } from './execution.js'
 import type { DeviceCopied, DeviceInput, DeviceStatus, ScreenInput, ScreenStatus } from '@pitter/protocol'
 import type { PitterClient } from './types.js'
 import { type Transport } from './transport.js'
@@ -17,6 +18,7 @@ export function devices(
         ctx.admin(`${ctx.host(h)}/cli-updates`, { method: 'POST', body: JSON.stringify({ agent }) }),
     },
     remote: {
+      execution: executionApi(ctx),
       peers: {
         status: () => ctx.call('/api/v1/peers'),
         phone: (id, enabled) =>

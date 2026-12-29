@@ -1,3 +1,4 @@
+import { localWork } from '../agents/local-work.js'
 import { randomUUID } from 'node:crypto'
 import { Kibitzer } from '../kibitzer/service.js'
 export { kibitzerEnabled } from '../kibitzer/service.js'
@@ -71,7 +72,9 @@ export function createCliWork({ hosts, lookup, deps, log, teams, watcher, saved,
     if (!caller.hostId) return undefined
     const direct = find(me)
     if (direct) return direct
-    const root = await deps.agentRoot(hosts.connection(caller.hostId), me).catch(() => undefined)
+    const root = await (
+      localWork(hosts, caller.hostId)?.agentRoot(me) ?? deps.agentRoot(hosts.connection(caller.hostId), me)
+    ).catch(() => undefined)
     return root && root !== me ? find(root) : undefined
   }
   const kibitzer = new Kibitzer({
@@ -96,7 +99,8 @@ export function createCliWork({ hosts, lookup, deps, log, teams, watcher, saved,
       )
     },
     send: async (host, id, text) => {
-      await deps.sendToAgent(hosts.connection(host), { id, text, requestId: randomUUID() })
+      const args = { id, text, requestId: randomUUID() }
+      await (localWork(hosts, host)?.sendToAgent(args) ?? deps.sendToAgent(hosts.connection(host), args))
     },
   })
   return { messaging: { messages, sessions }, tasks, taskWatch, botOf, kibitzer }

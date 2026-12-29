@@ -17,6 +17,16 @@ test('opening as a member sends the member ID instead of the engine', async () =
   expect(r.calls[0]!.body).not.toHaveProperty('agent')
 })
 
+test.each([
+  [undefined, 'legacy'],
+  ['current', 'current'],
+])('uses the calling chat when its Pitter session ID is %s', async (current, expected) => {
+  const r = rig({ stdin: 'Hello', me: current })
+  r.io.env.ORCA_AGENT_SESSION_ID = 'legacy'
+  expect(await run(send, r.io)).toBe(0)
+  expect(r.calls[0]!.body).toMatchObject({ from: { me: expected } })
+})
+
 test('send: includes the request ID and the caller', async () => {
   const r = rig({ stdin: 'Hello', me: 'me-1' })
   expect(await run([...send, '--host', 'mini'], r.io)).toBe(0)

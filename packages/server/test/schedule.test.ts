@@ -88,6 +88,8 @@ test('runs only workflows scheduled apart from the alert, once per occurrence, a
     tick(0)
     tick(2)
     tick(4)
+    tick(0)
+    tick(4)
     expect(calls).toEqual(['wf', 'wf'])
   } finally {
     store.close()

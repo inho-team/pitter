@@ -1,4 +1,5 @@
-import { teamHooks } from './team-git.js'
+import { localWork } from '../agents/local-work.js'
+import { remoteBases, teamHooks } from './team-git.js'
 import { TeamTurns } from './team-turns.js'
 import type { TeamAction } from '@pitter/protocol'
 import type { CliCaller } from '../callers/cli-caller.js'
@@ -33,10 +34,11 @@ export function teamService(
       if (result.queued || result.outcome === 'unconfirmed')
         throw new LookupError(400, 'A member still has pending work.')
       // A halted record returns idle on retry even if the original queue is still suspended.
-      const load = await deps.agentLoad(hosts.connection(hostId), session)
+      const local = localWork(hosts, hostId)
+      const load = await (local?.agentLoad(session) ?? deps.agentLoad(hosts.connection(hostId), session))
       if (result.outcome === 'idle' && load.working === true) {
         const conversationStop = hosts.capabilities(hostId).includes('agent-session.conversation-stop.v1')
-        await deps.stopAgent(hosts.connection(hostId), session, 0, { conversationStop })
+        await (local?.stopAgent(session) ?? deps.stopAgent(hosts.connection(hostId), session, 0, { conversationStop }))
       }
       if (load.working !== false || load.queued !== 0 || load.asks !== 0 || load.background !== 0)
         throw new LookupError(400, 'Cannot confirm that the member chat is idle.')
@@ -57,7 +59,11 @@ export function teamService(
       dirs.add(await teamHooks(tree.path))
       if (repos.has(tree.repoId)) continue
       repos.add(tree.repoId)
-      const base = await deps.defaultBaseRef(hosts.connection(host), tree.repoId)
+      const local = localWork(hosts, host)
+      if (local) for (const branch of await remoteBases(tree.path)) bases.add(branch)
+      const base = local
+        ? await hosts.defaultBase(host, tree.id)
+        : await deps.defaultBaseRef(hosts.connection(host), tree.repoId)
       if (!base) throw new LookupError(403, 'Cannot determine the repository base branch.')
       bases.add(base)
     }

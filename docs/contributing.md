@@ -1,5 +1,7 @@
 # Report a problem or propose a change
 
+[Documentation](README.md) · [Build and maintain Pitter](README.md#build-and-maintain-pitter)
+
 Search [open and closed issues](https://github.com/inho-team/pitter/issues?q=is%3Aissue) first. Add reproduction details to an existing report if the problem matches.
 
 - For a bug, use the [bug report form](https://github.com/inho-team/pitter/issues/new?template=bug_report.yml). Include the app version, platform, screen, steps, expected result, and actual result. Review [redaction guidance](bug-report-redaction.md). Remove personal data and secrets from text and attachments before posting.
@@ -13,5 +15,5 @@ Propose the change in an issue first. Open an external pull request only after a
 
 1. Branch from `main`. Follow [project rules](../CLAUDE.md) and [UI copy guidance](../AGENTS.md). Use English for the change description and commits. Follow the existing locale process for translated UI.
 2. Check the [notice index](../README.md#라이선스) for affected third-party material. Preserve the [trading engine designation](../engine/Cargo.toml). Check the [desktop release](desktop-release.md), [Windows Store](windows-store/README.md), and [mobile store](mobile-store/README.md) guidance for packaging changes.
-3. Run `pnpm check` and review the staged diff. Run `gitleaks git --staged --redact` before committing. Use `type(scope): summary` for the commit subject.
+3. Follow the [development guide](development.md) to run `pnpm check` and review the staged diff. Run `gitleaks git --staged --redact` before committing. Use `type(scope): summary` for the commit subject.
 4. Link the issue and record checks, results, and limits in the pull request. Follow any review instructions the maintainers gave for that change.

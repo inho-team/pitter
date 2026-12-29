@@ -1,4 +1,6 @@
-# Pitter mobile store review
+# Prepare the mobile store review
+
+[Documentation](../README.md) · [Build and maintain Pitter](../README.md#build-and-maintain-pitter)
 
 Working draft for `dev.pitter.mobile`. Do not submit until the release owner resolves the open checks below. See [data declarations](privacy.md) for the evidence behind the answers.
 

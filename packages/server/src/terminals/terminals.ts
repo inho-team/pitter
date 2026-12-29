@@ -1,3 +1,4 @@
+import { LocalTerminals, type LocalTerminalOptions } from './local-terminals.js'
 import type { Store } from '../storage/store.js'
 import { TerminalResume } from './terminal-resume.js'
 import { OrcaRpcError, type TerminalStreamHandle, type TerminalStreamSink } from '../orca/client.js'
@@ -39,6 +40,7 @@ export type TerminalsOptions = {
   deps: OrcaDeps
   hosts: HostsService
   daemons: DaemonLinks
+  local?: LocalTerminalOptions
   ssh?: SshOwners
   clientId: string
 }
@@ -87,9 +89,30 @@ export class Terminals {
     notes.set(bareTerminalId(child), parent === null ? null : bareTerminalId(parent), daemon.sessions)
   }
 
+  private localOwner?: LocalTerminals
+  private local(hostId: string) {
+    const { hosts, local } = this.opts
+    if (!local) return
+    const projects = hosts.localProjects(hostId)
+    if (!projects) return
+    return (this.localOwner ??= new LocalTerminals(
+      local,
+      (id) => projects.root(id),
+      () => {
+        hosts.emit('tree', hostId)
+        this.refresh(hostId, false)
+      },
+    ))
+  }
+
+  async detach() {
+    await this.localOwner?.detach()
+  }
+
   readonly resume: TerminalResume
   constructor(private readonly opts: TerminalsOptions) {
     this.resume = new TerminalResume(opts)
+    if (opts.local) opts.hosts.localTerminals = async (host) => this.local(host)?.list() ?? []
     opts.hosts.parentOf = (host, id) => this.notes.get(host)?.parent(id)
     opts.daemons.on('sessions', (host) => this.notes.get(host)?.update(opts.daemons.get(host)?.sessions ?? []))
     opts.daemons.on('state', (host) => {
@@ -105,6 +128,10 @@ export class Terminals {
   /** On a device with a daemon that handles terminals, the daemon creates them. If the daemon is off, it does not fall back to orca. */
   async open(hostId: string, worktreeId: string, title?: string, wanted?: string): Promise<string> {
     const { deps, hosts, daemons } = this.opts
+    const local = this.local(hostId)
+    if (local) return TERMINAL_PREFIX + (await local.create(worktreeId)).id
+    if (deps.disabled && hosts.localProjects(hostId))
+      throw new DaemonRequestFailed('not_linked', 'Could not connect to the Pitter daemon')
     const daemon = daemons.get(hostId)
     // A screen-only daemon does not handle terminals. Even when it is disconnected, orca creates them.
     if (daemon?.terminals) {
@@ -154,7 +181,7 @@ export class Terminals {
     sink: TerminalStreamSink & DaemonStreamSink,
   ): Promise<TerminalStreamHandle> {
     const { deps, hosts, clientId } = this.opts
-    if (isPitterTerminal(terminalId)) return this.owner(hostId).open(bareTerminalId(terminalId), sink)
+    if (isPitterTerminal(terminalId)) return this.owner(hostId, terminalId).open(bareTerminalId(terminalId), sink)
     return await deps.openTerminalStream(hosts.connection(hostId), terminalId, { clientId, ...size }, sink)
   }
 
@@ -166,7 +193,7 @@ export class Terminals {
   ): Promise<void> {
     const write = async () => {
       if (isPitterTerminal(terminalId))
-        return this.owner(hostId).input(
+        return this.owner(hostId, terminalId).input(
           bareTerminalId(terminalId),
           data,
           kind === 'human' ? undefined : kind === 'note' ? 'note' : 'reply',
@@ -184,6 +211,7 @@ export class Terminals {
       await deps.updateViewport(hosts.connection(hostId), terminalId, cols, rows, clientId)
       return
     }
+    await this.local(hostId)?.list()
     this.want(hostId, terminalId).desktop = atLeast2({ cols, rows })
     await this.apply(hostId, terminalId)
   }
@@ -192,6 +220,7 @@ export class Terminals {
     const { deps, hosts } = this.opts
     if (!isPitterTerminal(terminalId))
       return await deps.resizeForClient(hosts.connection(hostId), terminalId, PHONE_CLIENT_ID, size)
+    await this.local(hostId)?.list()
     const w = this.want(hostId, terminalId)
     if (size !== 'restore') {
       const { phone, before } = w
@@ -216,17 +245,19 @@ export class Terminals {
 
   async close(hostId: string, terminalId: string): Promise<void> {
     const { deps, hosts } = this.opts
-    if (isPitterTerminal(terminalId)) await this.owner(hostId).closeSession(bareTerminalId(terminalId))
+    if (isPitterTerminal(terminalId)) await this.owner(hostId, terminalId).closeSession(bareTerminalId(terminalId))
     else await deps.closeTerminal(hosts.connection(hostId), terminalId)
     this.drafts.clear(hostId, terminalId)
   }
 
-  private find(hostId: string): Owner | undefined {
-    return isSshHost(hostId) ? this.opts.ssh?.host(hostId) : this.opts.daemons.get(hostId)
+  private find(hostId: string): Owner | LocalTerminals | undefined {
+    return isSshHost(hostId) ? this.opts.ssh?.host(hostId) : (this.local(hostId) ?? this.opts.daemons.get(hostId))
   }
 
-  private owner(hostId: string): Owner {
+  private owner(hostId: string, terminalId: string): Owner | LocalTerminals {
     const daemon = this.find(hostId)
+    if (daemon instanceof LocalTerminals && !isDaemonTerminal(terminalId))
+      throw new Error('Could not read the terminal')
     if (!daemon) throw new DaemonRequestFailed('not_linked', 'No Pitter daemon is connected on this device')
     return daemon
   }
@@ -247,7 +278,7 @@ export class Terminals {
   private async apply(hostId: string, terminalId: string): Promise<void> {
     const w = this.want(hostId, terminalId)
     const size = w.phone ?? w.desktop ?? w.before
-    const daemon = this.owner(hostId)
+    const daemon = this.owner(hostId, terminalId)
     const alive = daemon.sessions.some((s) => s.id === bareTerminalId(terminalId) && s.alive)
     if (!size || !alive || daemon.state !== 'connected' || same(w.applied, size)) return
     w.applied = size

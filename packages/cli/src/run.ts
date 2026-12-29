@@ -23,6 +23,7 @@ import { drive } from './drive.js'
 import { knowledge } from './knowledge.js'
 import { design } from './design.js'
 import { install, update } from './install.js'
+import { debug } from './debug.js'
 import { project } from './project.js'
 import { host, session, worktree } from './lookup.js'
 import { close, read, send, start, stop, wait } from './messages.js'
@@ -61,6 +62,13 @@ export const USAGE = `Usage:
   pitter host forward list [--json]
   pitter project add <folder> [--json]
   pitter project list [--json]
+  pitter debug list <project>
+  pitter debug start <project> <profile> <digest> [--file path --line N] [--parent run]
+  pitter debug read <project> <run> [--after sequence]
+  pitter debug control <project> <run> <generation> continue|next|in|out|pause|stop
+  pitter debug source <project> <run> <file> <line>
+  pitter debug patch <project> <run> <file> <digest> (pass oldText and newText as JSON on stdin)
+  pitter debug network <page> start|read|stop
   pitter worktree list [--host device] [--repo repository] [--json]
   pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
   pitter worktree refs --host deviceID --repo repositoryID [--query text] [--json]
@@ -244,6 +252,7 @@ const LOCAL = new Map(
     browser: { name: 'Browser', run: browser },
     trends: { name: 'Daily trends', run: trends },
     video: { name: 'Video', run: video },
+    debug: { name: 'Debug', run: debug },
     project: { name: 'Project', run: project },
     game: { name: 'Game', run: game },
     scene: { name: '3D scene', run: scene },

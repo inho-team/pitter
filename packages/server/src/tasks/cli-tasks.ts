@@ -1,3 +1,4 @@
+import { localWork } from '../agents/local-work.js'
 import { taskOpening } from './task-opening.js'
 import { schedule } from './task-queue.js'
 import { available, terminalWrite } from './task-terminal.js'
@@ -68,13 +69,24 @@ export class CliTasks {
     this.way = { hosts, deps, messages }
   }
 
+  private checkReplay(known: SavedTask, me: string | undefined, caller: CliCaller) {
+    allow(caller, this.at(known))
+    if (
+      localWork(this.hosts, known.hostId) &&
+      (known.owner.hostId !== caller.hostId ||
+        known.owner.sessionId !== (me ?? null) ||
+        !!known.external !== !!caller.external)
+    )
+      throw new LookupError(403, 'Only the chat that handed out this work can use it.')
+  }
+
   async start(q: CliTaskStart, caller: CliCaller): Promise<CliTaskStarted> {
     return await this.inTurn(taskId(q.requestId), async (id) => {
       const input = hash(startFields(q))
       const known = this.tasks.get(id)
       if (known && known.input !== input)
         throw new LookupError(400, 'Same request ID, but the content differs from the first time.')
-      if (known) allow(caller, this.at(known))
+      if (known) this.checkReplay(known, q.from.me, caller)
       const t = known ?? (await this.plan(id, input, q, caller))
       if (t.state !== 'starting') return this.started(t)
       return this.started(await this.dispatch(t, known !== undefined, q))
@@ -189,7 +201,7 @@ export class CliTasks {
       const known = this.tasks.get(nextId)
       if (known && known.input !== input)
         throw new LookupError(400, 'Same request ID, but the content differs from the first time.')
-      if (known) allow(caller, this.at(known))
+      if (known) this.checkReplay(known, q.from.me, caller)
       const t = known ?? (await this.planAgain(nextId, input, id, q, caller))
       const next = t.state === 'starting' ? await this.dispatch(t, known !== undefined) : t
       const old = this.tasks.get(id)
@@ -490,19 +502,20 @@ export class CliTasks {
   ): Promise<SavedTask> {
     const { repoId, name, baseBranch } = fresh
     try {
-      const w = await this.deps.createWorktree(this.hosts.connection(to.hostId), {
-        repoId,
-        name,
-        baseBranch,
-        requestId: t.round.requestId,
-        replay,
-      })
+      const args = { repoId, name, baseBranch, requestId: t.round.requestId, replay }
+      const projects = this.hosts.localProjects(to.hostId)
+      const w = projects
+        ? await projects.create(args)
+        : await this.deps.createWorktree(this.hosts.connection(to.hostId), args)
       const { setupSkipped, baseChanged } = w
-      return this.tasks.update(t.id, { worktreeId: w.id, fresh: { ...fresh, setupSkipped, baseChanged } })
+      return this.tasks.update(t.id, {
+        worktreeId: 'worktreeId' in w ? w.worktreeId : w.id,
+        fresh: { ...fresh, setupSkipped, baseChanged },
+      })
     } catch (e) {
       const err = settled('worktree.create', e)
       if (replay && err instanceof OrcaRpcError && err.code === 'retry_not_replayable') {
-        const hint = await this.sameName(to.hostId, repoId, name)
+        const hint = await this.preflight.sameName(to.hostId, repoId, name)
         this.tasks.remove(t.id)
         throw new LookupError(
           404,
@@ -514,18 +527,6 @@ export class CliTasks {
         this.tasks.remove(t.id)
       throw this.messages.failed(to, err, 'Could not create the worktree')
     }
-  }
-
-  private async sameName(hostId: string, repoId: string, name: string): Promise<string> {
-    const list = await this.hosts.worktrees(hostId).catch(() => undefined)
-    if (!list)
-      return 'Check with pitter worktree list whether a worktree with the same name exists, then hand it out again.'
-    const found = list.worktrees.find(
-      (w) => w.repoId === repoId && (w.branch === name || w.path.split(/[\\/]/).at(-1) === name),
-    )
-    return found
-      ? `A worktree with the same name exists. Check it, then hand out the work with --worktree "${found.id}".`
-      : 'There is no worktree with the same name. Hand it out as a new request without --retry.'
   }
 
   private started(t: SavedTask): CliTaskStarted {

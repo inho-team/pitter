@@ -1,7 +1,10 @@
-# Pitter video engine design
+# Video rendering
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-25
-- Status: implemented (2026-12-25). Results are in [video engine results](../../analysis/49-video-engine.md)
+- Status: implemented
+- Scope: The [implementation report](../../analysis/49-video-engine.md) records the results. See the [engine guide](../../../packages/video-engine/README.md) for commands.
 - Original: `engine/` in the private repository `inho-team/videos` (commit `1157b625`)
 
 ## Intent
@@ -214,7 +217,7 @@ pitter video cancel <job>
 | Low split match (code 3) | The job is `done` and shown with a warning |
 | The app was quit | When reopened, jobs that were running are closed as failed |
 
-## My calls
+## Implementation choices
 
 - **The screen list is left out.** It is material tied to channel production standards and is not needed for rendering.
 - **The speaker check is left out of rendering.** This avoids needing a Python environment and a speaker model just to render. It stays in splitting, where it is used to decide where to cut the audio.

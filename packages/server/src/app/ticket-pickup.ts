@@ -121,7 +121,13 @@ function recheck(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['d
   )
     throw new Error('Ticket assignment changed.')
   if (latest.dispatch === 'waiting') o.tickets.dispatchState(t.id, { dispatch: 'starting' })
-  return o.port.dispatch(current, ref, ticketPrompt(latest))
+  return o.port.dispatch(
+    current,
+    ref,
+    ticketPrompt(latest),
+    undefined,
+    JSON.stringify(['ticket', latest.id, latest.runId]),
+  )
 }
 async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['defaultSpace']>, manual: boolean) {
   let lease

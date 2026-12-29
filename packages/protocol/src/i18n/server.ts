@@ -9,6 +9,30 @@ export const serverKorean: [en: string, ko: string][] = [
   ...connections,
   ...devices,
   ...tasks,
+  ['Share source lines with the local command', '이 컴퓨터의 도구에 코드 일부 공유'],
+  ['Share up to 21 lines near line {0}.', '{0}행 앞뒤로 최대 21행을 공유합니다.'],
+  ['Apply the proposed change', '제안한 변경 적용'],
+  ['Record requests in this tab', '이 탭의 요청 기록'],
+  ['Stop recording and share requests', '기록 중지 및 요청 공유'],
+  ['Share recorded requests', '기록한 요청 공유'],
+  [
+    'The local command can see sites, methods, response codes and timings.',
+    '이 컴퓨터의 도구에 사이트, 요청 방식, 응답 코드와 소요 시간을 공유합니다.',
+  ],
+  [
+    'Run this project and share debugging details with local tools',
+    '프로젝트 실행 및 이 컴퓨터의 도구에 로그와 변수 공유',
+  ],
+  ['Check the run options and try again.', '실행 설정을 확인하고 다시 시도하세요.'],
+  ['The request was not approved. Try again in Pitter.', '요청을 승인하지 않았습니다. Pitter에서 다시 시도하세요.'],
+  [
+    'Refresh the project and check the selected file or run.',
+    '프로젝트를 새로 고친 뒤 선택한 파일이나 실행 기록을 확인하세요.',
+  ],
+  [
+    'Python debugging failed. Check that Python and debugpy are installed and try again.',
+    'Python과 debugpy를 설치했는지 확인한 뒤 다시 실행하세요.',
+  ],
   ['Terminal notes require a connected daemon.', '터미널 노트를 사용하려면 백그라운드 앱에 연결해야 합니다.'],
   [
     'Choose a running parent agent in this worktree without a cycle or more than four levels.',

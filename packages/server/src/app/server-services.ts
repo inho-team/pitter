@@ -1,3 +1,4 @@
+import { resolveBotRoot } from '../channels/bot-home.js'
 import { LocalSessions } from '../agents/local-session.js'
 import { claudeProvider } from '../agents/local-claude.js'
 import { antigravityProvider } from '../agents/local-antigravity.js'
@@ -81,7 +82,23 @@ export function createServerServices(opts: PitterServerOptions) {
   connections.on('removed', (id) => void transfers.removed(id))
   const fileServices = { opener: ssh.opener, sessions: remoteFiles, transfers }
   const mail = opts.mail && new MailService({ ...opts.mail, store, box: opts.secrets, dataDir: opts.dataDir, log })
-  const terminals = new Terminals({ store, deps, hosts, daemons, ssh, clientId: PITTER_CLIENT_ID })
+  const terminals = new Terminals({
+    store,
+    deps,
+    hosts,
+    daemons,
+    ssh,
+    clientId: PITTER_CLIENT_ID,
+    ...(deps.disabled && opts.daemonFile
+      ? {
+          local: {
+            dataDir: opts.dataDir,
+            daemonFile: opts.daemonFile,
+            daemonNode: opts.daemonNode ?? process.execPath,
+          },
+        }
+      : {}),
+  })
   const worktrees = new WorktreeService(
     hosts,
     deps,
@@ -103,11 +120,13 @@ export function createServerServices(opts: PitterServerOptions) {
   })
   const sessions = deps.disabled
     ? new LocalSessions({
+        dataDir: opts.dataDir,
         store,
         providers: opts.localProviders ?? [codexProvider(), claudeProvider(), antigravityProvider()],
         resolve: (hostId, worktreeId) => {
           const projects = hosts.localProjects(hostId)
           if (!projects) throw new Error('Choose the project folder again.')
+          if (opts.botsDir && worktreeId.startsWith('bot::')) return resolveBotRoot(opts.botsDir, worktreeId)
           return projects.root(worktreeId)
         },
       })

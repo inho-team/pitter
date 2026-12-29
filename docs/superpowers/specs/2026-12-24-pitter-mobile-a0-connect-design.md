@@ -1,7 +1,10 @@
-# pitter mobile app A0 design: connecting and read-only lists
+# Mobile pairing and read-only lists (A0)
+
+[Design records](README.md) · [Documentation](../../README.md)
 
 - Date: 2026-12-24
-- Status: final (user approval, 2026-12-24)
+- Status: final
+- Scope: The user approved pairing and the initial read-only views on 2026-12-24.
 - Parent design: [pitter mobile app design](2026-12-23-pitter-mobile-app-design.md), section 6.1 and A0 in section 9
 
 ## 1. Done when

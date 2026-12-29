@@ -18,6 +18,7 @@ import {
   type BrowserProfile,
   type BrowserSearch,
   type BrowserSitePermissions,
+  type DebugReply,
   type PasswordMerge,
   type PasswordRow,
   type BrowserDownload,
@@ -301,6 +302,12 @@ export abstract class BrowserSettings extends EventEmitter {
 
   cdp(pageId: string): Promise<Cdp> {
     return this.host().cdp(pageId)
+  }
+
+  debugNetwork(pageId: string, action: 'start' | 'read' | 'stop'): DebugReply {
+    const host = this.host()
+    if (!host.debugNetwork) throw new BrowserError('browser_unavailable', 'Open a browser tab on this computer.')
+    return host.debugNetwork(pageId, action)
   }
 
   inspect(pageId: string): Promise<{ cdp: Cdp; done(): void }> {

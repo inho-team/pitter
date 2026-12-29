@@ -1,3 +1,4 @@
+import { localWork } from '../agents/local-work.js'
 import type { AgentSummary } from '@pitter/protocol'
 import type { OpenAgent } from '../orca/client.js'
 import type { AgentStatusWatcher } from '../agents/agent-status.js'
@@ -27,14 +28,20 @@ type Way = {
 export async function stopChat({ hosts, deps, messages }: Way, to: At, sessionId: string): Promise<void> {
   const conversationStop = hosts.capabilities(to.hostId).includes('agent-session.conversation-stop.v1')
   // Not subscribed, so the fence and turn are unknown. orca does not check a fence it does not know.
-  await deps.stopAgent(hosts.connection(to.hostId), sessionId, 0, { conversationStop }).catch((e: unknown) => {
+  await (
+    localWork(hosts, to.hostId)?.stopAgent(sessionId) ??
+    deps.stopAgent(hosts.connection(to.hostId), sessionId, 0, { conversationStop })
+  ).catch((e: unknown) => {
     throw messages.failed(to, settled('agentSession.cancel', e), 'Could not send the stop')
   })
 }
 
 /** Closes the chat. The conversation history and worktree stay. orca gives no error when closing a chat that is already closed. */
 export async function closeChat({ hosts, deps, messages }: Way, to: At, sessionId: string): Promise<void> {
-  await deps.closeAgentSession(hosts.connection(to.hostId), sessionId).catch((e: unknown) => {
+  await (
+    localWork(hosts, to.hostId)?.closeAgentSession(sessionId) ??
+    deps.closeAgentSession(hosts.connection(to.hostId), sessionId)
+  ).catch((e: unknown) => {
     throw messages.failed(to, settled('agentSession.close', e), 'Could not close the chat')
   })
 }
@@ -57,6 +64,12 @@ export class ChatHalt {
   async look({ hostId, sessionId }: Chat, lists: Lists = new Map()): Promise<Look> {
     const { hosts, watcher } = this.opts
     if (hosts.summaries().find((h) => h.id === hostId)?.state !== 'connected') return 'unknown'
+    const local = localWork(hosts, hostId)
+    if (local) {
+      const chat = local.sessions.list(hostId).find((s) => s.sessionId === sessionId)
+      if (!chat) return 'missing'
+      return chat.status === 'unknown' ? 'unknown' : { status: chat.status, updatedAt: chat.updatedAt }
+    }
     const live: AgentSummary | undefined = watcher.find(hostId, sessionId)
     if (live && live.status !== 'unknown') return { status: live.status, updatedAt: live.updatedAt }
     if (!lists.has(hostId))
@@ -84,8 +97,11 @@ export class ChatHalt {
 
   /** Waits until it is not open anywhere. */
   async untilClosed({ hostId, sessionId }: Chat, timeoutMs: number): Promise<boolean> {
-    const conn = this.opts.hosts.connection(hostId)
-    const gone = async () => (await this.opts.deps.agentPlaces(conn, sessionId)) === 0 || undefined
+    const { hosts, deps } = this.opts
+    const local = localWork(hosts, hostId)
+    const gone = async () =>
+      (await (local?.agentPlaces(sessionId) ?? deps.agentPlaces(hosts.connection(hostId), sessionId))) === 0 ||
+      undefined
     return (await this.until(timeoutMs, gone)) ?? false
   }
 
@@ -101,18 +117,29 @@ export class ChatHalt {
     }
   }
 
+  private waitForTurn(chat: Chat, requestId: string) {
+    const { hosts, deps } = this.opts
+    const args = { requestId, timeoutMs: HALT_EVERY_MS }
+    return localWork(hosts, chat.hostId)?.waitForAgent(args) ?? deps.waitForAgent(hosts.connection(chat.hostId), args)
+  }
+
   private async rests(chat: Chat, requestId: string | undefined): Promise<'yes' | 'queued' | undefined> {
     const { hosts, deps } = this.opts
-    const conn = hosts.connection(chat.hostId)
-    const turn = requestId ? await deps.waitForAgent(conn, { requestId, timeoutMs: HALT_EVERY_MS }) : undefined
+    const local = localWork(hosts, chat.hostId)
+    const turn = requestId ? await this.waitForTurn(chat, requestId) : undefined
     if (turn?.status === 'done') return 'yes'
     const look = await this.look(chat)
     if (look === 'unknown') return undefined
     if (look === 'missing') {
-      if ((await deps.agentPlaces(conn, chat.sessionId)) !== 0) return undefined
+      if (
+        (await (local?.agentPlaces(chat.sessionId) ??
+          deps.agentPlaces(hosts.connection(chat.hostId), chat.sessionId))) !== 0
+      )
+        return undefined
     } else if (look.status === 'attention' && !requestId) {
       // A Codex that was waiting stays in the list as attention even after it stops. It counts as stopped only when it reports neither a running turn nor anything to answer.
-      const load = await deps.agentLoad(conn, chat.sessionId)
+      const load = await (local?.agentLoad(chat.sessionId) ??
+        deps.agentLoad(hosts.connection(chat.hostId), chat.sessionId))
       if (load.working !== false || load.asks !== 0) return undefined
     } else if (look.status !== 'idle') return undefined
     return turn?.status === 'timed_out' && turn.stage === 'queued' ? 'queued' : 'yes'

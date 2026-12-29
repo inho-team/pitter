@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto'
+import { cleanChatTitle, type ClientMessage } from '@pitter/protocol'
+import type { prepareFiles } from './local-session-files.js'
 import type { AgentImage, AgentItem, AgentSummary } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 import type { LocalQueue } from './local-queue.js'
 
 export type Session = {
+  automation?: string
   queue?: LocalQueue
   summary: AgentSummary
   cwd: string
@@ -16,7 +20,14 @@ export type Session = {
   lastEvent: number
   count: number
 }
-export type Receipt = { key: string; digest: string; sessionId: string }
+type Outcome = { status: 'done' | 'failed' | 'uncertain' | 'canceled'; turnId?: string; text?: string }
+export type Receipt = {
+  key: string
+  digest: string
+  sessionId: string
+  admission?: 'queued' | 'submitted'
+  outcome?: Outcome
+}
 const index = 'local-chat.sessions'
 const key = (id: string) => 'local-chat.session.' + id
 
@@ -47,6 +58,30 @@ export class LocalHistory {
     }
   }
 
+  private readonly waits = new Map<string, Set<(error?: Error) => void>>()
+
+  waitForOutcome(key: string, timeoutMs: number) {
+    return new Promise<void>((resolve, reject) => {
+      const waits = this.waits.get(key) ?? new Set()
+      const finish = (error?: Error) => {
+        clearTimeout(timer)
+        waits.delete(finish)
+        if (!waits.size) this.waits.delete(key)
+        if (error) reject(error)
+        else resolve()
+      }
+      const timer = setTimeout(finish, timeoutMs)
+      waits.add(finish)
+      this.waits.set(key, waits)
+    })
+  }
+
+  cancelWaits() {
+    for (const waits of this.waits.values())
+      for (const finish of waits)
+        finish(new Error('The reply was interrupted. Check what changed before starting a new chat.'))
+  }
+
   receipt(id: string) {
     return this.store.getSetting<Receipt | null>(id, null)
   }
@@ -64,24 +99,54 @@ export class LocalHistory {
     return this.store.getSetting<AgentImage>(key(id) + '.image.' + itemId + '.' + n, { ok: false })
   }
 
+  private complete(key: string, sessionId: string, outcome: Outcome): Receipt {
+    const old = this.receipt(key)
+    if (!old?.admission || old.sessionId !== sessionId || old.outcome)
+      throw new Error('This request has already ended or changed.')
+    return { ...old, outcome }
+  }
+
+  terminalReceipt(s: Session, items: AgentItem[], label: string, uncertain: boolean) {
+    if (!s.automation) return
+    const status = uncertain
+      ? 'uncertain'
+      : label === 'completed'
+        ? 'done'
+        : label === 'interrupted'
+          ? 'canceled'
+          : 'failed'
+    const text = status === 'done' ? items.findLast((i) => i.kind === 'assistant')?.text : undefined
+    return this.complete(s.automation, s.summary.sessionId, { status, turnId: s.turnId, text })
+  }
+
   save(s: Session, items: AgentItem[], receipt?: Receipt, images?: AgentImage[]) {
     const id = s.summary.sessionId
     const prefix = key(id)
     const next = { ...s, lastEvent: s.lastEvent + 1, summary: { ...s.summary, updatedAt: Date.now() } }
     const updates = items.map((item) => ({ ...item, sequence: item.sequence ?? ++next.count }))
     const { queue, ...checkpoint } = next
-    const queueChanged = this.sessions.get(id)?.queue !== queue
+    const previous = this.sessions.get(id)?.queue
+    const queueChanged = previous !== queue
+    const receipts = receipt ? [receipt] : []
+    if (queueChanged) {
+      // Editing replaces a queued prompt. Moving it retains the original request.
+      for (const { automation } of previous?.messages ?? []) {
+        if (automation && automation !== s.automation && !queue?.messages.some((m) => m.automation === automation))
+          receipts.push(this.complete(automation, id, { status: 'canceled' }))
+      }
+    }
     this.store.transaction(() => {
       if (!this.sessions.has(id)) this.store.setSetting(index, [...this.sessions.keys(), id])
       this.store.setSetting(prefix, checkpoint)
       if (queueChanged) this.store.setSetting(prefix + '.queue', queue ?? null)
-      if (receipt) this.store.setSetting(receipt.key, receipt)
+      for (const entry of receipts) this.store.setSetting(entry.key, entry)
       if (s.usage && s.turnId && items.some((i) => i.kind === 'turn'))
         this.store.setSetting(prefix + '.usage.' + s.userId, { turnId: s.turnId, ...s.usage })
       for (const item of updates) this.store.setSetting(prefix + '.item.' + item.sequence, item)
       images?.forEach((image, n) => this.store.setSetting(prefix + '.image.' + s.userId + '.' + n, image))
     })
     this.sessions.set(id, next)
+    for (const entry of receipts) if (entry.outcome) for (const finish of this.waits.get(entry.key) ?? []) finish()
     return { next, updates, queueChanged }
   }
 }
@@ -99,4 +164,49 @@ export function terminalItems(s: Session, items: AgentItem[], label: string, rea
   if (reason) updates.push({ kind: 'status', revision: 1, id: 'status:' + s.userId, turnId, text: reason })
   updates.push({ kind: 'turn', id: 'turn:' + s.userId, turnId, label, revision: 1 })
   return updates
+}
+
+export function opening(
+  m: Extract<ClientMessage, { type: 'agent.create' | 'agent.send' }>,
+  old: Session | undefined,
+  sessionId: string,
+  cwd: string,
+  files: ReturnType<typeof prepareFiles>,
+) {
+  const at = Date.now()
+  const { agent, worktreeId, model, effort } = m.type === 'agent.create' ? m : old!.summary
+  const summary: AgentSummary = {
+    hostId: m.hostId,
+    sessionId,
+    agent,
+    worktreeId,
+    status: 'working',
+    updatedAt: at,
+    title: (old?.count ? old.summary.title : undefined) ?? cleanChatTitle(m.text) ?? files.paths[0]?.name ?? agent,
+    model,
+    effort,
+    lastMessage: m.text.slice(0, 512),
+  }
+  const s: Session = {
+    summary,
+    cwd,
+    phase: 'opening',
+    queue: old?.queue,
+    providerId: old?.providerId,
+    tempId: files.tempId,
+    startedAt: at,
+    userId: randomUUID(),
+    count: old?.count ?? 0,
+    lastEvent: old?.lastEvent ?? 0,
+  }
+  const user: AgentItem = {
+    kind: 'user',
+    id: s.userId,
+    turnId: s.userId,
+    observedAt: at,
+    revision: 1,
+    text: m.text,
+    ...(files.paths.length ? { files: files.paths.map((f) => f.name), images: files.images.length } : {}),
+  }
+  return { s, user }
 }

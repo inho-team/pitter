@@ -30,14 +30,14 @@ export function createServerWorkflows(
 ) {
   const { deps, log, store, hosts, teams, tickets, workflows, watcher, agents, usage } = services
   const { mail, asks } = services
-  const approvals = approvalService({ deps, hosts }, (id, quick, session) => alerter.onApproval(id, quick, session))
+  const approvals = approvalService({ hosts }, (id, quick, session) => alerter.onApproval(id, quick, session))
   const port = workflowAgentPort(deps, hosts, agents, teams, watcher)
   const leases = new SessionLeases(store, watcher, tickets.snapshot().tickets, workflows.snapshot().runs)
   const runner: WorkflowEngine = new WorkflowEngine({
     detached: (lease, session) => leases.track(lease, session),
     store,
     approvals,
-    evidence: dagEvidence(deps.git, (id) => hosts.connection(id)),
+    evidence: dagEvidence((id) => hosts.gitFor(id)),
     work: (...args) => tools().channels.processWork(...args),
     chat: (m, text, signal) => tools().channels.processChat(m, text, signal),
     allowance: (hostId, engine) => usage.preflight(hostId, engine),

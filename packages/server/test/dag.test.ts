@@ -141,7 +141,10 @@ test('server checks only reported paths present in Git status', async () => {
     }),
     diff,
   }
-  const evidence = dagEvidence(git as unknown as Parameters<typeof dagEvidence>[0], vi.fn())
+  const evidence = dagEvidence(() => ({
+    conn: undefined,
+    git: git as unknown as ReturnType<Parameters<typeof dagEvidence>[0]>['git'],
+  }))
   const out = await evidence({ hostId: 'h', worktreeId: 'tree' }, 'OK\nDAG_FILES: ["task.ts","../other"]')
   expect(diff).toHaveBeenCalledExactlyOnceWith(undefined, 'tree', 'task.ts', true)
   expect(out).toContain('-old\n+new')

@@ -5,7 +5,7 @@ import { dirname } from 'node:path'
 import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
 import { z } from 'zod'
-import type { LocalProvider, ProviderTurn } from './local-provider.js'
+import { providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
 import { ClaudeStream } from './local-claude-stream.js'
 
 // --help does not describe the stdio permission handshake. Qualify each version
@@ -87,6 +87,7 @@ async function run(command: string, turn: ProviderTurn) {
   const uuid = randomUUID()
   const child = spawn(command, options(turn, id), {
     cwd: turn.cwd,
+    env: providerEnvironment(turn),
     stdio: ['pipe', 'pipe', 'ignore'],
     windowsHide: true,
   })
