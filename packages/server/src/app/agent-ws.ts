@@ -1,3 +1,4 @@
+import { startingAs } from '../hosts/agent-usage.js'
 import { agentTerminal, type AgentWsOptions } from './agent-terminal.js'
 import { checkRetired } from './agent-resume.js'
 import { observeOption } from './model-usage.js'
@@ -235,11 +236,13 @@ async function createChat(opts: AgentWsOptions, viewer: Viewer, a: Create, reqId
       const target = pick
         ? { ...message, agent: pick.agent, model: pick.model, effort: undefined }
         : { ...message, model: message.model ?? defaults.model, effort: message.effort ?? defaults.effort }
-      const id = await sessions.create(
-        target,
-        () => opts.files.take(a.files),
-        () => explain(firstPrompt(opts, target), pick),
-        message,
+      const id = await startingAs(a.memberId ? opts.teams.member(a.memberId) : undefined, a.worktreeId, () =>
+        sessions.create(
+          target,
+          () => opts.files.take(a.files),
+          () => explain(firstPrompt(opts, target), pick),
+          message,
+        ),
       )
       sessionId = id
       if (ordinary && (a.model || a.effort)) rememberChoice(opts, viewer, hostId, id)
@@ -324,19 +327,21 @@ async function startAssistant(
     const { worktreeId } = place
     const request = explain(calling(opts, a.text), pick)
     const first = assistant.first(request, a.text, pick, opts.teams.turnContext('assistant'))
-    const sessionId = await opts.agents.local.sessions.create(
-      {
-        ...a,
-        type: 'agent.create',
-        reqId,
-        worktreeId,
-        agent,
-        model,
-        effort: pick ? undefined : bot.effort,
-        permissionMode: 'ask',
-      },
-      () => opts.files.take(a.files),
-      () => first.text,
+    const sessionId = await startingAs(bot, worktreeId, () =>
+      opts.agents.local.sessions.create(
+        {
+          ...a,
+          type: 'agent.create',
+          reqId,
+          worktreeId,
+          agent,
+          model,
+          effort: pick ? undefined : bot.effort,
+          permissionMode: 'ask',
+        },
+        () => opts.files.take(a.files),
+        () => first.text,
+      ),
     )
     return { hostId, worktreeId, sessionId, profileHash: first.profileHash }
   })

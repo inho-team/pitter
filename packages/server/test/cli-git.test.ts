@@ -68,6 +68,9 @@ function fixture(approved = true) {
 }
 test('only the local CLI token can reach Git actions and normal CLI requests still work', async () => {
   const f = fixture()
+  expect(
+    (await f.app.request('/agent-usage', { method: 'POST', headers: { authorization: 'Bearer remote' } })).status,
+  ).toBe(401)
   for (const path of ['review', 'checks', 'status', 'sweep'])
     expect((await f.post(path, {}, 'remote')).status).toBe(401)
   expect((await f.app.request('/hosts', { headers: { authorization: 'Bearer local' } })).status).toBe(200)

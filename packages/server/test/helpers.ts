@@ -24,9 +24,13 @@ export async function startTestServer(opts: Partial<Parameters<typeof startPitte
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>
 type Bare<M = ClientMessage> = M extends { v: 1 } ? Omit<M, 'v'> : never
 
-/** One local window screen (one WebSocket connection). */
-export async function screen(url: string) {
-  const ws = new WebSocket(await ticketUrl(`${url.replace('http', 'ws')}/api/v1/ws`), { origin: url })
+/** One local window or paired phone screen (one WebSocket connection). */
+export async function screen(url: string, cookie?: string) {
+  const headers = cookie ? { cookie } : undefined
+  const ws = new WebSocket(await ticketUrl(`${url.replace('http', 'ws')}/api/v1/ws`, headers), {
+    origin: url,
+    ...(headers ? { headers } : {}),
+  })
   const got: ServerMessage[] = []
   ws.on('message', (raw) => got.push(JSON.parse(String(raw)) as ServerMessage))
   await new Promise((ok, fail) => ws.once('open', ok).once('error', fail))

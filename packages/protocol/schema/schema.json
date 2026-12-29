@@ -75,6 +75,19 @@
     "required": ["questionId", "optionIds"],
     "additionalProperties": false
   },
+  "AgentBudget": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "op": { "type": "string", "const": "budget" },
+      "period": { "type": "string", "enum": ["day", "month"] },
+      "estimateCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 },
+      "warnCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 },
+      "limitCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 }
+    },
+    "required": ["op", "period", "estimateCents"],
+    "additionalProperties": false
+  },
   "AgentId": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
@@ -117,6 +130,43 @@
       "maxMemberTurns": { "default": 100, "type": "integer", "exclusiveMinimum": 0, "maximum": 100 }
     },
     "additionalProperties": false
+  },
+  "AgentUsageRequest": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "anyOf": [
+      {
+        "type": "object",
+        "properties": {
+          "op": { "type": "string", "const": "report" },
+          "period": { "type": "string", "enum": ["day", "month"] },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": ["op"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": { "type": "string", "const": "budget" },
+          "period": { "type": "string", "enum": ["day", "month"] },
+          "estimateCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 },
+          "warnCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 },
+          "limitCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 }
+        },
+        "required": ["op", "period", "estimateCents"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": { "op": { "type": "string", "const": "disable" } },
+        "required": ["op"],
+        "additionalProperties": false
+      }
+    ]
   },
   "AppPushInput": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

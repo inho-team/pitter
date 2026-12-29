@@ -125,6 +125,8 @@ export type ChannelWorker = {
   sessionId: string
 }
 export type ChannelRun = {
+  /** Resolve progress and short-lived file links on the computer running this job. */
+  videoJobId?: string
   /** worker: waiting for workers. review: the bot is checking a worker report. Unset: the bot is reading the request. */
   phase?: 'worker' | 'review'
   workers?: ChannelWorker[]

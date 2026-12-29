@@ -1,11 +1,14 @@
 import { requireLocalWork } from '../agents/local-work.js'
+import { meterAgents } from './meter-agents.js'
 import videoPipeline from '../../../../docs/video-production/data/pipeline.json' with { type: 'json' }
 import { gpuDesktop } from '../video/gpu-desktop.js'
 import { BotHomes } from '../channels/bot-home.js'
 import { ChannelService } from '../channels/channels.js'
 import { chat } from '../channels/channel-chat.js'
 import { KnowledgeService, type KnowledgeFiles } from '../knowledge/knowledge.js'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { videoFile } from '../video/project-path.js'
 import { join } from 'node:path'
 import { ExecutionGrants } from '../remote/execution-grants.js'
 import { deviceRoutes } from './forward-routes.js'
@@ -176,6 +179,15 @@ export function createServerTools(
   void knowledge?.start()
   const homes = opts.botsDir ? new BotHomes({ dir: opts.botsDir, hosts, teams }) : undefined
   const channels = new ChannelService({
+    outcomes: {
+      video,
+      approvals,
+      lang: opts.alertLang,
+      revision: (episode) =>
+        createHash('sha256')
+          .update(readFileSync(videoFile(episode, 'episode.json')))
+          .digest('hex'),
+    },
     detached: saved.detached,
     inventory: { hosts },
     turnContext: (owner, session) => teams.turnContext(owner, session),
@@ -191,9 +203,7 @@ export function createServerTools(
     members: () => teams.snapshot().members,
     allowed: (host, engine) => usage.preflight(host, engine) === 'ok',
   })
-  store.replica.onChange((kinds) => {
-    if (kinds.has('rooms') || kinds.has('messages')) channels.reloadHistory()
-  })
+  observeChannels(services, channels)
   return {
     homes,
     executionTunnels,
@@ -249,4 +259,15 @@ function sendSelection({ hosts, watcher }: ServerServices) {
       () => files,
     )
   }
+}
+
+function observeChannels({ usage, hosts, teams, watcher, store, sessions }: ServerServices, channels: ChannelService) {
+  const ledger = usage.ledger
+  if (ledger) {
+    const describe = meterAgents(hosts, teams, watcher, channels)
+    sessions?.meter(ledger, describe)
+  }
+  store.replica.onChange((kinds) => {
+    if (kinds.has('rooms') || kinds.has('messages')) channels.reloadHistory()
+  })
 }

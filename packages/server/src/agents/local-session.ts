@@ -4,7 +4,7 @@ import { profileHome } from '../hosts/local-profile-files.js'
 import { LocalTerminalAccess, type TerminalBusy } from './local-terminal-access.js'
 import { storedVisual, publishVisuals } from './local-visuals.js'
 import { forgetMcp } from '../hosts/mcp-sessions.js'
-import { ActiveTurn } from './local-turn.js'
+import { ActiveTurn, type TurnCheckpoint } from './local-turn.js'
 import { UsageRecovery } from './usage-recovery.js'
 import { disposeMcp } from '../hosts/local-mcp.js'
 import { runWithMcp } from './mcp-bridge.js'
@@ -36,11 +36,7 @@ type Event = Extract<AgentServerMessage, { type: 'agent.items' | 'agent.ended' }
 type Options = {
   dataDir?: string
   providerBusy?: TerminalBusy
-  checkpoint?: <T>(
-    turn: { hostId: string; worktreeId: string; sessionId: string; turnId: string },
-    text: string,
-    dispatch: (prompt: string) => Promise<T>,
-  ) => Promise<T>
+  checkpoint?: TurnCheckpoint
   onQuota?: (host: string, readings: ReturnType<typeof localQuotas>) => void
   store: Store
   providers: LocalProvider[]
@@ -84,6 +80,9 @@ export class LocalSessions {
     }
   }
 
+  meter(...args: Parameters<LocalHistory['meter']>) {
+    this.history.meter(...args)
+  }
   subscribe(fn: (event: Event) => void) {
     this.listeners.add(fn)
     return () => {

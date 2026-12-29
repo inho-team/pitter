@@ -176,6 +176,13 @@ export class LocalProjects {
     if (!roots.some((r) => treeId(r) === treeId(root))) this.save([...roots.filter((r) => r.path !== path), root])
     return { id: projectId(root), path, worktree: treeId(root) }
   }
+  usageProject(id: string) {
+    const roots = this.roots()
+    const root = roots.find((r) => treeId(r) === id)
+    if (!root) return
+    const repo = projectId(root)
+    return { id: repo, name: basename(roots.find((r) => projectId(r) === repo)!.path) }
+  }
   async checkout(id: string) {
     const root = this.roots().find((r) => treeId(r) === id)
     if (!root) throw unavailable()

@@ -1,3 +1,4 @@
+import { startingAs } from '../hosts/agent-usage.js'
 import { sha256 } from '../projects/git-contents.js'
 import { requireLocalWork } from '../agents/local-work.js'
 import { explain } from '../hosts/engine-router.js'
@@ -21,7 +22,7 @@ export function workflowAgentPort(
       const local = requireLocalWork(hosts, place.hostId)
       if (!requestId) throw new Error('Start the task again.')
       if (open) {
-        await local.sendToAgent({ id: open.sessionId, text, requestId })
+        await startingAs(member, place.worktreeId, () => local.sendToAgent({ id: open.sessionId, text, requestId }))
         return open
       }
       const pick = hosts.router?.pick(place.hostId, member.engine, member.model)
@@ -36,7 +37,7 @@ export function workflowAgentPort(
       const first = explain(composeFirstMessage(member, text), pick)
       const sessionId = 'work-' + sha256(requestId)
       await local.createEmptyAgentSession({ ...options, sessionId })
-      await local.sendToAgent({ id: sessionId, text: first, requestId })
+      await startingAs(member, place.worktreeId, () => local.sendToAgent({ id: sessionId, text: first, requestId }))
       hosts.router?.recordStart(place.hostId, sessionId, member.engine, pick)
       const made = { hostId: place.hostId, worktreeId: place.worktreeId, sessionId }
       teams.addWork(member.id, made)

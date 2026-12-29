@@ -5,6 +5,12 @@ import type { AgentAnswer, AgentQuestion, AgentItem, ClientMessage, UsageWindow 
 import type { Session } from './local-session-history.js'
 
 const changed = 'This request has already ended or changed.'
+export type TurnCheckpoint = <T>(
+  turn: { hostId: string; worktreeId: string; sessionId: string; turnId: string },
+  text: string,
+  dispatch: (prompt: string) => Promise<T>,
+) => Promise<T>
+
 type Approval = { item: AgentItem; resolve: (id: string) => void; reject: (error: Error) => void }
 
 function replyPreview(text: string) {

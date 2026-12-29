@@ -13,6 +13,7 @@ export function explain(text: string, choice?: Switch) {
 }
 
 export class EngineRouter extends UsageGate {
+  ledger?: import('./agent-usage.js').AgentUsage
   constructor(
     private hosts: Sources,
     private watcher: Status,

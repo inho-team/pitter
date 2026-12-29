@@ -1,4 +1,5 @@
 import { ExecutionPanel } from './ExecutionPanel.js'
+import { useState } from 'react'
 import { PeerPanel } from './PeerPanel.js'
 import { msg, type RemotePanelProps, useRemotePanel, type RemotePanelModel } from './use-remote-panel.js'
 import { Select } from '../theme/pick.js'
@@ -232,6 +233,36 @@ function pairingCode(model: RemotePanelModel) {
   )
 }
 
+function PracticeApproval({ model }: { model: RemotePanelModel }) {
+  const { remote, lang, t } = model
+  const [state, set] = useState<'ready' | 'busy' | 'sent' | 'failed'>('ready')
+  async function practice() {
+    set('busy')
+    try {
+      const result = await remote.practice(lang)
+      set(result.ok ? 'sent' : 'failed')
+    } catch {
+      set('failed')
+    }
+  }
+  return (
+    <div>
+      <button disabled={state === 'busy'} onClick={() => void practice()}>
+        {t('remote.practice')}
+      </button>
+      <p role="status">
+        {t(
+          state === 'sent'
+            ? 'remote.practiceSent'
+            : state === 'failed'
+              ? 'remote.practiceFailed'
+              : 'remote.practiceHelp',
+        )}
+      </p>
+    </div>
+  )
+}
+
 function registeredDevices(model: RemotePanelModel, computersFirst = false) {
   const { client, local, settingsPage, t, lang, devices, refreshing, revoke, refreshDevices, label, row } = model
   return (
@@ -248,6 +279,7 @@ function registeredDevices(model: RemotePanelModel, computersFirst = false) {
           </button>
         </div>
         {devices.length === 0 && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{t('remote.noDevices')}</span>}
+        {local && devices.length > 0 && <PracticeApproval model={model} />}
         {devices.map((d) => (
           <div key={d.id} data-device style={{ ...row, paddingLeft: 2 }}>
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</span>

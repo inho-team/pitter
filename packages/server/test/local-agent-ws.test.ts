@@ -1,3 +1,6 @@
+import { AgentUsage } from '../src/hosts/agent-usage.js'
+import { openStore } from '../src/storage/store.js'
+import { basename } from 'node:path'
 import { mkdtempSync, readFileSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -45,6 +48,7 @@ test('a local project chat keeps its image, approval and session across screens 
           options: [{ id: 'deny', label: 'Deny', intent: 'reject_once' }],
         },
       })
+      turn.usage({ input: 8, output: 4 })
       turn.item({ kind: 'assistant', id: 'reply', revision: 1, text: answer })
     } else {
       await new Promise<void>((_, reject) => turn.signal.addEventListener('abort', () => reject(turn.signal.reason)))
@@ -119,6 +123,19 @@ test('a local project chat keeps its image, approval and session across screens 
     expect(client.ofType('error')).toEqual([])
   } finally {
     await next.close()
+  }
+  const store = openStore(dataDir)
+  try {
+    const report = new AgentUsage(store, vi.fn()).report()
+    expect(report).toMatchObject({
+      attempts: 2,
+      providerTokens: 12,
+      missingTokenCounts: 1,
+      groups: [{ project: basename(root), bot: null, canceled: 1, unknown: 0 }],
+    })
+    expect(JSON.stringify(report)).not.toContain(root)
+  } finally {
+    store.close()
   }
 }, 20000)
 

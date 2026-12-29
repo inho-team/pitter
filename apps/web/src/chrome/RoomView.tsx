@@ -43,6 +43,12 @@ export function RoomView(props: RoomViewProps) {
               )}
               <button onClick={p.firstUse.ticket}>{t('ticket.new')}</button>
               <span>{t('room.startTicket')}</span>
+              {p.firstUse.connect && (
+                <>
+                  <button onClick={p.firstUse.connect}>{t('add.folder')}</button>
+                  <span>{t('settings.firstFolder')}</span>
+                </>
+              )}
               <button onClick={p.firstUse.phone}>{t('remote.title')}</button>
               <span>{t('room.startPhone')}</span>
             </div>

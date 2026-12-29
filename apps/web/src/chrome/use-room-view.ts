@@ -39,7 +39,9 @@ export type Props = {
   visible?: boolean
 }
 
-export type RoomViewProps = Props & { firstUse?: { ticket(): void; phone(): void } | undefined }
+export type RoomViewProps = Props & {
+  firstUse?: { connect?: (() => void) | undefined; ticket(): void; phone(): void } | undefined
+}
 
 function useRoomMessages(p: RoomViewProps) {
   const { rooms: r, members, spaces } = p

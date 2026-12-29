@@ -49,6 +49,13 @@ export const devices: Row[] = [
     'You have reached the hourly report limit. Try again later.',
     '시간당 제보 한도에 도달했습니다. 잠시 후 다시 시도하세요.',
   ],
+  ['Practice phone approval', '승인 연습'],
+  ['Choose either answer on your phone.', '휴대폰에서 원하는 답을 선택하세요.'],
+  [
+    'This test does not run a task or change your permissions.',
+    '연습에서는 작업을 실행하거나 권한을 변경하지 않습니다.',
+  ],
+  ['Answer the pending practice request first.', '먼저 대기 중인 연습 요청에 답하세요.'],
   // teams/maintenance.ts
   ['Memory notice expired.', '메모리 정리 알림이 만료되었습니다.'],
   ['Invalid bot folder.', '봇 폴더를 확인해 주세요.'],

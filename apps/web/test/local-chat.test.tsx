@@ -185,6 +185,8 @@ test('local questions send the current revision and follow-up suggestions stay e
     }),
   )
   fireEvent.click(screen.getByText('Blue'))
+  expect(fake.sent.some((m) => m.type === 'agent.answer')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Send answer' }))
   const sent = fake.sent.at(-1)
   if (sent?.type !== 'agent.answer') throw Error('Missing answer')
   expect(sent).toMatchObject({ itemId: 'ask', revision: 4, answers: [{ questionId: 'q', optionIds: ['blue'] }] })
@@ -202,3 +204,32 @@ test('local questions send the current revision and follow-up suggestions stay e
   expect(screen.getByRole('textbox')).toHaveProperty('value', 'Review changes')
   expect(fake.sent.some((m) => m.type === 'agent.send')).toBe(false)
 })
+
+test.each(['darwin', 'win32'] as const)(
+  'the %s setup guide uses live local providers and the desktop folder picker',
+  async (platform) => {
+    const openLocalProject = vi.fn(async () => {})
+    window.pitter = { sessionToken: 'test', appVersion: '0', platform, openLocalProject }
+    const hosts = [connectedHost({ localChat: true })]
+    const fake = fakeClient({ hosts, trees: { h1: [] } })
+    const store = createPitterStore(fake.client)
+    render(
+      <I18nProvider lang="en">
+        <SettingsProvider client={fake.client} hosts={hosts} notify={vi.fn()}>
+          <DesktopApp store={store} version="0" renderTab={() => null} />
+        </SettingsProvider>
+      </I18nProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Setup guide' }, { timeout: 8000 }))
+    const available = (ids: string[]) =>
+      act(() => fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [], available: ids }))
+    available([])
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Start a local chat' }).disabled).toBe(true)
+    available(['claude', 'codex', 'antigravity'])
+    expect(screen.getByText(/Claude Code, Codex, Antigravity/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Start a local chat' }))
+    expect(openLocalProject).toHaveBeenCalledOnce()
+  },
+  15000,
+)

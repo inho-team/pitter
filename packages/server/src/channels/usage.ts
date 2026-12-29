@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import {
   ChannelError,
+  isRetiredAgent,
+  sameResource,
   type ChannelSession,
   type ChannelMessage,
   type ChannelRef,
@@ -35,10 +37,14 @@ export async function botChat(
   signal: AbortSignal,
   annotate = true,
 ) {
+  const send = (target: Pick<Member, 'engine' | 'model'>, level: string) => {
+    const run = () => chat(target, level, prompt, signal)
+    return router?.ledger ? router.ledger.run({ bot: m, inputBytes: Buffer.byteLength(prompt) }, run) : run()
+  }
   const route = router?.local(m)
-  if (!route) return chat(m, effort, prompt, signal)
+  if (!route) return send(m, effort)
   const { choice, host, engine } = route
-  const reply = await chat({ engine, ...(choice.model ? { model: choice.model } : {}) }, '', prompt, signal)
+  const reply = await send({ engine, ...(choice.model ? { model: choice.model } : {}) }, '')
   router?.announce(host, choice)
   return annotate ? explain(reply, choice) : reply
 }
@@ -80,4 +86,23 @@ export async function openBot(
   })
   hosts.router?.announce(hostId, pick)
   return session
+}
+
+export function matchingSession(
+  sessions: ChannelSession[],
+  msg: ChannelMessage,
+  m: Member,
+  place: ChannelRef,
+  home: boolean,
+) {
+  return sessions.find(
+    (b) =>
+      !isRetiredAgent(b.agent) &&
+      !b.workflowRun &&
+      !!b.home === home &&
+      b.roomId === msg.roomId &&
+      b.threadId === msg.threadId &&
+      b.memberId === m.id &&
+      sameResource(b, place),
+  )
 }

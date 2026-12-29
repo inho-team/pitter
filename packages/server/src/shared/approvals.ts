@@ -1,8 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { approvalRisk, ApprovalDecision, type ApprovalPreview, type ApprovalRequest } from '@pitter/protocol'
+import {
+  koreanText,
+  approvalRisk,
+  ApprovalDecision,
+  type ApprovalPreview,
+  type ApprovalRequest,
+} from '@pitter/protocol'
 import type { Context, Hono } from 'hono'
 
-type Plan = Pick<ApprovalRequest, 'summary' | 'target' | 'impact' | 'session' | 'run'> & {
+type Plan = Pick<ApprovalRequest, 'summary' | 'target' | 'impact' | 'session' | 'run' | 'channelRunId'> & {
   localOnly?: boolean
   inspect?: () => unknown
   operation: string
@@ -80,7 +86,7 @@ export class Approvals {
       signal.addEventListener('abort', abort, { once: true })
       this.entries.set(id, { request, tokens: new Map(), snapshot, finish })
       this.publish()
-      if (!localOnly) this.notify(id, quick, request.session)
+      if (!localOnly && operation !== 'practice') this.notify(id, quick, request.session)
     })
   }
   preview(id: string, device: string): ApprovalPreview | undefined {
@@ -116,6 +122,28 @@ export class Approvals {
     return false
   }
 }
+// Register only on the authenticated desktop listener. This request has no executable continuation.
+export function mountPracticeApproval(app: Hono, approvals: Approvals) {
+  let pending = false
+  app.post('/api/v1/approvals/practice', (c) => {
+    if (pending) return c.json({ code: 'conflict', message: 'Answer the pending practice request first.' }, 409)
+    pending = true
+    const text = (s: string) => (c.req.query('lang') === 'ko' ? koreanText(s) : s)
+    void approvals
+      .wait({
+        operation: 'practice',
+        summary: text('Practice phone approval'),
+        target: text('Choose either answer on your phone.'),
+        impact: text('This test does not run a task or change your permissions.'),
+        signal: new AbortController().signal,
+      })
+      .finally(() => {
+        pending = false
+      })
+    return c.json({ ok: true }, 202)
+  })
+}
+
 export function mountApprovals(app: Hono, approvals: Approvals, identity: (c: Context) => string) {
   app.get('/api/v1/approvals/:id', (c) => {
     c.header('Cache-Control', 'no-store')

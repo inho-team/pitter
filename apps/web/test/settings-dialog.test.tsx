@@ -436,3 +436,11 @@ test.each([
   await flush()
   expect(screen.getByText(label)).toBeTruthy()
 })
+
+test('setup keeps phone pairing optional and reachable before adding a project or a device', async () => {
+  const { calls } = rig({ section: 'guide', hosts: [] })
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect a phone' }))
+  expect(calls.section).toEqual(['mobileAccess'])
+  fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
+  expect(calls.close).toBe(1)
+})

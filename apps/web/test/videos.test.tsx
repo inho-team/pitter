@@ -1,3 +1,4 @@
+import { ChatVideo } from '../src/chrome/ChatVideo.js'
 import type { VideoJob, VideoStatus } from '@pitter/protocol'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
@@ -426,4 +427,33 @@ test('a late response for a previous narration cannot replace the selected timel
     await delayed
   })
   expect(ui.getByText(/Umbrella/)).toBeTruthy()
+})
+
+test('the chat follows its render and only issues download links on demand', async () => {
+  const fake = fakeClient()
+  fake.video.snapshot = { status, jobs: [job({ status: 'running', progress: { frame: 10, total: 40 } })] }
+  const store = createPitterStore(fake.client)
+  store.start()
+  await flush()
+  render(
+    <I18nProvider lang="en">
+      <ChatVideo id="a" store={store} />
+    </I18nProvider>,
+  )
+  expect(screen.getByRole('progressbar', { name: 'Render progress' }).getAttribute('value')).toBe('10')
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel render' }))
+  await flush()
+  expect(fake.videoCalls).toEqual(['cancel:a'])
+  expect(screen.queryByRole('button')).toBeNull()
+  act(() => fake.emit({ v: 1, type: 'video.changed', status, jobs: [job()] }))
+  expect(fake.videoCalls).toEqual(['cancel:a'])
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+    await flush()
+    expect(fake.videoCalls.at(-1)).toBe('link:a:out.mp4')
+    expect(click).toHaveBeenCalledOnce()
+  } finally {
+    click.mockRestore()
+  }
 })

@@ -8,6 +8,7 @@ import type { SavedTask } from '../storage/records.js'
 import type { BotHomes } from './bot-home.js'
 
 export type Options = {
+  outcomes?: import('./chat-outcomes.js').ChatOutcomes
   detached?: (lease: import('../storage/team-worktrees.js').WorktreeLease, session: SessionBinding) => void
   inventory?: import('./worktree-resolver.js').Inventory
   teams: () => Team[]

@@ -190,6 +190,9 @@ export class HostsService extends EventEmitter {
   requireHost(id: string) {
     if (this.local?.id !== id && !this.summaries().some((h) => h.id === id)) throw new HostNotFound(id)
   }
+  usageProject(host: string, tree: string) {
+    return this.localProjects(host)?.usageProject(tree)
+  }
 
   gitFor(id: string): ProjectPorts {
     const projects = this.localProjects(id)
