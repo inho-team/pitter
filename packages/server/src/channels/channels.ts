@@ -43,6 +43,7 @@ export class ChannelService {
   private savedMessages: number
   private abort = new AbortController()
   private stopped = false
+  private readonly homeTurns = new WeakSet<ChannelRun>()
   private readonly flows: ChannelFlows
   constructor(private o: Options) {
     this.data = o.store.getSetting(key, emptyChannels())
@@ -153,14 +154,12 @@ export class ChannelService {
       const busy = this.data.runs.filter((b) => active(b) && !b.choices)
       const limit = this.data.profiles.find((p) => p.memberId === r.memberId)?.limit ?? 3
       if (
-        busy.some((b) =>
+        busy.some((b) => {
           // The bot is idle while it waits for workers, so accept the next message in the same thread.
-          b.phase === 'worker' && this.sameTalk(b, r)
-            ? false
-            : b.ref && r.ref
-              ? sameResource(b.ref, r.ref)
-              : this.sameTalk(b, r),
-        ) ||
+          if (b.phase === 'worker' && this.sameTalk(b, r)) return false
+          if (b.memberId !== r.memberId && !b.phase && this.homeTurns.has(b)) return false
+          return b.ref && r.ref ? sameResource(b.ref, r.ref) : this.sameTalk(b, r)
+        }) ||
         busy.filter((b) => b.memberId === r.memberId && !(b.phase === 'worker' && this.sameTalk(b, r))).length >= limit
       )
         continue
@@ -211,7 +210,13 @@ export class ChannelService {
     if (!resume && !run.ref && this.o.homes) run.ref = preferences(this.o, this.data, run)[0] ?? null
   }
   private async acquire(run: ChannelRun, home: boolean) {
-    if (home || !run.ref) return
+    if (!run.ref) return
+    // A home uses this project only for delegation. Keep the ref for permission checks.
+    if (home) {
+      this.homeTurns.add(run)
+      queueMicrotask(() => this.pump())
+      return
+    }
     const lease = new WorktreeLease(this.o.store, run.ref, this.abort.signal)
     if (!lease.held) {
       run.reason = 'Another task is using this worktree. Waiting for its turn.'
@@ -278,10 +283,10 @@ export class ChannelService {
     if (session && isRetiredAgent(session.agent)) throw new ChannelError('Start a new conversation with this bot.')
     const home = resume ? session?.home : await this.o.homes?.open(m, run.ref ? [run.ref] : [])
     if (run.ticketId && !home) throw new ChannelError('Connect the bot folder to delegate this ticket.')
-    const lease = this.stopped ? undefined : await this.acquire(run, !!home)
-    return { session, home, lease }
+    return { session, home, lease: this.stopped ? undefined : await this.acquire(run, !!home) }
   }
   private finishLease(run: ChannelRun, lease: WorktreeLease | undefined, settled: boolean) {
+    this.homeTurns.delete(run)
     // A missing receipt does not prove that the agent stopped editing.
     if (lease && !settled && run.state === 'unknown' && run.ref && run.sessionId && this.o.detached)
       this.o.detached(lease, { ...run.ref, sessionId: run.sessionId })
@@ -320,10 +325,9 @@ export class ChannelService {
       if (canRoute(run, msg, resume) && (await this.flows.route(run, msg, m, effort))) return
       const marker = '[pitter:' + run.id + ']'
       const makePrompt = this.prompt(run, msg, marker, { m, room, profile, effort })
-      const location = await this.location(run, m, resume)
-      lease = location.lease
-      let session = location.session
-      const home = location.home
+      const { home, session: existing, lease: acquired } = await this.location(run, m, resume)
+      lease = acquired
+      let session = existing
       if (this.stopped) return
       if (!resume) {
         const place = typeof home === 'object' ? home : ref
@@ -364,10 +368,8 @@ export class ChannelService {
       this.workFailed(run, sent, error)
     } finally {
       this.finishLease(run, lease, settled)
-      if (!this.stopped) {
-        this.save()
-        queueMicrotask(() => this.pump())
-      }
+      this.save()
+      queueMicrotask(() => this.pump())
     }
   }
   /** Finds the session this thread was using or opens a new one. Undefined if the server stops. */
