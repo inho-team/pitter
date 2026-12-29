@@ -34,7 +34,7 @@ async function get(url: string) {
 }
 
 async function npm(name: string, channel = 'latest') {
-  const url = 'https://registry.npmjs.org/' + name.replace('/', '%2f') + '/' + channel
+  const url = 'https://registry.npmjs.org/' + encodeURIComponent(name) + '/' + channel
   return release.parse(await (await get(url)).json()).version
 }
 

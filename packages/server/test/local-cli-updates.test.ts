@@ -13,15 +13,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const codexRelease = 'https://api.github.com/repos/openai/codex/releases/latest'
+const cursorRegistry = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json'
+
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'pitter-updates-'))
   vi.stubEnv('PATH', root)
   vi.stubEnv('CLAUDE_CONFIG_DIR', root)
   const requests = vi.fn(async (url: string) => {
-    if (url.includes('github.com/repos/openai/')) return Response.json({ tag_name: 'rust-v0.142.0' })
-    if (url.includes('agentclientprotocol.com'))
-      return Response.json({ agents: [{ id: 'cursor', version: '2026.9.21' }] })
-    if (url.includes('opencode-ai')) return Response.json({ version: '1.6.1' })
+    if (url === codexRelease) return Response.json({ tag_name: 'rust-v0.142.0' })
+    if (url === cursorRegistry) return Response.json({ agents: [{ id: 'cursor', version: '2026.9.21' }] })
+    if (url === 'https://registry.npmjs.org/opencode-ai/latest') return Response.json({ version: '1.6.1' })
     return Response.json({ version: '2.5.0' })
   })
   vi.stubGlobal('fetch', requests)
@@ -71,6 +73,9 @@ localTest(
     expect(first.updates.map((u) => u.agent)).toEqual(commands.map(([agent]) => agent))
     expect(first.updates.every((u) => u.how.kind === 'run')).toBe(true)
     expect(markers.every((marker) => marker() === '')).toBe(true)
+    expect(requests.mock.calls.map(([url]) => url)).toContain(
+      'https://registry.npmjs.org/%40anthropic-ai%2Fclaude-code/stable',
+    )
     expect(requests.mock.calls.filter(([url]) => url.endsWith('/stable'))).toHaveLength(1)
     for (const [i, [agent, , , , args]] of commands.entries()) {
       expect(await service.runUpdate(agent)).toEqual({ state: 'done' })
@@ -149,7 +154,7 @@ localTest('a malformed release cannot become a command or hide another valid upd
   cli('opencode', '1.0.0')
   cli('kimi', '2.0.0')
   requests.mockImplementation(async (url) =>
-    Response.json(url.includes('github.com') ? { tag_name: 'rust-v0.153.0;bad' } : { version: '2.5.0' }),
+    Response.json(url === codexRelease ? { tag_name: 'rust-v0.153.0;bad' } : { version: '2.5.0' }),
   )
   const service = localCliUpdates()
   expect((await service.updates()).updates.map((u) => u.agent)).toEqual(['kimi'])
