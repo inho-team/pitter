@@ -1,9 +1,10 @@
+import { startingAs } from '../hosts/agent-usage.js'
 import type { AgentServerMessage, ClientMessage } from '@pitter/protocol'
 import type { Viewer } from '../terminals/terminal-relay.js'
 import type { LocalViews } from '../agents/local-views.js'
 import type { WsOptions } from './ws-options.js'
 
-type AgentWsOptions = Pick<WsOptions, 'agents' | 'watcher' | 'hosts' | 'files' | 'leases'>
+type AgentWsOptions = Pick<WsOptions, 'agents' | 'watcher' | 'hosts' | 'files' | 'leases' | 'teams'>
 
 type Message = Extract<ClientMessage, { type: `agent.${string}` }>
 type Prompt = {
@@ -112,11 +113,15 @@ async function createOnce(
   if (prior) return prior
   let id: string | undefined
   const start = opts.leases.dispatch(message, connected, async () => {
-    id = await sessions.create(
-      message,
-      () => opts.files.take(message.files),
-      () => prompt.first(message),
-    )
+    const launch = () =>
+      sessions.create(
+        message,
+        () => opts.files.take(message.files),
+        () => prompt.first(message),
+      )
+    id = message.memberId
+      ? await startingAs(opts.teams.member(message.memberId), message.worktreeId, launch)
+      : await launch()
     return { sessionId: id }
   })
   pending.set(key, start)

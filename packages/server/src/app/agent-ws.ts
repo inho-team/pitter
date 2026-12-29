@@ -203,6 +203,7 @@ async function createChat(
     () => opts.files.take(a.files),
     Boolean(source) || a.pinned,
     (route) => explain(memberText(route), route),
+    member,
   ).finally(release)
   if (source && a.handoff) {
     const { sessionId: original, ...counts } = a.handoff
@@ -276,6 +277,7 @@ async function startAgent(
             applied = next.profileHash
             return next.text
           },
+          opts.teams.assistant.bot,
         )
         switched = pick
         observeStart(opts, target, sessionId, first, pick)
@@ -350,15 +352,11 @@ async function configureAgent(
       opts.agents.handoffs.writable(a.hostId, a.sessionId)
       await opts.deps.setAgentOption(conn, a.sessionId, opts.agents.state(a.hostId, a.sessionId).fence, a.key, a.value)
       if (a.key === 'model') observeOption(opts, a.hostId, a.sessionId, a.value)
-      if (a.key !== 'permissionMode' && opts.watcher.find(a.hostId, a.sessionId)?.agent === 'codex')
-        rememberChoice(
-          opts,
-          viewer,
-          target,
-          a.sessionId,
-          a.key === 'model' ? a.value : undefined,
-          a.key === 'effort' ? a.value : undefined,
-        )
+      if (a.key !== 'permissionMode' && opts.watcher.find(a.hostId, a.sessionId)?.agent === 'codex') {
+        const model = a.key === 'model' ? a.value : undefined
+        const effort = a.key === 'effort' ? a.value : undefined
+        rememberChoice(opts, viewer, target, a.sessionId, model, effort)
+      }
       if (a.reqId) send({ v: 1, type: 'agent.done', reqId: a.reqId })
       return
   }

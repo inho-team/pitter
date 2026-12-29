@@ -1,3 +1,4 @@
+import { usageProjects } from './agent-usage.js'
 import { LocalProjects } from '../projects/local-projects.js'
 import { localFiles } from '../projects/local-files.js'
 import { localGit } from '../projects/local-git.js'
@@ -145,6 +146,13 @@ export class HostsService extends EventEmitter {
     if (!this.live.has(id)) throw new HostNotFound(id)
   }
 
+  private readonly usageProjects = new Map<string, Map<string, { id: string; name: string }>>()
+  usageHost(conn: OrcaConnection) {
+    for (const [key, h] of this.live) if (h.stored.connection === conn) return key
+  }
+  usageProject(host: string, tree: string) {
+    return this.localProjects(host)?.usageProject(tree) ?? this.usageProjects.get(host)?.get(tree)
+  }
   connection(id: string): OrcaConnection {
     if (this.deps.disabled) throw new Error(disabledReason)
     const host = this.live.get(id)
@@ -352,6 +360,7 @@ export class HostsService extends EventEmitter {
       this.deps.listWorktrees(conn),
       this.deps.listTerminals(conn),
     ])
+    this.usageProjects.set(id, usageProjects(id, repos, worktrees))
     this.keepHidden(id, repos)
     const shown = repos.filter((r) => !r.hidden)
     // Ask only when some repository is in a group. This way older orcas that do not know groups are not called.
@@ -423,6 +432,7 @@ export class HostsService extends EventEmitter {
     if (local) return local.list()
     const conn = this.connection(id)
     const [repos, list] = await Promise.all([this.deps.listRepos(conn), this.deps.listWorktrees(conn)])
+    this.usageProjects.set(id, usageProjects(id, repos, list.worktrees))
     return { repos, ...list }
   }
 

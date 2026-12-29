@@ -63,7 +63,7 @@ async function setup(workflow = false, direct = false) {
   const show = (id?: string) => act(() => store.showThread(store.get().activeTabId!, id))
   const snapshot = (items: AgentItem[], hostId = 'h1') =>
     act(() => fake.emit({ v: 1, type: 'agent.snapshot', ...ref, hostId, items, working: true }))
-  return { store, fake, show, snapshot, ui }
+  return { store, fake, show, snapshot, ui, data }
 }
 
 test('the visible thread shares its worker stream with the session tab and approves only a live revision', async () => {
@@ -142,29 +142,34 @@ test('changing threads releases the previous watcher and routes questions to the
   })
 })
 
-test('only matching workflow approvals move into the thread and return to the inbox on exit', async () => {
-  const { show, fake, ui } = await setup(true)
-  const r: ApprovalRequest = {
-    id: 'request',
-    run: 'target',
-    digest: 'before',
-    quick: false,
-    state: 'pending',
-    risk: 'external',
-    summary: 'Submit',
-    target: 'example.invalid',
-    impact: 'Review changes',
-    expiresAt: Date.now() + 30000,
-  }
-  const requests = [r, { ...r, id: 'else', run: 'other', impact: 'Other request' }]
-  act(() => fake.emit({ v: 1, type: 'approvals.changed', requests }))
-  show('target')
-  expect(screen.getAllByText('Review changes')).toHaveLength(1)
-  expect(ui.container.querySelector('.room-log .approval-inbox')?.textContent).toContain('Review changes')
-  expect(screen.getByText('Other request').closest('.room-log')).toBeNull()
-  show()
-  expect(screen.getByText('Review changes').closest('.room-log')).toBeNull()
-})
+test.each([true, false])(
+  'only matching approvals move into the thread and return to the inbox on exit (workflow=%s)',
+  async (workflow) => {
+    const { show, fake, ui, data } = await setup(workflow)
+    const link = (id: string) =>
+      workflow ? { run: id } : { channelRunId: data.runs.find((r) => r.messageId === id)!.id }
+    const r: ApprovalRequest = {
+      id: 'request',
+      ...link('target'),
+      digest: 'before',
+      quick: false,
+      state: 'pending',
+      risk: 'external',
+      summary: 'Submit',
+      target: 'example.invalid',
+      impact: 'Review changes',
+      expiresAt: Date.now() + 30000,
+    }
+    const requests = [r, { ...r, id: 'else', ...link('other'), impact: 'Other request' }]
+    act(() => fake.emit({ v: 1, type: 'approvals.changed', requests }))
+    show('target')
+    expect(screen.getAllByText('Review changes')).toHaveLength(1)
+    expect(ui.container.querySelector('.room-log .approval-inbox')?.textContent).toContain('Review changes')
+    expect(screen.getByText('Other request').closest('.room-log')).toBeNull()
+    show()
+    expect(screen.getByText('Review changes').closest('.room-log')).toBeNull()
+  },
+)
 
 test.each([false, true])(
   'approval survives thread remount with shared session=%s and unlocks on failure',
