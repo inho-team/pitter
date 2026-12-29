@@ -1,4 +1,4 @@
-// Chrome extensions. orca's extension bundle (extensions.mjs) is loaded and run only for profiles that turn it on.
+// Load the extension host only when a profile uses extensions.
 // Electron runs extensions only in sessions kept on disk, so for those profiles cookies and site data stay on disk.
 import { ExtensionAct, type ExtensionInfo, type ExtensionList, type ExtensionReply } from '@pitter/protocol'
 import { dialog, Menu, type BrowserWindow, type DownloadItem, type Session, type WebContents } from 'electron'
@@ -25,7 +25,13 @@ function readSaved(file: string): Saved {
   }
   const v = JSON.parse(text) as Partial<Saved>
   const parts = Object.entries(v.partitions ?? {})
-  if (!parts.every(([, p]) => typeof p === 'string' && PARTITION.test(p))) throw new Error('Unknown format')
+  if (
+    !parts.every(
+      ([id, p]) => typeof p === 'string' && PARTITION.test(p) && p.startsWith('persist:pitter-browser-' + id + '-'),
+    ) ||
+    new Set(parts.map(([, p]) => p.toLowerCase())).size !== parts.length
+  )
+    throw new Error('Unknown format')
   return { partitions: Object.fromEntries(parts), enabled: v.enabled ?? {}, pinned: v.pinned ?? {} }
 }
 
@@ -125,7 +131,7 @@ export function createExtensions(o: ExtensionsWants) {
       throw e
     }))
 
-  const partitionOf = (profile: string): string | undefined => saved.partitions[profile]
+  const partitionOf = (id: string) => (Object.hasOwn(saved.partitions, id) ? saved.partitions[id] : undefined)
   /** If the bundle cannot be read, just open pages without extensions. */
   const running = async (): Promise<ExtensionEngine | undefined> => load().catch(() => undefined)
 
@@ -181,8 +187,8 @@ export function createExtensions(o: ExtensionsWants) {
       if (a.do === 'use') await use(a.profile, a.on)
       else o.openTab({ profile: a.profile, url: WEB_STORE, active: true })
       return { ok: true }
-    } catch (e) {
-      return { ok: false, why: 'other', error: e instanceof Error ? e.message : String(e) }
+    } catch {
+      return { ok: false, why: 'other' }
     }
   }
   /** The answer when extensions are not running. */

@@ -1,4 +1,4 @@
-// What the extension bundle (original orca code) and the Pitter browser exchange.
+// What the extension bundle and the Pitter browser exchange.
 import type { ExtensionAct, ExtensionInfo, ExtensionMenu, ExtensionReply } from '@pitter/protocol'
 import type { BrowserWindow, DownloadItem, Input, Session, WebContents } from 'electron'
 
@@ -14,6 +14,7 @@ export type ExtensionTab = { id: string; profile: string; url: string; title: st
 
 /** What the bundle borrows from Pitter. */
 export interface ExtensionHost {
+  dir: string
   /** Folder with the preloads and worker scripts. */
   files: string
   /** Does not bring the window forward or show notifications (hidden test window). */

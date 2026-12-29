@@ -22,9 +22,9 @@ describe('extensions.ts', () => {
     { do: 'storePage', profile },
     { do: 'unpacked', profile },
     { do: 'enable', profile, id, on: false },
-    { do: 'remove', id },
-    { do: 'reload', id },
-    { do: 'review', id },
+    { do: 'remove', profile, id },
+    { do: 'reload', profile, id },
+    { do: 'review', profile, id },
     { do: 'options', profile, id },
     { do: 'bar', page },
     { do: 'pin', profile, id, on: true },
@@ -46,7 +46,8 @@ describe('extensions.ts', () => {
   it.each([
     { do: 'unknown' },
     { do: 'list' },
-    { do: 'remove', id: 'z'.repeat(32) },
+    { do: 'remove', id },
+    { do: 'remove', profile, id: 'z'.repeat(32) },
     { do: 'press', page, id, anchor: { ...anchor, width: -1 } },
   ])('rejects %j', (action) => expect(ExtensionAct.safeParse(action).success).toBe(false))
 })
