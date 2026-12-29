@@ -83,7 +83,13 @@ async function start(
     })
     const text = await r.text()
     const json = text.startsWith('{') ? (JSON.parse(text) as Record<string, unknown>) : {}
-    return { status: r.status, text, json, version: r.headers.get('x-pitter-cli') }
+    return {
+      status: r.status,
+      text,
+      json,
+      cache: r.headers.get('cache-control'),
+      version: r.headers.get('x-pitter-cli'),
+    }
   }
   const ui = (method: string, path: string, body?: unknown) => ask(server.url, TOKEN, method, path, body)
   const serves = () => runs.filter((r) => r[0] === 'serve')
@@ -115,11 +121,20 @@ test('opens when a code is made, and closes when there is neither a registration
   })
   const base = t.base()
   const claimed = await t.ask(base, undefined, 'POST', '/claim', { code: made.code })
+  expect(claimed.cache).toBe('no-store')
   expect(claimed.json).toEqual({ token: expect.any(String), hostId: mini })
   expect(await t.devices()).toEqual([
     { hostId: mini, createdAt: expect.any(Number), lastUsedAt: null, everywhere: false },
   ])
-  expect((await t.ask(base, undefined, 'POST', '/claim', { code: made.code })).status).toBe(400)
+  expect(await t.ask(base, undefined, 'POST', '/claim', { code: made.code })).toMatchObject({
+    status: 400,
+    cache: 'no-store',
+  })
+  expect(await t.ask(base, undefined, 'GET', '/cli/v1/hosts')).toMatchObject({ status: 401, cache: 'no-store' })
+  expect(await t.ask(base, String(claimed.json.token), 'GET', '/cli/v1/hosts')).toMatchObject({
+    status: 200,
+    cache: 'no-store',
+  })
   expect(t.logs.join('\n')).not.toMatch(new RegExp(`${made.code}|${String(claimed.json.token)}`))
 
   expect((await t.ui('DELETE', `/api/v1/hosts/${mini}/cli`)).status).toBe(200)

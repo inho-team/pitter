@@ -203,6 +203,10 @@ export class CliRemote {
     text('/install.ps1', files.ps1.replaceAll('__PITTER_URL__', url))
     text('/pitter.mjs', files.bundle.files['krill.mjs']!)
     app.get('/bundle', (c) => c.json(files.bundle))
+    app.use('*', async (c, next) => {
+      await next()
+      c.header('Cache-Control', 'no-store')
+    })
     app.post('/claim', async (c) => {
       const body = z.object({ code: z.string() }).safeParse(await c.req.json().catch(() => null))
       if (!body.success) return c.json({ code: 'bad_request', message: 'A code is required.' } satisfies ApiError, 400)

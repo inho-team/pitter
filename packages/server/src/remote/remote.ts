@@ -49,7 +49,7 @@ export class RemoteAccess extends EventEmitter {
     const key = deviceThumbprint(d.id)
     const bound = this.store.getSetting<string | null>(key, null)
     if (bound && bound !== jkt) return
-    if (bound && Date.now() - (d.lastSeenAt ?? d.createdAt) >= 30 * 86400000) {
+    if (Date.now() - (d.lastSeenAt ?? d.createdAt) >= 30 * 86400000) {
       this.revoke(d.id)
       return
     }

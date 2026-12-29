@@ -4,6 +4,7 @@ import { CliDevice } from '@pitter/protocol'
 import * as z from 'zod'
 import type { CliCaller } from '../callers/cli-caller.js'
 import type { HostsService } from '../hosts/hosts-service.js'
+import { sameToken } from '../shared/http.js'
 import { ClaimRefused, OneTimeCodes } from '../shared/one-time-codes.js'
 import type { Store } from '../storage/store.js'
 
@@ -52,7 +53,7 @@ export class CliDevices extends EventEmitter {
   verify(token: string | undefined): CliCaller | undefined {
     if (!token) return undefined
     const digest = hash(token)
-    const d = this.saved().find((x) => x.tokenHash === digest)
+    const d = this.saved().find((x) => sameToken(digest, x.tokenHash))
     if (!d) return undefined
     const now = Date.now()
     if (d.lastUsedAt === null || now - d.lastUsedAt > TOUCH_MS) this.save({ ...d, lastUsedAt: now })
