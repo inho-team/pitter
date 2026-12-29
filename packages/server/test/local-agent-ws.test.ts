@@ -235,6 +235,8 @@ test('a reconnect recovers the second chat after queued turns release the folder
     const create = { type: 'agent.create', hostId, worktreeId, agent: 'codex' } as const
     desk.send({ ...create, reqId: 'a', text: 'first' })
     await vi.waitFor(() => expect(calls).toEqual(['first']))
+    // The provider can start before the creation reply reaches the socket.
+    await vi.waitFor(() => expect(desk.ofType('agent.created').map((m) => m.reqId)).toEqual(['a']))
     const sessionId = desk.ofType('agent.created')[0]!.sessionId
     const queued = { type: 'agent.send', hostId, sessionId, reqId: 'q', text: 'queued' } as const
     desk.send(queued)
@@ -252,6 +254,7 @@ test('a reconnect recovers the second chat after queued turns release the folder
     await vi.waitFor(() => expect(calls).toEqual(['first', 'queued']))
     second.resolve()
     await vi.waitFor(() => expect(calls).toEqual(['first', 'queued', 'second']))
+    await vi.waitFor(() => expect(again.ofType('agent.created').map((m) => m.reqId)).toEqual(['b']))
     again.send(queued)
     await vi.waitFor(() => expect(again.ofType('agent.done')[0]?.reqId).toBe('q'))
     expect(again.ofType('error')).toEqual([])
