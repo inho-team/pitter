@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
+import { Hono } from 'hono'
+import { mountVideoRoutes } from '../src/video/video-routes.js'
 import { setup } from './fake-video.js'
 import { clipTimeline, placeClip } from '../src/video/video-placement.js'
 import { digest } from '../src/video/production.js'
@@ -94,3 +96,38 @@ test('rejects stale edits, unconfirmed freezes and changed media without leaving
   await expect(clipTimeline(video, clip, {}, probe)).rejects.toThrow(/changed/i)
   expect(readdirSync(dir).filter((n) => n.startsWith('pitter-edit-'))).toEqual([])
 })
+
+test.skipIf(process.platform === 'win32')(
+  'the placement route uses the measured timeline and rejects stale edits',
+  async () => {
+    const { video, clip, dir, episode, original } = fixture()
+    // Stand in for the external media tool while exercising the real duration probe.
+    writeFileSync(join(dirname(dir), 'bin', 'ffprobe'), '#!/bin/sh\necho 4.5\n', { mode: 0o755 })
+    const get = video.get.bind(video)
+    video.get = (id) => (id === clip.id ? clip : get(id))
+    const app = new Hono()
+    mountVideoRoutes(app, video)
+    const post = (action: string, body: object) =>
+      app.request(`/api/v1/video/jobs/${clip.id}/${action}`, { method: 'POST', body: JSON.stringify(body) })
+
+    const timeline = await post('timeline', {})
+    expect(timeline.status).toBe(200)
+    const plan = await timeline.json()
+    expect(plan.duration).toBe(4.5)
+    const edit = { revision: plan.revision, scene: 1, from: 1, fit: 'cover' }
+    const placed = await post('place', edit)
+    expect(placed.status).toBe(200)
+    const copy = JSON.parse(readFileSync((await placed.json()).episode, 'utf8'))
+    expect(copy.scenes[1]).toMatchObject({ kind: 'footage', in: 1, out: 4, fit: 'cover' })
+
+    original.lines[0]!.narration = 'Updated narration'
+    writeFileSync(episode, JSON.stringify(original))
+    const stale = await post('place', edit)
+    expect(stale.status).toBe(400)
+    expect(await stale.json()).toMatchObject({
+      code: 'bad_request',
+      message: expect.stringMatching(/reload the timeline/i),
+    })
+    expect(readdirSync(dir).filter((name) => name.startsWith('pitter-edit-'))).toHaveLength(1)
+  },
+)
