@@ -1,4 +1,5 @@
 import { installMainPermissions } from './main-permissions.js'
+import { projectDialogs } from './local-project.js'
 import { desktopUnity, listenUnity } from './unity-ipc.js'
 import { listenAssistantLock } from './assistant-lock.js'
 import { isStoreBuild } from './store-build.js'
@@ -230,6 +231,15 @@ const send = (cmd: DesktopCommand) => {
   win.webContents.send(COMMAND_CHANNEL, cmd)
 }
 
+function windowArguments() {
+  return [
+    ...(server?.openLocalProject && !remote ? ['--pitter-projects=1'] : []),
+    ...(remote ? ['--pitter-remote=1'] : []),
+    ...(voice ? ['--pitter-voice=1'] : []),
+    `--pitter-version=${app.getVersion()}`,
+  ]
+}
+
 function showWindow(checksTarget?: string, query?: string): void {
   if (win) {
     if (query) send(`notification:${query}`)
@@ -261,11 +271,7 @@ function showWindow(checksTarget?: string, query?: string): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      additionalArguments: [
-        ...(remote ? ['--pitter-remote=1'] : []),
-        ...(voice ? ['--pitter-voice=1'] : []),
-        `--pitter-version=${app.getVersion()}`,
-      ],
+      additionalArguments: windowArguments(),
     },
   })
   bindTabSwitch(w.webContents, () => w.webContents)
@@ -385,7 +391,9 @@ async function startDesktop() {
     ...awakeFile(join(app.getPath('userData'), 'caffeinate.json')),
   })
   const unity = desktopUnity(ko(), () => win)
+  const projects = projectDialogs(() => win, ko)
   server = await startPitterServer({
+    approveLocalProject: projects.approveLocalProject,
     game: unity,
     ...computerStop(here, hidden),
     calendar,
@@ -436,6 +444,7 @@ async function startDesktop() {
   })
   listenBrowser(browser, fromPitter)
   listenUnity(fromPitter, unity)
+  projects.listen(fromPitter, server.openLocalProject)
   listenAssistantLock(fromPitter)
   powerMonitor.on('resume', () => server?.wake())
   // The command that opens agent spaces arrives in stage 2. Only test windows take out the service to check it.

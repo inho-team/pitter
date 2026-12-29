@@ -215,6 +215,7 @@ export const common = {
   'tidy.portsLeft': '끄지 못한 서버가 있어요. 포트: {ports}',
   'tidy.refresh': '다시 찾기',
   'tidy.unknown': '답을 받지 못해 지웠는지 알 수 없어요. 다시 찾아 확인해 주세요',
+  'add.folder': '폴더 열기',
   'add.title': '기기 추가',
   'add.name': '이름',
   'add.namePlaceholder': 'Mac mini',

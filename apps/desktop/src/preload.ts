@@ -25,6 +25,7 @@ import {
   PASSWORD_UNFILLED,
   NETWORK_GET,
   NETWORK_SET,
+  OPEN_LOCAL_PROJECT,
   OPEN_PREVIEW,
   DESKTOP_GET,
   DESKTOP_PATCH,
@@ -195,6 +196,7 @@ if (location.protocol === 'file:') {
     unity: (action: string) => ipcRenderer.invoke(UNITY_STUDIO, action),
     unitySnapshot: () => ipcRenderer.invoke(UNITY_SNAPSHOT),
     onUnityChange: (cb: () => void) => listen(UNITY_CHANGED, cb),
+    ...(arg('pitter-projects') === '1' ? { openLocalProject: () => ipcRenderer.invoke(OPEN_LOCAL_PROJECT) } : {}),
     openPreview: (request: unknown) => ipcRenderer.invoke(OPEN_PREVIEW, request),
     /** Path on this computer of a dropped or copied file. Empty string if it did not come from a file. */
     filePath: (file: File) => webUtils.getPathForFile(file),

@@ -10,7 +10,7 @@ import { useI18n } from '../i18n/index.js'
 import { Avatar } from './AgentsPanel.js'
 import { workspaceKey } from './panel-routing.js'
 import { dragOfRoom, setDraggedTab } from './tab-drag.js'
-import { ChevronDown, PlusIcon, TicketsIcon, WorkIcon, PulseIcon } from '../theme/icons.js'
+import { ChevronDown, FolderIcon, PlusIcon, TicketsIcon, WorkIcon, PulseIcon } from '../theme/icons.js'
 import './channels.css'
 
 export const Sender = createContext<{ agent: string; member: Member | undefined } | null>(null)
@@ -201,6 +201,12 @@ export function Channels(p: Props) {
       </div>
       {!q && (
         <>
+          {window.pitter?.openLocalProject && (
+            <button className="ch-add" onClick={() => void window.pitter?.openLocalProject?.()}>
+              <FolderIcon size={16} />
+              {t('add.folder')}
+            </button>
+          )}
           <button className="ch-add" onClick={p.addHost}>
             <PlusIcon size={16} />
             {t('add.title')}
