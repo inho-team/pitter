@@ -157,29 +157,7 @@ export function Channels(p: Props) {
           )
         })}
         {!q && !p.expanded && p.browserSpaces}
-        {!!q && !!spaces.length && (
-          <>
-            <h3>{t('room.resources')}</h3>
-            {spaces.map((s) => {
-              const rows = p.agents[s.hostId]?.filter((a) => a.worktreeId === s.worktreeId) ?? []
-              const count = rows.filter((a) => a.status === 'attention').length
-              return (
-                <button
-                  className="ch-row"
-                  key={workspaceKey(s)}
-                  title={s.label}
-                  aria-pressed={!p.talking && workspaceKey(s) === workspaceKey(p.selected)}
-                  onClick={() => p.onSelect(s)}
-                >
-                  <b>›</b>
-                  <span>{s.name}</span>
-                  {p.spaces.some((x) => x.name === s.name && x.hostId !== s.hostId) && <small>{s.host}</small>}
-                  {!!count && <strong aria-label={t('header.needsYou', { count })}>{count}</strong>}
-                </button>
-              )
-            })}
-          </>
-        )}
+        <ProjectRows p={p} spaces={spaces} searching={!!q} />
         {!!q && !!chats.length && (
           <>
             <h3>{t('room.sessions')}</h3>
@@ -268,5 +246,33 @@ export function ThreadFeed({
         {t('tabs.newLabel')}
       </button>
     </section>
+  )
+}
+
+function ProjectRows({ p, spaces, searching }: { p: Props; spaces: Props['spaces']; searching: boolean }) {
+  const { t } = useI18n()
+  if ((p.advanced && !searching) || !spaces.length) return null
+  return (
+    <>
+      <h3>{t(p.advanced ? 'room.resources' : 'settings.projects')}</h3>
+      {spaces.map((s) => {
+        const rows = p.agents[s.hostId]?.filter((a) => a.worktreeId === s.worktreeId) ?? []
+        const count = rows.filter((a) => a.status === 'attention').length
+        return (
+          <button
+            className="ch-row"
+            key={workspaceKey(s)}
+            title={s.label}
+            aria-pressed={!p.talking && workspaceKey(s) === workspaceKey(p.selected)}
+            onClick={() => p.onSelect(s)}
+          >
+            <b>›</b>
+            <span>{s.name}</span>
+            {p.spaces.some((x) => x.name === s.name && x.hostId !== s.hostId) && <small>{s.host}</small>}
+            {!!count && <strong aria-label={t('header.needsYou', { count })}>{count}</strong>}
+          </button>
+        )
+      })}
+    </>
   )
 }

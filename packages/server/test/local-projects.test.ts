@@ -170,9 +170,12 @@ test('only the local CLI with desktop approval can register a folder and edit a 
   writeFileSync(join(dir, 'outside'), 'private content')
   linkSync(join(dir, 'outside'), join(path, 'linked'))
   for (const route of ['/files/read', '/git/diff']) {
-    const response = await fetch(base + route + '?path=linked&worktree=' + encodeURIComponent(registered.worktrees[0].id), {
-      headers: auth,
-    })
+    const response = await fetch(
+      base + route + '?path=linked&worktree=' + encodeURIComponent(registered.worktrees[0].id),
+      {
+        headers: auth,
+      },
+    )
     expect(response.status).toBe(403)
     expect(await response.json()).toMatchObject({ code: 'forbidden' })
   }
