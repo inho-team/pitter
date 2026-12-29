@@ -179,6 +179,19 @@ export const ELEVATION = {
   sheet: '0 -8px 32px rgba(0,0,0,0.40)',
   popover: '0 8px 24px rgba(0,0,0,0.32)',
 } as const
+// Remote video, previews, logos and recovery screens have their own background in both themes.
+export const FIXED = {
+  screen: '#000',
+  onScreen: '#F2F2F0',
+  screenHint: '#C9C9C5',
+  screenCover: 'rgba(0,0,0,0.62)',
+  assistant: '#24324d',
+  avatarOn: '#ffffff',
+  logo: '#111827',
+  recoveryInk: '#111',
+  recovery: '#fff',
+  preview: '#fff',
+} as const
 export const OVERLAY = 'rgba(0,0,0,0.5)'
 export const MOTION = {
   swap: 150,

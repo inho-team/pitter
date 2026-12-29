@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { CheckIcon, CloseIcon } from '../theme/icons.js'
 import { useEscape } from '../theme/useEscape.js'
@@ -78,7 +79,7 @@ export function Configure(p: Props & { room: Room | undefined; onClose?: () => v
       p.openRoom(room?.id ?? result.rooms.at(-1)!.id)
       close()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorMessage(e))
       setBusy(false)
     }
   }

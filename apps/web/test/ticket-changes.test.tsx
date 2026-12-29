@@ -1,3 +1,5 @@
+import { ThreadChanges } from '../src/ticket/ThreadChanges.js'
+import { emptyChannels, type ChannelRun } from '@pitter/protocol'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi, onTestFinished } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
@@ -89,4 +91,32 @@ test('show the PR next to a thread ticket without exposing a source reference or
   const comments = [url, url, url + '?token=private'].map((body, i) => ({ body, id: String(i), createdAt: i }))
   render(<TicketLinks ticket={{ ...ticket, link: '#message-1', comments }} includeComments />)
   expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([url])
+})
+
+test('standalone thread reports validated PRs and only the worker location from that conversation', async () => {
+  const { store, status, expand } = await setup()
+  const root = { id: 'a', roomId: 'r', threadId: 'a', targets: [], at: 1, name: '', author: null, text: '' }
+  const link = 'https://github.com/example/app/pull/72'
+  const run: ChannelRun = {
+    id: 'run',
+    messageId: 'a',
+    origin: 'a',
+    memberId: 'm',
+    state: 'done',
+    ref: { hostId: 'h1', worktreeId: 'wt-main' },
+    workers: [{ ...workspace, id: 'w', agent: 'agent', title: 'Review', state: 'done', sessionId: 's' }],
+  }
+  const data = {
+    ...emptyChannels(),
+    messages: [root, { ...root, id: 'reply', author: 'm', runId: 'run', text: `[PR](${link}) ${link}?private=1` }],
+    runs: [
+      run,
+      { ...run, id: 'b', messageId: 'b', flow: { id: 'f', name: 'Other', runId: 'b', number: 1, posted: 0, step: '' } },
+    ],
+  }
+  render(<ThreadChanges data={data} root={root} store={store} />)
+  expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([link])
+  expect(status).not.toHaveBeenCalled()
+  expand()
+  await waitFor(() => expect(status).toHaveBeenCalledExactlyOnceWith('h1', 'wt-tabs'))
 })

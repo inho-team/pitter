@@ -92,7 +92,7 @@ export function Avatar({
         flex: 'none',
         borderRadius: '50%',
         background: m.color,
-        color: '#fff',
+        color: 'var(--avatar-on)',
         fontSize: font,
         fontWeight: 600,
         display: 'flex',

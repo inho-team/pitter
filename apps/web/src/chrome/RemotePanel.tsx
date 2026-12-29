@@ -156,7 +156,7 @@ function pairingStatus(model: RemotePanelModel) {
               alt={t('remote.qr')}
               width={code.url?.includes('#group=') ? 280 : 168}
               height={code.url?.includes('#group=') ? 280 : 168}
-              style={{ borderRadius: 8, background: '#fff' }}
+              style={{ borderRadius: 8, background: 'var(--qr-bg)' }}
             />
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'center' }}>

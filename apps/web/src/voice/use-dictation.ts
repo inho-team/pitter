@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { vocabulary, createSpellingPass } from './vocabulary.js'
 import { inputPreferences } from './input-preferences.js'
 import type { SpeechSetup } from '@pitter/protocol'
@@ -44,7 +45,7 @@ export function useDictation(
       if (name === 'NotAllowedError' || name === 'SecurityError') return t('voice.denied')
       if (name === 'NotFoundError' || name === 'OverconstrainedError') return t('voice.noMic')
       if (name === 'NotSupportedError') return t('voice.unsupported')
-      return e instanceof Error && e.message ? e.message : t('voice.failed')
+      return e instanceof Error ? errorMessage(e) : t('voice.failed')
     },
     [t],
   )

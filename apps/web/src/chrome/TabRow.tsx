@@ -269,7 +269,7 @@ export function TabRow(props: Props) {
                 borderRadius: 10,
                 background: 'var(--menu)',
                 border: '1px solid var(--line3)',
-                boxShadow: '0 12px 32px rgba(0,0,0,.5)',
+                boxShadow: 'var(--status-pop-shadow)',
               }}
             >
               {tabs.map((tab) => (

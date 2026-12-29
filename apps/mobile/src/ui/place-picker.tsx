@@ -16,6 +16,7 @@ export function PlacePicker({
   place,
   none,
   unavailable,
+  fresh,
   disabled = false,
   onPick,
 }: {
@@ -26,12 +27,17 @@ export function PlacePicker({
   none?: string
   /** Keep the saved worktree visible while its host is offline. */
   unavailable?: string
+  fresh?: { selected: boolean; choose(): void }
   disabled?: boolean
   onPick(ref: SpaceRef | undefined): void
 }) {
   const colors = useColors()
   const [picking, setPicking] = useState(false)
-  const now = place ? [place.host, place.repo, place.name].join(' · ') : (unavailable ?? none ?? t('room.pickWhere'))
+  const now = fresh?.selected
+    ? t('room.newLocation')
+    : place
+      ? [place.host, place.repo, place.name].join(' · ')
+      : (unavailable ?? none ?? t('room.pickWhere'))
   const pick = (ref: SpaceRef | undefined) => {
     onPick(ref)
     setPicking(false)
@@ -104,7 +110,13 @@ export function PlacePicker({
       </Pressable>
       {picking && !disabled && (
         <ScrollView style={{ maxHeight: 260 }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
-          {none !== undefined && option('none', !place && !unavailable, none, undefined, () => pick(undefined))}
+          {none !== undefined &&
+            option('none', !fresh?.selected && !place && !unavailable, none, undefined, () => pick(undefined))}
+          {fresh &&
+            option('fresh', fresh.selected, t('room.newLocation'), undefined, () => {
+              fresh.choose()
+              setPicking(false)
+            })}
           {all.map((p) =>
             option(`${p.hostId}/${p.worktreeId}`, p === place, p.name, `${p.host} · ${p.repo}`, () =>
               pick({ hostId: p.hostId, worktreeId: p.worktreeId }),

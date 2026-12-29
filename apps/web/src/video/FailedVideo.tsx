@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { VideoJob } from '@pitter/protocol'
 import { useState } from 'react'
 import type { PitterStore } from '../api/store.js'
@@ -32,7 +33,7 @@ export function FailedVideo({
       })
       onStarted(next.id)
     } catch (e) {
-      setProblem(videoText(e instanceof Error ? e.message : String(e)))
+      setProblem(errorMessage(e, videoText))
     } finally {
       setBusy(false)
     }

@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { useState } from 'react'
 import {
   DagPlan,
@@ -52,7 +53,7 @@ export function DagPanel({ controls, workflowId, run, spaces, close, select }: P
     try {
       await fn()
     } catch (e) {
-      setError(serverText(e instanceof Error ? e.message : String(e)))
+      setError(errorMessage(e))
     } finally {
       setBusy(false)
     }

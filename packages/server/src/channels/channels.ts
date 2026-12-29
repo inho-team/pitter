@@ -313,6 +313,7 @@ export class ChannelService {
         }
         session = await this.openSession(run, msg, m, place, !!home)
         if (!session) return
+        if (lease) lease.sessionId = session.sessionId
         run.sessionId = session.sessionId
         this.save()
         sent = true
@@ -323,6 +324,7 @@ export class ChannelService {
         })
       }
       const at = this.resumedSession(run, ref, session)
+      if (lease) lease.sessionId = at.sessionId
       if (!run.phase) {
         const said = await this.turn(run, at, run.id, marker, false, () => {
           settled = true

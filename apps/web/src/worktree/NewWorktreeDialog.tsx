@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { isWorktreeName, type SetupChoice, type SetupPreview, type BaseRefs } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import { ApiFailure } from '../api/client.js'
@@ -277,7 +278,7 @@ function useWorktreeCreation(p: Parameters<typeof NewWorktreeDialog>[0]) {
             setRefs(r)
             if (query === undefined) setBase((b) => b || (r.projectRef ?? r.defaultRef ?? ''))
           },
-          (e: unknown) => live && setError((e as Error).message),
+          (e: unknown) => live && setError(errorMessage(e)),
         ),
       query ? SEARCH_MS : 0,
     )
@@ -329,7 +330,7 @@ function useWorktreeCreation(p: Parameters<typeof NewWorktreeDialog>[0]) {
       if (code === 'outcome_unknown') fail(t('wt.createUnknown'), 'unknown')
       else if (code === 'request_gone') fail(t('wt.createGone'), 'editing')
       // Not being able to confirm does not mean it was not created.
-      else fail((e as Error).message, replay ? 'unknown' : 'editing')
+      else fail(errorMessage(e), replay ? 'unknown' : 'editing')
     }
   }
 

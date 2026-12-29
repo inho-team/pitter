@@ -115,7 +115,7 @@ export function Sheet({
         position: 'absolute',
         inset: 0,
         zIndex,
-        background: 'rgba(0,0,0,.55)',
+        background: 'var(--sheet-scrim)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'flex-end',

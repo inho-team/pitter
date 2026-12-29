@@ -79,7 +79,7 @@ export class Outbox {
 
   add(ref: SessionRef, text: string, picked: Picked[], clientId = newId()) {
     const store = this.store
-    if (!store || this.problem) throw new Error('Storage unavailable')
+    if (!store || this.problem) throw new Error('storage_unavailable')
     const files = picked.map((p) => ({ key: newId(), name: p.name, size: store.size(p) }))
     const m: Letter = {
       hostId: ref.hostId,
@@ -148,7 +148,7 @@ export class Outbox {
   }
 
   private commit(next: Letter[]) {
-    if (!this.store) throw new Error('Storage unavailable')
+    if (!this.store) throw new Error('storage_unavailable')
     this.store.write(next)
     this.list = next
     this.refresh()

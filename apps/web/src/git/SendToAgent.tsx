@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { DialogFrame } from '../theme/DialogFrame.js'
 import { layers } from '../theme/layers.js'
@@ -65,7 +66,7 @@ export function SendToAgent({
         ({ sessionId }) => setState({ at: 'sent', sessionId }),
         (e: unknown) => {
           const unknown = !(e instanceof ApiFailure) || e.error.code === 'outcome_unknown'
-          setFailed(unknown ? t('send.unknown') : t('send.failed', { message: e.message }))
+          setFailed(unknown ? t('send.unknown') : t('send.failed', { message: errorMessage(e) }))
           setState({ at: 'edit' })
         },
       )

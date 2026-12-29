@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { MailFailure, type MailAccount } from '@pitter/protocol/mail'
 import { ApiFailure } from '../api/client.js'
 import type { Translate } from '../i18n/index.js'
@@ -7,7 +8,7 @@ export type Reason = { failure: MailFailure } | { message: string }
 
 export function reasonOf(e: unknown): Reason {
   const known = e instanceof ApiFailure ? MailFailure.safeParse((e.error as { failure?: unknown }).failure) : undefined
-  return known?.success ? { failure: known.data } : { message: e instanceof Error ? e.message : String(e) }
+  return known?.success ? { failure: known.data } : { message: errorMessage(e) }
 }
 export const reasonText = (t: Translate, r: Reason) => ('failure' in r ? t(`mail.failure.${r.failure}`) : r.message)
 

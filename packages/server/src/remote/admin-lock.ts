@@ -101,7 +101,7 @@ export class AdminLock {
     const saved = this.needPin()
     const before = this.find(deviceId) ?? { id: deviceId, fails: 0, passkeys: [] }
     if (before.fails >= MAX_WRONG)
-      throw new LockRefused('pin_locked', 'The PIN is locked. Unlock it in Pitter on the Mac.')
+      throw new LockRefused('pin_locked', 'The PIN is locked. Unlock it in Pitter on the server computer.')
     // Count first, so other requests arriving during the check are included.
     this.save({ ...before, fails: before.fails + 1 })
     const hash = await derive(pin, Buffer.from(saved.salt, 'base64'), 32)
@@ -188,7 +188,7 @@ export class AdminLock {
 
   private needPin(): SavedPin {
     const saved = this.pin()
-    if (!saved) throw new LockRefused('pin_not_set', 'Set the remote admin PIN in Pitter on the Mac first.')
+    if (!saved) throw new LockRefused('pin_not_set', 'Set the remote admin PIN in Pitter on the server computer first.')
     return saved
   }
 

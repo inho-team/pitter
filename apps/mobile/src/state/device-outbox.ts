@@ -59,7 +59,7 @@ export function deviceOutbox(c: Credentials): OutboxStore {
         const { uri, headers } = source.hold(f.name)
         const r = await temp.upload(uri, { headers, signal, onProgress: (p) => progress(p.bytesSent) })
         const held = heldId(r.status, r.body)
-        if ('why' in held) throw new Error('Upload failed')
+        if ('why' in held) throw new Error('upload_failed')
         return held.id
       } finally {
         remove(temp)
@@ -79,10 +79,10 @@ function save(scope: string, key: string, p: Picked, size: number) {
       for (let offset = 0; offset < size; offset += chunk) {
         const n = Math.min(chunk, size - offset)
         const part = bytes ? bytes.slice(offset, offset + n) : input!.readBytesSync(n)
-        if (part.length !== n) throw new Error('Incomplete attachment')
+        if (part.length !== n) throw new Error('attachment_incomplete')
         out.writeBytesSync(deviceStorage.seal(scope, [key, size, offset].join('/'), part))
       }
-      if (input && input.readBytesSync(1).length) throw new Error('Attachment grew')
+      if (input && input.readBytesSync(1).length) throw new Error('attachment_changed')
     } finally {
       input?.close()
     }
@@ -100,7 +100,7 @@ function unpack(scope: string, f: SavedFile, temp: File) {
       for (let offset = 0; offset < f.size; offset += chunk) {
         const n = Math.min(chunk, f.size - offset)
         const bytes = input.readBytesSync(n + overhead)
-        if (bytes.length !== n + overhead) throw new Error('Incomplete attachment')
+        if (bytes.length !== n + overhead) throw new Error('attachment_incomplete')
         out.writeBytesSync(deviceStorage.unseal(scope, [f.key, f.size, offset].join('/'), bytes))
       }
     } finally {

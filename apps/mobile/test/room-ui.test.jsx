@@ -9,7 +9,6 @@ import { SETTLE_MS } from '../src/state/press'
 import { RequestFailed } from '../src/connection/api'
 
 vi.mock('../src/ui/icons', () => ({ Icon: () => null }))
-vi.mock('../src/ui/place-picker', () => ({ PlacePicker: () => 'room.where' }))
 vi.mock('../src/ui/visual', () => ({ Visual: () => null }))
 vi.mock('../src/ui/workflow', () => ({ runHref: vi.fn() }))
 const post = vi.fn()
@@ -154,4 +153,37 @@ test('a new DM without a team default has no picker and sends no location', asyn
     roomId: 'dm:seoha',
     text: 'Hello',
   })
+})
+
+test('a file workflow delegates location selection to the server without a manual pick', async () => {
+  const run = { id: 'run', state: 'waiting', choices: [{ id: 'w', name: 'Implement', work: true }] }
+  const line = { message: root, mine: true, runs: [{ run }] }
+  await render(<RoomList roomId="r" lines={[line]} empty="no posts" />)
+  expect(button('Implement').disabled).toBe(false)
+  await click('Implement')
+  expect(post).toHaveBeenCalledExactlyOnceWith({ kind: 'choose', runId: 'run', workflowId: 'w' })
+})
+
+test('a separate location must be requested explicitly', async () => {
+  const run = { id: 'run', state: 'waiting', choices: [{ id: 'w', name: 'Implement', work: true }] }
+  const line = { message: root, mine: true, runs: [{ run }] }
+  await render(<RoomList roomId="r" lines={[line]} empty="no posts" />)
+  await click('room.where, room.auto')
+  await click('room.newLocation')
+  await click('Implement')
+  expect(post).toHaveBeenCalledExactlyOnceWith({ kind: 'choose', runId: 'run', workflowId: 'w', fresh: true })
+})
+
+test('only the ticket linked to this room and thread appears on its root', async () => {
+  const { tickets } = await import('./fixture')
+  const ticket = { ...tickets[1], thread: { roomId: 'r', threadId: 'first' } }
+  connection.lists = {
+    ...connection.lists,
+    tickets: [ticket, { ...tickets[0], thread: { roomId: 'other', threadId: 'first' } }],
+  }
+  const line = { message: root, mine: true, runs: [] }
+  await render(<RoomList roomId="r" lines={[line]} empty="no posts" />)
+  expect(content()).not.toContain(tickets[0].title)
+  await click('PIT-40 · ' + ticket.title + ' · tickets.progress')
+  expect(router.push).toHaveBeenCalledExactlyOnceWith({ pathname: '/ticket/[id]', params: { id: ticket.id } })
 })

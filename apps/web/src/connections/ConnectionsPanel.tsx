@@ -1,4 +1,5 @@
 import { DrivePanel } from './DrivePanel.js'
+import { errorMessage } from '../api/api-failure.js'
 import { EmptyState } from '../chrome/EmptyState.js'
 import type { Connection, ConnectionTerminal } from '@pitter/protocol'
 import { DbPanel } from './DbPanel.js'
@@ -217,7 +218,7 @@ function RemoveDialog({ store, c, onClose }: { store: PitterStore; c: Connection
       await store.removeConnection(c.id)
       onClose()
     } catch (e) {
-      if (!isDeclined(e)) setError(e instanceof Error ? e.message : String(e))
+      if (!isDeclined(e)) setError(errorMessage(e))
       setBusy(false)
     }
   }

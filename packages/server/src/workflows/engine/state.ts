@@ -229,9 +229,12 @@ export abstract class RunState {
 
   protected save(l: Live): void {
     if (!l.done) {
-      const waiting = [...l.active.values()].some(
-        (a) => a.kind === 'human' || (a.kind === 'async' && !!a.abort) || (a.kind === 'agent' && a.waiting),
-      )
+      const active = [...l.active.values()]
+      if (active.length && active.every((a) => a.kind === 'agent' && (a.queued || a.awaitingLease))) l.run.queued = true
+      else delete l.run.queued
+      const waiting =
+        l.run.queued ||
+        active.some((a) => a.kind === 'human' || (a.kind === 'async' && !!a.abort) || (a.kind === 'agent' && a.waiting))
       l.run.status = waiting ? 'waiting' : 'running'
     }
     this.o.workflows.putRun({ ...l.run, steps: { ...l.run.steps } })
@@ -239,6 +242,6 @@ export abstract class RunState {
 }
 
 export function ended(r: WorkflowRun, status: WorkflowRun['status'], at: number): WorkflowRun {
-  const { need: _need, ...rest } = r
+  const { need: _need, queued: _queued, ...rest } = r
   return { ...rest, status, endedAt: at }
 }

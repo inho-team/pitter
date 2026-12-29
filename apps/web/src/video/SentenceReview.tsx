@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { VideoCue, VideoJob } from '@pitter/protocol'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { PitterStore } from '../api/store.js'
@@ -56,7 +57,7 @@ export function SentenceReview({ store, job, player, onStarted }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const cleanup = useRef<() => void>(() => {})
-  const fail = (e: unknown) => setError(videoText(e instanceof Error ? e.message : String(e)))
+  const fail = (e: unknown) => setError(errorMessage(e, videoText))
   useEffect(() => {
     let current = true
     void store.client.video.cues(job.id).then(
@@ -215,7 +216,7 @@ export function ReviewExport({
       })
       onStarted(next.id)
     } catch (e) {
-      setError(videoText(e instanceof Error ? e.message : String(e)))
+      setError(errorMessage(e, videoText))
     } finally {
       setBusy(false)
     }

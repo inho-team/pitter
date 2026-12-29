@@ -154,7 +154,7 @@ export function guardCut(app: Hono, o: CutOptions): void {
       c,
       409,
       'would_disconnect',
-      'This will disconnect the connection you are using. You can turn it on again only on the Mac.',
+      'You will be disconnected. You can reconnect only from Pitter on the server computer.',
     )
   const later = (c: Context, run: () => Promise<unknown>) => {
     const { outgoing } = c.env as { outgoing: NodeJS.EventEmitter }

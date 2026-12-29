@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { layers } from '../theme/layers.js'
 import type { PasskeyOptions, UnlockStatus } from '@pitter/protocol'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -67,7 +68,7 @@ function Unlock({ unlock, deviceName, onDone }: Props & { onDone(ok: boolean): v
       setKeys(o)
       setStatus(s)
     }
-    load().catch((e: unknown) => live && setError((e as Error).message))
+    load().catch((e: unknown) => live && setError(errorMessage(e)))
     return () => {
       live = false
     }
@@ -85,7 +86,7 @@ function Unlock({ unlock, deviceName, onDone }: Props & { onDone(ok: boolean): v
       // When locked out or without a PIN, guidance for that state is shown instead.
       if (code === 'pin_wrong' && !s?.pinLocked)
         setError(s ? t('lock.wrong', { count: s.triesLeft }) : t('lock.wrongShort'))
-      else if (code !== 'pin_wrong' && code !== 'pin_locked' && code !== 'pin_not_set') setError((e as Error).message)
+      else if (code !== 'pin_wrong' && code !== 'pin_locked' && code !== 'pin_not_set') setError(errorMessage(e))
       setPin('')
       return setBusy(false)
     }
@@ -236,7 +237,7 @@ function Frame({ title, onCancel, children }: { title: string; onCancel(): void;
         position: 'fixed',
         inset: 0,
         zIndex: layers.popover,
-        background: 'rgba(0,0,0,.55)',
+        background: 'var(--sheet-scrim)',
         fontFamily: UI_FONT,
         display: 'flex',
         alignItems: 'flex-start',
@@ -261,7 +262,7 @@ function Frame({ title, onCancel, children }: { title: string; onCancel(): void;
           borderRadius: 16,
           background: 'var(--menu)',
           border: '1px solid var(--line3)',
-          boxShadow: '0 24px 60px rgba(0,0,0,.45)',
+          boxShadow: 'var(--dialog-shadow)',
         }}
       >
         <span style={{ fontSize: 17, fontWeight: 600 }}>{title}</span>

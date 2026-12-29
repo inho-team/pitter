@@ -147,7 +147,9 @@ export function createControl(
       // Nothing is saved before restoring, so open it first when moving to my browser too.
       await login.ready()
       if (from === 'me' && login.locked)
-        throw new Error('Saved logins could not be opened yet. Answer the dialog on the Mac, then approve again.')
+        throw new Error(
+          'Saved logins are still opening. Check for a prompt on the server computer, then approve again.',
+        )
       const { count, storage: copied } = await copySite(open(from), open(to), site, [...runtime.visited(from)])
       if (to === 'me') {
         // Make origins that my tabs have not opened yet get saved too.

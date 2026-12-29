@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { PullRequest, ReviewCheck, ReviewCheckDetails } from '@pitter/protocol'
 import { useState } from 'react'
 import type { PitterStore, WorktreeRef } from '../api/store.js'
@@ -77,7 +78,7 @@ export function ChecksList(p: {
       })
       .then(
         ({ details }) => settle({ details }),
-        (e: unknown) => settle({ details: null, error: (e as Error).message }),
+        (e: unknown) => settle({ details: null, error: errorMessage(e) }),
       )
   }
   const rerun = async () => {

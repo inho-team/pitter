@@ -1,9 +1,10 @@
+import { errorMessage } from '../api/api-failure.js'
 import type { VideoClipTimeline, VideoJob, VideoEdit } from '@pitter/protocol'
 import { useState, useEffect } from 'react'
 import { type PitterStore, usePitter } from '../api/store.js'
 import { useI18n, videoText } from '../i18n/index.js'
 type Props = { job: VideoJob; store: PitterStore; onStarted: (id: string) => void }
-const message = (e: unknown) => videoText(e instanceof Error ? e.message : String(e))
+const message = (e: unknown) => errorMessage(e, videoText)
 
 export function ClipPlacement(props: Props) {
   const { job, store } = props

@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { EmptyState } from './EmptyState.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
@@ -23,7 +24,6 @@ export type BotToolsClient = {
 }
 
 const POLL_MS = 4000
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 type State = 'approved' | 'pending' | 'rejected' | 'off'
 const stateOf = (t: BotTool): State =>
@@ -50,7 +50,7 @@ function useTools(client: BotToolsClient) {
     const load = () =>
       client.list(revision.current).then(
         (s) => alive && take(s),
-        (e) => alive && setError(errorText(e)),
+        (e) => alive && setError(errorMessage(e)),
       )
     void load()
     const timer = setInterval(() => void load(), POLL_MS)
@@ -86,7 +86,7 @@ export function BotTools(p: { memberId: string; client: BotToolsClient; members?
       take(await client.act(a))
     } catch (e) {
       // 잠금 창을 스스로 닫은 것은 오류로 보이지 않는다.
-      if (!isDeclined(e)) setError(errorText(e))
+      if (!isDeclined(e)) setError(errorMessage(e))
       // 그 사이 바뀐 판을 다시 보여 준다.
       void client.list(0).then(take, () => {})
     }
@@ -224,7 +224,7 @@ function Detail(p: {
     for (const x of missing ? missing.split(',').map(Number) : [])
       client.files(tool.id, x).then(
         (r) => alive && setFiles((f) => ({ ...f, [x]: r.files })),
-        (e) => alive && setError(errorText(e)),
+        (e) => alive && setError(errorMessage(e)),
       )
     return () => {
       alive = false

@@ -281,9 +281,9 @@ function deviceStage(model: DevicePaneModel) {
           position: 'relative',
           padding: bezel,
           borderRadius: radius.outer,
-          background: '#0B0B0C',
+          background: 'var(--device-bezel)',
           border: `1px solid ${typing && live ? 'var(--accent)' : 'var(--line3)'}`,
-          boxShadow: '0 18px 48px rgba(0,0,0,.45)',
+          boxShadow: 'var(--device-shadow)',
           ...(fit ? {} : { height: '100%', aspectRatio: `${aspect.width} / ${aspect.height}`, maxWidth: '100%' }),
         }}
       >
@@ -310,7 +310,7 @@ function deviceStage(model: DevicePaneModel) {
                 }
               : { width: fit ? fit.width : '100%', height: fit ? fit.height : '100%' }),
             borderRadius: radius.inner,
-            background: '#000',
+            background: 'var(--screen-bg)',
             touchAction: 'none',
             userSelect: 'none',
             WebkitUserSelect: 'none',
@@ -332,8 +332,8 @@ function deviceStage(model: DevicePaneModel) {
               padding: 16,
               textAlign: 'center',
               // Sits on a dark device screen regardless of the theme.
-              background: 'rgba(0,0,0,.62)',
-              color: '#ECECEE',
+              background: 'var(--screen-scrim)',
+              color: 'var(--screen-ink)',
               fontSize: 13,
               wordBreak: 'keep-all',
               overflowWrap: 'anywhere',
@@ -395,7 +395,7 @@ function SideButtons({ frame }: { frame: DeviceFrame }) {
         width: frame.button,
         height: b.height,
         // The device frame is black regardless of the theme.
-        background: '#4B4B4B',
+        background: 'var(--device-button)',
         borderRadius: b.side === 'left' ? '2px 0 0 2px' : '0 2px 2px 0',
       }}
     />

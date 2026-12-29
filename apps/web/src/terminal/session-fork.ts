@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/server-text.js'
 import { isWorktreeName, type CreateWorktree } from '@pitter/protocol'
 import type { Pane, PitterStore } from '../api/store.js'
 import { quickContext } from './quick.js'
@@ -33,6 +34,6 @@ export type Fork = ReturnType<typeof forkSource> & { prompt: string }
 
 // A second request only looks up the earlier creation result. Even if the response is lost, no further worktree is created.
 export function forkRequest(source: Fork, requestId: string, replay: boolean): CreateWorktree {
-  if (!source.target) throw new Error('There is no worktree to fork from.')
+  if (!source.target) throw new Error(uiText('fork.unavailable'))
   return { ...source.target, requestId, ...(replay ? { replay: true } : {}) }
 }

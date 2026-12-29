@@ -1,3 +1,4 @@
+import { uiText } from '../i18n/server-text.js'
 import type { BrowserPickStep, PickedBox, PickedElement } from '@pitter/protocol'
 import { useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
 import { filesOf } from '../agent/Attachments.js'
@@ -24,7 +25,7 @@ export function pastedImages(e: ClipboardEvent, add: (images: string[]) => void,
   const files = filesOf(e.clipboardData).filter((f) => f.type.startsWith('image/'))
   if (!files.length || e.clipboardData.getData('text/plain')) return
   e.preventDefault()
-  void Promise.all(files.map(pngOf)).then(add, fail)
+  void Promise.all(files.map(pngOf)).then(add, () => fail(new Error(uiText('notes.failed'))))
 }
 
 /** Pasted images. Press one to remove it. */

@@ -19,7 +19,7 @@ import {
 } from '@pitter/protocol'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { terminalWatches } from '../terminals/terminal-live.js'
-import { terminalConversation } from '../terminals/terminal-chat.js'
+import { dispatchTerminal } from './terminal-dispatch.js'
 import { handleAgent } from './agent-ws.js'
 export { resumeCommand } from './agent-ws.js'
 import { deviceSocket } from '../devices/device-ws.js'
@@ -274,13 +274,11 @@ export function createWsHandler(opts: WsOptions) {
             !!conn && connected() && generation === attachGen.get(key) && opts.hosts.connection(hostId) === conn
           const result = !conn
             ? null
-            : await terminalConversation(
+            : await dispatchTerminal(
+                opts,
                 conn,
-                opts.hosts.capabilities(hostId),
-                terminalId,
-                action,
+                m,
                 () => Date.now() < deadline && (action.kind === 'stop' ? current() : connected()),
-                action.kind === 'send' && action.files ? opts.files.take(action.files) : [],
               )
           const conversation =
             action.kind !== 'read' ? result : result && conn && current() ? images.register(m, conn, result) : null
@@ -364,7 +362,7 @@ export function createWsHandler(opts: WsOptions) {
             m.on && !closed ? opts.work.watch((cards) => send({ v: 1, type: 'work.changed', cards })) : undefined
           return
         default:
-          await attention.handle(m, () => handleAgent(opts, viewer, m, who.kind === 'device' ? who.id : null))
+          await attention.handle(m, () => handleAgent(opts, viewer, m, who, connected))
       }
     }
 

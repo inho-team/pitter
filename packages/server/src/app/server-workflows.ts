@@ -155,6 +155,7 @@ export function createServerWorkflows(
   const stopTicker = scheduleTicker(store, runner, alerter, { calendar: opts.calendar, mail, asks, watcher, tickets })
   return {
     approvals,
+    leases,
     runner,
     push,
     botName,

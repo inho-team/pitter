@@ -13,7 +13,7 @@ import { FileSheet } from './file-sheet'
 import { KeyButton } from './key-row'
 import { Button } from './parts'
 import { Text, useColors } from './theme'
-import { SIZES } from './tokens'
+import { FIXED, SIZES } from './tokens'
 import { TypeSink, type TypeSinkHandle } from './type-sink'
 
 /** The current address. While I am in control, it can be edited to go elsewhere. */
@@ -50,10 +50,10 @@ function Cover({ state, onReopen }: { state: Exclude<BrowserState, 'live'>; onRe
         alignItems: 'center',
         justifyContent: 'center',
         gap: SIZES['space.3'],
-        backgroundColor: 'rgba(0,0,0,0.62)',
+        backgroundColor: FIXED.screenCover,
       }}
     >
-      <Text accessibilityLiveRegion="polite" style={{ color: '#F2F2F0', textAlign: 'center' }}>
+      <Text accessibilityLiveRegion="polite" style={{ color: FIXED.onScreen, textAlign: 'center' }}>
         {t(`browser.${state}`)}
       </Text>
       {state === 'lost' && <Button label={t('browser.reopen')} onPress={onReopen} />}
@@ -117,7 +117,7 @@ export function LivePage({
   const notice = file ? t('browser.file') : noPaste ? t('browser.noPaste') : undefined
   return (
     <>
-      <View style={{ flex: 1, backgroundColor: '#000' }} onLayout={(e) => setBox(e.nativeEvent.layout)}>
+      <View style={{ flex: 1, backgroundColor: FIXED.screen }} onLayout={(e) => setBox(e.nativeEvent.layout)}>
         <DeviceView page={web.page} />
         {state !== 'live' && <Cover state={state} onReopen={web.reopen} />}
       </View>

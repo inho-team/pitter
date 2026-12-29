@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import type { AdminLockStatus } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
@@ -20,7 +21,7 @@ export function AdminLockSection({ api, names }: { api: PitterClient['adminLock'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   useEffect(() => {
-    api.status().then(setStatus, (e: unknown) => setError((e as Error).message))
+    api.status().then(setStatus, (e: unknown) => setError(errorMessage(e)))
   }, [api])
 
   const go = (next: typeof step) => {
@@ -37,7 +38,7 @@ export function AdminLockSection({ api, names }: { api: PitterClient['adminLock'
           setStatus(s)
           go('idle')
         },
-        (e: unknown) => setError((e as Error).message),
+        (e: unknown) => setError(errorMessage(e)),
       )
       .finally(() => setBusy(false))
   }

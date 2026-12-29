@@ -6,6 +6,17 @@ import { assistantLook } from '../assistant-tab.js'
 import { newId } from './helpers.js'
 import type { StoreContext } from './context.js'
 
+function memberLocation(ctx: StoreContext, memberId: string, explicit?: WorktreeRef) {
+  const locations = new Map<string, WorktreeRef>()
+  for (const team of ctx.state.teams) {
+    const at = team.defaultSpace
+    if (at && team.memberIds.includes(memberId)) locations.set(JSON.stringify([at.hostId, at.worktreeId]), at)
+  }
+  const ref = explicit ?? (locations.size === 1 ? [...locations.values()][0] : undefined)
+  if (!ref || !ctx.state.hosts.some((host) => host.id === ref.hostId && host.state === 'connected')) return
+  if (ctx.actions().hasWorktree(ref)) return ref
+}
+
 export function assistantActions(ctx: StoreContext) {
   const assistantTab = () => ctx.state.tabs.find((t): t is AgentTab => t.kind === 'agent' && !!t.assistant)
   const assistantHost = () => ctx.state.assistant?.hostId ?? ctx.state.hosts.find((h) => h.isLocal)?.id
@@ -101,7 +112,7 @@ export function assistantActions(ctx: StoreContext) {
       return entry?.quote
     },
     /**
-     * 팀원을 연다: 답을 기다리는 세션이나 메인 대화가 열려 있으면 그 탭, 아니면 고른 워크트리(없으면 팀 기본 스페이스)에 팀원 탭을 연다.
+     * Reuse the live conversation. New drafts require a deliberate or unambiguous team location.
      * 세션은 첫 보내기 때 서버가 지시문을 붙여 만든다.
      */
     openMember: (memberId: string, workspace?: { hostId: string; worktreeId: string }): 'opened' | 'no-worktree' => {
@@ -113,21 +124,20 @@ export function assistantActions(ctx: StoreContext) {
         ctx.actions().attachAgent(live.hostId, live.sessionId)
         return 'opened'
       }
+      const ref = memberLocation(ctx, m.id, workspace)
+      if (!ref) return 'no-worktree'
       const draft = ctx.state.tabs.find(
         (t) =>
           t.kind === 'agent' &&
           t.memberId === m.id &&
           !t.sessionId &&
-          (!workspace || (t.hostId === workspace.hostId && t.worktreeId === workspace.worktreeId)),
+          t.hostId === ref.hostId &&
+          t.worktreeId === ref.worktreeId,
       )
       if (draft) {
         ctx.set({ activeTabId: draft.id })
         return 'opened'
       }
-      const space = ctx.state.teams.find((t) => t.memberIds.includes(m.id) && t.defaultSpace)?.defaultSpace ?? undefined
-      const ref = workspace ?? ctx.state.selectedWorktree ?? space
-      // 화면이 알맞은 언어로 알린다.
-      if (!ref) return 'no-worktree'
       ctx.openTab({
         id: newId('tab'),
         kind: 'agent',

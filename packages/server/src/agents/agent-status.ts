@@ -13,6 +13,7 @@ type Sub = {
   /** When to ask for the agent list again. */
   listing?: ReturnType<typeof setTimeout>
   polling?: ReturnType<typeof setTimeout>
+  panesComplete?: boolean
   panes: AgentSummary[]
   sessions: Map<string, AgentSummary>
   available: string[]
@@ -113,6 +114,12 @@ export class AgentStatusWatcher extends EventEmitter {
     return [...new Set([...this.subs.keys(), ...this.shown.keys()])]
   }
 
+  /** A failed or truncated poll is not proof that a terminal agent has exited. */
+  terminalStatus(hostId: string, handle: string) {
+    const sub = this.subs.get(hostId)
+    return sub?.panes.find((p) => p.terminalId === handle)?.status ?? (sub?.panesComplete ? undefined : 'unknown')
+  }
+
   /** Finds chat sessions only. Terminal agents cannot be sent chat messages. */
   find(hostId: string, sessionId: string): AgentSummary | undefined {
     return this.subs.get(hostId)?.sessions.get(sessionId)
@@ -161,11 +168,14 @@ export class AgentStatusWatcher extends EventEmitter {
     let next: AgentSummary[]
     try {
       const conn = this.opts.connection(hostId)
-      const { agents } = await this.opts.deps.listOpenAgents(conn)
+      const { agents, truncated } = await this.opts.deps.listOpenAgents(conn)
       if (!live()) return
       const panes = agents.filter((a) => a.kind === 'terminal' && a.paneKey)
       next = panes.length ? matchTerminals(hostId, panes, await this.opts.deps.listTerminals(conn)) : []
+      sub.panesComplete =
+        !truncated && panes.length === next.length && !agents.some((a) => a.kind === 'terminal' && !a.paneKey)
     } catch {
+      sub.panesComplete = false
       next = sub.panes.map((s) => ({ ...s, status: 'unknown' }))
     }
     if (!live()) return

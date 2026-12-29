@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { FilePath } from '@pitter/protocol'
 import { useState } from 'react'
 import { ApiFailure } from '../api/client.js'
@@ -85,7 +86,7 @@ export function FileDialog(p: {
     } catch (e) {
       p.onChanged()
       const known = e instanceof ApiFailure && e.error.code !== 'outcome_unknown'
-      setError(known ? e.message : t('files.unknown'))
+      setError(known ? errorMessage(e) : t('files.unknown'))
     } finally {
       setBusy(false)
     }

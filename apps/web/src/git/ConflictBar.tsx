@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { PausedOperation, type ConflictFix, type GitAction } from '@pitter/protocol'
 import { useState, type CSSProperties } from 'react'
 import { ApiFailure } from '../api/client.js'
@@ -51,7 +52,7 @@ export function ConflictBar(p: {
       if (r.state !== 'resolved') setHeld({ path, why: r.state })
     } catch (e) {
       const known = e instanceof ApiFailure && e.error.code !== 'outcome_unknown'
-      setError(known ? e.message : t('conflict.unknown'))
+      setError(known ? errorMessage(e) : t('conflict.unknown'))
     } finally {
       git.refresh()
       setWorking(false)

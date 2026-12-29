@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { CheckpointButton } from '../git/CheckpointButton.js'
 import { forgetWorkspace } from '../git/kept.js'
 import { needsForce, type RemovalCheck } from '@pitter/protocol'
@@ -58,7 +59,7 @@ export function RemoveWorktreeDialog(p: { store: PitterStore; at: WorktreeAt; ph
           setCheck(c)
           setTyped('')
         },
-        (e: unknown) => setError((e as Error).message),
+        (e: unknown) => setError(errorMessage(e)),
       ),
     [store, hostId, worktreeId],
   )

@@ -3,6 +3,8 @@ import { emptyChannels, type ChannelRun, type VideoJob, type WorkflowRun } from 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { errorMessage } from '../src/api/api-failure.js'
+import { uiText } from '../src/i18n/server-text.js'
 import { ApiFailure, createHttpClient } from '../src/api/client.js'
 import { createPitterStore } from '../src/api/store.js'
 import { Notices } from '../src/chrome/Notices.js'
@@ -77,6 +79,10 @@ describe.each([
     expect(text).toContain(want.limit)
     // A notice the user wrote in a workflow is not server text.
     expect(text).toContain('Deploy: The connection changed.')
+    if (want.lang === 'ko') {
+      fake.emit({ v: 1, type: 'error', code: 'internal', message: 'Unlisted failure' })
+      expect(store.get().notices.at(-1)?.message).toBe(uiText('errors.failed'))
+    }
   })
 
   test('a workflow run: its error, and only the label of a reply', () => {
@@ -175,4 +181,17 @@ describe.each([
     const items = [...container.querySelectorAll('.video-result li')].map((li) => li.textContent)
     expect(items).toEqual([want.render.replace(/^\S+: /, ''), 'unknown field `text`'])
   })
+})
+
+test('unknown exceptions and unlisted server errors use the Korean fallback', () => {
+  show('ko', null)
+  for (const error of [
+    new Error('Unexpected exception'),
+    new ApiFailure({ code: 'bad_request', message: 'Unlisted failure' }),
+  ]) {
+    expect(errorMessage(error)).toBe(uiText('errors.failed'))
+  }
+  expect(errorMessage(new Error('The PIN is wrong.'))).toBe('PIN이 맞지 않다.')
+  expect(errorMessage(new Error('Remote orca runtime stopped'))).toBe(uiText('error.link.timeout'))
+  expect(errorMessage(new TypeError('Failed to fetch'))).toBe(uiText('errors.connection'))
 })

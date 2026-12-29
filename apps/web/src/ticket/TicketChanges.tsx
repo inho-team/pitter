@@ -131,6 +131,28 @@ function WorktreeChanges({ store, place, afterSave }: Place) {
 }
 
 export function TicketChanges({ store, ticket, afterSave }: Props) {
+  const refs: WorktreeRef[] = []
+  const add = (ref?: WorktreeRef | null) => {
+    if (ref) refs.push(ref)
+  }
+  add(ticket.session ?? ticket.workspace)
+  for (const run of store.get().runs ?? []) {
+    if (run.ticketId !== ticket.id) continue
+    add(run.space)
+    run.sessions?.forEach(add)
+  }
+  return <PlaceChanges store={store} refs={refs} afterSave={afterSave} />
+}
+
+export function PlaceChanges({
+  store,
+  refs,
+  afterSave,
+}: {
+  store: PitterStore
+  refs: WorktreeRef[]
+  afterSave?: Props['afterSave']
+}) {
   const { t } = useI18n()
   const [expanded, setExpanded] = useState(false)
   const [selected, select] = useState('')
@@ -139,12 +161,7 @@ export function TicketChanges({ store, ticket, afterSave }: Props) {
     if (ref)
       places.set(JSON.stringify([ref.hostId, ref.worktreeId]), { hostId: ref.hostId, worktreeId: ref.worktreeId })
   }
-  add(ticket.session ?? ticket.workspace)
-  for (const run of store.get().runs ?? []) {
-    if (run.ticketId !== ticket.id) continue
-    add(run.space)
-    run.sessions?.forEach(add)
-  }
+  refs.forEach(add)
   if (!places.size) return null
   return (
     <details onToggle={(e) => setExpanded(e.currentTarget.open)} style={{ minWidth: 0, fontSize: 13 }}>

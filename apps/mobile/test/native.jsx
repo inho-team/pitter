@@ -299,6 +299,7 @@ vi.mock('../src/ui/parts', async () => {
 })
 // Preserve interpolated values so the tests can distinguish e.g. remove actions for two different files.
 vi.mock('../src/i18n', () => ({
+  serverText: (text) => text,
   lang: 'en',
   asking: (_, names) => names.join(', '),
   ago: () => 'earlier',

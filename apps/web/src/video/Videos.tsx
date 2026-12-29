@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { ClipPlacement } from './ClipPlacement.js'
 import { DesktopTools, VoiceControls } from './DesktopTools.js'
 import { ReviewExport, SentenceReview, TakePlayer } from './SentenceReview.js'
@@ -32,7 +33,7 @@ const percent = (j: VideoJob) =>
       : 0
 const size = (bytes: number) =>
   bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
-const message = (e: unknown) => videoText(e instanceof Error ? e.message : String(e))
+const message = (e: unknown) => errorMessage(e, videoText)
 
 function cancelText(t: Translate, j: VideoJob) {
   return t(j.gpuHost && j.kind !== 'render' ? 'video.cancelGpu' : 'video.cancel')

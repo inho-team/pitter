@@ -1,3 +1,4 @@
+import { errorMessage } from '../api/api-failure.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type Reading<T> = { value?: T; error?: string }
@@ -20,7 +21,7 @@ export function useMachine<T>(hostIds: string[], load: (hostId: string) => Promi
     try {
       next = { value: await latest.current(hostId) }
     } catch (e) {
-      next = { error: e instanceof Error ? e.message : String(e) }
+      next = { error: errorMessage(e) }
     } finally {
       busy.current.delete(hostId)
     }
