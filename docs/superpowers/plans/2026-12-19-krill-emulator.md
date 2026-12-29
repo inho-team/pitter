@@ -1,5 +1,7 @@
 # krill simulator and emulator pane Implementation Plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** In krill's center pane (Mac window and phone), view the iOS simulators and Android emulators of an orca device in real time and operate them with taps, swipes, keyboard and buttons.

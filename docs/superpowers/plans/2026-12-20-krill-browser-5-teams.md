@@ -1,5 +1,7 @@
 # krill browser stage 5 (teammates and tickets) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Open a browser space from a ticket, have the agent continue when control is given back, and have the agent receive and fix a page element I picked.

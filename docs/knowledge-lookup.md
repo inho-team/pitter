@@ -12,4 +12,12 @@ Load `pitter skills get pitter-knowledge` before reading a topic or reference se
 
 Measure keyword misses before changing retrieval. Revisit if individual topics repeatedly miss evidence across tens of megabytes of unstructured text, or if the K1 evaluation retrieves the expected evidence for fewer than 24 of 30 questions. Record representative queries and the expected source ranges. First evaluate improved FTS5 ranking. Any future retrieval design must preserve `check-quotes.ts`, source exclusions for AI requests and explicit consent.
 
-For reference licensing and revision details, see the notices for [UX](../packages/design/NOTICE.md), [video](video-production/NOTICE.md), [architecture](architecture/NOTICE.md), [security](security-review/NOTICE.md) and [release](release-compliance/NOTICE.md).
+## Review guides
+
+Use these checklists to plan a review. Record findings and verification separately.
+
+- [Security](security-review/NOTICE.md) provides prompts. Its examples do not establish a defect or document a completed audit.
+- [Release compliance](release-compliance/NOTICE.md) records past link checks. It offers no legal opinion or certification.
+- [Architecture](architecture/NOTICE.md) compares design choices. The authors judge the tradeoffs and reversibility of each choice.
+
+See the [UX](../packages/design/NOTICE.md) and [video](video-production/NOTICE.md) notices for sources and revision details.

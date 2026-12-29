@@ -6,7 +6,7 @@ const references = {
   import:
     /(?:@pitter\/orca-client\b|(?<=['"`])(?:@orca|orca-source|orca)\/|(?<=['"`:\s])(?:[.\w@-]+\/)+orca(?:-client|-runtime)?(?=[/.\s:'"`]))[\w./*-]*/g,
   fetch:
-    /(?:https?:\/\/[^\s"'`]*?\/)?stablyai\/orca\b[\w./-]*|docs[\\/]references[\\/]orca\b|orca-source\.mjs|\borcaSource\b/gi,
+    /(?:https?:\/\/[^\s"'`]*?\/)?stablyai\/orca\b[\w./-]*|docs[\\/]references[\\/]orca\b|orca-source\.(?:mjs|tar\.gz)|\.github\/actions\/orca-archive|\borcaSource\b/gi,
   build:
     /\b(?:build-host(?:\.mjs)?|bundleExtensions|out\/orca[\w.-]*|orca-entry\.ts|orca-(?:extension|content-script)-api\.js)\b/g,
   env: /\b(?:[A-Z_]+_)?ORCA(?:_[A-Z0-9_]+)?\b/g,

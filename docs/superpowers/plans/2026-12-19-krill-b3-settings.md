@@ -1,5 +1,7 @@
 # krill B3 all settings Implementation Plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the settings dialog of mockup section 4.9 (General, Connected AI, Daemons · remote, Notifications), the status bar of section 4.0.6 (usage chips, reload, caffeinate, plug) and the mobile settings of section 5.13 with real data.

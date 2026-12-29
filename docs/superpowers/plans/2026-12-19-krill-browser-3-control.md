@@ -1,5 +1,7 @@
 # krill browser stage 3 (control and sign-in) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The user takes over an agent space, operates it directly and gives it back; only the sign-in of an approved site is copied to that space; and my sign-ins survive quitting and restarting krill.

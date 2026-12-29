@@ -1,5 +1,7 @@
 # B7 workflow implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Create and edit a node graph workflow per team and member, and when it is on, have the server really run the steps on ticket events, time or a manual run.

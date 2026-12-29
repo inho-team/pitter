@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { writeNotices } from './notices.mjs'
+
 // Git Bash's GNU tar treats a Windows drive letter as a remote host and cannot extract ZIP files.
 const tar = process.platform === 'win32' ? join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar'
 const release = 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-26-12-40'
@@ -59,6 +61,7 @@ export async function windowsBuild(root) {
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
   copyFileSync(join(target, cross ? triple : '', 'release/vengine.exe'), join(out, 'vengine.exe'))
+  writeNotices(cross ? triple : undefined)
   // Link the decoder to replaceable LGPL libraries. Run the x264-enabled CLI as a separate program.
   for (const file of readdirSync(join(sdk, 'bin')).filter((f) => f.endsWith('.dll')))
     copyFileSync(join(sdk, 'bin', file), join(out, file))

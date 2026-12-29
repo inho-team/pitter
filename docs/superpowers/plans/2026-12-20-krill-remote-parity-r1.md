@@ -1,5 +1,7 @@
 # krill remote parity R1 (tablet layout and missing phone features) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Use krill comfortably on an iPad held upright too, and use file browsing, all of Git and split terminals on the phone.

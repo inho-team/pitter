@@ -83,13 +83,14 @@ test('detects new edges inside reviewed files and native hosts under unrelated n
   writeFileSync(join(root, adapter), source.repeat(2) + "import('../orca/new.js')")
   writeFileSync(
     join(root, '.github/workflows/setup.yml'),
-    'run: curl https://codeload.github.com/stablyai/orca/tar.gz/main\n',
+    'uses: ./.github/actions/orca-archive\nrun: curl https://codeload.github.com/stablyai/orca/tar.gz/main\n',
   )
   writeFileSync(join(root, 'helper'), Buffer.from('MZ\0native/orca-terminal-host/src/main.rs\0'))
   writeFileSync(join(root, 'install.sh'), 'orca pair --json\n')
   assert.deepEqual(inventory(root, { files: [adapter, '.github/workflows/setup.yml', 'helper', 'install.sh'] }), {
     [key]: 2,
     [adapter + ' import ../orca/new.js']: 1,
+    '.github/workflows/setup.yml fetch .github/actions/orca-archive': 1,
     '.github/workflows/setup.yml fetch https://codeload.github.com/stablyai/orca/tar.gz/main': 1,
     'helper embedded orca-terminal-host': 1,
     'install.sh cli orca': 1,

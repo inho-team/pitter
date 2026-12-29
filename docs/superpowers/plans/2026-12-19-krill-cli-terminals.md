@@ -1,5 +1,7 @@
 # krill command and skills stage 3-2 (terminals) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Agents on the local Mac use their own terminals through `krill terminal list`, `create`, `read`, `send`, `close` and the `krill-terminals` skill.

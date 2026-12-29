@@ -1,5 +1,7 @@
 # S1 screen module (remote Mac side) implementation plan
 
+> Historical plan. The checkboxes record the original task list. See the [plan archive](README.md) for current verification sources.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Install a screen-only krill daemon and the `krill Screen` app on the remote Mac, and have the screen program appear and disappear as it is turned on and off.

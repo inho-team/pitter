@@ -1281,6 +1281,9 @@
     "App menu › About Pitter": {
       "todo": "P5"
     },
+    "App menu › Show Video Tool Licenses": {
+      "screen": "Reveals the bundled license file in Finder or File Explorer"
+    },
     "App menu › Check for updates": {
       "user": "Replacing and restarting the running app"
     },
