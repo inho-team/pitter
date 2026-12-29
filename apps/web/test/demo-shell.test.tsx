@@ -61,7 +61,7 @@ test('only sends catalog and display settings to the embedded mock', () => {
 test('wraps, restores history and keeps the frame mounted when collapsing', () => {
   history.replaceState(null, '', '?demo=1&lang=en&scenario=unknown&skin=nope')
   render(<DemoShell />)
-  expect(params()).toMatchObject({ scenario: 'start', skin: 'pitter' })
+  expect(params()).toMatchObject({ scenario: 'start', skin: 'navy' })
   click('prev')
   expect(params()).toMatchObject({ scenario: 'review', device: '1' })
   const before = frame()

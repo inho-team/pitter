@@ -297,3 +297,18 @@
     font-size: 16px;
   }
 }
+
+.demo-tour strong {
+  color: var(--text);
+}
+.demo-shell .tour-switch {
+  border-color: var(--ui-line);
+}
+.demo-shell .tour-next {
+  background: var(--surface);
+  color: var(--accent);
+  border-color: currentColor;
+}
+.demo-tour {
+  flex-wrap: wrap;
+}
