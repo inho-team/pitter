@@ -110,7 +110,8 @@ jobs:
         with:
           workspaces: engine
 
-      - run: node --test scripts/conformance-ci.test.mjs scripts/release-ci.test.mjs scripts/orca-boundary.test.mjs scripts/coverage.test.mjs scripts/lint-limits.test.mjs scripts/lint-type-escapes.test.mjs
+      - name: Test repository guards and documentation
+        run: node --test "scripts/*.test.mjs" "docs/**/*.test.mjs"
       - run: pnpm check
         # Keep overlapping suites from starving the child processes used by CLI and Electron tests.
         env:
