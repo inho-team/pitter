@@ -3,9 +3,10 @@ import { releaseText } from './update-signature.js'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 
-export const releases = 'https://github.com/inho-team/pitter/releases'
+const updateRepository = 'inho-team/pitter'
+export const releases = `https://github.com/${updateRepository}/releases`
 type Track = DesktopOptions['updateTrack']
-export const feed = 'https://api.github.com/repos/inho-team/pitter/releases?per_page=100'
+export const feed = `https://api.github.com/repos/${updateRepository}/releases?per_page=100`
 export function rosetta(platform: string, translated: boolean) {
   return platform === 'darwin' && translated
 }

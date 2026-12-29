@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { preview, rosetta, releases, updateFor, verifyDownload } from '../src/release.js'
+import { expect, test, vi } from 'vitest'
+import { preview, releaseHistory, rosetta, releases, updateFor, verifyDownload } from '../src/release.js'
 import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +13,29 @@ const assets = ['pitter-mac-arm64.dmg', 'pitter-win-x64.exe'].map((name) => ({
 }))
 const release = { tag_name: 'v0.10.0', draft: false, prerelease: false, assets }
 const mac = (patch: Partial<typeof release> = {}) => updateFor({ ...release, ...patch }, '0.9.9', 'darwin', 'arm64')
+test('keeps all feed pages on the fixed update endpoint even if the next link points elsewhere', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected request'))
+  try {
+    fetch.mockResolvedValueOnce(Response.json([], { headers: { link: '<https://example.org/>; rel="next"' } }))
+    fetch.mockResolvedValueOnce(Response.json([]))
+    await releaseHistory()('0.9.9', 'stable', true)
+    const first = 'https://api.github.com/repos/inho-team/pitter/releases?per_page=100'
+    expect(fetch.mock.calls.map(([url, options]) => [url, options?.redirect])).toEqual([
+      [first, 'error'],
+      [first + '&page=2', 'error'],
+    ])
+  } finally {
+    fetch.mockRestore()
+  }
+})
+
+test('only accepts installers for the exact public repository and tag', () => {
+  const url = 'https://github.com/inho-team/pitter/releases/download/v0.10.0/pitter-mac-arm64.dmg'
+  expect(mac()?.url).toBe(url)
+  for (const other of [url.replace('/pitter/', '/other/'), url.replace('v0.10.0', 'v0.11.0')])
+    expect(() => mac({ assets: [{ ...assets[0]!, browser_download_url: other }] })).toThrow('Invalid asset')
+})
+
 test('chooses the file matching the version order and operating system', () => {
   expect(mac()?.name).toBe(assets[0]!.name)
   expect(updateFor(release, '0.9.9', 'win32', 'x64')?.name).toBe(assets[1]!.name)
