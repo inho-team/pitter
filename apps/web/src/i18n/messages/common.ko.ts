@@ -267,7 +267,7 @@ export const common = {
   'mobile.needsYou': '도움 필요 · {count}',
   'mobile.inProgress': '진행 중 · {count}',
   'mobile.noSessions': '세션 없음',
-  'mobile.moreAlerts': '추가 알림과 사용량 한도',
+  'mobile.moreAlerts': '추가 알림',
   'mobile.sharedHint': '다른 화면과 공유하는 설정이에요. 데스크톱 전용 기능은 컴퓨터에서 적용돼요.',
   'mobile.moreGeneral': '사이드바와 마우스',
   'mobile.settings': '설정',

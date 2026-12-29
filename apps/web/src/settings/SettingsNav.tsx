@@ -304,6 +304,7 @@ function searchSettings(
           return []
         const match = matches(id)
         const entries: Entry[] = match ? [{ id, match }] : []
+        if (id === 'general' && match === t('settings.advancedMode')) entries[0]!.target = 'advancedMode'
         addPreferences(id, entries)
         addDirectLinks(id, entries)
         addCommands(id, entries)

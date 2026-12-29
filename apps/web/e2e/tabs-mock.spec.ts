@@ -19,6 +19,8 @@ test('shows the close button on the active tab, the hovered tab and the tab sele
   const close = first.locator('.tab-close')
   await expect(first).toHaveCSS('height', '26px')
   await expect(first).toHaveCSS('border-radius', '8px')
+  await expect(close).toHaveCSS('width', '24px')
+  await expect(close).toHaveCSS('height', '24px')
   await expect(close).toHaveCSS('opacity', '0')
   await expect(tabs.last().locator('.tab-close')).toHaveCSS('opacity', '1')
   await first.hover()

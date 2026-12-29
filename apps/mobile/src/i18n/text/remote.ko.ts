@@ -2,7 +2,7 @@ export const remote = {
   'approval.decisionFailed': '알림에서 요청을 처리하지 못했어요. 승인 화면에서 상태를 확인해 주세요.',
   'pair.title': '컴퓨터 연결하기',
   'pair.help':
-    '컴퓨터의 Pitter에서 왼쪽 아래 폰 아이콘을 누르세요. Tailscale이나 Cloudflare를 설정한 뒤 ‘폰 추가’를 누르면 QR 코드가 나와요.',
+    '컴퓨터의 Pitter에서 하단의 폰 아이콘을 누르세요. Tailscale이나 Cloudflare를 설정한 뒤 ‘폰 추가’를 누르면 QR 코드가 나와요.',
   'pair.typeHelp': '컴퓨터의 Pitter에서 ‘폰 접속’ → ‘폰 추가’를 누르고 화면에 나온 주소와 코드를 입력하세요.',
   'pair.settings': '설정 열기',
   'pair.settingsFailed': '폰 설정에서 Pitter의 카메라 접근을 허용하세요.',

@@ -60,7 +60,9 @@ for (const width of [390, 820, 1440])
       }
       await page.getByRole('tab', { name: /^Git/ }).click()
     }
-    await page.getByRole('button', { name: /^Discard changes in .*mac-mini/ }).click()
+    const discard = page.getByRole('button', { name: /^Discard changes in .*mac-mini/ })
+    if (!phone) await page.locator('.change-row').filter({ has: discard }).hover()
+    await discard.click()
     await expect(page.getByRole('button', { name: 'Discard 1' })).toBeEnabled()
     await shot('discard')
     await page.getByRole('button', { name: 'Cancel' }).click()
@@ -274,6 +276,7 @@ test('커밋 메시지 초안을 검토한 후 직접 적용해야 기존 제목
   const title = panel.getByLabel('Commit message')
   const body = panel.getByPlaceholder('Description (optional)')
   await title.fill('old title')
+  await panel.getByRole('button', { name: /Commit details/ }).click()
   await body.fill('old body')
   await panel.getByRole('button', { name: 'AI draft' }).click()
   await expect(panel).toContainText('Send staged changes')

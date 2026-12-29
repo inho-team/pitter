@@ -71,7 +71,7 @@ test('limits the browser wait time, turns it off and restores the default', asyn
   const enabled = d.getByLabel('Unload inactive browser tabs', { exact: true })
   const hours = d.getByLabel('Hours out of view (1–168)')
   await expect(enabled).toBeChecked()
-  await expect(hours).toHaveValue('4')
+  await expect(hours).toHaveValue('1')
   await hours.fill('250')
   await hours.press('Enter')
   await expect(hours).toHaveValue('168')
@@ -84,7 +84,7 @@ test('limits the browser wait time, turns it off and restores the default', asyn
   await expect(hours).toHaveValue('8')
   await expect(hours).toBeDisabled()
   await d.locator('section.prefs-group').filter({ hasText: 'Memory saver' }).getByRole('button').click()
-  await expect(hours).toHaveValue('4')
+  await expect(hours).toHaveValue('1')
   await expect(enabled).toBeChecked()
 })
 

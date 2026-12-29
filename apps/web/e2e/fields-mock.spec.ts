@@ -22,10 +22,10 @@ test('finds an assignee during Hangul composition; Esc and outside clicks close 
   const ime = await page.context().newCDPSession(page)
   for (const text of ['ㅎ', '하', '할', '하리', '하린']) {
     await ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
-    await expect(page.getByRole('option', { name: /^하린/ })).toBeVisible()
+    await expect(page.getByRole('listbox').getByRole('option', { name: /^하린/ })).toBeVisible()
   }
   await ime.send('Input.insertText', { text: '하린' })
-  await expect(page.getByRole('option')).toHaveCount(1)
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1)
   await page.keyboard.press('Enter')
   await expect(d.getByRole('button', { name: /^하린.*담당$/ })).toBeVisible()
 
@@ -55,8 +55,8 @@ test('types or picks an event date and picks its times from the list', async ({ 
   await pick(start.getByRole('button', { name: /시각 고르기/ }), '10:30')
   // The end time list starts after the start time.
   await end.getByRole('button', { name: /시각 고르기/ }).click()
-  await expect(page.getByRole('option').first()).toHaveText('11:00')
-  await page.getByRole('option').first().click()
+  await expect(page.getByRole('listbox').getByRole('option').first()).toHaveText('11:00')
+  await page.getByRole('listbox').getByRole('option').first().click()
   if (shots) await page.screenshot({ path: shots + '/event.png' })
   await d.getByRole('button', { name: '저장' }).click()
   await expect(page.getByRole('button', { name: /2027-01-07/ })).toHaveAttribute('aria-pressed', 'true')

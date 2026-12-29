@@ -181,7 +181,7 @@ export const profile = {
   'options.failed': '바꾸지 못했어요. {detail}',
   'options.unknown': '바뀌었는지 알 수 없어요. 지금 값을 다시 읽어 보였어요.',
   'options.retry': '다시 읽기',
-  'home.search': '채널, Bot, 워크트리 찾기',
+  'home.search': '채널, Bot, 작업 위치 찾기',
   'home.channels': '채널',
   'home.dms': '다이렉트 메시지',
   'home.worktrees': '워크트리',

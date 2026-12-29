@@ -22,3 +22,18 @@
 .composer-toolbar > .draft-tools:has(> [aria-expanded='true']) > div {
   flex-basis: 100%;
 }
+
+.draft-short {
+  display: none;
+}
+.composer-toolbar[data-tools-row] > .draft-tools {
+  container: draft-actions / inline-size;
+}
+@container draft-actions (max-width: 260px) {
+  .draft-full {
+    display: none;
+  }
+  .draft-short {
+    display: inline;
+  }
+}
