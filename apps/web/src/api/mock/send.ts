@@ -1,3 +1,4 @@
+import { demoSender } from './demo-send.js'
 import type { AgentItem, ClientMessage } from '@pitter/protocol'
 import { isDaemonTerminal, isOrcaTerminal } from '../terminal-id.js'
 import { trees, sessions, conversation } from './fixtures.js'
@@ -358,8 +359,10 @@ function terminal(ctx: MockContext, m: ClientMessage, offsets: Map<string, numbe
   }
 }
 export function sender(ctx: MockContext) {
+  const demo = demoSender(ctx)
   const offsets = new Map<string, number>()
   return (m: ClientMessage) => {
+    if (demo?.(m)) return
     skills(ctx, m)
     attach(ctx, m)
     options(ctx, m)

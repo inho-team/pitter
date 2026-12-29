@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="#english">English</a> · <a href="#다운로드와-설치">설치</a> · <a href="#첫-대화">첫 대화</a> · <a href="docs/README.md">문서</a> ·
+  <a href="https://inho-team.github.io/pitter/?demo=1&amp;lang=ko">설치 없이 30초 체험하기</a> ·
   <a href="https://pitter.iknow.run">홈페이지</a> ·
   <a href="https://github.com/inho-team/pitter/releases/latest">최신 릴리스</a> ·
   <a href="docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md">모바일 앱 설계</a> ·
@@ -111,7 +112,7 @@ v0.6.0부터 Mac과 Windows x64 PC는 각각 서버를 실행할 수 있습니�
 
 ## English
 
-[한국어 안내](#pitter란) · [Website](https://pitter.iknow.run) · [Documentation](docs/README.md) · [Mobile design](docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md)
+[한국어 안내](#pitter란) · [Try Pitter in 30 seconds](https://inho-team.github.io/pitter/?demo=1&lang=en) · [Website](https://pitter.iknow.run) · [Documentation](docs/README.md) · [Mobile design](docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md)
 
 Pitter lets you work with AI bots in chat. A bot is an agent with a name and a role. Ask a bot to plan a video or review code in a connected project. The computer running the server stores your chats and settings. Your AI service can receive your requests.
 

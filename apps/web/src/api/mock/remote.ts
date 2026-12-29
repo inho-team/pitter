@@ -2,7 +2,9 @@ import { type PitterClient } from '../client.js'
 import { sessions } from './fixtures.js'
 import { type MockContext } from './context.js'
 
-export function remoteApi(ctx: MockContext): Pick<PitterClient, 'onMessage' | 'onReconnect' | 'whoami' | 'remote'> {
+export function remoteApi(
+  ctx: MockContext,
+): Pick<PitterClient, 'onMessage' | 'onDisconnect' | 'onReconnect' | 'whoami' | 'remote'> {
   return {
     onMessage: (l) => {
       ctx.listeners.add(l)
@@ -32,7 +34,11 @@ export function remoteApi(ctx: MockContext): Pick<PitterClient, 'onMessage' | 'o
         })
       return () => ctx.listeners.delete(l)
     },
-    // 가짜 서버는 끊기지 않는다.
+    onDisconnect: (cb) => {
+      if (ctx.chat?.demo?.key !== 'reconnecting') return () => {}
+      const timer = setTimeout(cb, 800)
+      return () => clearTimeout(timer)
+    },
     onReconnect: () => () => {},
     whoami: async () =>
       ctx.device
