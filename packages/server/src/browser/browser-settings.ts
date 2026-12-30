@@ -1,3 +1,4 @@
+import { PREFS_KEY } from '../shared/browser-key.js'
 import { randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import type { Cdp, Mouse, Rect } from '@pitter/browser'
@@ -27,14 +28,14 @@ import {
 import type { DocRead } from './browser-docs.js'
 import type { SiteDisplay, ImportedCookie, BrowserHost } from './browser-host.js'
 import { siteOf } from './browser-page.js'
-import type { BrowserRoutes } from './browser-route.js'
+import { executionHost, type BrowserRoutes } from './browser-route.js'
 import { BrowserError, isAllowedRequest, parseAddress, parseTyped } from './browser-url.js'
 
 const SEARCH_KEY = 'browser.search'
 const ZOOM_KEY = 'browser.zoom'
 const LOOK_KEY = 'browser.look'
 const PERMISSION_KEY = 'browser.permissions'
-export const PREFS_KEY = 'browser.prefs'
+export { PREFS_KEY } from '../shared/browser-key.js'
 const PROFILES_KEY = 'browser.profiles'
 const MAX_PROFILES = 50
 const ZOOMS = BROWSER_ZOOMS
@@ -135,7 +136,10 @@ export abstract class BrowserSettings extends EventEmitter {
 
   /** The device on which localhost opens for a newly opened address. Empty for this computer. */
   protected viaOf(url: string, host: string | undefined): { via?: string } {
-    const there = host && isLoopbackHost(URL.parse(url)?.hostname ?? '') && this.opts.routes?.remote(host)
+    if (!host || !isLoopbackHost(URL.parse(url)?.hostname ?? '')) return {}
+    const there = this.opts.routes?.remote(host)
+    if (!there && executionHost(host))
+      throw new BrowserError('bad_request', 'This address cannot be opened on that device.')
     return there ? { via: host } : {}
   }
 

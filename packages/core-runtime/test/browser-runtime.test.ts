@@ -142,8 +142,9 @@ test('preview keeps only unique supported releases and checks revocations', () =
   expect(
     suggestionRules.blockedKeys({
       version: 1,
-      generatedAt: '2026-01-01T00:00:00Z',
+      generatedAt: new Date().toISOString(),
       plugins: [{ pluginKey: entry.id, reason: 'removed' }],
     }),
   ).toEqual([entry.id])
+  expect(() => suggestionRules.blockedKeys({ version: 1, generatedAt: '2000-01-01T00:00:00Z', plugins: [] })).toThrow()
 })

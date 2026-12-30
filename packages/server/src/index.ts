@@ -2,6 +2,8 @@ import { mountDebug } from './app/debug-routes.js'
 export { GoogleAuthError } from './connections/drive-routes.js'
 import { trendRoutes } from './trends/trends-routes.js'
 import { mountTimelineAdmin } from './computer/timeline-routes.js'
+import { adapterEnabled, type OrcaDeps } from './orca/adapter.js'
+import { ownProfile } from './storage/upgrade-owner.js'
 import { localPreviewPath } from './git/local-preview.js'
 import { mountDelegation, removeDelegation } from './tasks/delegation.js'
 import { mountTaskBoard } from './tasks/task-board.js'
@@ -29,7 +31,6 @@ import type { Hono } from 'hono'
 import { mountRemoteRoutes } from './app/external.js'
 import { mountHostAdminRoutes } from './app/http.js'
 import { localCli } from './app/cli-git.js'
-import { type OrcaDeps } from './orca/orca-deps.js'
 import { teamService } from './tasks/team-service.js'
 import { DesignChecks } from './design/design-check.js'
 import { Captures } from './capture/captures.js'
@@ -49,7 +50,7 @@ export { QuarantinedDatabase } from './storage/recovery.js'
 export { GameRegistry } from './game/registry.js'
 export { GameService } from './game/service.js'
 /** Used to check the scrcpy jar that the desktop app ships with. */
-export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from './orca/client.js'
+export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from './devices/scrcpy-asset.js'
 export type { BrowserAgents } from './browser/browser-agent.js'
 export { ROUTE_HEADER, type RouteFailure, type RouteProxy } from './browser/browser-route.js'
 export type { BrowserHost, BrowserHostEvents } from './browser/browser-host.js'
@@ -77,8 +78,25 @@ export type PitterServer = {
 }
 
 export async function startPitterServer(opts: PitterServerOptions): Promise<PitterServer> {
+  const upgrade = !adapterEnabled(opts.orcaEnabled)
+  const release = await ownProfile(opts.dataDir, upgrade)
+  try {
+    const owner = await startOwner(opts, upgrade)
+    return {
+      ...owner,
+      close: async () => {
+        await owner.close()
+        release()
+      },
+    }
+  } catch (error) {
+    release()
+    throw error
+  }
+}
+async function startOwner(opts: PitterServerOptions, upgrade: boolean): Promise<PitterServer> {
   let port = 0
-  const services = createServerServices(opts)
+  const services = createServerServices(opts, upgrade)
   const flows = createServerWorkflows(opts, services, () => tools)
   const tools: ServerTools = createServerTools(
     opts,
@@ -158,7 +176,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     tools: { service: botTools, botOf },
   }
   const closeDebug = mountDebug(app, { hosts, browser, approvals }, cliToken)
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts))
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts, store))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
     devices: cliDevices,
@@ -187,8 +205,8 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     mountTaskBoard(a, tasks, saved)
     mountDelegation(a, saved, (host, id) => isChat(watcher.find(host, id)))
     mountHostAdminRoutes(a, wsDeps, log)
-    mountComputerSettingRoutes(a, computerLinks, computer, a === app ? 'local admin' : 'remote admin')
     mountRemoteRoutes(a, external, remote)
+    mountComputerSettingRoutes(a, computerLinks, computer, a === app)
     mountDaemonRoutes(a, hosts, daemons)
     mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
     mountCloudflareRoutes(a, cloudflare)
@@ -269,7 +287,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       stopLocalWork?.()
       prWatch.stop()
       await terminals.detach()
-      hosts.stop()
+      await hosts.stop()
       daemons.stop()
       ws.close()
       await closeHttp(server)

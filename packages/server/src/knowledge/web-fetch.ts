@@ -1,9 +1,10 @@
+import { isPublic } from '../shared/public-address.js'
 // Fetches web pages. Does not connect to addresses pointing to this computer or the internal network.
 // A name is resolved only once per connection, and it connects to exactly the address that was checked. A DNS change after the check does not send it elsewhere.
 import dns from 'node:dns/promises'
 import http from 'node:http'
 import https from 'node:https'
-import { BlockList, isIP, type LookupFunction } from 'node:net'
+import { isIP, type LookupFunction } from 'node:net'
 import { pipeline } from 'node:stream/promises'
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib'
 import type { KnowledgeReason } from '@pitter/protocol'
@@ -34,33 +35,21 @@ export type FetchOptions = {
   anyPort?: boolean
 }
 
-// Ranges that are not on the internet, from IANA's special address lists (IPv4, IPv6).
-const special = new BlockList()
-const SPECIAL4 =
-  '0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.88.99.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/4 240.0.0.0/4'
-const SPECIAL6 = '2001::/23 2001:db8::/32 2002::/16 3fff::/20'
-for (const [list, family] of [
-  [SPECIAL4, 'ipv4'],
-  [SPECIAL6, 'ipv6'],
-] as const)
-  for (const range of list.split(' ')) {
-    const [net, prefix] = range.split('/')
-    special.addSubnet(net!, Number(prefix), family)
-  }
-/** All public IPv6 addresses are inside this. */
-const global6 = new BlockList()
-global6.addSubnet('2000::', 3, 'ipv6')
-
-export function isPublic(address: string): boolean {
-  const version = isIP(address)
-  if (version === 4) return !special.check(address, 'ipv4')
-  return version === 6 && global6.check(address, 'ipv6') && !special.check(address, 'ipv6')
-}
-
+export { isPublic } from '../shared/public-address.js'
 const blocked = () =>
   new FetchError('blocked', 'Addresses pointing to this computer or the internal network are not fetched.')
 
 export async function fetchPage(start: string, options: FetchOptions = {}): Promise<Page> {
+  const result = await fetchResource(start, options, (header) => pageType(header), PAGE_MAX)
+  return { ...result.type, url: result.url, bytes: result.bytes }
+}
+
+export async function fetchResource<T>(
+  start: string,
+  options: FetchOptions,
+  accept: (header: string) => T | undefined,
+  limit: number,
+) {
   const timeout = AbortSignal.timeout(options.ms ?? 20_000)
   const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout
   try {
@@ -77,12 +66,12 @@ export async function fetchPage(start: string, options: FetchOptions = {}): Prom
         res.destroy()
         throw new FetchError('network', `The web server answered ${status}.`)
       }
-      const type = pageType(headers['content-type'])
+      const type = accept(headers['content-type'] ?? '')
       if (!type) {
         res.destroy()
         throw new FetchError('broken', 'It is not text or a PDF.')
       }
-      return { ...type, url: url.href, bytes: await body(res, signal) }
+      return { type, url: url.href, bytes: await body(res, signal, limit) }
     }
     throw new FetchError('network', 'The address keeps redirecting elsewhere.')
   } catch (e) {
@@ -144,7 +133,7 @@ function pageType(header = ''): Pick<Page, 'kind' | 'charset'> | undefined {
   return kind && { kind, ...(charset ? { charset } : {}) }
 }
 
-async function body(res: http.IncomingMessage, signal: AbortSignal): Promise<Buffer> {
+async function body(res: http.IncomingMessage, signal: AbortSignal, limit: number): Promise<Buffer> {
   const unzip = {
     gzip: createGunzip,
     'x-gzip': createGunzip,
@@ -152,19 +141,20 @@ async function body(res: http.IncomingMessage, signal: AbortSignal): Promise<Buf
     br: createBrotliDecompress,
   }[(res.headers['content-encoding'] ?? '').trim().toLowerCase()]
   const chunks: Buffer[] = []
+  const bounded = (source: AsyncIterable<Buffer>) => limited(source, limit)
   const collect = async (source: AsyncIterable<Buffer>) => {
-    for await (const chunk of limited(source)) chunks.push(chunk)
+    for await (const chunk of bounded(source)) chunks.push(chunk)
   }
-  if (unzip) await pipeline(res, limited, unzip(), collect, { signal })
+  if (unzip) await pipeline(res, bounded, unzip(), collect, { signal })
   else await pipeline(res, collect, { signal })
   return Buffer.concat(chunks)
 }
 
-async function* limited(source: AsyncIterable<Buffer>): AsyncGenerator<Buffer> {
+async function* limited(source: AsyncIterable<Buffer>, limit: number): AsyncGenerator<Buffer> {
   let size = 0
   for await (const chunk of source) {
     size += chunk.length
-    if (size > PAGE_MAX) throw new FetchError('too_big', 'The web page is too large.')
+    if (size > limit) throw new FetchError('too_big', 'The web page is too large.')
     yield chunk
   }
 }

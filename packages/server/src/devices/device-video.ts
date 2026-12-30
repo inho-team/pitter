@@ -66,6 +66,7 @@ export function syncVideo(s: Session): void {
 
 /** Attaches to H.264 anew. serve-sim gives a new connection its config and a keyframe right away. */
 export function refresh(s: Session): void {
+  if (s.localVideo) return s.localVideo.refresh()
   const v = s.video
   // A connection still waiting for its first piece will get a keyframe soon.
   if (!s.ios || !v?.h264 || !v.moving) return
@@ -76,7 +77,7 @@ export function refresh(s: Session): void {
 
 /** Lets a screen that dropped pieces draw again. A screen that keeps falling behind is switched to JPEG, which sends only the latest image. */
 export function resync(s: Session, q: ViewerQueue): void {
-  if (q.jpeg || !s.video?.h264Path) return
+  if (q.jpeg || (!s.video?.h264Path && !s.localVideo)) return
   const now = Date.now()
   q.asks = q.asks.filter((at) => now - at < RESYNC_WINDOW_MS)
   q.asks.push(now)

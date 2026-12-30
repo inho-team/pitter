@@ -4,11 +4,17 @@ type Send = <T>(path: string, init?: RequestInit) => Promise<T>
 
 export type Capability = 'terminal' | 'chat'
 export type Project = { hostId: string; worktreeId: string; project: string }
-export type Grant = Project & { id: string; name: string; role: 'listener' | 'caller'; capabilities: Capability[] }
+export type Grant = Project & {
+  id: string
+  name: string
+  role: 'listener' | 'caller'
+  capabilities: Capability[]
+  ports?: number[]
+}
 export type Access = { grants: Grant[]; projects: Project[] }
 type Invitation = { address: string; code: string; id: string }
 export type Offer = { invite: Invitation; expiresAt: number }
-type Scope = Pick<Project, 'hostId' | 'worktreeId'> & { capabilities: Capability[] }
+type Scope = Pick<Project, 'hostId' | 'worktreeId'> & { capabilities: Capability[]; ports?: number[] }
 type TerminalChange =
   | { op: 'terminal.open' | 'terminal.resize'; cols: number; rows: number }
   | { op: 'terminal.input'; data: string }
@@ -32,6 +38,7 @@ export function executionApi(ctx: { call: Send; admin: Send }) {
       ctx.call<Snapshot>(link(id) + '/command', post(change ? { ...change, requestId: crypto.randomUUID() } : { op }))
   }
   return {
+    available: () => ctx.call<{ grants: Grant[] }>(base + '/available'),
     status: () => ctx.admin<Access>(base),
     invite: (scope: Scope) => ctx.admin<Offer>(base + '/invite', post(scope)),
     join: (invitation: Invitation) => ctx.admin<Grant>(base + '/join', post(invitation)),

@@ -294,3 +294,25 @@ export async function downloadChats(io: Io) {
     throw new CliError('Could not read chats. Check that Pitter is up to date and try again.')
   return response.body
 }
+
+export async function archiveRequest(
+  io: Io,
+  operation: 'import' | 'list' | 'read' | 'link',
+  body?: string | Blob,
+): Promise<unknown> {
+  if (connectionFile(io)) throw new CliError('Open the archive on the computer running Pitter.')
+  const { url, token } = connection(io)
+  const response = await io.fetch(url + '/cli/v1/archive/' + operation, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      authorization: 'Bearer ' + token,
+      'content-type': operation === 'import' ? 'application/x-ndjson' : 'application/json',
+    },
+    ...(body ? { body } : {}),
+    redirect: 'error',
+    signal: AbortSignal.timeout(300000),
+  })
+  if (!response.ok)
+    throw new CliError('Check the archive and your local project. If you started a chat, check it before trying again.')
+  return response.json()
+}

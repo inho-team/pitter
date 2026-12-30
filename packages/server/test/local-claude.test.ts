@@ -35,6 +35,7 @@ if (args[0] === '--version') {
       emit(delta)
       emit(delta)
       emit({type:'assistant',session_id,message:{id:'msg',content:[{type:'text',text:'ok'}]}})
+      emit({type:'rate_limit_event',session_id,rate_limit_info:{rateLimitType:'seven_day',utilization:0.84,resetsAt:2000000000}})
       emit({type:'result',session_id,subtype:'success',is_error:false,usage:{input_tokens:4,output_tokens:2}})
     }
   })
@@ -62,6 +63,7 @@ function setup(text = 'hello') {
     started: vi.fn(),
     item: vi.fn(),
     approve: vi.fn(async () => 'decline'),
+    quota: vi.fn(),
     usage: vi.fn(),
     signal: controller.signal,
   } satisfies ProviderTurn
@@ -103,6 +105,7 @@ describe.skipIf(process.platform === 'win32')('Claude stdio', () => {
       ['msg:0', 1, 'o'],
       ['msg:0', 2, 'ok'],
     ])
+    expect(turn.quota).toHaveBeenCalledWith([{ kind: 'weekly', usedPercent: 84, resetsAt: 2000000000000 }])
     expect(turn.usage).toHaveBeenCalledWith({ input: 4, output: 2 })
     turn.approve.mockResolvedValue('accept')
     await provider.run({ ...turn, providerId: id })
@@ -131,4 +134,13 @@ describe.skipIf(process.platform === 'win32')('Claude stdio', () => {
     await expect(provider.run(turn)).rejects.toMatchObject({ name: 'AbortError' })
     expect(received().at(-1).type).toBe('user')
   })
+})
+
+it.skipIf(process.platform === 'win32')('limits Claude to the chat MCP endpoints', async () => {
+  const { provider, turn, received } = setup()
+  const url = 'http://127.0.0.1:1234/demo'
+  await provider.run({ ...turn, mcpServers: [{ name: 'docs', url }] })
+  const args = received()[0]
+  expect(args).toContain('--strict-mcp-config')
+  expect(JSON.parse(args[args.indexOf('--mcp-config') + 1])).toEqual({ mcpServers: { docs: { type: 'http', url } } })
 })

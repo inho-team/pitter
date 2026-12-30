@@ -30,7 +30,7 @@ test('a missing CLI gives setup instructions without leaking the executable path
   expect(error).not.toContain('unavailable-secret-cli')
 })
 
-test('disabled mode blocks pairing and reconnects only the saved daemon', async () => {
+test('disabled mode blocks pairing and requires fresh daemon authorization', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-disabled-'))
   const daemon = await fakeDaemon()
   onTestFinished(() => daemon.stop())
@@ -60,6 +60,21 @@ test('disabled mode blocks pairing and reconnects only the saved daemon', async 
   expect(pair).not.toHaveBeenCalled()
   expect((await api(server.url, '', { name: 'test', pairingCode: 'sample' })).status).toBe(400)
   const desk = await screen(server.url)
+  await vi.waitFor(() =>
+    expect(
+      desk
+        .ofType('hosts.changed')
+        .at(-1)
+        ?.hosts.find((h) => h.id === host.id),
+    ).toMatchObject({ state: 'disconnected' }),
+  )
+  expect(
+    desk
+      .ofType('hosts.changed')
+      .at(-1)
+      ?.hosts.find((h) => h.id === host.id)?.daemon,
+  ).toBeUndefined()
+  expect((await api(server.url, '/' + host.id + '/daemon', { code: daemon.codeText() }, 'PUT')).ok).toBe(true)
   await vi.waitFor(() =>
     expect(
       desk

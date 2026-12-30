@@ -1,3 +1,5 @@
+import { retireAccess } from '../storage/upgrade-owner.js'
+import { configureMcp } from '../hosts/local-mcp.js'
 import { AgentUsage } from '../hosts/agent-usage.js'
 import { resolveBotRoot } from '../channels/bot-home.js'
 import { LocalSessions } from '../agents/local-session.js'
@@ -31,24 +33,34 @@ import { EngineRouter } from '../hosts/engine-router.js'
 import { type HostSummary } from '@pitter/protocol'
 import { TerminalRelay } from '../terminals/terminal-relay.js'
 import { Terminals } from '../terminals/terminals.js'
+import { localLogcat } from '../devices/local-devices.js'
 import { LogError, LogService } from '../devices/logs.js'
 import { branchRecorder } from '../git/removed-branches.js'
 import { WorktreeService } from '../git/worktree-service.js'
 import { readSettings } from '../hosts/settings-routes.js'
 import { type PitterServerOptions, PITTER_CLIENT_ID } from './server-options.js'
 export type ServerServices = ReturnType<typeof createServerServices>
-export function createServerServices(opts: PitterServerOptions) {
+export function createServerServices(opts: PitterServerOptions, upgrade = false) {
   installProcessErrorLogging()
   const deps = serverAdapter(opts, join(opts.dataDir, 'orca-client'))
   const logs = new LogService({
     logcat: (device, lines) => {
+      if (deps.disabled) return localLogcat(device, lines)
       const local = hosts.summaries().find((h) => h.isLocal)
-      if (!local) throw new LogError('Not connected to orca on this computer.')
+      if (!local) throw new LogError('Choose this computer in Pitter settings.')
       return deps.emulator.logcat(hosts.connection(local.id), device, lines)
     },
   })
   const log = createServerLogger(logs, opts.log)
   const store = openStore(opts.dataDir)
+  if (upgrade) {
+    try {
+      retireAccess(store)
+    } catch (error) {
+      store.close()
+      throw error
+    }
+  }
   const daemons = new DaemonLinks(store, log, opts.daemonFile)
   const hosts = checkpointHosts(store, deps, log, daemons, opts.dataDir)
   const { teams, live } = createTeamRuntime(store, hosts, opts)
@@ -109,6 +121,8 @@ export function createServerServices(opts: PitterServerOptions) {
     store,
     () => workflows.snapshot().runs,
   )
+  hosts.cleanupRuns = () => workflows.snapshot().runs
+  hosts.onCleanupRemoved = (host, id) => notes.dropWorktree(host, id)
   const relay = new TerminalRelay({
     deps,
     connection: (id) => hosts.connection(id),
@@ -119,8 +133,10 @@ export function createServerServices(opts: PitterServerOptions) {
         hosts.reportFailure(hostId, why.error ?? why.reason ?? 'stream closed')
     },
   })
+  if (deps.disabled) configureMcp(store, opts.secrets)
   const sessions = deps.disabled
     ? new LocalSessions({
+        onQuota: (host, readings) => hosts.router?.set(host, readings),
         dataDir: opts.dataDir,
         store,
         providers: opts.localProviders ?? [codexProvider(), claudeProvider(), antigravityProvider()],

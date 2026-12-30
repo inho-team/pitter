@@ -175,14 +175,22 @@ export async function sendAction(
 /** Screen text returned at a time. */
 const TREE_MAX = 20_000
 const WINDOWS_MAX = 8
+export function elements(native: boolean, text: string) {
+  if (!native) return treeElements(text)
+  return text.split('\n').flatMap((line) => {
+    const match = /^(\t*)(\d+) (.*)$/.exec(line)
+    return match ? [{ index: Number(match[2]), depth: match[1]!.length, label: match[3]!, text: line }] : []
+  })
+}
+
 export function view(
-  w: { at: At },
+  w: { at: At; native: boolean },
   g: Known & Seen,
   s: OrcaComputerState,
   find?: string,
   includeShot = false,
 ): CliComputerView {
-  const els = treeElements(s.treeText)
+  const els = elements(w.native, s.treeText)
   g.seen.delete(s.window.id)
   g.seen.set(s.window.id, new Map(els.map((e) => [e.index, e.label])))
   if (g.seen.size > WINDOWS_MAX) g.seen.delete(g.seen.keys().next().value!)

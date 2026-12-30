@@ -1,3 +1,4 @@
+import { settingsError } from './settings-error.js'
 import { sharedSettings } from '../storage/assistant-rules.js'
 import { draftRoute } from './templates.js'
 import { mountProjectSettingsRoutes } from './project-settings-routes.js'
@@ -157,10 +158,10 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
     const page = ToolPage.safeParse(c.req.param('page'))
     if (!page.success) return c.json({ code: 'bad_request', message: 'This screen is not supported.' }, 400)
     try {
-      const { conn, tools } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await tools.get(conn, page.data))
+      const { tools } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await tools.get(page.data))
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json({ ...body, message: 'Could not get the list from the device.' }, status)
     }
   })
@@ -170,21 +171,21 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
     if (!parsed.success)
       return c.json({ code: 'bad_request', message: 'Check the item and the change.' } satisfies ApiError, 400)
     try {
-      const { conn, tools } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await tools.change(conn, parsed.data))
+      const { tools } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await tools.change(parsed.data))
     } catch (e) {
-      const { status, body } = toApiError(e)
-      return c.json({ ...body, message: 'Check the permissions and the latest state in Orca.' }, status)
+      const { status, body } = settingsError(e)
+      return c.json({ ...body, message: 'Check the item and the change.' }, status)
     }
   })
   const quickPath = '/api/v1/hosts/:id/quick-commands'
   app.get(quickPath, async (c) => {
     c.header('Cache-Control', 'no-store')
     try {
-      const { conn, quick } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await quick.get(conn))
+      const { quick } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await quick.get())
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
@@ -197,10 +198,10 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
         400,
       )
     try {
-      const { conn, quick } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await quick.change(conn, parsed.data))
+      const { quick } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await quick.change(parsed.data))
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
@@ -208,19 +209,19 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
   app.get(`${rules}/report`, async (c) => {
     c.header('Cache-Control', 'no-store')
     try {
-      const { conn, cleanup } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await cleanup.report(conn))
+      const { cleanup } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await cleanup.report())
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
   app.get(rules, async (c) => {
     try {
-      const { conn, cleanup } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await cleanup.get(conn))
+      const { cleanup } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await cleanup.get())
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
@@ -230,10 +231,10 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
       if (!parsed.success)
         return c.json({ code: 'bad_request', message: 'Check the cleanup rules.' } satisfies ApiError, 400)
       try {
-        const { conn, cleanup } = hosts.preferencesFor(c.req.param('id'))
-        return c.json(await cleanup[op](conn, parsed.data))
+        const { cleanup } = hosts.preferencesFor(c.req.param('id'))
+        return c.json(await cleanup[op](parsed.data))
       } catch (e) {
-        const { status, body } = toApiError(e)
+        const { status, body } = settingsError(e)
         return c.json(body, status)
       }
     })
@@ -241,12 +242,12 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
   app.get(`${agents}/chat-permissions`, async (c) => {
     c.header('Cache-Control', 'no-store')
     try {
-      const { conn, launch } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await launch.chatPermissions(conn))
+      const { launch } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await launch.chatPermissions())
     } catch (e) {
       return c.json(
-        { code: toApiError(e).body.code, message: 'Could not read the new chat permissions from the device.' },
-        toApiError(e).status,
+        { code: settingsError(e).body.code, message: 'Could not read the new chat permissions from the device.' },
+        settingsError(e).status,
       )
     }
   })
@@ -256,12 +257,12 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
     if (!parsed.success)
       return c.json({ code: 'bad_request', message: 'Check the new chat permissions.' } satisfies ApiError, 400)
     try {
-      const { conn, launch } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await launch.changeChatPermission(conn, parsed.data))
+      const { launch } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await launch.changeChatPermission(parsed.data))
     } catch (e) {
       return c.json(
-        { code: toApiError(e).body.code, message: 'Load the new chat permissions again.' },
-        toApiError(e).status,
+        { code: settingsError(e).body.code, message: 'Load the new chat permissions again.' },
+        settingsError(e).status,
       )
     }
   })
@@ -270,10 +271,10 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
     const agent = LaunchAgent.safeParse(c.req.param('agent'))
     if (!agent.success) return c.json({ code: 'bad_request', message: 'Check the agent.' } satisfies ApiError, 400)
     try {
-      const { conn, launch } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await launch.details(conn, agent.data))
+      const { launch } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await launch.details(agent.data))
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json({ code: body.code, message: 'Could not load the launch settings from the device.' }, status)
     }
   })
@@ -283,10 +284,10 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
     if (!parsed.success)
       return c.json({ code: 'bad_request', message: 'Check the launch settings.' } satisfies ApiError, 400)
     try {
-      const { conn, launch } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await launch.changeDetails(conn, parsed.data))
+      const { launch } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await launch.changeDetails(parsed.data))
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(
         { code: body.code, message: 'Could not confirm the launch settings on the device. Load them again.' },
         status,
@@ -295,13 +296,13 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
   })
   app.get(agents, async (c) => {
     try {
-      const { conn, launch } = hosts.preferencesFor(c.req.param('id'))
+      const { launch } = hosts.preferencesFor(c.req.param('id'))
       const agent = LaunchAgent.optional().safeParse(c.req.query('agent'))
       if (!agent.success) return c.json({ code: 'bad_request', message: 'Check the agent.' } satisfies ApiError, 400)
       c.header('Cache-Control', 'no-store')
-      return c.json(await launch.get(conn, agent.data, c.req.query('refresh') === '1'))
+      return c.json(await launch.get(agent.data, c.req.query('refresh') === '1'))
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
@@ -310,20 +311,20 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
     if (!parsed.success)
       return c.json({ code: 'bad_request', message: 'Check the agent settings.' } satisfies ApiError, 400)
     try {
-      const { conn, launch } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await launch.change(conn, parsed.data))
+      const { launch } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await launch.change(parsed.data))
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
   mountProjectSettingsRoutes(app, hosts)
   app.get('/api/v1/hosts/:id/preferences', async (c) => {
     try {
-      const { conn, preferences } = hosts.preferencesFor(c.req.param('id'))
-      return c.json(await preferences.get(conn))
+      const { preferences } = hosts.preferencesFor(c.req.param('id'))
+      return c.json(await preferences.get())
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })
@@ -332,12 +333,12 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
     if (!body.success)
       return c.json({ code: 'bad_request', message: 'Change device settings one at a time.' } satisfies ApiError, 400)
     try {
-      const { conn, preferences } = hosts.preferencesFor(c.req.param('id'))
-      const saved = await preferences.patch(conn, body.data)
+      const { preferences } = hosts.preferencesFor(c.req.param('id'))
+      const saved = await preferences.patch(body.data)
       if (body.data.externalTrees !== undefined) hosts.emit('tree', c.req.param('id'))
       return c.json(saved)
     } catch (e) {
-      const { status, body } = toApiError(e)
+      const { status, body } = settingsError(e)
       return c.json(body, status)
     }
   })

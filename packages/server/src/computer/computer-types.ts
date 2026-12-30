@@ -19,7 +19,15 @@ export type Pending = {
 export type Denied = Pick<Grant, 'access' | 'id' | 'key' | 'chat' | 'at' | 'app' | 'launch'>
 /** The pids if the app is running, or the value to launch it with if not. */
 export type Found = { app: ComputerAppRef; pids: number[]; launch?: string }
-export type Work = { chat: Chat; at: At; conn: OrcaConnection; platform: string; found: Found; key: string }
+export type Work = {
+  native: boolean
+  chat: Chat
+  at: At
+  conn: OrcaConnection
+  platform: string
+  found: Found
+  key: string
+}
 
 export type ComputerGuard = {
   confirm?(action: 'stop' | 'resume'): Promise<boolean>

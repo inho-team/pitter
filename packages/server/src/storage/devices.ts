@@ -37,12 +37,17 @@ export function devices(
         db.prepare('SELECT id, name, created_at, last_seen_at FROM devices ORDER BY created_at').all() as DeviceRow[]
       ).map(device),
     deleteDevice: (id) => {
-      tx.transaction(() => {
+      const remove = () => {
         db.prepare('DELETE FROM settings WHERE key=?').run(deviceThumbprint(id))
         tables.deviceLocks.delete(id)
         tables.pushSubscriptions.delete(id)
         db.prepare('DELETE FROM devices WHERE id = ?').run(id)
-      })
+      }
+      if (db.isTransaction) remove()
+      else
+        tx.transaction(() => {
+          remove()
+        })
     },
   }
 }

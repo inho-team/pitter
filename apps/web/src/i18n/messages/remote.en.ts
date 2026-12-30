@@ -1,4 +1,8 @@
 export const remote = {
+  'execution.ports': 'Shared ports',
+  'execution.sharePorts':
+    'The other computer can access services on these ports. Share only with a computer you trust.',
+  'execution.invalidPorts': 'Enter up to 16 different port numbers from 1 to 65535, separated by commas.',
   'execution.title': 'Remote execution',
   'execution.refresh': 'Refresh connections',
   'execution.warning':

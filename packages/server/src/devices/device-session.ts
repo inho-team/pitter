@@ -63,6 +63,8 @@ export type Session = {
   deviceId: string
   platform: Platform
   orcaId: string
+  localVideo?: { refresh(): void } | undefined
+  localInput?: (message: DeviceInput) => Promise<void>
   phone: boolean
   state: DeviceStatus
   viewers: Set<ViewerQueue>
@@ -108,7 +110,15 @@ export type Session = {
 /** When a start was dropped partway (cleanup or close came first). Does not change the state. */
 export class Stale extends Error {}
 
+export type LocalScreen = {
+  s: Session
+  signal: AbortSignal
+  lost: () => void
+  live: (input: (m: DeviceInput) => Promise<void>) => void
+}
+
 export type DeviceServiceOptions = {
+  local?: (hostId: string) => boolean
   deps: Pick<OrcaDeps, 'openTunnel' | 'emulator' | 'adb' | 'startScrcpy'>
   connection: (hostId: string) => OrcaConnection
   log: (line: string) => void

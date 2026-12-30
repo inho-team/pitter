@@ -1,5 +1,6 @@
 import type { DriveService } from '../connections/drive-service.js'
 import { mountDrive } from '../connections/drive-routes.js'
+import { executionUpgrade } from './execution-tunnels.js'
 import type { ChannelService } from '../channels/channels.js'
 import type { BotTools } from '../channels/bot-tools.js'
 import type { CalendarService } from '../schedule/calendar.js'
@@ -109,6 +110,7 @@ export type OnRoutes = (at: 'local' | 'phone', routes: readonly { method: string
 
 export type ExternalOptions = {
   phoneGroup?: (base: string) => { address: string; code: string; expiresAt: number }[]
+  tunnelListener?: (() => import('./execution-tunnels.js').TunnelListener) | undefined
   mountPeers?: (app: Hono) => void
   mountReports?: (app: Hono, deviceOf: (c: Context) => string) => void
   mountDeviceTools?: ((app: Hono) => void)[]
@@ -459,22 +461,9 @@ export class ExternalAccess {
       (_req, url) => tickets.take(url),
       () => origins(bound),
     )
+    const upgrades = executionUpgrade(ws.handleUpgrade, gate, this.opts.tunnelListener)
     const server = createServer(httpTimeouts, getRequestListener(app.fetch))
-    server.on(
-      'upgrade',
-      gate
-        ? (req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) => {
-            const h = req.headers['cf-access-jwt-assertion']
-            void gate(Array.isArray(h) ? h[0] : h)
-              .catch(() => false)
-              .then((ok) => {
-                if (ok) return ws.handleUpgrade(req, socket, head)
-                socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
-              })
-              .catch(() => socket.destroy())
-          }
-        : ws.handleUpgrade,
-    )
+    server.on('upgrade', upgrades.handle)
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject)
       server.listen(port, '127.0.0.1', () => {
@@ -482,6 +471,7 @@ export class ExternalAccess {
         resolve()
       })
     }).catch((e: unknown) => {
+      upgrades.close()
       ws.close()
       throw e
     })
@@ -498,6 +488,7 @@ export class ExternalAccess {
       port: bound,
       close: async () => {
         this.opts.remote.off('revoked', revoke)
+        upgrades.close()
         this.handlers.delete(ws)
         ws.close()
         server.closeAllConnections()

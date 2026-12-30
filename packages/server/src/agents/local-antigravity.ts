@@ -1,3 +1,4 @@
+import { agyLimit, QuotaReached } from '../hosts/local-quota.js'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { execFile, spawn } from 'node:child_process'
@@ -7,7 +8,7 @@ import { delimiter, isAbsolute, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import * as z from 'zod'
 import type { AgentItem } from '@pitter/protocol'
-import { providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
+import { providerPrompt, providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
 
 const failure = () => new Error('Could not continue the conversation. Check the last reply before trying again.')
 
@@ -125,6 +126,7 @@ function updates(turn: ProviderTurn, turnId: string) {
       bubble = undefined
       updateTool(data)
     }
+    return bubble?.kind === 'assistant' ? bubble.text : undefined
   }
 }
 
@@ -171,6 +173,7 @@ async function run(turn: ProviderTurn) {
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity })
   const reader = lines[Symbol.asyncIterator]()
   const turnId = randomUUID()
+  let lastReply: string | undefined
   const update = updates(turn, turnId)
   const stopped = Promise.withResolvers<never>()
   let closed = false
@@ -206,7 +209,7 @@ async function run(turn: ProviderTurn) {
     observedId ??= event.sessionId
     if (event.sessionId !== observedId || (sessionId && event.sessionId !== sessionId)) throw failure()
     checkMode(event.update)
-    if (active && !turn.signal.aborted) update(event.update)
+    if (active && !turn.signal.aborted) lastReply = update(event.update)
   }
   async function request(method: string, params: object) {
     const id = ++seq
@@ -235,7 +238,11 @@ async function run(turn: ProviderTurn) {
   async function chat() {
     const info = init.parse(await request('initialize', { protocolVersion: 1, clientCapabilities: {} }))
     profile.agent.parse(info.agentInfo)
-    const params = { cwd: turn.cwd, mcpServers: [], sessionId }
+    const params = {
+      cwd: turn.cwd,
+      mcpServers: (turn.mcpServers ?? []).map((s) => ({ ...s, type: 'http', headers: [] })),
+      sessionId,
+    }
     const response = opened.parse(await request(sessionId ? 'session/load' : 'session/new', params))
     if (sessionId && response.sessionId !== sessionId) throw failure()
     sessionId ??= response.sessionId
@@ -246,7 +253,7 @@ async function run(turn: ProviderTurn) {
     if (turn.model) await request('session/set_model', { sessionId, modelId: turn.model })
     clearTimeout(timer)
     const prompt = [
-      { type: 'text', text: turn.text },
+      { type: 'text', text: providerPrompt(turn) },
       ...turn.files.map((file) => ({ type: 'resource_link', name: file.name, uri: pathToFileURL(file.path).href })),
     ]
     turn.started(turnId)
@@ -258,6 +265,11 @@ async function run(turn: ProviderTurn) {
     )
       return 'cancelled' as const
     const result = completed.parse(responseBody)
+    const exhausted = agyLimit(lastReply ?? '')
+    if (exhausted) {
+      turn.quota?.([exhausted])
+      throw new QuotaReached()
+    }
     const counts = result._meta?.quota?.token_count
     if (result.usage) turn.usage({ input: result.usage.inputTokens, output: result.usage.outputTokens })
     else if (counts) turn.usage({ input: counts.input_tokens, output: counts.output_tokens })
@@ -266,6 +278,7 @@ async function run(turn: ProviderTurn) {
     const result = await Promise.race([chat(), stopped.promise])
     if (result === 'cancelled') throw new DOMException('Cancelled', 'AbortError')
   } catch (error) {
+    if (error instanceof QuotaReached) throw error
     if (error instanceof DOMException && error.name === 'AbortError' && turn.signal.aborted) throw error
     throw failure()
   } finally {

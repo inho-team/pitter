@@ -1,3 +1,4 @@
+import { visualParts } from '../agents/local-visuals.js'
 import { answerParts, type ReadEntry } from '../orca/client.js'
 import type { ChannelMessage, ChannelRef, ChannelRun, ChannelSession, ChannelWorker, Member } from '@pitter/protocol'
 import type { SavedTask } from '../storage/records.js'
@@ -74,6 +75,6 @@ export const written = (
   text: string,
   sessionId: string | undefined,
 ): Pick<ChannelMessage, 'text' | 'sessionId' | 'parts'> => {
-  const parts = sessionId ? answerParts(text) : undefined
+  const parts = sessionId ? (visualParts(text) ?? answerParts(text)) : undefined
   return { text, ...(sessionId ? { sessionId } : {}), ...(parts ? { parts } : {}) }
 }

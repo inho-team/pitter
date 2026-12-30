@@ -4,3 +4,4 @@ export { SessionManager, type SessionInfo, type SessionSink } from './session-ma
 export type { Checkpoint } from './session-log.js'
 export { startDaemon, type DaemonOptions } from './daemon.js'
 export type { Shell } from './shells.js'
+export { launchProfile, posixShells, windowsShells } from './shells.js'

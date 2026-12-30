@@ -7,6 +7,7 @@ import {
 } from '../orca/client.js'
 import type { DeviceInput } from '@pitter/protocol'
 import WebSocket from 'ws'
+import { KEY_CODES } from './device-keys.js'
 import { DeviceError } from './device-errors.js'
 import { setState, type DeviceServiceOptions, type DeviceStart, type IosVideo, type Session } from './device-session.js'
 import { openVideo, resync, revive, syncVideo, withTimeout } from './device-video.js'
@@ -22,22 +23,6 @@ export const INPUT_CHECK_MS = 5_000
 /** Tags of serve-sim input WebSocket messages (same as orca emulator-pane). */
 const SERVE_SIM_TOUCH_TAG = 0x03
 const SERVE_SIM_KEYBOARD_TAG = 0x06
-/** iOS special keys → HID usage (the table in orca shared/emulator/emulator-keyboard-frame.ts). */
-const IOS_KEY_USAGE: Record<Extract<DeviceInput, { type: 'key' }>['key'], number> = {
-  enter: 40,
-  escape: 41,
-  backspace: 42,
-  tab: 43,
-  arrowRight: 79,
-  arrowLeft: 80,
-  arrowDown: 81,
-  arrowUp: 82,
-  home: 74,
-  pageUp: 75,
-  delete: 76,
-  end: 77,
-  pageDown: 78,
-}
 const IOS_SHIFT_USAGE = 225
 const SERVE_SIM_BUTTON_TAG = 0x04
 /** Message with which serve-sim reports the screen orientation. */
@@ -193,7 +178,7 @@ export async function iosInput(
     case 'touch':
       return send(SERVE_SIM_TOUCH_TAG, { type: m.phase, x: m.x, y: m.y, ...(m.edge ? { edge: m.edge } : {}) })
     case 'key': {
-      const usage = IOS_KEY_USAGE[m.key]
+      const usage = KEY_CODES[m.key].hid
       if (m.shift) send(SERVE_SIM_KEYBOARD_TAG, { type: 'down', usage: IOS_SHIFT_USAGE })
       send(SERVE_SIM_KEYBOARD_TAG, { type: 'down', usage })
       send(SERVE_SIM_KEYBOARD_TAG, { type: 'up', usage })

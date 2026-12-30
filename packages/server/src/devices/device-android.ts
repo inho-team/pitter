@@ -4,6 +4,7 @@ import type { DeviceAdb } from '../orca/orca-deps.js'
 import { adbError, DeviceError, errorKind } from './device-errors.js'
 import { pushH264 } from './device-frames.js'
 import { setState, Stale, type DeviceStart, type Session } from './device-session.js'
+import { ANDROID_BUTTON, KEY_CODES } from './device-keys.js'
 import { ADB_PORT } from './device-tunnels.js'
 
 const PHONE_MAX_SIZE = 1024
@@ -13,22 +14,6 @@ const SCRCPY_BIT_RATE = 4_000_000
 export const ANDROID_BOOT_WAIT_MS = 180_000
 const ANDROID_BOOT_POLL_MS = 1_000
 
-/** Android keycode(android.view.KeyEvent). */
-const ANDROID_KEYCODE: Record<Extract<DeviceInput, { type: 'key' }>['key'], number> = {
-  enter: 66,
-  backspace: 67,
-  escape: 111,
-  tab: 61,
-  arrowUp: 19,
-  arrowDown: 20,
-  arrowLeft: 21,
-  arrowRight: 22,
-  delete: 112,
-  home: 122,
-  end: 123,
-  pageUp: 92,
-  pageDown: 93,
-}
 /** KeyboardEvent.key of named keys. */
 const ANDROID_KEY_NAME: Record<Extract<DeviceInput, { type: 'key' }>['key'], string> = {
   enter: 'Enter',
@@ -45,15 +30,6 @@ const ANDROID_KEY_NAME: Record<Extract<DeviceInput, { type: 'key' }>['key'], str
   pageUp: 'PageUp',
   pageDown: 'PageDown',
 }
-const ANDROID_BUTTON: Record<Extract<DeviceInput, { type: 'button' }>['name'], number> = {
-  back: 4,
-  home: 3,
-  lock: 26,
-  recents: 187,
-  volumeUp: 24,
-  volumeDown: 25,
-}
-
 export async function startAndroid({ s, gen, conn, tunnel, keep, opts, lost }: DeviceStart): Promise<void> {
   const adb = opts.deps.adb(() => tunnel.open(ADB_PORT))
   let serial = await findSerial(adb, s.orcaId).catch((e: unknown) => {
@@ -126,7 +102,7 @@ export async function androidInput(s: Session, a: NonNullable<Session['android']
       return a.scrcpy.touch(m.phase === 'begin' ? 'down' : m.phase === 'end' ? 'up' : 'move', m.x, m.y)
     case 'key':
       return a.scrcpy.key(
-        ANDROID_KEYCODE[m.key],
+        KEY_CODES[m.key].android,
         m.shift,
         m.code ? { code: m.code, key: ANDROID_KEY_NAME[m.key] } : undefined,
       )

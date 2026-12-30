@@ -20,15 +20,21 @@ import {
 import { Attention, Cooldown, type Accept, type SessionState } from './attention.js'
 import type { Store } from '../storage/store.js'
 import { EventEmitter } from 'node:events'
+import { randomUUID } from 'node:crypto'
 
 export type DesktopAlert = { title: string; body: string; tag: string; sessionAlert?: boolean; target?: AlertTarget }
+
+type OutgoingAlert = Alert & { notificationId?: string }
 
 export type AlerterOptions = {
   tail?(s: AgentSummary): Promise<AgentItem[]>
   assistant?(s: AgentSummary): boolean
   settings(): PitterSettings
   store?: Pick<Store, 'getSetting' | 'setSetting'>
-  push: { send(a: Alert, opts?: { accept: Accept }): Promise<void> }
+  push: {
+    send(a: OutgoingAlert, opts?: { accept: Accept }): Promise<void>
+    dismiss?(notificationId: string): Promise<void>
+  }
   /** macOS notifications (Electron main). Without it, phones only. */
   desktop?: (a: DesktopAlert) => void
   lang(): 'en' | 'ko'
@@ -54,6 +60,7 @@ export class Alerter extends EventEmitter {
   readonly activity: ActivityLog
   readonly attention: Attention
   private readonly sessions = new Map<string, Map<string, SessionState>>()
+  private readonly notifications = new Map<string, Map<string, string>>()
   private readonly projects = new AlertProjects()
   private readonly pending = new Map<string, Promise<void>>()
   private runs: Map<string, RunState> | undefined
@@ -83,6 +90,7 @@ export class Alerter extends EventEmitter {
   }
 
   seen(hostId: string, sessionId: string) {
+    this.replaceNotification(hostId, sessionId)
     const state = this.sessions.get(hostId)?.get(sessionId)
     if (!state) return
     const changed = state.unread || state.seenAt === undefined
@@ -90,6 +98,34 @@ export class Alerter extends EventEmitter {
     state.seenAt = this.o.now()
     // Heartbeats update the timestamp without rebroadcasting the entire host list.
     if (changed) this.emit('attention', hostId)
+  }
+
+  // Questions can arrive before the first agent snapshot. Claim the old ID
+  // synchronously so a late dismissal never clears a newer notification.
+  private replaceNotification(hostId: string, sessionId: string, next?: string) {
+    if (!this.o.push.dismiss) return
+    const current = this.notifications.get(hostId)
+    if (!next && !current?.has(sessionId)) return
+    const ids = current ?? new Map<string, string>()
+    const previous = ids.get(sessionId)
+    if (next) {
+      ids.set(sessionId, next)
+      this.notifications.set(hostId, ids)
+    } else {
+      ids.delete(sessionId)
+      if (!ids.size) this.notifications.delete(hostId)
+    }
+    if (previous) {
+      void this.dismiss(previous)
+    }
+  }
+
+  private async dismiss(id: string) {
+    try {
+      await this.o.push.dismiss?.(id)
+    } catch {
+      this.o.log?.('Could not dismiss a session notification.')
+    }
   }
 
   watchAgents(hosts: EventEmitter, watcher: EventEmitter) {
@@ -103,6 +139,7 @@ export class Alerter extends EventEmitter {
     this.attention.keepHosts(present)
     this.projects.keep(present)
     for (const id of this.sessions.keys()) if (!present.has(id)) this.sessions.delete(id)
+    for (const id of this.notifications.keys()) if (!present.has(id)) this.notifications.delete(id)
   }
 
   onAgents(hostId: string, list: AgentSummary[]): void {
@@ -112,7 +149,10 @@ export class Alerter extends EventEmitter {
     // Keep recent missing sessions to avoid repeating alerts after short disconnects.
     const active = new Set(list.map((s) => s.sessionId))
     const missing = [...known.keys()].filter((id) => !active.has(id))
-    for (const id of missing.slice(0, -512)) known.delete(id)
+    for (const id of missing.slice(0, -512)) {
+      known.delete(id)
+      this.notifications.get(hostId)?.delete(id)
+    }
     for (const s of list) {
       // While disconnected, keep the last confirmed state.
       const old = known.get(s.sessionId)
@@ -329,6 +369,13 @@ export class Alerter extends EventEmitter {
     return { ...(bot ? { bot } : {}), session }
   }
 
+  private trackNotification(a: Alert): OutgoingAlert {
+    if (!this.o.push.dismiss || !a.session || (a.kind !== 'needsYou' && a.kind !== 'workDone')) return a
+    const notificationId = randomUUID()
+    this.replaceNotification(a.session.hostId, a.session.sessionId, notificationId)
+    return { ...a, notificationId }
+  }
+
   private fire(a: Alert, ref = a.session, workspace?: { hostId: string; worktreeId: string }): void {
     const now = this.o.now()
     const settings = this.o.settings()
@@ -347,7 +394,8 @@ export class Alerter extends EventEmitter {
     if (this.sent.size > 1000) this.sent.delete(this.sent.keys().next().value!)
     const level = settings.notify.level
     if (level !== 'summary') a = { ...a, level }
-    this.o.push.send(a, { accept }).catch((e: unknown) => this.o.log?.(`could not send push: ${String(e)}`))
+    const pushAlert = this.trackNotification(a)
+    this.o.push.send(pushAlert, { accept }).catch((e: unknown) => this.o.log?.(`could not send push: ${String(e)}`))
     if (a.context || level === 'minimal') a = cleanAlert(a, level)
     if (accept(undefined))
       this.o.desktop?.({

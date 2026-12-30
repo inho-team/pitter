@@ -21,7 +21,7 @@ test('reads the catalog only on request, keeps filters and source, and reviews p
   await page.route('https://raw.githubusercontent.com/**', (route) => {
     const url = route.request().url()
     requests.push(url)
-    if (url.endsWith('/orca-catalog.json')) return route.fulfill({ status: 404 })
+    if (url.endsWith('/pitter-catalog.json')) return route.fulfill({ status: 404 })
     return route.fulfill({
       json: {
         ...base,
@@ -45,7 +45,7 @@ test('reads the catalog only on request, keeps filters and source, and reviews p
   await panel.getByRole('button', { name: 'GitHub에서 목록 불러오기' }).click()
   await expect(panel.getByText('플러그인 3개')).toBeVisible()
   expect(requests).toEqual(
-    ['orca-catalog.json', 'orca-marketplace.json'].map(
+    ['pitter-catalog.json', 'pitter-marketplace.json'].map(
       (f) => 'https://raw.githubusercontent.com/example/catalog/main/' + f,
     ),
   )
@@ -77,7 +77,7 @@ test('tells release information in catalog JSON from corrupted entries, and make
   const panel = d.locator('.plugin-browse')
   const load = (contents: unknown) =>
     panel.locator('input[type=file]').setInputFiles({
-      name: 'orca-catalog.json',
+      name: 'pitter-catalog.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(contents)),
     })
@@ -147,12 +147,12 @@ test('compares file extensions only on a device that loaded official recommendat
       },
     })
   })
-  await page.route('https://orca.dev/plugins/kill-list.json', (r) => {
+  await page.route('https://raw.githubusercontent.com/inho-team/pitter/main/plugin-revocations.json', (r) => {
     calls.push(r.request().url())
     return r.fulfill({
       json: {
         version: 1,
-        generatedAt: '2026-01-01T00:00:00Z',
+        generatedAt: new Date().toISOString(),
         plugins: [{ pluginKey: 'demo.blocked', reason: 'test' }],
       },
     })
@@ -199,7 +199,7 @@ test('compares file extensions only on a device that loaded official recommendat
   await expect(load).toBeVisible()
   await expect(d.getByText('이 창에서 플러그인 2개를 확인했어요.')).toHaveCount(0)
   expect(calls.sort()).toEqual([
-    'https://orca.dev/plugins/kill-list.json',
-    'https://raw.githubusercontent.com/example/catalog/main/orca-catalog.json',
+    'https://raw.githubusercontent.com/example/catalog/main/pitter-catalog.json',
+    'https://raw.githubusercontent.com/inho-team/pitter/main/plugin-revocations.json',
   ])
 })

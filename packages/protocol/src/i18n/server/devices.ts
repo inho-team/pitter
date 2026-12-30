@@ -1,6 +1,26 @@
 import type { Row } from '../lookup.js'
 
 export const devices: Row[] = [
+  ['Turn on app control in Pitter settings on that computer.', '해당 컴퓨터에서 Pitter 설정을 열고 앱 제어를 켜세요.'],
+  ['Choose this computer in Pitter settings.', 'Pitter 설정에서 이 컴퓨터를 선택하세요.'],
+  [
+    'App control is unavailable. Check the installation on this computer.',
+    '앱을 제어할 수 없습니다. 이 컴퓨터에 Pitter가 제대로 설치됐는지 확인하세요.',
+  ],
+  [
+    'App control is unavailable. Check the installation and permissions on this computer.',
+    '앱을 제어할 수 없습니다. 이 컴퓨터에서 Pitter 설치 상태와 권한을 확인하세요.',
+  ],
+  ['Install AXe to control iOS simulators on this Mac.', '이 Mac에서 iOS 시뮬레이터를 제어하려면 AXe를 설치하세요.'],
+  [
+    'Could not verify the listener. Refresh the port list and try again.',
+    '포트를 사용 중인 프로그램을 확인할 수 없습니다. 포트 목록을 새로 고친 뒤 다시 시도하세요.',
+  ],
+  [
+    'Could not read the open ports. Check access on this device.',
+    '열린 포트를 확인할 수 없습니다. 이 기기의 접근 권한을 확인하세요.',
+  ],
+  ['Update the agent on this device.', '이 기기에서 에이전트를 업데이트하세요.'],
   [
     'Git could not authenticate. Check your account and repository access, then try again.',
     'Git 인증에 실패했어요. 계정과 저장소 접근 권한을 확인하고 다시 시도하세요.',
@@ -249,7 +269,6 @@ export const devices: Row[] = [
   ['This screen is not supported.', '지원하지 않는 화면입니다.'],
   ['Could not get the list from the device.', '기기에서 목록을 가져올 수 없습니다.'],
   ['Check the item and the change.', '항목과 변경 내용을 확인하세요.'],
-  ['Check the permissions and the latest state in Orca.', 'Orca에서 권한과 최신 상태를 확인하세요.'],
   ['Check the name and content of the quick command.', '빠른 명령의 이름과 내용을 확인하세요.'],
   ['Check the cleanup rules.', '정리 규칙을 확인하세요.'],
   ['Could not read the new chat permissions from the device.', '기기에서 새 채팅 권한을 읽지 못했습니다.'],
@@ -265,7 +284,6 @@ export const devices: Row[] = [
   ['Check the agent settings.', '에이전트 설정을 확인하세요.'],
   ['Change device settings one at a time.', '기기 설정을 한 번에 하나씩 변경하세요.'],
   // index.ts
-  ['Not connected to orca on this computer.', '이 컴퓨터의 orca에 연결되지 않았다.'],
   ['{0} has no default team space to use', '{0}에게 쓸 팀 기본 스페이스가 없다'],
   ['That chat is closed or does not exist.', '닫혔거나 없는 채팅이다.'],
   [
