@@ -25,7 +25,7 @@ test('settings dialog sizes, light theme reaches open terminals', async ({ page 
   await dialog.getByRole('button', { name: 'Light' }).click()
   await expect(page.locator('html')).toHaveClass(/light/)
   await expect(page.locator('.kr').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-  await expect(rows).toHaveCSS('color', 'rgb(46, 52, 52)')
+  await expect(rows).toHaveCSS('color', 'rgb(46, 52, 54)')
 
   // 스킨을 고르면 버튼과 강조 표시의 색도 함께 바뀐다.
   await dialog.getByRole('button', { name: 'Blue', exact: true }).click()
@@ -137,7 +137,7 @@ test('system theme follows the OS into open terminals', async ({ page }) => {
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close' }).click()
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(page.locator('html')).toHaveClass(/light/)
-  await expect(rows).toHaveCSS('color', 'rgb(46, 52, 52)')
+  await expect(rows).toHaveCSS('color', 'rgb(46, 52, 54)')
 })
 
 test('설정 검색에서 터미널로 이동하고 변경한 글꼴을 열린 터미널에 적용한다', async ({ page }) => {

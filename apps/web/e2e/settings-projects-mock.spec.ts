@@ -17,7 +17,7 @@ test('터미널 테마 31개와 기본 색상을 제공하고 밝은 모드 전�
   const light = select(dialog, 'Light terminal theme')
   await pickValue(light, 'Builtin Tango Light')
   await page.emulateMedia({ colorScheme: 'light' })
-  await expect(rows).toHaveCSS('color', 'rgb(46, 52, 52)')
+  await expect(rows).toHaveCSS('color', 'rgb(46, 52, 54)')
   await dialog.getByLabel('Use a separate light theme', { exact: true }).uncheck()
   await expect(light).toBeDisabled()
   await expect(rows).toHaveCSS('color', 'rgb(255, 255, 255)')
@@ -26,7 +26,7 @@ test('터미널 테마 31개와 기본 색상을 제공하고 밝은 모드 전�
     .filter({ hasText: 'Terminal colors' })
     .getByRole('button', { name: 'Reset group' })
     .click()
-  await expect(rows).toHaveCSS('color', 'rgb(46, 52, 52)')
+  await expect(rows).toHaveCSS('color', 'rgb(46, 52, 54)')
 })
 
 test('기기 기본 규칙과 프로젝트 예외를 구분하고 실행 기록과 프로필을 표시한다', async ({ page }) => {
