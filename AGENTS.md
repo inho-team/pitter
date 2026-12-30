@@ -1,6 +1,13 @@
 # Pitter agent rules
 
-Codex reads this file automatically. The rest of the project rules live in [CLAUDE.md](CLAUDE.md), and Claude Code imports this file from there, so the UI copy rules below have one source.
+Codex reads this file automatically. Claude Code imports it from [CLAUDE.md](CLAUDE.md), which also contains the rest of the project rules.
+
+## Issues and pull requests
+
+- Before starting new work, check `git log` on the latest `origin/main` and review recently merged PRs. If a change already resolves the issue, skip duplicate work.
+- For each issue a PR resolves, include `Fixes #<issue-number>` in the PR body so GitHub closes it on merge. Use `Refs #<issue-number>` for partial work that leaves the issue open.
+- If a PR has been continuously in GitHub's `DIRTY` state (merge conflicts) for more than 48 hours, rebase it, split it into smaller PRs, or close it before adding any new features.
+- Until the 2027-03-01 launch, avoid new features unless they address P0, P1, or security issues. At least one of every three consecutive PRs merged into `main` must fix a bug, address security, refactor code, or improve tests. Check the two most recent merges before choosing the next PR.
 
 ## Portability
 
