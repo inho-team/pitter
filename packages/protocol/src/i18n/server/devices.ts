@@ -31,6 +31,52 @@ export const devices: Row[] = [
     '열린 포트를 확인할 수 없습니다. 이 기기의 접근 권한을 확인하세요.',
   ],
   ['Update the agent on this device.', '이 기기에서 에이전트를 업데이트하세요.'],
+  [
+    'Git could not authenticate. Check your account and repository access, then try again.',
+    'Git 인증에 실패했어요. 계정과 저장소 접근 권한을 확인하고 다시 시도하세요.',
+  ],
+  [
+    'Review the remote changes and integrate them before pushing again.',
+    '원격 변경 사항을 확인하고 반영한 다음 다시 푸시하세요.',
+  ],
+  ['Set your Git name and email before committing.', '커밋하기 전에 Git 사용자 이름과 이메일을 설정하세요.'],
+  [
+    'The commit did not finish. Review the project checks before trying again.',
+    '커밋을 마치지 못했어요. 프로젝트 검사 결과를 확인하고 다시 시도하세요.',
+  ],
+  ['That branch already exists. Choose another name.', '이미 있는 브랜치예요. 다른 이름을 선택하세요.'],
+  [
+    'Git could not reach the server. Check your connection and try again.',
+    'Git 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도하세요.',
+  ],
+  [
+    'Committed locally, but the push did not finish. Check the remote branch before retrying the push.',
+    '로컬에 커밋했지만 푸시를 마치지 못했어요. 원격 브랜치를 확인한 다음 다시 푸시하세요.',
+  ],
+  [
+    'Committed locally, but the push failed. Check your repository access and retry the push.',
+    '로컬에 커밋했지만 푸시에 실패했어요. 저장소 접근 권한을 확인하고 다시 푸시하세요.',
+  ],
+  [
+    'Committed locally, but the push was rejected. Review the remote changes before pushing again.',
+    '로컬에 커밋했지만 푸시가 거절됐어요. 원격 변경 사항을 확인하고 다시 푸시하세요.',
+  ],
+  [
+    'Committed locally, but the push did not finish. Check your connection and the remote branch before retrying the push.',
+    '로컬에 커밋했지만 푸시를 마치지 못했어요. 인터넷 연결과 원격 브랜치를 확인하고 다시 푸시하세요.',
+  ],
+  [
+    'Could not finish the Git operation. Refresh the project and try again.',
+    'Git 작업을 마치지 못했어요. 프로젝트를 새로고침하고 다시 시도하세요.',
+  ],
+  [
+    'Close the terminal using this folder before removing it.',
+    '폴더를 삭제하려면 이 폴더를 사용하는 터미널을 먼저 닫으세요.',
+  ],
+  [
+    'Could not confirm the folder is idle. Check for running servers and terminals before trying again.',
+    '폴더가 사용 중인지 확인하지 못했어요. 실행 중인 서버와 터미널을 확인하고 다시 시도하세요.',
+  ],
   ['Choose a regular file inside the project folder.', '프로젝트 폴더 안에 있는 일반 파일을 선택하세요.'],
   [
     'Could not reach GitHub. Check the connection and try again.',

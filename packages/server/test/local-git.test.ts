@@ -41,6 +41,7 @@ function fixture() {
   run('config', 'user.name', 'Example')
   run('config', 'user.email', 'me@example.com')
   run('config', 'commit.gpgSign', 'false')
+  run('config', 'core.autocrlf', 'false')
   run('config', 'core.hooksPath', join(root, 'hooks'))
   const file = (name: string) => join(cwd, name)
   const write = (name: string, text: string | Buffer) => writeFileSync(file(name), text)
@@ -268,3 +269,21 @@ it('discards a staged change when the working bytes and mode match the index', a
   expect(await git.discardChecked('w', await git.discardPreview('w'))).toEqual({ kept: [] })
   expect(readFileSync(file('one.txt'), 'utf8')).toBe('old\nline\n')
 }, 30000)
+
+it('reports a saved commit when no push destination is configured', async () => {
+  const { git, write, run } = fixture()
+  write('one.txt', 'new content\n')
+  run('add', 'one.txt')
+  run('config', 'branch.main.remote', 'unconfigured')
+  await expect(git.act('w', { op: 'commit', message: 'Saved', push: true })).rejects.toThrow('Committed locally')
+  expect(run('log', '-1', '--format=%s')).toBe('Saved')
+  expect(run('rev-list', '--count', 'HEAD')).toBe('2')
+})
+
+it('reports a duplicate branch without exposing its name', async () => {
+  const { git, run } = fixture()
+  run('branch', 'private-branch-name')
+  await expect(git.act('w', { op: 'switch', kind: 'new', name: 'private-branch-name' })).rejects.toThrow(
+    /^That branch already exists\. Choose another name\.$/,
+  )
+})
