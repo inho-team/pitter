@@ -54,6 +54,7 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
   app: string | undefined
   /** Number of the daemon file running now (buildOf). Missing on versions from before the number was added. */
   build: number | undefined
+  signedUpdates = false
   /** Keeps the last list even when disconnected. */
   sessions: Session[] = []
   /** false means the daemon handles only the screen. Until hello says so, the saved value is used. */
@@ -253,6 +254,7 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
     this.platform = m.platform
     this.app = m.app
     this.build = m.build
+    this.signedUpdates = m.signedUpdates === true
     this.terminals = m.terminals !== false
     this.screen = m.screen
     this.sessions = m.sessions

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +10,8 @@ import { fakeDaemon, session } from './fake-daemon.js'
 import { screen, startTestServer } from './helpers.js'
 
 const FILE = '// new daemon'
+const { privateKey } = generateKeyPairSync('ed25519')
+const signature = (body: string) => sign(null, Buffer.from(body), privateKey).toString('base64')
 const HASH = createHash('sha256').update(FILE).digest('hex')
 const OURS = HASH.slice(0, 12)
 const until = (f: () => void | Promise<void>) => vi.waitFor(f, { timeout: 8000, interval: 10 })
@@ -18,11 +20,14 @@ const until = (f: () => void | Promise<void>) => vi.waitFor(f, { timeout: 8000, 
 async function setup(
   app: string | undefined,
   over: { daemonFile?: string } = {},
-  builds: { ours?: number; theirs?: number } = {},
+  builds: { ours?: number; theirs?: number; legacy?: boolean; sidecar?: string } = {},
 ) {
   const daemonFile = join(mkdtempSync(join(tmpdir(), 'krill-app-')), 'daemon.mjs')
-  writeFileSync(daemonFile, builds.ours ? `// krill-daemon build=${builds.ours}\n${FILE}` : FILE)
+  const data = builds.ours ? `// krill-daemon build=${builds.ours}\n${FILE}` : FILE
+  writeFileSync(daemonFile, data)
+  if (builds.sidecar !== '') writeFileSync(daemonFile + '.sig', builds.sidecar ?? signature(data) + '\n')
   const daemon = await fakeDaemon()
+  daemon.state.signedUpdates = !builds.legacy
   daemon.state.app = app
   daemon.state.build = builds.theirs
   const { server, auth, logs } = await startTestServer({ daemonFile, ...over })
@@ -55,11 +60,27 @@ test('tells that there is an update when the version differs from the one in the
   expect((await none.update()).status).toBe(400)
 })
 
-test('an update sends the file and the hash, and is done when the new version attaches', async () => {
+test('does not upload to a legacy daemon or without a usable signature', async () => {
+  for (const options of [{ legacy: true }, { sidecar: '' }, { sidecar: 'invalid' }]) {
+    const d = await setup('000000000000', {}, options)
+    expect((await d.summary())?.update).toBe('legacy' in options ? 'manual' : undefined)
+    expect((await d.update()).status).toBe(400)
+    expect(d.daemon.updates).toEqual([])
+  }
+})
+
+test('never retries an update without a signature after rejection', async () => {
+  const d = await setup('000000000000')
+  d.daemon.state.updateStatus = 400
+  expect((await d.update()).status).toBe(400)
+  expect(d.daemon.updates).toEqual([{ body: FILE, sha256: HASH, signature: signature(FILE) }])
+})
+
+test('an update sends the file, signature and hash, and is done when the new version attaches', async () => {
   const { daemon, update, summary, logs } = await setup('000000000000')
   let done = false
   const result = update().then((r) => ((done = true), r))
-  await until(() => expect(daemon.updates).toEqual([{ body: FILE, sha256: HASH }]))
+  await until(() => expect(daemon.updates).toEqual([{ body: FILE, sha256: HASH, signature: signature(FILE) }]))
   await until(async () => expect((await summary())?.update).toBe('updating'))
   // Pressing twice sends it only once.
   expect((await update()).status).toBe(400)
@@ -106,7 +127,9 @@ test('says so when the daemon refuses the file as older', async () => {
 test('does not say it went back when it never learns whether the new version started', async () => {
   const daemonFile = join(mkdtempSync(join(tmpdir(), 'krill-app-')), 'daemon.mjs')
   writeFileSync(daemonFile, FILE)
+  writeFileSync(daemonFile + '.sig', signature(FILE))
   const daemon = await fakeDaemon()
+  daemon.state.signedUpdates = true
   daemon.state.app = '000000000000'
   const links = new DaemonLinks(
     openStore(mkdtempSync(join(tmpdir(), 'krill-links-'))),

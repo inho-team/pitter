@@ -86,21 +86,88 @@ test.each(['busy', 'full'])('keeps cached rows if the index migration fails (%s)
   expect(reopened.page(10).map((r) => r.accountId + r.uid)).toEqual(['b3', 'b2', 'b1', 'a3', 'a2', 'a1'])
 })
 
-test('rebuilds a cache damaged after the account index was created', () => {
+function damagedCache(name: string) {
   const file = legacyCache()
   new MailDb(file).close()
   const inspect = new DatabaseSync(file)
-  const page = Number(
-    inspect.prepare("SELECT rootpage FROM sqlite_schema WHERE name='messages_account_at'").get()!.rootpage,
-  )
+  const page = Number(inspect.prepare('SELECT rootpage FROM sqlite_schema WHERE name=?').get(name)!.rootpage)
   const size = Number(inspect.prepare('PRAGMA page_size').get()!.page_size)
   inspect.close()
   const bytes = readFileSync(file)
   expect(page).toBeGreaterThan(1)
   bytes[(page - 1) * size] = 0
   writeFileSync(file, bytes)
+  return file
+}
+
+test('rebuilds a cache damaged after the account index was created', () => {
+  const file = damagedCache('messages_account_at')
   const recovered = new MailDb(file)
   onTestFinished(() => recovered.close())
   expect(recovered.page(2, 'a')).toEqual([])
   recovered.useValidity('a', '2')
+})
+
+test('reopens a large indexed cache without an integrity scan', () => {
+  const file = legacyCache()
+  new MailDb(file).close()
+  const seed = new DatabaseSync(file)
+  try {
+    seed.exec(`WITH RECURSIVE ids(n) AS (VALUES(4) UNION ALL SELECT n+1 FROM ids WHERE n < 50000)
+      INSERT INTO messages SELECT 'a', n, n, 'Test', 'a@example.invalid', hex(zeroblob(128)), 0, 0 FROM ids`)
+  } finally {
+    seed.close()
+  }
+  const prepare = vi.spyOn(DatabaseSync.prototype, 'prepare')
+  const exec = vi.spyOn(DatabaseSync.prototype, 'exec')
+  try {
+    const db = new MailDb(file)
+    try {
+      expect(db.page(1, 'a')[0]?.uid).toBe(50000)
+    } finally {
+      db.close()
+    }
+    const scans = [...prepare.mock.calls, ...exec.mock.calls].filter(([sql]) =>
+      /quick_check|integrity_check/i.test(sql),
+    )
+    expect(scans).toEqual([])
+  } finally {
+    exec.mockRestore()
+    prepare.mockRestore()
+  }
+})
+
+test('recovers when startup pruning first touches a corrupt message table', () => {
+  const db = new MailDb(damagedCache('messages'))
+  onTestFinished(() => db.close())
+  db.prune(11, ['a'])
+  expect(db.page(1)).toEqual([])
+  db.useValidity('a', '2')
+  db.synced('a', 42)
+  expect(db.syncedAt('a')).toBe(42)
+})
+
+test('keeps mail after a transient page read failure', () => {
+  const db = new MailDb(legacyCache())
+  onTestFinished(() => db.close())
+  const prepare = vi.spyOn(DatabaseSync.prototype, 'prepare')
+  const busy = Object.assign(new Error('busy'), { errcode: 5 })
+  try {
+    prepare.mockImplementationOnce(() => {
+      throw busy
+    })
+    expect(() => db.page(1)).toThrow(busy)
+  } finally {
+    prepare.mockRestore()
+  }
+  expect(db.page(10)).toHaveLength(6)
+})
+
+test('interrupts a partial sync so it can restart with a fresh box after corruption', () => {
+  const db = new MailDb(damagedCache('messages'))
+  onTestFinished(() => db.close())
+  expect(() => db.match('a', [1], new Set())).toThrowError(expect.objectContaining({ errcode: 11 }))
+  db.useValidity('a', '2')
+  expect(db.match('a', [1], new Set()).missing).toEqual([1])
+  expect(db.page(10)).toEqual([])
 })

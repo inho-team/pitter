@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { join } from 'node:path'
+import { build } from 'esbuild'
 import { expect, test } from 'vitest'
 import WebSocket from 'ws'
 import { Clients } from '../src/clients.js'
@@ -14,11 +15,13 @@ import { counter, numbers } from './scenario.js'
 
 type OnFinished = (fn: () => Promise<void> | void) => void
 
+const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+const signature = (body: string | Buffer) => sign(null, Buffer.from(body), privateKey).toString('base64')
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
 const idOf = (data: string | Buffer) => sha256(data).slice(0, 12)
 
 /** Starts the daemon as if the launcher had started app\old. */
-async function start(onFinished: OnFinished, supervised = true, build?: number) {
+async function start(onFinished: OnFinished, supervised = true, build?: number, trusted = true) {
   const base = testDir()
   const root = join(base, 'daemon')
   const dir = join(base, 'data')
@@ -31,32 +34,67 @@ async function start(onFinished: OnFinished, supervised = true, build?: number) 
     binary: hostBinary,
     port: 0,
     log: () => undefined,
-    ...(supervised ? { install: { root, app: 'old', ...(build ? { build } : {}) } } : {}),
+    ...(supervised
+      ? {
+          install: {
+            root,
+            app: 'old',
+            ...(trusted ? { trustedUpdateKey: publicKey } : {}),
+            ...(build ? { build } : {}),
+          },
+        }
+      : {}),
   })
   onFinished(() => daemon.close())
   const clients = new Clients(dir)
   const { token } = clients.claim(clients.createCode())!
   const url = `http://127.0.0.1:${daemon.port}/v1/update`
-  const send = async (body: string | Buffer, headers: Record<string, string> = {}) => {
+  const send = async (body: string | Buffer, headers: Record<string, string> = {}, signed = true) => {
     const r = await fetch(url, {
       method: 'POST',
       body: new Uint8Array(Buffer.from(body)),
-      headers: { authorization: `Bearer ${token}`, 'x-krill-sha256': sha256(body), ...headers },
+      headers: {
+        authorization: `Bearer ${token}`,
+        'x-krill-sha256': sha256(body),
+        ...(signed ? { 'x-krill-signature': signature(body) } : {}),
+        ...headers,
+      },
     })
     return r.status
   }
   const hello = async () => {
     const ws = new WebSocket(`ws://127.0.0.1:${daemon.port}/v1/ws`, { headers: { authorization: `Bearer ${token}` } })
     onFinished(() => ws.terminate())
-    return JSON.parse(String(await new Promise((r) => ws.once('message', r)))) as { app?: string }
+    return JSON.parse(String(await new Promise((r) => ws.once('message', r)))) as {
+      app?: string
+      signedUpdates?: boolean
+    }
   }
   const apps = () => readdirSync(join(root, 'app')).sort()
   return { root, token, url, send, hello, apps }
 }
 
+test('rejects hash-only and tampered requests before writing any app', async ({ onTestFinished }) => {
+  const d = await start(onTestFinished)
+  expect(await d.send('new', {}, false)).toBe(400)
+  expect(await d.send('new', { 'x-krill-signature': signature('other') })).toBe(400)
+  expect(d.apps()).toEqual(['old'])
+  expect(readCurrent(d.root)?.app).toBe('old')
+})
+
+test('does not trust a key from the sender when no key is pinned', async ({ onTestFinished }) => {
+  const d = await start(onTestFinished, true, undefined, false)
+  expect((await d.hello()).signedUpdates).toBeUndefined()
+  expect(
+    await d.send('new', { 'x-krill-public-key': publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }),
+  ).toBe(400)
+  expect(d.apps()).toEqual(['old'])
+  expect(readCurrent(d.root)?.app).toBe('old')
+})
+
 test('puts the received file in a new folder and changes current', async ({ onTestFinished }) => {
   const d = await start(onTestFinished)
-  expect((await d.hello()).app).toBe('old')
+  expect(await d.hello()).toMatchObject({ app: 'old', signedUpdates: true })
   expect(await d.send('new')).toBe(202)
   const id = idOf('new')
   expect(readCurrent(d.root)).toEqual({ runtime: 'r', app: id, previous: 'old' })
@@ -79,7 +117,7 @@ test('does not change anything if it is already that version', async ({ onTestFi
     binary: hostBinary,
     port: 0,
     log: () => undefined,
-    install: { root, app },
+    install: { root, app, trustedUpdateKey: publicKey },
   })
   onTestFinished(() => daemon.close())
   const clients = new Clients(dir)
@@ -87,7 +125,11 @@ test('does not change anything if it is already that version', async ({ onTestFi
   const r = await fetch(`http://127.0.0.1:${daemon.port}/v1/update`, {
     method: 'POST',
     body: 'same',
-    headers: { authorization: `Bearer ${token}`, 'x-krill-sha256': sha256('same') },
+    headers: {
+      authorization: `Bearer ${token}`,
+      'x-krill-sha256': sha256('same'),
+      'x-krill-signature': signature('same'),
+    },
   })
   expect(r.status).toBe(200)
   expect(readCurrent(root)).toEqual({ runtime: 'r', app })
@@ -200,12 +242,41 @@ test('the same shell continues after updating a real daemon, and a version that 
   onTestFinished,
 }) => {
   const krill = installed(onTestFinished)
+  // Pin an ephemeral public key only in this test's two daemon versions.
+  const pem = publicKey.export({ type: 'spki', format: 'pem' })
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: packageRoot,
+      contents: `
+        import { createPublicKey } from 'node:crypto'
+        import { main } from './src/main.ts'
+        import { runHolder } from './src/host/holder.ts'
+        if (process.argv[2] === '--pitter-holder')
+          await runHolder(process.argv[3], process.argv[4], Number(process.argv[5]))
+        else await main(process.argv.slice(2), createPublicKey(${JSON.stringify(pem)}))
+      `,
+    },
+    banner: {
+      js: `${numbered(buildOf(daemonFile())!)}import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);`,
+    },
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    write: false,
+    external: ['bufferutil', 'utf-8-validate'],
+  })
+  const signedApp = outputFiles[0]!.contents
+  writeFileSync(join(krill.root, 'app/a/daemon.mjs'), signedApp)
   krill.launch()
   const update = async (port: number, body: Buffer) => {
     const r = await fetch(`http://127.0.0.1:${port}/v1/update`, {
       method: 'POST',
       body: new Uint8Array(body),
-      headers: { authorization: `Bearer ${krill.claim()}`, 'x-krill-sha256': sha256(body) },
+      headers: {
+        authorization: `Bearer ${krill.claim()}`,
+        'x-krill-sha256': sha256(body),
+        'x-krill-signature': signature(body),
+      },
     })
     return r.status
   }
@@ -227,7 +298,7 @@ test('the same shell continues after updating a real daemon, and a version that 
   first.send({ type: 'input', id, data: counter })
   let seen = await counting(first, id, 20)
 
-  const next = Buffer.concat([daemonFile(), Buffer.from('\n// next version\n')])
+  const next = Buffer.concat([signedApp, Buffer.from('\n// next version\n')])
   expect(await update(a, next)).toBe(202)
   const b = await krill.port(2)
   const second = await krill.connect(b)

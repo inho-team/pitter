@@ -1,6 +1,6 @@
 import { request } from 'node:http'
 import { phoneFetch } from './socket-ticket.js'
-import { createHash } from 'node:crypto'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -149,8 +149,13 @@ test('an unlocked phone updates the daemon', async () => {
   const FILE = '// new daemon'
   const daemonFile = join(mkdtempSync(join(tmpdir(), 'krill-app-')), 'daemon.mjs')
   writeFileSync(daemonFile, FILE)
+  writeFileSync(
+    daemonFile + '.sig',
+    sign(null, Buffer.from(FILE), generateKeyPairSync('ed25519').privateKey).toString('base64'),
+  )
   const daemon = await fakeDaemon()
   onTestFinished(() => daemon.stop())
+  daemon.state.signedUpdates = true
   daemon.state.app = '000000000000'
   const { unlock } = await setup({ daemonFile })
   const admin = await unlock()

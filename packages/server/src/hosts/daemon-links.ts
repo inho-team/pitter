@@ -61,7 +61,7 @@ export class ScreenFailed extends Error {}
 export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; sessions: [hostId: string] }> {
   private readonly live = new Map<string, Live>()
   private readonly updating = new Set<string>()
-  private readonly ours: { data: Buffer; sha256: string; app: string; build: number | undefined } | undefined
+  private readonly ours: ReturnType<typeof readDaemon>
 
   constructor(
     private readonly store: Store,
@@ -136,7 +136,7 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     if (!conn || !this.ours) return undefined
     if (this.updating.has(hostId)) return 'updating'
     if (conn.state !== 'connected' || conn.app === this.ours.app) return undefined
-    if (!conn.app) return 'manual'
+    if (!conn.app || !conn.signedUpdates) return 'manual'
     // Without a number, it is a version from before the number was added. If the versions are equal, which is newer is unknown, so allow the change.
     return (this.ours.build ?? 0) < (conn.build ?? 0) ? 'app_older' : 'available'
   }
@@ -177,10 +177,11 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
   }
 
   /**
-   * Asks the daemon to turn the screen on or off. Does not change the state; it changes when the daemon reports with a 'screen' message.
+   * Only the local screen command may enable sharing, including on older daemons. Does not change the state; it changes when the daemon reports with a 'screen' message.
    * Not reaching it or anything other than 200 is a failure.
    */
   async setScreen(hostId: string, enabled: boolean): Promise<void> {
+    if (enabled) throw new ScreenFailed('Turn on screen sharing on the computer you want to control.')
     const found = this.live.get(hostId)
     if (!found) throw new ScreenFailed('No Pitter daemon is connected on this device')
     const { link } = found
@@ -226,8 +227,13 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
       `http://${link.address}:${link.port}/v1/update`,
       {
         method: 'POST',
-        headers: { authorization: `Bearer ${link.token}`, 'x-krill-sha256': ours.sha256 },
+        headers: {
+          authorization: `Bearer ${link.token}`,
+          'x-krill-sha256': ours.sha256,
+          'x-krill-signature': ours.signature,
+        },
         body: new Uint8Array(ours.data),
+        redirect: 'error',
       },
       UPLOAD_MS,
     )
@@ -294,10 +300,16 @@ async function call(url: string, init: RequestInit, timeoutMs = REQUEST_MS): Pro
 
 function readDaemon(path: string, log: (line: string) => void) {
   try {
+    // Detached Ed25519 signature over the exact daemon bytes. Trust is enforced by the receiver.
+    const raw = readFileSync(path + '.sig')
+    const signature = raw.toString('utf8').replace(/\r?\n$/, '')
+    const bytes = Buffer.from(signature, 'base64')
+    if (bytes.length !== 64 || bytes.toString('base64') !== signature) return undefined
     const data = readFileSync(path)
     const sha256 = createHash('sha256').update(data).digest('hex')
-    return { data, sha256, app: appId(sha256), build: buildOf(data) }
+    return { data, signature, sha256, app: appId(sha256), build: buildOf(data) }
   } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     log(`could not read the Pitter daemon inside the app: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}`)
     return undefined
   }
