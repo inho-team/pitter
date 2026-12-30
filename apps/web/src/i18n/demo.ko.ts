@@ -15,6 +15,8 @@ export const ko = {
   next: '다음 시나리오',
   desktop: '데스크톱',
   mobile: '모바일 웹 보기',
+  mobileView: '이 장면은 휴대폰 화면으로 보여 드려요.',
+  desktopView: '이 장면은 컴퓨터 화면으로 보여 드려요.',
   light: '라이트 모드로 전환',
   dark: '다크 모드로 전환',
   skin: '스킨',
