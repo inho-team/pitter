@@ -18,7 +18,8 @@ vi.mock('node:crypto', async (original) => ({
   sign: () => Buffer.from('mock'),
 }))
 
-vi.mock('../src/remote/web-push.js', () => ({
+vi.mock('../src/remote/web-push.js', async (original) => ({
+  ...(await original<typeof import('../src/remote/web-push.js')>()),
   encryptPayload: () => Buffer.from('mock'),
   vapidAuth: () => 'mock',
 }))
@@ -36,7 +37,7 @@ function setup(failKind?: string) {
   }
   const push = new PushService({
     store: {
-      getSetting: () => ({ publicKey: 'mock' }),
+      getSetting: () => undefined,
       pushSubscriptions: { list: () => [], save: vi.fn(), delete: vi.fn() },
     } as unknown as PushOptions['store'],
     keyDir: 'mock',
