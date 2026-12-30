@@ -128,6 +128,21 @@ test('keeps processes separate per team, and two teams and a chosen bot pass res
   const canceled = (await req('workflows')).runs.find((x) => x.id === run.id)!
   expect(canceled.status).toBe('canceled')
   expect(canceled.replies).toHaveLength(3)
+  const request = '@Builder please review'
+  const answer = request + '\n' + 'x'.repeat(7999 - request.length)
+  for (const [i, text] of [answer + 'x', 'x'.repeat(8000) + '\n' + request, answer].entries()) {
+    vi.mocked(chat)
+      .mockClear()
+      .mockResolvedValueOnce('Design')
+      .mockResolvedValueOnce('Built')
+      .mockResolvedValueOnce(text)
+      .mockResolvedValue('Done')
+    await req('workflows/' + w.id + '/run', {})
+    const result = async () => (await req('workflows')).runs.find((x) => x.number === 6 + i)
+    await vi.waitFor(async () => expect((await result())?.status).toBe('done'))
+    expect((await result())?.followUpStop).toBe(i === 2 ? undefined : 'tooLong')
+    expect(chat).toHaveBeenCalledTimes(i === 2 ? 4 : 3)
+  }
   await req('teams/' + ui, undefined, 'DELETE')
   expect((await req('workflows')).workflows).toHaveLength(0)
 })
