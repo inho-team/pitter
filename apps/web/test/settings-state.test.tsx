@@ -234,3 +234,33 @@ test('기기별 글꼴과 공유 설정을 분리하고 기기 전용 모드를 
   act(() => next.result.current.setLocalFonts(false))
   expect(next.result.current.settings).toMatchObject({ terminalSize: 16, appFontSize: 13, theme: 'light' })
 })
+
+test('the rail follows tint, terminal overrides and a return to the skin', () => {
+  const root = document.createElement('div')
+  const background = () => root.style.getPropertyValue('--rail-background')
+  applyAppearance(
+    root,
+    {
+      ...DEFAULT_SETTINGS,
+      leftSidebarAppearanceMode: 'tinted',
+      leftSidebarTintColor: '#345678',
+      leftSidebarTintOpacity: 0.2,
+    },
+    false,
+  )
+  expect(background()).toBe('color-mix(in srgb, #345678 20%, var(--panel))')
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    theme: 'system',
+    leftSidebarAppearanceMode: 'match-terminal',
+    terminalUseSeparateLightTheme: true,
+    terminalColorOverrides: { background: '#121212' },
+    terminalColorOverridesLight: { background: '#eeeeee' },
+  } as const
+  applyAppearance(root, settings, true)
+  expect(background()).toBe('#eeeeee')
+  applyAppearance(root, settings, false)
+  expect(background()).toBe('#121212')
+  applyAppearance(root, DEFAULT_SETTINGS, false)
+  expect(background()).toBe('')
+})

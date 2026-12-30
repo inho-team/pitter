@@ -128,6 +128,7 @@ export function createServerRoutes(
   remote.on('revoked', (id: string) => void lentTabs.giveBackAll(id))
   lock.onReset = () => void lentTabs.giveBackAll()
   const wsDeps = {
+    remote,
     leases: flows.leases,
     approvals,
     pickWrites: new Map<string, Promise<void>>(),

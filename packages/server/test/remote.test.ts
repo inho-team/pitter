@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { RemoteAccess } from '../src/remote/remote.js'
+import { RemoteAccess, watchDevices } from '../src/remote/remote.js'
 import { openStore } from '../src/storage/store.js'
 
 const make = () => {
@@ -95,5 +95,23 @@ test('an inactive legacy registration expires before binding and leaves other de
   expect(revoked).toHaveBeenCalledExactlyOnceWith(stale.device.id)
   expect(remote.verify(active.token, 'first')?.id).toBe(active.device.id)
   expect(remote.verify(active.token, 'second')).toBeUndefined()
+  store.close()
+})
+
+test('claim and revoke update local sockets without exposing the list to phones', () => {
+  const { remote, store } = make()
+  const local = vi.fn()
+  const phone = vi.fn()
+  const stopLocal = watchDevices(remote, false, local)
+  const stopPhone = watchDevices(remote, true, phone)
+  const { device } = remote.claim(remote.createCode().code, 'Phone')
+  expect(local).toHaveBeenCalledWith({ v: 1, type: 'devices.changed', devices: remote.list() })
+  expect(phone).toHaveBeenCalledWith({ v: 1, type: 'devices.changed', devices: [] })
+  stopPhone()
+  remote.revoke(device.id)
+  expect(local).toHaveBeenLastCalledWith({ v: 1, type: 'devices.changed', devices: [] })
+  expect(phone).toHaveBeenCalledOnce()
+  stopLocal()
+  expect(remote.listenerCount('changed')).toBe(0)
   store.close()
 })
