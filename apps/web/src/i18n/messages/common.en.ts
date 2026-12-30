@@ -181,7 +181,7 @@ export const common = {
   'appUpdate.confirmTitle': 'Restart now?',
   'appUpdate.confirmBody': '{terminals} terminals and {agents} agents are running.',
   'appUpdate.unsaved': 'You have unsaved changes in {count} tabs. Save them before restarting.',
-  'appUpdate.mac': 'The disk image will open. Quit Pitter, move it to Applications and open it again.',
+  'appUpdate.mac': 'Pitter will close, install the update and open again.',
   'appUpdate.rosetta': 'This update switches from Rosetta to the native Apple Silicon build.',
   'appUpdate.restart': 'Restart',
   'appUpdate.cancel': 'Cancel',

@@ -13,6 +13,8 @@ export function guardLeave(
     quitting: () => boolean
     /** Cancels quitting. */
     stay: () => void
+    /** The user chose to go back instead of discarding. */
+    back?: () => void
     quit: () => void
     /** A question attached to a minimized window is not visible, so show the window first. */
     show: () => void
@@ -35,6 +37,7 @@ export function guardLeave(
     })
     const redo = again
     again = undefined
+    if (response !== 0) opts.back?.()
     if (response !== 0 || w.isDestroyed()) return
     discard = true
     redo?.()

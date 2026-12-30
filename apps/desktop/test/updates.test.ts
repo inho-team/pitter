@@ -160,7 +160,7 @@ test('a verified installer is reused and opened only after explicit consent', as
   await get('/manual')
   await expect.poll(() => get()).toMatchObject({ visible: true, received: 1, opened: 0 })
   await get('/install')
-  await expect.poll(() => get()).toMatchObject({ asked: 0, opened: 1, received: 1 })
+  await expect.poll(() => get()).toMatchObject({ asked: 1, opened: 1, received: 1 })
 })
 
 test('a changed download returns to available and reports the failure without blocking the server', async () => {
