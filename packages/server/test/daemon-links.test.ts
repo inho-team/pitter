@@ -103,7 +103,7 @@ test('connecting through the local window API shows in the device state, and del
 
 const SCREEN = { platform: 'darwin', screen: { enabled: false } }
 
-test('turning on the screen in the local window changes daemon.screen in the device state', async () => {
+test('only local activation enables sharing, but remote clients can stop it', async () => {
   const daemon = await fakeDaemon(SCREEN)
   const { server, auth, logs } = await startTestServer()
   onTestFinished(async () => {
@@ -122,9 +122,12 @@ test('turning on the screen in the local window changes daemon.screen in the dev
   const put = (body: string) => api(`/hosts/${host.id}/daemon/screen`, { method: 'PUT', body })
   expect((await put('{"enabled":"on"}')).status).toBe(400)
   expect(daemon.screenPuts).toEqual([])
-  expect(await (await put('{"enabled":true}')).json()).toEqual({ ok: true })
-  expect(daemon.screenPuts).toEqual([{ enabled: true }])
+  expect((await put('{"enabled":true}')).status).toBe(400)
+  expect(daemon.screenPuts).toEqual([])
+  daemon.send({ type: 'screen', screen: { enabled: true } })
   await vi.waitFor(async () => expect(await daemonOf()).toMatchObject({ screen: { enabled: true } }))
+  expect((await put('{"enabled":false}')).status).toBe(200)
+  expect(daemon.screenPuts).toEqual([{ enabled: false }])
   expect((await daemonOf()) as object).not.toHaveProperty('terminals')
   expect((await api('/hosts/missing/daemon/screen', { method: 'PUT', body: '{"enabled":true}' })).status).toBe(404)
   expect(logs.join()).not.toContain('good-token')
@@ -144,7 +147,7 @@ test('when the daemon cannot be reached, keeps the screen state and gives daemon
   await api(`/hosts/${host.id}/daemon`, { method: 'PUT', body: JSON.stringify({ code: daemon.codeText() }) })
   const daemonOf = async () => ((await (await api('/hosts')).json()) as { daemon?: object }[])[0]!.daemon
   await vi.waitFor(async () => expect(await daemonOf()).toMatchObject({ screen: { enabled: false } }))
-  const put = () => api(`/hosts/${host.id}/daemon/screen`, { method: 'PUT', body: '{"enabled":true}' })
+  const put = () => api(`/hosts/${host.id}/daemon/screen`, { method: 'PUT', body: '{"enabled":false}' })
   // The same whether the daemon refuses or cannot be reached at all.
   daemon.state.screenStatus = 503
   let res = await put()
