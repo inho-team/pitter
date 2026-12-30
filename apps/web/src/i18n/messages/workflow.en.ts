@@ -117,6 +117,7 @@ export const workflow = {
   'wf.follow': 'Follow-up',
   'wf.stop.limit': 'Follow-up limit reached. Remaining requests were not sent.',
   'wf.stop.duplicate': 'Skipped a duplicate request.',
+  'wf.stop.tooLong': 'This reply was too long to check for follow-up requests. Send them separately.',
   'wf.stop.unavailable': 'Skipped a request because the recipient changed.',
   'wf.rules': 'Chat matching',
   'wf.ruleHint': 'Describe when to use this process and include example requests.',

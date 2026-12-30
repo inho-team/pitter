@@ -260,3 +260,13 @@ test.each(['not JSON', '{}'])(
     expect(r.run().replies).toBeUndefined()
   },
 )
+
+test.each(['[STOP]', '[중단]'])('does not run dependent tasks after %s', async (marker) => {
+  const r = await rig([spec('a'), spec('b', 'a')])
+  r.start()
+  await flush()
+  r.jobs[0]!.resolve(marker + '\nIncomplete')
+  await flush()
+  expect(r.run().tasks[0]?.state).toBe('failed')
+  expect(r.jobs).toHaveLength(1)
+})

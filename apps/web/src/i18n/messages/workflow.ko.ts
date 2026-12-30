@@ -116,6 +116,7 @@ export const workflow = {
   'wf.follow': '후속 요청',
   'wf.stop.limit': '후속 요청 한도에 도달해 남은 요청은 보내지 않았어요.',
   'wf.stop.duplicate': '반복된 요청은 건너뛰었어요.',
+  'wf.stop.tooLong': '답변이 너무 길어 후속 요청을 확인하지 못했어요. 필요한 요청은 따로 보내세요.',
   'wf.stop.unavailable': '참여자가 변경되어 요청을 건너뛰었어요.',
   'wf.rules': '채팅 적용 조건',
   'wf.ruleHint': '어떤 요청에 이 업무 절차를 적용할지 설명하세요. 예시를 함께 쓰면 구분하기 쉬워요.',
