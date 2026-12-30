@@ -37,32 +37,37 @@ test('keeps the last four MiB byte for byte across growth, wraparound and oversi
   }
 })
 
-test('idle only starts without live shells, even after the daemon disconnects', async ({ onTestFinished }) => {
-  const dir = testDir()
-  onTestFinished(() => cleanup(dir))
-  const address = await startHost({ dir, binary: hostBinary, idleTimeoutMs: 500 })
-  const a = await HostClient.connect({ ...address, startBuffered: false })
-  onTestFinished(() => a.destroy())
-  await a.call({
-    op: 'spawn',
-    ptyId: 1,
-    ...testShell(),
-    cwd: dir,
-    cols: 80,
-    rows: 24,
-    env: Object.entries(process.env),
-    conptyDllPath,
-  })
-  await a.call({ op: 'detach' })
-  await sleep(1100)
-  const b = await HostClient.connect({ ...address, startBuffered: false })
-  onTestFinished(() => b.destroy())
-  expect(b.hello.pid).toBe(a.hello.pid)
-  expect(b.hello.sessions).toHaveLength(1)
-  await b.call({ op: 'dispose', ptyId: 1 })
-  await waitFor(() => expect(isAlive(a.hello.pid)).toBe(false))
-  expect(b.idle).toBe(true)
-})
+// Synchronous setup in other tests can block this worker across the timer deadline.
+test(
+  'idle only starts without live shells, even after the daemon disconnects',
+  { concurrent: false },
+  async ({ onTestFinished }) => {
+    const dir = testDir()
+    onTestFinished(() => cleanup(dir))
+    const address = await startHost({ dir, binary: hostBinary, idleTimeoutMs: 500 })
+    const a = await HostClient.connect({ ...address, startBuffered: false })
+    onTestFinished(() => a.destroy())
+    await a.call({
+      op: 'spawn',
+      ptyId: 1,
+      ...testShell(),
+      cwd: dir,
+      cols: 80,
+      rows: 24,
+      env: Object.entries(process.env),
+      conptyDllPath,
+    })
+    await a.call({ op: 'detach' })
+    await sleep(1100)
+    const b = await HostClient.connect({ ...address, startBuffered: false })
+    onTestFinished(() => b.destroy())
+    expect(b.hello.pid).toBe(a.hello.pid)
+    expect(b.hello.sessions).toHaveLength(1)
+    await b.call({ op: 'dispose', ptyId: 1 })
+    await waitFor(() => expect(isAlive(a.hello.pid)).toBe(false))
+    expect(b.idle).toBe(true)
+  },
+)
 
 test('a new build drains the old generation without mixing equal PTY ids', async ({ onTestFinished }) => {
   const dir = testDir()

@@ -12,7 +12,7 @@
   },
   "scripts": {
     "bundle": "node scripts/bundle.mjs",
-    "typecheck": "node scripts/bundle.mjs >/dev/null && tsc --noEmit -p .",
+    "typecheck": "node scripts/bundle.mjs && tsc --noEmit -p .",
     "test": "vitest run --dir test",
     "conformance": "vitest run --config vitest.conformance.config.ts"
   },

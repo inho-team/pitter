@@ -16,7 +16,7 @@ test('only a reviewed, unchanged cache can be removed', async () => {
   await expect(scan(true, first.token)).rejects.toThrow()
   await expect(cache({ item: 'npm', remove: true, path: home }, home, 'darwin')).rejects.toThrow()
   expect((await scan(true, (await scan(false)).token)).bytes).toBe(0)
-  await symlink(home, root)
+  await symlink(home, root, process.platform === 'win32' ? 'junction' : 'dir')
   await expect(scan(false)).rejects.toThrow()
 })
 test('agent sessions remain read-only with a valid token', async () => {

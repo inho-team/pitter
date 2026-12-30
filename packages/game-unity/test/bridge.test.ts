@@ -2,7 +2,7 @@ import { unityStudio } from '../src/studio.js'
 import type { IncomingMessage } from 'node:http'
 import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, writeFileSync, chmodSync, symlinkSync } from 'node:fs'
+import { mkdirSync, writeFileSync, chmodSync, linkSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { WebSocketServer } from 'ws'
 import { it, expect } from 'vitest'
@@ -104,7 +104,12 @@ it('reads hierarchy, confirms compilation, enters and exits play mode and checks
 it('rejects changed assets, links, untrusted endpoints and missing or incorrect credentials', async () => {
   const { a, path, asset, workspace, file, endpoint, commands, close } = await mockBridge()
   try {
-    symlinkSync(join(workspace, 'MacOS/Unity'), join(path, 'Assets/link.cs'))
+    const outside = join(workspace, 'outside.cs')
+    writeFileSync(outside, 'stale')
+    const link = join(path, 'Assets/link.cs')
+    if (process.platform === 'win32') linkSync(outside, link)
+    else symlinkSync(outside, link)
+    await expect(a.readAsset(path, 'Assets/link.cs')).rejects.toThrow(/Unsafe project entry/)
     for (const name of [asset, 'Assets/link.cs', 'Assets/a.unity', 'Assets/../Game.cs', 'Packages/manifest.json']) {
       await expect(a.patchAsset(path, name, { before: 'stale', after: 'text' })).rejects.toThrow()
     }

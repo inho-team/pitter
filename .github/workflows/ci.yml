@@ -184,6 +184,11 @@ jobs:
       - name: 웹·데스크톱 빌드
         run: pnpm --filter @pitter/web build && pnpm --filter @pitter/desktop build
 
+      - name: Check Unity fixtures and generated skins
+        run: |
+          pnpm --filter @pitter/game-unity exec vitest run --maxWorkers=2
+          pnpm --filter @pitter/web exec vitest run test/skins.test.tsx --maxWorkers=2
+
       - name: Windows 화면 공유 도우미와 영상 도구 시험
         run: |
           pnpm --filter @pitter/daemon exec vitest run test/windows-screen.test.ts
@@ -264,6 +269,11 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/orca-archive
+
+      - name: Check Unity fixtures and generated skins
+        run: |
+          pnpm --filter @pitter/game-unity exec vitest run --maxWorkers=2
+          pnpm --filter @pitter/web exec vitest run test/skins.test.tsx --maxWorkers=2
 
       - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium-headless-shell
       - run: pnpm smoke:e2e
