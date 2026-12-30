@@ -33,7 +33,7 @@ export function reportBot(config: Config, request: typeof fetch = fetch) {
     const installation = await post(
       '/app/installations/' + config.installationId + '/access_tokens',
       input + '.' + signature,
-      { repositories: ['pitter'], permissions: { issues: 'write' } },
+      { repositories: [repository.split('/')[1]], permissions: { issues: 'write' } },
     )
     const { token } = z.object({ token: z.string().min(1) }).parse(installation)
     beforeWrite()

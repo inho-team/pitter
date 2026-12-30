@@ -8,7 +8,7 @@ export const common = {
   'github.help':
     'The connected computer keeps one GitHub account for reports. Paired devices can see its name and load its avatar from GitHub.',
   'github.temporary': 'The account will disconnect when Pitter restarts.',
-  'github.share': 'Anyone can see the title, the text below and your GitHub username on inho-team/pitter.',
+  'github.share': 'Anyone can see the title, the text below and your GitHub username on inho-team/pitter-releases.',
   'github.submit': 'Publish issue now',
   'github.view': 'Open issue',
   'github.refresh': 'Check GitHub account again',
@@ -51,7 +51,7 @@ export const common = {
   'report.masked': 'Redactions',
   'report.edit': 'Edit preview',
   'report.warning':
-    'inho-team/pitter is public. Anyone can see submitted issues and attachments. Copies may remain in search results or mirrors after deletion.',
+    'inho-team/pitter-releases is public. Anyone can see submitted issues and attachments. Copies may remain in search results or mirrors after deletion.',
   'report.attachment':
     'Check for missed secrets. To attach a screenshot, remove private details and location metadata first, then select it on GitHub.',
   'report.long':
