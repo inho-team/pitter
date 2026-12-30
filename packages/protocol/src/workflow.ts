@@ -131,7 +131,7 @@ type RunRecord = {
   space?: { hostId: string; worktreeId: string }
   reworks?: { review: string; target: string; issue: string }[]
   followUp?: { from: string; to: string; number: number }
-  followUpStop?: 'duplicate' | 'limit' | 'unavailable'
+  followUpStop?: 'duplicate' | 'limit' | 'unavailable' | 'tooLong'
   sessions?: { sessionId: string; hostId: string; worktreeId: string; memberId: string; nodeId: string }[]
   replies?: {
     memberId?: string

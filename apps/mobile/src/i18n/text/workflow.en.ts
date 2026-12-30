@@ -159,6 +159,7 @@ export const workflow = {
   'flow.who.previous': 'Bot from the step before',
   'flow.stop.limit': 'Follow-up limit reached. Remaining requests were not sent.',
   'flow.stop.duplicate': 'A repeated request was skipped.',
+  'flow.stop.tooLong': 'This reply was too long to check for follow-up requests. Send them separately.',
   'flow.stop.unavailable': 'The Bot changed, so the request was skipped.',
   'flow.kind.trigger.ticket': 'When a ticket changes',
   'flow.kind.trigger.pr': 'When a PR opens',
