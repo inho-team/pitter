@@ -18,7 +18,7 @@ async function setup() {
   const connected = new ConnectedAssistants(connections, t.tasks, t.tickets)
   const add = (service: ConnectableAssistant = 'pickle') =>
     connections.add({ service, name: 'Test', hostId: t.hostId, worktreeId: 'r1::/p/krill' })
-  const actions = () => connected.signIn(add().key!)!
+  const actions = () => connected.signIn(add().key!, '')!
   return { ...t, file, connections, connected, add, actions }
 }
 
@@ -36,13 +36,13 @@ test('a key signs in until it is disconnected, and only its hash is on disk', as
   const { add, connected, connections, file } = await setup()
   const { key, connection } = add()
   expect(connection.lastUsedAt).toBeNull()
-  expect(connected.signIn(key!)).toBeDefined()
+  expect(connected.signIn(key!, '')).toBeDefined()
   expect(connections.list()).toEqual([{ ...connection, lastUsedAt: expect.any(Number) }])
-  expect(connected.signIn(key!.slice(0, -1))).toBeUndefined()
+  expect(connected.signIn(key!.slice(0, -1), '')).toBeUndefined()
   expect(readFileSync(file).includes(key!)).toBe(false)
   expect(statSync(file).mode & 0o077).toBe(0)
   expect(connected.disconnect(connection.id)).toBe(true)
-  expect(connected.signIn(key!)).toBeUndefined()
+  expect(connected.signIn(key!, '')).toBeUndefined()
   expect(connected.disconnect(connection.id)).toBe(false)
 })
 

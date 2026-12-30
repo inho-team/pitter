@@ -7,6 +7,7 @@ import { ActionRefused, AnswerQuestion, GetTask, StartTask, type AssistantAction
 import { Attempts, senderOf } from './attempts.js'
 import type { ConnectedAssistants } from './connected.js'
 import { connectionMcp } from './mcp.js'
+import { mountOAuth } from './oauth-routes.js'
 
 const MAX_BODY = 64 * 1024
 const WRONG_PER_MINUTE = 20
@@ -29,10 +30,11 @@ const refuse = (
 export function doorApp({ connected, address, log }: DoorDeps): Hono {
   const app = new Hono()
   const wrong = new Attempts(WRONG_PER_MINUTE)
+  const resource = () => `${address()}/mcp`
 
   const signedIn = createMiddleware<{ Variables: { actions: AssistantActions } }>(async (c, next) => {
     const secret = /^Bearer (\S{1,200})$/i.exec(c.req.header('authorization') ?? '')?.[1]
-    const actions = secret && connected.signIn(secret)
+    const actions = secret && connected.signIn(secret, resource())
     if (actions) {
       c.set('actions', actions)
       return next()
@@ -86,6 +88,8 @@ export function doorApp({ connected, address, log }: DoorDeps): Hono {
     const { task_id } = GetTask.parse({ task_id: c.req.param('id') })
     return c.json(await connected.track(c.get('actions').answer({ ...body, task_id })))
   })
+
+  mountOAuth(app, { oauth: connected.oauth, address, resource })
 
   app.notFound((c) => refuse(c, 404, 'not_found', 'Unknown path.'))
   app.onError((e, c) => {

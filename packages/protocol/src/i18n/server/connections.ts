@@ -29,6 +29,22 @@ export const connections: Row[] = [
     '이 컴퓨터에 해당 프로젝트가 더는 없습니다. 다른 프로젝트를 선택하세요.',
   ],
   ['This assistant is already disconnected.', '이 어시스턴트는 이미 연결이 해제되었습니다.'],
+  ['Connect to Pitter', 'Pitter에 연결'],
+  [
+    '{0} asks to hand tasks to the bots in your Pitter project, read their replies and answer their questions.',
+    '{0}에서 내 Pitter 프로젝트의 봇에게 일을 맡기고, 답을 읽고, 질문에 답하려고 합니다.',
+  ],
+  [
+    'Enter a code only if you started this connection yourself. You can get the code in Pitter settings.',
+    '직접 시작한 연결일 때만 코드를 입력하세요. 코드는 Pitter 설정에서 받을 수 있습니다.',
+  ],
+  ['Code from Pitter', 'Pitter에서 받은 코드'],
+  ['Allow this access', '이 접속 허용'],
+  ['Do not allow', '허용하지 않음'],
+  [
+    'This connection link does not work. Start again from the assistant.',
+    '이 연결 링크를 사용할 수 없습니다. 어시스턴트에서 다시 시작하세요.',
+  ],
   ['Allow once', '한 번 허용'],
   ['Cancel', '취소'],
   [

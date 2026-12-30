@@ -4,6 +4,7 @@ import {
   AssistantConnectionInput,
   type ApiError,
   type AssistantAccess,
+  type AssistantApprovalCode,
   type AssistantConnectionAdded,
   type TreeRepo,
 } from '@pitter/protocol'
@@ -80,6 +81,13 @@ export function assistantAccess(opts: Options, { store, tasks, tickets, hosts, e
       await door.sync()
       c.header('Cache-Control', 'no-store')
       return c.json(added satisfies AssistantConnectionAdded)
+    })
+    api.post(`${path}/:id/code`, (c) => {
+      const connection = connections.get(c.req.param('id'))
+      const code = connection && connected.oauth.createApproval(connection)
+      if (!code) return refuse(c, 404, 'This assistant is already disconnected.')
+      c.header('Cache-Control', 'no-store')
+      return c.json(code satisfies AssistantApprovalCode)
     })
     api.delete(`${path}/:id`, async (c) => {
       if (!connected.disconnect(c.req.param('id'))) return refuse(c, 404, 'This assistant is already disconnected.')

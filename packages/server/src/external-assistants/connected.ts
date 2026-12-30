@@ -4,6 +4,7 @@ import type { TicketsService } from '../teams/tickets.js'
 import { AssistantActions } from './actions.js'
 import { RelayAdapter } from './adapter.js'
 import type { AssistantConnections } from './connections.js'
+import { AssistantOAuth } from './oauth.js'
 import { AssistantService } from './service.js'
 import { AssistantStore } from './store.js'
 
@@ -12,17 +13,23 @@ export class ConnectedAssistants {
   /** Kept between requests, because the service remembers which tasks it is still sending. */
   private readonly actions = new Map<string, AssistantActions>()
 
+  readonly oauth: AssistantOAuth
   private readonly working = new Set<Promise<unknown>>()
 
   constructor(
     readonly connections: AssistantConnections,
     private readonly tasks: CliTasks,
     private readonly tickets: TicketsService,
-  ) {}
+  ) {
+    this.oauth = new AssistantOAuth(connections)
+  }
 
-  /** Reads the saved connections every time, so a disconnected assistant is refused from its next request. */
-  signIn(secret: string): AssistantActions | undefined {
-    const connection = this.connections.byKey(secret)
+  /**
+   * Takes a key, or an access token given out for this resource. It reads the saved connections every time, so a
+   * disconnected assistant is refused from its next request.
+   */
+  signIn(secret: string, resource: string): AssistantActions | undefined {
+    const connection = this.connections.byKey(secret) ?? this.oauth.connectionOf(secret, resource)
     if (!connection) return undefined
     this.connections.touch(connection.id)
     return this.of(connection)
@@ -30,6 +37,7 @@ export class ConnectedAssistants {
 
   disconnect(id: string): boolean {
     this.actions.delete(id)
+    this.oauth.dropApproval(id)
     return this.connections.remove(id)
   }
 
