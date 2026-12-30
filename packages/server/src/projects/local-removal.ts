@@ -37,12 +37,14 @@ export function localStatus(path: string) {
   )
 }
 
-export async function localCheck(projects: LocalProjects, id: string, active: boolean) {
+export async function localCheck(projects: LocalProjects, id: string, active: boolean, terminals = 0) {
   const tree = await projects.checkout(id)
   const status = await localStatus(tree.path)
   const files = status.split('\0').filter(Boolean)
   const ignored = files.filter((f) => f.startsWith('!! ')).map((f) => f.slice(3))
-  const busy = active || (!status && ((await unchecked(tree.path, tree.head)) || (await inUse(tree.path))))
+  const blocked = active || terminals > 0 || (!status && (await unchecked(tree.path, tree.head)))
+  const occupied = !blocked && !status && (await inUse(tree.path))
+  const busy = blocked || occupied
   const check: RemovalCheck = {
     name: tree.displayName ?? tree.branch,
     branch: tree.branch || null,
@@ -58,10 +60,10 @@ export async function localCheck(projects: LocalProjects, id: string, active: bo
       tree.created.name === tree.branch &&
       !busy,
     sessions: active ? 1 : 0,
-    terminals: 0,
-    token: sha256(JSON.stringify([tree, status, busy])),
+    terminals,
+    token: sha256(JSON.stringify([tree, status, busy, terminals])),
   }
-  return { check, tree, safe: check.complete && !status }
+  return { check, tree, occupied, safe: check.complete && !status }
 }
 
 export async function isMerged(path: string, head: string, base: string) {
