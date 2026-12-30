@@ -2,7 +2,7 @@
   ".github/actions/orca-archive/action.yml env PITTER_ORCA_ARCHIVE": 1,
   ".github/actions/orca-archive/action.yml fetch orca-source.mjs": 2,
   ".github/actions/orca-archive/action.yml fetch orca-source.tar.gz": 2,
-  ".github/workflows/ci.yml fetch .github/actions/orca-archive": 3,
+  ".github/workflows/ci.yml fetch .github/actions/orca-archive": 4,
   ".github/workflows/ci.yml import @pitter/orca-client": 1,
   ".github/workflows/conformance.yml import @pitter/orca-client": 1,
   "apps/desktop/native/trackpad.m import packages/orca-client/NOTICE.md": 1,

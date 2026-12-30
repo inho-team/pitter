@@ -130,6 +130,7 @@ export async function startFakeSshd(opts: FakeSshdOptions = {}): Promise<FakeSsh
     sockets.add(socket)
     socket.on('close', () => sockets.delete(socket))
     socket.on('error', () => {})
+    if (opts.sftp) socket.setNoDelay(true)
     server.injectSocket(socket)
   })
   await new Promise<void>((resolve, reject) => {
