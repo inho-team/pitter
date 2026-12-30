@@ -53,7 +53,7 @@ export function Transcript({ jumpStart, scroller, log, items, stick, mobile, chi
           ref={log}
           role="log"
           style={{
-            maxWidth: { comfortable: 768, wide: 1024, full: 'none' }[settings.nativeChatWidth],
+            maxWidth: 'var(--chat-width)',
             ...chatFontOf(settings),
             margin: '0 auto',
             padding: mobile ? 16 : '40px 21px 32px',

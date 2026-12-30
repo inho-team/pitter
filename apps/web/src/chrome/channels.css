@@ -288,10 +288,6 @@
   background: var(--pick);
   color: var(--text);
 }
-.ch-mode [data-agent-pane] [role='log'],
-.ch-mode [data-agent-pane] div:has(> [data-composer]) {
-  max-width: 1100px !important;
-}
 .ch-mode :is([data-item='user'], [data-item='answer']) {
   font-size: 15px;
 }
